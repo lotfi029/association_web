@@ -4,11 +4,21 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions, InventoryPermissions, SuppliersPermissions } from '@core/permissions/permissions';
-import type { StockEntryPage } from '@data/inventory/models/stock-entry.model';
+import {
+  FinancePermissions,
+  InventoryPermissions,
+  SuppliersPermissions,
+} from '@core/permissions/permissions';
+import type { DocumentSummary } from '@data/inventory/models/document.model';
+import { totalCount } from '@util/server-paging';
 import { SupplierProductsApiService } from '@data/suppliers/supplier-products-api.service';
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
-import type { SupplierProductItem, SupplierSummary, SupplierType, UpdateSupplierRequest } from '@data/suppliers/models/supplier.model';
+import type {
+  SupplierProductItem,
+  SupplierSummary,
+  SupplierType,
+  UpdateSupplierRequest,
+} from '@data/suppliers/models/supplier.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
@@ -24,12 +34,15 @@ const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
   { id: 'cat', label: 'أصناف الكتالوج' },
 ];
-/** D5: «الاستلامات» — the latest receipts from this supplier (`Inventory.StockEntries.View`, the stock entries list's own read). */
+/** D5: «الاستلامات» — the latest receipts from this supplier (INV3: purchase receipts, `Inventory.StockEntries.View`). */
 const RECEIPTS_TAB: DrawerTab = { id: 'rcv', label: 'الاستلامات' };
 /** W10: «الكفالات» (+ «إعدادات الكافل») — a donor only, and only with `Finance.Sponsorships.View`. */
 const SPONSORSHIPS_TAB: DrawerTab = { id: 'spn', label: 'الكفالات' };
 
-const SUPPLIER_TYPE_INFO: Record<SupplierType, { readonly variant: PillVariant; readonly label: string }> = {
+const SUPPLIER_TYPE_INFO: Record<
+  SupplierType,
+  { readonly variant: PillVariant; readonly label: string }
+> = {
   Vendor: { variant: 'accent', label: 'مورد' },
   DonorOrganisation: { variant: 'success', label: 'متبرع مؤسسي' },
   DonorIndividual: { variant: 'success', label: 'متبرع فرد' },
@@ -37,7 +50,9 @@ const SUPPLIER_TYPE_INFO: Record<SupplierType, { readonly variant: PillVariant; 
   Other: { variant: 'archived', label: 'أخرى' },
 };
 
-const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = (Object.keys(SUPPLIER_TYPE_INFO) as SupplierType[]).map((value) => ({
+const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = (
+  Object.keys(SUPPLIER_TYPE_INFO) as SupplierType[]
+).map((value) => ({
   value,
   label: SUPPLIER_TYPE_INFO[value].label,
 }));
@@ -78,34 +93,63 @@ export class SupplierDrawer {
   readonly saved = output<void>();
 
   protected readonly canSeeSponsorships = computed(
-    () => this.permissions.has(FinancePermissions.Sponsorships.View) && !!this.supplier() && this.supplier()?.supplierType !== 'Vendor',
+    () =>
+      this.permissions.has(FinancePermissions.Sponsorships.View) &&
+      !!this.supplier() &&
+      this.supplier()?.supplierType !== 'Vendor',
   );
-  /** INV2-S8: the supplier's receipts are Receipt stock entries (`Inventory.StockEntries.View`; the list narrows to the
-   * caller's warehouses), «+ وارد» opens the form with the supplier (Purchase for a vendor, Donation otherwise). */
-  protected readonly canSeeReceipts = computed(() => this.permissions.has(InventoryPermissions.StockEntries.View));
-  protected readonly canCreateReceipt = computed(() => this.permissions.has(InventoryPermissions.StockEntries.Create));
+  /** INV3-W5: the supplier's receipts are V3 purchase receipts (`/purchase-receipts?supplierId=`, `Inventory.StockEntries.View`;
+   * the list narrows to the caller's warehouses); «+ وارد» opens a new receipt with the supplier (Purchase for a vendor,
+   * Donation otherwise). */
+  protected readonly canSeeReceipts = computed(() =>
+    this.permissions.has(InventoryPermissions.StockEntries.View),
+  );
+  protected readonly canCreateReceipt = computed(() =>
+    this.permissions.has(InventoryPermissions.StockEntries.Create),
+  );
   protected readonly tabs = computed<readonly DrawerTab[]>(() => [
     ...TABS,
     ...(this.canSeeReceipts() ? [RECEIPTS_TAB] : []),
     ...(this.canSeeSponsorships() ? [SPONSORSHIPS_TAB] : []),
   ]);
 
-  protected readonly receipts = safeHttpResource<StockEntryPage>(() => {
+  protected readonly receipts = safeHttpResource<readonly DocumentSummary[]>(() => {
     const id = this.supplierId();
     return this.activeTabId() === 'rcv' && id && this.canSeeReceipts()
-      ? { url: '/api/inventory/stock-entries', params: { supplierId: id, type: 'Receipt', page: '1', pageSize: '10' } }
+      ? {
+          url: '/api/inventory/purchase-receipts',
+          params: { supplierId: id, page: '0', pageSize: '10' },
+        }
       : undefined;
   });
-  protected readonly recentReceipts = computed(() => (this.receipts.hasValue() ? this.receipts.value().items : []));
-  protected readonly receiptsTotal = computed(() => (this.receipts.hasValue() ? this.receipts.value().totalCount : 0));
+  protected readonly recentReceipts = computed(() =>
+    this.receipts.hasValue() ? this.receipts.value() : [],
+  );
+  protected readonly receiptsTotal = computed(() =>
+    totalCount(this.receipts.headers(), this.recentReceipts().length),
+  );
   protected readonly newReceiptQuery = computed(() => {
     const d = this.supplier();
-    return d ? { type: 'Receipt', purpose: d.supplierType === 'Vendor' ? 'Purchase' : 'Donation', supplierId: d.id } : {};
+    return d
+      ? {
+          type: 'PurchaseReceipt',
+          receiptKind: d.supplierType === 'Vendor' ? 'Purchase' : 'Donation',
+          supplierId: d.id,
+        }
+      : {};
   });
-  /** A stock entry's status pill (the shared `STATUS_MAP` reads «Submitted» as a kitchen request's). */
+  /** A document's status pill - the document pages' words (the shared `STATUS_MAP` reads «Submitted» as a kitchen request's). */
   protected statusPill(status: string): { readonly variant: PillVariant; readonly label: string } {
-    const variant: PillVariant = status === 'Submitted' ? 'success' : status === 'Cancelled' ? 'danger' : status === 'InTransit' ? 'warning' : 'archived';
-    return { variant, label: enumLabel('stockEntryStatus', status) };
+    switch (status) {
+      case 'Submitted':
+        return { variant: 'success', label: 'معتمد' };
+      case 'Cancelled':
+        return { variant: 'danger', label: 'ملغى' };
+      case 'InTransit':
+        return { variant: 'warning', label: 'في الطريق' };
+      default:
+        return { variant: 'archived', label: 'مسودة' };
+    }
   }
   protected readonly activeTabId = signal('info');
 
@@ -180,7 +224,9 @@ export class SupplierDrawer {
       this.editingInfo.set(false);
       this.saved.emit();
     } catch (error: unknown) {
-      this.infoError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.infoError.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
     } finally {
       this.savingInfo.set(false);
     }
@@ -196,7 +242,10 @@ export class SupplierDrawer {
       this.toast.show(d.isActive ? 'تم الإيقاف.' : 'تم التفعيل.', 'success');
       this.saved.emit();
     } catch (error: unknown) {
-      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+      this.toast.show(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+        'danger',
+      );
     } finally {
       this.togglingActive.set(false);
     }
@@ -209,13 +258,14 @@ export class SupplierDrawer {
   });
 
   protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—';
+    return this.referenceStore.items().get(productId)?.nameAr ?? '—';
   }
 
   protected readonly unlinkingId = signal<string | null>(null);
   protected readonly catalogueError = signal<string | null>(null);
 
-  protected readonly productOptions = () => [...this.referenceStore.activeProducts().values()].map((p) => ({ value: p.id, label: p.nameAr }));
+  protected readonly productOptions = () =>
+    [...this.referenceStore.activeItems().values()].map((p) => ({ value: p.id, label: p.nameAr }));
 
   protected readonly showLinkForm = signal(false);
   protected readonly linkProductId = signal('');
@@ -232,7 +282,7 @@ export class SupplierDrawer {
   protected async submitLink(): Promise<void> {
     const supplierId = this.supplierId();
     // Falls back to whatever the select currently shows as its first option — `linkProductId` is
-    // only seeded once, when the form opens, and `ReferenceStore.activeProducts()` may still have
+    // only seeded once, when the form opens, and `ReferenceStore.activeItems()` may still have
     // been empty (loading) at that exact moment (the same "select shows a value before the bound
     // model catches up" gap M1's product-create form hit). Reading the live options here instead
     // of trusting the stale seed keeps the two in sync regardless of that timing.
@@ -242,13 +292,19 @@ export class SupplierDrawer {
     this.catalogueError.set(null);
     try {
       await firstValueFrom(
-        this.catalogueApi.link({ supplierId, productId, supplierSku: this.linkSku().trim() || null }),
+        this.catalogueApi.link({
+          supplierId,
+          productId,
+          supplierSku: this.linkSku().trim() || null,
+        }),
       );
       this.toast.show('تم ربط الصنف.', 'success');
       this.showLinkForm.set(false);
       this.catalogue.reload();
     } catch (error: unknown) {
-      this.catalogueError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.catalogueError.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
     } finally {
       this.linking.set(false);
     }
@@ -264,7 +320,9 @@ export class SupplierDrawer {
       this.toast.show('تم تعيين المورد المفضّل.', 'success');
       this.catalogue.reload();
     } catch (error: unknown) {
-      this.catalogueError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.catalogueError.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
     } finally {
       this.settingPreferredId.set(null);
     }
@@ -278,7 +336,9 @@ export class SupplierDrawer {
       this.toast.show('تم فك الربط.', 'success');
       this.catalogue.reload();
     } catch (error: unknown) {
-      this.catalogueError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.catalogueError.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
     } finally {
       this.unlinkingId.set(null);
     }

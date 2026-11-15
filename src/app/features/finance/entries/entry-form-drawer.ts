@@ -24,6 +24,7 @@ import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } fr
 import { isMoney, safeValue } from '../shared/finance-errors';
 import { entryErrorMessage } from './entry-errors';
 import { safeHttpResource } from '@util/safe-resource';
+import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 /** The templates a user writes here (E5 opens only from an owed-to-us amount; E7 is payroll's). */
 export type EntryTemplateCode = 'Bill' | 'OwedToUs' | 'Retype' | 'Opening' | 'Forgive' | 'Free';
@@ -108,7 +109,7 @@ function emptyState(fundId: string | null): FormState {
  */
 @Component({
   selector: 'app-entry-form-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsSupplierLookupPicker, RouterLink],
+  imports: [AmsRovingRadio, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsSupplierLookupPicker, RouterLink],
   templateUrl: './entry-form-drawer.html',
   styleUrls: ['../shared/finance.scss', './entries.scss'],
 })

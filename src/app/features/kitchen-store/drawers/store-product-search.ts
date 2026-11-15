@@ -24,7 +24,7 @@ export class StoreProductSearch {
   async search(text: string): Promise<readonly StoreProductOption[]> {
     const q = text.trim();
     if (this.permissions.has(InventoryPermissions.Products.View)) {
-      return [...this.referenceStore.activeProducts().values()]
+      return [...this.referenceStore.activeItems().values()]
         .filter((p) => !q || p.nameAr.includes(q))
         .slice(0, 50)
         .map((p) => ({ id: p.id, label: p.nameAr, allowsFractions: p.allowsFractions }));

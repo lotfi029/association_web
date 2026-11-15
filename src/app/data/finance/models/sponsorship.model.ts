@@ -259,7 +259,8 @@ export interface SponsorSettingsItem {
 }
 
 export interface SponsorSettingsRequest {
-  readonly graceDays: number;
+  /** RVF-LOW (W4): null removes the sponsor's own value - the default applies again. */
+  readonly graceDays: number | null;
 }
 
 // ─── BS-A9: the sponsorship dashboard (`GET /api/finance/sponsorships/dashboard?from&to&fundId`) ─────────────────────

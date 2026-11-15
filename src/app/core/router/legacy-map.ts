@@ -11,7 +11,7 @@
 export interface LegacyRule {
   /** The old path; `:name` segments match any one segment. */
   readonly from: string;
-  /** The new path; `:name` segments are filled from `from`. */
+  /** The new path; `:name` segments are filled from `from`, `?name` segments from the incoming query. */
   readonly to: string;
   /** Query parameters the new page needs (a tab, a report module); `:name` values are filled from `from`. */
   readonly query?: Readonly<Record<string, string>>;
@@ -21,6 +21,34 @@ export interface LegacyRule {
   readonly drop?: readonly string[];
 }
 
+/** INV3-W5 (WD6): INV2 report key → V3 report key (+ a pre-set filter). `supplier-catalogue` → the suppliers' catalogue tab. */
+const OLD_INVENTORY_REPORTS: readonly (readonly [
+  string,
+  string,
+  Readonly<Record<string, string>>?,
+])[] = [
+  ['current-stock', 'stock-balance'],
+  ['expiring-stock', 'stock-balance'],
+  ['stock-movement', 'stock-ledger'],
+  ['batch-traceability', 'stock-ledger'],
+  ['adjustments', 'stock-ledger', { 'f.voucherType': 'StockAdjustment' }],
+  ['transfers', 'stock-ledger', { 'f.voucherType': 'StockTransfer' }],
+  ['distributions', 'issues-by-family'],
+  ['beneficiary-assistance', 'issues-by-family'],
+  ['supplier-history', 'receipts-by-supplier'],
+  ['aid-value', 'receipts-by-supplier'],
+];
+
+const LENDING_HISTORY_REPORT_PARAMS = [
+  'm',
+  'r',
+  'f.productId',
+  'f.from',
+  'f.to',
+  'page',
+  'pageSize',
+];
+
 export const LEGACY_RULES: readonly LegacyRule[] = [
   // HR
   { from: '/permissions', to: '/employees', query: { tab: 'permissions' } },
@@ -29,59 +57,126 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
 
   // Inventory
   { from: '/inventory/dashboard', to: '/inventory' },
-  // INV2-S8: the old documents are stock entries / counts now, with the same ids (D5) — the list's `?open=<id>` opens
-  // the entry (or the count). A type / purpose narrows the stock entries list the way the old screen did.
-  { from: '/inventory/receipts', to: '/inventory/stock-entries', query: { type: 'Receipt' } },
-  { from: '/inventory/distributions', to: '/inventory/stock-entries', query: { type: 'Issue', purpose: 'Family' } },
-  { from: '/inventory/transfers', to: '/inventory/stock-entries', query: { type: 'Transfer' } },
-  { from: '/inventory/adjustments', to: '/inventory/stock-counts' },
-  { from: '/inventory/returns', to: '/inventory/stock-entries' },
-  { from: '/inventory/kitchen-stores', to: '/inventory/purchase-orders', query: { tab: 'kitchen-stores' } },
-  { from: '/inventory/kitchen-issues', to: '/inventory/stock-entries', query: { type: 'Issue', purpose: 'Kitchen' } },
-  // A kitchen return opened by id is its stock entry now (D5: same id) — the list's `?open=` opens it; without an id the
-  // old list is the «مرتجعات المطبخ» tab.
+  // INV3-W2 (WD4): the INV2 documents are gone with their data (API P1), so every old document URL lands on the V3
+  // «المستندات» list - on the tab of the matching type. A kitchen issue or return lands on the issue / receipt tab (the
+  // kitchen link is deferred, WD3). `open` is carried over but finds nothing (old ids no longer exist).
+  { from: '/inventory/receipts', to: '/inventory/documents', query: { tab: 'pr' } },
+  { from: '/inventory/distributions', to: '/inventory/documents', query: { tab: 'si' } },
+  { from: '/inventory/transfers', to: '/inventory/documents', query: { tab: 'st' } },
+  { from: '/inventory/adjustments', to: '/inventory/documents', query: { tab: 'sa' } },
+  { from: '/inventory/returns', to: '/inventory/documents', query: { tab: 'pr' } },
   {
-    from: '/inventory/kitchen-returns',
-    to: '/inventory/stock-entries',
-    when: (q) => !!q['open'],
-    query: { type: 'Receipt', purpose: 'KitchenReturn' },
+    from: '/inventory/kitchen-stores',
+    to: '/inventory/purchase-orders',
+    query: { tab: 'kitchen-stores' },
   },
-  { from: '/inventory/kitchen-returns', to: '/inventory/kitchen-requests', query: { tab: 'returns' } },
-  // INV2-S8: «طلبات المطابخ»'s old «أذون الصرف للمطبخ» tab is gone (a kitchen issue is an `Issue · Kitchen` stock entry),
-  // and a kitchen return opened from its tab by id is that stock entry. Both keep `open`.
+  { from: '/inventory/kitchen-issues', to: '/inventory/documents', query: { tab: 'si' } },
+  { from: '/inventory/kitchen-returns', to: '/inventory/documents', query: { tab: 'pr' } },
   {
     from: '/inventory/kitchen-requests',
-    to: '/inventory/stock-entries',
-    when: (q) => q['tab'] === 'issues',
+    to: '/inventory/documents',
     drop: ['tab'],
-    query: { type: 'Issue', purpose: 'Kitchen' },
+    query: { tab: 'si' },
+  },
+  // The INV2 stock entries and counts lists (design v2 pages) and their type filter.
+  {
+    from: '/inventory/stock-entries',
+    to: '/inventory/documents',
+    when: (q) => q['type'] === 'Receipt',
+    drop: ['type', 'purpose'],
+    query: { tab: 'pr' },
   },
   {
-    from: '/inventory/kitchen-requests',
-    to: '/inventory/stock-entries',
-    when: (q) => q['tab'] === 'returns' && !!q['open'],
-    drop: ['tab'],
-    query: { type: 'Receipt', purpose: 'KitchenReturn' },
+    from: '/inventory/stock-entries',
+    to: '/inventory/documents',
+    when: (q) => q['type'] === 'Issue',
+    drop: ['type', 'purpose'],
+    query: { tab: 'si' },
   },
-  // INV2-S8: the design-v2 «المستندات» page (D4/D8) and its tabs.
-  { from: '/inventory/documents', to: '/inventory/stock-counts', when: (q) => q['tab'] === 'adjustments', drop: ['tab'] },
-  { from: '/inventory/documents', to: '/inventory/purchase-orders', when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders' },
-  { from: '/inventory/documents', to: '/inventory/stock-entries', when: (q) => q['tab'] === 'receipts', drop: ['tab'], query: { type: 'Receipt' } },
-  { from: '/inventory/documents', to: '/inventory/stock-entries', when: (q) => q['tab'] === 'transfers', drop: ['tab'], query: { type: 'Transfer' } },
+  {
+    from: '/inventory/stock-entries',
+    to: '/inventory/documents',
+    when: (q) => q['type'] === 'Transfer',
+    drop: ['type', 'purpose'],
+    query: { tab: 'st' },
+  },
+  { from: '/inventory/stock-entries', to: '/inventory/documents', drop: ['type', 'purpose'] },
+  { from: '/inventory/stock-counts', to: '/inventory/documents', query: { tab: 'sa' } },
+  // The design-v2 «المستندات» page's old tab ids (the V3 page reuses the path with its own tabs: all/ob/pr/si/st/sa).
   {
     from: '/inventory/documents',
-    to: '/inventory/stock-entries',
-    when: (q) => q['tab'] === 'distributions',
-    drop: ['tab'],
-    query: { type: 'Issue', purpose: 'Family' },
+    to: '/inventory/documents',
+    when: (q) => q['tab'] === 'receipts' || q['tab'] === 'returns',
+    query: { tab: 'pr' },
   },
-  { from: '/inventory/documents', to: '/inventory/stock-entries', drop: ['tab'] },
-  { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'batches' } },
-  { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'transactions' } },
-  { from: '/inventory/categories-units', to: '/inventory/products', query: { tab: 'categories' } },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/documents',
+    when: (q) => q['tab'] === 'distributions' || q['tab'] === 'kitchen-issues',
+    query: { tab: 'si' },
+  },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/documents',
+    when: (q) => q['tab'] === 'transfers',
+    query: { tab: 'st' },
+  },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/documents',
+    when: (q) => q['tab'] === 'adjustments',
+    query: { tab: 'sa' },
+  },
+  {
+    from: '/inventory/documents',
+    to: '/inventory/purchase-orders',
+    when: (q) => q['tab'] === 'kitchen-stores' || q['tab'] === 'purchase-orders',
+  },
+  // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
+  { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'balance' } },
+  { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'ledger' } },
+  { from: '/inventory/categories-units', to: '/inventory/items', query: { tab: 'groups' } },
+  // INV3-W3: the INV2 products page is «الأصناف» V3; its tab ids map through the page's aliases. An old `?open=` was an
+  // INV2 product id, gone with the INV3 reset (WD4) - the list opens, never a record.
+  { from: '/inventory/products', to: '/inventory/items', drop: ['open'] },
+  // INV3-W5: an old INV2 report path straight to its V3 report (a second remap in the same navigation never runs).
+  ...OLD_INVENTORY_REPORTS.map(([oldKey, newKey, extra]): LegacyRule => ({
+    from: `/inventory/reports/${oldKey}`,
+    to: '/reports',
+    query: { m: 'inventory', r: newKey, ...extra },
+  })),
   { from: '/inventory/reports/:key', to: '/reports', query: { m: 'inventory', r: ':key' } },
+  // INV3-W4: «سجل إعارات الصنف» left the reports hub - it is the «العُهدة» section of the item page now. A link that named
+  // the item lands on that item's section (a `?name` segment is filled from the query); without one, on the items list.
+  {
+    from: '/reports',
+    to: '/inventory/items/?f.productId',
+    when: (q) => q['r'] === 'product-lending-history' && !!q['f.productId'],
+    drop: LENDING_HISTORY_REPORT_PARAMS,
+    query: { section: 'lending' },
+  },
+  {
+    from: '/reports',
+    to: '/inventory/items',
+    when: (q) => q['r'] === 'product-lending-history',
+    drop: LENDING_HISTORY_REPORT_PARAMS,
+  },
+  // INV3-W5 (WD6): the INV2 inventory reports land on the nearest V3 report (a movement type pre-filtered on the ledger).
+  ...OLD_INVENTORY_REPORTS.map(([oldKey, newKey, extra]): LegacyRule => ({
+    from: '/reports',
+    to: '/reports',
+    when: (q) => q['r'] === oldKey,
+    query: { m: 'inventory', r: newKey, ...extra },
+  })),
+  {
+    from: '/reports',
+    to: '/suppliers',
+    when: (q) => q['r'] === 'supplier-catalogue',
+    drop: ['m', 'r', 'page', 'pageSize'],
+    query: { tab: 'catalogue' },
+  },
   { from: '/inventory/warehouses', to: '/settings', query: { s: 'warehouses' } },
-  { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'contribution-kinds' } },
+  { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'inventory' } },
   { from: '/inventory/settings', to: '/settings', query: { s: 'inventory' } },
 
   // Suppliers & beneficiaries
@@ -97,28 +192,53 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/beneficiaries/needs', to: '/beneficiaries', query: {} },
   // RD2 (A4): the beneficiaries' settings moved out of the main Settings hub into the module («إعدادات الوحدة»).
   { from: '/beneficiaries/lookups', to: '/beneficiaries/settings/gov' },
-  { from: '/settings', to: '/beneficiaries/settings/gov', when: (q) => q['s'] === 'ben-lookups', drop: ['s'] },
+  {
+    from: '/settings',
+    to: '/beneficiaries/settings/gov',
+    when: (q) => q['s'] === 'ben-lookups',
+    drop: ['s'],
+  },
 
-  // Kitchen
+  // Kitchen (KW0: KITCHEN-V2-WEB-PLAN §1, the prototype's IA). Production orders, plans and deliveries are gone with their
+  // records (KV2), so an old order / plan / delivery link lands on its new list.
   { from: '/kitchen/dashboard', to: '/kitchen' },
   { from: '/kitchen/staff', to: '/kitchen', query: { tab: 'staff' } },
-  { from: '/kitchen/requests', to: '/kitchen/materials', query: { tab: 'requests' } },
-  { from: '/kitchen/deliveries', to: '/kitchen/materials', query: { tab: 'deliveries' } },
-  { from: '/kitchen/stock', to: '/kitchen/materials', query: { tab: 'stock' } },
-  { from: '/kitchen/write-offs', to: '/kitchen/materials', query: { tab: 'write-offs' } },
-  { from: '/kitchen/returns', to: '/kitchen/materials', query: { tab: 'returns' } },
+  { from: '/kitchen/deliveries', to: '/kitchen/supply', query: { tab: 'transfers' } },
+  { from: '/kitchen/stock', to: '/kitchen/store', query: { tab: 'store' } },
+  { from: '/kitchen/write-offs', to: '/kitchen/store', query: { tab: 'write-offs' } },
+  { from: '/kitchen/returns', to: '/kitchen/store', query: { tab: 'returns' } },
   { from: '/kitchen/meal-batches', to: '/kitchen/meals', query: { tab: 'batches' } },
   { from: '/kitchen/distributions', to: '/kitchen/meals', query: { tab: 'distributions' } },
   { from: '/kitchen/waste', to: '/kitchen/meals', query: { tab: 'waste' } },
-  { from: '/kitchen/plans', to: '/kitchen/production', query: { tab: 'plans' } },
-  { from: '/kitchen/purchase-orders', to: '/kitchen/store', query: { tab: 'purchase-orders' } },
+  { from: '/kitchen/plans', to: '/kitchen/planning', query: { tab: 'operational' }, drop: ['open'] },
+  { from: '/kitchen/plans/:id', to: '/kitchen/planning', query: { tab: 'operational' } },
+  { from: '/kitchen/production/:id', to: '/kitchen/lines', query: { tab: 'lines' } },
+  { from: '/kitchen/extras/:id', to: '/kitchen/requests', query: { tab: 'extras', open: ':id' } },
+  { from: '/kitchen/purchase-orders', to: '/kitchen/supply', query: { tab: 'purchase-orders' } },
   { from: '/kitchen/kitchens', to: '/kitchen/setup', query: { tab: 'kitchens' } },
   { from: '/kitchen/seasons', to: '/kitchen/setup', query: { tab: 'seasons' } },
+  { from: '/kitchen/recipes', to: '/kitchen/masters', query: { tab: 'meals' } },
   { from: '/kitchen/reports/:key', to: '/reports', query: { m: 'kitchen', r: ':key' } },
-  // The one path both IAs use: the old «الوجبات والوصفات» list was /kitchen/meals (bare or `?open=<meal>`), the new
-  // «الوجبات الجاهزة والصرف» page is /kitchen/meals?tab=… — always linked with its tab (`IaPage.requiresTab`), so an
-  // old URL (never a `tab`) keeps meaning the recipes list.
-  { from: '/kitchen/meals', to: '/kitchen/recipes', when: (q) => !('tab' in q) },
+  // «الإنتاج» (orders / plans / extras) → lines, operational plans, requests' extras.
+  { from: '/kitchen/production', to: '/kitchen/planning', query: { tab: 'operational' }, when: (q) => q['tab'] === 'plans', drop: ['open'] },
+  { from: '/kitchen/production', to: '/kitchen/requests', query: { tab: 'extras' }, when: (q) => q['tab'] === 'extras' },
+  {
+    from: '/kitchen/production',
+    to: '/kitchen/lines',
+    query: { tab: 'lines' },
+    when: (q) => q['tab'] !== 'plans' && q['tab'] !== 'extras',
+    drop: ['open', 'new'],
+  },
+  // «المواد» → supply and the store.
+  { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'material-requests' }, when: (q) => !q['tab'] || q['tab'] === 'requests', drop: ['new'] },
+  { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'transfers' }, when: (q) => q['tab'] === 'deliveries', drop: ['open'] },
+  { from: '/kitchen/materials', to: '/kitchen/store', query: { tab: 'store' }, when: (q) => q['tab'] === 'stock' },
+  { from: '/kitchen/materials', to: '/kitchen/store', when: (q) => q['tab'] === 'write-offs' || q['tab'] === 'returns' },
+  // The old store page's purchase-orders tab moved to «التوريد والشراء».
+  { from: '/kitchen/store', to: '/kitchen/supply', query: { tab: 'purchase-orders' }, when: (q) => q['tab'] === 'purchase-orders' },
+  // The one path both IAs use: the old recipes list was /kitchen/meals (bare or `?open=<meal>`); the new page is always
+  // linked with its tab (`IaPage.requiresTab`), so an old URL (never a `tab`) keeps meaning the recipes list.
+  { from: '/kitchen/meals', to: '/kitchen/masters', query: { tab: 'meals' }, when: (q) => !('tab' in q) },
 
   // Finance
   { from: '/finance/dashboard', to: '/finance' },
@@ -149,10 +269,23 @@ function match(pattern: string, path: string): Record<string, string> | null {
   return params;
 }
 
-const fill = (value: string, params: Record<string, string>) => (value.startsWith(':') ? (params[value.slice(1)] ?? '') : value);
+/** `:name` is a captured path segment; `?name` (a `to` segment only) is read from the incoming query. */
+const fill = (
+  value: string,
+  params: Record<string, string>,
+  query: Readonly<Record<string, string>> = {},
+) =>
+  value.startsWith(':')
+    ? (params[value.slice(1)] ?? '')
+    : value.startsWith('?')
+      ? (query[value.slice(1)] ?? '')
+      : value;
 
 /** The rule an old path matches, with its captured `:params`, or null (the path is current). */
-export function legacyRuleFor(path: string, query: Readonly<Record<string, string>> = {}): { rule: LegacyRule; params: Record<string, string> } | null {
+export function legacyRuleFor(
+  path: string,
+  query: Readonly<Record<string, string>> = {},
+): { rule: LegacyRule; params: Record<string, string> } | null {
   const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
   for (const rule of LEGACY_RULES) {
     const params = match(rule.from, clean);
@@ -162,7 +295,10 @@ export function legacyRuleFor(path: string, query: Readonly<Record<string, strin
 }
 
 /** An old path + query → the new path + query (old query kept, the rule's tab added), or null when already current. */
-export function legacyTarget(path: string, query: Readonly<Record<string, string>> = {}): LegacyTarget | null {
+export function legacyTarget(
+  path: string,
+  query: Readonly<Record<string, string>> = {},
+): LegacyTarget | null {
   const hit = legacyRuleFor(path, query);
   if (!hit) return null;
   const { rule, params } = hit;
@@ -170,9 +306,11 @@ export function legacyTarget(path: string, query: Readonly<Record<string, string
   for (const [k, v] of Object.entries(rule.query ?? {})) added[k] = fill(v, params);
   const to = rule.to
     .split('/')
-    .map((seg) => fill(seg, params))
+    .map((seg) => fill(seg, params, query))
     .join('/');
-  const kept = Object.fromEntries(Object.entries(query).filter(([k]) => !(rule.drop ?? []).includes(k)));
+  const kept = Object.fromEntries(
+    Object.entries(query).filter(([k]) => !(rule.drop ?? []).includes(k)),
+  );
   return { path: to, query: { ...kept, ...added } };
 }
 

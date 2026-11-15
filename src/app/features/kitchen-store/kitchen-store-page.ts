@@ -1,121 +1,168 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
-import { firstValueFrom, map } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { forkJoin, map, of } from 'rxjs';
+import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { SettingsPermissions } from '@core/permissions/permissions';
-import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
-import { INVENTORY_SETTING_KEYS, type KitchenStoreManagedFrom } from '@data/inventory/models/inventory.model';
-import type { KitchenStoreOverview, KitchenStoreOverviewItem } from '@data/inventory/models/kitchen-store.model';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { StockReportsApiService } from '@data/inventory/stock-reports-api.service';
+import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
+import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { enumLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
+import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
-import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
-import { StoreSection, StoreSide } from './store-section';
-import { safeHttpResource } from '@util/safe-resource';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 
-interface Drawer {
-  readonly kind: 'purchase';
-  readonly store: KitchenStoreOverviewItem;
-  readonly id: string | null;
+interface StoreRow {
+  readonly id: string;
+  readonly kitchenNameAr: string;
+  readonly storeId: string | null;
+  readonly storeNameAr: string;
+  readonly storeCode: string | null;
+  readonly isActive: boolean | null;
+  readonly requireReceiving: boolean | null;
 }
 
-const MODES: readonly KitchenStoreManagedFrom[] = ['Kitchen', 'Inventory', 'Both'];
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'kitchen', label: 'المطبخ' },
+  { key: 'store', label: 'مخزن المطبخ' },
+  { key: 'code', label: 'الكود' },
+  { key: 'active', label: 'الحالة' },
+  { key: 'receiving', label: 'الاستلام' },
+  { key: 'qty', label: 'الكمية', numeric: true },
+  { key: 'value', label: 'القيمة', numeric: true },
+  { key: 'link', label: '' },
+];
 
 /**
- * W4 (KS-W1 W2/W3/W4, prototype v3.5 `vKStoreCtx` + `kmfSwitch`) — the kitchen-store dashboard, built once and mounted
- * twice from `app.routes.ts` by route `data.context`: Inventory «مخازن المطابخ» (`/inventory/kitchen-stores`, every
- * store in scope, a kitchen filter) and Kitchen «مخزن المطبخ» (`/kitchen/store`, the header kitchen's stores).
- * `GET /api/inventory/kitchen-stores/overview` (S9) gives the stores, their six counts and this caller's
- * `canOperateFrom…` flags; the managed-from card switches `Inventory.KitchenStoreManagedFrom` for a `Settings.Update`
- * holder (the server enforces it; the web only hides buttons). INV2-S8: receive, issue and count open the stock entry form
- * and the count page with the store filled in (the old receipt / issue / adjustment drawers are gone); the purchase
- * order drawer stays here.
+ * KW5 (KV2; replaces the INV3-W WD3 placeholder) — «مخازن المطابخ» on the Inventory side: each kitchen's V3 store warehouse
+ * (`GET /api/kitchens/{id}/store`, `Kitchen.Kitchens.View`) with its balance from the stock-balance report grouped by
+ * warehouse (`Inventory.Stock.View` or `Reports.View`, AF-7), and a link to that store's balance. Kitchen stock enters only by
+ * the kitchen's material requests (two-step transfers) and its purchase orders - an Inventory stock issue to a kitchen stays
+ * refused by the API (`Issue.KitchenNotAvailable`). A caller without `Kitchen.Kitchens.View` still sees the kitchen stores by
+ * name from the warehouse list (no kitchen column).
  */
 @Component({
   selector: 'app-kitchen-store-page',
-  imports: [AmsButton, AmsCard, AmsField, AmsPill, PurchaseOrderDrawer, StoreSection],
-  templateUrl: './kitchen-store-page.html',
+  imports: [RouterLink, AmsButton, AmsCard, AmsEmpty, AmsPill, AmsTable, AmsCellTemplateDirective],
+  template: `
+    <p class="banner">
+      يتسلم مخزن المطبخ المواد بطلبات المطبخ (تحويل من المخزن على خطوتين يستلمه المطبخ) وبأوامر الشراء؛ لا يُصرف إليه بإذن صرف من
+      المخزون.
+    </p>
+    @if (stores.isLoading() && !stores.hasValue()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (stores.error()) {
+      <p class="inline-error" role="alert">تعذّر تحميل مخازن المطابخ. <ams-button size="sm" (click)="stores.reload()">إعادة المحاولة</ams-button></p>
+    } @else if (rows().length === 0) {
+      <ams-card><ams-empty message="لا توجد مخازن مطابخ." /></ams-card>
+    } @else {
+      <ams-card [flush]="true">
+        <ams-table label="مخازن المطابخ" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [interactiveRows]="false">
+          <ng-template amsCellTemplate="active" let-row>
+            @if (row.isActive === null) {
+              —
+            } @else {
+              <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+            }
+          </ng-template>
+          <ng-template amsCellTemplate="code" let-row><span dir="ltr">{{ row.storeCode ?? '—' }}</span></ng-template>
+          <ng-template amsCellTemplate="link" let-row>
+            @if (row.storeId && canBalance()) {
+              <a [routerLink]="['/inventory/stock']" [queryParams]="{ tab: 'balance', 'f.warehouseId': row.storeId }">الرصيد بالأصناف</a>
+            }
+          </ng-template>
+        </ams-table>
+      </ams-card>
+    }
+  `,
   styleUrl: './kitchen-store-page.scss',
 })
 export class KitchenStorePage {
-  private readonly route = inject(ActivatedRoute);
-  private readonly settingsApi = inject(InventorySettingsApiService);
-  private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
-  private readonly scopeStore = inject(ScopeStore);
-  protected readonly permissions = inject(PermissionService);
-  protected readonly enumLabel = enumLabel;
-  protected readonly modes = MODES;
+  private readonly masters = inject(KitchenMastersApiService);
+  private readonly reports = inject(StockReportsApiService);
+  private readonly permissions = inject(PermissionService);
+  private readonly scope = inject(ScopeStore);
+  private readonly referenceStore = inject(ReferenceStore);
+  protected readonly columns = COLUMNS;
 
-  protected readonly side = toSignal(this.route.data.pipe(map((d) => (d['context'] as StoreSide) ?? 'kitchen')), {
-    initialValue: 'kitchen' as StoreSide,
+  private readonly canKitchens = computed(() => this.permissions.has(KitchenPermissions.Kitchens.View));
+  protected readonly canBalance = computed(
+    () => this.permissions.has(InventoryPermissions.Stock.View) || this.permissions.has(InventoryPermissions.Reports.View),
+  );
+
+  /** The kitchens to show: the whole list with `Kitchens.View` (their store links are read per kitchen). */
+  private readonly kitchenIds = computed(() => (this.canKitchens() ? [...this.referenceStore.kitchens().keys()].sort() : []));
+
+  protected readonly stores = safeRxResource({
+    params: () => ({ ids: this.kitchenIds() }),
+    stream: ({ params }) => {
+      if (!params.ids.length) return of<readonly StoreRow[]>([]);
+      return forkJoin(params.ids.map((id) => this.masters.storeLink(id))).pipe(
+        map((links) =>
+          links.map<StoreRow>((l) => ({
+            id: l.kitchenId,
+            kitchenNameAr: this.referenceStore.kitchens().get(l.kitchenId)?.nameAr ?? '—',
+            storeId: l.storeWarehouseId,
+            storeNameAr: l.storeNameAr ?? 'لا يوجد مخزن',
+            storeCode: l.storeCode,
+            isActive: l.storeIsActive,
+            requireReceiving: l.requireReceiving,
+          })),
+        ),
+      );
+    },
   });
+  protected readonly rows = computed(() =>
+    [...(this.canKitchens() ? (this.stores.value() ?? []) : this.storesFromWarehouses())].sort((a, b) => a.kitchenNameAr.localeCompare(b.kitchenNameAr, 'ar') || a.storeNameAr.localeCompare(b.storeNameAr, 'ar')),
+  );
 
-  /** Inventory: the page's own kitchen filter; Kitchen: the header scope's kitchen (null = all in scope). */
-  protected readonly filterKitchenId = signal('');
-  protected readonly kitchenId = computed(() => (this.side() === 'kitchen' ? this.scopeStore.selectedKitchenId() : this.filterKitchenId() || null));
-
-  protected readonly version = signal(0);
-  protected readonly overview = safeHttpResource<KitchenStoreOverview>(() => {
-    this.version();
-    const id = this.kitchenId();
-    return id ? `/api/inventory/kitchen-stores/overview?kitchenId=${id}` : '/api/inventory/kitchen-stores/overview';
+  /** Every warehouse's balance in one read (≤ 500 warehouses), joined by store id. */
+  private readonly balance = safeRxResource({
+    params: () => (this.canBalance() ? true : undefined),
+    stream: () => this.reports.balance({ groupBy: 'warehouse', page: 0, pageSize: 500 }),
   });
-  protected readonly stores = computed(() => (this.overview.value()?.stores ?? []).filter((s) => s.isActive));
+  private readonly balanceById = computed(() => new Map((this.balance.value()?.rows ?? []).map((r) => [r.id, r])));
 
-  /** The inventory filter's kitchens: those with a store in the unfiltered overview. */
-  private readonly allStores = safeHttpResource<KitchenStoreOverview>(() => (this.side() === 'inventory' ? '/api/inventory/kitchen-stores/overview' : undefined));
-  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => {
-    const seen = new Map<string, string>();
-    for (const s of this.allStores.value()?.stores ?? []) if (s.isActive) seen.set(s.kitchenId, s.kitchenNameAr ?? '—');
-    return [{ value: '', label: 'كل المطابخ' }, ...[...seen].map(([value, label]) => ({ value, label }))];
-  });
-
-  // ─── managed-from ─────────────────────────────────────────────────────────────────────────
-  protected readonly canEditMode = computed(() => this.permissions.has(SettingsPermissions.Update));
-  protected readonly savingMode = signal(false);
-  protected readonly modeError = signal<string | null>(null);
-
-  protected async setMode(mode: KitchenStoreManagedFrom): Promise<void> {
-    if (mode === this.overview.value()?.managedFrom) return;
-    this.savingMode.set(true);
-    this.modeError.set(null);
-    try {
-      await firstValueFrom(this.settingsApi.update(INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom, mode));
-      this.toast.show(`مخزن المطبخ يُدار الآن من ${enumLabel('managedFrom', mode)} — الخادم يرفض العمليات من الوحدة الأخرى.`, 'success');
-      this.refresh();
-    } catch (error: unknown) {
-      this.modeError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.savingMode.set(false);
+  protected readonly rowId = (row: StoreRow) => row.id;
+  protected readonly cellText = (row: StoreRow, key: string): string => {
+    const b = row.storeId ? this.balanceById().get(row.storeId) : undefined;
+    switch (key) {
+      case 'kitchen':
+        return row.kitchenNameAr;
+      case 'store':
+        return row.storeNameAr;
+      case 'code':
+        return row.storeCode ?? '—';
+      case 'active':
+        return row.isActive === null ? '—' : row.isActive ? 'نشط' : 'غير نشط';
+      case 'receiving':
+        return row.requireReceiving === null ? '—' : row.requireReceiving ? 'على خطوتين' : 'مباشر';
+      case 'qty':
+        return this.canBalance() && row.storeId ? number(b?.qty ?? 0) : '—';
+      case 'value':
+        return this.canBalance() && row.storeId ? money(b?.value ?? 0) : '—';
+      default:
+        return '';
     }
-  }
+  };
 
-  // ─── drawers ──────────────────────────────────────────────────────────────────────────────
-  protected readonly drawer = signal<Drawer | null>(null);
-
-  protected openPurchase(store: KitchenStoreOverviewItem): void {
-    this.drawer.set({ kind: 'purchase', store, id: null });
-  }
-
-  protected readonly purchaseDrawer = computed(() => {
-    const d = this.drawer();
-    return d?.kind === 'purchase' ? d : null;
-  });
-
-  protected onPurchaseCreated(id: string): void {
-    const d = this.purchaseDrawer();
-    if (d) this.drawer.set({ ...d, id });
-  }
-
-  protected refresh(): void {
-    this.version.update((v) => v + 1);
+  /** Without `Kitchen.Kitchens.View`: the kitchen stores the warehouse list knows (no kitchen name to show). Reactive -
+   * read inside `rows`. */
+  private storesFromWarehouses(): readonly StoreRow[] {
+    const ids = new Set(this.scope.warehouseScope().warehouses.map((w) => w.id));
+    return [...this.referenceStore.warehouses().values()]
+      .filter((w) => w.isKitchenStore && (this.scope.warehouseScope().hasAll || ids.has(w.id)))
+      .map((w) => ({
+        id: w.id,
+        kitchenNameAr: '—',
+        storeId: w.id,
+        storeNameAr: w.nameAr,
+        storeCode: w.code || null,
+        isActive: w.isActive,
+        requireReceiving: w.requireReceiving ?? null,
+      }));
   }
 }

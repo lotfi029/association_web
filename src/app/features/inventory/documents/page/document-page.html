@@ -1,0 +1,565 @@
+<nav class="crumbs" aria-label="مسار التنقل">
+  <a routerLink="/inventory/documents">المستندات</a>
+  <ams-icon name="chevronL" [size]="14" />
+  <span>{{ meta().title }}</span>
+</nav>
+
+@if (loadError(); as msg) {
+  <div class="missing" role="status" data-testid="document-missing">{{ msg }}</div>
+} @else if (loading()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else {
+  <header class="head" data-testid="document-page">
+    <div class="head__title">
+      <h1>
+        <span class="code" dir="ltr">{{ meta().code }}</span>
+        <span>{{ typeText() }}</span>
+        @if (doc(); as d) {
+          <span class="head__number" dir="ltr">{{ d.header.number }}</span>
+          <ams-pill [variant]="statusPill().variant">{{ statusPill().label }}</ams-pill>
+        } @else {
+          <ams-pill variant="neutral">جديد</ams-pill>
+        }
+      </h1>
+      <p>{{ meta().hint }}</p>
+    </div>
+    <div class="head__actions">
+      @for (a of actionButtons(); track a) {
+        <ams-button
+          [variant]="a === 'submit' || a === 'dispatch' ? 'primary' : a === 'cancel' || a === 'delete' ? 'danger' : 'secondary'"
+          [attr.data-testid]="'doc-' + a"
+          [disabled]="busy()"
+          (click)="act(a)"
+        >
+          {{ actionLabels[a] }}
+        </ams-button>
+      }
+    </div>
+  </header>
+
+  <ol class="flow" aria-label="مراحل المستند">
+    @for (s of steps(); track s.status; let i = $index) {
+      <li
+        class="flow__step"
+        [class.flow__step--done]="status() === 'Cancelled' || i < stepIndex()"
+        [class.flow__step--current]="i === stepIndex()"
+        [attr.aria-current]="i === stepIndex() ? 'step' : null"
+      >
+        {{ s.label }}
+      </li>
+    }
+    @if (status() === 'Cancelled') {
+      <li class="flow__step flow__step--bad" aria-current="step">ملغى</li>
+    }
+  </ol>
+
+  @if (doc(); as d) {
+    @if (d.header.status === 'Cancelled') {
+      <div class="note note--danger">أُلغي هذا المستند وكُتبت حركات عكسية بنفس القيمة. السبب: {{ d.cancelReason ?? '—' }}.</div>
+    }
+    @if (d.header.status === 'InTransit') {
+      <div class="note note--warn">
+        خُصمت الكميات من «{{ warehouseName(d.header.sourceWarehouseId) }}» وهي الآن في الطريق. تُضاف إلى «{{ warehouseName(d.header.targetWarehouseId) }}» عند تأكيد الاستلام.
+      </div>
+    }
+    @if (d.shortfallReason) {
+      <div class="note note--warn">سبب العجز عند الاستلام: {{ d.shortfallReason }}</div>
+    }
+  }
+
+  @if (formError(); as msg) {
+    <div class="form-error" role="alert" data-testid="doc-error">
+      <p>{{ msg }}</p>
+      @for (m of fieldMessages(); track $index) {
+        <p class="form-error__field">{{ m }}</p>
+      }
+    </div>
+  }
+
+  <ams-card heading="البيانات الأساسية">
+    <div class="grid3">
+      @if (fields().source) {
+        <ams-field
+          label="من مخزن"
+          kind="select"
+          data-testid="doc-source"
+          [disabled]="!editable() || isReturn()"
+          [options]="warehouseOptions()"
+          [value]="header().sourceWarehouseId ?? ''"
+          (valueChange)="patchHeader({ sourceWarehouseId: $any($event) || null })"
+        />
+      }
+      @if (fields().target) {
+        <ams-field
+          [label]="type() === 'StockTransfer' ? 'إلى مخزن' : 'المخزن'"
+          kind="select"
+          data-testid="doc-target"
+          [disabled]="!editable() || isReturn()"
+          [options]="type() === 'StockTransfer' ? targetOptions() : warehouseOptions()"
+          [value]="header().targetWarehouseId ?? ''"
+          (valueChange)="patchHeader({ targetWarehouseId: $any($event) || null })"
+        />
+      }
+      <ams-field
+        label="التاريخ"
+        kind="date"
+        data-testid="doc-date"
+        [disabled]="!editable()"
+        [maxDate]="today"
+        [value]="header().postingDate"
+        (valueChange)="patchHeader({ postingDate: $any($event) ?? '' })"
+      />
+
+      @if (type() === 'PurchaseReceipt') {
+        <ams-field
+          label="نوع الاستلام"
+          kind="select"
+          [disabled]="!editable() || isReturn()"
+          [options]="kindOptions"
+          [value]="header().receiptKind ?? ''"
+          (valueChange)="setKind($any($event))"
+        />
+        <ams-supplier-lookup-picker
+          [label]="header().receiptKind === 'Donation' ? 'المتبرع' : 'المورد'"
+          [type]="header().receiptKind === 'Purchase' ? 'Vendor' : undefined"
+          [placeholder]="header().receiptKind === 'Donation' ? 'ابحث عن متبرع…' : 'ابحث عن مورد…'"
+          [disabled]="!editable() || isReturn()"
+          [search]="header().receiptKind === 'Donation' ? searchNonVendors : searchSuppliers"
+          [selectedLabel]="supplierLabel()"
+          [value]="header().supplierId"
+          (valueChange)="patchHeader({ supplierId: $event })"
+        />
+        <ams-field
+          label="رقم مرجعي"
+          placeholder="فاتورة / خطاب"
+          [disabled]="!editable()"
+          [value]="header().referenceNumber ?? ''"
+          (valueChange)="patchHeader({ referenceNumber: $any($event) ?? '' })"
+        />
+      }
+
+      @if (type() === 'StockIssue') {
+        <ams-field
+          label="صرف إلى"
+          kind="select"
+          hint="المطبخ يأخذ مواده بطلبات المواد من «التوريد والشراء»، لا بإذن صرف"
+          [disabled]="!editable() || isReturn()"
+          [options]="issueToOptions"
+          [value]="header().issueTo ?? ''"
+          (valueChange)="patchHeader({ issueTo: $any($event) })"
+        />
+        @if (header().issueTo === 'Family') {
+          <app-family-picker [disabled]="!editable() || isReturn()" [value]="header().familyId" (valueChange)="patchHeader({ familyId: $event })" />
+        } @else {
+          <ams-field
+            label="السبب"
+            placeholder="مثال: مستلزمات المكتب"
+            [disabled]="!editable()"
+            [value]="header().reason ?? ''"
+            (valueChange)="patchHeader({ reason: $any($event) ?? '' })"
+          />
+        }
+      }
+
+      @if (type() === 'StockAdjustment') {
+        <ams-field
+          label="السبب"
+          kind="select"
+          [disabled]="!editable()"
+          [options]="reasonOptions()"
+          [value]="header().reason ?? ''"
+          (valueChange)="patchHeader({ reason: $any($event) ?? '' })"
+        />
+      }
+
+      <ams-field label="ملاحظات" [disabled]="!editable()" [value]="header().notes ?? ''" (valueChange)="patchHeader({ notes: $any($event) ?? '' })" />
+    </div>
+  </ams-card>
+
+  <ams-card [flush]="true">
+    <div class="lines__toolbar">
+      <h2>
+        البنود
+        <small>{{ isAdjustment() ? 'أدخل الكمية المعدودة فعليًا بوحدة المخزون' : 'كل سطر بأي وحدة لها تحويل — يُخزَّن بوحدة المخزون' }}</small>
+      </h2>
+      <span class="lines__tools">
+        @if (canLoadLines()) {
+          <ams-button size="sm" variant="secondary" data-testid="doc-load-lines" [disabled]="busy()" (click)="openLoadLines()">تحميل البنود</ams-button>
+        }
+        @if (editable()) {
+          <ams-button size="sm" data-testid="doc-add-line" (click)="addLine()"><ams-icon name="plus" [size]="14" /> سطر</ams-button>
+        }
+      </span>
+    </div>
+    <div class="lines__scroll" tabindex="0" role="region" aria-label="بنود المستند" (focusout)="onLinesBlur()">
+      <table class="lines">
+        <thead>
+          <tr>
+            <th class="lines__no">#</th>
+            <th class="lines__product">الصنف</th>
+            @if (isAdjustment()) {
+              <th class="num">رصيد النظام</th>
+              <th class="lines__qty">المعدود</th>
+              <th class="num">الفرق</th>
+            } @else {
+              <th>الوحدة</th>
+              <th class="lines__qty">الكمية</th>
+              @if (hasRate()) {
+                <th class="lines__value">سعر الوحدة</th>
+                <th class="num">القيمة</th>
+              }
+            }
+            @if (editable()) {
+              <th class="lines__remove"><span class="sr-only">حذف</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (line of lines(); track line.key; let i = $index) {
+            <tr>
+              <td class="num muted">{{ i + 1 }}</td>
+              <td>
+                @if (editable() && !line.returnAgainstLineId && !line.purchaseOrderLineId) {
+                  <app-item-picker [lendable]="lendableAllowed()" [value]="line.itemId" (valueChange)="setItem(line.key, $event)" />
+                } @else {
+                  <span>{{ line.itemId ? itemName(line.itemId) : '—' }}</span>
+                }
+                @if (isLendable(line) && hasRate() && !isReturn()) {
+                  <div class="lend" data-testid="doc-line-lending">
+                    <label class="lend__auto">
+                      <input
+                        type="checkbox"
+                        data-testid="doc-line-auto"
+                        [disabled]="!editable()"
+                        [checked]="line.autoNumber"
+                        (change)="setAutoNumber(line.key, $any($event.target).checked)"
+                      />
+                      ترقيم تلقائي للقطع
+                    </label>
+                    @if (!line.autoNumber) {
+                      <ams-field
+                        kind="textarea"
+                        label="الأرقام التسلسلية (سطر لكل قطعة)"
+                        data-testid="doc-line-serials"
+                        [disabled]="!editable()"
+                        [value]="serialsText(line)"
+                        (valueChange)="setSerials(line.key, $any($event) ?? '')"
+                      />
+                    }
+                  </div>
+                }
+                @if (isLendable(line) && type() === 'StockTransfer') {
+                  <div class="lend">
+                    @if (editable() && canPickUnits()) {
+                      <ams-button size="sm" variant="secondary" data-testid="doc-line-pick-units" (click)="openUnitPicker(line)">
+                        اختيار القطع ({{ line.unitIds?.length ?? 0 }})
+                      </ams-button>
+                    } @else {
+                      <small class="muted">قطع عهدة: {{ line.unitIds?.length ?? 0 }}</small>
+                    }
+                  </div>
+                }
+              </td>
+              @if (isAdjustment()) {
+                <td class="num">{{ line.systemQty === null ? '—' : formatNumber(line.systemQty) }}</td>
+                <td>
+                  <ams-field
+                    kind="number"
+                    aria-label="الكمية المعدودة"
+                    [disabled]="!editable()"
+                    [step]="stepOf(line)"
+                    [minValue]="0"
+                    [error]="lineError(line)"
+                    [value]="$any(line.countedQty)"
+                    (valueChange)="patchLine(line.key, { countedQty: $any($event) })"
+                  />
+                </td>
+                <td class="num">{{ difference(line) === null ? '—' : formatNumber(difference(line)) }}</td>
+              } @else {
+                <td class="lines__unit">
+                  @if (editable() && line.itemId && !line.purchaseOrderLineId) {
+                    <ams-field
+                      kind="select"
+                      aria-label="الوحدة"
+                      data-testid="doc-line-unit"
+                      [options]="unitOptions(line)"
+                      [value]="line.uomId ?? ''"
+                      (valueChange)="patchLine(line.key, { uomId: $any($event) || null })"
+                    />
+                  } @else {
+                    <span class="muted">{{ unitName(line) }}</span>
+                  }
+                </td>
+                <td>
+                  <ams-field
+                    kind="number"
+                    aria-label="الكمية"
+                    [disabled]="!editable() || (isLendable(line) && type() === 'StockTransfer')"
+                    [step]="stepOf(line)"
+                    [minValue]="0"
+                    [error]="lineError(line)"
+                    [value]="$any(line.qty)"
+                    (valueChange)="patchLine(line.key, { qty: $any($event) })"
+                  />
+                  @if (stockQtyText(line); as s) {
+                    <small class="muted">{{ s }}</small>
+                  }
+                </td>
+                @if (hasRate()) {
+                  <td>
+                    <ams-field
+                      kind="number"
+                      aria-label="سعر الوحدة"
+                      [disabled]="!editable()"
+                      [step]="0.01"
+                      [minValue]="0"
+                      [value]="$any(line.rate)"
+                      (valueChange)="patchLine(line.key, { rate: $any($event) })"
+                    />
+                  </td>
+                  <td class="num">{{ lineAmount(line) === null ? '—' : money(lineAmount(line)) }}</td>
+                }
+              }
+              @if (editable()) {
+                <td>
+                  <ams-button variant="ghost" size="sm" [icon]="true" aria-label="حذف السطر" (click)="removeLine(line.key)">
+                    <ams-icon name="x" [size]="14" />
+                  </ams-button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="8" class="muted">لا توجد بنود.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (approvalHint() && editable()) {
+      <p class="lines__hint" data-testid="doc-approval-hint">
+        إذا تجاوزت قيمة التسوية حد الاعتماد المحدد في الإعدادات، يعتمدها من يملك صلاحية «اعتماد التسويات».
+      </p>
+    }
+    @if (type() === 'PurchaseReceipt' && header().receiptKind === 'Donation') {
+      <p class="lines__hint">التبرع العيني يُسجَّل بقيمته التقديرية (سعر أكبر من صفر) حتى لا يخفض متوسط التكلفة.</p>
+    }
+
+    <div class="stickybar">
+      <span class="stickybar__totals">
+        @if (totalValue() !== null) {
+          <b>القيمة:</b> <span class="num">{{ money(totalValue()) }}</span>
+        }
+        @if (dirty() && editable()) {
+          <span class="muted"> · تغييرات غير محفوظة</span>
+        }
+      </span>
+      <span class="stickybar__actions">
+        @if (editable()) {
+          <ams-button data-testid="doc-save" [disabled]="busy()" (click)="save()">حفظ</ams-button>
+        }
+      </span>
+    </div>
+  </ams-card>
+
+  @if (doc() && (status() === 'Draft' || status() === 'InTransit')) {
+    <ams-card heading="الأثر على المخزون">
+      <p class="muted">معاينة قبل {{ status() === 'InTransit' ? 'الاستلام' : 'الاعتماد' }} — تُحدَّث بعد كل حفظ.</p>
+      @if (preview(); as p) {
+        @if (p.rows.length === 0) {
+          <p class="muted">أضف بنودًا واحفظ لترى أثرها على المخزون.</p>
+        } @else {
+          <div class="lines__scroll" tabindex="0" role="region" aria-label="الأثر على المخزون">
+            <table class="lines effect" data-testid="doc-effect">
+              <thead>
+                <tr>
+                  <th>الصنف</th>
+                  <th>المخزن</th>
+                  <th class="num">الرصيد قبل</th>
+                  <th class="num">التغيير</th>
+                  <th class="num">الرصيد بعد</th>
+                  <th class="num">متوسط التكلفة قبل</th>
+                  <th class="num">بعد</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of p.rows; track r.itemId + r.warehouseId) {
+                  <tr>
+                    <td>{{ itemName(r.itemId) }}</td>
+                    <td>{{ warehouseName(r.warehouseId) }}</td>
+                    <td class="num">{{ formatNumber(r.qtyBefore) }}</td>
+                    <td class="num" [class.plus]="r.qtyChange > 0" [class.minus]="r.qtyChange < 0" dir="ltr">
+                      {{ r.qtyChange > 0 ? '+' : '' }}{{ formatNumber(r.qtyChange) }}
+                    </td>
+                    <td class="num">{{ formatNumber(r.qtyAfter) }}</td>
+                    <td class="num">{{ money(r.rateBefore) }}</td>
+                    <td class="num">{{ money(r.rateAfter) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (p.adjustmentValue !== null) {
+          <p>قيمة التسوية: <b class="num">{{ money(p.adjustmentValue) }}</b></p>
+        }
+        @if (p.problems.length > 0) {
+          <div class="note note--warn" data-testid="doc-problems">
+            <b>{{ p.problems.length }} ملاحظة ستمنع {{ status() === 'InTransit' ? 'الاستلام' : 'الاعتماد' }}:</b>
+            <ul>
+              @for (m of p.problems; track $index) {
+                <li>{{ m }}</li>
+              }
+            </ul>
+          </div>
+        }
+      } @else {
+        <p class="muted">لا توجد معاينة بعد.</p>
+      }
+    </ams-card>
+  }
+
+  @if (doc(); as d) {
+    @if (attachments().length > 0 || canAttach()) {
+      <ams-card heading="المرفقات" data-testid="doc-attachments">
+        @for (a of attachments(); track a.id) {
+          <div class="attach">
+            <span class="attach__name">
+              <b>{{ attachmentKindText(a.kind) }}</b> · <span dir="ltr">{{ a.originalName }}</span>
+            </span>
+            <span class="attach__actions">
+              <ams-button size="sm" variant="ghost" [disabled]="downloadingId() === a.id" (click)="download(a)">تنزيل</ams-button>
+              @if (canAttach()) {
+                <ams-button size="sm" variant="ghost" data-testid="doc-attachment-remove" [disabled]="busy()" (click)="removeAttachment(a)">إزالة</ams-button>
+              }
+            </span>
+          </div>
+        } @empty {
+          <p class="muted">لا توجد مرفقات.</p>
+        }
+        @if (canAttach()) {
+          <div class="attach__add">
+            <ams-field label="نوع المرفق" kind="select" [options]="attachmentKinds" [value]="attachKind()" (valueChange)="attachKind.set($any($event) || 'Other')" />
+            <ams-file-drop data-testid="doc-attachment-drop" [disabled]="busy()" (fileSelected)="upload($event)" />
+          </div>
+        }
+      </ams-card>
+    }
+  }
+
+  <ams-dialog
+    [(open)]="receiveOpen"
+    title="استلام التحويل"
+    subtitle="أدخل ما وصل فعلًا لكل سطر. أي عجز يُسجَّل بسببه ولا يُضاف إلى المخزن المستلم."
+    size="md"
+    saveLabel="تأكيد الاستلام"
+    testId="doc-receive-dialog"
+    [busy]="busy()"
+    (saved)="confirmReceive()"
+  >
+    <table class="lines">
+      <thead>
+        <tr>
+          <th>الصنف</th>
+          <th class="num">المُرسَل</th>
+          <th class="lines__qty">المستلم</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of receiveRows(); track r.lineId) {
+          <tr>
+            <td>{{ itemName(r.itemId) }}</td>
+            <td class="num">{{ formatNumber(r.qty) }} {{ r.unit }}</td>
+            <td>
+              <ams-field
+                kind="number"
+                aria-label="الكمية المستلمة"
+                [minValue]="0"
+                [maxValue]="r.qty"
+                [value]="$any(r.received)"
+                (valueChange)="setReceived(r.lineId, $any($event))"
+              />
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (receiveShort()) {
+      <ams-field
+        kind="textarea"
+        label="سبب العجز"
+        data-testid="doc-shortfall-reason"
+        [value]="shortfallReason()"
+        (valueChange)="shortfallReason.set($any($event) ?? '')"
+      />
+    }
+    @if (receiveError(); as e) {
+      <p class="form-error" role="alert">{{ e }}</p>
+    }
+  </ams-dialog>
+
+  <ams-dialog
+    [(open)]="loadOpen"
+    title="تحميل البنود"
+    subtitle="يُضاف سطر لكل صنف برصيد النظام الحالي، ثم تُدخل الكمية المعدودة."
+    size="md"
+    saveLabel="تحميل"
+    testId="doc-load-dialog"
+    [busy]="busy()"
+    (saved)="confirmLoadLines()"
+  >
+    <ams-field label="ما الذي يُحمَّل" kind="select" [options]="loadModeOptions" [value]="loadMode()" (valueChange)="loadMode.set($any($event))" />
+    @if (loadMode() === 'group') {
+      <ams-field
+        label="القسم"
+        kind="select"
+        [options]="reference.categoryOptions()"
+        [value]="loadGroupId() ?? ''"
+        (valueChange)="loadGroupId.set($any($event) || null)"
+      />
+    }
+    @if (loadMode() === 'items') {
+      <ams-check-list label="الأصناف" [options]="itemCheckOptions()" [(value)]="loadItemIds" />
+    }
+    @if (loadLinesError(); as e) {
+      <p class="form-error" role="alert">{{ e }}</p>
+    }
+  </ams-dialog>
+
+  <ams-dialog
+    [open]="unitPickKey() !== null"
+    title="اختيار القطع"
+    subtitle="القطع المتاحة في المخزن المُرسِل. عدد القطع المختارة هو كمية السطر."
+    size="md"
+    saveLabel="اعتماد الاختيار"
+    testId="doc-units-dialog"
+    (saved)="confirmUnits()"
+    (closed)="unitPickKey.set(null)"
+  >
+    @if (unitPickOptions().length === 0 && !unitPickError()) {
+      <p class="muted">لا توجد قطع متاحة لهذا الصنف في المخزن المُرسِل.</p>
+    } @else {
+      <ams-check-list label="القطع" [options]="unitPickOptions()" [(value)]="unitPickValue" />
+    }
+    @if (unitPickError(); as e) {
+      <p class="form-error" role="alert">{{ e }}</p>
+    }
+  </ams-dialog>
+
+  <ams-confirm-dialog
+    [(open)]="confirmDelete"
+    title="حذف المسودة"
+    description="تُحذف هذه المسودة ولا تؤثر في المخزون."
+    confirmLabel="حذف المسودة"
+    [busy]="busy()"
+    (confirmed)="discard()"
+  />
+  <ams-reason-dialog
+    [(open)]="cancelOpen"
+    title="إلغاء المستند"
+    description="يُكتب في دفتر الصنف سطر عكسي بنفس القيمة لكل حركة. لا يُحذف شيء."
+    fieldLabel="سبب الإلغاء"
+    confirmLabel="إلغاء المستند"
+    (confirmed)="cancelDocument($event)"
+  />
+}

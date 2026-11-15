@@ -1,0 +1,94 @@
+<div class="pagehead">
+  <div>
+    <h1>{{ heading() }}</h1>
+    <p>{{ hint() }}</p>
+  </div>
+  @if (type(); as t) {
+    @if (newItems().length > 0) {
+      <div class="pagehead__actions">
+        <ams-button variant="primary" data-testid="document-new" (click)="openStart(t)"
+          ><ams-icon name="plus" [size]="16" /> {{ heading() }} جديد</ams-button
+        >
+      </div>
+    }
+  } @else if (newItems().length > 0) {
+    <div class="pagehead__actions">
+      <ams-menu-button
+        label="مستند جديد"
+        testId="document-new"
+        [items]="newItems()"
+        (selected)="openStart($event)"
+      />
+    </div>
+  }
+</div>
+
+<ams-card [flush]="true">
+  <div class="toolbar">
+    <div class="toolbar__filters">
+      <ams-field
+        class="toolbar__select"
+        aria-label="الحالة"
+        kind="select"
+        [optional]="true"
+        emptyLabel="كل الحالات"
+        [options]="statusOptions"
+        [value]="status()"
+        (valueChange)="status.set($any($event) ?? '')"
+      />
+      <ams-field
+        class="toolbar__search"
+        aria-label="بحث بالرقم أو المرجع"
+        placeholder="بحث بالرقم أو المرجع…"
+        [value]="search()"
+        (valueChange)="onSearch($any($event) ?? '')"
+      />
+      <ams-date-range [(from)]="from" [(to)]="to" />
+    </div>
+  </div>
+  @if (partyChip(); as chip) {
+    <div class="chip-row" data-testid="docs-party-chip">
+      <span class="chip">{{ chip }}</span>
+      <ams-button variant="ghost" size="sm" (click)="clearParty()">✕ كل المستندات</ams-button>
+    </div>
+  }
+
+  @if (documents.isLoading() && !documents.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (documents.error()) {
+    <p class="inline-error" role="alert">تعذّر تحميل المستندات.</p>
+  } @else if (total() === 0) {
+    <ams-empty message="لا توجد مستندات مطابقة." />
+  } @else {
+    <ams-paged-table
+      data-testid="documents-table"
+      label="المستندات"
+      [stack]="true"
+      [columns]="columns"
+      [rows]="items()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="total()"
+      (pageChanged)="paging.changed($event)"
+      (rowClicked)="open($event)"
+    >
+      <ng-template amsCellTemplate="number" let-row>
+        <b class="num" dir="ltr">{{ row.number }}</b>
+      </ng-template>
+      <ng-template amsCellTemplate="type" let-row>
+        <span class="typecell"
+          ><b class="code" dir="ltr">{{ typeCode(row) }}</b> {{ typeText(row) }}</span
+        >
+      </ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="statusPill(row.status).variant">{{
+          statusPill(row.status).label
+        }}</ams-pill>
+      </ng-template>
+    </ams-paged-table>
+  }
+</ams-card>
+
+<app-document-quick-create [(open)]="startOpen" [type]="startType()" />

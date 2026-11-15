@@ -19,6 +19,9 @@ export interface ProductLookupItem {
   readonly unitNameAr: string;
   readonly allowsFractions: boolean;
   readonly isActive: boolean;
+  /** KW (API follow-up): the stock unit and the template flag. */
+  readonly stockUomId: string | null;
+  readonly isTemplate: boolean;
 }
 
 /** M7/M9. `/api/kitchen/lookups` (singular "kitchen", deliberately distinct from `/api/kitchens`) —

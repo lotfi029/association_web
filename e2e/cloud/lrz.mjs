@@ -86,7 +86,8 @@ try {
   check('A2.2 handover: unit «لدى المستفيد», stock 2, need line «تم», a LendingOut ledger row',
     q(`select "Status" from inv."LendableUnits" where "Id"='${wheelchairs[0].id}'`) === '2' && w.stock(ids.wheelchair, ids.w1) === 2
       && q(`select "Status" from ben."NeedLines" where "Id"='${line.lineId}'`) === '4'
-      && q(`select count(*) from inv."StockTransactions" where "ProductId"='${ids.wheelchair}' and "WarehouseId"='${ids.w1}' and "TransactionType"=9`) === '1');
+      // INV3-W: the V3 ledger - VoucherType 6 = LendingOut.
+      && q(`select count(*) from inv."StockLedgerEntries" where "ItemId"='${ids.wheelchair}' and "WarehouseId"='${ids.w1}' and "VoucherType"=6 and not "IsReversal"`) === '1');
   await page.screenshot({ path: OUT + 'lrz-storekeeper-lending.png' });
 
   // 4. extend 30 days with a reason
@@ -181,9 +182,9 @@ try {
   await rdlg.getByTestId('quick-more').locator('button').click(); // FW: the request's details are under «المزيد من التفاصيل»
   await rdlg.getByLabel('التفاصيل').fill('KPROOF-LR بطاطين منتهية');
   await rdlg.getByTestId('rtr-add-line').click();
-  const blanketOption = rdlg.getByLabel('الصنف والدفعة').locator('option', { hasText: `بطانية ${w.tag}` }).first();
+  const blanketOption = rdlg.getByLabel('الصنف', { exact: true }).locator('option', { hasText: `بطانية ${w.tag}` }).first();
   await blanketOption.waitFor({ state: 'attached', timeout: 15000 });
-  await rdlg.getByLabel('الصنف والدفعة').selectOption({ label: (await blanketOption.innerText()).trim() });
+  await rdlg.getByLabel('الصنف', { exact: true }).selectOption({ label: (await blanketOption.innerText()).trim() });
   await rdlg.getByLabel('الكمية').fill('5');
   await rdlg.getByRole('button', { name: 'إرسال للاعتماد' }).click();
   await page.getByTestId('rtr-page').waitFor({ timeout: 15000 });
@@ -212,9 +213,16 @@ try {
   const val = (label) => (kpi.match(new RegExp(`(\\d+) ${label}`)) ?? [])[1];
   // LR-FIX-1: B's overdue wheelchair is a «قرض قائم» unit from the same donor - 3 received + 1 opening = 4.
   check('A8 donor «أجهزة معارة»: 4 units (3 received + 1 opening loan), 2 on loan (A and B), households served 2', val('وحدات مُتبرَّع بها') === '4' && val('معارة الآن') === '2' && val('مستفيدون خدمتهم') === '2', kpi);
+  // INV3-W: the old report link lands on the item page's «العُهدة» → «سجل الإعارات».
   await visit(page, `/reports?m=inventory&r=product-lending-history&f.productId=${ids.wheelchair}`);
-  await page.getByText(lendingA ? q(`select "Number" from inv."Lendings" where "Id"='${lendingA}'`) : 'LND_').first().waitFor({ timeout: 15000 });
-  check('A9.2 «سجل إعارات الصنف» lists every loan of the product', (await page.locator('table tbody tr').count()) === Number(q(`select count(*) from inv."LendingItems" i join inv."LendableUnits" u on u."Id"=i."UnitId" where u."ProductId"='${ids.wheelchair}' and i."HandedOverAtUtc" is not null`)));
+  await page.getByTestId('item-lending').waitFor({ timeout: 15000 });
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/lending/history')),
+    page.getByTestId('item-lending-subs').getByRole('radio', { name: 'سجل الإعارات', exact: true }).click(),
+  ]);
+  await page.waitForTimeout(500);
+  await page.getByTestId('item-lending-list').getByText(lendingA ? q(`select "Number" from inv."Lendings" where "Id"='${lendingA}'`) : 'LND_').first().waitFor({ timeout: 15000 });
+  check('A9.2 «سجل إعارات الصنف» lists every loan of the product', (await page.locator('[data-testid="item-lending-list"] tbody tr').count()) === Number(q(`select count(*) from inv."LendingItems" i join inv."LendableUnits" u on u."Id"=i."UnitId" where u."ItemId"='${ids.wheelchair}' and i."HandedOverAtUtc" is not null`)));
   await visit(page, `/beneficiaries/${ids.famA}/lendings`);
   await page.getByTestId('family-lending-open').waitFor({ timeout: 15000 });
   const famA = await text(page.getByTestId('family-lendings'));

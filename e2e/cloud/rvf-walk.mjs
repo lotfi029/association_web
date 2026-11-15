@@ -19,24 +19,22 @@ const PAGES = [
   ['spon', '/suppliers?tab=catalogue'],
   // Inventory
   ['inv', '/inventory'],
-  ['inv', '/inventory/stock-entries'],
-  ['inv', '/inventory/stock-counts'],
+  // INV3-W: the INV2 stock entries / stock counts lists are the V3 documents page (every tab).
+  ...['all', 'ob', 'pr', 'si', 'st', 'sa'].map((t) => ['inv', `/inventory/documents?tab=${t}`]),
   ['inv', '/inventory/purchase-orders?tab=purchase-orders'],
   ['inv', '/inventory/purchase-orders?tab=kitchen-stores'],
-  ['inv', '/inventory/kitchen-requests?tab=requests'],
-  ['inv', '/inventory/kitchen-requests?tab=returns'],
+  // INV3-W: «طلبات المطابخ» (requests and returns) is gone until the kitchen plan (WD3: no /api/inventory/kitchen-requests).
   ['inv', '/inventory/lending?tab=dash'],
   ['inv', '/inventory/lending?tab=lendings'],
   ['inv', '/inventory/lending?tab=units'],
   ['inv', '/inventory/lending?tab=retirement'],
-  ['inv', '/inventory/stock?tab=stock'],
-  ['inv', '/inventory/stock?tab=batches'],
-  ['inv', '/inventory/stock?tab=transactions'],
-  ['inv', '/inventory/products?tab=products'],
-  ['inv', '/inventory/products?tab=categories'],
-  ['inv', '/inventory/products?tab=units'],
+  // INV3-W: stock / transactions are the V3 balance and ledger tabs; batches are gone (D12, no batches in V3).
+  ['inv', '/inventory/stock?tab=balance'],
+  ['inv', '/inventory/stock?tab=ledger'],
+  // INV3-W: products / categories / units are the V3 items page (items, attributes, groups, uoms).
+  ...['items', 'attributes', 'groups', 'uoms'].map((t) => ['inv', `/inventory/items?tab=${t}`]),
   ['inv', '/settings?s=warehouses'],
-  ['inv', '/settings?s=contribution-kinds'],
+  // INV3-W: contribution kinds are gone in V3 (no replacement route); the tab id aliases to the inventory settings.
   ['inv', '/settings?s=inventory'],
   ['inv', '/reports?m=inventory'],
 ];

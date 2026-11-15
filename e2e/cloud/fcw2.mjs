@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { client, must, tokenFor } from './api.mjs';
-import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardSave } from './famlib.mjs';
+import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardSave, createFamily } from './famlib.mjs';
 import { latinWords, launch, log, login, Proof, visibleGuids, visit } from './login.mjs';
 
 const proof = new Proof('fcw2');
@@ -46,8 +46,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const pngPath = join(OUT, `fcw2-${tag}.png`);
 writeFileSync(pngPath, PNG);
 
-const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
+const statuses = await must('Admin', 'GET', '/api/families/lookups/social-statuses');
+const caseTypes = await must('Admin', 'GET', '/api/families/lookups/case-types');
 const tree = await must('Admin', 'GET', '/api/need-categories/tree');
 const docTypes = await must('Admin', 'GET', '/api/families/lookups/case/document-types');
 const selectable = (root) => {
@@ -67,7 +67,7 @@ const browser = await launch();
 let familyId = null;
 try {
   familyId = (
-    await must('Admin', 'POST', '/api/beneficiaries', {
+    await createFamily((m, p, b) => must('Admin', m, p, b), {
       fullNameAr: `${TAG} أسرة`, phone: null, socialStatusId: statuses.find((s) => s.isActive).id, declaredHouseholdSize: null,
       address: null, notes: 'KPROOF FC-W3', caseTypeIds: [caseTypes.find((c) => c.isActive).id], priorityId: null,
       incomeStatusId: null, monthlyIncome: null, incomeSources: null, head: familyHead(`${TAG} رب`), members: [member(`${TAG} ابن`, 'Son')],

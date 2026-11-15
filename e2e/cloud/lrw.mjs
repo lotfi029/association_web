@@ -122,11 +122,13 @@ try {
   check('4.3 no 403 for InventoryManager', !im.net.some((r) => r.status === 403), im.net.filter((r) => r.status === 403).map((r) => r.path).join(','));
   await im.context.close();
 
-  // 5. product drawer toggle (the bed has no stock: no gap)
-  await visit(page, `/inventory/products?open=${w.ids.bed}`);
-  await page.getByTestId('product-lendable-on').click();
+  // 5. INV3-W: the item page's lending toggle (the bed has no stock, so the flag is not locked)
+  await visit(page, `/inventory/items/${w.ids.bed}`);
+  await page.getByTestId('item-lendable').check();
+  await page.getByLabel('مدة الإعارة الافتراضية (أيام)').fill('30');
+  await page.getByRole('button', { name: 'حفظ' }).last().click();
   await page.waitForTimeout(1200);
-  check('5.1 «جعله قابلًا للإعارة» sets IsLendable', lr.sql1(`select "IsLendable" from inv."Products" where "Id"='${w.ids.bed}'`) === 't');
+  check('5.1 «صنف عهدة» sets IsLendable', lr.sql1(`select "IsLendable" from inv."Items" where "Id"='${w.ids.bed}'`) === 't');
 
   // 6. responsive
   for (const tab of ['dash', 'lendings', 'units', 'retirement']) {

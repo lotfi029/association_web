@@ -2,29 +2,25 @@ import { Observable } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
 import type { InventoryReportsApiService } from '@data/inventory/reports-api.service';
+import type { ReportPage } from '@data/inventory/models/report.model';
 import type {
-  AdjustmentReportRow,
-  AidValueRow,
-  BatchTraceReport,
-  BatchTraceRow,
-  BeneficiaryAssistanceRow,
-  CurrentStockRow,
-  DistributionReportRow,
-  ExpiringStockRow,
+  IssuesByFamilyRow,
   LowStockRow,
-  ReportPage,
-  StockMovementRow,
-  SupplierCatalogueRow,
-  SupplierHistoryRow,
-  TransferReportRow,
-} from '@data/inventory/models/report.model';
-import type { LendingByDonorRow, LendingSummary, LendingUtilisationRow, ProductLendingHistoryRow, RetirementSummary } from '@data/inventory/models/lending.model';
+  ReceiptsBySupplierRow,
+  StockBalanceRow,
+  StockLedgerRow,
+} from '@data/inventory/models/stock-report.model';
+import type {
+  LendingByDonorRow,
+  LendingSummary,
+  LendingUtilisationRow,
+  RetirementSummary,
+} from '@data/inventory/models/lending.model';
 import type { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';
-import { docStatusPill } from '@ui/status-flow/status-flow';
 
 /** Shared across every report column's own `value()` — the one place that knows how to turn an id
- * into a display name, so no report config repeats `referenceStore.products().get(...)`. */
+ * into a display name, so no report config repeats `referenceStore.items().get(...)`. */
 export interface ReportCtx {
   readonly referenceStore: ReferenceStore;
 }
@@ -34,15 +30,15 @@ export type ReportFilterKind =
   | 'supplier'
   | 'category'
   | 'product'
+  | 'template'
   | 'beneficiary'
   | 'date'
   | 'number'
   | 'checkbox'
   | 'text'
-  | 'transactionType'
-  | 'supplierType'
-  | 'countReason'
-  | 'transferStatus';
+  | 'voucherType'
+  | 'groupBy'
+  | 'receiptKind';
 
 export interface ReportFilterDef {
   readonly param: string;
@@ -53,60 +49,49 @@ export interface ReportFilterDef {
   readonly defaultOn?: boolean;
 }
 
-/** CAT (owner decision): a category filter takes its sub-categories with it unless this is turned off. */
-const SUBCATEGORIES_FILTER: ReportFilterDef = { param: 'includeSubcategories', label: 'يشمل التصنيفات الفرعية', kind: 'checkbox', defaultOn: true };
-
 export interface ReportColumnDef<TRow> {
   readonly key: string;
   readonly label: string;
-  /** Method-shorthand signature, not a `readonly value: (row) => ...` property — TypeScript checks
-   * method parameters bivariantly (the same reason `Array.prototype.forEach`'s callback is
-   * polymorphic over element type), which lets a `ReportColumnDef<CurrentStockRow>` literal satisfy
-   * `ReportColumnDef<unknown>` structurally below. A property-typed function would be checked
-   * contravariantly instead and fail that same assignment — the difference is exactly this
-   * shorthand, not a coincidence. */
+  /** Method-shorthand signature (bivariant), so a `ReportColumnDef<SomeRow>` literal satisfies `ReportColumnDef<unknown>`. */
   value(row: TRow, ctx: ReportCtx): string;
-  /** M9 F11: CSV export's own value, when it must differ from the on-screen `value()` — every
-   * quantity/money column sets this to the raw number (`r.quantity`, not `number(r.quantity)`'s
-   * locale-formatted string), so the exported file opens as real numbers in Excel, sortable and
-   * summable, not text. Falls back to `value()` for columns where the two are identical (names,
-   * dates, labels). */
+  /** M9 F11: CSV export's own value when it differs from the on-screen `value()` (the raw number). */
   csvValue?(row: TRow, ctx: ReportCtx): string | number | null;
 }
 
-/** `TRow` is intentionally erased to `unknown` at the array level — this registry is a rendering
- * table, not a typed API surface, and a heterogeneous array of differently-shaped reports has no
- * sound common supertype narrower than that; each report's own `columns`/`fetch` stay internally
- * consistent (checked once, at this literal's own definition site). */
+/** A metric tile from the API's own totals (never a sum of the rows on screen). */
+export interface ReportMetricDef {
+  readonly label: string;
+  readonly value: string;
+}
+
+/** `TRow` is erased to `unknown` at the array level — a rendering table, not a typed API surface. */
 export interface ReportDef {
   readonly key: string;
   readonly label: string;
   readonly description: string;
-  /** UIA-R [W5]: the params the report does not run without — static, so the catalog reads it with no screen loaded
-   * («يحتاج اختيار»); equals the filters marked `required` (checked in `report-registry.spec.ts`). */
+  /** UIA-R [W5]: the params the report does not run without — equals the filters marked `required`. */
   readonly requires: readonly string[];
   /** UIA-R: «طباعة» is offered (default true). */
   readonly printable?: boolean;
   readonly filters: readonly ReportFilterDef[];
   readonly columns: readonly ReportColumnDef<unknown>[];
-  fetch(api: InventoryReportsApiService, params: Record<string, unknown>): Observable<ReportPage<unknown> | BatchTraceReport>;
+  fetch(
+    api: InventoryReportsApiService,
+    params: Record<string, unknown>,
+  ): Observable<ReportPage<unknown>>;
+  /** Tiles from the API's own totals (`ReportPage.meta`). */
+  metrics?(meta: Readonly<Record<string, number | null>>): readonly ReportMetricDef[];
   readonly notPaged?: boolean;
   /** LR: the report's own read permission when it is not `Inventory.Reports.View` (the catalog's `anyOf`). */
   readonly permission?: string;
+  /** INV3-W5 (AF-7): other permissions that also run it - the balance and low stock with `Stock.View`, the ledger with
+   * `Transactions.View` (the «الأرصدة والحركة» page embeds them for the Storekeeper). The hub still lists them under
+   * `Reports.View`. */
+  readonly alsoAllowed?: readonly string[];
+  /** INV3: the V3 report's server CSV (`?format=csv`, `Inventory.Reports.Export`) - the export downloads it as is. */
+  readonly serverCsv?: string;
 }
 
-/** RVF: the one label table (util/enum-labels `stockTransactionType`); an unknown type reads «—». */
-function txTypeLabel(v: string): string {
-  return enumLabel('stockTransactionType', v);
-}
-
-/** UOM: a row's unit name (from its batch); «—» while the list loads (R1). */
-function unitName(ctx: ReportCtx, id: string | null | undefined): string {
-  return (id && ctx.referenceStore.units().get(id)?.nameAr) || '—';
-}
-function productName(ctx: ReportCtx, id: string): string {
-  return ctx.referenceStore.products().get(id)?.nameAr ?? '—'; // RVF (R1): never the id, the page resolves it
-}
 function warehouseName(ctx: ReportCtx, id: string | null): string {
   return id ? (ctx.referenceStore.warehouses().get(id)?.nameAr ?? '—') : '—';
 }
@@ -116,288 +101,245 @@ function supplierName(ctx: ReportCtx, id: string | null): string {
 function beneficiaryName(ctx: ReportCtx, id: string | null): string {
   return id ? (ctx.referenceStore.beneficiaries().get(id)?.fullNameAr ?? '—') : '—';
 }
-function categoryName(ctx: ReportCtx, id: string | null): string {
-  return ctx.referenceStore.categoryPath(id);
-}
-function employeeName(ctx: ReportCtx, id: string): string {
-  return ctx.referenceStore.employeeNames().get(id)?.fullNameAr ?? '—';
-}
+const code = (c: string | null, name: string) => (c ? `${name} (${c})` : name);
+const qty = (v: number | null | undefined) => (v === null || v === undefined ? '—' : number(v));
 
-/** FR-RPT-001..013 — read verbatim from `Inventory.Contracts/Reports/ReportContracts.cs` and
- * `Inventory.Infrastructure/Endpoints/ReportEndpoints.cs`. */
+/** INV3-W5: the five V3 stock reports (`/api/inventory/reports/*`, API `StockReportContracts.cs`), then the lending
+ * reports (LR, unchanged). Quantities are in each item's stock unit. */
 export const INVENTORY_REPORTS: readonly ReportDef[] = [
   {
-    key: 'current-stock',
-    label: 'المخزون الحالي',
-    description: 'كل دفعة برصيد موجب حاليًا، حسب المخزن.',
+    key: 'stock-balance',
+    label: 'أرصدة المخزون',
+    description:
+      'الرصيد والقيمة لكل صنف أو قالب أو قسم أو مخزن، في تاريخ معيّن، مع الأصناف تحت الحد الأدنى.',
     requires: [],
+    alsoAllowed: ['Inventory.Stock.View'],
+    serverCsv: 'stock-balance',
     filters: [
+      { param: 'groupBy', label: 'التجميع حسب', kind: 'groupBy' },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'categoryId', label: 'التصنيف', kind: 'category' },
-      SUBCATEGORIES_FILTER,
-      { param: 'productId', label: 'الصنف', kind: 'product' },
-      { param: 'includeZero', label: 'تضمين الرصيد الصفري', kind: 'checkbox' },
+      { param: 'groupId', label: 'القسم', kind: 'category' },
+      { param: 'belowMinimum', label: 'تحت الحد الأدنى فقط', kind: 'checkbox' },
+      { param: 'asOf', label: 'في تاريخ', kind: 'date' },
     ],
     columns: [
-      { key: 'product', label: 'الصنف', value: (r: CurrentStockRow, c) => productName(c, r.productId) },
-      { key: 'warehouse', label: 'المخزن', value: (r: CurrentStockRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'batchNumber', label: 'رقم الدفعة', value: (r: CurrentStockRow) => (r.batchNumber === '(none)' ? 'بدون دفعة' : r.batchNumber) },
-      { key: 'expiryDate', label: 'تاريخ الانتهاء', value: (r: CurrentStockRow) => formatDateOnly(r.expiryDate) },
-      { key: 'quantity', label: 'الكمية', value: (r: CurrentStockRow) => number(r.quantity), csvValue: (r: CurrentStockRow) => r.quantity },
-      { key: 'unit', label: 'الوحدة', value: (r: CurrentStockRow, c) => unitName(c, r.unitOfMeasureId) },
-      { key: 'supplier', label: 'المورد', value: (r: CurrentStockRow, c) => supplierName(c, r.supplierId) },
-      { key: 'unitValue', label: 'قيمة الوحدة', value: (r: CurrentStockRow) => money(r.unitValue), csvValue: (r: CurrentStockRow) => r.unitValue },
+      { key: 'name', label: 'الاسم', value: (r: StockBalanceRow) => code(r.code, r.nameAr) },
+      {
+        key: 'qty',
+        label: 'الرصيد',
+        value: (r: StockBalanceRow) => number(r.qty),
+        csvValue: (r: StockBalanceRow) => r.qty,
+      },
+      {
+        key: 'rate',
+        label: 'متوسط التكلفة',
+        value: (r: StockBalanceRow) => money(r.rate),
+        csvValue: (r: StockBalanceRow) => r.rate,
+      },
+      {
+        key: 'value',
+        label: 'القيمة',
+        value: (r: StockBalanceRow) => money(r.value),
+        csvValue: (r: StockBalanceRow) => r.value,
+      },
+      {
+        key: 'min',
+        label: 'الحد الأدنى',
+        value: (r: StockBalanceRow) => qty(r.minQty),
+        csvValue: (r: StockBalanceRow) => r.minQty,
+      },
+      {
+        key: 'below',
+        label: 'تحت الحد',
+        value: (r: StockBalanceRow) => (r.belowMinimum ? 'نعم' : '—'),
+      },
     ],
-    fetch: (api, p) => api.currentStock(p),
+    fetch: (api, p) => api.stockBalance(p),
+    metrics: (m) => [{ label: 'إجمالي القيمة', value: money(m['totalValue']) }],
   },
   {
-    key: 'stock-movement',
-    label: 'حركة المخزون',
-    description: 'سجل كل حركة رصيد — استلام، صرف، تحويل، تسوية، مرتجع.',
+    key: 'stock-ledger',
+    label: 'دفتر حركة المخزون',
+    description: 'كل حركة على الأصناف: المستند ونوعه، والكمية والتكلفة، والرصيد والقيمة بعدها.',
     requires: [],
+    alsoAllowed: ['Inventory.Transactions.View'],
+    serverCsv: 'stock-ledger',
     filters: [
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
+      { param: 'itemId', label: 'الصنف', kind: 'product' },
+      { param: 'templateId', label: 'القالب (كل متغيراته)', kind: 'template' },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'productId', label: 'الصنف', kind: 'product' },
-      { param: 'transactionType', label: 'نوع الحركة', kind: 'transactionType' },
+      { param: 'voucherType', label: 'نوع الحركة', kind: 'voucherType' },
+      { param: 'from', label: 'من تاريخ', kind: 'date' },
+      { param: 'to', label: 'إلى تاريخ', kind: 'date' },
     ],
     columns: [
-      { key: 'date', label: 'التاريخ', value: (r: StockMovementRow) => formatInstantCairo(r.transactionDate) },
-      { key: 'product', label: 'الصنف', value: (r: StockMovementRow, c) => productName(c, r.productId) },
-      { key: 'warehouse', label: 'المخزن', value: (r: StockMovementRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'type', label: 'النوع', value: (r: StockMovementRow) => txTypeLabel(r.transactionType) },
-      { key: 'quantity', label: 'الكمية', value: (r: StockMovementRow) => number(r.quantity), csvValue: (r: StockMovementRow) => r.quantity },
-      { key: 'unit', label: 'الوحدة', value: (r: StockMovementRow, c) => unitName(c, r.unitOfMeasureId) },
-      { key: 'employee', label: 'بواسطة', value: (r: StockMovementRow, c) => employeeName(c, r.employeeId) },
+      {
+        key: 'date',
+        label: 'التاريخ',
+        value: (r: StockLedgerRow) => formatDateOnly(r.postingDate),
+      },
+      {
+        key: 'voucher',
+        label: 'الحركة',
+        value: (r: StockLedgerRow) =>
+          `${r.isReversal ? 'إلغاء ' : ''}${r.voucherTypeAr} ${r.voucherNo}`,
+      },
+      { key: 'item', label: 'الصنف', value: (r: StockLedgerRow) => code(r.itemCode, r.itemNameAr) },
+      { key: 'warehouse', label: 'المخزن', value: (r: StockLedgerRow) => r.warehouseNameAr },
+      {
+        key: 'qty',
+        label: 'الكمية',
+        value: (r: StockLedgerRow) => number(r.qty),
+        csvValue: (r: StockLedgerRow) => r.qty,
+      },
+      {
+        key: 'rate',
+        label: 'التكلفة',
+        value: (r: StockLedgerRow) => money(r.qty > 0 ? r.incomingRate : r.valuationRate),
+        csvValue: (r: StockLedgerRow) => (r.qty > 0 ? r.incomingRate : r.valuationRate),
+      },
+      {
+        key: 'diff',
+        label: 'تغير القيمة',
+        value: (r: StockLedgerRow) => money(r.valueDifference),
+        csvValue: (r: StockLedgerRow) => r.valueDifference,
+      },
+      {
+        key: 'qtyAfter',
+        label: 'الرصيد بعدها',
+        value: (r: StockLedgerRow) => number(r.qtyAfter),
+        csvValue: (r: StockLedgerRow) => r.qtyAfter,
+      },
+      {
+        key: 'valueAfter',
+        label: 'القيمة بعدها',
+        value: (r: StockLedgerRow) => money(r.valueAfter),
+        csvValue: (r: StockLedgerRow) => r.valueAfter,
+      },
     ],
-    fetch: (api, p) => api.stockMovement(p),
+    fetch: (api, p) => api.stockLedger(p),
+    metrics: (m) =>
+      m['openingQty'] === null || m['openingQty'] === undefined
+        ? []
+        : [
+            { label: 'الرصيد الافتتاحي', value: number(m['openingQty']) },
+            { label: 'القيمة الافتتاحية', value: money(m['openingValue']) },
+          ],
   },
   {
     key: 'low-stock',
     label: 'أصناف تحت الحد الأدنى',
-    description: 'رصيد كل مخزن أقل من الحد الأدنى المحدد للصنف.',
+    description: 'الأصناف التي نزل رصيدها في مخزن عن حد الطلب، والعجز.',
     requires: [],
-    filters: [
-      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'categoryId', label: 'التصنيف', kind: 'category' },
-      SUBCATEGORIES_FILTER,
-    ],
+    alsoAllowed: ['Inventory.Stock.View'],
+    serverCsv: 'low-stock',
+    filters: [{ param: 'warehouseId', label: 'المخزن', kind: 'warehouse' }],
     columns: [
-      { key: 'product', label: 'الصنف', value: (r: LowStockRow, c) => productName(c, r.productId) },
-      { key: 'warehouse', label: 'المخزن', value: (r: LowStockRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'current', label: 'الرصيد الحالي', value: (r: LowStockRow) => number(r.currentQuantity), csvValue: (r: LowStockRow) => r.currentQuantity },
-      { key: 'minimum', label: 'الحد الأدنى', value: (r: LowStockRow) => number(r.minimumQuantity), csvValue: (r: LowStockRow) => r.minimumQuantity },
+      { key: 'item', label: 'الصنف', value: (r: LowStockRow) => code(r.itemCode, r.itemNameAr) },
+      { key: 'warehouse', label: 'المخزن', value: (r: LowStockRow) => r.warehouseNameAr },
+      {
+        key: 'qty',
+        label: 'الرصيد',
+        value: (r: LowStockRow) => number(r.qty),
+        csvValue: (r: LowStockRow) => r.qty,
+      },
+      {
+        key: 'min',
+        label: 'الحد الأدنى',
+        value: (r: LowStockRow) => number(r.minQty),
+        csvValue: (r: LowStockRow) => r.minQty,
+      },
+      {
+        key: 'shortfall',
+        label: 'العجز',
+        value: (r: LowStockRow) => number(r.shortfall),
+        csvValue: (r: LowStockRow) => r.shortfall,
+      },
     ],
     fetch: (api, p) => api.lowStock(p),
   },
   {
-    key: 'expiring-stock',
-    label: 'دفعات قاربت على الانتهاء',
-    description: 'دفعات تنتهي صلاحيتها خلال عدد الأيام القادمة المحدد.',
+    key: 'issues-by-family',
+    label: 'المصروف للأسر',
+    description: 'لكل أسرة: عدد مستندات الصرف والكمية والقيمة (صافي المرتجعات).',
     requires: [],
+    serverCsv: 'issues-by-family',
     filters: [
-      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'daysAhead', label: 'خلال (أيام)', kind: 'number' },
+      { param: 'familyId', label: 'الأسرة', kind: 'beneficiary' },
+      { param: 'from', label: 'من تاريخ', kind: 'date' },
+      { param: 'to', label: 'إلى تاريخ', kind: 'date' },
     ],
     columns: [
-      { key: 'product', label: 'الصنف', value: (r: ExpiringStockRow, c) => productName(c, r.productId) },
-      { key: 'warehouse', label: 'المخزن', value: (r: ExpiringStockRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'batchNumber', label: 'رقم الدفعة', value: (r: ExpiringStockRow) => (r.batchNumber === '(none)' ? 'بدون دفعة' : r.batchNumber) },
-      { key: 'expiryDate', label: 'تاريخ الانتهاء', value: (r: ExpiringStockRow) => formatDateOnly(r.expiryDate) },
-      { key: 'quantity', label: 'الكمية', value: (r: ExpiringStockRow) => number(r.quantity), csvValue: (r: ExpiringStockRow) => r.quantity },
-      { key: 'unit', label: 'الوحدة', value: (r: ExpiringStockRow, c) => unitName(c, r.unitOfMeasureId) },
+      {
+        key: 'family',
+        label: 'الأسرة',
+        value: (r: IssuesByFamilyRow, c) =>
+          r.familyNameAr ? code(r.familyNumber, r.familyNameAr) : beneficiaryName(c, r.familyId),
+      },
+      {
+        key: 'documents',
+        label: 'المستندات',
+        value: (r: IssuesByFamilyRow) => number(r.documents),
+        csvValue: (r: IssuesByFamilyRow) => r.documents,
+      },
+      {
+        key: 'qty',
+        label: 'الكمية',
+        value: (r: IssuesByFamilyRow) => number(r.qty),
+        csvValue: (r: IssuesByFamilyRow) => r.qty,
+      },
+      {
+        key: 'value',
+        label: 'القيمة',
+        value: (r: IssuesByFamilyRow) => money(r.value),
+        csvValue: (r: IssuesByFamilyRow) => r.value,
+      },
     ],
-    fetch: (api, p) => api.expiringStock(p),
+    fetch: (api, p) => api.issuesByFamily(p),
   },
   {
-    key: 'supplier-history',
-    label: 'سجل الموردين',
-    description: 'كل استلام حسب المورد.',
+    key: 'receipts-by-supplier',
+    label: 'الوارد من الموردين والمتبرعين',
+    description: 'لكل مورد أو متبرع: عدد إيصالات الاستلام ونوعها والكمية والقيمة (صافي المرتجعات).',
     requires: [],
+    serverCsv: 'receipts-by-supplier',
     filters: [
-      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'supplierType', label: 'نوع المورد', kind: 'supplierType' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
+      { param: 'supplierId', label: 'المورد أو المتبرع', kind: 'supplier' },
+      { param: 'kind', label: 'نوع الاستلام', kind: 'receiptKind' },
+      { param: 'from', label: 'من تاريخ', kind: 'date' },
+      { param: 'to', label: 'إلى تاريخ', kind: 'date' },
     ],
     columns: [
-      { key: 'receiptNumber', label: 'رقم الاستلام', value: (r: SupplierHistoryRow) => r.receiptNumber },
-      { key: 'supplier', label: 'المورد', value: (r: SupplierHistoryRow, c) => supplierName(c, r.supplierId) },
-      { key: 'warehouse', label: 'المخزن', value: (r: SupplierHistoryRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'date', label: 'التاريخ', value: (r: SupplierHistoryRow) => formatDateOnly(r.receiptDate) },
-      { key: 'product', label: 'الصنف', value: (r: SupplierHistoryRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: SupplierHistoryRow) => number(r.quantity), csvValue: (r: SupplierHistoryRow) => r.quantity },
-      { key: 'unit', label: 'الوحدة', value: (r: SupplierHistoryRow, c) => unitName(c, r.unitOfMeasureId) },
-      { key: 'unitValue', label: 'قيمة الوحدة', value: (r: SupplierHistoryRow) => money(r.unitValue), csvValue: (r: SupplierHistoryRow) => r.unitValue },
+      {
+        key: 'supplier',
+        label: 'المورد أو المتبرع',
+        value: (r: ReceiptsBySupplierRow, c) => r.supplierNameAr ?? supplierName(c, r.supplierId),
+      },
+      {
+        key: 'kind',
+        label: 'النوع',
+        value: (r: ReceiptsBySupplierRow) => r.kindAr || enumLabel('receiptKind', r.kind),
+      },
+      {
+        key: 'documents',
+        label: 'الإيصالات',
+        value: (r: ReceiptsBySupplierRow) => number(r.documents),
+        csvValue: (r: ReceiptsBySupplierRow) => r.documents,
+      },
+      {
+        key: 'qty',
+        label: 'الكمية',
+        value: (r: ReceiptsBySupplierRow) => number(r.qty),
+        csvValue: (r: ReceiptsBySupplierRow) => r.qty,
+      },
+      {
+        key: 'value',
+        label: 'القيمة',
+        value: (r: ReceiptsBySupplierRow) => money(r.value),
+        csvValue: (r: ReceiptsBySupplierRow) => r.value,
+      },
     ],
-    fetch: (api, p) => api.supplierHistory(p),
-  },
-  {
-    key: 'distributions',
-    label: 'التوزيعات',
-    description: 'كل صرف لمستفيد، حسب المخزن.',
-    requires: [],
-    filters: [
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'productId', label: 'الصنف', kind: 'product' },
-      // INV2-S8: the endpoint's parameter is `beneficiaryId` (a family id) — `familyId` was never read by the API.
-      { param: 'beneficiaryId', label: 'المستفيد', kind: 'beneficiary' },
-    ],
-    columns: [
-      { key: 'number', label: 'الرقم', value: (r: DistributionReportRow) => r.distributionNumber },
-      { key: 'warehouse', label: 'المخزن', value: (r: DistributionReportRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'beneficiary', label: 'المستفيد', value: (r: DistributionReportRow, c) => beneficiaryName(c, r.familyId) },
-      { key: 'date', label: 'التاريخ', value: (r: DistributionReportRow) => formatDateOnly(r.distributionDate) },
-      { key: 'product', label: 'الصنف', value: (r: DistributionReportRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: DistributionReportRow) => number(r.quantity), csvValue: (r: DistributionReportRow) => r.quantity },
-      { key: 'unit', label: 'الوحدة', value: (r: DistributionReportRow, c) => unitName(c, r.unitOfMeasureId) },
-    ],
-    fetch: (api, p) => api.distributions(p),
-  },
-  {
-    key: 'beneficiary-assistance',
-    label: 'مساعدات مستفيد',
-    description: 'كل ما صُرف لمستفيد واحد — المستفيد حقل مطلوب.',
-    requires: ['familyId'],
-    filters: [
-      { param: 'familyId', label: 'المستفيد', kind: 'beneficiary', required: true },
-      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-    ],
-    columns: [
-      { key: 'number', label: 'رقم التوزيع', value: (r: BeneficiaryAssistanceRow) => r.distributionNumber },
-      { key: 'date', label: 'التاريخ', value: (r: BeneficiaryAssistanceRow) => formatDateOnly(r.distributionDate) },
-      { key: 'warehouse', label: 'المخزن', value: (r: BeneficiaryAssistanceRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'product', label: 'الصنف', value: (r: BeneficiaryAssistanceRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: BeneficiaryAssistanceRow) => number(r.quantity), csvValue: (r: BeneficiaryAssistanceRow) => r.quantity },
-      { key: 'unit', label: 'الوحدة', value: (r: BeneficiaryAssistanceRow, c) => unitName(c, r.unitOfMeasureId) },
-    ],
-    fetch: (api, p) => api.beneficiaryAssistance(p),
-  },
-  {
-    key: 'aid-value',
-    label: 'قيمة المساعدات',
-    description: 'إجمالي قيمة ما وُزِّع، مجمّعًا حسب الفئة.',
-    requires: [],
-    filters: [
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-      { param: 'categoryId', label: 'التصنيف', kind: 'category' },
-      SUBCATEGORIES_FILTER,
-      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-    ],
-    columns: [
-      { key: 'category', label: 'التصنيف', value: (r: AidValueRow, c) => categoryName(c, r.categoryId) },
-      { key: 'valuedQty', label: 'كمية مُقيَّمة', value: (r: AidValueRow) => number(r.valuedQuantity), csvValue: (r: AidValueRow) => r.valuedQuantity },
-      { key: 'totalValue', label: 'إجمالي القيمة', value: (r: AidValueRow) => money(r.totalValue), csvValue: (r: AidValueRow) => r.totalValue },
-      { key: 'unvaluedQty', label: 'كمية غير مُقيَّمة', value: (r: AidValueRow) => number(r.unvaluedQuantity), csvValue: (r: AidValueRow) => r.unvaluedQuantity },
-    ],
-    fetch: (api, p) => api.aidValue(p),
-  },
-  {
-    key: 'adjustments',
-    // INV2-S8: the report reads the stock counts now (API S4) — the reasons are the count's (old names are aliases).
-    label: 'الجرد والتسويات',
-    description: 'كل جرد — السبب والفرق الإجمالي وعدد البنود.',
-    requires: [],
-    filters: [
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'reason', label: 'السبب', kind: 'countReason' },
-    ],
-    columns: [
-      { key: 'number', label: 'الرقم', value: (r: AdjustmentReportRow) => r.adjustmentNumber },
-      { key: 'warehouse', label: 'المخزن', value: (r: AdjustmentReportRow, c) => warehouseName(c, r.warehouseId) },
-      { key: 'date', label: 'التاريخ', value: (r: AdjustmentReportRow) => formatDateOnly(r.adjustmentDate) },
-      { key: 'reason', label: 'السبب', value: (r: AdjustmentReportRow) => enumLabel('countReason', r.reason) },
-      { key: 'status', label: 'الحالة', value: (r: AdjustmentReportRow) => docStatusPill(r.status).label },
-      { key: 'difference', label: 'إجمالي الفرق', value: (r: AdjustmentReportRow) => number(r.totalDifference), csvValue: (r: AdjustmentReportRow) => r.totalDifference },
-      { key: 'lineCount', label: 'عدد البنود', value: (r: AdjustmentReportRow) => String(r.lineCount) },
-    ],
-    fetch: (api, p) => api.adjustments(p),
-  },
-  {
-    key: 'transfers',
-    label: 'التحويلات',
-    description: 'كل تحويل بين مخزنين.',
-    requires: [],
-    filters: [
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-      { param: 'sourceWarehouseId', label: 'من مخزن', kind: 'warehouse' },
-      { param: 'destinationWarehouseId', label: 'إلى مخزن', kind: 'warehouse' },
-      // M9 F13/R13: `GetTransferReportQuery` also takes a plain `warehouseId` (either side) and a
-      // `supplierId` — both real server params the filter list was missing.
-      { param: 'warehouseId', label: 'أي مخزن (مصدر أو وجهة)', kind: 'warehouse' },
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'status', label: 'الحالة', kind: 'transferStatus' },
-    ],
-    columns: [
-      { key: 'number', label: 'الرقم', value: (r: TransferReportRow) => r.transferNumber },
-      { key: 'source', label: 'من مخزن', value: (r: TransferReportRow, c) => warehouseName(c, r.sourceWarehouseId) },
-      { key: 'destination', label: 'إلى مخزن', value: (r: TransferReportRow, c) => warehouseName(c, r.destinationWarehouseId) },
-      { key: 'status', label: 'الحالة', value: (r: TransferReportRow) => docStatusPill(r.status).label },
-      { key: 'dispatchDate', label: 'تاريخ الإرسال', value: (r: TransferReportRow) => formatDateOnly(r.dispatchDate) },
-      { key: 'receiptDate', label: 'تاريخ الاستلام', value: (r: TransferReportRow) => formatDateOnly(r.receiptDate) },
-    ],
-    fetch: (api, p) => api.transfers(p),
-  },
-  {
-    key: 'batch-traceability',
-    label: 'تتبّع الدفعة',
-    // GetBatchTraceabilityReportHandler's own lookup: a batch number alone is not enough (batch
-    // numbers aren't unique across products) — the handler only resolves BatchNumber when
-    // ProductId is also given, otherwise it 404s with Batch.NotFound. Both fields required here,
-    // not independently — confirmed live, not assumed from the contract's own nullable shape.
-    description: 'كل حركة مرّت بها دفعة واحدة، عبر كل المخازن — أدخل الصنف ورقم الدفعة معًا.',
-    requires: ['productId', 'batchNumber'],
-    filters: [
-      { param: 'productId', label: 'الصنف', kind: 'product', required: true },
-      { param: 'batchNumber', label: 'رقم الدفعة', kind: 'text', required: true },
-    ],
-    columns: [
-      { key: 'date', label: 'التاريخ', value: (r: BatchTraceRow) => formatInstantCairo(r.transactionDate) },
-      { key: 'type', label: 'النوع', value: (r: BatchTraceRow) => txTypeLabel(r.transactionType) },
-      { key: 'warehouse', label: 'المخزن', value: (r: BatchTraceRow, c: ReportCtx) => warehouseName(c, r.warehouseId) },
-      { key: 'quantity', label: 'الكمية', value: (r: BatchTraceRow) => number(r.quantity), csvValue: (r: BatchTraceRow) => r.quantity },
-      { key: 'employee', label: 'بواسطة', value: (r: BatchTraceRow, c: ReportCtx) => employeeName(c, r.employeeId) },
-    ],
-    fetch: (api, p) => api.batchTraceability(p),
-    notPaged: true,
-  },
-  {
-    key: 'supplier-catalogue',
-    label: 'كتالوج الموردين',
-    description: 'ربط كل مورد بأصنافه — الكود الخاص به والأفضلية.',
-    requires: [],
-    filters: [
-      { param: 'supplierId', label: 'المورد', kind: 'supplier' },
-      { param: 'supplierType', label: 'نوع المورد', kind: 'supplierType' },
-      { param: 'categoryId', label: 'التصنيف', kind: 'category' },
-      SUBCATEGORIES_FILTER,
-      { param: 'productId', label: 'الصنف', kind: 'product' },
-    ],
-    columns: [
-      { key: 'supplier', label: 'المورد', value: (r: SupplierCatalogueRow, c) => supplierName(c, r.supplierId) },
-      { key: 'product', label: 'الصنف', value: (r: SupplierCatalogueRow, c) => productName(c, r.productId) },
-      { key: 'sku', label: 'كود المورد', value: (r: SupplierCatalogueRow) => r.supplierSku ?? '—' },
-      { key: 'preferred', label: 'مفضّل', value: (r: SupplierCatalogueRow) => (r.isPreferred ? 'نعم' : '—') },
-      { key: 'lastValue', label: 'آخر قيمة معروفة', value: (r: SupplierCatalogueRow) => money(r.lastKnownUnitValue), csvValue: (r: SupplierCatalogueRow) => r.lastKnownUnitValue },
-    ],
-    fetch: (api, p) => api.supplierCatalogue(p),
+    fetch: (api, p) => api.receiptsBySupplier(p),
   },
   // ─── LR (plan §9) ───
   {
@@ -416,21 +358,51 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     ],
     columns: [
       { key: 'number', label: 'رقم الإعارة', value: (r: LendingSummary) => r.number },
-      { key: 'family', label: 'المستفيد', value: (r: LendingSummary, c) => beneficiaryName(c, r.familyId) },
-      { key: 'lentOn', label: 'تاريخ الإعارة', value: (r: LendingSummary) => formatDateOnly(r.lentOn) },
+      {
+        key: 'family',
+        label: 'المستفيد',
+        value: (r: LendingSummary, c) => beneficiaryName(c, r.familyId),
+      },
+      {
+        key: 'lentOn',
+        label: 'تاريخ الإعارة',
+        value: (r: LendingSummary) => formatDateOnly(r.lentOn),
+      },
       { key: 'period', label: 'المدة', value: (r: LendingSummary) => r.periodTypeAr },
-      { key: 'expected', label: 'الإرجاع المتوقع', value: (r: LendingSummary) => formatDateOnly(r.expectedReturnDate) },
-      { key: 'end', label: 'الانتهاء الفعلي', value: (r: LendingSummary) => formatDateOnly(r.actualEndDate) },
-      { key: 'days', label: 'الأيام', value: (r: LendingSummary) => (r.daysOut === null ? '—' : number(r.daysOut)), csvValue: (r: LendingSummary) => r.daysOut },
-      { key: 'units', label: 'الأجهزة', value: (r: LendingSummary) => `${r.openUnitCount} من ${r.unitCount}` },
-      { key: 'status', label: 'الحالة', value: (r: LendingSummary) => r.statusAr + (r.isOverdue ? ' · متأخرة' : '') },
+      {
+        key: 'expected',
+        label: 'الإرجاع المتوقع',
+        value: (r: LendingSummary) => formatDateOnly(r.expectedReturnDate),
+      },
+      {
+        key: 'end',
+        label: 'الانتهاء الفعلي',
+        value: (r: LendingSummary) => formatDateOnly(r.actualEndDate),
+      },
+      {
+        key: 'days',
+        label: 'الأيام',
+        value: (r: LendingSummary) => (r.daysOut === null ? '—' : number(r.daysOut)),
+        csvValue: (r: LendingSummary) => r.daysOut,
+      },
+      {
+        key: 'units',
+        label: 'الأجهزة',
+        value: (r: LendingSummary) => `${r.openUnitCount} من ${r.unitCount}`,
+      },
+      {
+        key: 'status',
+        label: 'الحالة',
+        value: (r: LendingSummary) => r.statusAr + (r.isOverdue ? ' · متأخرة' : ''),
+      },
     ],
     fetch: (api, p) => api.lendingsReport(p),
   },
   {
     key: 'lending-utilisation',
     label: 'استخدام الأجهزة',
-    description: 'لكل صنف قابل للإعارة: الوحدات، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
+    description:
+      'لكل صنف قابل للإعارة: الوحدات، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
     requires: [],
     permission: 'Inventory.Lending.View',
     notPaged: true,
@@ -442,22 +414,69 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     ],
     columns: [
       { key: 'product', label: 'الصنف', value: (r: LendingUtilisationRow) => r.productNameAr },
-      { key: 'units', label: 'الوحدات', value: (r: LendingUtilisationRow) => number(r.units), csvValue: (r: LendingUtilisationRow) => r.units },
-      { key: 'available', label: 'متاحة', value: (r: LendingUtilisationRow) => number(r.available), csvValue: (r: LendingUtilisationRow) => r.available },
-      { key: 'onLoan', label: 'معارة', value: (r: LendingUtilisationRow) => number(r.onLoan), csvValue: (r: LendingUtilisationRow) => r.onLoan },
-      { key: 'pct', label: 'نسبة المعار', value: (r: LendingUtilisationRow) => `${number(r.onLoanPercent)}٪`, csvValue: (r: LendingUtilisationRow) => r.onLoanPercent },
-      { key: 'maintenance', label: 'في الصيانة', value: (r: LendingUtilisationRow) => number(r.underMaintenance), csvValue: (r: LendingUtilisationRow) => r.underMaintenance },
-      { key: 'retired', label: 'مُكهّنة', value: (r: LendingUtilisationRow) => number(r.retired), csvValue: (r: LendingUtilisationRow) => r.retired },
-      { key: 'timesLent', label: 'مرات الإعارة', value: (r: LendingUtilisationRow) => number(r.timesLent), csvValue: (r: LendingUtilisationRow) => r.timesLent },
-      { key: 'loans', label: 'إعارات الفترة', value: (r: LendingUtilisationRow) => number(r.loansInRange), csvValue: (r: LendingUtilisationRow) => r.loansInRange },
-      { key: 'avg', label: 'متوسط المدة (يوم)', value: (r: LendingUtilisationRow) => (r.averageLoanDays === null ? '—' : number(r.averageLoanDays)), csvValue: (r: LendingUtilisationRow) => r.averageLoanDays },
+      {
+        key: 'units',
+        label: 'الوحدات',
+        value: (r: LendingUtilisationRow) => number(r.units),
+        csvValue: (r: LendingUtilisationRow) => r.units,
+      },
+      {
+        key: 'available',
+        label: 'متاحة',
+        value: (r: LendingUtilisationRow) => number(r.available),
+        csvValue: (r: LendingUtilisationRow) => r.available,
+      },
+      {
+        key: 'onLoan',
+        label: 'معارة',
+        value: (r: LendingUtilisationRow) => number(r.onLoan),
+        csvValue: (r: LendingUtilisationRow) => r.onLoan,
+      },
+      {
+        key: 'pct',
+        label: 'نسبة المعار',
+        value: (r: LendingUtilisationRow) => `${number(r.onLoanPercent)}٪`,
+        csvValue: (r: LendingUtilisationRow) => r.onLoanPercent,
+      },
+      {
+        key: 'maintenance',
+        label: 'في الصيانة',
+        value: (r: LendingUtilisationRow) => number(r.underMaintenance),
+        csvValue: (r: LendingUtilisationRow) => r.underMaintenance,
+      },
+      {
+        key: 'retired',
+        label: 'مُكهّنة',
+        value: (r: LendingUtilisationRow) => number(r.retired),
+        csvValue: (r: LendingUtilisationRow) => r.retired,
+      },
+      {
+        key: 'timesLent',
+        label: 'مرات الإعارة',
+        value: (r: LendingUtilisationRow) => number(r.timesLent),
+        csvValue: (r: LendingUtilisationRow) => r.timesLent,
+      },
+      {
+        key: 'loans',
+        label: 'إعارات الفترة',
+        value: (r: LendingUtilisationRow) => number(r.loansInRange),
+        csvValue: (r: LendingUtilisationRow) => r.loansInRange,
+      },
+      {
+        key: 'avg',
+        label: 'متوسط المدة (يوم)',
+        value: (r: LendingUtilisationRow) =>
+          r.averageLoanDays === null ? '—' : number(r.averageLoanDays),
+        csvValue: (r: LendingUtilisationRow) => r.averageLoanDays,
+      },
     ],
     fetch: (api, p) => api.lendingUtilisation(p),
   },
   {
     key: 'lending-by-donor',
     label: 'الأجهزة حسب المتبرع',
-    description: 'لكل متبرع: الأجهزة القابلة للإعارة، والمتاح والمعار والمُكهّن، ومرات الإعارة، وعدد المستفيدين الذين خدمتهم.',
+    description:
+      'لكل متبرع: الأجهزة القابلة للإعارة، والمتاح والمعار والمُكهّن، ومرات الإعارة، وعدد المستفيدين الذين خدمتهم.',
     requires: [],
     permission: 'Inventory.Lending.View',
     notPaged: true,
@@ -466,13 +485,47 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
     ],
     columns: [
-      { key: 'donor', label: 'المتبرع', value: (r: LendingByDonorRow) => r.supplierNameAr ?? 'غير منسوب' },
-      { key: 'units', label: 'الوحدات', value: (r: LendingByDonorRow) => number(r.units), csvValue: (r: LendingByDonorRow) => r.units },
-      { key: 'available', label: 'متاحة', value: (r: LendingByDonorRow) => number(r.available), csvValue: (r: LendingByDonorRow) => r.available },
-      { key: 'onLoan', label: 'معارة', value: (r: LendingByDonorRow) => number(r.onLoan), csvValue: (r: LendingByDonorRow) => r.onLoan },
-      { key: 'retired', label: 'مُكهّنة', value: (r: LendingByDonorRow) => number(r.retired), csvValue: (r: LendingByDonorRow) => r.retired },
-      { key: 'timesLent', label: 'مرات الإعارة', value: (r: LendingByDonorRow) => number(r.timesLent), csvValue: (r: LendingByDonorRow) => r.timesLent },
-      { key: 'households', label: 'مستفيدون خدمتهم', value: (r: LendingByDonorRow) => number(r.householdsServed), csvValue: (r: LendingByDonorRow) => r.householdsServed },
+      {
+        key: 'donor',
+        label: 'المتبرع',
+        value: (r: LendingByDonorRow) => r.supplierNameAr ?? 'غير منسوب',
+      },
+      {
+        key: 'units',
+        label: 'الوحدات',
+        value: (r: LendingByDonorRow) => number(r.units),
+        csvValue: (r: LendingByDonorRow) => r.units,
+      },
+      {
+        key: 'available',
+        label: 'متاحة',
+        value: (r: LendingByDonorRow) => number(r.available),
+        csvValue: (r: LendingByDonorRow) => r.available,
+      },
+      {
+        key: 'onLoan',
+        label: 'معارة',
+        value: (r: LendingByDonorRow) => number(r.onLoan),
+        csvValue: (r: LendingByDonorRow) => r.onLoan,
+      },
+      {
+        key: 'retired',
+        label: 'مُكهّنة',
+        value: (r: LendingByDonorRow) => number(r.retired),
+        csvValue: (r: LendingByDonorRow) => r.retired,
+      },
+      {
+        key: 'timesLent',
+        label: 'مرات الإعارة',
+        value: (r: LendingByDonorRow) => number(r.timesLent),
+        csvValue: (r: LendingByDonorRow) => r.timesLent,
+      },
+      {
+        key: 'households',
+        label: 'مستفيدون خدمتهم',
+        value: (r: LendingByDonorRow) => number(r.householdsServed),
+        csvValue: (r: LendingByDonorRow) => r.householdsServed,
+      },
     ],
     fetch: (api, p) => api.lendingByDonor(p),
   },
@@ -489,39 +542,37 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     ],
     columns: [
       { key: 'number', label: 'رقم الطلب', value: (r: RetirementSummary) => r.number },
-      { key: 'warehouse', label: 'المخزن', value: (r: RetirementSummary, c) => warehouseName(c, r.warehouseId) },
+      {
+        key: 'warehouse',
+        label: 'المخزن',
+        value: (r: RetirementSummary, c) => warehouseName(c, r.warehouseId),
+      },
       { key: 'reason', label: 'السبب', value: (r: RetirementSummary) => r.reasonAr },
-      { key: 'disposal', label: 'التصرف', value: (r: RetirementSummary) => r.disposalMethodAr ?? '—' },
-      { key: 'lines', label: 'البنود', value: (r: RetirementSummary) => number(r.lines), csvValue: (r: RetirementSummary) => r.lines },
-      { key: 'value', label: 'القيمة', value: (r: RetirementSummary) => money(r.totalValue), csvValue: (r: RetirementSummary) => r.totalValue },
-      { key: 'requested', label: 'تاريخ الطلب', value: (r: RetirementSummary) => formatInstantCairo(r.requestedAtUtc) },
+      {
+        key: 'disposal',
+        label: 'التصرف',
+        value: (r: RetirementSummary) => r.disposalMethodAr ?? '—',
+      },
+      {
+        key: 'lines',
+        label: 'البنود',
+        value: (r: RetirementSummary) => number(r.lines),
+        csvValue: (r: RetirementSummary) => r.lines,
+      },
+      {
+        key: 'value',
+        label: 'القيمة',
+        value: (r: RetirementSummary) => money(r.totalValue),
+        csvValue: (r: RetirementSummary) => r.totalValue,
+      },
+      {
+        key: 'requested',
+        label: 'تاريخ الطلب',
+        value: (r: RetirementSummary) => formatInstantCairo(r.requestedAtUtc),
+      },
       { key: 'status', label: 'الحالة', value: (r: RetirementSummary) => r.statusAr },
     ],
     fetch: (api, p) => api.retirementsReport(p),
-  },
-  {
-    key: 'product-lending-history',
-    label: 'سجل إعارات الصنف',
-    description: 'كل إعارة لكل وحدة من صنف: المستفيد والمدة والحالة عند التسليم والإرجاع والنتيجة.',
-    requires: ['productId'],
-    permission: 'Inventory.Lending.View',
-    filters: [
-      { param: 'productId', label: 'الصنف', kind: 'product', required: true },
-      { param: 'from', label: 'من تاريخ', kind: 'date' },
-      { param: 'to', label: 'إلى تاريخ', kind: 'date' },
-    ],
-    columns: [
-      { key: 'unit', label: 'الجهاز', value: (r: ProductLendingHistoryRow) => r.unitNumber },
-      { key: 'lending', label: 'رقم الإعارة', value: (r: ProductLendingHistoryRow) => r.lendingNumber },
-      { key: 'family', label: 'المستفيد', value: (r: ProductLendingHistoryRow, c) => beneficiaryName(c, r.familyId) },
-      { key: 'from', label: 'من', value: (r: ProductLendingHistoryRow) => formatDateOnly(r.lentOn) },
-      { key: 'to', label: 'إلى', value: (r: ProductLendingHistoryRow) => formatDateOnly(r.returnedOn) },
-      { key: 'days', label: 'الأيام', value: (r: ProductLendingHistoryRow) => number(r.days), csvValue: (r: ProductLendingHistoryRow) => r.days },
-      { key: 'out', label: 'عند التسليم', value: (r: ProductLendingHistoryRow) => r.conditionOutAr },
-      { key: 'in', label: 'عند الإرجاع', value: (r: ProductLendingHistoryRow) => r.conditionInAr ?? '—' },
-      { key: 'outcome', label: 'النتيجة', value: (r: ProductLendingHistoryRow) => r.outcomeAr ?? '—' },
-    ],
-    fetch: (api, p) => api.productLendingHistory(p),
   },
 ];
 

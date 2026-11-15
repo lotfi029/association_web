@@ -5,7 +5,7 @@ import { totalCount } from '@util/server-paging';
 
 /**
  * RD2-R1 (M2): the sponsors' reads for «الكفلاء والمتبرعون» - `GET /api/finance/sponsors` (+ `/facets`, `/{id}/dues`) and
- * Kitchen's `GET /api/kitchen/sponsors/{id}/summary`. The list is gated `Inventory.Suppliers.View` OR
+ * Kitchen's `GET /api/kitchen/reports/sponsors/{id}` (KW0). The list is gated `Inventory.Suppliers.View` OR
  * `Finance.Sponsorships.View`; without the latter every money field is null and the `money` facet group is absent
  * (decided on the server, never in the web). One data path - no `/api/suppliers` fallback.
  */
@@ -34,9 +34,10 @@ export class SponsorsApiService {
     return this.http.get<SponsorDues>(`/api/finance/sponsors/${supplierId}/dues`);
   }
 
-  /** Any Kitchen view (meals / production / seasons); each part null without its own view. */
+  /** KW0 (API AF-K1): `Kitchen.Production.View` OR `Kitchen.Seasons.View`; lines + totals null without the first, seasons
+   * null without the second; a pledge null without `Kitchen.Costing.View`. */
   kitchen(supplierId: string): Observable<SponsorKitchenSummary> {
-    return this.http.get<SponsorKitchenSummary>(`/api/kitchen/sponsors/${supplierId}/summary`);
+    return this.http.get<SponsorKitchenSummary>(`/api/kitchen/reports/sponsors/${supplierId}`);
   }
 }
 
@@ -96,25 +97,38 @@ export interface SponsorDues {
   readonly items: readonly SponsorDueItem[];
 }
 
+/** KW0 (API AF-K1) - `Kitchen.Contracts` `SponsorKitchenSummary`, re-declared here (a `data` module never imports another
+ * module's `data`). */
 export interface SponsorKitchenSummary {
-  readonly meals: readonly { readonly mealId: string; readonly code: string; readonly nameAr: string; readonly isActive: boolean }[] | null;
-  readonly orders:
+  readonly supplierId: string;
+  readonly totals: {
+    readonly lineCount: number;
+    readonly plannedServings: number;
+    readonly producedServings: number;
+    readonly servingsDistributed: number;
+  } | null;
+  readonly lines:
     | readonly {
-        readonly orderId: string;
+        readonly lineId: string;
         readonly number: string;
-        readonly kitchenNameAr: string;
-        readonly mealNameAr: string;
-        readonly servings: number;
+        readonly kitchenId: string;
+        readonly kitchenNameAr: string | null;
+        readonly mealId: string;
+        readonly mealNameAr: string | null;
+        readonly plannedServings: number;
+        readonly producedServings: number;
         readonly status: string;
-        readonly productionDate: string | null;
+        readonly plannedDate: string;
       }[]
     | null;
   readonly seasons:
     | readonly {
+        readonly sponsorId: string;
         readonly seasonId: string;
         readonly seasonCode: string;
         readonly seasonNameAr: string;
-        readonly kitchenNameAr: string;
+        readonly kitchenId: string;
+        readonly kitchenNameAr: string | null;
         readonly seasonStatus: string;
         readonly role: string;
         readonly contributionAr: string | null;

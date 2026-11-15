@@ -6,7 +6,7 @@ describe('enum-labels registry (W0)', () => {
     expect(enumLabel('permissionModule', 'Finance')).toBe('الحسابات');
     expect(enumLabel('permissionEntity', 'Kitchen.Seasons')).toBe('مواسم المطبخ');
     expect(Object.keys(ENUM_LABELS.permissionModule)).toHaveLength(6);
-    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(55); // INV2-S7: + Inventory.StockEntries, Inventory.StockCounts; INV2-S8: − 7 old document entities (188 catalog)
+    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(58); // INV3-W0: + Adjustments, ItemAttributes, OpeningBalances, Receipts − Batches = the API catalog's 58 entities; INV2-S7: + Inventory.StockEntries, Inventory.StockCounts; INV2-S8: − 7 old document entities (188 catalog)
   });
 
   it('copies the FR-017 extras words from KitchenCsvLabels.cs (KXW-0)', () => {
@@ -35,14 +35,14 @@ describe('enum-labels registry (W0)', () => {
   });
 });
 
-describe('stockTransactionType (RVF)', () => {
-  // The API's Inventory.Domain/Enums/StockTransactionType.cs, in order - a new API value must be added here AND to the table.
-  const API_VALUES = ['Receipt', 'Distribution', 'Transfer', 'Adjustment', 'Return', 'Reversal', 'KitchenIssue', 'KitchenReturn',
-    'LendingOut', 'LendingReturn', 'Retirement'];
+describe('voucherType (INV3-W5)', () => {
+  // The API's Inventory.Domain/Stock/StockEngineTypes.cs `VoucherType`, in order - twin of `InventoryDocumentText.VoucherAr`.
+  const API_VALUES = ['OpeningBalance', 'PurchaseReceipt', 'StockIssue', 'StockTransfer', 'StockAdjustment', 'LendingOut', 'LendingReturn',
+    'Retirement', 'Found'];
 
-  it('labels every ledger type the API sends in Arabic, never the Latin name', () => {
+  it('labels every voucher type the API sends in Arabic, never the Latin name', () => {
     for (const v of API_VALUES) {
-      const label = enumLabel('stockTransactionType', v);
+      const label = enumLabel('voucherType', v);
       expect(label).not.toBe('—');
       expect(/[A-Za-z]/.test(label)).toBe(false);
     }

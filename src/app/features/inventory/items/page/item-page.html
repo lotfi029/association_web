@@ -1,0 +1,259 @@
+<nav class="crumbs" aria-label="مسار التنقل">
+  <a routerLink="/inventory/items">الأصناف</a>
+  <ams-icon name="chevronL" [size]="14" />
+  <span>{{ item()?.nameAr ?? 'صنف' }}</span>
+</nav>
+
+@if (loadError(); as msg) {
+  <div class="missing" role="status" data-testid="item-missing">{{ msg }}</div>
+} @else if (!item()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else {
+  @let it = item()!;
+  @let d = detail()!;
+  <header class="head" data-testid="item-page">
+    <div>
+      <h1>
+        <span class="code" dir="ltr">{{ it.code }}</span>
+        <span>{{ it.nameAr }}</span>
+        <ams-pill variant="neutral">{{ kindLabels[it.kind] }}</ams-pill>
+        <ams-pill [variant]="it.isActive ? 'success' : 'archived'">{{ it.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+        @if (it.isLendable) {
+          <ams-pill variant="info">صنف عهدة</ams-pill>
+        }
+      </h1>
+      <p>
+        {{ reference.categoryPath(it.itemGroupId) }} · وحدة المخزون: {{ unitName(it.stockUomId) }}
+        @if (it.variantOfId; as t) {
+          · متغير من <a [routerLink]="['/inventory/items', t]">{{ templateName(t) }}</a>
+        }
+      </p>
+    </div>
+    <div class="head__actions">
+      @if (canCreateVariants()) {
+        <ams-button variant="primary" data-testid="item-variants-new" (click)="variantsOpen.set(true)">+ متغيرات</ams-button>
+      }
+      @if (permissions.has(P.Products.ChangeStatus)) {
+        <ams-button variant="secondary" data-testid="item-active" [disabled]="busy()" (click)="toggleActive()">{{ it.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+      }
+    </div>
+  </header>
+
+  <ams-segmented label="أقسام الصنف" data-testid="item-sections" [options]="sections()" [value]="section()" (valueChange)="setSection($event)" />
+
+  @switch (section()) {
+    @case ('data') {
+      <ams-card heading="البيانات">
+        <div class="grid">
+          <ams-field label="الاسم" data-testid="item-edit-name" [disabled]="!canEdit()" [value]="form().nameAr" (valueChange)="patch({ nameAr: $any($event) ?? '' })" />
+          <ams-field label="القسم" kind="select" [disabled]="!canEdit()" [options]="groupOptions()" [value]="form().itemGroupId" (valueChange)="patch({ itemGroupId: $any($event) ?? '' })" />
+          <div>
+            <ams-field
+              label="وحدة المخزون"
+              kind="select"
+              data-testid="item-edit-uom"
+              [disabled]="!canEdit() || d.uomLocked"
+              [options]="unitOptions()"
+              [value]="form().stockUomId"
+              (valueChange)="patch({ stockUomId: $any($event) ?? '' })"
+            />
+            @if (d.uomLocked) {
+              <small class="lock" data-testid="item-uom-locked">🔒 لا تتغير بعد وجود حركة مخزون على الصنف</small>
+            } @else if (canEdit()) {
+              <small class="meta" data-testid="item-uom-open-work">لا تتغير أيضًا ما دام مستند مسودة أو قيد النقل، أو أمر شراء مفتوح، يذكر الصنف.</small>
+            }
+          </div>
+          <div class="span-all">
+            <ams-field label="الوصف" [disabled]="!canEdit()" [value]="form().description" (valueChange)="patch({ description: $any($event) ?? '' })" />
+          </div>
+        </div>
+        @if (it.kind === 'Variant' && d.variantValues.length > 0) {
+          <p class="values">
+            @for (v of d.variantValues; track v.attributeId) {
+              <span class="value"><b>{{ v.attributeNameAr }}:</b> {{ v.value }}</span>
+            }
+          </p>
+        }
+        @if (it.kind === 'Template') {
+          <p class="values">
+            السمات:
+            @for (a of d.templateAttributes; track a.attributeId) {
+              <span class="value">{{ a.nameAr }}</span>
+            }
+            · <a [routerLink]="['/inventory/items']" [queryParams]="{ template: it.id }" data-testid="item-variant-count">المتغيرات ({{ d.variantCount }})</a>
+          </p>
+        }
+        @if (canEdit()) {
+          <div class="actions">
+            <ams-button data-testid="item-save" [disabled]="busy() || !dirty()" (click)="saveData()">حفظ</ams-button>
+          </div>
+        }
+        @if (dataError(); as e) {
+          <p class="error" role="alert" data-testid="item-error">{{ e }}</p>
+        }
+      </ams-card>
+
+      @if (it.kind !== 'Variant') {
+        <ams-card heading="العُهدة">
+          <label class="check">
+            <input type="checkbox" data-testid="item-lendable" [disabled]="!canEdit() || d.lendableLocked" [checked]="lendable()" (change)="lendable.set($any($event.target).checked)" />
+            صنف عهدة (يُعار للأسر بقطع مرقّمة)
+          </label>
+          @if (lendable()) {
+            <ams-field label="مدة الإعارة الافتراضية (أيام)" kind="number" [step]="1" [minValue]="1" [disabled]="!canEdit() || d.lendableLocked" [value]="$any(loanDays())" (valueChange)="loanDays.set($any($event))" />
+          }
+          @if (d.lendableLocked) {
+            <small class="lock">🔒 لا يتغير بعد وجود حركة أو قطع للصنف</small>
+          } @else if (canEdit() && (lendable() !== it.isLendable || loanDays() !== it.defaultLoanDays)) {
+            <div class="actions"><ams-button size="sm" [disabled]="busy()" (click)="saveLendable()">حفظ</ams-button></div>
+          }
+        </ams-card>
+      }
+    }
+
+    @case ('uoms') {
+      <ams-card heading="الوحدات المسموحة في الأسطر" data-testid="item-uoms">
+        <p class="meta">كل سطر بأي وحدة لها تحويل، ويُخزَّن بوحدة المخزون.</p>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>الوحدة</th>
+              <th class="num">= وحدات مخزون</th>
+              <th>المصدر</th>
+              <th><span class="sr-only">إجراءات</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of uoms(); track u.uomId) {
+              <tr>
+                <td>{{ u.nameAr }}</td>
+                <td class="num">{{ formatNumber(u.factor) }} {{ unitName(it.stockUomId) }}</td>
+                <td>{{ sourceLabels[u.source] }}</td>
+                <td>
+                  @if (u.source === 'Item' && canEdit()) {
+                    <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeUom(u)">إزالة</ams-button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (canEdit()) {
+          <div class="inline-add">
+            <ams-field label="وحدة خاصة بالصنف" kind="select" data-testid="item-uom-add" [options]="addableUnits()" [value]="newUomId()" (valueChange)="newUomId.set($any($event) ?? '')" />
+            <ams-field label="= كم وحدة مخزون" kind="number" [step]="0.0001" [minValue]="0" [value]="$any(newFactor())" (valueChange)="newFactor.set($any($event))" />
+            <ams-button [disabled]="busy()" (click)="addUom()">إضافة</ams-button>
+          </div>
+        }
+        @if (uomError(); as e) {
+          <p class="error" role="alert">{{ e }}</p>
+        }
+      </ams-card>
+      <ams-card heading="جرّب التحويل" data-testid="item-uom-test">
+        <div class="inline-add">
+          <ams-field label="الوحدة" kind="select" [options]="testUnits()" [value]="testUomId()" (valueChange)="testUomId.set($any($event) ?? '')" />
+          <ams-field label="الكمية" kind="number" [step]="0.001" [minValue]="0" [value]="$any(testQty())" (valueChange)="testQty.set($any($event))" />
+          <ams-button [disabled]="!testUomId()" (click)="runTest()">احسب</ams-button>
+        </div>
+        @if (testResult(); as r) {
+          <p class="result" data-testid="item-uom-test-result">
+            {{ formatNumber(r.qty ?? 1) }} {{ unitName(r.uomId) }} = <b>{{ formatNumber(r.stockQty ?? r.factor) }} {{ unitName(r.stockUomId) }}</b>
+            <span class="faint">({{ testSourceText(r.source) }})</span>
+          </p>
+        }
+        @if (testError(); as e) {
+          <p class="error" role="alert">{{ e }}</p>
+        }
+      </ams-card>
+    }
+
+    @case ('reorder') {
+      <ams-card heading="حد الطلب لكل مخزن" data-testid="item-reorder">
+        <p class="meta">يظهر الصنف في «تحت الحد الأدنى» عندما يقل رصيده في المخزن عن هذا الحد.</p>
+        <table class="table">
+          <thead>
+            <tr>
+              <th>المخزن</th>
+              <th class="num">الحد الأدنى ({{ unitName(it.stockUomId) }})</th>
+              <th><span class="sr-only">حفظ</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of levelRows(); track r.warehouseId) {
+              <tr [attr.data-warehouse-id]="r.warehouseId">
+                <td>{{ r.name }}</td>
+                <td>
+                  <ams-field
+                    kind="number"
+                    aria-label="الحد الأدنى"
+                    [step]="0.001"
+                    [minValue]="0"
+                    [disabled]="!permissions.has(P.Products.SetStockLevel)"
+                    [value]="$any(levelValue(r.warehouseId, r.saved))"
+                    (valueChange)="setLevel(r.warehouseId, $any($event))"
+                  />
+                </td>
+                <td>
+                  @if (permissions.has(P.Products.SetStockLevel)) {
+                    <ams-button size="sm" variant="ghost" [disabled]="busy()" (click)="saveLevel(r.warehouseId)">حفظ</ams-button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="faint">لا توجد مخازن نشطة.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (levelError(); as e) {
+          <p class="error" role="alert">{{ e }}</p>
+        }
+      </ams-card>
+    }
+
+    @case ('balance') {
+      <ams-card heading="الرصيد لكل مخزن" data-testid="item-balance">
+        @if (balanceRes.value(); as rep) {
+          <table class="table">
+            <thead>
+              <tr>
+                <th>المخزن</th>
+                <th class="num">الكمية ({{ unitName(it.stockUomId) }})</th>
+                <th class="num">متوسط التكلفة</th>
+                <th class="num">القيمة</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rep.rows; track r.id) {
+                <tr>
+                  <td>{{ r.nameAr }}</td>
+                  <td class="num">{{ formatNumber(r.qty) }}</td>
+                  <td class="num">{{ r.rate === null ? '—' : money(r.rate) }}</td>
+                  <td class="num">{{ money(r.value) }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="4" class="faint">لا رصيد لهذا الصنف في مخازنك.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="total">إجمالي القيمة: <b>{{ money(rep.totalValue) }}</b></p>
+        } @else if (balanceRes.error()) {
+          <p class="error" role="alert">تعذّر تحميل الرصيد.</p>
+        } @else {
+          <p class="faint">جارٍ التحميل…</p>
+        }
+      </ams-card>
+    }
+
+    @case ('lending') {
+      <app-item-lending [itemId]="it.id" />
+    }
+  }
+
+  @if (it.kind === 'Template') {
+    <app-variants-dialog [(open)]="variantsOpen" [templateId]="it.id" [templateName]="it.nameAr" [attributes]="d.templateAttributes" (created)="reload()" />
+  }
+}

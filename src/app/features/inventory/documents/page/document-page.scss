@@ -1,0 +1,366 @@
+@use '../../../../../styles/breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--fs-sm);
+
+  a {
+    color: var(--text-2);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent-fg);
+    }
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s4);
+
+  &__title {
+    min-width: 0;
+
+    h1 {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--s3);
+      font-size: var(--fs-page);
+      font-weight: 700;
+      color: var(--heading);
+
+      @include bp.bp-phone {
+        font-size: 22px;
+      }
+    }
+
+    p {
+      margin: var(--s2) 0 0;
+      color: var(--text-2);
+      font-size: var(--fs-desc);
+    }
+  }
+
+  &__number {
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text-2);
+    background: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: var(--r-btn);
+    padding: 2px var(--s2);
+  }
+
+  &__actions {
+    margin-inline-start: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+  }
+}
+
+.note {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-input);
+  border: 1px solid;
+  font-size: var(--fs-sm);
+
+  &--danger {
+    background: var(--danger-bg);
+    border-color: var(--danger-bd);
+    color: var(--danger);
+  }
+
+  &--warn {
+    background: var(--warning-bg);
+    border-color: var(--warning-bd);
+    color: var(--warning);
+  }
+
+  &--info {
+    background: var(--info-bg);
+    border-color: var(--info-bd);
+    color: var(--info);
+  }
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4) var(--s5);
+  align-items: start;
+
+  @include bp.bp-tablet {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lines__toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 20px var(--s5) var(--s4);
+
+  h2 {
+    flex: 1;
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+}
+
+.lines__scroll {
+  // The header's `.sr-only` cell is absolutely positioned: without a positioned scroller it escapes the clip and
+  // widens the page at phone width.
+  position: relative;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.lines {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+
+  th {
+    padding: var(--s2) var(--s3);
+    background: var(--th-bg);
+    color: var(--th-fg);
+    border-block: 1px solid var(--th-bd);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: var(--s2) var(--s3);
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  &__no {
+    width: 32px;
+  }
+
+  &__product {
+    min-width: 220px;
+  }
+
+  &__qty {
+    width: 120px;
+  }
+
+  &__date {
+    width: 170px;
+  }
+
+  &__value {
+    width: 120px;
+  }
+
+  &__unit {
+    min-width: 120px;
+  }
+  &__unit-add {
+    margin-top: var(--s1);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+    }
+  }
+  &__batch {
+    min-width: 220px;
+  }
+
+  &__remove {
+    width: 44px;
+  }
+
+  &__hint {
+    margin: 0;
+    padding: var(--s3) var(--s5);
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+}
+
+.num {
+  font-family: var(--font-num);
+}
+
+.muted {
+  color: var(--text-3);
+}
+
+.form-error {
+  margin: 0 var(--s5) var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--danger-bd);
+  border-radius: var(--r-input);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+
+  p {
+    margin: 0;
+  }
+
+  &__field {
+    margin-top: var(--s1) !important;
+  }
+}
+
+.stickybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4) var(--s5);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 0 0 var(--r-card) var(--r-card);
+
+  &__totals {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s2);
+  }
+
+  &__actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin-inline-start: auto;
+  }
+}
+
+.missing,
+.loading {
+  padding: var(--s6);
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.code {
+  font-weight: 700;
+  color: var(--text-2);
+  font-size: 0.8em;
+  letter-spacing: 0.02em;
+}
+
+/* The prototype's flow strip: done steps filled, the current one outlined, a cancelled document ends red. */
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__step {
+    padding: var(--s1) var(--s3);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    font-size: 13px;
+    color: var(--text-2);
+    background: var(--surface);
+
+    &--done {
+      color: var(--text);
+      background: var(--subsurface);
+    }
+
+    &--current {
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    &--bad {
+      color: var(--danger);
+      border-color: var(--danger);
+      font-weight: 700;
+    }
+  }
+}
+
+.effect {
+  .plus {
+    color: var(--success);
+    font-weight: 700;
+  }
+
+  .minus {
+    color: var(--danger);
+    font-weight: 700;
+  }
+}
+
+.lines__toolbar h2 small {
+  margin-inline-start: var(--s2);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.lend {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.lend__auto {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.lines__tools {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.attach {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.attach__add {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}

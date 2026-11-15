@@ -62,6 +62,9 @@
             d.amount > 0 ? '' : ' وأدخل المبلغ (الإيصال بلا أسعار)'
           }}
           ثم أرسلها للاعتماد.
+          @if (d.sourceReceiptId && canOpenReceipt()) {
+            <a [routerLink]="['/inventory/documents', d.sourceReceiptId]" data-testid="tx-receipt-link">عرض إيصال الاستلام</a>
+          }
         </p>
       }
 
@@ -142,7 +145,18 @@
           }
           @if (d.sourceReceiptId) {
             <dt>إيصال الاستلام</dt>
-            <dd>{{ d.reference || 'مستند استلام من المخزون' }}</dd>
+            <dd>
+              @if (canOpenReceipt()) {
+                <!-- INV3-W5: the vendor receipt is a V3 purchase receipt; its id is the document id (a pre-V3 id lands on «غير موجود»). -->
+                <a
+                  [routerLink]="['/inventory/documents', d.sourceReceiptId]"
+                  data-testid="tx-receipt-link"
+                  >{{ d.reference || 'مستند استلام من المخزون' }}</a
+                >
+              } @else {
+                {{ d.reference || 'مستند استلام من المخزون' }}
+              }
+            </dd>
           } @else if (d.reference) {
             <dt>مرجع</dt>
             <dd>{{ d.reference }}</dd>

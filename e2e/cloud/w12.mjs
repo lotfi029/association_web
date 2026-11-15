@@ -27,7 +27,7 @@ const FORBIDDEN = {
   KitchenManager: ['/employees', '/finance/loans', '/finance/payroll'],
   Cook: ['/finance/dashboard', '/finance/loans', '/finance/assets'],
   Accountant: ['/employees', '/kitchen/production?tab=extras'],
-  KitchenAccountant: ['/inventory/stock-entries', '/kitchen/production?tab=extras'], // INV2-S8: was /inventory/receipts
+  KitchenAccountant: ['/inventory/documents', '/kitchen/production?tab=extras'], // INV3-W: V3 «المستندات» (INV2-S8: /inventory/stock-entries, now a redirect)
   FinanceManager: ['/employees'],
   LoansOfficer: ['/employees', '/finance/transactions', '/finance/assets', '/finance/payroll', '/kitchen/production?tab=extras'],
 };
@@ -86,7 +86,20 @@ try {
         if (await first.count()) {
           await first.click().catch(() => {});
           const drawer = s.page.locator('.ams-drawer:visible').first();
-          if (await drawer.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false)) {
+          // INV3-W: a V3 inventory document opens as its own page (`/inventory/documents/<id>`), not a drawer - the
+          // record page gets the same checks as a drawer, then the sweep goes back to the tab.
+          const opened = await drawer.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
+          const pageNow = new URL(s.page.url()).pathname;
+          if (!opened && pageNow !== new URL(where, 'http://x').pathname) {
+            await s.page.waitForLoadState('networkidle');
+            await s.page.waitForTimeout(300);
+            const d = await proof.step(s, `record page from ${where}`);
+            row.drawers++;
+            row.r403 += d.forbidden.length;
+            row.guids += d.guids.length;
+            await latin(s, `record page ${pageNow} from ${where}`);
+            await visit(s.page, where);
+          } else if (opened) {
             await s.page.waitForLoadState('networkidle');
             await s.page.waitForTimeout(300);
             const d = await proof.step(s, `drawer on ${where}`);

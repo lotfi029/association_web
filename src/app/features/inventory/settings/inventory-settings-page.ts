@@ -5,7 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { SettingsPermissions } from '@core/permissions/permissions';
 import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
-import { INVENTORY_SETTING_KEYS, InventorySettingItem, NO_DEFAULT_WAREHOUSE } from '@data/inventory/models/inventory.model';
+import { INVENTORY_SETTING_KEYS, InventorySettingItem } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -13,15 +13,12 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { safeHttpResource } from '@util/safe-resource';
 
-type SettingEditorKind = 'bool' | 'warehouse' | 'number' | 'managed-from';
+type SettingEditorKind = 'bool' | 'number' | 'managed-from';
 
 const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: 'bool',
-  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: 'warehouse',
-  [INVENTORY_SETTING_KEYS.ExpiryWarningDays]: 'number',
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: 'number',
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: 'number',
-  [INVENTORY_SETTING_KEYS.TransactionRetentionYears]: 'number',
   [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: 'managed-from',
   [INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit]: 'number',
   [INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent]: 'number',
@@ -33,11 +30,6 @@ const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
  * «إعداد آخر» and no description, never to its Latin text.
  */
 const SETTING_TEXT: Record<string, { readonly label: string; readonly group: string; readonly description: string }> = {
-  [INVENTORY_SETTING_KEYS.ExpiryWarningDays]: {
-    label: 'أيام التنبيه قبل الانتهاء',
-    group: 'المخزون',
-    description: 'عدد الأيام قبل الانتهاء التي تُعدّ فيها الدفعة «قريبة الانتهاء».',
-  },
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: {
     label: 'إلزام إثبات الاستلام',
     group: 'الصرف',
@@ -46,22 +38,12 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: {
     label: 'حد اعتماد التسويات',
     group: 'التسويات',
-    description: 'إذا تجاوز إجمالي فروق التسوية هذا الحد لا يؤكّدها منشئها بنفسه. صفر = معطّل.',
+    description: 'إذا تجاوز إجمالي فروق التسوية هذا الحد لا يؤكّدها منشئها بنفسه. صفر = معطّل. الحد الأقصى 1,000,000,000.',
   },
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: {
     label: 'دورية فحص الحد الأدنى (دقيقة)',
     group: 'المهام الآلية',
-    description: 'دورية فحص الأصناف تحت الحد الأدنى.',
-  },
-  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: {
-    label: 'المخزن الافتراضي',
-    group: 'المخزون',
-    description: 'المخزن الافتراضي في المستندات الجديدة.',
-  },
-  [INVENTORY_SETTING_KEYS.TransactionRetentionYears]: {
-    label: 'مدة الاحتفاظ بالحركات (سنة)',
-    group: 'الاحتفاظ',
-    description: 'مدة الاحتفاظ بسجل الحركات.',
+    description: 'دورية فحص الأصناف تحت الحد الأدنى، من 0 إلى 10080 دقيقة (أسبوع).',
   },
   [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: {
     label: 'مكان إدارة مخزن المطبخ',
@@ -83,11 +65,20 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
 /** W11: the client mirror of `UpdateInventorySetting.cs` for the two extras keys — the API parses an invariant decimal
  * (limit ≥ 0, percent 0–100); the value is sent as that invariant string. Other keys: the server decides. */
 export function settingValueError(key: string, value: string): string | null {
-  if (key !== INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit && key !== INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent) return null;
+  const numeric: readonly string[] = [
+    INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit,
+    INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent,
+    INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold,
+    INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes,
+  ];
+  if (!numeric.includes(key)) return null;
   const v = value.trim();
   const n = /^\d+(\.\d+)?$/.test(v) ? Number(v) : NaN;
   if (Number.isNaN(n)) return 'أدخل رقمًا (مثل 300 أو 12.5).';
   if (key === INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent && n > 100) return 'النسبة من 0 إلى 100.';
+  // INV3: the API's own bounds (`UpdateInventorySetting`), checked first so the row says why.
+  if (key === INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes && (!Number.isInteger(n) || n > 10080)) return 'عدد دقائق صحيح من 0 إلى 10080.';
+  if (n > 1_000_000_000) return 'القيمة أكبر من الحد المسموح (1,000,000,000).';
   return null;
 }
 
@@ -134,11 +125,6 @@ export class InventorySettingsPage {
     return SETTING_TEXT[key] ?? { label: 'إعداد آخر', group: '—', description: '' };
   }
 
-  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
-    { value: NO_DEFAULT_WAREHOUSE, label: 'بلا افتراضي' },
-    ...[...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr })),
-  ]);
-
   protected editorKindFor(key: string): SettingEditorKind {
     return EDITOR_KIND_BY_KEY[key] ?? 'number';
   }
@@ -146,7 +132,6 @@ export class InventorySettingsPage {
   protected optionsFor(key: string): readonly FieldOption[] {
     const kind = this.editorKindFor(key);
     if (kind === 'bool') return BOOL_OPTIONS;
-    if (kind === 'warehouse') return this.warehouseOptions();
     return [];
   }
 
@@ -196,9 +181,6 @@ export class InventorySettingsPage {
         this.toast.show('تم الحفظ.', 'success');
       }
       this.settings.reload();
-      if (item.key === INVENTORY_SETTING_KEYS.DefaultWarehouseId) {
-        this.referenceStore.invalidateAll();
-      }
     } catch (error: unknown) {
       const message = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
       const next = new Map(this.rowError());

@@ -4,19 +4,54 @@ import { legacyTarget, legacyUrl, LEGACY_RULES } from './legacy-map';
 import { OLD_ROUTES, OldRoute } from './legacy-routes.fixture';
 
 /** Old paths that are not IA pages and keep living at the same URL. */
-const KEPT = ['/login', '/change-password', '/not-authorized', '/design-system', '/kitchen/production/:orderId/report', '/kitchen/plans/:planId/report', '/kitchen/seasons/:seasonId/report'];
+const KEPT = [
+  '/login',
+  '/change-password',
+  '/not-authorized',
+  '/design-system',
+  '/kitchen/production/:orderId/report',
+  '/kitchen/plans/:planId/report',
+  '/kitchen/seasons/:seasonId/report',
+];
 
 /** RD2 (A4): the IA page a target path opens - its own path, or `<path>/<section>` of a `tabFromPath` page. */
 function pageAt(path: string): { page: IaPage; section: string | null } | null {
   const exact = IA_PAGES.find((p) => p.path === path);
   if (exact) return { page: exact, section: null };
-  const owner = IA_PAGES.find((p) => p.tabFromPath && path.startsWith(p.path + '/') && !path.slice(p.path.length + 1).includes('/'));
+  const owner = IA_PAGES.find(
+    (p) =>
+      p.tabFromPath &&
+      path.startsWith(p.path + '/') &&
+      !path.slice(p.path.length + 1).includes('/'),
+  );
   return owner ? { page: owner, section: path.slice(owner.path.length + 1) } : null;
 }
 
-const sample = (path: string) => path.replace(/:(\w+)/g, (_, name: string) => (name === 'key' ? 'current-stock' : `x-${name}`));
+/** INV3-W3 (WD4): the old record ids behind these pages were deleted by the INV3 reset, so `?open=` is dropped and the list
+ * opens - never a record. */
+const OPEN_DROPPED = ['/inventory/products', '/kitchen/plans', '/kitchen/production'];
 
-function landing(old: OldRoute, query: Record<string, string> = {}): { page: IaPage; tab: IaTab; query: Record<string, string> } {
+/** INV3-W5: old pages whose V3 tab is guarded differently on purpose - the balances / ledger read the V3 reports (AF-7:
+ * `Reports.View` or `Stock.View` / `Transactions.View`), and purchase orders take no `Kitchen.Store.*` (WD3, G4). */
+const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
+  '/inventory/batches': ['Inventory.Reports.View', 'Inventory.Stock.View'],
+  '/inventory/stock': ['Inventory.Reports.View', 'Inventory.Stock.View'],
+  '/inventory/transactions': ['Inventory.Reports.View', 'Inventory.Transactions.View'],
+  '/inventory/purchase-orders': ['Inventory.PurchaseOrders.View'],
+  // KW0 (Kitchen V2, the prototype's IA): two old kitchen paths are new pages now - /kitchen/requests holds production
+  // requests (no longer material requests, which moved to «التوريد والشراء») and /kitchen/store the store by line.
+  '/kitchen/requests': ['Kitchen.Production.View'],
+  '/kitchen/store': ['Kitchen.Stock.View'],
+};
+const expectedAnyOf = (old: OldRoute) => [...(INV3_REGATED[old.path] ?? old.anyOf ?? [])].sort();
+
+const sample = (path: string) =>
+  path.replace(/:(\w+)/g, (_, name: string) => (name === 'key' ? 'current-stock' : `x-${name}`));
+
+function landing(
+  old: OldRoute,
+  query: Record<string, string> = {},
+): { page: IaPage; tab: IaTab; query: Record<string, string> } {
   const path = sample(old.path);
   const target = legacyTarget(path, query) ?? { path, query };
   const at = pageAt(target.path);
@@ -48,14 +83,14 @@ describe('legacy routes (D1)', () => {
 
     it(`${old.path} → a new page and a tab guarded like the old route`, () => {
       const { tab } = landing(old);
-      expect([...tab.anyOf].sort()).toEqual([...(old.anyOf ?? [])].sort());
+      expect([...tab.anyOf].sort()).toEqual(expectedAnyOf(old));
       expect([...(tab.allOf ?? [])].sort()).toEqual([...(old.allOf ?? [])].sort());
     });
 
     it(`${old.path}?open=… keeps the deep link`, () => {
       const { query, tab } = landing(old, { open: 'abc' });
-      expect(query['open']).toBe('abc');
-      expect([...tab.anyOf].sort()).toEqual([...(old.anyOf ?? [])].sort());
+      expect(query['open']).toBe(OPEN_DROPPED.includes(old.path) ? undefined : 'abc');
+      expect([...tab.anyOf].sort()).toEqual(expectedAnyOf(old));
     });
   }
 
@@ -67,53 +102,87 @@ describe('legacy routes (D1)', () => {
   });
 
   it('carries every other query parameter (filters, a request to issue from, report filters)', () => {
-    expect(legacyUrl('/inventory/kitchen-issues?kitchenId=k1')).toBe('/inventory/stock-entries?kitchenId=k1&type=Issue&purpose=Kitchen');
-    expect(legacyUrl('/finance/reports?r=fund&from=2026-01-01')).toBe('/reports?r=fund&from=2026-01-01&m=finance');
-    expect(legacyUrl('/inventory/reports/expiring?days=30')).toBe('/reports?days=30&m=inventory&r=expiring');
+    expect(legacyUrl('/inventory/kitchen-issues?kitchenId=k1')).toBe(
+      '/inventory/documents?kitchenId=k1&tab=si',
+    );
+    expect(legacyUrl('/finance/reports?r=fund&from=2026-01-01')).toBe(
+      '/reports?r=fund&from=2026-01-01&m=finance',
+    );
+    expect(legacyUrl('/inventory/reports/expiring?days=30')).toBe(
+      '/reports?days=30&m=inventory&r=expiring',
+    );
     expect(legacyUrl('/kitchen/reports/stock')).toBe('/reports?m=kitchen&r=stock');
   });
 
   it('keeps /kitchen/meals for the old recipes list and the new ready-meals page apart', () => {
-    expect(legacyUrl('/kitchen/meals')).toBe('/kitchen/recipes');
-    expect(legacyUrl('/kitchen/meals?open=m1')).toBe('/kitchen/recipes?open=m1');
-    expect(legacyUrl('/kitchen/meals?tab=batches&open=b1')).toBe('/kitchen/meals?tab=batches&open=b1');
+    expect(legacyUrl('/kitchen/meals')).toBe('/kitchen/masters?tab=meals');
+    expect(legacyUrl('/kitchen/meals?open=m1')).toBe('/kitchen/masters?open=m1&tab=meals');
+    expect(legacyUrl('/kitchen/meals?tab=batches&open=b1')).toBe(
+      '/kitchen/meals?tab=batches&open=b1',
+    );
     expect(IA_PAGES.find((p) => p.path === '/kitchen/meals')?.requiresTab).toBe(true);
   });
 
-  it('INV2-S8: the old documents land on the stock entries / counts, the design-v2 «المستندات» page on its tab\'s new home', () => {
-    expect(legacyUrl('/inventory/receipts?open=d1')).toBe('/inventory/stock-entries?open=d1&type=Receipt');
-    expect(legacyUrl('/inventory/adjustments?open=a1')).toBe('/inventory/stock-counts?open=a1');
-    expect(legacyUrl('/inventory/kitchen-returns')).toBe('/inventory/kitchen-requests?tab=returns');
-    expect(legacyUrl('/inventory/kitchen-returns?open=r1')).toBe('/inventory/stock-entries?open=r1&type=Receipt&purpose=KitchenReturn');
-    expect(legacyUrl('/inventory/kitchen-requests?tab=issues')).toBe('/inventory/stock-entries?type=Issue&purpose=Kitchen');
-    expect(legacyUrl('/inventory/kitchen-requests?tab=issues&open=i1')).toBe('/inventory/stock-entries?open=i1&type=Issue&purpose=Kitchen');
-    expect(legacyUrl('/inventory/kitchen-requests?tab=returns&open=r1')).toBe('/inventory/stock-entries?open=r1&type=Receipt&purpose=KitchenReturn');
-    expect(legacyUrl('/inventory/kitchen-requests?tab=returns')).toBe('/inventory/kitchen-requests?tab=returns');
-    expect(legacyUrl('/inventory/kitchen-requests')).toBe('/inventory/kitchen-requests');
-    expect(legacyUrl('/inventory/kitchen-stores')).toBe('/inventory/purchase-orders?tab=kitchen-stores');
-    expect(legacyUrl('/inventory/purchase-orders')).toBe('/inventory/purchase-orders');
-    expect(legacyUrl('/inventory/documents')).toBe('/inventory/stock-entries');
-    expect(legacyUrl('/inventory/documents?tab=receipts')).toBe('/inventory/stock-entries?type=Receipt');
-    expect(legacyUrl('/inventory/documents?tab=distributions&open=x')).toBe('/inventory/stock-entries?open=x&type=Issue&purpose=Family');
-    expect(legacyUrl('/inventory/documents?tab=adjustments')).toBe('/inventory/stock-counts');
-    expect(legacyUrl('/inventory/documents?tab=purchase-orders')).toBe('/inventory/purchase-orders?tab=purchase-orders');
-    expect(legacyUrl('/inventory/documents?tab=kitchen-stores')).toBe('/inventory/purchase-orders?tab=kitchen-stores');
+  it('INV3-W2 (WD4): every old document URL lands on a tab of the V3 «المستندات» page', () => {
+    expect(legacyUrl('/inventory/receipts?open=d1')).toBe('/inventory/documents?open=d1&tab=pr');
+    expect(legacyUrl('/inventory/distributions')).toBe('/inventory/documents?tab=si');
+    expect(legacyUrl('/inventory/transfers')).toBe('/inventory/documents?tab=st');
+    expect(legacyUrl('/inventory/adjustments?open=a1')).toBe('/inventory/documents?open=a1&tab=sa');
+    expect(legacyUrl('/inventory/kitchen-returns?open=r1')).toBe(
+      '/inventory/documents?open=r1&tab=pr',
+    );
+    expect(legacyUrl('/inventory/kitchen-requests?tab=returns')).toBe(
+      '/inventory/documents?tab=si',
+    );
+    expect(legacyUrl('/inventory/kitchen-stores')).toBe(
+      '/inventory/purchase-orders?tab=kitchen-stores',
+    );
+    expect(legacyUrl('/inventory/stock-entries?type=Receipt&purpose=Donation')).toBe(
+      '/inventory/documents?tab=pr',
+    );
+    expect(legacyUrl('/inventory/stock-entries?type=Issue')).toBe('/inventory/documents?tab=si');
+    expect(legacyUrl('/inventory/stock-entries?status=Draft')).toBe(
+      '/inventory/documents?status=Draft',
+    );
+    expect(legacyUrl('/inventory/stock-counts')).toBe('/inventory/documents?tab=sa');
+    expect(legacyUrl('/inventory/documents?tab=receipts')).toBe('/inventory/documents?tab=pr');
+    expect(legacyUrl('/inventory/documents?tab=adjustments')).toBe('/inventory/documents?tab=sa');
+    expect(legacyUrl('/inventory/documents?tab=purchase-orders')).toBe(
+      '/inventory/purchase-orders?tab=purchase-orders',
+    );
+    // The V3 page's own tabs are left alone.
+    expect(legacyUrl('/inventory/documents?tab=pr')).toBe('/inventory/documents?tab=pr');
+    expect(legacyUrl('/inventory/documents')).toBe('/inventory/documents');
   });
 
-  it('INV2-S8: the old kitchen issue / return deep links land on a tab guarded like «طلبات المطابخ»', () => {
-    const kitchenRequests = OLD_ROUTES.find((r) => r.path === '/inventory/kitchen-requests')!;
-    const kitchenReturns = OLD_ROUTES.find((r) => r.path === '/inventory/kitchen-returns')!;
-    for (const [old, query] of [
-      [kitchenRequests, { tab: 'issues' }],
-      [kitchenRequests, { tab: 'issues', open: 'abc' }],
-      [kitchenRequests, { tab: 'returns', open: 'abc' }],
-      [kitchenReturns, { open: 'abc' }],
-    ] as const) {
-      const { page, tab, query: landed } = landing(old, { ...query });
-      expect(page.path).toBe('/inventory/stock-entries');
-      expect([...tab.anyOf].sort()).toEqual([...(old.anyOf ?? [])].sort());
-      if ('open' in query) expect(landed['open']).toBe('abc');
-    }
+  it("INV3-W4: the old «سجل إعارات الصنف» report lands on the item page's «العُهدة», or the items list without an item", () => {
+    expect(
+      legacyUrl('/reports?m=inventory&r=product-lending-history&f.productId=i1&f.from=2026-01-01'),
+    ).toBe('/inventory/items/i1?section=lending');
+    expect(legacyUrl('/reports?m=inventory&r=product-lending-history')).toBe('/inventory/items');
+    // Every other report stays where it is.
+    expect(legacyUrl('/reports?m=inventory&r=lending-utilisation')).toBe(
+      '/reports?m=inventory&r=lending-utilisation',
+    );
+  });
+
+  it('INV3-W5 (WD6): the INV2 inventory reports land on the nearest V3 report', () => {
+    expect(legacyUrl('/reports?m=inventory&r=current-stock')).toBe(
+      '/reports?m=inventory&r=stock-balance',
+    );
+    expect(legacyUrl('/reports?m=inventory&r=transfers')).toBe(
+      '/reports?m=inventory&r=stock-ledger&f.voucherType=StockTransfer',
+    );
+    expect(legacyUrl('/reports?m=inventory&r=distributions&f.from=2026-01-01')).toBe(
+      '/reports?m=inventory&r=issues-by-family&f.from=2026-01-01',
+    );
+    expect(legacyUrl('/reports?m=inventory&r=supplier-catalogue')).toBe('/suppliers?tab=catalogue');
+    expect(legacyUrl('/inventory/reports/stock-movement')).toBe(
+      '/reports?m=inventory&r=stock-ledger',
+    );
+    expect(legacyUrl('/reports?m=inventory&r=stock-balance')).toBe(
+      '/reports?m=inventory&r=stock-balance',
+    );
   });
 
   it('leaves current URLs alone', () => {
@@ -125,15 +194,20 @@ describe('legacy routes (D1)', () => {
 
   it('points every rule at an IA page (or a kept route)', () => {
     for (const rule of LEGACY_RULES) {
-      expect(pageAt(rule.to) !== null, rule.from).toBe(true);
+      // A `?name` segment (INV3-W4) names a record of that page: the page itself is the path before it.
+      const to = rule.to.replace(/\/\?[^/]+$/, '');
+      expect(pageAt(to) !== null, rule.from).toBe(true);
     }
   });
 
   it('gives every old screen a home: each old guard appears on some tab', () => {
     const tabs = IA_PAGES.flatMap((p) => p.tabs);
     for (const old of OLD_ROUTES) {
-      if (KEPT.includes(old.path) || !old.anyOf) continue;
-      expect(tabs.some((t) => t.anyOf.join() === old.anyOf!.join()), old.path).toBe(true);
+      if (KEPT.includes(old.path) || !old.anyOf || INV3_REGATED[old.path]) continue;
+      expect(
+        tabs.some((t) => t.anyOf.join() === old.anyOf!.join()),
+        old.path,
+      ).toBe(true);
     }
   });
 });

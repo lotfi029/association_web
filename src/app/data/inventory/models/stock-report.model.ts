@@ -1,0 +1,126 @@
+/**
+ * INV3-W1. The five V3 stock reports and the dashboard, copied from API
+ * `Inventory.Contracts/Reports/StockReportContracts.cs` (API `inv-v3`). Quantities are in each item's stock unit,
+ * values in money. Every report is warehouse-scoped; `?format=csv` needs `Inventory.Reports.Export`. Gates (AF-7):
+ * the ledger `Reports.View` or `Transactions.View`; the balance and low stock `Reports.View` or `Stock.View`; the two
+ * party reports `Reports.View`. Paging is 0-based (default 50 rows); the total is `X-Total-Count`.
+ */
+
+export interface StockLedgerRow {
+  readonly id: string;
+  readonly postingDate: string;
+  readonly voucherType: string;
+  /** The API's Arabic name of the voucher type - shown as is. */
+  readonly voucherTypeAr: string;
+  readonly voucherId: string;
+  readonly voucherNo: string;
+  readonly itemId: string;
+  readonly itemCode: string;
+  readonly itemNameAr: string;
+  readonly warehouseId: string;
+  readonly warehouseNameAr: string;
+  readonly qty: number;
+  readonly incomingRate: number;
+  readonly valuationRate: number;
+  readonly valueDifference: number;
+  readonly qtyAfter: number;
+  readonly valueAfter: number;
+  readonly isReversal: boolean;
+}
+
+export interface StockLedgerReport {
+  /** The filtered keys' balance before `from` (null without `from`). */
+  readonly openingQty: number | null;
+  readonly openingValue: number | null;
+  readonly totalCount: number;
+  readonly rows: readonly StockLedgerRow[];
+}
+
+export interface StockLedgerQuery {
+  readonly itemId?: string;
+  readonly templateId?: string;
+  readonly warehouseId?: string;
+  readonly voucherType?: string;
+  readonly from?: string;
+  readonly to?: string;
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+
+export type StockBalanceGroupBy = 'item' | 'template' | 'group' | 'warehouse';
+
+export interface StockBalanceRow {
+  /** The item, template, group or warehouse the row groups. */
+  readonly id: string;
+  readonly code: string | null;
+  readonly nameAr: string;
+  readonly qty: number;
+  readonly value: number;
+  readonly rate: number | null;
+  /** Set for groupBy=item only. */
+  readonly minQty: number | null;
+  readonly belowMinimum: boolean;
+}
+
+export interface StockBalanceReport {
+  readonly asOf: string;
+  readonly groupBy: StockBalanceGroupBy;
+  readonly totalValue: number;
+  readonly totalCount: number;
+  readonly rows: readonly StockBalanceRow[];
+}
+
+export interface StockBalanceQuery {
+  readonly warehouseId?: string;
+  readonly groupId?: string;
+  readonly belowMinimum?: boolean;
+  readonly groupBy?: StockBalanceGroupBy;
+  /** Before today the ledger is summed; today (or none) reads the balances. */
+  readonly asOf?: string;
+  /** INV3-W AF-10: only these items (≤ 200; a template id takes in its variants). */
+  readonly itemIds?: readonly string[];
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+
+export interface LowStockRow {
+  readonly itemId: string;
+  readonly itemCode: string;
+  readonly itemNameAr: string;
+  readonly warehouseId: string;
+  readonly warehouseNameAr: string;
+  readonly qty: number;
+  readonly minQty: number;
+  readonly shortfall: number;
+}
+
+export interface IssuesByFamilyRow {
+  readonly familyId: string;
+  readonly familyNumber: string | null;
+  readonly familyNameAr: string | null;
+  readonly documents: number;
+  readonly qty: number;
+  readonly value: number;
+}
+
+export interface ReceiptsBySupplierRow {
+  readonly supplierId: string;
+  readonly supplierNameAr: string | null;
+  readonly kind: 'Purchase' | 'Donation';
+  readonly kindAr: string;
+  readonly documents: number;
+  readonly qty: number;
+  readonly value: number;
+}
+
+/** `GET /api/inventory/dashboard` (V3): stock value in the main warehouses and in kitchen stores, item × warehouse keys
+ * below their minimum, drafts per document type, transfers in transit, donations received this month. */
+export interface InventoryDashboardV3 {
+  readonly stockValue: number;
+  readonly kitchenStoreValue: number;
+  readonly belowMinimum: number;
+  readonly draftsByType: Readonly<Record<string, number>>;
+  readonly inTransit: number;
+  readonly donationsThisMonth: number;
+  readonly donationsThisMonthValue: number;
+}

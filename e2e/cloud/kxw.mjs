@@ -1,3 +1,8 @@
+// RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
+// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
+console.log('kxw.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+process.exit(0);
 // KXW-5 close-out proof (docs/KITCHEN-EXTRAS-WEB-PLAN.md KXW-5 + review W7): FR-017 scenario H as every extras role —
 // KitchenManager, Cook, FinanceManager, Storekeeper, Admin — through the real /login, on a fresh KPROOF world. Per role:
 // «الإنتاج»→«المواد الإضافية» (or its refusal), the order drawer's «+ طلب مادة إضافية», the extra drawer's buttons on a

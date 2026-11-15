@@ -1,0 +1,122 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { money, number } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
+import type { ProductionRunSummary } from '@data/kitchen/models/kv2.model';
+import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
+import { AmsDate } from '@ui/date/date';
+import { safeHttpResource } from '@util/safe-resource';
+import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+
+/** KW4 (BRD §11, PR-8): one confirmed run (`/kitchen/runs/:id`) - its lines (planned / consumed / wasted / rate), cost
+ * («—» without `Kitchen.Costing.View`), the Inventory issue and waste documents, the batch it made, and its delete. */
+@Component({
+  selector: 'app-kitchen-production-run-page',
+  imports: [RouterLink, AmsButton, AmsCard, AmsDate, KitchenDeleteDialog],
+  template: `
+    <nav class="crumbs" aria-label="مسار التنقل">
+      <a routerLink="/kitchen/lines" [queryParams]="{ tab: 'runs' }">دفعات التشغيل</a>
+      <span>/</span>
+      <span dir="ltr">{{ run()?.number ?? '' }}</span>
+    </nav>
+    @if (res.error() && !res.hasValue()) {
+      <p class="note note--danger" role="status">{{ loadError() }}</p>
+    } @else if (run(); as r) {
+      <header class="head" data-testid="run-page">
+        <div>
+          <h1><span dir="ltr">{{ r.number }}</span></h1>
+          <p>
+            البند <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber ?? '—' }}</a>
+          </p>
+        </div>
+        <div class="actions">
+          @if (canDelete) {
+            <ams-button variant="danger" data-testid="run-delete" (click)="del.start()">حذف</ams-button>
+          }
+        </div>
+      </header>
+      <ams-card>
+        <dl class="deflist">
+          <dt>التاريخ</dt>
+          <dd><ams-date [value]="r.runDate" /></dd>
+          <dt>البداية</dt>
+          <dd><ams-date [value]="r.startAtUtc" time /></dd>
+          <dt>النهاية</dt>
+          <dd><ams-date [value]="r.endAtUtc" time /></dd>
+          <dt>الساعات</dt>
+          <dd dir="ltr">{{ number(r.hours) }}</dd>
+          <dt>الحصص</dt>
+          <dd dir="ltr">{{ number(r.servings) }}</dd>
+          <dt>التكلفة</dt>
+          <dd dir="ltr">{{ money(r.cost) }}</dd>
+          <dt>تكلفة الحصة</dt>
+          <dd dir="ltr">{{ money(r.costPerServing) }}</dd>
+          <dt>تكلفة الهدر</dt>
+          <dd dir="ltr">{{ money(r.wasteCost) }}</dd>
+          <dt>إذن الصرف</dt>
+          <dd dir="ltr">{{ r.siDocumentNumber ?? '—' }}</dd>
+          <dt>تسوية الهدر</dt>
+          <dd dir="ltr">{{ r.saDocumentNumber ?? '—' }}</dd>
+          <dt>دفعة الوجبات</dt>
+          <dd>
+            @if (r.batchId) {
+              <a routerLink="/kitchen/meals" [queryParams]="{ tab: 'batches', open: r.batchId }" dir="ltr">{{ r.batchNumber ?? '—' }}</a>
+            } @else {
+              —
+            }
+          </dd>
+          @if (r.notes) {
+            <dt>ملاحظات</dt>
+            <dd>{{ r.notes }}</dd>
+          }
+        </dl>
+      </ams-card>
+      <ams-card heading="المواد">
+        <table class="mini">
+          <thead>
+            <tr><th>الصنف</th><th class="n">مخطط</th><th class="n">مستهلك</th><th class="n">هدر</th><th class="n">من المشترك</th><th class="n">السعر</th><th>سبب الفرق</th></tr>
+          </thead>
+          <tbody>
+            @for (l of r.lines; track l.itemId) {
+              <tr>
+                <td>{{ l.itemNameAr ?? '—' }}</td>
+                <td class="n" dir="ltr">{{ number(l.planned) }}</td>
+                <td class="n" dir="ltr">{{ number(l.consumed) }}</td>
+                <td class="n" dir="ltr">{{ number(l.wasted) }}</td>
+                <td class="n" dir="ltr">{{ number(l.fromShared) }}</td>
+                <td class="n" dir="ltr">{{ money(l.rate) }}</td>
+                <td>{{ l.varianceReason ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </ams-card>
+    } @else {
+      <div class="loading">جارٍ التحميل…</div>
+    }
+    <app-kitchen-delete-dialog #del kind="run" [id]="id()" label="التشغيلة" (deleted)="afterDelete()" />
+  `,
+  styleUrl: './kitchen-page.scss',
+})
+export class ProductionRunPage {
+  private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionService);
+  protected readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  protected readonly res = safeHttpResource<ProductionRunSummary>(() => (this.id() ? `/api/kitchen/production-runs/${this.id()}` : undefined));
+  protected readonly run = computed(() => (this.res.hasValue() ? (this.res.value() ?? null) : null));
+  protected readonly loadError = computed(() => {
+    const e = this.res.error();
+    return e instanceof HttpErrorResponse && e.status === 404 ? 'التشغيلة غير موجودة أو خارج صلاحياتك.' : 'تعذّر تحميل التشغيلة.';
+  });
+  protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'run');
+  protected readonly number = number;
+  protected readonly money = money;
+
+  protected afterDelete(): void {
+    void this.router.navigate(['/kitchen/lines'], { queryParams: { tab: 'runs' } });
+  }
+}

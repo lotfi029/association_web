@@ -20,8 +20,15 @@ const waitList = (page, path) => page.waitForResponse((r) => new URL(r.url()).pa
 const browser = await launch();
 try {
   // ─── 1. the sidebar ──────────────────────────────────────────────────────────────────────────────────────────────
-  const shellDiff = git(['diff', '--stat', 'master', '--', 'src/app/layout/shell/']);
-  proof.check('§8.1 the sidebar component files: no diff vs master', shellDiff === '', shellDiff || 'empty');
+  // INV3-W (not inventory): pinned to the RD2 commits - "vs master" broke on any later branch that touches the shell's
+  // spec fixture (INV2-S8 renamed a fixture page in app-sidebar.spec.ts). RD2_BASE = the parent of RD2-R0, RD2_Z = RD2-Z.
+  const RD2_BASE = '8da2653';
+  const RD2_Z = '52ad4cd';
+  const shellDiff = git(['diff', '--stat', RD2_BASE, RD2_Z, '--', 'src/app/layout/shell/']);
+  proof.check(`§8.1 RD2 left the sidebar component files untouched (${RD2_BASE}..${RD2_Z})`, shellDiff === '', shellDiff || 'empty');
+  const base = git(['merge-base', 'master', 'HEAD']);
+  const branchDiff = git(['diff', '--stat', base, '--', 'src/app/layout/shell/', ':(exclude)*.spec.ts']);
+  proof.check('§8.1 this branch changes no sidebar component file vs its master base (specs excluded)', branchDiff === '', branchDiff || 'empty');
   const a = await login(browser, 'Admin');
   await visit(a.page, '/beneficiaries');
   const nav = await collectNav(a.page);
@@ -84,7 +91,7 @@ try {
   // ─── 4. wording ──────────────────────────────────────────────────────────────────────────────────────────────────
   const [lres] = await Promise.all([waitList(a.page, '/api/families'), visit(a.page, '/beneficiaries')]);
   const fid = (await lres.json())[0]?.id;
-  const pages = ['/beneficiaries', `/beneficiaries/${fid}/general`, `/beneficiaries/${fid}/members`, '/beneficiaries/waiting', '/sponsors', '/finance/sponsorships?tab=sponsorships', '/inventory/stock-entries/new?type=Issue&purpose=Family', '/kitchen/distributions']; // INV2-S8: the family issue form
+  const pages = ['/beneficiaries', `/beneficiaries/${fid}/general`, `/beneficiaries/${fid}/members`, '/beneficiaries/waiting', '/sponsors', '/finance/sponsorships?tab=sponsorships', '/inventory/documents/new?type=StockIssue&issueTo=Family', '/kitchen/distributions']; // INV2-S8: the family issue form; INV3-W: the V3 stock issue document
   const oldHits = [];
   for (const p of pages) {
     await visit(a.page, p);
@@ -97,7 +104,7 @@ try {
   await a.page.waitForTimeout(900);
   const famText = await a.page.locator('body').innerText();
   proof.check('§8.4 the household page says «العائل» and «أفراد الأسرة»', famText.includes('العائل') && famText.includes('أفراد الأسرة'));
-  await visit(a.page, '/inventory/stock-entries/new?type=Issue&purpose=Family'); // INV2-S8: the stock entry form
+  await visit(a.page, '/inventory/documents/new?type=StockIssue&issueTo=Family'); // INV2-S8: the stock entry form; INV3-W: the V3 stock issue document
   await a.page.waitForTimeout(1200);
   proof.check('§8.4 the inventory picker says «المستفيد»', (await a.page.locator('body').innerText()).includes('المستفيد'));
 
@@ -124,7 +131,9 @@ try {
 
   const acc = await login(browser, 'Accountant');
   const anav = await collectNav(acc.page);
-  proof.check('§8.6 Accountant: Finance «الكفالات» yes, the beneficiaries module no', (anav.items.fin ?? []).includes('fspn') && !(anav.items.bensup ?? []).length, `${JSON.stringify(anav.items.fin)} / ${JSON.stringify(anav.items.bensup ?? [])}`);
+  // INV3-W: since RVF (H7) the sponsors page opens for Finance.Sponsorships.View too, so «الداعمون» is the Accountant's only
+  // item in the beneficiaries module.
+  proof.check('§8.6 Accountant: Finance «الكفالات» yes, the beneficiaries module only «الداعمون»', (anav.items.fin ?? []).includes('fspn') && (anav.items.bensup ?? []).every((id) => id === 'spons'), `${JSON.stringify(anav.items.fin)} / ${JSON.stringify(anav.items.bensup ?? [])}`);
   await visit(acc.page, '/finance/sponsorships?tab=sponsorships');
   await acc.page.locator('[data-testid^="sponsorship-month-"]').first().waitFor({ timeout: 15000 }).catch(() => {});
   await proof.step(acc, 'acceptance as Accountant');

@@ -57,6 +57,8 @@ export interface HubSideGroup {
                 class="hside__item"
                 [routerLink]="item.link.path"
                 [queryParams]="item.link.query"
+                [attr.data-side-tab]="item.report ? null : ''"
+                [attr.data-tab-id]="item.report ? null : item.tabId"
                 [attr.data-report]="item.report ?? null"
                 [attr.data-section]="item.report ? null : item.id"
                 [attr.aria-current]="item.id === active() ? 'page' : null"

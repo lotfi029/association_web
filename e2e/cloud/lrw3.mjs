@@ -70,11 +70,18 @@ try {
   }
 
   // 3. RP7 + RP5
+  // INV3-W: «سجل إعارات الصنف» is the item page's «العُهدة» now; the old report link redirects there.
   await visit(page, `/reports?m=inventory&r=product-lending-history&f.productId=${w.ids.wheelchair}`);
-  await page.getByText(units[0].unitNumber).first().waitFor({ timeout: 20000 });
-  const rows = await page.locator('table tbody tr').count();
+  await page.getByTestId('item-lending').waitFor({ timeout: 20000 });
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes('/lending/history')),
+    page.getByTestId('item-lending-subs').getByRole('radio', { name: 'سجل الإعارات', exact: true }).click(),
+  ]);
+  await page.waitForTimeout(500);
+  await page.getByTestId('item-lending-list').getByText(units[0].unitNumber).first().waitFor({ timeout: 20000 });
+  const rows = await page.locator('[data-testid="item-lending-list"] tbody tr').count();
   const sqlRows = q(`select count(*) from inv."LendingItems" i join inv."Lendings" l on l."Id"=i."LendingId" join inv."LendableUnits" u on u."Id"=i."UnitId"
-    where u."ProductId"='${w.ids.wheelchair}' and i."HandedOverAtUtc" is not null`);
+    where u."ItemId"='${w.ids.wheelchair}' and i."HandedOverAtUtc" is not null`);
   check('3.1 «سجل إعارات الصنف» rows = psql', String(rows) === sqlRows, `${rows} vs ${sqlRows}`);
   await visit(page, `/reports?m=inventory&r=retirements&f.warehouseId=${w.ids.w1}`);
   const rtrNumber = q(`select "Number" from inv."RetirementRequests" where "Id"='${rtr.id}'`);
@@ -89,11 +96,11 @@ try {
   await page.getByText(`مؤسسة الخير ${w.tag}`).first().waitFor({ timeout: 20000 });
   check('3.4 «الأجهزة حسب المتبرع» names the donor (no id)', (await visibleGuids(page)).length === 0);
 
-  // 4. stock movement labels
-  await visit(page, `/reports?m=inventory&r=stock-movement&f.productId=${w.ids.wheelchair}`);
+  // 4. stock movement labels - INV3-W5: the V3 ledger report (voucher words from the API's VoucherTypeAr).
+  await visit(page, `/reports?m=inventory&r=stock-ledger&f.itemId=${w.ids.wheelchair}`);
   await page.waitForTimeout(2500);
   const text = plainText(await page.locator('main').innerText());
-  check('4.1 movements read «إعارة» / «تكهين», no enum names', text.includes('إعارة') && text.includes('تكهين') && !/LendingOut|Retirement/.test(text));
+  check('4.1 the ledger reads «تسليم عهدة» / «تكهين», no enum names', text.includes('تسليم عهدة') && text.includes('تكهين') && !/LendingOut|Retirement/.test(text));
   check('no 403 / 5xx', !admin.net.some((x) => x.status === 403 || x.status >= 500), admin.net.filter((x) => x.status === 403 || x.status >= 500).map((x) => `${x.status} ${x.path}`).join(','));
 } finally {
   await browser.close();

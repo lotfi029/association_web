@@ -35,7 +35,7 @@ const NOTES_MAX = 500;
  * M2 + M9.5 G11 — `/suppliers/catalogue` (prototype `vCatalog`, «الكتالوج حسب الصنف»): "من يورّد كل
  * صنف، ومن المورد المفضّل". Two views on one page:
  *
- * 1. **A chosen product** (the product picker, fed from `ReferenceStore.activeProducts()`, which
+ * 1. **A chosen product** (the product picker, fed from `ReferenceStore.activeItems()`, which
  *    needs `Inventory.Products.View`): `GET /api/supplier-products/by-product/{productId}`
  *    (`Inventory.SupplierProducts.View`) lists its suppliers; link a supplier
  *    (`POST /api/supplier-products`, `Inventory.SupplierProducts.Link`), set one preferred
@@ -80,7 +80,7 @@ export class SupplierCataloguePage {
 
   protected readonly productOptions = computed<readonly EntityPickerOption[]>(() => {
     const query = this.productQuery().trim();
-    return [...this.referenceStore.activeProducts().values()]
+    return [...this.referenceStore.activeItems().values()]
       .filter((p) => !query || p.nameAr.includes(query))
       .sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar'))
       .slice(0, MAX_OPTIONS)
@@ -89,7 +89,7 @@ export class SupplierCataloguePage {
 
   protected readonly productLabel = computed(() => {
     const id = this.productId();
-    return id ? (this.referenceStore.products().get(id)?.nameAr ?? '—') : null;
+    return id ? (this.referenceStore.items().get(id)?.nameAr ?? '—') : null;
   });
 
   protected pickProduct(id: string | null): void {
@@ -137,7 +137,7 @@ export class SupplierCataloguePage {
       list.push(item);
       byProduct.set(item.productId, list);
     }
-    const products = this.referenceStore.products();
+    const products = this.referenceStore.items();
     return [...byProduct.entries()]
       .map(([productId, items]) => ({
         productId,

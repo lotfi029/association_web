@@ -228,8 +228,10 @@ removed routes, catalog 201). Coupled release: this web merges and deploys **tog
   `core/paging/paging-query.ts` `PagingQuery`: `reset` names the filters (a change goes back to page 1), `ready` holds
   that back while a header scope is still loading, `total` brings a page past the end back to the last page,
   `firstPage` is the wire base (the 1-based → 0-based step happens in `params()`, never in a component).
-- **A list the API answers whole** (beneficiaries, suppliers, products, receipts, returns, production orders, purchase
-  orders) pages on the client with `core/paging/client-page.ts` after its search and filters — server paging later.
+- **A list the API answers whole** (suppliers, production orders, purchase orders) pages on the client with
+  `core/paging/client-page.ts` after its search and filters — server paging later. The beneficiaries list pages on the
+  server since RD2/FAM-W1 (`GET /api/families`, 0-based, `X-Total-Count`); products, receipts and returns are V3 items
+  and documents (server-paged).
 - **The sidebar has one rail look, `@mixin rail-look` (`layout/shell/app-sidebar.scss`), under two triggers:** the user's
   collapse (`ams.sidebar.collapsed`, the `app-sidebar--rail` host class, ≥ 901px only) and the forced 901–1199px range.
   `matchMedia` decides behaviour (flyout vs. accordion), never a style. The collapse button shows only ≥ 1200px.
@@ -310,6 +312,8 @@ RELEASE 2 = the PR heads.
 
 ## INV2 (web) — stock entries and stock counts (`claude/festive-mayer-tn3amq`, S7 … S8)
 
+> **History since INV3 (web, below):** the API V3 replaced this model; read it as the record of the INV2 era.
+
 The contract is API PR #41 (catalog **188**). **Release API and web together; never merge one alone** (API
 `docs/INV2-RELEASE-RUNBOOK.md`).
 
@@ -336,6 +340,8 @@ The contract is API PR #41 (catalog **188**). **Release API and web together; ne
 
 ## CAT (web) — category tree and units
 
+> **History since INV3 (web, below):** the API V3 replaced this model; read it as the record of the INV2 era.
+
 Contract: API `## CAT`. **Release API and web together.**
 
 - **«الأصناف» = three tabs:** products, `categories` (the tree), `units`. An old tab id maps through `IaPage.tabAliases`
@@ -355,6 +361,8 @@ Contract: API `## CAT`. **Release API and web together.**
 - **Proof:** `e2e/cloud/cat.mjs` (needs `AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium` in this container).
 
 ## UOM (web) — the unit on each movement line
+
+> **History since INV3 (web, below):** the API V3 replaced this model; read it as the record of the INV2 era.
 
 Contract: API `## UOM`. **Release API and web together.**
 
@@ -435,3 +443,85 @@ Contract: API `## RVF` (`claude/festive-mayer-tn3amq`, stacked on API PR #44). *
   family return never targets a kitchen store.
 - **Sponsor arrears** («متأخرات من شهور سابقة») and the reversal warning (credits a sponsor-payment reversal will cancel)
   come from the API's fields only.
+- **RVF-LOW (the lows RVF left open):**
+  - **A radiogroup is one tab stop:** `ui/roving/roving-radio.ts` (`amsRovingRadio` on the `role="radiogroup"` element) -
+    the checked radio holds `tabindex="0"`, the arrows (RTL, as `ui/tabs`) and Home / End move and select. Every
+    radiogroup carries it (`ui/segmented` included); a new one does too.
+  - **A page with two paged lists names its params:** `PagingQuery`'s `pageParam` / `sizeParam` (the sponsorship
+    dashboard: `dPage`, `wPage`), so neither collides with a tab's own `page`.
+  - **A load that can be overtaken (a view reused for another id) takes a sequence number** and drops a stale answer
+    (`stock-entry-view-page`, like `lendings-tab`); a page reused for another record resets its own state on the id change
+    (`sponsor-profile-page`).
+  - **A preset that opens a dialog is dropped from the URL once used** (`openOnNewParam`, the lending wizard's household
+    presets); a create form's prefills stay until save.
+  - **A dialog that reads data says when the read fails** (an error line + «إعادة المحاولة») and doesn't save on unread
+    data (`sponsor-payment-dialog`).
+
+## INV3 (web) — items, five documents, balances and ledger (`inv-v3`, W0 … W7)
+
+The contract is API `inv-v3` (`## INV3`, catalog **195**), recorded in `data/inventory/inv3-baseline.ts`. **Release API V3
+and web V3 together, and only after the kitchen plan (C3/C7).** Plan: the approved INV3-W plan with WC1–WC12; run state
+`docs/INV3-WEB-RUN-STATE.md`; proofs PROGRESS `## INV3-W*`.
+
+- **IA:** «لوحة المخزون», «المستندات» (`/inventory/documents`, tabs all/ob/pr/si/st/sa), «الأرصدة والحركة»
+  (`/inventory/stock`, tabs `balance`/`ledger` = the stock-balance and stock-ledger reports embedded with
+  `ams-report-shell [embedded]`, one registry definition), «الأصناف» (`/inventory/items`, tabs items/attributes/groups/uoms),
+  «العُهد». Every INV2 URL redirects to a V3 list (`legacy-map.ts`, WD4) — old record ids are gone.
+- **One document page for the five types** (`/inventory/documents/:id`, `?type=` for new). Buttons come only from
+  `allowedActions`. Every write sends `If-Match` (AF-8); a 409 `Doc.Stale` reloads with «تم تعديل المستند من مستخدم آخر —
+  أُعيد التحميل». A 404 reads «المستند غير موجود أو خارج صلاحياتك».
+- **Items:** a line picker offers stock items only (`kind=Stock`, never a template); names resolve through
+  `ReferenceStore.resolveItems` (`?ids=`, AF-2). A line chooses a unit from `/items/{id}/uoms` (stock / item / global /
+  reverse); the balance is always in the stock unit. 🔒 when `uomLocked` / `lendableLocked`.
+- **No batches, no expiry, no contribution kinds** anywhere in Inventory (WD6). Kitchen's own `/api/kitchen` batch data is
+  untouched.
+- **Kitchen-deferred (WD3, `// INV3-KITCHEN-DEFERRED`):** SI to a kitchen is offered disabled with the API's text; the
+  kitchen-stores tab and the PO kitchen view show «متاح بعد ربط المطبخ» and call no inventory route.
+- **Reports:** exactly five V3 reports (0-based, ≤ 500 a page, `X-Total-Count`; CSV is the server's `?format=csv` behind
+  `Reports.Export`). `ReportDef.alsoAllowed` admits the AF-7 reads (`Stock.View` → balance / low-stock,
+  `Transactions.View` → ledger). Voucher words are `voucherType` in `util/enum-labels.ts` (twin of the API's `VoucherAr`).
+- **Family «التوزيعات»** reads AF-4 (`/families/{id}/issues`, org-wide); a row links to the document only when it is in the
+  reader's warehouse scope.
+- **Lending:** register is an OB (AF-6, repeatable per item+warehouse); the item page's «العُهدة» section
+  (`?section=lending`) replaced the product-lending-history report; the reconcile card (D18) needs
+  `Stock.ViewAllWarehouses`.
+- **Route gate:** `node scripts/inv3-route-gate.mjs` — no source file calls a removed inventory route (offenders: 0).
+- **e2e:** every V3 script calls `e2e/cloud/inv3-seed.mjs` first; `chain.mjs`'s fixture is the API's V3 `lib.mjs`
+  (`v3Document`). Kitchen-dependent flows stay deferred. Porting notes: `docs/INV3-E2E-PORT.md`.
+- **KV2-RV (API's second review):** the item page says under «وحدة المخزون» that the unit also stays while a draft /
+  in-transit document or an open PO names the item (API 409 `Item.UomOpenWork`); an adjustment's «تحميل الأصناف» keeps its
+  dialog open on `Adjustment.TooManyItems` (more than 2,000 items - pick a group). A return's warehouses were already locked.
+  Proof `e2e/cloud/kv2rv.mjs`.
+
+## KV2 (web) — Kitchen V2 screens (`kitchen-v2`, KW0 … KWZ)
+
+Plan: `docs/KITCHEN-V2-WEB-PLAN.md` (owner decision: the prototype's IA). Contract: API `kitchen-v2`, recorded in
+`data/kitchen/kv2-baseline.ts` (catalog **213**). **Release with API `inv-v3` + `kitchen-v2` and web `inv-v3`, never alone.**
+
+- **IA (KW0):** «لوحة المطبخ» `/kitchen`, «تخطيط الموسم» `/kitchen/planning`, «طلبات الإنتاج» `/kitchen/requests` (+ extras,
+  scope null), «بنود الإنتاج» `/kitchen/lines` (+ runs), «التوريد والشراء» `/kitchen/supply`, «الوجبات الجاهزة والصرف»
+  `/kitchen/meals`, «مواد المطبخ حسب البند» `/kitchen/store`, «الوجبات والوصفات» `/kitchen/masters`, setup, «سجل الحذف»
+  `/kitchen/deletion-log`. Every old kitchen URL is a redirect in `legacy-map.ts`; an old order / plan / delivery id lands on
+  its list (the records are gone). `/kitchen/requests` and `/kitchen/store` are reused paths with new meanings (spec
+  `KV2` entries in `legacy-routes.spec.ts`).
+- **Data layer:** one client per API endpoint file (`kitchen-masters-api`, `-planning-api`, `-production-api`,
+  `-runs-api`, `-meals-out-api`, `-reports-api`, `-delete-api`); models are generated from API `Kitchen.Contracts` into
+  `data/kitchen/models/kv2.model.ts` (`node scripts/kv2-gen-models.mjs <api>/src/Modules/Kitchen/Kitchen.Contracts`) -
+  regenerate, never hand-edit. Kitchen lists are unpaged on the API (≤ 500): page on the client.
+- **Gate:** `node scripts/kv2-route-gate.mjs` (CI) fails on any 410 kitchen route in `src/`.
+- **Labels:** the KV2 words are `util/enum-labels.ts` `kitchen*` groups; line / plan words are twins of API
+  `KitchenLabels.cs`. A pill is `features/kitchen/shared/kitchen-pill.ts` (`kitchenPill(kind, status)`).
+- **Money:** every money field is null without `Kitchen.Costing.View` (extras also with `Extras.Approve`) - show «—», never 0.
+- **Screens (KW1–KW8):** masters `features/kitchen/masters`, planning `planning`, requests + extras `requests`/`extras`, lines
+  + line card + runs `lines`, supply `supply`, store `store`, meals out `meals-out`, dashboard / seasons / reports / deletion
+  log. Detail pages read `paramMap 'id'` (routes in `app.pages.ts`). Every deletable record uses the one
+  `features/kitchen/shared/kitchen-delete-dialog.ts` (preview → reason → cascade → token; `Delete.PlanChanged` reloads).
+- **Kitchen POs for kitchen roles** read through their material requests (PO number / status on each request); the V3 PO list
+  stays `Inventory.PurchaseOrders.View`. A kitchen stock issue stays refused by the API (supply is material requests).
+- **Recipe units:** an item's units and the unit list are readable with `Kitchen.Meals.View` (API KW.5); the products lookup
+  carries `stockUomId` / `isTemplate` (a template is never an ingredient).
+- **Proofs:** `e2e/cloud/kw2.mjs` (every kitchen tab and detail page as Admin, KitchenManager, Cook, FinanceManager,
+  InventoryManager, Storekeeper: no failed call, no GUID, no Latin, no placeholder; old URLs) and `e2e/cloud/kw2-flow.mjs`
+  (quick-create a meal, confirm a run from the line card, deliver a distribution with a shortfall and a proof, delete a run
+  through the dialog). The pre-KV2 kitchen proofs (`d6`, `kxw*`, `w3`, `w6`, `w7`) are marked RETIRED and exit at once.
+

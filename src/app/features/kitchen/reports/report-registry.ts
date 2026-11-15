@@ -1,351 +1,376 @@
-import { Observable } from 'rxjs';
-import { formatDateOnly } from '@core/date/date';
+import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
-import type { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
-import type { KitchenSeasonReportsApiService } from '@data/kitchen/kitchen-season-reports-api.service';
-import type { MealsBySponsorReportRow } from '@data/kitchen/models/kitchen-season-report.model';
-import type {
-  ConsumptionReportRow,
-  KitchenReportPage,
-  KitchenStockReportRow,
-  MaterialReturnReportRow,
-  MaterialWasteReportRow,
-  MealDistributionReportRow,
-  MealWasteReportRow,
-  PlannedVsProducedReportRow,
-  ProductionCostReportRow,
-  RequestFulfilmentReportRow,
-} from '@data/kitchen/models/kitchen-report.model';
-import {
-  hasMoney,
-  type ExtrasReportFilters,
-  type ExtrasReportPage,
-  type ExtrasReportRow,
-} from '@data/kitchen/models/production-extra.model';
-import type { ProductionExtrasApiService } from '@data/kitchen/production-extras-api.service';
 import type { ReferenceStore } from '@data/reference/reference-store';
+import type {
+  CostPerServingRow,
+  DistributionDestinationRow,
+  DistributionMealRow,
+  DistributionReport,
+  DistributionSponsorRow,
+  ExpiryBatchRow,
+  ExpiryLossRow,
+  ExpiryReport,
+  MaterialsReconciliationRow,
+  MissedReportRow,
+  PlanningHistoryRow,
+  ProductionCostRow,
+  ProductionTimeRow,
+  RequestReportRow,
+  TransferReportRow,
+} from '@data/kitchen/models/kv2.model';
 import { enumLabel } from '@util/enum-labels';
-import { distributionModeLabel } from '../distributions/list/distributions-list';
-import { mealWasteReasonLabel } from '../meal-batches/drawer/meal-batch-drawer';
-import { writeOffReasonLabel } from '../write-offs/list/write-offs-list';
-import { docStatusPill } from '@ui/status-flow/status-flow';
 
 export interface KitchenReportCtx {
   readonly referenceStore: ReferenceStore;
 }
 
-export type KitchenReportFilterKind = 'kitchen' | 'product' | 'meal' | 'beneficiary' | 'date' | 'mealDistributionMode' | 'extraReason' | 'extraCharge';
+/** The filters every KV2 row report takes (`ReportEndpoints.cs`); `withinHours` is the expiry report's own. */
+export type KitchenReportFilterKind = 'kitchen' | 'season' | 'meal' | 'date' | 'number';
 
 export interface KitchenReportFilterDef {
   readonly param: string;
   readonly label: string;
   readonly kind: KitchenReportFilterKind;
+  readonly required?: boolean;
 }
 
 export interface KitchenReportColumnDef<TRow> {
   readonly key: string;
   readonly label: string;
-  /** Method-shorthand signature (bivariant parameter checking) — see `ReportColumnDef`'s own
-   * identical doc comment in the Inventory registry for why this isn't a property-typed function. */
+  /** Method-shorthand (bivariant), so a typed column list satisfies `KitchenReportColumnDef<unknown>`. */
   value(row: TRow, ctx: KitchenReportCtx): string;
-  /** M9 F11 — see `ReportColumnDef.csvValue`'s own identical doc comment (Inventory side). */
-  csvValue?(row: TRow, ctx: KitchenReportCtx): string | number | null;
 }
 
-/** `TRow` erased at the array level — see `INVENTORY_REPORTS`'s own identical doc comment for why. */
+/** One table of an object report (`distribution`, `expiry`): its rows read from the response. */
+export interface KitchenReportTableDef {
+  readonly title: string;
+  rows(data: unknown): readonly unknown[];
+  readonly columns: readonly KitchenReportColumnDef<unknown>[];
+}
+
+/**
+ * KW7 (BRD §15, RP-2…RP-14): one Kitchen V2 report under `/api/kitchen/reports/<route>`. A row report (`columns`) pages
+ * with `page` + `pageSize` (0-based, X-Total-Count); an object report (`tables`) answers several tables at once and is not
+ * paged. No CSV in V2 (API D-19). Money is null without `Kitchen.Costing.View` — `money()` shows «—».
+ */
 export interface KitchenReportDef {
   readonly key: string;
   readonly label: string;
   readonly description: string;
-  /** UIA-R [W5]: the params the report does not run without (none in kitchen — every filter is optional). */
+  /** UIA-R [W5]: the params the report does not run without (equals the filters marked `required`). */
   readonly requires: readonly string[];
-  /** UIA-R: «طباعة» is offered (default true). */
-  readonly printable?: boolean;
+  readonly permission: string;
+  readonly route: string;
   readonly filters: readonly KitchenReportFilterDef[];
-  readonly columns: readonly KitchenReportColumnDef<unknown>[];
-  /** `seasonApi`: W6 (SE-W) — the reports under `/api/kitchen/reports/*` (e.g. «الوجبات حسب الراعي») live on
-   * `KitchenSeasonReportsApiService`; the older `/api/kitchen-reports/*` ones ignore it. */
-  fetch(
-    api: KitchenReportsApiService,
-    params: Record<string, unknown>,
-    seasonApi: KitchenSeasonReportsApiService,
-    extrasApi: ProductionExtrasApiService,
-  ): Observable<KitchenReportPage<unknown>>;
-  /** KXW-4 (W13): the server's own CSV (`format=csv`, its Arabic labels) through `core/http/download.ts`, instead of
-   * building one from the rows on the client. */
-  serverCsv?(extrasApi: ProductionExtrasApiService, params: Record<string, unknown>): Promise<void>;
-  /** A one-line total under the filters (the page's whole filter, not one page). */
-  summary?(page: KitchenReportPage<unknown>): string | null;
+  readonly columns?: readonly KitchenReportColumnDef<unknown>[];
+  readonly tables?: readonly KitchenReportTableDef[];
+  metrics?(data: unknown): readonly { readonly label: string; readonly value: string }[];
 }
 
-function productName(ctx: KitchenReportCtx, id: string): string {
-  return ctx.referenceStore.products().get(id)?.nameAr ?? id;
-}
-function kitchenName(ctx: KitchenReportCtx, id: string): string {
-  return ctx.referenceStore.kitchens().get(id)?.nameAr ?? id;
-}
-function mealName(ctx: KitchenReportCtx, id: string): string {
-  return ctx.referenceStore.meals().get(id)?.nameAr ?? id;
-}
-function beneficiaryName(ctx: KitchenReportCtx, id: string | null): string {
-  return id ? (ctx.referenceStore.beneficiaries().get(id)?.fullNameAr ?? id) : '—';
-}
-function employeeName(ctx: KitchenReportCtx, id: string | null): string {
-  return id ? (ctx.referenceStore.employeeNames().get(id)?.fullNameAr ?? id) : 'آلي (النظام)';
-}
-function batchNumberLabel(v: string | null): string {
-  return !v || v === '(none)' ? 'بدون دفعة' : v;
-}
+const REPORTS_VIEW = 'Kitchen.Reports.View';
 
-/** K10 — read verbatim from `Kitchen.Contracts/Reports/ReportContracts.cs` and
- * `Kitchen.Infrastructure/Endpoints/ReportEndpoints.cs`. */
-/** KXW-4: the extras report's totals line. */
-export function extrasReportSummary(p: ExtrasReportPage): string {
-  const value = hasMoney(p.totalValue) ? ` · القيمة ${money(p.totalValue)}` : '';
-  return `${number(p.totalExtras)} مادة إضافية · الكمية ${number(p.totalQuantity)}${value}`;
-}
+const COMMON_FILTERS: readonly KitchenReportFilterDef[] = [
+  { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
+  { param: 'seasonId', label: 'الموسم', kind: 'season' },
+  { param: 'mealId', label: 'الوجبة', kind: 'meal' },
+  { param: 'from', label: 'من تاريخ', kind: 'date' },
+  { param: 'to', label: 'إلى تاريخ', kind: 'date' },
+];
+
+const meal = (name: string | null) => name ?? '—';
+const optional = (v: number | null) => (v === null ? '—' : number(v));
+const lineStatus = (s: string) => enumLabel('kitchenLineStatus', s);
+const signed = (v: number) => (v > 0 ? `+${number(v)}` : number(v));
+
+/** The planning-history action words (`SeasonMealPlanHistory.Action`, and «StatusChanged» for an operational plan). */
+const HISTORY_ACTION: Readonly<Record<string, string>> = {
+  Added: 'أُضيفت الوجبة للخطة',
+  AutoAdded: 'أُضيفت تلقائيًا',
+  TargetChanged: 'تغيّر المستهدف',
+  StatusChanged: 'تغيّرت الحالة',
+};
+const HISTORY_KIND: Readonly<Record<string, string>> = { MealPlan: 'خطة وجبة', OperationalPlan: 'خطة تشغيلية' };
 
 export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
   {
-    key: 'stock',
-    label: 'مخزون المطبخ',
-    description: 'رصيد كل مطبخ من المواد الخام حاليًا.',
+    key: 'missed',
+    label: 'الحصص الفائتة حسب السبب',
+    description: 'كل خطة تشغيلية انتهت بحصص لم تُنتج: المخطط والمنفذ والفائت وسببه.',
     requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'productId', label: 'الصنف', kind: 'product' },
-    ],
+    permission: REPORTS_VIEW,
+    route: 'missed',
+    filters: COMMON_FILTERS,
     columns: [
-      { key: 'kitchen', label: 'المطبخ', value: (r: KitchenStockReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'product', label: 'الصنف', value: (r: KitchenStockReportRow, c) => productName(c, r.productId) },
-      { key: 'batchNumber', label: 'رقم الدفعة', value: (r: KitchenStockReportRow) => batchNumberLabel(r.batchNumber) },
-      { key: 'expiryDate', label: 'تاريخ الانتهاء', value: (r: KitchenStockReportRow) => formatDateOnly(r.expiryDate) },
-      { key: 'quantity', label: 'الكمية', value: (r: KitchenStockReportRow) => number(r.quantity), csvValue: (r: KitchenStockReportRow) => r.quantity },
-      { key: 'isExpired', label: 'منتهية؟', value: (r: KitchenStockReportRow) => (r.isExpired ? 'نعم' : '—') },
+      { key: 'plan', label: 'الخطة', value: (r: MissedReportRow) => `${r.planNameAr} (${r.planNumber})` },
+      { key: 'meal', label: 'الوجبة', value: (r: MissedReportRow) => meal(r.mealNameAr) },
+      { key: 'period', label: 'الفترة', value: (r: MissedReportRow) => `${formatDateOnly(r.fromDate)} — ${formatDateOnly(r.toDate)}` },
+      { key: 'ended', label: 'انتهت في', value: (r: MissedReportRow) => formatDateOnly(r.endedOn) },
+      { key: 'planned', label: 'المخطط', value: (r: MissedReportRow) => number(r.planned) },
+      { key: 'actual', label: 'المنفذ', value: (r: MissedReportRow) => number(r.actual) },
+      { key: 'missed', label: 'الفائت', value: (r: MissedReportRow) => number(r.missed) },
+      {
+        key: 'reason',
+        label: 'السبب',
+        value: (r: MissedReportRow) => enumLabel('kitchenMissedReason', r.reason) + (r.reasonText ? ` — ${r.reasonText}` : ''),
+      },
     ],
-    fetch: (api, p) => api.stock(p),
   },
   {
-    key: 'consumption',
-    label: 'استهلاك المواد',
-    description: 'إجمالي ما استُهلك من كل صنف عبر أوامر الإنتاج.',
+    key: 'planning-history',
+    label: 'سجل التخطيط',
+    description: 'التغييرات على مستهدفات الوجبات وحالات الخطط التشغيلية: متى ومن وماذا.',
     requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'productId', label: 'الصنف', kind: 'product' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-    ],
+    permission: REPORTS_VIEW,
+    route: 'planning-history',
+    filters: COMMON_FILTERS,
     columns: [
-      { key: 'kitchen', label: 'المطبخ', value: (r: ConsumptionReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'product', label: 'الصنف', value: (r: ConsumptionReportRow, c) => productName(c, r.productId) },
-      { key: 'total', label: 'إجمالي المستهلك', value: (r: ConsumptionReportRow) => number(r.totalConsumed), csvValue: (r: ConsumptionReportRow) => r.totalConsumed },
+      { key: 'at', label: 'الوقت', value: (r: PlanningHistoryRow) => formatInstantCairo(r.atUtc) },
+      { key: 'kind', label: 'النوع', value: (r: PlanningHistoryRow) => HISTORY_KIND[r.kind] ?? '—' },
+      { key: 'number', label: 'الرقم', value: (r: PlanningHistoryRow) => r.number ?? '—' },
+      { key: 'meal', label: 'الوجبة', value: (r: PlanningHistoryRow) => meal(r.mealNameAr) },
+      { key: 'action', label: 'الإجراء', value: (r: PlanningHistoryRow) => HISTORY_ACTION[r.action] ?? '—' },
+      {
+        key: 'change',
+        label: 'التغيير',
+        value: (r: PlanningHistoryRow) => {
+          if (r.oldTarget !== null || r.newTarget !== null) return `${optional(r.oldTarget)} ← ${optional(r.newTarget)}`;
+          if (r.toStatus) return `${r.fromStatus ? enumLabel('kitchenPlanStatus', r.fromStatus) : '—'} ← ${enumLabel('kitchenPlanStatus', r.toStatus)}`;
+          return '—';
+        },
+      },
+      {
+        key: 'by',
+        label: 'بواسطة',
+        value: (r: PlanningHistoryRow, c) => (r.employeeId ? (c.referenceStore.employeeNames().get(r.employeeId)?.fullNameAr ?? '—') : 'النظام'),
+      },
+      { key: 'note', label: 'ملاحظة', value: (r: PlanningHistoryRow) => r.note || '—' },
     ],
-    fetch: (api, p) => api.consumption(p),
   },
   {
     key: 'production-cost',
     label: 'تكلفة الإنتاج',
-    description: 'تكلفة كل أمر إنتاج تم تنفيذه.',
+    description: 'لكل بند: التكلفة التقديرية والفعلية، وتكلفة الحصة، والهدر والمواد الإضافية، والفرق عن التقدير.',
     requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'mealId', label: 'الوجبة', kind: 'meal' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-    ],
+    permission: REPORTS_VIEW,
+    route: 'production-cost',
+    filters: COMMON_FILTERS,
     columns: [
-      { key: 'number', label: 'الرقم', value: (r: ProductionCostReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: ProductionCostReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'meal', label: 'الوجبة', value: (r: ProductionCostReportRow, c) => mealName(c, r.mealId) },
-      { key: 'date', label: 'تاريخ الإنتاج', value: (r: ProductionCostReportRow) => formatDateOnly(r.productionDate) },
-      { key: 'servings', label: 'الحصص', value: (r: ProductionCostReportRow) => String(r.servings) },
-      { key: 'totalCost', label: 'إجمالي التكلفة', value: (r: ProductionCostReportRow) => money(r.totalCost), csvValue: (r: ProductionCostReportRow) => r.totalCost },
-      { key: 'valuedQty', label: 'كمية مُقيَّمة', value: (r: ProductionCostReportRow) => number(r.valuedQty), csvValue: (r: ProductionCostReportRow) => r.valuedQty },
+      { key: 'number', label: 'البند', value: (r: ProductionCostRow) => r.number },
+      { key: 'meal', label: 'الوجبة', value: (r: ProductionCostRow) => meal(r.mealNameAr) },
+      { key: 'status', label: 'الحالة', value: (r: ProductionCostRow) => lineStatus(r.status) },
+      { key: 'date', label: 'التاريخ المخطط', value: (r: ProductionCostRow) => formatDateOnly(r.plannedDate) },
+      { key: 'servings', label: 'الحصص (منتج / مخطط)', value: (r: ProductionCostRow) => `${number(r.producedServings)} / ${number(r.plannedServings)}` },
+      { key: 'est', label: 'التكلفة التقديرية', value: (r: ProductionCostRow) => money(r.estCost) },
+      { key: 'actual', label: 'التكلفة الفعلية', value: (r: ProductionCostRow) => money(r.actualCost) },
+      { key: 'per', label: 'تكلفة الحصة', value: (r: ProductionCostRow) => money(r.actualPerServing) },
+      { key: 'estPer', label: 'تقدير الحصة', value: (r: ProductionCostRow) => money(r.estPerServing) },
+      { key: 'waste', label: 'الهدر', value: (r: ProductionCostRow) => money(r.wasteCost) },
+      { key: 'extras', label: 'مواد إضافية', value: (r: ProductionCostRow) => money(r.extrasCost) },
+      { key: 'overhead', label: 'إضافية على المصاريف', value: (r: ProductionCostRow) => money(r.overheadExtras) },
+      { key: 'variance', label: 'فرق الحصة', value: (r: ProductionCostRow) => money(r.variance) },
     ],
-    fetch: (api, p) => api.productionCost(p),
   },
   {
-    key: 'meal-distributions',
+    key: 'materials',
+    label: 'تسوية المواد',
+    description: 'لكل بند وصنف: المخطط والمستلم والمأخوذ من المشترك والمرتجع والمستهلك والهدر والمحرر والمحتجز.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'materials',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'line', label: 'البند', value: (r: MaterialsReconciliationRow) => r.lineNumber },
+      { key: 'meal', label: 'الوجبة', value: (r: MaterialsReconciliationRow) => meal(r.mealNameAr) },
+      { key: 'item', label: 'الصنف', value: (r: MaterialsReconciliationRow) => r.itemNameAr ?? '—' },
+      { key: 'planned', label: 'المخطط', value: (r: MaterialsReconciliationRow) => number(r.planned) },
+      { key: 'received', label: 'المستلم', value: (r: MaterialsReconciliationRow) => number(r.received) },
+      { key: 'shared', label: 'من المشترك', value: (r: MaterialsReconciliationRow) => number(r.fromShared) },
+      { key: 'returned', label: 'المرتجع', value: (r: MaterialsReconciliationRow) => number(r.returned) },
+      { key: 'net', label: 'صافي المصروف', value: (r: MaterialsReconciliationRow) => number(r.netIssued) },
+      { key: 'consumed', label: 'المستهلك', value: (r: MaterialsReconciliationRow) => number(r.consumed) },
+      { key: 'wasted', label: 'الهدر', value: (r: MaterialsReconciliationRow) => number(r.wasted) },
+      { key: 'released', label: 'المحرر', value: (r: MaterialsReconciliationRow) => number(r.released) },
+      { key: 'retained', label: 'المحتجز', value: (r: MaterialsReconciliationRow) => number(r.retained) },
+    ],
+  },
+  {
+    key: 'production-time',
+    label: 'زمن الإنتاج',
+    description: 'التاريخ المخطط والفعلي لكل بند، ومدة التشغيل، والحصص في الساعة، والتأخير.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'production-time',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'number', label: 'البند', value: (r: ProductionTimeRow) => r.number },
+      { key: 'meal', label: 'الوجبة', value: (r: ProductionTimeRow) => meal(r.mealNameAr) },
+      { key: 'status', label: 'الحالة', value: (r: ProductionTimeRow) => lineStatus(r.status) },
+      { key: 'planned', label: 'التاريخ المخطط', value: (r: ProductionTimeRow) => formatDateOnly(r.plannedDate) },
+      { key: 'ready', label: 'الجاهزية المتوقعة', value: (r: ProductionTimeRow) => formatDateOnly(r.estReadyDate) },
+      { key: 'first', label: 'أول تشغيل', value: (r: ProductionTimeRow) => formatInstantCairo(r.firstRunAtUtc) },
+      { key: 'last', label: 'آخر تشغيل', value: (r: ProductionTimeRow) => formatInstantCairo(r.lastRunAtUtc) },
+      { key: 'runs', label: 'دفعات التشغيل', value: (r: ProductionTimeRow) => number(r.runCount) },
+      { key: 'hours', label: 'الساعات', value: (r: ProductionTimeRow) => number(r.hours) },
+      { key: 'produced', label: 'الحصص المنتجة', value: (r: ProductionTimeRow) => number(r.producedServings) },
+      { key: 'perHour', label: 'حصص في الساعة', value: (r: ProductionTimeRow) => optional(r.servingsPerHour) },
+      { key: 'delay', label: 'التأخير (يوم)', value: (r: ProductionTimeRow) => optional(r.delayDays) },
+    ],
+  },
+  {
+    key: 'production-requests',
+    label: 'طلبات الإنتاج',
+    description: 'كل طلب مع بنوده: المخطط والمنتج والزيادة أو النقص، والتكلفة الفعلية وتكلفة الحصة والهدر.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'production-requests',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'number', label: 'الطلب', value: (r: RequestReportRow) => r.number },
+      { key: 'date', label: 'تاريخ الطلب', value: (r: RequestReportRow) => formatDateOnly(r.requestedOn) },
+      { key: 'status', label: 'الحالة', value: (r: RequestReportRow) => enumLabel('kitchenRequestStatus', r.status) },
+      { key: 'lines', label: 'البنود', value: (r: RequestReportRow) => number(r.lines.length) },
+      {
+        key: 'meals',
+        label: 'الوجبات',
+        value: (r: RequestReportRow) => [...new Set(r.lines.map((l) => l.mealNameAr ?? '—'))].join('، ') || '—',
+      },
+      { key: 'planned', label: 'المخطط', value: (r: RequestReportRow) => number(r.plannedServings) },
+      { key: 'produced', label: 'المنتج', value: (r: RequestReportRow) => number(r.producedServings) },
+      { key: 'overUnder', label: 'زيادة / نقص', value: (r: RequestReportRow) => signed(r.overUnder) },
+      { key: 'cost', label: 'التكلفة الفعلية', value: (r: RequestReportRow) => money(r.actualCost) },
+      { key: 'per', label: 'تكلفة الحصة', value: (r: RequestReportRow) => money(r.actualPerServing) },
+      { key: 'waste', label: 'الهدر', value: (r: RequestReportRow) => money(r.wasteCost) },
+    ],
+  },
+  {
+    key: 'cost-per-serving',
+    label: 'تكلفة الحصة حسب الوجبة',
+    description: 'أدنى ومتوسط وأعلى تكلفة حصة عبر البنود المغلقة، مقارنة بتقدير الوصفة.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'cost-per-serving',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'meal', label: 'الوجبة', value: (r: CostPerServingRow) => meal(r.mealNameAr) },
+      { key: 'lines', label: 'البنود', value: (r: CostPerServingRow) => number(r.lines) },
+      { key: 'servings', label: 'الحصص', value: (r: CostPerServingRow) => number(r.servings) },
+      { key: 'min', label: 'الأدنى', value: (r: CostPerServingRow) => money(r.min) },
+      { key: 'avg', label: 'المتوسط', value: (r: CostPerServingRow) => money(r.average) },
+      { key: 'max', label: 'الأعلى', value: (r: CostPerServingRow) => money(r.max) },
+      { key: 'est', label: 'تقدير الوصفة', value: (r: CostPerServingRow) => money(r.estimate) },
+      { key: 'variance', label: 'الفرق', value: (r: CostPerServingRow) => money(r.variance) },
+    ],
+  },
+  {
+    key: 'transfers',
+    label: 'التحويلات إلى المطبخ',
+    description: 'ما أُرسل من المخزن إلى المطبخ وما استُلم، وفاقد النقل وقيمته وسببه.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'transfers',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'number', label: 'التحويل', value: (r: TransferReportRow) => r.number },
+      { key: 'status', label: 'الحالة', value: (r: TransferReportRow) => enumLabel('kitchenTransferStatus', r.status) },
+      { key: 'line', label: 'البند', value: (r: TransferReportRow) => r.lineNumber ?? '—' },
+      { key: 'item', label: 'الصنف', value: (r: TransferReportRow) => r.itemNameAr ?? '—' },
+      { key: 'sent', label: 'المرسل', value: (r: TransferReportRow) => number(r.sent) },
+      { key: 'received', label: 'المستلم', value: (r: TransferReportRow) => number(r.received) },
+      { key: 'loss', label: 'فاقد النقل', value: (r: TransferReportRow) => number(r.transitLoss) },
+      { key: 'lossValue', label: 'قيمة الفاقد', value: (r: TransferReportRow) => money(r.transitLossValue) },
+      { key: 'reason', label: 'سبب النقص', value: (r: TransferReportRow) => r.shortfallReason || '—' },
+      { key: 'at', label: 'وقت الاستلام', value: (r: TransferReportRow) => formatInstantCairo(r.receivedAtUtc) },
+    ],
+  },
+  {
+    key: 'distribution',
     label: 'صرف الوجبات',
-    description: 'كل سطر صرف وجبات — جماعي أو لمستفيد محدد.',
+    description: 'المنتج والمصروف والهدر والمتبقي لكل وجبة، والصرف حسب الجهة، وحسب الراعي.',
     requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
-      { param: 'mode', label: 'النوع', kind: 'mealDistributionMode' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
+    permission: REPORTS_VIEW,
+    route: 'distribution',
+    filters: COMMON_FILTERS,
+    tables: [
+      {
+        title: 'حسب الوجبة',
+        rows: (d) => (d as DistributionReport).byMeal,
+        columns: [
+          { key: 'meal', label: 'الوجبة', value: (r: DistributionMealRow) => meal(r.mealNameAr) },
+          { key: 'produced', label: 'المنتج', value: (r: DistributionMealRow) => number(r.produced) },
+          { key: 'distributed', label: 'المصروف', value: (r: DistributionMealRow) => number(r.distributed) },
+          { key: 'wasted', label: 'الهدر', value: (r: DistributionMealRow) => number(r.wasted) },
+          { key: 'remaining', label: 'المتبقي', value: (r: DistributionMealRow) => number(r.remaining) },
+        ],
+      },
+      {
+        title: 'حسب الجهة',
+        rows: (d) => (d as DistributionReport).byDestination,
+        columns: [
+          { key: 'mode', label: 'النوع', value: (r: DistributionDestinationRow) => enumLabel('mealDistributionMode', r.mode) },
+          {
+            key: 'destination',
+            label: 'الجهة',
+            value: (r: DistributionDestinationRow) =>
+              r.destinationNameAr ? `${r.destinationNameAr}${r.destinationType ? ` (${enumLabel('destinationType', r.destinationType)})` : ''}` : '—',
+          },
+          { key: 'meal', label: 'الوجبة', value: (r: DistributionDestinationRow) => meal(r.mealNameAr) },
+          { key: 'count', label: 'أذون الصرف', value: (r: DistributionDestinationRow) => number(r.distributions) },
+          { key: 'dispatched', label: 'المصروف', value: (r: DistributionDestinationRow) => number(r.dispatched) },
+          { key: 'delivered', label: 'المسلَّم', value: (r: DistributionDestinationRow) => number(r.delivered) },
+          { key: 'families', label: 'الأسر', value: (r: DistributionDestinationRow) => number(r.families) },
+        ],
+      },
+      {
+        title: 'حسب الراعي',
+        rows: (d) => (d as DistributionReport).bySponsor,
+        columns: [
+          { key: 'sponsor', label: 'الراعي', value: (r: DistributionSponsorRow) => r.sponsorNameAr ?? 'بلا راعٍ' },
+          { key: 'meal', label: 'الوجبة', value: (r: DistributionSponsorRow) => meal(r.mealNameAr) },
+          { key: 'produced', label: 'المنتج', value: (r: DistributionSponsorRow) => number(r.produced) },
+          { key: 'distributed', label: 'المصروف', value: (r: DistributionSponsorRow) => number(r.distributed) },
+          { key: 'wasted', label: 'الهدر', value: (r: DistributionSponsorRow) => number(r.wasted) },
+        ],
+      },
     ],
-    columns: [
-      { key: 'number', label: 'الرقم', value: (r: MealDistributionReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: MealDistributionReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'date', label: 'التاريخ', value: (r: MealDistributionReportRow) => formatDateOnly(r.date) },
-      { key: 'mode', label: 'النوع', value: (r: MealDistributionReportRow) => distributionModeLabel(r.mode) },
-      { key: 'meal', label: 'الوجبة', value: (r: MealDistributionReportRow, c) => mealName(c, r.mealId) },
-      { key: 'qty', label: 'الكمية', value: (r: MealDistributionReportRow) => String(r.qty) },
-      { key: 'beneficiary', label: 'المستفيد', value: (r: MealDistributionReportRow, c) => beneficiaryName(c, r.familyId) },
-    ],
-    fetch: (api, p) => api.mealDistributions(p),
   },
   {
-    key: 'material-waste',
-    label: 'إتلاف المواد',
-    description: 'كل إذن إتلاف مواد خام.',
+    key: 'expiry',
+    label: 'صلاحية الوجبات',
+    description: 'دفعات الوجبات القريبة من الانتهاء والمنتهية، والخسائر من الهدر بسبب انتهاء الصلاحية.',
     requires: [],
+    permission: REPORTS_VIEW,
+    route: 'expiry',
     filters: [
       { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-    ],
-    columns: [
-      { key: 'number', label: 'الرقم', value: (r: MaterialWasteReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: MaterialWasteReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'product', label: 'الصنف', value: (r: MaterialWasteReportRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: MaterialWasteReportRow) => number(r.quantity), csvValue: (r: MaterialWasteReportRow) => r.quantity },
-      { key: 'reason', label: 'السبب', value: (r: MaterialWasteReportRow) => writeOffReasonLabel(r.reason) },
-    ],
-    fetch: (api, p) => api.materialWaste(p),
-  },
-  {
-    key: 'meal-waste',
-    label: 'هدر الوجبات',
-    description: 'كل تسجيل هدر وجبات جاهزة.',
-    requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-    ],
-    columns: [
-      { key: 'number', label: 'الرقم', value: (r: MealWasteReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: MealWasteReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'quantity', label: 'الكمية', value: (r: MealWasteReportRow) => number(r.quantity), csvValue: (r: MealWasteReportRow) => r.quantity },
-      { key: 'reason', label: 'السبب', value: (r: MealWasteReportRow) => mealWasteReasonLabel(r.reason) },
-      { key: 'employee', label: 'بواسطة', value: (r: MealWasteReportRow, c) => employeeName(c, r.employeeId) },
-    ],
-    fetch: (api, p) => api.mealWaste(p),
-  },
-  {
-    key: 'request-fulfilment',
-    label: 'تلبية طلبات المواد',
-    description: 'كل سطر طلب مواد — المطلوب مقابل المصروف فعليًا.',
-    requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-    ],
-    columns: [
-      { key: 'number', label: 'الرقم', value: (r: RequestFulfilmentReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: RequestFulfilmentReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'product', label: 'الصنف', value: (r: RequestFulfilmentReportRow, c) => productName(c, r.productId) },
-      { key: 'requested', label: 'المطلوب', value: (r: RequestFulfilmentReportRow) => number(r.requestedQty), csvValue: (r: RequestFulfilmentReportRow) => r.requestedQty },
-      { key: 'issued', label: 'المصروف', value: (r: RequestFulfilmentReportRow) => number(r.issuedQty), csvValue: (r: RequestFulfilmentReportRow) => r.issuedQty },
-      { key: 'status', label: 'الحالة', value: (r: RequestFulfilmentReportRow) => docStatusPill(r.status).label },
-    ],
-    fetch: (api, p) => api.requestFulfilment(p),
-  },
-  {
-    key: 'planned-vs-produced',
-    label: 'المخطط مقابل المُنتَج',
-    description: 'كل بند خطة إنتاج مقابل أمر الإنتاج الذي وُلِّد منه، إن وُجد.',
-    requires: [],
-    filters: [{ param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' }],
-    columns: [
-      { key: 'plan', label: 'رقم الخطة', value: (r: PlannedVsProducedReportRow) => r.planNumber },
-      { key: 'meal', label: 'الوجبة', value: (r: PlannedVsProducedReportRow, c) => mealName(c, r.mealId) },
-      { key: 'planned', label: 'الحصص المخططة', value: (r: PlannedVsProducedReportRow) => String(r.plannedServings) },
-      { key: 'actual', label: 'الحصص الفعلية', value: (r: PlannedVsProducedReportRow) => (r.actualServings ?? '—') + '' },
-      { key: 'produced', label: 'الكمية المُنتَجة', value: (r: PlannedVsProducedReportRow) => number(r.producedQty), csvValue: (r: PlannedVsProducedReportRow) => r.producedQty },
-      { key: 'orderStatus', label: 'حالة الأمر', value: (r: PlannedVsProducedReportRow) => (r.orderStatus ? docStatusPill(r.orderStatus).label : 'لم يُولَّد بعد') },
-    ],
-    fetch: (api, p) => api.plannedVsProduced(p),
-  },
-  {
-    key: 'material-returns',
-    label: 'مرتجعات المواد',
-    description: 'كل مرتجع مواد من مطبخ إلى المخزن.',
-    requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
-    ],
-    columns: [
-      { key: 'number', label: 'الرقم', value: (r: MaterialReturnReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: MaterialReturnReportRow, c) => kitchenName(c, r.kitchenId) },
-      { key: 'product', label: 'الصنف', value: (r: MaterialReturnReportRow, c) => productName(c, r.productId) },
-      { key: 'quantity', label: 'الكمية', value: (r: MaterialReturnReportRow) => number(r.quantity), csvValue: (r: MaterialReturnReportRow) => r.quantity },
-      { key: 'status', label: 'الحالة', value: (r: MaterialReturnReportRow) => docStatusPill(r.status).label },
-    ],
-    fetch: (api, p) => api.materialReturns(p),
-  },
-  {
-    // W6 (SE-W, KS-A2 P3): `GET /api/kitchen/reports/meals-by-sponsor` — its date params are `from` / `to`.
-    key: 'meals-by-sponsor',
-    label: 'الوجبات حسب الراعي',
-    description: 'أوامر الإنتاج المنفذة وحصصها لكل راعٍ — المنتج والمصروف والهدر.',
-    requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'from', label: 'من تاريخ', kind: 'date' },
-      { param: 'to', label: 'إلى تاريخ', kind: 'date' },
-    ],
-    columns: [
-      { key: 'sponsor', label: 'الراعي', value: (r: MealsBySponsorReportRow) => r.sponsorNameAr },
-      { key: 'orders', label: 'أوامر منفذة', value: (r: MealsBySponsorReportRow) => number(r.ordersProduced), csvValue: (r: MealsBySponsorReportRow) => r.ordersProduced },
-      { key: 'produced', label: 'حصص منتجة', value: (r: MealsBySponsorReportRow) => number(r.servingsProduced), csvValue: (r: MealsBySponsorReportRow) => r.servingsProduced },
-      { key: 'distributed', label: 'حصص مصروفة', value: (r: MealsBySponsorReportRow) => number(r.servingsDistributed), csvValue: (r: MealsBySponsorReportRow) => r.servingsDistributed },
-      { key: 'wasted', label: 'حصص مهدرة', value: (r: MealsBySponsorReportRow) => number(r.servingsWasted), csvValue: (r: MealsBySponsorReportRow) => r.servingsWasted },
-    ],
-    fetch: (_api, p, seasonApi) =>
-      seasonApi.mealsBySponsor({
-        kitchenId: p['kitchenId'] as string | undefined,
-        from: p['from'] as string | undefined,
-        to: p['to'] as string | undefined,
-        page: p['page'] as number | undefined,
-        pageSize: p['pageSize'] as number | undefined,
-        export: p['export'] as boolean | undefined,
-      }),
-  },
-  {
-    // KXW-4 (FR-017, W13): `/api/kitchen-reports/extras` — 0-based pages, totals over the whole filter, the server's CSV.
-    key: 'extras',
-    label: 'المواد الإضافية',
-    description: 'المواد التي طُلبت فوق الوصفة لكل وجبة ومادة وسبب، مع ما تكرّر بما يكفي لاقتراح تحديث الوصفة.',
-    requires: [],
-    filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
+      { param: 'seasonId', label: 'الموسم', kind: 'season' },
       { param: 'mealId', label: 'الوجبة', kind: 'meal' },
-      { param: 'reason', label: 'السبب', kind: 'extraReason' },
-      { param: 'charge', label: 'على حساب', kind: 'extraCharge' },
-      { param: 'fromDate', label: 'من تاريخ', kind: 'date' },
-      { param: 'toDate', label: 'إلى تاريخ', kind: 'date' },
+      { param: 'withinHours', label: 'خلال (ساعة)', kind: 'number' },
     ],
-    columns: [
-      { key: 'meal', label: 'الوجبة', value: (r: ExtrasReportRow) => r.mealNameAr },
-      { key: 'product', label: 'المادة', value: (r: ExtrasReportRow) => r.productNameAr },
-      { key: 'reason', label: 'السبب', value: (r: ExtrasReportRow) => enumLabel('extraReason', r.reason) },
-      { key: 'charge', label: 'على حساب', value: (r: ExtrasReportRow) => enumLabel('extraCharge', r.charge) },
-      { key: 'extras', label: 'عدد المرات', value: (r: ExtrasReportRow) => number(r.extras) },
-      { key: 'quantity', label: 'الكمية', value: (r: ExtrasReportRow) => `${number(r.quantity)}${r.unitNameAr ? ` ${r.unitNameAr}` : ''}` },
-      { key: 'value', label: 'القيمة', value: (r: ExtrasReportRow) => (hasMoney(r.value) ? money(r.value) : '—') },
-      { key: 'afterClose', label: 'استُلم بعد الإغلاق', value: (r: ExtrasReportRow) => number(r.receivedAfterClose) },
-      { key: 'closedShort', label: 'أُغلق الشراء ناقصًا', value: (r: ExtrasReportRow) => number(r.closedShort) },
-      { key: 'purchaseCancelled', label: 'أُلغي الشراء', value: (r: ExtrasReportRow) => number(r.purchaseCancelled) },
-      { key: 'suggest', label: 'اقتراح', value: (r: ExtrasReportRow) => (r.suggestRecipeUpdate ? 'اقتراح تحديث الوصفة' : '—') },
+    metrics: (d) => [{ label: 'نافذة القرب من الانتهاء', value: `${number((d as ExpiryReport).withinHours)} ساعة` }],
+    tables: [
+      {
+        title: 'الدفعات',
+        rows: (d) => (d as ExpiryReport).batches,
+        columns: [
+          { key: 'number', label: 'الدفعة', value: (r: ExpiryBatchRow) => r.number },
+          { key: 'meal', label: 'الوجبة', value: (r: ExpiryBatchRow) => meal(r.mealNameAr) },
+          { key: 'produced', label: 'المنتج', value: (r: ExpiryBatchRow) => number(r.produced) },
+          { key: 'remaining', label: 'المتبقي', value: (r: ExpiryBatchRow) => number(r.remaining) },
+          { key: 'useBy', label: 'صالحة حتى', value: (r: ExpiryBatchRow) => formatInstantCairo(r.useByUtc) },
+          { key: 'state', label: 'الحالة', value: (r: ExpiryBatchRow) => (r.isExpired ? 'منتهية' : 'قريبة من الانتهاء') },
+          { key: 'value', label: 'القيمة', value: (r: ExpiryBatchRow) => money(r.value) },
+        ],
+      },
+      {
+        title: 'الخسائر',
+        rows: (d) => (d as ExpiryReport).losses,
+        columns: [
+          { key: 'meal', label: 'الوجبة', value: (r: ExpiryLossRow) => meal(r.mealNameAr) },
+          { key: 'servings', label: 'الحصص المهدرة', value: (r: ExpiryLossRow) => number(r.servings) },
+          { key: 'value', label: 'القيمة', value: (r: ExpiryLossRow) => money(r.value) },
+        ],
+      },
     ],
-    fetch: (_api, p, _season, extrasApi) => {
-      const { page, pageSize, ...filters } = p as Record<string, unknown> & { page?: number; pageSize?: number };
-      return extrasApi.report(filters as ExtrasReportFilters, page ?? 0, pageSize ?? 20);
-    },
-    serverCsv: (extrasApi, p) => {
-      const filters: Record<string, unknown> = { ...p };
-      for (const k of ['page', 'pageSize', 'export']) delete filters[k];
-      return extrasApi.exportCsv(filters as ExtrasReportFilters);
-    },
-    summary: (page) => extrasReportSummary(page as ExtrasReportPage),
   },
 ];
 

@@ -10,8 +10,11 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { LendingApiService } from '@data/inventory/lending-api.service';
-import type { LendableUnitDetail, LendableUnitSummary, UnitEventItem } from '@data/inventory/models/lending.model';
-import type { StockListPage } from '@data/inventory/models/stock.model';
+import type {
+  LendableUnitDetail,
+  LendableUnitSummary,
+  UnitEventItem,
+} from '@data/inventory/models/lending.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { totalCount } from '@util/server-paging';
@@ -25,6 +28,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { registerProblem } from './lending-rules';
 import { CONDITION_OPTIONS, UNIT_STATUS_OPTIONS, unitStatusVariant } from './lending-shared';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -44,7 +48,18 @@ type DialogKind = 'register' | 'maintenance' | 'condition' | 'found' | null;
  * loan), and the M1 dialogs: register from existing stock, maintenance in/out, condition. */
 @Component({
   selector: 'app-lending-units',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  imports: [
+    AmsQuickCreate,
+    AmsButton,
+    AmsCard,
+    AmsDialog,
+    AmsEmpty,
+    AmsField,
+    AmsPagedTable,
+    AmsPill,
+    AmsCellTemplateDirective,
+    RouterLink,
+  ],
   templateUrl: './units-tab.html',
   styleUrl: './lending.scss',
 })
@@ -70,9 +85,18 @@ export class LendingUnitsTab {
   protected readonly productId = signal('');
   protected readonly search = signal('');
 
-  protected readonly paging: PagingQuery = new PagingQuery(() => [this.status(), this.condition(), this.productId(), this.search(), this.scope.selectedWarehouseId()], {
-    total: () => this.total(),
-  });
+  protected readonly paging: PagingQuery = new PagingQuery(
+    () => [
+      this.status(),
+      this.condition(),
+      this.productId(),
+      this.search(),
+      this.scope.selectedWarehouseId(),
+    ],
+    {
+      total: () => this.total(),
+    },
+  );
   protected readonly units = safeHttpResource<readonly LendableUnitSummary[]>(() => {
     const warehouseId = this.scope.selectedWarehouseId();
     return {
@@ -88,10 +112,21 @@ export class LendingUnitsTab {
     };
   });
   protected readonly rows = computed(() => this.units.value() ?? []);
-  protected readonly total = computed<number>(() => totalCount(this.units.headers(), this.rows().length));
+  protected readonly total = computed<number>(() =>
+    totalCount(this.units.headers(), this.rows().length),
+  );
 
   protected readonly productOptions = computed<readonly FieldOption[]>(() =>
-    [...this.ref.products().values()].filter((p) => p.isActive).map((p) => ({ value: p.id, label: p.nameAr })),
+    [...this.ref.items().values()]
+      .filter((p) => p.isActive)
+      .map((p) => ({ value: p.id, label: p.nameAr })),
+  );
+
+  /** INV3: only stock items flagged lendable can be registered (never a template). */
+  protected readonly lendableOptions = computed<readonly FieldOption[]>(() =>
+    [...this.ref.items().values()]
+      .filter((p) => p.isActive && p.isLendable && p.kind !== 'Template')
+      .map((p) => ({ value: p.id, label: p.nameAr })),
   );
 
   protected readonly cellText = (row: LendableUnitSummary, key: string): string => {
@@ -103,7 +138,11 @@ export class LendingUnitsTab {
       case 'serial':
         return row.serialNumber ?? '—';
       case 'warehouse':
-        return row.warehouseId ? (this.ref.warehouses().get(row.warehouseId)?.nameAr ?? '—') : row.holder ? `لدى ${row.holder.lendingNumber}` : '—';
+        return row.warehouseId
+          ? (this.ref.warehouses().get(row.warehouseId)?.nameAr ?? '—')
+          : row.holder
+            ? `لدى ${row.holder.lendingNumber}`
+            : '—';
       case 'condition':
         return row.conditionAr;
       case 'status':
@@ -140,7 +179,10 @@ export class LendingUnitsTab {
   private async load(id: string): Promise<void> {
     const seq = ++this.loadSeq;
     try {
-      const [detail, history] = await Promise.all([firstValueFrom(this.api.unit(id)), firstValueFrom(this.api.unitHistory(id))]);
+      const [detail, history] = await Promise.all([
+        firstValueFrom(this.api.unit(id)),
+        firstValueFrom(this.api.unitHistory(id)),
+      ]);
       if (seq !== this.loadSeq) return; // LR-FIX-1: a slower earlier answer never replaces the open unit
       this.detail.set(detail);
       this.history.set(history.items);
@@ -155,10 +197,16 @@ export class LendingUnitsTab {
   /** LR-FIX-1/2: a Retired unit whose retirement came from a loss - «عُثر عليه» brings it back. Mirrors the API's rule: the
    * last status-changing event is the retirement, and the latest of «فُقد» / «عُثر عليه» is «فُقد» (found once is final). */
   protected readonly canMarkFound = computed(() => {
-    if (this.detail()?.unit.status !== 'Retired' || !this.permissions.has(this.P.Retirement.Approve)) return false;
+    if (
+      this.detail()?.unit.status !== 'Retired' ||
+      !this.permissions.has(this.P.Retirement.Approve)
+    )
+      return false;
     const events = this.history().filter((e) => e.eventType !== 'PeriodChanged');
     const last = events.at(-1);
-    const lostOrFound = events.filter((e) => e.eventType === 'ReportedLost' || e.eventType === 'Found').at(-1);
+    const lostOrFound = events
+      .filter((e) => e.eventType === 'ReportedLost' || e.eventType === 'Found')
+      .at(-1);
     return last?.eventType === 'Retired' && lostOrFound?.eventType === 'ReportedLost';
   });
   protected readonly found = signal({ warehouseId: '', condition: 'Good' });
@@ -175,24 +223,25 @@ export class LendingUnitsTab {
   protected readonly dialogError = signal<string | null>(null);
   protected readonly note = signal('');
   protected readonly newCondition = signal('Good');
-  protected readonly reg = signal({ productId: '', warehouseId: '', batchId: '', count: '1', condition: 'Good', serials: '', notes: '', acquiredOn: '' });
-
-  protected readonly batches = safeHttpResource<StockListPage>(() => {
-    const r = this.reg();
-    return this.dialog() === 'register' && r.productId && r.warehouseId
-      ? { url: '/api/inventory/stock', params: { productId: r.productId, warehouseId: r.warehouseId, page: '0', pageSize: '200' } }
-      : undefined;
+  /** INV3: no batch - register creates and submits an opening balance (OB) that brings the devices in (AF-6: works again for
+   * an item that already has units in the warehouse). */
+  protected readonly reg = signal({
+    productId: '',
+    warehouseId: '',
+    count: '1',
+    condition: 'Good',
+    serials: '',
+    notes: '',
+    acquiredOn: '',
+    unitValue: '',
   });
-  protected readonly batchOptions = computed<readonly FieldOption[]>(() =>
-    (this.batches.value()?.items ?? [])
-      .filter((b) => b.quantity > 0)
-      .map((b, i) => ({
-        value: b.batchId,
-        label: `دفعة ${i + 1} — الرصيد ${b.quantity}${b.supplierId ? ' — ' + (this.ref.suppliers().get(b.supplierId)?.nameAr ?? '') : ''}`,
-      })),
-  );
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    this.scope.warehouseScope().warehouses.filter((w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id)).map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scope
+      .warehouseScope()
+      .warehouses.filter(
+        (w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id),
+      )
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
   protected openDialog(kind: DialogKind): void {
@@ -202,10 +251,22 @@ export class LendingUnitsTab {
     if (kind === 'found') {
       const selected = this.scope.selectedWarehouseId();
       const inOptions = !!selected && this.warehouseOptions().some((o) => o.value === selected);
-      this.found.set({ warehouseId: inOptions ? selected : (this.warehouseOptions()[0]?.value ?? ''), condition: 'Good' });
+      this.found.set({
+        warehouseId: inOptions ? selected : (this.warehouseOptions()[0]?.value ?? ''),
+        condition: 'Good',
+      });
     }
     if (kind === 'register')
-      this.reg.set({ productId: this.productId(), warehouseId: this.scope.selectedWarehouseId() ?? '', batchId: '', count: '1', condition: 'Good', serials: '', notes: '', acquiredOn: '' });
+      this.reg.set({
+        productId: this.productId(),
+        warehouseId: this.scope.selectedWarehouseId() ?? '',
+        count: '1',
+        condition: 'Good',
+        serials: '',
+        notes: '',
+        acquiredOn: '',
+        unitValue: '',
+      });
     this.dialog.set(kind);
   }
 
@@ -221,17 +282,25 @@ export class LendingUnitsTab {
       switch (this.dialog()) {
         case 'register': {
           const r = this.reg();
-          const serials = r.serials.split(/[\n,]/).map((s) => s.trim()).filter(Boolean);
+          const serials = r.serials
+            .split(/[\n,]/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const problem = registerProblem(r, serials.length);
+          if (problem) {
+            this.dialogError.set(problem);
+            return;
+          }
           const res = await firstValueFrom(
             this.api.registerUnits({
               productId: r.productId,
               warehouseId: r.warehouseId,
-              batchId: r.batchId,
               count: Number(r.count),
               condition: r.condition,
               serialNumbers: serials.length ? serials : null,
               notes: r.notes || null,
               acquiredOn: r.acquiredOn || null,
+              unitValue: r.unitValue === '' ? null : Number(r.unitValue),
             }),
           );
           this.toast.show(`سُجّل ${res.ids.length} جهاز`, 'success');
@@ -239,8 +308,13 @@ export class LendingUnitsTab {
         }
         case 'maintenance':
           if (!unit) return;
-          await firstValueFrom(this.api.setMaintenance(unit.id, unit.status === 'Available', this.note()));
-          this.toast.show(unit.status === 'Available' ? 'دخل الجهاز الصيانة' : 'خرج الجهاز من الصيانة', 'success');
+          await firstValueFrom(
+            this.api.setMaintenance(unit.id, unit.status === 'Available', this.note()),
+          );
+          this.toast.show(
+            unit.status === 'Available' ? 'دخل الجهاز الصيانة' : 'خرج الجهاز من الصيانة',
+            'success',
+          );
           break;
         case 'found':
           if (!unit) return;

@@ -12,7 +12,7 @@ export interface LinesEditorColumn {
 
 /** The one shape every line row must have — an id to track it by, its quantity, and whether that
  * quantity may carry fractions (from the product's own `UnitOfMeasure.AllowsFractions`, via
- * `ReferenceStore.products()`/`.kitchenProducts` — this component never looks that up itself, `ui`
+ * `ReferenceStore.items()`/`.kitchenProducts` — this component never looks that up itself, `ui`
  * has no data access). Any other column (product name, batch, notes…) is rendered through an
  * `amsCellTemplate`, exactly like `ams-table`. */
 export interface LinesEditorRow {

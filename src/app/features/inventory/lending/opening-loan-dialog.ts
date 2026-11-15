@@ -55,7 +55,7 @@ import { CONDITION_OPTIONS } from './lending-shared';
             label="الفرد المستفيد (اختياري)"
             kind="select"
             emptyLabel="المستفيد كله"
-          [optional]="true"
+            [optional]="true"
             [options]="memberOptions()"
             [value]="memberId()"
             (valueChange)="memberId.set($any($event) ?? '')"
@@ -222,7 +222,7 @@ export class OpeningLoanDialog {
       .map((m) => ({ value: m.id, label: `${m.fullNameAr} — ${m.relationAr}` })),
   );
   protected readonly productOptions = computed<readonly FieldOption[]>(() =>
-    [...this.ref.products().values()]
+    [...this.ref.items().values()]
       .filter((p) => p.isActive && p.isLendable === true)
       .map((p) => ({ value: p.id, label: p.nameAr })),
   );
@@ -301,7 +301,9 @@ export class OpeningLoanDialog {
     this.memberId.set('');
     if (!this.receiverName()) this.receiverName.set(f.head?.fullNameAr ?? f.nameAr);
     if (!this.receiverPhone() && f.phone) this.receiverPhone.set(f.phone);
-    const list = await firstValueFrom(this.members.list(f.id)).catch(() => [] as readonly FamilyMemberDto[]);
+    const list = await firstValueFrom(this.members.list(f.id)).catch(
+      () => [] as readonly FamilyMemberDto[],
+    );
     // LR-FIX-2: a slower answer for a household picked earlier never overwrites the current one.
     if (seq === this.pickSeq && this.family()?.id === f.id) this.memberList.set(list);
   }

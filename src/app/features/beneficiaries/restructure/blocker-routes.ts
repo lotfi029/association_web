@@ -5,9 +5,9 @@
 export const BLOCKER_PAGE: Readonly<Record<string, { readonly path: string; readonly tab: string }>> = {
   openLoan: { path: '/finance/loans', tab: 'loans' },
   pendingPayee: { path: '/finance/transactions', tab: 'register' },
-  // INV2-S8: a draft family issue / return is a Draft stock entry now.
-  draftDistribution: { path: '/inventory/stock-entries', tab: 'entries' },
-  draftReturn: { path: '/inventory/stock-entries', tab: 'entries' },
+  // INV3-W2: a draft family issue / return is a Draft stock issue (SI) now.
+  draftDistribution: { path: '/inventory/documents', tab: 'si' },
+  draftReturn: { path: '/inventory/documents', tab: 'si' },
   draftMealLine: { path: '/kitchen/meals', tab: 'distributions' },
 };
 

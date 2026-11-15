@@ -13,6 +13,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { MSG, currentMonthIso, fieldOfError, monthField, monthIso, refocusAfterError, round2 } from './spm-shared';
 import { safeRxResource } from '@util/safe-resource';
+import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
 /** Which need line to turn into a sponsorship (the waiting table's row, or `?convert=<lineId>&familyId=`). */
 export interface ConvertTarget {
@@ -31,7 +32,7 @@ type Field = 'sponsor' | 'amount' | 'person' | 'fund' | 'startMonth' | 'endMonth
  */
 @Component({
   selector: 'app-convert-need-dialog',
-  imports: [AmsDialog, AmsField, AmsSupplierLookupPicker],
+  imports: [AmsRovingRadio, AmsDialog, AmsField, AmsSupplierLookupPicker],
   template: `
     <ams-dialog
       [(open)]="open"
@@ -74,7 +75,7 @@ type Field = 'sponsor' | 'amount' | 'person' | 'fund' | 'startMonth' | 'endMonth
         </div>
         <fieldset class="spm-fieldset" data-testid="spm-convert-amount">
           <legend class="spm-legend">المبلغ الشهري *</legend>
-          <div class="spm-options" role="radiogroup" aria-label="المبلغ الشهري">
+          <div class="spm-options" role="radiogroup" amsRovingRadio aria-label="المبلغ الشهري">
             @for (o of amountOptions(); track o.key) {
               <button type="button" role="radio" class="spm-option" [class.is-on]="amountOption() === o.key" [attr.aria-checked]="amountOption() === o.key" [attr.data-option]="o.key" (click)="pickAmountOption(o.key)">
                 <span class="spm-option__head">{{ o.label }}</span>

@@ -1,10 +1,16 @@
 <div class="pagehead">
   <div>
     <h1>أوامر الشراء</h1>
-    <p>
-      تُنشأ تلقائيًا بالمكوّنات الناقصة عند فحص وجبة أو تحويل خطة، أو يدويًا. مسودة ← إرسال للمورد ← استلام (جزئي/كامل) في مخزن المطبخ. بلا أسعار
-      حتى وحدة الحسابات.
-    </p>
+    @if (side() === 'kitchen') {
+      <p>
+        أوامر الشراء التي أنشأها المطبخ لما ينقص بنود الإنتاج. يرسلها المخزن للمورد ويستلمها في مخزن المطبخ، فتُخصص
+        المواد للبند الذي يذكره الأمر.
+      </p>
+    } @else {
+      <p>
+        أوامر شراء يدوية، أو أنشأها المطبخ لما ينقص بنود الإنتاج. مسودة ← إرسال للمورد ← استلام (جزئي/كامل) في المخزن.
+      </p>
+    }
   </div>
   @if (storeOptions().length > 0) {
     <div class="pagehead__actions">
@@ -13,31 +19,96 @@
   }
 </div>
 
-<ams-card>
-  <div class="filters">
-    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
-  </div>
-</ams-card>
+@if (viaRequests()) {
+  <ams-card heading="أوامر شراء المطبخ (من طلبات المواد)" data-testid="po-kitchen-via-requests">
+    @if (requestPos.error()) {
+      <p class="deferred" role="alert">تعذّر تحميل طلبات المواد.</p>
+    } @else if (requestPos.isLoading()) {
+      <p class="deferred">جارٍ التحميل…</p>
+    } @else if (requestPoRows().length === 0) {
+      <ams-empty message="لا أوامر شراء لطلبات هذا المطبخ" />
+    } @else {
+      <table class="po-req">
+        <thead>
+          <tr><th>أمر الشراء</th><th>الحالة</th><th>طلب المواد</th><th>بند الإنتاج</th><th>التسليم المطلوب</th></tr>
+        </thead>
+        <tbody>
+          @for (r of requestPoRows(); track r.id) {
+            <tr>
+              <td dir="ltr">{{ r.purchaseOrderNumber }}</td>
+              <td>
+                @let pill = docStatusPill(r.purchaseOrderStatus ?? '');
+                <ams-pill [variant]="pill.variant">{{ pill.label }}</ams-pill>
+              </td>
+              <td><a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a></td>
+              <td>
+                @if (r.lineId && canOpenLine()) {
+                  <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber }}</a>
+                } @else if (r.lineId) {
+                  <span dir="ltr">{{ r.lineNumber }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td><ams-date [value]="r.requestedDeliveryDate" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </ams-card>
+} @else if (noAccess()) {
+  <ams-card>
+    <ams-empty message="عرض أوامر الشراء يحتاج صلاحية أوامر الشراء في المخزون" data-testid="po-kitchen-no-access">
+      <p class="deferred">
+        رقم أمر الشراء وحالته يظهران مع كل طلب في «طلبات المواد»، وفي ملف بند الإنتاج.
+      </p>
+    </ams-empty>
+  </ams-card>
+} @else {
+  <ams-card>
+    <div class="filters">
+      <ams-field
+        label="الحالة"
+        kind="select"
+        [options]="statusOptions"
+        [value]="status()"
+        (valueChange)="status.set($any($event) ?? '')"
+      />
+    </div>
+  </ams-card>
 
-<ams-card [flush]="true">
-  @if (orders.isLoading() && !orders.hasValue()) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else if (rows().length === 0) {
-    <ams-empty message="لا توجد أوامر شراء." />
-  } @else {
-    <ams-paged-table [columns]="columns" [rows]="pageRows().rows" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="pageRows().totalCount" (pageChanged)="paging.changed($event)" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
-      <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
-      </ng-template>
-    </ams-paged-table>
-  }
-</ams-card>
+  <ams-card [flush]="true">
+    @if (orders.isLoading() && !orders.hasValue()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (rows().length === 0) {
+      <ams-empty message="لا توجد أوامر شراء." />
+    } @else {
+      <ams-paged-table
+        [columns]="columns"
+        [rows]="pageRows().rows"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="pageRows().totalCount"
+        (pageChanged)="paging.changed($event)"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        (rowClicked)="drawer.open($event.id)"
+      >
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="docStatusPill(row.status).variant">{{
+            docStatusPill(row.status).label
+          }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    }
+  </ams-card>
+}
 
 <app-purchase-order-drawer
-  [open]="drawer.id() !== null || creating()"
-  [poId]="drawer.id()"
+  [open]="(drawer.id() !== null && !noAccess()) || creating()"
+  [poId]="noAccess() ? null : drawer.id()"
   [side]="side()"
-  [overview]="overview.value() ?? null"
   [storeOptions]="storeOptions()"
   (closed)="onClosed()"
   (changed)="refresh()"

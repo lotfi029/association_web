@@ -9,12 +9,17 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { LendingApiService } from '@data/inventory/lending-api.service';
-import { StockApiService } from '@data/inventory/stock-api.service';
-import type { LendableUnitSummary, RetirementDetail, RetirementSummary } from '@data/inventory/models/lending.model';
-import type { StockLevelItem } from '@data/inventory/models/stock.model';
+import { StockReportsApiService } from '@data/inventory/stock-reports-api.service';
+import type {
+  LendableUnitSummary,
+  RetirementDetail,
+  RetirementSummary,
+} from '@data/inventory/models/lending.model';
+import type { StockBalanceRow } from '@data/inventory/models/stock-report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
+import { pageThrough } from '@util/page-through';
 import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -58,13 +63,25 @@ type DialogKind = 'request' | 'approve' | 'reject' | 'cancel' | null;
  * approve (≠ the requester, server-checked), reject (note required), cancel (the requester, Pending only). */
 @Component({
   selector: 'app-lending-retirement',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsFileDrop, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  imports: [
+    AmsQuickCreate,
+    AmsButton,
+    AmsCard,
+    AmsDialog,
+    AmsEmpty,
+    AmsField,
+    AmsFileDrop,
+    AmsPagedTable,
+    AmsPill,
+    AmsCellTemplateDirective,
+    RouterLink,
+  ],
   templateUrl: './retirement-tab.html',
   styleUrl: './lending.scss',
 })
 export class LendingRetirementTab {
   private readonly api = inject(LendingApiService);
-  private readonly stock = inject(StockApiService);
+  private readonly stockReports = inject(StockReportsApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -82,16 +99,25 @@ export class LendingRetirementTab {
   protected readonly disposalOptions = DISPOSAL_OPTIONS;
 
   protected readonly status = signal('');
-  protected readonly paging: PagingQuery = new PagingQuery(() => [this.status(), this.scope.selectedWarehouseId()], { total: () => this.total() });
+  protected readonly paging: PagingQuery = new PagingQuery(
+    () => [this.status(), this.scope.selectedWarehouseId()],
+    { total: () => this.total() },
+  );
   protected readonly requests = safeHttpResource<readonly RetirementSummary[]>(() => {
     const warehouseId = this.scope.selectedWarehouseId();
     return {
       url: '/api/inventory/retirement-requests',
-      params: { ...(warehouseId ? { warehouseId } : {}), ...(this.status() ? { status: this.status() } : {}), ...this.paging.params() },
+      params: {
+        ...(warehouseId ? { warehouseId } : {}),
+        ...(this.status() ? { status: this.status() } : {}),
+        ...this.paging.params(),
+      },
     };
   });
   protected readonly rows = computed(() => this.requests.value() ?? []);
-  protected readonly total = computed<number>(() => totalCount(this.requests.headers(), this.rows().length));
+  protected readonly total = computed<number>(() =>
+    totalCount(this.requests.headers(), this.rows().length),
+  );
   protected readonly rowId = (r: RetirementSummary) => r.id;
   protected readonly cellText = (r: RetirementSummary, key: string): string => {
     switch (key) {
@@ -152,47 +178,52 @@ export class LendingRetirementTab {
   protected readonly reqUnits = signal<readonly LendableUnitSummary[]>([]);
   protected readonly reqPicked = signal<ReadonlySet<string>>(new Set());
   protected readonly reqDisposal = signal('');
-  /** LR-FIX-1: quantity lines of ordinary (not lendable) products - `key` = productId|batchId of a stock row. */
+  /** INV3: quantity lines of ordinary (not lendable) items - `key` = the item id; the balance is the warehouse's item balance
+   * (`/reports/stock-balance?groupBy=item`, Reports.View or Stock.View - AF-7). Without either, the section is hidden. */
   protected readonly reqLines = signal<readonly { key: string; quantity: string }[]>([]);
-  private readonly stockRows = signal<readonly StockLevelItem[]>([]);
-  /** LR-FIX-2: built from the product and donor names once resolved - a product not yet known is never offered (it might
-   * be lendable), and two batches of one product read by donor, not by a running number across products. */
+  protected readonly canQuantityLines = computed(
+    () =>
+      this.permissions.has(InventoryPermissions.Reports.View) ||
+      this.permissions.has(InventoryPermissions.Stock.View),
+  );
+  private readonly stockRows = signal<readonly StockBalanceRow[]>([]);
+  /** An item not yet resolved is never offered (it might be lendable). */
   protected readonly reqStock = computed(() => {
-    const products = this.ref.products();
-    const suppliers = this.ref.suppliers();
-    const rows = this.stockRows().filter((r) => r.quantity > 0 && products.get(r.productId)?.isLendable === false);
-    const base = rows.map((r) => {
-      const donor = r.supplierId ? (suppliers.get(r.supplierId)?.nameAr ?? '—') : 'بلا متبرع';
-      return `${products.get(r.productId)?.nameAr ?? '—'} — ${donor}`;
-    });
-    const seen = new Map<string, number>();
-    return rows.map((r, i) => {
-      const n = (seen.get(base[i]) ?? 0) + 1;
-      seen.set(base[i], n);
-      const twin = base.filter((b) => b === base[i]).length > 1;
-      return {
-        key: `${r.productId}|${r.batchId}`,
-        productId: r.productId,
-        batchId: r.batchId,
-        quantity: r.quantity,
-        label: `${base[i]}${twin ? ` (${n})` : ''} — الرصيد ${r.quantity}`,
-      };
-    });
+    const items = this.ref.items();
+    return this.stockRows()
+      .filter((r) => r.qty > 0 && items.get(r.id)?.isLendable === false)
+      .map((r) => ({
+        key: r.id,
+        productId: r.id,
+        quantity: r.qty,
+        label: `${items.get(r.id)?.nameAr ?? r.nameAr} — الرصيد ${r.qty}`,
+      }));
   });
-  protected readonly stockOptions = computed<readonly FieldOption[]>(() => this.reqStock().map((r) => ({ value: r.key, label: r.label })));
+  protected readonly stockOptions = computed<readonly FieldOption[]>(() =>
+    this.reqStock().map((r) => ({ value: r.key, label: r.label })),
+  );
   protected readonly reqPhoto = signal<File | null>(null);
   protected readonly reqMinutes = signal<File | null>(null);
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    this.scope.warehouseScope().warehouses.filter((w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id)).map((w) => ({ value: w.id, label: w.nameAr })),
+    this.scope
+      .warehouseScope()
+      .warehouses.filter(
+        (w) => w.isActive && !w.isKitchenStore && this.scope.canOperateWarehouse(w.id),
+      )
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
   private async loadUnits(warehouseId: string): Promise<void> {
     void this.loadStock(warehouseId);
     try {
-      const [a, m] = await Promise.all([
-        firstValueFrom(this.api.units({ warehouseId, status: 'Available', page: 0, pageSize: 200 })),
-        firstValueFrom(this.api.units({ warehouseId, status: 'UnderMaintenance', page: 0, pageSize: 200 })),
-      ]);
+      // RVF-LOW (W3): every unit, not the first 200 (a warehouse can hold more of one status).
+      const all = (status: string) =>
+        pageThrough(
+          (page, pageSize) =>
+            firstValueFrom(this.api.units({ warehouseId, status, page, pageSize })),
+          { firstPage: 0 },
+        );
+      const [a, m] = await Promise.all([all('Available'), all('UnderMaintenance')]);
       this.reqUnits.set([...a.items, ...m.items]);
     } catch {
       this.reqUnits.set([]);
@@ -201,14 +232,25 @@ export class LendingRetirementTab {
 
   private stockSeq = 0;
 
-  /** The warehouse's stock rows of ordinary products (lendable ones are retired by unit). */
+  /** The warehouse's item balances (lendable items are retired by unit, so they are filtered out above). */
   private async loadStock(warehouseId: string): Promise<void> {
     const seq = ++this.stockSeq;
+    if (!this.canQuantityLines()) {
+      this.stockRows.set([]);
+      return;
+    }
     try {
-      const page = await this.stock.listAll(warehouseId);
+      const page = await pageThrough(
+        async (p, pageSize) => {
+          const r = await firstValueFrom(
+            this.stockReports.balance({ warehouseId, groupBy: 'item', page: p, pageSize }),
+          );
+          return { items: r.rows, totalCount: r.totalCount };
+        },
+        { firstPage: 0 },
+      );
       if (seq !== this.stockSeq) return;
-      this.ref.resolveProducts([...new Set(page.items.map((r) => r.productId))]);
-      this.ref.resolveSuppliers([...new Set(page.items.flatMap((r) => (r.supplierId ? [r.supplierId] : [])))]);
+      this.ref.resolveItems([...new Set(page.items.map((r) => r.id))]);
       this.stockRows.set(page.items);
     } catch {
       if (seq === this.stockSeq) this.stockRows.set([]);
@@ -238,13 +280,13 @@ export class LendingRetirementTab {
     const sums = new Map<string, number>();
     for (const l of this.reqLines()) {
       const q = Number(l.quantity);
-      if (!l.key) return 'اختر الصنف والدفعة لكل بند كمية.';
+      if (!l.key) return 'اختر الصنف لكل بند كمية.';
       if (!Number.isFinite(q) || q <= 0) return 'الكمية يجب أن تكون أكبر من صفر.';
       sums.set(l.key, (sums.get(l.key) ?? 0) + q);
     }
     for (const [key, q] of sums) {
       const row = this.reqStock().find((r) => r.key === key);
-      if (!row || q > row.quantity) return 'الكمية أكبر من رصيد الدفعة في المخزن.';
+      if (!row || q > row.quantity) return 'الكمية أكبر من رصيد الصنف في المخزن.';
     }
     return null;
   }
@@ -263,7 +305,9 @@ export class LendingRetirementTab {
     this.note.set('');
     this.disposal.set(this.detail()?.request.disposalMethod ?? '');
     if (kind === 'request') {
-      this.reqWarehouse.set(this.scope.selectedWarehouseId() ?? this.warehouseOptions()[0]?.value ?? '');
+      this.reqWarehouse.set(
+        this.scope.selectedWarehouseId() ?? this.warehouseOptions()[0]?.value ?? '',
+      );
       this.reqReason.set('Damaged');
       this.reqDetails.set('');
       this.reqPicked.set(new Set());
@@ -315,7 +359,7 @@ export class LendingRetirementTab {
               unitIds: [...this.reqPicked()],
               lines: this.reqLines().map((l) => {
                 const row = this.reqStock().find((r) => r.key === l.key)!;
-                return { productId: row.productId, batchId: row.batchId, quantity: Number(l.quantity) };
+                return { productId: row.productId, quantity: Number(l.quantity) };
               }),
             }),
           );
@@ -338,7 +382,13 @@ export class LendingRetirementTab {
           return;
         }
         case 'approve':
-          await firstValueFrom(this.api.approveRetirement(d!.request.id, this.note().trim() || null, this.disposal() || null));
+          await firstValueFrom(
+            this.api.approveRetirement(
+              d!.request.id,
+              this.note().trim() || null,
+              this.disposal() || null,
+            ),
+          );
           this.toast.show('اعتُمد التكهين', 'success');
           break;
         case 'reject':

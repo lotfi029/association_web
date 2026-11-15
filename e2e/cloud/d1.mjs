@@ -11,7 +11,7 @@
 //   4. Chrome: the Cairo date chip, the bell (each item links to its tab), Home's greeting and quick actions.
 //   5. D-5 responsive: 1440 full sidebar, 1024 icon rail, 390 off-canvas drawer from the menu button; no horizontal
 //      scroll at 390/768/1440 on /home and a hub page; axe 0 serious; screenshots at 1440 for the artboard comparison.
-import { chain, lib } from './chain.mjs';
+import { sql1 } from './crlib.mjs'; // INV3-W: existing KPROOF kitchen data (the produce chain needs a kitchen issue - WD3)
 import {
   axeCheck, collectNav, expectedNav, hubTabs, launch, legacyUrl, log, login, Proof, tabSel, ROLES, tokenClaims, visit, WEB_URL,
 } from './login.mjs';
@@ -40,17 +40,18 @@ async function hubState(page) {
 }
 
 try {
-  // ─── data (API, KPROOF): a produced order (meal cost, R1) and the fixture's Active season (R2) ────────────────────
-  const f = await chain();
-  const rice = await f.product('أرز');
-  await f.storeReceipt([[rice, 60, 11.25]]);
-  await f.toKitchen([[rice, 20]]);
-  const meal = await f.meal('D1 تكلفة', [[rice, 2]], { yieldServings: 10 });
-  const produced = await f.manualOrder(meal, 10);
-  await f.produce(produced);
-  numbers.order = (await lib.api('GET', `/api/production-orders/${produced}`, f.tokens.km)).number;
-  numbers.season = f.ids.season;
-  log(`data ${f.tag}: produced ${numbers.order}`);
+  // ─── data (KPROOF): a produced order (meal cost, R1) and an Active season (R2) ──────────────────────────────────
+  // INV3-W: the produce chain (receipt into the kitchen store → kitchen request → issue → receive → produce) can't run in
+  // V3 until the kitchen plan - an issue to a kitchen is refused (Issue.KitchenNotAvailable, WD3). The N4 checks below are
+  // reachability checks, so they read an existing KPROOF Produced order and Active KPROOF season in a kitchen the
+  // KitchenManager is staffed on (psql read only, never a write) instead of building fresh ones.
+  const km0 = `select k."KitchenId" from kit."KitchenStaff" k join hr."AspNetUsers" u on u."Id" = k."EmployeeId" where u."Email" = '${ROLES.KitchenManager}'`;
+  const [produced, orderNumber] = sql1(`select o."Id", o."Number" from kit."ProductionOrders" o join kit."MealBatches" b on b."ProductionOrderId" = o."Id" where o."Status" = 2 and o."KitchenId" in (${km0}) order by o."CreatedAtUtc" desc limit 1`).split('|');
+  const season = sql1(`select s."Id" from kit."Seasons" s where s."Status" = 2 and s."NameAr" like 'KPROOF-موسم%' and s."KitchenId" in (${km0}) order by s."CreatedAtUtc" desc limit 1`);
+  if (!produced || !season) throw new Error(`no KPROOF produced order / Active season for ${ROLES.KitchenManager} (order «${produced}», season «${season}»)`);
+  numbers.order = orderNumber;
+  numbers.season = season;
+  log(`data: produced ${numbers.order}, season ${season}`);
 
   // ─── 1. every role: landing, nav, tabs = old guards, zero 403 per tab ─────────────────────────────────────────────
   for (const role of Object.keys(ROLES)) {
@@ -149,7 +150,8 @@ try {
       const pathOk = got.pathname === target.pathname;
       const queryOk = [...target.searchParams].every(([k, v]) => got.searchParams.get(k) === v || (k === 'tab' && st.tab === v));
       const page = IA_PAGES.find((p) => p.path === target.pathname);
-      const wantTab = page ? (target.searchParams.get(page.tabParam) ?? page.tabs[0]?.id) : null;
+      // INV3-W (not inventory): a tab-less `?open=` lands on the page's `drawerTab` (BS-W5, «لوحة الكفالات» first).
+      const wantTab = page ? (target.searchParams.get(page.tabParam) ?? (target.searchParams.has('open') ? page.drawerTab : undefined) ?? page.tabs[0]?.id) : null;
       const renders = page ? st.page === page.id && st.tab === wantTab && st.panel : (await adm.page.locator('main').innerText()).trim().length > 0;
       proof.check(`N1 ${url} → ${expected}`, pathOk && queryOk && renders, `landed ${landed}; page ${st.page}/${st.tab} panel ${st.panel}`);
       if (pathOk && queryOk && renders) covered++;
@@ -214,6 +216,7 @@ try {
   const imClaims = await tokenClaims(im.page);
   for (const [label, url, tab] of [
     // INV2-S8: «المستندات» is gone — both tabs live on the purchase-orders page now (legacy-map).
+    // INV3-W: the kitchen-store tab is kept (it shows «متاح بعد ربط المطبخ» until the kitchen plan, WD3) - still reachable.
     ['Inventory kitchen-store view', '/inventory/purchase-orders?tab=kitchen-stores', 'kitchen-stores'],
     ['Inventory purchase orders', '/inventory/purchase-orders?tab=purchase-orders', 'purchase-orders'],
     ['catalogue by product', '/suppliers?tab=catalogue', 'catalogue'],
@@ -238,7 +241,7 @@ try {
   await visit(adm.page, '/home');
   await adm.page.screenshot({ path: new URL('./out/d1-home-1440.png', import.meta.url).pathname });
   await proof.sweep(adm, 'd1-home', {});
-  await visit(adm.page, '/inventory/stock-entries?type=Receipt'); // INV2-S8: the receipts list is the stock entries list
+  await visit(adm.page, '/inventory/documents?tab=pr'); // INV3-W: the receipts list is the documents page's «الاستلام» tab
   await adm.page.screenshot({ path: new URL('./out/d1-docs-1440.png', import.meta.url).pathname });
   await proof.sweep(adm, 'd1-docs', { table: true });
   await adm.page.setViewportSize({ width: 1024, height: 800 });

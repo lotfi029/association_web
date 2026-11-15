@@ -43,21 +43,14 @@ export const routes: Routes = [
       },
       ...hubRoutes(),
       ...detailRoutes(),
-      // The report pages R1 / plan / R2 (W6), reached from their drawers and the Reports hub — URLs unchanged.
-      {
-        path: 'kitchen/production/:orderId/report',
-        canMatch: [permissionGuard(KitchenPermissions.Reports.View)],
-        loadComponent: () => import('@features/kitchen/reports-production/production-report-page').then((m) => m.ProductionReportPage),
-      },
-      {
-        path: 'kitchen/plans/:planId/report',
-        canMatch: [permissionGuard(KitchenPermissions.Reports.View)],
-        loadComponent: () => import('@features/kitchen/reports-production/plan-report-page').then((m) => m.PlanReportPage),
-      },
+      // KW0: R1 (production order) and the plan report are gone with their records (KV2) - the line card and the season
+      // planning replace them; the season report keeps its URL.
+      { path: 'kitchen/production/:orderId/report', redirectTo: '/kitchen/lines' },
+      { path: 'kitchen/plans/:planId/report', redirectTo: '/kitchen/planning?tab=season' },
       {
         path: 'kitchen/seasons/:seasonId/report',
         canMatch: [permissionGuard(KitchenPermissions.Reports.View)],
-        loadComponent: () => import('@features/kitchen/reports-season/season-report-page').then((m) => m.SeasonReportPage),
+        loadComponent: () => import('@features/kitchen/reports/season-report-page').then((m) => m.SeasonReportPage),
       },
     ],
   },

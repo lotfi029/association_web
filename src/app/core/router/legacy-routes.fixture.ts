@@ -26,27 +26,36 @@ export const OLD_ROUTES: readonly OldRoute[] = [
   {"path": "/finance/sponsorships", "anyOf": ["Finance.Sponsorships.View"]},
   {"path": "/finance/transactions", "anyOf": ["Finance.Transactions.View"]},
   // INV2-S8 (hand edit): was Inventory.Adjustments.View — removed by API S6; an adjustment is a stock count now.
-  {"path": "/inventory/adjustments", "anyOf": ["Inventory.StockCounts.View", "Kitchen.Store.View"]},
-  {"path": "/inventory/batches", "anyOf": ["Inventory.Batches.View"]},
+  // INV3-W2 (hand edit): the adjustment tab is StockCounts.View only (C3).
+  {"path": "/inventory/adjustments", "anyOf": ["Inventory.StockCounts.View"]},
+  // INV3-W0 (hand edit): was Inventory.Batches.View — a permission API V3 removed; the redirect now lands on the balances.
+  {"path": "/inventory/batches", "anyOf": ["Inventory.Stock.View"]},
   {"path": "/inventory/categories-units", "anyOf": ["Inventory.Categories.View"]},
   {"path": "/inventory/contribution-kinds", "anyOf": ["Settings.View"]},
   {"path": "/inventory/dashboard", "anyOf": ["Inventory.Dashboard.View"]},
   // INV2-S8 (hand edit, this and the next five Inventory document routes): the old document permissions were removed by
   // API S6; the documents are stock entries now (read with StockEntries.View or Kitchen.Store.View).
-  {"path": "/inventory/distributions", "anyOf": ["Inventory.StockEntries.View", "Kitchen.Store.View"]},
-  {"path": "/inventory/kitchen-issues", "anyOf": ["Inventory.StockEntries.View", "Kitchen.Store.View"]},
-  {"path": "/inventory/kitchen-requests", "anyOf": ["Inventory.StockEntries.View", "Kitchen.Store.View"]},
-  {"path": "/inventory/kitchen-returns", "anyOf": ["Inventory.StockEntries.View", "Kitchen.Store.View"]},
+  // INV3-W2 (hand edit): V3 accepts no Kitchen.Store.* on documents (C3) - the old route lands on a StockEntries.View tab.
+  {"path": "/inventory/distributions", "anyOf": ["Inventory.StockEntries.View"]},
+  // INV3-W2 (hand edit): V3 accepts no Kitchen.Store.* on documents (C3) - the old route lands on a StockEntries.View tab.
+  {"path": "/inventory/kitchen-issues", "anyOf": ["Inventory.StockEntries.View"]},
+  // INV3-W2 (hand edit): V3 accepts no Kitchen.Store.* on documents (C3) - the old route lands on a StockEntries.View tab.
+  {"path": "/inventory/kitchen-requests", "anyOf": ["Inventory.StockEntries.View"]},
+  // INV3-W2 (hand edit): V3 accepts no Kitchen.Store.* on documents (C3) - the old route lands on a StockEntries.View tab.
+  {"path": "/inventory/kitchen-returns", "anyOf": ["Inventory.StockEntries.View"]},
   {"path": "/inventory/kitchen-stores", "anyOf": ["Inventory.Stock.View", "Kitchen.Store.View"]},
   {"path": "/inventory/products", "anyOf": ["Inventory.Products.View"]},
   {"path": "/inventory/purchase-orders", "anyOf": ["Inventory.PurchaseOrders.View", "Kitchen.Store.View"]},
-  {"path": "/inventory/receipts", "anyOf": ["Inventory.StockEntries.View", "Kitchen.Store.View"]},
+  // INV3-W2 (hand edit): V3 accepts no Kitchen.Store.* on documents (C3) - the old route lands on a StockEntries.View tab.
+  {"path": "/inventory/receipts", "anyOf": ["Inventory.StockEntries.View"]},
   {"path": "/inventory/reports/:key", "anyOf": ["Inventory.Reports.View"]},
-  {"path": "/inventory/returns", "anyOf": ["Inventory.StockEntries.View", "Kitchen.Store.View"]},
+  // INV3-W2 (hand edit): V3 accepts no Kitchen.Store.* on documents (C3) - the old route lands on a StockEntries.View tab.
+  {"path": "/inventory/returns", "anyOf": ["Inventory.StockEntries.View"]},
   {"path": "/inventory/settings", "anyOf": ["Settings.View"]},
   {"path": "/inventory/stock", "anyOf": ["Inventory.Stock.View"]},
   {"path": "/inventory/transactions", "anyOf": ["Inventory.Transactions.View"]},
-  {"path": "/inventory/transfers", "anyOf": ["Inventory.StockEntries.View", "Kitchen.Store.View"]},
+  // INV3-W2 (hand edit): V3 accepts no Kitchen.Store.* on documents (C3) - the old route lands on a StockEntries.View tab.
+  {"path": "/inventory/transfers", "anyOf": ["Inventory.StockEntries.View"]},
   {"path": "/inventory/warehouses", "anyOf": ["Inventory.Warehouses.View"]},
   {"path": "/kitchen-staff", "anyOf": ["HR.Employees.View"]},
   {"path": "/kitchen/dashboard", "anyOf": ["Kitchen.Dashboard.View"]},

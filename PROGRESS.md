@@ -10414,3 +10414,508 @@ Rules: CLAUDE.md `## RVF (web)`.
   line units, totals, buttons, family-return targets; kitchen requests' names; kitchen-store units; list state; sponsorships
   header fund; family tab error states.
 - Gates: lint clean, `tsc` clean, 593 specs, date / hex / nameEn / resource gates 0.
+
+## RVF-LOW — the lows RVF left open (2026-11-13)
+
+Verdicts and fixes: API `docs/RVF-RUN-STATE.md` `## RVF-LOW` (W1-W9). Rules: CLAUDE.md `## RVF (web)` (RVF-LOW bullets).
+
+- W1 view load guard; W2 count duplicate message names the unit; W3 retirement unit picker pages through; W4 grace reset
+  (and a late grace value fills the field); W5 sponsor page resets on a sponsor change; W6 dashboard paging in the URL;
+  W7 lending presets dropped once used; W8 payment dialog read errors; W9 roving radiogroups. The inventory settings page
+  no longer offers the two retired settings (API A7).
+- Proof: `e2e/cloud/rvl.mjs` (18 checks, all pass); specs 596 (+ `segmented.spec.ts`); lint, `tsc`, date / hex / nameEn /
+  resource gates 0.
+
+## INV3-W0 — web V3 contract baseline (2026-11-13)
+
+**Scope:** the W0 step of the web V3 plan, with corrections WC1–WC12. No screen is rebuilt yet. Branch `inv-v3`, from
+`claude/festive-mayer-tn3amq` @ `6c2ac9e`. Built against API `inv-v3` @ `551ff9e`, running locally on `:5280` against the
+dev database. The full facts are in `docs/INV3-WEB-RUN-STATE.md`.
+
+**What landed:**
+- **`src/app/data/inventory/inv3-baseline.ts`:**
+  - the 176 `/api/inventory` routes from the running API's `GET /openapi/v1.json`, and the 23 removed prefixes;
+  - catalog 195, and the `allowedActions` words;
+  - the document routes and statuses;
+  - the paging facts (0-based, `X-Total-Count`) and concurrency facts (no client version; 409 `Conflict` or
+    `Concurrency.Conflict`);
+  - item groups ≤ 5 levels (WC5: the tree UI stays); item code `ITM-`.
+- **`permissions.ts` = the live catalog:** `GET /api/permissions/catalog` (200, 195 entries), and the diff against the web
+  mirror is empty both ways. Changes:
+  - added `ItemAttributes.*` (3), `OpeningBalances.*` (4), `Adjustments.Approve` and `Receipts.OverReceive`;
+  - removed `Batches.*`;
+  - `ia.spec` 188 → 195; permission-entity labels 55 → 58.
+- **Batches tab removed** (the typed catalog forced it). The `/inventory/batches` redirect now lands on the balances tab,
+  and the fixture was hand-edited. `ReferenceStore.loadBatches` returns at once (V3 has no batch read).
+- **`scripts/inv3-route-gate.mjs` + `scripts/inv3-route-offenders.txt`** (48 files), added to CI after the resource gate.
+- **`e2e/cloud/inv3-seed.mjs` + `inv3-seed.json`** (WC11).
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `bash scripts/cloud-setup.sh` (API repo) | `API healthy on http://localhost:5280`; six migration sets applied, no change |
+| 2 | Catalog diff (`node permdiff.cjs`) | `web 195 cat 195 [] []`; `InventoryPermissions consts 47` |
+| 3 | `node scripts/inv3-route-gate.mjs` | `ok (48 listed file(s) still to rewrite, 23 removed prefixes)` |
+| 4 | Gate positive controls | new `/api/inventory/batches?x=1` caller → exit 1; `/api/inventory/stock-issues` literal → exit 0; stale list entry → exit 1; restored → exit 0 |
+| 5 | `node e2e/cloud/inv3-seed.mjs` (run 1) | `inv3-seed: 4 items + 4 variants, 3 warehouses, 2 families` |
+| 6 | Runs 2 and 3 | `cmp` of the JSON output: identical (idempotent) |
+| 7 | psql: `KPROOF-INV3` items | 8 rows: the template, `…-RICE-1KG-DOHA` / `-1KG-NILE` / `-5KG-DOHA` / `-5KG-NILE`, the oil, the sugar, and `…-WCHAIR` (`IsLendable` t); Arabic names intact |
+| 8 | psql: item units / warehouses | oil carton 12, sugar sack 50; `KPROOF-INV3-RCV` RequireReceiving t; `KPROOF-INV3-MAIN` with 1 keeper |
+| 9 | `npx ng build` | 0 |
+| 10 | `npx ng lint` | `All files pass linting.` |
+| 11 | `npx ng test --watch=false` | `Test Files 87 passed (87)`, `Tests 596 passed (596)` |
+| 12 | hex / date / nameen / resource / secret gates | all 0 |
+
+**AF list:** AF-1, AF-2, AF-4, AF-5 and AF-6 are open. AF-3 is done. New:
+- **AF-7:** Storekeeper balance and ledger reads (`Stock.View` / `Transactions.View` gate nothing in V3);
+- **AF-8:** stale-edit detection on documents (owner's call);
+- **AF-9:** the PO add-line endpoint drops `uomId`.
+
+The table is in the run-state doc, §4.
+
+## INV3-W1 — data layer and reference store (2026-11-14)
+
+**API first: AF-2 + AF-7, commit `a580760`** (proofs `webaf` 4/4; the full INV3 runner 47/47).
+
+**Web:**
+- **New services:** `items-api`, `item-groups-api`, `item-attributes-api`, `uoms-api` (units + conversions + test),
+  `documents-api` (the five types and `/documents`) and `stock-reports-api` (the five reports, CSV, dashboard). They come
+  with the models `item.model.ts`, `document.model.ts` and `stock-report.model.ts`, plus the `query-params.ts` helper.
+- **`ReferenceStore`** reads `/items`, `/item-groups` and `/uoms`.
+  - `products` → `items` across 38 files; `activeItems()` leaves out templates.
+  - An item created after the list loaded resolves through AF-2 `?ids=`.
+  - The batch cache is gone.
+- **Badges:** `dDoc`, `trDoc`, `dSa` and `openPo` (`PurchaseOrders.View` only); `pendKrr` and `openReq` are gone. The
+  write-invalidation table now lists the five document routes.
+- **Search:** `item` opens `/inventory/items/:id`, and `stock-document` opens `/inventory/documents/:id`.
+- **WD3:** the kitchen-store page is the deferral placeholder, and the release drawer's store split is off.
+- Decisions D-W1-1 … D-W1-6 are in the run-state doc §8.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` | 0 (the warnings were already there) |
+| 2 | `npx ng lint` | 0, `All files pass linting.` |
+| 3 | `npx ng test --watch=false` | `Test Files 88 passed (88)`, `Tests 598 passed (598)` (+ `query-params.spec.ts`) |
+| 4 | hex / date / nameen / resource / secret gates | all 0 |
+| 5 | `node scripts/inv3-route-gate.mjs` | `ok (43 listed file(s) still to rewrite …)`, down from 48 |
+| 6 | Live: every W1 read (`/items`, `/item-groups`, `/uoms`, the 3 badge reads, `/purchase-orders`) as Admin / InventoryManager / Storekeeper | all `200`; `/items` returned 129 rows of kinds Plain, Template and Variant |
+
+## INV3-W2a — the five documents: list, create window, page (2026-11-14)
+
+**API first: AF-1 + AF-5, commit `8ef1982`** (proofs `webaf` 7/7).
+
+**Web:**
+- **`features/inventory/documents/`:**
+  - `list/documents-list` («المستندات», the tabs الكل · رصيد أول المدة · الاستلام · الصرف · التحويل · التسوية);
+  - `list/document-quick-create` (the per-type choices, FW pattern B);
+  - `page/document-page` (flow, per-type header, lines in any unit with a conversion, the effect panel, actions from
+    `allowedActions` only);
+  - `shared/document-rules` (+ spec);
+  - `shared/pickers` (`ItemPicker` for stock items only, `FamilyPicker`).
+- **IA:** the `docs` page replaces `stockentries`, `counts` and `kreqs` (32 pages). The legacy rules and fixture are
+  updated; the INV2 document URLs land on the documents tabs.
+- **Links:** Home, quick actions, the dashboard, the season drawer and the restructure blockers now point at the
+  documents page.
+- **Deleted:** the INV2 `stock-entries`, `stock-counts` and `kitchen-requests` feature folders.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 87 passed (87)`, `Tests 591 passed (591)` (+ `document-rules.spec.ts`; the INV2 rules specs left with their folders) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (37 listed file(s) …)`, down from 43 |
+| 5 | `node e2e/cloud/inv3w2.mjs` (API `inv-v3` @ `8ef1982`, `ng serve` :4200) | `inv3w2: 19 steps, 0 failures` — quoted below |
+
+**e2e quotes (`inv3w2`):**
+- **PR (donation), oil:**
+  - «a carton line shows its stock quantity (= 24)» — the line reads `KPROOF-INV3 كرتونة = 12 … = 24 KPROOF-INV3 زجاجة`;
+  - «the effect panel shows +24 after the save» — `0 +24 24 0.00 ج.م. 10.00 ج.م.`;
+  - «PR submitted → «معتمد»» — `PR-2026-0047 معتمد`; «oil balance +24 bottles» — `0 → 24`.
+- **SI to a family, then cancelled:** «SI submitted: oil −5» — `19.000`; «SI cancelled → «ملغى», oil back» — `24.000`.
+- **OB, sugar:** «OB: sugar +100 kg» — `0 → 100` (2 sacks × 50).
+- **Draft delete:** «the Draft is soft-deleted» (`IsActive` f).
+- **WC8:** «404 → «المستند غير موجود أو خارج صلاحياتك»».
+- **Arabic only:** «the PR page has no Latin words outside dir=ltr».
+- **Storekeeper tabs:** «الكل|الاستلام|الصرف|التحويل|التسوية», never OB. The dev Storekeeper holds `StockCounts.*`
+  through an earlier override, so «التسوية» is correct for that user.
+- **Every step:** zero 403 and zero visible GUIDs.
+
+## INV3-W2b — documents: AF-8 in the browser, receive, load-lines, returns, amend, attachments, prefills, lending (2026-11-14)
+
+**API first (AF-8, owner's "add AF-8 before W2b"):** `inv-v3` `6660234` (stale-edit detection: `DocumentDetail.version`,
+`If-Match` on every document write → 409 `Doc.Stale`, `ETag` back) and `2d330c5` (`ETag` exposed through CORS). Proofs in
+the API PROGRESS (`webaf: 10/10 pass`, with a positive control).
+
+**What W2b adds** (decisions D-W2b-1…10 in `docs/INV3-WEB-RUN-STATE.md` §10):
+- **`documents-api`:** every write takes the document's `version` and returns `{ body, version }` from `ETag`. The page
+  chains header → lines on the returned version.
+- **The document page:**
+  - ST «استلام» dialog: received quantities, plus a shortfall reason when a line is short;
+  - SA «تحميل البنود»: all items, a group, or picked items, with the approval hint;
+  - lending serials or «ترقيم تلقائي» on OB/PR;
+  - ST unit picker from `/lendable-units`;
+  - attachments: upload, remove, download;
+  - prefills from `?purchaseOrderId=` (PO lines) and `?warehouseId=`.
+- **PO drawer:** «استلام» opens the V3 PR prefill. Draft receipts come from one `?purchaseOrderId=` read. The
+  `Kitchen.Store.*` alternatives are dropped from its receipt gates.
+- **Deleted:** `stock-counts-api.service.ts` and `models/stock-count.model.ts`.
+- **Found live and fixed:** a new SA's «تحميل البنود» loaded lines on the page instance that the `/new` → `/:id`
+  navigation had destroyed (D-W2b-2).
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 errors / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 87 passed (87)`, `Tests 594 passed (594)` (+3: receive, serials, PO remaining) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (35 listed file(s) …)`, down from 37 |
+| 5 | `node e2e/cloud/inv3w2b.mjs` (API `inv-v3` @ `2d330c5`, `ng serve` :4200) | `inv3w2b: 35 steps, 0 failures` — quoted below |
+| 6 | `node e2e/cloud/inv3w2.mjs` (W2a, re-run on the If-Match chain) | `inv3w2: 19 steps, 0 failures` |
+
+**e2e quotes (`inv3w2b`):**
+- **ST two-step:**
+  - «ST to a RequireReceiving warehouse → «في الطريق»»; «dispatch takes 10 from the source only» — `19→9; 24→24`;
+  - «a short receive with no reason is refused in the dialog» — `اذكر سبب العجز.`;
+  - «received → «معتمد» with the shortfall reason shown»; «the target gets 8, not 10» — `24 → 32`.
+- **SA:** «load-lines brings the oil with its system quantity» — `KPROOF-INV3 زيت … 9`; «the SA effect shows −1» —
+  `9 -1 8`; «SA submitted: oil −1» — `9 → 8`.
+- **Return and amend:**
+  - ««إنشاء مرتجع» opens a return Draft «مرتجع للمورد»»; «the return takes 1 back out» — `11 → 10`;
+  - «amend opens «<number>-1» as a Draft» — `PR-2026-0094 → PR-2026-0094-1`.
+- **Attachments:** «an SI to a family defaults to «إثبات استلام»» — `Proof`; «the upload is listed»; «remove takes it off
+  the list» — `لا توجد مرفقات.`
+- **AF-8:** «the second tab gets 409 Doc.Stale»; «…and reloads with «تم تعديل المستند من مستخدم آخر» showing the first
+  tab's 2» — `qty 2`.
+- **PO prefill:** «the vendor and the remaining 6»; «the saved receipt line carries purchaseOrderLineId» — `1`; «PO
+  receipt submitted → the PO is Received (4)».
+- **Lending:**
+  - «one serial for two units is flagged on the line»;
+  - «two lendable units with the typed serials»;
+  - «picking one unit: «اختيار القطع (1)» on the line»; «the saved ST line: quantity 1 with one unit id» — `1.000/1`;
+  - «the picked unit is now in the branch» — `KPROOF-INV3 مخزن الفرع`.
+- **Prefill and Arabic:** «?warehouseId= fills the SI source»; «the new-document page has no Latin words outside dir=ltr».
+- **Every step:** zero 403.
+
+**Deferred:**
+- the returnable-quantity figure on a return draft (no API source quantity, D-W2b-10);
+- the PO line units and AF-9 (W5);
+- `stock-entries-api` (its last two consumers, W5).
+
+## INV3-W3 — masters: items, attributes, groups, units and conversions (2026-11-14)
+
+**API first (AF-10):** `inv-v3` `f78d90d`: `/reports/stock-balance?itemIds=` (≤ 200, a template's id takes in its variants),
+`webaf: 11/11 pass`. The report had no item filter (a plan stop condition); the owner chose to add it now.
+
+**What W3 builds** (decisions D-W3-1…11 in `docs/INV3-WEB-RUN-STATE.md` §11):
+- **«الأصناف» (`items` page, 4 tabs):**
+  - **the list:** search, group with its sub-groups, a kind segment and inactive items; a template → its variants;
+    balance and value columns from AF-10;
+  - **the item window:** an auto `ITM-` code, a template with its attributes, «+ وحدة جديدة»;
+  - **the item page:** data with the 🔒 unit, active, lending flag; units + «جرّب التحويل»; reorder levels; per-warehouse
+    balance;
+  - **the variants dialog:** the API's preview, existing combinations disabled;
+  - **the tabs:** «السمات» (attributes + values), «الأقسام» (the CAT tree on `/item-groups`), «الوحدات والتحويل» (units +
+    global conversions).
+- **Settings:** the expiry key is gone, and the threshold/interval bounds are checked client-side.
+- **Legacy:** the INV2 product, category, unit and contribution-kinds URLs land on the V3 tabs.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 errors / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 88 passed (88)`, `Tests 599 passed (599)` (+ `item-rules.spec.ts`, the settings bounds) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (26 listed file(s) …)`, down from 35 |
+| 5 | `node e2e/cloud/inv3w3.mjs` (API `inv-v3` @ `f78d90d`) | `inv3w3: 32 steps, 0 failures` — quoted below |
+| 6 | `inv3w2.mjs`, `inv3w2b.mjs`, `fw.mjs inventory` | `19 steps, 0 failures`; `35 steps, 0 failures`; `fw: all checks passed (23 rows)` |
+
+**e2e quotes (`inv3w3`):**
+- **The list:**
+  - «a template row lists its variants (chip + ≥ 4 rows, all «متغير»)» — `4 rows`;
+  - ««أصناف عادية» shows no template or variant»;
+  - «the balance and value columns show».
+- **The item window:** «a new item with no code gets ITM-… and its page opens» — `ITM-00001 KPROOF-INV3 صنف W3 …`.
+- **Oil's units:**
+  - «carton = 12 bottles, «خاصة بالصنف»»;
+  - ««جرّب التحويل»: 2 cartons = 24 bottles» — `2 KPROOF-INV3 كرتونة = 24 KPROOF-INV3 زجاجة(خاصة بالصنف)`.
+- **The stock-unit lock:** «oil has stock: the stock unit is locked 🔒 and disabled»; «a forced unit change is refused by
+  the API» — `409 Item.UomLocked`.
+- **Reorder and balance:** «reorder level saved: 7»; ««الرصيد» shows the main warehouse with its database quantity» —
+  `db 41.000`.
+- **Attributes and variants:**
+  - «the new value is listed»;
+  - «the preview counts 2 combinations: 1 existing, 1 new»;
+  - «the existing combination is disabled»;
+  - «creating raises the template variant count by 1» — `4 → 5`.
+- **Conversions:** «the duplicate pair is refused and the dialog shows the API text» — `201 then 409`; «listed as «1 شوال =
+  50 كيلو»».
+- **Groups:** «the API refuses a 6th level» — `400 Category.TooDeep`; «level 4 offers «+ قسم فرعي», level 5 does not».
+- **Legacy URLs:**
+  - «/inventory/products?tab=units → /inventory/items, «الوحدات والتحويل»»;
+  - «/settings?s=contribution-kinds → the inventory settings, no «أنواع المساهمات»» (as Admin, who holds `Settings.View`).
+- **Arabic and roles:**
+  - four pages: «Arabic only, no GUID»;
+  - «InventoryManager: zero 403»;
+  - «Storekeeper: zero 403 across «الأصناف» and an item page».
+
+**Not proved live:** the hidden balance column. No seeded role holds `Products.View` without `Stock.View` or
+`Reports.View` (D-W3-5).
+
+**Deferred:**
+- the «العُهدة» section's content (W4);
+- the ledger link from «الرصيد» (the V3 ledger screen is W5);
+- moving the item labels into `enum-labels.ts` (W6).
+
+
+## INV3-W4 — lending on V3 (2026-11-14)
+
+**API first:**
+- **AF-6** (`inv-v3` `366e5ad`): the lending register works again for the same item and warehouse - it stays an OB, and
+  the OB history rule is skipped for register only. `webaf: 12/12 pass`; the INV3 suites stay green (`masters 7/7`,
+  `engine 9/9`, `docs 6/6`, `lending 14/14`, `reports 7/7`).
+- **The lending fixture library** (`d509375`): `tools/proofs/lending/lrlib.mjs`, which the web's lending e2e imports, was
+  INV2-shaped; ported to V3 with its names kept (run-state §12 D-W4-7).
+
+**What W4 builds** (decisions D-W4-1…7 in `docs/INV3-WEB-RUN-STATE.md` §12):
+- **Register window:** no «الدفعة»; lending items only; «قيمة الوحدة»; a note that it posts an OB; client checks first.
+- **Unit detail:** «المستند المصدر» links the OB / PR that brought the unit in.
+- **Retirement quantity lines:** the warehouse's item balances (`stock-balance?groupBy=item`), shown only with
+  `Reports.View` or `Stock.View`; the body sends `{ productId, quantity }`.
+- **Item page «العُهدة»** (`item-lending`): KPIs, donors, retirements, and the units / loans / loan history / events lists;
+  the item page's section follows `?section=`.
+- **The old «سجل إعارات الصنف» report** is gone from the hub; its links land on the item page's «العُهدة».
+- **Reconcile card** (D18) on the lending dashboard, for `Stock.ViewAllWarehouses`.
+- **Data:** `LendableUnitSummary.sourceDocumentId`, `LendableUnitDetail.sourceDocumentId/Number`, no `batchId`; the
+  item-page reads; `lr-baseline.ts` re-pointed at `366e5ad`. Route-gate list 26 → 23.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 errors / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 89 passed (89)`, `Tests 604 passed (604)` (+ `lending-rules.spec.ts`, the report redirect) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (23 listed file(s) …)`, down from 26 |
+| 5 | `node e2e/cloud/inv3w4.mjs` (API `inv-v3` @ `366e5ad`) | `inv3w4: all checks passed (18 rows)` |
+| 6 | `lrw`, `lrw3`, `lrw4`, `lrz`, `lrfix` (ported) | `ALL PASS` ×4; `LR-FIX web: all passed` |
+| 7 | `inv3w2b`, `inv3w3`, `fw inventory` | `35 steps, 0 failures`; `32 steps, 0 failures`; `fw: all checks passed (23 rows)` |
+
+**e2e quotes (`inv3w4`):**
+- «register 2 then 1 of the same item and warehouse → 3 units (AF-6) — 2 → 3»; «the balance follows the units (3) and D18
+  holds — balance 3»;
+- ««المستند المصدر» names the OB and opens its page — OB-2026-0080»;
+- «a quantity line offers the blanket with its balance, never the lending bed — … الرصيد 10»; «approving the request
+  drops the blanket balance by 4 — 10 → 6»;
+- ««العُهدة» opens from ?section=lending and counts 3 units, 3 available»; the units and events lists show 3 rows each;
+- «the old report link lands on the item page's «العُهدة»»;
+- «the reconcile card says the balances match the units» (InventoryManager); «Storekeeper: no reconcile card»;
+  zero 403 / 5xx for both roles.
+
+**Ported e2e steps (`// INV3-W:`):** `lrfix` 1.1 (no batch field, lending items only) and 3.2 (no balance for an opening
+loan); `lrw` 5.1 (the item page's lending toggle, `inv."Items"`); `lrw3` 3.1 and `lrz` A9.2 (the history on «العُهدة»);
+`lrz` A2.2 (the V3 ledger, VoucherType 6). **Deferred:** `lrw3` 4.1 (voucher labels) waits for W5's stock-ledger report.
+
+**Found while proving:** the first count of «العُهدة» rows also counted the donors and retirements tables; the list now
+has its own test id (`item-lending-list`).
+
+**Deferred:** the voucher-label check (W5); the unit list's own «المستند المصدر» column.
+
+## INV3-W5 — reports, dashboard and cross-module screens on V3 (2026-11-14)
+
+**API first:** AF-4 + AF-9 (`inv-v3` `910e33b`): `GET /api/inventory/families/{id}/issues` (org-wide family history,
+`StockEntries.View`) and the PO line's `uomId`. `webaf: 14/14 pass`; masters 7/7, engine 9/9, docs 6/6, lending 14/14,
+reports 7/7.
+
+**What W5 builds** (decisions D-W5-1…9 in `docs/INV3-WEB-RUN-STATE.md` §13):
+- **Reports:** the inventory hub lists the five V3 reports (أرصدة المخزون, دفتر حركة المخزون, أصناف تحت الحد الأدنى,
+  المصروف للأسر, الوارد من الموردين والمتبرعين) plus the four lending reports. Metric tiles come from the API's totals; the
+  V3 CSV is the server's. Every INV2 report key redirects to its nearest V3 report.
+- **«الأرصدة والحركة»:** `balance` and `ledger` tabs embed the same reports (no hub breadcrumb), gated per AF-7; the old tab
+  ids are aliases.
+- **Dashboard:** the V3 cards, the first below-minimum rows, «بانتظار الإجراء» from the API's drafts per type.
+- **Cross-module:** the family «التوزيعات» tab on AF-4; the supplier drawer's receipts on `/purchase-receipts`; the documents
+  list takes `?supplierId=` / `?familyId=`; the PO drawer's line unit (AF-9); the Finance receipt link (view and the draft's
+  banner); the Kitchen side of purchase orders shows «متاح بعد ربط المطبخ».
+- **Deleted:** the INV2 stock list, ledger list, batches screens and the stock / stock-entries / transactions /
+  kitchen-requests / kitchen-stores data services and models. **Route-gate list 23 → 0.**
+
+**Found while proving:**
+- the PO drawer's item search answered «لا نتائج» when typed before the item list loaded; it now re-runs when the list
+  arrives;
+- a broken import in that fix (`untracked`) was pushed in `1e7452d`/`2cb5a5b` and made the build fail - caught by the dev
+  server log, fixed in `73d7b37`;
+- a Finance vendor-receipt draft opens in edit mode, where the receipt link was not shown - its banner now carries it.
+
+**Verification, as observed:**
+
+| # | Step | Observed |
+|---|---|---|
+| 1 | `npx ng build` / `npx ng lint` | 0 errors / `All files pass linting.` |
+| 2 | `npx ng test --watch=false` | `Test Files 89 passed (89)`, `Tests 605 passed (605)` (+ the WD6 report redirects, `INV3_REGATED`) |
+| 3 | hex / date / nameen / resource gates | all 0 |
+| 4 | `node scripts/inv3-route-gate.mjs` | `ok (0 listed file(s) still to rewrite, 23 removed prefixes)` |
+| 5 | `node e2e/cloud/inv3w5.mjs` (API `inv-v3` @ `910e33b`) | `inv3w5: all checks passed (32 rows)` |
+| 6 | `inv3w2b`, `inv3w3`, `inv3w4`, `lrw3`, `fw inventory` | 35/35; 32/32; 18/18; `ALL PASS` (4.1 now on the ledger); `fw: all checks passed (23 rows)` |
+
+**e2e quotes (`inv3w5`):** «stock-balance: the total-value tile is the API's totalValue, oil listed — 11,343.21»; «stock-ledger:
+the opening tiles and the voucher words (استلام / صرف) with the numbers»; «the ledger CSV is the server's»; «the INV2 key
+transfers lands on the ledger filtered to transfers»; «/inventory/stock?tab=transactions → the embedded ledger, no reports
+breadcrumb»; ««بانتظار الإجراء» totals the API's drafts per type + in transit — 147 vs 147»; «the family «التوزيعات» lists the
+issue (AF-4)»; «the PO line keeps the carton and its factor 12 (AF-9)»; «the Finance «إيصال الاستلام» opens the purchase
+receipt»; zero 403 / 5xx and Arabic only for InventoryManager and Storekeeper; «KitchenManager: the PO tab shows «متاح بعد
+ربط المطبخ» and calls no inventory route».
+
+**Deferred to W6:** the e2e port of the remaining INV2-era scripts and the docs sweep.
+
+## INV3-W6 — sweep, e2e port, docs (2026-11-14)
+
+- Dead INV2 label tables removed; `w1`/`w2` deleted; ~30 e2e scripts ported to V3 by three agents on the V3 API fixture
+  (API `74b3b5b`); per-script table in run state §14. Two app defects the sweeps found, fixed: the document preview printed
+  raw error codes (now localized sentences, API `12e14fc`, proof W6.1) and «الوحدات والتحويل» overflowed a 390px screen.
+- Gates: build, lint, 605/605 unit tests, hex/date/nameen/resource gates, route gate 0.
+- After the fixes, quoted:
+
+```
+[12:48:44] rv-walk: 258 page visits, 100 allowed, 0 with problems
+[13:04:20] w12: 810 steps, 0 failures
+[12:13:25] rv: 40 steps, 0 failures
+[12:32:46] PASS inv3-webaf W6.1 - a draft SA with no counted quantity previews «أدخل كمية معدودة…», not Adjustment.CountedRequired
+```
+
+- Left as found (pre-existing, not inventory): d1 settings-page handling, d5 family profile selectors, uiap beneficiaries /
+  employees blocks, bsw0 register calendar, rd2-z §8.1.
+
+## INV3-W7 — acceptance on a fresh database (2026-11-14)
+
+Fresh `ams_modular_fresh` (all migrations, 28 `inv` tables), API on :5281, web on :4201 proxied to it; kproof users from
+`seed-users.mjs` + `benviewer.mjs`. Quoted from the runs:
+
+```
+[11:44:05] ok   §17 1 OB 100 @ 20: 100 / 2,000.00 — 100 / 2,000.00
+[11:44:09] ok   §17 2 PR donation 50 @ 22: 150 / 3,100.00 — 150 / 3,100.00
+[11:44:12] ok   §17 3 SI family 30: 120 / 2,480.00 — 120 / 2,480.00
+[11:44:17] ok   §17 4 ST main: 100 / 2,066.67 — 100 / 2,066.67
+[11:44:17] ok   §17 4 ST receiving: 18 / 372.00 — 18 / 372.00
+[11:44:20] ok   §17 5 SA −3: 97 / 2,004.67 — 97 / 2,004.67
+[11:44:22] ok   §17 6 cancel SI: 127 / 2,624.67 — 127 / 2,624.67
+[11:45:06] inv3-z: all checks passed (43 rows)
+[11:45:39] inv3w2: all checks passed (19 rows)
+[11:46:49] inv3w2b: all checks passed (35 rows)
+[11:47:32] inv3w3: all checks passed (32 rows)
+[11:47:59] inv3w4: all checks passed (18 rows)
+[11:48:50] inv3w5: all checks passed (32 rows)
+[11:51:38] ALL PASS (http://localhost:4201)      ← lrz, the wheelchair lending flow
+```
+
+`inv3-z` also passed 43/43 on dev (11:39). Per role (Admin, InventoryManager, Storekeeper, KitchenManager): every
+inventory nav page with zero 403/404/5xx on `/api/inventory`, Arabic only, no GUID. Fixes found here: `crlib.mjs` falls
+back to `AMS_KPROOF_DB`; the API fixture's `storeReceipt` posts as Admin (API `e55e0e0`). Release note:
+`docs/INV3-WEB-RELEASE-NOTE.md`. Details: run state §15.
+
+## KV2-RV (web) — the Inventory screens follow the API's second review (2026-11-15)
+
+API `kitchen-v2` `bf8c620` (KV2-RV1) / `df22458` (KV2-RV2). Checked every Inventory contract change against `inv-v3`:
+
+| API change | Web |
+|---|---|
+| a return keeps the original's warehouse (`Doc.ReturnWarehouseMismatch`) | already locked: the return's header fields are disabled (`isReturn()`) - no change |
+| a receipt line naming another PO's line (`Receipt.LineNotOnOrder`) | can't be built: the PO comes only from `?purchaseOrderId=`, its lines are locked - no change |
+| the stock unit can't change while open work names the item (`Item.UomOpenWork`) | the item page says so under the unit field (`item-uom-open-work`); the refusal shows the server's sentence |
+| load-lines over 2,000 items (`Adjustment.TooManyItems`) | the load dialog stays open on the server's sentence so the user picks a group (it closed before) |
+| closed-short receipt cancel, return against a cancelled original, the transfer receive date, the one-step transfer value | server-side only; shown through the existing error display |
+
+The Kitchen contract changes (nullable transfer-line money, money redaction on returns / write-offs / extras, `Request.PurchaseLive`,
+the delivery rule) have no screen on `inv-v3`: its kitchen screens are the pre-KV2 ones that the kitchen web plan replaces. They are
+listed for that plan in the API's `docs/KV2-RUN-REPORT.md` («KV2-RV contract changes»).
+
+**Proofs:** `ng lint` clean; `ng build` ok; inventory specs 21/21; hex / date / nameEn / resource gates ok; `inv3-route-gate` ok.
+Live (`e2e/cloud/kv2rv.mjs`, Admin, the API's RV1.5 item with a Draft OB): the hint is shown; `PUT -> 409 Item.UomOpenWork`; the page
+shows «يوجد مستند مسودة أو قيد النقل…» - all pass.
+
+## KW2-PLAN — the kitchen web plan (2026-11-15)
+
+Branch `kitchen-v2` from `inv-v3` @ `5d2f5c2`. `docs/KITCHEN-V2-WEB-PLAN.md`: the prototype IA (owner decision) with every old
+kitchen URL as a redirect, the data-layer rebuild (14 removed clients, one new client per API endpoint file), permissions to catalog
+213, phases KW0–KW8 + KWZ, API follow-ups AF-K1..K4, and the 130 kitchen routes generated from API `kitchen-v2` @ `0f961fd`
+(+ 19 delete resources). No screen code yet.
+
+## KW0 — Kitchen V2 web foundation (2026-11-15)
+
+- API follow-ups first (API `kitchen-v2` `f232e8d` … `4e8f1da`): sponsor kitchen summary, delivery proof, extras badge, the
+  production-lines list; `kv2 kw` 4/4 (each failed before its route).
+- Data layer: 7 new clients over generated `kv2.model.ts` (213 interfaces); 17 old clients and 17 old models deleted; seasons
+  client gains cancel and carry-over close.
+- Permissions: +18 Kitchen constants (catalog 213, identical to the API's 71 Kitchen strings by `comm`).
+- IA: the prototype's 10 kitchen pages (35 pages in all), placeholder tabs («قيد الإعداد», no route called) until their
+  phase; redirects for every old kitchen URL; badges `pendTrf`, `readyLn`, `draftKmd`, `expMeals`, `xtrPend` on the new routes;
+  Home, search links, quick action and the sponsor profile's kitchen tab moved to the V2 routes.
+- Gates: `kv2-route-gate` (positive control: a planted `/api/kitchen-deliveries` fails it), inv3 gate, hex/date/nameen/
+  resource gates, `ng lint` clean, `ng build` clean, `ng test` 576/576.
+
+## KW1–KW8 — Kitchen V2 screens (2026-11-15)
+
+Built in four parallel parts on disjoint folders (masters + planning; requests, extras, lines, runs; supply, store, meals
+out + the Inventory kitchen views; dashboard, seasons, reports, deletion log), each passing `tsc`, lint and the gates before
+its commit (`749e67b`, `97c939f`, `89a4861`, `55cab9a`). Follow-ups closed afterwards (`4857a6e` + API `6b8e7f5`): kitchen
+POs through material requests for kitchen roles, PO source labels `KitchenLine`/`KitchenExtra`, recipe units readable with
+`Kitchen.Meals.View`, the stale «متاح بعد ربط المطبخ» hint, Arabic plan history and line notes on the API.
+
+## KWZ — Kitchen V2 web proofs (2026-11-15)
+
+- `node e2e/cloud/kw2.mjs` (all six roles): first run as Admin found one English word on the line card («approved», a
+  server-written line note) - fixed on both sides (API writes «اعتُمد» / «أُعيد فتحه»; the web maps the old stored words).
+  Then: Admin 35 pages, KitchenManager 26, Cook 26, FinanceManager 1, InventoryManager 5, Storekeeper 3 - zero failed API
+  calls (no 403), no GUID, no Latin, no placeholder; 9 old URLs land on their new page and tab. **all pass.**
+- `node e2e/cloud/kw2-flow.mjs`: meal via quick-create `POST /meals -> 201`; run confirmed in the line card dialog
+  (`201 KRN_…`, the line 20 + 15 = 35); distribution delivered 8 of 10 with a reason (status Delivered) and a PNG proof
+  uploaded (204, download offered); the run deleted through the dialog (preview with no ids, `DELETE -> 200`, logged,
+  the line back to 20). No failed API call in the browser. **all pass.** (First runs failed on my own proof script: the
+  run dialog needs start/end times, the API answers 201 on a run, the download link appears after the reload.)
+- `ng test` 578/578, `ng lint` clean, `ng build` clean, kv2/inv3 route gates, hex/date/nameen/resource gates.
+- Retired: `d6`, `kxw`, `kxw0`…`kxw4`, `w3`, `w6`, `w7` (pre-KV2 kitchen screens).
+- Known, not changed: other cross-module sweeps (`brand`, `d1`, `fw`, `uia*`, `w12`, `rv`) still name old kitchen URLs, which
+  now redirect; a production request has no responsible-employee picker (the employee search needs
+  `Kitchen.Kitchens.AssignStaff`).
+
+
+## KW2-RV (second review of the kitchen screens)
+
+Fixed (each against the API handler it contradicted):
+- **Run dialog** dropped the cook's consumed/waste quantities when «عدد الحصص» changed without «إعادة حساب الكميات» (it sent
+  `ingredients: null`, so the API planned them itself). Now the save is refused until the preview is recalculated, and the
+  quantities are always sent.
+- **Extras:** reject needs a reason («سبب الرفض», the API validator); template items are no longer offered.
+- **Delete dialog:** the engine's recalculation and note codes are shown in Arabic (`Readiness`, `PlanFigures`, …).
+- **Planning:** operational-plan and meal-plan write buttons hide once the season is Closed / Cancelled (API 409
+  `Plan.SeasonClosed`); unknown status (no `Seasons.View`) counts as open.
+- **Line card «التوريد»:** a received transfer reads «مُستلم», a return uses the kitchen document words.
+- **Purchase orders:** a kitchen caller without `Inventory.PurchaseOrders.View` never opens the PO drawer (was a 403 on the
+  season close-check link); production-line links show only with `Kitchen.Production.View`; the via-requests card shows a
+  loading line.
+- **Meal waste** from an expired batch: the form loads expired batches too (the API accepts them).
+- **Sponsor profile kitchen tab** shows an error instead of loading forever.
+- **Badges** refresh after season / plan / kitchen writes (cancel and delete cascade to lines).
+- **Store write-off / return** create needs `Kitchen.Stock.View` (the form reads the store).
+- **Expiry report** `withinHours` is sent as a whole number (the API binds `int?`).
+
+Proofs: `ng test` 578/578, lint, build, gates clean; `e2e/cloud/kw2.mjs` all pass (six roles, redirects); `kw2-flow.mjs` all
+pass (now recalculates after changing servings). Not changed: cancel on an Approved extra with runs is refused by the API and
+its sentence is shown (the summary carries no run count).
+
+## KW2-FU (the review's open items)
+
+- «إلغاء» on an extra follows the API's `cancellable` (pending, or approved while its line has not run) - no button the API
+  refuses.
+- «بنود الإنتاج» says «يُعرض أحدث 500 بندًا من N — ضيّق التصفية» when the API's X-Total-Count is above the 500 rows it returns.
+- Production-line links in the supply, store and meals-out lists are plain text without `Kitchen.Production.View` (the line
+  card's route guard), like the PO drawer since KW2-RV.
+- `kv2.model.ts`: `ProductionExtraSummary.cancellable` added by hand. A full regeneration also pulls in the event and dev-only
+  records the original model left out, so only this one line was taken.
+- Proofs: `ng test` 578/578, lint, build, gates clean; `kw2.mjs` and `kw2-flow.mjs` all pass against API `kitchen-v2` with KW2-FU.

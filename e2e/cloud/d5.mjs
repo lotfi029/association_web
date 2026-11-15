@@ -7,6 +7,7 @@
 //      list sees the fixture's sponsorship; a role without the Finance permission has no such tab.
 //   4. Suppliers — the side panel: «الاستلامات» lists the vendor's receipts (INV2-S8: each opens its stock entry page);
 //      «+ وارد جديد» opens the stock entry form with the supplier preset; the Storekeeper saves a Draft receipt there.
+//      INV3-W: the V3 document page (/inventory/documents/:id and /new) in place of the stock entry page / form.
 //   5. Sweep 390/768/1440 + axe; 1440 screenshots; zero 403, no GUID, Arabic only.
 import { chain, finlib, lib } from './chain.mjs';
 import { latinWords, launch, log, login, Proof, ROLES, tokenClaims, visit } from './login.mjs';
@@ -28,7 +29,10 @@ async function shoot(session, name, opts = {}) {
   await proof.axe(session, name);
   await proof.sweep(session, name, opts);
 }
-const tab = (page, label) => page.locator('.ams-drawer--page [role="tab"]', { hasText: label }).first();
+// INV3-W (not inventory): the household page is a page with its own `ams-tabs` (RD2), not an inline drawer.
+const TABS = '[role="tablist"][aria-label="أقسام ملف المستفيد"] [role="tab"]';
+const tab = (page, id) => page.locator(`${TABS}[data-tab-id="${id}"]`).first();
+const tabIds = (page) => page.locator(TABS).evaluateAll((els) => els.map((e) => e.getAttribute('data-tab-id')));
 
 try {
   const f = await chain();
@@ -38,9 +42,9 @@ try {
   const vendorName = lib.sql1(`select "NameAr" from sup."Suppliers" where "Id"='${f.ids.vendor}'`);
   const whName = lib.sql1(`select "NameAr" from inv."Warehouses" where "Id"='${f.ids.main}'`);
   const product = await f.product('D5');
-  const pName = lib.sql1(`select "NameAr" from inv."Products" where "Id"='${product}'`);
+  const pName = lib.sql1(`select "NameAr" from inv."Items" where "Id"='${product}'`); // INV3-W: Products → Items
   const rcvId = await f.receipt(f.ids.main, [[product, 6, 4]], { token: f.tokens.sk });
-  const rcvNumber = (await lib.api('GET', `/api/inventory/stock-entries/${rcvId}`, f.tokens.sk)).number; // INV2-S8: a stock entry
+  const rcvNumber = (await lib.api('GET', `/api/inventory/documents/${rcvId}`, f.tokens.sk)).header.number; // INV3-W: a purchase receipt
   // a Finance sponsorship of the fixture beneficiary by the fixture donor (Accountant, activated)
   const fin = await finlib();
   const ff = await fin.financeFixture(f, { scoped: true });
@@ -61,13 +65,14 @@ try {
   const row = im.page.locator('tr.ams-table-row', { hasText: benName }).first();
   await row.waitFor({ timeout: 15000 });
   await row.click();
-  await im.page.waitForURL(new RegExp(`/beneficiaries/${ben}$`));
+  // INV3-W (not inventory): the family page now carries `?returnUrl=` back to the list - match the path only.
+  await im.page.waitForURL((u) => u.pathname === `/beneficiaries/${ben}`);
   const head = im.page.locator('[data-testid="beneficiary-profile"]');
   await head.waitFor({ timeout: 10000 });
   const headText = (await head.innerText()).replace(/\s+/g, ' ');
-  proof.check('InventoryManager: a row opens «ملف الأسرة» with name, status, number', headText.includes(benName) && headText.includes('نشط') && /BEN_/.test(headText), headText);
-  const tabs = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((t) => t.trim());
-  proof.check('Profile: the drawer tabs inline', tabs.slice(0, 3).join('|') === 'البيانات|المرفقات|ما صُرف له', tabs.join(' | '));
+  proof.check('InventoryManager: a row opens «ملف المستفيد» with name, status, number', headText.includes(benName) && headText.includes('نشط') && /BEN_/.test(headText), headText);
+  const tabs = await tabIds(im.page);
+  proof.check('Profile: the page tabs (general, members, money first)', tabs.slice(0, 3).join('|') === 'general|members|money', tabs.join(' | '));
   await proof.step(im, 'beneficiary profile');
   await latin(im, 'the beneficiary profile');
 
@@ -75,12 +80,15 @@ try {
 
   // old deep links
   await visit(im.page, `/families/list?open=${ben}`);
-  proof.check('`/beneficiaries/list?open=` still opens the drawer', await im.page.locator('.ams-scrim .ams-drawer').waitFor({ timeout: 10000 }).then(() => true, () => false));
-  await im.page.keyboard.press('Escape');
+  const opened = await im.page.waitForURL((u) => u.pathname === `/beneficiaries/${ben}`, { timeout: 10000 }).then(
+    () => im.page.locator('[data-testid="beneficiary-profile"]').waitFor({ timeout: 10000 }).then(() => true, () => false),
+    () => false,
+  );
+  proof.check('an old `?open=` link opens the household page', opened, im.page.url());
   await visit(im.page, '/beneficiaries/needs');
-  proof.check('`/beneficiaries/needs` lands on the beneficiary list (BS-W1)', new URL(im.page.url()).pathname === '/families' && (await im.page.locator('.hub').getAttribute('data-tab-id')) === 'list');
+  proof.check('`/beneficiaries/needs` lands on the beneficiary list (BS-W1)', new URL(im.page.url()).pathname === '/beneficiaries' && (await im.page.locator('.hub').getAttribute('data-tab-id')) === 'list');
   await proof.step(im, 'old beneficiary URLs');
-  await visit(im.page, '/families');
+  await visit(im.page, '/beneficiaries');
   await shoot(im, 'd5-beneficiaries', { table: true });
 
   // ─── 3. the sponsorship card ──────────────────────────────────────────────────────────────────────────────────────
@@ -94,8 +102,8 @@ try {
       await s.context.close();
       continue;
     }
-    await visit(s.page, `/families/${ben}`);
-    await tab(s.page, 'الكفالات').click();
+    await visit(s.page, `/beneficiaries/${ben}`);
+    await tab(s.page, 'sponsorships').click();
     const table = s.page.locator('[data-testid="beneficiary-sponsorships"]');
     await table.waitFor({ timeout: 15000 });
     proof.check(`${role}: the profile's «الكفالات» card shows ${numbers.sponsorship} (Finance, gated)`, (await table.innerText()).includes(numbers.sponsorship));
@@ -108,9 +116,10 @@ try {
   proof.check('a role holding both permissions sees the sponsorship card', !!cardRole, cardRole ?? 'none');
   const imClaims = await tokenClaims(im.page);
   if (!imClaims.permissions.includes('Finance.Sponsorships.View')) {
-    await visit(im.page, `/families/${ben}`);
-    const t = (await im.page.locator('.ams-drawer--page [role="tab"]').allInnerTexts()).map((x) => x.trim());
-    proof.check('InventoryManager (no Finance.Sponsorships.View): no «الكفالات» tab', !t.includes('الكفالات'), t.join(' | '));
+    await visit(im.page, `/beneficiaries/${ben}`);
+    await im.page.locator('[data-testid="beneficiary-profile"]').waitFor({ timeout: 10000 });
+    const t = await tabIds(im.page);
+    proof.check('InventoryManager (no Finance.Sponsorships.View): no «الكفالات» tab', t.length > 0 && !t.includes('sponsorships'), t.join(' | '));
   }
   await im.context.close();
 
@@ -126,28 +135,32 @@ try {
   await proof.step(sk, 'supplier panel receipts');
   await shoot(sk, 'd5-supplier-panel', { drawer: '.ams-drawer' });
   await list.locator(`[data-receipt="${rcvNumber}"]`).click();
-  // INV2-S8: a listed receipt opens its stock entry page; «+ وارد جديد» opens the stock entry form preset to the supplier.
-  await sk.page.waitForURL(new RegExp(`/inventory/stock-entries/${rcvId}$`));
-  proof.check('a listed receipt opens its stock entry page', true);
+  // INV3-W: a listed receipt opens its V3 document page; «+ وارد جديد» opens /inventory/documents/new preset to the
+  // supplier (type PurchaseReceipt, kind Purchase for a vendor).
+  await sk.page.waitForURL(new RegExp(`/inventory/documents/${rcvId}$`));
+  await sk.page.locator('[data-testid="document-page"]', { hasText: rcvNumber }).waitFor({ timeout: 15000 });
+  proof.check('a listed receipt opens its document page', true);
   await visit(sk.page, `/suppliers?open=${f.ids.vendor}`);
   await panel.getByRole('tab', { name: 'الاستلامات' }).click();
   await panel.locator('[data-testid="supplier-new-receipt"]').click();
-  await sk.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('supplierId') === f.ids.vendor, { timeout: 15000 });
+  await sk.page.waitForURL((u) => u.pathname === '/inventory/documents/new' && u.searchParams.get('supplierId') === f.ids.vendor && u.searchParams.get('type') === 'PurchaseReceipt', { timeout: 15000 });
   const form = sk.page.locator('main');
-  await sk.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 10000 });
-  const chosen = form.locator('.ams-entity-picker__chosen').first();
+  await sk.page.locator('[data-testid="document-page"]').waitFor({ timeout: 10000 });
+  const chosen = form.locator('ams-supplier-lookup-picker .ams-entity-picker__chosen').first();
   await chosen.waitFor({ timeout: 10000 });
   const preset = (await chosen.innerText()).trim();
-  proof.check('«+ وارد جديد» opens the stock entry form with the supplier preset', preset.startsWith(vendorName), preset);
-  await sk.page.getByLabel('إلى مخزن').selectOption({ label: whName });
-  const productInput = form.getByPlaceholder('ابحث عن صنف…').first();
+  proof.check('«+ وارد جديد» opens the document page with the supplier preset', preset.startsWith(vendorName), preset);
+  await sk.page.locator('[data-testid="doc-target"] select').selectOption({ label: whName });
+  if ((await form.locator('app-item-picker').count()) === 0) await sk.page.locator('[data-testid="doc-add-line"]').click();
+  const productInput = form.locator('app-item-picker .ams-entity-picker__input').first();
   await productInput.fill(pName);
   await sk.page.getByRole('option', { name: pName }).first().click();
   await form.locator('input[aria-label="الكمية"]').first().fill('2');
-  const [rc] = await Promise.all([resp(sk.page, 'POST', '/api/inventory/stock-entries'), sk.page.locator('[data-testid="se-save-draft"]').click()]);
-  const newRcv = await lib.api('GET', `/api/inventory/stock-entries/${(await rc.json()).id}`, f.tokens.sk);
+  await form.locator('input[aria-label="سعر الوحدة"]').first().fill('4');
+  const [rc] = await Promise.all([resp(sk.page, 'POST', '/api/inventory/purchase-receipts'), sk.page.locator('[data-testid="doc-save"]').click()]);
+  const newRcv = (await lib.api('GET', `/api/inventory/documents/${(await rc.json()).id}`, f.tokens.sk)).header;
   numbers.receiptFromPanel = newRcv.number;
-  proof.check(`Storekeeper: receipt ${newRcv.number} from the supplier panel, supplier = the vendor`, rc.status() === 201 && newRcv.supplierId === f.ids.vendor && newRcv.entryType === 'Receipt');
+  proof.check(`Storekeeper: receipt ${newRcv.number} from the supplier panel, supplier = the vendor`, rc.status() === 201 && newRcv.supplierId === f.ids.vendor && newRcv.docType === 'PurchaseReceipt' && newRcv.status === 'Draft', `${rc.status()} ${newRcv.docType} ${newRcv.status}`);
   await proof.step(sk, 'receipt from the supplier panel');
   await visit(sk.page, '/suppliers');
   await shoot(sk, 'd5-suppliers', { table: true });

@@ -8,10 +8,17 @@
 //      a kitchen request → «صرف من هذا الطلب» → the issue confirmed on its InvDoc page.
 //   4. InvStock — a batch row opens «مسار الدفعة» with the receipt's movement; InvProducts — products / categories+units.
 //   5. Sweep 390/768/1440 + axe; 1440 screenshots; zero 403, no GUID, Arabic only.
+// INV3-W: ported to Inventory V3 - the overview's five stat cards, «مستند جديد» on /inventory/documents (the create
+//   window → /inventory/documents/new), the documents (PR / SI / ST) on their V3 page /inventory/documents/:id, the
+//   items page's four tabs. Dropped (feature gone in V3): the distribution's stock source (stock is pooled, D1), the
+//   kitchen request → issue (kitchen-deferred, WD3), the batch trace (no batches, D12), and the old InvDoc URLs that
+//   landed on a record (old ids are gone with INV2's data, WD4 - an old URL lands on a list now).
 import { chain, lib } from './chain.mjs';
 import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
 // INV2-S8: the create actions now come from the IA's stock entries page.
 import { IA_PAGES } from '../../src/app/core/nav/ia.ts';
+// INV3-W: the V3 document rules - the create window's types and their create gates.
+import { DOC_GATES, DOC_TYPES } from '../../src/app/features/inventory/documents/shared/document-rules.ts';
 
 const proof = new Proof('d4');
 const browser = await launch();
@@ -43,204 +50,160 @@ try {
   const admin = f.tokens.admin;
   const sk = f.tokens.sk;
   const whName = lib.sql1(`select "NameAr" from inv."Warehouses" where "Id"='${f.ids.main}'`);
-  const storeName = lib.sql1(`select "NameAr" from inv."Warehouses" where "Id"='${f.ids.store}'`);
-  const vendorName = lib.sql1(`select "NameAr" from sup."Suppliers" where "Id"='${f.ids.vendor}'`);
   const benName = lib.sql1(`select "NameAr" from ben."Families" where "Id"='${f.ids.beneficiary}'`);
   const product = await f.product('D4');
-  const pName = lib.sql1(`select "NameAr" from inv."Products" where "Id"='${product}'`);
-  // stock in W for the distribution / transfer / issue (a vendor receipt — the distribution's source)
+  const pName = lib.sql1(`select "NameAr" from inv."Items" where "Id"='${product}'`); // INV3-W: Products → Items
+  // stock in W for the issue / transfer (a vendor purchase receipt)
   await f.receipt(f.ids.main, [[product, 30, 9.5]], { token: sk });
-  // the fixture kitchen has its own store — a kitchen issue must come from it (KitchenIssue.WarehouseNotKitchenStore)
-  await f.storeReceipt([[product, 10, 9.5]]);
+  // INV3-W: the kitchen-store receipt is gone (kitchen-deferred, WD3).
   log(`data ${f.tag}: ${whName}, ${pName}`);
 
   const s = await login(browser, 'Storekeeper');
   const claims = await tokenClaims(s.page);
   const has = (p) => claims.permissions.includes(p);
 
-  // INV2-S8: the old five document kinds are the stock entries page's actions (+ a stock count on the overview).
-  const entryActions = IA_PAGES.find((p) => p.id === 'stockentries').actions;
-  const kinds = [...entryActions.map((a) => [a.id, a.permission]), ['count', 'Inventory.StockCounts.Create']];
-  const wantCreates = entryActions.filter((a) => has(a.permission)).map((a) => a.id);
-  // a stock entry header with every field of StockEntryHeaderInput
-  const H = { postingDate: lib.today(), sourceWarehouseId: null, targetWarehouseId: null, supplierId: null, familyId: null, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null, stockSource: null, stockSourceSupplierId: null, reason: null, referenceNumber: null, notes: `KPROOF-D4 ${f.tag}` };
+  // INV3-W: the five V3 document types («المستندات» page's actions, each with its create permission).
+  const docActions = IA_PAGES.find((p) => p.id === 'docs').actions;
+  const kinds = docActions.map((a) => [a.id, a.permission]);
+  const wantCreates = DOC_TYPES.filter((t) => has(DOC_GATES[t].create));
+  const H = (h) => ({
+    postingDate: lib.today(), sourceWarehouseId: null, targetWarehouseId: null, receiptKind: null, supplierId: null, issueTo: null,
+    familyId: null, beneficiaryId: null, purchaseOrderId: null, reason: null, referenceNumber: null, notes: `KPROOF-D4 ${f.tag}`, ...h,
+  });
+  const L = (itemId, qty, extra = {}) => ({
+    itemId, uomId: null, qty, rate: null, countedQty: null, returnAgainstLineId: null, purchaseOrderLineId: null, serialNumbers: null,
+    autoNumber: false, unitIds: null, notes: null, ...extra,
+  });
 
   // ─── 1. InvOverview (`Inventory.Dashboard.View` — the InventoryManager; the Storekeeper is refused as before) ──────
   proof.check('Storekeeper: no Inventory.Dashboard.View → no «المخزون» overview (refused as its old route)', !has('Inventory.Dashboard.View'));
   const imo = await login(browser, 'InventoryManager');
   const imoClaims = await tokenClaims(imo.page);
   await visit(imo.page, '/inventory');
-  await imo.page.locator('ams-stat-card').first().waitFor({ timeout: 10000 });
+  await imo.page.locator('[data-testid="inv-stats"] ams-stat-card').first().waitFor({ timeout: 10000 });
   const dash = await lib.api('GET', '/api/inventory/dashboard', f.tokens.im);
-  const stats = await imo.page.locator('ams-stat-card').allInnerTexts();
-  proof.check('InventoryManager «المخزون»: four stat cards = the dashboard read', stats.length === 4 && stats[1].includes(String(dash.productsBelowMinimum)) && stats[2].includes(String(dash.batchesExpiringSoon)) && stats[3].includes(String(dash.distributionsThisMonth)),
+  const stats = await imo.page.locator('[data-testid="inv-stats"] ams-stat-card').allInnerTexts();
+  const n = (x) => String(x);
+  const digits = (t) => t.replace(/[,٬\s]/g, '');
+  // INV3-W: five V3 cards (value, kitchen stores value, below minimum, donations this month, in transit); the counts are
+  // compared with the dashboard read (the money cards are formatted, the counts are exact).
+  proof.check('InventoryManager «المخزون»: five stat cards, the counts = the dashboard read', stats.length === 5 && digits(stats[2]).includes(n(dash.belowMinimum)) && digits(stats[3]).includes(n(dash.donationsThisMonth)) && digits(stats[4]).includes(n(dash.inTransit)),
     stats.map((x) => x.replace(/\s+/g, ' ')).join(' | '));
-  const creates = await imo.page.$$eval('[data-create]', (els) => els.map((e) => e.getAttribute('data-create')));
+  const creates = await imo.page.$$eval('[data-create]', (els) => [...new Set(els.map((e) => e.getAttribute('data-create')))]);
   const imCreates = kinds.filter(([, p]) => imoClaims.permissions.includes(p)).map(([id]) => id);
-  proof.check('InventoryManager «إنشاء حركة» = the kinds it may create (INV2-S8)', JSON.stringify(creates) === JSON.stringify(imCreates), creates.join(','));
+  proof.check('InventoryManager «إنشاء مستند» = the kinds it may create (INV3-W)', JSON.stringify(creates) === JSON.stringify(imCreates), creates.join(','));
   await proof.step(imo, 'inventory overview');
   await latin(imo, '«المخزون»');
   await shoot(imo, 'd4-inventory-overview');
   await imo.context.close();
 
-  // ─── 2. «حركة جديدة» (INV2-S8: was «مستند جديد» on /inventory/documents) ──────────────────────────────────────
-  await visit(s.page, '/inventory/stock-entries');
-  await s.page.locator('[data-testid="stock-entry-new"]').click();
-  const menuItems = await s.page.$$eval('.ams-menu-button__pop [data-action-id]', (els) => els.map((e) => e.getAttribute('data-action-id')));
-  proof.check('Storekeeper «حركة جديدة» = the kinds it may create', JSON.stringify(menuItems) === JSON.stringify(wantCreates), menuItems.join(','));
-  await s.page.locator('.ams-menu-button__pop [data-action-id="transfer"]').click();
-  // FW: the item opens the floating window; pick a warehouse if none is preset, then «متابعة».
+  // ─── 2. «مستند جديد» (INV3-W: on /inventory/documents; was «حركة جديدة» on the stock entries) ───────────────────────
+  await visit(s.page, '/inventory/documents');
+  await s.page.locator('[data-testid="document-new"]').click();
+  // INV3-W: the list's own menu (the hub header carries the page's IA actions too - a second «مستند جديد», ids ob…sa).
+  const listMenu = s.page.locator('ams-menu-button:has([data-testid="document-new"])');
+  const menuItems = await listMenu.locator('.ams-menu-button__pop [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
+  proof.check('Storekeeper «مستند جديد» = the kinds it may create', JSON.stringify(menuItems) === JSON.stringify(wantCreates), menuItems.join(','));
+  await listMenu.locator('.ams-menu-button__pop [data-action-id="StockTransfer"]').click();
+  // FW: the item opens the floating window; pick both warehouses if none is preset, then «متابعة».
   {
-    const qs = s.page.locator('[data-testid="stock-entry-quick-start"]');
+    const qs = s.page.locator('[data-testid="document-quick-create"]');
     await qs.waitFor({ timeout: 10000 });
-    const sel = qs.locator('select').nth(2);
-    if (!(await sel.inputValue())) await sel.selectOption({ index: 1 });
+    for (const id of ['dq-source', 'dq-target']) {
+      const sel = qs.locator(`[data-testid="${id}"] select`);
+      if (!(await sel.inputValue())) await sel.selectOption({ index: 1 });
+    }
     await qs.locator('[data-testid="dialog-save"] button').click();
   }
-  await s.page.getByLabel('من مخزن').waitFor({ timeout: 10000 });
-  await s.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('type') === 'Transfer', { timeout: 10000 });
-  proof.check('«حركة جديدة › تحويل» opens the stock entry form as a transfer', true, new URL(s.page.url()).pathname + new URL(s.page.url()).search);
-  // INV2-S8: the old «InvDocNew» URL redirects to the stock entry form.
-  await visit(s.page, '/inventory/documents/new?type=receipt');
-  await s.page.locator('[data-testid="stock-entry-form"]').waitFor({ timeout: 10000 });
+  await s.page.waitForURL((u) => u.pathname === '/inventory/documents/new' && u.searchParams.get('type') === 'StockTransfer', { timeout: 10000 });
+  await s.page.locator('[data-testid="doc-source"]').waitFor({ timeout: 10000 });
+  proof.check('«مستند جديد › تحويل» opens the document page as a transfer', (await s.page.locator('[data-testid="doc-target"]').count()) === 1, new URL(s.page.url()).pathname + new URL(s.page.url()).search);
+  // INV3-W: an old INV2 list URL lands on its V3 tab (no record: old ids are gone, WD4).
+  await visit(s.page, '/inventory/stock-entries?type=Receipt');
+  await s.page.waitForURL((u) => u.pathname === '/inventory/documents' && u.searchParams.get('tab') === 'pr', { timeout: 10000 });
   const nu = new URL(s.page.url());
-  proof.check('/inventory/documents/new?type=receipt → /inventory/stock-entries/new?type=Receipt (redirect)', nu.pathname === '/inventory/stock-entries/new' && nu.searchParams.get('type') === 'Receipt', nu.pathname + nu.search);
+  proof.check('/inventory/stock-entries?type=Receipt → /inventory/documents?tab=pr (redirect)', nu.pathname === '/inventory/documents' && nu.searchParams.get('tab') === 'pr' && !nu.searchParams.has('type'), nu.pathname + nu.search);
 
-  // ─── 3a. receipt → the stock entry page (INV2-S8: the receipt drawer + «تأكيد الاستلام» are gone; the receipt is a
-  //     submitted Receipt/Purchase entry created through the API, its own page read in the browser) ─────────────────
-  const rcCreated = await lib.api('POST', '/api/inventory/stock-entries', sk, {
-    header: { ...H, entryType: 'Receipt', purpose: 'Purchase', targetWarehouseId: f.ids.main, supplierId: f.ids.vendor },
-    lines: [{ productId: product, quantity: 4, unitValue: 9.5 }],
-    submit: true,
+  // ─── 3a. a purchase receipt → its document page (INV3-W: a submitted PR through the API, its V3 page read in the browser)
+  const rcCreated = await lib.api('POST', '/api/inventory/purchase-receipts', sk, {
+    header: H({ targetWarehouseId: f.ids.main, receiptKind: 'Purchase', supplierId: f.ids.vendor }),
+    lines: [L(product, 4, { rate: 9.5 })],
   });
   const receiptId = rcCreated.id;
-  const rcv = await lib.api('GET', `/api/inventory/stock-entries/${receiptId}`, sk);
+  await lib.api('POST', `/api/inventory/purchase-receipts/${receiptId}/submit`, sk, {});
+  const rcv = (await lib.api('GET', `/api/inventory/purchase-receipts/${receiptId}`, sk)).header;
   numbers.receipt = rcv.number;
   proof.check(`Storekeeper: receipt ${rcv.number} submitted`, rcv.status === 'Submitted', rcv.status);
-  // the old InvDoc URL of the same id lands on the stock entry page (D5: same id)
-  await visit(s.page, `/inventory/documents/receipt/${receiptId}`);
-  await s.page.waitForURL(new RegExp(`/inventory/stock-entries/${receiptId}$`));
-  const head = s.page.locator('[data-testid="stock-entry-view"]');
-  await head.waitFor();
+  await visit(s.page, `/inventory/documents/${receiptId}`);
+  const head = s.page.locator('[data-testid="document-page"]');
+  await head.waitFor({ timeout: 15000 });
+  await head.getByText(rcv.number).waitFor({ timeout: 10000 });
   const headText = (await head.innerText()).replace(/\s+/g, ' ');
-  const mainText = (await s.page.locator('main').innerText()).replace(/\s+/g, ' ');
-  proof.check('stock entry page: «وارد», the number, the warehouse', headText.includes('وارد') && headText.includes(rcv.number) && mainText.includes(whName), headText);
-  proof.check('stock entry page: inline (no scrim)', (await s.page.locator('.ams-scrim').count()) === 0);
-  await proof.step(s, `stock entry receipt ${rcv.number}`);
-  await latin(s, 'the stock entry page');
+  const target = await s.page.locator('[data-testid="doc-target"] select').inputValue();
+  proof.check('document page: «استلام», the number, «معتمد», the warehouse', headText.includes('استلام') && headText.includes(rcv.number) && headText.includes('معتمد') && target === f.ids.main, `${headText} | warehouse ${target === f.ids.main ? whName : target}`);
+  proof.check('document page: inline (no scrim)', (await s.page.locator('.ams-scrim').count()) === 0);
+  await proof.step(s, `document receipt ${rcv.number}`);
+  await latin(s, 'the document page');
   await shoot(s, 'd4-inventory-document');
 
-  // ─── 3b. a family issue with a source (INV2-S8: was the distribution form) ───────────────────────────────────────
-  const dstCreated = await lib.api('POST', '/api/inventory/stock-entries', sk, {
-    header: { ...H, entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary, stockSource: 'Supplier', stockSourceSupplierId: f.ids.vendor },
-    lines: [{ productId: product, quantity: 1 }],
-    submit: false,
+  // ─── 3b. a family issue (INV3-W: an SI to a family; the INV2 «stock source» supplier is gone - stock is pooled, D1)
+  const dstCreated = await lib.api('POST', '/api/inventory/stock-issues', sk, {
+    header: H({ sourceWarehouseId: f.ids.main, issueTo: 'Family', familyId: f.ids.beneficiary }),
+    lines: [L(product, 1)],
   });
   const dstId = dstCreated.id;
-  const dst = await lib.api('GET', `/api/inventory/stock-entries/${dstId}`, sk);
+  const dst = (await lib.api('GET', `/api/inventory/stock-issues/${dstId}`, sk)).header;
   numbers.distribution = dst.number;
-  proof.check(`Storekeeper: family issue ${dst.number} with a source (the vendor)`, dst.stockSource === 'Supplier' && dst.stockSourceSupplierId === f.ids.vendor, `${dst.stockSource}`);
-  await visit(s.page, `/inventory/stock-entries/${dstId}`);
-  await s.page.locator('[data-testid="stock-entry-view"]', { hasText: dst.number }).waitFor({ timeout: 10000 });
-  const dstText = (await s.page.locator('main').innerText()).replace(/\s+/g, ' ');
-  proof.check('stock entry page: the family issue names the family and the source supplier', dstText.includes(benName) && dstText.includes(vendorName), dst.number);
-  await proof.step(s, `stock entry family issue ${dst.number}`);
+  proof.check(`Storekeeper: family issue ${dst.number} (Draft) to the fixture family`, dst.issueTo === 'Family' && dst.familyId === f.ids.beneficiary && dst.status === 'Draft', `${dst.issueTo} ${dst.status}`);
+  await visit(s.page, `/inventory/documents/${dstId}`);
+  await s.page.locator('[data-testid="document-page"]', { hasText: dst.number }).waitFor({ timeout: 10000 });
+  await s.page.locator('main').getByText(benName).first().waitFor({ timeout: 10000 }).catch(() => {});
+  const dstText = await s.page.locator('main').evaluate((m) => m.innerText + ' ' + [...m.querySelectorAll('input')].map((i) => i.value).join(' '));
+  proof.check('document page: the family issue names the family', dstText.includes(benName), dst.number);
+  await proof.step(s, `document family issue ${dst.number}`);
 
-  // ─── 3c. a transfer (INV2-S8: a Draft Transfer entry) ───────────────────────────────────────────────────────────
-  // the fixture's kitchen store is managed from the Kitchen module (403 from here): a KPROOF main warehouse the
-  // Storekeeper keeps is the destination instead
+  // ─── 3c. a transfer (INV3-W: a Draft ST) ────────────────────────────────────────────────────────────────────────
+  // a KPROOF main warehouse the Storekeeper keeps is the destination
   const dest = `KPROOF-مخزن D4 ${f.tag}`;
   const destId = (await lib.api('POST', '/api/inventory/warehouses', admin, { code: `KPR-D4-${f.tag}`, nameAr: dest, warehouseType: 'Main', address: null, notes: 'KPROOF D4' })).id;
   await lib.api('POST', `/api/inventory/warehouses/${destId}/keepers`, admin, { employeeId: f.users.sk.id });
-  const tc = await lib.api('POST', '/api/inventory/stock-entries', sk, {
-    header: { ...H, entryType: 'Transfer', purpose: 'Transfer', sourceWarehouseId: f.ids.main, targetWarehouseId: destId },
-    lines: [{ productId: product, quantity: 1 }],
-    submit: false,
+  const tc = await lib.api('POST', '/api/inventory/stock-transfers', sk, {
+    header: H({ sourceWarehouseId: f.ids.main, targetWarehouseId: destId }),
+    lines: [L(product, 1)],
   });
   const trfId = tc.id;
-  const trf = await lib.api('GET', `/api/inventory/stock-entries/${trfId}`, sk);
+  const trf = (await lib.api('GET', `/api/inventory/stock-transfers/${trfId}`, sk)).header;
   numbers.transfer = `${trf.number} → ${dest}`;
-  proof.check(`Storekeeper: transfer ${trf.number} created (${whName} → ${dest})`, trf.sourceWarehouseId === f.ids.main && trf.entryType === 'Transfer');
-  await visit(s.page, `/inventory/documents/transfer/${trfId}`); // the old URL → the stock entry page
-  await s.page.locator('[data-testid="stock-entry-view"]', { hasText: trf.number }).waitFor({ timeout: 10000 });
-  await proof.step(s, `stock entry transfer ${trf.number}`);
+  proof.check(`Storekeeper: transfer ${trf.number} created (${whName} → ${dest})`, trf.sourceWarehouseId === f.ids.main && trf.targetWarehouseId === destId && trf.docType === 'StockTransfer');
+  await visit(s.page, `/inventory/documents/${trfId}`);
+  await s.page.locator('[data-testid="document-page"]', { hasText: trf.number }).waitFor({ timeout: 10000 });
+  await proof.step(s, `document transfer ${trf.number}`);
 
-  // ─── 3d. kitchen request → issue ─────────────────────────────────────────────────────────────────────────────────
-  // a kitchen WITHOUT its own store (a kitchen with one must be issued from it — KitchenIssue.WarehouseNotKitchenStore —
-  // and the inventory issue form offers main warehouses only): KPROOF kitchen, the KitchenManager on staff, a season
-  const k2 = (await lib.api('POST', '/api/kitchens', admin, { nameAr: `KPROOF-مطبخ بلا مخزن ${f.tag}`, location: null })).id;
-  await lib.api('POST', `/api/kitchens/${k2}/staff`, admin, { employeeId: f.users.km.id });
-  const s2 = (await lib.api('POST', '/api/kitchen/seasons', f.tokens.km, { kitchenId: k2, nameAr: `KPROOF-موسم D4 ${f.tag}`, startDate: lib.today(), endDate: lib.dayOffset(60) })).id;
-  await lib.api('POST', `/api/kitchen/seasons/${s2}/activate`, f.tokens.km, undefined, [204]);
-  const reqId = (await lib.api('POST', '/api/material-requests', f.tokens.km, { kitchenId: k2, neededBy: lib.today() })).id;
-  await lib.api('POST', `/api/material-requests/${reqId}/lines`, f.tokens.km, { productId: product, requestedQty: 3 });
-  await lib.api('PUT', `/api/material-requests/${reqId}/submit`, f.tokens.km, undefined, [204]);
-  const reqNumber = (await lib.api('GET', `/api/material-requests/${reqId}`, f.tokens.km)).number;
-  numbers.request = reqNumber;
-  await visit(s.page, '/inventory/kitchen-requests');
-  // the open queue can hold more than a page (50) of requests: filter to this kitchen, as a storekeeper would
-  const k2Name = lib.sql1(`select "NameAr" from kit."Kitchens" where "Id"='${k2}'`);
-  const kSel = s.page.getByLabel('المطبخ', { exact: true }).first();
-  await kSel.locator('option', { hasText: k2Name }).first().waitFor({ state: 'attached', timeout: 10000 });
-  await kSel.selectOption({ label: k2Name });
-  const reqRow = s.page.locator('.row, tr', { hasText: reqNumber }).first();
-  await reqRow.waitFor({ timeout: 15000 });
-  // INV2-S8: «صرف من هذا الطلب» opens the stock entry form as Issue/Kitchen with the request's lines; «حفظ وترحيل».
-  await reqRow.getByRole('button', { name: 'صرف من هذا الطلب' }).click();
-  await s.page.waitForURL((u) => u.pathname === '/inventory/stock-entries/new' && u.searchParams.get('requestId') === reqId, { timeout: 10000 });
-  const whSel = s.page.getByLabel('من مخزن');
-  await whSel.waitFor({ timeout: 10000 });
-  const whOpts = (await whSel.locator('option').allInnerTexts()).map((o) => o.trim());
-  log(`issue form warehouses: ${whOpts.join(' | ')}`);
-  await whSel.selectOption({ label: whName });
-  await s.page.waitForTimeout(800);
-  const [ic] = await Promise.all([resp(s.page, 'POST', '/api/inventory/stock-entries'), s.page.locator('[data-testid="se-save-submit"]').click()]);
-  const icBody = await ic.json().catch(() => null);
-  proof.check(`Storekeeper: «صرف من هذا الطلب» → the issue saved and submitted (${ic.status()})`, ic.status() === 201 && !!icBody?.id, JSON.stringify(icBody).slice(0, 200));
-  const issueId = icBody?.id;
-  await s.page.waitForURL(new RegExp(`/inventory/stock-entries/${issueId}$`), { timeout: 15000 });
-  const issue = await lib.api('GET', `/api/inventory/stock-entries/${issueId}`, sk);
-  numbers.issue = `${issue.number} ← ${reqNumber}`;
-  proof.check(`Storekeeper: kitchen request ${reqNumber} → issue ${issue.number} submitted, on its stock entry page`, issue.kitchenRequestId === reqId && issue.status === 'Submitted' && issue.items.some((i) => i.productId === product && Number(i.quantity) === 3), issue.status);
-  await proof.step(s, `stock entry kitchen issue ${issue.number}`);
+  // ─── 3d. INV3-W: the kitchen request → issue step is dropped - an issue to a kitchen is kitchen-deferred (WD3, API
+  //     `Issue.KitchenNotAvailable`; the Inventory kitchen-requests screen is gone).
 
-  // ─── 4. InvStock batch trace (a role with Inventory.Reports.View) + InvProducts ──────────────────────────────────
+  // ─── 4. INV3-W: the batch trace («مسار الدفعة») is dropped - V3 has no batches (D12). InvProducts → «الأصناف» ──────
   const im = await login(browser, 'InventoryManager');
-  const imClaims = await tokenClaims(im.page);
-  const tracer = imClaims.permissions.includes('Inventory.Reports.View') ? im : (await login(browser, 'Admin'));
-  await visit(tracer.page, '/inventory/stock?tab=batches');
-  await tracer.page.getByLabel('المخزن').first().selectOption({ label: whName }).catch(() => {});
-  const bRow = tracer.page.locator('tr.ams-table-row', { hasText: pName }).first();
-  await bRow.waitFor({ timeout: 15000 });
-  await bRow.click();
-  const trace = tracer.page.locator('[data-testid="batch-trace"]');
-  await trace.waitFor({ timeout: 15000 });
-  const traceText = await trace.innerText();
-  proof.check(`${tracer.role} «مسار الدفعة»: the batch's movements (receipts in ${whName})`, (await trace.locator('li').count()) >= 1 && traceText.includes(whName), traceText.split('\n').slice(0, 4).join(' / '));
-  await proof.step(tracer, 'batch trace');
-  await shoot(tracer, 'd4-batch-trace', { drawer: '.ams-drawer' });
-  await tracer.page.keyboard.press('Escape');
-
-  await visit(im.page, '/inventory/products');
+  await visit(im.page, '/inventory/items');
   const pTabs = await im.page.locator('.hub [role="tab"]').allInnerTexts();
-  proof.check('InventoryManager «الأصناف»: products + categories + units tabs (CAT)', pTabs.length === 3, pTabs.join(' | '));
+  proof.check('InventoryManager «الأصناف»: items + attributes + groups + units tabs (INV3-W)', pTabs.length === 4, pTabs.join(' | '));
   await im.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
-  await proof.step(im, 'products');
+  await proof.step(im, 'items');
   await shoot(im, 'd4-products', { table: true });
-  await im.page.locator('.hub [role="tab"][data-tab-id="categories"]').click();
+  await im.page.locator('.hub [role="tab"][data-tab-id="groups"]').click();
   // the tab's screen is lazy-loaded: wait for its content, not just the network
   const shown = await im.page.waitForFunction(() => {
     const t = document.querySelector('.hub__panel')?.textContent ?? '';
-    return t.includes('التصنيفات') && t.includes('مستويات');
+    return t.includes('الأقسام') && t.includes('مستويات');
   }, null, { timeout: 10000 }).then(() => true, () => false);
-  proof.check('InventoryManager: the category tree is shown', shown, '');
-  await proof.step(im, 'categories + units');
+  proof.check('InventoryManager: the item-group tree is shown', shown, '');
+  await proof.step(im, 'groups');
 
-  await visit(s.page, '/inventory/stock-entries'); // INV2-S8: the stock entries list
+  await visit(s.page, '/inventory/documents'); // INV3-W: the documents list
+  await s.page.locator('[data-testid="documents-table"]').waitFor({ timeout: 10000 });
   await shoot(s, 'd4-inventory-documents', { table: true });
   await s.context.close();
   await im.context.close();
-  if (tracer !== im) await tracer.context.close();
 } catch (error) {
   proof.fail(`aborted: ${error?.stack ?? error}`);
 } finally {

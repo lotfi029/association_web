@@ -3,11 +3,16 @@
  * `Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` (KS-A2 P7/P8, SE-A3, FIX-1 A1). Quantities only, no prices
  * (D4); `estimatedUnitCost` is SE-A3's read-only estimate (null = «بلا سعر», hidden). Status and source travel as names.
  */
-export type PurchaseOrderStatus = 'Draft' | 'Sent' | 'PartiallyReceived' | 'Received' | 'Cancelled' | 'ClosedShort';
-export type PurchaseOrderSource = 'Manual' | 'KitchenMealCheck' | 'KitchenPlanRelease';
+export type PurchaseOrderStatus =
+  'Draft' | 'Sent' | 'PartiallyReceived' | 'Received' | 'Cancelled' | 'ClosedShort';
+export type PurchaseOrderSource = 'Manual' | 'KitchenMealCheck' | 'KitchenPlanRelease' | 'KitchenExtra' | 'KitchenLine';
 
 /** Draft / Sent / PartiallyReceived — the prototype's `openPo`. */
-export const OPEN_PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = ['Draft', 'Sent', 'PartiallyReceived'];
+export const OPEN_PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [
+  'Draft',
+  'Sent',
+  'PartiallyReceived',
+];
 
 export interface PurchaseOrderLineDetail {
   readonly id: string;
@@ -17,6 +22,9 @@ export interface PurchaseOrderLineDetail {
   readonly receivedQuantity: number;
   readonly notes: string | null;
   readonly estimatedUnitCost?: number | null;
+  /** INV3: the line's unit (null = the item's stock unit) and its frozen factor; quantities are in this unit. */
+  readonly uomId?: string | null;
+  readonly conversionFactor?: number | null;
 }
 
 export interface PurchaseOrderSummary {
@@ -80,6 +88,8 @@ export interface AddPurchaseOrderLineRequest {
   readonly productId: string;
   readonly quantity: number;
   readonly notes?: string | null;
+  /** INV3-W5 (AF-9): the line's unit; null = the item's stock unit. */
+  readonly uomId?: string | null;
 }
 
 export interface UpdatePurchaseOrderLineRequest {

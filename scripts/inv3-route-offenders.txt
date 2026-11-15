@@ -1,0 +1,1 @@
+# INV3-W0: files that still call an INV2 route API V3 removed. W1–W6 rewrite them; the gate fails on a stale entry.

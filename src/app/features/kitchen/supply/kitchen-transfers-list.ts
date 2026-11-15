@@ -1,0 +1,339 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { formatInstantCairo } from '@core/date/date';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money, number } from '@core/format/format';
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
+import { PermissionService } from '@core/permissions/permission.service';
+import { KitchenPermissions } from '@core/permissions/permissions';
+import { drawerParam } from '@core/router/drawer-param';
+import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
+import type { KitchenTransferItem, ReceiveTransferLine } from '@data/kitchen/models/kv2.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { ToastBus } from '@util/toast-bus';
+import { safeRxResource } from '@util/safe-resource';
+import { AmsButton } from '@ui/button/button';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { kitchenPill } from '../shared/kitchen-pill';
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'number', label: 'رقم التحويل' },
+  { key: 'request', label: 'طلب المواد' },
+  { key: 'line', label: 'البند' },
+  { key: 'source', label: 'من المخزن' },
+  { key: 'dispatched', label: 'أُرسل في' },
+  { key: 'received', label: 'استُلم في' },
+  { key: 'status', label: 'الحالة' },
+];
+
+const VIEW_OPTIONS: readonly FieldOption[] = [
+  { value: 'pending', label: 'بانتظار الاستلام' },
+  { value: 'all', label: 'الكل' },
+];
+
+/**
+ * KW5 (BRD SU-2, prototype `supply` «الاستلام من المخزن») — the V3 two-step transfers into the kitchen store. A transfer
+ * «في الطريق» is received here (`Kitchen.Deliveries.Receive`): each line once, the received quantity defaults to what was
+ * sent, a shortfall needs a reason (the rest is transit loss). Rates and the transit-loss value are null without
+ * `Kitchen.Costing.View` - «—».
+ */
+@Component({
+  selector: 'app-kitchen-kitchen-transfers-list',
+  imports: [RouterLink, AmsButton, AmsDialog, AmsDrawer, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
+  template: `
+    <div class="pagehead">
+      <div>
+        <h1>الاستلام من المخزن</h1>
+        <p>تحويلات المخزن إلى مخزن المطبخ. لا تُستخدم المواد إلا بعد استلامها هنا؛ النقص يحتاج سببًا ويُسجَّل فاقدًا في الطريق.</p>
+      </div>
+    </div>
+
+    <div class="filters">
+      <ams-field label="العرض" kind="select" [options]="viewOptions" [value]="view()" (valueChange)="view.set($any($event) ?? 'pending')" />
+    </div>
+
+    @if (transfers.isLoading() && !transfers.hasValue()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (transfers.error()) {
+      <p class="inline-error" role="alert">تعذّر تحميل التحويلات. <ams-button size="sm" (click)="transfers.reload()">إعادة المحاولة</ams-button></p>
+    } @else if (rows().length === 0) {
+      <ams-empty [message]="view() === 'pending' ? 'لا تحويلات بانتظار الاستلام.' : 'لا توجد تحويلات.'" />
+    } @else {
+      <ams-paged-table
+        label="التحويلات إلى المطبخ"
+        [columns]="columns"
+        [rows]="page().rows"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="page().totalCount"
+        (pageChanged)="paging.changed($event)"
+        (rowClicked)="drawer.open($event.documentId)"
+      >
+        <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    }
+
+    <ams-drawer [open]="selected() !== null" [title]="selected() ? 'التحويل ' + selected()!.number : ''" (closed)="drawer.close()">
+      @if (selected(); as t) {
+        <dl class="kv">
+          <dt>الحالة</dt>
+          <dd><ams-pill [variant]="pill(t.status).variant">{{ pill(t.status).label }}</ams-pill></dd>
+          <dt>طلب المواد</dt>
+          <dd><span class="ltr">{{ t.materialRequestNumber }}</span></dd>
+          <dt>البند</dt>
+          <dd>
+            @if (t.lineId) {
+              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', t.lineId]" class="ltr">{{ t.lineNumber ?? 'فتح البند' }}</a>} @else {<span class="ltr">{{ t.lineNumber ?? '—' }}</span>}
+            } @else {
+              —
+            }
+          </dd>
+          <dt>من المخزن</dt>
+          <dd>{{ warehouseName(t.sourceWarehouseId) }}</dd>
+          <dt>أُرسل في</dt>
+          <dd>{{ formatInstantCairo(t.dispatchedAtUtc) }}</dd>
+          <dt>استُلم في</dt>
+          <dd>{{ formatInstantCairo(t.receivedAtUtc) }}</dd>
+          @if (t.shortfallReason) {
+            <dt>سبب النقص</dt>
+            <dd>{{ t.shortfallReason }}</dd>
+          }
+        </dl>
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>الصنف</th>
+              <th class="num">المرسَل</th>
+              <th class="num">المستلَم</th>
+              <th class="num">السعر</th>
+              <th class="num">فاقد الطريق</th>
+              <th class="num">قيمة الفاقد</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of t.lines; track l.documentLineId) {
+              <tr>
+                <td>{{ itemName(l.itemId) }}</td>
+                <td class="num">{{ number(l.sentQty) }}</td>
+                <td class="num">{{ t.receivedAtUtc ? number(l.receivedQty) : '—' }}</td>
+                <td class="num">{{ money(l.rate) }}</td>
+                <td class="num">{{ number(l.transitLossQty) }}</td>
+                <td class="num">{{ money(l.transitLossValue) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (canReceive(t)) {
+          <div class="actions" style="margin-top: var(--s4)">
+            <ams-button variant="primary" (click)="startReceive(t)" data-testid="ktrf-receive">استلام في المطبخ</ams-button>
+          </div>
+        }
+      }
+    </ams-drawer>
+
+    <ams-dialog
+      [(open)]="receiveOpen"
+      [title]="'استلام التحويل ' + (receiving()?.number ?? '')"
+      size="md"
+      saveLabel="تأكيد الاستلام"
+      [busy]="busy()"
+      testId="ktrf-receive-dialog"
+      (saved)="receive()"
+    >
+      @if (receiving(); as t) {
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>الصنف</th>
+              <th class="num">المرسَل</th>
+              <th>المستلَم</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of t.lines; track l.documentLineId) {
+              <tr>
+                <td>{{ itemName(l.itemId) }}</td>
+                <td class="num">{{ number(l.sentQty) }}</td>
+                <td>
+                  <ams-field
+                    class="qty-input"
+                    kind="number"
+                    [aria-label]="'الكمية المستلمة من ' + itemName(l.itemId)"
+                    [minValue]="0"
+                    [maxValue]="l.sentQty"
+                    [step]="0.001"
+                    [value]="qtyOf(l.documentLineId)"
+                    (valueChange)="setQty(l.documentLineId, $event)"
+                  />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        @if (isShort()) {
+          <ams-field kind="textarea" label="سبب النقص" [value]="shortfallReason()" (valueChange)="shortfallReason.set($any($event) ?? '')" />
+        }
+        @if (error(); as e) {
+          <p class="inline-error" role="alert">{{ e }}</p>
+        }
+      }
+    </ams-dialog>
+  `,
+  styleUrl: '../store/kw-tabs.scss',
+})
+export class KitchenTransfersList {
+  private readonly api = inject(KitchenProductionApiService);
+  private readonly scope = inject(ScopeStore);
+  private readonly errors = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly permissions = inject(PermissionService);
+  /** The line card is `Kitchen.Production.View` (route guard); without it the line number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
+  protected readonly referenceStore = inject(ReferenceStore);
+  protected readonly drawer = drawerParam();
+  protected readonly columns = COLUMNS;
+  protected readonly viewOptions = VIEW_OPTIONS;
+  protected readonly formatInstantCairo = formatInstantCairo;
+  protected readonly number = number;
+  protected readonly money = money;
+
+  protected readonly view = signal('pending');
+  private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
+  protected readonly transfers = safeRxResource({
+    params: () => ({ kitchenId: this.kitchenId() }),
+    stream: ({ params }) => this.api.transfers(params),
+  });
+  private readonly all = computed(() => this.transfers.value() ?? []);
+  protected readonly rows = computed(() => (this.view() === 'pending' ? this.all().filter((t) => t.status === 'InTransit') : this.all()));
+  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.view()], {
+    ready: () => this.scope.kitchenScopeLoaded(),
+    total: () => this.rows().length,
+  });
+  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly selected = computed(() => {
+    const id = this.drawer.id();
+    return id ? (this.all().find((t) => t.documentId === id) ?? null) : null;
+  });
+
+  protected readonly receiveOpen = signal(false);
+  protected readonly receiving = signal<KitchenTransferItem | null>(null);
+  private readonly qtys = signal<Readonly<Record<string, number | null>>>({});
+  protected readonly shortfallReason = signal('');
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly isShort = computed(() => {
+    const t = this.receiving();
+    if (!t) return false;
+    return t.lines.some((l) => (this.qtys()[l.documentLineId] ?? 0) < l.sentQty);
+  });
+
+  constructor() {
+    effect(() => {
+      const rows = this.all();
+      this.referenceStore.resolveWarehouses(rows.map((t) => t.sourceWarehouseId).filter((id): id is string => !!id));
+      this.referenceStore.resolveItems(rows.flatMap((t) => t.lines.map((l) => l.itemId)));
+    });
+  }
+
+  protected readonly rowId = (row: KitchenTransferItem) => row.documentId;
+  protected readonly cellText = (row: KitchenTransferItem, key: string): string => {
+    switch (key) {
+      case 'number':
+        return row.number;
+      case 'request':
+        return row.materialRequestNumber;
+      case 'line':
+        return row.lineNumber ?? '—';
+      case 'source':
+        return this.warehouseName(row.sourceWarehouseId);
+      case 'dispatched':
+        return formatInstantCairo(row.dispatchedAtUtc);
+      case 'received':
+        return formatInstantCairo(row.receivedAtUtc);
+      case 'status':
+        return this.pill(row.status).label;
+      default:
+        return '';
+    }
+  };
+
+  protected pill(status: string) {
+    return kitchenPill('kitchenTransferStatus', status);
+  }
+
+  protected warehouseName(id: string | null): string {
+    return id ? (this.referenceStore.warehouses().get(id)?.nameAr ?? '—') : '—';
+  }
+
+  protected itemName(id: string): string {
+    return this.referenceStore.items().get(id)?.nameAr ?? '—';
+  }
+
+  protected canReceive(t: KitchenTransferItem): boolean {
+    return t.status === 'InTransit' && this.permissions.has(KitchenPermissions.Deliveries.Receive);
+  }
+
+  protected startReceive(t: KitchenTransferItem): void {
+    this.receiving.set(t);
+    this.qtys.set(Object.fromEntries(t.lines.map((l) => [l.documentLineId, l.sentQty])));
+    this.shortfallReason.set('');
+    this.error.set(null);
+    this.receiveOpen.set(true);
+  }
+
+  protected qtyOf(lineId: string): number | null {
+    return this.qtys()[lineId] ?? null;
+  }
+
+  protected setQty(lineId: string, value: string | number | null): void {
+    const n = value === null || value === '' ? null : Number(value);
+    this.qtys.update((q) => ({ ...q, [lineId]: n !== null && Number.isFinite(n) ? n : null }));
+  }
+
+  protected async receive(): Promise<void> {
+    const t = this.receiving();
+    if (!t) return;
+    const lines: ReceiveTransferLine[] = [];
+    for (const l of t.lines) {
+      const q = this.qtys()[l.documentLineId];
+      if (q === null || q === undefined || q < 0 || q > l.sentQty || Math.round(q * 1000) !== q * 1000) {
+        this.error.set(`الكمية المستلمة من «${this.itemName(l.itemId)}» بين 0 والمرسَل، بثلاث خانات عشرية على الأكثر.`);
+        return;
+      }
+      lines.push({ documentLineId: l.documentLineId, receivedQty: q });
+    }
+    if (this.isShort() && !this.shortfallReason().trim()) {
+      this.error.set('اكتب سبب النقص.');
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const result = await firstValueFrom(
+        this.api.receiveTransfer(t.documentId, { lines, shortfallReason: this.isShort() ? this.shortfallReason().trim() : null }),
+      );
+      this.toast.show(`استُلم التحويل ${result.number} في المطبخ.`, 'success');
+      this.receiveOpen.set(false);
+      this.transfers.reload();
+    } catch (e) {
+      this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الاستلام.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

@@ -45,7 +45,9 @@ export type IaIcon =
   // INV2-S7: «حركات المخزون».
   | 'list'
   // INV2-S8: «الجرد».
-  | 'scale';
+  | 'scale'
+  // KW0: «سجل الحذف» (kitchen).
+  | 'trash';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
 export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
@@ -107,7 +109,12 @@ export interface IaPage {
   readonly tabAliases?: Readonly<Record<string, string>>;
   /** RD2 (A4): a line under the page header pointing at a section that moved to a module's own page - shown only to a
    * caller holding one of `anyOf`. */
-  readonly notice?: { readonly text: string; readonly linkLabel: string; readonly link: string; readonly anyOf: readonly Permission[] };
+  readonly notice?: {
+    readonly text: string;
+    readonly linkLabel: string;
+    readonly link: string;
+    readonly anyOf: readonly Permission[];
+  };
   readonly tabs: readonly IaTab[];
 }
 
@@ -119,7 +126,13 @@ export interface IaGroup {
   readonly pages: readonly IaPage[];
 }
 
-const tab = (id: string, label: string, anyOf: readonly Permission[], scope: IaScope, extra: Partial<IaTab> = {}): IaTab => ({
+const tab = (
+  id: string,
+  label: string,
+  anyOf: readonly Permission[],
+  scope: IaScope,
+  extra: Partial<IaTab> = {},
+): IaTab => ({
   id,
   label,
   anyOf,
@@ -161,7 +174,11 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'calendar',
         path: '/leaves',
         tabParam: 'tab',
-        tabs: [tab('leaves', 'الإجازات والأذونات', ['HR.Leaves.View', 'HR.Leaves.ViewOwn'], null, { badgeKeys: ['leave'] })],
+        tabs: [
+          tab('leaves', 'الإجازات والأذونات', ['HR.Leaves.View', 'HR.Leaves.ViewOwn'], null, {
+            badgeKeys: ['leave'],
+          }),
+        ],
       },
       {
         id: 'org',
@@ -196,52 +213,81 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [tab('overview', 'نظرة عامة', ['Inventory.Dashboard.View'], null)],
       },
       {
-        // INV2-S7 (plan §3 S7): the one movement document — وارد · منصرف · تحويل. The form and the entry are their own
-        // pages (`/inventory/stock-entries/new`, `/inventory/stock-entries/<id>`); a header action lands on the list
-        // with `?new=1&type=…`, which opens the form page. INV2-S8 retired the old «المستندات» page (its URLs redirect
-        // here, `core/router/legacy-map.ts`). The list reads `?status=` / `?type=` / `?purpose=` / `?supplierId=` /
-        // `?familyId=` from links (dashboard, home, supplier drawer) and `?open=<id>` opens the entry.
-        id: 'stockentries',
-        label: 'حركات المخزون',
-        title: 'حركات المخزون',
-        subtitle: 'كل ما يدخل ويخرج من المخازن في مكان واحد — وارد، منصرف، تحويل.',
+        // INV3-W2 (web V3 plan WD1, prototype nav «المستندات»): the five V3 documents. One list per tab - «الكل» (every type the
+        // caller may view, `/api/inventory/documents`) or one type (its own route); a document is its own page
+        // (`/inventory/documents/<id>`, `/inventory/documents/new?type=`). Each tab is gated by its type's View permission
+        // (OB `OpeningBalances.View`; PR / SI / ST `StockEntries.View`; SA `StockCounts.View`). V3 accepts no
+        // `Kitchen.Store.*` here (C3). A header action lands on the type's tab with `?new=1&type=…` (the create window).
+        id: 'docs',
+        label: 'المستندات',
+        title: 'المستندات',
+        subtitle: 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← معتمد ← ملغى.',
         icon: 'list',
-        path: '/inventory/stock-entries',
+        path: '/inventory/documents',
         tabParam: 'tab',
-        actionsLabel: 'حركة جديدة',
+        actionsLabel: 'مستند جديد',
         actions: [
-          { id: 'receipt', label: 'وارد', detail: 'تبرع، شراء، مرتجع', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Receipt' } },
-          { id: 'issue', label: 'منصرف', detail: 'مستفيد، مطبخ، مورد، تالف', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Issue' } },
-          { id: 'transfer', label: 'تحويل', detail: 'نقل بين مخزنين', tab: 'entries', permission: 'Inventory.StockEntries.Create', query: { type: 'Transfer' } },
           {
-            id: 'issue-family',
-            label: 'صرف لمستفيد',
-            detail: 'اختصار يفتح المنصرف جاهزًا',
-            tab: 'entries',
-            permission: 'Inventory.StockEntries.Create',
-            query: { type: 'Issue', purpose: 'Family' },
+            id: 'ob',
+            label: 'رصيد أول المدة',
+            detail: 'إدخال الأرصدة القائمة',
+            tab: 'ob',
+            permission: 'Inventory.OpeningBalances.Create',
+            query: { type: 'OpeningBalance' },
           },
           {
-            id: 'issue-kitchen',
-            label: 'صرف لمطبخ',
-            detail: 'اختصار يفتح المنصرف جاهزًا',
-            tab: 'entries',
+            id: 'pr',
+            label: 'استلام',
+            detail: 'شراء أو تبرع عيني',
+            tab: 'pr',
             permission: 'Inventory.StockEntries.Create',
-            query: { type: 'Issue', purpose: 'Kitchen' },
+            query: { type: 'PurchaseReceipt' },
+          },
+          {
+            id: 'si',
+            label: 'صرف',
+            detail: 'لأسرة أو استخدام داخلي',
+            tab: 'si',
+            permission: 'Inventory.StockEntries.Create',
+            query: { type: 'StockIssue' },
+          },
+          {
+            id: 'st',
+            label: 'تحويل',
+            detail: 'نقل بين مخزنين',
+            tab: 'st',
+            permission: 'Inventory.StockEntries.Create',
+            query: { type: 'StockTransfer' },
+          },
+          {
+            id: 'sa',
+            label: 'تسوية',
+            detail: 'تصحيح بعد جرد فعلي',
+            tab: 'sa',
+            permission: 'Inventory.StockCounts.Create',
+            query: { type: 'StockAdjustment' },
           },
         ],
-        tabs: [tab('entries', 'الحركات', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dEnt', 'trEnt'] })],
-      },
-      {
-        // INV2-S8 (plan §2.6, prototype nav «الجرد»): counts and opening balances — the list here, a count is its own
-        // page (`/inventory/stock-counts/new`, `/inventory/stock-counts/<id>`). Old adjustment URLs land here.
-        id: 'counts',
-        label: 'الجرد',
-        title: 'الجرد والأرصدة الافتتاحية',
-        icon: 'scale',
-        path: '/inventory/stock-counts',
-        tabParam: 'tab',
-        tabs: [tab('counts', 'الجرد', ['Inventory.StockCounts.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['dCnt'] })],
+        tabs: [
+          tab(
+            'all',
+            'الكل',
+            [
+              'Inventory.StockEntries.View',
+              'Inventory.StockCounts.View',
+              'Inventory.OpeningBalances.View',
+            ],
+            'warehouse',
+            { badgeKeys: ['dDoc'] },
+          ),
+          tab('ob', 'رصيد أول المدة', ['Inventory.OpeningBalances.View'], 'warehouse'),
+          tab('pr', 'الاستلام', ['Inventory.StockEntries.View'], 'warehouse'),
+          tab('si', 'الصرف', ['Inventory.StockEntries.View'], 'warehouse'),
+          tab('st', 'التحويل', ['Inventory.StockEntries.View'], 'warehouse', {
+            badgeKeys: ['trDoc'],
+          }),
+          tab('sa', 'التسوية', ['Inventory.StockCounts.View'], 'warehouse', { badgeKeys: ['dSa'] }),
+        ],
       },
       {
         // INV2-S8 (prototype nav «أوامر الشراء»): the purchase orders and the Inventory kitchen-store view, the two tabs
@@ -253,25 +299,18 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/inventory/purchase-orders',
         tabParam: 'tab',
         tabs: [
-          tab('purchase-orders', 'أوامر الشراء', ['Inventory.PurchaseOrders.View', 'Kitchen.Store.View'], 'warehouse', {
+          // INV3-W5 (WD3, G4): V3 purchase orders are `Inventory.PurchaseOrders.*` only - no Kitchen.Store alternative.
+          tab('purchase-orders', 'أوامر الشراء', ['Inventory.PurchaseOrders.View'], 'warehouse', {
             context: 'inventory',
             badgeKeys: ['openPo'],
           }),
-          tab('kitchen-stores', 'مخازن المطابخ', ['Inventory.Stock.View', 'Kitchen.Store.View'], 'warehouse', { context: 'inventory' }),
-        ],
-      },
-      {
-        id: 'kreqs',
-        label: 'طلبات المطابخ',
-        icon: 'clipboard',
-        path: '/inventory/kitchen-requests',
-        tabParam: 'tab',
-        // INV2-S8: the kitchen requests (`/api/inventory/kitchen-requests`) and the kitchen returns waiting to be received
-        // (Draft `KitchenReturn` stock entries) — both read with `Inventory.StockEntries.View` or `Kitchen.Store.View`. A
-        // kitchen issue is a stock entry now (`Issue · Kitchen`), so the old «أذون الصرف للمطبخ» tab is gone.
-        tabs: [
-          tab('requests', 'طلبات المطابخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['openReq'] }),
-          tab('returns', 'مرتجعات المطبخ', ['Inventory.StockEntries.View', 'Kitchen.Store.View'], 'warehouse', { badgeKeys: ['pendKrr'] }),
+          tab(
+            'kitchen-stores',
+            'مخازن المطابخ',
+            ['Inventory.Stock.View', 'Kitchen.Store.View'],
+            'warehouse',
+            { context: 'inventory' },
+          ),
         ],
       },
       {
@@ -282,12 +321,25 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'repeat',
         path: '/inventory/lending',
         tabParam: 'tab',
-        actions: [{ id: 'lending', label: 'إعارة جديدة', detail: 'أجهزة تُسلَّم لمستفيد وتعود', tab: 'lendings', permission: 'Inventory.Lending.Manage' }],
+        actions: [
+          {
+            id: 'lending',
+            label: 'إعارة جديدة',
+            detail: 'أجهزة تُسلَّم لمستفيد وتعود',
+            tab: 'lendings',
+            permission: 'Inventory.Lending.Manage',
+          },
+        ],
         tabs: [
           tab('dash', 'لوحة الإعارة', ['Inventory.Lending.View'], 'warehouse'),
           tab('lendings', 'الإعارات', ['Inventory.Lending.View'], 'warehouse'),
           tab('units', 'الأجهزة', ['Inventory.Lending.View'], 'warehouse'),
-          tab('retirement', 'طلبات التكهين', ['Inventory.Retirement.Request', 'Inventory.Retirement.Approve'], 'warehouse'),
+          tab(
+            'retirement',
+            'طلبات التكهين',
+            ['Inventory.Retirement.Request', 'Inventory.Retirement.Approve'],
+            'warehouse',
+          ),
         ],
       },
       {
@@ -296,24 +348,47 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'layers',
         path: '/inventory/stock',
         tabParam: 'tab',
+        // INV3-W5: the two V3 reports embedded (AF-7 gates); the INV2 tab ids land on them.
+        tabAliases: { stock: 'balance', transactions: 'ledger', batches: 'balance' },
         tabs: [
-          tab('stock', 'الأرصدة', ['Inventory.Stock.View'], 'warehouse'),
-          tab('batches', 'الدفعات', ['Inventory.Batches.View'], 'warehouse'),
-          tab('transactions', 'سجل الحركات', ['Inventory.Transactions.View'], 'warehouse'),
+          tab(
+            'balance',
+            'الأرصدة',
+            ['Inventory.Reports.View', 'Inventory.Stock.View'],
+            'warehouse',
+          ),
+          tab(
+            'ledger',
+            'دفتر الحركة',
+            ['Inventory.Reports.View', 'Inventory.Transactions.View'],
+            'warehouse',
+          ),
         ],
       },
       {
-        id: 'products',
+        // INV3-W3: the V3 masters - items (plain / template / variant), attributes, the item-group tree and the units
+        // with their global conversions. The INV2 tab ids land on their V3 tabs.
+        id: 'items',
         label: 'الأصناف',
         icon: 'box',
-        path: '/inventory/products',
+        path: '/inventory/items',
         tabParam: 'tab',
-        // CAT: «التصنيفات والوحدات» was split into two tabs; an older link lands on the categories.
-        tabAliases: { 'categories-units': 'categories' },
+        tabAliases: {
+          products: 'items',
+          categories: 'groups',
+          'categories-units': 'groups',
+          units: 'uoms',
+        },
         tabs: [
-          tab('products', 'الأصناف', ['Inventory.Products.View'], 'warehouse'),
-          tab('categories', 'التصنيفات', ['Inventory.Categories.View'], 'warehouse'),
-          tab('units', 'وحدات القياس', ['Inventory.Units.View'], 'warehouse'),
+          tab('items', 'الأصناف', ['Inventory.Products.View'], null),
+          tab(
+            'attributes',
+            'السمات',
+            ['Inventory.ItemAttributes.View', 'Inventory.Products.View'],
+            null,
+          ),
+          tab('groups', 'الأقسام', ['Inventory.Categories.View'], null),
+          tab('uoms', 'الوحدات والتحويل', ['Inventory.Units.View'], null),
         ],
       },
       {
@@ -325,7 +400,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         tabs: [
           tab('list', 'الموردون والمتبرعون', ['Inventory.Suppliers.View'], null),
-          tab('catalogue', 'حسب الصنف', ['Inventory.Suppliers.View'], null, { allOf: ['Inventory.SupplierProducts.View'] }),
+          tab('catalogue', 'حسب الصنف', ['Inventory.Suppliers.View'], null, {
+            allOf: ['Inventory.SupplierProducts.View'],
+          }),
         ],
       },
     ],
@@ -354,7 +431,11 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/beneficiaries/waiting',
         tabParam: 'tab',
         // FC W3: persons, households and need lines waiting (one list, three kinds).
-        tabs: [tab('waiting', 'قائمة الانتظار', ['Inventory.Beneficiaries.View'], null, { badgeKeys: ['waiting'] })],
+        tabs: [
+          tab('waiting', 'قائمة الانتظار', ['Inventory.Beneficiaries.View'], null, {
+            badgeKeys: ['waiting'],
+          }),
+        ],
       },
       {
         // RD2 (R6, v2 §1): sponsors and donors - every non-vendor supplier with its sponsorship money (Finance's read, M2).
@@ -364,7 +445,14 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/sponsors',
         tabParam: 'tab',
         // RVF (H7): the list's API gate is Suppliers.View OR Finance.Sponsorships.View.
-        tabs: [tab('list', 'الكفلاء والمتبرعون', ['Inventory.Suppliers.View', 'Finance.Sponsorships.View'], null)],
+        tabs: [
+          tab(
+            'list',
+            'الكفلاء والمتبرعون',
+            ['Inventory.Suppliers.View', 'Finance.Sponsorships.View'],
+            null,
+          ),
+        ],
       },
       {
         // RD2 (A4, plan §3): the module's own settings - moved from Settings → «البيانات الأساسية للمستفيدين» (that tab
@@ -401,40 +489,103 @@ export const IA_GROUPS: readonly IaGroup[] = [
     id: 'kit',
     label: 'المطبخ',
     icon: 'chef',
+    // KW0 (KITCHEN-V2-WEB-PLAN §1): the prototype's IA. Every old kitchen URL is a redirect (legacy-map.ts).
     pages: [
       {
         id: 'ktoday',
         label: 'اليوم',
-        title: 'المطبخ اليوم',
+        title: 'لوحة المطبخ',
         icon: 'dashboard',
         path: '/kitchen',
         tabParam: 'tab',
         tabs: [
           tab('today', 'لوحة المطبخ', ['Kitchen.Dashboard.View'], 'kitchen'),
-          tab('staff', 'لوحة طاقم المطبخ', ['Kitchen.Kitchens.View'], 'kitchen', { context: 'kitchen' }),
+          tab('staff', 'لوحة طاقم المطبخ', ['Kitchen.Kitchens.View'], 'kitchen', {
+            context: 'kitchen',
+          }),
         ],
       },
       {
-        id: 'kprod',
-        label: 'الإنتاج',
-        icon: 'flame',
-        path: '/kitchen/production',
-        // D9: the plan page (/kitchen/plans/:id) and its report are «الإنتاج», not KitToday's `/kitchen` prefix
-        // KXW-3: the extra's page (/kitchen/extras/:id) is «الإنتاج» too
-        ownsPaths: ['/kitchen/plans', '/kitchen/extras'],
+        id: 'kplan',
+        label: 'تخطيط الموسم',
+        icon: 'calendar',
+        path: '/kitchen/planning',
+        ownsPaths: ['/kitchen/meal-plans', '/kitchen/operational-plans'],
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [
-          { id: 'order', label: 'أمر إنتاج', detail: 'إنتاج وجبة بعدد حصص', tab: 'orders', permission: 'Kitchen.Production.Create' },
-          { id: 'plan', label: 'خطة إنتاج', detail: 'وجبات يوم في مطبخ', tab: 'plans', permission: 'Kitchen.Plans.Create' },
-          { id: 'extra', label: 'مادة إضافية', detail: 'على أمر إنتاج مفتوح', tab: 'extras', permission: 'Kitchen.Extras.Create' },
+          {
+            id: 'operational',
+            label: 'خطة تشغيلية',
+            detail: 'كمية وجبة في فترة',
+            tab: 'operational',
+            permission: 'Kitchen.Plans.Create',
+          },
         ],
         tabs: [
-          tab('orders', 'أوامر الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyPo'] }),
-          tab('plans', 'خطط الإنتاج', ['Kitchen.Plans.View'], 'kitchen'),
-          // KXW-3 (FR-017, W-D1): no header kitchen (scope null) — the FinanceManager approves org-wide with no kitchen
-          // picker; the page filters by kitchen itself.
-          tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null, { badgeKeys: ['xtrPend', 'xtrAct'] }),
+          tab('season', 'خطة الموسم', ['Kitchen.Plans.View'], 'kitchen'),
+          tab('operational', 'الخطط التشغيلية', ['Kitchen.Plans.View'], 'kitchen'),
+          tab('schedule', 'الجدول', ['Kitchen.Plans.View'], 'kitchen'),
+        ],
+      },
+      {
+        id: 'kreq',
+        label: 'طلبات الإنتاج',
+        icon: 'clipboard',
+        path: '/kitchen/requests',
+        tabParam: 'tab',
+        actionsLabel: 'جديد',
+        actions: [
+          {
+            id: 'request',
+            label: 'طلب إنتاج',
+            detail: 'وجبات بعدد حصص وتاريخ',
+            tab: 'requests',
+            permission: 'Kitchen.Production.Create',
+          },
+          {
+            id: 'extra',
+            label: 'مادة إضافية',
+            detail: 'على بند إنتاج مفتوح',
+            tab: 'extras',
+            permission: 'Kitchen.Extras.Create',
+          },
+        ],
+        tabs: [
+          tab('requests', 'طلبات الإنتاج', ['Kitchen.Production.View'], 'kitchen'),
+          // KXW-3: no header kitchen (scope null) — the FinanceManager approves org-wide.
+          tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null, {
+            badgeKeys: ['xtrPend'],
+          }),
+        ],
+      },
+      {
+        id: 'klines',
+        label: 'بنود الإنتاج',
+        icon: 'flame',
+        path: '/kitchen/lines',
+        ownsPaths: ['/kitchen/runs'],
+        tabParam: 'tab',
+        tabs: [
+          tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyLn'] }),
+          tab('runs', 'دفعات التشغيل', ['Kitchen.Production.View'], 'kitchen'),
+        ],
+      },
+      {
+        id: 'ksupply',
+        label: 'التوريد والشراء',
+        icon: 'truck',
+        path: '/kitchen/supply',
+        tabParam: 'tab',
+        tabs: [
+          tab('material-requests', 'طلبات المواد', ['Kitchen.MaterialRequests.View'], 'kitchen'),
+          tab('transfers', 'الاستلام من المخزن', ['Kitchen.Deliveries.View'], 'kitchen', {
+            badgeKeys: ['pendTrf'],
+          }),
+          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View'], 'kitchen', {
+            context: 'kitchen',
+            badgeKeys: ['openPo'],
+          }),
         ],
       },
       {
@@ -442,64 +593,87 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'الوجبات الجاهزة والصرف',
         icon: 'salad',
         path: '/kitchen/meals',
+        ownsPaths: ['/kitchen/meal-distributions'],
         tabParam: 'tab',
         requiresTab: true,
+        actionsLabel: 'جديد',
+        actions: [
+          {
+            id: 'distribution',
+            label: 'صرف وجبات',
+            detail: 'لمستفيدين أو جهة أو صرف عام',
+            tab: 'distributions',
+            permission: 'Kitchen.MealDistributions.Create',
+          },
+          {
+            id: 'waste',
+            label: 'هدر وجبات',
+            detail: 'من دفعة جاهزة',
+            tab: 'waste',
+            permission: 'Kitchen.MealWaste.Create',
+          },
+        ],
         tabs: [
-          tab('batches', 'الوجبات الجاهزة', ['Kitchen.Stock.View'], 'kitchen', { badgeKeys: ['expMeals'] }),
-          tab('distributions', 'صرف الوجبات', ['Kitchen.MealDistributions.View'], 'kitchen', { badgeKeys: ['draftKmd'] }),
+          tab('batches', 'الوجبات الجاهزة', ['Kitchen.Stock.View'], 'kitchen', {
+            badgeKeys: ['expMeals'],
+          }),
+          tab('distributions', 'صرف الوجبات', ['Kitchen.MealDistributions.View'], 'kitchen', {
+            badgeKeys: ['draftKmd'],
+          }),
           tab('waste', 'هدر الوجبات', ['Kitchen.MealWaste.View'], 'kitchen'),
         ],
       },
       {
-        id: 'kmat',
-        label: 'المواد',
-        title: 'مواد المطبخ',
-        icon: 'package',
-        path: '/kitchen/materials',
-        tabParam: 'tab',
-        actionsLabel: 'جديد',
-        actions: [
-          { id: 'request', label: 'طلب مواد', detail: 'مواد من المخزن للمطبخ', tab: 'requests', permission: 'Kitchen.MaterialRequests.Create' },
-        ],
-        tabs: [
-          tab('requests', 'طلبات المواد', ['Kitchen.MaterialRequests.View'], 'kitchen'),
-          tab('deliveries', 'الاستلام من المخزن', ['Kitchen.Deliveries.View'], 'kitchen', { badgeKeys: ['pendDel'] }),
-          tab('stock', 'مواد في المطبخ', ['Kitchen.Stock.View'], 'kitchen'),
-          tab('write-offs', 'إتلاف المواد', ['Kitchen.MaterialWriteOffs.View'], 'kitchen'),
-          tab('returns', 'مرتجعات للمخزن', ['Kitchen.MaterialReturns.View'], 'kitchen'),
-        ],
-      },
-      {
         id: 'kstore',
-        label: 'مخزن المطبخ والشراء',
-        title: 'مخزن المطبخ',
+        label: 'مواد المطبخ حسب البند',
+        title: 'مواد المطبخ',
         icon: 'store',
         path: '/kitchen/store',
         tabParam: 'tab',
         tabs: [
-          tab('store', 'مخزن المطبخ', ['Kitchen.Store.View'], 'kitchen', { context: 'kitchen' }),
-          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View'], 'kitchen', { context: 'kitchen', badgeKeys: ['openPo'] }),
+          tab('store', 'المخزن حسب البند', ['Kitchen.Stock.View'], 'kitchen'),
+          tab('returns', 'مرتجعات للمخزن', ['Kitchen.MaterialReturns.View'], 'kitchen'),
+          tab('write-offs', 'إتلاف المواد', ['Kitchen.MaterialWriteOffs.View'], 'kitchen'),
         ],
       },
       {
-        id: 'krecipes',
+        id: 'kmasters',
         label: 'الوجبات والوصفات',
         icon: 'bookOpen',
-        path: '/kitchen/recipes',
+        path: '/kitchen/masters',
+        ownsPaths: ['/kitchen/recipe-versions'],
+        // /kitchen/masters/meals/:id is under the path already.
         tabParam: 'tab',
-        tabs: [tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], 'kitchen')],
+        actionsLabel: 'جديد',
+        actions: [
+          { id: 'meal', label: 'وجبة', tab: 'meals', permission: 'Kitchen.Meals.Create' },
+          { id: 'destination', label: 'جهة صرف', tab: 'destinations', permission: 'Kitchen.Destinations.Manage' },
+        ],
+        tabs: [
+          tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),
+          tab('categories', 'تصنيفات الوجبات', ['Kitchen.Meals.View'], null),
+          tab('destinations', 'جهات الصرف', ['Kitchen.Destinations.View'], null),
+        ],
       },
       {
         id: 'ksetup',
         label: 'المطابخ والطاقم والمواسم',
         icon: 'chef',
         path: '/kitchen/setup',
-        ownsPaths: ['/kitchen/seasons'], // the R2 season report
+        ownsPaths: ['/kitchen/seasons'],
         tabParam: 'tab',
         tabs: [
           tab('kitchens', 'المطابخ والطاقم', ['Kitchen.Kitchens.View'], 'kitchen'),
           tab('seasons', 'المواسم', ['Kitchen.Seasons.View'], 'kitchen'),
         ],
+      },
+      {
+        id: 'kdel',
+        label: 'سجل الحذف',
+        icon: 'trash',
+        path: '/kitchen/deletion-log',
+        tabParam: 'tab',
+        tabs: [tab('log', 'سجل الحذف', ['Kitchen.Kitchens.View'], 'kitchen')],
       },
     ],
   },
@@ -526,15 +700,46 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // D7 (FinOverview «تسجيل حركة»): the register's three «جديد» buttons.
         actionsLabel: 'تسجيل حركة',
         actions: [
-          { id: 'income', label: 'إيراد', detail: 'تبرع أو إيراد يدخل حسابًا', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Income' } },
-          { id: 'expense', label: 'مصروف', detail: 'صرف من حساب', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Expense' } },
-          { id: 'transfer', label: 'تحويل', detail: 'بين حسابين أو صندوقين', tab: 'register', permission: 'Finance.Transactions.Create', query: { kind: 'Transfer' } },
+          {
+            id: 'income',
+            label: 'إيراد',
+            detail: 'تبرع أو إيراد يدخل حسابًا',
+            tab: 'register',
+            permission: 'Finance.Transactions.Create',
+            query: { kind: 'Income' },
+          },
+          {
+            id: 'expense',
+            label: 'مصروف',
+            detail: 'صرف من حساب',
+            tab: 'register',
+            permission: 'Finance.Transactions.Create',
+            query: { kind: 'Expense' },
+          },
+          {
+            id: 'transfer',
+            label: 'تحويل',
+            detail: 'بين حسابين أو صندوقين',
+            tab: 'register',
+            permission: 'Finance.Transactions.Create',
+            query: { kind: 'Transfer' },
+          },
           // R2W6 (G6-A): an entry moves no money — its form opens with the question «هل دخلت أو خرجت فلوس…؟».
-          { id: 'entry', label: 'تسوية جديدة', detail: 'بلا حركة فلوس (فاتورة لم تُدفع، مستحق لنا…)', tab: 'entries', permission: 'Finance.Entries.Create' },
+          {
+            id: 'entry',
+            label: 'تسوية جديدة',
+            detail: 'بلا حركة فلوس (فاتورة لم تُدفع، مستحق لنا…)',
+            tab: 'entries',
+            permission: 'Finance.Entries.Create',
+          },
         ],
         tabs: [
-          tab('register', 'الحركات المالية', ['Finance.Transactions.View'], 'fund', { badgeKeys: ['fRev'] }),
-          tab('approvals', 'الاعتمادات', ['Finance.Transactions.Approve'], 'fund', { badgeKeys: ['fAppr'] }),
+          tab('register', 'الحركات المالية', ['Finance.Transactions.View'], 'fund', {
+            badgeKeys: ['fRev'],
+          }),
+          tab('approvals', 'الاعتمادات', ['Finance.Transactions.Approve'], 'fund', {
+            badgeKeys: ['fAppr'],
+          }),
           // R2W6 (G6-A): simple entries and open amounts. Label «التسويات البسيطة», not «التسويات» (C17: `facc` already
           // has «التسويات والجرد»).
           tab('entries', 'التسويات البسيطة', ['Finance.Entries.View'], 'fund'),
@@ -551,10 +756,30 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [
-          { id: 'collect', label: 'تحصيل قسط', detail: 'تحصيل من مستفيد', tab: 'loans', permission: 'Finance.Loans.Collect', query: { kind: 'collect' } },
-          { id: 'loan', label: 'قرض جديد', detail: 'تسجيل مستفيد وقرض', tab: 'loans', permission: 'Finance.Loans.Manage' },
+          {
+            id: 'collect',
+            label: 'تحصيل قسط',
+            detail: 'تحصيل من مستفيد',
+            tab: 'loans',
+            permission: 'Finance.Loans.Collect',
+            query: { kind: 'collect' },
+          },
+          {
+            id: 'loan',
+            label: 'قرض جديد',
+            detail: 'تسجيل مستفيد وقرض',
+            tab: 'loans',
+            permission: 'Finance.Loans.Manage',
+          },
           // R2W-FU4 (I-1): an existing loan entered with what was collected before the system (`POST /loans/opening`).
-          { id: 'existing', label: 'قرض قائم', detail: 'قرض بدأ قبل النظام', tab: 'loans', permission: 'Finance.Loans.Setup', query: { mode: 'opening' } },
+          {
+            id: 'existing',
+            label: 'قرض قائم',
+            detail: 'قرض بدأ قبل النظام',
+            tab: 'loans',
+            permission: 'Finance.Loans.Setup',
+            query: { mode: 'opening' },
+          },
         ],
         tabs: [
           tab('dashboard', 'اللوحة', ['Finance.Loans.View'], null, { badgeKeys: ['lnLate'] }),
@@ -562,10 +787,16 @@ export const IA_GROUPS: readonly IaGroup[] = [
           // R2W-FU2 (A-3): the collections register, `GET /loans/collections` (Loans.View).
           tab('collections', 'التحصيلات', ['Finance.Loans.View'], null),
           // G9-B / R2W-FU1: `GET /loans/pending` takes any of the three approve permissions; Loans.View for the workspace.
-          tab('pending', 'تنتظر اعتمادك', ['Finance.Loans.Approve', 'Finance.Transactions.Approve', 'Finance.Entries.Approve'], null, {
-            allOf: ['Finance.Loans.View'],
-            badgeKeys: ['lnAppr'],
-          }),
+          tab(
+            'pending',
+            'تنتظر اعتمادك',
+            ['Finance.Loans.Approve', 'Finance.Transactions.Approve', 'Finance.Entries.Approve'],
+            null,
+            {
+              allOf: ['Finance.Loans.View'],
+              badgeKeys: ['lnAppr'],
+            },
+          ),
           tab('setup', 'أنواع التمويل والإعدادات', ['Finance.Loans.View'], null),
         ],
       },
@@ -576,7 +807,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'monitor',
         path: '/finance/assets',
         tabParam: 'tab',
-        actions: [{ id: 'asset', label: 'أصل', detail: 'تسجيل أصل ثابت', tab: 'assets', permission: 'Finance.Assets.Manage' }],
+        actions: [
+          {
+            id: 'asset',
+            label: 'أصل',
+            detail: 'تسجيل أصل ثابت',
+            tab: 'assets',
+            permission: 'Finance.Assets.Manage',
+          },
+        ],
         tabs: [
           tab('assets', 'الأصول', ['Finance.Assets.View'], 'fund'),
           tab('register', 'السجل', ['Finance.Assets.View'], 'fund'),
@@ -591,7 +830,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'banknote',
         path: '/finance/payroll',
         tabParam: 'tab',
-        actions: [{ id: 'payroll', label: 'مسير جديد', detail: 'مسير شهر', tab: 'months', permission: 'Finance.Payroll.Post' }],
+        actions: [
+          {
+            id: 'payroll',
+            label: 'مسير جديد',
+            detail: 'مسير شهر',
+            tab: 'months',
+            permission: 'Finance.Payroll.Post',
+          },
+        ],
         tabs: [tab('months', 'الشهور', ['Finance.Payroll.View'], null)],
       },
       {
@@ -604,7 +851,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // BS-W5b (BS-A9 D2–D6, Main.dc.html): «لوحة الكفالات» first, then the list.
         tabs: [
           tab('dashboard', 'لوحة الكفالات', ['Finance.Sponsorships.View'], 'fund'),
-          tab('sponsorships', 'الكفالات', ['Finance.Sponsorships.View'], 'fund', { badgeKeys: ['fOver'] }),
+          tab('sponsorships', 'الكفالات', ['Finance.Sponsorships.View'], 'fund', {
+            badgeKeys: ['fOver'],
+          }),
         ],
       },
       {
@@ -647,6 +896,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         subtitle: 'سياسات وقوائم النظام. التغيير يسري على المستندات الجديدة.',
         tabParam: 's',
         layout: 'side',
+        // INV3-W3: contribution kinds have no V3 route (removed); an old link lands on the inventory settings.
+        tabAliases: { 'contribution-kinds': 'inventory' },
         notice: {
           text: 'إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها.',
           linkLabel: 'فتح إعدادات الوحدة',
@@ -656,16 +907,25 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // D-11: each section keeps its old page's guard. «كلمة المرور» first, so a bare /settings is still the old
         // password-policy page for whoever held it.
         tabs: [
-          tab('password', 'سياسة كلمة المرور', ['Identity.PasswordPolicy.View'], null, { group: 'عام' }),
-          tab('hr-lookups', 'البيانات الأساسية للموارد البشرية', ['Settings.View'], null, { group: 'الموارد البشرية' }),
+          tab('password', 'سياسة كلمة المرور', ['Identity.PasswordPolicy.View'], null, {
+            group: 'عام',
+          }),
+          tab('hr-lookups', 'البيانات الأساسية للموارد البشرية', ['Settings.View'], null, {
+            group: 'الموارد البشرية',
+          }),
           // D3: the leave policy, moved here from the leaves page (plan §1.2).
-          tab('leave-policy', 'سياسة الإجازات', ['Settings.View'], null, { group: 'الموارد البشرية' }),
+          tab('leave-policy', 'سياسة الإجازات', ['Settings.View'], null, {
+            group: 'الموارد البشرية',
+          }),
           tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
-          tab('contribution-kinds', 'أنواع المساهمات', ['Settings.View'], null, { group: 'المخزون' }),
           tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
-          tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, { group: 'الحسابات' }),
-          tab('asset-categories', 'فئات الأصول', ['Finance.Assets.View'], null, { group: 'الحسابات' }),
+          tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, {
+            group: 'الحسابات',
+          }),
+          tab('asset-categories', 'فئات الأصول', ['Finance.Assets.View'], null, {
+            group: 'الحسابات',
+          }),
           tab('finance', 'إعدادات الحسابات', ['Settings.View'], null, { group: 'الحسابات' }),
         ],
       },
@@ -684,13 +944,20 @@ export const REPORT_CATEGORY_ICON: Readonly<Record<string, IaIcon>> = {
 };
 
 /** UIA-R: a report category's name (its Reports tab label) and icon — the report view's breadcrumb and header. */
-export function reportCategory(tabId: string): { readonly id: string; readonly label: string; readonly icon: IaIcon } {
+export function reportCategory(tabId: string): {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: IaIcon;
+} {
   const tab = IA_PAGES.find((p) => p.id === 'reports')?.tabs.find((t) => t.id === tabId);
   return { id: tabId, label: tab?.label ?? '', icon: REPORT_CATEGORY_ICON[tabId] ?? 'chartColumn' };
 }
 
 /** The link to a page for this caller: its path, plus the first visible tab when the page `requiresTab`. */
-export function pageLink(page: IaPage, has: (p: string) => boolean): { path: string; query: Record<string, string> | null } {
+export function pageLink(
+  page: IaPage,
+  has: (p: string) => boolean,
+): { path: string; query: Record<string, string> | null } {
   if (!page.requiresTab) return { path: page.path, query: null };
   const first = page.tabs.find((t) => tabAllowed(t, has));
   return { path: page.path, query: first ? { [page.tabParam]: first.id } : null };
@@ -722,7 +989,12 @@ export function pageForPath(path: string): IaPage | null {
 }
 
 /** The tab a page shows for a requested tab id: that tab if allowed, else the first allowed one. */
-export function resolveTab(page: IaPage, requested: string | null, has: (p: string) => boolean, opensRecord = false): IaTab | null {
+export function resolveTab(
+  page: IaPage,
+  requested: string | null,
+  has: (p: string) => boolean,
+  opensRecord = false,
+): IaTab | null {
   const allowed = page.tabs.filter((t) => tabAllowed(t, has));
   const asked = requested ?? (opensRecord ? (page.drawerTab ?? null) : null);
   const wanted = asked ? (page.tabAliases?.[asked] ?? asked) : null;
@@ -734,7 +1006,11 @@ export function resolveTab(page: IaPage, requested: string | null, has: (p: stri
  * target page (and, with `tab`, that tab). Otherwise the caller renders the same words as plain text. Never decided
  * case by case.
  */
-export function canOpen(path: string, has: (p: string) => boolean, tab: string | null = null): boolean {
+export function canOpen(
+  path: string,
+  has: (p: string) => boolean,
+  tab: string | null = null,
+): boolean {
   const page = pageForPath(path.split('?')[0]);
   if (!page) return false;
   if (tab === null) return pageAllowed(page, has);

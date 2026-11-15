@@ -1,0 +1,122 @@
+/**
+ * INV3-W1. Inventory V3 master data, copied from API `Inventory.Contracts/Items/ItemContracts.cs`,
+ * `ItemGroups/CategoryContracts.cs` and `Units/UnitOfMeasureContracts.cs` (API `inv-v3`, see `inv3-baseline.ts`), camelCase
+ * on the wire. `ItemSummary` and `ItemGroupSummary` live in `data/reference/models/master-data.model.ts` (the reference
+ * store reads them too) and are re-exported here.
+ */
+export type { ItemGroupSummary, ItemSummary, UnitOfMeasureSummary } from '@data/reference/models/master-data.model';
+import type { ItemSummary } from '@data/reference/models/master-data.model';
+
+/** `kind` filter of `GET /items`: one kind, or `Stock` = Plain + Variant (AF-2, what a document line can hold). */
+export type ItemKindFilter = 'Plain' | 'Template' | 'Variant' | 'Stock';
+
+export interface ItemListQuery {
+  readonly search?: string;
+  readonly groupId?: string;
+  readonly kind?: ItemKindFilter;
+  readonly templateId?: string;
+  readonly lendable?: boolean;
+  readonly includeInactive?: boolean;
+  readonly includeSubgroups?: boolean;
+  /** 0-based on the wire (`OptionalPaging`); none = the whole list. */
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+
+export interface ItemAttributeRef {
+  readonly attributeId: string;
+  readonly nameAr: string;
+  readonly sortOrder: number;
+}
+
+export interface ItemVariantValueRef {
+  readonly attributeId: string;
+  readonly attributeNameAr: string;
+  readonly valueId: string;
+  readonly value: string;
+  readonly code: string;
+}
+
+/** A unit a line can use for the item: its factor to the stock unit and where it comes from. */
+export interface ResolvableUom {
+  readonly uomId: string;
+  readonly nameAr: string;
+  readonly factor: number;
+  readonly source: 'Stock' | 'Item' | 'Global' | 'Reverse';
+}
+
+export interface ItemDetail {
+  readonly item: ItemSummary;
+  readonly templateAttributes: readonly ItemAttributeRef[];
+  readonly variantValues: readonly ItemVariantValueRef[];
+  readonly uoms: readonly ResolvableUom[];
+  readonly variantCount: number;
+  /** The stock unit is fixed once the item has a ledger row (`Item.UomLocked`). */
+  readonly uomLocked: boolean;
+  /** The lending flag is fixed once the item (or a variant of the template) has ledger rows or units. */
+  readonly lendableLocked: boolean;
+}
+
+/** `POST /items`. An empty `code` is generated `ITM-00001`. A template lists the attributes its variants must set. */
+export interface CreateItemCommand {
+  readonly code: string | null;
+  readonly nameAr: string;
+  readonly itemGroupId: string;
+  readonly stockUomId: string;
+  readonly isTemplate: boolean;
+  readonly attributeIds: readonly string[] | null;
+  readonly description: string | null;
+}
+
+export interface UpdateItemRequest {
+  readonly nameAr: string;
+  readonly itemGroupId: string;
+  readonly stockUomId: string;
+  readonly description: string | null;
+}
+
+export interface VariantPreviewRow {
+  readonly code: string;
+  readonly nameAr: string;
+  readonly variantKey: string;
+  readonly valueIds: readonly string[];
+  readonly exists: boolean;
+}
+
+export interface ReorderLevelItem {
+  readonly warehouseId: string;
+  readonly minQty: number;
+}
+
+export interface ItemAttributeValueItem {
+  readonly id: string;
+  readonly value: string;
+  readonly code: string;
+  readonly sortOrder: number;
+  readonly isActive: boolean;
+}
+
+export interface ItemAttributeSummary {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
+  readonly values: readonly ItemAttributeValueItem[];
+}
+
+export interface UomConversionItem {
+  readonly id: string;
+  readonly fromUomId: string;
+  readonly toUomId: string;
+  readonly factor: number;
+}
+
+/** `GET /uom-conversions/test` — the prototype's «جرّب التحويل». */
+export interface UomConversionTest {
+  readonly itemId: string;
+  readonly uomId: string;
+  readonly stockUomId: string;
+  readonly factor: number;
+  readonly source: string;
+  readonly qty: number | null;
+  readonly stockQty: number | null;
+}

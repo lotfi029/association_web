@@ -12,9 +12,9 @@ import {
 import type {
   BeneficiarySummary,
   CategorySummary,
+  ItemSummary,
   KitchenSummary,
   MealSummary,
-  ProductSummary,
   SupplierSummary,
   UnitOfMeasureSummary,
   WarehouseSummary,
@@ -23,7 +23,6 @@ import type {
   BeneficiaryLookupItem,
   EmployeeLookupItem,
   ProductLookupItem,
-  ReferenceBatch,
   SupplierLookupItem,
   WarehouseLookupItem,
 } from './models/reference.model';
@@ -35,21 +34,29 @@ import { MealBatchCache } from './meal-batch-cache';
 import { MasterDataApiService } from './services/master-data-api.service';
 import { ReferenceLookupsApiService } from './services/reference-lookups-api.service';
 
-/** The cross-module normalized shape every consumer reads, regardless of which HTTP source fed
- * it (a product looks the same to an `ams-entity-picker` whether it came from
- * `/api/inventory/products` or `/api/kitchen/lookups/products`). */
-export interface ReferenceProduct {
+/** INV3-W1: an item as every screen reads it, whichever source fed it (`/api/inventory/items` for `Products.View`, else
+ * the kitchen lookup `/api/kitchen/lookups/products`). An item has ONE stock unit (C6); a document line may use another
+ * unit only through a conversion (`/items/{id}/uoms`). */
+export interface ReferenceItem {
   readonly id: string;
+  /** The item code (`ITM-00001` when generated); '' from the kitchen lookup. */
+  readonly code: string;
   readonly nameAr: string;
+  /** The stock unit's name and fraction rule. */
   readonly unitNameAr: string;
   readonly allowsFractions: boolean;
   readonly isActive: boolean;
-  /** UOM: the item's default unit id (null = none yet); known from the whole product list only. */
+  /** The stock unit id (V3: the item's only stock unit). Known from the whole item list only. */
+  readonly stockUomId?: string | null;
+  /** @deprecated INV3: the stock unit, under its INV2 name — read `stockUomId`. Kept while the INV2 screens remain (W2/W3). */
   readonly unitOfMeasureId?: string | null;
-  /** LR: known only from the whole product list (`Inventory.Products.View`); a lookup-resolved product reads false. */
+  /** Plain, Template or Variant; known from the whole item list only. Pickers offer Plain and Variant (D4). */
+  readonly kind?: 'Plain' | 'Template' | 'Variant';
+  readonly variantOfId?: string | null;
+  readonly groupId?: string | null;
+  /** LR: known only from the whole item list (`Inventory.Products.View`); a lookup-resolved item reads false. */
   readonly isLendable?: boolean;
-  /** INV2-S8: known only from the whole product list (`Inventory.Products.View`); a lookup-resolved product leaves it
-   * undefined (unknown). */
+  /** @deprecated INV3: there are no batches; always undefined. Removed with the INV2 screens (W2/W3). */
   readonly isBatchTracked?: boolean;
 }
 
@@ -60,6 +67,8 @@ export interface ReferenceWarehouse {
   readonly isActive: boolean;
   /** INV2-S8: a kitchen store (named like any warehouse, kept out of `activeWarehouses`' pickers). */
   readonly isKitchenStore?: boolean;
+  /** D2: a transfer into it waits «في الطريق» until received (known from the whole warehouse list only). */
+  readonly requireReceiving?: boolean;
 }
 
 export interface ReferenceKitchen {
@@ -242,7 +251,7 @@ const SUPPLIER_LOOKUP_PERMISSIONS = [
 
 /**
  * M0. Signal caches for the reference data every module screen needs to resolve an id into a
- * display name — products, units, categories, warehouses, kitchens, meals, suppliers,
+ * display name — items, units, item groups, warehouses, kitchens, meals, suppliers,
  * beneficiaries and employee names — each picking its HTTP source by the current user's own
  * permissions (`docs/WEB-MODULES-PLAN.md` §3.1): a user with the entity's real `*.View` permission
  * reads the full master list; a Kitchen-only user (no Inventory/HR permissions at all) falls back
@@ -288,7 +297,8 @@ export class ReferenceStore {
         InventoryPermissions.Units.View,
         InventoryPermissions.StockEntries.View,
         InventoryPermissions.StockCounts.View,
-        KitchenPermissions.Store.View,
+        // KW: recipe ingredients name their unit (the API admits Kitchen.Meals.View on this list; never Store.View).
+        KitchenPermissions.Meals.View,
       ])
         ? this.masterData.unitsOfMeasure(true)
         : emptyOf<UnitOfMeasureSummary>(),
@@ -300,7 +310,14 @@ export class ReferenceStore {
     () =>
       this.permissions.has(InventoryPermissions.Warehouses.View) ? this.masterData.warehouses(true, 'All') : emptyOf<WarehouseSummary>(),
     (row) => row.id,
-    (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive, isKitchenStore: row.isKitchenStore ?? false }),
+    (row) => ({
+      id: row.id,
+      code: row.code,
+      nameAr: row.nameAr,
+      isActive: row.isActive,
+      isKitchenStore: row.isKitchenStore ?? false,
+      requireReceiving: row.requireReceiving ?? false,
+    }),
   );
 
   private readonly kitchenWarehousesBatch = new BatchIdCache<WarehouseLookupItem, ReferenceWarehouse>(
@@ -339,16 +356,23 @@ export class ReferenceStore {
 
   // ─── Products / beneficiaries / employees — two sources apiece, picked by permission. ─────────
 
-  private readonly productsWholeCache = new WholeListCache<ProductSummary, ProductSummary>(
-    () => (this.permissions.has(InventoryPermissions.Products.View) ? this.masterData.products(true) : emptyOf<ProductSummary>()),
+  private readonly itemsWholeCache = new WholeListCache<ItemSummary, ItemSummary>(
+    () => (this.permissions.has(InventoryPermissions.Products.View) ? this.masterData.items(true) : emptyOf<ItemSummary>()),
     (row) => row.id,
     (row) => row,
   );
 
-  private readonly kitchenProductsBatch = new BatchIdCache<ProductLookupItem, ReferenceProduct>(
+  /** INV3-W AF-2: an item created after the whole list loaded (or by another user) resolves through `/items?ids=`. */
+  private readonly itemsMissBatch = new BatchIdCache<ItemSummary, ItemSummary>(
+    (ids) => this.masterData.itemsByIds(ids),
+    (row) => row.id,
+    (row) => row,
+  );
+
+  private readonly kitchenProductsBatch = new BatchIdCache<ProductLookupItem, ReferenceItem>(
     (ids) => this.lookups.kitchenProducts({ ids }),
     (row) => row.id,
-    (row) => ({ id: row.id, nameAr: row.nameAr, unitNameAr: row.unitNameAr, allowsFractions: row.allowsFractions, isActive: row.isActive }),
+    (row) => ({ id: row.id, code: row.sku, nameAr: row.nameAr, unitNameAr: row.unitNameAr, allowsFractions: row.allowsFractions, isActive: row.isActive }),
   );
 
   private readonly beneficiariesWholeCache = new WholeListCache<BeneficiarySummary, ReferenceBeneficiary>(
@@ -409,61 +433,6 @@ export class ReferenceStore {
     return this.suppliersLookupBatch.resolved();
   });
 
-  // ─── W1 (M9.5 G7): batches, per warehouse, every page ──────────────────────────────────────
-  /** `warehouseId` ('' = every warehouse in scope) → its batches, loaded page by page (200 each) until `totalCount`, so a
-   * batch past the first 200 still resolves. Needs `Inventory.Batches.View` or `Kitchen.Store.View`. */
-  private readonly _batchesByWarehouse = signal<ReadonlyMap<string, ReadonlyMap<string, ReferenceBatch>>>(new Map());
-  private readonly batchLoads = new Map<string, Promise<void>>();
-
-  /** The batches of `warehouseId` (null = all in scope), by batch id; empty until loaded (the call starts here). */
-  batchesOf(warehouseId: string | null): ReadonlyMap<string, ReferenceBatch> {
-    const key = warehouseId ?? '';
-    const loaded = this._batchesByWarehouse().get(key);
-    if (!loaded) void this.loadBatches(key);
-    return loaded ?? new Map();
-  }
-
-  /** The label of a batch: its number, «بدون دفعة» for an untracked product, «—» while unknown. */
-  batchLabel(warehouseId: string | null, batchId: string | null | undefined): string {
-    if (!batchId) return '—';
-    const batch = this.batchesOf(warehouseId).get(batchId) ?? this._batchesByWarehouse().get('')?.get(batchId);
-    if (!batch) {
-      this.reloadBatchesFor(warehouseId ?? '', batchId);
-      return '—';
-    }
-    return batch.batchNumber === '(none)' ? 'بدون دفعة' : batch.batchNumber;
-  }
-
-  /** A batch received after the warehouse's batches were loaded: reload that warehouse once per unknown id. */
-  private readonly batchMisses = new Set<string>();
-  private reloadBatchesFor(key: string, batchId: string): void {
-    if (!this._batchesByWarehouse().has(key) || this.batchMisses.has(batchId)) return;
-    this.batchMisses.add(batchId);
-    this.batchLoads.delete(key);
-    void this.loadBatches(key);
-  }
-
-  private loadBatches(key: string): Promise<void> {
-    const running = this.batchLoads.get(key);
-    if (running) return running;
-    if (!this.permissions.has(InventoryPermissions.Batches.View) && !this.permissions.has(KitchenPermissions.Store.View)) {
-      return Promise.resolve();
-    }
-    const load = (async () => {
-      const rows = new Map<string, ReferenceBatch>();
-      for (let page = 0; ; page++) {
-        const result = await firstValueFrom(this.masterData.batchesPage(key || null, page, 200));
-        for (const row of result.items) rows.set(row.batchId, row);
-        if (result.items.length < 200 || rows.size >= result.totalCount) break;
-      }
-      const next = new Map(this._batchesByWarehouse());
-      next.set(key, rows);
-      this._batchesByWarehouse.set(next);
-    })().catch(() => undefined);
-    this.batchLoads.set(key, load);
-    return load;
-  }
-
   /** W0 (R1): true when the caller may use `GET /api/suppliers/lookup` at all (the picker's gate). */
   readonly canLookupSuppliers = computed(() => SUPPLIER_LOOKUP_PERMISSIONS.some((p) => this.permissions.has(p)));
 
@@ -484,25 +453,33 @@ export class ReferenceStore {
     return this.kitchensWholeCache.byId();
   });
 
-  readonly products = computed<ReadonlyMap<string, ReferenceProduct>>(() => {
+  /** INV3-W1: every item by id (inactive and templates included - R1, a name never filters). The whole list for
+   * `Products.View`, plus what `resolveItems` fetched since; the kitchen lookup otherwise. */
+  readonly items = computed<ReadonlyMap<string, ReferenceItem>>(() => {
     if (this.permissions.has(InventoryPermissions.Products.View)) {
-      this.productsWholeCache.ensureLoaded();
+      this.itemsWholeCache.ensureLoaded();
       this.unitsCache.ensureLoaded();
       const units = this.unitsCache.byId();
-      const normalized = new Map<string, ReferenceProduct>();
-      for (const row of this.productsWholeCache.raw()) {
-        const unit = row.unitOfMeasureId ? units.get(row.unitOfMeasureId) : undefined;
+      const normalized = new Map<string, ReferenceItem>();
+      const add = (row: ItemSummary) => {
+        const unit = units.get(row.stockUomId);
         normalized.set(row.id, {
           id: row.id,
-          unitOfMeasureId: row.unitOfMeasureId,
+          code: row.code,
           nameAr: row.nameAr,
           unitNameAr: unit?.nameAr ?? '',
           allowsFractions: unit?.allowsFractions ?? false,
           isActive: row.isActive,
-          isLendable: row.isLendable ?? false,
-          isBatchTracked: row.isBatchTracked,
+          stockUomId: row.stockUomId,
+          unitOfMeasureId: row.stockUomId,
+          kind: row.kind,
+          variantOfId: row.variantOfId,
+          groupId: row.itemGroupId,
+          isLendable: row.isLendable,
         });
-      }
+      };
+      for (const row of this.itemsWholeCache.raw()) add(row);
+      for (const row of this.itemsMissBatch.resolved().values()) if (!normalized.has(row.id)) add(row);
       return normalized;
     }
     return this.kitchenProductsBatch.resolved();
@@ -538,7 +515,8 @@ export class ReferenceStore {
    * kitchen-store entry's warehouse), which the pickers that listed main warehouses only keep leaving out. */
   readonly activeWarehouses = computed(() => new Map([...onlyActive(this.warehouses())].filter(([, w]) => !w.isKitchenStore)));
   readonly activeKitchens = computed(() => onlyActive(this.kitchens()));
-  readonly activeProducts = computed(() => onlyActive(this.products()));
+  /** The items a picker may offer: active, never a template (D4 - a template is never stocked). */
+  readonly activeItems = computed(() => new Map([...onlyActive(this.items())].filter(([, i]) => i.kind !== 'Template')));
   readonly activeBeneficiaries = computed(() => onlyActive(this.beneficiaries()));
 
   /** Employee id -> name, merged across whichever of the two batch lookups this caller can use.
@@ -554,8 +532,17 @@ export class ReferenceStore {
   // ─── resolve*(ids) batch loaders — schedule a debounced fetch; read the result back off the
   // matching signal above once it lands. ─────────────────────────────────────────────────────
 
-  resolveProducts(ids: readonly string[]): void {
-    if (!this.permissions.has(InventoryPermissions.Products.View)) this.kitchenProductsBatch.request(ids);
+  /** R1: names for item ids on a page. `Products.View`: only ids the whole list doesn't have yet (AF-2 `?ids=`, chunked ≤
+   * 150); otherwise the kitchen lookup. */
+  resolveItems(ids: readonly string[]): void {
+    if (!this.permissions.has(InventoryPermissions.Products.View)) {
+      this.kitchenProductsBatch.request(ids);
+      return;
+    }
+    const loaded = untracked(this.itemsWholeCache.raw);
+    if (loaded.length === 0) return; // the whole list is still loading - it will name them
+    const known = new Set(loaded.map((r) => r.id));
+    this.itemsMissBatch.request(ids.filter((id) => id && !known.has(id)));
   }
 
   resolveBeneficiaries(ids: readonly string[]): void {
@@ -607,9 +594,10 @@ export class ReferenceStore {
     this.categoriesCache.invalidate();
   }
 
-  /** RVF: after a product write - only the product list and its lookup reload. */
-  invalidateProducts(): void {
-    this.productsWholeCache.invalidate();
+  /** RVF: after an item write - only the item list and its lookups reload. */
+  invalidateItems(): void {
+    this.itemsWholeCache.invalidate();
+    this.itemsMissBatch.invalidate();
     this.kitchenProductsBatch.invalidate();
   }
 
@@ -627,10 +615,8 @@ export class ReferenceStore {
     this.suppliersCache.invalidate();
     this.suppliersLookupBatch.invalidate();
     this.mealBatchCache.clear();
-    this._batchesByWarehouse.set(new Map());
-    this.batchLoads.clear();
-    this.batchMisses.clear();
-    this.productsWholeCache.invalidate();
+    this.itemsWholeCache.invalidate();
+    this.itemsMissBatch.invalidate();
     this.kitchenProductsBatch.invalidate();
     this.beneficiariesWholeCache.invalidate();
     this.kitchenBeneficiariesBatch.invalidate();

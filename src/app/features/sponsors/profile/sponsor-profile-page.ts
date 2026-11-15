@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AmsDate } from '@ui/date/date';
 import { catchError, firstValueFrom, map, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -98,6 +99,7 @@ const STATE_VARIANT: Readonly<Record<string, PillVariant>> = {
     AmsCellTemplateDirective,
     AmsConfirmDialog,
     AmsContactLinks,
+    AmsDate,
     AmsEmpty,
     AmsIcon,
     AmsKpiRow,
@@ -138,7 +140,7 @@ export class SponsorProfilePage {
   protected readonly canPay = computed(() => this.permissions.has(FinancePermissions.Sponsorships.RecordPayment));
   protected readonly canEdit = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Update));
   protected readonly canKitchen = computed(() =>
-    [KitchenPermissions.Meals.View, KitchenPermissions.Production.View, KitchenPermissions.Seasons.View].some((p) => this.permissions.has(p)),
+    [KitchenPermissions.Production.View, KitchenPermissions.Seasons.View].some((p) => this.permissions.has(p)),
   );
 
   // ─── the sponsor (F1: one read) ──────────────────────────────────────────────────────────────────────────────────
@@ -158,7 +160,7 @@ export class SponsorProfilePage {
   });
   protected readonly kitchen = safeRxResource({
     params: () => (this.canKitchen() && this.active() === 'kitchen' ? this.id() : null),
-    stream: ({ params }) => (params ? this.sponsorsApi.kitchen(params).pipe(catchError(() => of(null))) : of(null)),
+    stream: ({ params }) => (params ? this.sponsorsApi.kitchen(params) : of(null)),
   });
   /** LR W3 (plan §8): the donor's lendable units - how many, on loan now, retired, how often lent, households served. */
   private readonly lendingApi = inject(LendingApiService);
@@ -415,6 +417,24 @@ export class SponsorProfilePage {
   /** F1 leaves the page with the sponsor row only; the supplier's address, tax number and notes are not in it, and the
    *  supplier PUT replaces every field - so «تعديل» reads them once, on demand, before the dialog opens (never on load). */
   private readonly editExtras = signal<{ address: string | null; taxNumber: string | null; notes: string | null } | null>(null);
+  /** RVF-LOW (W5): opening another sponsor from this page (A → B, same component) starts B fresh - its own shown month,
+   *  the first ledger page, no open dialog of A's. The first run (the page's own sponsor) changes nothing. */
+  private lastSponsorId: string | null = null;
+  private readonly resetOnSponsorChange = effect(() => {
+    const id = this.id();
+    untracked(() => {
+      if (this.lastSponsorId !== null && this.lastSponsorId !== id) {
+        this.month.set(null);
+        this.defaultMonth.set(null);
+        this.ledgerPage.set(1);
+        this.cancelTarget.set(null);
+        this.cancelBusy.set(false);
+        this.editOpen.set(false);
+        this.editExtras.set(null);
+      }
+      this.lastSponsorId = id;
+    });
+  });
   protected readonly dialogSource = computed<SponsorDraftSource | null>(() => {
     const s = this.sponsor();
     const x = this.editExtras();

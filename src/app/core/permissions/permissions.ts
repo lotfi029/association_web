@@ -1,5 +1,7 @@
 /**
- * The 188 permission strings the API checks (INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
+ * The 195 permission strings the API checks (INV3-W0: the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
+ * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
+ * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
  * document permissions (Receipts, Distributions, Returns, Transfers, Adjustments, KitchenIssues, KitchenReturns) — API S6; LR: +4 Inventory.Lending.* / Inventory.Retirement.*; 184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
  * Inventory.Needs.* −1 Inventory.Distributions.OverrideEntitlement +2 Beneficiaries.Attachments.* +1 Beneficiaries.Delete;
  * FAM-W1: +2 Beneficiaries.Restructure / Members.Health; FC W4: +1 Beneficiaries.Export) (38 HR/Identity/Settings + 115 Inventory/Suppliers/
@@ -8,13 +10,13 @@
  * `FinancePermissions` — `GET /api/permissions/catalog` = 204 on the API target since FC A4), mirrored symbol-for-symbol from the backend's own
  * `*Permissions` classes — read verbatim, never retyped from memory:
  * - `HrPermissions`/`IdentityPermissions`/`SettingsPermissions`: `Hr.Contracts` (G3 entry).
- * - `InventoryPermissions`: `Inventory.Contracts/InventoryPermissions.cs` (55 constants).
+ * - `InventoryPermissions`: `Inventory.Contracts/InventoryPermissions.cs` (47 constants since INV3).
  * - `SuppliersPermissions`: `Suppliers.Contracts/Suppliers/SuppliersPermissions.cs` (8 constants,
  *   still declared with the `Inventory.` string prefix — split-sup-ben moved which C# class owns
  *   the constant, never the shipped string itself).
  * - `BeneficiariesPermissions`: `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs`
  *   (9 constants since FAM, same `Inventory.`-prefixed carry-over).
- * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (53 constants since KX).
+ * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (71 constants since KV2; KW0 added the 18).
  * `Settings.View`/`Settings.Update` are reused as-is by Inventory's and Beneficiaries' own
  * `BorrowedSettingsPermissions` (contribution kinds, social statuses, case types) — the API's own
  * "on loan" pattern for a small lookup with no dedicated permission group. They are not
@@ -99,8 +101,7 @@ export const SettingsPermissions = {
 } as const;
 
 /**
- * M0. Mirrored verbatim from `Inventory.Contracts/InventoryPermissions.cs` — 55 constants across
- * 16 nested groups (`INVENTORY-Functional-Requirements-v1.md` §15's original 65 minus the ones
+ * M0. Mirrored verbatim from `Inventory.Contracts/InventoryPermissions.cs` — 47 constants since INV3 (INV3-W0). Originally 55 constants across 16 nested groups (`INVENTORY-Functional-Requirements-v1.md` §15's original 65 minus the ones
  * split-sup-ben moved out to `SuppliersPermissions`/`BeneficiariesPermissions` below, plus
  * `Warehouses.OperateAll`, a post-review addition with no FR precedent).
  */
@@ -112,6 +113,13 @@ export const InventoryPermissions = {
     ChangeStatus: 'Inventory.Products.ChangeStatus',
     SetStockLevel: 'Inventory.Products.SetStockLevel',
   },
+  /** INV3 (API P2): item attributes and their values (variants are built from them). */
+  ItemAttributes: {
+    View: 'Inventory.ItemAttributes.View',
+    Create: 'Inventory.ItemAttributes.Create',
+    Update: 'Inventory.ItemAttributes.Update',
+  },
+  /** INV3: the item groups («الأقسام», API `/item-groups`) keep the old `Categories.*` strings (D8). */
   Categories: {
     View: 'Inventory.Categories.View',
     Create: 'Inventory.Categories.Create',
@@ -131,8 +139,8 @@ export const InventoryPermissions = {
     /** INV-FIX-1/H2/D2 — the cross-warehouse WRITE grant, `ImpliedBy` `Stock.ViewAllWarehouses`. */
     OperateAll: 'Inventory.Warehouses.OperateAll',
   },
-  /** INV2-S7 (plan §2.7): the one movement document — `Inventory.Contracts/InventoryPermissions.cs` `StockEntries`. It
-   * replaced the receipt, distribution, return, transfer and kitchen-issue groups (removed in S8). */
+  /** INV3: purchase receipts (PR), stock issues (SI) and transfers (ST) keep the INV2 movement strings (D8); `Receive` is
+   * the receiving step of a two-step transfer. */
   StockEntries: {
     View: 'Inventory.StockEntries.View',
     Create: 'Inventory.StockEntries.Create',
@@ -141,7 +149,22 @@ export const InventoryPermissions = {
     Cancel: 'Inventory.StockEntries.Cancel',
     Attach: 'Inventory.StockEntries.Attach',
   },
-  /** INV2 (plan §2.6): counts and opening balances (they replaced adjustments). */
+  /** INV3: the opening balance document (OB). */
+  OpeningBalances: {
+    View: 'Inventory.OpeningBalances.View',
+    Create: 'Inventory.OpeningBalances.Create',
+    Submit: 'Inventory.OpeningBalances.Submit',
+    Cancel: 'Inventory.OpeningBalances.Cancel',
+  },
+  /** INV3: a stock adjustment (SA) whose value is above `Inventory.AdjustmentApprovalThreshold`. */
+  Adjustments: {
+    Approve: 'Inventory.Adjustments.Approve',
+  },
+  /** INV3: receiving more than a purchase order line still expects. */
+  Receipts: {
+    OverReceive: 'Inventory.Receipts.OverReceive',
+  },
+  /** INV3: the stock adjustment document (SA) keeps the INV2 count strings (D8). */
   StockCounts: {
     View: 'Inventory.StockCounts.View',
     Create: 'Inventory.StockCounts.Create',
@@ -152,10 +175,6 @@ export const InventoryPermissions = {
     /** The all-scope read passed to `ApplyWarehouseScope` (N2) — Inventory's analogue of HR's
      * view-all permission in `ApplyScope`. */
     ViewAllWarehouses: 'Inventory.Stock.ViewAllWarehouses',
-  },
-  Batches: {
-    View: 'Inventory.Batches.View',
-    OverrideAllocation: 'Inventory.Batches.OverrideAllocation',
   },
   Transactions: {
     View: 'Inventory.Transactions.View',
@@ -261,6 +280,8 @@ export const KitchenPermissions = {
     Create: 'Kitchen.Meals.Create',
     Update: 'Kitchen.Meals.Update',
     ChangeStatus: 'Kitchen.Meals.ChangeStatus',
+    /** KV2-K9 (BRD §19): delete a meal, a category or a recipe version. */
+    Delete: 'Kitchen.Meals.Delete',
   },
   MaterialRequests: {
     View: 'Kitchen.MaterialRequests.View',
@@ -270,6 +291,7 @@ export const KitchenPermissions = {
     /** K0 disagreement 7 — an Inventory-staff action, unscoped by kitchen (Inventory already sees
      * every open request org-wide through `IKitchenRequestReader`). */
     Reject: 'Kitchen.MaterialRequests.Reject',
+    Delete: 'Kitchen.MaterialRequests.Delete',
   },
   Deliveries: {
     View: 'Kitchen.Deliveries.View',
@@ -282,28 +304,37 @@ export const KitchenPermissions = {
     View: 'Kitchen.MaterialWriteOffs.View',
     Create: 'Kitchen.MaterialWriteOffs.Create',
     Confirm: 'Kitchen.MaterialWriteOffs.Confirm',
+    Delete: 'Kitchen.MaterialWriteOffs.Delete',
   },
   Plans: {
     View: 'Kitchen.Plans.View',
     Create: 'Kitchen.Plans.Create',
     Update: 'Kitchen.Plans.Update',
     Approve: 'Kitchen.Plans.Approve',
+    Delete: 'Kitchen.Plans.Delete',
   },
   Production: {
     View: 'Kitchen.Production.View',
     Create: 'Kitchen.Production.Create',
     Produce: 'Kitchen.Production.Produce',
     Cancel: 'Kitchen.Production.Cancel',
+    /** KV2-K9: delete a line or a run (the run's stock documents are cancelled, never deleted). */
+    Delete: 'Kitchen.Production.Delete',
   },
   MealDistributions: {
     View: 'Kitchen.MealDistributions.View',
     Create: 'Kitchen.MealDistributions.Create',
     Confirm: 'Kitchen.MealDistributions.Confirm',
     Cancel: 'Kitchen.MealDistributions.Cancel',
+    Delete: 'Kitchen.MealDistributions.Delete',
+    /** KV2-K8: dispatch from a chosen batch instead of FEFO. */
+    OverrideBatch: 'Kitchen.MealDistributions.OverrideBatch',
   },
   MealWaste: {
     View: 'Kitchen.MealWaste.View',
     Create: 'Kitchen.MealWaste.Create',
+    /** Also deletes a meal batch. */
+    Delete: 'Kitchen.MealWaste.Delete',
   },
   /** K0 disagreement 10 (D-KIT-17/18's returns-in-v1 amendment) — not in the plan's own §4 table,
    * added when returns were pulled into v1. */
@@ -312,6 +343,7 @@ export const KitchenPermissions = {
     Create: 'Kitchen.MaterialReturns.Create',
     Confirm: 'Kitchen.MaterialReturns.Confirm',
     Cancel: 'Kitchen.MaterialReturns.Cancel',
+    Delete: 'Kitchen.MaterialReturns.Delete',
   },
   Reports: {
     View: 'Kitchen.Reports.View',
@@ -344,6 +376,28 @@ export const KitchenPermissions = {
     Create: 'Kitchen.Extras.Create',
     Approve: 'Kitchen.Extras.Approve',
     Cancel: 'Kitchen.Extras.Cancel',
+    Delete: 'Kitchen.Extras.Delete',
+  },
+  /** KV2-K4: delivery destinations (MD-1). */
+  Destinations: {
+    View: 'Kitchen.Destinations.View',
+    Manage: 'Kitchen.Destinations.Manage',
+  },
+  /** KV2-K9: production requests (the lines and runs are `Production.Delete`). */
+  Requests: {
+    Delete: 'Kitchen.Requests.Delete',
+  },
+  /** KV2-K9: destinations and season sponsors. */
+  Masters: {
+    Delete: 'Kitchen.Masters.Delete',
+  },
+  /** KV2-K9 (§19.4): `WithEffects` = a delete that cancels stock documents or reaches other records (dangerous);
+   * `ClosedSeason` = touching a closed season; `Season` / `Kitchen` = Admin only. */
+  Delete: {
+    WithEffects: 'Kitchen.Delete.WithEffects',
+    ClosedSeason: 'Kitchen.Delete.ClosedSeason',
+    Season: 'Kitchen.Delete.Season',
+    Kitchen: 'Kitchen.Delete.Kitchen',
   },
 } as const;
 
@@ -430,7 +484,8 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. 208 total (LR +4): 38
+/** Flattened union of every permission string, for the decoded-token type (the API catalog is 213 since KV2; KW0 added
+ * Kitchen's 18 Delete / Destinations / OverrideBatch). Earlier history: 208 total (LR +4): 38
  * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 10 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;
  * BS-W1: −6 Needs/OverrideEntitlement, +3 attachments/delete; FAM-W1: +2 Restructure/Members.Health; FC W4: +1 Export). */
 export type Permission =

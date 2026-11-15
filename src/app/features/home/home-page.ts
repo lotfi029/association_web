@@ -12,10 +12,10 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, HrPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { LeaveQueueApiService, PendingLeave } from '@data/hr/leave-queue-api.service';
 import { ActivityItem, DiscoveryApiService } from '@data/reference/discovery-api.service';
-import { MealBatchesApiService } from '@data/kitchen/meal-batches-api.service';
+import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
-import type { ProductionExtraSummary } from '@data/kitchen/models/production-extra.model';
-import { ProductionExtrasApiService } from '@data/kitchen/production-extras-api.service';
+import type { ProductionExtraSummary } from '@data/kitchen/models/kv2.model';
+import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { TransactionSummary } from '@data/finance/models/transaction.model';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsIcon, IconName } from '@ui/icon/icon';
@@ -37,16 +37,14 @@ const COUNT_ROWS: Readonly<
 > = {
   leave: { title: 'طلبات إجازة قيد المراجعة', tag: 'إجازات', tone: 'info' },
   // INV2-S8: the stock entries and counts (`query` narrows the list the row opens).
-  dEnt: { title: 'حركات مخزون مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
-  trEnt: { title: 'تحويلات في الطريق', tag: 'في الطريق', tone: 'warning', query: { status: 'InTransit' } },
-  dCnt: { title: 'جرد مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
-  openReq: { title: 'طلبات مطابخ مفتوحة', tag: 'طلب مطبخ', tone: 'info' },
-  pendKrr: { title: 'مرتجعات مطبخ بانتظار الاستلام', tag: 'مرتجع', tone: 'warning' },
+  dDoc: { title: 'مستندات مخزون مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
+  trDoc: { title: 'تحويلات في الطريق', tag: 'في الطريق', tone: 'warning', query: { status: 'InTransit' } },
+  dSa: { title: 'تسويات مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
   openPo: { title: 'أوامر شراء مفتوحة', tag: 'شراء', tone: 'accent' },
-  pendDel: { title: 'مواد وصلت من المخزن بانتظار الاستلام', tag: 'استلام', tone: 'info' },
-  readyPo: { title: 'أوامر إنتاج جاهزة للتنفيذ', tag: 'إنتاج', tone: 'accent' },
+  pendTrf: { title: 'مواد وصلت من المخزن بانتظار الاستلام', tag: 'استلام', tone: 'info' },
+  readyLn: { title: 'بنود إنتاج جاهزة للتشغيل', tag: 'إنتاج', tone: 'accent' },
   expMeals: { title: 'دفعات وجبات انتهت صلاحيتها', tag: 'منتهية', tone: 'danger' },
-  draftKmd: { title: 'أذون صرف وجبات مسودة', tag: 'مسودة', tone: 'neutral' },
+  draftKmd: { title: 'أذون صرف وجبات بانتظار الصرف', tag: 'صرف', tone: 'neutral' },
   fAppr: { title: 'حركات مالية بانتظار الاعتماد', tag: 'اعتماد مالي', tone: 'warning' },
   fRev: { title: 'حركات تلقائية تحتاج مراجعة', tag: 'مراجعة', tone: 'warning' },
   fOver: { title: 'أقساط كفالات متأخرة', tag: 'متأخر', tone: 'danger' },
@@ -55,7 +53,6 @@ const COUNT_ROWS: Readonly<
   lnLate: { title: 'مستفيدون متأخرون في القرض الحسن', tag: 'متأخر', tone: 'danger' },
   // KXW-3 (FR-017, W4): `xtrPend` = the badge's `pendingApproval` (it leaves out the caller's own requests).
   xtrPend: { title: 'مواد إضافية بانتظار الاعتماد', tag: 'مادة إضافية', tone: 'warning' },
-  xtrAct: { title: 'مواد إضافية تحتاج إجراء', tag: 'مادة إضافية', tone: 'danger' },
 };
 
 const MODULE_OF_GROUP: Readonly<Record<string, ModuleId>> = {
@@ -115,8 +112,8 @@ export class HomePage {
   private readonly badges = inject(NavBadgeService);
   private readonly leavesApi = inject(LeaveQueueApiService);
   private readonly transactionsApi = inject(TransactionsApiService);
-  private readonly mealBatchesApi = inject(MealBatchesApiService);
-  private readonly extrasApi = inject(ProductionExtrasApiService);
+  private readonly mealsOutApi = inject(KitchenMealsOutApiService);
+  private readonly extrasApi = inject(KitchenProductionApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly discovery = inject(DiscoveryApiService);
@@ -166,21 +163,18 @@ export class HomePage {
     }
     if (this.has(KitchenPermissions.Extras.Approve)) {
       jobs.push(
-        // KXW-6 (P2): one page (the newest 20), never the whole queue — the queue total is the `xtrPend` count row
-        firstValueFrom(this.extrasApi.page({ status: 'PendingApproval' }, 0, HOME_EXTRAS_PAGE))
-          .then((p) => this.extras.set(p.items.filter((r) => r.canApprove === true)))
+        // KW0: the pending list (newest first, the API keeps ≤ 500); Home shows the newest HOME_EXTRAS_PAGE approvable ones —
+        // the queue total is the `xtrPend` count row.
+        firstValueFrom(this.extrasApi.extras({ status: 'PendingApproval' }))
+          .then((rows) => this.extras.set(rows.filter((r) => r.canApprove).slice(0, HOME_EXTRAS_PAGE)))
           .catch(() => this.extras.set([])),
       );
     }
     if (this.has(KitchenPermissions.Stock.View)) {
       jobs.push(
-        // WEBF-7: every available batch (0-based pages of 200).
-        pageThrough((page, size) => firstValueFrom(this.mealBatchesApi.list(undefined, undefined, true, page, size)), { firstPage: 0 })
-          .then((p) =>
-            this.readyPortions.set(
-              p.items.filter((b) => !b.isExpired).reduce((s, b) => s + b.remainingQty, 0),
-            ),
-          )
+        // KW0: every available batch (in date, servings left) across the caller's kitchens.
+        firstValueFrom(this.mealsOutApi.batches({ status: 'Available' }))
+          .then((rows) => this.readyPortions.set(rows.reduce((s, b) => s + b.remaining, 0)))
           .catch(() => this.readyPortions.set(null)),
       );
     }
@@ -264,11 +258,11 @@ export class HomePage {
         id: `xtr:${x.id}`,
         module: 'kit' as const,
         icon: 'flame' as const,
-        title: `مادة إضافية: ${x.productNameAr} ${number(x.quantity)}${x.unitNameAr ? ` ${x.unitNameAr}` : ''}${x.estimatedValue !== null && x.estimatedValue !== undefined ? ` — ${money(x.estimatedValue)}` : ''}`,
-        meta: [x.number, x.kitchenNameAr, x.mealNameAr, x.requestedByNameAr].filter(Boolean).join(' · '),
+        title: `مادة إضافية: ${x.itemNameAr ?? '—'} ${number(x.quantity)}${x.estimatedValue !== null ? ` — ${money(x.estimatedValue)}` : ''}`,
+        meta: [x.number, x.lineNumber, x.mealNameAr].filter(Boolean).join(' · '),
         tag: 'اعتماد مادة إضافية',
         tagTone: 'warning' as const,
-        link: '/kitchen/production',
+        link: '/kitchen/requests',
         linkQuery: { tab: 'extras', open: x.id },
         linkLabel: 'فتح',
         actions: [{ id: 'approve-extra', label: 'اعتماد', variant: 'primary' as const }],
@@ -355,10 +349,11 @@ export class HomePage {
         this.leaves.update((rows) => rows.filter((r) => r.id !== id));
         this.badges.invalidate('leave');
       } else if (kind === 'xtr' && event.action === 'approve-extra') {
-        const r = await firstValueFrom(this.extrasApi.approve(id, null));
-        this.toast.show(`اعتُمدت المادة الإضافية ${r.number}.`, 'success');
+        const extraNumber = this.extras().find((x) => x.id === id)?.number ?? '';
+        await firstValueFrom(this.extrasApi.approveExtra(id, null));
+        this.toast.show(`اعتُمدت المادة الإضافية ${extraNumber}.`, 'success');
         this.extras.update((rows) => rows.filter((x) => x.id !== id));
-        // the interceptor refreshes xtrPend/xtrAct on /api/kitchen/extras writes (KXW-0)
+        // the interceptor refreshes xtrPend on /api/kitchen/extras writes
       } else if (kind === 'tx' && event.action === 'approve-tx') {
         await firstValueFrom(this.transactionsApi.approve(id));
         this.toast.show('تم الاعتماد.', 'success');
@@ -390,7 +385,8 @@ export class HomePage {
   );
 
   private readonly inventoryDrafts = computed(() => {
-    const keys = ['dEnt', 'dCnt']
+    // INV3-W1: `dDoc` counts every Draft document (adjustments included), so it alone is the drafts total.
+    const keys = ['dDoc']
       .map((k) => this.badges.count(k))
       .filter((n): n is number => n !== null);
     return keys.length ? keys.reduce((a, b) => a + b, 0) : null;
@@ -414,24 +410,24 @@ export class HomePage {
         path: '/leaves',
         query: null,
       });
-    // INV2-S8: entries and counts each with its own number and link (a Draft kitchen return is `pendKrr`, not here).
-    const draftEntries = this.badges.count('dEnt');
+    // INV3-W1: Draft documents (every type the caller can view), then Draft adjustments on their own.
+    const draftEntries = this.badges.count('dDoc');
     if (draftEntries !== null)
       rows.push({
         id: 'drafts',
-        label: 'حركات مخزون مسودة',
+        label: 'مستندات مخزون مسودة',
         value: number(draftEntries),
-        path: '/inventory/stock-entries',
+        path: '/inventory/documents',
         query: { status: 'Draft' },
       });
-    const draftCounts = this.badges.count('dCnt');
+    const draftCounts = this.badges.count('dSa');
     if (draftCounts !== null)
       rows.push({
         id: 'draftCounts',
-        label: 'جرد مسودة',
+        label: 'تسويات مسودة',
         value: number(draftCounts),
-        path: '/inventory/stock-counts',
-        query: { status: 'Draft' },
+        path: '/inventory/documents',
+        query: { tab: 'sa', status: 'Draft' },
       });
     const portions = this.readyPortions();
     if (portions !== null)

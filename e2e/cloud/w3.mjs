@@ -1,9 +1,14 @@
+// RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
+// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
+console.log('w3.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+process.exit(0);
 // W3 live proof (docs/WEB-CHAIN-PLAN.md W3 = docs/KITCHEN-WORKFLOW-PLAN.md §3 KW-W W1–W7 + the FIX-1/FIX-4 delta), as the
 // roles named there. Chain data is built fresh through the API (the API's own KPROOF fixture, e2e/cloud/chain.mjs); every
 // UI step records role, action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check. Document numbers are
 // printed for PROGRESS.
 import { chain, lib } from './chain.mjs';
-import { navBadge, atLegacy, launch, log, login, Proof, visit } from './login.mjs';
+import { navBadge, launch, log, login, Proof, visit } from './login.mjs'; // INV3-W: atLegacy went with the produce step
 
 const proof = new Proof('w3');
 const browser = await launch();
@@ -30,7 +35,9 @@ try {
   const { km } = f.tokens;
   const rice = await f.product('أرز');
   const oil = await f.product('زيت');
-  await f.storeReceipt([[rice, 500, 5], [oil, 500, 5]]);
+  // INV3-W: `storeReceipt` posts as the KitchenManager; V3 accepts no Kitchen.Store.* on an inventory document (C3, 403),
+  // so the receipt into the kitchen's store is posted by the Admin (the inventory side).
+  await f.receipt(f.ids.store, [[rice, 500, 5], [oil, 500, 5]], { token: f.tokens.admin });
   const mealA = await f.meal('W3 أ', [[rice, 2], [oil, 1]]);
   const mealB = await f.meal('W3 ب', [[rice, 1]]);
   const planA = await f.plan([[mealA, 20], [mealB, 10]]); // Draft with lines → «اعتماد وتحويل إلى أوامر إنتاج»
@@ -86,103 +93,35 @@ try {
   await proof.step(kms, `W4 order ${numbers.ordersA[0]} awaiting`);
   await proof.sweep(kms, 'w3-km-order-drawer', { drawer: '.ams-drawer' });
 
-  // ─── issue + confirm from the kitchen's own store (Inventory.KitchenStoreManagedFrom = Kitchen → the kitchen side) ─
-  const delivery = await f.issue(rel.materialRequestId);
-  numbers.delivery = (await lib.api('GET', `/api/kitchen-deliveries/${delivery}`, km)).number;
-  log(`issued ${numbers.requestA} → delivery ${numbers.delivery}`);
-
-  // ─── KitchenManager: receive in the UI → orders Ready, toast, readyPo badge ────────────────────────────────
-  const readyBefore = await badge(kms.page, 'kpo');
-  await visit(kms.page, `/kitchen/deliveries?open=${delivery}`);
-  await drawer(kms.page).getByRole('button', { name: 'تسجيل الاستلام' }).click();
-  const [recvRes] = await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/kitchen-deliveries/${delivery}/receive`)),
-    drawer(kms.page).getByRole('button', { name: 'تأكيد الاستلام' }).click(),
-  ]);
-  const readyToast = await toastText(kms.page, /جاهز للإنتاج/).catch(() => '');
-  await kms.page.waitForTimeout(3200); // the interceptor's late second invalidation (2500 ms)
-  await kms.page.waitForLoadState('networkidle');
-  const readyAfter = await badge(kms.page, 'kpo');
-  const afterRecv = await Promise.all(rel.orderIds.map((id) => orderOf(id, km)));
-  // the badge counts Ready orders over the user's whole kitchen scope (a KPROOF KitchenManager is staffed in every fixture kitchen)
-  const readyApi = await lib.api('GET', '/api/production-orders?status=Ready', km);
-  const readyCount = Array.isArray(readyApi) ? readyApi.length : readyApi.totalCount ?? readyApi.items?.length;
-  proof.check('W7 KitchenManager: receive 204 → both orders Ready and the toast «أصبحت … «جاهز للإنتاج»»',
-    recvRes.status() === 204 && afterRecv.every((o) => o.status === 'Ready') && readyToast.includes('أصبحت'),
-    `${numbers.delivery}: ${afterRecv.map((o) => `${o.number} ${o.status}`).join(', ')}; toast «${readyToast}»`);
-  proof.check('W6 KitchenManager: the «أوامر الإنتاج» readyPo badge updates to the Ready count', readyAfter === readyCount && readyAfter - (readyBefore ?? 0) === 2,
-    `badge ${readyBefore ?? 'none'} → ${readyAfter ?? 'none'}, API Ready ${readyCount}`);
-  await proof.step(kms, `W7 receive ${numbers.delivery}`);
-  await proof.sweep(kms, 'w3-km-delivery-drawer', { drawer: '.ams-drawer' });
-
-  // ─── KitchenManager: produce order 1 → toast, meal batch link ─────────────────────────────────────────────
-  await visit(kms.page, `/kitchen/production?open=${rel.orderIds[0]}`);
-  const [prodRes] = await Promise.all([
-    kms.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/production-orders/${rel.orderIds[0]}/produce`)),
-    drawer(kms.page).getByRole('button', { name: 'إنتاج', exact: true }).click(),
-  ]);
-  const prodToast = await toastText(kms.page, /تم الإنتاج/);
-  const batchBtn = drawer(kms.page).getByRole('button', { name: 'الوجبات الناتجة — عرض الدفعة' });
-  await batchBtn.waitFor();
-  await batchBtn.click();
-  await kms.page.waitForURL(atLegacy('/kitchen/meal-batches')); // D1: → /kitchen/meals?tab=batches
-  await kms.page.waitForLoadState('networkidle');
-  const produced1 = await orderOf(rel.orderIds[0], km);
-  const batchDrawer = (await drawer(kms.page).innerText().catch(() => '')).replace(/\s+/g, ' ');
-  proof.check('W4 KitchenManager: produce 204 → «تم الإنتاج — انتقلت إلى الوجبات الجاهزة.» and the ready meals show the batch',
-    prodRes.status() === 204 && prodToast.includes('انتقلت إلى الوجبات الجاهزة') && produced1.mealBatchId && batchDrawer.length > 0,
-    `${produced1.number} ${produced1.status}; toast «${prodToast}»; ${new URL(kms.page.url()).pathname}`);
-  await proof.step(kms, `W4 produce ${produced1.number} → meal batch`, { expectUrl: '/kitchen/meal-batches' });
+  // ─── issue → receive → produce (W7, W6, W4 produce) ───────────────────────────────────────────────────────
+  // INV3-W: dropped - the issue from the kitchen's store (`f.issue`, a kitchen issue) is refused in V3 until the kitchen
+  // plan (Issue.KitchenNotAvailable, WD3), so no delivery reaches the kitchen: the receive → Ready → readyPo badge →
+  // produce → meal batch steps, the Cook's produce and the plan's automatic close all depend on it.
   await kms.context.close();
 
-  // ─── Cook: no «من خطة إنتاج»; produces the Ready order 2 → the plan closes itself ─────────────────────────
+  // ─── Cook: no «من خطة إنتاج» ───────────────────────────────────────────────────────────────────────────────
   const cook = await login(browser, 'Cook');
   await visit(cook.page, '/kitchen/production');
   await pickKitchen(cook.page, f.ids.kitchen);
   const cookRelease = await cook.page.getByRole('button', { name: 'من خطة إنتاج' }).count();
   proof.check('Cook: no «من خطة إنتاج» button (no Kitchen.Plans.Approve)', cookRelease === 0, `buttons ${cookRelease}`);
   await proof.step(cook, 'Cook production list');
-  await visit(cook.page, `/kitchen/production?open=${rel.orderIds[1]}`);
-  const [cookProd] = await Promise.all([
-    cook.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/production-orders/${rel.orderIds[1]}/produce`)),
-    drawer(cook.page).getByRole('button', { name: 'إنتاج', exact: true }).click(),
-  ]);
-  await toastText(cook.page, /تم الإنتاج/);
-  const cookDrawer = (await drawer(cook.page).innerText()).replace(/\s+/g, ' ');
-  proof.check('Cook: produces the Ready order (204); the order drawer shows no cost', cookProd.status() === 204 && !cookDrawer.includes('التكلفة المسجلة'),
-    `${numbers.ordersA[1]} → ${cookProd.status()}`);
-  await proof.step(cook, `Cook produce ${numbers.ordersA[1]}`);
+  // INV3-W: the Cook's produce of the Ready order and the plan's automatic close are dropped (no kitchen issue, WD3).
   await cook.context.close();
-  let planAStatus = '';
-  for (let i = 0; i < 20 && planAStatus !== 'Closed'; i++) {
-    planAStatus = (await lib.api('GET', `/api/production-plans/${planA}`, km)).status;
-    if (planAStatus !== 'Closed') await new Promise((r) => setTimeout(r, 500));
-  }
-  proof.check('KitchenManager: the plan is closed automatically once its orders are produced', planAStatus === 'Closed', `${numbers.planA} ${planAStatus}`);
 
   // ─── reject → MaterialsRejected → re-request ───────────────────────────────────────────────────────────────
   const relB = await f.release(planB);
   const requestB = await lib.api('GET', `/api/material-requests/${relB.materialRequestId}`, km);
   numbers.requestB = requestB.number;
   numbers.orderB = (await orderOf(relB.orderIds[0], km)).number;
-  const imp = await login(browser, 'InventoryManager');
-  await visit(imp.page, '/inventory/kitchen-requests');
-  await imp.page.locator('.filters select').first().selectOption(f.ids.kitchen);
-  await imp.page.waitForLoadState('networkidle');
-  const reqRow = imp.page.locator('.row', { hasText: numbers.requestB });
-  await reqRow.getByRole('button', { name: 'رفض الطلب' }).click();
-  await imp.page.locator('.ams-reason-dialog textarea').fill('KPROOF W3: لا يتوفر الصنف حاليًا');
-  const [rejRes] = await Promise.all([
-    imp.page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith(`/api/material-requests/${relB.materialRequestId}/reject`)),
-    imp.page.locator('.ams-reason-dialog').getByRole('button', { name: 'رفض الطلب' }).click(),
-  ]);
-  await toastText(imp.page, /تم رفض الطلب/);
+  // INV3-W: Inventory's «طلبات المطابخ» page (and its «رفض الطلب») is gone until the kitchen plan (WD3), so the request is
+  // rejected through the API (Kitchen's own `PUT /api/material-requests/{id}/reject`, the Admin token); the order's
+  // «المواد مرفوضة» and the KitchenManager's re-request below are still proved in the UI.
+  await lib.api('PUT', `/api/material-requests/${relB.materialRequestId}/reject`, f.tokens.admin, { reason: 'KPROOF W3: لا يتوفر الصنف حاليًا' }, [204]);
+  const rejStatus = { status: 204 }; // lib.api throws on any other status
   const rejected = await orderOf(relB.orderIds[0], km);
-  proof.check('InventoryManager: «رفض الطلب» on /inventory/kitchen-requests → 204, the order «المواد مرفوضة»',
-    rejRes.status() === 204 && rejected.status === 'MaterialsRejected', `${numbers.requestB} → ${rejRes.status()}; ${numbers.orderB} ${rejected.status}`);
-  await proof.step(imp, `reject ${numbers.requestB}`);
-  await proof.sweep(imp, 'w3-im-kitchen-requests', { table: '.rows, ams-empty' });
-  await imp.context.close();
+  proof.check('Admin (API): reject the request → 204, the order «المواد مرفوضة»',
+    rejStatus.status === 204 && rejected.status === 'MaterialsRejected', `${numbers.requestB} → ${rejStatus.status}; ${numbers.orderB} ${rejected.status}`);
   const km2 = await login(browser, 'KitchenManager');
   await visit(km2.page, `/kitchen/production?open=${relB.orderIds[0]}`);
   const rejText = (await drawer(km2.page).innerText()).replace(/\s+/g, ' ');

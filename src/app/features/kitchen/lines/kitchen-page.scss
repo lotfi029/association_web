@@ -1,0 +1,160 @@
+// KW3/KW4: the shared look of the kitchen request / line / run / extra screens (one file, kept under the style budget).
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--s3);
+
+  h1 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin: 0;
+    font-size: 20px;
+  }
+
+  p {
+    margin: var(--s1) 0 0;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  align-items: flex-end;
+  padding: var(--s3) var(--s4);
+
+  > * {
+    min-width: 160px;
+  }
+}
+
+.deflist {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: var(--s2) var(--s4);
+  font-size: var(--fs-body);
+  margin: 0;
+
+  dt {
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  dd {
+    margin: 0;
+    font-weight: 500;
+  }
+}
+
+.sechead {
+  margin: var(--s4) 0 var(--s2);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.rows {
+  display: grid;
+  gap: var(--s3);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--s3);
+  align-items: end;
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.mini {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+
+  th,
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  th {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .n {
+    text-align: end;
+  }
+
+  input {
+    width: 100%;
+    max-width: 110px;
+  }
+}
+
+.note {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  border: 1px solid var(--border);
+}
+
+.note--danger {
+  border-color: var(--danger-bd);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  margin: 0;
+}
+
+.loading {
+  padding: var(--s5);
+  text-align: center;
+  color: var(--muted);
+}
+
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+}

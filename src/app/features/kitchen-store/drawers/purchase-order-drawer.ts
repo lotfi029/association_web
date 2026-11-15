@@ -1,17 +1,31 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { formatInstantCairo } from '@core/date/date';
+import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
-import type { KitchenStoreOverview } from '@data/inventory/models/kitchen-store.model';
-import type { PurchaseOrderDetail, PurchaseOrderLineDetail } from '@data/inventory/models/purchase-order.model';
+import { ItemsApiService } from '@data/inventory/items-api.service';
+import type { ResolvableUom } from '@data/inventory/models/item.model';
+import type {
+  PurchaseOrderDetail,
+  PurchaseOrderLineDetail,
+} from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
-import { StockEntriesApiService } from '@data/inventory/stock-entries-api.service';
+import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
@@ -27,7 +41,7 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
-import type { StoreSide } from '../store-section';
+import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { StoreProductOption, StoreProductSearch } from './store-product-search';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -50,21 +64,41 @@ export interface PoStoreOption {
  * Receipt stock entries (INV2-S8), each linking to its page. The list has no `purchaseOrderId` filter: store + supplier +
  * Draft, then this PO's rows.
  */
+/** KV2-K6: the kitchen fields of `PurchaseOrderDetail` (API `Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs`). */
+interface KitchenPoFields {
+  readonly kitchenLineId?: string | null;
+  readonly kitchenLineNumber?: string | null;
+  readonly requestedDeliveryDate?: string | null;
+}
+
 @Component({
   selector: 'app-purchase-order-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPrintPage, AmsReasonDialog, AmsStatusFlow, AmsSupplierLookupPicker, RouterLink],
+  imports: [
+    AmsButton,
+    AmsDrawer,
+    AmsEntityPicker,
+    AmsField,
+    AmsPrintPage,
+    AmsReasonDialog,
+    AmsStatusFlow,
+    AmsSupplierLookupPicker,
+    RouterLink,
+  ],
   templateUrl: './purchase-order-drawer.html',
   styleUrl: './store-drawers.scss',
 })
 export class PurchaseOrderDrawer {
   private readonly api = inject(PurchaseOrdersApiService);
-  private readonly entriesApi = inject(StockEntriesApiService);
+  private readonly itemsApi = inject(ItemsApiService);
+  private readonly documentsApi = inject(DocumentsApiService);
   private readonly router = inject(Router);
   private readonly catalogApi = inject(SupplierProductsApiService);
   private readonly productSearch = inject(StoreProductSearch);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  /** The line card is `Kitchen.Production.View` (route guard); without it the number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   private readonly scopeStore = inject(ScopeStore);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly number = number;
@@ -72,12 +106,11 @@ export class PurchaseOrderDrawer {
   protected readonly enumLabel = enumLabel;
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatInstantCairo = formatInstantCairo;
+  protected readonly formatDateOnly = formatDateOnly;
 
   readonly open = input(false);
   readonly poId = input<string | null>(null);
   readonly side = input<StoreSide>('kitchen');
-  /** The kitchen-store overview (the stores' names and this caller's `canOperateFrom…` flags). */
-  readonly overview = input<KitchenStoreOverview | null>(null);
   /** New PO: the stores it may be for, and the preselected one. */
   readonly storeOptions = input<readonly PoStoreOption[]>([]);
   readonly initialStoreId = input<string | null>(null);
@@ -93,58 +126,82 @@ export class PurchaseOrderDrawer {
     return this.open() && id ? `/api/inventory/purchase-orders/${id}` : undefined;
   });
 
-  /** May this caller write to the PO's store from this side? (kitchen store: the overview flag; main: keeper + Manage). */
+  /** INV3-W5 (WD3): only the Inventory side writes - `PurchaseOrders.Manage` + the store is operable (no `Kitchen.Store.*`
+   * alternative on the API: KV2 keeps every PO write in Inventory; the Kitchen side reads). */
   protected readonly canManage = computed(() => {
     const warehouseId = this.detail.value()?.warehouseId ?? this.newStoreId();
     if (!warehouseId) return false;
-    const store = this.overview()?.stores.find((s) => s.warehouseId === warehouseId);
-    if (store) return this.side() === 'kitchen' ? store.canOperateFromKitchen : store.canOperateFromInventory && this.permissions.has(InventoryPermissions.PurchaseOrders.Manage);
-    return this.side() === 'inventory' && this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) && this.scopeStore.canOperateWarehouse(warehouseId);
+    return (
+      this.side() === 'inventory' &&
+      this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) &&
+      this.scopeStore.canOperateWarehouse(warehouseId)
+    );
   });
-  protected readonly readOnlyNote = computed(() => {
-    if (this.canManage() || !this.detail.value()) return '';
-    const mode = this.overview()?.managedFrom;
-    if (this.side() === 'kitchen' && mode === 'Inventory') return 'يُدار مخزن المطبخ من وحدة المخازن حاليًا — العمليات لأمين المخزن.';
-    if (this.side() === 'inventory' && mode === 'Kitchen') return 'يُدار مخزن المطبخ من وحدة المطبخ حاليًا — العمليات لمدير المطبخ.';
-    return '';
-  });
+  protected readonly readOnlyNote = computed(() => '');
 
   protected readonly storeName = computed(() => {
     const d = this.detail.value();
     if (!d) return '';
-    return d.warehouseNameAr ?? this.overview()?.stores.find((s) => s.warehouseId === d.warehouseId)?.nameAr ?? '—';
+    return d.warehouseNameAr ?? this.referenceStore.warehouses().get(d.warehouseId)?.nameAr ?? '—';
   });
   protected readonly kitchenName = computed(() => {
     const d = this.detail.value();
     const id = d?.kitchenId ?? d?.sourceKitchenId;
     if (!id) return '—';
-    return this.overview()?.stores.find((s) => s.kitchenId === id)?.kitchenNameAr ?? this.referenceStore.kitchens().get(id)?.nameAr ?? '—';
+    return this.referenceStore.kitchens().get(id)?.nameAr ?? '—';
   });
   protected readonly sourceText = computed(() => {
     const d = this.detail.value();
     if (!d) return '';
     const meal = d.sourceMealId ? this.referenceStore.meals().get(d.sourceMealId)?.nameAr : null;
-    return enumLabel('purchaseOrderSource', d.source) + (meal && d.servings ? ` — ${meal} × ${d.servings} حصة` : '');
+    return (
+      purchaseOrderSourceLabel(d.source) +
+      (meal && d.servings ? ` — ${meal} × ${d.servings} حصة` : '')
+    );
   });
-  protected readonly hasEstimates = computed(() => (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null));
-  protected readonly isOpen = computed(() => ['Sent', 'PartiallyReceived'].includes(this.detail.value()?.status ?? ''));
+  /** KV2-K6 (SU-4): a kitchen purchase names its production line and the requested delivery date (the API's
+   * `PurchaseOrderDetail` carries both since KV2; the shared inventory model predates them). */
+  protected readonly kitchenLine = computed(() => {
+    const d = this.detail.value() as (PurchaseOrderDetail & KitchenPoFields) | undefined;
+    return d?.kitchenLineId ? { id: d.kitchenLineId, number: d.kitchenLineNumber ?? null } : null;
+  });
+  protected readonly requestedDeliveryDate = computed(
+    () => (this.detail.value() as (PurchaseOrderDetail & KitchenPoFields) | undefined)?.requestedDeliveryDate ?? null,
+  );
+  protected readonly hasEstimates = computed(() =>
+    (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null),
+  );
+  protected readonly isOpen = computed(() =>
+    ['Sent', 'PartiallyReceived'].includes(this.detail.value()?.status ?? ''),
+  );
 
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   /** FU-1 (W-4): this PO's Draft receipts, after an action was refused with `PurchaseOrder.HasDraftReceipts`. */
-  protected readonly draftReceipts = signal<readonly { readonly id: string; readonly number: string }[]>([]);
-  protected readonly canOpenReceipts = computed(() => this.permissions.hasAny([InventoryPermissions.StockEntries.View, KitchenPermissions.Store.View]));
-  /** INV2-S8: «استلام في المخزن» opens the stock entry form as a receipt against this PO (`?purchaseOrderId=` fills the
-   * remaining lines), gated like the form (`Inventory.StockEntries.Create` or `Kitchen.Store.Operate`). */
+  protected readonly draftReceipts = signal<
+    readonly { readonly id: string; readonly number: string }[]
+  >([]);
+  /** INV3-W2b: the V3 purchase receipts are `Inventory.StockEntries.*` only (no `Kitchen.Store.*` alternative, WD3). */
+  protected readonly canOpenReceipts = computed(() =>
+    this.permissions.has(InventoryPermissions.StockEntries.View),
+  );
+  /** INV3-W2b: «استلام في المخزن» opens a V3 purchase receipt against this PO (`?purchaseOrderId=` fills the vendor, the
+   * warehouse and the remaining lines), gated like creating one (`Inventory.StockEntries.Create`). */
   protected readonly canReceive = computed(
-    () => this.isOpen() && this.canManage() && this.permissions.hasAny([InventoryPermissions.StockEntries.Create, KitchenPermissions.Store.Operate]),
+    () =>
+      this.isOpen() &&
+      this.canManage() &&
+      this.permissions.has(InventoryPermissions.StockEntries.Create),
   );
 
   constructor() {
     useResolvedNames(
       computed(() => {
         const d = this.detail.value();
-        return [...(d?.supplierId ? [d.supplierId] : []), ...this.preferred().map((p) => p.supplierId)];
+        return [
+          ...(d?.supplierId ? [d.supplierId] : []),
+          ...this.preferred().map((p) => p.supplierId),
+        ];
       }),
       'supplier',
     );
@@ -167,7 +224,9 @@ export class PurchaseOrderDrawer {
   protected readonly newStoreId = signal<string | null>(null);
   protected readonly newSupplierId = signal<string | null>(null);
   protected readonly newNotes = signal('');
-  protected readonly storeFieldOptions = computed<readonly FieldOption[]>(() => this.storeOptions().map((s) => ({ value: s.id, label: s.nameAr })));
+  protected readonly storeFieldOptions = computed<readonly FieldOption[]>(() =>
+    this.storeOptions().map((s) => ({ value: s.id, label: s.nameAr })),
+  );
   protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
   protected supplierLabel(id: string | null): string | null {
     return id ? (this.referenceStore.suppliers().get(id)?.nameAr ?? null) : null;
@@ -180,7 +239,13 @@ export class PurchaseOrderDrawer {
       return;
     }
     await this.run(async () => {
-      const { id } = await firstValueFrom(this.api.create({ warehouseId, supplierId: this.newSupplierId(), notes: this.newNotes().trim() || null }));
+      const { id } = await firstValueFrom(
+        this.api.create({
+          warehouseId,
+          supplierId: this.newSupplierId(),
+          notes: this.newNotes().trim() || null,
+        }),
+      );
       this.createdId.set(id);
       this.toast.show('أُنشئ أمر شراء مسودة — أضف الأصناف ثم أرسله للمورد.', 'success');
       this.created.emit(id);
@@ -205,9 +270,18 @@ export class PurchaseOrderDrawer {
     this.editingHeader.set(true);
     if (this.permissions.has(SuppliersPermissions.SupplierProducts.View) && d.lines.length) {
       const counts = new Map<string, number>();
-      const results = await Promise.all(d.lines.map((l) => firstValueFrom(this.catalogApi.byProduct(l.productId)).catch(() => [])));
-      for (const rows of results) for (const r of rows) if (r.isActive) counts.set(r.supplierId, (counts.get(r.supplierId) ?? 0) + (r.isPreferred ? 1 : 0));
-      this.catalog.set([...counts].map(([supplierId, preferredFor]) => ({ supplierId, preferredFor })).sort((a, b) => b.preferredFor - a.preferredFor));
+      const results = await Promise.all(
+        d.lines.map((l) => firstValueFrom(this.catalogApi.byProduct(l.productId)).catch(() => [])),
+      );
+      for (const rows of results)
+        for (const r of rows)
+          if (r.isActive)
+            counts.set(r.supplierId, (counts.get(r.supplierId) ?? 0) + (r.isPreferred ? 1 : 0));
+      this.catalog.set(
+        [...counts]
+          .map(([supplierId, preferredFor]) => ({ supplierId, preferredFor }))
+          .sort((a, b) => b.preferredFor - a.preferredFor),
+      );
     }
   }
 
@@ -215,7 +289,13 @@ export class PurchaseOrderDrawer {
     const d = this.detail.value();
     if (!d) return;
     await this.run(async () => {
-      await firstValueFrom(this.api.updateHeader(d.id, { warehouseId: d.warehouseId, supplierId: this.headerSupplierId(), notes: this.headerNotes().trim() || null }));
+      await firstValueFrom(
+        this.api.updateHeader(d.id, {
+          warehouseId: d.warehouseId,
+          supplierId: this.headerSupplierId(),
+          notes: this.headerNotes().trim() || null,
+        }),
+      );
       this.editingHeader.set(false);
       this.detail.reload();
       this.changed.emit();
@@ -225,16 +305,57 @@ export class PurchaseOrderDrawer {
   // ─── lines (Draft) ────────────────────────────────────────────────────────────────────────
   protected readonly lineProductId = signal<string | null>(null);
   protected readonly lineQty = signal<number | null>(null);
+  /** INV3-W5 (AF-9): the line's unit - the item's stock unit, an item unit or a conversion; its factor freezes on the line. */
+  protected readonly lineUomId = signal<string | null>(null);
+  protected readonly lineUoms = signal<readonly ResolvableUom[]>([]);
+  protected readonly lineUomOptions = computed<readonly FieldOption[]>(() =>
+    this.lineUoms().map((u) => ({
+      value: u.uomId,
+      label:
+        u.source === 'Stock' ? `${u.nameAr} (وحدة المخزون)` : `${u.nameAr} (= ${number(u.factor)})`,
+    })),
+  );
+  private uomSeq = 0;
+  private readonly loadLineUoms = effect(() => {
+    const id = this.lineProductId();
+    const seq = ++this.uomSeq;
+    this.lineUoms.set([]);
+    this.lineUomId.set(null);
+    if (!id) return;
+    void firstValueFrom(this.itemsApi.uoms(id))
+      .then((rows) => {
+        if (seq !== this.uomSeq) return;
+        this.lineUoms.set(rows);
+        this.lineUomId.set(rows.find((u) => u.source === 'Stock')?.uomId ?? rows[0]?.uomId ?? null);
+      })
+      .catch(() => undefined);
+  });
   protected readonly productOptions = signal<readonly StoreProductOption[]>([]);
   protected readonly productSearching = signal(false);
   protected readonly productLabel = computed(() => {
     const id = this.lineProductId();
     return id ? (this.productOptions().find((o) => o.id === id)?.label ?? null) : null;
   });
-  private readonly lineAllowsFractions = computed(() => this.productOptions().find((o) => o.id === this.lineProductId())?.allowsFractions ?? true);
+  /** The fraction rule follows the line's unit (the stock unit's rule when the unit isn't known yet). */
+  private readonly lineAllowsFractions = computed(() => {
+    const uom = this.lineUomId();
+    const known = uom ? this.referenceStore.units().get(uom) : undefined;
+    return known
+      ? known.allowsFractions
+      : (this.productOptions().find((o) => o.id === this.lineProductId())?.allowsFractions ?? true);
+  });
   protected readonly lineRules = computed(() => quantityRules(this.lineAllowsFractions()));
 
+  /** INV3-W5: the last search text - re-run once the item list arrives (a search typed while it loads answered nothing). */
+  private readonly lastProductSearch = signal<string | null>(null);
+  private readonly researchOnItems = effect(() => {
+    this.referenceStore.activeItems();
+    const q = untracked(() => this.lastProductSearch());
+    if (q !== null) untracked(() => void this.onProductSearch(q));
+  });
+
   protected async onProductSearch(text: string): Promise<void> {
+    this.lastProductSearch.set(text);
     this.productSearching.set(true);
     try {
       this.productOptions.set(await this.productSearch.search(text));
@@ -256,12 +377,27 @@ export class PurchaseOrderDrawer {
       return;
     }
     await this.run(async () => {
-      await firstValueFrom(this.api.addLine(d.id, { productId, quantity: this.lineQty()!, notes: null }));
+      await firstValueFrom(
+        this.api.addLine(d.id, {
+          productId,
+          quantity: this.lineQty()!,
+          notes: null,
+          uomId: this.lineUomId(),
+        }),
+      );
       this.lineProductId.set(null);
       this.lineQty.set(null);
       this.detail.reload();
       this.changed.emit();
     });
+  }
+
+  /** A line's unit, «× factor» when it isn't the stock unit (AF-9). */
+  protected lineUnit(line: PurchaseOrderLineDetail): string {
+    const name = line.uomId ? (this.referenceStore.units().get(line.uomId)?.nameAr ?? '—') : '—';
+    return line.conversionFactor && line.conversionFactor !== 1
+      ? `${name} (× ${number(line.conversionFactor)})`
+      : name;
   }
 
   protected async removeLine(line: PurchaseOrderLineDetail): Promise<void> {
@@ -311,7 +447,7 @@ export class PurchaseOrderDrawer {
     });
   }
 
-  // ─── receive against the PO (INV2-S8: the stock entry form) ───────────────────────────────
+  // ─── receive against the PO (INV3-W2b: the purchase receipt document) ───────────────────────
   protected remaining(line: PurchaseOrderLineDetail): number {
     return Math.max(0, Math.round((line.quantity - line.receivedQuantity) * 1000) / 1000);
   }
@@ -319,8 +455,8 @@ export class PurchaseOrderDrawer {
   protected receive(): void {
     const d = this.detail.value();
     if (!d) return;
-    void this.router.navigate(['/inventory/stock-entries/new'], {
-      queryParams: { type: 'Receipt', purpose: 'Purchase', purchaseOrderId: d.id, warehouseId: d.warehouseId },
+    void this.router.navigate(['/inventory/documents/new'], {
+      queryParams: { type: 'PurchaseReceipt', receiptKind: 'Purchase', purchaseOrderId: d.id },
     });
   }
 
@@ -335,7 +471,9 @@ export class PurchaseOrderDrawer {
     try {
       await action();
     } catch (error: unknown) {
-      this.error.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      this.error.set(
+        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+      );
       const d = this.detail.value();
       if (d && hasCode(error, 'PurchaseOrder.HasDraftReceipts')) await this.loadDraftReceipts(d);
       this.detail.reload();
@@ -344,17 +482,20 @@ export class PurchaseOrderDrawer {
     }
   }
 
-  /** The Draft receipts against `d` — Draft Receipt stock entries of the PO's store and supplier, then this PO's (the list
-   * row carries no PO, so each candidate's detail is read; at most 20). Gated like the list (`Inventory.StockEntries.View`
-   * or `Kitchen.Store.View`). */
+  /** The Draft receipts against `d` (INV3-W AF-5: `/purchase-receipts?purchaseOrderId=&status=Draft`, one read).
+   * Gated like the list (`Inventory.StockEntries.View`). */
   private async loadDraftReceipts(d: PurchaseOrderDetail): Promise<void> {
     if (!this.canOpenReceipts()) return;
     try {
-      const page = await firstValueFrom(
-        this.entriesApi.list({ warehouseId: d.warehouseId, supplierId: d.supplierId ?? undefined, type: 'Receipt', status: 'Draft', page: 1, pageSize: 20 }),
+      const res = await firstValueFrom(
+        this.documentsApi.list('PurchaseReceipt', {
+          purchaseOrderId: d.id,
+          status: 'Draft',
+          page: 0,
+          pageSize: 20,
+        }),
       );
-      const details = await Promise.all(page.items.map((e) => firstValueFrom(this.entriesApi.get(e.id))));
-      this.draftReceipts.set(details.filter((e) => e.purchaseOrderId === d.id).map((e) => ({ id: e.id, number: e.number })));
+      this.draftReceipts.set((res.body ?? []).map((e) => ({ id: e.id, number: e.number })));
     } catch {
       // The refusal's own message above already says what to do.
     }

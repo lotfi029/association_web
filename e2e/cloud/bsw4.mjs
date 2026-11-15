@@ -10,7 +10,7 @@
 //    `deleteSnapshot` (the attachment's title, the case type's name);
 // 4. a finance link to a deleted beneficiary reads its own Arabic text, not «خارج صناديقك» (checked through the API code).
 // Test data: KPROOF- names only; the only delete is the approved one, of this proof's own beneficiary.
-import { familyHead } from './famlib.mjs';
+import { familyHead, createFamily } from './famlib.mjs';
 import { execFileSync } from 'node:child_process';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
@@ -46,10 +46,10 @@ const tag = `BS4${Date.now().toString(36).slice(-4).toUpperCase()}`;
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 
 // --- data -------------------------------------------------------------------------------------------------------------------
-const statuses = await api('GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = (await api('GET', '/api/beneficiaries/lookups/case-types')).filter((c) => c.isActive);
+const statuses = await api('GET', '/api/families/lookups/social-statuses');
+const caseTypes = (await api('GET', '/api/families/lookups/case-types')).filter((c) => c.isActive);
 const newBeneficiary = async (label) =>
-  (await api('POST', '/api/beneficiaries', {
+  (await createFamily(api, {
     fullNameAr: `KPROOF-مستفيد ${label} ${tag}`,
     socialStatusId: statuses.find((s) => s.isActive).id,
     caseTypeIds: [caseTypes[0].id],
@@ -81,7 +81,7 @@ await deactivate(linked);
 const form = new FormData();
 form.append('title', `KPROOF-مرفق للحذف ${tag}`);
 form.append('file', new Blob([Buffer.from('%PDF-1.4\n%%EOF\n')], { type: 'application/pdf' }), `ملف ${tag}.pdf`);
-await api('POST', `/api/beneficiaries/${free}/attachments`, form);
+await api('POST', `/api/families/${free}/attachments`, form);
 await deactivate(free);
 log(`data: active ${active}, linked ${linked} (sponsorship ${sponsorshipId}, ${psql(`select "Status" from fin."Sponsorships" where "Id" = '${sponsorshipId}'`)}), free ${free}`);
 

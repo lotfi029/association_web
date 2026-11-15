@@ -2,63 +2,46 @@ import { inject } from '@angular/core';
 import { map } from 'rxjs';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import type { NavBadgeSource } from '@core/nav/nav-badge-source';
-import { KitchenDeliveriesApiService } from './kitchen-deliveries-api.service';
-import { KitchenReportsApiService } from './kitchen-reports-api.service';
-import { MealDistributionsApiService } from './meal-distributions-api.service';
-import { ProductionExtrasApiService } from './production-extras-api.service';
-import { ProductionOrdersApiService } from './production-orders-api.service';
+import { KitchenMealsOutApiService } from './kitchen-meals-out-api.service';
+import { KitchenProductionApiService } from './kitchen-production-api.service';
 
-/** M9 F12/C2 — see `inventoryBadgeSources`'s identical comment (Inventory side). `pendDel` and
- * `draftKmd` hit unpaged, status-filterable list endpoints (count = filtered array length).
- * `expMeals` has no list endpoint at all — it's one field off the kitchen dashboard's own DTO
- * (`Kitchen.Dashboard.View`), called unscoped so it counts across every kitchen the caller can see,
- * matching the dashboard page's own "no kitchen selected" branch. */
+/** KW0 (KITCHEN-V2-WEB-PLAN §2): the kitchen bell badges, each the same read and permission as its tab. Unscoped (every
+ * kitchen the caller can see). Invalidated by URL in `core/nav/badge-invalidation.interceptor.ts`. */
 export function kitchenBadgeSources(): readonly NavBadgeSource[] {
-  const deliveriesApi = inject(KitchenDeliveriesApiService);
-  const mealDistributionsApi = inject(MealDistributionsApiService);
-  const kitchenReportsApi = inject(KitchenReportsApiService);
-  const productionOrdersApi = inject(ProductionOrdersApiService);
-  const extrasApi = inject(ProductionExtrasApiService);
+  const production = inject(KitchenProductionApiService);
+  const mealsOut = inject(KitchenMealsOutApiService);
 
   return [
+    // Transfers dispatched into a kitchen store and not yet received.
     {
-      key: 'pendDel',
+      key: 'pendTrf',
       permission: KitchenPermissions.Deliveries.View,
-      load: () => deliveriesApi.list({ status: 'Pending' }).pipe(map((rows) => rows.length)),
+      load: () => production.transfers().pipe(map((rows) => rows.filter((t) => t.status === 'InTransit').length)),
     },
+    // Lines whose materials are in and that can be produced.
+    {
+      key: 'readyLn',
+      permission: KitchenPermissions.Production.View,
+      load: () => production.lines({ status: 'Ready' }).pipe(map((rows) => rows.length)),
+    },
+    // Distributions still to dispatch (Draft and Approved).
     {
       key: 'draftKmd',
       permission: KitchenPermissions.MealDistributions.View,
-      load: () => mealDistributionsApi.list(undefined, 'Draft').pipe(map((rows) => rows.length)),
+      load: () =>
+        mealsOut.distributions().pipe(map((rows) => rows.filter((d) => d.status === 'Draft' || d.status === 'Approved').length)),
     },
-    // W1 (M9.5 G13): the prototype's `expMeals` counts batches with meals left whose use-by has passed
-    // (`rem > 0 && mbExpired`). That is the dashboard's `expiredMealsNotWrittenOff` (the MealExpiryWriteOffJob's own
-    // candidate query: RemainingQty > 0 && UseByUtc <= now), not `mealsExpiringSoon` (use-by within the next 2 hours)
-    // that M9 used. One dashboard read, no whole meal-batch list.
-    // W3 (KW-W W6): Ready orders in scope, on «أوامر الإنتاج» — the same read and permission as its list page. Invalidated
-    // after a delivery receive, request close/reject, produce and release (core/nav/badge-invalidation.interceptor.ts).
-    {
-      key: 'readyPo',
-      permission: KitchenPermissions.Production.View,
-      load: () => productionOrdersApi.list(undefined, 'Ready').pipe(map((rows) => rows.length)),
-    },
+    // Batches past their use-by with servings left (the expiry job wastes them on its next run).
     {
       key: 'expMeals',
-      permission: KitchenPermissions.Dashboard.View,
-      load: () => kitchenReportsApi.dashboard().pipe(map((d) => d.expiredMealsNotWrittenOff)),
+      permission: KitchenPermissions.Stock.View,
+      load: () => mealsOut.batches({ status: 'Expired' }).pipe(map((rows) => rows.length)),
     },
-    // KXW-0 (FR-017, W-D7/W5): both from ONE `/badge` read — `ProductionExtrasApiService.badge()` shares the request
-    // while it is in flight, and the interceptor always invalidates the two keys together. `xtrPend` = what the caller
-    // may approve (own requests left out); `xtrAct` = approved extras whose purchase was cancelled and not yet reduced.
+    // AF-K4: pending extras the caller may approve (never their own).
     {
       key: 'xtrPend',
       permission: KitchenPermissions.Extras.View,
-      load: () => extrasApi.badge().pipe(map((b) => b.pendingApproval)),
-    },
-    {
-      key: 'xtrAct',
-      permission: KitchenPermissions.Extras.View,
-      load: () => extrasApi.badge().pipe(map((b) => b.needsAction)),
+      load: () => production.extrasBadge().pipe(map((b) => b.pendingApproval)),
     },
   ];
 }

@@ -1,0 +1,107 @@
+<div class="pagehead">
+  <div>
+    <h1>السمات</h1>
+    <p>سمات الأصناف ذات المتغيرات (الحجم، الماركة…). يختار كل متغير قيمة واحدة من كل سمة في قالبه، ويدخل رمز القيمة في رمز المتغير.</p>
+  </div>
+  @if (permissions.has(P.ItemAttributes.Create)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" data-testid="attribute-new" (click)="openAttribute(null)">سمة جديدة</ams-button>
+    </div>
+  }
+</div>
+
+@for (a of attributes(); track a.id) {
+  <ams-card [heading]="a.nameAr" [subheading]="a.values.length + ' قيمة'" [attr.data-attribute-id]="a.id">
+    <div class="attr-head">
+      <ams-pill [variant]="a.isActive ? 'success' : 'archived'">{{ a.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
+      <span class="attr-head__actions">
+        @if (permissions.has(P.ItemAttributes.Update)) {
+          <ams-button variant="ghost" size="sm" (click)="openAttribute(a)">تعديل</ams-button>
+        }
+        @if (permissions.has(P.ItemAttributes.Create) && a.isActive) {
+          <ams-button size="sm" data-testid="attribute-value-new" (click)="openValue(a, null)">+ قيمة</ams-button>
+        }
+      </span>
+    </div>
+    <table class="values">
+      <thead>
+        <tr>
+          <th>القيمة</th>
+          <th>الرمز</th>
+          <th class="num">الترتيب</th>
+          <th>الحالة</th>
+          <th><span class="sr-only">إجراءات</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (v of sortedValues(a); track v.id) {
+          <tr>
+            <td>{{ v.value }}</td>
+            <td dir="ltr">{{ v.code }}</td>
+            <td class="num">{{ v.sortOrder }}</td>
+            <td>
+              <ams-pill [variant]="v.isActive ? 'success' : 'archived'">{{ v.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
+            </td>
+            <td>
+              @if (permissions.has(P.ItemAttributes.Update)) {
+                <ams-button variant="ghost" size="sm" (click)="openValue(a, v)">تعديل</ams-button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="muted">لا توجد قيم بعد.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </ams-card>
+} @empty {
+  <ams-card><p class="muted">لا توجد سمات بعد.</p></ams-card>
+}
+
+<ams-dialog
+  [(open)]="attrOpen"
+  [title]="attr().id ? 'تعديل السمة' : 'سمة جديدة'"
+  saveLabel="حفظ"
+  [busy]="saving()"
+  testId="attribute-dialog"
+  (saved)="saveAttribute()"
+>
+  <div class="form">
+    <ams-field label="اسم السمة" [value]="attr().nameAr" (valueChange)="patchAttr({ nameAr: $any($event) ?? '' })" />
+    @if (attr().id) {
+      <label class="check">
+        <input type="checkbox" [checked]="attr().isActive" (change)="patchAttr({ isActive: $any($event.target).checked })" />
+        نشطة
+      </label>
+    }
+    @if (attrError(); as e) {
+      <p class="form__error" role="alert">{{ e }}</p>
+    }
+  </div>
+</ams-dialog>
+
+<ams-dialog
+  [(open)]="valueOpen"
+  [title]="(val().id ? 'تعديل قيمة' : 'قيمة جديدة') + ' — ' + valueAttributeName()"
+  saveLabel="حفظ"
+  [busy]="saving()"
+  testId="attribute-value-dialog"
+  (saved)="saveValue()"
+>
+  <div class="form">
+    <ams-field label="القيمة" placeholder="مثال: 5 كجم" [value]="val().value" (valueChange)="patchVal({ value: $any($event) ?? '' })" />
+    <ams-field label="الرمز" hint="حروف لاتينية أو أرقام — يدخل في رمز المتغير" [value]="val().code" (valueChange)="patchVal({ code: $any($event) ?? '' })" />
+    <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="$any(val().sortOrder)" (valueChange)="patchVal({ sortOrder: $any($event) })" />
+    @if (val().id) {
+      <label class="check">
+        <input type="checkbox" [checked]="val().isActive" (change)="patchVal({ isActive: $any($event.target).checked })" />
+        نشطة
+      </label>
+    }
+    @if (valueError(); as e) {
+      <p class="form__error" role="alert">{{ e }}</p>
+    }
+  </div>
+</ams-dialog>

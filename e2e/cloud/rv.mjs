@@ -2,6 +2,7 @@
 // real /login and the real screens. Data is built through the API (the API repo's KPROOF fixture, UTF-8 from node).
 //   (INV2-S8: the distributions list and the Draft discards of 3-5 are gone with the old documents — the old URLs are
 //   checked to land on the stock entries / counts pages instead.)
+//   INV3-W: the old URLs land on their V3 «المستندات» tab (si / sa / pr) - an old id opens no record (WD4).
 //   1-2. Server paging (API RV6): an Inventory list (distributions) and a Kitchen list (plans) send page=0&pageSize=50,
 //        the pager reads X-Total-Count («عرض 1–n من T» = the header), the next page asks page=1, a size change asks
 //        pageSize=20 from page 0.
@@ -53,39 +54,42 @@ const latin = async (s, label, allow = []) => {
 };
 
 /** Opens `path`, waits for the paged list request, and checks the pager against X-Total-Count. */
-async function pagingCase(s, label, path, apiPath) {
+// INV3-W: the default page size has been 20 since RD2 (OptionalPaging.DefaultPageSize); the size is a parameter now.
+async function pagingCase(s, label, path, apiPath, size = 20) {
   const first = s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('page=0') && r.request().method() === 'GET');
   await visit(s.page, path);
   const res = await first;
   const q = new URL(res.url()).searchParams;
   const total = Number(res.headers()['x-total-count']);
-  proof.check(`${label}: asks page=0&pageSize=50`, q.get('page') === '0' && q.get('pageSize') === '50', res.url());
+  proof.check(`${label}: asks page=0&pageSize=${size}`, q.get('page') === '0' && q.get('pageSize') === String(size), res.url());
   proof.check(`${label}: X-Total-Count present`, Number.isFinite(total), String(res.headers()['x-total-count']));
   const rows = (await res.json()).length;
-  proof.check(`${label}: one page of rows`, rows === Math.min(50, total), `${rows} rows, total ${total}`);
+  proof.check(`${label}: one page of rows`, rows === Math.min(size, total), `${rows} rows, total ${total}`);
   // UIA-P: the pager (ams-pager) is hidden while every row fits the smallest size (20).
   if (total > 20) {
     const summary = await text(s.page.locator('.ams-pager__summary'));
-    proof.check(`${label}: pager summary = the header`, summary === `عرض 1–${Math.min(50, total)} من ${total}`, summary);
+    proof.check(`${label}: pager summary = the header`, summary === `عرض 1–${Math.min(size, total)} من ${total}`, summary);
   }
   await proof.step(s, `${label}: page 1`, { expectUrl: path });
-  if (total > 50) {
+  if (total > size) {
     // the aria-label sits on the ams-button host, not on an inner element with that accessible name
     const [r2] = await Promise.all([
       s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('page=1')),
       s.page.locator('.ams-pager__nav button[aria-label="الصفحة التالية"]').click(),
     ]);
     const summary = await text(s.page.locator('.ams-pager__summary'));
-    proof.check(`${label}: the next page asks page=1`, new URL(r2.url()).searchParams.get('pageSize') === '50', r2.url());
-    proof.check(`${label}: page 2 summary`, summary === `عرض 51–${Math.min(100, total)} من ${total}`, summary);
+    proof.check(`${label}: the next page asks page=1`, new URL(r2.url()).searchParams.get('pageSize') === String(size), r2.url());
+    proof.check(`${label}: page 2 summary`, summary === `عرض ${size + 1}–${Math.min(2 * size, total)} من ${total}`, summary);
   }
   if (total > 20) {
+    // INV3-W: the default is 20 now, so the size change goes to 50.
+    const other = size === 20 ? '50' : '20';
     const [r3] = await Promise.all([
-      s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes('pageSize=20')),
-      s.page.locator('.ams-pager__size select').selectOption('20'),
+      s.page.waitForResponse((r) => r.url().includes(`${apiPath}?`) && r.url().includes(`pageSize=${other}`)),
+      s.page.locator('.ams-pager__size select').selectOption(other),
     ]);
-    proof.check(`${label}: a size change asks page=0&pageSize=20`, new URL(r3.url()).searchParams.get('page') === '0', r3.url());
-    await proof.step(s, `${label}: size 20`, { expectUrl: path });
+    proof.check(`${label}: a size change asks page=0&pageSize=${other}`, new URL(r3.url()).searchParams.get('page') === '0', r3.url());
+    await proof.step(s, `${label}: size ${other}`, { expectUrl: path });
   }
   await latin(s, `${label} list`);
   return total;
@@ -112,37 +116,44 @@ try {
   await proof.step(s, 'login');
 
   // 1-2. paging
-  // INV2-S8: the distributions list (server paging over a bare array) is gone — the old URL lands on the stock entries
-  // list (Issue / Family), which pages its own `{ items, totalCount }` read.
-  await visit(s.page, '/inventory/distributions');
+  // INV3-W: the distributions list is gone - the old URL lands on the V3 «المستندات» issues tab (`?tab=si`), which reads
+  // `/api/inventory/stock-issues` as a bare array + X-Total-Count (the same RV6 paging contract).
+  const [siRead] = await Promise.all([
+    s.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/inventory/stock-issues' && r.request().method() === 'GET', { timeout: 20000 }),
+    visit(s.page, '/inventory/distributions'),
+  ]);
   const du = new URL(s.page.url());
-  proof.check('distributions: the old URL → /inventory/stock-entries?type=Issue&purpose=Family', du.pathname === '/inventory/stock-entries' && du.searchParams.get('type') === 'Issue' && du.searchParams.get('purpose') === 'Family', du.pathname + du.search);
-  const distTotal = (await api('GET', '/api/inventory/stock-entries?type=Issue&purpose=Family&page=1&pageSize=1', admin)).totalCount;
+  proof.check('distributions: the old URL → /inventory/documents?tab=si', du.pathname === '/inventory/documents' && du.searchParams.get('tab') === 'si', du.pathname + du.search);
+  const distTotal = Number(siRead.headers()['x-total-count']);
+  const siQ = new URL(siRead.url()).searchParams;
+  proof.check('issues tab: a paged read (page=0) with X-Total-Count', siQ.get('page') === '0' && siQ.has('pageSize') && Number.isFinite(distTotal), siRead.url());
   const planTotal = await pagingCase(s, 'kitchen plans', '/kitchen/plans', '/api/production-plans');
-  log(`totals: distributions ${distTotal}, plans ${planTotal}`);
+  log(`totals: issues ${distTotal}, plans ${planTotal}`);
 
   // INV2-S8: 3-5 discarded a Draft adjustment / distribution / return to Cancelled from their drawers. Those drawers are
-  // gone and a Draft stock entry / count is never cancelled (only deleted, BR-007 — not done here): what is left is the
-  // old deep link of each kind landing on its new page (same id, D5). The drafts stay on this run's own KPROOF warehouse.
+  // gone. INV3-W: the INV2 documents are gone with their data (WD4), so an old deep link of each kind lands on its V3
+  // tab of «المستندات» (an old id finds nothing - no record is opened). V3 drafts of each kind are made for the run.
   const product = await f.product('RV-WEB');
-  await f.receipt(f.ids.main, [[product, 5, 10]]);
-  async function oldLink(label, oldPath, id, newPrefix) {
+  const rcv = await f.receipt(f.ids.main, [[product, 5, 10]]);
+  async function oldLink(label, oldPath, id, tab) {
     await visit(s.page, `${oldPath}?open=${id}`);
-    const landed = await s.page.waitForURL(new RegExp(`${newPrefix}/${id}$`), { timeout: 15000 }).then(() => true, () => false);
-    const shown = landed && (await s.page.locator('[data-testid="stock-entry-view"], [data-testid="stock-count-view"]').first().waitFor({ timeout: 15000 }).then(() => true, () => false));
-    proof.check(`${label}: ${oldPath}?open=<id> → ${newPrefix}/<id>`, shown, s.page.url());
+    const landed = await s.page.waitForURL((u) => u.pathname === '/inventory/documents' && u.searchParams.get('tab') === tab, { timeout: 15000 }).then(() => true, () => false);
+    const shown = landed && (await s.page.locator('[data-testid="documents-table"], ams-empty').first().waitFor({ timeout: 15000 }).then(() => true, () => false));
+    proof.check(`${label}: ${oldPath}?open=<id> → /inventory/documents?tab=${tab}`, shown, s.page.url());
     await latin(s, `${label} page`);
-    await proof.step(s, `${label}: old link`, { expectUrl: newPrefix });
+    await proof.step(s, `${label}: old link`, { expectUrl: '/inventory/documents' });
   }
-  // 3. an adjustment is a stock count
-  const adj = (await api('POST', '/api/inventory/stock-counts', admin, { warehouseId: f.ids.main, countDate: lib.today(), isOpening: false, reason: 'Periodic', reasonText: null, notes: 'KPROOF RV-WEB' })).id;
-  await oldLink('adjustment', '/inventory/adjustments', adj, '/inventory/stock-counts');
-  // 4. a distribution is an Issue / Family stock entry
-  const dist = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary, stockSource: 'Any' }, [[product, 1]], { submit: false })).id;
-  await oldLink('distribution', '/inventory/distributions', dist, '/inventory/stock-entries');
-  // 5. a return to a supplier is an Issue / SupplierReturn stock entry
-  const ret = (await f.entry({ entryType: 'Issue', purpose: 'SupplierReturn', sourceWarehouseId: f.ids.main, supplierId: f.ids.vendor, reason: 'KPROOF RV-WEB' }, [[product, 1]], { submit: false })).id;
-  await oldLink('return', '/inventory/returns', ret, '/inventory/stock-entries');
+  // 3. an adjustment is a stock adjustment (SA)
+  const adj = (await api('POST', '/api/inventory/stock-adjustments', admin, {
+    header: { postingDate: lib.today(), sourceWarehouseId: null, targetWarehouseId: f.ids.main, receiptKind: null, supplierId: null, issueTo: null, familyId: null, beneficiaryId: null, purchaseOrderId: null, reason: 'جرد دوري', referenceNumber: null, notes: 'KPROOF RV-WEB' },
+    lines: [{ itemId: product, uomId: null, qty: 0, rate: null, countedQty: 5, returnAgainstLineId: null, purchaseOrderLineId: null, serialNumbers: null, autoNumber: false, unitIds: null, notes: null }],
+  })).id;
+  await oldLink('adjustment', '/inventory/adjustments', adj, 'sa');
+  // 4. a distribution is a family stock issue (SI)
+  const dist = (await f.entry({ entryType: 'Issue', purpose: 'Family', sourceWarehouseId: f.ids.main, familyId: f.ids.beneficiary }, [[product, 1]], { submit: false })).id;
+  await oldLink('distribution', '/inventory/distributions', dist, 'si');
+  // 5. a return to a supplier is a purchase receipt return (PR)
+  await oldLink('return', '/inventory/returns', rcv, 'pr');
 
   // 6. a Draft order from a plan
   const km = f.tokens.km;

@@ -11,8 +11,9 @@
 //      «لا شيء يمنع الدمج», the merge goes through and the target opens; the source then shows the banner, no write
 //      buttons, and the target's history lists it under «أسر مدمجة».
 // Every page step: zero 403, zero visible GUIDs. Test data is KPROOF-FAMW2-prefixed; nothing is deleted (BR-007).
+import { execFileSync } from 'node:child_process';
 import { api, must } from './api.mjs';
-import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardStep } from './famlib.mjs';
+import { clickTid, closeOverlay, familyHead, member, openTab, wizardNext, wizardStep, createFamily } from './famlib.mjs';
 import { launch, latinWords, log, login, plainText, Proof, visit } from './login.mjs';
 
 const proof = new Proof('famw2');
@@ -20,13 +21,13 @@ const tag = Date.now().toString(36).slice(-5).toUpperCase();
 const TAG = `KPROOF-FAMW2 ${tag}`;
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 
-const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
+const statuses = await must('Admin', 'GET', '/api/families/lookups/social-statuses');
+const caseTypes = await must('Admin', 'GET', '/api/families/lookups/case-types');
 const statusId = statuses.find((s) => s.isActive).id;
 const caseTypeId = caseTypes.find((c) => c.isActive).id;
 const family = async (name, head, members = [], { caseTypeIds = [caseTypeId], address = null, phone = null } = {}) =>
   (
-    await must('Admin', 'POST', '/api/beneficiaries', {
+    await createFamily((m, p, b) => must('Admin', m, p, b), {
       fullNameAr: name,
       phone,
       socialStatusId: statusId,
@@ -42,7 +43,7 @@ const family = async (name, head, members = [], { caseTypeIds = [caseTypeId], ad
       members,
     })
   ).id;
-const membersOf = (id) => must('Admin', 'GET', `/api/beneficiaries/${id}/members`);
+const membersOf = (id) => must('Admin', 'GET', `/api/families/${id}/beneficiaries`);
 const byName = (list, n) => list.find((m) => m.fullNameAr === n);
 const kids = () => [
   member(`${TAG} ابن`, 'Son'),
@@ -138,7 +139,7 @@ try {
     wifeRow.includes('العائل'),
     wifeRow.replace(/\s+/g, ' '),
   );
-  const events = await must('Admin', 'GET', `/api/beneficiaries/${ids.h}/events`);
+  const events = await must('Admin', 'GET', `/api/families/${ids.h}/events`);
   const actor = events.find((e) => e.kind === 'HeadChanged')?.actorNameAr;
   await openTab(im.page, visit, ids.h, 'history');
   const ev = im.page.getByTestId('history-event').filter({ hasText: 'العائل: من' }).first();
@@ -299,7 +300,7 @@ try {
   );
   await proof.step(im, 'head move needs replacement');
   await closeOverlay(im.page, mw2);
-  const apiRes = await api('Admin', 'POST', `/api/beneficiaries/${ids.h}/members/move`, {
+  const apiRes = await api('Admin', 'POST', `/api/families/${ids.h}/members/move`, {
     beneficiaryIds: [headS.id],
     target: { existingFamilyId: ids.s, newFamily: null },
     relations: [{ beneficiaryId: headS.id, relation: 'Brother', relationOther: null }],
@@ -318,15 +319,16 @@ try {
   // ─── 4. merge: blocked by a draft distribution, then done ────────────────────────────────────────────────────────
   ids.m = await family(`${TAG} أسرة تُدمج`, familyHead(`${TAG} رب م`), kids());
   ids.t = await family(`${TAG} أسرة الهدف`, familyHead(`${TAG} رب هدف`));
-  const wh = (await must('Admin', 'GET', '/api/inventory/warehouses/mine')).warehouses[0];
   // INV2-S8: a draft distribution is a Draft stock entry (Issue / Family).
-  const H = { sourceWarehouseId: null, targetWarehouseId: null, supplierId: null, familyId: null, beneficiaryId: null, kitchenId: null, kitchenRequestId: null, purchaseOrderId: null, sourceEntryId: null, stockSource: null, stockSourceSupplierId: null, reason: null, referenceNumber: null };
-  const dstHeader = { ...H, entryType: 'Issue', purpose: 'Family', postingDate: today, sourceWarehouseId: wh.id, familyId: ids.m, stockSource: 'Any', notes: `${TAG}` };
-  // a Draft needs a line (StockEntry.NoItems): any active, non-lendable product of the catalogue
-  const prods = await must('Admin', 'GET', '/api/inventory/products');
-  const lineProduct = (prods.items ?? prods).find((p) => p.isActive && !p.isLendable && !p.isBatchTracked);
-  const dstLines = [{ productId: lineProduct.id, quantity: 1 }];
-  const dst = (await must('Admin', 'POST', '/api/inventory/stock-entries', { header: dstHeader, lines: dstLines, submit: false })).id;
+  // INV3-W: V3 — a draft distribution is a Draft stock issue (SI, issueTo Family) of a plain KPROOF-INV3 item from the
+  // fixture's main warehouse (inv3-seed.mjs, idempotent). The API's merge probe counts it as `draftDistribution`.
+  const seedOut = execFileSync('node', [new URL('./inv3-seed.mjs', import.meta.url).pathname], { env: process.env }).toString().trim().split('\n');
+  const seed = JSON.parse(seedOut[seedOut.length - 1]);
+  const dstHeader = { postingDate: today, sourceWarehouseId: seed.warehouses.main, targetWarehouseId: null, receiptKind: null, supplierId: null,
+    issueTo: 'Family', familyId: ids.m, beneficiaryId: null, purchaseOrderId: null, reason: null, referenceNumber: null, notes: `${TAG}` };
+  const dstLines = [{ itemId: seed.items.oil, uomId: null, qty: 1, rate: null, countedQty: null, returnAgainstLineId: null,
+    purchaseOrderLineId: null, serialNumbers: null, autoNumber: false, unitIds: null, notes: null }];
+  const dst = (await must('Admin', 'POST', '/api/inventory/stock-issues', { header: dstHeader, lines: dstLines })).id;
   await openMembers(im, ids.m);
   // RD2: «دمج» is the wizard `merge-wizard` (blockers · target · relations · reason · review); «مراجعة» disabled →
   // «التالي» refused on the step.
@@ -343,10 +345,8 @@ try {
   await proof.step(im, 'merge blocked');
   // INV2-S8: a Draft entry can't be cancelled (only Submitted / InTransit), and is never deleted here (BR-007): the draft
   // is re-pointed to internal use (no family), which takes it off the family exactly as the old cancel did.
-  await must('Admin', 'PUT', `/api/inventory/stock-entries/${dst}`, {
-    header: { ...dstHeader, purpose: 'InternalUse', familyId: null, stockSource: null, reason: 'KPROOF FAM-W2 لإتاحة الدمج' },
-    lines: dstLines,
-  });
+  // INV3-W: V3 — the same re-point through the SI header edit (PUT /api/inventory/stock-issues/{id}, issueTo Internal).
+  await must('Admin', 'PUT', `/api/inventory/stock-issues/${dst}`, { ...dstHeader, issueTo: 'Internal', familyId: null, reason: 'KPROOF FAM-W2 لإتاحة الدمج' });
   await clickTid(gw, 'merge-recheck');
   await gw.getByTestId('merge-no-blockers').waitFor({ timeout: 10000 });
   await wizardNext(gw);
@@ -520,9 +520,9 @@ try {
     ]);
     const body6 = JSON.parse(r6.request().postData() ?? '{}').target?.newFamily ?? {};
     const res6 = await r6.json().catch(() => ({}));
-    const allCts = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types?includeInactive=true');
-    const nf = res6.targetFamilyId ? await must('Admin', 'GET', `/api/beneficiaries/${res6.targetFamilyId}`) : {};
-    const src = await must('Admin', 'GET', `/api/beneficiaries/${ids.e1}`);
+    const allCts = await must('Admin', 'GET', '/api/families/lookups/case-types?includeInactive=true');
+    const nf = res6.targetFamilyId ? await must('Admin', 'GET', `/api/families/${res6.targetFamilyId}`) : {};
+    const src = await must('Admin', 'GET', `/api/families/${ids.e1}`);
     const activeIds = new Set(allCts.filter((c) => c.isActive).map((c) => c.id));
     proof.check(
       '6c. E1: the split succeeds — the new family has only active case types and the new address and phone; the source is unchanged',

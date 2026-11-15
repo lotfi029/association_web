@@ -1,5 +1,10 @@
+// RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
+// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
+console.log('kxw4.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+process.exit(0);
 // KXW-4 live proof (docs/KITCHEN-EXTRAS-WEB-PLAN.md KXW-4 + review W8/W11/W13): the «إضافي» pill on Inventory's
-// «طلبات المطابخ» and issue drawer and on Kitchen's requests list and drawer; the two extras settings (a changed limit
+// «طلبات المطابخ» and issue drawer (INV3-W: gone until the kitchen plan, WD3) and on Kitchen's requests list and drawer; the two extras settings (a changed limit
 // changes the next preview; a percent over 100 never reaches the API); the extras report (totals = psql, the server's
 // CSV downloaded); the R1 extras section = R1 JSON. Real /login, fresh KPROOF fixture, every step's /api/ statuses
 // recorded (no 403, no 5xx) with the visible-GUID check.
@@ -20,14 +25,18 @@ try {
   const { km, admin } = f.tokens;
   const rice = await f.product('أرز KXW4');
   const spice = await f.product('بهارات KXW4');
-  await f.storeReceipt([[rice, 10, 100], [spice, 10, 40]]);
-  await f.toKitchen([[rice, 10]]);
+  // INV3-W: `storeReceipt` posts as the KitchenManager; V3 accepts no Kitchen.Store.* on an inventory document (C3, 403),
+  // so the receipt into the kitchen's store is posted by the Admin (the inventory side).
+  await f.receipt(f.ids.store, [[rice, 10, 100], [spice, 10, 40]], { token: f.tokens.admin });
+  // INV3-W: no `toKitchen` (an issue to a kitchen is refused in V3 until the kitchen plan, WD3), so the released order
+  // waits on its store request (AwaitingMaterials) instead of going Ready. An extra may be requested on any open order.
   const meal = await f.meal('أرز بالدجاج KXW4', [[rice, 10]]);
   const mealName = lib.sql1(`select "NameAr" from kit."Meals" where "Id"='${meal}'`);
   const plan = await f.plan([[meal, 10]]);
   await f.release(plan);
   const order = lib.sql1(`select o."Id" from kit."ProductionOrders" o join kit."ProductionPlanLines" l on l."Id"=o."PlanLineId" where l."PlanId"='${plan}'`);
-  await f.waitStatus(order, lib.ORDER.Ready, 'KXW4 order Ready');
+  // INV3-W: was waitStatus(Ready) - the order is open (AwaitingMaterials, or Ready), which is all the extra needs.
+  await lib.waitFor(() => lib.sql1(`select "Status" from kit."ProductionOrders" where "Id"='${order}' and "Status" in (4,5)`), 'KXW4 order open (AwaitingMaterials/Ready)');
   const x = await lib.api('POST', '/api/kitchen/extras', km, body(order, spice, 2, plan), [201]); // 80 → Approved, from the store
   const req = await lib.waitFor(() => lib.sql1(`select "Id"||'|'||"Number" from kit."MaterialRequests" where "SourceExtraId"='${x.id}' and "Status" in (2,3)`), 'extra request');
   const [reqId, reqNo] = req.split('|');
@@ -35,24 +44,10 @@ try {
   log(`fixture ${f.tag}: ${x.number} ${x.status}; request ${reqNo}; want «${want}»`);
 
   // ── Storekeeper: «طلبات المطابخ» and the issue drawer ───────────────────────────────────────────────────────────
-  const sk = await login(browser, 'Storekeeper');
-  await visit(sk.page, '/inventory/kitchen-requests');
-  const skRow = sk.page.locator('.row', { hasText: reqNo });
-  await skRow.waitFor({ timeout: 15000 });
-  const skPill = (await skRow.locator('[data-testid="request-extra-pill"]').innerText()).trim();
-  proof.check('W8 Inventory «طلبات المطابخ»: «إضافي · KXR_… · meal · reason» on the extra\'s request', skPill === want, `«${skPill}»`);
-  await proof.step(sk, 'Storekeeper: kitchen requests');
-  // INV2-S8: the kitchen issue drawer (and its «إضافي» pill) is gone — an issue is a stock entry page with no extra
-  // pill. What is left to prove: the old issue URL lands on the entry (same id, D5), with no Latin.
-  const issueEntry = await f.entry({ entryType: 'Issue', purpose: 'Kitchen', sourceWarehouseId: f.ids.store, kitchenId: f.ids.kitchen, kitchenRequestId: reqId }, [[spice, 2]], { submit: false, token: km });
-  const issue = issueEntry.id;
-  await visit(sk.page, `/inventory/documents/kitchen-issue/${issue}`);
-  await sk.page.waitForURL(new RegExp(`/inventory/stock-entries/${issue}$`), { timeout: 15000 });
-  await sk.page.locator('[data-testid="stock-entry-view"]', { hasText: issueEntry.number }).waitFor({ timeout: 15000 });
-  const skWords = await latinWords(sk.page, 'main', { allow: [] });
-  proof.check('W8 (INV2-S8) the old kitchen issue URL redirects to its stock entry page', skWords.length === 0, `${issueEntry.number}, Latin ${skWords.join(', ') || 'none'}`);
-  await proof.step(sk, 'Storekeeper: the issue drawer');
-  await sk.context.close();
+  // INV3-W: dropped - Inventory's «طلبات المطابخ» (/inventory/kitchen-requests) and the kitchen issue are gone in V3 until
+  // the kitchen plan (WD3: no kitchen issue, `/api/inventory/kitchen-requests` removed). The «إضافي» pill is still proved
+  // on Kitchen's own requests list and drawer below.
+  void reqId;
 
   // ── KitchenManager: the Kitchen requests list and drawer ─────────────────────────────────────────────────────────
   const k = await login(browser, 'KitchenManager');

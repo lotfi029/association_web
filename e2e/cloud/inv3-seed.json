@@ -1,0 +1,32 @@
+{
+  "tag": "KPROOF-INV3",
+  "groups": { "food": "KPROOF-INV3 مواد غذائية", "devices": "KPROOF-INV3 أجهزة" },
+  "uoms": {
+    "kg": { "nameAr": "KPROOF-INV3 كيلو", "symbol": "كجم", "allowsFractions": true },
+    "bag": { "nameAr": "KPROOF-INV3 كيس", "symbol": "كيس", "allowsFractions": false },
+    "bottle": { "nameAr": "KPROOF-INV3 زجاجة", "symbol": "زجاجة", "allowsFractions": false },
+    "carton": { "nameAr": "KPROOF-INV3 كرتونة", "symbol": "كرتونة", "allowsFractions": false },
+    "sack": { "nameAr": "KPROOF-INV3 شوال", "symbol": "شوال", "allowsFractions": false },
+    "piece": { "nameAr": "KPROOF-INV3 قطعة", "symbol": "قطعة", "allowsFractions": false }
+  },
+  "attributes": {
+    "size": { "nameAr": "KPROOF-INV3 الحجم", "values": [["1 كجم", "1KG"], ["5 كجم", "5KG"]] },
+    "brand": { "nameAr": "KPROOF-INV3 الماركة", "values": [["الضحى", "DOHA"], ["النيل", "NILE"]] }
+  },
+  "items": {
+    "rice": { "code": "KPROOF-INV3-RICE", "nameAr": "KPROOF-INV3 أرز", "group": "food", "uom": "bag", "template": ["size", "brand"] },
+    "oil": { "code": "KPROOF-INV3-OIL", "nameAr": "KPROOF-INV3 زيت", "group": "food", "uom": "bottle", "itemUoms": [["carton", 12]] },
+    "sugar": { "code": "KPROOF-INV3-SUGAR", "nameAr": "KPROOF-INV3 سكر", "group": "food", "uom": "kg", "itemUoms": [["sack", 50]] },
+    "wheelchair": { "code": "KPROOF-INV3-WCHAIR", "nameAr": "KPROOF-INV3 كرسي متحرك", "group": "devices", "uom": "piece", "lendable": 90 }
+  },
+  "warehouses": {
+    "main": { "code": "KPROOF-INV3-MAIN", "nameAr": "KPROOF-INV3 المخزن الرئيسي", "type": "Main", "keeper": "kproof.storekeeper@local" },
+    "branch": { "code": "KPROOF-INV3-BR", "nameAr": "KPROOF-INV3 مخزن الفرع", "type": "Branch" },
+    "receiving": { "code": "KPROOF-INV3-RCV", "nameAr": "KPROOF-INV3 مخزن يتطلب الاستلام", "type": "Branch", "requireReceiving": true }
+  },
+  "suppliers": {
+    "donor": { "nameAr": "KPROOF-INV3 جمعية متبرعة", "supplierType": "DonorOrganisation" },
+    "vendor": { "nameAr": "KPROOF-INV3 شركة توريدات", "supplierType": "Vendor" }
+  },
+  "families": ["KPROOF-INV3 أسرة أولى", "KPROOF-INV3 أسرة ثانية"]
+}

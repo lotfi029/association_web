@@ -4,7 +4,7 @@
   } @else if (detail.value(); as d) {
     @switch (activeTabId()) {
       @case ('info') {
-        <ams-status-flow [steps]="['Planned', 'Active', 'Closed']" [current]="d.status" />
+        <ams-status-flow [steps]="flowSteps()" [current]="d.status" />
         @if (!editing()) {
           <dl class="deflist">
             <dt>الكود</dt>
@@ -19,7 +19,9 @@
             <dt>الفترة</dt>
             <dd>{{ formatDateOnly(d.startDate) }} — {{ formatDateOnly(d.endDate) }}</dd>
             <dt>الحالة</dt>
-            <dd>{{ docStatusPill(d.status).label }}</dd>
+            <dd><ams-pill [variant]="statusPill(d.status).variant">{{ statusPill(d.status).label }}</ams-pill></dd>
+            <dt>الوصف</dt>
+            <dd>{{ d.description || '—' }}</dd>
             @if (d.status === 'Closed') {
               <dt>أُغلق في</dt>
               <dd>{{ formatInstantCairo(d.closedAtUtc) }}</dd>
@@ -27,6 +29,14 @@
               <dd>{{ d.closedByEmployeeId ? (referenceStore.employeeNames().get(d.closedByEmployeeId)?.fullNameAr ?? '—') : '—' }}</dd>
               <dt>ملاحظات الإغلاق</dt>
               <dd>{{ d.closeNotes || '—' }}</dd>
+              @if (d.carryOverToSeasonId) {
+                <dt>ترحيل المخزن</dt>
+                <dd>رُحِّل رصيد مخزن المطبخ إلى موسم لاحق</dd>
+              }
+            }
+            @if (d.status === 'Cancelled') {
+              <dt>سبب الإلغاء</dt>
+              <dd>{{ d.cancelReason || '—' }}</dd>
             }
           </dl>
           <div class="doc-actions">
@@ -35,7 +45,13 @@
               <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="activate()">تفعيل الموسم</ams-button>
             }
             @if (canReport() && d.status !== 'Planned') {
-              <ams-button variant="secondary" size="sm" (click)="openReport()">تقرير الموسم للرعاة</ams-button>
+              <ams-button variant="secondary" size="sm" (click)="openReport()">تقرير الموسم</ams-button>
+            }
+            @if (canManage() && (d.status === 'Planned' || d.status === 'Active')) {
+              <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelOpen.set(true)">إلغاء الموسم</ams-button>
+            }
+            @if (canDeleteSeason()) {
+              <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="deleteSeason()">حذف الموسم</ams-button>
             }
           </div>
           @if (d.status === 'Active') {
@@ -46,6 +62,7 @@
             <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
             <ams-field label="من" kind="date" [value]="form().startDate" (valueChange)="setField('startDate', $any($event) ?? '')" />
             <ams-field label="إلى" kind="date" [value]="form().endDate" (valueChange)="setField('endDate', $any($event) ?? '')" />
+            <ams-field label="الوصف" kind="textarea" [value]="form().description" (valueChange)="setField('description', $any($event) ?? '')" />
           </div>
           <div class="doc-actions">
             <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save()">حفظ</ams-button>
@@ -81,6 +98,9 @@
                       @if (canManage() && d.status !== 'Closed') {
                         <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggleSponsor(s)">{{ s.isActive ? 'تعطيل' : 'تفعيل' }}</ams-button>
                       }
+                      @if (canDeleteSponsor()) {
+                        <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="deleteSponsor(s)">حذف</ams-button>
+                      }
                     </td>
                   </tr>
                 } @empty {
@@ -102,12 +122,12 @@
               <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="addSponsor()">إضافة راعٍ</ams-button>
             </div>
           }
-          <p class="hint">لا حذف للراعي — تعطيل وإعادة تفعيل.</p>
+          <p class="hint">التعطيل يُبقي الراعي في السجل؛ الحذف يزيله نهائيًا ويُسجَّل في «سجل الحذف».</p>
         }
       }
       @case ('check') {
-        @if (d.status === 'Closed') {
-          <p class="note">الموسم مغلق.</p>
+        @if (d.status === 'Closed' || d.status === 'Cancelled') {
+          <p class="note">{{ d.status === 'Closed' ? 'الموسم مغلق.' : 'الموسم ملغى.' }}</p>
         } @else if (check.isLoading() && !check.hasValue()) {
           <div class="drawer-loading">جارٍ الفحص…</div>
         } @else if (check.value(); as c) {
@@ -128,7 +148,7 @@
                     <tr>
                       <td>{{ enumLabel('seasonCloseBlocker', b.kind) }}</td>
                       <td>{{ blockerText(b) }}</td>
-                      <td>{{ b.status ? docStatusPill(b.status).label : '—' }}</td>
+                      <td>{{ blockerStatus(b) }}</td>
                       <td>
                         @if (canResolve(b)) {
                           <ams-button variant="secondary" size="sm" (click)="resolve(b)">{{ actionLabel(b) }}</ams-button>
@@ -149,10 +169,17 @@
           </div>
           @if (d.status === 'Active' && canManage()) {
             <div class="formgrid">
+              <ams-field
+                label="ترحيل رصيد المخزن إلى"
+                kind="select"
+                [options]="carryOverOptions()"
+                [value]="carryOverId()"
+                (valueChange)="carryOverId.set($any($event) ?? '')"
+              />
               <ams-field label="ملاحظات الإغلاق (اختيارية)" [value]="closeNotes()" (valueChange)="closeNotes.set($any($event) ?? '')" />
             </div>
             <div class="doc-actions">
-              <ams-button variant="danger" [disabled]="busy() || !c.canClose" (click)="closeSeason()">إغلاق الموسم وتجميد التقرير</ams-button>
+              <ams-button variant="danger" [disabled]="busy() || !c.canClose" (click)="closeSeason()">{{ carryOverId() ? 'إغلاق الموسم وترحيل الرصيد' : 'إغلاق الموسم وتجميد التقرير' }}</ams-button>
             </div>
           }
         }
@@ -163,3 +190,14 @@
     }
   }
 </ams-drawer>
+
+<ams-reason-dialog
+  [(open)]="cancelOpen"
+  title="إلغاء الموسم"
+  description="يُلغى الموسم وكل خططه وبنوده المفتوحة. لا يُلغى موسم فيه دفعة تشغيل مؤكدة."
+  fieldLabel="سبب الإلغاء"
+  confirmLabel="إلغاء الموسم"
+  (confirmed)="cancelSeason($event)"
+/>
+<app-kitchen-delete-dialog #seasonDelete kind="season" [id]="seasonId()" label="الموسم" (deleted)="onSeasonDeleted()" />
+<app-kitchen-delete-dialog #sponsorDelete kind="sponsor" [id]="deletingSponsor()?.id ?? null" label="راعي الموسم" (deleted)="sponsors.reload()" />

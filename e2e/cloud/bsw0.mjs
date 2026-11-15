@@ -23,12 +23,12 @@ const call = async (method, path) => {
 };
 
 // --- 1. routes -----------------------------------------------------------------------------------------------------------
-const bens = await call('GET', '/api/beneficiaries');
+const bens = await call('GET', '/api/families');
 const benId = (Array.isArray(bens.data) ? bens.data : bens.data?.items ?? [])[0]?.id ?? '00000000-0000-0000-0000-000000000001';
 const fill = (route) => route.replace('{id}', benId);
 for (const route of BS_BASELINE.routes) {
   const [method, path] = route.split(' ');
-  if (method !== 'GET') continue; // DELETE /api/beneficiaries/{id} is proved in BS-W4 (BR-007: never on a live row here)
+  if (method !== 'GET') continue; // DELETE /api/families/{id} is proved in BS-W4 (BR-007: never on a live row here)
   const r = await call(method, fill(path));
   // A missing route is a bare 404; a route that exists answers 404 only with its own ProblemDetails (an unknown id).
   const exists = r.status < 500 && (r.status !== 404 || (typeof r.data === 'object' && r.data !== null && !!r.data.title));
@@ -43,14 +43,17 @@ for (const route of BS_BASELINE.removed.filter((r) => !BACK_IN_FC.has(r))) {
 }
 const catalog = await call('GET', '/api/permissions/catalog');
 // FAM (API PR #34) adds Restructure and Members.Health on top of BS's 201.
-// INV2-S8: the old inventory document permissions (29) are gone: the catalog is 188 (was FAM's 203 + FC's 1).
-const INV2_CATALOG = 188;
-proof.check(`catalog = ${INV2_CATALOG}`, catalog.data.length === INV2_CATALOG, `${catalog.data.length} permissions`);
+// INV2-S8: the old inventory document permissions (29) are gone: the catalog was 188 (FAM's 203 + FC's 1 − 29 + 13).
+// INV3-W: Inventory V3 (API `## INV3`): + ItemAttributes.*, OpeningBalances.*, Adjustments.Approve, Receipts.OverReceive
+// (Batches.* hidden) → 195, the count `core/permissions/permissions.ts` mirrors.
+const INV3_CATALOG = 195;
+proof.check(`catalog = ${INV3_CATALOG}`, catalog.data.length === INV3_CATALOG, `${catalog.data.length} permissions`);
 
 // --- 2. date filters in the browser ---------------------------------------------------------------------------------------
 const PAGES = [
   // INV2-S8: «المستندات» is gone; the stock entries list carries the date range now.
-  ['stock entries', '/inventory/stock-entries'],
+  // INV3-W: the stock entries list is gone (V3); the V3 documents list «المستندات» carries the date range.
+  ['documents', '/inventory/documents'],
   ['transactions', '/finance/transactions?tab=register'],
   ['entries', '/finance/transactions?tab=entries'],
   ['report «الأرصدة»', '/reports?m=finance&r=balances'],
@@ -91,11 +94,16 @@ try {
     await proof.step(s, `${name} filtered`);
   }
 
-  // the calendar: a named dialog, Escape closes it (focus back on the button), a day click fills the field
+  // INV3-W (not inventory): the register's من/إلى is one `ams-date-range` (DF-W1) - one range calendar for both boxes,
+  // opened by a box's button; the first day click sets «من», the second «إلى» and commits both.
   await visit(s.page, PAGES[1][1]);
-  const wrap = s.page.locator('.ams-date').first();
-  await wrap.locator('.ams-date__btn').click();
-  const dialog = wrap.locator('[role="dialog"]');
+  const range = s.page.locator('.ams-range').first();
+  const fromIn = range.locator('input[data-date]').nth(0);
+  const toIn = range.locator('input[data-date]').nth(1);
+  const btn = range.locator('.ams-date__btn').first();
+  const dialog = range.locator('.ams-range__pop[role="dialog"]');
+  const dmy = (i) => `${i.slice(8, 10)}/${i.slice(5, 7)}/${i.slice(0, 4)}`;
+  await btn.click();
   await dialog.waitFor({ state: 'visible' });
   await s.page.waitForTimeout(200);
   const title = await dialog.getAttribute('aria-labelledby').then((id) => s.page.locator(`#${id}`).innerText());
@@ -104,18 +112,22 @@ try {
   const closed = await dialog.waitFor({ state: 'detached', timeout: 3000 }).then(() => true, () => false);
   const focusBack = await s.page.evaluate(() => document.activeElement?.classList.contains('ams-date__btn') ?? false);
   proof.check('calendar: a named modal dialog; Escape closes it and focus returns to its button', modal === 'true' && !!title && closed && focusBack, `title «${title}», modal ${modal}, closed ${closed}, focus back ${focusBack}`);
-  await wrap.locator('.ams-date__btn').click();
+  await btn.click();
   await dialog.waitFor({ state: 'visible' });
   await s.page.waitForTimeout(200);
-  const day = dialog.locator('button[data-iso]:not([disabled])').nth(10);
-  const iso = await day.getAttribute('data-iso');
-  await day.click();
+  const days = dialog.locator('button[data-iso]:not([disabled])');
+  const isoA = await days.nth(5).getAttribute('data-iso');
+  const isoB = await days.nth(10).getAttribute('data-iso');
+  await days.nth(5).click();
+  await s.page.waitForTimeout(150);
+  const stillOpen = await dialog.isVisible();
+  await days.nth(10).click();
   await dialog.waitFor({ state: 'detached', timeout: 3000 });
   await s.page.waitForLoadState('networkidle');
-  const value = await wrap.locator('input[data-date]').inputValue();
-  proof.check('calendar: a day click fills dd/mm/yyyy', value === `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`, `${iso} → «${value}»`);
-  // the keyboard: the text field opens nothing by itself; Alt+↓ opens the calendar, ← moves to the next day (RTL)
-  await wrap.locator('input[data-date]').focus();
+  const [fromVal, toVal] = [await fromIn.inputValue(), await toIn.inputValue()];
+  proof.check('range calendar: the first day click keeps it open, the second fills من and إلى (dd/mm/yyyy)', stillOpen && fromVal === dmy(isoA) && toVal === dmy(isoB), `${isoA}..${isoB} → «${fromVal}» «${toVal}», open after 1st ${stillOpen}`);
+  // the keyboard: the text field opens nothing by itself; Alt+↓ opens the calendar on «من», ← moves to the next day (RTL)
+  await fromIn.focus();
   await s.page.keyboard.press('Alt+ArrowDown');
   await dialog.waitFor({ state: 'visible' });
   await s.page.waitForTimeout(250);
@@ -124,7 +136,15 @@ try {
   await s.page.waitForTimeout(150);
   const focused2 = await s.page.evaluate(() => document.activeElement?.getAttribute('data-iso'));
   await s.page.keyboard.press('Escape');
-  proof.check('calendar: Alt+↓ opens on the value, ← is the next day', focused1 === iso && focused2 > focused1, `${focused1} → ${focused2}`);
+  await dialog.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
+  proof.check('calendar: Alt+↓ opens on the committed «من», ← is the next day', !!focused1 && focused1 === isoA && focused2 > focused1, `${focused1} → ${focused2}`);
+  // a shortcut commits both ends at once
+  await btn.click();
+  await dialog.waitFor({ state: 'visible' });
+  await dialog.locator('[data-preset="last7"]').click();
+  const shut = await dialog.waitFor({ state: 'detached', timeout: 3000 }).then(() => true, () => false);
+  const [f7, t7] = [await fromIn.inputValue(), await toIn.inputValue()];
+  proof.check('range calendar: «آخر 7 أيام» fills both boxes and closes', shut && /^\d{2}\/\d{2}\/\d{4}$/.test(f7) && /^\d{2}\/\d{2}\/\d{4}$/.test(t7) && f7 !== t7, `«${f7}» «${t7}»`);
   await proof.step(s, 'calendar');
 
   // W-R7: an <option> label with the isolate marks renders like the plain text (no boxes): a list-box select renders its

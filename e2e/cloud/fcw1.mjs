@@ -9,7 +9,7 @@
 //      والمراجع» save and read back. Zero visible GUIDs; Arabic only; axe; the sweep.
 // Test data: KPROOF-FCW1-prefixed; nothing is deleted (BR-007).
 import { must } from './api.mjs';
-import { clickTid, familyHead, member, openTab, wizardSave } from './famlib.mjs';
+import { clickTid, familyHead, member, openTab, wizardSave, createFamily } from './famlib.mjs';
 import { latinWords, launch, log, login, Proof, visibleGuids, visit } from './login.mjs';
 
 const proof = new Proof('fcw1');
@@ -17,8 +17,8 @@ const tag = Date.now().toString(36).slice(-5).toUpperCase();
 const TAG = `KPROOF-FCW1 ${tag}`;
 const ALLOW = ['KPROOF', 'FCW1', tag];
 
-const statuses = await must('Admin', 'GET', '/api/beneficiaries/lookups/social-statuses');
-const caseTypes = await must('Admin', 'GET', '/api/beneficiaries/lookups/case-types');
+const statuses = await must('Admin', 'GET', '/api/families/lookups/social-statuses');
+const caseTypes = await must('Admin', 'GET', '/api/families/lookups/case-types');
 const governorates = await must('Admin', 'GET', '/api/families/lookups/case/governorates');
 const incomeTypes = await must('Admin', 'GET', '/api/families/lookups/case/income-types');
 const expenseTypes = await must('Admin', 'GET', '/api/families/lookups/case/expense-types');
@@ -106,7 +106,7 @@ try {
 
   // ─── 2. a family ──────────────────────────────────────────────────────────────────────────────────────────────────
   familyId = (
-    await must('Admin', 'POST', '/api/beneficiaries', {
+    await createFamily((m, p, b) => must('Admin', m, p, b), {
       fullNameAr: `${TAG} أسرة`, phone: null, socialStatusId: statuses.find((s) => s.isActive).id, declaredHouseholdSize: null,
       address: null, notes: 'KPROOF FC-W2', caseTypeIds: [caseTypes.find((c) => c.isActive).id], priorityId: null,
       incomeStatusId: null, monthlyIncome: null, incomeSources: null, head: familyHead(`${TAG} رب`), members: [],
@@ -133,7 +133,8 @@ try {
   const putBody = JSON.parse(putRes.request().postData() ?? '{}');
   proof.check('address saved (PUT → 204, governorate + centre)', putRes.status() === 204 && putBody.governorateId === governorates[0].id && putBody.centerId === centerId, String(putRes.status()));
   const addr = im.page.getByTestId('ben-address');
-  await addr.filter({ hasText: governorates[0].nameAr }).waitFor({ timeout: 10000 });
+  // INV3-W: the family is created with a governorate now (`createFamily`), so wait for the new centre, not the governorate.
+  await addr.filter({ hasText: `${centerName} 2` }).waitFor({ timeout: 10000 });
   proof.check('address shown «محافظة › مركز — تفاصيل»', ((await addr.textContent()) ?? '').includes(`${governorates[0].nameAr} › ${centerName} 2 — شارع المدرسة`), await addr.textContent());
 
   // income / expenses
@@ -188,7 +189,7 @@ try {
 
   // FC-FIX-1 (M5): an open money edit never follows the user to another family (in-app Back / Forward keeps the page).
   const otherId = (
-    await must('Admin', 'POST', '/api/beneficiaries', {
+    await createFamily((m, p, b) => must('Admin', m, p, b), {
       fullNameAr: `${TAG} أسرة ثانية`, phone: null, socialStatusId: statuses.find((s) => s.isActive).id, declaredHouseholdSize: null,
       address: null, notes: 'KPROOF FC-FIX-1', caseTypeIds: [caseTypes.find((c) => c.isActive).id], priorityId: null,
       incomeStatusId: null, monthlyIncome: null, incomeSources: null, head: familyHead(`${TAG} رب ثان`), members: [],

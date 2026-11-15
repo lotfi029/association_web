@@ -1,170 +1,207 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { PermissionService } from '@core/permissions/permission.service';
-import { KitchenPermissions } from '@core/permissions/permissions';
-import { enumLabel } from '@util/enum-labels';
-import { number } from '@core/format/format';
-import type { KitchenDashboard } from '@data/kitchen/models/kitchen-report.model';
-import type { MealBatchPage } from '@data/kitchen/models/meal-batch.model';
-import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
-import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { RouterLink } from '@angular/router';
-import { longDateCairo, todayCairo } from '@core/date/date';
-import { IA_PAGES, tabAllowed } from '@core/nav/ia';
-import type { ProductionOrderSummary } from '@data/kitchen/models/production-order.model';
-import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money, number } from '@core/format/format';
+import { canOpen } from '@core/nav/ia';
+import { PermissionService } from '@core/permissions/permission.service';
+import type { KitchenDashboard } from '@data/kitchen/models/kv2.model';
+import { ScopeStore } from '@data/reference/scope.store';
+import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsIcon } from '@ui/icon/icon';
-import { AmsMeter } from '@ui/meter/meter';
-import { AmsUseBy } from '@ui/use-by/use-by';
-import { SeasonBanner } from '../shared/season-banner';
+import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsPill } from '@ui/pill/pill';
 import { safeHttpResource } from '@util/safe-resource';
+import { HttpErrorResponse } from '@angular/common/http';
+import { kitchenPill } from '../shared/kitchen-pill';
 
-/** «مسار الإنتاج» columns (artboard KitToday) — the kitchen's orders by stage. */
-const PIPELINE: readonly { id: string; label: string; statuses: readonly string[]; producedToday?: boolean }[] = [
-  { id: 'waiting', label: 'بانتظار المواد', statuses: ['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected'] },
-  { id: 'ready', label: 'جاهز للإنتاج', statuses: ['Ready'] },
-  { id: 'produced', label: 'أُنتج اليوم', statuses: ['Produced'], producedToday: true },
-];
+/** One «يحتاج انتباه» row: a count and the tab that resolves it. */
+interface AttentionItem {
+  readonly key: string;
+  readonly text: string;
+  readonly count: number;
+  readonly path: string;
+  readonly tab: string | null;
+  readonly tone: 'warn' | 'danger';
+}
 
-/** D6 (design v2, artboard KitToday) — «المطبخ اليوم»: the season banner, «ما يلزم الآن» (the five dashboard counts,
- * each linking to where it is handled), «الوجبات الجاهزة الآن», «مسار الإنتاج» (`Kitchen.Production.View`), the expired
- * raw materials table, and «خطة إنتاج جديدة» — every block and link with its permission.
- *
- * M8 — `/kitchen/dashboard` (K10/R7). 5 metrics read verbatim from `KitchenDashboard`'s own
- * contract (`Kitchen.Dashboard.View`, kitchen-scoped) — unlike Inventory's own dashboard, every
- * count here is kitchen-scoped, with no org-wide exemption. "Meals on hand" is not part of the
- * dashboard's own DTO — it reuses M7's `GET /api/meal-batches?onlyAvailable=true`, the same source
- * the meal-batches list already reads, filtered to the scoped kitchen when one is selected. */
+/** The line statuses that wait for someone (the attention list counts them; the others are shown in the table only). */
+const WAITING_LINE_STATUSES = ['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected', 'Ready', 'ToClose'];
+
+/**
+ * KW7 (BRD §15, prototype `vKToday`): «لوحة المطبخ» — `GET /api/kitchen/reports/dashboard` for the header kitchen (none = every
+ * kitchen in scope). KPIs, the lines by status, and «يحتاج انتباه», each item linking to the tab that resolves it — shown as a
+ * link only when the caller can open that tab (FAM-W1 `canOpen`). Money is «—» without `Kitchen.Costing.View` (null).
+ */
 @Component({
-  selector: 'app-kitchen-dashboard-page',
-  imports: [RouterLink, AmsAttentionList, AmsCard, AmsEmpty, AmsIcon, AmsMeter, AmsUseBy, SeasonBanner],
-  templateUrl: './kitchen-dashboard-page.html',
-  styleUrl: './kitchen-dashboard-page.scss',
+  selector: 'app-kitchen-kitchen-dashboard-page',
+  imports: [RouterLink, AmsButton, AmsCard, AmsEmpty, AmsKpiRow, AmsPill],
+  template: `
+    @if (dashboard.error()) {
+      <ams-card>
+        <p class="kd__error" role="alert">{{ errorText() }}</p>
+        <ams-button variant="secondary" size="sm" (click)="dashboard.reload()">إعادة المحاولة</ams-button>
+      </ams-card>
+    } @else if (data(); as d) {
+      <ams-kpi-row label="مؤشرات المطبخ" [items]="kpis()" />
+
+      <div class="kd__grid">
+        <ams-card heading="يحتاج انتباه">
+          @if (attention().length === 0) {
+            <ams-empty message="لا شيء ينتظر الآن." />
+          } @else {
+            <ul class="kd__list" data-testid="kitchen-attention">
+              @for (a of attention(); track a.key) {
+                <li class="kd__item">
+                  <ams-pill [variant]="a.tone === 'danger' ? 'danger' : 'warning'">{{ number(a.count) }}</ams-pill>
+                  @if (canFollow(a)) {
+                    <a [routerLink]="a.path" [queryParams]="a.tab ? { tab: a.tab } : null">{{ a.text }}</a>
+                  } @else {
+                    <span>{{ a.text }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </ams-card>
+
+        <ams-card heading="بنود الإنتاج حسب الحالة">
+          @if (d.linesByStatus.length === 0) {
+            <ams-empty message="لا بنود إنتاج." />
+          } @else {
+            <ul class="kd__list">
+              @for (s of d.linesByStatus; track s.status) {
+                <li class="kd__item kd__item--status">
+                  <ams-pill [variant]="pill(s.status).variant">{{ pill(s.status).label }}</ams-pill>
+                  <b class="kd__count">{{ number(s.count) }}</b>
+                </li>
+              }
+            </ul>
+            @if (canFollow({ path: '/kitchen/lines', tab: 'lines' })) {
+              <a class="kd__more" routerLink="/kitchen/lines" [queryParams]="{ tab: 'lines' }">فتح بنود الإنتاج</a>
+            }
+          }
+        </ams-card>
+      </div>
+    } @else {
+      <div class="kd__loading">جارٍ التحميل…</div>
+    }
+  `,
+  styles: `
+    :host { display: block; }
+    .kd__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s4); margin-top: var(--s4); }
+    .kd__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+    .kd__item { display: flex; align-items: center; gap: var(--s3); font-size: var(--fs-body); }
+    .kd__item--status { justify-content: space-between; }
+    .kd__count { font-family: var(--font-num); }
+    .kd__more { display: inline-block; margin-top: var(--s3); font-size: var(--fs-sm); }
+    .kd__error { color: var(--danger); margin: 0 0 var(--s3); }
+    .kd__loading { padding: var(--s8) var(--s5); text-align: center; color: var(--text-3); }
+  `,
 })
 export class KitchenDashboardPage {
-  private readonly errorDisplay = inject(ErrorDisplayService);
-  protected readonly scopeStore = inject(ScopeStore);
-  protected readonly referenceStore = inject(ReferenceStore);
-  protected readonly permissions = inject(PermissionService);
+  private readonly scope = inject(ScopeStore);
+  private readonly permissions = inject(PermissionService);
+  private readonly errors = inject(ErrorDisplayService);
   protected readonly number = number;
 
-  /** M9 C5: gated on `kitchenScopeLoaded()` so this never fires (and double-loads once the real
-   * selection lands) before `ScopeStore.ensureKitchenScopeLoaded()`'s own request — started by
-   * the shell on navigation — has actually resolved. */
   protected readonly dashboard = safeHttpResource<KitchenDashboard>(() => {
-    if (!this.scopeStore.kitchenScopeLoaded()) return undefined;
-    const kitchenId = this.scopeStore.selectedKitchenId();
-    return kitchenId ? `/api/kitchen-dashboard?kitchenId=${kitchenId}` : '/api/kitchen-dashboard';
+    const kitchenId = this.scope.selectedKitchenId();
+    return kitchenId ? `/api/kitchen/reports/dashboard?kitchenId=${kitchenId}` : '/api/kitchen/reports/dashboard';
+  });
+  protected readonly data = computed(() => (this.dashboard.hasValue() ? this.dashboard.value() : null));
+
+  protected readonly errorText = computed(() => {
+    const e = this.dashboard.error();
+    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر تحميل لوحة المطبخ.';
   });
 
-  /** M9 F10/R11: `.value()` throws in the error state. */
-  protected readonly dashboardError = computed(() => {
-    const error = this.dashboard.error();
-    if (!error) return null;
-    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل اللوحة.';
-  });
-
-  constructor() {
-    useResolvedNames(
-      computed(() => (this.dashboard.hasValue() ? [...new Set(this.dashboard.value().expiredRawMaterials.map((r) => r.productId))] : [])),
-      'product',
-    );
+  protected pill(status: string) {
+    return kitchenPill('kitchenLineStatus', status);
   }
 
-  /** M9 F8/R13: the route's own `canMatch` only requires `Dashboard.View` — a caller without the
-   * separate `Kitchen.Stock.View` this endpoint itself requires (`GetMealBatchesQuery`) would
-   * otherwise 403 here and see a permanently-empty "meals on hand" panel. */
-  protected readonly hasStockView = computed(() => this.permissions.has(KitchenPermissions.Stock.View));
-
-  protected readonly mealsOnHand = safeHttpResource<MealBatchPage>(() => {
-    if (!this.scopeStore.kitchenScopeLoaded() || !this.hasStockView()) return undefined;
-    const kitchenId = this.scopeStore.selectedKitchenId();
-    const params = new URLSearchParams({ onlyAvailable: 'true', page: '0', pageSize: '10' });
-    if (kitchenId) params.set('kitchenId', kitchenId);
-    return `/api/meal-batches?${params.toString()}`;
-  });
-
-  protected readonly mealsOnHandItems = computed(() => (this.mealsOnHand.hasValue() ? this.mealsOnHand.value().items : []));
-
-  protected readonly today = longDateCairo(true);
-  private readonly has = (p: string) => this.permissions.has(p);
-  private tabOpen(pageId: string, tabId: string): boolean {
-    const t = IA_PAGES.find((p) => p.id === pageId)?.tabs.find((x) => x.id === tabId);
-    return !!t && tabAllowed(t, this.has);
+  protected canFollow(a: { readonly path: string; readonly tab: string | null }): boolean {
+    return canOpen(a.path, (p) => this.permissions.has(p), a.tab);
   }
-  protected readonly kitchenName = computed(() => {
-    const id = this.scopeStore.selectedKitchenId();
-    return id ? (this.referenceStore.kitchens().get(id)?.nameAr ?? '') : 'كل مطابخك';
-  });
-  protected readonly newPlan = computed(() => this.has(KitchenPermissions.Plans.Create) && this.tabOpen('kprod', 'plans'));
 
-  /** «ما يلزم الآن»: each non-zero dashboard count, linking to the tab that handles it. */
-  protected readonly todo = computed<AttentionItem[]>(() => {
-    const d = this.dashboard.hasValue() ? this.dashboard.value() : null;
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const d = this.data();
     if (!d) return [];
-    const rows: (AttentionItem & { count: number; page: string; tab: string })[] = [
-      { id: 'deliveries', count: d.pendingDeliveries, icon: 'truck', title: 'استلامات من المخزن بانتظار التأكيد', meta: 'مواد صُرفت للمطبخ ولم تُستلم بعد', tag: 'استلام', tagTone: 'info', page: 'kmat', tab: 'deliveries' },
-      { id: 'expiring', count: d.mealsExpiringSoon, icon: 'clock', title: 'وجبات قاربت على الانتهاء', meta: 'اصرفها أولًا', tag: 'قريبة الانتهاء', tagTone: 'warning', page: 'kmeals', tab: 'batches' },
-      { id: 'expired', count: d.expiredMealsNotWrittenOff, icon: 'alertCircle', title: 'وجبات منتهية غير مُتلَفة', meta: 'سجّل الهدر', tag: 'منتهية', tagTone: 'danger', page: 'kmeals', tab: 'waste' },
-      { id: 'requests', count: d.openRequests, icon: 'clipboard', title: 'طلبات مواد مفتوحة', meta: 'لم تُصرف بالكامل بعد', tag: 'طلب مواد', tagTone: 'accent', page: 'kmat', tab: 'requests' },
-      { id: 'raw', count: d.expiredRawMaterialLots, icon: 'alertCircle', title: 'دفعات مواد خام منتهية', meta: 'في مخزون المطبخ', tag: 'مواد منتهية', tagTone: 'danger', page: 'kmat', tab: 'write-offs' },
+    const planned = d.plannedThisSeason > 0 ? ` من ${number(d.plannedThisSeason)} مخطط` : null;
+    return [
+      { key: 'producedToday', label: 'حصص أُنتجت اليوم', value: number(d.producedToday) },
+      { key: 'producedSeason', label: 'حصص أُنتجت هذا الموسم', value: number(d.producedThisSeason), detail: planned },
+      { key: 'missed', label: 'حصص فائتة هذا الموسم', value: number(d.missedThisSeason), tone: d.missedThisSeason > 0 ? 'warn' : null },
+      { key: 'onHand', label: 'حصص جاهزة متاحة', value: number(d.servingsOnHand) },
+      {
+        key: 'expiring',
+        label: 'دفعات تنتهي خلال 24 ساعة',
+        value: number(d.batchesExpiringIn24h),
+        tone: d.batchesExpiringIn24h > 0 ? 'warn' : null,
+      },
+      {
+        key: 'expired',
+        label: 'حصص منتهية لم تُهدر',
+        value: number(d.expiredServingsOnHand),
+        tone: d.expiredServingsOnHand > 0 ? 'danger' : null,
+      },
+      { key: 'seasons', label: 'مواسم نشطة', value: number(d.activeSeasons) },
+      { key: 'cost', label: 'تكلفة الموسم', value: money(d.costThisSeason) },
+      { key: 'perServing', label: 'تكلفة الحصة', value: money(d.costPerServingThisSeason) },
     ];
-    // KXW-3 (FR-017): the two extras counts (absent before KX — read as 0) open their segment of «المواد الإضافية»
-    const extraRows: (AttentionItem & { count: number; page: string; tab: string; segment: string })[] = [
-      { id: 'extras-pending', count: d.extrasPendingApproval ?? 0, icon: 'clock', title: 'مواد إضافية بانتظار الاعتماد', meta: 'يعتمدها المدير المالي', tag: 'مادة إضافية', tagTone: 'warning', page: 'kprod', tab: 'extras', segment: 'PendingApproval' },
-      { id: 'extras-cancelled', count: d.extrasPurchaseCancelled ?? 0, icon: 'alertCircle', title: 'مواد إضافية أُلغي شراؤها', meta: 'خفّض الكمية أو ألغِ المادة', tag: 'تحتاج إجراء', tagTone: 'danger', page: 'kprod', tab: 'extras', segment: 'needsAction' },
-    ];
-    const counted = rows
-      .filter((r) => r.count > 0)
-      .map((r) => {
-        const open = this.tabOpen(r.page, r.tab);
-        const page = IA_PAGES.find((p) => p.id === r.page)!;
-        return { ...r, title: `${number(r.count)} ${r.title}`, link: open ? page.path : null, linkQuery: open ? { tab: r.tab } : null, linkLabel: 'فتح' };
-      });
-    const extrasOpen = this.tabOpen('kprod', 'extras');
-    const extras = extraRows
-      .filter((r) => r.count > 0)
-      .map((r) => ({ ...r, title: `${number(r.count)} ${r.title}`, link: extrasOpen ? '/kitchen/production' : null, linkQuery: extrasOpen ? { tab: 'extras', segment: r.segment } : null, linkLabel: 'فتح' }));
-    // each approved extra whose purchase was cancelled, by its KXR number → its drawer
-    const actions = (d.extrasNeedingAction ?? []).map((x) => ({
-      id: `extra:${x.id}`,
-      icon: 'alertCircle' as const,
-      title: `${x.number} — ${enumLabel('extraSourceStatus', x.sourceStatus)}`,
-      meta: `على أمر الإنتاج ${x.productionOrderNumber}`,
-      tag: 'تحتاج إجراء',
-      tagTone: 'danger' as const,
-      link: extrasOpen ? '/kitchen/production' : null,
-      linkQuery: extrasOpen ? { tab: 'extras', segment: 'needsAction', open: x.id } : null,
-      linkLabel: 'فتح',
-    }));
-    return [...counted, ...extras, ...actions];
   });
 
-  /** «مسار الإنتاج» — `GET /api/production-orders` of the header kitchen (only with `Kitchen.Production.View`). */
-  protected readonly canPipeline = computed(() => this.has(KitchenPermissions.Production.View));
-  protected readonly orders = safeHttpResource<readonly ProductionOrderSummary[]>(() => {
-    if (!this.scopeStore.kitchenScopeLoaded() || !this.canPipeline()) return undefined;
-    const kitchenId = this.scopeStore.selectedKitchenId();
-    return kitchenId ? `/api/production-orders?kitchenId=${kitchenId}` : '/api/production-orders';
+  protected readonly attention = computed<readonly AttentionItem[]>(() => {
+    const d = this.data();
+    if (!d) return [];
+    const waitingLines = d.linesByStatus
+      .filter((s) => WAITING_LINE_STATUSES.includes(s.status))
+      .reduce((sum, s) => sum + s.count, 0);
+    const items: AttentionItem[] = [
+      { key: 'transfers', text: 'تحويلات بانتظار الاستلام', count: d.transfersToReceive, path: '/kitchen/supply', tab: 'transfers', tone: 'warn' },
+      {
+        key: 'expiring',
+        text: 'دفعات وجبات تنتهي خلال 24 ساعة',
+        count: d.batchesExpiringIn24h,
+        path: '/kitchen/meals',
+        tab: 'batches',
+        tone: 'warn',
+      },
+      {
+        key: 'expired',
+        text: 'حصص منتهية الصلاحية لم تُهدر',
+        count: d.expiredServingsOnHand,
+        path: '/kitchen/meals',
+        tab: 'batches',
+        tone: 'danger',
+      },
+      { key: 'extras', text: 'مواد إضافية بانتظار الاعتماد', count: d.pendingExtras, path: '/kitchen/requests', tab: 'extras', tone: 'warn' },
+      {
+        key: 'materialRequests',
+        text: 'طلبات مواد مفتوحة',
+        count: d.openMaterialRequests,
+        path: '/kitchen/supply',
+        tab: 'material-requests',
+        tone: 'warn',
+      },
+      {
+        key: 'distributions',
+        text: 'أذون صرف وجبات لم تُسلَّم',
+        count: d.distributionsOpen,
+        path: '/kitchen/meals',
+        tab: 'distributions',
+        tone: 'warn',
+      },
+      {
+        key: 'plans',
+        text: 'خطط تشغيلية تنتهي خلال 3 أيام',
+        count: d.plansEndingIn3Days,
+        path: '/kitchen/planning',
+        tab: 'operational',
+        tone: 'warn',
+      },
+      { key: 'lines', text: 'بنود إنتاج تنتظر إجراءً', count: waitingLines, path: '/kitchen/lines', tab: 'lines', tone: 'warn' },
+    ];
+    return items.filter((a) => a.count > 0);
   });
-  protected readonly pipeline = computed(() => {
-    const all = this.orders.hasValue() ? this.orders.value() : [];
-    const today = todayCairo();
-    return PIPELINE.map((c) => {
-      const items = all.filter((o) => c.statuses.includes(o.status) && (!c.producedToday || o.productionDate === today));
-      return { ...c, count: items.length, items: items.slice(0, 3) };
-    });
-  });
-  protected readonly readyTotal = computed(() => this.mealsOnHandItems().reduce((s, b) => s + b.remainingQty, 0));
-
-  protected mealName(mealId: string): string {
-    return this.referenceStore.meals().get(mealId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
-  }
-  protected productName(productId: string): string {
-    return this.referenceStore.products().get(productId)?.nameAr ?? '—'; // R1: never the id, even before the list loads (D8)
-  }
 }

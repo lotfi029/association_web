@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { hasCode } from '@core/errors/api-error';
@@ -17,6 +17,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsDate } from '@ui/date/date';
 import { safeHttpResource } from '@util/safe-resource';
+import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
 
 const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
 const STAFF_TAB: DrawerTab = { id: 'staff', label: 'الطاقم' };
@@ -30,7 +31,7 @@ interface InfoFormModel {
  * pattern, mirroring `WarehouseDrawer`'s own keepers tab exactly. */
 @Component({
   selector: 'app-kitchen-drawer',
-  imports: [AmsDate, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
+  imports: [AmsDate, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, KitchenDeleteDialog],
   templateUrl: './kitchen-drawer.html',
   styleUrl: './kitchen-drawer.scss',
 })
@@ -109,7 +110,7 @@ export class KitchenDrawer {
   protected readonly needsSeason = signal(false);
 
   protected openSeasons(): void {
-    void this.router.navigate(['/kitchen/seasons']);
+    void this.router.navigate(['/kitchen/setup'], { queryParams: { tab: 'seasons' } });
   }
 
   protected async toggleActive(): Promise<void> {
@@ -131,6 +132,20 @@ export class KitchenDrawer {
     } finally {
       this.togglingActive.set(false);
     }
+  }
+
+  // ─── delete (KW8: Admin, `Kitchen.Delete.Kitchen`) ─────────────────────────────────────────
+  protected readonly canDelete = computed(() => KitchenDeleteDialog.allowed(this.permissions, 'kitchen'));
+  private readonly deleteDialog = viewChild<KitchenDeleteDialog>('kitchenDelete');
+
+  protected startDelete(): void {
+    void this.deleteDialog()?.start();
+  }
+
+  protected onDeleted(): void {
+    this.scopeStore.invalidateKitchenScope();
+    this.saved.emit();
+    this.onClose();
   }
 
   // ─── staff tab ────────────────────────────────────────────────────────────────────────────

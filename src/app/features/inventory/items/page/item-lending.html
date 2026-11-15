@@ -1,0 +1,111 @@
+<div class="lending" data-testid="item-lending">
+  @if (overview(); as o) {
+    <ams-card
+      heading="العُهدة"
+      [subheading]="'قيمة الوحدات في المخزن: ' + money(o.header.totalValue)"
+    >
+      <ams-kpi-row [items]="kpis()" label="مؤشرات عُهدة الصنف" />
+      @if (o.header.defaultLoanDays) {
+        <p class="faint">مدة الإعارة الافتراضية: {{ o.header.defaultLoanDays }} يوم</p>
+      }
+    </ams-card>
+
+    <div class="pair">
+      <ams-card heading="المتبرعون" [subheading]="o.donors.length + ' متبرع'">
+        @if (o.donors.length) {
+          <table class="table" data-testid="item-lending-donors">
+            <thead>
+              <tr>
+                <th>المتبرع</th>
+                <th>الوحدات</th>
+                <th>الحالات</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (d of o.donors; track d.supplierId ?? 'none') {
+                <tr>
+                  <td>{{ donor(d.supplierId, d.supplierNameAr) }}</td>
+                  <td>{{ d.units }}</td>
+                  <td>{{ statusText(d.byStatus) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="faint">لا متبرعين.</p>
+        }
+      </ams-card>
+      <ams-card heading="طلبات التكهين" [subheading]="o.retirements.length + ' طلب'">
+        @if (o.retirements.length) {
+          <table class="table" data-testid="item-lending-retirements">
+            <thead>
+              <tr>
+                <th>الطلب</th>
+                <th>السبب</th>
+                <th>الوحدات</th>
+                <th>الحالة</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of o.retirements; track r.id) {
+                <tr>
+                  <td>
+                    <a
+                      [routerLink]="['/inventory/lending']"
+                      [queryParams]="{ tab: 'retirement', open: r.id }"
+                      class="ltr"
+                      >{{ r.number }}</a
+                    >
+                  </td>
+                  <td>{{ r.reasonAr }}</td>
+                  <td>{{ r.units }}</td>
+                  <td>{{ r.statusAr }}</td>
+                  <td>{{ formatInstant(r.requestedAtUtc) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="faint">لا طلبات تكهين.</p>
+        }
+      </ams-card>
+    </div>
+  } @else if (overviewError()) {
+    <p class="error" role="alert">تعذّر تحميل بيانات العُهدة.</p>
+  } @else {
+    <p class="faint">جارٍ التحميل…</p>
+  }
+
+  <ams-card heading="الوحدات والإعارات">
+    <ams-segmented
+      label="عرض العُهدة"
+      data-testid="item-lending-subs"
+      [options]="subs"
+      [value]="sub()"
+      (valueChange)="setSub($event)"
+    />
+    @if (listLoading()) {
+      <p class="faint">جارٍ التحميل…</p>
+    } @else if (listError()) {
+      <p class="error" role="alert">تعذّر تحميل القائمة.</p>
+    } @else if (rows().length === 0) {
+      <ams-empty message="لا شيء هنا بعد." />
+    } @else {
+      <div data-testid="item-lending-list">
+        <ams-paged-table
+          label="عُهدة الصنف"
+          [columns]="columns()"
+          [rows]="rows()"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="total()"
+          (pageChanged)="paging.changed($event)"
+          (rowClicked)="open($event)"
+        />
+      </div>
+    }
+  </ams-card>
+</div>

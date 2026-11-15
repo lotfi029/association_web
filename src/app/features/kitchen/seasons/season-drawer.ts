@@ -1,13 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
+import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
-import type { SeasonCloseBlocker, SeasonCloseCheck, SeasonDetail, SeasonSponsorItem, SeasonSponsorRole } from '@data/kitchen/models/season.model';
+import { KitchenPermissions } from '@core/permissions/permissions';
+import type {
+  SeasonCloseBlocker,
+  SeasonCloseCheck,
+  SeasonDetail,
+  SeasonSponsorItem,
+  SeasonSponsorRole,
+  SeasonSummary,
+} from '@data/kitchen/models/season.model';
 import { SeasonsApiService } from '@data/kitchen/seasons-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
@@ -15,11 +23,14 @@ import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
-import { AmsField } from '@ui/field/field';
+import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { safeHttpResource } from '@util/safe-resource';
+import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { kitchenPill } from '../shared/kitchen-pill';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'الموسم' },
@@ -27,33 +38,42 @@ const TABS: readonly DrawerTab[] = [
   { id: 'check', label: 'فحص الإغلاق' },
 ];
 
-/** Where each close blocker is resolved: the route (a document's drawer by `?open=` when it names one) and the permission to reach it. */
-const BLOCKER_ROUTE: Record<string, { readonly path: string; readonly permission: string; readonly openDoc: boolean }> = {
-  OpenProductionOrder: { path: '/kitchen/production', permission: KitchenPermissions.Production.View, openDoc: true },
-  ApprovedPlan: { path: '/kitchen/plans', permission: KitchenPermissions.Plans.View, openDoc: true },
-  OpenMaterialRequest: { path: '/kitchen/requests', permission: KitchenPermissions.MaterialRequests.View, openDoc: true },
-  PendingDelivery: { path: '/kitchen/deliveries', permission: KitchenPermissions.Deliveries.View, openDoc: true },
-  DraftWriteOff: { path: '/kitchen/write-offs', permission: KitchenPermissions.MaterialWriteOffs.View, openDoc: true },
-  DraftMaterialReturn: { path: '/kitchen/returns', permission: KitchenPermissions.MaterialReturns.View, openDoc: true },
-  DraftMealDistribution: { path: '/kitchen/distributions', permission: KitchenPermissions.MealDistributions.View, openDoc: true },
-  OpenPurchaseOrder: { path: '/kitchen/purchase-orders', permission: KitchenPermissions.Store.View, openDoc: true },
-  // INV2-S8: a kitchen return waiting at the store is a Draft `KitchenReturn` stock entry (the list's `?open=` opens it).
-  PendingReturnReceipt: { path: '/inventory/stock-entries', permission: InventoryPermissions.StockEntries.View, openDoc: true },
-  KitchenStock: { path: '/kitchen/returns', permission: KitchenPermissions.MaterialReturns.View, openDoc: false },
-  KitchenStoreStock: { path: '/inventory/stock-entries', permission: InventoryPermissions.StockEntries.View, openDoc: false },
-  MealBatchRemaining: { path: '/kitchen/meal-batches', permission: KitchenPermissions.Stock.View, openDoc: true },
+/** KW7: where each close blocker is resolved (`SeasonCloseCheckBuilder.cs` kinds): the page, its tab, and whether the
+ * blocker's document opens there (a detail page by id, or a list's drawer by `?open=`). Shown as a button only when the
+ * caller can open that tab (`canOpen`). */
+interface BlockerRoute {
+  readonly path: string;
+  readonly tab: string | null;
+  /** `page`: `<path>/<documentId>`; `drawer`: `?open=<documentId>`; `none`: the list itself. */
+  readonly open: 'page' | 'drawer' | 'none';
+  /** The page whose tab guards the link (a detail page's owner). */
+  readonly guardPath?: string;
+}
+
+const BLOCKER_ROUTE: Readonly<Record<string, BlockerRoute>> = {
+  OpenProductionLine: { path: '/kitchen/lines', tab: 'lines', open: 'page' },
+  PendingExtra: { path: '/kitchen/requests', tab: 'extras', open: 'drawer' },
+  OpenMaterialRequest: { path: '/kitchen/supply', tab: 'material-requests', open: 'drawer' },
+  DraftWriteOff: { path: '/kitchen/store', tab: 'write-offs', open: 'drawer' },
+  DraftKitchenReturn: { path: '/kitchen/store', tab: 'returns', open: 'drawer' },
+  OpenMealDistribution: { path: '/kitchen/meal-distributions', tab: 'distributions', open: 'page', guardPath: '/kitchen/meals' },
+  OpenPurchaseOrder: { path: '/kitchen/supply', tab: 'purchase-orders', open: 'drawer' },
+  OpenStoreDocument: { path: '/inventory/documents', tab: null, open: 'page' },
+  KitchenStoreStock: { path: '/kitchen/store', tab: 'returns', open: 'none' },
+  MealBatchRemaining: { path: '/kitchen/meals', tab: 'batches', open: 'drawer' },
 };
 
 /**
- * W6 (SE-W W1/W2, prototype v3.5 `seaDrawer`) — one season. «الموسم»: flow مخطط ← نشط ← مغلق, the period, the kitchen
- * (with «المطبخ غير نشط»), a Planned season's edit and «تفعيل الموسم»; closed: when, by whom, notes. «الرعاة»: declared
- * supporters (supplier lookup, role, contribution text, optional pledge), enable/disable (never delete, BR-007).
- * «فحص الإغلاق»: `close-check` blockers, each with its way out (FIX-4: an Approved plan → the plan's «إغلاق الخطة»),
- * then «إغلاق الموسم وتجميد التقرير» with optional notes. «تقرير الموسم للرعاة» opens R2.
+ * W6 / KW7 (BRD SE-4…SE-6, prototype `seaDrawer`) — one season. «الموسم»: flow مخطط ← نشط ← مغلق (or ملغى), the period, the
+ * kitchen, the description, a Planned season's edit and «تفعيل الموسم», «إلغاء الموسم» (only one with no confirmed run - the
+ * API refuses otherwise) and Admin's «حذف الموسم». «الرعاة»: declared supporters, enable/disable, delete (`Masters.Delete`).
+ * «فحص الإغلاق»: the KV2 blockers, each with its way out on the new pages; the close optionally carries the store's stock over
+ * to another Planned season of the same kitchen (then the store balance is not a blocker and the kitchen stays active).
+ * «تقرير الموسم» opens `/kitchen/seasons/:id/report`.
  */
 @Component({
   selector: 'app-season-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsStatusFlow, AmsSupplierLookupPicker],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, AmsStatusFlow, AmsSupplierLookupPicker, KitchenDeleteDialog],
   templateUrl: './season-drawer.html',
   styleUrl: './season-drawer.scss',
 })
@@ -71,7 +91,6 @@ export class SeasonDrawer {
   protected readonly money = money;
   protected readonly number = number;
   protected readonly enumLabel = enumLabel;
-  protected readonly docStatusPill = docStatusPill;
   protected readonly roleOptions = enumOptions('seasonSponsorRole');
 
   readonly seasonId = input<string | null>(null);
@@ -90,13 +109,36 @@ export class SeasonDrawer {
     const id = this.seasonId();
     return id && this.activeTabId() === 'sponsors' ? `/api/kitchen/seasons/${id}/sponsors` : undefined;
   });
+  /** The kitchen's other Planned seasons - the carry-over targets. */
+  private readonly kitchenSeasons = safeHttpResource<readonly SeasonSummary[]>(() => {
+    const d = this.detail.hasValue() ? this.detail.value() : undefined;
+    return d && d.status === 'Active' && this.activeTabId() === 'check' ? `/api/kitchen/seasons?kitchenId=${d.kitchenId}&status=Planned` : undefined;
+  });
+  protected readonly carryOverId = signal('');
   protected readonly check = safeHttpResource<SeasonCloseCheck>(() => {
     const id = this.seasonId();
-    return id && this.activeTabId() === 'check' && this.detail.value()?.status !== 'Closed' ? `/api/kitchen/seasons/${id}/close-check` : undefined;
+    const d = this.detail.hasValue() ? this.detail.value() : undefined;
+    if (!id || this.activeTabId() !== 'check' || !d || (d.status !== 'Active' && d.status !== 'Planned')) return undefined;
+    const params: Record<string, string> = this.carryOverId() ? { carryOver: 'true' } : {};
+    return { url: `/api/kitchen/seasons/${id}/close-check`, params };
   });
 
   protected readonly canManage = computed(() => this.permissions.has(KitchenPermissions.Seasons.Manage));
   protected readonly canReport = computed(() => this.permissions.has(KitchenPermissions.Reports.View));
+  protected readonly canDeleteSeason = computed(() => KitchenDeleteDialog.allowed(this.permissions, 'season'));
+  protected readonly canDeleteSponsor = computed(() => KitchenDeleteDialog.allowed(this.permissions, 'sponsor'));
+
+  protected readonly flowSteps = computed(() =>
+    this.detail.value()?.status === 'Cancelled' ? ['Planned', 'Cancelled'] : ['Planned', 'Active', 'Closed'],
+  );
+  protected readonly carryOverOptions = computed<readonly FieldOption[]>(() => {
+    const id = this.seasonId();
+    const rows = this.kitchenSeasons.hasValue() ? this.kitchenSeasons.value() : [];
+    return [
+      { value: '', label: 'بدون ترحيل — يُغلق المطبخ ومخزنه' },
+      ...rows.filter((s) => s.id !== id && s.status === 'Planned').map((s) => ({ value: s.id, label: `${s.nameAr} (${s.code})` })),
+    ];
+  });
 
   constructor() {
     effect(() => {
@@ -104,21 +146,26 @@ export class SeasonDrawer {
       this.activeTabId.set('info');
       this.error.set(null);
       this.editing.set(false);
+      this.carryOverId.set('');
     });
   }
 
-  // ─── info: edit + activate (Planned) ──────────────────────────────────────────────────────
+  protected statusPill(status: string | null | undefined) {
+    return kitchenPill('kitchenSeasonStatus', status);
+  }
+
+  // ─── info: edit + activate (Planned), cancel, delete ─────────────────────────────────────
   protected readonly editing = signal(false);
-  protected readonly form = signal({ nameAr: '', startDate: '', endDate: '' });
+  protected readonly form = signal({ nameAr: '', startDate: '', endDate: '', description: '' });
 
   protected startEdit(): void {
     const d = this.detail.value();
     if (!d) return;
-    this.form.set({ nameAr: d.nameAr, startDate: d.startDate, endDate: d.endDate });
+    this.form.set({ nameAr: d.nameAr, startDate: d.startDate, endDate: d.endDate, description: d.description ?? '' });
     this.editing.set(true);
   }
 
-  protected setField(key: 'nameAr' | 'startDate' | 'endDate', value: string): void {
+  protected setField(key: 'nameAr' | 'startDate' | 'endDate' | 'description', value: string): void {
     this.form.update((f) => ({ ...f, [key]: value }));
   }
 
@@ -131,7 +178,9 @@ export class SeasonDrawer {
       return;
     }
     await this.run(async () => {
-      await firstValueFrom(this.api.update(d.id, { nameAr: f.nameAr.trim(), startDate: f.startDate, endDate: f.endDate }));
+      await firstValueFrom(
+        this.api.update(d.id, { nameAr: f.nameAr.trim(), startDate: f.startDate, endDate: f.endDate, description: f.description.trim() || null }),
+      );
       this.toast.show('حُفظ الموسم.', 'success');
       this.editing.set(false);
     });
@@ -144,6 +193,26 @@ export class SeasonDrawer {
       await firstValueFrom(this.api.activate(d.id));
       this.toast.show(`فُعّل الموسم «${d.nameAr}» — المطبخ ومخزنه يعملان.`, 'success');
     });
+  }
+
+  protected readonly cancelOpen = signal(false);
+
+  protected async cancelSeason(reason: string): Promise<void> {
+    const d = this.detail.value();
+    if (!d) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.cancel(d.id, reason.trim()));
+      this.toast.show(`أُلغي الموسم «${d.nameAr}» وأُلغيت خططه وبنوده المفتوحة.`, 'success');
+    });
+  }
+
+  private readonly seasonDelete = viewChild<KitchenDeleteDialog>('seasonDelete');
+  protected deleteSeason(): void {
+    void this.seasonDelete()?.start();
+  }
+  protected onSeasonDeleted(): void {
+    this.changed.emit();
+    this.closed.emit();
   }
 
   // ─── sponsors ─────────────────────────────────────────────────────────────────────────────
@@ -188,6 +257,14 @@ export class SeasonDrawer {
     });
   }
 
+  protected readonly deletingSponsor = signal<SeasonSponsorItem | null>(null);
+  private readonly sponsorDelete = viewChild<KitchenDeleteDialog>('sponsorDelete');
+  protected deleteSponsor(sponsor: SeasonSponsorItem): void {
+    this.deletingSponsor.set(sponsor);
+    // The dialog reads its id input on start - let the binding settle first.
+    setTimeout(() => void this.sponsorDelete()?.start());
+  }
+
   // ─── close check + close ──────────────────────────────────────────────────────────────────
   protected readonly closeNotes = signal('');
 
@@ -198,29 +275,71 @@ export class SeasonDrawer {
     return `${what}${product}${qty}`.trim() || '—';
   }
 
+  protected blockerStatus(b: SeasonCloseBlocker): string {
+    if (!b.status) return '—';
+    switch (b.kind) {
+      case 'OpenProductionLine':
+        return enumLabel('kitchenLineStatus', b.status);
+      case 'OpenMaterialRequest':
+        return enumLabel('kitchenMaterialRequestStatus', b.status);
+      case 'OpenMealDistribution':
+        return enumLabel('mealDistributionStatus', b.status);
+      case 'PendingExtra':
+        return enumLabel('extraStatus', b.status);
+      case 'DraftWriteOff':
+      case 'DraftKitchenReturn':
+        return enumLabel('kitchenDocumentStatus', b.status);
+      case 'OpenStoreDocument':
+        return 'مفتوح';
+      default:
+        return docStatusPill(b.status).label;
+    }
+  }
+
   protected canResolve(b: SeasonCloseBlocker): boolean {
     const route = BLOCKER_ROUTE[b.kind];
-    return !!route && this.permissions.has(route.permission);
+    if (!route) return false;
+    if (route.open === 'page' && !b.documentId) return false;
+    return canOpen(route.guardPath ?? route.path, (p) => this.permissions.has(p), route.tab);
   }
 
   protected resolve(b: SeasonCloseBlocker): void {
     const route = BLOCKER_ROUTE[b.kind];
     if (!route) return;
-    void this.router.navigate([route.path], route.openDoc && b.documentId ? { queryParams: { open: b.documentId } } : {});
+    const tab = route.tab ? { tab: route.tab } : {};
+    if (route.open === 'page' && b.documentId) {
+      void this.router.navigate([route.path, b.documentId]);
+    } else if (route.open === 'drawer' && b.documentId) {
+      void this.router.navigate([route.path], { queryParams: { ...tab, open: b.documentId } });
+    } else {
+      void this.router.navigate([route.path], { queryParams: tab });
+    }
   }
 
   protected actionLabel(b: SeasonCloseBlocker): string {
-    return b.kind === 'ApprovedPlan' ? 'إغلاق الخطة' : enumLabel('seasonCloseAction', b.action);
+    return enumLabel('seasonCloseAction', b.action);
   }
 
   protected async closeSeason(): Promise<void> {
     const d = this.detail.value();
     if (!d) return;
+    const carryOver = this.carryOverId() || null;
     await this.run(async () => {
-      await firstValueFrom(this.api.close(d.id, this.closeNotes().trim() || null));
-      this.toast.show(`أُغلق الموسم «${d.nameAr}» وجُمِّد تقريره — المطبخ غير نشط حتى يُفعَّل موسم جديد.`, 'success');
+      await firstValueFrom(this.api.close(d.id, this.closeNotes().trim() || null, carryOver));
+      this.toast.show(
+        carryOver
+          ? `أُغلق الموسم «${d.nameAr}» ورُحِّل رصيد المخزن — المطبخ ومخزنه ما زالا نشطين.`
+          : `أُغلق الموسم «${d.nameAr}» وجُمِّد تقريره — المطبخ غير نشط حتى يُفعَّل موسم جديد.`,
+        'success',
+      );
       this.activeTabId.set('info');
     });
+  }
+
+  protected carryOverName(id: string | null): string {
+    if (!id) return '—';
+    const rows = this.kitchenSeasons.hasValue() ? this.kitchenSeasons.value() : [];
+    return rows.find((s) => s.id === id)?.nameAr ?? 'موسم آخر';
   }
 
   protected openReport(): void {

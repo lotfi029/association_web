@@ -8,14 +8,27 @@ import { fileURLToPath } from 'node:url';
 import { launch, log, login, visit } from './login.mjs';
 
 const [when = 'after', phase = 'P'] = process.argv.slice(2);
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'uia-w');
+// INV3-W: AMS_SHOTS_DIR writes a re-run elsewhere (docs/uia-w holds the historical UIA-W record).
+const OUT = process.env.AMS_SHOTS_DIR ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'uia-w');
 mkdirSync(OUT, { recursive: true });
 
 /** phase → [{ name, role, path, widths, prepare?(page) }] */
 const SHOTS = {
   P: [
     // INV2-S8: «المستندات» is the stock entries list now (1-based paging, the same pager).
-    { name: 'documents', role: 'Storekeeper', path: '/inventory/stock-entries?page=3&pageSize=20', widths: [1440, 1100, 390], pager: true },
+    // INV3-W: V3's «المستندات» is /inventory/documents again (same pager; the drafts are in uia-seed's KPROOF-UIA store,
+    // which the Storekeeper's header warehouse narrows to - `prepare` picks it).
+    {
+      name: 'documents', role: 'Storekeeper', path: '/inventory/documents?page=3&pageSize=20', widths: [1440, 1100, 390], pager: true,
+      prepare: async (page, width) => {
+        if (width !== 1440) return;
+        const select = page.locator('#app-shell-warehouse-scope');
+        const value = await select.locator('option', { hasText: 'KPROOF-UIA مخزن' }).first().getAttribute('value').catch(() => null);
+        if (value) await select.selectOption(value);
+        await page.waitForLoadState('networkidle');
+        await visit(page, '/inventory/documents?page=3&pageSize=20'); // a warehouse change goes back to page 1
+      },
+    },
   ],
   // UIA-S: the sidebar. Before (master) has no collapse button and no flyout: the same frames show what it had.
   S: [
@@ -55,7 +68,8 @@ const SHOTS = {
   // UIA-R: the Reports page — the catalog (master: the side list), an inventory report and a finance statement.
   R: [
     { name: 'catalog', role: 'Admin', path: '/reports', widths: [1440, 390] },
-    { name: 'inventory-report', role: 'Admin', path: '/reports?m=inventory&r=current-stock', widths: [1440] },
+    // INV3-W: the INV2 «current-stock» report is V3's «stock-balance».
+    { name: 'inventory-report', role: 'Admin', path: '/reports?m=inventory&r=stock-balance', widths: [1440] },
     { name: 'finance-report', role: 'Admin', path: '/reports?m=finance&r=fund', widths: [1440, 390] },
   ],
 };

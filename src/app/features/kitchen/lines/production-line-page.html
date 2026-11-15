@@ -303,7 +303,7 @@
             <td>{{ h.fromStatus ? pill(h.fromStatus).label : '—' }}</td>
             <td>{{ pill(h.toStatus).label }}</td>
             <td>{{ employeeName(h.employeeId) }}</td>
-            <td>{{ h.note ?? '—' }}</td>
+            <td>{{ lineNote(h.note) }}</td>
           </tr>
         }
       </tbody>

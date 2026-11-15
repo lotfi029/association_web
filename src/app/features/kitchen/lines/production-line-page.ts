@@ -42,6 +42,12 @@ const CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
  * line's state, as the API handlers decide it: edit (Draft), plan (no run yet), sponsor, request materials / run (approved
  * and open), close-out (ToClose), close short, cancel (open, no run), delete. Money is «—» without `Kitchen.Costing.View`.
  */
+const LINE_NOTES: Readonly<Record<string, string>> = {
+  approved: 'اعتُمد',
+  reopened: 'أُعيد فتحه',
+  'dev fixture': 'بيانات تجربة (تطوير)',
+};
+
 @Component({
   selector: 'app-kitchen-production-line-page',
   imports: [
@@ -64,6 +70,12 @@ const CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
   styleUrl: './kitchen-page.scss',
 })
 export class ProductionLinePage {
+  /** KW: line notes the API stored in English before KWZ (`approved`, `reopened`, `dev fixture`) read in Arabic. */
+  protected lineNote(note: string | null): string {
+    if (!note) return '—';
+    return LINE_NOTES[note] ?? note;
+  }
+
   private readonly router = inject(Router);
   private readonly production = inject(KitchenProductionApiService);
   private readonly runsApi = inject(KitchenRunsApiService);

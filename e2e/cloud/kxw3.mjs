@@ -1,3 +1,8 @@
+// RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
+// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
+console.log('kxw3.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+process.exit(0);
 // KXW-3 live proof (docs/KITCHEN-EXTRAS-WEB-PLAN.md KXW-3 + review W2/W4/W7/W9/W10, K2): the «المواد الإضافية» tab,
 // the extra's drawer and its actions, Home's inbox, the dashboard and search, on a fresh KPROOF world, through the real
 // /login. The FinanceManager (no KitchenStaff row) approves the ghee from Home; Admin (who holds Create AND Approve)

@@ -10859,3 +10859,28 @@ kitchen URL as a redirect, the data-layer rebuild (14 removed clients, one new c
 - Gates: `kv2-route-gate` (positive control: a planted `/api/kitchen-deliveries` fails it), inv3 gate, hex/date/nameen/
   resource gates, `ng lint` clean, `ng build` clean, `ng test` 576/576.
 
+## KW1–KW8 — Kitchen V2 screens (2026-11-15)
+
+Built in four parallel parts on disjoint folders (masters + planning; requests, extras, lines, runs; supply, store, meals
+out + the Inventory kitchen views; dashboard, seasons, reports, deletion log), each passing `tsc`, lint and the gates before
+its commit (`749e67b`, `97c939f`, `89a4861`, `55cab9a`). Follow-ups closed afterwards (`4857a6e` + API `6b8e7f5`): kitchen
+POs through material requests for kitchen roles, PO source labels `KitchenLine`/`KitchenExtra`, recipe units readable with
+`Kitchen.Meals.View`, the stale «متاح بعد ربط المطبخ» hint, Arabic plan history and line notes on the API.
+
+## KWZ — Kitchen V2 web proofs (2026-11-15)
+
+- `node e2e/cloud/kw2.mjs` (all six roles): first run as Admin found one English word on the line card («approved», a
+  server-written line note) - fixed on both sides (API writes «اعتُمد» / «أُعيد فتحه»; the web maps the old stored words).
+  Then: Admin 35 pages, KitchenManager 26, Cook 26, FinanceManager 1, InventoryManager 5, Storekeeper 3 - zero failed API
+  calls (no 403), no GUID, no Latin, no placeholder; 9 old URLs land on their new page and tab. **all pass.**
+- `node e2e/cloud/kw2-flow.mjs`: meal via quick-create `POST /meals -> 201`; run confirmed in the line card dialog
+  (`201 KRN_…`, the line 20 + 15 = 35); distribution delivered 8 of 10 with a reason (status Delivered) and a PNG proof
+  uploaded (204, download offered); the run deleted through the dialog (preview with no ids, `DELETE -> 200`, logged,
+  the line back to 20). No failed API call in the browser. **all pass.** (First runs failed on my own proof script: the
+  run dialog needs start/end times, the API answers 201 on a run, the download link appears after the reload.)
+- `ng test` 578/578, `ng lint` clean, `ng build` clean, kv2/inv3 route gates, hex/date/nameen/resource gates.
+- Retired: `d6`, `kxw`, `kxw0`…`kxw4`, `w3`, `w6`, `w7` (pre-KV2 kitchen screens).
+- Known, not changed: other cross-module sweeps (`brand`, `d1`, `fw`, `uia*`, `w12`, `rv`) still name old kitchen URLs, which
+  now redirect; a production request has no responsible-employee picker (the employee search needs
+  `Kitchen.Kitchens.AssignStaff`).
+

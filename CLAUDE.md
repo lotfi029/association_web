@@ -512,4 +512,16 @@ Plan: `docs/KITCHEN-V2-WEB-PLAN.md` (owner decision: the prototype's IA). Contra
 - **Labels:** the KV2 words are `util/enum-labels.ts` `kitchen*` groups; line / plan words are twins of API
   `KitchenLabels.cs`. A pill is `features/kitchen/shared/kitchen-pill.ts` (`kitchenPill(kind, status)`).
 - **Money:** every money field is null without `Kitchen.Costing.View` (extras also with `Extras.Approve`) - show «—», never 0.
+- **Screens (KW1–KW8):** masters `features/kitchen/masters`, planning `planning`, requests + extras `requests`/`extras`, lines
+  + line card + runs `lines`, supply `supply`, store `store`, meals out `meals-out`, dashboard / seasons / reports / deletion
+  log. Detail pages read `paramMap 'id'` (routes in `app.pages.ts`). Every deletable record uses the one
+  `features/kitchen/shared/kitchen-delete-dialog.ts` (preview → reason → cascade → token; `Delete.PlanChanged` reloads).
+- **Kitchen POs for kitchen roles** read through their material requests (PO number / status on each request); the V3 PO list
+  stays `Inventory.PurchaseOrders.View`. A kitchen stock issue stays refused by the API (supply is material requests).
+- **Recipe units:** an item's units and the unit list are readable with `Kitchen.Meals.View` (API KW.5); the products lookup
+  carries `stockUomId` / `isTemplate` (a template is never an ingredient).
+- **Proofs:** `e2e/cloud/kw2.mjs` (every kitchen tab and detail page as Admin, KitchenManager, Cook, FinanceManager,
+  InventoryManager, Storekeeper: no failed call, no GUID, no Latin, no placeholder; old URLs) and `e2e/cloud/kw2-flow.mjs`
+  (quick-create a meal, confirm a run from the line card, deliver a distribution with a shortfall and a proof, delete a run
+  through the dialog). The pre-KV2 kitchen proofs (`d6`, `kxw*`, `w3`, `w6`, `w7`) are marked RETIRED and exit at once.
 

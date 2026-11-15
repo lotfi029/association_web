@@ -1,3 +1,8 @@
+// RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
+// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
+console.log('w7.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+process.exit(0);
 // W7 live proof (docs/WEB-CHAIN-PLAN.md W7 — meal cost, API FIX-5/FIX-6 web notes), as KitchenManager and Cook through the
 // real /login. Chain data is built fresh through the API (the API's own KPROOF fixture). Every UI step records role,
 // action, URL, /api/ statuses (no 403, no 5xx) and the visible-GUID check; the touched pages get the Latin-word check.

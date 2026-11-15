@@ -1,3 +1,8 @@
+// RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
+// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
+console.log('kxw4.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+process.exit(0);
 // KXW-4 live proof (docs/KITCHEN-EXTRAS-WEB-PLAN.md KXW-4 + review W8/W11/W13): the «إضافي» pill on Inventory's
 // «طلبات المطابخ» and issue drawer (INV3-W: gone until the kitchen plan, WD3) and on Kitchen's requests list and drawer; the two extras settings (a changed limit
 // changes the next preview; a percent over 100 never reaches the API); the extras report (totals = psql, the server's

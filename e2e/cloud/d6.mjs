@@ -1,3 +1,8 @@
+// RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
+// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
+console.log('d6.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+process.exit(0);
 // D6 live proof (design v2: Kitchen — docs/DESIGN-V2-PLAN.md §2 D6, D-4 meal cost), through the real /login; KPROOF data
 // through the API (Node fetch, UTF-8).
 //   1. KitToday — «المطبخ اليوم»: the header kitchen · date, the season banner, «ما يلزم الآن» (each row linking to a

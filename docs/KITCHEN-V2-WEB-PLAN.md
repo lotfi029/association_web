@@ -1,5 +1,9 @@
 # Kitchen V2 — web plan (KW2)
 
+> **Status (2026-11-15): executed.** KW0–KW8 and KWZ landed on web `kitchen-v2`; the API follow-ups AF-K1…K4 plus the lines
+> list, recipe-unit reads and Arabic history notes landed on API `kitchen-v2`. Proofs and outcomes: `PROGRESS.md` `## KW0` …
+> `## KWZ`.
+
 Branch: web `kitchen-v2` (from web `inv-v3` @ `5d2f5c2`). Contract: API `kitchen-v2` @ `0f961fd` (KV2 + KV2-RV), read from
 `association_api/docs/KV2-RUN-REPORT.md` («Kitchen routes answering 410» and «KV2-RV contract changes»). Owner decision
 (2026-11-15): the kitchen IA follows the prototype (`docs/KITCHEN-PROTOTYPE.html`); every old kitchen URL is a redirect.

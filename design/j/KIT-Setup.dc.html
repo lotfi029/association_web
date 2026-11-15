@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المطبخ — إعداد المطبخ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&amp;family=Inter:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#faf9f6}
+a{color:#0b626b}a:hover{color:#0e7c86}
+.num{font-family:'Inter',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.app{min-height:900px;background:#faf9f6;color:#1c2422;font-family:'Tajawal',system-ui,sans-serif;display:flex;flex-wrap:wrap;font-size:13px}
+.side{flex:0 0 228px;background:#fff;border-left:1px solid #e7e3da;padding:14px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:1px}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 6px 14px}
+.logo{width:34px;height:34px;border-radius:10px;background:#e6f4f3;display:flex;align-items:center;justify-content:center;flex:none}
+.bt b{display:block;font-size:16px;font-weight:800;color:#0b3f52;line-height:1.1}.bt small{font-size:11px;color:#646d69}
+.nv{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;color:#45514e;text-decoration:none;font-size:13.5px;white-space:nowrap;min-height:34px;box-sizing:border-box}
+.nv:hover,.sub:hover{background:#f7f5f0}
+.nv.g{color:#0b3f52;font-weight:800}
+.grp{display:flex;flex-direction:column;gap:1px;margin:2px 0 4px}
+.sub{display:flex;align-items:center;gap:8px;padding:6px 10px;margin-right:14px;border-radius:7px;color:#5e6966;text-decoration:none;font-size:13px;min-height:32px;box-sizing:border-box;white-space:nowrap}
+.sub svg{opacity:.75}
+.sub.on{background:#e6f4f3;color:#0b626b;font-weight:700;box-shadow:inset -3px 0 0 #0e7c86}
+.sub .bd{margin-inline-start:auto;font-family:'Inter',sans-serif;font-size:11px;font-weight:700;border-radius:999px;padding:0 6px;border:1px solid}
+.bd.wr{background:#fffbeb;color:#b45309;border-color:#fde68a}.bd.in{background:#e6f4f3;color:#0b626b;border-color:#b5deda}
+.me{margin-top:auto;display:flex;align-items:center;gap:8px;padding:10px 6px 0;border-top:1px solid #f0ede6}
+.me .av,.av{width:30px;height:30px;border-radius:50%;background:#e6f4f3;color:#0b626b;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.me b{display:block;font-size:12px}.me small{font-size:11px;color:#5e6966}
+.main{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;position:relative}
+.top{display:flex;align-items:center;gap:10px;padding:8px 18px;background:#fff;border-bottom:1px solid #e7e3da;flex-wrap:wrap}
+.top .menu{display:none;width:36px;height:36px;border:1px solid #e7e3da;border-radius:8px;background:#fff;color:#0b3f52}
+.search{display:flex;align-items:center;gap:8px;flex:0 1 440px;height:34px;border:1px solid #e7e3da;border-radius:8px;padding:0 10px;background:#fff;box-sizing:border-box}
+.search input{border:0;outline:0;flex:1;font:inherit;font-size:13px;background:transparent;min-width:0}
+.kbd{font-family:'Inter',sans-serif;font-size:10.5px;font-weight:700;border:1px solid #d6d1c6;border-bottom-width:2px;border-radius:4px;padding:0 5px;color:#45514e;white-space:nowrap}
+.top .tr{margin-inline-start:auto;display:flex;gap:8px;align-items:center}
+.scope{display:flex;align-items:center;gap:6px;height:34px;border:1px solid #e7e3da;border-radius:8px;padding:0 8px;font-size:13px;color:#45514e;background:#fff;box-sizing:border-box}
+.scope select{border:0;font:inherit;background:transparent;color:#1c2422}
+.ib{position:relative;width:34px;height:34px;border:1px solid #e7e3da;border-radius:8px;background:#fff;color:#45514e;display:grid;place-items:center;cursor:pointer}
+.ib i{position:absolute;top:6px;left:7px;width:7px;height:7px;border-radius:50%;background:#dc2626}
+.page{padding:14px 18px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box;width:100%}
+.ph{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px}
+.crumb{font-size:12px;color:#646d69}.crumb a{text-decoration:none}
+h1{margin:2px 0 0;font-size:20px;font-weight:800;color:#0b3f52;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h2{margin:0;font-size:14px;font-weight:800;color:#0b3f52}
+h3{margin:0;font-size:13px;font-weight:800;color:#5e6966}
+.card{background:#fff;border:1px solid #ece8df;border-radius:12px;box-shadow:0 1px 2px rgba(28,36,34,.04),0 4px 14px rgba(28,36,34,.04)}
+.ch{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #ece8df}
+.ch>a,.ch .end{margin-inline-start:auto;font-size:12px;font-weight:700;text-decoration:none}
+.btn{height:34px;padding:0 12px;border-radius:8px;border:1px solid #d6d1c6;background:#fff;color:#1c2422;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;text-decoration:none;box-sizing:border-box}
+.btn.pri{background:#0e7c86;border-color:#0e7c86;color:#fff}
+.btn.gh{border-color:transparent;background:transparent;color:#0b626b}
+.btn.dg{color:#b91c1c;border-color:#fecaca}
+.btn.sm{height:28px;padding:0 9px;font-size:12px}
+.btn.ic{width:34px;padding:0;justify-content:center}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;border:1px solid;white-space:nowrap}
+.ok{background:#f0fdf4;color:#15803d;border-color:#bbf7d0}.wr{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.dg{background:#fef2f2;color:#b91c1c;border-color:#fecaca}.in{background:#e6f4f3;color:#0b626b;border-color:#b5deda}
+.nt{background:#f7f5f0;color:#45514e;border-color:#e7e3da}
+.kts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.kt{padding:10px 12px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:#1c2422}
+.kt small{font-size:12px;color:#5e6966}
+.kt .r{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.kt b{font-family:'Inter',sans-serif;font-size:21px;color:#0b3f52;line-height:1}
+.kt .tr{font-size:11.5px;font-weight:700}
+.mc{display:flex;align-items:flex-end;gap:2px;height:22px;width:70px}
+.mc i{flex:1;background:#b5deda;border-radius:2px 2px 0 0;display:block}
+.mc i:last-child{background:#0e7c86}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.inbox{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid #f0ede6;font-size:13px;min-height:40px;box-sizing:border-box}
+.inbox:last-child{border-bottom:0}
+.inbox>span:nth-child(2){flex:1;min-width:0}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{background:#f7f8f8;color:#45514e;text-align:right;padding:8px 12px;font-weight:700;white-space:nowrap;border-bottom:1px solid #e7e3da}
+.tbl td{padding:8px 12px;border-bottom:1px solid #f0ede6}
+.tbl tr.g td{background:#f3f1ec;font-weight:800;color:#0b3f52;font-size:12.5px;padding:6px 12px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid #b5deda;background:#e6f4f3;color:#0b626b;font-weight:700;font-size:12px;white-space:nowrap}
+.anc{display:flex;gap:2px;border-bottom:1px solid #e7e3da;overflow-x:auto}
+.anc a{padding:9px 12px;color:#5e6966;text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px;font-size:13px;white-space:nowrap}
+.anc a.on{color:#0b626b;font-weight:700;border-bottom-color:#0e7c86}
+.kv{display:grid;grid-template-columns:auto auto;gap:3px 12px;font-size:13px;margin:0}
+.kv dt{color:#5e6966}.kv dd{margin:0;font-weight:500}
+.kpi{display:flex;flex-direction:column;gap:2px;padding-inline-start:18px;border-inline-start:1px solid #ece8df;min-width:110px}
+.kpi small{font-size:11.5px;color:#5e6966}.kpi b{font-family:'Inter',sans-serif;font-size:19px;color:#0b3f52;line-height:1.15}
+.kpi span{font-size:11.5px}
+.foot{position:sticky;bottom:10px;margin:0 18px 10px;background:#fff;border:1px solid #e7e3da;border-radius:12px;box-shadow:0 20px 25px -5px rgba(17,24,39,.12),0 8px 10px -6px rgba(17,24,39,.08);display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;z-index:3}
+.foot .sp{flex:1}
+.bar{height:8px;border-radius:999px;background:#f0ede6;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.ic2{width:26px;height:26px;border-radius:7px;background:#e6f4f3;color:#0e7c86;display:grid;place-items:center;flex:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:1180px){
+ .side{flex-basis:64px;padding:12px 8px;align-items:center}
+ .side .t,.side .bt,.sub .bd{display:none}
+ .side .sub{margin-right:0;justify-content:center;width:44px;padding:0;height:40px}
+ .side .nv{justify-content:center;width:44px;padding:0;height:40px}
+ .grp{background:#f7f5f0;border-radius:10px;padding:2px}
+ .me{border:0;padding:0}
+ .hide-t{display:none}
+}
+@media (max-width:760px){
+ .side{display:none}
+ .top .menu{display:grid;place-items:center}
+ .search .kbd,.scope{display:none}
+ .page{padding:12px}
+ .hide-s{display:none}
+ .foot{margin:0 10px 10px}
+}
+.fav{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid #ece8df;border-radius:10px;text-decoration:none;color:#1c2422;background:#fff}
+.fav:hover{border-color:#b5deda}
+.fav b{font-size:13px}.fav small{font-size:11.5px;color:#5e6966;line-height:1.4}
+.fav .ft{display:flex;justify-content:space-between;font-size:11px;color:#5e6966;margin-top:auto}
+.mdr{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #f6f4ef;text-decoration:none;color:#1c2422;font-size:13px}
+.mdr:last-child{border-bottom:0}.mdr:hover{background:#f3f9f8}
+.mdr span{margin-inline-start:auto;font-family:'Inter',sans-serif;font-weight:700;color:#0b3f52}
+.flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+.flow li{position:relative}
+.flow li a{display:flex;flex-direction:column;gap:2px;padding:8px 14px 8px 18px;text-decoration:none;color:#1c2422;background:#f7f5f0;clip-path:polygon(12px 0,100% 0,100% 100%,12px 100%,0 50%);margin-inline-start:-6px;height:100%;box-sizing:border-box}
+.flow li:first-child a{margin-inline-start:0}
+.flow li a:hover{background:#efece5}
+.flow small{font-size:11.5px;color:#5e6966;font-weight:700}
+.flow b{font-family:'Inter',sans-serif;font-size:18px;color:#0b3f52;line-height:1.1}
+.flow span{font-size:11.5px;color:#5e6966}
+.flow li.w a{background:#fffbeb}.flow li.w b{color:#b45309}
+.flow li.i a{background:#e6f4f3}.flow li.i b{color:#0b626b}
+.flow li.o a{background:#f0fdf4}.flow li.o b{color:#15803d}
+@media (max-width:1180px){.flow{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px}}
+@media (max-width:760px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.phone{width:390px;height:844px;background:#faf9f6;color:#1c2422;font-family:'Tajawal',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;position:relative;font-size:13px}
+.phd{background:#fff;padding:10px 14px;border-bottom:1px solid #e7e3da;display:flex;flex-direction:column;gap:10px}
+.phd .r1{display:flex;align-items:center;gap:6px}
+.phd h1{flex:1;margin:0;font-size:18px}
+.pib{width:44px;height:44px;border:0;background:transparent;color:#0b3f52;display:grid;place-items:center;cursor:pointer;text-decoration:none;font-size:20px}
+.psc{height:34px;padding:0 10px;border:1px solid #e7e3da;border-radius:999px;background:#fff;font:inherit;font-size:12px;color:#45514e;white-space:nowrap}
+.pbody{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.pk{display:flex;gap:8px;overflow-x:auto}
+.pk>*{flex:0 0 auto;min-width:104px;background:#fff;border:1px solid #ece8df;border-radius:12px;padding:8px 10px;text-decoration:none;color:#1c2422}
+.pk small{display:block;font-size:11px;color:#5e6966}.pk b{font-family:'Inter',sans-serif;font-size:19px;color:#0b3f52}
+.pcard{background:#fff;border:1px solid #ece8df;border-radius:14px;overflow:hidden}
+.pcard .ch{padding:10px 12px}
+.prow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #f0ede6;min-height:52px;box-sizing:border-box;text-decoration:none;color:#1c2422}
+.prow:last-child{border-bottom:0}
+.prow>span:nth-child(2){flex:1;min-width:0}
+.ptabs{display:flex;background:#fff;border-top:1px solid #e7e3da}
+.ptabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;font-size:11px;color:#45514e;text-decoration:none}
+.ptabs a.on{color:#0b626b;font-weight:700}
+.pfoot{background:#fff;border-top:1px solid #e7e3da;padding:10px 12px;display:flex;gap:8px}
+.pbtn{height:48px;border-radius:12px;border:1px solid #d6d1c6;background:#fff;font:inherit;font-size:14px;font-weight:700;padding:0 14px;cursor:pointer;color:#1c2422}
+.pbtn.pri{flex:1;background:#0e7c86;border-color:#0e7c86;color:#fff}
+/* ===== uniform button sizes ===== */
+.btn{justify-content:center}
+.inbox .btn,.inbox .btn.sm{height:30px;min-width:96px;padding:0 10px;font-size:12.5px}
+.prow .btn{height:40px;min-width:84px}
+.tbl .btn.sm{min-width:72px}
+.ph .btn:not(.gh),.foot .btn,.ofoot .btn,.dh .btn:not(.ic){min-width:104px}
+.fsum .btn.sm{min-width:auto}
+/* ===== inline detail under the row (replaces the left column) ===== */
+.lst{display:flex;flex-direction:column;flex:1;min-height:0}
+.lhd{background:#fff;border-bottom:1px solid #e7e3da;padding:10px 18px;display:flex;flex-direction:column;gap:8px}
+.var{border:0;background:transparent;padding:0;font:inherit;font-size:19px;font-weight:800;color:#0b3f52;cursor:pointer;text-align:right}
+.fsum{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px}
+.tbl td.c{padding:0;background:#fff}
+.tbl td.c>button{all:unset;box-sizing:border-box;display:block;width:100%;padding:8px 12px;cursor:pointer}
+.tbl tr.sel td{background:#f3f9f8}
+.tbl tr.sel td:first-child{box-shadow:inset -3px 0 0 #0e7c86}
+.tbl td .chev{display:inline-block;transition:transform .15s;color:#5e6966}
+.tbl tr.sel td .chev{transform:rotate(-90deg)}
+.tbl tr.xp>td{padding:0;background:#f3f9f8;border-bottom:1px solid #d6e9e7}
+.xpd{display:grid;grid-template-columns:minmax(220px,1fr) minmax(260px,1.4fr) minmax(220px,1fr);gap:0;margin:0 12px 12px;background:#fff;border:1px solid #d6e9e7;border-radius:10px;overflow:hidden}
+.xpd>div{padding:10px 14px;display:flex;flex-direction:column;gap:6px;min-width:0;font-size:12.5px}
+.xpd>div+div{border-inline-start:1px solid #ece8df}
+.xpd .kp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.xpd .kp div{background:#f7f5f0;border-radius:8px;padding:6px 9px}
+.xpd .kp small{display:block;font-size:11px;color:#5e6966}.xpd .kp b{font-family:'Inter',sans-serif;font-size:15px;color:#0b3f52}
+.xpd .ln{display:flex;justify-content:space-between;gap:8px}
+.xpd .cx{display:flex;flex-wrap:wrap;gap:6px}
+.xpd .cx a{display:inline-flex;gap:6px;align-items:center;height:26px;padding:0 8px;border:1px solid #e7e3da;border-radius:7px;text-decoration:none;color:#1c2422;font-size:12px}
+.xpd .cx a b{font-family:'Inter',sans-serif;color:#0b626b}
+.xpf{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:8px 14px;border-top:1px solid #ece8df;grid-column:1/-1;background:#fbfaf7}
+.xpf .btn{min-width:104px}
+@media (max-width:1180px){.xpd{grid-template-columns:1fr 1fr}.xpd>div:nth-child(3){grid-column:1/-1;border-inline-start:0;border-top:1px solid #ece8df}}
+@media (max-width:760px){.xpd{grid-template-columns:1fr}.xpd>div+div{border-inline-start:0;border-top:1px solid #ece8df}}
+/* ===== uniform text containers (owner, 2026-11-16) ===== */
+.pill{min-width:72px;justify-content:center;box-sizing:border-box;text-align:center}
+.inbox .pill,.prow .pill,.tbl tr.g .pill{min-width:92px}
+.mdr span,.ct,.stabs .c,.tabs .c,.sub .bd,.lh .c{display:inline-flex;align-items:center;justify-content:center;min-width:44px;box-sizing:border-box;font-family:'Inter',sans-serif;font-size:12px;font-weight:700;border-radius:999px;padding:1px 8px;background:#f7f5f0;color:#0b3f52}
+.sub .bd{min-width:30px}
+.kp div,.kpi{min-width:0}
+.card h2{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:14px;line-height:1.4}
+.card h2 a{font-size:12px;font-weight:700;color:#0b626b;text-decoration:none}
+.card h2 .btn{min-width:104px}
+.ch h2{margin:0}
+.xpd>div.xpf{flex-direction:row;align-items:center;justify-content:flex-end;gap:8px}
+.xpf .btn{width:auto;flex:none;min-width:104px}
+.inbox .btn,.inbox .btn.sm,.prow .btn{width:96px;min-width:96px}
+.tbl .btn.sm{width:80px;min-width:80px}
+.foot .btn,.savebar .btn,.ofoot .btn,.xpf .btn:not(.gh){min-width:120px}
+.fav{min-height:96px}
+/* ===== card section header bar (fix titles stuck in the corner) ===== */
+.card:has(>h2){padding:0 0 12px}
+.card>h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border-bottom:1px solid #ece8df;font-size:14px;font-weight:800;color:#0b3f52;justify-content:flex-start;line-height:1.4}
+.card>h2>*:first-of-type,.card>h2>*:first-child{margin-inline-start:auto}
+.card:has(>h2)>*:not(h2){margin-inline:14px}
+.card>h2 span{font-weight:500}
+/* ===== floating dialog ===== */
+.ovl{position:fixed;inset:0;background:rgba(17,24,39,.32);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.dlg{width:min(620px,100%);max-height:calc(100vh - 32px);background:#fff;border-radius:14px;box-shadow:0 20px 25px -5px rgba(17,24,39,.2),0 8px 10px -6px rgba(17,24,39,.12);display:flex;flex-direction:column;overflow:hidden;font-size:13px}
+.dlg .dh2{display:flex;align-items:flex-start;gap:10px;padding:12px 16px;border-bottom:1px solid #ece8df}
+.dlg .dh2 h2{margin:0;font-size:16px;font-weight:800;color:#0b3f52}
+.dlg .dh2 small{display:block;font-size:12px;color:#5e6966}
+.dlg .x{margin-inline-start:auto;width:34px;height:34px;border:1px solid #e7e3da;border-radius:8px;background:#fff;cursor:pointer;font-size:16px;color:#45514e}
+.dlg .db{padding:12px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.dlg .df{display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:10px 16px;border-top:1px solid #ece8df;background:#fbfaf7}
+.dlg .df .btn{min-width:120px}
+.dlg .kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dlg .kp div{background:#f7f5f0;border-radius:8px;padding:6px 10px}
+.dlg .kp small{display:block;font-size:11px;color:#5e6966}.dlg .kp b{font-family:'Inter',sans-serif;font-size:16px;color:#0b3f52}
+.dlg .tbl input,.dlg .tbl select{height:30px;border:1px solid #d6d1c6;border-radius:6px;font:inherit;font-size:12.5px;box-sizing:border-box}
+.dlg .tbl input{width:72px;text-align:center;font-family:'Inter',sans-serif}
+.dlg .info{border-radius:8px;padding:8px 10px;font-size:12.5px;background:#e6f4f3;color:#0b626b;border:1px solid #b5deda}
+.dlg .warn{border-radius:8px;padding:8px 10px;font-size:12.5px;background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+@media (max-width:760px){.ovl{align-items:flex-end;padding:0}.dlg{width:100%;border-radius:16px 16px 0 0;max-height:90vh}.dlg .df .btn{flex:1}}
+
+.stabs{display:flex;gap:2px;border-bottom:1px solid #e7e3da;overflow-x:auto;background:#fff;padding:0 18px;margin:0 -18px}
+.stabs button{height:40px;padding:0 14px;border:0;background:transparent;font:inherit;font-size:13px;color:#5e6966;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+.stabs button[aria-selected=true]{color:#0b626b;font-weight:700;border-bottom-color:#0e7c86}
+.stabs .c{font-family:'Inter',sans-serif;font-size:11px;background:#f0ede6;border-radius:999px;padding:0 6px}
+.shead{background:#fff;padding:12px 18px 0;display:flex;flex-direction:column;gap:10px;border-bottom:0}
+.sbody{padding:14px 18px 80px;display:flex;flex-direction:column;gap:12px}
+.cols{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.cols>*{flex:1 1 420px;min-width:0}
+.sw{position:relative;display:inline-block;width:38px;height:22px;flex:none}
+.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:999px;background:#d6d1c6;transition:.15s}
+.sw i::after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw input:checked+i{background:#0e7c86}
+.sw input:checked+i::after{right:19px}
+.sw input:focus-visible+i{outline:2px solid #0e7c86;outline-offset:2px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:center;padding:10px 14px;border-bottom:1px solid #f0ede6}
+.srow:last-child{border-bottom:0}
+.srow b{display:block;font-size:13px}
+.srow small{display:block;font-size:12px;color:#5e6966;line-height:1.5}
+.srow .ctl{display:flex;justify-content:flex-end;align-items:center;gap:8px}
+.inp{height:34px;border:1px solid #d6d1c6;border-radius:8px;padding:0 10px;font:inherit;font-size:13px;background:#fff;color:#1c2422;box-sizing:border-box}
+.inp.n{width:90px;text-align:center;font-family:'Inter',sans-serif}
+.lock{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#45514e;background:#f7f5f0;border:1px dashed #d6d1c6;border-radius:8px;padding:5px 10px}
+.seg{display:inline-flex;border:1px solid #d6d1c6;border-radius:8px;overflow:hidden;height:34px}
+.seg button{padding:0 12px;border:0;background:#fff;font:inherit;font-size:12.5px;cursor:pointer;color:#45514e}
+.seg button[aria-pressed=true]{background:#e6f4f3;color:#0b626b;font-weight:700}
+.keep{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 4px 0 10px;border:1px solid #e7e3da;border-radius:999px;font-size:12px;background:#fff}
+.keep .av{width:22px;height:22px;font-size:11px}
+.keep button{border:0;background:transparent;color:#5e6966;cursor:pointer;font-size:14px}
+.tbl .ein{height:30px;width:76px;border:1px solid #d6d1c6;border-radius:6px;text-align:center;font:inherit;font-family:'Inter',sans-serif;font-size:12.5px}
+.savebar{position:sticky;bottom:10px;margin:0 18px 10px;background:#fff;border:1px solid #e7e3da;border-radius:12px;box-shadow:0 20px 25px -5px rgba(17,24,39,.12),0 8px 10px -6px rgba(17,24,39,.08);display:flex;gap:8px;align-items:center;padding:8px 12px;z-index:3}
+.savebar .btn{min-width:104px}
+.kc{padding:12px;display:flex;flex-direction:column;gap:10px}
+.kc .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.staff{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 10px;align-items:center;font-size:12.5px}
+@media (max-width:760px){.srow{grid-template-columns:1fr}.srow .ctl{justify-content:flex-start}.sbody{padding:12px 12px 80px}.shead{padding:12px 12px 0}.stabs{margin:0 -12px;padding:0 12px}}
+
+</style>
+</helmet>
+<div class="app" dir="rtl">
+<nav class="side" aria-label="القائمة الرئيسية">
+<div class="brand"><div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0e7c86" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></div><div class="bt"><b>رواد</b><small>نظام إدارة الجمعية</small></div></div>
+<a href="#" class="nv" title="الرئيسية"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"/></svg><span class="t">الرئيسية</span></a>
+<a href="#" class="nv" title="المستفيدون والكفالات"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/></svg><span class="t">المستفيدون والكفالات</span></a>
+<a href="INV-Workspace.dc.html" class="nv" title="المخزون"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg><span class="t">المخزون</span></a>
+<div class="grp"><a href="#" class="nv g" title="المطبخ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 13h12M5 13a7 7 0 0114 0v2H5zM4 19h16"/></svg><span class="t">المطبخ</span></a>
+<a href="KIT-Today.dc.html" class="sub" title="اليوم"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg><span class="t">اليوم</span></a>
+<a href="KIT-Plan.dc.html" class="sub" title="خطط الإنتاج"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v15H4zM4 9h16M9 3v4M15 3v4"/></svg><span class="t">خطط الإنتاج</span></a>
+<a href="KIT-Orders.dc.html" class="sub" title="أوامر الإنتاج"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 13h12M5 13a7 7 0 0114 0v2H5zM4 19h16"/></svg><span class="t">أوامر الإنتاج</span><span class="bd in">[3]</span></a>
+<a href="#" class="sub" title="المواد والتوريد"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg><span class="t">المواد والتوريد</span><span class="bd wr">[2]</span></a>
+<a href="KIT-Meals.dc.html" class="sub" title="الوجبات الجاهزة والصرف"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 11h16a8 8 0 01-16 0zM12 3v4M8 4v3M16 4v3"/></svg><span class="t">الوجبات الجاهزة والصرف</span></a>
+<a href="#" class="sub" title="الوصفات"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6M9 17h3"/></svg><span class="t">الوصفات</span></a>
+<a href="KIT-Setup.dc.html" class="sub on" aria-current="page" title="إعداد المطبخ"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6zM19 12h2M3 12h2M12 3v2M12 19v2"/></svg><span class="t">إعداد المطبخ</span></a>
+</div>
+<a href="#" class="nv" title="المالية"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18v13H3zM3 10h18"/></svg><span class="t">المالية</span></a>
+<a href="#" class="nv" title="الموارد البشرية"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 8a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6"/></svg><span class="t">الموارد البشرية</span></a>
+<div class="me"><span class="av">م</span><span class="t"><b>[مدير المطبخ]</b><small>مطبخ الرواد المركزي</small></span></div></nav>
+<div class="main">
+<header class="top">
+<button type="button" class="menu" aria-label="القائمة"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z"/></svg></button>
+<label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#646d69" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input aria-label="بحث شامل" placeholder="ابحث عن صنف أو مستند أو وجبة… (Ctrl K)"><span class="kbd">Ctrl K</span></label>
+<div class="tr"><label class="scope">المطبخ:<select><option>مطبخ الرواد المركزي</option></select></label>
+<button type="button" class="ib" aria-label="الإشعارات"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/></svg><i></i></button></div>
+</header>
+<section class="shead" aria-label="رأس الصفحة">
+  <div class="ph">
+    <div><div class="crumb">المطبخ / إعداد المطبخ</div><h1>إعداد المطبخ</h1></div>
+    <span style="font-size: 12px; color: #5e6966;">نُقلت من «الإعدادات» العامة إلى وحدة المطبخ</span>
+  </div>
+  <div class="stabs" role="tablist" aria-label="أقسام الإعداد">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}">{{t.name}} <span class="c">{{t.n}}</span></button>
+    </sc-for>
+  </div>
+</section>
+
+<div class="sbody">
+  <sc-if value="{{is.k}}" hint-placeholder-val="{{true}}">
+    <div style="display: flex; justify-content: flex-end;"><button type="button" class="btn pri" style="min-width: 104px;">+ مطبخ</button></div>
+    <div class="cols">
+      <article class="card kc" aria-label="مطبخ الرواد المركزي">
+        <div class="hd">
+          <div><h2>مطبخ الرواد المركزي</h2><small style="color: #5e6966;">[حي الرواد] · سعة [600] حصة/يوم</small></div>
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px;">مفعّل <span class="sw"><input type="checkbox" checked aria-label="تفعيل المطبخ"><i></i></span></label>
+        </div>
+        <dl class="kv"><dt>مخزن المطبخ</dt><dd><a href="INV-Setup.dc.html">مخزن المطبخ المركزي</a></dd><dt>المدير</dt><dd>[مدير المطبخ]</dd><dt>الموسم الحالي</dt><dd>رمضان</dd></dl>
+        <div style="border-top: 1px solid #f0ede6; padding-top: 8px; display: flex; flex-direction: column; gap: 6px;">
+          <h3>الطاقم (<span class="num">5</span>)</h3>
+          <div class="staff">
+            <span class="av">ح</span><span>[حسن]</span><span class="pill in">طاهٍ رئيسي</span><button type="button" class="btn sm">تعديل</button>
+            <span class="av">س</span><span>[سعاد]</span><span class="pill nt">مساعد</span><button type="button" class="btn sm">تعديل</button>
+            <span class="av">م</span><span>[محمود]</span><span class="pill nt">تجهيز</span><button type="button" class="btn sm">تعديل</button>
+          </div>
+          <button type="button" class="btn gh" style="align-self: flex-start; padding: 0;">+ إضافة من الموظفين</button>
+        </div>
+      </article>
+      <article class="card kc" aria-label="مطبخ الفرع" style="opacity: .85;">
+        <div class="hd">
+          <div><h2>مطبخ الفرع</h2><small style="color: #5e6966;">[الفرع الشمالي] · سعة [200] حصة/يوم</small></div>
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px;">مفعّل <span class="sw"><input type="checkbox" aria-label="تفعيل مطبخ الفرع"><i></i></span></label>
+        </div>
+        <dl class="kv"><dt>مخزن المطبخ</dt><dd style="color: #b45309;">غير محدد</dd><dt>المدير</dt><dd>—</dd></dl>
+        <div class="note" style="background: #fffbeb; color: #b45309; border-radius: 8px; padding: 8px 10px; font-size: 12.5px;">اربط مخزنًا قبل التفعيل: لا يمكن الإنتاج بلا مخزن مطبخ.</div>
+      </article>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{is.s}}" hint-placeholder-val="{{false}}">
+    <section class="card" aria-label="المواسم" style="overflow: hidden;">
+      <div class="ch"><h2>المواسم</h2><span class="end"><button type="button" class="btn pri" style="min-width: 104px;">+ موسم</button></span></div>
+      <div style="overflow-x: auto;">
+        <table class="tbl" style="min-width: 760px;">
+          <thead><tr><th>الموسم</th><th>الفترة</th><th>المطابخ</th><th>الحصص المنتجة</th><th>الحالة</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>رمضان</b></td><td class="num" dir="ltr" style="text-align: right;">[01/03 – 30/03/2026]</td><td>الرواد</td><td class="num">[14,200]</td><td><span class="pill ok">نشط</span></td><td style="display: flex; gap: 6px;"><button type="button" class="btn sm">فحص الإغلاق</button><a href="#" class="btn sm">تقرير الموسم</a></td></tr>
+            <tr><td><b>الأضحى</b></td><td class="num" dir="ltr" style="text-align: right;">[05/06 – 15/06/2026]</td><td>الرواد · الفرع</td><td class="num">—</td><td><span class="pill in">قادم</span></td><td><button type="button" class="btn sm">تعديل</button></td></tr>
+            <tr><td><b>الشتاء 2025</b></td><td class="num" dir="ltr" style="text-align: right;">[01/12/2025 – 28/02/2026]</td><td>الرواد</td><td class="num">[9,860]</td><td><span class="pill nt">مغلق</span></td><td><a href="#" class="btn sm">تقرير الموسم</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="padding: 10px 12px; border-top: 1px solid #ece8df; font-size: 12.5px; color: #45514e;">«فحص الإغلاق» يتأكد من: لا أوامر إنتاج مفتوحة · لا طلبات مواد معلّقة · لا وجبات غير مصروفة — ثم يُجمّد تقرير الموسم.</div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{is.st}}" hint-placeholder-val="{{false}}">
+    <section class="card" aria-label="مخزن المطبخ">
+      <div class="ch"><h2>مخزن المطبخ</h2></div>
+      <div class="srow"><div><b>يُدار مخزن المطبخ من</b><small>«المطبخ»: يستلم المطبخ التوريد ويصرف لنفسه. «المخزون»: أمين المخزن يدير الرصيد، والمطبخ يطلب فقط.</small></div><div class="ctl"><div class="seg" role="group" aria-label="إدارة مخزن المطبخ"><button type="button" aria-pressed="true">المطبخ</button><button type="button" aria-pressed="false">المخزون</button></div></div></div>
+      <div class="srow"><div><b>المخزن المصدر للتوريد</b><small>يُرسل إليه طلب المواد تلقائيًا عند تحويل الخطة.</small></div><div class="ctl"><select class="inp" style="width: 200px;"><option>المخزن الرئيسي</option></select></div></div>
+      <div class="srow"><div><b>من يستلم التوريد</b><small>الأدوار التي ترى «استلام التوريد».</small></div><div class="ctl"><span class="keep">مدير المطبخ<button type="button" aria-label="إزالة">×</button></span><span class="keep">طاهٍ رئيسي<button type="button" aria-label="إزالة">×</button></span></div></div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{is.p}}" hint-placeholder-val="{{false}}">
+    <div class="cols">
+      <section class="card" aria-labelledby="p1"><div class="ch"><h2 id="p1">الإنتاج</h2></div>
+        <div class="srow"><div><b>بوابة الإنتاج</b><small>لا يُنتج أمر من خطة قبل استلام طلب المواد بالكامل.</small></div><div class="ctl"><span class="lock">ثابت · قرار سير العمل</span></div></div>
+        <div class="srow"><div><b>كمية طلب المواد</b><small>العجز فقط = الاحتياج − مخزن المطبخ − الوارد بالطريق.</small></div><div class="ctl"><span class="lock">ثابت</span></div></div>
+        <div class="srow"><div><b>إغلاق الخطة تلقائيًا</b><small>بعد إنتاج آخر أمر فيها.</small></div><div class="ctl"><label class="sw"><input type="checkbox" checked aria-label="إغلاق الخطة تلقائيًا"><i></i></label></div></div>
+      </section>
+      <section class="card" aria-labelledby="p2"><div class="ch"><h2 id="p2">الوجبات والهدر</h2></div>
+        <div class="srow"><div><b>صلاحية الوجبة الافتراضية</b><small>للوجبات بلا صلاحية في الوصفة.</small></div><div class="ctl"><input class="inp n" value="8" aria-label="ساعات الصلاحية"> ساعة</div></div>
+        <div class="srow"><div><b>شطب المنتهي تلقائيًا</b><small>يُسجَّل هدرًا بسبب «انتهاء الصلاحية».</small></div><div class="ctl"><label class="sw"><input type="checkbox" checked aria-label="شطب تلقائي"><i></i></label></div></div>
+        <div class="srow"><div><b>حد تنبيه الهدر</b><small>يظهر تنبيه في «اليوم» إذا تجاوزه الأسبوع.</small></div><div class="ctl"><input class="inp n" value="3" aria-label="حد الهدر"> %</div></div>
+        <div class="srow"><div><b>تنبيه قبل انتهاء الوجبة</b><small>في «اليوم» وعلى الهاتف.</small></div><div class="ctl"><input class="inp n" value="6" aria-label="ساعات التنبيه"> ساعة</div></div>
+      </section>
+    </div>
+  </sc-if>
+</div>
+
+<div class="savebar" role="toolbar" aria-label="حفظ الإعداد">
+  <span style="font-size: 12.5px; color: #5e6966;">كل التغييرات محفوظة</span>
+  <span style="flex: 1;"></span>
+  <button type="button" class="btn" disabled>تجاهل</button>
+  <button type="button" class="btn pri" disabled>حفظ</button>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+  const cur = (this.state && this.state.tab) || 'k';
+  const T = [['k','المطابخ والطاقم','[2]'],['s','المواسم','[3]'],['st','مخزن المطبخ','[1]'],['p','إعدادات الإنتاج','[7]']];
+  const tabs = T.map(t => ({ name: t[1], n: t[2], sel: t[0] === cur ? 'true' : 'false', pick: () => this.setState({ tab: t[0] }) }));
+  const is = {}; T.forEach(t => { is[t[0]] = t[0] === cur; });
+  return { tabs, is };
+}
+
+}
+</script>
+</body>
+</html>

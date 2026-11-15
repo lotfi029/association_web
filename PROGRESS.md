@@ -10944,3 +10944,7 @@ highlight»), button text centred everywhere, and a responsive review on other d
     space before the currency.
 - Gates: lint, 578 unit tests, build (the 8 budget warnings are the same as master's), hex / date / nameen / resource /
   kv2-route gates.
+
+## J — design J web (2026-11-16)
+
+The step table, A0 findings and the KV2 mapping live in the API repo's PROGRESS `## J`. Design source: `design/j/`.

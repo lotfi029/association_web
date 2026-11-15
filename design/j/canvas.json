@@ -1,0 +1,237 @@
+{
+"v": 3,
+"createdOnFiles": {
+"v": 1,
+"at": "2026-11-16T00:30:00Z"
+},
+"title": "تصميم J — المخزون والمطبخ (ERP Light)",
+"launch": {
+"view": "canvas"
+},
+"pages": [],
+"boards": {
+"Main.dc.html": {
+"x": 0,
+"y": 0,
+"w": 1440,
+"h": 900,
+"title": "نظرة عامة على الصفحات",
+"expand": "fill"
+},
+"INV-Workspace.dc.html": {
+"x": 0,
+"y": 1320,
+"w": 1440,
+"h": 900,
+"title": "J1 · المخزون — مساحة العمل",
+"expand": "fill",
+"is_interactive": true
+},
+"INV-Docs.dc.html": {
+"x": 1520,
+"y": 1320,
+"w": 1440,
+"h": 900,
+"title": "J2 · المخزون — المستندات",
+"expand": "fill",
+"is_interactive": true
+},
+"INV-Item.dc.html": {
+"x": 3040,
+"y": 1320,
+"w": 1440,
+"h": 1000,
+"title": "J3 · المخزون — صفحة الصنف",
+"expand": "fill"
+},
+"INV-Create.dc.html": {
+"x": 4560,
+"y": 1320,
+"w": 1440,
+"h": 900,
+"title": "J4 · المخزون — استلام جديد",
+"expand": "fill",
+"is_interactive": true
+},
+"KIT-Today.dc.html": {
+"x": 0,
+"y": 2740,
+"w": 1440,
+"h": 900,
+"title": "K1 · المطبخ — اليوم",
+"expand": "fill",
+"is_interactive": true
+},
+"KIT-Orders.dc.html": {
+"x": 1520,
+"y": 2740,
+"w": 1440,
+"h": 900,
+"title": "K2 · المطبخ — أوامر الإنتاج",
+"expand": "fill",
+"is_interactive": true
+},
+"KIT-Plan.dc.html": {
+"x": 3040,
+"y": 2740,
+"w": 1440,
+"h": 1000,
+"title": "K3 · المطبخ — خطة إنتاج",
+"expand": "fill"
+},
+"KIT-Meals.dc.html": {
+"x": 4560,
+"y": 2740,
+"w": 1440,
+"h": 900,
+"title": "K4 · المطبخ — الوجبات الجاهزة والصرف",
+"expand": "fill",
+"is_interactive": true
+},
+"TAB-INV-Workspace.dc.html": {
+"x": 0,
+"y": 4160,
+"w": 1180,
+"h": 820,
+"title": "T1 · لوحي أفقي — مساحة المخزون",
+"expand": "fill",
+"is_interactive": true
+},
+"TAB-KIT-Board.dc.html": {
+"x": 1260,
+"y": 4160,
+"w": 1180,
+"h": 820,
+"title": "T2 · لوحي المطبخ — لوحة الإنتاج"
+},
+"TAB-INV-Item.dc.html": {
+"x": 2520,
+"y": 4160,
+"w": 820,
+"h": 1180,
+"title": "T3 · لوحي عمودي — صفحة الصنف",
+"expand": "fill"
+},
+"PH-INV-Workspace.dc.html": {
+"x": 0,
+"y": 5760,
+"w": 390,
+"h": 844,
+"title": "P1 · مساحة المخزون"
+},
+"PH-INV-Docs.dc.html": {
+"x": 470,
+"y": 5760,
+"w": 390,
+"h": 844,
+"title": "P2 · المستندات"
+},
+"PH-INV-Item.dc.html": {
+"x": 940,
+"y": 5760,
+"w": 390,
+"h": 844,
+"title": "P3 · صفحة الصنف"
+},
+"PH-KIT-Today.dc.html": {
+"x": 1410,
+"y": 5760,
+"w": 390,
+"h": 844,
+"title": "P4 · المطبخ اليوم"
+},
+"PH-KIT-Order.dc.html": {
+"x": 1880,
+"y": 5760,
+"w": 390,
+"h": 844,
+"title": "P5 · أمر إنتاج",
+"is_interactive": true
+},
+"PH-KIT-Receive.dc.html": {
+"x": 2350,
+"y": 5760,
+"w": 390,
+"h": 844,
+"title": "P6 · استلام توريد"
+},
+"INV-Setup.dc.html": {
+"x": 6080,
+"y": 1320,
+"w": 1440,
+"h": 900,
+"title": "J5 · المخزون — إعداد المخزون",
+"expand": "fill",
+"is_interactive": true
+},
+"KIT-Setup.dc.html": {
+"x": 6080,
+"y": 2740,
+"w": 1440,
+"h": 900,
+"title": "K5 · المطبخ — إعداد المطبخ",
+"expand": "fill",
+"is_interactive": true
+}
+},
+"order": [
+"Main.dc.html",
+"INV-Workspace.dc.html",
+"INV-Docs.dc.html",
+"INV-Item.dc.html",
+"INV-Create.dc.html",
+"KIT-Today.dc.html",
+"KIT-Orders.dc.html",
+"KIT-Plan.dc.html",
+"KIT-Meals.dc.html",
+"TAB-INV-Workspace.dc.html",
+"TAB-KIT-Board.dc.html",
+"TAB-INV-Item.dc.html",
+"PH-INV-Workspace.dc.html",
+"PH-INV-Docs.dc.html",
+"PH-INV-Item.dc.html",
+"PH-KIT-Today.dc.html",
+"PH-KIT-Order.dc.html",
+"PH-KIT-Receive.dc.html",
+"INV-Setup.dc.html",
+"KIT-Setup.dc.html"
+],
+"notes": {
+"t0": {
+"x": 0,
+"y": -300,
+"text": "تصميم J — المخزون والمطبخ",
+"kind": "title1",
+"maxW": 1440
+},
+"t1": {
+"x": 0,
+"y": 1040,
+"text": "المخزون — مكتب",
+"kind": "title1",
+"maxW": 7520
+},
+"t2": {
+"x": 0,
+"y": 2460,
+"text": "المطبخ — مكتب",
+"kind": "title1",
+"maxW": 7520
+},
+"t3": {
+"x": 0,
+"y": 3880,
+"text": "لوحي",
+"kind": "title1",
+"maxW": 3340
+},
+"t4": {
+"x": 0,
+"y": 5480,
+"text": "هاتف",
+"kind": "title1",
+"maxW": 2740
+}
+},
+"designSystems": []
+}

@@ -19,7 +19,41 @@
   }
 </div>
 
-@if (noAccess()) {
+@if (viaRequests()) {
+  <ams-card heading="أوامر شراء المطبخ (من طلبات المواد)" data-testid="po-kitchen-via-requests">
+    @if (requestPos.error()) {
+      <p class="deferred" role="alert">تعذّر تحميل طلبات المواد.</p>
+    } @else if (requestPoRows().length === 0) {
+      <ams-empty message="لا أوامر شراء لطلبات هذا المطبخ" />
+    } @else {
+      <table class="po-req">
+        <thead>
+          <tr><th>أمر الشراء</th><th>الحالة</th><th>طلب المواد</th><th>بند الإنتاج</th><th>التسليم المطلوب</th></tr>
+        </thead>
+        <tbody>
+          @for (r of requestPoRows(); track r.id) {
+            <tr>
+              <td dir="ltr">{{ r.purchaseOrderNumber }}</td>
+              <td>
+                @let pill = docStatusPill(r.purchaseOrderStatus ?? '');
+                <ams-pill [variant]="pill.variant">{{ pill.label }}</ams-pill>
+              </td>
+              <td><a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a></td>
+              <td>
+                @if (r.lineId) {
+                  <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber }}</a>
+                } @else {
+                  —
+                }
+              </td>
+              <td><ams-date [value]="r.requestedDeliveryDate" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </ams-card>
+} @else if (noAccess()) {
   <ams-card>
     <ams-empty message="عرض أوامر الشراء يحتاج صلاحية أوامر الشراء في المخزون" data-testid="po-kitchen-no-access">
       <p class="deferred">

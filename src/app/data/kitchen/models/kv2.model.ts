@@ -208,6 +208,8 @@ export interface ProductLookupItem {
   readonly unitNameAr: string;
   readonly allowsFractions: boolean;
   readonly isActive: boolean;
+  readonly stockUomId: string | null;
+  readonly isTemplate: boolean;
 }
 
 /** Lookups/KitchenLookupContracts.cs */

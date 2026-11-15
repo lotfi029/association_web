@@ -60,7 +60,7 @@ interface HeaderForm {
  * «اجعلها الحالية» (one current per meal), «تجميد» (manual freeze; a version used by a production line freezes itself) and
  * «نسخة جديدة منها» (RC-4: the way to change a frozen version). Delete through the kitchen delete dialog (kind `recipeVersion`).
  * Item search: the kitchen lookup (`Kitchen.Kitchens.View`), else the inventory items list (`Inventory.Products.View`); the
- * unit list of an item needs `Inventory.Products.View` — without it the ingredient takes the item's stock unit.
+ * unit list of an item needs `Inventory.Products.View` or `Kitchen.Meals.View` (KW API follow-up).
  */
 @Component({
   selector: 'app-kitchen-recipe-version-page',
@@ -365,8 +365,9 @@ export class RecipeVersionPage {
   protected readonly canDelete = computed(() =>
     KitchenDeleteDialog.allowed(this.permissions, 'recipeVersion'),
   );
+  // KW (API follow-up): an item's units are readable with `Kitchen.Meals.View` too (`GET /api/inventory/items/{id}/uoms`).
   protected readonly canReadUnits = computed(() =>
-    this.permissions.has(InventoryPermissions.Products.View),
+    this.permissions.hasAny([InventoryPermissions.Products.View, KitchenPermissions.Meals.View]),
   );
 
   private readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), {
@@ -486,7 +487,10 @@ export class RecipeVersionPage {
     this.itemUoms.set([]);
     this.pickedStockUnit.set('');
     if (row) {
-      const stock = this.reference.items().get(row.itemId)?.stockUomId;
+      const stock =
+        this.reference.items().get(row.itemId)?.stockUomId ??
+        this.lastStockUoms.get(row.itemId) ??
+        undefined;
       this.iForm.set({
         id: row.id,
         itemId: row.itemId,
@@ -510,9 +514,10 @@ export class RecipeVersionPage {
       if (this.permissions.has(KitchenPermissions.Kitchens.View)) {
         const rows = await firstValueFrom(this.lookups.searchProducts(text));
         options = rows
-          .filter((r) => r.isActive)
+          .filter((r) => r.isActive && !r.isTemplate)
           .map((r) => ({ id: r.id, label: `${r.nameAr} (${r.unitNameAr})` }));
         this.lastUnits = new Map(rows.map((r) => [r.id, r.unitNameAr]));
+        this.lastStockUoms = new Map(rows.map((r) => [r.id, r.stockUomId ?? null]));
       } else {
         const res = await firstValueFrom(this.items.list({ search: text, page: 0, pageSize: 20 }));
         options = (res.body ?? []).map((r) => ({
@@ -527,6 +532,8 @@ export class RecipeVersionPage {
       if (seq === this.searchSeq) this.searching.set(false);
     }
   }
+  /** KW: stock unit ids from the kitchen lookup (callers without the inventory item list). */
+  private lastStockUoms = new Map<string, string | null>();
   private lastUnits = new Map<string, string>();
 
   protected pickItem(id: string | null): void {

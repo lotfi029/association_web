@@ -186,6 +186,9 @@ export const ENUM_LABELS = {
     Manual: 'يدوي',
     KitchenMealCheck: 'فحص وجبة',
     KitchenPlanRelease: 'خطة إنتاج',
+    // KW: the Kitchen V2 sources (API `PurchaseOrderSource` 4 and 5).
+    KitchenExtra: 'مادة إضافية',
+    KitchenLine: 'بند إنتاج',
   },
   /** W5 (KS-A2 P6): `MealAvailability.status` — the check's banner. */
   mealAvailabilityStatus: {

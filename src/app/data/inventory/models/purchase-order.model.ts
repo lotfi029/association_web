@@ -5,7 +5,7 @@
  */
 export type PurchaseOrderStatus =
   'Draft' | 'Sent' | 'PartiallyReceived' | 'Received' | 'Cancelled' | 'ClosedShort';
-export type PurchaseOrderSource = 'Manual' | 'KitchenMealCheck' | 'KitchenPlanRelease';
+export type PurchaseOrderSource = 'Manual' | 'KitchenMealCheck' | 'KitchenPlanRelease' | 'KitchenExtra' | 'KitchenLine';
 
 /** Draft / Sent / PartiallyReceived — the prototype's `openPo`. */
 export const OPEN_PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [

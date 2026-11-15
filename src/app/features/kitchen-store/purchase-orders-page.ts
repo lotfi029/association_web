@@ -2,12 +2,14 @@ import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import { AmsDate } from '@ui/date/date';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -68,6 +70,8 @@ const STATUS_FILTER: readonly FieldOption[] = [
     AmsPagedTable,
     AmsCellTemplateDirective,
     PurchaseOrderDrawer,
+    RouterLink,
+    AmsDate,
   ],
   templateUrl: './purchase-orders-page.html',
   styleUrl: './kitchen-store-page.scss',
@@ -95,7 +99,9 @@ export class PurchaseOrdersPage {
 
   protected readonly version = signal(0);
   /** KW5: the PO list needs `Inventory.PurchaseOrders.View`; a kitchen caller without it reads no route here. */
-  protected readonly noAccess = computed(() => !this.permissions.has(InventoryPermissions.PurchaseOrders.View));
+  protected readonly noAccess = computed(
+    () => !this.permissions.has(InventoryPermissions.PurchaseOrders.View),
+  );
   protected readonly orders = safeHttpResource<readonly PurchaseOrderSummary[]>(() => {
     this.version();
     if (this.noAccess()) return undefined;
@@ -105,6 +111,26 @@ export class PurchaseOrdersPage {
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId()!);
     return `/api/inventory/purchase-orders?${params.toString()}`;
   });
+  /** KW (gap from KW5): a kitchen caller without `Inventory.PurchaseOrders.View` sees its kitchen's POs through its material
+   * requests, which carry the PO number and status (`GET /api/kitchen/material-requests`, `Kitchen.MaterialRequests.View`). */
+  protected readonly viaRequests = computed(
+    () =>
+      this.noAccess() &&
+      this.side() === 'kitchen' &&
+      this.permissions.has(KitchenPermissions.MaterialRequests.View),
+  );
+  protected readonly requestPos = safeHttpResource<readonly MaterialRequestSummary[]>(() => {
+    this.version();
+    if (!this.viaRequests()) return undefined;
+    const params = new URLSearchParams();
+    if (this.kitchenId()) params.set('kitchenId', this.kitchenId()!);
+    return `/api/kitchen/material-requests?${params.toString()}`;
+  });
+  protected readonly requestPoRows = computed(() =>
+    (this.requestPos.value() ?? [])
+      .filter((r) => r.purchaseOrderId !== null)
+      .sort((a, b) => (b.purchaseOrderNumber ?? '').localeCompare(a.purchaseOrderNumber ?? '')),
+  );
   protected readonly rows = computed(() =>
     [...(this.orders.value() ?? [])].sort((a, b) => b.number.localeCompare(a.number)),
   );
@@ -122,7 +148,10 @@ export class PurchaseOrdersPage {
   );
   /** Where a manual PO may go: the operable active main warehouses (Inventory side, `PurchaseOrders.Manage`). */
   protected readonly storeOptions = computed<readonly PoStoreOption[]>(() => {
-    if (this.side() === 'kitchen' || !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage))
+    if (
+      this.side() === 'kitchen' ||
+      !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)
+    )
       return [];
     return this.scopeStore
       .warehouseScope()

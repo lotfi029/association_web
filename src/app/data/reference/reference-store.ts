@@ -297,7 +297,8 @@ export class ReferenceStore {
         InventoryPermissions.Units.View,
         InventoryPermissions.StockEntries.View,
         InventoryPermissions.StockCounts.View,
-        KitchenPermissions.Store.View,
+        // KW: recipe ingredients name their unit (the API admits Kitchen.Meals.View on this list; never Store.View).
+        KitchenPermissions.Meals.View,
       ])
         ? this.masterData.unitsOfMeasure(true)
         : emptyOf<UnitOfMeasureSummary>(),

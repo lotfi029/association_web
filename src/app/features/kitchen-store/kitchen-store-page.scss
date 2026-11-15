@@ -55,3 +55,15 @@
   color: var(--text-3);
   font-size: 13px;
 }
+
+/* KW: kitchen POs read through material requests. */
+.po-req {
+  width: 100%;
+  border-collapse: collapse;
+  th,
+  td {
+    padding: var(--s2) var(--s3);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+  }
+}

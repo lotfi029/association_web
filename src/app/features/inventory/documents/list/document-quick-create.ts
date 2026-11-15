@@ -70,7 +70,7 @@ import { FamilyPicker } from '../shared/pickers';
             <ams-field
               label="صرف إلى"
               kind="select"
-              hint="الصرف إلى مطبخ متاح بعد ربط المطبخ بالمخزن"
+              hint="المطبخ يأخذ مواده بطلبات المواد من «التوريد والشراء»، لا بإذن صرف"
               [options]="issueToOptions"
               [value]="issueTo()"
               (valueChange)="issueTo.set($any($event))"

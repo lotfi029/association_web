@@ -52,6 +52,9 @@ export interface ProductLookupItem {
   readonly unitNameAr: string;
   readonly allowsFractions: boolean;
   readonly isActive: boolean;
+  /** KW (API follow-up): the item's stock unit and whether it is a template (never stocked, never an ingredient). */
+  readonly stockUomId?: string | null;
+  readonly isTemplate?: boolean;
 }
 
 /** `WarehouseLookupItem` — `GET /api/kitchen/lookups/warehouses`. */

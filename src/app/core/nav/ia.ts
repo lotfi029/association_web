@@ -593,6 +593,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'الوجبات الجاهزة والصرف',
         icon: 'salad',
         path: '/kitchen/meals',
+        ownsPaths: ['/kitchen/meal-distributions'],
         tabParam: 'tab',
         requiresTab: true,
         actionsLabel: 'جديد',
@@ -641,6 +642,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'bookOpen',
         path: '/kitchen/masters',
         ownsPaths: ['/kitchen/recipe-versions'],
+        // /kitchen/masters/meals/:id is under the path already.
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [

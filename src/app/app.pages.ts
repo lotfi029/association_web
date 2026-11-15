@@ -466,7 +466,47 @@ export function detailRoutes(): Route[] {
       loadComponent: () =>
         import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
     },
-    // KW0: the kitchen detail pages are added by their phases (KW1-KW8).
+    // KW0 (KITCHEN-V2-WEB-PLAN §1): the kitchen detail pages - each a page component reading `paramMap 'id'`.
+    {
+      matcher: idMatcher('kitchen/requests'),
+      canMatch: [permissionGuard(['Kitchen.Production.View'])],
+      loadComponent: () => import('@features/kitchen/requests/production-request-page').then((m) => m.ProductionRequestPage),
+    },
+    {
+      matcher: idMatcher('kitchen/lines'),
+      canMatch: [permissionGuard(['Kitchen.Production.View'])],
+      loadComponent: () => import('@features/kitchen/lines/production-line-page').then((m) => m.ProductionLinePage),
+    },
+    {
+      matcher: idMatcher('kitchen/runs'),
+      canMatch: [permissionGuard(['Kitchen.Production.View'])],
+      loadComponent: () => import('@features/kitchen/lines/production-run-page').then((m) => m.ProductionRunPage),
+    },
+    {
+      matcher: idMatcher('kitchen/operational-plans'),
+      canMatch: [permissionGuard(['Kitchen.Plans.View'])],
+      loadComponent: () => import('@features/kitchen/planning/operational-plan-page').then((m) => m.OperationalPlanPage),
+    },
+    {
+      matcher: idMatcher('kitchen/meal-plans'),
+      canMatch: [permissionGuard(['Kitchen.Plans.View'])],
+      loadComponent: () => import('@features/kitchen/planning/meal-plan-page').then((m) => m.MealPlanPage),
+    },
+    {
+      matcher: idMatcher('kitchen/masters/meals'),
+      canMatch: [permissionGuard(['Kitchen.Meals.View'])],
+      loadComponent: () => import('@features/kitchen/masters/meal-page').then((m) => m.MealPage),
+    },
+    {
+      matcher: idMatcher('kitchen/recipe-versions'),
+      canMatch: [permissionGuard(['Kitchen.Meals.View'])],
+      loadComponent: () => import('@features/kitchen/masters/recipe-version-page').then((m) => m.RecipeVersionPage),
+    },
+    {
+      matcher: idMatcher('kitchen/meal-distributions'),
+      canMatch: [permissionGuard(['Kitchen.MealDistributions.View'])],
+      loadComponent: () => import('@features/kitchen/meals-out/meal-distribution-page').then((m) => m.MealDistributionPage),
+    },
     // D7 (FinSponsorship): the sponsorship as a page (fund-scoped — R3's 404 text).
     detail('finance/sponsorships', {
       title: 'كفالة',

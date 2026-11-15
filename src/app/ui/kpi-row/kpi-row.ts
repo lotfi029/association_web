@@ -16,7 +16,8 @@ export interface KpiItem {
 @Component({
   selector: 'ams-kpi-row',
   template: `
-    <div class="ams-kpis" role="list" [attr.aria-label]="label()">
+    <!-- J sweep (axe scrollable-region-focusable): the row scrolls on a phone, so it takes focus. -->
+    <div class="ams-kpis" role="list" tabindex="0" [attr.aria-label]="label()">
       @for (k of items(); track k.key) {
         <div class="ams-kpi" role="listitem" [class]="k.tone ? 'ams-kpi ams-kpi--' + k.tone : 'ams-kpi'" [attr.data-kpi]="k.key">
           <span class="ams-kpi__value" dir="auto">{{ k.value }}</span>

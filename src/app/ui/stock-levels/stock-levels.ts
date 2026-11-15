@@ -1,5 +1,4 @@
 import { Component, input } from '@angular/core';
-import { number as formatNumber } from '@core/format/format';
 
 export interface StockLevelRow {
   readonly warehouseNameAr: string;
@@ -61,7 +60,11 @@ export interface StockLevelRow {
 })
 export class AmsStockLevels {
   readonly rows = input.required<readonly StockLevelRow[]>();
-  protected readonly fmt = (n: number) => formatNumber(n);
+  /** The host's number formatter (ui can't reach core/format). */
+  readonly format = input<(n: number) => string>((n) => String(n));
+  protected fmt(n: number): string {
+    return this.format()(n);
+  }
   protected available(r: StockLevelRow): number {
     return Math.max(0, r.onHand - r.reserved);
   }

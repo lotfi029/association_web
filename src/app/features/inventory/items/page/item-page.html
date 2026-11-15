@@ -218,7 +218,7 @@
     @case ('balance') {
       <ams-card heading="مستويات المخزون" data-testid="item-levels">
         @if (stockLevelsRes.value(); as levels) {
-          <ams-stock-levels [rows]="levels" />
+          <ams-stock-levels [rows]="levels" [format]="formatNumber" />
         } @else if (stockLevelsRes.error()) {
           <p class="error" role="alert">تعذّر تحميل مستويات المخزون.</p>
         } @else {

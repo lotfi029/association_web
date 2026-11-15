@@ -138,6 +138,9 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/inventory/categories-units', to: '/inventory/setup', query: { tab: 'groups' } },
   // INV3-W3: the INV2 products page is «الأصناف» V3; its tab ids map through the page's aliases. An old `?open=` was an
   // INV2 product id, gone with the INV3 reset (WD4) - the list opens, never a record.
+  // J5: the INV2 units / categories tabs land on «إعداد المخزون».
+  { from: '/inventory/products', to: '/inventory/setup', query: { tab: 'uoms' }, when: (q) => q['tab'] === 'units' || q['tab'] === 'uoms', drop: ['tab', 'open'] },
+  { from: '/inventory/products', to: '/inventory/setup', query: { tab: 'groups' }, when: (q) => ['categories', 'categories-units', 'groups'].includes(q['tab']), drop: ['tab', 'open'] },
   { from: '/inventory/products', to: '/inventory/items', drop: ['open'] },
   // INV3-W5: an old INV2 report path straight to its V3 report (a second remap in the same navigation never runs).
   ...OLD_INVENTORY_REPORTS.map(([oldKey, newKey, extra]): LegacyRule => ({

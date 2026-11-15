@@ -98,7 +98,9 @@ for (const [key, it] of Object.entries(F.items)) {
 // ─── warehouses ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const warehouses = list(await must(A, 'GET', '/api/inventory/warehouses?includeInactive=true&kind=All'));
 for (const [key, w] of Object.entries(F.warehouses)) {
-  let wh = warehouses.find((x) => x.code === w.code);
+  // J (D-6): a warehouse code is server-generated now (the code sent below is ignored) - find the seed's own by name;
+  // a pre-J database keeps its typed code, so the code still matches there.
+  let wh = warehouses.find((x) => x.code === w.code) ?? warehouses.find((x) => x.nameAr === w.nameAr);
   const id = wh?.id ?? (await must(A, 'POST', '/api/inventory/warehouses', { code: w.code, nameAr: w.nameAr, warehouseType: w.type, address: null, notes: F.tag })).id;
   out.warehouses[key] = id;
   if (w.requireReceiving && !wh?.requireReceiving) {

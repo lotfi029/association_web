@@ -10,6 +10,8 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsCardHeader } from '@ui/card-header/card-header';
+import { AmsFlowStrip, type FlowStage } from '@ui/flow-strip/flow-strip';
 import { AmsPill } from '@ui/pill/pill';
 import { safeHttpResource } from '@util/safe-resource';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -35,7 +37,7 @@ const WAITING_LINE_STATUSES = ['AwaitingMaterials', 'AwaitingPurchase', 'Materia
  */
 @Component({
   selector: 'app-kitchen-kitchen-dashboard-page',
-  imports: [RouterLink, AmsButton, AmsCard, AmsEmpty, AmsKpiRow, AmsPill],
+  imports: [RouterLink, AmsButton, AmsCard, AmsCardHeader, AmsEmpty, AmsFlowStrip, AmsKpiRow, AmsPill],
   template: `
     @if (dashboard.error()) {
       <ams-card>
@@ -44,6 +46,12 @@ const WAITING_LINE_STATUSES = ['AwaitingMaterials', 'AwaitingPurchase', 'Materia
       </ams-card>
     } @else if (data(); as d) {
       <ams-kpi-row label="مؤشرات المطبخ" [items]="kpis()" />
+
+      <!-- J (K1, R5 mapping): the production flow - each stage a KV2 figure, a link where the caller can open it. -->
+      <ams-card>
+        <ams-card-header heading="مسار الإنتاج اليوم" />
+        <div class="kd__flow"><ams-flow-strip [stages]="flow()" /></div>
+      </ams-card>
 
       <div class="kd__grid">
         <ams-card heading="يحتاج انتباه">
@@ -88,6 +96,7 @@ const WAITING_LINE_STATUSES = ['AwaitingMaterials', 'AwaitingPurchase', 'Materia
     }
   `,
   styles: `
+    .kd__flow { padding: 12px 14px; }
     :host { display: block; }
     .kd__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s4); margin-top: var(--s4); }
     .kd__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
@@ -123,6 +132,23 @@ export class KitchenDashboardPage {
   protected canFollow(a: { readonly path: string; readonly tab: string | null }): boolean {
     return canOpen(a.path, (p) => this.permissions.has(p), a.tab);
   }
+
+  /** J (K1): خطط → بانتظار المواد → جاهز → أُنتج اليوم → وجبات جاهزة → صُرف اليوم (PROGRESS ## J, KV2 mapping). */
+  protected readonly flow = computed<readonly FlowStage[]>(() => {
+    const d = this.data();
+    if (!d) return [];
+    const by = (statuses: readonly string[]) =>
+      d.linesByStatus.filter((s) => statuses.includes(s.status)).reduce((sum, s) => sum + s.count, 0);
+    const link = (path: string, tab: string | null) => (canOpen(path, (p) => this.permissions.has(p), tab) ? path : null);
+    return [
+      { label: 'مخطط اليوم (حصص)', count: d.plannedServingsToday, path: link('/kitchen/planning', null) },
+      { label: 'بانتظار المواد', count: by(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected']), path: link('/kitchen/lines', null) },
+      { label: 'جاهز للإنتاج', count: by(['Ready', 'PartiallyProduced']), path: link('/kitchen/lines', null) },
+      { label: 'أُنتج اليوم (حصص)', count: d.producedToday, path: link('/kitchen/lines', null) },
+      { label: 'وجبات جاهزة (حصص)', count: d.servingsOnHand, path: link('/kitchen/meals', 'batches'), query: { tab: 'batches' } },
+      { label: 'صُرف اليوم (حصص)', count: d.distributedServingsToday, path: link('/kitchen/meals', 'distributions'), query: { tab: 'distributions' } },
+    ];
+  });
 
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const d = this.data();

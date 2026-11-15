@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, type WritableSignal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
@@ -10,6 +10,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
+import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
 import { AmsPill } from '@ui/pill/pill';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
@@ -37,7 +38,7 @@ interface ValueForm {
  */
 @Component({
   selector: 'app-item-attributes-tab',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsPill],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsOrderCell, AmsPill],
   templateUrl: './attributes-tab.html',
   styleUrl: './attributes-tab.scss',
 })
@@ -54,6 +55,33 @@ export class ItemAttributesTab {
 
   protected sortedValues(a: ItemAttributeSummary): readonly ItemAttributeValueItem[] {
     return [...a.values].sort((x, y) => x.sortOrder - y.sortOrder || x.value.localeCompare(y.value, 'ar'));
+  }
+
+  // ─── J (D-7): display order (attributes, and each attribute's values) ───
+  protected readonly reordering = signal(false);
+
+  protected async moveAttribute(index: number, delta: -1 | 1): Promise<void> {
+    await this.reorder(swapOrders(this.attributes(), index, delta), (b) => this.api.reorder(b));
+  }
+
+  protected async moveValue(a: ItemAttributeSummary, index: number, delta: -1 | 1): Promise<void> {
+    await this.reorder(swapOrders(this.sortedValues(a), index, delta), (b) => this.api.reorderValues(a.id, b));
+  }
+
+  private async reorder(
+    body: { id: string; sortOrder: number }[] | null,
+    call: (b: { id: string; sortOrder: number }[]) => Observable<void>,
+  ): Promise<void> {
+    if (!body) return;
+    this.reordering.set(true);
+    try {
+      await firstValueFrom(call(body));
+      this.res.reload();
+    } catch (error: unknown) {
+      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.reordering.set(false);
+    }
   }
 
   // ─── attribute ───

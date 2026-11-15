@@ -170,12 +170,11 @@ export class WarehousesListPage {
 
   protected async submitCreate(): Promise<void> {
     const f = this.createForm();
-    if (!f.code.trim() || !f.nameAr.trim()) {
-      this.createError.set('الكود والاسم حقلان مطلوبان.');
+    if (!f.nameAr.trim()) {
+      this.createError.set('الاسم مطلوب.');
       return;
     }
     const command: CreateWarehouseCommand = {
-      code: f.code.trim(),
       nameAr: f.nameAr.trim(),
       warehouseType: f.warehouseType,
       kitchenId: f.kitchenId || null,

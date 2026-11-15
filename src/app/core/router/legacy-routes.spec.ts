@@ -99,6 +99,16 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/settings?s=ben-lookups&x=1')).toBe('/beneficiaries/settings/gov?x=1');
     expect(legacyUrl('/beneficiaries/lookups')).toBe('/beneficiaries/settings/gov');
     expect(legacyUrl('/settings?s=finance')).toBe('/settings?s=finance');
+    // J5 (D-5): inventory setup lives in «إعداد المخزون».
+    expect(legacyUrl('/settings?s=warehouses')).toBe('/inventory/setup?tab=warehouses');
+    expect(legacyUrl('/settings?s=inventory')).toBe('/inventory/setup?tab=settings');
+    expect(legacyUrl('/settings?s=contribution-kinds')).toBe('/inventory/setup?tab=settings');
+    expect(legacyUrl('/inventory/items?tab=uoms')).toBe('/inventory/setup?tab=uoms');
+    expect(legacyUrl('/inventory/items?tab=units')).toBe('/inventory/setup?tab=uoms');
+    expect(legacyUrl('/inventory/items?tab=categories')).toBe('/inventory/setup?tab=groups');
+    expect(legacyUrl('/inventory/items?tab=attributes')).toBe('/inventory/setup?tab=attributes');
+    expect(legacyUrl('/inventory/warehouses')).toBe('/inventory/setup?tab=warehouses');
+    expect(legacyUrl('/inventory/items?tab=items')).toBe('/inventory/items?tab=items');
   });
 
   it('carries every other query parameter (filters, a request to issue from, report filters)', () => {

@@ -13,6 +13,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
 import { AmsPill } from '@ui/pill/pill';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
@@ -34,7 +35,7 @@ interface ConversionForm {
  */
 @Component({
   selector: 'app-uoms-tab',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDialog, AmsField, AmsPill, UomCreateDialog],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDialog, AmsField, AmsOrderCell, AmsPill, UomCreateDialog],
   templateUrl: './uoms-tab.html',
   styleUrl: './uoms-tab.scss',
 })
@@ -77,6 +78,25 @@ export class UomsTab {
       this.toast.show(this.text(error), 'danger');
     } finally {
       this.togglingId.set(null);
+    }
+  }
+
+  // ─── J (D-7): display order ───
+  protected readonly reordering = signal(false);
+
+  /** Swaps the unit with its neighbour through `PUT /uoms/reorder`; the server keeps the order unique (409 shows its text). */
+  protected async move(index: number, delta: -1 | 1): Promise<void> {
+    const body = swapOrders(this.units(), index, delta);
+    if (!body) return;
+    this.reordering.set(true);
+    try {
+      await firstValueFrom(this.api.reorder(body));
+      this.unitsRes.reload();
+      this.referenceStore.invalidateUnits();
+    } catch (error: unknown) {
+      this.toast.show(this.text(error), 'danger');
+    } finally {
+      this.reordering.set(false);
     }
   }
 

@@ -45,6 +45,10 @@ export interface ItemGroupSummary {
   readonly isActive: boolean;
   readonly level: number;
   readonly pathAr: string;
+  /** J (D-6): server-generated «GRP-0001», read-only. */
+  readonly code?: string;
+  /** J (D-7): unique among the parent's children. */
+  readonly sortOrder?: number;
 }
 
 /** @deprecated INV3: the INV2 product shape (its route is gone in V3). Kept only for the INV2 product screens
@@ -74,6 +78,10 @@ export interface CategorySummary {
   readonly level: number;
   /** CAT: «أغذية / حبوب / أرز». */
   readonly pathAr: string;
+  /** J: server-generated «GRP-0001». */
+  readonly code?: string;
+  /** J: the display order among the parent's children. */
+  readonly sortOrder?: number;
 }
 
 export interface UnitOfMeasureSummary {
@@ -82,6 +90,10 @@ export interface UnitOfMeasureSummary {
   readonly symbol: string | null;
   readonly allowsFractions: boolean;
   readonly isActive: boolean;
+  /** J (D-6): server-generated «UOM-0001», read-only. */
+  readonly code?: string;
+  /** J (D-7): unique display order. */
+  readonly sortOrder?: number;
 }
 
 export interface WarehouseSummary {

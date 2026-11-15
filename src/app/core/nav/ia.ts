@@ -373,22 +373,23 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'box',
         path: '/inventory/items',
         tabParam: 'tab',
-        tabAliases: {
-          products: 'items',
-          categories: 'groups',
-          'categories-units': 'groups',
-          units: 'uoms',
-        },
+        tabAliases: { products: 'items' },
+        tabs: [tab('items', 'الأصناف', ['Inventory.Products.View'], null)],
+      },
+      {
+        // J5 (design J, D-5): «إعداد المخزون» - the setup that lived in the Settings hub (warehouses, inventory settings) and on
+        // the items page (groups, units, attributes). Old URLs redirect (legacy-map.ts).
+        id: 'invsetup',
+        label: 'إعداد المخزون',
+        icon: 'settings',
+        path: '/inventory/setup',
+        tabParam: 'tab',
         tabs: [
-          tab('items', 'الأصناف', ['Inventory.Products.View'], null),
-          tab(
-            'attributes',
-            'السمات',
-            ['Inventory.ItemAttributes.View', 'Inventory.Products.View'],
-            null,
-          ),
+          tab('warehouses', 'المخازن وأمناؤها', ['Inventory.Warehouses.View'], null),
           tab('groups', 'الأقسام', ['Inventory.Categories.View'], null),
           tab('uoms', 'الوحدات والتحويل', ['Inventory.Units.View'], null),
+          tab('attributes', 'السمات', ['Inventory.ItemAttributes.View', 'Inventory.Products.View'], null),
+          tab('settings', 'الإعدادات', ['Settings.View'], null),
         ],
       },
       {
@@ -657,7 +658,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       },
       {
         id: 'ksetup',
-        label: 'المطابخ والطاقم والمواسم',
+        label: 'إعداد المطبخ',
         icon: 'chef',
         path: '/kitchen/setup',
         ownsPaths: ['/kitchen/seasons'],
@@ -896,10 +897,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         subtitle: 'سياسات وقوائم النظام. التغيير يسري على المستندات الجديدة.',
         tabParam: 's',
         layout: 'side',
-        // INV3-W3: contribution kinds have no V3 route (removed); an old link lands on the inventory settings.
-        tabAliases: { 'contribution-kinds': 'inventory' },
+        // J5: the inventory tabs moved to «إعداد المخزون» (legacy-map.ts redirects s=warehouses / inventory / contribution-kinds).
         notice: {
-          text: 'إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها.',
+          text: 'إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها، وإعدادات المخزون إلى «إعداد المخزون».',
           linkLabel: 'فتح إعدادات الوحدة',
           link: '/beneficiaries/settings/gov',
           anyOf: ['Settings.View'],
@@ -917,8 +917,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('leave-policy', 'سياسة الإجازات', ['Settings.View'], null, {
             group: 'الموارد البشرية',
           }),
-          tab('warehouses', 'المخازن', ['Inventory.Warehouses.View'], null, { group: 'المخزون' }),
-          tab('inventory', 'إعدادات المخزون', ['Settings.View'], null, { group: 'المخزون' }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, {
             group: 'الحسابات',

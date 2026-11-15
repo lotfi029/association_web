@@ -135,7 +135,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
   { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'balance' } },
   { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'ledger' } },
-  { from: '/inventory/categories-units', to: '/inventory/items', query: { tab: 'groups' } },
+  { from: '/inventory/categories-units', to: '/inventory/setup', query: { tab: 'groups' } },
   // INV3-W3: the INV2 products page is «الأصناف» V3; its tab ids map through the page's aliases. An old `?open=` was an
   // INV2 product id, gone with the INV3 reset (WD4) - the list opens, never a record.
   { from: '/inventory/products', to: '/inventory/items', drop: ['open'] },
@@ -175,9 +175,15 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
     drop: ['m', 'r', 'page', 'pageSize'],
     query: { tab: 'catalogue' },
   },
-  { from: '/inventory/warehouses', to: '/settings', query: { s: 'warehouses' } },
-  { from: '/inventory/contribution-kinds', to: '/settings', query: { s: 'inventory' } },
-  { from: '/inventory/settings', to: '/settings', query: { s: 'inventory' } },
+  // J5 (D-5): inventory setup moved out of the Settings hub and the items page into «إعداد المخزون».
+  { from: '/inventory/warehouses', to: '/inventory/setup', query: { tab: 'warehouses' } },
+  { from: '/inventory/contribution-kinds', to: '/inventory/setup', query: { tab: 'settings' } },
+  { from: '/inventory/settings', to: '/inventory/setup', query: { tab: 'settings' } },
+  { from: '/settings', to: '/inventory/setup', query: { tab: 'warehouses' }, when: (q) => q['s'] === 'warehouses', drop: ['s'] },
+  { from: '/settings', to: '/inventory/setup', query: { tab: 'settings' }, when: (q) => q['s'] === 'inventory' || q['s'] === 'contribution-kinds', drop: ['s'] },
+  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'groups' }, when: (q) => ['groups', 'categories', 'categories-units'].includes(q['tab']), drop: ['tab'] },
+  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'uoms' }, when: (q) => q['tab'] === 'uoms' || q['tab'] === 'units', drop: ['tab'] },
+  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'attributes' }, when: (q) => q['tab'] === 'attributes', drop: ['tab'] },
 
   // Suppliers & beneficiaries
   { from: '/suppliers/list', to: '/suppliers' },

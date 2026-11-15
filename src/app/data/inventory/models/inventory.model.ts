@@ -13,7 +13,8 @@ export type WarehouseType = 'Main' | 'Branch' | 'ColdStorage' | 'Other';
 export type WarehouseKind = 'Main' | 'Kitchen' | 'All';
 
 export interface CreateWarehouseCommand {
-  readonly code: string;
+  /** J (D-6, R7): obsolete - the server generates «WH-0001» and ignores any value. Never sent. */
+  readonly code?: null;
   readonly nameAr: string;
   readonly warehouseType: WarehouseType;
   readonly address?: string | null;
@@ -24,7 +25,8 @@ export interface CreateWarehouseCommand {
 }
 
 export interface UpdateWarehouseRequest {
-  readonly code: string;
+  /** J (R7): obsolete - a warehouse's code never changes. Never sent. */
+  readonly code?: null;
   readonly nameAr: string;
   readonly warehouseType: WarehouseType;
   readonly address?: string | null;

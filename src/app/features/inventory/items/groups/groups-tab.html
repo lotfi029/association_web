@@ -28,7 +28,16 @@
         } @else {
           <span class="tree__toggle tree__toggle--leaf" aria-hidden="true"></span>
         }
+        <ams-order-cell
+          [order]="r.category.sortOrder"
+          [index]="place().get(r.category.id)?.index ?? 0"
+          [count]="place().get(r.category.id)?.count ?? 1"
+          [canEdit]="permissions.has(InventoryPermissions.Categories.Update)"
+          [busy]="reordering()"
+          (moved)="move(r.category, $event)"
+        />
         <b class="tree__name">{{ r.category.nameAr }}</b>
+        <span class="tree__code num" dir="ltr" data-testid="group-code">{{ r.category.code || '—' }}</span>
         <span class="sr-only">المستوى {{ r.level }}</span>
         @if (!r.category.isActive) {
           <ams-pill variant="archived">غير نشط</ams-pill>

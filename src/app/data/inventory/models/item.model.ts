@@ -101,6 +101,16 @@ export interface ItemAttributeSummary {
   readonly nameAr: string;
   readonly isActive: boolean;
   readonly values: readonly ItemAttributeValueItem[];
+  /** J (D-6): server-generated «ATT-0001», read-only. */
+  readonly code?: string;
+  /** J (D-7): unique display order. */
+  readonly sortOrder?: number;
+}
+
+/** J (D-7): one row of a `PUT …/reorder` body. */
+export interface ReorderItem {
+  readonly id: string;
+  readonly sortOrder: number;
 }
 
 export interface UomConversionItem {

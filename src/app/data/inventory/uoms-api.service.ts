@@ -4,6 +4,7 @@ import type {
   UnitOfMeasureSummary,
   UomConversionItem,
   UomConversionTest,
+  ReorderItem,
 } from './models/item.model';
 
 /** INV3-W1. `/api/inventory/uoms` (units) and `/api/inventory/uom-conversions` (global conversions). Units read:
@@ -33,6 +34,11 @@ export class UomsApiService {
 
   setActive(id: string, isActive: boolean) {
     return this.http.put<void>(`/api/inventory/uoms/${id}/active`, { isActive });
+  }
+
+  /** J (D-7): the new display order in one transaction (`Units.Update`). */
+  reorder(items: readonly ReorderItem[]) {
+    return this.http.put<void>('/api/inventory/uoms/reorder', items);
   }
 
   conversions() {

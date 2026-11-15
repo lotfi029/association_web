@@ -132,12 +132,11 @@ export class WarehouseDrawer {
     const id = this.warehouseId();
     if (!id) return;
     const f = this.infoForm();
-    if (!f.code.trim() || !f.nameAr.trim()) {
-      this.infoError.set('الكود والاسم حقلان مطلوبان.');
+    if (!f.nameAr.trim()) {
+      this.infoError.set('الاسم مطلوب.');
       return;
     }
     const request: UpdateWarehouseRequest = {
-      code: f.code.trim(),
       nameAr: f.nameAr.trim(),
       warehouseType: f.warehouseType,
       kitchenId: f.kitchenId || null,

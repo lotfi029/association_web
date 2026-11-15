@@ -1,0 +1,352 @@
+<nav class="crumbs" aria-label="مسار التنقل">
+  <a routerLink="/kitchen/lines">بنود الإنتاج</a>
+  <span>/</span>
+  <span dir="ltr">{{ line()?.number ?? '' }}</span>
+</nav>
+
+@if (loadError(); as msg) {
+  <p class="note note--danger" role="status" data-testid="line-missing">{{ msg }}</p>
+} @else if (!line() || !card()) {
+  <div class="loading">جارٍ التحميل…</div>
+} @else {
+  @let l = line()!;
+  @let c = card()!;
+  @let d = detail();
+  @let st = pill(l.status);
+  @let a = can();
+  <header class="head" data-testid="line-page">
+    <div>
+      <h1>
+        <span dir="ltr">{{ l.number }}</span>
+        <span>{{ l.mealNameAr ?? '—' }}</span>
+        <ams-pill [variant]="st.variant">{{ st.label }}</ams-pill>
+        @if (c.frozen) {
+          <ams-pill variant="neutral">مجمّد</ams-pill>
+        }
+      </h1>
+      <p>
+        طلب الإنتاج
+        <a [routerLink]="['/kitchen/requests', l.requestId]" dir="ltr">{{ c.requestNumber }}</a>
+        @if (l.closedReason) {
+          · {{ l.closedReason }}
+        }
+      </p>
+    </div>
+    <div class="actions">
+      @if (a.run) {
+        <ams-button variant="primary" data-testid="line-run" (click)="runOpen.set(true)">تأكيد تشغيلة</ams-button>
+      }
+      @if (a.request) {
+        <ams-button variant="secondary" data-testid="line-request-materials" (click)="requestOpen.set(true)">طلب المواد</ams-button>
+      }
+      @if (a.closeOut) {
+        <ams-button variant="primary" data-testid="line-close-out" (click)="startClose('out')">إغلاق البند</ams-button>
+      }
+      @if (a.extra) {
+        <ams-button variant="secondary" data-testid="line-extra" (click)="addExtra()">+ مادة إضافية</ams-button>
+      }
+      @if (a.edit) {
+        <ams-button variant="secondary" data-testid="line-edit" (click)="startEdit()">تعديل</ams-button>
+      }
+      @if (a.plan) {
+        <ams-button variant="secondary" data-testid="line-plan" (click)="startPlan()">تغيير الخطة</ams-button>
+      }
+      @if (a.sponsor) {
+        <ams-button variant="secondary" data-testid="line-sponsor" (click)="startSponsor()">تغيير الراعي</ams-button>
+      }
+      @if (a.closeShort) {
+        <ams-button variant="secondary" data-testid="line-close-short" (click)="startClose('short')">إغلاق ناقصًا</ams-button>
+      }
+      @if (a.cancel) {
+        <ams-button variant="danger" data-testid="line-cancel" (click)="cancelOpen.set(true)">إلغاء البند</ams-button>
+      }
+      @if (a.delete) {
+        <ams-button variant="danger" data-testid="line-delete" (click)="del.start()">حذف</ams-button>
+      }
+    </div>
+  </header>
+
+  <ams-kpi-row [items]="kpis()" label="كميات البند" />
+
+  <div class="half">
+    <ams-card heading="البيانات">
+      <dl class="deflist">
+        <dt>الوجبة</dt>
+        <dd>{{ l.mealNameAr ?? '—' }}</dd>
+        <dt>نسخة الوصفة</dt>
+        <dd dir="ltr">{{ l.recipeVersionCode ?? '—' }}</dd>
+        <dt>الراعي</dt>
+        <dd>{{ sponsorName(l.sponsorSupplierId) }}</dd>
+        <dt>الخطة التشغيلية</dt>
+        <dd>
+          @if (l.operationalPlanId) {
+            <a [routerLink]="['/kitchen/operational-plans', l.operationalPlanId]" dir="ltr">{{ c.operationalPlanNumber ?? l.operationalPlanNumber ?? '—' }}</a>
+          } @else {
+            بلا خطة
+          }
+        </dd>
+        <dt>خطة الوجبة</dt>
+        <dd><a [routerLink]="['/kitchen/meal-plans', l.mealPlanId]">فتح</a></dd>
+      </dl>
+    </ams-card>
+    <ams-card heading="التواريخ">
+      <dl class="deflist">
+        <dt>المخطط</dt>
+        <dd><ams-date [value]="l.plannedDate" /></dd>
+        <dt>الجاهزية المتوقعة</dt>
+        <dd><ams-date [value]="l.estReadyDate" /></dd>
+        <dt>الاعتماد</dt>
+        <dd><ams-date [value]="l.approvedAtUtc" time /></dd>
+        <dt>أول تشغيلة</dt>
+        <dd><ams-date [value]="c.firstRunAtUtc" time /></dd>
+        <dt>آخر تشغيلة</dt>
+        <dd><ams-date [value]="c.lastRunAtUtc" time /></dd>
+        @if (c.frozen) {
+          <dt>جُمّد في</dt>
+          <dd><ams-date [value]="c.frozenAtUtc" time /></dd>
+        }
+      </dl>
+    </ams-card>
+  </div>
+
+  <ams-card heading="التكلفة">
+    <dl class="deflist" data-testid="line-cost">
+      <dt>التقديرية (عند الاعتماد)</dt>
+      <dd dir="ltr">{{ money(c.cost.estCost) }} · {{ money(c.cost.estPerServing) }} للحصة</dd>
+      <dt>الفعلية</dt>
+      <dd dir="ltr">{{ money(c.cost.actualCost) }} · {{ money(c.cost.actualPerServing) }} للحصة</dd>
+      <dt>تكلفة الهدر</dt>
+      <dd dir="ltr">{{ money(c.cost.wasteCost) }}</dd>
+      <dt>الإضافات على الوجبة</dt>
+      <dd dir="ltr">{{ money(c.cost.extrasCost) }}</dd>
+      <dt>إضافات على المصروفات العامة</dt>
+      <dd dir="ltr">{{ money(c.cost.overheadExtras) }}</dd>
+      <dt>فاقد النقل</dt>
+      <dd dir="ltr">{{ money(c.cost.transitLossValue) }}</dd>
+      <dt>الفرق</dt>
+      <dd dir="ltr">{{ money(c.cost.variance) }}</dd>
+    </dl>
+  </ams-card>
+
+  <ams-card heading="رصيد المواد">
+    <p class="muted">المستلم − المُرجَع − المستهلك − الهدر = المحتفظ به. صافي المنصرف = المستلم − المُرجَع.</p>
+    <table class="mini" data-testid="line-materials">
+      <thead>
+        <tr>
+          <th>الصنف</th><th class="n">مخطط</th><th class="n">مستلم</th><th class="n">من المشترك</th><th class="n">مُرجَع</th>
+          <th class="n">صافي المنصرف</th><th class="n">مستهلك</th><th class="n">هدر</th><th class="n">أُفرج للمشترك</th>
+          <th class="n">محتفظ به</th><th class="n">للحصة (فعلي)</th><th class="n">قيمة الاستهلاك</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (m of c.materials; track m.itemId) {
+          <tr>
+            <td>{{ m.itemNameAr ?? '—' }}@if (m.isExtra) { <span class="muted">(إضافي)</span> }</td>
+            <td class="n" dir="ltr">{{ number(m.plannedTotal) }}</td>
+            <td class="n" dir="ltr">{{ number(m.received) }}</td>
+            <td class="n" dir="ltr">{{ number(m.fromShared) }}</td>
+            <td class="n" dir="ltr">{{ number(m.returned) }}</td>
+            <td class="n" dir="ltr">{{ number(m.netIssued) }}</td>
+            <td class="n" dir="ltr">{{ number(m.consumed) }}</td>
+            <td class="n" dir="ltr">{{ number(m.wasted) }}</td>
+            <td class="n" dir="ltr">{{ number(m.released) }}</td>
+            <td class="n" dir="ltr"><b>{{ number(m.retained) }}</b></td>
+            <td class="n" dir="ltr">{{ number(m.actualPerServing) }} / {{ number(m.plannedPerServing) }}</td>
+            <td class="n" dir="ltr">{{ money(m.consumedValue) }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="12" class="muted">لا مواد بعد.</td></tr>
+        }
+      </tbody>
+    </table>
+    @if (d?.ingredients?.length) {
+      <h3 class="sechead">المتابعة الحالية</h3>
+      <table class="mini">
+        <thead><tr><th>الصنف</th><th class="n">مخطط</th><th class="n">محتفظ به</th><th class="n">في الطريق</th></tr></thead>
+        <tbody>
+          @for (i of d!.ingredients; track i.itemId) {
+            <tr>
+              <td>{{ i.itemNameAr ?? '—' }}</td>
+              <td class="n" dir="ltr">{{ number(i.plannedTotal) }}</td>
+              <td class="n" dir="ltr">{{ number(i.retained) }}</td>
+              <td class="n" dir="ltr">{{ number(i.pending) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </ams-card>
+
+  @if (c.oneServing.length) {
+    <ams-card heading="الحصة الواحدة">
+      <table class="mini" data-testid="line-one-serving">
+        <thead><tr><th>الصنف</th><th class="n">في الوصفة</th><th class="n">الفعلي</th></tr></thead>
+        <tbody>
+          @for (m of c.oneServing; track m.itemId) {
+            <tr>
+              <td>{{ m.itemNameAr ?? '—' }}</td>
+              <td class="n" dir="ltr">{{ number(m.plannedPerServing) }}</td>
+              <td class="n" dir="ltr">{{ number(m.actualPerServing) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </ams-card>
+  }
+
+  <ams-card heading="التوريد">
+    <table class="mini" data-testid="line-supply">
+      <thead><tr><th>النوع</th><th>الرقم</th><th>الحالة</th><th class="n">مرسل</th><th class="n">مستلم</th><th class="n">فاقد النقل</th><th class="n">قيمة الفاقد</th></tr></thead>
+      <tbody>
+        @for (s of c.supply; track $index) {
+          <tr>
+            <td>{{ supplyKind(s.kind) }}</td>
+            <td dir="ltr">{{ s.number }}</td>
+            <td>{{ supplyStatus(s.status) }}</td>
+            <td class="n" dir="ltr">{{ number(s.sent) }}</td>
+            <td class="n" dir="ltr">{{ number(s.received) }}</td>
+            <td class="n" dir="ltr">{{ number(s.transitLoss) }}</td>
+            <td class="n" dir="ltr">{{ money(s.transitLossValue) }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="muted">لا توريد بعد.</td></tr>
+        }
+      </tbody>
+    </table>
+    @if (d?.materialRequests?.length) {
+      <h3 class="sechead">طلبات المواد</h3>
+      <table class="mini" data-testid="line-material-requests">
+        <thead><tr><th>الطلب</th><th>الحالة</th><th>التحويل</th><th>أمر الشراء</th><th>مطلوب قبل</th></tr></thead>
+        <tbody>
+          @for (r of d!.materialRequests; track r.id) {
+            @let rs = requestStatus(r.status);
+            <tr>
+              <td><a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a></td>
+              <td><ams-pill [variant]="rs.variant">{{ rs.label }}</ams-pill></td>
+              <td dir="ltr">{{ r.transferDocumentNumber ?? '—' }}</td>
+              <td dir="ltr">{{ r.purchaseOrderNumber ?? '—' }}</td>
+              <td><ams-date [value]="r.neededBy" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </ams-card>
+
+  <ams-card heading="التشغيلات">
+    <table class="mini" data-testid="line-runs">
+      <thead><tr><th>التشغيلة</th><th>التاريخ</th><th>البداية</th><th>النهاية</th><th class="n">الحصص</th><th class="n">التكلفة</th><th class="n">الهدر</th><th>الموظف</th></tr></thead>
+      <tbody>
+        @for (r of c.runs; track r.id) {
+          <tr>
+            <td><a [routerLink]="['/kitchen/runs', r.id]" dir="ltr">{{ r.number }}</a></td>
+            <td><ams-date [value]="r.runDate" /></td>
+            <td><ams-date [value]="r.startAtUtc" time /></td>
+            <td><ams-date [value]="r.endAtUtc" time /></td>
+            <td class="n" dir="ltr">{{ number(r.servings) }}</td>
+            <td class="n" dir="ltr">{{ money(r.cost) }}</td>
+            <td class="n" dir="ltr">{{ money(r.wasteCost) }}</td>
+            <td>{{ employeeName(r.employeeId) }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="8" class="muted">لا تشغيلات بعد.</td></tr>
+        }
+      </tbody>
+    </table>
+  </ams-card>
+
+  <ams-card heading="الدفعات">
+    <table class="mini" data-testid="line-batches">
+      <thead><tr><th>الدفعة</th><th class="n">منتج</th><th class="n">متبقٍ</th><th>تنتهي</th></tr></thead>
+      <tbody>
+        @for (b of c.batches; track b.id) {
+          <tr>
+            <td><a routerLink="/kitchen/meals" [queryParams]="{ tab: 'batches', open: b.id }" dir="ltr">{{ b.number }}</a></td>
+            <td class="n" dir="ltr">{{ number(b.produced) }}</td>
+            <td class="n" dir="ltr">{{ number(b.remaining) }}</td>
+            <td><ams-date [value]="b.useByUtc" time /></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="muted">لا دفعات بعد.</td></tr>
+        }
+      </tbody>
+    </table>
+  </ams-card>
+
+  @if (d?.movements?.length) {
+    <ams-card heading="حركات المواد">
+      <table class="mini" data-testid="line-movements">
+        <thead><tr><th>الوقت</th><th>الصنف</th><th>الحركة</th><th class="n">الكمية</th><th class="n">القيمة</th><th>المستند</th></tr></thead>
+        <tbody>
+          @for (m of d!.movements; track m.id) {
+            <tr>
+              <td><ams-date [value]="m.atUtc" time /></td>
+              <td>{{ itemName(m.itemId) }}</td>
+              <td>{{ enumLabel('lineMaterialKind', m.kind) }}</td>
+              <td class="n" dir="ltr">{{ number(m.qty) }}</td>
+              <td class="n" dir="ltr">{{ money(m.value) }}</td>
+              <td dir="ltr">{{ m.invDocumentNumber ?? '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </ams-card>
+  }
+
+  <ams-card heading="السجل">
+    <table class="mini" data-testid="line-timeline">
+      <thead><tr><th>الوقت</th><th>من</th><th>إلى</th><th>بواسطة</th><th>ملاحظة</th></tr></thead>
+      <tbody>
+        @for (h of c.timeline; track $index) {
+          <tr>
+            <td><ams-date [value]="h.atUtc" time /></td>
+            <td>{{ h.fromStatus ? pill(h.fromStatus).label : '—' }}</td>
+            <td>{{ pill(h.toStatus).label }}</td>
+            <td>{{ employeeName(h.employeeId) }}</td>
+            <td>{{ h.note ?? '—' }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </ams-card>
+
+  <app-kitchen-request-materials-dialog [(open)]="requestOpen" [lineId]="l.id" (done)="reload()" />
+  <app-kitchen-run-confirm-dialog [(open)]="runOpen" [lineId]="l.id" (confirmed)="reload()" />
+  <app-kitchen-close-line-dialog [(open)]="closeOpen" [mode]="closeMode()" [lineId]="l.id" [materials]="c.materials" (closed)="reload()" />
+}
+
+<ams-dialog [(open)]="editOpen" title="تعديل البند" saveLabel="حفظ" [busy]="busy()" (saved)="saveEdit()">
+  <div class="formgrid">
+    <ams-field kind="number" label="عدد الحصص" [step]="1" [minValue]="1" [value]="editServings()" (valueChange)="editServings.set($any($event))" />
+    <ams-field kind="date" label="التاريخ المخطط" [value]="editDate()" (valueChange)="editDate.set($any($event))" />
+    <ams-field kind="select" label="نسخة الوصفة" [options]="versionOptions()" [value]="editVersion()" (valueChange)="editVersion.set($any($event))" />
+  </div>
+  @if (dialogError(); as e) {
+    <p class="error" role="alert">{{ e }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [(open)]="planOpen" title="الخطة التشغيلية للبند" saveLabel="حفظ" [busy]="busy()" (saved)="savePlan()">
+  <ams-field kind="select" label="الخطة" [options]="planOptions()" emptyLabel="بلا خطة" [value]="planId()" (valueChange)="planId.set($any($event))" />
+  <p class="muted">تتغير الخطة حتى أول تشغيلة مؤكدة.</p>
+  @if (dialogError(); as e) {
+    <p class="error" role="alert">{{ e }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [(open)]="sponsorOpen" title="راعي البند" saveLabel="حفظ" [busy]="busy()" (saved)="saveSponsor()">
+  <ams-supplier-lookup-picker label="الراعي" [search]="searchSuppliers" [selectedLabel]="sponsorLabel()" [value]="sponsorId()" (valueChange)="sponsorId.set($event)" />
+  <p class="muted">اتركه فارغًا لبند بلا راعٍ. تتبع التشغيلات والدفعات والصرف راعي البند.</p>
+  @if (dialogError(); as e) {
+    <p class="error" role="alert">{{ e }}</p>
+  }
+</ams-dialog>
+
+<ams-reason-dialog
+  [(open)]="cancelOpen"
+  title="إلغاء البند"
+  description="تُلغى معه طلبات المواد التي لم يبدأ تنفيذها؛ ما يصل بعدها يذهب للمخزون المشترك."
+  confirmLabel="إلغاء البند"
+  (confirmed)="cancelLine($event)"
+/>
+<app-kitchen-delete-dialog #del kind="line" [id]="id()" label="بند الإنتاج" (deleted)="afterDelete()" />

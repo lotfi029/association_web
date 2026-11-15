@@ -1,6 +1,6 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom, map } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { longDateCairo } from '@core/date/date';
@@ -10,6 +10,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
+import { AmsIcon } from '@ui/icon/icon';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 import { readJson, writeJson } from '@util/safe-storage';
@@ -31,7 +32,7 @@ const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, AppSidebar, AppTopbar, AmsToast],
+  imports: [RouterLink, RouterOutlet, AppSidebar, AppTopbar, AmsIcon, AmsToast],
   template: `
     <div class="app-shell">
       <app-sidebar
@@ -53,10 +54,25 @@ const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
       }
       <div class="app-shell__main">
         <app-topbar [date]="today" [scope]="scope()" [bell]="bell()" (menuToggled)="drawerOpen.set(!drawerOpen())" />
-        <main class="app-shell__content" id="main">
+        <main class="app-shell__content" id="main" [attr.data-density]="compact() ? 'compact' : null">
           <router-outlet />
         </main>
       </div>
+      <!-- J (D-1): on a phone the modules are a bottom tab bar (the sidebar stays behind the menu button). -->
+      <nav class="app-shell__modbar" aria-label="الوحدات" data-testid="module-bar">
+        @for (g of moduleTabs(); track g.label) {
+          <a
+            class="app-shell__modtab"
+            [class.app-shell__modtab--on]="g.active"
+            [routerLink]="g.path"
+            [queryParams]="g.query"
+            [attr.aria-current]="g.active ? 'page' : null"
+          >
+            <ams-icon [name]="g.icon" [size]="20" />
+            <span>{{ g.label }}</span>
+          </a>
+        }
+      </nav>
     </div>
     <ams-toast />
   `,
@@ -106,6 +122,26 @@ export class Shell {
   });
 
   protected readonly activePage = computed<IaPage | null>(() => pageForPath(this.urlParts().path));
+
+  /** J (D-1, R9): Inventory and Kitchen pages use the compact density (`styles/_j.scss`); other modules keep theirs. */
+  protected readonly compact = computed(() => {
+    const id = this.activePage()?.id;
+    if (!id) return false;
+    const group = IA_GROUPS.find((g) => g.pages.some((p) => p.id === id));
+    return group?.id === 'inv' || group?.id === 'kit';
+  });
+
+  /** J (D-1): the phone's bottom module bar - one tab per module the caller can open (its first page), Home first. */
+  protected readonly moduleTabs = computed(() => {
+    const activeId = this.activePage()?.id ?? null;
+    return this.groups().map((g) => ({
+      label: g.id ? g.label : g.pages[0].label,
+      icon: g.id ? g.icon : g.pages[0].icon,
+      path: g.pages[0].path,
+      query: g.pages[0].query,
+      active: g.pages.some((p) => p.id === activeId),
+    }));
+  });
 
   /** The header scope of the tab on screen (the old per-URL-prefix rule, now per tab). */
   protected readonly scope = computed<IaScope>(() => {

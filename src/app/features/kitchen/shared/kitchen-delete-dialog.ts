@@ -51,6 +51,17 @@ const TABLE_AR: Readonly<Record<string, string>> = {
 };
 
 /** The Arabic word of a `DeleteInvDoc.docType` (V3 document types). */
+/** The delete engine's recalculation and note codes (API KitchenDeleteEngine / KitchenDeletePlanner). */
+const RECALC_AR: Readonly<Record<string, string>> = {
+  LineMaterialsAndProduced: 'مواد البنود وكميات إنتاجها',
+  PlanFigures: 'أرقام الخطط',
+  Readiness: 'جاهزية البنود',
+  SeasonSnapshotStale: 'تقرير الموسم المحفوظ',
+};
+const NOTE_AR: Readonly<Record<string, string>> = {
+  PurchaseReceiptKept: 'استلامات أوامر الشراء تبقى في المخزن ولا تُلغى.',
+};
+
 const DOC_AR: Readonly<Record<string, string>> = {
   StockIssue: 'إذن صرف',
   StockTransfer: 'تحويل',
@@ -109,10 +120,10 @@ const DOC_AR: Readonly<Record<string, string>> = {
             <p>تعود {{ p.servingsRestored }} حصة إلى دفعاتها (أو إلى الهدر إن انتهت صلاحيتها).</p>
           }
           @if (p.recalculated.length) {
-            <p>يُعاد حساب: {{ p.recalculated.join('، ') }}</p>
+            <p>يُعاد حساب: {{ recalcAr(p.recalculated) }}</p>
           }
           @for (n of p.notes; track $index) {
-            <p class="muted">{{ n }}</p>
+            <p class="muted">{{ noteAr(n) }}</p>
           }
           @if (p.blockers.length) {
             <div class="kdel__blockers" role="alert" data-testid="kitchen-delete-blockers">
@@ -191,6 +202,14 @@ export class KitchenDeleteDialog {
 
   protected tableAr(table: string): string {
     return TABLE_AR[table] ?? 'سجلات أخرى';
+  }
+
+  protected recalcAr(codes: readonly string[]): string {
+    return codes.map((c) => RECALC_AR[c] ?? 'أرقام أخرى').join('، ');
+  }
+
+  protected noteAr(code: string): string {
+    return NOTE_AR[code] ?? 'ملاحظة أخرى من النظام.';
   }
 
   protected docAr(type: string): string {

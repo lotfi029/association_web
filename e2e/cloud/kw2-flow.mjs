@@ -64,6 +64,10 @@ try {
   await dialog.waitFor();
   await page.waitForLoadState('networkidle');
   await dialog.getByLabel('عدد الحصص').fill('15');
+  // Review fix: a changed servings count must be recalculated before confirming (the rows are the preview's quantities).
+  const previewWait = page.waitForResponse((r) => r.url().includes('/run-preview') && r.status() === 200, { timeout: 15000 });
+  await dialog.getByRole('button', { name: 'إعادة حساب الكميات' }).click();
+  await previewWait;
   await dialog.getByLabel('وقت البداية').fill('05:00');
   await dialog.getByLabel('وقت النهاية').fill('06:00');
   const runWait = page.waitForResponse((r) => r.url().endsWith('/api/kitchen/production-runs') && r.request().method() === 'POST', { timeout: 15000 });

@@ -113,6 +113,8 @@ export class PurchaseOrdersPage {
   });
   /** KW (gap from KW5): a kitchen caller without `Inventory.PurchaseOrders.View` sees its kitchen's POs through its material
    * requests, which carry the PO number and status (`GET /api/kitchen/material-requests`, `Kitchen.MaterialRequests.View`). */
+  /** The line card needs `Kitchen.Production.View`; without it the line number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly viaRequests = computed(
     () =>
       this.noAccess() &&

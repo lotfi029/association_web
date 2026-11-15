@@ -2,11 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { firstValueFrom, map, type Observable } from 'rxjs';
+import { firstValueFrom, map, of, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenPlanningApiService } from '@data/kitchen/kitchen-planning-api.service';
+import { SeasonsApiService } from '@data/kitchen/seasons-api.service';
 import type {
   OperationalPlanDetail,
   PlanHistoryItem,
@@ -342,6 +343,7 @@ export class OperationalPlanPage {
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  private readonly seasons = inject(SeasonsApiService);
   protected readonly count = count;
   protected readonly lineColumns = LINE_COLUMNS;
   protected readonly action = historyAction;
@@ -379,24 +381,37 @@ export class OperationalPlanPage {
   });
 
   private readonly status = computed(() => this.plan()?.status ?? '');
+  /** The API refuses every plan write once the season is closed or cancelled (409 Plan.SeasonClosed). Unknown (no
+   * Seasons.View) counts as open - the server still decides. */
+  private readonly seasonRes = safeRxResource({
+    params: () => ({ id: this.plan()?.seasonId ?? '', can: this.permissions.has(KitchenPermissions.Seasons.View) }),
+    stream: ({ params }) => (params.id && params.can ? this.seasons.get(params.id) : of(null)),
+  });
+  private readonly seasonOpen = computed(() => {
+    const status = this.seasonRes.value()?.status;
+    return !status || status === 'Planned' || status === 'Active';
+  });
   protected readonly canEdit = computed(
     () =>
       this.permissions.has(KitchenPermissions.Plans.Update) &&
+      this.seasonOpen() &&
       ['Draft', 'Approved', 'InProgress'].includes(this.status()),
   );
   protected readonly qtyLocked = computed(() => this.status() === 'InProgress');
   protected readonly canApprove = computed(
-    () => this.permissions.has(KitchenPermissions.Plans.Approve) && this.status() === 'Draft',
+    () => this.permissions.has(KitchenPermissions.Plans.Approve) && this.seasonOpen() && this.status() === 'Draft',
   );
   protected readonly canCancel = computed(
     () =>
       this.permissions.has(KitchenPermissions.Plans.Approve) &&
+      this.seasonOpen() &&
       !!this.status() &&
       !['Completed', 'Closed', 'Cancelled'].includes(this.status()),
   );
   protected readonly canSetMissed = computed(
     () =>
       this.permissions.has(KitchenPermissions.Plans.Update) &&
+      this.seasonOpen() &&
       ['Closed', 'Cancelled'].includes(this.status()) &&
       (this.plan()?.figures.missed ?? 0) > 0,
   );

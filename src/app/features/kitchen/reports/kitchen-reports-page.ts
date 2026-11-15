@@ -135,7 +135,7 @@ export class KitchenReportsPage {
     }
     for (const f of def.filters) {
       const raw = applied[f.param];
-      if (raw) params[f.param] = f.kind === 'number' ? Number(raw) : raw;
+      if (raw) params[f.param] = f.kind === 'number' ? Math.max(0, Math.trunc(Number(raw)) || 0) : raw; // the API binds whole numbers (int?)
     }
     return params;
   }

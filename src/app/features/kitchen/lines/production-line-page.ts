@@ -179,8 +179,13 @@ export class ProductionLinePage {
   protected supplyKind(kind: string): string {
     return ({ Transfer: 'تحويل', Purchase: 'أمر شراء', Return: 'مرتجع' } as Record<string, string>)[kind] ?? 'توريد';
   }
-  protected supplyStatus(status: string | null): string {
-    return status ? docStatusPill(status).label : '—';
+  /** A transfer into the kitchen store is «مُستلم» once Submitted (not the inventory list's «مُرسل للمخزن»); a return is a
+   * kitchen document; a purchase order keeps the shared PO words. */
+  protected supplyStatus(kind: string, status: string | null): string {
+    if (!status) return '—';
+    if (kind === 'Transfer') return enumLabel('kitchenTransferStatus', status);
+    if (kind === 'Return') return enumLabel('kitchenDocumentStatus', status);
+    return docStatusPill(status).label;
   }
   protected requestStatus(status: string) {
     return kitchenPill('kitchenMaterialRequestStatus', status);

@@ -10884,3 +10884,27 @@ POs through material requests for kitchen roles, PO source labels `KitchenLine`/
   now redirect; a production request has no responsible-employee picker (the employee search needs
   `Kitchen.Kitchens.AssignStaff`).
 
+
+## KW2-RV (second review of the kitchen screens)
+
+Fixed (each against the API handler it contradicted):
+- **Run dialog** dropped the cook's consumed/waste quantities when «عدد الحصص» changed without «إعادة حساب الكميات» (it sent
+  `ingredients: null`, so the API planned them itself). Now the save is refused until the preview is recalculated, and the
+  quantities are always sent.
+- **Extras:** reject needs a reason («سبب الرفض», the API validator); template items are no longer offered.
+- **Delete dialog:** the engine's recalculation and note codes are shown in Arabic (`Readiness`, `PlanFigures`, …).
+- **Planning:** operational-plan and meal-plan write buttons hide once the season is Closed / Cancelled (API 409
+  `Plan.SeasonClosed`); unknown status (no `Seasons.View`) counts as open.
+- **Line card «التوريد»:** a received transfer reads «مُستلم», a return uses the kitchen document words.
+- **Purchase orders:** a kitchen caller without `Inventory.PurchaseOrders.View` never opens the PO drawer (was a 403 on the
+  season close-check link); production-line links show only with `Kitchen.Production.View`; the via-requests card shows a
+  loading line.
+- **Meal waste** from an expired batch: the form loads expired batches too (the API accepts them).
+- **Sponsor profile kitchen tab** shows an error instead of loading forever.
+- **Badges** refresh after season / plan / kitchen writes (cancel and delete cascade to lines).
+- **Store write-off / return** create needs `Kitchen.Stock.View` (the form reads the store).
+- **Expiry report** `withinHours` is sent as a whole number (the API binds `int?`).
+
+Proofs: `ng test` 578/578, lint, build, gates clean; `e2e/cloud/kw2.mjs` all pass (six roles, redirects); `kw2-flow.mjs` all
+pass (now recalculates after changing servings). Not changed: cancel on an Approved extra with runs is refused by the API and
+its sentence is shown (the summary carries no run count).

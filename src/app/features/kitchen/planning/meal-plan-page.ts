@@ -267,11 +267,16 @@ export class MealPlanPage {
   protected readonly action = historyAction;
   protected readonly note = historyNote;
 
+  /** Unknown (no Seasons.View) counts as open - the server still decides (409 once closed). */
+  private readonly seasonOpen = computed(() => {
+    const status = this.seasonRes.value()?.status;
+    return !status || status === 'Planned' || status === 'Active';
+  });
   protected readonly canCreate = computed(() =>
-    this.permissions.has(KitchenPermissions.Plans.Create),
+    this.permissions.has(KitchenPermissions.Plans.Create) && this.seasonOpen(),
   );
   protected readonly canUpdate = computed(() =>
-    this.permissions.has(KitchenPermissions.Plans.Update),
+    this.permissions.has(KitchenPermissions.Plans.Update) && this.seasonOpen(),
   );
   protected readonly canDelete = computed(() =>
     KitchenDeleteDialog.allowed(this.permissions, 'mealPlan'),

@@ -160,7 +160,7 @@ export class SponsorProfilePage {
   });
   protected readonly kitchen = safeRxResource({
     params: () => (this.canKitchen() && this.active() === 'kitchen' ? this.id() : null),
-    stream: ({ params }) => (params ? this.sponsorsApi.kitchen(params).pipe(catchError(() => of(null))) : of(null)),
+    stream: ({ params }) => (params ? this.sponsorsApi.kitchen(params) : of(null)),
   });
   /** LR W3 (plan §8): the donor's lendable units - how many, on loan now, retired, how often lent, households served. */
   private readonly lendingApi = inject(LendingApiService);

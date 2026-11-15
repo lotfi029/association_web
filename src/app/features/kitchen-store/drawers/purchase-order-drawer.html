@@ -69,7 +69,11 @@
           @if (kitchenLine(); as kl) {
             <dt>بند الإنتاج</dt>
             <dd>
-              <a [routerLink]="['/kitchen/lines', kl.id]" dir="ltr" data-testid="po-kitchen-line">{{ kl.number ?? 'فتح البند' }}</a>
+              @if (canOpenLine()) {
+                <a [routerLink]="['/kitchen/lines', kl.id]" dir="ltr" data-testid="po-kitchen-line">{{ kl.number ?? 'فتح البند' }}</a>
+              } @else {
+                <span dir="ltr">{{ kl.number ?? '—' }}</span>
+              }
             </dd>
           }
           @if (requestedDeliveryDate(); as rd) {

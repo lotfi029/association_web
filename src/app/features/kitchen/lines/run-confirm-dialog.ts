@@ -183,6 +183,9 @@ export class RunConfirmDialog {
     const endAt = cairoInstant(date, this.end());
     if (!startAt || !endAt) return this.fail('أدخل وقتي البداية والنهاية.');
     if (endAt <= startAt) return this.fail('وقت النهاية يجب أن يكون بعد وقت البداية.');
+    // The rows hold the preview's quantities: a servings change must be recalculated first, or the API would plan them itself
+    // and drop what was entered here.
+    if (this.preview()?.servings !== servings) return this.fail('غيّرت عدد الحصص — اضغط «إعادة حساب الكميات» ثم راجع الكميات قبل التأكيد.');
     for (const r of this.rows()) {
       const c = r.consumed ?? 0;
       const w = r.wasted ?? 0;
@@ -190,8 +193,6 @@ export class RunConfirmDialog {
       if (!threeDecimals(c) || !threeDecimals(w)) return this.fail('الكمية بثلاثة أرقام عشرية على الأكثر.');
       if (this.needsReason(r) && !r.reason.trim()) return this.fail(`اكتب سبب الفرق في «${r.item.itemNameAr ?? '—'}».`);
     }
-    const preview = this.preview();
-    const unchanged = preview?.servings === servings;
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -202,10 +203,7 @@ export class RunConfirmDialog {
           startAtUtc: startAt,
           endAtUtc: endAt,
           servings,
-          // The quantities belong to the preview's servings; after a change without «إعادة حساب» the API plans them itself.
-          ingredients: unchanged
-            ? this.rows().map((r) => ({ itemId: r.item.itemId, consumed: r.consumed ?? 0, wasted: r.wasted ?? 0, varianceReason: r.reason.trim() || null }))
-            : null,
+          ingredients: this.rows().map((r) => ({ itemId: r.item.itemId, consumed: r.consumed ?? 0, wasted: r.wasted ?? 0, varianceReason: r.reason.trim() || null })),
           notes: this.notes().trim() || null,
         }),
       );

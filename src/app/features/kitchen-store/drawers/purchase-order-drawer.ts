@@ -17,7 +17,7 @@ import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ResolvableUom } from '@data/inventory/models/item.model';
 import type {
@@ -97,6 +97,8 @@ export class PurchaseOrderDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  /** The line card is `Kitchen.Production.View` (route guard); without it the number is plain text. */
+  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   private readonly scopeStore = inject(ScopeStore);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly number = number;

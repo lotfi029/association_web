@@ -182,6 +182,10 @@ export class ExtrasList {
     const x = this.extra();
     if (!x) return;
     const note = this.decisionNote().trim() || null;
+    if (this.decision() === 'reject' && !note) {
+      this.actionError.set('اكتب سبب الرفض.');
+      return;
+    }
     await this.act(
       () => (this.decision() === 'approve' ? this.api.approveExtra(x.id, note) : this.api.rejectExtra(x.id, note)),
       this.decision() === 'approve' ? 'اعتُمدت المادة الإضافية.' : 'رُفضت المادة الإضافية.',
@@ -272,7 +276,7 @@ export class ExtrasList {
     const mine = ++this.searchNo;
     try {
       const rows = await firstValueFrom(this.lookups.searchProducts(text.trim()));
-      if (mine === this.searchNo) this.products.set(rows.filter((r) => r.isActive));
+      if (mine === this.searchNo) this.products.set(rows.filter((r) => r.isActive && !r.isTemplate));
     } catch {
       if (mine === this.searchNo) this.products.set([]);
     }

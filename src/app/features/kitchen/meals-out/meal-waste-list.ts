@@ -196,7 +196,7 @@ export class MealWasteList {
   protected readonly error = signal<string | null>(null);
 
   private readonly batches = safeRxResource({
-    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Stock.View) ? { kitchenId: this.kitchenId(), status: 'Available' } : undefined),
+    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Stock.View) ? { kitchenId: this.kitchenId() } : undefined), // Available and Expired: the API accepts waste on an expired batch
     stream: ({ params }) => this.api.batches(params),
   });
   protected readonly batchOptions = computed<readonly FieldOption[]>(() =>

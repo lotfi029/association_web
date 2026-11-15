@@ -246,7 +246,7 @@ export class WriteOffsList {
   protected readonly status = signal('');
   private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
   protected readonly canCreate = computed(
-    () => !!this.kitchenId() && this.permissions.has(KitchenPermissions.MaterialWriteOffs.Create) && this.gate.canCreateFor(this.kitchenId()),
+    () => !!this.kitchenId() && this.permissions.has(KitchenPermissions.MaterialWriteOffs.Create) && this.permissions.has(KitchenPermissions.Stock.View) && this.gate.canCreateFor(this.kitchenId()),
   );
 
   protected readonly writeOffs = safeRxResource({

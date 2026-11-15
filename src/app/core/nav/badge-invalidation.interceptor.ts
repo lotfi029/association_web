@@ -16,6 +16,8 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/api\/kitchen\/(production-requests|production-lines|production-runs|material-requests|transfers|returns|write-offs)(\/|$)/, ['readyLn', 'pendTrf', 'openPo']],
   [/^\/api\/kitchen\/(production-runs|meal-distributions|meal-waste|meal-batches)(\/|$)/, ['draftKmd', 'expMeals']],
   [/^\/api\/kitchen\/extras(\/|$)/, ['xtrPend', 'readyLn']],
+  // A season cancel cancels its open lines; a delete of a season, a kitchen or a plan cascades to lines, runs and batches.
+  [/^\/api\/kitchen\/(seasons|operational-plans|meal-plans)(\/|$)|^\/api\/kitchens\/[^/]+$/, ['readyLn', 'pendTrf', 'draftKmd', 'expMeals', 'xtrPend']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyLn']],
   [/^\/api\/leaves(\/|$)/, ['leave']],
   // FC W3: a family / person status, waiting on or off, a need line's status or delete move «قائمة الانتظار».

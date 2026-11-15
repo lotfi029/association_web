@@ -211,7 +211,7 @@ export class KitchenReturnsList {
 
   private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
   protected readonly canCreate = computed(
-    () => !!this.kitchenId() && this.permissions.has(KitchenPermissions.MaterialReturns.Confirm) && this.gate.canCreateFor(this.kitchenId()),
+    () => !!this.kitchenId() && this.permissions.has(KitchenPermissions.MaterialReturns.Confirm) && this.permissions.has(KitchenPermissions.Stock.View) && this.gate.canCreateFor(this.kitchenId()),
   );
 
   protected readonly returns = safeRxResource({

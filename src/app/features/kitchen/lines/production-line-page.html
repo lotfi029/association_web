@@ -202,7 +202,7 @@
           <tr>
             <td>{{ supplyKind(s.kind) }}</td>
             <td dir="ltr">{{ s.number }}</td>
-            <td>{{ supplyStatus(s.status) }}</td>
+            <td>{{ supplyStatus(s.kind, s.status) }}</td>
             <td class="n" dir="ltr">{{ number(s.sent) }}</td>
             <td class="n" dir="ltr">{{ number(s.received) }}</td>
             <td class="n" dir="ltr">{{ number(s.transitLoss) }}</td>

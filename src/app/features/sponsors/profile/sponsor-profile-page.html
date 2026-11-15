@@ -208,6 +208,8 @@
               }
             </ams-card>
           }
+        } @else if (kitchen.error()) {
+          <p class="muted" role="alert">تعذّر تحميل بيانات المطبخ.</p>
         } @else {
           <p class="muted">جارٍ التحميل…</p>
         }

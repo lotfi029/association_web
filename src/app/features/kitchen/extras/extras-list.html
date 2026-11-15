@@ -111,7 +111,7 @@
 </ams-drawer>
 
 <ams-dialog [(open)]="decisionOpen" [title]="decision() === 'approve' ? 'اعتماد المادة الإضافية' : 'رفض المادة الإضافية'" [danger]="decision() === 'reject'" [saveLabel]="decision() === 'approve' ? 'اعتماد' : 'رفض'" [busy]="busy()" (saved)="decide()">
-  <ams-field kind="textarea" label="ملاحظة (اختياري)" [value]="decisionNote()" (valueChange)="decisionNote.set($any($event) ?? '')" />
+  <ams-field kind="textarea" [label]="decision() === 'approve' ? 'ملاحظة (اختياري)' : 'سبب الرفض'" [value]="decisionNote()" (valueChange)="decisionNote.set($any($event) ?? '')" />
   @if (actionError(); as e) {
     <p class="error" role="alert">{{ e }}</p>
   }

@@ -23,6 +23,8 @@
   <ams-card heading="أوامر شراء المطبخ (من طلبات المواد)" data-testid="po-kitchen-via-requests">
     @if (requestPos.error()) {
       <p class="deferred" role="alert">تعذّر تحميل طلبات المواد.</p>
+    } @else if (requestPos.isLoading()) {
+      <p class="deferred">جارٍ التحميل…</p>
     } @else if (requestPoRows().length === 0) {
       <ams-empty message="لا أوامر شراء لطلبات هذا المطبخ" />
     } @else {
@@ -40,8 +42,10 @@
               </td>
               <td><a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a></td>
               <td>
-                @if (r.lineId) {
+                @if (r.lineId && canOpenLine()) {
                   <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber }}</a>
+                } @else if (r.lineId) {
+                  <span dir="ltr">{{ r.lineNumber }}</span>
                 } @else {
                   —
                 }
@@ -102,8 +106,8 @@
 }
 
 <app-purchase-order-drawer
-  [open]="drawer.id() !== null || creating()"
-  [poId]="drawer.id()"
+  [open]="(drawer.id() !== null && !noAccess()) || creating()"
+  [poId]="noAccess() ? null : drawer.id()"
   [side]="side()"
   [storeOptions]="storeOptions()"
   (closed)="onClosed()"

@@ -65,12 +65,15 @@ export function searchHitLink(hit: SearchHit): { path: string; query: Record<str
       return { path: `/inventory/items/${id}`, query: null };
     case 'stock-document':
       return { path: `/inventory/documents/${id}`, query: null };
-    case 'production-order':
-      return { path: `/kitchen/production/${id}`, query: null };
-    case 'production-plan':
-      return { path: `/kitchen/plans/${id}`, query: null };
+    // KW0: the Kitchen V2 kinds (API `KitchenDiscoverySources`).
+    case 'production-request':
+      return { path: `/kitchen/requests/${id}`, query: null };
+    case 'production-line':
+      return { path: `/kitchen/lines/${id}`, query: null };
+    case 'operational-plan':
+      return { path: `/kitchen/operational-plans/${id}`, query: null };
     case 'production-extra':
-      return { path: '/kitchen/production', query: { tab: 'extras', open: id } };
+      return { path: '/kitchen/requests', query: { tab: 'extras', open: id } };
     case 'sponsorship':
       return { path: `/finance/sponsorships/${id}`, query: null };
     case 'transaction':

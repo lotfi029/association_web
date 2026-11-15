@@ -107,12 +107,15 @@ export interface KitchenSummary {
   readonly isActive: boolean;
 }
 
+/** KW0: the fields of `GET /api/kitchen/meals` (`Kitchen.Contracts` `MealSummary`) a name / picker needs. */
 export interface MealSummary {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
-  readonly yieldServings: number;
+  readonly categoryNameAr: string | null;
+  readonly unitLabel: string;
   readonly shelfLifeHours: number;
+  readonly currentVersionId: string | null;
   readonly isActive: boolean;
 }
 

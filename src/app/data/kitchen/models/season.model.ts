@@ -3,7 +3,7 @@
  * FIX-1/FIX-2/FIX-4). Status and role travel as names. A kitchen whose season was closed becomes inactive
  * (`kitchenIsActive`); its writes then answer 409 `Kitchen.Inactive`, and with no Active season 409 `Season.NoActiveSeason`.
  */
-export type SeasonStatus = 'Planned' | 'Active' | 'Closed';
+export type SeasonStatus = 'Planned' | 'Active' | 'Closed' | 'Cancelled';
 export type SeasonSponsorRole = 'Main' | 'Meals' | 'InKind' | 'Cash' | 'Other';
 
 export interface SeasonSummary {
@@ -22,6 +22,11 @@ export interface SeasonDetail extends SeasonSummary {
   readonly closedByEmployeeId: string | null;
   readonly closeNotes: string | null;
   readonly kitchenIsActive: boolean;
+  /** KV2 (SE-4/5): the season it carried its store over to when closed. */
+  readonly description: string | null;
+  readonly carryOverToSeasonId: string | null;
+  /** KV2 (SE-6): only a season that produced nothing can be cancelled. */
+  readonly cancelReason: string | null;
 }
 
 export interface CreateSeasonCommand {
@@ -29,12 +34,14 @@ export interface CreateSeasonCommand {
   readonly nameAr: string;
   readonly startDate: string;
   readonly endDate: string;
+  readonly description?: string | null;
 }
 
 export interface UpdateSeasonRequest {
   readonly nameAr: string;
   readonly startDate: string;
   readonly endDate: string;
+  readonly description?: string | null;
 }
 
 /**

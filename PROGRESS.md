@@ -10845,3 +10845,17 @@ Branch `kitchen-v2` from `inv-v3` @ `5d2f5c2`. `docs/KITCHEN-V2-WEB-PLAN.md`: th
 kitchen URL as a redirect, the data-layer rebuild (14 removed clients, one new client per API endpoint file), permissions to catalog
 213, phases KW0–KW8 + KWZ, API follow-ups AF-K1..K4, and the 130 kitchen routes generated from API `kitchen-v2` @ `0f961fd`
 (+ 19 delete resources). No screen code yet.
+
+## KW0 — Kitchen V2 web foundation (2026-11-15)
+
+- API follow-ups first (API `kitchen-v2` `f232e8d` … `4e8f1da`): sponsor kitchen summary, delivery proof, extras badge, the
+  production-lines list; `kv2 kw` 4/4 (each failed before its route).
+- Data layer: 7 new clients over generated `kv2.model.ts` (213 interfaces); 17 old clients and 17 old models deleted; seasons
+  client gains cancel and carry-over close.
+- Permissions: +18 Kitchen constants (catalog 213, identical to the API's 71 Kitchen strings by `comm`).
+- IA: the prototype's 10 kitchen pages (35 pages in all), placeholder tabs («قيد الإعداد», no route called) until their
+  phase; redirects for every old kitchen URL; badges `pendTrf`, `readyLn`, `draftKmd`, `expMeals`, `xtrPend` on the new routes;
+  Home, search links, quick action and the sponsor profile's kitchen tab moved to the V2 routes.
+- Gates: `kv2-route-gate` (positive control: a planted `/api/kitchen-deliveries` fails it), inv3 gate, hex/date/nameen/
+  resource gates, `ng lint` clean, `ng build` clean, `ng test` 576/576.
+

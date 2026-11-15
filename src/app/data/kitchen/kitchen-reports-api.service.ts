@@ -1,78 +1,43 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type {
-  ConsumptionReportRow,
-  KitchenDashboard,
-  KitchenReportPage,
-  KitchenStockReportRow,
-  MaterialReturnReportRow,
-  MaterialWasteReportRow,
-  MealDistributionReportRow,
-  MealWasteReportRow,
-  PlannedVsProducedReportRow,
-  ProductionCostReportRow,
-  RequestFulfilmentReportRow,
-} from './models/kitchen-report.model';
+import { query } from './kitchen-http';
+import type { KitchenDashboard, SeasonReport, SponsorKitchenSummary } from './models/kv2.model';
 
-/** Same runtime boundary as `InventoryReportsApiService`'s own `cleanParams` — see its doc comment
- * for why this takes `Record<string, unknown>` rather than a narrower static type. */
-function cleanParams(params: Record<string, unknown>): Record<string, string | number | boolean> {
-  const out: Record<string, string | number | boolean> = {};
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '' && (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')) {
-      out[key] = value;
-    }
-  }
-  return out;
+/** The common filter of every row report (`/api/kitchen/reports/*`). Paged with `page` + `pageSize` (0-based, X-Total-Count). */
+export interface KitchenReportFilter {
+  readonly kitchenId?: string | null;
+  readonly seasonId?: string | null;
+  readonly mealId?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly page?: number | null;
+  readonly pageSize?: number | null;
 }
 
-/** M8. `/api/kitchen-reports/*` and `/api/kitchen-dashboard` — read verbatim from
- * `Kitchen.Contracts/Reports/ReportContracts.cs` and
- * `Kitchen.Infrastructure/Endpoints/ReportEndpoints.cs`. K10. */
+/** KW7: `ReportEndpoints.cs` — the dashboard (`Kitchen.Dashboard.View`), the season report and the row reports
+ * (`Kitchen.Reports.View`), and the sponsor's kitchen summary (AF-K1). No CSV in V2 (D-19). Money is null without
+ * `Kitchen.Costing.View`. */
 @Injectable({ providedIn: 'root' })
 export class KitchenReportsApiService {
   private readonly http = inject(HttpClient);
+  private readonly base = '/api/kitchen/reports';
 
-  stock(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<KitchenStockReportRow>>('/api/kitchen-reports/stock', { params: cleanParams(params) });
+  dashboard(kitchenId: string | null = null) {
+    return this.http.get<KitchenDashboard>(`${this.base}/dashboard`, { params: query({ kitchenId }) });
   }
-
-  consumption(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<ConsumptionReportRow>>('/api/kitchen-reports/consumption', { params: cleanParams(params) });
+  season(seasonId: string) {
+    return this.http.get<SeasonReport>(`${this.base}/season/${seasonId}`);
   }
-
-  productionCost(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<ProductionCostReportRow>>('/api/kitchen-reports/production-cost', { params: cleanParams(params) });
+  /** AF-K1: `Production.View` OR `Seasons.View`; each part null without its own view. */
+  sponsor(supplierId: string) {
+    return this.http.get<SponsorKitchenSummary>(`${this.base}/sponsors/${supplierId}`);
   }
-
-  mealDistributions(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<MealDistributionReportRow>>('/api/kitchen-reports/meal-distributions', { params: cleanParams(params) });
+  /** A row report by its route name (`missed`, `planning-history`, …), with the total from X-Total-Count. */
+  rows<T>(name: string, filter: KitchenReportFilter & Readonly<Record<string, string | number | boolean | null | undefined>>) {
+    return this.http.get<T>(`${this.base}/${name}`, { params: query(filter), observe: 'response' });
   }
-
-  materialWaste(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<MaterialWasteReportRow>>('/api/kitchen-reports/material-waste', { params: cleanParams(params) });
-  }
-
-  mealWaste(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<MealWasteReportRow>>('/api/kitchen-reports/meal-waste', { params: cleanParams(params) });
-  }
-
-  requestFulfilment(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<RequestFulfilmentReportRow>>('/api/kitchen-reports/request-fulfilment', { params: cleanParams(params) });
-  }
-
-  plannedVsProduced(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<PlannedVsProducedReportRow>>('/api/kitchen-reports/planned-vs-produced', { params: cleanParams(params) });
-  }
-
-  materialReturns(params: Record<string, unknown>) {
-    return this.http.get<KitchenReportPage<MaterialReturnReportRow>>('/api/kitchen-reports/material-returns', { params: cleanParams(params) });
-  }
-
-  /** `Kitchen.Dashboard.View`. FR-DSH equivalent for Kitchen — K10/R7. */
-  dashboard(kitchenId?: string) {
-    const params: Record<string, string> = {};
-    if (kitchenId) params['kitchenId'] = kitchenId;
-    return this.http.get<KitchenDashboard>('/api/kitchen-dashboard', { params });
+  static total(response: HttpResponse<unknown>): number | null {
+    const raw = response.headers.get('X-Total-Count');
+    return raw === null ? null : Number(raw);
   }
 }

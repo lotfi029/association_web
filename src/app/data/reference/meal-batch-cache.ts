@@ -6,7 +6,7 @@ import { ReferenceLookupsApiService } from './services/reference-lookups-api.ser
 /**
  * W1 (M9.5 G1): a small id → meal batch cache for screens that show a batch they only know by id (the meal-distribution
  * allocation table: `batchNumber` is always null for meal batches, so the batch is shown by its produced date and
- * use-by). Each id is fetched once through `GET /api/meal-batches/{id}` (`Kitchen.Stock.View` — the caller checks it);
+ * use-by). Each id is fetched once through `GET /api/kitchen/meal-batches/{id}` (`Kitchen.Stock.View` — the caller checks it);
  * a failed fetch is remembered as missing so it isn't retried in a loop. `ReferenceStore.invalidateAll()` clears it
  * (sign-out, login, change-password).
  */

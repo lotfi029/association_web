@@ -199,26 +199,46 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
     drop: ['s'],
   },
 
-  // Kitchen
+  // Kitchen (KW0: KITCHEN-V2-WEB-PLAN §1, the prototype's IA). Production orders, plans and deliveries are gone with their
+  // records (KV2), so an old order / plan / delivery link lands on its new list.
   { from: '/kitchen/dashboard', to: '/kitchen' },
   { from: '/kitchen/staff', to: '/kitchen', query: { tab: 'staff' } },
-  { from: '/kitchen/requests', to: '/kitchen/materials', query: { tab: 'requests' } },
-  { from: '/kitchen/deliveries', to: '/kitchen/materials', query: { tab: 'deliveries' } },
-  { from: '/kitchen/stock', to: '/kitchen/materials', query: { tab: 'stock' } },
-  { from: '/kitchen/write-offs', to: '/kitchen/materials', query: { tab: 'write-offs' } },
-  { from: '/kitchen/returns', to: '/kitchen/materials', query: { tab: 'returns' } },
+  { from: '/kitchen/deliveries', to: '/kitchen/supply', query: { tab: 'transfers' } },
+  { from: '/kitchen/stock', to: '/kitchen/store', query: { tab: 'store' } },
+  { from: '/kitchen/write-offs', to: '/kitchen/store', query: { tab: 'write-offs' } },
+  { from: '/kitchen/returns', to: '/kitchen/store', query: { tab: 'returns' } },
   { from: '/kitchen/meal-batches', to: '/kitchen/meals', query: { tab: 'batches' } },
   { from: '/kitchen/distributions', to: '/kitchen/meals', query: { tab: 'distributions' } },
   { from: '/kitchen/waste', to: '/kitchen/meals', query: { tab: 'waste' } },
-  { from: '/kitchen/plans', to: '/kitchen/production', query: { tab: 'plans' } },
-  { from: '/kitchen/purchase-orders', to: '/kitchen/store', query: { tab: 'purchase-orders' } },
+  { from: '/kitchen/plans', to: '/kitchen/planning', query: { tab: 'operational' }, drop: ['open'] },
+  { from: '/kitchen/plans/:id', to: '/kitchen/planning', query: { tab: 'operational' } },
+  { from: '/kitchen/production/:id', to: '/kitchen/lines', query: { tab: 'lines' } },
+  { from: '/kitchen/extras/:id', to: '/kitchen/requests', query: { tab: 'extras', open: ':id' } },
+  { from: '/kitchen/purchase-orders', to: '/kitchen/supply', query: { tab: 'purchase-orders' } },
   { from: '/kitchen/kitchens', to: '/kitchen/setup', query: { tab: 'kitchens' } },
   { from: '/kitchen/seasons', to: '/kitchen/setup', query: { tab: 'seasons' } },
+  { from: '/kitchen/recipes', to: '/kitchen/masters', query: { tab: 'meals' } },
   { from: '/kitchen/reports/:key', to: '/reports', query: { m: 'kitchen', r: ':key' } },
-  // The one path both IAs use: the old «الوجبات والوصفات» list was /kitchen/meals (bare or `?open=<meal>`), the new
-  // «الوجبات الجاهزة والصرف» page is /kitchen/meals?tab=… — always linked with its tab (`IaPage.requiresTab`), so an
-  // old URL (never a `tab`) keeps meaning the recipes list.
-  { from: '/kitchen/meals', to: '/kitchen/recipes', when: (q) => !('tab' in q) },
+  // «الإنتاج» (orders / plans / extras) → lines, operational plans, requests' extras.
+  { from: '/kitchen/production', to: '/kitchen/planning', query: { tab: 'operational' }, when: (q) => q['tab'] === 'plans', drop: ['open'] },
+  { from: '/kitchen/production', to: '/kitchen/requests', query: { tab: 'extras' }, when: (q) => q['tab'] === 'extras' },
+  {
+    from: '/kitchen/production',
+    to: '/kitchen/lines',
+    query: { tab: 'lines' },
+    when: (q) => q['tab'] !== 'plans' && q['tab'] !== 'extras',
+    drop: ['open', 'new'],
+  },
+  // «المواد» → supply and the store.
+  { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'material-requests' }, when: (q) => !q['tab'] || q['tab'] === 'requests', drop: ['new'] },
+  { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'transfers' }, when: (q) => q['tab'] === 'deliveries', drop: ['open'] },
+  { from: '/kitchen/materials', to: '/kitchen/store', query: { tab: 'store' }, when: (q) => q['tab'] === 'stock' },
+  { from: '/kitchen/materials', to: '/kitchen/store', when: (q) => q['tab'] === 'write-offs' || q['tab'] === 'returns' },
+  // The old store page's purchase-orders tab moved to «التوريد والشراء».
+  { from: '/kitchen/store', to: '/kitchen/supply', query: { tab: 'purchase-orders' }, when: (q) => q['tab'] === 'purchase-orders' },
+  // The one path both IAs use: the old recipes list was /kitchen/meals (bare or `?open=<meal>`); the new page is always
+  // linked with its tab (`IaPage.requiresTab`), so an old URL (never a `tab`) keeps meaning the recipes list.
+  { from: '/kitchen/meals', to: '/kitchen/masters', query: { tab: 'meals' }, when: (q) => !('tab' in q) },
 
   // Finance
   { from: '/finance/dashboard', to: '/finance' },

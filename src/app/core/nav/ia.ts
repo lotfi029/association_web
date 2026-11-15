@@ -45,7 +45,9 @@ export type IaIcon =
   // INV2-S7: «حركات المخزون».
   | 'list'
   // INV2-S8: «الجرد».
-  | 'scale';
+  | 'scale'
+  // KW0: «سجل الحذف» (kitchen).
+  | 'trash';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
 export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
@@ -487,11 +489,12 @@ export const IA_GROUPS: readonly IaGroup[] = [
     id: 'kit',
     label: 'المطبخ',
     icon: 'chef',
+    // KW0 (KITCHEN-V2-WEB-PLAN §1): the prototype's IA. Every old kitchen URL is a redirect (legacy-map.ts).
     pages: [
       {
         id: 'ktoday',
         label: 'اليوم',
-        title: 'المطبخ اليوم',
+        title: 'لوحة المطبخ',
         icon: 'dashboard',
         path: '/kitchen',
         tabParam: 'tab',
@@ -503,47 +506,85 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        id: 'kprod',
-        label: 'الإنتاج',
-        icon: 'flame',
-        path: '/kitchen/production',
-        // D9: the plan page (/kitchen/plans/:id) and its report are «الإنتاج», not KitToday's `/kitchen` prefix
-        // KXW-3: the extra's page (/kitchen/extras/:id) is «الإنتاج» too
-        ownsPaths: ['/kitchen/plans', '/kitchen/extras'],
+        id: 'kplan',
+        label: 'تخطيط الموسم',
+        icon: 'calendar',
+        path: '/kitchen/planning',
+        ownsPaths: ['/kitchen/meal-plans', '/kitchen/operational-plans'],
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [
           {
-            id: 'order',
-            label: 'أمر إنتاج',
-            detail: 'إنتاج وجبة بعدد حصص',
-            tab: 'orders',
-            permission: 'Kitchen.Production.Create',
-          },
-          {
-            id: 'plan',
-            label: 'خطة إنتاج',
-            detail: 'وجبات يوم في مطبخ',
-            tab: 'plans',
+            id: 'operational',
+            label: 'خطة تشغيلية',
+            detail: 'كمية وجبة في فترة',
+            tab: 'operational',
             permission: 'Kitchen.Plans.Create',
+          },
+        ],
+        tabs: [
+          tab('season', 'خطة الموسم', ['Kitchen.Plans.View'], 'kitchen'),
+          tab('operational', 'الخطط التشغيلية', ['Kitchen.Plans.View'], 'kitchen'),
+          tab('schedule', 'الجدول', ['Kitchen.Plans.View'], 'kitchen'),
+        ],
+      },
+      {
+        id: 'kreq',
+        label: 'طلبات الإنتاج',
+        icon: 'clipboard',
+        path: '/kitchen/requests',
+        tabParam: 'tab',
+        actionsLabel: 'جديد',
+        actions: [
+          {
+            id: 'request',
+            label: 'طلب إنتاج',
+            detail: 'وجبات بعدد حصص وتاريخ',
+            tab: 'requests',
+            permission: 'Kitchen.Production.Create',
           },
           {
             id: 'extra',
             label: 'مادة إضافية',
-            detail: 'على أمر إنتاج مفتوح',
+            detail: 'على بند إنتاج مفتوح',
             tab: 'extras',
             permission: 'Kitchen.Extras.Create',
           },
         ],
         tabs: [
-          tab('orders', 'أوامر الإنتاج', ['Kitchen.Production.View'], 'kitchen', {
-            badgeKeys: ['readyPo'],
-          }),
-          tab('plans', 'خطط الإنتاج', ['Kitchen.Plans.View'], 'kitchen'),
-          // KXW-3 (FR-017, W-D1): no header kitchen (scope null) — the FinanceManager approves org-wide with no kitchen
-          // picker; the page filters by kitchen itself.
+          tab('requests', 'طلبات الإنتاج', ['Kitchen.Production.View'], 'kitchen'),
+          // KXW-3: no header kitchen (scope null) — the FinanceManager approves org-wide.
           tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null, {
-            badgeKeys: ['xtrPend', 'xtrAct'],
+            badgeKeys: ['xtrPend'],
+          }),
+        ],
+      },
+      {
+        id: 'klines',
+        label: 'بنود الإنتاج',
+        icon: 'flame',
+        path: '/kitchen/lines',
+        ownsPaths: ['/kitchen/runs'],
+        tabParam: 'tab',
+        tabs: [
+          tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyLn'] }),
+          tab('runs', 'دفعات التشغيل', ['Kitchen.Production.View'], 'kitchen'),
+        ],
+      },
+      {
+        id: 'ksupply',
+        label: 'التوريد والشراء',
+        icon: 'truck',
+        path: '/kitchen/supply',
+        tabParam: 'tab',
+        tabs: [
+          tab('material-requests', 'طلبات المواد', ['Kitchen.MaterialRequests.View'], 'kitchen'),
+          tab('transfers', 'الاستلام من المخزن', ['Kitchen.Deliveries.View'], 'kitchen', {
+            badgeKeys: ['pendTrf'],
+          }),
+          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View'], 'kitchen', {
+            context: 'kitchen',
+            badgeKeys: ['openPo'],
           }),
         ],
       },
@@ -554,6 +595,23 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/kitchen/meals',
         tabParam: 'tab',
         requiresTab: true,
+        actionsLabel: 'جديد',
+        actions: [
+          {
+            id: 'distribution',
+            label: 'صرف وجبات',
+            detail: 'لمستفيدين أو جهة أو صرف عام',
+            tab: 'distributions',
+            permission: 'Kitchen.MealDistributions.Create',
+          },
+          {
+            id: 'waste',
+            label: 'هدر وجبات',
+            detail: 'من دفعة جاهزة',
+            tab: 'waste',
+            permission: 'Kitchen.MealWaste.Create',
+          },
+        ],
         tabs: [
           tab('batches', 'الوجبات الجاهزة', ['Kitchen.Stock.View'], 'kitchen', {
             badgeKeys: ['expMeals'],
@@ -565,66 +623,55 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        id: 'kmat',
-        label: 'المواد',
-        title: 'مواد المطبخ',
-        icon: 'package',
-        path: '/kitchen/materials',
-        tabParam: 'tab',
-        actionsLabel: 'جديد',
-        actions: [
-          {
-            id: 'request',
-            label: 'طلب مواد',
-            detail: 'مواد من المخزن للمطبخ',
-            tab: 'requests',
-            permission: 'Kitchen.MaterialRequests.Create',
-          },
-        ],
-        tabs: [
-          tab('requests', 'طلبات المواد', ['Kitchen.MaterialRequests.View'], 'kitchen'),
-          tab('deliveries', 'الاستلام من المخزن', ['Kitchen.Deliveries.View'], 'kitchen', {
-            badgeKeys: ['pendDel'],
-          }),
-          tab('stock', 'مواد في المطبخ', ['Kitchen.Stock.View'], 'kitchen'),
-          tab('write-offs', 'إتلاف المواد', ['Kitchen.MaterialWriteOffs.View'], 'kitchen'),
-          tab('returns', 'مرتجعات للمخزن', ['Kitchen.MaterialReturns.View'], 'kitchen'),
-        ],
-      },
-      {
         id: 'kstore',
-        label: 'مخزن المطبخ والشراء',
-        title: 'مخزن المطبخ',
+        label: 'مواد المطبخ حسب البند',
+        title: 'مواد المطبخ',
         icon: 'store',
         path: '/kitchen/store',
         tabParam: 'tab',
         tabs: [
-          tab('store', 'مخزن المطبخ', ['Kitchen.Store.View'], 'kitchen', { context: 'kitchen' }),
-          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View'], 'kitchen', {
-            context: 'kitchen',
-            badgeKeys: ['openPo'],
-          }),
+          tab('store', 'المخزن حسب البند', ['Kitchen.Stock.View'], 'kitchen'),
+          tab('returns', 'مرتجعات للمخزن', ['Kitchen.MaterialReturns.View'], 'kitchen'),
+          tab('write-offs', 'إتلاف المواد', ['Kitchen.MaterialWriteOffs.View'], 'kitchen'),
         ],
       },
       {
-        id: 'krecipes',
+        id: 'kmasters',
         label: 'الوجبات والوصفات',
         icon: 'bookOpen',
-        path: '/kitchen/recipes',
+        path: '/kitchen/masters',
+        ownsPaths: ['/kitchen/recipe-versions'],
         tabParam: 'tab',
-        tabs: [tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], 'kitchen')],
+        actionsLabel: 'جديد',
+        actions: [
+          { id: 'meal', label: 'وجبة', tab: 'meals', permission: 'Kitchen.Meals.Create' },
+          { id: 'destination', label: 'جهة صرف', tab: 'destinations', permission: 'Kitchen.Destinations.Manage' },
+        ],
+        tabs: [
+          tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),
+          tab('categories', 'تصنيفات الوجبات', ['Kitchen.Meals.View'], null),
+          tab('destinations', 'جهات الصرف', ['Kitchen.Destinations.View'], null),
+        ],
       },
       {
         id: 'ksetup',
         label: 'المطابخ والطاقم والمواسم',
         icon: 'chef',
         path: '/kitchen/setup',
-        ownsPaths: ['/kitchen/seasons'], // the R2 season report
+        ownsPaths: ['/kitchen/seasons'],
         tabParam: 'tab',
         tabs: [
           tab('kitchens', 'المطابخ والطاقم', ['Kitchen.Kitchens.View'], 'kitchen'),
           tab('seasons', 'المواسم', ['Kitchen.Seasons.View'], 'kitchen'),
         ],
+      },
+      {
+        id: 'kdel',
+        label: 'سجل الحذف',
+        icon: 'trash',
+        path: '/kitchen/deletion-log',
+        tabParam: 'tab',
+        tabs: [tab('log', 'سجل الحذف', ['Kitchen.Kitchens.View'], 'kitchen')],
       },
     ],
   },

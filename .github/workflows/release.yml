@@ -60,6 +60,9 @@ jobs:
       - name: INV3 removed-route gate (INV3-W0)
         run: node scripts/inv3-route-gate.mjs
 
+      - name: Kitchen V2 removed-route gate (KW0)
+        run: node scripts/kv2-route-gate.mjs
+
       - name: secret gate (patterns; value checks are local-only)
         run: bash scripts/secret-grep.sh --ci
 

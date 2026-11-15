@@ -41,13 +41,22 @@ export class SeasonsApiService {
     return this.http.post<void>(`/api/kitchen/seasons/${id}/activate`, {});
   }
 
-  closeCheck(id: string) {
-    return this.http.get<SeasonCloseCheck>(`/api/kitchen/seasons/${id}/close-check`);
+  /** KV2: `carryOver` = the check for a close that carries the store's stock over to another Planned season (the store balance
+   * is then not a blocker). Open store documents (Draft / InTransit) are blockers too. */
+  closeCheck(id: string, carryOver = false) {
+    return this.http.get<SeasonCloseCheck>(`/api/kitchen/seasons/${id}/close-check`, { params: carryOver ? { carryOver: 'true' } : {} });
   }
 
-  /** 409 `Season.CloseBlocked` while any blocker remains; closing makes the kitchen inactive and freezes R2. */
-  close(id: string, notes: string | null) {
-    return this.http.post<void>(`/api/kitchen/seasons/${id}/close`, { notes });
+  /** 409 `Season.CloseBlocked` while any blocker remains. Without carry-over the kitchen and its store become inactive and the
+   * season report freezes; with `carryOverToSeasonId` (another Planned season of the same kitchen) nothing moves and both stay
+   * active (SE-4/5). */
+  close(id: string, notes: string | null, carryOverToSeasonId: string | null = null) {
+    return this.http.post<void>(`/api/kitchen/seasons/${id}/close`, { notes, carryOverToSeasonId });
+  }
+
+  /** KV2 (SE-6): only a season with no confirmed run; its open plans and lines are cancelled. */
+  cancel(id: string, reason: string) {
+    return this.http.post<void>(`/api/kitchen/seasons/${id}/cancel`, { reason });
   }
 
   sponsors(id: string) {

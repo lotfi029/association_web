@@ -1,0 +1,29 @@
+/**
+ * KW0 (KITCHEN-V2-WEB-PLAN §0, §10): the Kitchen V2 contract this web branch is written against - API `kitchen-v2` @ the
+ * commit below (KV2 + KV2-RV + the KW2 follow-ups). `removedPrefixes` are the kitchen routes that answer 410 there
+ * (`KitchenGoneEndpoints.Gone`); `scripts/kv2-route-gate.mjs` fails when a source file under `src/` names one. A prefix
+ * matches on a path boundary only (`/api/kitchen/stock` never matches `/api/kitchen/store`).
+ */
+export const KV2_BASELINE = {
+  apiCommit: '4e8f1da',
+  catalog: 213,
+  removedPrefixes: [
+    '/api/meals',
+    '/api/meal-batches',
+    '/api/meal-distributions',
+    '/api/meal-waste',
+    '/api/material-requests',
+    '/api/material-returns',
+    '/api/material-write-offs',
+    '/api/kitchen-deliveries',
+    '/api/production-plans',
+    '/api/production-orders',
+    '/api/kitchen-reports',
+    '/api/kitchen-dashboard',
+    '/api/kitchen/stock',
+    '/api/kitchen/sponsors',
+    '/api/kitchen/reports/meals-by-sponsor',
+    '/api/kitchen/reports/production',
+    '/api/kitchen/lookups/production-meals',
+  ],
+} as const;

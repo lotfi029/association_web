@@ -105,7 +105,7 @@ export class ReferenceLookupsApiService {
 
   /** W1 (G1). `Kitchen.Stock.View`. One meal batch, for `MealBatchCache`. */
   mealBatch(id: string) {
-    return this.http.get<ReferenceMealBatch>(`/api/meal-batches/${id}`);
+    return this.http.get<ReferenceMealBatch>(`/api/kitchen/meal-batches/${id}`);
   }
 
   /** Any authenticated caller — no permission gate. Backs the header's warehouse scope selector

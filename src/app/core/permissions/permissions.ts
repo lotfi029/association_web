@@ -16,7 +16,7 @@
  *   the constant, never the shipped string itself).
  * - `BeneficiariesPermissions`: `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs`
  *   (9 constants since FAM, same `Inventory.`-prefixed carry-over).
- * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (53 constants since KX).
+ * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (71 constants since KV2; KW0 added the 18).
  * `Settings.View`/`Settings.Update` are reused as-is by Inventory's and Beneficiaries' own
  * `BorrowedSettingsPermissions` (contribution kinds, social statuses, case types) — the API's own
  * "on loan" pattern for a small lookup with no dedicated permission group. They are not
@@ -280,6 +280,8 @@ export const KitchenPermissions = {
     Create: 'Kitchen.Meals.Create',
     Update: 'Kitchen.Meals.Update',
     ChangeStatus: 'Kitchen.Meals.ChangeStatus',
+    /** KV2-K9 (BRD §19): delete a meal, a category or a recipe version. */
+    Delete: 'Kitchen.Meals.Delete',
   },
   MaterialRequests: {
     View: 'Kitchen.MaterialRequests.View',
@@ -289,6 +291,7 @@ export const KitchenPermissions = {
     /** K0 disagreement 7 — an Inventory-staff action, unscoped by kitchen (Inventory already sees
      * every open request org-wide through `IKitchenRequestReader`). */
     Reject: 'Kitchen.MaterialRequests.Reject',
+    Delete: 'Kitchen.MaterialRequests.Delete',
   },
   Deliveries: {
     View: 'Kitchen.Deliveries.View',
@@ -301,28 +304,37 @@ export const KitchenPermissions = {
     View: 'Kitchen.MaterialWriteOffs.View',
     Create: 'Kitchen.MaterialWriteOffs.Create',
     Confirm: 'Kitchen.MaterialWriteOffs.Confirm',
+    Delete: 'Kitchen.MaterialWriteOffs.Delete',
   },
   Plans: {
     View: 'Kitchen.Plans.View',
     Create: 'Kitchen.Plans.Create',
     Update: 'Kitchen.Plans.Update',
     Approve: 'Kitchen.Plans.Approve',
+    Delete: 'Kitchen.Plans.Delete',
   },
   Production: {
     View: 'Kitchen.Production.View',
     Create: 'Kitchen.Production.Create',
     Produce: 'Kitchen.Production.Produce',
     Cancel: 'Kitchen.Production.Cancel',
+    /** KV2-K9: delete a line or a run (the run's stock documents are cancelled, never deleted). */
+    Delete: 'Kitchen.Production.Delete',
   },
   MealDistributions: {
     View: 'Kitchen.MealDistributions.View',
     Create: 'Kitchen.MealDistributions.Create',
     Confirm: 'Kitchen.MealDistributions.Confirm',
     Cancel: 'Kitchen.MealDistributions.Cancel',
+    Delete: 'Kitchen.MealDistributions.Delete',
+    /** KV2-K8: dispatch from a chosen batch instead of FEFO. */
+    OverrideBatch: 'Kitchen.MealDistributions.OverrideBatch',
   },
   MealWaste: {
     View: 'Kitchen.MealWaste.View',
     Create: 'Kitchen.MealWaste.Create',
+    /** Also deletes a meal batch. */
+    Delete: 'Kitchen.MealWaste.Delete',
   },
   /** K0 disagreement 10 (D-KIT-17/18's returns-in-v1 amendment) — not in the plan's own §4 table,
    * added when returns were pulled into v1. */
@@ -331,6 +343,7 @@ export const KitchenPermissions = {
     Create: 'Kitchen.MaterialReturns.Create',
     Confirm: 'Kitchen.MaterialReturns.Confirm',
     Cancel: 'Kitchen.MaterialReturns.Cancel',
+    Delete: 'Kitchen.MaterialReturns.Delete',
   },
   Reports: {
     View: 'Kitchen.Reports.View',
@@ -363,6 +376,28 @@ export const KitchenPermissions = {
     Create: 'Kitchen.Extras.Create',
     Approve: 'Kitchen.Extras.Approve',
     Cancel: 'Kitchen.Extras.Cancel',
+    Delete: 'Kitchen.Extras.Delete',
+  },
+  /** KV2-K4: delivery destinations (MD-1). */
+  Destinations: {
+    View: 'Kitchen.Destinations.View',
+    Manage: 'Kitchen.Destinations.Manage',
+  },
+  /** KV2-K9: production requests (the lines and runs are `Production.Delete`). */
+  Requests: {
+    Delete: 'Kitchen.Requests.Delete',
+  },
+  /** KV2-K9: destinations and season sponsors. */
+  Masters: {
+    Delete: 'Kitchen.Masters.Delete',
+  },
+  /** KV2-K9 (§19.4): `WithEffects` = a delete that cancels stock documents or reaches other records (dangerous);
+   * `ClosedSeason` = touching a closed season; `Season` / `Kitchen` = Admin only. */
+  Delete: {
+    WithEffects: 'Kitchen.Delete.WithEffects',
+    ClosedSeason: 'Kitchen.Delete.ClosedSeason',
+    Season: 'Kitchen.Delete.Season',
+    Kitchen: 'Kitchen.Delete.Kitchen',
   },
 } as const;
 
@@ -449,7 +484,8 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type. 208 total (LR +4): 38
+/** Flattened union of every permission string, for the decoded-token type (the API catalog is 213 since KV2; KW0 added
+ * Kitchen's 18 Delete / Destinations / OverrideBatch). Earlier history: 208 total (LR +4): 38
  * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 10 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;
  * BS-W1: −6 Needs/OverrideEntitlement, +3 attachments/delete; FAM-W1: +2 Restructure/Members.Health; FC W4: +1 Export). */
 export type Permission =

@@ -23,13 +23,13 @@ describe('MealBatchCache / invalidateAll (WEB-5)', () => {
     http = TestBed.inject(HttpTestingController);
     const cache = TestBed.inject(MealBatchCache);
     cache.resolve(['b1']);
-    const first = http.expectOne((r) => r.url.includes('/api/meal-batches/b1'));
+    const first = http.expectOne((r) => r.url.includes('/api/kitchen/meal-batches/b1'));
     cache.clear();
     first.flush({ id: 'b1' });
     await settle();
     expect(cache.byId().has('b1')).toBe(false);
     cache.resolve(['b1']);
-    http.expectOne((r) => r.url.includes('/api/meal-batches/b1')).flush({ id: 'b1' });
+    http.expectOne((r) => r.url.includes('/api/kitchen/meal-batches/b1')).flush({ id: 'b1' });
     await settle();
     expect(cache.byId().has('b1')).toBe(true);
   });

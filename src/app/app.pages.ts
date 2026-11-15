@@ -129,59 +129,55 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       ),
   },
 
-  // Kitchen
+  // Kitchen (KW0, KITCHEN-V2-WEB-PLAN §1: the prototype's IA)
   ktoday: {
-    today: () =>
-      import('@features/kitchen/dashboard/kitchen-dashboard-page').then(
-        (m) => m.KitchenDashboardPage,
-      ),
+    today: () => import('@features/kitchen/dashboard/kitchen-dashboard-page').then((m) => m.KitchenDashboardPage),
     staff: () =>
       import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then(
         (m) => m.KitchenStaffDashboardPage,
       ),
   },
-  kprod: {
-    orders: () =>
-      import('@features/kitchen/production/list/production-list').then((m) => m.ProductionListPage),
-    plans: () => import('@features/kitchen/plans/list/plans-list').then((m) => m.PlansListPage),
-    extras: () => import('@features/kitchen/extras/list/extras-list').then((m) => m.ExtrasListPage),
+  kplan: {
+    season: () => import('@features/kitchen/planning/season-planning-tab').then((m) => m.SeasonPlanningTab),
+    operational: () => import('@features/kitchen/planning/operational-plans-list').then((m) => m.OperationalPlansList),
+    schedule: () => import('@features/kitchen/planning/schedule-tab').then((m) => m.ScheduleTab),
   },
-  kmeals: {
-    batches: () =>
-      import('@features/kitchen/meal-batches/list/meal-batches-list').then(
-        (m) => m.MealBatchesListPage,
-      ),
-    distributions: () =>
-      import('@features/kitchen/distributions/list/distributions-list').then(
-        (m) => m.DistributionsListPage,
-      ),
-    waste: () => import('@features/kitchen/waste/list/waste-list').then((m) => m.WasteListPage),
+  kreq: {
+    requests: () => import('@features/kitchen/requests/production-requests-list').then((m) => m.ProductionRequestsList),
+    extras: () => import('@features/kitchen/extras/extras-list').then((m) => m.ExtrasList),
   },
-  kmat: {
-    requests: () =>
-      import('@features/kitchen/requests/list/requests-list').then((m) => m.RequestsListPage),
-    deliveries: () =>
-      import('@features/kitchen/deliveries/list/deliveries-list').then((m) => m.DeliveriesListPage),
-    stock: () =>
-      import('@features/kitchen/stock/kitchen-stock-list').then((m) => m.KitchenStockListPage),
-    'write-offs': () =>
-      import('@features/kitchen/write-offs/list/write-offs-list').then((m) => m.WriteOffsListPage),
-    returns: () =>
-      import('@features/kitchen/returns/list/returns-list').then((m) => m.MaterialReturnsListPage),
+  klines: {
+    lines: () => import('@features/kitchen/lines/production-lines-list').then((m) => m.ProductionLinesList),
+    runs: () => import('@features/kitchen/lines/production-runs-list').then((m) => m.ProductionRunsList),
   },
-  kstore: {
-    store: () =>
-      import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
+  ksupply: {
+    'material-requests': () => import('@features/kitchen/supply/material-requests-list').then((m) => m.MaterialRequestsList),
+    transfers: () => import('@features/kitchen/supply/kitchen-transfers-list').then((m) => m.KitchenTransfersList),
     'purchase-orders': () =>
       import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
   },
-  krecipes: {
-    meals: () => import('@features/kitchen/meals/list/meals-list').then((m) => m.MealsListPage),
+  kmeals: {
+    batches: () => import('@features/kitchen/meals-out/meal-batches-list').then((m) => m.MealBatchesList),
+    distributions: () => import('@features/kitchen/meals-out/meal-distributions-list').then((m) => m.MealDistributionsList),
+    waste: () => import('@features/kitchen/meals-out/meal-waste-list').then((m) => m.MealWasteList),
+  },
+  kstore: {
+    store: () => import('@features/kitchen/store/kitchen-store-tab').then((m) => m.KitchenStoreTab),
+    returns: () => import('@features/kitchen/store/kitchen-returns-list').then((m) => m.KitchenReturnsList),
+    'write-offs': () => import('@features/kitchen/store/write-offs-list').then((m) => m.WriteOffsList),
+  },
+  kmasters: {
+    meals: () => import('@features/kitchen/masters/meals-list').then((m) => m.MealsList),
+    categories: () => import('@features/kitchen/masters/meal-categories-tab').then((m) => m.MealCategoriesTab),
+    destinations: () => import('@features/kitchen/masters/destinations-tab').then((m) => m.DestinationsTab),
   },
   ksetup: {
     kitchens: () =>
       import('@features/kitchen/kitchens/list/kitchens-list').then((m) => m.KitchensListPage),
     seasons: () => import('@features/kitchen/seasons/seasons-list').then((m) => m.SeasonsListPage),
+  },
+  kdel: {
+    log: () => import('@features/kitchen/deletion/deletion-log-page').then((m) => m.DeletionLogPage),
   },
 
   // Finance
@@ -246,7 +242,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     inventory: () =>
       import('@features/inventory/reports/reports-page').then((m) => m.InventoryReportsPage),
     kitchen: () =>
-      import('@features/kitchen/reports/reports-page').then((m) => m.KitchenReportsPage),
+      import('@features/kitchen/reports/kitchen-reports-page').then((m) => m.KitchenReportsPage),
     finance: () =>
       import('@features/finance/reports/finance-reports-page').then((m) => m.FinanceReportsPage),
   },
@@ -316,27 +312,17 @@ function tabGuard(pageId: string, tabId: string): readonly string[] {
 const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
   kitchen: [
     {
-      id: 'r1-production',
-      label: 'تقرير الإنتاج',
-      hint: 'من «أوامر الإنتاج»: افتح الأمر ثم «تقرير الإنتاج»',
-      path: '/kitchen/production',
-      query: { tab: 'orders' },
-      anyOf: tabGuard('kprod', 'orders'),
-      allOf: ['Kitchen.Reports.View'],
+      id: 'line-card',
+      label: 'بطاقة بند الإنتاج',
+      hint: 'من «بنود الإنتاج»: افتح البند لترى بطاقته',
+      path: '/kitchen/lines',
+      query: { tab: 'lines' },
+      anyOf: tabGuard('klines', 'lines'),
     },
     {
-      id: 'r1-plan',
-      label: 'تقرير خطة الإنتاج',
-      hint: 'من «خطط الإنتاج»: افتح الخطة ثم «تقرير الخطة»',
-      path: '/kitchen/production',
-      query: { tab: 'plans' },
-      anyOf: tabGuard('kprod', 'plans'),
-      allOf: ['Kitchen.Reports.View'],
-    },
-    {
-      id: 'r2-season',
-      label: 'تقرير الموسم للرعاة',
-      hint: 'من «المواسم»: افتح الموسم ثم «تقرير الموسم للرعاة»',
+      id: 'season-report',
+      label: 'تقرير الموسم',
+      hint: 'من «المواسم»: افتح الموسم ثم «تقرير الموسم»',
       path: '/kitchen/setup',
       query: { tab: 'seasons' },
       anyOf: tabGuard('ksetup', 'seasons'),
@@ -480,39 +466,7 @@ export function detailRoutes(): Route[] {
       loadComponent: () =>
         import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
     },
-    // D6 (the order page with its meal-cost tab; KitPlan): today's drawers as pages.
-    detail('kitchen/production', {
-      title: 'أمر إنتاج',
-      pageId: 'kprod',
-      tabId: 'orders',
-      read: (id) => `/api/production-orders/${id}`,
-      numberKey: 'number',
-      idInput: 'orderId',
-      drawer: () =>
-        import('@features/kitchen/production/drawer/production-drawer').then(
-          (m) => m.ProductionDrawer,
-        ),
-    }),
-    detail('kitchen/plans', {
-      title: 'خطة إنتاج',
-      pageId: 'kprod',
-      tabId: 'plans',
-      read: (id) => `/api/production-plans/${id}`,
-      numberKey: 'number',
-      idInput: 'planId',
-      drawer: () => import('@features/kitchen/plans/drawer/plan-drawer').then((m) => m.PlanDrawer),
-    }),
-    // KXW-3 (FR-017, W-D3): the extra as a page — its drawer inline
-    detail('kitchen/extras', {
-      title: 'مادة إضافية',
-      pageId: 'kprod',
-      tabId: 'extras',
-      read: (id) => `/api/kitchen/extras/${id}`,
-      numberKey: 'extra.number',
-      idInput: 'extraId',
-      drawer: () =>
-        import('@features/kitchen/extras/drawer/kit-extra-drawer').then((m) => m.KitExtraDrawer),
-    }),
+    // KW0: the kitchen detail pages are added by their phases (KW1-KW8).
     // D7 (FinSponsorship): the sponsorship as a page (fund-scoped — R3's 404 text).
     detail('finance/sponsorships', {
       title: 'كفالة',

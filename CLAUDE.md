@@ -492,3 +492,24 @@ and web V3 together, and only after the kitchen plan (C3/C7).** Plan: the approv
   in-transit document or an open PO names the item (API 409 `Item.UomOpenWork`); an adjustment's «تحميل الأصناف» keeps its
   dialog open on `Adjustment.TooManyItems` (more than 2,000 items - pick a group). A return's warehouses were already locked.
   Proof `e2e/cloud/kv2rv.mjs`.
+
+## KV2 (web) — Kitchen V2 screens (`kitchen-v2`, KW0 … KWZ)
+
+Plan: `docs/KITCHEN-V2-WEB-PLAN.md` (owner decision: the prototype's IA). Contract: API `kitchen-v2`, recorded in
+`data/kitchen/kv2-baseline.ts` (catalog **213**). **Release with API `inv-v3` + `kitchen-v2` and web `inv-v3`, never alone.**
+
+- **IA (KW0):** «لوحة المطبخ» `/kitchen`, «تخطيط الموسم» `/kitchen/planning`, «طلبات الإنتاج» `/kitchen/requests` (+ extras,
+  scope null), «بنود الإنتاج» `/kitchen/lines` (+ runs), «التوريد والشراء» `/kitchen/supply`, «الوجبات الجاهزة والصرف»
+  `/kitchen/meals`, «مواد المطبخ حسب البند» `/kitchen/store`, «الوجبات والوصفات» `/kitchen/masters`, setup, «سجل الحذف»
+  `/kitchen/deletion-log`. Every old kitchen URL is a redirect in `legacy-map.ts`; an old order / plan / delivery id lands on
+  its list (the records are gone). `/kitchen/requests` and `/kitchen/store` are reused paths with new meanings (spec
+  `KV2` entries in `legacy-routes.spec.ts`).
+- **Data layer:** one client per API endpoint file (`kitchen-masters-api`, `-planning-api`, `-production-api`,
+  `-runs-api`, `-meals-out-api`, `-reports-api`, `-delete-api`); models are generated from API `Kitchen.Contracts` into
+  `data/kitchen/models/kv2.model.ts` (`node scripts/kv2-gen-models.mjs <api>/src/Modules/Kitchen/Kitchen.Contracts`) -
+  regenerate, never hand-edit. Kitchen lists are unpaged on the API (≤ 500): page on the client.
+- **Gate:** `node scripts/kv2-route-gate.mjs` (CI) fails on any 410 kitchen route in `src/`.
+- **Labels:** the KV2 words are `util/enum-labels.ts` `kitchen*` groups; line / plan words are twins of API
+  `KitchenLabels.cs`. A pill is `features/kitchen/shared/kitchen-pill.ts` (`kitchenPill(kind, status)`).
+- **Money:** every money field is null without `Kitchen.Costing.View` (extras also with `Extras.Approve`) - show «—», never 0.
+

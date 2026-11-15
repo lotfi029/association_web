@@ -29,7 +29,7 @@ function pageAt(path: string): { page: IaPage; section: string | null } | null {
 
 /** INV3-W3 (WD4): the old record ids behind these pages were deleted by the INV3 reset, so `?open=` is dropped and the list
  * opens - never a record. */
-const OPEN_DROPPED = ['/inventory/products'];
+const OPEN_DROPPED = ['/inventory/products', '/kitchen/plans', '/kitchen/production'];
 
 /** INV3-W5: old pages whose V3 tab is guarded differently on purpose - the balances / ledger read the V3 reports (AF-7:
  * `Reports.View` or `Stock.View` / `Transactions.View`), and purchase orders take no `Kitchen.Store.*` (WD3, G4). */
@@ -38,6 +38,10 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/inventory/stock': ['Inventory.Reports.View', 'Inventory.Stock.View'],
   '/inventory/transactions': ['Inventory.Reports.View', 'Inventory.Transactions.View'],
   '/inventory/purchase-orders': ['Inventory.PurchaseOrders.View'],
+  // KW0 (Kitchen V2, the prototype's IA): two old kitchen paths are new pages now - /kitchen/requests holds production
+  // requests (no longer material requests, which moved to «التوريد والشراء») and /kitchen/store the store by line.
+  '/kitchen/requests': ['Kitchen.Production.View'],
+  '/kitchen/store': ['Kitchen.Stock.View'],
 };
 const expectedAnyOf = (old: OldRoute) => [...(INV3_REGATED[old.path] ?? old.anyOf ?? [])].sort();
 
@@ -111,8 +115,8 @@ describe('legacy routes (D1)', () => {
   });
 
   it('keeps /kitchen/meals for the old recipes list and the new ready-meals page apart', () => {
-    expect(legacyUrl('/kitchen/meals')).toBe('/kitchen/recipes');
-    expect(legacyUrl('/kitchen/meals?open=m1')).toBe('/kitchen/recipes?open=m1');
+    expect(legacyUrl('/kitchen/meals')).toBe('/kitchen/masters?tab=meals');
+    expect(legacyUrl('/kitchen/meals?open=m1')).toBe('/kitchen/masters?open=m1&tab=meals');
     expect(legacyUrl('/kitchen/meals?tab=batches&open=b1')).toBe(
       '/kitchen/meals?tab=batches&open=b1',
     );

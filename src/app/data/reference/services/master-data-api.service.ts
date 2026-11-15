@@ -56,7 +56,7 @@ export class MasterDataApiService {
 
   /** `Kitchen.Meals.View`. */
   meals(includeInactive = false) {
-    return this.http.get<readonly MealSummary[]>('/api/meals', { params: { includeInactive } });
+    return this.http.get<readonly MealSummary[]>('/api/kitchen/meals', { params: { includeInactive } });
   }
 
   /** `Inventory.Suppliers.View` (permission string kept its `Inventory.` prefix after

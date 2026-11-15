@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AmsDate } from '@ui/date/date';
 import { catchError, firstValueFrom, map, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -98,6 +99,7 @@ const STATE_VARIANT: Readonly<Record<string, PillVariant>> = {
     AmsCellTemplateDirective,
     AmsConfirmDialog,
     AmsContactLinks,
+    AmsDate,
     AmsEmpty,
     AmsIcon,
     AmsKpiRow,
@@ -138,7 +140,7 @@ export class SponsorProfilePage {
   protected readonly canPay = computed(() => this.permissions.has(FinancePermissions.Sponsorships.RecordPayment));
   protected readonly canEdit = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Update));
   protected readonly canKitchen = computed(() =>
-    [KitchenPermissions.Meals.View, KitchenPermissions.Production.View, KitchenPermissions.Seasons.View].some((p) => this.permissions.has(p)),
+    [KitchenPermissions.Production.View, KitchenPermissions.Seasons.View].some((p) => this.permissions.has(p)),
   );
 
   // ─── the sponsor (F1: one read) ──────────────────────────────────────────────────────────────────────────────────

@@ -28,13 +28,13 @@ export interface SupplierLookupItem {
   readonly isActive: boolean;
 }
 
-/** W1 (G1). The fields of `Kitchen.Contracts` `MealBatchSummary` (`GET /api/meal-batches/{id}`) a batch label needs. */
+/** W1 (G1), KW0: the fields of `Kitchen.Contracts` `MealBatchSummary` (`GET /api/kitchen/meal-batches/{id}`) a batch label needs. */
 export interface ReferenceMealBatch {
   readonly id: string;
   readonly mealId: string;
   readonly producedAtUtc: string;
   readonly useByUtc: string;
-  readonly remainingQty: number;
+  readonly remaining: number;
 }
 
 export interface EmployeeLookupItem {

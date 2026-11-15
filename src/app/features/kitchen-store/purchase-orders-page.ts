@@ -12,7 +12,7 @@ import { drawerParam } from '@core/router/drawer-param';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { enumLabel } from '@util/enum-labels';
+import { purchaseOrderSourceLabel } from './store-side';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -52,9 +52,10 @@ const STATUS_FILTER: readonly FieldOption[] = [
  * (`/kitchen/purchase-orders`, the header kitchen's). Columns number, store, kitchen, supplier, source (يدوي / فحص وجبة /
  * خطة إنتاج), received / ordered, date, status; a status filter; «أمر شراء يدوي» for a caller who may write to one of
  * the stores. The drawer (`?open=`) holds every action.
- * INV3-KITCHEN-DEFERRED (WD3, G4): purchase orders are `Inventory.PurchaseOrders.*` only in V3 and the kitchen-store reads
- * are gone - the Kitchen side shows «متاح بعد ربط المطبخ» and calls nothing; the Inventory side lists every PO in scope
- * and creates one for an operable main warehouse. The kitchen plan reconnects the Kitchen side (C3).
+ * KW5 (KV2, SU-4): the Kitchen side lists the kitchen's purchase orders raised for production lines (`source=KitchenLine`,
+ * the header kitchen's) read-only; Inventory sends, receives and closes them. The PO list is `Inventory.PurchaseOrders.View`
+ * only (no `Kitchen.*` alternative on the API) - a kitchen caller without it sees a pointer to «طلبات المواد», which carry
+ * each request's PO number and status, and calls nothing (zero 403).
  */
 @Component({
   selector: 'app-purchase-orders-page',
@@ -93,12 +94,13 @@ export class PurchaseOrdersPage {
   );
 
   protected readonly version = signal(0);
-  /** WD3: the Kitchen side has no V3 read until the kitchen plan. */
-  protected readonly deferred = computed(() => this.side() === 'kitchen');
+  /** KW5: the PO list needs `Inventory.PurchaseOrders.View`; a kitchen caller without it reads no route here. */
+  protected readonly noAccess = computed(() => !this.permissions.has(InventoryPermissions.PurchaseOrders.View));
   protected readonly orders = safeHttpResource<readonly PurchaseOrderSummary[]>(() => {
     this.version();
-    if (this.deferred()) return undefined;
-    const params = new URLSearchParams({ kind: this.side() === 'kitchen' ? 'Kitchen' : 'All' });
+    if (this.noAccess()) return undefined;
+    const params = new URLSearchParams({ kind: 'All' });
+    if (this.side() === 'kitchen') params.set('source', 'KitchenLine');
     if (this.status()) params.set('status', this.status());
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId()!);
     return `/api/inventory/purchase-orders?${params.toString()}`;
@@ -120,7 +122,7 @@ export class PurchaseOrdersPage {
   );
   /** Where a manual PO may go: the operable active main warehouses (Inventory side, `PurchaseOrders.Manage`). */
   protected readonly storeOptions = computed<readonly PoStoreOption[]>(() => {
-    if (this.deferred() || !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage))
+    if (this.side() === 'kitchen' || !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage))
       return [];
     return this.scopeStore
       .warehouseScope()
@@ -146,7 +148,7 @@ export class PurchaseOrdersPage {
       case 'supplier':
         return row.supplierNameAr ?? 'لم يُحدد';
       case 'source':
-        return enumLabel('purchaseOrderSource', row.source);
+        return purchaseOrderSourceLabel(row.source);
       case 'progress':
         return `${number(row.receivedQuantity)} / ${number(row.orderedQuantity)}`;
       case 'date':

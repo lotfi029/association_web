@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { formatInstantCairo } from '@core/date/date';
+import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
@@ -41,7 +41,7 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
-import type { StoreSide } from '../store-side';
+import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { StoreProductOption, StoreProductSearch } from './store-product-search';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -64,6 +64,13 @@ export interface PoStoreOption {
  * Receipt stock entries (INV2-S8), each linking to its page. The list has no `purchaseOrderId` filter: store + supplier +
  * Draft, then this PO's rows.
  */
+/** KV2-K6: the kitchen fields of `PurchaseOrderDetail` (API `Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs`). */
+interface KitchenPoFields {
+  readonly kitchenLineId?: string | null;
+  readonly kitchenLineNumber?: string | null;
+  readonly requestedDeliveryDate?: string | null;
+}
+
 @Component({
   selector: 'app-purchase-order-drawer',
   imports: [
@@ -97,6 +104,7 @@ export class PurchaseOrderDrawer {
   protected readonly enumLabel = enumLabel;
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatInstantCairo = formatInstantCairo;
+  protected readonly formatDateOnly = formatDateOnly;
 
   readonly open = input(false);
   readonly poId = input<string | null>(null);
@@ -117,7 +125,7 @@ export class PurchaseOrderDrawer {
   });
 
   /** INV3-W5 (WD3): only the Inventory side writes - `PurchaseOrders.Manage` + the store is operable (no `Kitchen.Store.*`
-   * alternative until the kitchen plan, C3). */
+   * alternative on the API: KV2 keeps every PO write in Inventory; the Kitchen side reads). */
   protected readonly canManage = computed(() => {
     const warehouseId = this.detail.value()?.warehouseId ?? this.newStoreId();
     if (!warehouseId) return false;
@@ -145,10 +153,19 @@ export class PurchaseOrderDrawer {
     if (!d) return '';
     const meal = d.sourceMealId ? this.referenceStore.meals().get(d.sourceMealId)?.nameAr : null;
     return (
-      enumLabel('purchaseOrderSource', d.source) +
+      purchaseOrderSourceLabel(d.source) +
       (meal && d.servings ? ` — ${meal} × ${d.servings} حصة` : '')
     );
   });
+  /** KV2-K6 (SU-4): a kitchen purchase names its production line and the requested delivery date (the API's
+   * `PurchaseOrderDetail` carries both since KV2; the shared inventory model predates them). */
+  protected readonly kitchenLine = computed(() => {
+    const d = this.detail.value() as (PurchaseOrderDetail & KitchenPoFields) | undefined;
+    return d?.kitchenLineId ? { id: d.kitchenLineId, number: d.kitchenLineNumber ?? null } : null;
+  });
+  protected readonly requestedDeliveryDate = computed(
+    () => (this.detail.value() as (PurchaseOrderDetail & KitchenPoFields) | undefined)?.requestedDeliveryDate ?? null,
+  );
   protected readonly hasEstimates = computed(() =>
     (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null),
   );

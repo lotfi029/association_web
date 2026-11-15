@@ -66,6 +66,16 @@
           <dd>{{ d.supplierNameAr ?? supplierLabel(d.supplierId) ?? 'لم يُحدد' }}</dd>
           <dt>المصدر</dt>
           <dd>{{ sourceText() }}</dd>
+          @if (kitchenLine(); as kl) {
+            <dt>بند الإنتاج</dt>
+            <dd>
+              <a [routerLink]="['/kitchen/lines', kl.id]" dir="ltr" data-testid="po-kitchen-line">{{ kl.number ?? 'فتح البند' }}</a>
+            </dd>
+          }
+          @if (requestedDeliveryDate(); as rd) {
+            <dt>التوريد المطلوب في</dt>
+            <dd>{{ formatDateOnly(rd) }}</dd>
+          }
           <dt>التاريخ</dt>
           <dd>{{ formatInstantCairo(d.createdAtUtc) }}</dd>
           <dt>ملاحظات</dt>

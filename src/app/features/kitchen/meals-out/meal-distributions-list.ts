@@ -1,10 +1,438 @@
-import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom, of } from 'rxjs';
+import { formatDateOnly, todayCairo } from '@core/date/date';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { number } from '@core/format/format';
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
+import { PermissionService } from '@core/permissions/permission.service';
+import { KitchenPermissions } from '@core/permissions/permissions';
+import { openOnNewParam } from '@core/router/new-param';
+import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
+import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
+import type { MealDistributionSummary, NewMealDistributionLine } from '@data/kitchen/models/kv2.model';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { ScopeStore } from '@data/reference/scope.store';
+import { enumLabel } from '@util/enum-labels';
+import { ToastBus } from '@util/toast-bus';
+import { safeRxResource } from '@util/safe-resource';
+import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { kitchenPill } from '../shared/kitchen-pill';
+import { KitchenWriteGate } from '../shared/kitchen-write-gate';
+import { FamilyPicker } from './family-picker';
 
-/** KW0 placeholder - replaced by its phase (KITCHEN-V2-WEB-PLAN §5). Calls no route. */
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'number', label: 'الرقم' },
+  { key: 'mode', label: 'النوع' },
+  { key: 'recipient', label: 'إلى' },
+  { key: 'method', label: 'الطريقة' },
+  { key: 'planned', label: 'التاريخ المخطط' },
+  { key: 'qty', label: 'مطلوب / مصروف / مسلَّم', numeric: true },
+  { key: 'status', label: 'الحالة' },
+];
+
+const MODES = ['Beneficiaries', 'Destination', 'Bulk'] as const;
+const MODE_OPTIONS: readonly FieldOption[] = MODES.map((m) => ({ value: m, label: enumLabel('mealDistributionMode', m) }));
+const METHOD_OPTIONS: readonly FieldOption[] = ['Direct', 'Transfer'].map((m) => ({ value: m, label: enumLabel('mealDistributionMethod', m) }));
+const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Approved', 'Dispatched', 'Delivered', 'Cancelled'].map((s) => ({
+  value: s,
+  label: enumLabel('mealDistributionStatus', s),
+}));
+
+interface DraftLine {
+  readonly mealId: string;
+  readonly familyId: string | null;
+  readonly familyLabel: string | null;
+  readonly quantity: number | null;
+  readonly overrideBatchId: string;
+}
+
+const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, quantity: null, overrideBatchId: '' };
+
+/**
+ * KW6 (BRD MD-1..MD-7, prototype `meals` «صرف الوجبات») — meal distributions (`KMD_`), Draft → Approved → Dispatched →
+ * Delivered, or Cancelled. «صرف وجبات» (`Kitchen.MealDistributions.Create`, `?new=1`) asks the mode (مستفيدون: a family per
+ * line; جهة صرف: a destination; صرف عام: a recipient note), the method, the planned date and the lines (meal + servings; an
+ * explicit batch only with `Kitchen.MealDistributions.OverrideBatch`). A row opens `/kitchen/meal-distributions/:id`.
+ */
 @Component({
   selector: 'app-kitchen-meal-distributions-list',
-  imports: [AmsEmpty],
-  template: `<ams-empty message="قيد الإعداد" />`,
+  imports: [AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective, FamilyPicker],
+  template: `
+    <div class="pagehead">
+      <div>
+        <h1>صرف الوجبات</h1>
+        <p>صرف الوجبات الجاهزة لمستفيدين أو لجهة أو صرف عام: مسودة ← اعتماد ← صرف (تُخصم الدفعات بالأقرب انتهاءً) ← تسليم.</p>
+      </div>
+      @if (canCreate()) {
+        <div class="actions">
+          <ams-button variant="primary" (click)="openCreate()" data-testid="kmd-new">صرف وجبات</ams-button>
+        </div>
+      }
+    </div>
+
+    <div class="filters">
+      <ams-field
+        label="الحالة"
+        kind="select"
+        [optional]="true"
+        emptyLabel="كل الحالات"
+        [options]="statusOptions"
+        [value]="status()"
+        (valueChange)="status.set($any($event) ?? '')"
+      />
+      <ams-field
+        label="النوع"
+        kind="select"
+        [optional]="true"
+        emptyLabel="كل الأنواع"
+        [options]="modeOptions"
+        [value]="mode()"
+        (valueChange)="mode.set($any($event) ?? '')"
+      />
+    </div>
+
+    @if (distributions.isLoading() && !distributions.hasValue()) {
+      <div class="loading">جارٍ التحميل…</div>
+    } @else if (distributions.error()) {
+      <p class="inline-error" role="alert">تعذّر تحميل الصرف. <ams-button size="sm" (click)="distributions.reload()">إعادة المحاولة</ams-button></p>
+    } @else if (rows().length === 0) {
+      <ams-empty message="لا يوجد صرف وجبات." />
+    } @else {
+      <ams-paged-table
+        label="صرف الوجبات"
+        [columns]="columns"
+        [rows]="page().rows"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="page().totalCount"
+        (pageChanged)="paging.changed($event)"
+        (rowClicked)="openPage($event.id)"
+      >
+        <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    }
+
+    <ams-quick-create [(open)]="createOpen" title="صرف وجبات" saveLabel="حفظ كمسودة" [busy]="busy()" (saved)="create()">
+      <div class="formgrid">
+        @if (!headerKitchen()) {
+          <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event) ?? '')" />
+        }
+        <ams-field label="النوع" kind="select" [options]="modeOptions" [value]="formMode()" (valueChange)="setMode($any($event) ?? 'Beneficiaries')" />
+        <ams-field label="الطريقة" kind="select" [options]="methodOptions" [value]="method()" (valueChange)="method.set($any($event) ?? 'Direct')" />
+        <ams-field label="التاريخ المخطط" kind="date" [value]="plannedDate()" (valueChange)="plannedDate.set($any($event) ?? '')" />
+        @if (formMode() === 'Destination') {
+          <ams-field label="جهة الصرف" kind="select" [options]="destinationOptions()" [value]="destinationId()" (valueChange)="destinationId.set($any($event) ?? '')" />
+        }
+        @if (formMode() === 'Bulk') {
+          <ams-field class="full" label="المستلم (نص)" [value]="recipientNote()" (valueChange)="recipientNote.set($any($event) ?? '')" />
+        }
+      </div>
+
+      <h3 class="section-h">السطور</h3>
+      @for (l of lines(); track $index; let i = $index) {
+        <div class="formgrid" style="margin-bottom: var(--s3)">
+          <ams-field
+            [label]="'الوجبة ' + (i + 1)"
+            kind="select"
+            [options]="mealOptions()"
+            [value]="l.mealId"
+            (valueChange)="patchLine(i, { mealId: $any($event) ?? '', overrideBatchId: '' })"
+          />
+          @if (formMode() === 'Beneficiaries') {
+            <app-family-picker
+              [label]="'الأسرة ' + (i + 1)"
+              [value]="l.familyId"
+              [selectedLabel]="l.familyLabel"
+              (valueChange)="patchLine(i, { familyId: $event })"
+              (selectedLabelChange)="patchLine(i, { familyLabel: $event })"
+            />
+          }
+          <ams-field
+            [label]="'الحصص ' + (i + 1)"
+            kind="number"
+            [minValue]="1"
+            [step]="1"
+            [value]="l.quantity"
+            (valueChange)="patchLine(i, { quantity: toNumber($event) })"
+          />
+          @if (canOverride()) {
+            <ams-field
+              [label]="'دفعة محددة ' + (i + 1)"
+              kind="select"
+              [optional]="true"
+              emptyLabel="الأقرب انتهاءً (تلقائي)"
+              [options]="batchOptions(l.mealId)"
+              [value]="l.overrideBatchId"
+              (valueChange)="patchLine(i, { overrideBatchId: $any($event) ?? '' })"
+            />
+          }
+          <div class="actions">
+            <ams-button variant="ghost" size="sm" [disabled]="lines().length === 1" (click)="removeLine(i)">حذف السطر</ams-button>
+          </div>
+        </div>
+      }
+      <ams-button variant="secondary" size="sm" (click)="addLine()">+ سطر</ams-button>
+
+      <div qcDetails>
+        @if (formMode() !== 'Bulk') {
+          <ams-field kind="textarea" label="ملاحظة للمستلم" [value]="recipientNote()" (valueChange)="recipientNote.set($any($event) ?? '')" />
+        }
+      </div>
+      @if (error(); as e) {
+        <p class="inline-error" role="alert">{{ e }}</p>
+      }
+    </ams-quick-create>
+  `,
+  styleUrl: '../store/kw-tabs.scss',
 })
-export class MealDistributionsList {}
+export class MealDistributionsList {
+  private readonly api = inject(KitchenMealsOutApiService);
+  private readonly masters = inject(KitchenMastersApiService);
+  private readonly scope = inject(ScopeStore);
+  private readonly gate = inject(KitchenWriteGate);
+  private readonly router = inject(Router);
+  private readonly errors = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
+  private readonly referenceStore = inject(ReferenceStore);
+  private readonly permissions = inject(PermissionService);
+  protected readonly columns = COLUMNS;
+  protected readonly statusOptions = STATUS_OPTIONS;
+  protected readonly modeOptions = MODE_OPTIONS;
+  protected readonly methodOptions = METHOD_OPTIONS;
+
+  protected readonly status = signal('');
+  protected readonly mode = signal('');
+  protected readonly headerKitchen = computed(() => this.scope.selectedKitchenId());
+  protected readonly canCreate = computed(
+    () => this.permissions.has(KitchenPermissions.MealDistributions.Create) && this.gate.canCreateFor(this.headerKitchen()),
+  );
+  protected readonly canOverride = computed(
+    () => this.permissions.has(KitchenPermissions.MealDistributions.OverrideBatch) && this.permissions.has(KitchenPermissions.Stock.View),
+  );
+
+  protected readonly distributions = safeRxResource({
+    params: () => ({ kitchenId: this.headerKitchen(), status: this.status() || null, mode: this.mode() || null }),
+    stream: ({ params }) => this.api.distributions(params),
+  });
+  protected readonly rows = computed(() => this.distributions.value() ?? []);
+  protected readonly paging = new PagingQuery(() => [this.headerKitchen(), this.status(), this.mode()], {
+    ready: () => this.scope.kitchenScopeLoaded(),
+    total: () => this.rows().length,
+  });
+  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+
+  // ─── create ───────────────────────────────────────────────────────────────────────────────
+  protected readonly createOpen = signal(false);
+  protected readonly kitchenId = signal('');
+  protected readonly formMode = signal<string>('Beneficiaries');
+  protected readonly method = signal('Direct');
+  protected readonly plannedDate = signal('');
+  protected readonly destinationId = signal('');
+  protected readonly recipientNote = signal('');
+  protected readonly lines = signal<readonly DraftLine[]>([EMPTY_LINE]);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  private readonly formKitchen = computed(() => this.headerKitchen() ?? (this.kitchenId() || null));
+
+  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
+    this.scope
+      .kitchenScope()
+      .kitchens.filter((k) => k.isActive && this.scope.canOperateKitchen(k.id))
+      .map((k) => ({ value: k.id, label: k.nameAr })),
+  );
+  private readonly destinations = safeRxResource({
+    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Destinations.View) ? true : undefined),
+    stream: ({ params }) => (params ? this.masters.destinations() : of([])),
+  });
+  protected readonly destinationOptions = computed<readonly FieldOption[]>(() =>
+    (this.destinations.value() ?? [])
+      .filter((d) => d.isActive)
+      .map((d) => ({ value: d.id, label: `${d.nameAr} (${enumLabel('destinationType', d.type)})` })),
+  );
+  /** Available batches of the kitchen: the meals that can be served now, and the batches an override may name. */
+  private readonly batches = safeRxResource({
+    params: () => {
+      const k = this.formKitchen();
+      return this.createOpen() && k && this.permissions.has(KitchenPermissions.Stock.View) ? { kitchenId: k, status: 'Available' } : undefined;
+    },
+    stream: ({ params }) => this.api.batches(params),
+  });
+  protected readonly mealOptions = computed<readonly FieldOption[]>(() => {
+    const options = new Map<string, string>();
+    if (this.permissions.has(KitchenPermissions.Meals.View)) {
+      for (const m of this.referenceStore.activeMeals().values()) options.set(m.id, m.nameAr);
+    }
+    for (const b of this.batches.value() ?? []) if (!options.has(b.mealId) && b.mealNameAr) options.set(b.mealId, b.mealNameAr);
+    const available = new Map<string, number>();
+    for (const b of this.batches.value() ?? []) available.set(b.mealId, (available.get(b.mealId) ?? 0) + b.remaining);
+    return [...options]
+      .map(([value, name]) => ({ value, label: available.has(value) ? `${name} (متاح ${number(available.get(value))})` : name }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'ar'));
+  });
+
+  constructor() {
+    openOnNewParam(
+      () => this.canCreate(),
+      () => this.scope.kitchenScopeLoaded(),
+      () => this.openCreate(),
+    );
+  }
+
+  protected readonly rowId = (row: MealDistributionSummary) => row.id;
+  protected readonly cellText = (row: MealDistributionSummary, key: string): string => {
+    switch (key) {
+      case 'number':
+        return row.number;
+      case 'mode':
+        return enumLabel('mealDistributionMode', row.mode);
+      case 'recipient':
+        return recipientText(row);
+      case 'method':
+        return enumLabel('mealDistributionMethod', row.method);
+      case 'planned':
+        return formatDateOnly(row.plannedDate);
+      case 'qty':
+        return `${number(row.requested)} / ${number(row.dispatched)} / ${number(row.delivered)}`;
+      case 'status':
+        return this.pill(row.status).label;
+      default:
+        return '';
+    }
+  };
+
+  protected pill(status: string) {
+    return kitchenPill('mealDistributionStatus', status);
+  }
+
+  protected openPage(id: string): void {
+    void this.router.navigate(['/kitchen/meal-distributions', id]);
+  }
+
+  protected batchOptions(mealId: string): readonly FieldOption[] {
+    return (this.batches.value() ?? [])
+      .filter((b) => b.mealId === mealId && b.remaining > 0)
+      .map((b) => ({ value: b.id, label: `${b.number} (متبقٍ ${number(b.remaining)})` }));
+  }
+
+  protected toNumber(value: string | number | null): number | null {
+    const n = value === null || value === '' ? null : Number(value);
+    return n !== null && Number.isFinite(n) ? n : null;
+  }
+
+  protected setMode(mode: string): void {
+    this.formMode.set(mode);
+    if (mode !== 'Beneficiaries') this.lines.update((ls) => ls.map((l) => ({ ...l, familyId: null, familyLabel: null })));
+  }
+
+  protected patchLine(i: number, patch: Partial<DraftLine>): void {
+    this.lines.update((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  }
+
+  protected addLine(): void {
+    this.lines.update((ls) => [...ls, EMPTY_LINE]);
+  }
+
+  protected removeLine(i: number): void {
+    this.lines.update((ls) => ls.filter((_, j) => j !== i));
+  }
+
+  protected openCreate(): void {
+    this.kitchenId.set(this.headerKitchen() ?? this.kitchenOptions()[0]?.value ?? '');
+    this.formMode.set('Beneficiaries');
+    this.method.set('Direct');
+    this.plannedDate.set(todayCairo());
+    this.destinationId.set('');
+    this.recipientNote.set('');
+    this.lines.set([EMPTY_LINE]);
+    this.error.set(null);
+    this.createOpen.set(true);
+  }
+
+  protected async create(): Promise<void> {
+    const kitchenId = this.formKitchen();
+    if (!kitchenId) {
+      this.error.set('اختر المطبخ.');
+      return;
+    }
+    if (!this.plannedDate()) {
+      this.error.set('اختر التاريخ المخطط.');
+      return;
+    }
+    const mode = this.formMode();
+    if (mode === 'Destination' && !this.destinationId()) {
+      this.error.set('اختر جهة الصرف.');
+      return;
+    }
+    if (mode === 'Bulk' && !this.recipientNote().trim()) {
+      this.error.set('اكتب المستلم في الصرف العام.');
+      return;
+    }
+    const lines: NewMealDistributionLine[] = [];
+    for (const [i, l] of this.lines().entries()) {
+      if (!l.mealId) {
+        this.error.set(`اختر وجبة السطر ${i + 1}.`);
+        return;
+      }
+      if (mode === 'Beneficiaries' && !l.familyId) {
+        this.error.set(`اختر أسرة السطر ${i + 1}.`);
+        return;
+      }
+      if (l.quantity === null || !Number.isInteger(l.quantity) || l.quantity < 1) {
+        this.error.set(`حصص السطر ${i + 1} عدد صحيح أكبر من صفر.`);
+        return;
+      }
+      lines.push({
+        mealId: l.mealId,
+        familyId: mode === 'Beneficiaries' ? l.familyId : null,
+        quantity: l.quantity,
+        overrideBatchId: this.canOverride() && l.overrideBatchId ? l.overrideBatchId : null,
+      });
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      const { id } = await firstValueFrom(
+        this.api.createDistribution({
+          kitchenId,
+          seasonId: null,
+          mode,
+          method: this.method(),
+          destinationId: mode === 'Destination' ? this.destinationId() : null,
+          recipientNote: this.recipientNote().trim() || null,
+          plannedDate: this.plannedDate(),
+          lines,
+        }),
+      );
+      this.toast.show('حُفظ الصرف كمسودة.', 'success');
+      this.createOpen.set(false);
+      this.distributions.reload();
+      this.openPage(id);
+    } catch (e) {
+      this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}
+
+/** Who a distribution goes to, in words (a destination's name is copied onto the header, MD-1). */
+export function recipientText(row: Pick<MealDistributionSummary, 'mode' | 'destinationNameAr' | 'recipientNote' | 'lines'>): string {
+  if (row.mode === 'Destination') return row.destinationNameAr ?? '—';
+  if (row.mode === 'Bulk') return row.recipientNote || '—';
+  const families = new Set(row.lines.map((l) => l.familyId).filter((id) => !!id));
+  return families.size ? `${families.size} أسرة` : '—';
+}

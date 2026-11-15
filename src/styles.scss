@@ -106,6 +106,11 @@ svg {
     line-height: 1.6;
   }
 
+  // WT: a page whose host adds no gap of its own keeps its header off the next block (its buttons touched it).
+  &--spaced {
+    margin-bottom: var(--s4);
+  }
+
   &__actions {
     margin-inline-start: auto;
     display: flex;

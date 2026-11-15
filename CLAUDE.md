@@ -525,3 +525,16 @@ Plan: `docs/KITCHEN-V2-WEB-PLAN.md` (owner decision: the prototype's IA). Contra
   (quick-create a meal, confirm a run from the line card, deliver a distribution with a shortfall and a proof, delete a run
   through the dialog). The pre-KV2 kitchen proofs (`d6`, `kxw*`, `w3`, `w6`, `w7`) are marked RETIRED and exit at once.
 
+
+## WT — the white ERP theme (2026-11-15)
+
+- **White everywhere, from tokens only:** page, top bar, cards and sidebar are `#FFFFFF`; the active sidebar page is
+  `--side-active-bg` / `--side-active-fg` with a teal edge bar (`inset -3px 0 0 var(--accent)`, RTL only). Change a
+  colour in `_tokens.scss`, never in a component.
+- **Tajawal's metrics are overridden** (`_fonts.scss`: `ascent-override: 77%; descent-override: 23%;
+  line-gap-override: 0%`). That is what centres Arabic text vertically in every box - never "fix" a high label with
+  padding; keep the overrides on any new Tajawal face.
+- **`.ams-btn` centres its content.** A header whose host adds no gap uses `pagehead--spaced`. A money figure breaks only
+  at the space before the currency (`overflow-wrap: break-word`, never `anywhere`).
+- **Probes:** `e2e/cloud/wt.mjs` (no page wider than the screen, every button label centred; 35 pages × 4 widths,
+  `--shots <dir>`) and `e2e/cloud/wt-ink.mjs` (pixel ink offset of button labels, fails over 1 px except icon buttons).

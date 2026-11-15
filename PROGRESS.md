@@ -10919,3 +10919,28 @@ its sentence is shown (the summary carries no run count).
 - `kv2.model.ts`: `ProductionExtraSummary.cancellable` added by hand. A full regeneration also pulls in the event and dev-only
   records the original model left out, so only this one line was taken.
 - Proofs: `ng test` 578/578, lint, build, gates clean; `kw2.mjs` and `kw2-flow.mjs` all pass against API `kitchen-v2` with KW2-FU.
+
+## WT — white ERP theme, centred buttons, responsive review (2026-11-15)
+
+Owner request: the platform all white like the approved sample (artifact «White ERP design sample», option «Soft teal
+highlight»), button text centred everywhere, and a responsive review on other devices.
+
+- **Theme (tokens only, `_tokens.scss`):** page, top bar, cards and sidebar `#FFFFFF`; the sidebar has a grey edge line;
+  the active page is light teal (`--side-active-bg` `#e6f4f3`, `--side-active-fg`) with a teal edge bar; badges use the
+  warning tone; table heads light grey. The home hero is white with a card border. `hex-gate` 0.
+- **Centring:** `.ams-btn` centres its content (`justify-content` + `text-align`). The real cause of "text sits high" was
+  Tajawal's own metrics (ascent 64 % / descent 36 %): every Tajawal `@font-face` now sets `ascent-override: 77%;
+  descent-override: 23%; line-gap-override: 0%`, which moves the ink to the middle of every box (buttons, pills, tabs,
+  badges, inputs). Measured on the pixels (`e2e/cloud/wt-ink.mjs`, 16 buttons at 1280 / 390): mean vertical offset
+  −1.89 px before → 0.21 px after; the two left over 1 px are icon + text buttons (dx −1.1 / −1.25).
+- **Responsive (35 nav pages × 1440 / 1024 / 768 / 390, `e2e/cloud/wt.mjs`):** no page wider than the screen, no button
+  label off-centre (0 findings). Fixed while looking at the screenshots:
+  - the «بحاجة إلى إجراء» rows on a phone: the title keeps the row, the actions wrap under it (`ui/attention-list`);
+  - seven pages had the header's buttons touching the next block (gap 0 measured): `pagehead--spaced` (16px) on
+    beneficiaries, sponsors, transactions, assets (×2), payroll, items, purchase orders; a global margin was tried and
+    rejected - it doubled the gap on the 33 pages whose parent already spaces;
+  - KPI figures broke inside the number («634,400» / «.00 ج.م.»): `ams-stat-card` sizes its figure by its own width
+    (`container-type: inline-size`, `clamp(fs-card, 6cqi, fs-kpi)`) and `ams-kpi-row` / stat cards break only at the
+    space before the currency.
+- Gates: lint, 578 unit tests, build (the 8 budget warnings are the same as master's), hex / date / nameen / resource /
+  kv2-route gates.

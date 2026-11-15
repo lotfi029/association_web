@@ -11,6 +11,8 @@
   color: var(--text);
   display: inline-flex;
   align-items: center;
+  justify-content: center; // WT: the label sits in the middle however wide the button is (full-width, min-width, grid cell)
+  text-align: center;
   gap: var(--s2);
   white-space: nowrap;
   transition:

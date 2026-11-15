@@ -1,6 +1,7 @@
 @use '../../../styles/breakpoints' as bp;
 
-// design/v2/Sidebar.dc.html — 256px, --side-bg, --side-fg; white active item; gold open module and badges.
+// design/v2/Sidebar.dc.html — 256px, --side-bg, --side-fg. WT (white ERP theme): white with a grey edge line; the
+// active page is light teal with teal text and a teal edge bar; badges are the warning tone.
 :host {
   display: block;
   position: sticky;
@@ -18,6 +19,7 @@
   flex-direction: column;
   background: var(--side-bg);
   color: var(--side-fg);
+  border-inline-end: 1px solid var(--side-edge);
 }
 
 .sb__brand {
@@ -27,7 +29,7 @@
   height: 84px;
   padding: 0 var(--s4);
   flex: none;
-  border-bottom: 1px solid var(--side-hover);
+  border-bottom: 1px solid var(--side-line);
   background: var(--side-head);
 }
 
@@ -51,6 +53,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    color: var(--heading);
   }
 
   span {
@@ -113,12 +116,13 @@
 .sb__item--active:hover,
 .sb__subitem--active:hover {
   background: var(--side-active-bg);
-  color: var(--heading);
+  color: var(--side-active-fg);
   font-weight: 700;
+  box-shadow: inset -3px 0 0 var(--accent); // the teal edge bar on the inline-start (right, RTL) side
 }
 
 .sb__item--module-open {
-  color: var(--gold);
+  color: var(--heading);
   font-weight: 700;
 
   .sb__chev {
@@ -141,8 +145,9 @@
 }
 
 .sb__badge {
-  background: var(--gold);
-  color: var(--on-gold);
+  background: var(--warning-bg);
+  color: var(--warning);
+  border: 1px solid var(--warning-bd);
   border-radius: var(--r-pill);
   font-size: 11px;
   font-weight: 700;
@@ -199,8 +204,8 @@
   width: 36px;
   height: 36px;
   border-radius: var(--r-pill);
-  background: var(--gold);
-  color: var(--on-gold);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
   display: grid;
   place-items: center;
   font-size: var(--fs-sm);
@@ -269,8 +274,8 @@
 
   .sb__item--module-active,
   .sb__item--module-active:hover {
-    background: var(--side-hover);
-    color: var(--gold);
+    background: var(--side-active-bg);
+    color: var(--side-active-fg);
     font-weight: 700;
   }
 
@@ -337,7 +342,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
@@ -356,7 +361,7 @@
   width: 8px;
   height: 8px;
   border-radius: var(--r-pill);
-  background: var(--gold);
+  background: var(--warning);
   box-shadow: 0 0 0 2px var(--side-bg);
 }
 
@@ -398,12 +403,12 @@
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    color: var(--gold);
+    color: var(--accent);
   }
 
   &:focus-visible {
     opacity: 1;
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
 
@@ -413,7 +418,7 @@
 }
 
 .sb__pin--on {
-  color: var(--gold);
+  color: var(--accent);
 }
 
 .sb__row:hover .sb__pin,
@@ -489,8 +494,9 @@
   z-index: 80;
   padding: var(--s1) var(--s3);
   border-radius: var(--r-btn);
-  background: var(--side-bg);
-  color: var(--side-fg);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
   font-size: var(--fs-sm);
   white-space: nowrap;
   box-shadow: var(--shadow-pop);

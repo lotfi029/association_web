@@ -1,4 +1,5 @@
 .ams-stat {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--s1);
@@ -73,9 +74,12 @@ a.ams-stat:hover {
 
   b {
     // R2W-FU7: a long money value («644,716.67 ج.م.») wraps inside its card at 390px instead of widening the page.
+    // WT: it breaks at the space before the currency first, never inside the number unless nothing else fits; the
+    // figure shrinks with its card (container width), so a narrow card keeps «634,400.00» whole.
     min-width: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     font-size: var(--fs-kpi);
+    font-size: clamp(var(--fs-card), 6cqi, var(--fs-kpi));
     font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.2;

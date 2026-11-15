@@ -10818,3 +10818,23 @@ Fresh `ams_modular_fresh` (all migrations, 28 `inv` tables), API on :5281, web o
 inventory nav page with zero 403/404/5xx on `/api/inventory`, Arabic only, no GUID. Fixes found here: `crlib.mjs` falls
 back to `AMS_KPROOF_DB`; the API fixture's `storeReceipt` posts as Admin (API `e55e0e0`). Release note:
 `docs/INV3-WEB-RELEASE-NOTE.md`. Details: run state §15.
+
+## KV2-RV (web) — the Inventory screens follow the API's second review (2026-11-15)
+
+API `kitchen-v2` `bf8c620` (KV2-RV1) / `df22458` (KV2-RV2). Checked every Inventory contract change against `inv-v3`:
+
+| API change | Web |
+|---|---|
+| a return keeps the original's warehouse (`Doc.ReturnWarehouseMismatch`) | already locked: the return's header fields are disabled (`isReturn()`) - no change |
+| a receipt line naming another PO's line (`Receipt.LineNotOnOrder`) | can't be built: the PO comes only from `?purchaseOrderId=`, its lines are locked - no change |
+| the stock unit can't change while open work names the item (`Item.UomOpenWork`) | the item page says so under the unit field (`item-uom-open-work`); the refusal shows the server's sentence |
+| load-lines over 2,000 items (`Adjustment.TooManyItems`) | the load dialog stays open on the server's sentence so the user picks a group (it closed before) |
+| closed-short receipt cancel, return against a cancelled original, the transfer receive date, the one-step transfer value | server-side only; shown through the existing error display |
+
+The Kitchen contract changes (nullable transfer-line money, money redaction on returns / write-offs / extras, `Request.PurchaseLive`,
+the delivery rule) have no screen on `inv-v3`: its kitchen screens are the pre-KV2 ones that the kitchen web plan replaces. They are
+listed for that plan in the API's `docs/KV2-RUN-REPORT.md` («KV2-RV contract changes»).
+
+**Proofs:** `ng lint` clean; `ng build` ok; inventory specs 21/21; hex / date / nameEn / resource gates ok; `inv3-route-gate` ok.
+Live (`e2e/cloud/kv2rv.mjs`, Admin, the API's RV1.5 item with a Draft OB): the hint is shown; `PUT -> 409 Item.UomOpenWork`; the page
+shows «يوجد مستند مسودة أو قيد النقل…» - all pass.

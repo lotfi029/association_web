@@ -488,3 +488,7 @@ and web V3 together, and only after the kitchen plan (C3/C7).** Plan: the approv
 - **Route gate:** `node scripts/inv3-route-gate.mjs` — no source file calls a removed inventory route (offenders: 0).
 - **e2e:** every V3 script calls `e2e/cloud/inv3-seed.mjs` first; `chain.mjs`'s fixture is the API's V3 `lib.mjs`
   (`v3Document`). Kitchen-dependent flows stay deferred. Porting notes: `docs/INV3-E2E-PORT.md`.
+- **KV2-RV (API's second review):** the item page says under «وحدة المخزون» that the unit also stays while a draft /
+  in-transit document or an open PO names the item (API 409 `Item.UomOpenWork`); an adjustment's «تحميل الأصناف» keeps its
+  dialog open on `Adjustment.TooManyItems` (more than 2,000 items - pick a group). A return's warehouses were already locked.
+  Proof `e2e/cloud/kv2rv.mjs`.

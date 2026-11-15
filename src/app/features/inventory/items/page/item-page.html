@@ -59,6 +59,8 @@
             />
             @if (d.uomLocked) {
               <small class="lock" data-testid="item-uom-locked">🔒 لا تتغير بعد وجود حركة مخزون على الصنف</small>
+            } @else if (canEdit()) {
+              <small class="meta" data-testid="item-uom-open-work">لا تتغير أيضًا ما دام مستند مسودة أو قيد النقل، أو أمر شراء مفتوح، يذكر الصنف.</small>
             }
           </div>
           <div class="span-all">

@@ -893,6 +893,12 @@ export class DocumentPage {
       done(r.lines);
       await this.load(id);
     } catch (error: unknown) {
+      // KV2-RV: more than 2,000 items is refused (the API no longer cuts the list) - the dialog stays open on the server's
+      // sentence so the user narrows it to a group.
+      if (error instanceof HttpErrorResponse && this.errors.problemOf(error)?.title === 'Adjustment.TooManyItems') {
+        this.loadLinesError.set(this.errors.messageFor(error));
+        return;
+      }
       this.loadOpen.set(false);
       this.handleError(error);
     } finally {

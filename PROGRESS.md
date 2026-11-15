@@ -10838,3 +10838,10 @@ listed for that plan in the API's `docs/KV2-RUN-REPORT.md` («KV2-RV contract ch
 **Proofs:** `ng lint` clean; `ng build` ok; inventory specs 21/21; hex / date / nameEn / resource gates ok; `inv3-route-gate` ok.
 Live (`e2e/cloud/kv2rv.mjs`, Admin, the API's RV1.5 item with a Draft OB): the hint is shown; `PUT -> 409 Item.UomOpenWork`; the page
 shows «يوجد مستند مسودة أو قيد النقل…» - all pass.
+
+## KW2-PLAN — the kitchen web plan (2026-11-15)
+
+Branch `kitchen-v2` from `inv-v3` @ `5d2f5c2`. `docs/KITCHEN-V2-WEB-PLAN.md`: the prototype IA (owner decision) with every old
+kitchen URL as a redirect, the data-layer rebuild (14 removed clients, one new client per API endpoint file), permissions to catalog
+213, phases KW0–KW8 + KWZ, API follow-ups AF-K1..K4, and the 130 kitchen routes generated from API `kitchen-v2` @ `0f961fd`
+(+ 19 delete resources). No screen code yet.

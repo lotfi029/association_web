@@ -49,7 +49,7 @@ const COLUMNS: readonly TableColumn[] = [
   selector: 'app-asset-register',
   imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsStatCard, AmsCellTemplateDirective, AssetDrawer],
   template: `
-    <div class="pagehead">
+    <div class="pagehead pagehead--spaced">
       <div>
         <h1>سجل الأصول</h1>
         <p>كل الأصول في جدول واحد — للمراجعة والتصدير. الإجماليات على التصفية كلها لا على الصفحة.</p>

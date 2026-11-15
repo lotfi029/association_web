@@ -36,6 +36,11 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+
+  // WT: on a phone the title keeps the row's width; the actions wrap under it, aligned with the text.
+  @include bp.bp-phone {
+    flex-basis: calc(100% - 40px - var(--s4));
+  }
 }
 
 .ams-attention__title {
@@ -116,6 +121,10 @@
   display: flex;
   gap: var(--s2);
   flex: none;
+
+  @include bp.bp-phone {
+    margin-inline-start: calc(40px + var(--s4));
+  }
 }
 
 .ams-attention__btn {

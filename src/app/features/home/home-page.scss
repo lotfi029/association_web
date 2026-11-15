@@ -1,6 +1,6 @@
 @use '../../../styles/breakpoints' as bp;
 
-// design/v2/Main.dc.html — dark hero, then a 1.75fr / 1fr grid: «بحاجة إلى إجراء» | quick actions + today.
+// design/v2/Main.dc.html — hero (WT: a white card), then a 1.75fr / 1fr grid: «بحاجة إلى إجراء» | quick actions + today.
 :host {
   display: flex;
   flex-direction: column;
@@ -11,8 +11,10 @@
   position: relative;
   overflow: hidden;
   border-radius: var(--r-modal);
-  background: var(--side-bg);
-  color: var(--on-dark);
+  background: var(--hero-bg);
+  color: var(--hero-fg);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-card);
   padding: var(--s6);
   display: flex;
   align-items: center;
@@ -37,8 +39,8 @@
       height: 220px;
       left: 140px;
       bottom: -120px;
-      background: var(--gold);
-      opacity: 0.18;
+      background: var(--accent-bg);
+      opacity: 0.6;
     }
   }
 
@@ -51,13 +53,13 @@
     gap: 6px;
 
     b {
-      color: var(--gold);
+      color: var(--accent);
     }
   }
 
   &__date {
     font-size: var(--fs-sm);
-    color: var(--side-muted);
+    color: var(--hero-muted);
   }
 
   h1 {
@@ -91,11 +93,12 @@
     padding: 14px 18px;
     border-radius: 14px;
     background: var(--hero-tile);
+    border: 1px solid var(--border-card);
     min-width: 120px;
 
     span {
       font-size: var(--fs-label);
-      color: var(--side-muted);
+      color: var(--hero-muted);
     }
 
     b {

@@ -5,14 +5,14 @@
 
 :root {
   // Surfaces and text
-  --bg: #f5f3ee; // page canvas
-  --subsurface: #f7f5f0;
+  --bg: #ffffff; // page canvas (WT: white ERP theme)
+  --subsurface: #fafbfb;
   --surface: #ffffff;
   --border: #e7e3da;
   --border-card: #ece8df;
-  --hover: #f8f6f1;
+  --hover: #f5f7f7;
   --border-2: #d6d1c6;
-  --muted: #f0ede6; // muted fill: segmented control, neutral pill, secondary hover
+  --muted: #f1f3f3; // muted fill: segmented control, neutral pill, secondary hover
   --text: #1c2422;
   --text-2: #5e6966;
   --text-strong: #45514e; // secondary dark text
@@ -55,25 +55,32 @@
   --toast-ok: #4ade80;
 
   // Table
-  --th-bg: #f1f7f6;
-  --th-fg: #0b626b;
-  --th-bd: #dcebe9;
-  --row-hover: #f3f9f8;
+  --th-bg: #f7f8f8;
+  --th-fg: #45514e;
+  --th-bd: #ece8df;
+  --row-hover: #f5f8f8;
 
   // Shell
-  --side-bg: #0b3f52;
-  --side-fg: #eaf2f3;
-  --side-muted: #a7c3ca;
-  --side-chev: #7fa3ac;
-  --side-hover: rgba(255, 255, 255, 0.1);
-  --side-line: rgba(255, 255, 255, 0.12);
-  --side-head: rgba(0, 0, 0, 0.12);
-  --side-ring: rgba(255, 255, 255, 0.18);
-  --side-active-bg: #ffffff;
+  // WT (white ERP theme): a white sidebar with a grey edge line; the active page is light teal with teal text.
+  --side-bg: #ffffff;
+  --side-fg: #45514e;
+  --side-muted: #5e6966;
+  --side-chev: #9aa39f;
+  --side-hover: #f3f5f5;
+  --side-line: #ece8df;
+  --side-head: #ffffff;
+  --side-ring: #c9e4e1;
+  --side-active-bg: #e6f4f3;
+  --side-active-fg: #0b626b;
+  --side-edge: #e7e3da;
   --topbar-h: 64px;
-  --hero-deco: rgba(255, 255, 255, 0.06);
-  --hero-tile: rgba(255, 255, 255, 0.1);
-  --hero-text: #dcebe9;
+  // WT: the home hero is a white card too (was the dark sidebar colour).
+  --hero-bg: #ffffff;
+  --hero-fg: #0b3f52;
+  --hero-deco: #f1f7f6;
+  --hero-tile: #f7f8f8;
+  --hero-text: #5e6966;
+  --hero-muted: #646d69;
   --on-dark: #ffffff;
 
   // Shadows: cards float softly in v2 (two layers); the primary button carries an accent glow.

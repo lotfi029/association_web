@@ -10964,3 +10964,27 @@ The step table, A0 findings and the KV2 mapping live in the API repo's PROGRESS 
 **Deviations:** J-D1 `origin/design-j` did not exist (created from master, zip unpacked). J-D2 the codebase has no i18n key system for UI text (Arabic lives in templates by design since v1); new texts follow that. J-D4 the KPI row is now focusable (`tabindex=0`) - it scrolls on a phone (axe `scrollable-region-focusable`, found by the J sweep, pre-existing).
 
 **Open items:** J-O1 R4 connections lack recipes / supplier catalogue / family needs (no contract). J-O2 J1 workspace (role workspace, inbox, favourite reports) and J4 editable lines grid + message popover not rebuilt; the existing pages keep their layout under the compact density. J-O3 K2 production-lines record window with «إنتاج…», K3 plan object page, K4 work list and the T2 board not built. J-O4 «الحدود الدنيا» grid tab (minimums stay on the item page). J-O5 `inv3w5` stale assertion (pre-existing). J-O6 the deletion-log drawer prints the snapshot's raw ISO dates (w12; KV2 page, unchanged by J).
+
+## INV3-UA — unit attribute on variants, lendable on create (2026-11-16)
+
+Branch `inv3-unit-attr` from `origin/master` @ `d41b98c` (contains `design-j`, PR #35); API `inv3-unit-attr` (API PROGRESS
+`## INV3-UA`, which holds the U11 list and the API proofs).
+
+- «السمات»: «سمة وحدة قياس» (locked with its reason once values exist), a unit picker on unit values (fills «القيمة»), the unit in
+  the values list.
+- «صنف جديد»: unit attributes marked, an inline error for two, the U6 hint, «صنف إعارة» + «مدة الإعارة الافتراضية (يوم)» (30).
+- Variants preview: «الوحدة». U11 consumers (N1): item list balance cell, item page «الرصيد» and «مستويات المخزون», the
+  stock-balance report.
+- Found by the 390 px check and fixed (pre-existing): the attribute value tables (the order cell's hidden text escaped the
+  scroller - the wrapper is now its containing block) and the item page header actions pushed the page sideways.
+
+**Proofs:** `e2e/cloud/ua.mjs` **27/27** - the unit attribute and its values through the dialog; a lendable template with
+Brand + the unit attribute from one window (psql `true/true/14`); the preview's 4 rows with their units; psql four variants in
+two units, all lendable; the item page «العُهدة» with no second step; balance and levels per unit; the list «10 كيس · 3
+كرتونة». Screenshots `docs/ua-shots/` (value, create and variants windows at 390 / 768 / 1440, no horizontal scroll).
+**Regression (N6):** `inv3w3.mjs` 32/32, `j.mjs` 0 failures (5 roles × 4 widths). **Gates:** `ng test` 583/583, `ng lint`
+clean, `ng build` clean, hex/date/nameen/resource gates ok, inv3 route gate ok.
+
+**Decisions taken:** the runners need `PGPASSWORD` and the test password + one digit in memory (cloud, D-2 of KV2); their
+rewritten tracked screenshots (`docs/inv3-shots/`, `e2e/out/j/`) were restored, not committed.
+

@@ -22,6 +22,9 @@
         (moved)="moveAttribute(ai, $event)"
       />
       <span class="attr-code num" dir="ltr" data-testid="attribute-code">{{ a.code || '—' }}</span>
+      @if (a.isUnit) {
+        <ams-pill variant="info" data-testid="attribute-unit">سمة وحدة قياس</ams-pill>
+      }
       <ams-pill [variant]="a.isActive ? 'success' : 'archived'">{{ a.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
       <span class="attr-head__actions">
         @if (permissions.has(P.ItemAttributes.Update)) {
@@ -32,11 +35,16 @@
         }
       </span>
     </div>
+    <!-- INV3-UA: a unit attribute adds «الوحدة»; on a phone the table scrolls inside its card, never the page. -->
+    <div class="values-wrap">
     <table class="values">
       <thead>
         <tr>
           <th>القيمة</th>
           <th>الرمز</th>
+          @if (a.isUnit) {
+            <th>الوحدة</th>
+          }
           <th class="num">الترتيب</th>
           <th>الحالة</th>
           <th><span class="sr-only">إجراءات</span></th>
@@ -47,6 +55,9 @@
           <tr>
             <td>{{ v.value }}</td>
             <td dir="ltr">{{ v.code }}</td>
+            @if (a.isUnit) {
+              <td data-testid="attribute-value-unit">{{ v.uomNameAr ?? '—' }}</td>
+            }
             <td class="num">
               <ams-order-cell
                 [order]="v.sortOrder"
@@ -68,11 +79,12 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="muted">لا توجد قيم بعد.</td>
+            <td [attr.colspan]="a.isUnit ? 6 : 5" class="muted">لا توجد قيم بعد.</td>
           </tr>
         }
       </tbody>
     </table>
+    </div>
   </ams-card>
 } @empty {
   <ams-card><p class="muted">لا توجد سمات بعد.</p></ams-card>
@@ -88,6 +100,19 @@
 >
   <div class="form">
     <ams-field label="اسم السمة" [value]="attr().nameAr" (valueChange)="patchAttr({ nameAr: $any($event) ?? '' })" />
+    <label class="check" [title]="attr().hasValues ? 'للسمة قيم مسجلة؛ لا يمكن تغيير نوعها.' : ''">
+      <input
+        type="checkbox"
+        data-testid="attribute-is-unit"
+        [checked]="attr().isUnit"
+        [disabled]="attr().hasValues"
+        (change)="patchAttr({ isUnit: $any($event.target).checked })"
+      />
+      سمة وحدة قياس — كل قيمة وحدة، ويُخزَّن كل متغير بوحدة قيمته
+    </label>
+    @if (attr().hasValues) {
+      <p class="muted" data-testid="attribute-kind-locked">للسمة قيم مسجلة؛ لا يمكن تغيير كونها سمة وحدة قياس.</p>
+    }
     @if (attr().id) {
       <label class="check">
         <input type="checkbox" [checked]="attr().isActive" (change)="patchAttr({ isActive: $any($event.target).checked })" />
@@ -109,6 +134,17 @@
   (saved)="saveValue()"
 >
   <div class="form">
+    @if (valueIsUnit()) {
+      <ams-field
+        label="وحدة القياس"
+        kind="select"
+        data-testid="attribute-value-uom"
+        placeholder="اختر وحدة…"
+        [options]="unitOptions()"
+        [value]="val().uomId"
+        (valueChange)="pickUnit($any($event) ?? '')"
+      />
+    }
     <ams-field label="القيمة" placeholder="مثال: 5 كجم" [value]="val().value" (valueChange)="patchVal({ value: $any($event) ?? '' })" />
     <ams-field label="الرمز" hint="حروف لاتينية أو أرقام — يدخل في رمز المتغير" [value]="val().code" (valueChange)="patchVal({ code: $any($event) ?? '' })" />
     <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="$any(val().sortOrder)" (valueChange)="patchVal({ sortOrder: $any($event) })" />

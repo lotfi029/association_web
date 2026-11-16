@@ -27,6 +27,8 @@ export interface ItemAttributeRef {
   readonly attributeId: string;
   readonly nameAr: string;
   readonly sortOrder: number;
+  /** INV3-UA (U4): the template's unit attribute - each variant takes its stock unit from it. */
+  readonly isUnit?: boolean;
 }
 
 export interface ItemVariantValueRef {
@@ -66,6 +68,9 @@ export interface CreateItemCommand {
   readonly isTemplate: boolean;
   readonly attributeIds: readonly string[] | null;
   readonly description: string | null;
+  /** INV3-UA (L1): a plain item or template created lendable; days 1..3650, required when lendable, null otherwise. */
+  readonly isLendable?: boolean;
+  readonly defaultLoanDays?: number | null;
 }
 
 export interface UpdateItemRequest {
@@ -81,6 +86,9 @@ export interface VariantPreviewRow {
   readonly variantKey: string;
   readonly valueIds: readonly string[];
   readonly exists: boolean;
+  /** INV3-UA (U10): the row's stock unit - the unit value's unit, or the template's. */
+  readonly stockUomId?: string;
+  readonly stockUomNameAr?: string;
 }
 
 export interface ReorderLevelItem {
@@ -94,6 +102,9 @@ export interface ItemAttributeValueItem {
   readonly code: string;
   readonly sortOrder: number;
   readonly isActive: boolean;
+  /** INV3-UA (U2): a unit attribute's value names its unit. */
+  readonly uomId?: string | null;
+  readonly uomNameAr?: string | null;
 }
 
 export interface ItemAttributeSummary {
@@ -105,6 +116,8 @@ export interface ItemAttributeSummary {
   readonly code?: string;
   /** J (D-7): unique display order. */
   readonly sortOrder?: number;
+  /** INV3-UA (U1): its values are units of measure; changes only while it has no values (`ItemAttribute.KindLocked`). */
+  readonly isUnit?: boolean;
 }
 
 /** J (D-7): one row of a `PUT …/reorder` body. */
@@ -144,6 +157,9 @@ export interface ItemStockLevel {
   readonly minimum: number | null;
   readonly projected: number;
   readonly belowMinimum: boolean;
+  /** INV3-UA (U11): one row per (warehouse, unit) - a unit-attribute template's variants are never summed across units. */
+  readonly uomId?: string | null;
+  readonly uomNameAr?: string | null;
 }
 
 /** J (R4): `GET /items/{id}/connections` - kind codes OpeningBalance, PurchaseReceipt, StockIssue, StockTransfer,

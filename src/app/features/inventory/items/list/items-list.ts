@@ -6,7 +6,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
 import type { ItemSummary } from '@data/inventory/models/item.model';
-import type { StockBalanceReport } from '@data/inventory/models/stock-report.model';
+import type { StockBalanceReport, StockBalanceRow } from '@data/inventory/models/stock-report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -86,7 +86,12 @@ export class ItemsListPage {
       params: { itemIds: ids, groupBy: this.templateId() ? 'item' : 'template', pageSize: 200, page: 0 },
     };
   });
-  private readonly balances = computed(() => new Map((this.balanceRes.value()?.rows ?? []).map((r) => [r.id, r])));
+  /** INV3-UA (U11): a unit-attribute template has one balance row per unit - the cell lists them, never one summed qty. */
+  private readonly balances = computed(() => {
+    const out = new Map<string, StockBalanceRow[]>();
+    for (const r of this.balanceRes.value()?.rows ?? []) out.set(r.id, [...(out.get(r.id) ?? []), r]);
+    return out;
+  });
 
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { key: 'code', label: 'الرمز' },
@@ -135,11 +140,13 @@ export class ItemsListPage {
         return this.reference.units().get(row.stockUomId)?.nameAr ?? '—';
       case 'qty': {
         const b = this.balances().get(row.id);
-        return b ? formatNumber(b.qty) : '—';
+        if (!b) return '—';
+        if (b.length === 1) return formatNumber(b[0].qty);
+        return b.map((r) => `${formatNumber(r.qty)} ${r.stockUomNameAr ?? ''}`.trim()).join(' · ');
       }
       case 'value': {
         const b = this.balances().get(row.id);
-        return b ? money(b.value) : '—';
+        return b ? money(b.reduce((sum, r) => sum + r.value, 0)) : '—';
       }
       case 'isActive':
         return row.isActive ? 'نشط' : 'غير نشط';

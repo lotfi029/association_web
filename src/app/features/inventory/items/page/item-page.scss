@@ -39,6 +39,12 @@
   gap: var(--s2);
 }
 
+// INV3-UA: a lending template carries more actions; on a phone they wrap instead of pushing the page sideways.
+.head__actions {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .actions {
   margin-top: var(--s3);
 }

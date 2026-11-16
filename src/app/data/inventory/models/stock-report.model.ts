@@ -60,6 +60,10 @@ export interface StockBalanceRow {
   /** Set for groupBy=item only. */
   readonly minQty: number | null;
   readonly belowMinimum: boolean;
+  /** INV3-UA (U11): the row's stock unit; a template row and every row of named items is one per unit (null = a
+   * warehouse/group total that mixes items). Two rows can then share an `id`. */
+  readonly stockUomId?: string | null;
+  readonly stockUomNameAr?: string | null;
 }
 
 export interface StockBalanceReport {

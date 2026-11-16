@@ -231,22 +231,25 @@
             <thead>
               <tr>
                 <th>المخزن</th>
-                <th class="num">الكمية ({{ unitName(it.stockUomId) }})</th>
+                <th class="num">الكمية</th>
+                <th>الوحدة</th>
                 <th class="num">متوسط التكلفة</th>
                 <th class="num">القيمة</th>
               </tr>
             </thead>
             <tbody>
-              @for (r of rep.rows; track r.id) {
+              <!-- INV3-UA (U11): one row per (warehouse, unit) - a unit-attribute template's variants are never summed across units. -->
+              @for (r of rep.rows; track r.id + '|' + (r.stockUomId ?? '')) {
                 <tr>
                   <td>{{ r.nameAr }}</td>
                   <td class="num">{{ formatNumber(r.qty) }}</td>
+                  <td data-testid="item-balance-unit">{{ r.stockUomNameAr ?? unitName(it.stockUomId) }}</td>
                   <td class="num">{{ r.rate === null ? '—' : money(r.rate) }}</td>
                   <td class="num">{{ money(r.value) }}</td>
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="4" class="faint">لا رصيد لهذا الصنف في مخازنك.</td>
+                  <td colspan="5" class="faint">لا رصيد لهذا الصنف في مخازنك.</td>
                 </tr>
               }
             </tbody>

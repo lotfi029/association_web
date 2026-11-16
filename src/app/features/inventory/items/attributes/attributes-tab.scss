@@ -4,16 +4,26 @@
   gap: var(--s4);
 }
 
+// INV3-UA: the «سمة وحدة قياس» pill makes the row longer; on a phone it wraps instead of pushing the page sideways.
 .attr-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: var(--s2);
   margin-bottom: var(--s2);
 }
 
 .attr-head__actions {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: var(--s2);
+}
+
+.values-wrap {
+  position: relative; // the containing block of the order cell's hidden text, so it scrolls with the table
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .values {

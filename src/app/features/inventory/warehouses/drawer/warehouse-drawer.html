@@ -57,7 +57,7 @@
             </div>
           } @else {
             <div class="formgrid">
-              <ams-field label="الكود" [value]="infoForm().code" (valueChange)="updateInfoField('code', $any($event))" />
+              <ams-field label="الكود" [value]="infoForm().code" [disabled]="true" hint="يُولَّد تلقائيًا ولا يتغير." />
               <ams-field label="الاسم" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
               <ams-field
                 label="النوع"

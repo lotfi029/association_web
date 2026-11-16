@@ -129,7 +129,7 @@ export const ADJUSTMENT_REASONS: readonly string[] = ['جرد دوري', 'تال
 export const ACTION_LABELS: Readonly<Record<DocAction, string>> = {
   edit: 'تعديل',
   delete: 'حذف المسودة',
-  submit: 'اعتماد',
+  submit: 'إرسال', // J (D-3): documents are submitted, never «اعتماد»
   dispatch: 'إرسال',
   receive: 'استلام',
   cancel: 'إلغاء المستند',

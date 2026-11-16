@@ -79,6 +79,13 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
   items: {
     items: () => import('@features/inventory/items/list/items-list').then((m) => m.ItemsListPage),
+  },
+  // J5 «إعداد المخزون»: the existing setup screens, one tab each.
+  invsetup: {
+    warehouses: () =>
+      import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
+    settings: () =>
+      import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
     attributes: () =>
       import('@features/inventory/items/attributes/attributes-tab').then(
         (m) => m.ItemAttributesTab,
@@ -251,14 +258,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     'hr-lookups': () => import('@features/lookups/page/lookups-page').then((m) => m.LookupsPage),
     'leave-policy': () =>
       import('@features/leaves/policy/leave-policy-page').then((m) => m.LeavePolicyPage),
-    warehouses: () =>
-      import('@features/inventory/warehouses/list/warehouses-list').then(
-        (m) => m.WarehousesListPage,
-      ),
-    inventory: () =>
-      import('@features/inventory/settings/inventory-settings-page').then(
-        (m) => m.InventorySettingsPage,
-      ),
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () =>
       import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),

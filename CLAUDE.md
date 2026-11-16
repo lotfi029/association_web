@@ -538,3 +538,23 @@ Plan: `docs/KITCHEN-V2-WEB-PLAN.md` (owner decision: the prototype's IA). Contra
   at the space before the currency (`overflow-wrap: break-word`, never `anywhere`).
 - **Probes:** `e2e/cloud/wt.mjs` (no page wider than the screen, every button label centred; 35 pages × 4 widths,
   `--shots <dir>`) and `e2e/cloud/wt-ink.mjs` (pixel ink offset of button labels, fails over 1 px except icon buttons).
+
+## J (web) — design J for Inventory and Kitchen (`design-j`)
+
+Source: `design/j/` (the plan, the spec, 21 `.dc.html`, `j.css`). Contract: API `docs/J-WEB-CONTRACT.md` (catalog 213 unchanged).
+Proof: `e2e/cloud/j.mjs` (5 roles × 4 widths); PROGRESS `## J`. Release with API `design-j`.
+
+- **Compact density is opt-in by module:** the shell sets `data-density="compact"` on `#main` for Inventory and Kitchen pages
+  only; `styles/_j.scss` changes sizes under it (component classes doubled to beat encapsulation). Never put a J size rule
+  outside that attribute - other modules keep their sizes (R9).
+- **Phone (≤ 760 px):** the bottom module bar (`app-shell__modbar`, global `styles/_shell.scss`) - one tab per module.
+- **Setup codes are read-only and never sent** (warehouses, units, groups, attributes - server-generated). Order is changed
+  only through `ams-order-cell` + the lookup's `PUT …/reorder` (`swapOrders` builds the two-row body); a 409 shows the
+  server's text.
+- **«إعداد المخزون» (`/inventory/setup`)** holds warehouses, groups, units, attributes and the inventory settings; the old
+  Settings / items-tab URLs redirect (legacy-map).
+- **A document row opens the floating record window**, never an inline panel; `?open=` opens it on load. Documents are
+  «إرسال», never «اعتماد» (that word stays for a manager approval).
+- **The lending action is not rendered** unless the item is lendable AND the caller holds `Inventory.Lending.Manage`; a
+  locked flag is shown read-only with its reason.
+- `ui/` components can't import `core` (boundaries): pass formatters in (`ams-stock-levels [format]`).

@@ -10,9 +10,18 @@
   }
 </div>
 
-@for (a of attributes(); track a.id) {
+@for (a of attributes(); track a.id; let ai = $index) {
   <ams-card [heading]="a.nameAr" [subheading]="a.values.length + ' قيمة'" [attr.data-attribute-id]="a.id">
     <div class="attr-head">
+      <ams-order-cell
+        [order]="a.sortOrder"
+        [index]="ai"
+        [count]="attributes().length"
+        [canEdit]="permissions.has(P.ItemAttributes.Update)"
+        [busy]="reordering()"
+        (moved)="moveAttribute(ai, $event)"
+      />
+      <span class="attr-code num" dir="ltr" data-testid="attribute-code">{{ a.code || '—' }}</span>
       <ams-pill [variant]="a.isActive ? 'success' : 'archived'">{{ a.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
       <span class="attr-head__actions">
         @if (permissions.has(P.ItemAttributes.Update)) {
@@ -34,11 +43,20 @@
         </tr>
       </thead>
       <tbody>
-        @for (v of sortedValues(a); track v.id) {
+        @for (v of sortedValues(a); track v.id; let vi = $index) {
           <tr>
             <td>{{ v.value }}</td>
             <td dir="ltr">{{ v.code }}</td>
-            <td class="num">{{ v.sortOrder }}</td>
+            <td class="num">
+              <ams-order-cell
+                [order]="v.sortOrder"
+                [index]="vi"
+                [count]="a.values.length"
+                [canEdit]="permissions.has(P.ItemAttributes.Update)"
+                [busy]="reordering()"
+                (moved)="moveValue(a, vi, $event)"
+              />
+            </td>
             <td>
               <ams-pill [variant]="v.isActive ? 'success' : 'archived'">{{ v.isActive ? 'نشطة' : 'غير نشطة' }}</ams-pill>
             </td>

@@ -245,10 +245,11 @@ try {
   await visit(im.page, '/inventory/products?tab=units');
   await settle(im.page);
   const u1 = new URL(im.page.url());
-  proof.check('/inventory/products?tab=units → /inventory/items, «الوحدات والتحويل»', u1.pathname === '/inventory/items' && (await im.page.locator('.pagehead h1').first().innerText()).includes('الوحدات والتحويل'), u1.pathname + u1.search);
+  // J5 (D-5): the units moved to «إعداد المخزون».
+  proof.check('/inventory/products?tab=units → /inventory/setup, «الوحدات والتحويل»', u1.pathname === '/inventory/setup' && (await im.page.locator('.pagehead h1').first().innerText()).includes('الوحدات والتحويل'), u1.pathname + u1.search);
 
   // 10 — Arabic only, no GUID, zero 403
-  for (const path of ['/inventory/items', `/inventory/items/${seed.items.rice}`, '/inventory/items?tab=attributes', '/inventory/items?tab=uoms']) {
+  for (const path of ['/inventory/items', `/inventory/items/${seed.items.rice}`, '/inventory/setup?tab=attributes', '/inventory/setup?tab=uoms']) {
     await visit(im.page, path);
     await settle(im.page);
     const latin = await latinWords(im.page, 'main');

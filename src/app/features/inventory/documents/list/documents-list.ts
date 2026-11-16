@@ -22,6 +22,9 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { safeHttpResource } from '@util/safe-resource';
+import { DocumentsApiService } from '@data/inventory/documents-api.service';
+import { firstValueFrom } from 'rxjs';
+import { DocumentRecordWindow } from './document-record-window';
 import { totalCount } from '@util/server-paging';
 import {
   DOC_META,
@@ -62,6 +65,7 @@ const STATUS_OPTIONS: readonly FieldOption[] = [
   selector: 'app-documents-list-page',
   imports: [
     DocumentQuickCreate,
+    DocumentRecordWindow,
     AmsButton,
     AmsCard,
     AmsIcon,
@@ -202,6 +206,7 @@ export class DocumentsListPage {
   protected readonly startType = signal<DocType | null>(null);
 
   constructor() {
+    void this.openFromQuery();
     // A header action (`?new=1&type=…`, IA `actions`) opens the create window for that type.
     const wanted = this.route.snapshot.queryParamMap.get('type');
     const type = DOC_TYPES.find((t) => t === wanted) ?? this.type();
@@ -279,8 +284,27 @@ export class DocumentsListPage {
     }
   };
 
+  // ─── J (D-2): a row opens the floating record window; «فتح الصفحة كاملة» goes to the page ───
+  private readonly docsApi = inject(DocumentsApiService);
+  protected readonly recordOpen = signal(false);
+  protected readonly recordRow = signal<DocumentSummary | null>(null);
+
   protected open(row: DocumentSummary): void {
-    void this.router.navigate(['/inventory/documents', row.id]);
+    this.recordRow.set(row);
+    this.recordOpen.set(true);
+  }
+
+  /** R11: `?open=<id>` or `?open=<type>:<id>` opens the record window on load (bookmarks, inbox links, old drawer URLs). */
+  private async openFromQuery(): Promise<void> {
+    const raw = this.route.snapshot.queryParamMap.get('open');
+    if (!raw) return;
+    const id = raw.includes(':') ? raw.slice(raw.indexOf(':') + 1) : raw;
+    try {
+      const d = await firstValueFrom(this.docsApi.getById(id));
+      this.open(d.header);
+    } catch {
+      // Out of scope or gone: the list stays as it is (the window would only say «غير موجود»).
+    }
   }
 
   protected onSearch(value: string): void {

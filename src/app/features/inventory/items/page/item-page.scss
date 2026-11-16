@@ -147,3 +147,27 @@
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: var(--s4);
 }
+
+// D-9: the lending action - a link styled as the primary header action (rendered only when allowed).
+.ams-btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 104px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--r-btn);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--accent-h);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}

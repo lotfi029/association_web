@@ -1948,6 +1948,10 @@ export interface KitchenDashboard {
   readonly plansEndingIn3Days: number;
   readonly costThisSeason: number | null;
   readonly costPerServingThisSeason: number | null;
+  /** J (R5): planned servings of today's lines (not cancelled). */
+  readonly plannedServingsToday: number;
+  /** J (R5): servings that left batches today. */
+  readonly distributedServingsToday: number;
 }
 
 /** Reports/ReportContracts.cs */

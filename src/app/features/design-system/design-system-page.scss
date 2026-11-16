@@ -173,3 +173,9 @@
 .ds__icon {
   color: var(--text-strong);
 }
+
+.j-demo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

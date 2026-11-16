@@ -30,6 +30,9 @@
       </p>
     </div>
     <div class="head__actions">
+      @if (canLend()) {
+        <a class="ams-btn-link" data-testid="item-lend" routerLink="/inventory/lending" [queryParams]="{ tab: 'lendings', new: 1 }">إعارة…</a>
+      }
       @if (canCreateVariants()) {
         <ams-button variant="primary" data-testid="item-variants-new" (click)="variantsOpen.set(true)">+ متغيرات</ams-button>
       }
@@ -97,13 +100,13 @@
         <ams-card heading="العُهدة">
           <label class="check">
             <input type="checkbox" data-testid="item-lendable" [disabled]="!canEdit() || d.lendableLocked" [checked]="lendable()" (change)="lendable.set($any($event.target).checked)" />
-            صنف عهدة (يُعار للأسر بقطع مرقّمة)
+            قابل للإعارة (يُعار للأسر بقطع مرقّمة)
           </label>
           @if (lendable()) {
             <ams-field label="مدة الإعارة الافتراضية (أيام)" kind="number" [step]="1" [minValue]="1" [disabled]="!canEdit() || d.lendableLocked" [value]="$any(loanDays())" (valueChange)="loanDays.set($any($event))" />
           }
           @if (d.lendableLocked) {
-            <small class="lock">🔒 لا يتغير بعد وجود حركة أو قطع للصنف</small>
+            <small class="lock" data-testid="item-lendable-locked">🔒 لا يمكن التغيير: للصنف وحدات أو حركات إعارة</small>
           } @else if (canEdit() && (lendable() !== it.isLendable || loanDays() !== it.defaultLoanDays)) {
             <div class="actions"><ams-button size="sm" [disabled]="busy()" (click)="saveLendable()">حفظ</ams-button></div>
           }
@@ -213,6 +216,15 @@
     }
 
     @case ('balance') {
+      <ams-card heading="مستويات المخزون" data-testid="item-levels">
+        @if (stockLevelsRes.value(); as levels) {
+          <ams-stock-levels [rows]="levels" [format]="formatNumber" />
+        } @else if (stockLevelsRes.error()) {
+          <p class="error" role="alert">تعذّر تحميل مستويات المخزون.</p>
+        } @else {
+          <p class="faint">جارٍ التحميل…</p>
+        }
+      </ams-card>
       <ams-card heading="الرصيد لكل مخزن" data-testid="item-balance">
         @if (balanceRes.value(); as rep) {
           <table class="table">
@@ -242,6 +254,18 @@
           <p class="total">إجمالي القيمة: <b>{{ money(rep.totalValue) }}</b></p>
         } @else if (balanceRes.error()) {
           <p class="error" role="alert">تعذّر تحميل الرصيد.</p>
+        } @else {
+          <p class="faint">جارٍ التحميل…</p>
+        }
+      </ams-card>
+    }
+
+    @case ('links') {
+      <ams-card heading="الارتباطات" data-testid="item-connections">
+        @if (connectionsRes.value()) {
+          <ams-connections-grid [columns]="connectionColumns()" />
+        } @else if (connectionsRes.error()) {
+          <p class="error" role="alert">تعذّر تحميل الارتباطات.</p>
         } @else {
           <p class="faint">جارٍ التحميل…</p>
         }

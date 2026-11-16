@@ -14,7 +14,7 @@
 
 <ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="مخزن جديد" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
   <div class="formgrid">
-    <ams-field label="الكود" [value]="createForm().code" (valueChange)="updateCreateField('code', $any($event))" />
+    <p class="field-note" data-testid="wh-code-note">الكود يُولَّد تلقائيًا (WH-0001).</p>
     <ams-field label="الاسم" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
     <ams-field
       label="النوع"

@@ -76,5 +76,5 @@ export class MasterDataApiService {
 
 /** The V3 item group as the CAT tree reads it (`parentId` → `parentCategoryId`). */
 export function toCategory(row: ItemGroupSummary): CategorySummary {
-  return { id: row.id, nameAr: row.nameAr, parentCategoryId: row.parentId, isActive: row.isActive, level: row.level, pathAr: row.pathAr };
+  return { id: row.id, nameAr: row.nameAr, parentCategoryId: row.parentId, isActive: row.isActive, level: row.level, pathAr: row.pathAr, code: row.code, sortOrder: row.sortOrder };
 }

@@ -74,3 +74,10 @@
   font-size: 13px;
   color: var(--danger);
 }
+
+// J (D-6): the server code, read-only.
+.tree__code {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  color: var(--text-3);
+}

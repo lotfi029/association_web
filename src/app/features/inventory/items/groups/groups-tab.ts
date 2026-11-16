@@ -14,6 +14,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
 import { CATEGORY_MAX_DEPTH, CategoryRow, categoryRows, parentChoices } from '@util/category-tree';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
@@ -31,7 +32,7 @@ interface CategoryForm {
  * `Inventory.Categories.*` (the INV2 strings, D8). */
 @Component({
   selector: 'app-item-groups-tab',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsQuickCreate, AmsField, AmsIcon, AmsPill],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsQuickCreate, AmsField, AmsIcon, AmsPill, AmsOrderCell],
   templateUrl: './groups-tab.html',
   styleUrl: './groups-tab.scss',
 })
@@ -137,6 +138,35 @@ export class ItemGroupsTab {
 
   // ─── activate / deactivate ────────────────────────────────────────────────────────────────
   protected readonly togglingId = signal<string | null>(null);
+
+  // ─── J (D-7): display order among siblings ───
+  protected readonly reordering = signal(false);
+  private readonly siblingsOf = (parent: string | null) => this.items().filter((c) => c.parentCategoryId === parent);
+  /** id → its place among its siblings (the order cell's index / count). */
+  protected readonly place = computed(() => {
+    const out = new Map<string, { index: number; count: number }>();
+    for (const c of this.items()) {
+      const sibs = this.siblingsOf(c.parentCategoryId);
+      out.set(c.id, { index: sibs.findIndex((s) => s.id === c.id), count: sibs.length });
+    }
+    return out;
+  });
+
+  protected async move(category: CategorySummary, delta: -1 | 1): Promise<void> {
+    const sibs = this.siblingsOf(category.parentCategoryId);
+    const body = swapOrders(sibs, sibs.findIndex((s) => s.id === category.id), delta);
+    if (!body) return;
+    this.reordering.set(true);
+    try {
+      await firstValueFrom(this.api.reorder(body));
+      this.categories.reload();
+      this.referenceStore.invalidateCategories();
+    } catch (error: unknown) {
+      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.reordering.set(false);
+    }
+  }
 
   protected async toggleActive(category: CategorySummary): Promise<void> {
     this.togglingId.set(category.id);

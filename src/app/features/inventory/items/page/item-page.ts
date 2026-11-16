@@ -26,17 +26,19 @@ import { UomsApiService } from '@data/inventory/uoms-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsConnectionsGrid, ConnectionColumn, ConnectionRow } from '@ui/connections-grid/connections-grid';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
+import { AmsStockLevels } from '@ui/stock-levels/stock-levels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { ITEM_KIND_LABELS, UOM_SOURCE_LABELS } from '../item-rules';
 import { VariantsDialog } from '../variants/variants-dialog';
 import { ItemLending } from './item-lending';
 
-type Section = 'data' | 'uoms' | 'reorder' | 'balance' | 'lending';
+type Section = 'data' | 'uoms' | 'reorder' | 'balance' | 'lending' | 'links';
 
 interface DataForm {
   readonly nameAr: string;
@@ -64,8 +66,7 @@ interface DataForm {
     AmsPill,
     AmsSegmented,
     VariantsDialog,
-    ItemLending,
-  ],
+    ItemLending, AmsConnectionsGrid, AmsStockLevels],
   templateUrl: './item-page.html',
   styleUrl: './item-page.scss',
 })
@@ -116,6 +117,7 @@ export class ItemPage {
     'data',
     'uoms',
     'reorder',
+    'links',
     'balance',
     'lending',
   ];
@@ -132,6 +134,7 @@ export class ItemPage {
       out.push({ value: 'uoms', label: 'الوحدات' }, { value: 'reorder', label: 'حد الطلب' });
     }
     if (this.canBalance()) out.push({ value: 'balance', label: 'الرصيد' });
+    out.push({ value: 'links', label: 'الارتباطات' });
     if (it?.isLendable && this.permissions.has(this.P.Lending.View))
       out.push({ value: 'lending', label: 'العُهدة' });
     return out;
@@ -376,6 +379,42 @@ export class ItemPage {
       this.toast.show('حُفظ حد الطلب.', 'success');
     });
   }
+
+  // ─── J (R2): stock levels per warehouse, shown above the balance table ───
+  protected readonly stockLevelsRes = safeRxResource({
+    params: () => (this.section() === 'balance' && this.item() && this.canBalance() ? { id: this.id(), t: this.tick() } : null),
+    stream: ({ params }) => (params ? this.api.stockLevels(params.id) : of(undefined)),
+  });
+
+  // ─── J (R4): «الارتباطات» - three columns of counts, each row a link to its list filtered by the item ───
+  protected readonly connectionsRes = safeRxResource({
+    params: () => (this.section() === 'links' && this.item() ? { id: this.id(), t: this.tick() } : null),
+    stream: ({ params }) => (params ? this.api.connections(params.id) : of(undefined)),
+  });
+  protected readonly connectionColumns = computed<readonly ConnectionColumn[]>(() => {
+    const rows = this.connectionsRes.value() ?? [];
+    const n = (kind: string) => rows.find((r) => r.kind === kind)?.count ?? 0;
+    const docs = (kind: string, tab: string, label: string): ConnectionRow => ({
+      label, count: n(kind), path: '/inventory/documents', query: { tab },
+    });
+    return [
+      { heading: 'الحركة', rows: [
+        docs('OpeningBalance', 'ob', 'رصيد أول المدة'), docs('PurchaseReceipt', 'pr', 'الاستلام'),
+        docs('StockIssue', 'si', 'الصرف'), docs('StockTransfer', 'st', 'التحويل'), docs('StockAdjustment', 'sa', 'التسوية'),
+      ] },
+      { heading: 'المصادر والشراء', rows: [
+        { label: 'أوامر شراء مفتوحة', count: n('PurchaseOrder'), path: '/inventory/purchase-orders' },
+        { label: 'حدود الطلب', count: n('ReorderLevel') },
+      ] },
+      { heading: 'الصنف', rows: [
+        { label: 'المتغيرات', count: n('Variant') },
+        { label: 'قطع العهدة', count: n('LendableUnit') },
+      ] },
+    ];
+  });
+
+  /** D-9: the lending action exists only for a lending item AND a caller who may lend - otherwise it is not rendered. */
+  protected readonly canLend = computed(() => !!this.item()?.isLendable && this.permissions.has(this.P.Lending.Manage));
 
   // ─── «الرصيد» (AF-10) ───
   protected readonly balanceRes = safeRxResource({

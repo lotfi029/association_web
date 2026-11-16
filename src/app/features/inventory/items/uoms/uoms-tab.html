@@ -12,8 +12,17 @@
 
 <ams-card heading="وحدات القياس" [subheading]="units().length + ''" data-testid="uoms-units">
   <div class="rows">
-    @for (u of units(); track u.id) {
-      <div class="row">
+    @for (u of units(); track u.id; let i = $index) {
+      <div class="row" data-testid="uom-row">
+        <ams-order-cell
+          [order]="u.sortOrder"
+          [index]="i"
+          [count]="units().length"
+          [canEdit]="permissions.has(P.Units.Update)"
+          [busy]="reordering()"
+          (moved)="move(i, $event)"
+        />
+        <span class="code num" dir="ltr" data-testid="uom-code">{{ u.code || '—' }}</span>
         <div>
           <b>{{ u.nameAr }} <span class="faint" dir="ltr">({{ u.symbol || '—' }})</span></b>
           <span class="meta">{{ u.allowsFractions ? 'تقبل الكسور' : 'أعداد صحيحة فقط' }}</span>

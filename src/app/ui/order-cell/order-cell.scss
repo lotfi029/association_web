@@ -1,0 +1,42 @@
+// J: 28 px buttons (spec §2: small actions), the order in Inter, tabular.
+.ams-order-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ams-order-cell__n {
+  min-width: 24px;
+  text-align: center;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.ams-order-cell__b {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--accent-fg);
+  font-size: 10px;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--hover);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}

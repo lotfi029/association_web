@@ -101,6 +101,16 @@ export interface ItemAttributeSummary {
   readonly nameAr: string;
   readonly isActive: boolean;
   readonly values: readonly ItemAttributeValueItem[];
+  /** J (D-6): server-generated «ATT-0001», read-only. */
+  readonly code?: string;
+  /** J (D-7): unique display order. */
+  readonly sortOrder?: number;
+}
+
+/** J (D-7): one row of a `PUT …/reorder` body. */
+export interface ReorderItem {
+  readonly id: string;
+  readonly sortOrder: number;
 }
 
 export interface UomConversionItem {
@@ -119,4 +129,26 @@ export interface UomConversionTest {
   readonly source: string;
   readonly qty: number | null;
   readonly stockQty: number | null;
+}
+
+/** J (R2): one warehouse's levels of an item, in its stock unit (`GET /items/{id}/stock-levels`). */
+export interface ItemStockLevel {
+  readonly warehouseId: string;
+  readonly warehouseCode: string;
+  readonly warehouseNameAr: string;
+  readonly isKitchenStore: boolean;
+  readonly onHand: number;
+  readonly reserved: number;
+  readonly inTransit: number;
+  readonly onOrder: number;
+  readonly minimum: number | null;
+  readonly projected: number;
+  readonly belowMinimum: boolean;
+}
+
+/** J (R4): `GET /items/{id}/connections` - kind codes OpeningBalance, PurchaseReceipt, StockIssue, StockTransfer,
+ * StockAdjustment, PurchaseOrder, LendableUnit, Variant, ReorderLevel. */
+export interface ItemConnection {
+  readonly kind: string;
+  readonly count: number;
 }

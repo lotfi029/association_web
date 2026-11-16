@@ -85,7 +85,8 @@ try {
         const first = s.page.locator('tr.ams-table-row').first();
         if (await first.count()) {
           await first.click().catch(() => {});
-          const drawer = s.page.locator('.ams-drawer:visible').first();
+          // J (D-2): a V3 document row opens the floating record window - checked like a drawer, closed with Escape.
+          const drawer = s.page.locator('.ams-drawer:visible, [data-testid="doc-record-window"]:visible').first();
           // INV3-W: a V3 inventory document opens as its own page (`/inventory/documents/<id>`), not a drawer - the
           // record page gets the same checks as a drawer, then the sweep goes back to the tab.
           const opened = await drawer.waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);

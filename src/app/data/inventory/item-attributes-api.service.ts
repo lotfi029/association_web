@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { ItemAttributeSummary } from './models/item.model';
+import type { ItemAttributeSummary, ReorderItem } from './models/item.model';
 
 /** INV3-W1. `/api/inventory/item-attributes` «السمات» and their values (a variant picks one value per attribute).
  * Read: `ItemAttributes.View` or `Products.View`; write: `ItemAttributes.Create` / `Update`. */
@@ -22,6 +22,16 @@ export class ItemAttributesApiService {
 
   update(id: string, nameAr: string, isActive: boolean) {
     return this.http.put<void>(`${this.base}/${id}`, { nameAr, isActive });
+  }
+
+  /** J (D-7): reorder attributes (`ItemAttributes.Update`). */
+  reorder(items: readonly ReorderItem[]) {
+    return this.http.put<void>(`${this.base}/reorder`, items);
+  }
+
+  /** J (D-7): reorder one attribute's values. */
+  reorderValues(id: string, items: readonly ReorderItem[]) {
+    return this.http.put<void>(`${this.base}/${id}/values/reorder`, items);
   }
 
   addValue(id: string, value: string, code: string, sortOrder: number) {

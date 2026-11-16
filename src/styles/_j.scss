@@ -1,0 +1,110 @@
+// J (design J, D-1/D-4; design/j/j.css + INVENTORY-KITCHEN-J-DESIGN.md §1-§2): the compact ERP-light density and the
+// uniform sizes. Applied ONLY under [data-density='compact'], which the shell sets on Inventory and Kitchen pages (R9) - every
+// other module keeps its sizes. Colours stay the shared tokens (WT already matches J's palette); this file changes sizes.
+// Component styles are encapsulated (an attribute selector each), so the rules below double their class to win.
+
+[data-density='compact'] {
+  // Type (§1: Tajawal 13 body / 12 small / 14 section / 20 page title; Inter for numbers).
+  --fs-page: 20px;
+  --fs-card: 14px;
+  --fs-desc: 13px;
+  --fs-body: 13px;
+  --fs-sm: 12px;
+  --fs-label: 12px;
+  --fs-kpi: 21px;
+  // Shape (§1: card 12, button 8, inputs 34, page padding 14-18, gaps 10-12).
+  --r-card: 12px;
+  --r-btn: 8px;
+  --r-input: 8px;
+  --s4: 14px;
+  --s5: 18px;
+
+  font-size: 13px;
+
+  .ams-btn.ams-btn {
+    height: 34px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .ams-btn.ams-btn--sm {
+    height: 28px;
+    font-size: 12px;
+  }
+
+  .ams-field.ams-field {
+    height: 34px;
+    font-size: 13px;
+  }
+
+  .ams-tablewrap td.ams-td,
+  .ams-tablewrap td {
+    height: 36px;
+  }
+
+  // ---- uniform sizes (§2, D-4): one width per position, text centred ----
+  // Page-header actions ≥ 104 px.
+  .pagehead__actions .ams-btn.ams-btn {
+    min-width: 104px;
+    justify-content: center;
+  }
+
+  // Table row buttons 80 px.
+  .ams-tablewrap .ams-btn.ams-btn {
+    min-width: 80px;
+    justify-content: center;
+  }
+
+  // Footer / dialog / save-bar actions ≥ 120 px, in one row.
+  .ams-dialog__foot .ams-btn.ams-btn,
+  .j-footbar .ams-btn.ams-btn {
+    min-width: 120px;
+    justify-content: center;
+  }
+
+  // Status pills ≥ 72 px; in lists 92 px.
+  .ams-pill.ams-pill {
+    min-width: 72px;
+    justify-content: center;
+  }
+
+  .ams-tablewrap .ams-pill.ams-pill {
+    min-width: 92px;
+  }
+}
+
+// Count badge (§2: 44 px rounded, Inter 12 bold) - used by the J cards and the connections grid.
+.j-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  font-family: var(--font-num);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+// The floating footer toolbar / save bar (§2: actions in one row, never stacked).
+.j-footbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-float);
+  overflow-x: auto;
+}

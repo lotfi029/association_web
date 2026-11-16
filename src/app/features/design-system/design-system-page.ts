@@ -1,3 +1,8 @@
+import { AmsCardHeader } from '@ui/card-header/card-header';
+import { AmsConnectionsGrid } from '@ui/connections-grid/connections-grid';
+import { AmsFlowStrip } from '@ui/flow-strip/flow-strip';
+import { AmsOrderCell } from '@ui/order-cell/order-cell';
+import { AmsStockLevels } from '@ui/stock-levels/stock-levels';
 import { Component, signal, viewChild } from '@angular/core';
 import { code, money, number, qty } from '@core/format/format';
 import { AmsButton } from '@ui/button/button';
@@ -40,7 +45,7 @@ interface PagedTableDemoRow {
  */
 @Component({
   selector: 'app-design-system-page',
-  imports: [AmsRovingRadio, 
+  imports: [AmsRovingRadio, AmsOrderCell, AmsCardHeader, AmsFlowStrip, AmsConnectionsGrid, AmsStockLevels, 
     DsTokens,
     AmsButton,
     AmsCard,
@@ -83,6 +88,17 @@ interface PagedTableDemoRow {
       <div class="ds__grid">
         <app-ds-tokens />
 
+        <section class="panel panel--wide" data-testid="ds-j">
+          <h2>تصميم J — المخزون والمطبخ</h2>
+          <div data-density="compact" class="j-demo">
+            <ams-card-header heading="الارتباطات" [count]="12"><a href="#">عرض الكل</a></ams-card-header>
+            <ams-flow-strip [stages]="jStages" />
+            <ams-connections-grid [columns]="jColumns" />
+            <ams-stock-levels [rows]="jLevels" />
+            <span>الترتيب: <ams-order-cell [order]="2" [index]="1" [count]="3" [canEdit]="true" /></span>
+            <span class="j-count">44</span>
+          </div>
+        </section>
         <section class="panel">
           <h2>الأزرار</h2>
           <div class="ds__row">
@@ -488,6 +504,25 @@ export class DesignSystemPage {
   protected readonly formatMoneyNullDemo = money(null);
   protected readonly formatNumberDemo = number(12345.678);
   protected readonly formatCodeDemo = code('RCV_000087');
+
+  // ─── J (W2) demo data ───
+  protected readonly jStages = [
+    { label: 'خطط', count: 3 },
+    { label: 'بانتظار المواد', count: 5 },
+    { label: 'جاهز', count: 2 },
+    { label: 'أُنتج اليوم', count: 140 },
+    { label: 'وجبات جاهزة', count: 220 },
+    { label: 'صُرف', count: null },
+  ];
+  protected readonly jColumns = [
+    { heading: 'الحركة', rows: [{ label: 'الاستلام', count: 4 }, { label: 'الصرف', count: 9 }, { label: 'التحويل', count: 1 }] },
+    { heading: 'المطبخ', rows: [{ label: 'طلبات المواد', count: 2 }] },
+    { heading: 'المصادر والاحتياج', rows: [{ label: 'أوامر الشراء', count: 1 }, { label: 'الوحدات', count: 0 }] },
+  ];
+  protected readonly jLevels = [
+    { warehouseNameAr: 'المخزن الرئيسي', onHand: 120, reserved: 20, inTransit: 10, onOrder: 40, minimum: 150, projected: 150, belowMinimum: true },
+    { warehouseNameAr: 'مخزن الفرع', onHand: 45, reserved: 0, inTransit: 0, onOrder: 0, minimum: null, projected: 45, belowMinimum: false },
+  ];
 
   protected downloadCsvDemo(): void {
     const csv = toCsv(this.pagedTableAllRows.slice(0, 5), [

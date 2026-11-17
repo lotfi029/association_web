@@ -573,3 +573,7 @@ Contract: API `## INV3-UA` (`docs/INV3-UNIT-ATTRIBUTE-LENDABLE-PLAN.md`). Proof 
   list's cell lists them («10 كيس · 3 كرتونة», value summed), the item page shows «الوحدة» per row, `ams-stock-levels` names
   the unit and scales bars per unit, the stock-balance report has «الوحدة». Two rows may share an `id`: never key them by id
   alone.
+- **A unit conversion is shown through `ui/conversion-pair` (`ams-conversion-pair`, design G):** «كل 1 [من] يساوي n [إلى]»,
+  each unit name its own `bdi dir="rtl"` pill (a name with digits or Latin, «شوال - 50» / «KG 5», never mixes with the
+  numbers), `[reverse]` adds «والعكس». The global conversions list is that sentence split into columns («من الوحدة | تساوي |
+  إلى الوحدة | والعكس»), folded back into the sentence under a 760px card (container query). Never print «1 X = n Y» again.

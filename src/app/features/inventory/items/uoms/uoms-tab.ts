@@ -11,6 +11,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
+import { AmsConversionPair } from '@ui/conversion-pair/conversion-pair';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
@@ -35,7 +36,7 @@ interface ConversionForm {
  */
 @Component({
   selector: 'app-uoms-tab',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDialog, AmsField, AmsOrderCell, AmsPill, UomCreateDialog],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsConversionPair, AmsDialog, AmsField, AmsOrderCell, AmsPill, UomCreateDialog],
   templateUrl: './uoms-tab.html',
   styleUrl: './uoms-tab.scss',
 })
@@ -53,6 +54,11 @@ export class UomsTab {
   private readonly unitById = computed(() => new Map(this.units().map((u) => [u.id, u])));
   protected readonly conversionsRes = safeRxResource({ stream: () => this.api.conversions() });
   protected readonly conversions = computed<readonly UomConversionItem[]>(() => this.conversionsRes.value() ?? []);
+
+  /** «والعكس»: how many «من» one «إلى» is, 4 decimals (the API stores the pair once; the reverse is computed). */
+  protected reverseFactor(factor: number): number {
+    return factor ? Math.round((1 / factor) * 10000) / 10000 : 0;
+  }
 
   protected unitName(id: string): string {
     return this.unitById().get(id)?.nameAr ?? '—';
@@ -127,7 +133,7 @@ export class UomsTab {
   protected readonly convPreview = computed(() => {
     const c = this.conv();
     if (!c.fromUomId || !c.toUomId || !c.factor) return null;
-    return `1 ${this.unitName(c.fromUomId)} = ${formatNumber(c.factor)} ${this.unitName(c.toUomId)}`;
+    return { from: this.unitName(c.fromUomId), to: this.unitName(c.toUomId), factor: c.factor };
   });
 
   protected async saveConversion(): Promise<void> {

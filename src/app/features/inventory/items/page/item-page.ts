@@ -32,6 +32,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 import { AmsStockLevels } from '@ui/stock-levels/stock-levels';
+import { AmsConversionPair } from '@ui/conversion-pair/conversion-pair';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { ITEM_KIND_LABELS, UOM_SOURCE_LABELS } from '../item-rules';
@@ -66,7 +67,7 @@ interface DataForm {
     AmsPill,
     AmsSegmented,
     VariantsDialog,
-    ItemLending, AmsConnectionsGrid, AmsStockLevels],
+    ItemLending, AmsConnectionsGrid, AmsStockLevels, AmsConversionPair],
   templateUrl: './item-page.html',
   styleUrl: './item-page.scss',
 })

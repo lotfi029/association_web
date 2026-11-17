@@ -3,6 +3,7 @@ import { AmsConnectionsGrid } from '@ui/connections-grid/connections-grid';
 import { AmsFlowStrip } from '@ui/flow-strip/flow-strip';
 import { AmsOrderCell } from '@ui/order-cell/order-cell';
 import { AmsStockLevels } from '@ui/stock-levels/stock-levels';
+import { AmsConversionPair } from '@ui/conversion-pair/conversion-pair';
 import { Component, signal, viewChild } from '@angular/core';
 import { code, money, number, qty } from '@core/format/format';
 import { AmsButton } from '@ui/button/button';
@@ -45,7 +46,7 @@ interface PagedTableDemoRow {
  */
 @Component({
   selector: 'app-design-system-page',
-  imports: [AmsRovingRadio, AmsOrderCell, AmsCardHeader, AmsFlowStrip, AmsConnectionsGrid, AmsStockLevels, 
+  imports: [AmsRovingRadio, AmsOrderCell, AmsCardHeader, AmsFlowStrip, AmsConnectionsGrid, AmsStockLevels, AmsConversionPair, 
     DsTokens,
     AmsButton,
     AmsCard,
@@ -95,6 +96,8 @@ interface PagedTableDemoRow {
             <ams-flow-strip [stages]="jStages" />
             <ams-connections-grid [columns]="jColumns" />
             <ams-stock-levels [rows]="jLevels" />
+            <ams-conversion-pair data-testid="ds-conversion" fromName="شوال - 50" [toQty]="50" toName="كيلو" [reverse]="true" />
+            <ams-conversion-pair fromName="KG 5" [toQty]="5" toName="كيلو" />
             <span>الترتيب: <ams-order-cell [order]="2" [index]="1" [count]="3" [canEdit]="true" /></span>
             <span class="j-count">44</span>
           </div>

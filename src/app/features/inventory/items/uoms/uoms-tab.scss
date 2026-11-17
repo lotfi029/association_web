@@ -87,3 +87,116 @@
   font-size: 12px;
   color: var(--text-3);
 }
+
+// Design G: the global conversions as a table whose rows read as a sentence. The fold follows the card width (a
+// container query), not the screen: the sidebar takes a different share at each width.
+.conv-wrap {
+  container-type: inline-size;
+}
+
+.conv {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    padding: var(--s2);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-2);
+    text-align: start;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+.conv__cell {
+  white-space: nowrap;
+}
+
+.conv__w {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.conv__qty {
+  font-weight: 600;
+}
+
+.conv__pill {
+  display: inline-block;
+  unicode-bidi: isolate;
+  padding: 0 var(--s2);
+  border-radius: 999px;
+  background: var(--accent-bg);
+  font-weight: 500;
+}
+
+.conv__pill--to {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.conv__rev {
+  white-space: normal; // the reverse wraps before the table grows past the card
+  font-size: 12px;
+  color: var(--text-3);
+
+  bdi {
+    unicode-bidi: isolate;
+  }
+}
+
+.conv .conv__sentence {
+  display: none;
+}
+
+.conv__acts {
+  text-align: end;
+  white-space: nowrap;
+}
+
+@container (max-width: 760px) {
+  .conv thead {
+    display: none;
+  }
+
+  .conv,
+  .conv tbody,
+  .conv tr {
+    display: block;
+  }
+
+  .conv tr {
+    padding: var(--s3) 0;
+    border-bottom: 1px solid var(--border);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  .conv td {
+    display: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .conv td.conv__sentence,
+  .conv td.conv__acts {
+    display: block;
+  }
+
+  .conv td.conv__acts {
+    margin-top: var(--s1);
+    text-align: start;
+  }
+}

@@ -121,7 +121,7 @@
           <thead>
             <tr>
               <th>الوحدة</th>
-              <th class="num">= وحدات مخزون</th>
+              <th>التحويل إلى وحدة المخزون</th>
               <th>المصدر</th>
               <th><span class="sr-only">إجراءات</span></th>
             </tr>
@@ -130,7 +130,7 @@
             @for (u of uoms(); track u.uomId) {
               <tr>
                 <td>{{ u.nameAr }}</td>
-                <td class="num">{{ formatNumber(u.factor) }} {{ unitName(it.stockUomId) }}</td>
+                <td><ams-conversion-pair [fromName]="u.nameAr" [toQty]="u.factor" [toName]="unitName(it.stockUomId)" [format]="formatNumber" /></td>
                 <td>{{ sourceLabels[u.source] }}</td>
                 <td>
                   @if (u.source === 'Item' && canEdit()) {
@@ -159,10 +159,10 @@
           <ams-button [disabled]="!testUomId()" (click)="runTest()">احسب</ams-button>
         </div>
         @if (testResult(); as r) {
-          <p class="result" data-testid="item-uom-test-result">
-            {{ formatNumber(r.qty ?? 1) }} {{ unitName(r.uomId) }} = <b>{{ formatNumber(r.stockQty ?? r.factor) }} {{ unitName(r.stockUomId) }}</b>
+          <div class="result" data-testid="item-uom-test-result">
+            <ams-conversion-pair [fromQty]="r.qty ?? 1" [fromName]="unitName(r.uomId)" [toQty]="r.stockQty ?? r.factor" [toName]="unitName(r.stockUomId)" [format]="formatNumber" />
             <span class="faint">({{ testSourceText(r.source) }})</span>
-          </p>
+          </div>
         }
         @if (testError(); as e) {
           <p class="error" role="alert">{{ e }}</p>

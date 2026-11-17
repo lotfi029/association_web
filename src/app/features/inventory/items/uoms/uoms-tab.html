@@ -50,23 +50,81 @@
       <ams-button size="sm" data-testid="conversion-new" (click)="openConversion(null)">+ تحويل</ams-button>
     }
   </div>
-  <div class="rows">
-    @for (c of conversions(); track c.id) {
-      <div class="row">
-        <div>
-          <b>1 {{ unitName(c.fromUomId) }} = {{ formatNumber(c.factor) }} {{ unitName(c.toUomId) }}</b>
-        </div>
-        <div class="end">
-          @if (permissions.has(P.Units.Update)) {
-            <ams-button variant="ghost" size="sm" (click)="openConversion(c)">تعديل المعامل</ams-button>
-            <ams-button variant="ghost" size="sm" (click)="askDelete(c)">حذف</ams-button>
+  @if (conversions().length) {
+    <!-- Design G: the B columns, each row read as the C sentence. A unit name with digits or Latin («شوال - 50», «KG 5»)
+         is its own pill and bidi island. When the card is under 760px wide the columns fold into one sentence + the reverse line. -->
+    <div class="conv-wrap">
+      <table class="conv" data-testid="conversion-table">
+        <thead>
+          <tr>
+            <th>من الوحدة</th>
+            <th>تساوي</th>
+            <th>إلى الوحدة</th>
+            <th>والعكس</th>
+            <th><span class="sr-only">إجراءات</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of conversions(); track c.id) {
+            <tr data-testid="conversion-row">
+              <td class="conv__cell">
+                <span class="conv__w">كل</span>&ngsp;<span class="num" dir="ltr">1</span>&ngsp;<bdi
+                  dir="rtl"
+                  class="conv__pill"
+                  data-testid="conversion-row-from"
+                  >{{ unitName(c.fromUomId) }}</bdi
+                >
+              </td>
+              <td class="conv__cell">
+                <span class="conv__w">يساوي</span>&ngsp;<span
+                  class="num conv__qty"
+                  dir="ltr"
+                  data-testid="conversion-row-factor"
+                  >{{ formatNumber(c.factor) }}</span
+                >
+              </td>
+              <td class="conv__cell">
+                <bdi dir="rtl" class="conv__pill conv__pill--to" data-testid="conversion-row-to">{{
+                  unitName(c.toUomId)
+                }}</bdi>
+              </td>
+              <td class="conv__cell conv__rev">
+                <bdi dir="rtl"
+                  ><span class="num" dir="ltr">1</span>&ngsp;<bdi dir="rtl">{{
+                    unitName(c.toUomId)
+                  }}</bdi></bdi
+                >
+                =
+                <bdi dir="rtl"
+                  ><span class="num" dir="ltr">{{ formatNumber(reverseFactor(c.factor)) }}</span
+                  >&ngsp;<bdi dir="rtl">{{ unitName(c.fromUomId) }}</bdi></bdi
+                >
+              </td>
+              <td class="conv__sentence">
+                <ams-conversion-pair
+                  [fromName]="unitName(c.fromUomId)"
+                  [toQty]="c.factor"
+                  [toName]="unitName(c.toUomId)"
+                  [reverse]="true"
+                  [format]="formatNumber"
+                />
+              </td>
+              <td class="conv__acts">
+                @if (permissions.has(P.Units.Update)) {
+                  <ams-button variant="ghost" size="sm" (click)="openConversion(c)"
+                    >تعديل</ams-button
+                  >
+                  <ams-button variant="ghost" size="sm" (click)="askDelete(c)">حذف</ams-button>
+                }
+              </td>
+            </tr>
           }
-        </div>
-      </div>
-    } @empty {
-      <p class="empty-note">لا توجد تحويلات عامة.</p>
-    }
-  </div>
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="empty-note">لا توجد تحويلات عامة.</p>
+  }
 </ams-card>
 
 <app-uom-create-dialog [(open)]="unitOpen" [unit]="editUnit()" (created)="afterUnitSaved()" />
@@ -106,7 +164,9 @@
       (valueChange)="patchConv({ factor: $any($event) })"
     />
     @if (convPreview(); as p) {
-      <p class="conv-form__preview" data-testid="conversion-preview">{{ p }}</p>
+      <div class="conv-form__preview" data-testid="conversion-preview">
+        <ams-conversion-pair [fromName]="p.from" [toQty]="p.factor" [toName]="p.to" [reverse]="true" [format]="formatNumber" />
+      </div>
     }
     @if (convError(); as e) {
       <p class="conv-form__error" role="alert">{{ e }}</p>

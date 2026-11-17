@@ -124,7 +124,9 @@ try {
   await test.getByRole('button', { name: 'احسب' }).click();
   await settle(im.page);
   const result = await text(im.page.locator('[data-testid="item-uom-test-result"]'));
-  proof.check('«جرّب التحويل»: 2 cartons = 24 bottles', result.includes('24') && result.includes('KPROOF-INV3 زجاجة'), result);
+  const resFrom = await text(im.page.locator('[data-testid="item-uom-test-result"] [data-testid="conversion-from"]'));
+  const resTo = await text(im.page.locator('[data-testid="item-uom-test-result"] [data-testid="conversion-to"]'));
+  proof.check('«جرّب التحويل»: كل 2 كرتونة يساوي 24 زجاجة', resFrom.trim() === '2 KPROOF-INV3 كرتونة' && resTo.trim() === '24 KPROOF-INV3 زجاجة', result);
   await shot(im, 'w3-item-uoms');
 
   // 6 — the stock unit of an item with stock is locked
@@ -218,8 +220,14 @@ try {
   proof.check('the duplicate pair is refused and the dialog shows the API text', second.status === 409 && second.dialog.length > 0, `${first.status} then ${second.status}`);
   await shot(im, 'w3-conversion-duplicate');
   await im.page.keyboard.press('Escape');
-  const convText = await text(im.page.locator('[data-testid="uoms-conversions"]'));
-  proof.check('the conversion is listed as «1 شوال = 50 كيلو»', convText.includes('1 KPROOF-INV3 شوال = 50 KPROOF-INV3 كيلو'), convText.slice(0, 160));
+  // design G: «كل 1 [شوال] | يساوي 50 | [كيلو] | والعكس», each unit name its own pill
+  const convRow = im.page.locator('[data-testid="conversion-row"]', { hasText: 'KPROOF-INV3 شوال' }).first();
+  const conv = {
+    from: await text(convRow.locator('[data-testid="conversion-row-from"]')),
+    factor: await text(convRow.locator('[data-testid="conversion-row-factor"]')),
+    to: await text(convRow.locator('[data-testid="conversion-row-to"]')),
+  };
+  proof.check('the conversion is listed as «كل 1 شوال يساوي 50 كيلو»', conv.from === 'KPROOF-INV3 شوال' && conv.factor === '50' && conv.to === 'KPROOF-INV3 كيلو', JSON.stringify(conv));
   await proof.step(im, 'units and conversions');
 
   // 8 — «الأقسام»: a group 5 levels deep; the 5th offers no «+ قسم فرعي»

@@ -12,9 +12,10 @@ import { variantSelection } from '../item-rules';
 
 /**
  * INV3-W3: «+ متغيرات» on a template (`Inventory.Products.Create`). Pick values of each template attribute; the API
- * previews every combination (`POST /items/{id}/variants/preview`) with its code and name, an existing one shown checked
- * and disabled; «إنشاء» sends the selected new ones (`POST /items/{id}/variants`, ≤ 200). The API is the only judge of a
- * combination - the screen never builds codes itself.
+ * previews every combination (`POST /items/{id}/variants/preview`) with its code, name and stock unit (INV3-UA U10: a
+ * unit attribute's value gives each variant its own), an existing one shown checked and disabled; «إنشاء» sends the
+ * selected new ones (`POST /items/{id}/variants`, ≤ 200). The API is the only judge of a combination - the screen never
+ * builds codes itself.
  */
 @Component({
   selector: 'app-variants-dialog',
@@ -49,15 +50,19 @@ import { variantSelection } from '../item-rules';
         <p class="error" role="alert">{{ e }}</p>
       } @else if (preview().length > 0) {
         <p class="summary" data-testid="variants-summary">{{ preview().length }} تركيبة — {{ existingCount() }} موجودة، {{ preview().length - existingCount() }} جديدة.</p>
-        <ul class="rows">
+        <ul class="rows" data-testid="variants-rows">
+          <li class="rows__head" aria-hidden="true"><span></span><span>المتغير</span><span>الوحدة</span></li>
           @for (r of preview(); track r.variantKey) {
             <li>
               <label>
                 <input type="checkbox" [disabled]="r.exists" [checked]="r.exists || chosen().has(r.variantKey)" (change)="toggleRow(r.variantKey)" />
-                <b dir="ltr">{{ r.code }}</b> {{ r.nameAr }}
-                @if (r.exists) {
-                  <span class="faint">(موجود)</span>
-                }
+                <span>
+                  <b dir="ltr">{{ r.code }}</b> {{ r.nameAr }}
+                  @if (r.exists) {
+                    <span class="faint">(موجود)</span>
+                  }
+                </span>
+                <span class="unit" data-testid="variant-unit"><span class="sr-only">الوحدة: </span>{{ r.stockUomNameAr || '—' }}</span>
               </label>
             </li>
           }
@@ -116,6 +121,22 @@ import { variantSelection } from '../item-rules';
       li {
         padding: var(--s1) 0;
         font-size: 13px;
+      }
+      label,
+      .rows__head {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: var(--s2);
+      }
+      .rows__head {
+        color: var(--text-3);
+        font-size: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .unit {
+        white-space: nowrap;
+        color: var(--text-2);
       }
     }
     .error {

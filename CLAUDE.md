@@ -558,3 +558,18 @@ Proof: `e2e/cloud/j.mjs` (5 roles × 4 widths); PROGRESS `## J`. Release with AP
 - **The lending action is not rendered** unless the item is lendable AND the caller holds `Inventory.Lending.Manage`; a
   locked flag is shown read-only with its reason.
 - `ui/` components can't import `core` (boundaries): pass formatters in (`ams-stock-levels [format]`).
+
+## INV3-UA (web) — unit attribute and lendable on create (`inv3-unit-attr`)
+
+Contract: API `## INV3-UA` (`docs/INV3-UNIT-ATTRIBUTE-LENDABLE-PLAN.md`). Proof `e2e/cloud/ua.mjs`. Release with API `inv3-unit-attr`.
+
+- **«سمة وحدة قياس»** in «السمات»: its values each pick a unit (the pick fills «القيمة»); the kind checkbox is disabled once the
+  attribute has values. A refusal shows the server's text (no `ar.json` entries for the new codes).
+- **«صنف جديد»** marks unit attributes «(وحدة قياس)»; the create rules live in `items/item-rules.ts` (`createItemProblem`,
+  `hasUnitAttribute`, with specs): one unit attribute at most, loan days 1..3650, a lending item's stock unit takes no
+  fractions. With a unit attribute the stock unit is only the template's default (the hint says so). «صنف إعارة» creates the
+  item lendable in the same request; the item page toggle stays for later changes.
+- **Never one quantity across units:** a balance row carries `stockUomNameAr`, and a template has one row per unit - the item
+  list's cell lists them («10 كيس · 3 كرتونة», value summed), the item page shows «الوحدة» per row, `ams-stock-levels` names
+  the unit and scales bars per unit, the stock-balance report has «الوحدة». Two rows may share an `id`: never key them by id
+  alone.

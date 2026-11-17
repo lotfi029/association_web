@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEM_KIND_LABELS, UOM_SOURCE_LABELS, itemListParams, variantSelection } from './item-rules';
+import { ITEM_KIND_LABELS, UOM_SOURCE_LABELS, createItemProblem, hasUnitAttribute, itemListParams, variantSelection } from './item-rules';
 
 const base = { search: '', groupId: '', includeSubgroups: true, kind: 'all' as const, includeInactive: false, templateId: '' };
 
@@ -29,5 +29,34 @@ describe('INV3-W3 item rules', () => {
     expect(Object.values(ITEM_KIND_LABELS)).toEqual(['عادي', 'قالب', 'متغير']);
     expect(UOM_SOURCE_LABELS.Item).toBe('خاصة بالصنف');
     expect(UOM_SOURCE_LABELS.Reverse).toBe('عكس تحويل عام');
+  });
+});
+
+describe('INV3-UA create rules', () => {
+  const attrs = [
+    { id: 'brand', isUnit: false },
+    { id: 'pack', isUnit: true },
+    { id: 'size', isUnit: true },
+  ];
+  const base = { isTemplate: true, attributeIds: ['brand', 'pack'], isLendable: false, defaultLoanDays: null, stockUnitAllowsFractions: false };
+
+  it('one unit attribute is fine, two are refused', () => {
+    expect(createItemProblem(base, attrs)).toBeNull();
+    expect(createItemProblem({ ...base, attributeIds: ['pack', 'size'] }, attrs)).toBe('اختر سمة وحدة قياس واحدة فقط للقالب.');
+    expect(hasUnitAttribute(['brand', 'pack'], attrs)).toBe(true);
+    expect(hasUnitAttribute(['brand'], attrs)).toBe(false);
+  });
+
+  it('a plain item ignores attribute ids', () => {
+    expect(createItemProblem({ ...base, isTemplate: false, attributeIds: ['pack', 'size'] }, attrs)).toBeNull();
+  });
+
+  it('lendable: days 1..3650 and a whole stock unit', () => {
+    const lend = { ...base, isLendable: true, defaultLoanDays: 30 };
+    expect(createItemProblem(lend, attrs)).toBeNull();
+    expect(createItemProblem({ ...lend, defaultLoanDays: null }, attrs)).toBe('مدة الإعارة الافتراضية من 1 إلى 3650 يومًا.');
+    expect(createItemProblem({ ...lend, defaultLoanDays: 0 }, attrs)).toBe('مدة الإعارة الافتراضية من 1 إلى 3650 يومًا.');
+    expect(createItemProblem({ ...lend, defaultLoanDays: 3651 }, attrs)).toBe('مدة الإعارة الافتراضية من 1 إلى 3650 يومًا.');
+    expect(createItemProblem({ ...lend, stockUnitAllowsFractions: true }, attrs)).toBe('وحدة مخزون صنف الإعارة يجب ألا تقبل الكسور.');
   });
 });

@@ -3,13 +3,14 @@ import { Component, computed, inject, signal, type WritableSignal } from '@angul
 import { Observable, firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
+import { ReferenceStore } from '@data/reference/reference-store';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { ItemAttributesApiService } from '@data/inventory/item-attributes-api.service';
 import type { ItemAttributeSummary, ItemAttributeValueItem } from '@data/inventory/models/item.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsField } from '@ui/field/field';
+import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
 import { AmsPill } from '@ui/pill/pill';
 import { safeRxResource } from '@util/safe-resource';
@@ -19,6 +20,9 @@ interface AttributeForm {
   readonly id: string | null;
   readonly nameAr: string;
   readonly isActive: boolean;
+  readonly isUnit: boolean;
+  /** U3: the kind is fixed once the attribute has values. */
+  readonly hasValues: boolean;
 }
 
 interface ValueForm {
@@ -28,13 +32,15 @@ interface ValueForm {
   readonly code: string;
   readonly sortOrder: number | null;
   readonly isActive: boolean;
+  readonly uomId: string;
 }
 
 /**
  * INV3-W3: «السمات» — item attributes (الحجم، الماركة…) and their values (`/api/inventory/item-attributes`). A template
  * item names its attributes; each variant picks one value of each, and the value's code becomes part of the variant's
  * code. Nothing is deleted: an attribute or a value is deactivated (BR-007). Gates: read `ItemAttributes.View` or
- * `Products.View`; add `ItemAttributes.Create`; edit `ItemAttributes.Update`.
+ * `Products.View`; add `ItemAttributes.Create`; edit `ItemAttributes.Update`. INV3-UA: «سمة وحدة قياس» - each value
+ * names a unit, and a variant built from it is stocked in that unit (U1/U2/U5); the kind is fixed once values exist (U3).
  */
 @Component({
   selector: 'app-item-attributes-tab',
@@ -46,6 +52,7 @@ export class ItemAttributesTab {
   private readonly api = inject(ItemAttributesApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly reference = inject(ReferenceStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly P = InventoryPermissions;
 
@@ -86,11 +93,15 @@ export class ItemAttributesTab {
 
   // ─── attribute ───
   protected readonly attrOpen = signal(false);
-  protected readonly attr = signal<AttributeForm>({ id: null, nameAr: '', isActive: true });
+  protected readonly attr = signal<AttributeForm>({ id: null, nameAr: '', isActive: true, isUnit: false, hasValues: false });
   protected readonly attrError = signal<string | null>(null);
 
   protected openAttribute(a: ItemAttributeSummary | null): void {
-    this.attr.set(a ? { id: a.id, nameAr: a.nameAr, isActive: a.isActive } : { id: null, nameAr: '', isActive: true });
+    this.attr.set(
+      a
+        ? { id: a.id, nameAr: a.nameAr, isActive: a.isActive, isUnit: !!a.isUnit, hasValues: a.values.length > 0 }
+        : { id: null, nameAr: '', isActive: true, isUnit: false, hasValues: false },
+    );
     this.attrError.set(null);
     this.attrOpen.set(true);
   }
@@ -103,8 +114,8 @@ export class ItemAttributesTab {
     const a = this.attr();
     if (!a.nameAr.trim()) return this.attrError.set('اسم السمة مطلوب.');
     await this.run(this.attrError, async () => {
-      if (a.id) await firstValueFrom(this.api.update(a.id, a.nameAr.trim(), a.isActive));
-      else await firstValueFrom(this.api.create(a.nameAr.trim()));
+      if (a.id) await firstValueFrom(this.api.update(a.id, a.nameAr.trim(), a.isActive, a.hasValues ? undefined : a.isUnit));
+      else await firstValueFrom(this.api.create(a.nameAr.trim(), a.isUnit));
       this.toast.show(a.id ? 'تم حفظ السمة.' : 'تمت إضافة السمة.', 'success');
       this.attrOpen.set(false);
     });
@@ -112,16 +123,26 @@ export class ItemAttributesTab {
 
   // ─── value ───
   protected readonly valueOpen = signal(false);
-  protected readonly val = signal<ValueForm>({ attributeId: '', id: null, value: '', code: '', sortOrder: null, isActive: true });
+  protected readonly val = signal<ValueForm>({ attributeId: '', id: null, value: '', code: '', sortOrder: null, isActive: true, uomId: '' });
   protected readonly valueError = signal<string | null>(null);
-  protected readonly valueAttributeName = computed(() => this.attributes().find((a) => a.id === this.val().attributeId)?.nameAr ?? '');
+  private readonly valueAttribute = computed(() => this.attributes().find((a) => a.id === this.val().attributeId));
+  protected readonly valueAttributeName = computed(() => this.valueAttribute()?.nameAr ?? '');
+  protected readonly valueIsUnit = computed(() => !!this.valueAttribute()?.isUnit);
+  /** Active units, plus the value's own unit when it was deactivated since (shown, kept). */
+  protected readonly unitOptions = computed<readonly FieldOption[]>(() => {
+    const active = [...this.reference.activeUnits().values()].map((u) => ({ value: u.id, label: u.nameAr }));
+    const own = this.val().uomId;
+    if (!own || active.some((o) => o.value === own)) return active;
+    const unit = this.reference.units().get(own);
+    return [...active, { value: own, label: unit?.nameAr ?? '—' }];
+  });
 
   protected openValue(a: ItemAttributeSummary, v: ItemAttributeValueItem | null): void {
     const next = a.values.reduce((m, x) => Math.max(m, x.sortOrder), 0) + 1;
     this.val.set(
       v
-        ? { attributeId: a.id, id: v.id, value: v.value, code: v.code, sortOrder: v.sortOrder, isActive: v.isActive }
-        : { attributeId: a.id, id: null, value: '', code: '', sortOrder: next, isActive: true },
+        ? { attributeId: a.id, id: v.id, value: v.value, code: v.code, sortOrder: v.sortOrder, isActive: v.isActive, uomId: v.uomId ?? '' }
+        : { attributeId: a.id, id: null, value: '', code: '', sortOrder: next, isActive: true, uomId: '' },
     );
     this.valueError.set(null);
     this.valueOpen.set(true);
@@ -131,14 +152,25 @@ export class ItemAttributesTab {
     this.val.update((v) => ({ ...v, ...p }));
   }
 
+  /** A unit pick fills «القيمة» with the unit's name while the value is empty or still the previous unit's name. */
+  protected pickUnit(uomId: string): void {
+    const v = this.val();
+    const units = this.reference.units();
+    const previous = v.uomId ? units.get(v.uomId)?.nameAr : undefined;
+    const name = units.get(uomId)?.nameAr ?? '';
+    this.patchVal({ uomId, value: !v.value.trim() || v.value === previous ? name : v.value });
+  }
+
   protected async saveValue(): Promise<void> {
     const v = this.val();
     if (!v.value.trim()) return this.valueError.set('القيمة مطلوبة.');
     if (!v.code.trim()) return this.valueError.set('الرمز مطلوب (يدخل في رمز المتغير).');
+    if (this.valueIsUnit() && !v.uomId) return this.valueError.set('اختر وحدة القياس لهذه القيمة.');
     const sort = v.sortOrder ?? 0;
+    const uomId = this.valueIsUnit() ? v.uomId : null;
     await this.run(this.valueError, async () => {
-      if (v.id) await firstValueFrom(this.api.updateValue(v.attributeId, v.id, v.value.trim(), v.code.trim(), sort, v.isActive));
-      else await firstValueFrom(this.api.addValue(v.attributeId, v.value.trim(), v.code.trim(), sort));
+      if (v.id) await firstValueFrom(this.api.updateValue(v.attributeId, v.id, v.value.trim(), v.code.trim(), sort, v.isActive, uomId));
+      else await firstValueFrom(this.api.addValue(v.attributeId, v.value.trim(), v.code.trim(), sort, uomId));
       this.toast.show(v.id ? 'تم حفظ القيمة.' : 'تمت إضافة القيمة.', 'success');
       this.valueOpen.set(false);
     });

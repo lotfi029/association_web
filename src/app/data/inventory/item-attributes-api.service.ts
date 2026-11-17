@@ -16,12 +16,14 @@ export class ItemAttributesApiService {
     });
   }
 
-  create(nameAr: string) {
-    return this.http.post<{ id: string }>(this.base, { nameAr });
+  /** INV3-UA (U1): `isUnit` - each value names a unit of measure. */
+  create(nameAr: string, isUnit = false) {
+    return this.http.post<{ id: string }>(this.base, { nameAr, isUnit });
   }
 
-  update(id: string, nameAr: string, isActive: boolean) {
-    return this.http.put<void>(`${this.base}/${id}`, { nameAr, isActive });
+  /** `isUnit` changes only while the attribute has no values (409 `ItemAttribute.KindLocked`). */
+  update(id: string, nameAr: string, isActive: boolean, isUnit?: boolean) {
+    return this.http.put<void>(`${this.base}/${id}`, { nameAr, isActive, isUnit: isUnit ?? null });
   }
 
   /** J (D-7): reorder attributes (`ItemAttributes.Update`). */
@@ -34,8 +36,20 @@ export class ItemAttributesApiService {
     return this.http.put<void>(`${this.base}/${id}/values/reorder`, items);
   }
 
-  addValue(id: string, value: string, code: string, sortOrder: number) {
-    return this.http.post<{ id: string }>(`${this.base}/${id}/values`, { value, code, sortOrder });
+  /** INV3-UA (U2): `uomId` is required for a unit attribute's value and refused otherwise. */
+  addValue(
+    id: string,
+    value: string,
+    code: string,
+    sortOrder: number,
+    uomId: string | null = null,
+  ) {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/values`, {
+      value,
+      code,
+      sortOrder,
+      uomId,
+    });
   }
 
   updateValue(
@@ -45,12 +59,14 @@ export class ItemAttributesApiService {
     code: string,
     sortOrder: number,
     isActive: boolean,
+    uomId: string | null = null,
   ) {
     return this.http.put<void>(`${this.base}/${id}/values/${valueId}`, {
       value,
       code,
       sortOrder,
       isActive,
+      uomId,
     });
   }
 }

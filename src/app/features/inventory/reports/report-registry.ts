@@ -130,6 +130,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         value: (r: StockBalanceRow) => number(r.qty),
         csvValue: (r: StockBalanceRow) => r.qty,
       },
+      // INV3-UA (U11): a template row is one per unit; a warehouse/group total that mixes items has none («—»).
+      { key: 'unit', label: 'الوحدة', value: (r: StockBalanceRow) => r.stockUomNameAr ?? '—' },
       {
         key: 'rate',
         label: 'متوسط التكلفة',

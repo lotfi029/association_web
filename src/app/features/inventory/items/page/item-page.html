@@ -77,15 +77,6 @@
             }
           </p>
         }
-        @if (it.kind === 'Template') {
-          <p class="values">
-            السمات:
-            @for (a of d.templateAttributes; track a.attributeId) {
-              <span class="value">{{ a.nameAr }}</span>
-            }
-            · <a [routerLink]="['/inventory/items']" [queryParams]="{ template: it.id }" data-testid="item-variant-count">المتغيرات ({{ d.variantCount }})</a>
-          </p>
-        }
         @if (canEdit()) {
           <div class="actions">
             <ams-button data-testid="item-save" [disabled]="busy() || !dirty()" (click)="saveData()">حفظ</ams-button>
@@ -97,18 +88,37 @@
       </ams-card>
 
       @if (it.kind !== 'Variant') {
-        <ams-card heading="العُهدة">
-          <label class="check">
-            <input type="checkbox" data-testid="item-lendable" [disabled]="!canEdit() || d.lendableLocked" [checked]="lendable()" (change)="lendable.set($any($event.target).checked)" />
-            قابل للإعارة (يُعار للأسر بقطع مرقّمة)
-          </label>
-          @if (lendable()) {
-            <ams-field label="مدة الإعارة الافتراضية (أيام)" kind="number" [step]="1" [minValue]="1" [disabled]="!canEdit() || d.lendableLocked" [value]="$any(loanDays())" (valueChange)="loanDays.set($any($event))" />
+        <ams-card heading="السمات" data-testid="item-attributes">
+          <p class="meta">أضف سمة (مثل الحجم أو الماركة) في أي وقت ليصبح للصنف متغيرات — رصيده الحالي ومستنداته لا تتغير.</p>
+          @if (d.templateAttributes.length === 0) {
+            <p class="meta" data-testid="item-attributes-empty">لا سمات على هذا الصنف.</p>
+          } @else {
+            <ul class="attrs">
+              @for (a of d.templateAttributes; track a.attributeId) {
+                <li [attr.data-attribute-id]="a.attributeId">
+                  <span>{{ a.nameAr }}@if (a.isUnit) { <span class="faint">(وحدة قياس)</span> }</span>
+                  @if (canEdit()) {
+                    @if (a.inUse) {
+                      <small class="lock">🔒 تستخدمها متغيرات</small>
+                    } @else {
+                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeAttribute(a.attributeId)">إزالة</ams-button>
+                    }
+                  }
+                </li>
+              }
+            </ul>
+            <p class="values">
+              <a [routerLink]="['/inventory/items']" [queryParams]="{ template: it.id }" data-testid="item-variant-count">المتغيرات ({{ d.variantCount }})</a>
+            </p>
           }
-          @if (d.lendableLocked) {
-            <small class="lock" data-testid="item-lendable-locked">🔒 لا يمكن التغيير: للصنف وحدات أو حركات إعارة</small>
-          } @else if (canEdit() && (lendable() !== it.isLendable || loanDays() !== it.defaultLoanDays)) {
-            <div class="actions"><ams-button size="sm" [disabled]="busy()" (click)="saveLendable()">حفظ</ams-button></div>
+          @if (canEdit()) {
+            <div class="inline-add">
+              <ams-field label="إضافة سمة" kind="select" data-testid="item-attribute-add" [options]="addableAttributes()" [value]="newAttributeId()" (valueChange)="newAttributeId.set($any($event) ?? '')" />
+              <ams-button [disabled]="busy() || !newAttributeId()" (click)="addAttribute()">إضافة</ams-button>
+            </div>
+          }
+          @if (attributeError(); as e) {
+            <p class="error" role="alert">{{ e }}</p>
           }
         </ams-card>
       }

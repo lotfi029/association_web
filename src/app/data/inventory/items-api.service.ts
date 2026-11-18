@@ -55,9 +55,16 @@ export class ItemsApiService {
     return this.http.put<void>(`${this.base}/${id}/active`, { isActive });
   }
 
-  /** D15/D16: refused once the item (or a variant of the template) has ledger rows or units (`lendableLocked`). */
-  setLendable(id: string, isLendable: boolean, defaultLoanDays: number | null) {
-    return this.http.put<void>(`${this.base}/${id}/lendable`, { isLendable, defaultLoanDays });
+  /**
+   * ITEM-ATTR: an attribute is added at any time, stock on hand included (the item then has variants); removed only
+   * while no variant uses it (`Item.AttributeInUse`). The lending flag is chosen at create only (no item-page switch).
+   */
+  addAttribute(id: string, attributeId: string) {
+    return this.http.post<void>(`${this.base}/${id}/attributes`, { attributeId });
+  }
+
+  removeAttribute(id: string, attributeId: string) {
+    return this.http.delete<void>(`${this.base}/${id}/attributes/${attributeId}`);
   }
 
   /** The units a line may use for the item, each with its factor to the stock unit and its source. */

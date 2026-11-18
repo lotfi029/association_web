@@ -276,7 +276,7 @@ export class ExtrasList {
     const mine = ++this.searchNo;
     try {
       const rows = await firstValueFrom(this.lookups.searchProducts(text.trim()));
-      if (mine === this.searchNo) this.products.set(rows.filter((r) => r.isActive && !r.isTemplate));
+      if (mine === this.searchNo) this.products.set(rows.filter((r) => r.isActive));
     } catch {
       if (mine === this.searchNo) this.products.set([]);
     }

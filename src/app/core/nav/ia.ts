@@ -373,12 +373,18 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'box',
         path: '/inventory/items',
         tabParam: 'tab',
-        tabAliases: { products: 'items' },
-        tabs: [tab('items', 'الأصناف', ['Inventory.Products.View'], null)],
+        // ITEM-ATTR (owner, 2026-11-18): attributes, groups and units are back here from «إعداد المخزون».
+        tabAliases: { products: 'items', categories: 'groups', 'categories-units': 'groups', units: 'uoms' },
+        tabs: [
+          tab('items', 'الأصناف', ['Inventory.Products.View'], null),
+          tab('attributes', 'السمات', ['Inventory.ItemAttributes.View', 'Inventory.Products.View'], null),
+          tab('groups', 'الأقسام', ['Inventory.Categories.View'], null),
+          tab('uoms', 'الوحدات والتحويل', ['Inventory.Units.View'], null),
+        ],
       },
       {
-        // J5 (design J, D-5): «إعداد المخزون» - the setup that lived in the Settings hub (warehouses, inventory settings) and on
-        // the items page (groups, units, attributes). Old URLs redirect (legacy-map.ts).
+        // J5 (design J, D-5): «إعداد المخزون» - the setup that lived in the Settings hub (warehouses, inventory settings).
+        // ITEM-ATTR: groups, units and attributes went back to «الأصناف»; their old setup tabs redirect (legacy-map.ts).
         id: 'invsetup',
         label: 'إعداد المخزون',
         icon: 'settings',
@@ -386,9 +392,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         tabs: [
           tab('warehouses', 'المخازن وأمناؤها', ['Inventory.Warehouses.View'], null),
-          tab('groups', 'الأقسام', ['Inventory.Categories.View'], null),
-          tab('uoms', 'الوحدات والتحويل', ['Inventory.Units.View'], null),
-          tab('attributes', 'السمات', ['Inventory.ItemAttributes.View', 'Inventory.Products.View'], null),
           tab('settings', 'الإعدادات', ['Settings.View'], null),
         ],
       },

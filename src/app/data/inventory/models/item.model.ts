@@ -7,7 +7,7 @@
 export type { ItemGroupSummary, ItemSummary, UnitOfMeasureSummary } from '@data/reference/models/master-data.model';
 import type { ItemSummary } from '@data/reference/models/master-data.model';
 
-/** `kind` filter of `GET /items`: one kind, or `Stock` = Plain + Variant (AF-2, what a document line can hold). */
+/** `kind` filter of `GET /items`: one kind, or `Stock` = every item a document line can hold (ITEM-ATTR: all kinds). */
 export type ItemKindFilter = 'Plain' | 'Template' | 'Variant' | 'Stock';
 
 export interface ItemListQuery {
@@ -29,6 +29,8 @@ export interface ItemAttributeRef {
   readonly sortOrder: number;
   /** INV3-UA (U4): the template's unit attribute - each variant takes its stock unit from it. */
   readonly isUnit?: boolean;
+  /** ITEM-ATTR: a variant uses it, so it can't be removed (`Item.AttributeInUse`). */
+  readonly inUse?: boolean;
 }
 
 export interface ItemVariantValueRef {
@@ -65,7 +67,7 @@ export interface CreateItemCommand {
   readonly nameAr: string;
   readonly itemGroupId: string;
   readonly stockUomId: string;
-  readonly isTemplate: boolean;
+  /** ITEM-ATTR: there is no template flag - an item with attributes has variants. Attributes are added later. */
   readonly attributeIds: readonly string[] | null;
   readonly description: string | null;
   /** INV3-UA (L1): a plain item or template created lendable; days 1..3650, required when lendable, null otherwise. */

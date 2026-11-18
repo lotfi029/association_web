@@ -8,6 +8,7 @@ import type {
   RetirementSummary,
 } from './models/lending.model';
 import { Injectable, inject } from '@angular/core';
+import { XlsxExportInfo, xlsxParams } from '@core/http/download';
 import type { ReportPage } from './models/report.model';
 import type {
   IssuesByFamilyRow,
@@ -146,6 +147,17 @@ export class InventoryReportsApiService {
     const p = cleanParams(without(v3(params), 'page', 'pageSize'));
     return this.http.get(`/api/inventory/reports/${report}`, {
       params: { ...p, format: 'csv' },
+      responseType: 'blob',
+    });
+  }
+
+  /** The same report as the styled Excel sheet (`?format=xlsx`, design B): the response, so the caller keeps the server's
+   * file name. */
+  xlsx(report: string, params: Record<string, unknown>, info: XlsxExportInfo): Observable<HttpResponse<Blob>> {
+    const p = cleanParams(without(v3(params), 'page', 'pageSize'));
+    return this.http.get(`/api/inventory/reports/${report}`, {
+      params: xlsxParams(p, info),
+      observe: 'response',
       responseType: 'blob',
     });
   }

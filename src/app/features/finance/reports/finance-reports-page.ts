@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { formatDateOnly, formatMonth, monthStartCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { XlsxExportInfo } from '@core/http/download';
 import { reportCategory } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
@@ -89,6 +90,7 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       [exporting]="exporting()"
       [exportError]="exportError()"
       (exportCsv)="exportCsv()"
+      (exportXlsx)="exportXlsx($event)"
     />
 
     <ng-template #sponsorEditor let-value let-label="label" let-set="set">
@@ -407,7 +409,16 @@ export class FinanceReportsPage {
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
 
-  protected async exportCsv(): Promise<void> {
+  protected exportCsv(): Promise<void> {
+    return this.export(null);
+  }
+
+  /** «تصدير Excel» (design B): the same request as the CSV with `format=xlsx`, the title and the applied filters. */
+  protected exportXlsx(info: XlsxExportInfo): Promise<void> {
+    return this.export(info);
+  }
+
+  private async export(xlsx: XlsxExportInfo | null): Promise<void> {
     const req = this.request();
     if (!req || !this.canExport()) return; // gate the call, not only the button
     const params: Record<string, string | number> = { ...req.params };
@@ -422,7 +433,8 @@ export class FinanceReportsPage {
     this.exporting.set(true);
     this.exportError.set(null);
     try {
-      await this.api.downloadCsv(req.def.path, params);
+      if (xlsx) await this.api.downloadXlsx(req.def.path, params, xlsx);
+      else await this.api.downloadCsv(req.def.path, params);
     } catch (error: unknown) {
       this.exportError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء التصدير.');
     } finally {

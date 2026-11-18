@@ -2,7 +2,7 @@ import { Component, TemplateRef, computed, signal, viewChild } from '@angular/co
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AmsReportShell, ReportStatus } from './report-shell';
+import { AmsReportShell, ReportExportInfo, ReportStatus } from './report-shell';
 import { ReportFilterEditorCtx, ReportQueryState, ReportViewModel } from './report-view-model';
 
 /** A hand-built `ReportQueryState`: `applied` is the URL, edits stay pending until `apply()`. */
@@ -70,6 +70,7 @@ function vm(over: Partial<ReportViewModel> = {}): ReportViewModel {
       icon="wallet"
       [canExport]="true"
       (exportCsv)="exports = exports + 1"
+      (exportXlsx)="xlsx = $event"
     />
     <ng-template #editor let-value let-set="set"><button type="button" class="custom-editor" (click)="set('s9')">{{ value || 'none' }}</button></ng-template>
   `,
@@ -79,6 +80,7 @@ class Host {
   readonly status = signal<ReportStatus>('ready');
   query = fakeQuery({ accountId: 'a1', from: '2026-10-01', to: '2026-10-22', warehouseId: '', sponsorId: '' });
   exports = 0;
+  xlsx: ReportExportInfo | null = null;
   readonly editor = viewChild.required<TemplateRef<ReportFilterEditorCtx>>('editor');
 }
 
@@ -210,6 +212,9 @@ describe('ams-report-shell (UIA-R)', () => {
     expect(sub).toContain('طُبع في');
     button('تصدير CSV').click();
     expect(host.exports).toBe(1);
+    button('Excel').click();
+    expect(host.xlsx?.title).toBe(host.model().title);
+    expect(host.xlsx?.meta).toContainEqual({ key: 'الحساب', value: 'الخزينة' });
     vi.useRealTimers();
     print.mockRestore();
   });

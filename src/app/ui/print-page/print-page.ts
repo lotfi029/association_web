@@ -12,9 +12,11 @@ import { Component, input } from '@angular/core';
   selector: 'ams-print-page',
   template: `
     <div class="ams-print">
+      <div class="print-only ams-print__mark" aria-hidden="true">رواد للأعمال الخيرية</div>
       <header class="print-only ams-print__head">
-        <img class="ams-print__logo" src="brand/rowad-logo.png" alt="" width="56" height="79" />
+        <img class="ams-print__logo" src="brand/rowad-logo.png" alt="" width="40" height="56" />
         <b class="ams-print__org">رواد للأعمال الخيرية</b>
+        <div class="ams-print__rule"></div>
         @if (title()) {
           <div class="ams-print__title">{{ title() }}</div>
         }
@@ -36,27 +38,50 @@ import { Component, input } from '@angular/core';
     :host {
       display: block;
     }
+    /* Design A («الخطاب الرسمي», as the PDF): the logo, the name in navy, a double navy rule, the title in teal and the
+       applied filters in a light box; the name across every page, diagonal, at about 7 %. */
     .ams-print__head {
       text-align: center;
       margin-bottom: 12px;
-      border-bottom: 1px solid var(--text-4);
-      padding-bottom: 8px;
     }
     .ams-print__logo {
       display: block;
-      margin: 0 auto 6px;
-      border-radius: var(--r-btn);
+      margin: 0 auto 4px;
     }
     .ams-print__org {
       font-size: 18px;
+      color: var(--print-navy);
+    }
+    .ams-print__rule {
+      margin-top: 6px;
+      height: 4px;
+      border-top: 2px solid var(--print-navy);
+      border-bottom: 0.75px solid var(--print-navy);
     }
     .ams-print__title {
       font-size: 15px;
-      font-weight: 600;
-      margin-top: 4px;
+      font-weight: 700;
+      margin-top: 6px;
+      color: var(--print-teal);
     }
     .ams-print__sub {
-      font-size: 12px;
+      font-size: 11px;
+      margin-top: 6px;
+      padding: 4px 8px;
+      border: 0.5px solid var(--print-line);
+      color: var(--print-muted);
+    }
+    .ams-print__mark {
+      position: fixed;
+      top: 45%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-35deg);
+      font-size: 56px;
+      font-weight: 800;
+      white-space: nowrap;
+      color: var(--print-watermark);
+      pointer-events: none;
+      z-index: 1;
     }
     .ams-print__signs {
       margin-top: 28px;

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { map } from 'rxjs';
 import { Injectable, inject } from '@angular/core';
-import { downloadFile } from '@core/http/download';
+import { XlsxExportInfo, downloadFile, xlsxParams } from '@core/http/download';
 
 /** A report's query string (empty values are dropped by the caller). */
 export type FinanceReportParams = Readonly<Record<string, string | number>>;
@@ -38,6 +38,14 @@ export class FinanceReportsApiService {
     return downloadFile(this.http, `/api/finance/reports/${path}`, {
       params: { ...params, format: 'csv' },
       fallbackName: `${path}.csv`,
+    });
+  }
+
+  /** Downloads the report as the styled Excel sheet (`?format=xlsx`, design B) — same gate and query as the CSV. */
+  downloadXlsx(path: string, params: FinanceReportParams, info: XlsxExportInfo): Promise<void> {
+    return downloadFile(this.http, `/api/finance/reports/${path}`, {
+      params: xlsxParams(params, info),
+      fallbackName: `${path}.xlsx`,
     });
   }
 }

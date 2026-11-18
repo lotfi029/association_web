@@ -33,6 +33,12 @@ import {
 
 export type ReportStatus = 'idle' | 'loading' | 'error' | 'ready';
 
+/** What the Excel export (design B) prints above the table: the report title and the applied filters. */
+export interface ReportExportInfo {
+  readonly title: string;
+  readonly meta: readonly { readonly key: string; readonly value: string }[];
+}
+
 /** One chip of the filter bar: a filter, or a من/إلى pair shown as one «الفترة» chip. */
 interface Chip {
   readonly id: string;
@@ -92,6 +98,8 @@ export class AmsReportShell {
   /** INV3-W5: hosted on another page's tab («الأرصدة والحركة») - no reports-hub breadcrumb. */
   readonly embedded = input(false);
   readonly exportCsv = output<void>();
+  /** «تصدير Excel» (design B): the screen asks the server for the styled sheet, with the title and filters. */
+  readonly exportXlsx = output<ReportExportInfo>();
 
   protected readonly openChip = signal<string | null>(null);
   protected readonly added = signal<ReadonlySet<string>>(new Set());
@@ -173,6 +181,17 @@ export class AmsReportShell {
       .filters.filter((f) => f.visible !== false && applied[f.param])
       .map((f) => `${f.label}: ${f.display(applied[f.param])}`)
       .join(' · ');
+  });
+
+  /** The title and applied filters, as the Excel sheet's information rows. */
+  protected readonly exportInfo = computed<ReportExportInfo>(() => {
+    const applied = this.query().applied();
+    return {
+      title: this.vm().title,
+      meta: this.vm()
+        .filters.filter((f) => f.visible !== false && applied[f.param])
+        .map((f) => ({ key: f.label, value: f.display(applied[f.param]) })),
+    };
   });
 
   protected readonly printLine = computed(() => {

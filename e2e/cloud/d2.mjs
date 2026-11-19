@@ -2,13 +2,12 @@
 // the real /login, KPROOF data made through the API (UTF-8 — Node fetch).
 //   1. Home (N2) — every role: greeting, quick actions = the create actions it holds (else its own pages), every block and
 //      attention row only with its permission, «آخر النشاط» (D8; hidden before DA), zero 403, no GUID, Arabic only.
-//   2. D-10 — HR approves one pending leave and rejects another (with a reason) inline; the API reads Approved / Rejected.
-//      FinanceManager approves the Accountant's pending expense inline (Approved); its own pending expense never has an
+//   2. D-10 — FinanceManager approves the Accountant's pending expense inline (Approved); its own pending expense never has an
 //      inline «اعتماد» (SelfApproval). A role without the permission never sees the rows.
 //   3. Reports — each role sees exactly the modules it holds, each module = its registry (+ R1 / plan / R2 links where
 //      held); every report opens; CSV exports per module; the list search filters; R1 opens its list.
-//   4. Settings (D-11) — each role sees exactly its sections, grouped by module; each opens with zero 403; a password-
-//      policy value saved in the hub equals the API (then restored the same way).
+//   4. Settings (D-11) — each role sees exactly its sections, grouped by module; each opens with zero 403; the removed
+//      password-policy section (HR-REDESIGN) lands on /home. (HR leaves were removed with HR-REDESIGN.)
 //   5. Responsive 390/768/1440 without horizontal scroll + axe on /home, /reports, /settings; 1440 screenshots.
 import { readFileSync } from 'node:fs';
 import { chain, finlib, lib } from './chain.mjs';
@@ -65,33 +64,12 @@ async function catalogState(page) {
   }));
 }
 
-/** A leave for the Cook on a free future day (Admin, for-employee); returns its id. */
-async function leaveFor(admin, employeeId, reason) {
-  for (let i = 0; i < 12; i++) {
-    const day = lib.dayOffset(40 + Math.floor(Math.random() * 280));
-    const r = await lib.request('POST', '/api/leaves/requests/for-employee', {
-      token: admin,
-      body: { employeeId, kind: 'UnpaidVacation', startDate: day, endDate: day, startTime: null, endTime: null, reason },
-    });
-    if (r.status === 200 || r.status === 201) return r.body?.id ?? r.json?.id ?? r.data?.id;
-  }
-  throw new Error('no free day for a KPROOF leave');
-}
-
-async function leaveStatus(admin, employeeId, id) {
-  const page = await lib.api('GET', `/api/leaves/requests?employeeId=${employeeId}&page=0&pageSize=200`, admin);
-  return page.items.find((l) => l.id === id)?.status ?? null;
-}
-
 try {
   // ─── data ────────────────────────────────────────────────────────────────────────────────────────────────────────
   const f = await chain();
   const fin = await finlib();
   const ff = await fin.financeFixture(f, { scoped: true });
   const admin = f.tokens.admin;
-  const cook = f.users.cook.id;
-  const leave1 = await leaveFor(admin, cook, `KPROOF-D2 اعتماد من الرئيسية ${f.tag}`);
-  const leave2 = await leaveFor(admin, cook, `KPROOF-D2 رفض من الرئيسية ${f.tag}`);
   const acc = ff.tokens.accountant;
   const fm = ff.tokens.financemanager;
   const cash = await fin.createAccount(fm, { nameAr: `KPROOF-D2 خزينة ${f.tag}`, fundId: fin.FUND.general(), opening: 500 });
@@ -101,7 +79,7 @@ try {
   await fin.submit(fm, fmOwn);
   numbers.accExp = (await fin.txn(fm, accExp)).number;
   numbers.fmOwn = (await fin.txn(fm, fmOwn)).number;
-  log(`data ${f.tag}: leaves ${leave1} ${leave2}; pending ${numbers.accExp} (Accountant), ${numbers.fmOwn} (FinanceManager's own)`);
+  log(`data ${f.tag}: pending ${numbers.accExp} (Accountant), ${numbers.fmOwn} (FinanceManager's own)`);
 
   // ─── 1 + 3 + 4: every role — Home, Reports, Settings ─────────────────────────────────────────────────────────────
   for (const role of Object.keys(ROLES)) {
@@ -124,7 +102,6 @@ try {
     row.quick = quick.length;
     const today = await s.page.$$eval('[data-today-id]', (els) => els.map((e) => e.getAttribute('data-today-id')));
     const todayGate = {
-      leave: has('HR.Leaves.View'),
       // INV2-S8: the old per-document drafts are stock-entry drafts and stock-count drafts (two rows).
       drafts: has('Inventory.StockEntries.View') || has('Kitchen.Store.View'),
       draftCounts: has('Inventory.StockCounts.View') || has('Kitchen.Store.View'),
@@ -132,13 +109,13 @@ try {
       fin: has('Finance.Transactions.Approve'),
     };
     proof.check(`${role}: «اليوم في الجمعية» rows only with their permission`, today.every((id) => todayGate[id]), today.join(',') || 'none');
-    if (todayGate.leave || todayGate.portions || todayGate.fin) proof.check(`${role}: its permitted «اليوم» rows are shown`, ['leave', 'portions', 'fin'].every((id) => !todayGate[id] || today.includes(id)), today.join(','));
+    if (todayGate.portions || todayGate.fin) proof.check(`${role}: its permitted «اليوم» rows are shown`, ['portions', 'fin'].every((id) => !todayGate[id] || today.includes(id)), today.join(','));
     row.today = today.join(',') || '—';
     const attention = await s.page.$$eval('[data-attention-id]', (els) => els.map((e) => e.getAttribute('data-attention-id')));
     const allowedKeys = new Set(IA_PAGES.flatMap((p) => p.tabs.filter((t) => tabAllowed(t, has)).flatMap((t) => t.badgeKeys ?? [])));
     const badRows = attention.filter((id) => {
       const [kind, rest] = id.split(':');
-      if (kind === 'leave') return !has('HR.Leaves.View');
+      if (kind === 'leave') return true; // HR-REDESIGN: leaves are gone
       if (kind === 'tx') return !has('Finance.Transactions.Approve');
       return !allowedKeys.has(rest);
     });
@@ -197,38 +174,6 @@ try {
   }
 
   // ─── 2. D-10 inline actions ──────────────────────────────────────────────────────────────────────────────────────
-  const hr = await login(browser, 'HR');
-  const hrClaims = await tokenClaims(hr.page);
-  await hr.page.locator('#home-greeting').waitFor();
-  await hr.page.waitForLoadState('networkidle');
-  const r1 = hr.page.locator(`[data-attention-id="leave:${leave1}"]`);
-  const r2 = hr.page.locator(`[data-attention-id="leave:${leave2}"]`);
-  proof.check('HR: both pending leaves are on Home', (await r1.count()) === 1 && (await r2.count()) === 1);
-  if (hrClaims.permissions.includes('HR.Leaves.Approve')) {
-    const [res] = await Promise.all([
-      hr.page.waitForResponse((r) => r.url().includes(`/api/leaves/requests/${leave1}/approve`)),
-      r1.getByRole('button', { name: 'اعتماد', exact: true }).click(),
-    ]);
-    proof.check('HR: inline «اعتماد» → 204', res.status() === 204, `${res.status()}`);
-    await hr.page.waitForTimeout(500);
-    proof.check('HR: the approved leave leaves the list', (await r1.count()) === 0);
-    proof.check('HR: the API reads the leave Approved', (await leaveStatus(admin, cook, leave1)) === 'Approved', await leaveStatus(admin, cook, leave1));
-  } else proof.fail('HR lacks HR.Leaves.Approve — the inline approve could not be proved');
-  if (hrClaims.permissions.includes('HR.Leaves.Reject')) {
-    await r2.getByRole('button', { name: 'رفض', exact: true }).click();
-    const dialog = hr.page.getByRole('dialog');
-    await dialog.locator('textarea').fill(`KPROOF-D2 سبب الرفض ${f.tag}`);
-    const [res] = await Promise.all([
-      hr.page.waitForResponse((r) => r.url().includes(`/api/leaves/requests/${leave2}/reject`)),
-      dialog.getByRole('button', { name: 'رفض', exact: true }).click(),
-    ]);
-    proof.check('HR: inline «رفض» with a reason → 204', res.status() === 204, `${res.status()}`);
-    await hr.page.waitForTimeout(500);
-    proof.check('HR: the API reads the leave Rejected', (await leaveStatus(admin, cook, leave2)) === 'Rejected', await leaveStatus(admin, cook, leave2));
-  }
-  await proof.step(hr, 'home inline leave decisions');
-  await hr.context.close();
-
   const sk = await login(browser, 'Storekeeper');
   await sk.page.locator('#home-greeting').waitFor();
   await sk.page.waitForLoadState('networkidle');
@@ -312,24 +257,11 @@ try {
   await proof.step(km, 'R1 link');
   await km.context.close();
 
-  // ─── 4. a setting saved in the hub = the API (password policy history count, restored) ───────────────────────────
-  const policy = await lib.api('GET', '/api/policy/password', admin);
-  const h0 = policy.historyCount;
-  const h1 = h0 < 24 ? h0 + 1 : h0 - 1;
-  for (const value of [h1, h0]) {
-    await visit(adm.page, '/settings?s=password');
-    const field = adm.page.getByLabel('عدد كلمات المرور المحفوظة في السجل (0-24)');
-    await field.waitFor();
-    await field.fill(String(value));
-    const [put] = await Promise.all([
-      adm.page.waitForResponse((r) => r.url().endsWith('/api/policy/password') && r.request().method() === 'PUT'),
-      adm.page.locator('.hub__panel--side').getByRole('button', { name: 'حفظ', exact: true }).click(),
-    ]);
-    const now = await lib.api('GET', '/api/policy/password', admin);
-    proof.check(`Settings › كلمة المرور: history ${value} saved in the hub = the API`, put.status() === 204 && now.historyCount === value, `${put.status()} → ${now.historyCount}`);
-  }
-  numbers.policy = `historyCount ${h0} → ${h1} → ${h0}`;
-  await proof.step(adm, 'settings save');
+  // ─── 4. the removed password-policy section (HR-REDESIGN) lands on /home ──────────────────────────────────────────
+  await visit(adm.page, '/settings?s=password');
+  await adm.page.waitForURL(/\/home/, { timeout: 10000 }).catch(() => {});
+  proof.check('Settings › كلمة المرور is gone: /settings?s=password lands on /home', new URL(adm.page.url()).pathname === '/home', adm.page.url());
+  await proof.step(adm, 'removed password section');
 
   // ─── 5. responsive + axe + screenshots ───────────────────────────────────────────────────────────────────────────
   for (const [path, name, opts] of [

@@ -88,13 +88,11 @@ log(`receipts: ${receipts.length} found, ${made} created in ${wh.code}`);
 // ─── employees: up to 30 (the employees pager shows above 20) ────────────────────────────────────────────────────────
 const emps = await must('HR', 'GET', '/api/employees?page=0&pageSize=200');
 const dep = list(await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive);
-const job = list(await must('Admin', 'GET', '/api/job-titles')).find((j) => j.isActive);
-const contract = list(await must('Admin', 'GET', '/api/contract-types')).find((c) => c.isActive);
 for (let i = emps.totalCount + 1; i <= 30; i++) {
   await must('Admin', 'POST', '/api/employees', {
     firstNameAr: 'KPROOF', lastNameAr: `UIA موظف ${i}`,
     nationalId: `2900101017${String(100 + i).padStart(3, '0')}1`,
-    jobTitleId: job.id, departmentId: dep.id, contractTypeId: contract.id, hireDate: '2026-01-01', notes: TAG,
+    departmentId: dep.id, hireDate: '2026-01-01', notes: TAG,
   });
 }
 log(`employees: ${Math.max(30, emps.totalCount)}`);

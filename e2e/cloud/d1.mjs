@@ -5,8 +5,8 @@
 //      sees, the tab strip = exactly the tabs whose old route guard it holds, and opening each tab costs zero 403.
 //   2. N1 — every leaf route of the old router (68), with and without `?open=`, as Admin: the URL lands on the page +
 //      tab `legacy-map` names (the open id carried), and that page renders its screen. Auth pages anonymously.
-//   3. N4 — each D-4 feature is reachable for a role holding it: the meal-cost tab, R1 and R2, the HR kitchen-staff
-//      screen, the per-employee overrides, the Inventory kitchen-store view and its POs, the catalogue by product,
+//   3. N4 — each D-4 feature is reachable for a role holding it: the meal-cost tab, R1 and R2, the old HR kitchen-staff
+//      URL (redirect), the per-employee overrides, the Inventory kitchen-store view and its POs, the catalogue by product,
 //      /design-system.
 //   4. Chrome: the Cairo date chip, the bell (each item links to its tab), Home's greeting and quick actions.
 //   5. D-5 responsive: 1440 full sidebar, 1024 icon rail, 390 off-canvas drawer from the menu button; no horizontal
@@ -202,10 +202,12 @@ try {
   await km.context.close();
   // HR kitchen staff
   const hr = await login(browser, 'HR');
+  // HR-REDESIGN: the HR kitchen-staff tab is gone; its old URL lands on the kitchen's own «الموظفون» tab.
   await visit(hr.page, '/employees?tab=kitchen-staff');
-  const hrStaff = await hubState(hr.page);
-  reach.push(['HR «موظفو المطبخ»', 'HR', '/employees?tab=kitchen-staff', hrStaff.tab === 'kitchen-staff' && hrStaff.panel]);
-  await proof.step(hr, 'N4 HR kitchen staff');
+  const hrStaffUrl = new URL(hr.page.url());
+  reach.push(['old HR «موظفو المطبخ» URL → /kitchen?tab=staff (or /home without kitchen access)', 'HR', '/employees?tab=kitchen-staff',
+    (hrStaffUrl.pathname === '/kitchen' && hrStaffUrl.searchParams.get('tab') === 'staff') || hrStaffUrl.pathname === '/home']);
+  await proof.step(hr, 'N4 old HR kitchen staff URL');
   await hr.context.close();
   // overrides, Inventory kitchen-store + POs, catalogue — Admin holds them all
   await visit(adm.page, '/employees?tab=permissions');

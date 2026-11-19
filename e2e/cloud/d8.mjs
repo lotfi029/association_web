@@ -5,7 +5,7 @@
 //      the «المستندات» group (kind receipt), no employees group; the hit opens the InvDoc page; Escape closes. The
 //      InventoryManager finds the fixture beneficiary under «الأسر» and opens «ملف الأسرة».
 //   2. Activity (DA-3) — Home «آخر النشاط» = `GET /api/activity` for the role; its links stay in the role's modules:
-//      the Storekeeper's inventory only, HR's `/leaves` only, the FinanceManager's finance only; the Cook's panel is
+//      the Storekeeper's inventory only, HR none under `/leaves` (removed, HR-REDESIGN), the FinanceManager's finance only; the Cook's panel is
 //      whatever its sources allow (the API's answer).
 //   3. (INV2-S8: the union list is the stock entries list now — the same checks against /api/inventory/stock-entries.)
 //      The union list (DA-1) — «كل المستندات» is the first InvDocs tab: Admin's total = the API (> 200), page size 100,
@@ -105,7 +105,7 @@ try {
     const links = await panel.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
     const texts = await panel.locator('a').allInnerTexts();
     proof.check(`HR «آخر النشاط» = the API (${act.length})`, JSON.stringify(texts.map((t) => t.trim())) === JSON.stringify(act.map((a) => a.textAr)), texts.slice(0, 2).join(' / '));
-    proof.check('HR: every activity link is /leaves', links.length > 0 && links.every((h) => h.startsWith('/leaves')), links.join(','));
+    proof.check('HR: no activity link goes to the removed /leaves (HR-REDESIGN)', links.every((h) => !h.startsWith('/leaves')), links.join(',') || 'none');
     await proof.step(s, 'home › activity');
     // an activity row quotes stored names (the employee after «—», and the actor): Latin in stored data is allowed (the API repo's RV
     // kproof names its test employees «KPROOF-RV <label> <tag>»); everything else on the panel must be Arabic

@@ -5,17 +5,14 @@
 // deleted. Stubbed responses never reach the API.
 //
 // 1  WEBF-1: the wizard's POST works, the GET after it fails once → a second «حفظ» click registers nothing; psql: 1 loan.
-// 2  WEBF-5: HR's leave list (73+ requests) has a pager; page 2 shows other rows; a filter change returns to page 1.
-// 3  WEBF-6: an ordinary employee opens «طلب إجازة»: no 403; a stubbed 409 on submit shows its message.
+// 2, 3  (WEBF-5, WEBF-6: the leave list and the leave request form) were removed with leaves (HR-REDESIGN).
 // 4  WEBF-9: in the collect dialog, «حفظ» is disabled during the 300 ms after the amount changes.
 // 5  WEBF-10: a borrower read that fails shows an Arabic message.
 
-import { ROLES, WEB_URL, Proof, launch, log, login, signInOnPage } from './login.mjs';
-import { API_DIR, must, tokenFor } from './api.mjs';
+import { WEB_URL, Proof, launch, log, login, signInOnPage } from './login.mjs';
+import { must, tokenFor } from './api.mjs';
 import { field, fundedAccount, loanWorld, newTag, nid, payOut, registerLoan } from './r2lib.mjs';
 import { sleep, sql1 } from './crlib.mjs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 const proof = new Proof('cr3');
 const browser = await launch();
@@ -71,61 +68,6 @@ try {
     const loans = sql1(`select count(*) from fin."Loans" l join fin."Borrowers" b on b."Id" = l."BorrowerId" where b."NationalId" = '${nationalId}'`);
     proof.check('WEBF-1: a failed read after the POST, then «حفظ» again → one new loan', loans === '2', `psql: loans for the borrower = ${loans} (1 before the wizard) (stubbed GET failures ${failed}; POST /loans statuses ${JSON.stringify(posts)}; wizard error «${(await lo.page.locator('app-loan-wizard .inline-error, [data-testid="wizard-error"]').first().textContent().catch(() => ''))?.trim()}»)`);
     await lo.context.close();
-  }
-
-  // ---- 2: WEBF-5
-  {
-    const hr = await login(browser, 'HR');
-    await hr.page.goto(`${WEB_URL}/leaves`);
-    await hr.page.waitForLoadState('networkidle');
-    const total = Number(sql1('select count(*) from hr.leave_requests'));
-    // UIA-P: the leaves pager is ams-pager (its nav renders only when there is more than one page of 20).
-    const pager = hr.page.locator('[data-testid="leaves-pager"] nav');
-    const current = async () => ((await pager.count()) ? (await pager.locator('[aria-current="page"]').textContent()).trim() : '1');
-    const hasPager = (await pager.count()) > 0;
-    proof.check('WEBF-5: the leave list has a pager when there are more than 50', hasPager, `psql ${total} requests; pager ${hasPager}`);
-    if (hasPager) {
-      const firstPage = await hr.page.locator('.rows .row b').allTextContents();
-      const [res] = await Promise.all([
-        hr.page.waitForResponse((r) => r.url().includes('/api/leaves/requests?') && r.url().includes('page=1')),
-        pager.getByRole('button', { name: 'الصفحة التالية' }).click(),
-      ]);
-      const body = await res.json();
-      proof.check('WEBF-5: page 2 is read (page=1 on the wire) and shown', body.items.length > 0 && (await current()) === '2', `${body.items.length} rows on page 2 of ${body.totalCount}; page 1 shown first`);
-      await hr.page.getByLabel('كل الحالات').selectOption({ index: 1 });
-      await hr.page.waitForLoadState('networkidle');
-      const info = await current();
-      proof.check('WEBF-5: a filter change returns to page 1', info === '1', `current page ${info}`);
-    }
-    await hr.context.close();
-  }
-
-  // ---- 3: WEBF-6 — an ordinary employee (Employee role only).
-  {
-    const email = sql1(`select u."Email" from hr."AspNetUsers" u join hr."AspNetUserRoles" ur on ur."UserId" = u."Id" join hr."AspNetRoles" r on r."Id" = ur."RoleId"
-      where u."Email" ilike 'kproof.rv.colleague.%' and u."HasSystemAccess" and u."EmploymentStatus" = 1 group by u."Email" having bool_and(r."Name" = 'Employee') order by 1 limit 1`);
-    const id = sql1(`select "Id" from hr."AspNetUsers" where "Email" = '${email}'`);
-    const lib = await import(pathToFileURL(join(API_DIR, 'scripts', 'kproof', 'proofs', 'lib.mjs')).href);
-    await lib.userToken(await lib.adminToken(), { id, userName: sql1(`select "UserName" from hr."AspNetUsers" where "Id" = '${id}'`) });
-    ROLES.PlainEmployee = email;
-    const emp = await login(browser, 'PlainEmployee');
-    const from = emp.net.length;
-    await emp.page.goto(`${WEB_URL}/leaves`);
-    await emp.page.waitForLoadState('networkidle');
-    await emp.page.getByRole('button', { name: 'طلب إجازة' }).first().click();
-    await emp.page.waitForLoadState('networkidle');
-    await sleep(2000); // the form's own reads start when the drawer opens
-    const forbidden = emp.net.slice(from).filter((c) => c.status === 403);
-    proof.check('WEBF-6: the request form makes no 403 read', forbidden.length === 0, `${forbidden.length} × 403; leave reads: ${emp.net.slice(from).filter((c) => c.path.startsWith('/api/leaves')).map((c) => `${c.status} ${c.path.split('?')[0].replace(/[0-9a-f-]{36}/, '{id}')}`).join(', ')} (${email})`);
-    await emp.page.route('**/api/leaves/requests', (route) =>
-      route.request().method() === 'POST'
-        ? route.fulfill({ status: 409, contentType: 'application/problem+json', body: JSON.stringify({ status: 409, title: 'Leave.Overlap', detail: 'يتداخل مع طلب آخر.' }) })
-        : route.fallback());
-    await emp.page.getByRole('button', { name: 'إرسال الطلب' }).click();
-    await sleep(1500);
-    const msg = (await emp.page.locator('app-leave-request-form .leave-form__error').first().textContent().catch(() => null))?.trim() ?? null;
-    proof.check('WEBF-6: a submit error shows its message', !!msg, `message: ${msg}`);
-    await emp.context.close();
   }
 
   // ---- 4, 5: WEBF-9 / WEBF-10 — the collect dialog.

@@ -129,7 +129,7 @@ try {
   // ─── 5: HR regression as Admin (+ axe, Latin, sweep on the signed-in pages) ────────────────────────────────────────
   const adm = await login(browser, 'Admin');
   await proof.step(adm, 'login');
-  for (const path of ['/employees', '/leaves', '/roles', '/departments']) {
+  for (const path of ['/employees', '/departments', '/roles']) {
     await visit(adm.page, path);
     await proof.step(adm, `HR regression ${path}`, { expectUrl: path });
     const words = await latinWords(adm.page);

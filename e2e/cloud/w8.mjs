@@ -163,7 +163,7 @@ try {
   await proof.sweep(adm, 'w8-admin-settings', {});
 
   // ─── HR regression ──────────────────────────────────────────────────────────────────────────────────
-  for (const path of ['/employees', '/leaves', '/roles']) {
+  for (const path of ['/employees', '/departments', '/roles']) {
     await visit(adm.page, path);
     await proof.step(adm, `HR regression ${path}`, { expectUrl: path });
   }

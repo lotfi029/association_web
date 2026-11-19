@@ -35,11 +35,9 @@ async function ensureNoFundOfficer() {
   const admin = await tokenFor('Admin');
   if (!id) {
     const dep = (await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive);
-    const job = (await must('Admin', 'GET', '/api/job-titles')).find((j) => j.isActive);
-    const contract = (await must('Admin', 'GET', '/api/contract-types')).find((c) => c.isActive);
     await must('Admin', 'POST', '/api/employees', {
       firstNameAr: 'KPROOF', lastNameAr: 'مسؤول قروض بلا صندوق',
-      nationalId: '29001010199901', jobTitleId: job.id, departmentId: dep.id, contractTypeId: contract.id, hireDate: '2026-01-01',
+      nationalId: '29001010199901', departmentId: dep.id, hireDate: '2026-01-01',
       notes: 'KPROOF CR-WEB', email: LO_EMAIL,
     });
     id = sql1(`select "Id" from hr."AspNetUsers" where lower("Email") = '${LO_EMAIL}'`);

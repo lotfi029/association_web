@@ -146,7 +146,7 @@ try {
 
   // ─── HR regression ─────────────────────────────────────────────────────────────────────────────────────────
   const hr = await login(browser, 'Admin'); // /roles is Identity.Roles.View, which the HR role doesn't hold
-  for (const path of ['/employees', '/leaves', '/roles']) {
+  for (const path of ['/employees', '/departments', '/roles']) {
     await visit(hr.page, path);
     await proof.step(hr, `HR regression ${path}`, { expectUrl: path });
   }

@@ -270,7 +270,7 @@ export { legacyUrl };
 
 /** D1: the badge key each pre-v2 nav item carried (nav.config.ts `badgeKey`). */
 const OLD_NAV_BADGE = {
-  leave: 'leave', rcv: 'dRcv', dsts: 'dDst', trfs: 'dTrf', adjs: 'dAdj', kreqs: 'openReq', krr: 'pendKrr', ipos: 'openPo',
+  rcv: 'dRcv', dsts: 'dDst', trfs: 'dTrf', adjs: 'dAdj', kreqs: 'openReq', krr: 'pendKrr', ipos: 'openPo',
   kpos: 'openPo', kdl: 'pendDel', kpo: 'readyPo', kmb: 'expMeals', kmd: 'draftKmd', ftx: 'fRev', fappr: 'fAppr', fspn: 'fOver',
 };
 

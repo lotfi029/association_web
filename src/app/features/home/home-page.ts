@@ -1,16 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, formatDateRange, longDateCairo } from '@core/date/date';
+import { longDateCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { QUICK_ACTIONS } from '@core/nav/quick-actions';
 import { IA_GROUPS, IaPage, pageAllowed, pageLink, tabAllowed } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions, HrPermissions, KitchenPermissions } from '@core/permissions/permissions';
-import { LeaveQueueApiService, PendingLeave } from '@data/hr/leave-queue-api.service';
+import { FinancePermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { ActivityItem, DiscoveryApiService } from '@data/reference/discovery-api.service';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
@@ -19,7 +18,6 @@ import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-ap
 import type { TransactionSummary } from '@data/finance/models/transaction.model';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsIcon, IconName } from '@ui/icon/icon';
-import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { enumLabel } from '@util/enum-labels';
 import { pageThrough } from '@util/page-through';
 import { ToastBus } from '@util/toast-bus';
@@ -35,7 +33,6 @@ interface HomeTask extends AttentionItem {
 const COUNT_ROWS: Readonly<
   Record<string, { title: string; tag: string; tone: AttentionItem['tagTone']; query?: Readonly<Record<string, string>> }>
 > = {
-  leave: { title: 'طلبات إجازة قيد المراجعة', tag: 'إجازات', tone: 'info' },
   // INV2-S8: the stock entries and counts (`query` narrows the list the row opens).
   dDoc: { title: 'مستندات مخزون مسودة', tag: 'مسودة', tone: 'neutral', query: { status: 'Draft' } },
   trDoc: { title: 'تحويلات في الطريق', tag: 'في الطريق', tone: 'warning', query: { status: 'InTransit' } },
@@ -74,17 +71,13 @@ const MODULE_LABEL: Readonly<Record<ModuleId, string>> = {
   kit: 'المطبخ',
   fin: 'الحسابات',
 };
-const LEAVE_KIND: Readonly<Record<string, string>> = {
-  AnnualVacation: 'إجازة سنوية',
-  UnpaidVacation: 'إجازة بدون أجر',
-  HourlyPermission: 'إذن بالساعات',
-};
+
 
 
 /**
  * D2 (design v2, artboard Main; N2, D-9, D-10): «الرئيسية», where every role lands.
  * - The hero greets by the token's own name with today's Cairo date and the number of open tasks.
- * - «بحاجة إلى إجراء»: the pending leave requests (inline «اعتماد» / «رفض» for `HR.Leaves.Approve` / `.Reject`), the
+ * - «بحاجة إلى إجراء»: the
  *   finance approval queue (inline «اعتماد» for `Finance.Transactions.Approve`, never on a document the user created —
  *   SelfApproval), then one row per other non-zero nav count linking to its tab — each only when the user may see it;
  *   module chips filter the list.
@@ -102,7 +95,7 @@ export function extraPendingCountListed(shown: number, xtrPend: number | null): 
 
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, AmsIcon, AmsAttentionList, AmsReasonDialog, HomeActivity],
+  imports: [RouterLink, AmsIcon, AmsAttentionList, HomeActivity],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
   host: { class: 'home' },
@@ -110,21 +103,17 @@ export function extraPendingCountListed(shown: number, xtrPend: number | null): 
 export class HomePage {
   private readonly permissions = inject(PermissionService);
   private readonly badges = inject(NavBadgeService);
-  private readonly leavesApi = inject(LeaveQueueApiService);
   private readonly transactionsApi = inject(TransactionsApiService);
   private readonly mealsOutApi = inject(KitchenMealsOutApiService);
   private readonly extrasApi = inject(KitchenProductionApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly discovery = inject(DiscoveryApiService);
-  private readonly rejectDialog = viewChild.required<AmsReasonDialog>('rejectDialog');
 
   protected readonly today = longDateCairo(true);
   protected readonly name = computed(() => this.permissions.displayName() || 'بك');
   private readonly has = (p: string) => this.permissions.has(p);
 
-  protected readonly leaves = signal<readonly PendingLeave[]>([]);
-  private readonly leavesTotal = signal(0);
   protected readonly approvals = signal<readonly TransactionSummary[]>([]);
   protected readonly approvalsTotal = signal<number | null>(null);
   protected readonly readyPortions = signal<number | null>(null);
@@ -139,16 +128,6 @@ export class HomePage {
 
   private async load(): Promise<void> {
     const jobs: Promise<unknown>[] = [];
-    if (this.has(HrPermissions.Leaves.View)) {
-      jobs.push(
-        firstValueFrom(this.leavesApi.pending(5))
-          .then((p) => {
-            this.leaves.set(p.items);
-            this.leavesTotal.set(p.totalCount);
-          })
-          .catch(() => this.leaves.set([])),
-      );
-    }
     if (this.has(FinancePermissions.Transactions.Approve)) {
       jobs.push(
         // WEBF-7: the whole queue (1-based pages of 200), not its first page — the total and «the newest five» need
@@ -190,35 +169,6 @@ export class HomePage {
   protected readonly activity = signal<readonly ActivityItem[] | null>(null);
 
   // ─── «بحاجة إلى إجراء» ─────────────────────────────────────────────────────────────────────────────────────────
-
-  private leaveTasks = computed<HomeTask[]>(() => {
-    const me = this.permissions.employeeId();
-    return this.leaves().map((l) => {
-      const actions: NonNullable<AttentionItem['actions']>[number][] = [];
-      // D-10: inline only where the user may decide — never on their own request (the most conservative reading).
-      const own = !!me && l.employeeId === me;
-      if (!own && this.has(HrPermissions.Leaves.Reject))
-        actions.push({ id: 'reject-leave', label: 'رفض', variant: 'danger' });
-      if (!own && this.has(HrPermissions.Leaves.Approve))
-        actions.push({ id: 'approve-leave', label: 'اعتماد', variant: 'primary' });
-      const when =
-        l.kind === 'HourlyPermission'
-          ? `${formatDateOnly(l.startDate)} · ${(l.startTime ?? '').slice(0, 5)} – ${(l.endTime ?? '').slice(0, 5)} · ${number(l.hours)} ساعة`
-          : `${formatDateRange(l.startDate, l.endDate)} · ${number(l.days)} يوم`;
-      return {
-        id: `leave:${l.id}`,
-        module: 'hr' as const,
-        icon: 'calendar' as const,
-        title: l.employeeName,
-        meta: [when, l.reason].filter(Boolean).join(' · '),
-        tag: LEAVE_KIND[l.kind] ?? 'إجازة',
-        tagTone: l.kind === 'HourlyPermission' ? ('info' as const) : ('accent' as const),
-        link: '/leaves',
-        linkLabel: 'فتح',
-        actions,
-      };
-    });
-  });
 
   private approvalTasks = computed<HomeTask[]>(() => {
     const me = this.permissions.employeeId();
@@ -273,7 +223,6 @@ export class HomePage {
   private countTasks = computed<HomeTask[]>(() => {
     const listed = new Set<string>();
     // A queue longer than the rows shown keeps its count row too (the link to the whole queue).
-    if (this.leaves().length && this.leavesTotal() <= this.leaves().length) listed.add('leave');
     if (this.approvals().length && this.approvals().length <= 5) listed.add('fAppr');
     if (extraPendingCountListed(this.extraTasks().length, this.badges.count('xtrPend'))) listed.add('xtrPend');
     const out: HomeTask[] = [];
@@ -313,7 +262,6 @@ export class HomePage {
   });
 
   protected readonly tasks = computed<HomeTask[]>(() => [
-    ...this.leaveTasks(),
     ...this.approvalTasks(),
     ...this.extraTasks(),
     ...this.countTasks(),
@@ -336,19 +284,7 @@ export class HomePage {
     const [kind, id] = event.item.id.split(':');
     this.busy.set(event.item.id);
     try {
-      if (event.action === 'approve-leave') {
-        await firstValueFrom(this.leavesApi.approve(id));
-        this.toast.show('تم اعتماد الطلب.', 'success');
-        this.leaves.update((rows) => rows.filter((r) => r.id !== id));
-        this.badges.invalidate('leave');
-      } else if (event.action === 'reject-leave') {
-        const reason = await this.rejectDialog().request();
-        if (reason === null) return;
-        await firstValueFrom(this.leavesApi.reject(id, reason));
-        this.toast.show('تم رفض الطلب.', 'success');
-        this.leaves.update((rows) => rows.filter((r) => r.id !== id));
-        this.badges.invalidate('leave');
-      } else if (kind === 'xtr' && event.action === 'approve-extra') {
+      if (kind === 'xtr' && event.action === 'approve-extra') {
         const extraNumber = this.extras().find((x) => x.id === id)?.number ?? '';
         await firstValueFrom(this.extrasApi.approveExtra(id, null));
         this.toast.show(`اعتُمدت المادة الإضافية ${extraNumber}.`, 'success');
@@ -401,15 +337,6 @@ export class HomePage {
       path: string;
       query: Record<string, string> | null;
     }[] = [];
-    const leave = this.badges.count('leave');
-    if (leave !== null)
-      rows.push({
-        id: 'leave',
-        label: 'طلبات إجازة قيد المراجعة',
-        value: number(leave),
-        path: '/leaves',
-        query: null,
-      });
     // INV3-W1: Draft documents (every type the caller can view), then Draft adjustments on their own.
     const draftEntries = this.badges.count('dDoc');
     if (draftEntries !== null)
@@ -452,8 +379,6 @@ export class HomePage {
 
   protected readonly heroTiles = computed(() => {
     const tiles: { label: string; value: string }[] = [];
-    const leave = this.badges.count('leave');
-    if (leave !== null) tiles.push({ label: 'إجازات معلّقة', value: number(leave) });
     const appr = this.badges.count('fAppr');
     if (appr !== null) tiles.push({ label: 'اعتمادات مالية', value: number(appr) });
     const portions = this.readyPortions();

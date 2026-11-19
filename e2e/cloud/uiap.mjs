@@ -123,7 +123,7 @@ try {
     await s.context.close();
   }
 
-  // ─── HR: employees (1-based in the URL, 0-based on the wire) and leaves ─────────────────────────────────────────────
+  // ─── HR: employees (1-based in the URL, 0-based on the wire) ────────────────────────────────────────────────────────
   {
     const s = await login(browser, 'HR');
     const emp = '/api/employees?';
@@ -136,9 +136,6 @@ try {
     proof.check('employees: reload keeps page 2 of 20', q(er.url()).get('page') === '1' && (await current(s.page)) === '2' && (await summary(s.page)).startsWith('عرض 21–'), `${er.url()} ${await summary(s.page)}`);
     await proof.sweep(s, 'uiap-employees', { table: true });
     await proof.step(s, 'employees › page 2 of 20, reloaded', { expectUrl: '/employees' });
-    const [lv] = await Promise.all([wire(s.page, '/api/leaves/requests?'), visit(s.page, '/leaves?page=2')]);
-    proof.check('leaves: ?page=2 reads page=1 on the wire (0-based), or the last page when there is only one', ['0', '1'].includes(q(lv.url()).get('page')), lv.url());
-    await proof.step(s, 'leaves › ?page=2', { expectUrl: '/leaves' });
     await s.context.close();
   }
 

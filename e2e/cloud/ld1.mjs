@@ -77,13 +77,11 @@ async function customRoleUser() {
   const name = `KPROOF-LDW-${TAG}`;
   const roleId = (await must('Admin', 'POST', '/api/roles', { name, nameAr: `KPROOF-دور ${TAG}`, description: 'دور اختبار بلا صلاحية عرض القرض الحسن' })).id;
   await must('Admin', 'PUT', `/api/roles/${roleId}/permissions`, { permissions: ['Settings.View'] }, [204]);
-  const jobTitle = (await must('Admin', 'GET', '/api/job-titles')).find((j) => j.isActive);
-  const contractType = (await must('Admin', 'GET', '/api/contract-types')).find((c) => c.isActive);
   const department = (await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive);
   const email = `kproof.ldw.${TAG}@local`.toLowerCase();
   const id = (await must('Admin', 'POST', '/api/employees', {
     firstNameAr: 'KPROOF-LD', lastNameAr: `دور مخصص ${TAG}`,
-    nationalId: freeNationalId(), jobTitleId: jobTitle.id, departmentId: department.id, contractTypeId: contractType.id,
+    nationalId: freeNationalId(), departmentId: department.id, 
     hireDate: '2026-01-01', notes: 'KPROOF-LD اختبار', email, phoneNumber: null, dateOfBirth: null, address: null,
   })).id;
   const temp = `Tmp-${Math.random().toString(36).slice(2)}#7Qa`;

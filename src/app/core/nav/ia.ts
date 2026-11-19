@@ -164,20 +164,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         tabs: [
           tab('list', 'الموظفون', ['HR.Employees.View'], null),
-          tab('kitchen-staff', 'موظفو المطبخ', ['HR.Employees.View'], null, { context: 'hr' }),
           tab('permissions', 'صلاحيات الموظف', ['HR.Employees.AssignPermissions'], null),
-        ],
-      },
-      {
-        id: 'leave',
-        label: 'الإجازات والأذونات',
-        icon: 'calendar',
-        path: '/leaves',
-        tabParam: 'tab',
-        tabs: [
-          tab('leaves', 'الإجازات والأذونات', ['HR.Leaves.View', 'HR.Leaves.ViewOwn'], null, {
-            badgeKeys: ['leave'],
-          }),
         ],
       },
       {
@@ -907,19 +894,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
           link: '/beneficiaries/settings/gov',
           anyOf: ['Settings.View'],
         },
-        // D-11: each section keeps its old page's guard. «كلمة المرور» first, so a bare /settings is still the old
-        // password-policy page for whoever held it.
+        // HR-REDESIGN: the password-policy, HR lookups and leave-policy sections are gone (legacy-map.ts sends their
+        // old links to Home).
         tabs: [
-          tab('password', 'سياسة كلمة المرور', ['Identity.PasswordPolicy.View'], null, {
-            group: 'عام',
-          }),
-          tab('hr-lookups', 'البيانات الأساسية للموارد البشرية', ['Settings.View'], null, {
-            group: 'الموارد البشرية',
-          }),
-          // D3: the leave policy, moved here from the leaves page (plan §1.2).
-          tab('leave-policy', 'سياسة الإجازات', ['Settings.View'], null, {
-            group: 'الموارد البشرية',
-          }),
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, {
             group: 'الحسابات',

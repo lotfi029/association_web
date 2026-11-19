@@ -30,45 +30,29 @@
 } @else if (items().length === 0) {
   <ams-empty message="لا توجد أدوار." />
 } @else {
-  <div class="roles-split">
-    <nav class="panel panel--flush roles-list" aria-labelledby="roles-list-h">
-      <div class="roles-list__head">
-        <h2 id="roles-list-h">الأدوار</h2>
-        <span class="num">{{ items().length }}</span>
-      </div>
-      @for (r of items(); track r.id) {
+  <ul class="role-grid" data-testid="roles-grid" aria-label="الأدوار">
+    @for (r of items(); track r.id) {
+      <li>
         <button
           type="button"
-          class="roles-list__item"
+          class="rcard"
           [attr.data-role-id]="r.name"
           [attr.aria-current]="r.id === selectedId() ? 'true' : null"
           (click)="openRoleId.set(r.id)"
         >
-          <span class="roles-list__name">
+          <span class="rcard__name">
             <b>{{ label(r) }}</b>
             @if (r.isSystemRole) {
               <ams-pill variant="archived">نظامي</ams-pill>
             }
           </span>
-          @if (r.description) {
-            <small>{{ r.description }}</small>
-          }
+          <small>{{ r.description || 'لا يوجد وصف.' }}</small>
         </button>
-      }
-    </nav>
+      </li>
+    }
+  </ul>
 
-    <section class="roles-pane" aria-labelledby="roles-pane-h">
-      @if (selected(); as r) {
-        <div class="roles-pane__head">
-          <h2 id="roles-pane-h">{{ label(r) }}</h2>
-          @if (r.isSystemRole) {
-            <ams-pill variant="archived">نظامي</ams-pill>
-          }
-        </div>
-      }
-      <div amsDrawerPage>
-        <app-role-drawer [roleId]="selectedId()" (closed)="openRoleId.set(null)" (saved)="onRoleSaved()" (deleted)="onRoleDeleted()" />
-      </div>
-    </section>
-  </div>
+  <section class="role-detail" aria-label="تفاصيل الدور">
+    <app-role-detail [roleId]="selectedId()" (saved)="onRoleSaved()" (deleted)="onRoleDeleted()" />
+  </section>
 }

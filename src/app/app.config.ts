@@ -10,7 +10,6 @@ import { kitchenBadgeSources } from '@data/kitchen/kitchen-badge-sources';
 import { financeBadgeSources } from '@data/finance/finance-badge-sources';
 
 import { routes } from './app.routes';
-import { leaveBadgeSource } from './features/leaves/services/leave-badge-source';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -22,7 +21,7 @@ export const appConfig: ApplicationConfig = {
     // `core/nav/nav-badge.service.ts`'s own doc comment explains why this can't live in `core`.
     {
       provide: NAV_BADGE_SOURCES,
-      useFactory: () => [...inventoryBadgeSources(), ...kitchenBadgeSources(), ...financeBadgeSources(), ...beneficiariesBadgeSources(), leaveBadgeSource()],
+      useFactory: () => [...inventoryBadgeSources(), ...kitchenBadgeSources(), ...financeBadgeSources(), ...beneficiariesBadgeSources()],
     },
   ],
 };

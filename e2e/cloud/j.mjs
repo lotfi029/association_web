@@ -50,8 +50,8 @@ for (const role of ROLES) {
       if (a.overflow) fail(`${role} ${width} ${path}: horizontal page scroll`);
       if (a.sidebarLeft) fail(`${role} ${width} ${path}: sidebar on the left`);
       if (a.density !== 'compact') fail(`${role} ${width} ${path}: no compact density`);
-      if (width <= 760 && !a.barShown) fail(`${role} ${width} ${path}: no bottom module bar`);
-      if (width > 760 && a.barShown) fail(`${role} ${width} ${path}: module bar shown above 760`);
+      if (width <= 900 && !a.barShown) fail(`${role} ${width} ${path}: no bottom module bar`);
+      if (width > 900 && a.barShown) fail(`${role} ${width} ${path}: module bar shown above 900`);
       const bad = net.slice(before).filter((c) => c.status === 403 || c.status >= 500);
       for (const c of bad) fail(`${role} ${width} ${path}: ${c.status} ${c.url}`);
       if (width === 1440 || width === 390) {

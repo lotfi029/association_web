@@ -63,17 +63,17 @@ try {
       await proof.step(s, 'permissions matrix (195)');
 
       // HR regression + N5 sweep on the three HR pages and a finance placeholder
-      for (const [path, table] of [['/employees', true], ['/leaves', null], ['/roles', null], ['/finance/dashboard', null]]) {
+      for (const [path, table] of [['/employees', true], ['/departments', null], ['/roles', null], ['/finance/dashboard', null]]) {
         await visit(s.page, path);
         await proof.step(s, `HR regression / sweep ${path}`, { expectUrl: path });
         await proof.sweep(s, `w0-admin${path.replaceAll('/', '-')}`, table ? { table } : {});
       }
-      // Role editor drawer shows the catalog too (D3: /roles is two panes — a role item opens its editor inline)
+      // The role detail shows the catalog too (HR-REDESIGN: /roles is a card grid — a card shows its detail below)
       await visit(s.page, '/roles');
-      await s.page.locator('.roles-list__item').first().click();
+      await s.page.locator('.rcard').first().click();
       await s.page.waitForLoadState('networkidle');
-      await proof.sweep(s, 'w0-admin-role-drawer', { drawer: '.ams-drawer, [role="dialog"]' });
-      await proof.step(s, 'role drawer');
+      await proof.sweep(s, 'w0-admin-role-detail', {});
+      await proof.step(s, 'role detail');
     }
     await s.context.close();
   }

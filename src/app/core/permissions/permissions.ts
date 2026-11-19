@@ -41,10 +41,6 @@ export const HrPermissions = {
     Update: 'HR.Employees.Update',
     UpdateIdentity: 'HR.Employees.UpdateIdentity',
     ChangeStatus: 'HR.Employees.ChangeStatus',
-    UploadProfileImage: 'HR.Employees.UploadProfileImage',
-    RemoveProfileImage: 'HR.Employees.RemoveProfileImage',
-    UploadContract: 'HR.Employees.UploadContract',
-    RemoveContract: 'HR.Employees.RemoveContract',
     GrantAccess: 'HR.Employees.GrantAccess',
     RevokeAccess: 'HR.Employees.RevokeAccess',
     ResetPassword: 'HR.Employees.ResetPassword',
@@ -58,17 +54,7 @@ export const HrPermissions = {
     Update: 'HR.Departments.Update',
     AssignManager: 'HR.Departments.AssignManager',
   },
-  Leaves: {
-    View: 'HR.Leaves.View',
-    ViewOwn: 'HR.Leaves.ViewOwn',
-    Create: 'HR.Leaves.Create',
-    Request: 'HR.Leaves.Request',
-    Approve: 'HR.Leaves.Approve',
-    Reject: 'HR.Leaves.Reject',
-    Cancel: 'HR.Leaves.Cancel',
-    /** Gates exactly one route: `PUT /api/employees/{id}/leave-entitlement`. */
-    SetEntitlement: 'HR.Leaves.SetEntitlement',
-  },
+
 } as const;
 
 export const IdentityPermissions = {
@@ -79,21 +65,13 @@ export const IdentityPermissions = {
     Delete: 'Identity.Roles.Delete',
     AssignPermissions: 'Identity.Roles.AssignPermissions',
   },
-  PasswordPolicy: {
-    View: 'Identity.PasswordPolicy.View',
-    Update: 'Identity.PasswordPolicy.Update',
-  },
-  AccessPolicy: {
-    View: 'Identity.AccessPolicy.View',
-    Update: 'Identity.AccessPolicy.Update',
-  },
 } as const;
 
 /**
  * H1's resolution of an FR gap: job-title/contract-type admin CRUD is gated on these two bare
  * strings rather than a dedicated lookup permission — "gate under Settings.View/Settings.Update
- * rather than invent a permission string mid-phase." This is also what currently blocks HR from
- * the employee-form dropdowns and the leave-policy tiles (see PROGRESS.md, decision 1).
+ * rather than invent a permission string mid-phase." (HR-REDESIGN: job titles, contract types and the leave policy
+ * are gone; these still gate the other settings pages.)
  */
 export const SettingsPermissions = {
   View: 'Settings.View',
@@ -484,17 +462,15 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type (the API catalog is 213 since KV2; KW0 added
+/** Flattened union of every permission string, for the decoded-token type (the API catalog is 197 since HR-REDESIGN, which
+ * removed 16: 8 leave, 4 employee-file, 2 password-policy, 2 access-policy; 213 since KV2; KW0 added
  * Kitchen's 18 Delete / Destinations / OverrideBatch). Earlier history: 208 total (LR +4): 38
  * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 10 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;
  * BS-W1: −6 Needs/OverrideEntitlement, +3 attachments/delete; FAM-W1: +2 Restructure/Members.Health; FC W4: +1 Export). */
 export type Permission =
   | (typeof HrPermissions.Employees)[keyof typeof HrPermissions.Employees]
   | (typeof HrPermissions.Departments)[keyof typeof HrPermissions.Departments]
-  | (typeof HrPermissions.Leaves)[keyof typeof HrPermissions.Leaves]
   | (typeof IdentityPermissions.Roles)[keyof typeof IdentityPermissions.Roles]
-  | (typeof IdentityPermissions.PasswordPolicy)[keyof typeof IdentityPermissions.PasswordPolicy]
-  | (typeof IdentityPermissions.AccessPolicy)[keyof typeof IdentityPermissions.AccessPolicy]
   | (typeof SettingsPermissions)[keyof typeof SettingsPermissions]
   | { [K in keyof typeof InventoryPermissions]: (typeof InventoryPermissions)[K][keyof (typeof InventoryPermissions)[K]] }[keyof typeof InventoryPermissions]
   | { [K in keyof typeof SuppliersPermissions]: (typeof SuppliersPermissions)[K][keyof (typeof SuppliersPermissions)[K]] }[keyof typeof SuppliersPermissions]

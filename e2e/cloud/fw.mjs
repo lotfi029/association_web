@@ -30,7 +30,7 @@ async function expectMore(s, name, label, { shot } = {}) {
   const before = await w.getByText(label, { exact: false }).count();
   await w.locator('[data-testid="quick-more"] button').click();
   await s.page.waitForTimeout(250);
-  // the window's own details slot, or a shared form that grows itself (transactions, employee, leave)
+  // the window's own details slot, or a shared form that grows itself (transactions, employee)
   const after = await w.getByText(label, { exact: false }).count();
   proof.check(`${name}: «المزيد من التفاصيل» shows «${label}»`, before === 0 && after > 0, `before ${before}, after ${after}`);
   if (shot) await s.page.screenshot({ path: `${SHOTS}${shot}.png` });
@@ -239,7 +239,6 @@ if (want('hr')) {
       ['employee', '/employees', 'موظف جديد', ['الاسم الأول بالعربية', 'اسم العائلة بالعربية', 'الرقم القومي', 'القسم'], 'البريد الإلكتروني'],
       ['department', '/departments', 'قسم جديد', ['الرمز', 'الاسم بالعربية'], null],
       ['role', '/roles', 'دور جديد', ['رمز الدور'], 'الوصف'],
-      ['leave', '/leaves', 'طلب إجازة', ['تاريخ البداية'], 'السبب'],
     ]);
     await proof.axe(s, 'hr windows').catch(() => {});
   } catch (e) {

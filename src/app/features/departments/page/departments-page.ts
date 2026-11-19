@@ -11,7 +11,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -43,7 +43,7 @@ const EMPTY_FORM: DepartmentFormModel = { code: '', nameAr: '' };
  */
 @Component({
   selector: 'app-departments-page',
-  imports: [AmsQuickCreate, AmsButton, AmsDrawer, AmsEmpty, AmsField, AmsIcon, AmsPill],
+  imports: [AmsQuickCreate, AmsButton, AmsDialog, AmsEmpty, AmsField, AmsIcon, AmsPill],
   templateUrl: './departments-page.html',
   styleUrl: './departments-page.scss',
 })
@@ -109,8 +109,7 @@ export class DepartmentsPage {
     this.editingId.set(dept.id);
     this.editForm.set({ code: dept.code, nameAr: dept.nameAr });
     this.editError.set(null);
-    // Editing and manager-assignment are two different inline panels on the same row — only one
-    // open at a time keeps the row from growing to hold both at once.
+    // Editing and manager assignment are two windows - only one open at a time.
     this.managerPickerId.set(null);
   }
 
@@ -163,6 +162,8 @@ export class DepartmentsPage {
     { value: '', label: 'بدون مدير' },
     ...(this.managerCandidates.value() ?? []).map((c) => ({ value: c.id, label: `${c.name} (${c.employeeNumber})` })),
   ]);
+
+  protected readonly managerDeptName = computed(() => this.items().find((d) => d.id === this.managerPickerId())?.nameAr ?? null);
 
   protected openManagerPicker(dept: DepartmentSummary): void {
     this.managerPickerId.set(dept.id);

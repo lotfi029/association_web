@@ -50,7 +50,7 @@ export class RoleApiService {
   }
 
   /** `HR.Employees.AssignPermissions`, not `Identity.Roles.*` — a different gate than everything
-   * else in this service. `RoleDrawer` fetches this directly via `httpResource` (not through
+   * else in this service. `RoleDetailView` fetches this directly via `httpResource` (not through
    * this method) so it can read `.error()` and fall back to a synthetic catalog for a caller who
    * holds `Identity.Roles.Update` but not this — kept here anyway as the documented route. */
   catalog() {

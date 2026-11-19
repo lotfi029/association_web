@@ -42,7 +42,14 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   // requests (no longer material requests, which moved to «التوريد والشراء») and /kitchen/store the store by line.
   '/kitchen/requests': ['Kitchen.Production.View'],
   '/kitchen/store': ['Kitchen.Stock.View'],
+  // HR-REDESIGN: the kitchen staff view lives only in Kitchen now; the password-policy section is gone, so the bare
+  // Settings URL opens its first remaining section.
+  '/kitchen-staff': ['Kitchen.Kitchens.View'],
+  '/settings': ['Finance.Funds.View'],
 };
+
+/** HR-REDESIGN (D1): screens that were deleted - their old URLs land on Home. */
+const REMOVED = ['/leaves', '/lookups'];
 const expectedAnyOf = (old: OldRoute) => [...(INV3_REGATED[old.path] ?? old.anyOf ?? [])].sort();
 
 const sample = (path: string) =>
@@ -77,6 +84,13 @@ describe('legacy routes (D1)', () => {
     if (KEPT.includes(old.path)) {
       it(`${old.path} is kept as it is`, () => {
         expect(legacyTarget(sample(old.path))).toBeNull();
+      });
+      continue;
+    }
+    if (REMOVED.includes(old.path)) {
+      it(`${old.path} (deleted, HR-REDESIGN) lands on Home`, () => {
+        expect(legacyUrl(old.path)).toBe('/home');
+        expect(legacyUrl(`${old.path}?open=abc`)).toBe('/home');
       });
       continue;
     }
@@ -213,7 +227,7 @@ describe('legacy routes (D1)', () => {
   it('gives every old screen a home: each old guard appears on some tab', () => {
     const tabs = IA_PAGES.flatMap((p) => p.tabs);
     for (const old of OLD_ROUTES) {
-      if (KEPT.includes(old.path) || !old.anyOf || INV3_REGATED[old.path]) continue;
+      if (KEPT.includes(old.path) || REMOVED.includes(old.path) || !old.anyOf || INV3_REGATED[old.path]) continue;
       expect(
         tabs.some((t) => t.anyOf.join() === old.anyOf!.join()),
         old.path,

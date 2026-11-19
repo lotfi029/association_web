@@ -2,13 +2,13 @@
   <div>
     <h1>الموظفون</h1>
     <p>
-      <span class="num">{{ totalCount() }}</span> موظفًا في <span class="num">{{ departments.value()?.length ?? 0 }}</span> أقسام. افتح أي
-      موظف لرؤية ملفه وإجازاته وصلاحية دخوله.
+      <span class="num">{{ totalCount() }}</span> موظفًا في <span class="num">{{ activeDepartments().length }}</span> أقسام. افتح أي موظف لرؤية
+      ملفه وصلاحية دخوله.
     </p>
   </div>
   @if (permissions.has(HrPermissions.Employees.Create)) {
     <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="showCreateForm.set(true)">موظف جديد</ams-button>
+      <ams-button variant="primary" (click)="showCreateForm.set(true)">+ موظف جديد</ams-button>
     </div>
   }
 </div>
@@ -28,79 +28,64 @@
   }
 </ams-quick-create>
 
-<ams-card [flush]="true">
-  @if (employees.isLoading() || departments.isLoading()) {
-    <div class="employees-loading">جارٍ التحميل…</div>
-  } @else if (employees.error()) {
-    <div class="employees-error">تعذّر تحميل قائمة الموظفين.</div>
-  } @else {
-    <ams-table
-      [columns]="columns"
-      [rows]="items()"
-      [rowId]="rowId"
-      [cellText]="cellText"
-      [selectable]="true"
-      [(selectedIds)]="selectedIds"
-      (rowClicked)="openDrawer($event)"
-    >
-      <div amsTableToolbar class="employees-filters">
-        <ams-field placeholder="بحث بالاسم أو الرقم الوظيفي…" [value]="searchText()" (valueChange)="onSearchChange($event)" />
-        <select class="filter-select" [value]="departmentFilter()" (change)="onDepartmentChange($any($event.target).value)" aria-label="كل الأقسام">
-          <option value="">كل الأقسام</option>
-          @for (dept of departments.value() ?? []; track dept.id) {
-            <option [value]="dept.id">{{ dept.nameAr }}</option>
-          }
-        </select>
-        <select class="filter-select" [value]="statusFilter()" (change)="onStatusChange($any($event.target).value)" aria-label="كل الحالات">
-          <option value="">كل الحالات</option>
-          @for (status of employmentStatuses; track status) {
-            <option [value]="status">{{ statusLabelsMap[status] }}</option>
-          }
-        </select>
-        <select class="filter-select" [value]="accessFilter()" (change)="onAccessChange($any($event.target).value)" aria-label="كل حالات الدخول">
-          <option value="">كل حالات الدخول</option>
-          <option value="true">لديه صلاحية دخول</option>
-          <option value="false">بلا صلاحية دخول</option>
-        </select>
-      </div>
-
-      <ng-template amsCellTemplate="fullNameAr" let-row>
-        <span class="emp">
-          <span class="emp__avatar" aria-hidden="true">{{ initials(row.fullNameAr) }}</span>
-          <span class="emp__text">
-            <b>{{ row.fullNameAr }}</b>
-            <small class="num" dir="ltr">{{ row.employeeNumber }}</small>
-          </span>
-        </span>
-      </ng-template>
-      <ng-template amsCellTemplate="departmentNameAr" let-row>
-        <span class="emp__text">
-          <span>{{ row.jobTitleNameAr }}</span>
-          <small>{{ row.departmentNameAr }}</small>
-        </span>
-      </ng-template>
-      <ng-template amsCellTemplate="employmentStatus" let-row>
-        <ams-pill [variant]="statusVariant(row.employmentStatus)">
-          {{ statusLabel(row.employmentStatus) }}
-        </ams-pill>
-      </ng-template>
-      <ng-template amsCellTemplate="hasSystemAccess" let-row>
-        <ams-pill [variant]="row.hasSystemAccess ? 'success' : 'archived'">
-          {{ row.hasSystemAccess ? 'مفعّلة' : 'بلا صلاحية' }}
-        </ams-pill>
-      </ng-template>
-      <div amsTableEmpty>
-        <ams-empty message="لا يوجد موظفون." />
-      </div>
-    </ams-table>
-
-    <ams-pager
-      [page]="paging.page()"
-      [pageSize]="paging.pageSize()"
-      [totalCount]="totalCount()"
-      (pageChanged)="paging.changed($event)"
-    />
+<div class="kpis">
+  @for (k of kpis(); track k.label) {
+    <div class="kpi" [attr.data-tone]="k.tone">
+      <span class="kpi__label">{{ k.label }}</span>
+      <span class="kpi__value num">{{ k.value ?? '—' }}</span>
+    </div>
   }
-</ams-card>
+</div>
 
-<app-employee-drawer [employeeId]="openEmployeeId()" (closed)="closeDrawer()" (saved)="onDrawerSaved()" />
+<div class="toolbar">
+  <div class="chips" role="group" aria-label="الأقسام">
+    <button type="button" class="chip" [class.chip--on]="!departmentFilter()" [attr.aria-pressed]="!departmentFilter()" (click)="departmentFilter.set('')">
+      كل الأقسام
+    </button>
+    @for (dept of activeDepartments(); track dept.id) {
+      <button type="button" class="chip" [class.chip--on]="departmentFilter() === dept.id" [attr.aria-pressed]="departmentFilter() === dept.id" (click)="departmentFilter.set(dept.id)">
+        {{ dept.nameAr }}
+      </button>
+    }
+  </div>
+  <div class="filters">
+    <ams-field class="filters__search" placeholder="بحث بالاسم أو الرقم الوظيفي…" [value]="searchText()" (valueChange)="searchText.set($event)" />
+    <select class="filter-select" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)" aria-label="كل الحالات">
+      <option value="">كل الحالات</option>
+      @for (status of employmentStatuses; track status) {
+        <option [value]="status">{{ statusLabelsMap[status] }}</option>
+      }
+    </select>
+    <select class="filter-select" [value]="accessFilter()" (change)="accessFilter.set($any($event.target).value)" aria-label="كل حالات الدخول">
+      <option value="">كل حالات الدخول</option>
+      <option value="true">لديه دخول للنظام</option>
+      <option value="false">بلا دخول</option>
+    </select>
+  </div>
+</div>
+
+@if (employees.isLoading() && !employees.hasValue()) {
+  <div class="state">جارٍ التحميل…</div>
+} @else if (employees.error()) {
+  <div class="state state--error" role="alert">تعذّر تحميل قائمة الموظفين.</div>
+} @else if (items().length === 0) {
+  <ams-empty message="لا يوجد موظفون." />
+} @else {
+  <ul class="grid" data-testid="employees-grid">
+    @for (e of items(); track e.id) {
+      <li>
+        <a class="ecard" [routerLink]="['/employees', e.id]" [attr.data-testid]="'employee-card-' + e.employeeNumber">
+          <span class="ecard__avatar" aria-hidden="true">{{ initials(e.fullNameAr) }}</span>
+          <span class="ecard__name">{{ e.fullNameAr }}</span>
+          <span class="ecard__num num" dir="ltr">{{ e.employeeNumber }}</span>
+          <span class="ecard__dept">{{ e.departmentNameAr }}</span>
+          <span class="ecard__foot">
+            <span class="dot" [attr.data-tone]="statusTone(e.employmentStatus)">{{ statusLabel(e.employmentStatus) }}</span>
+            <span class="ecard__access" [class.ecard__access--on]="e.hasSystemAccess">{{ e.hasSystemAccess ? 'لديه دخول' : 'بلا دخول' }}</span>
+          </span>
+        </a>
+      </li>
+    }
+  </ul>
+  <ams-pager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="totalCount()" (pageChanged)="paging.changed($event)" />
+}

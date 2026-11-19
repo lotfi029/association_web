@@ -310,7 +310,7 @@ export class AppSidebar {
 }
 
 /** A media query's current match as a signal (false where `matchMedia` is missing, e.g. in tests). */
-function mediaSignal(query: string) {
+export function mediaSignal(query: string) {
   const mql = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null;
   const value = signal(mql?.matches ?? false);
   if (mql) {

@@ -5,7 +5,7 @@
 // 2  A11Y-2: the drawer is a named modal dialog; focus moves into it and Tab never leaves it.
 // 3  WEB-7: in the drawer's keeper picker, Escape closes the list only; the next Escape closes the drawer.
 // 4  A11Y-2: focus returns to the row that opened the drawer.
-// 5  A11Y-2: the reason dialog (reject a pending leave) is named, traps focus, closes on Escape, gives focus back.
+// 5  (the reason dialog on a pending leave) was removed with leaves (HR-REDESIGN).
 // 6  A11Y-2: Ctrl K search is named, traps focus, Escape closes it and focus returns.
 // 7  CW-6 / C-3 (CR-WEB-FU-4): focus returns to the opener row after a save that reloads the list, in both orders —
 //    (a) «حفظ» (the drawer stays open, the list reloads under it), then Escape; (b) «حفظ» with the PUT held back 1.5 s,
@@ -190,36 +190,6 @@ try {
   proof.check('A11Y-2: Escape closes the search and focus returns to its trigger', (await page.locator('[data-testid="search-dialog"]').count()) === 0 && sBack === 'search-open', `focus on ${sBack}`);
   await admin.context.close();
 
-  // ---- 5: the reason dialog (HR, a pending leave's «رفض» — dismissed, never confirmed)
-  const hr = await login(browser, 'HR');
-  await hr.page.goto(`${WEB_URL}/leaves`);
-  await hr.page.waitForLoadState('networkidle');
-  const reject = hr.page.locator('[data-testid="leave-pending"] button', { hasText: 'رفض' }).first();
-  if (await reject.count()) {
-    await reject.focus();
-    await hr.page.keyboard.press('Enter');
-    await hr.page.locator('.ams-reason-dialog').waitFor({ timeout: 5000 });
-    await sleep(400);
-    const rNamed = await dialogNamed(hr.page, '.ams-reason-dialog');
-    proof.check('A11Y-2: the reason dialog is named by its title', rNamed.role && rNamed.modal && rNamed.name === 'رفض الطلب', JSON.stringify(rNamed));
-    const rIn = await active(hr.page);
-    proof.check('A11Y-2: focus moves into the reason dialog', rIn.inReason, JSON.stringify(rIn));
-    let rEscaped = 0;
-    for (let i = 0; i < 10; i++) {
-      await hr.page.keyboard.press('Tab');
-      if (!(await active(hr.page)).inReason) rEscaped++;
-    }
-    proof.check('A11Y-2: Tab stays inside the reason dialog', rEscaped === 0, `${rEscaped} presses left it`);
-    await proof.axe(hr, 'cr4 reason dialog open');
-    await hr.page.keyboard.press('Escape');
-    await sleep(500);
-    const rClosed = (await hr.page.locator('.ams-reason-dialog').count()) === 0;
-    const rBack = await active(hr.page);
-    proof.check('A11Y-2: Escape closes the reason dialog', rClosed, '');
-    proof.check('A11Y-2: focus returns to «رفض»', rClosed && rBack.text === 'رفض', JSON.stringify(rBack));
-  } else proof.fail('reason dialog: no pending leave with «رفض» for HR');
-  await proof.axe(hr, 'cr4 leaves page');
-  await hr.context.close();
 } catch (e) {
   proof.fail(`aborted: ${e.stack ?? e}`);
 } finally {

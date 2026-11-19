@@ -22,7 +22,6 @@ const PAGES = [
   ['approvals', '/finance/transactions?tab=approvals'],
   ['entries', '/finance/transactions?tab=entries'],
   ['sponsorships', '/finance/sponsorships'],
-  ['leaves', '/leaves'],
 ];
 
 const proof = new Proof('uiap-sweep');

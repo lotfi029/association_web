@@ -1,0 +1,242 @@
+@let d = detail();
+<div class="pb">
+  <!-- Side card: who, status, the main actions. -->
+  <aside class="pb-side" data-testid="employee-profile">
+    <span class="pb-side__avatar" aria-hidden="true">{{ initials() }}</span>
+    <h1 class="pb-side__name">{{ d.firstNameAr }} {{ d.lastNameAr }}</h1>
+    <span class="pb-side__num num" dir="ltr">{{ d.employeeNumber }}</span>
+    <div class="pb-side__pills">
+      <ams-pill [variant]="statusVariant(d.employmentStatus)">{{ statusLabel(d.employmentStatus) }}</ams-pill>
+      <ams-pill variant="neutral">{{ d.departmentNameAr }}</ams-pill>
+    </div>
+    <div class="pb-side__actions">
+      @if (canUpdate()) {
+        <ams-button variant="primary" (click)="open('info')" data-testid="emp-edit-info">تعديل البيانات</ams-button>
+      }
+      @if (canStatus() && !isSelf()) {
+        <ams-button variant="secondary" (click)="open('status')" data-testid="emp-change-status">تغيير الحالة</ams-button>
+      }
+      @if (d.hasSystemAccess && permissions.has(HrPermissions.Employees.ResetPassword)) {
+        <ams-button variant="secondary" (click)="open('reset')" data-testid="emp-reset-password">إعادة تعيين كلمة المرور</ams-button>
+      }
+    </div>
+  </aside>
+
+  <div class="pb-main">
+    <section class="pb-card">
+      <header class="pb-card__head">
+        <h2>البيانات الشخصية</h2>
+        @if (canIdentity()) {
+          <ams-button variant="ghost" size="sm" (click)="open('identity')">تعديل الرقم الوظيفي / القومي</ams-button>
+        }
+      </header>
+      <dl class="pb-grid">
+        <div><dt>الاسم الأول</dt><dd>{{ d.firstNameAr }}</dd></div>
+        <div><dt>اسم العائلة</dt><dd>{{ d.lastNameAr }}</dd></div>
+        <div><dt>الرقم القومي</dt><dd class="num" dir="ltr">{{ d.nationalId }}</dd></div>
+        <div><dt>تاريخ الميلاد</dt><dd class="num">{{ d.dateOfBirth ? formatDateOnly(d.dateOfBirth) : '—' }}</dd></div>
+        <div><dt>البريد الإلكتروني</dt><dd dir="ltr">{{ d.email || '—' }}</dd></div>
+        <div><dt>الهاتف</dt><dd class="num" dir="ltr">{{ d.phoneNumber || '—' }}</dd></div>
+        <div class="pb-grid__wide"><dt>العنوان</dt><dd>{{ d.address || '—' }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="pb-card">
+      <header class="pb-card__head"><h2>العمل</h2></header>
+      <dl class="pb-grid">
+        <div><dt>الرقم الوظيفي</dt><dd class="num" dir="ltr">{{ d.employeeNumber }}</dd></div>
+        <div><dt>القسم</dt><dd>{{ d.departmentNameAr }}</dd></div>
+        <div><dt>تاريخ التعيين</dt><dd class="num">{{ formatDateOnly(d.hireDate) }}</dd></div>
+        <div><dt>الحالة الوظيفية</dt><dd>{{ statusLabel(d.employmentStatus) }}</dd></div>
+        @if (d.terminationDate) {
+          <div><dt>تاريخ انتهاء الخدمة</dt><dd class="num">{{ formatDateOnly(d.terminationDate) }}</dd></div>
+        }
+        <div class="pb-grid__wide"><dt>ملاحظات</dt><dd>{{ d.notes || '—' }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="pb-card">
+      <header class="pb-card__head"><h2>الدخول للنظام</h2></header>
+      <dl class="pb-grid">
+        <div>
+          <dt>حالة الدخول</dt>
+          <dd>
+            <ams-pill [variant]="d.hasSystemAccess ? 'success' : 'neutral'">{{ d.hasSystemAccess ? 'مفعّل' : 'بلا دخول' }}</ams-pill>
+          </dd>
+        </div>
+        <div><dt>تغيير كلمة المرور مطلوب</dt><dd>{{ d.mustChangePassword ? 'نعم' : 'لا' }}</dd></div>
+        @if (isLocked(d)) {
+          <div><dt>القفل</dt><dd><ams-pill variant="danger">الحساب مقفل</ams-pill></dd></div>
+        }
+      </dl>
+
+      @if (generatedPassword(); as pw) {
+        <div class="pb-generated" role="status">
+          <p>كلمة المرور المُولّدة (تُعرض مرة واحدة فقط):</p>
+          <code dir="ltr">{{ pw }}</code>
+        </div>
+      }
+      @if (!dialog() && error(); as msg) {
+        <p class="pb-error" role="alert">{{ msg }}</p>
+      }
+
+      <div class="pb-actions">
+        @if (!d.hasSystemAccess) {
+          @if (permissions.has(HrPermissions.Employees.GrantAccess)) {
+            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="open('grant')">منح الدخول بكلمة مرور</ams-button>
+            <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="grantGenerated()">منح مع توليد كلمة مرور</ams-button>
+          }
+        } @else {
+          @if (isLocked(d) && permissions.has(HrPermissions.Employees.Unlock)) {
+            <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="unlock()">إلغاء القفل</ams-button>
+          }
+          @if (permissions.has(HrPermissions.Employees.RevokeAccess) && !isSelf()) {
+            <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="confirmRevoke.set(true)">إلغاء صلاحية الدخول</ams-button>
+          }
+        }
+      </div>
+    </section>
+
+    @if (canAssignRoles()) {
+      <section class="pb-card">
+        <header class="pb-card__head">
+          <h2>الأدوار</h2>
+          @if (canPickRoles()) {
+            <ams-button variant="ghost" size="sm" (click)="open('role')" data-testid="emp-assign-role">+ إسناد دور</ams-button>
+          }
+        </header>
+        @if (assignedRoles.isLoading() && !assignedRoles.hasValue()) {
+          <p class="pb-note">جارٍ التحميل…</p>
+        } @else if ((assignedRoles.value() ?? []).length === 0) {
+          <p class="pb-note">لا توجد أدوار مسندة.</p>
+        } @else {
+          <ul class="pb-roles">
+            @for (role of assignedRoles.value() ?? []; track role.id) {
+              <li>
+                <span>{{ roleName(role) }}</span>
+                @if (!isSelf()) {
+                  <button type="button" class="pb-roles__x" [disabled]="busy()" (click)="roleToRemove.set(role)" [attr.title]="'إزالة ' + roleName(role)">
+                    <span aria-hidden="true">×</span><span class="sr-only">إزالة {{ roleName(role) }}</span>
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
+        @if (isSelf()) {
+          <p class="pb-note">لا يمكنك تعديل أدوارك بنفسك.</p>
+        } @else if (!permissions.has(IdentityPermissions.Roles.View)) {
+          <p class="pb-note">إسناد دور جديد يتطلب صلاحية عرض الأدوار.</p>
+        }
+      </section>
+    }
+
+    @if (showKitchens()) {
+      <section class="pb-card">
+        <header class="pb-card__head"><h2>المطابخ</h2></header>
+        @if (kitchens.isLoading() && !kitchens.hasValue()) {
+          <p class="pb-note">جارٍ التحميل…</p>
+        } @else if (kitchens.error()) {
+          <p class="pb-note">تعذّر تحميل المطابخ.</p>
+        } @else if ((kitchens.value() ?? []).length === 0) {
+          <p class="pb-note">لا يعمل في أي مطبخ.</p>
+        } @else {
+          <ul class="pb-kitchens">
+            @for (k of kitchens.value() ?? []; track k.kitchenId) {
+              <li>
+                <span>{{ k.kitchenNameAr }}</span>
+                <span class="pb-kitchens__meta num">منذ {{ formatDateOnly(k.assignedFrom) }}</span>
+                <ams-pill [variant]="k.isActive ? 'success' : 'archived'">{{ k.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+              </li>
+            }
+          </ul>
+        }
+        <p class="pb-note">إسناد الموظفين للمطابخ يتم من وحدة المطبخ.</p>
+      </section>
+    }
+
+    <ng-content />
+  </div>
+</div>
+
+<!-- ---- floating windows ---- -->
+<ams-dialog [open]="dialog() === 'info'" (openChange)="!$event && close()" title="تعديل البيانات" size="md" saveLabel="حفظ" [busy]="busy()" testId="emp-info-dialog" (saved)="saveInfo()">
+  <div class="pb-form">
+    <ams-field label="الاسم الأول" [value]="infoForm().firstNameAr" (valueChange)="setInfo('firstNameAr', $event)" />
+    <ams-field label="اسم العائلة" [value]="infoForm().lastNameAr" (valueChange)="setInfo('lastNameAr', $event)" />
+    <ams-field label="القسم" kind="select" [options]="departmentOptions()" [value]="infoForm().departmentId" (valueChange)="setInfo('departmentId', $any($event) ?? '')" />
+    <ams-field label="تاريخ التعيين" kind="date" [value]="infoForm().hireDate" (valueChange)="setInfo('hireDate', $event)" />
+    <ams-field label="تاريخ الميلاد" kind="date" [value]="infoForm().dateOfBirth" (valueChange)="setInfo('dateOfBirth', $event)" />
+    <ams-field label="البريد الإلكتروني" kind="email" [value]="infoForm().email" (valueChange)="setInfo('email', $event)" />
+    <ams-field label="الهاتف" [value]="infoForm().phoneNumber" (valueChange)="setInfo('phoneNumber', $event)" />
+    <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="setInfo('address', $event)" />
+    <div class="pb-form__wide">
+      <ams-field label="ملاحظات" kind="textarea" [value]="infoForm().notes" (valueChange)="setInfo('notes', $event)" />
+    </div>
+  </div>
+  @if (error(); as msg) {
+    <p class="pb-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'identity'" (openChange)="!$event && close()" title="الرقم الوظيفي والرقم القومي" saveLabel="حفظ" [busy]="busy()" (saved)="saveIdentity()">
+  <ams-field label="الرقم الوظيفي" [value]="identityForm().employeeNumber" (valueChange)="identityForm.set({ ...identityForm(), employeeNumber: $event })" />
+  <ams-field label="الرقم القومي" [value]="identityForm().nationalId" (valueChange)="identityForm.set({ ...identityForm(), nationalId: $event })" />
+  @if (error(); as msg) {
+    <p class="pb-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'status'" (openChange)="!$event && close()" title="تغيير الحالة الوظيفية" saveLabel="حفظ" [busy]="busy()" (saved)="saveStatus()">
+  <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusForm().status" (valueChange)="statusForm.set({ ...statusForm(), status: $any($event) })" />
+  @if (statusForm().status === 'Terminated') {
+    <ams-field label="تاريخ انتهاء الخدمة" kind="date" [value]="statusForm().terminationDate" (valueChange)="statusForm.set({ ...statusForm(), terminationDate: $event })" />
+  }
+  @if (error(); as msg) {
+    <p class="pb-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'grant'" (openChange)="!$event && close()" title="منح صلاحية الدخول" saveLabel="منح" [busy]="busy()" (saved)="saveGrant()">
+  <ams-field label="كلمة مرور أولية" kind="password" [value]="password()" (valueChange)="password.set($event)" />
+  <p class="pb-note">سيُطلب من الموظف تغييرها عند أول دخول.</p>
+  @if (error(); as msg) {
+    <p class="pb-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'reset'" (openChange)="!$event && close()" title="إعادة تعيين كلمة المرور" saveLabel="إعادة التعيين" [busy]="busy()" (saved)="saveReset()">
+  <ams-field label="كلمة مرور جديدة" kind="password" [value]="password()" (valueChange)="password.set($event)" />
+  @if (error(); as msg) {
+    <p class="pb-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'role'" (openChange)="!$event && close()" title="إسناد دور" saveLabel="إسناد" [busy]="busy()" (saved)="saveRole()">
+  <ams-field label="الدور" kind="select" [options]="roleOptions()" [value]="roleToAssign()" (valueChange)="roleToAssign.set($any($event) ?? '')" />
+  @if (error(); as msg) {
+    <p class="pb-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-confirm-dialog
+  [open]="confirmRevoke()"
+  (openChange)="confirmRevoke.set($event)"
+  title="إلغاء صلاحية الدخول"
+  description="لن يتمكن الموظف من الدخول للنظام حتى تُمنح له الصلاحية من جديد."
+  confirmLabel="إلغاء الدخول"
+  [busy]="busy()"
+  (confirmed)="revoke()"
+  (dismissed)="confirmRevoke.set(false)"
+/>
+
+<ams-confirm-dialog
+  [open]="roleToRemove() !== null"
+  (openChange)="!$event && roleToRemove.set(null)"
+  title="إزالة الدور"
+  [description]="roleToRemove() ? 'إزالة دور «' + roleName(roleToRemove()!) + '» من هذا الموظف؟' : ''"
+  confirmLabel="إزالة"
+  [busy]="busy()"
+  (confirmed)="removeRole()"
+  (dismissed)="roleToRemove.set(null)"
+/>

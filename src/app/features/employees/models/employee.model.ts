@@ -4,7 +4,6 @@ export interface EmployeeListItem {
   readonly employeeNumber: string;
   readonly fullNameAr: string;
   readonly departmentNameAr: string;
-  readonly jobTitleNameAr: string;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
 }
@@ -25,21 +24,6 @@ export interface DepartmentSummary {
   readonly isActive: boolean;
 }
 
-/** `JobTitleSummary`/`ContractTypeSummary` (`Hr.Contracts/Lookups/LookupContracts.cs:5,7`) —
- * `GET /api/job-titles`/`GET /api/contract-types` return bare arrays of these, both gated on
- * `Settings.View` (decision 1's HR gap — an HR user 403s on both; only Admin has this today). */
-export interface JobTitleSummary {
-  readonly id: number;
-  readonly nameAr: string;
-  readonly isActive: boolean;
-}
-
-export interface ContractTypeSummary {
-  readonly id: number;
-  readonly nameAr: string;
-  readonly isActive: boolean;
-}
-
 /** `CreateEmployeeCommand` (`EmployeeContracts.cs:94-108`) — no `employeeNumber`, the server
  * generates it (`EMP_0001`-style). Validator bounds (`CreateEmployee.cs:17-29`) mirrored in the
  * form: names <=150 chars, `nationalId` <=14 (structurally validated server-side too), notes
@@ -48,9 +32,7 @@ export interface CreateEmployeeRequest {
   readonly firstNameAr: string;
   readonly lastNameAr: string;
   readonly nationalId: string;
-  readonly jobTitleId: number;
   readonly departmentId: string;
-  readonly contractTypeId: number;
   readonly hireDate: string;
   readonly notes: string | null;
   readonly email: string | null;
@@ -77,8 +59,7 @@ export const EMPLOYEES_MAX_PAGE_SIZE = 200;
 export const EMPLOYEES_DEFAULT_PAGE_SIZE = 20;
 
 /** `EmployeeDetail` (`Hr.Contracts/Employees/EmployeeContracts.cs:23-48`), wire shape — all 24
- * properties, read verbatim. `profileImageFileId` is the authoritative pointer to the live
- * profile image among possibly several active rows (superseded ones are kept deliberately). */
+ * properties, read verbatim (HR-REDESIGN: no job title, contract type or profile image). */
 export interface EmployeeDetail {
   readonly id: string;
   readonly employeeNumber: string;
@@ -87,12 +68,8 @@ export interface EmployeeDetail {
   readonly nationalId: string;
   readonly email: string | null;
   readonly phoneNumber: string | null;
-  readonly jobTitleId: number;
-  readonly jobTitleNameAr: string;
   readonly departmentId: string;
   readonly departmentNameAr: string;
-  readonly contractTypeId: number;
-  readonly contractTypeNameAr: string;
   readonly hireDate: string;
   readonly dateOfBirth: string | null;
   readonly terminationDate: string | null;
@@ -102,7 +79,6 @@ export interface EmployeeDetail {
   readonly notes: string | null;
   readonly lockoutEnd: string | null;
   readonly address: string | null;
-  readonly profileImageFileId: string | null;
 }
 
 /** `UpdateEmployeeRequest` body (`EmployeeEndpoints.cs:79-82`) — no id, no nationalId, no
@@ -110,9 +86,7 @@ export interface EmployeeDetail {
 export interface UpdateEmployeeRequest {
   readonly firstNameAr: string;
   readonly lastNameAr: string;
-  readonly jobTitleId: number;
   readonly departmentId: string;
-  readonly contractTypeId: number;
   readonly hireDate: string;
   readonly notes: string | null;
   readonly email: string | null;
@@ -128,66 +102,9 @@ export interface UpdateEmployeeIdentityRequest {
   readonly nationalId: string;
 }
 
-/** `EmployeeFileItem` (`EmployeeContracts.cs:180-181`). `purpose` is `"ProfileImage" |
- * "Contract"`. `uploadedAtUtc` is a plain `DateTime` with no offset (unlike `requestedAt`
- * elsewhere, which is a `DateTimeOffset`) — treat as UTC explicitly, never construct a bare
- * `Date` from a `DateOnly`/`TimeOnly` string but this one is a real instant, so `Date` is fine. */
-export interface EmployeeFileItem {
-  readonly id: string;
-  readonly purpose: 'ProfileImage' | 'Contract';
-  readonly originalName: string;
-  readonly contentType: string;
-  readonly sizeBytes: number;
-  readonly version: number;
-  readonly uploadedAtUtc: string;
-  readonly uploadedBy: string;
-}
-
-/** Profile image: hardcoded allow-list (`FileValidation.cs:30`), not settings-driven. */
-export const PROFILE_IMAGE_ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png'] as const;
-export const PROFILE_IMAGE_MAX_MB_DEFAULT = 2;
-
-/** Contract: settings-driven default (`Files.AllowedExtensions`), 10 MB default. */
-export const CONTRACT_ALLOWED_EXTENSIONS_DEFAULT = ['.pdf', '.jpg', '.jpeg', '.png'] as const;
-export const CONTRACT_MAX_MB_DEFAULT = 10;
-
-/** `EmployeeLeaveSummaryDetail` (`Hr.Contracts/Leaves/LeaveContracts.cs:68-72`) — the shape
- * `GET /api/leaves/summary/{employeeId}` returns. */
-export interface LeaveRequestSummary {
-  readonly id: string;
-  readonly employeeId: string;
-  readonly employeeName: string;
-  readonly kind: string;
-  readonly startDate: string;
-  readonly endDate: string;
-  readonly startTime: string | null;
-  readonly endTime: string | null;
-  readonly days: number;
-  readonly hours: number;
-  readonly reason: string | null;
-  readonly status: string;
-  readonly requestedBy: string;
-  readonly requestedAt: string;
-  readonly decisionReason: string | null;
-}
-
-export interface EmployeeLeaveSummaryDetail {
-  readonly employeeId: string;
-  readonly employeeName: string;
-  readonly annualUsed: number;
-  readonly annualEntitlement: number;
-  readonly annualRemaining: number;
-  readonly unpaidDays: number;
-  readonly permissionHoursThisMonth: number;
-  readonly permissionHoursCap: number;
-  readonly pendingCount: number;
-  readonly history: readonly LeaveRequestSummary[];
-}
-
 /** `RoleSummary` (`Hr.Contracts/Roles/RoleContracts.cs:5`) — declared locally rather than
  * imported from `features/roles` (G1's boundary: a feature may not import another feature). One
- * small, justified duplication of a single shape, the same trade `features/leaves`' own
- * `EmployeeLeaveSummaryDetail` above already makes. `GET /api/employees/{id}/roles` returns a
+ * small, justified duplication of a single shape. `GET /api/employees/{id}/roles` returns a
  * bare array of these — the roles this employee currently holds. */
 export interface EmployeeRoleAssignment {
   readonly id: string;

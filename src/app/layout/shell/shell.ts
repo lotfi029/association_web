@@ -14,7 +14,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 import { readJson, writeJson } from '@util/safe-storage';
-import { AppSidebar, MAX_PINS, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
+import { AppSidebar, MAX_PINS, mediaSignal, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
 import { AppTopbar, BellItem } from './app-topbar';
 
 /**
@@ -29,6 +29,10 @@ import { AppTopbar, BellItem } from './app-topbar';
  */
 const COLLAPSED_KEY = 'ams.sidebar.collapsed';
 const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
+/** HR-REDESIGN (D4): at this width and below the bottom bar holds the modules and the menu lists one module's pages. */
+const NARROW_QUERY = '(max-width: 900px)';
+/** HR-REDESIGN: the bottom bar's module order (the owner's order), whatever the order of `IA_GROUPS`. */
+const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'];
 
 @Component({
   selector: 'app-shell',
@@ -37,7 +41,7 @@ const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
     <div class="app-shell">
       <app-sidebar
         [home]="homeLink()"
-        [groups]="groups()"
+        [groups]="drawerGroups()"
         [activePageId]="activePage()?.id ?? null"
         [userName]="permissionService.displayName()"
         [userRole]="primaryRole()"
@@ -58,7 +62,7 @@ const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
           <router-outlet />
         </main>
       </div>
-      <!-- J (D-1): on a phone the modules are a bottom tab bar (the sidebar stays behind the menu button). -->
+      <!-- HR-REDESIGN (D4): up to 900px the modules are a bottom tab bar; the menu lists the chosen module's pages. -->
       <nav class="app-shell__modbar" aria-label="الوحدات" data-testid="module-bar">
         @for (g of moduleTabs(); track g.label) {
           <a
@@ -67,6 +71,8 @@ const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
             [routerLink]="g.path"
             [queryParams]="g.query"
             [attr.aria-current]="g.active ? 'page' : null"
+            [attr.data-mod-tab]="g.id"
+            (click)="narrowModuleId.set(g.id)"
           >
             <ams-icon [name]="g.icon" [size]="20" />
             <span>{{ g.label }}</span>
@@ -131,16 +137,34 @@ export class Shell {
     return group?.id === 'inv' || group?.id === 'kit';
   });
 
-  /** J (D-1): the phone's bottom module bar - one tab per module the caller can open (its first page), Home first. */
+  private readonly narrow = mediaSignal(NARROW_QUERY);
+
+  /** HR-REDESIGN (D4): the module the narrow menu lists - the active page's module, else the last one tapped. */
+  protected readonly narrowModuleId = signal<string | null>(null);
+
+  /** HR-REDESIGN (D4): the bottom bar - one tab per module the caller can open (its first page), in the owner's order. */
   protected readonly moduleTabs = computed(() => {
     const activeId = this.activePage()?.id ?? null;
-    return this.groups().map((g) => ({
-      label: g.id ? g.label : g.pages[0].label,
-      icon: g.id ? g.icon : g.pages[0].icon,
-      path: g.pages[0].path,
-      query: g.pages[0].query,
-      active: g.pages.some((p) => p.id === activeId),
-    }));
+    const chosen = this.narrowModuleId();
+    return this.groups()
+      .filter((g): g is SidebarGroupLinks & { id: string } => g.id !== null && MODULE_BAR_ORDER.includes(g.id))
+      .sort((a, b) => MODULE_BAR_ORDER.indexOf(a.id) - MODULE_BAR_ORDER.indexOf(b.id))
+      .map((g) => ({
+        id: g.id,
+        label: g.label,
+        icon: g.icon,
+        path: g.pages[0].path,
+        query: g.pages[0].query,
+        active: activeId !== null ? g.pages.some((p) => p.id === activeId) : g.id === chosen,
+      }));
+  });
+
+  /** HR-REDESIGN (D4): above 900px the whole nav; at 900px and below the root items plus the chosen module only. */
+  protected readonly drawerGroups = computed<readonly SidebarGroupLinks[]>(() => {
+    const all = this.groups();
+    if (!this.narrow()) return all;
+    const chosen = this.narrowModuleId() ?? this.moduleTabs()[0]?.id ?? null;
+    return all.filter((g) => g.id === null || g.id === chosen);
   });
 
   /** The header scope of the tab on screen (the old per-URL-prefix rule, now per tab). */
@@ -217,6 +241,12 @@ export class Shell {
       if (scope === 'warehouse') this.scopeStore.ensureWarehouseScopeLoaded();
       if (scope === 'kitchen') this.scopeStore.ensureKitchenScopeLoaded();
       if (scope === 'fund' && this.fundScope.canRead()) this.fundScope.ensureLoaded();
+    });
+    // HR-REDESIGN (D4): the narrow menu follows the module of the page on screen.
+    effect(() => {
+      const id = this.activePage()?.id;
+      const group = id ? this.groups().find((g) => g.id !== null && g.pages.some((p) => p.id === id)) : undefined;
+      if (group?.id) this.narrowModuleId.set(group.id);
     });
     // Closing the drawer on every navigation (a link inside it, or the browser's back).
     effect(() => {

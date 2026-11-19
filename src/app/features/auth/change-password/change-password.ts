@@ -23,8 +23,8 @@ interface ChangePasswordModel {
  * (`detail === "must_change_password"`, G3's interceptor). Password-policy failures
  * (`Auth.PasswordTooShort` and its four siblings, `Auth.PasswordRejected`) are parameterised or
  * dynamic and have no Arabic entry anywhere (G3's note) — this screen renders whatever `detail`
- * the server sends for those rather than pretending to translate it, until a
- * `GET /api/policy/password`-driven client-side renderer is built.
+ * the server sends for those rather than pretending to translate it (HR-REDESIGN: the policy page and
+ * `/api/policy/password` are gone; the values are still enforced server-side).
  */
 @Component({
   selector: 'app-change-password-page',

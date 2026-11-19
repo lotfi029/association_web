@@ -7,7 +7,9 @@ import { HrPermissions, IdentityPermissions, SettingsPermissions } from '@core/p
 import { enumLabel, roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsCard } from '@ui/card/card';
+import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
@@ -21,12 +23,6 @@ import type { PermissionCatalogEntry, RoleDetail, RoleMember, UpdateRoleBody } f
 import { RoleApiService } from '../services/role-api.service';
 import { safeHttpResource } from '@util/safe-resource';
 
-const TABS: readonly DrawerTab[] = [
-  { id: 'info', label: 'البيانات' },
-  { id: 'permissions', label: 'الصلاحيات' },
-  { id: 'members', label: 'الأعضاء' },
-];
-
 /** Every permission string this client knows, flattened at runtime from the same nested
  * constants the guards/directives use — the fallback catalog when `/api/permissions/catalog`
  * 403s for a caller who holds `Identity.Roles.Update` but not `HR.Employees.AssignPermissions`
@@ -36,10 +32,7 @@ function fallbackCatalog(): readonly PermissionMatrixEntry[] {
   const all = [
     ...Object.values(HrPermissions.Employees),
     ...Object.values(HrPermissions.Departments),
-    ...Object.values(HrPermissions.Leaves),
     ...Object.values(IdentityPermissions.Roles),
-    ...Object.values(IdentityPermissions.PasswordPolicy),
-    ...Object.values(IdentityPermissions.AccessPolicy),
     ...Object.values(SettingsPermissions),
   ];
   return all.map((permission) => {
@@ -55,19 +48,20 @@ interface InfoFormModel {
 }
 
 /**
- * H4 — the role drawer. Three tabs matching `employee-drawer`'s own shape exactly. The
+ * HR-REDESIGN (design B) — the chosen role's detail as section cards: info (edited in a floating window,
+ * deleted through a confirm), permissions, members. No drawer, no tabs. The
  * permissions tab models the desired state as a complete `Set<string>` (matching
  * `SetRolePermissionsCommand`'s full-replace contract) — `added`/`removed` are derived from it
  * only for the own-role elevation guard (`Role.CannotElevateOwnRole`), never modelled as
  * add/remove lists themselves.
  */
 @Component({
-  selector: 'app-role-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEmpty, AmsField, AmsPill, AmsPermissionMatrix],
-  templateUrl: './role-drawer.html',
-  styleUrl: './role-drawer.scss',
+  selector: 'app-role-detail',
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDialog, AmsEmpty, AmsField, AmsPill, AmsPermissionMatrix],
+  templateUrl: './role-detail.html',
+  styleUrl: './role-detail.scss',
 })
-export class RoleDrawer {
+export class RoleDetailView {
   private readonly api = inject(RoleApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -75,12 +69,9 @@ export class RoleDrawer {
   protected readonly IdentityPermissions = IdentityPermissions;
 
   readonly roleId = input.required<string | null>();
-  readonly closed = output<void>();
   readonly saved = output<void>();
   readonly deleted = output<void>();
 
-  protected readonly tabs = TABS;
-  protected readonly activeTabId = signal('info');
   protected readonly roleLabel = roleLabel;
   protected readonly enumLabel = enumLabel;
 
@@ -89,13 +80,7 @@ export class RoleDrawer {
     return id ? `/api/roles/${id}` : undefined;
   });
 
-  /** Fetched eagerly whenever a role is open, not only on the members tab — the permissions
-   * tab's own-role elevation guard (`isMemberOfThisRole`) needs it too. */
-  protected readonly drawerTitle = computed(() => {
-    const d = this.detail.value();
-    return d ? roleLabel(d.name, d.nameAr) : '';
-  });
-
+  /** Members are fetched eagerly — the permissions section's own-role elevation guard (`isMemberOfThisRole`) needs it too. */
   protected readonly members = safeHttpResource<readonly RoleMember[]>(() => {
     const id = this.roleId();
     return id ? `/api/roles/${id}/members` : undefined;
@@ -123,7 +108,7 @@ export class RoleDrawer {
 
   protected readonly usingFallbackCatalog = computed(() => !this.catalogResource.value() && !!this.catalogResource.error());
 
-  // ─── info tab ─────────────────────────────────────────────────────────────────────────────
+  // ─── info ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
   protected readonly infoForm = signal<InfoFormModel>({ name: '', nameAr: '', description: '' });
   protected readonly savingInfo = signal(false);
@@ -165,6 +150,7 @@ export class RoleDrawer {
     }
   }
 
+  protected readonly confirmDelete = signal(false);
   protected readonly deleting = signal(false);
   protected readonly deleteError = signal<string | null>(null);
 
@@ -176,6 +162,7 @@ export class RoleDrawer {
     try {
       await firstValueFrom(this.api.remove(id));
       this.toast.show('تم حذف الدور.', 'success');
+      this.confirmDelete.set(false);
       this.deleted.emit();
     } catch (error: unknown) {
       this.deleteError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
@@ -184,15 +171,14 @@ export class RoleDrawer {
     }
   }
 
-  // ─── permissions tab ──────────────────────────────────────────────────────────────────────
+  // ─── permissions ──────────────────────────────────────────────────────────────────────
   protected readonly desiredPermissions = signal<ReadonlySet<string>>(new Set());
   protected readonly savingPermissions = signal(false);
   protected readonly permissionsError = signal<string | null>(null);
 
   constructor() {
     // Seeds `desiredPermissions` from the server's own set whenever `detail` resolves — a
-    // `linkedSignal` would also fit, but `effect` matches this codebase's existing convention
-    // (`employee-drawer.ts`'s own detail-driven state) more closely.
+    // `linkedSignal` would also fit, but `effect` matches this codebase's existing convention.
     effect(() => {
       const d = this.detail.value();
       if (d) {
@@ -278,11 +264,4 @@ export class RoleDrawer {
     for (const p of desired) if (!baseline.has(p)) return true;
     return false;
   });
-
-  // ─── close ────────────────────────────────────────────────────────────────────────────────
-  protected onClose(): void {
-    this.activeTabId.set('info');
-    this.editingInfo.set(false);
-    this.closed.emit();
-  }
 }

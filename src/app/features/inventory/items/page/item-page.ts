@@ -15,6 +15,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number as formatNumber } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
+import { ItemAttributesApiService } from '@data/inventory/item-attributes-api.service';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type {
   ItemDetail,
@@ -50,7 +51,8 @@ interface DataForm {
 
 /**
  * INV3-W3: one item (`/inventory/items/:id`, `GET /api/inventory/items/{id}`) - the prototype's item dialog as a page.
- * «البيانات» (edit, the stock unit locked once stock moved, active, lending flag), «الوحدات» (the units a line may use and
+ * «البيانات» (edit, the stock unit locked once stock moved, active; ITEM-ATTR: «السمات» - attributes added at any time, the
+ * lending flag chosen at create only), «الوحدات» (the units a line may use and
  * where their factor comes from; item units; «جرّب التحويل»), «حد الطلب» (per warehouse), «الرصيد» (AF-10, per warehouse;
  * `Reports.View` or `Stock.View`) and «العُهدة» (a lending item with `Lending.View`; W4, `item-lending`). The section
  * follows `?section=` so a link can open it (the old «سجل إعارات الصنف» report lands on `section=lending`). Every refusal shows the server's text; a
@@ -75,6 +77,7 @@ export class ItemPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(ItemsApiService);
+  private readonly attributesApi = inject(ItemAttributesApiService);
   private readonly uomsApi = inject(UomsApiService);
   private readonly reports = inject(StockReportsApiService);
   private readonly errors = inject(ErrorDisplayService);
@@ -131,9 +134,7 @@ export class ItemPage {
   protected readonly sections = computed<readonly SegmentOption[]>(() => {
     const it = this.item();
     const out: SegmentOption[] = [{ value: 'data', label: 'البيانات' }];
-    if (it?.kind !== 'Template') {
-      out.push({ value: 'uoms', label: 'الوحدات' }, { value: 'reorder', label: 'حد الطلب' });
-    }
+    out.push({ value: 'uoms', label: 'الوحدات' }, { value: 'reorder', label: 'حد الطلب' });
     if (this.canBalance()) out.push({ value: 'balance', label: 'الرصيد' });
     out.push({ value: 'links', label: 'الارتباطات' });
     if (it?.isLendable && this.permissions.has(this.P.Lending.View))
@@ -182,8 +183,6 @@ export class ItemPage {
       opts.unshift({ value: it.stockUomId, label: this.unitName(it.stockUomId) });
     return opts;
   });
-  protected readonly lendable = signal(false);
-  protected readonly loanDays = signal<number | null>(null);
 
   constructor() {
     effect(() => {
@@ -196,8 +195,6 @@ export class ItemPage {
           stockUomId: it.stockUomId,
           description: it.description ?? '',
         });
-        this.lendable.set(it.isLendable);
-        this.loanDays.set(it.defaultLoanDays);
         if (!this.sections().some((s) => s.value === this.section())) this.setSection('data');
       });
     });
@@ -246,19 +243,39 @@ export class ItemPage {
     });
   }
 
-  protected async saveLendable(): Promise<void> {
+  // ─── «السمات» (ITEM-ATTR): added at any time, removed while no variant uses it ───
+  private readonly attributesRes = safeRxResource({
+    params: () => (this.item() && this.item()!.kind !== 'Variant' && this.canEdit() ? true : null),
+    stream: ({ params }) => (params ? this.attributesApi.list() : of([])),
+  });
+  protected readonly newAttributeId = signal('');
+  protected readonly attributeError = signal<string | null>(null);
+  protected readonly addableAttributes = computed<readonly FieldOption[]>(() => {
+    const taken = new Set((this.detail()?.templateAttributes ?? []).map((a) => a.attributeId));
+    return [
+      { value: '', label: 'اختر سمة' },
+      ...(this.attributesRes.value() ?? [])
+        .filter((a) => a.isActive && !taken.has(a.id))
+        .map((a) => ({ value: a.id, label: a.isUnit ? `${a.nameAr} (وحدة قياس)` : a.nameAr })),
+    ];
+  });
+
+  protected async addAttribute(): Promise<void> {
+    const it = this.item();
+    if (!it || !this.newAttributeId()) return;
+    await this.run(this.attributeError, async () => {
+      await firstValueFrom(this.api.addAttribute(it.id, this.newAttributeId()));
+      this.newAttributeId.set('');
+      this.toast.show('أُضيفت السمة للصنف.', 'success');
+    });
+  }
+
+  protected async removeAttribute(attributeId: string): Promise<void> {
     const it = this.item();
     if (!it) return;
-    if (this.lendable() && (!this.loanDays() || this.loanDays()! < 1))
-      return this.dataError.set('أدخل مدة الإعارة الافتراضية بالأيام.');
-    await this.run(this.dataError, async () => {
-      await firstValueFrom(
-        this.api.setLendable(it.id, this.lendable(), this.lendable() ? this.loanDays() : null),
-      );
-      this.toast.show(
-        this.lendable() ? 'صار الصنف صنف عهدة.' : 'لم يعد الصنف صنف عهدة.',
-        'success',
-      );
+    await this.run(this.attributeError, async () => {
+      await firstValueFrom(this.api.removeAttribute(it.id, attributeId));
+      this.toast.show('أُزيلت السمة من الصنف.', 'success');
     });
   }
 

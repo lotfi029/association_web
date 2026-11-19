@@ -103,10 +103,10 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/settings?s=warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/settings?s=inventory')).toBe('/inventory/setup?tab=settings');
     expect(legacyUrl('/settings?s=contribution-kinds')).toBe('/inventory/setup?tab=settings');
-    expect(legacyUrl('/inventory/items?tab=uoms')).toBe('/inventory/setup?tab=uoms');
-    expect(legacyUrl('/inventory/items?tab=units')).toBe('/inventory/setup?tab=uoms');
-    expect(legacyUrl('/inventory/items?tab=categories')).toBe('/inventory/setup?tab=groups');
-    expect(legacyUrl('/inventory/items?tab=attributes')).toBe('/inventory/setup?tab=attributes');
+    expect(legacyUrl('/inventory/setup?tab=uoms')).toBe('/inventory/items?tab=uoms');
+    expect(legacyUrl('/inventory/setup?tab=groups')).toBe('/inventory/items?tab=groups');
+    expect(legacyUrl('/inventory/setup?tab=attributes')).toBe('/inventory/items?tab=attributes');
+    expect(legacyUrl('/inventory/setup?tab=warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/inventory/warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/inventory/items?tab=items')).toBe('/inventory/items?tab=items');
   });

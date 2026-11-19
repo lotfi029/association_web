@@ -135,12 +135,12 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // INV3-W0: API V3 has no batches (`Inventory.Batches.*` left the catalog); the old batches page lands on the balances.
   { from: '/inventory/batches', to: '/inventory/stock', query: { tab: 'balance' } },
   { from: '/inventory/transactions', to: '/inventory/stock', query: { tab: 'ledger' } },
-  { from: '/inventory/categories-units', to: '/inventory/setup', query: { tab: 'groups' } },
+  { from: '/inventory/categories-units', to: '/inventory/items', query: { tab: 'groups' } },
   // INV3-W3: the INV2 products page is «الأصناف» V3; its tab ids map through the page's aliases. An old `?open=` was an
   // INV2 product id, gone with the INV3 reset (WD4) - the list opens, never a record.
-  // J5: the INV2 units / categories tabs land on «إعداد المخزون».
-  { from: '/inventory/products', to: '/inventory/setup', query: { tab: 'uoms' }, when: (q) => q['tab'] === 'units' || q['tab'] === 'uoms', drop: ['tab', 'open'] },
-  { from: '/inventory/products', to: '/inventory/setup', query: { tab: 'groups' }, when: (q) => ['categories', 'categories-units', 'groups'].includes(q['tab']), drop: ['tab', 'open'] },
+  // ITEM-ATTR: the INV2 units / categories tabs land on the «الأصناف» tabs again.
+  { from: '/inventory/products', to: '/inventory/items', query: { tab: 'uoms' }, when: (q) => q['tab'] === 'units' || q['tab'] === 'uoms', drop: ['tab', 'open'] },
+  { from: '/inventory/products', to: '/inventory/items', query: { tab: 'groups' }, when: (q) => ['categories', 'categories-units', 'groups'].includes(q['tab']), drop: ['tab', 'open'] },
   { from: '/inventory/products', to: '/inventory/items', drop: ['open'] },
   // INV3-W5: an old INV2 report path straight to its V3 report (a second remap in the same navigation never runs).
   ...OLD_INVENTORY_REPORTS.map(([oldKey, newKey, extra]): LegacyRule => ({
@@ -184,9 +184,10 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/inventory/settings', to: '/inventory/setup', query: { tab: 'settings' } },
   { from: '/settings', to: '/inventory/setup', query: { tab: 'warehouses' }, when: (q) => q['s'] === 'warehouses', drop: ['s'] },
   { from: '/settings', to: '/inventory/setup', query: { tab: 'settings' }, when: (q) => q['s'] === 'inventory' || q['s'] === 'contribution-kinds', drop: ['s'] },
-  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'groups' }, when: (q) => ['groups', 'categories', 'categories-units'].includes(q['tab']), drop: ['tab'] },
-  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'uoms' }, when: (q) => q['tab'] === 'uoms' || q['tab'] === 'units', drop: ['tab'] },
-  { from: '/inventory/items', to: '/inventory/setup', query: { tab: 'attributes' }, when: (q) => q['tab'] === 'attributes', drop: ['tab'] },
+  // ITEM-ATTR (owner, 2026-11-18): groups, units and attributes are «الأصناف» tabs again; a J5-era setup link lands there.
+  { from: '/inventory/setup', to: '/inventory/items', query: { tab: 'groups' }, when: (q) => q['tab'] === 'groups', drop: ['tab'] },
+  { from: '/inventory/setup', to: '/inventory/items', query: { tab: 'uoms' }, when: (q) => q['tab'] === 'uoms', drop: ['tab'] },
+  { from: '/inventory/setup', to: '/inventory/items', query: { tab: 'attributes' }, when: (q) => q['tab'] === 'attributes', drop: ['tab'] },
 
   // Suppliers & beneficiaries
   { from: '/suppliers/list', to: '/suppliers' },

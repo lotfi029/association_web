@@ -79,13 +79,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
   items: {
     items: () => import('@features/inventory/items/list/items-list').then((m) => m.ItemsListPage),
-  },
-  // J5 «إعداد المخزون»: the existing setup screens, one tab each.
-  invsetup: {
-    warehouses: () =>
-      import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
-    settings: () =>
-      import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
     attributes: () =>
       import('@features/inventory/items/attributes/attributes-tab').then(
         (m) => m.ItemAttributesTab,
@@ -93,6 +86,13 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     groups: () =>
       import('@features/inventory/items/groups/groups-tab').then((m) => m.ItemGroupsTab),
     uoms: () => import('@features/inventory/items/uoms/uoms-tab').then((m) => m.UomsTab),
+  },
+  // J5 «إعداد المخزون»: the existing setup screens, one tab each.
+  invsetup: {
+    warehouses: () =>
+      import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
+    settings: () =>
+      import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
   },
 
   // Beneficiaries & suppliers

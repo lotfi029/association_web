@@ -122,13 +122,9 @@ try {
   check('4.3 no 403 for InventoryManager', !im.net.some((r) => r.status === 403), im.net.filter((r) => r.status === 403).map((r) => r.path).join(','));
   await im.context.close();
 
-  // 5. INV3-W: the item page's lending toggle (the bed has no stock, so the flag is not locked)
+  // 5. ITEM-ATTR (owner, 2026-11-18): the item page has no lending switch - the flag is chosen in «صنف جديد» only.
   await visit(page, `/inventory/items/${w.ids.bed}`);
-  await page.getByTestId('item-lendable').check();
-  await page.getByLabel('مدة الإعارة الافتراضية (أيام)').fill('30');
-  await page.getByRole('button', { name: 'حفظ' }).last().click();
-  await page.waitForTimeout(1200);
-  check('5.1 «صنف عهدة» sets IsLendable', lr.sql1(`select "IsLendable" from inv."Items" where "Id"='${w.ids.bed}'`) === 't');
+  check('5.1 no lending switch on the item page', (await page.getByTestId('item-lendable').count()) === 0);
 
   // 6. responsive
   for (const tab of ['dash', 'lendings', 'units', 'retirement']) {

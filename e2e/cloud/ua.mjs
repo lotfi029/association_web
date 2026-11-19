@@ -80,7 +80,7 @@ try {
     await api(im.page, 'POST', `/api/inventory/item-attributes/${brand}/values`, { value, code, sortOrder: 0 });
 
   // 1 — «السمات»: a unit attribute and two unit values
-  await visit(im.page, '/inventory/setup?tab=attributes');
+  await visit(im.page, '/inventory/items?tab=attributes');
   await settle(im.page);
   await im.page.locator('[data-testid="attribute-new"]').click();
   const ad = im.page.locator('[data-testid="attribute-dialog"]');

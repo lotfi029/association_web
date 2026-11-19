@@ -577,3 +577,17 @@ Contract: API `## INV3-UA` (`docs/INV3-UNIT-ATTRIBUTE-LENDABLE-PLAN.md`). Proof 
   each unit name its own `bdi dir="rtl"` pill (a name with digits or Latin, «شوال - 50» / «KG 5», never mixes with the
   numbers), `[reverse]` adds «والعكس». The global conversions list is that sentence split into columns («من الوحدة | تساوي |
   إلى الوحدة | والعكس»), folded back into the sentence under a 760px card (container query). Never print «1 X = n Y» again.
+
+## ITEM-ATTR (web) — attributes on any item, lendable on create (owner, 2026-11-18)
+
+Contract: API `## ITEM-ATTR`. Release with the API change.
+
+- **«صنف جديد» has no template choice and no attributes.** It keeps «صنف إعارة» with its loan days (the only place the
+  lending flag is chosen); the item page has no lending switch (`item-lendable` exists in the create window only).
+- **«السمات» on the item page** (plain items and items with variants): `POST/DELETE /items/{id}/attributes`, any time, stock
+  on hand included. An attribute a variant uses (`inUse`) shows 🔒 and no «إزالة». The kind label `Template` reads «بمتغيرات»;
+  such an item is stocked like any other (its «الوحدات» and «حد الطلب» sections show, document pickers list it).
+- **Attributes, groups and units are «الأصناف» tabs** (`attributes`, `groups`, `uoms`); «إعداد المخزون» keeps warehouses and
+  settings. The J5-era `/inventory/setup?tab=groups|uoms|attributes` links redirect to `/inventory/items?tab=…`.
+- **Attachments follow the server's settings** (`Lending.PledgeRequired`, `Inventory.RequireDistributionProof`, now off by
+  default); no screen forces one on its own.

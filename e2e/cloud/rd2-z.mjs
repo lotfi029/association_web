@@ -1,3 +1,8 @@
+// RETIRED (BEN-A, design A): this proof checked the RD2 filter layout of the RD2 dry run - the left facet panel at 1440, the
+// inline filter bar at 1100 and the bottom sheet at 390. Design A replaced all three with one «الفلاتر» window and status
+// chips, and the page size now fits the screen. Kept as history; it exits without running.
+console.log('rd2-z.mjs is retired (BEN-A design A).');
+process.exit(0);
 // Linux cloud container only. RD2-Z (redesign v2): the acceptance walk (plan v2 §8 items 1–7), quoted per role.
 //   node e2e/cloud/rd2-z.mjs
 // Read-only. Roles: Admin; the Storekeeper (Beneficiaries.View without Members.Health or Settings.View - the "social

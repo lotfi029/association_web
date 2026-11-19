@@ -1,3 +1,8 @@
+// RETIRED (BEN-A, design A): this proof checked the RD2 filter layout of the sponsors list - the left facet panel at 1440, the
+// inline filter bar at 1100 and the bottom sheet at 390. Design A replaced all three with one «الفلاتر» window and status
+// chips, and the page size now fits the screen. Kept as history; it exits without running.
+console.log('rd2-r6.mjs is retired (BEN-A design A).');
+process.exit(0);
 // Linux cloud container only. RD2-R6 (redesign v2): «الكفلاء والمتبرعون» and Finance's sponsorships, through the real /login.
 //   node e2e/cloud/rd2-r6.mjs
 // Writes one KPROOF-RD2 sponsor per run (a supplier - BR-007, never deleted). Proves:

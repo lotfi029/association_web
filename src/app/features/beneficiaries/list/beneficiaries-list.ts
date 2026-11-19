@@ -1,10 +1,9 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { TERMS, householdStatusLabel } from '@core/terms/terms';
 import { keepListState } from '@util/list-state';
 import { Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, filter, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { money } from '@core/format/format';
 import { FacetQuery, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -19,41 +18,26 @@ import { RESEARCHER_OPINIONS } from '@data/beneficiaries/models/case-data.model'
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
-import { DESKTOP_QUERY, NARROW_QUERY, mediaSignal } from '@util/media';
+import { NARROW_QUERY, mediaSignal } from '@util/media';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
-import { AmsFacetLayout } from '@ui/facet-panel/facet-layout';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
-import { AmsFilterBar } from '@ui/filter-bar/filter-bar';
+import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsIcon } from '@ui/icon/icon';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsPager } from '@ui/pager/pager';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
-import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
 import { selectableUnder } from '../needs/need-view';
 import { FamilyCreate } from '../create/family-create';
 import { FamilyExport } from '../export/family-export';
 import { caseTypeNames } from '../family/case-type-names';
 import { safeRxResource } from '@util/safe-resource';
-
-/** RD2 (R5.1): the columns - «العنوان» hides at tablet width, «احتياجات مفتوحة» at the drawer width; below phone each
- * row is a card (the name its title, the status its corner). */
-const COLUMNS: readonly TableColumn[] = [
-  { key: 'beneficiary', label: TERMS.household, stackRole: 'main' },
-  { key: 'status', label: 'الحالة', stackRole: 'end' },
-  { key: 'priority', label: 'الأولوية' },
-  { key: 'address', label: 'العنوان', hideAt: 'tablet' },
-  { key: 'caseType', label: 'أنواع الحالة' },
-  { key: 'members', label: 'الأفراد', numeric: true },
-  { key: 'net', label: 'صافي الدخل', numeric: true },
-  { key: 'openNeeds', label: 'احتياجات مفتوحة', numeric: true, hideAt: 'drawer' },
-  { key: 'sponsorships', label: 'كفالات', numeric: true },
-  { key: 'lending', label: 'عهد معارة', numeric: true, hideAt: 'drawer' },
-];
 
 const OPEN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -85,18 +69,17 @@ const GROUP_PARAM: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-beneficiaries-list-page',
   imports: [
-    NgTemplateOutlet,
     AmsButton,
     AmsCard,
+    AmsDialog,
     AmsEmpty,
     AmsField,
+    AmsFitRows,
+    AmsIcon,
+    AmsPager,
     AmsPill,
-    AmsPagedTable,
-    AmsCellTemplateDirective,
     AmsFacetChips,
-    AmsFacetLayout,
     AmsFacetPanel,
-    AmsFilterBar,
     AmsKpiRow,
     FamilyCreate,
     FamilyExport,
@@ -117,7 +100,6 @@ export class BeneficiariesListPage {
   private readonly route = inject(ActivatedRoute);
   protected readonly permissions = inject(PermissionService);
   protected readonly BeneficiariesPermissions = BeneficiariesPermissions;
-  protected readonly columns = COLUMNS;
   protected readonly priorityVariant = priorityVariant;
   protected readonly statusVariant = familyStatusVariant;
   protected readonly statusLabel = familyStatusLabel;
@@ -125,10 +107,11 @@ export class BeneficiariesListPage {
   protected readonly canCreate = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Create));
   protected readonly userId = this.permissions.employeeId;
 
-  protected readonly desktop = mediaSignal(DESKTOP_QUERY);
   protected readonly narrow = mediaSignal(NARROW_QUERY);
-  protected readonly sheetOpen = signal(false);
-  protected readonly facetsHidden = signal(false);
+  /** BEN-A: «الفلاتر» is a floating window (dialog style 2), not a side panel. */
+  protected readonly filtersOpen = signal(false);
+  /** BEN-A: how many rows fit the screen (`amsFitRows`); the page size until the user picks 20 / 50 / 100. */
+  protected readonly fitSize = signal<number | null>(null);
 
   /** S3: the household page, with this list (its filters and page) to come back to. */
   protected openProfile(id: string): void {
@@ -149,6 +132,39 @@ export class BeneficiariesListPage {
     this.facetQuery.set(out);
   }
   protected readonly chosenCount = computed(() => facetCount(this.selection()));
+
+  // ─── BEN-A: the status chips (one status, or all) ─────────────────────────────────────────────────────────────────
+  protected readonly statuses = (Object.keys(FAMILY_STATUS_LABELS) as FamilyStatus[]).map((value) => ({ value, label: householdStatusLabel(value) }));
+  private readonly chosenStatus = computed(() => this.selection()['status'] ?? []);
+  protected statusIs(value: string | null): boolean {
+    const chosen = this.chosenStatus();
+    return value === null ? chosen.length === 0 : chosen.length === 1 && chosen[0] === value;
+  }
+  protected pickStatus(value: string | null): void {
+    const next: Record<string, readonly string[]> = { ...this.selection() };
+    if (value === null) delete next['status'];
+    else next['status'] = [value];
+    this.setSelection(next);
+  }
+  protected statusCount(value: string): number | string {
+    return this.counts()['status']?.[value] ?? '—';
+  }
+  protected readonly statusTotal = computed(() => {
+    const c = this.counts()['status'];
+    return c ? Object.values(c).reduce((a, b) => a + b, 0) : '—';
+  });
+  /** The chosen filters other than one status (two or more statuses show as chips too). */
+  protected readonly chipGroups = computed(() => this.groups().filter((g) => g.key !== 'status' || this.chosenStatus().length > 1));
+  protected readonly otherChosen = computed(() => this.chosenCount() - (this.chosenStatus().length === 1 ? 1 : 0) + this.moreCount());
+  /** The badge on «الفلاتر»: every chosen filter except a single status chip. */
+  protected readonly filtersCount = computed(() => this.otherChosen());
+  protected clearFilters(): void {
+    const status = this.chosenStatus();
+    this.facetQuery.set(status.length === 1 ? { status } : {});
+    for (const s of [this.incomeFilter, this.educationFilter, this.needRootFilter, this.needCategoryFilter, this.opinionFilter]) s.set('');
+    for (const s of [this.orphansOnly, this.disabledOnly, this.missingIdentityOnly, this.noStandardAddressOnly, this.openMarriageOnly, this.includeInactive]) s.set(false);
+    for (const s of [this.netMin, this.netMax, this.perCapitaMin, this.perCapitaMax]) s.set(null);
+  }
 
   // ─── the other filters (unchanged from FC-FIX-2, now under «فلاتر إضافية») ────────────────────────────────────────
   protected readonly includeInactive = signal(false);
@@ -234,21 +250,28 @@ export class BeneficiariesListPage {
     return params;
   });
 
-  protected readonly paging = new PagingQuery(() => this.filterParams(), { firstPage: 0, total: (): number => this.total() });
+  protected readonly paging = new PagingQuery(() => this.filterParams(), {
+    firstPage: 0,
+    total: (): number => this.total(),
+    fit: () => this.fitSize(),
+  });
 
   // ─── M3: one stream - debounce 250 ms, list + facets together, a stale pair cancelled ───────────────────────────
   private readonly reloadTick = signal(0);
   protected readonly loading = signal(true);
   private lastFacets: FamilyFacets | null = null;
-  private readonly wantFacets = computed(() => !this.narrow() || this.sheetOpen());
+  // The status chips show their counts at every width, so the facets are always asked with the list.
   private readonly request = computed(() => ({
+    ready: this.paging.sizeReady(),
     filters: this.filterParams(),
     page: this.paging.params(),
-    facets: this.wantFacets(),
+    facets: true,
     tick: this.reloadTick(),
   }));
   private readonly result = toSignal(
     toObservable(this.request).pipe(
+      // Fit mode: nothing is asked until the rows that fit the screen are measured.
+      filter((r) => r.ready),
       debounceTime(250),
       tap(() => this.loading.set(true)),
       switchMap((r) =>
@@ -329,18 +352,15 @@ export class BeneficiariesListPage {
 
   // ─── KPIs (unfiltered) ───────────────────────────────────────────────────────────────────────────────────────────
   private readonly allFacets = safeRxResource({ params: () => this.reloadTick(), stream: () => this.api.facets({ includeInactive: true }) });
-  private readonly waitingCounts = safeRxResource({ stream: () => this.needsApi.waitingCounts() });
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const f = this.allFacets.hasValue() ? this.allFacets.value() : null;
-    const w = this.waitingCounts.hasValue() ? this.waitingCounts.value() : null;
     const n = (v: number | undefined | null) => (v === undefined || v === null ? '—' : String(v));
     return [
       { key: 'total', label: 'إجمالي المستفيدين', value: n(f?.total) },
       { key: 'active', label: 'نشطون', value: n(f?.facets['status']?.['Active']) },
       { key: 'waiting', label: 'قائمة انتظار', value: n(f?.facets['status']?.['Waiting']), tone: 'warn' },
-      { key: 'waitingPeople', label: 'أفراد في الانتظار', value: n(w?.beneficiaries), tone: 'warn' },
-      { key: 'openNeeds', label: 'احتياجات مفتوحة', value: n(f?.facets['needs']?.['open']), detail: 'مستفيدون لديهم احتياج مفتوح' },
-      { key: 'sponsored', label: 'مستفيدون مكفولون', value: n(f?.facets['sponsored']?.['yes']), tone: 'accent' },
+      { key: 'openNeeds', label: 'لديهم احتياج مفتوح', value: n(f?.facets['needs']?.['open']) },
+      { key: 'sponsored', label: 'مكفولون', value: n(f?.facets['sponsored']?.['yes']), tone: 'accent' },
     ];
   });
 

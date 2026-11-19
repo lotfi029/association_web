@@ -1,5 +1,8 @@
 @use '../../../../styles/breakpoints' as bp;
 
+// BEN-A (design A, «جدول هادئ»): KPIs, one card holding the toolbar, the status chips, a fixed table and the pager.
+// Every control in the toolbar is the system height (38px) so the search, the sort and «الفلاتر» line up.
+
 ams-kpi-row {
   display: block;
   margin-bottom: var(--s4);
@@ -9,77 +12,117 @@ ams-kpi-row {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  padding: var(--s3) var(--s5) 0;
-  flex-wrap: wrap;
-}
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border);
 
-ams-filter-bar {
-  display: block;
-  padding: var(--s3) var(--s5) 0;
-}
-
-.searchbox {
-  height: 36px;
-  min-width: 200px;
-  flex: 1;
-}
-
-.sortbox {
-  min-width: 170px;
-}
-
-@include bp.bp-phone {
-  .searchbox,
-  .sortbox {
+  &__search {
+    flex: 1;
     min-width: 0;
-    width: 100%;
-    flex-basis: 100%;
   }
-}
-
-// RD2: the less common filters (no filter removed by the facet panel).
-.more-filters {
-  margin: var(--s3) var(--s5) 0;
-  font-size: var(--fs-sm);
-  summary {
+  &__sort {
+    flex: none;
+    width: 230px;
+  }
+  &__filters {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    height: 38px;
+    padding: 0 var(--s4);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-btn);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-body);
+    font-weight: 600;
     cursor: pointer;
-    color: var(--text-2);
+    &:hover {
+      background: var(--hover);
+    }
+    &.is-on {
+      border-color: var(--accent-bd);
+      color: var(--accent-fg);
+    }
   }
-  &__n {
-    margin-inline-start: var(--s1);
-    color: var(--accent);
-  }
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: var(--s3);
-    margin-top: var(--s3);
-  }
-  &__checks {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s2) var(--s4);
-    margin-top: var(--s3);
+  &__badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: var(--r-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: var(--fs-label);
+    font-weight: 700;
   }
 }
 
-.checkbox-row {
+.chips {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  font-size: 13px;
-  cursor: pointer;
+  padding: var(--s3) var(--s4);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &__count {
+    margin-inline-start: auto;
+    flex: none;
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
 }
 
-.resultbar {
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  &:hover {
+    background: var(--hover);
+  }
+  &.is-on {
+    background: var(--accent-bg);
+    border-color: var(--accent-bd);
+    color: var(--accent-fg);
+    font-weight: 700;
+  }
+  &__n {
+    color: inherit;
+    opacity: 0.75;
+    font-family: var(--font-num);
+  }
+}
+
+.chosen {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--s3);
-  padding: var(--s3) var(--s5);
-  &__count {
-    color: var(--text-3);
+  gap: var(--s2);
+  padding: 0 var(--s4) var(--s3);
+
+  &__more {
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
     font-size: var(--fs-sm);
+    font-weight: 600;
+    cursor: pointer;
   }
 }
 
@@ -90,56 +133,242 @@ ams-filter-bar {
   font-size: 14px;
 }
 
-// The «المستفيد» cell: initials, name, the head and the number.
-.who {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: var(--s2);
-  min-width: 0;
-  &__avatar {
-    flex: none;
-    display: inline-grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    background: var(--accent-bg);
-    color: var(--accent-fg);
-    font-size: 12px;
-    font-weight: 700;
+// ─── the table: fixed columns, one line per cell ───────────────────────────────────────────────────────────────────
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+
+  .c-who {
+    width: 31%;
   }
+  .c-status {
+    width: 12%;
+  }
+  .c-priority {
+    width: 11%;
+  }
+  .c-members {
+    width: 9%;
+  }
+  .c-net {
+    width: 14%;
+  }
+  .c-area {
+    width: 19%;
+  }
+  .c-chev {
+    width: 4%;
+  }
+
+  th {
+    height: 42px;
+    padding: 0 var(--s3);
+    background: var(--th-bg);
+    color: var(--th-fg);
+    border-top: 1px solid var(--th-bd);
+    border-bottom: 1px solid var(--th-bd);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    text-align: start;
+    white-space: nowrap;
+  }
+  td {
+    height: 58px;
+    padding: 0 var(--s3);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--fs-body);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  th:first-child,
+  td:first-child {
+    padding-inline-start: var(--s4);
+  }
+  .num {
+    text-align: end;
+    font-family: var(--font-num);
+  }
+  .area {
+    color: var(--text-2);
+  }
+  td.chev {
+    color: var(--text-4);
+    text-align: center;
+    padding: 0;
+  }
+  tr.ams-table-row {
+    cursor: pointer;
+    &:hover td {
+      background: var(--row-hover);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+
   &__text {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-width: 160px;
+    min-width: 0;
+  }
+  &__line {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    min-width: 0;
   }
   &__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--text-strong);
+  }
+  &__line ams-pill {
+    flex: none;
   }
   &__sub {
     font-size: 12px;
     color: var(--text-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
-.badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--s1);
-}
-
-.matched {
-  font-size: 12px;
-  color: var(--text-3);
+.muted {
+  color: var(--text-4);
 }
 
 .neg {
   color: var(--danger);
 }
 
-/* LR-FIX-1: a household with overdue lent units reads red. */
-.lnd-overdue {
-  color: var(--danger);
-  font-weight: 600;
+// ─── narrow: one 72px row per household ────────────────────────────────────────────────────────────────────────────
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  height: 72px;
+  padding: 0 var(--s4);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+
+  .who {
+    flex: 1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  ams-pill {
+    flex: none;
+  }
+  .chev {
+    flex: none;
+    color: var(--text-4);
+  }
+  &:hover {
+    background: var(--row-hover);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+@include bp.bp-narrow {
+  .toolbar {
+    flex-wrap: wrap;
+    &__search {
+      flex-basis: 100%;
+    }
+    &__sort {
+      flex: 1;
+      width: auto;
+    }
+  }
+}
+
+// ─── the «الفلاتر» window ──────────────────────────────────────────────────────────────────────────────────────────
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--s5);
+  align-items: start;
+
+  &__facets ::ng-deep .ams-facets {
+    position: static;
+    max-height: none;
+    box-shadow: none;
+  }
+  &__more h3 {
+    margin: 0 0 var(--s3);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    color: var(--heading);
+  }
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s3);
+  }
+  &__checks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2) var(--s4);
+    margin-top: var(--s4);
+  }
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+@include bp.bp-narrow {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@include bp.bp-phone {
+  .filters__grid,
+  .filters__checks {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

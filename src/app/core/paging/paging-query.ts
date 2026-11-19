@@ -6,6 +6,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 export const PAGE_SIZE_OPTIONS: readonly number[] = [20, 50, 100];
 export const DEFAULT_PAGE_SIZE = 20;
 
+/** BEN-A: the pager's «ملء الشاشة» choice - the size that fits the screen. Never written to the URL. */
+export const FIT_PAGE_SIZE = 0;
+
 export const PAGE_PARAM = 'page';
 export const PAGE_SIZE_PARAM = 'pageSize';
 
@@ -38,6 +41,12 @@ export interface PagingQueryOptions {
   /** RVF-LOW (W6): the URL names, when a page holds more than one paged list (default `page` / `pageSize`). */
   readonly pageParam?: string;
   readonly sizeParam?: string;
+  /**
+   * BEN-A (fit to screen): the number of rows that fit the screen, or null until measured (`ams-fit-rows`). With it,
+   * a URL with no `pageSize` shows that many rows (no page scroll); 20 / 50 / 100 stay offered and, once picked, are
+   * kept in the URL. `sizeReady()` is false until the first measurement, so a list doesn't fetch twice.
+   */
+  readonly fit?: () => number | null;
 }
 
 /**
@@ -55,14 +64,27 @@ export class PagingQuery {
   private readonly pageParam: string;
   private readonly sizeParam: string;
 
+  private readonly fit: (() => number | null) | null;
+
   readonly page = computed(() => readPage(this.query().get(this.pageParam)));
-  readonly pageSize = computed(() => readPageSize(this.query().get(this.sizeParam), this.defaultSize));
+  /** BEN-A: true while the size follows the screen (fit mode on, no explicit size in the URL). */
+  readonly fitting = computed(() => this.fit !== null && !PAGE_SIZE_OPTIONS.includes(Number(this.query().get(this.sizeParam))));
+  /** BEN-A: the measured fit size, or null (no fit mode, or not measured yet). */
+  readonly fitSize = computed(() => (this.fit ? this.fit() : null));
+  readonly pageSize = computed(() =>
+    this.fitting() ? (this.fitSize() ?? this.defaultSize) : readPageSize(this.query().get(this.sizeParam), this.defaultSize),
+  );
+  /** BEN-A: false until a fitting list has measured the screen - gate the first fetch on it. */
+  readonly sizeReady = computed(() => !this.fitting() || this.fitSize() !== null);
+  /** The size as the pager sends it back: `FIT_PAGE_SIZE` while fitting. */
+  private readonly sizeToken = computed(() => (this.fitting() ? FIT_PAGE_SIZE : this.pageSize()));
 
   constructor(reset: () => unknown = () => null, options: PagingQueryOptions = {}) {
     this.firstPage = options.firstPage ?? 0;
     this.defaultSize = options.defaultSize ?? DEFAULT_PAGE_SIZE;
     this.pageParam = options.pageParam ?? PAGE_PARAM;
     this.sizeParam = options.sizeParam ?? PAGE_SIZE_PARAM;
+    this.fit = options.fit ?? null;
     const ready = options.ready ?? (() => true);
     let seen: string | undefined;
     effect(() => {
@@ -70,14 +92,15 @@ export class PagingQuery {
       if (!ready()) return;
       const previous = seen;
       seen = key;
-      if (previous !== undefined && previous !== key) untracked(() => this.go(1, this.pageSize()));
+      if (previous !== undefined && previous !== key) untracked(() => this.go(1, this.sizeToken()));
     });
     const total = options.total;
     if (total) {
       effect(() => {
         const count = total();
+        if (!this.sizeReady()) return;
         const last = lastPage(count, this.pageSize());
-        if (count > 0 && this.page() > last) untracked(() => this.go(last, this.pageSize()));
+        if (count > 0 && this.page() > last) untracked(() => this.go(last, this.sizeToken()));
       });
     }
   }
@@ -92,13 +115,17 @@ export class PagingQuery {
     this.go(event.page, event.pageSize);
   }
 
+  /** `pageSize` is a size, or `FIT_PAGE_SIZE` for «ملء الشاشة» (fit mode only). */
   go(page: number, pageSize: number): void {
-    if (page === this.page() && pageSize === this.pageSize()) return;
+    const fitMode = this.fit !== null;
+    const toFit = fitMode && pageSize === FIT_PAGE_SIZE;
+    if (page === this.page() && (toFit ? this.fitting() : !this.fitting() && pageSize === this.pageSize())) return;
+    const sizeValue = toFit ? null : fitMode ? pageSize : pageSize === this.defaultSize ? null : pageSize;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
         [this.pageParam]: page > 1 ? page : null,
-        [this.sizeParam]: pageSize === this.defaultSize ? null : pageSize,
+        [this.sizeParam]: sizeValue,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,

@@ -1,3 +1,8 @@
+// RETIRED (BEN-A, design A): this proof checked the RD2 filter layout of the families list - the left facet panel at 1440, the
+// inline filter bar at 1100 and the bottom sheet at 390. Design A replaced all three with one «الفلاتر» window and status
+// chips, and the page size now fits the screen. Kept as history; it exits without running.
+console.log('rd2-r5.mjs is retired (BEN-A design A).');
+process.exit(0);
 // Linux cloud container only. RD2-R5 (redesign v2): the beneficiaries screens and their forms, through the real /login.
 //   node e2e/cloud/rd2-r5.mjs
 // Writes one KPROOF-RD2 household per run (BR-007: never deleted). Proves:

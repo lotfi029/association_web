@@ -130,6 +130,8 @@ try {
   await im.page.waitForURL((u) => u.pathname.startsWith(`/beneficiaries/${familyId}`), { timeout: 10000 }).catch(() => {});
   await im.page.setViewportSize({ width: 1440, height: 900 });
   await visit(im.page, '/families');
+  // BEN-A: the facets live in the «الفلاتر» window.
+  await im.page.getByTestId('filters-open').click();
   await im.page.getByTestId('facet-panel').waitFor();
   // Each change is read only after the list's own GET (matching `want`) answered and the table re-rendered.
   const listAfter = async (action, want) => {

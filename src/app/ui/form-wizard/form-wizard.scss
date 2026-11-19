@@ -1,29 +1,35 @@
 @use '../../../styles/breakpoints' as bp;
 
+// Dialog style 2 (BEN redesign): a centred floating window - 880px on desktop, 720px on a tablet - with the steps as a
+// horizontal bar under the title. On a phone it is full screen with a segmented progress bar and a sticky footer.
 .ams-wizard-scrim {
   position: fixed;
   inset: 0;
   z-index: 71;
   background: var(--overlay);
   display: flex;
-  justify-content: flex-start; // RTL: the inline start is the right edge
+  align-items: center;
+  justify-content: center;
+  padding: var(--s5);
 }
 
 .ams-wizard {
   position: relative;
   z-index: 1;
-  width: min(800px, 94vw);
-  height: 100dvh;
+  width: min(880px, 100%);
+  height: min(760px, calc(100dvh - 2 * var(--s5)));
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--r-modal, 16px);
   background: var(--surface);
   box-shadow: var(--shadow-modal);
-  animation: ams-wizard-in 0.22s ease-out;
+  animation: ams-wizard-in 0.18s ease-out;
 }
 
 @keyframes ams-wizard-in {
   from {
-    transform: translateX(24px);
+    transform: translateY(8px) scale(0.985);
     opacity: 0.6;
   }
 
@@ -94,26 +100,29 @@
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
+  flex-direction: column;
 }
 
 .ams-wizard__steps {
   flex: none;
-  width: 210px;
-  padding: var(--s3);
-  border-inline-end: 1px solid var(--border);
-  background: var(--subsurface);
-  overflow: auto;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: var(--s1);
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--border);
+  background: var(--subsurface);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .ams-wizard__step {
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--s2);
-  width: 100%;
-  padding: var(--s2);
+  height: 44px;
+  padding: 0 var(--s2);
   border: 0;
   border-radius: var(--r-input);
   background: transparent;
@@ -126,10 +135,22 @@
     background: var(--hover);
   }
 
+  // the current step keeps its full title; the others give way
   &.is-current {
+    flex: none;
     background: var(--surface);
     box-shadow: var(--shadow-card);
     color: var(--heading);
+  }
+
+  // a thin connector between two steps
+  & + &::before {
+    content: '';
+    flex: none;
+    width: 10px;
+    height: 1px;
+    margin-inline-end: var(--s2);
+    background: var(--border-2);
   }
 }
 
@@ -172,11 +193,15 @@
 .ams-wizard__step-title {
   font-size: var(--fs-sm);
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ams-wizard__step-state {
   font-size: var(--fs-label);
   color: var(--text-3);
+  white-space: nowrap;
 
   .is-invalid & {
     color: var(--danger);
@@ -246,53 +271,117 @@
   flex: 1;
 }
 
-// ≤ 900: a 640px panel, the steps a horizontal strip on top (titles only).
-@include bp.bp-narrow {
+// Tablet: a 720px window.
+@include bp.bp-tablet {
   .ams-wizard {
-    width: min(640px, 100vw);
+    width: min(720px, 100%);
   }
+}
 
-  .ams-wizard__body {
-    flex-direction: column;
-  }
-
-  .ams-wizard__steps {
-    width: auto;
-    flex-direction: row;
-    overflow-x: auto;
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--border);
-    padding: var(--s2) var(--s3);
-  }
-
-  .ams-wizard__step {
-    width: auto;
-    flex: none;
-    align-items: center;
-  }
-
+@include bp.bp-narrow {
   .ams-wizard__step-state {
     display: none;
   }
 }
 
-// Phone: full screen, only the current step named, the primary button full width.
+// Phone: full screen; the steps become a segmented progress bar naming only the current step; a sticky footer with
+// «السابق» and «التالي» side by side.
 @include bp.bp-phone {
+  .ams-wizard-scrim {
+    padding: 0;
+  }
+
   .ams-wizard {
     width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .ams-wizard__progress {
+    display: none;
+  }
+
+  .ams-wizard__steps {
+    gap: 4px;
+    padding: var(--s2) var(--s3);
+  }
+
+  .ams-wizard__step {
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+    padding: 6px 0 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    border-top: 3px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+
+    & + &::before {
+      display: none;
+    }
+
+    &.is-current {
+      border-top-color: var(--accent);
+      background: transparent;
+      box-shadow: none;
+    }
+
+    &.is-done {
+      border-top-color: var(--success);
+    }
+
+    &.is-invalid {
+      border-top-color: var(--danger);
+    }
+  }
+
+  .ams-wizard__num {
+    display: none;
   }
 
   .ams-wizard__step:not(.is-current) .ams-wizard__step-title {
-    display: none;
+    visibility: hidden;
+    height: 0;
+  }
+
+  .ams-wizard__step-title {
+    white-space: nowrap;
+    overflow: visible;
+    font-size: var(--fs-label);
   }
 
   .ams-wizard__pane {
     padding: var(--s3);
   }
 
+  .ams-wizard__foot {
+    padding: var(--s3);
+  }
+
   .ams-wizard__primary {
-    flex: 1 1 100%;
-    flex-direction: column;
+    order: 2;
+    flex: 1 1 0;
+    display: flex;
+
+    > * {
+      flex: 1;
+    }
+  }
+
+  .ams-wizard__foot > ams-button {
+    order: 3;
+  }
+
+  .ams-wizard__foot > [data-testid='wizard-back'] {
+    order: 1;
+    flex: 1 1 0;
+  }
+
+  .ams-wizard__spacer {
+    display: none;
   }
 }
 

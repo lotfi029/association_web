@@ -43,6 +43,8 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
       [pageSize]="pageSize()"
       [totalCount]="totalCount()"
       [pageSizeOptions]="pageSizeOptions()"
+      [fitSize]="fitSize()"
+      [fitting]="fitting()"
       (pageChanged)="pageChanged.emit($event)"
     />
   `,
@@ -68,5 +70,8 @@ export class AmsPagedTable<T> {
   readonly pageSize = input.required<number>();
   readonly totalCount = input.required<number>();
   readonly pageSizeOptions = input<readonly number[]>(PAGER_SIZE_OPTIONS);
+  /** BEN-A: forwarded to `ams-pager` (fit-to-screen size). */
+  readonly fitSize = input<number | null>(null);
+  readonly fitting = input(false);
   readonly pageChanged = output<{ readonly page: number; readonly pageSize: number }>();
 }

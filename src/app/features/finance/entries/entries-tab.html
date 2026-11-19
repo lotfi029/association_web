@@ -94,6 +94,7 @@
 
 <ams-card [flush]="true">
   <div class="filters">
+    <ams-phone-filters>
     <ams-field
       label="القالب"
       kind="select"
@@ -109,6 +110,7 @@
       (valueChange)="setFilter(status, $any($event))"
     />
     <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
+    </ams-phone-filters>
   </div>
   <div class="filters-foot">
     <ams-button variant="ghost" size="sm" (click)="clear()">مسح التصفية</ams-button>

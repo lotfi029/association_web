@@ -19,6 +19,7 @@
     [value]="search()"
     (valueChange)="search.set($any($event) ?? '')"
   />
+  <ams-phone-filters>
   <ams-field
     label="الصنف"
     kind="select"
@@ -46,6 +47,7 @@
     [value]="condition()"
     (valueChange)="condition.set($any($event) ?? '')"
   />
+  </ams-phone-filters>
 </div>
 
 @if (units.isLoading() && !units.hasValue()) {

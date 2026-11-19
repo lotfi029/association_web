@@ -30,6 +30,7 @@ import { EditableTransactionType } from './transaction-form';
 import { accountCell, fundCell, fundParam, statusPill, typePill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
 import { safeHttpResource } from '@util/safe-resource';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -54,7 +55,7 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [
+  imports: [AmsPhoneFilters, 
     TransactionLinksChips,
     AmsButton,
     AmsCard,

@@ -29,6 +29,7 @@
     </button>
   </div>
   <div class="filters">
+    <ams-phone-filters>
     <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="setFilter(status, $any($event))" />
     @if (headerAll() && fundScope.funds().length > 1) {
       <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundFilter()" (valueChange)="setFund($any($event))" />
@@ -36,6 +37,7 @@
     <app-account-picker label="الحساب" [fundId]="fundId()" [value]="accountId() || null" (valueChange)="setFilter(accountId, $event)" />
     <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="setFilter(categoryId, $any($event))" />
     <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFilter(from, $event)" (toChange)="setFilter(to, $event)" />
+    </ams-phone-filters>
     <ams-field label="بحث" placeholder="رقم المستند أو مرجع أو ملاحظة" [value]="searchText()" (valueChange)="onSearch($any($event))" />
   </div>
   <div class="filters-foot">

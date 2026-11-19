@@ -20,6 +20,7 @@ import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { ItemCreateDialog } from '../item-create-dialog';
 import { ITEM_KIND_LABELS, itemListParams } from '../item-rules';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 /**
  * INV3-W3: «الأصناف» (`/api/inventory/items`, 0-based pages + `X-Total-Count`). A search, an item group (sub-groups on
@@ -30,7 +31,7 @@ import { ITEM_KIND_LABELS, itemListParams } from '../item-rules';
  */
 @Component({
   selector: 'app-items-list',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsSegmented, AmsCellTemplateDirective, ItemCreateDialog],
+  imports: [AmsPhoneFilters, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsSegmented, AmsCellTemplateDirective, ItemCreateDialog],
   templateUrl: './items-list.html',
   styleUrl: './items-list.scss',
 })

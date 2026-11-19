@@ -1,3 +1,5 @@
+@use '../../../../../styles/breakpoints' as bp;
+
 .tree {
   display: flex;
   flex-direction: column;
@@ -80,4 +82,25 @@
   font-family: 'Inter', system-ui, sans-serif;
   font-size: 12px;
   color: var(--text-3);
+}
+
+/* PHONE: a row's actions go under its name when they don't fit beside it; the toggle is a 44px target. */
+@include bp.bp-phone {
+  .tree__row {
+    flex-wrap: wrap;
+  }
+
+  .tree__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tree__end {
+    max-width: 100%;
+  }
+
+  .tree__toggle {
+    width: 44px;
+    height: 44px;
+  }
 }

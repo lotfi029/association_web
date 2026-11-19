@@ -1,4 +1,4 @@
-import { Component, ElementRef, input, model, viewChildren } from '@angular/core';
+import { afterRenderEffect, Component, DestroyRef, ElementRef, inject, input, model, signal, viewChild, viewChildren } from '@angular/core';
 
 export interface TabItem {
   readonly id: string;
@@ -26,7 +26,16 @@ export interface TabItem {
         </select>
       </label>
     }
-    <div class="ams-tabs" [class.ams-tabs--phone-hidden]="phoneSelect()" role="tablist" [attr.aria-label]="label()">
+    <div
+      #strip
+      class="ams-tabs"
+      [class.ams-tabs--phone-hidden]="phoneSelect()"
+      [class.ams-tabs--more-start]="moreStart()"
+      [class.ams-tabs--more-end]="moreEnd()"
+      role="tablist"
+      [attr.aria-label]="label()"
+      (scroll)="measure()"
+    >
       @for (tab of tabs(); track tab.id; let i = $index) {
         <button
           #tabButton
@@ -67,6 +76,32 @@ export class AmsTabs {
   readonly selectLabel = input('القسم');
 
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
+  private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
+
+  /** PHONE: a strip wider than the screen fades at the side that hides more tabs (RTL: start = right). */
+  protected readonly moreStart = signal(false);
+  protected readonly moreEnd = signal(false);
+
+  constructor() {
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.measure());
+    inject(DestroyRef).onDestroy(() => resize?.disconnect());
+    afterRenderEffect(() => {
+      const el = this.strip().nativeElement;
+      resize?.observe(el);
+      // Keep the chosen tab on screen when the strip scrolls (a deep link to the last tab of a long strip).
+      const index = this.tabs().findIndex((t) => t.id === this.active());
+      const button = index >= 0 ? this.buttons()[index]?.nativeElement : undefined;
+      if (button && el.scrollWidth > el.clientWidth) button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      this.measure();
+    });
+  }
+
+  protected measure(): void {
+    const el = this.strip().nativeElement;
+    const scrolled = Math.abs(el.scrollLeft);
+    this.moreStart.set(scrolled > 1);
+    this.moreEnd.set(scrolled + el.clientWidth < el.scrollWidth - 1);
+  }
 
   protected onKey(event: KeyboardEvent, index: number): void {
     const count = this.tabs().length;

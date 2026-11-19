@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -88,6 +88,15 @@ export class RolesListPage {
 
   // ─── selection ───────────────────────────────────────────────────────────────────────────────
   protected readonly openRoleId = signal<string | null>(null);
+  private readonly detail = viewChild<ElementRef<HTMLElement>>('detail');
+
+  /** PHONE: the detail sits under the whole list, so a tapped role brings it into view. */
+  protected pick(id: string): void {
+    this.openRoleId.set(id);
+    if (typeof matchMedia === 'function' && matchMedia('(max-width: 560px)').matches) {
+      queueMicrotask(() => this.detail()?.nativeElement.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    }
+  }
   /** The chosen role, else the first — the detail always shows one. */
   protected readonly selectedId = computed(() => {
     const id = this.openRoleId();

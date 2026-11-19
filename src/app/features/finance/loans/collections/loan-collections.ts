@@ -20,6 +20,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { statusPill } from '../../transactions/transaction-labels';
 import { safeHttpResource } from '@util/safe-resource';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم السند' },
@@ -44,7 +45,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-loan-collections',
-  imports: [
+  imports: [AmsPhoneFilters, 
     AmsButton,
     AmsCard,
     AmsEmpty,

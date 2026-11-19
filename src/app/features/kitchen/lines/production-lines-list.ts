@@ -19,6 +19,7 @@ import { ENUM_LABELS } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { kitchenPill } from '../shared/kitchen-pill';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'البند', stackRole: 'main' },
@@ -35,7 +36,7 @@ const COLUMNS: readonly TableColumn[] = [
  * date range), client paging (the API answers ≤ 500 rows), a row opens the line card `/kitchen/lines/:id`. */
 @Component({
   selector: 'app-kitchen-production-lines-list',
-  imports: [AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
+  imports: [AmsPhoneFilters, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
   template: `
     <div class="pagehead">
       <div>
@@ -45,6 +46,7 @@ const COLUMNS: readonly TableColumn[] = [
     </div>
     <ams-card [flush]="true">
       <div class="filters" data-testid="lines-filters">
+        <ams-phone-filters>
         @if (canSeasons()) {
           <ams-field kind="select" label="الموسم" [options]="seasonOptions()" emptyLabel="كل المواسم" [value]="seasonId()" (valueChange)="seasonId.set($any($event))" />
         }
@@ -52,6 +54,7 @@ const COLUMNS: readonly TableColumn[] = [
         <ams-field kind="select" label="الحالة" [options]="statusOptions" emptyLabel="كل الحالات" [value]="status()" (valueChange)="status.set($any($event))" />
         <ams-field kind="date" label="من" [value]="from()" (valueChange)="from.set($any($event))" />
         <ams-field kind="date" label="إلى" [value]="to()" (valueChange)="to.set($any($event))" />
+        </ams-phone-filters>
       </div>
       @if (lines.isLoading() && !lines.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>

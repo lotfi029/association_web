@@ -38,7 +38,7 @@
           class="rcard"
           [attr.data-role-id]="r.name"
           [attr.aria-current]="r.id === selectedId() ? 'true' : null"
-          (click)="openRoleId.set(r.id)"
+          (click)="pick(r.id)"
         >
           <span class="rcard__name">
             <b>{{ label(r) }}</b>
@@ -52,7 +52,7 @@
     }
   </ul>
 
-  <section class="role-detail" aria-label="تفاصيل الدور">
+  <section #detail class="role-detail" aria-label="تفاصيل الدور">
     <app-role-detail [roleId]="selectedId()" (saved)="onRoleSaved()" (deleted)="onRoleDeleted()" />
   </section>
 }

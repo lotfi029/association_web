@@ -5,7 +5,7 @@
       <div class="ams-pm__entity">
         <div class="ams-pm__entity-cap">{{ entityGroup.label }}</div>
         @for (entry of entityGroup.entries; track entry.permission) {
-          <div class="ams-pm__row" [class.ams-pm__row--dirty]="rowFor(entry.permission).dirty">
+          <div class="ams-pm__row" [class.ams-pm__row--dirty]="rowFor(entry.permission).dirty" [class.ams-pm__row--bool]="mode() === 'boolean'">
             <div class="ams-pm__info">
               <div class="ams-pm__label">
                 {{ entry.labelAr }}

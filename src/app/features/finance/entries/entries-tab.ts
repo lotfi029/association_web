@@ -29,6 +29,7 @@ import { EntryDrawer } from './entry-drawer';
 import { entryErrorMessage, entryStatusPill } from './entry-errors';
 import { EntryFormDrawer } from './entry-form-drawer';
 import { safeHttpResource } from '@util/safe-resource';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -58,7 +59,7 @@ const HOW: readonly string[] = [
  */
 @Component({
   selector: 'app-entries-tab',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, EntryDrawer, EntryFormDrawer],
+  imports: [AmsPhoneFilters, AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, EntryDrawer, EntryFormDrawer],
   templateUrl: './entries-tab.html',
   styleUrls: ['../shared/finance.scss', './entries.scss'],
 })

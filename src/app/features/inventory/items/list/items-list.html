@@ -15,6 +15,7 @@
     <div class="toolbar__search">
       <ams-field label="بحث" placeholder="الرمز أو الاسم" data-testid="items-search" [value]="search()" (valueChange)="onSearch($any($event) ?? '')" />
     </div>
+    <ams-phone-filters>
     <div class="toolbar__group">
       <ams-field label="القسم" kind="select" [options]="groupOptions()" [value]="groupId()" (valueChange)="groupId.set($any($event) ?? '')" />
     </div>
@@ -29,6 +30,7 @@
       <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
       غير النشطة أيضًا
     </label>
+    </ams-phone-filters>
   </div>
   @if (templateName(); as t) {
     <div class="chip-row" data-testid="items-template-chip">

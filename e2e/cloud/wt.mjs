@@ -19,7 +19,7 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 /** In the page: the buttons whose label is off-centre, and the page overflow. */
 function audit() {
   // Start-aligned by design: the sidebar and its flyout, menus, list rows, the settings side list (.hside), role cards.
-  const skip = '.sb, [role="menu"], [role="listbox"], .sb__flyout, ams-entity-picker, tr, .ams-field, label, .hside, .hside__item, .roles-list';
+  const skip = '.sb, [role="menu"], [role="listbox"], .sb__flyout, ams-entity-picker, tr, .ams-field, label, .hside, .hside__item, .roles-list, .rcard';
   const offenders = [];
   for (const el of document.querySelectorAll('button, a.ams-btn, [role="button"]')) {
     if (el.closest(skip)) continue;

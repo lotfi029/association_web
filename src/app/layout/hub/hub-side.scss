@@ -101,3 +101,23 @@
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
+
+// PHONE: the list becomes one picker above the content (the list of 20 sections pushed the content a screen down).
+.hside-pick {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+@include bp.bp-phone {
+  .hside-pick {
+    display: flex;
+  }
+
+  .hside {
+    display: none;
+  }
+}

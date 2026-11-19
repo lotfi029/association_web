@@ -24,6 +24,7 @@
 <ams-card [flush]="true">
   <div class="filters" data-testid="sponsorship-filters">
     <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter()" (valueChange)="setStatus($any($event) ?? '')" />
+    <ams-phone-filters>
     <ams-supplier-lookup-picker
       label="الكافل"
       placeholder="كل الكفلاء"
@@ -47,6 +48,7 @@
       <input type="checkbox" data-testid="overdue-only" [checked]="overdueOnly()" (change)="setOverdueOnly($event)" />
       المتأخرة فقط
     </label>
+    </ams-phone-filters>
   </div>
 </ams-card>
 

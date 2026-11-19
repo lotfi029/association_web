@@ -183,6 +183,8 @@ try {
   const pane = adm.page.locator('[data-testid="role-detail"]');
   // an HR permission (never a Finance one — fin1 asserts no other role holds a Finance claim)
   const hrModule = pane.locator('.ams-pm__module', { has: adm.page.locator('h3', { hasText: 'الموارد البشرية' }) });
+  // option A: the modules start closed - open them all first
+  await pane.getByRole('button', { name: 'فتح الكل' }).click();
   const box = hrModule.locator('button.ams-pm__check[aria-checked="false"]').first();
   await box.waitFor({ timeout: 15000 });
   const before = (await lib.api('GET', `/api/roles/${roleId}`, admin)).permissions.length;

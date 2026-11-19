@@ -8,20 +8,16 @@ export interface KitchenStaffDashboardRow {
   readonly employeeId: string;
   readonly employeeNumber: string;
   readonly fullNameAr: string;
-  readonly jobTitleAr: string | null;
   readonly departmentAr: string | null;
   readonly kitchenId: string;
   readonly kitchenNameAr: string;
   readonly assignedFrom: string;
   readonly isActive: boolean;
-  readonly onLeaveToday: boolean;
-  readonly leaveTypeNameAr: string | null;
 }
 
 export interface KitchenStaffDashboardKpis {
   readonly activeKitchens: number;
   readonly totalStaff: number;
-  readonly onLeaveToday: number;
   readonly kitchensWithNoStaff: number;
   readonly employeesInMoreThanOneKitchen: number;
 }

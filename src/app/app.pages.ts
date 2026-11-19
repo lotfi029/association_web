@@ -28,14 +28,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // HR
   emps: {
     list: () => import('@features/employees/list/employees-list').then((m) => m.EmployeesListPage),
-    'kitchen-staff': () =>
-      import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then(
-        (m) => m.KitchenStaffDashboardPage,
-      ),
     permissions: () =>
       import('@features/permissions/page/permissions-page').then((m) => m.PermissionsPage),
   },
-  leave: { leaves: () => import('@features/leaves/page/leaves-page').then((m) => m.LeavesPage) },
   org: {
     departments: () =>
       import('@features/departments/page/departments-page').then((m) => m.DepartmentsPage),
@@ -254,10 +249,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       import('@features/finance/reports/finance-reports-page').then((m) => m.FinanceReportsPage),
   },
   settings: {
-    password: () => import('@features/settings/page/settings-page').then((m) => m.SettingsPage),
-    'hr-lookups': () => import('@features/lookups/page/lookups-page').then((m) => m.LookupsPage),
-    'leave-policy': () =>
-      import('@features/leaves/policy/leave-policy-page').then((m) => m.LeavePolicyPage),
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () =>
       import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),

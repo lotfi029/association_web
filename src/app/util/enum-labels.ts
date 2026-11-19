@@ -24,9 +24,6 @@ export const ENUM_LABELS = {
   permissionEntity: {
     'HR.Departments': 'الأقسام',
     'HR.Employees': 'الموظفون',
-    'HR.Leaves': 'الإجازات والأذونات',
-    'Identity.AccessPolicy': 'سياسة الدخول',
-    'Identity.PasswordPolicy': 'سياسة كلمات المرور',
     'Identity.Roles': 'الأدوار',
     'Settings.Settings': 'الإعدادات العامة',
     // INV3-W0: the API catalog's new entities (Inventory.Batches is gone with the batches).

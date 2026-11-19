@@ -74,10 +74,7 @@
         </span>
       </ng-template>
       <ng-template amsCellTemplate="departmentNameAr" let-row>
-        <span class="emp__text">
-          <span>{{ row.jobTitleNameAr }}</span>
-          <small>{{ row.departmentNameAr }}</small>
-        </span>
+        <span>{{ row.departmentNameAr }}</span>
       </ng-template>
       <ng-template amsCellTemplate="employmentStatus" let-row>
         <ams-pill [variant]="statusVariant(row.employmentStatus)">

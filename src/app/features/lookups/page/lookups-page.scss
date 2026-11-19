@@ -1,6 +1,0 @@
-// .pagehead and .half are both global (src/styles.scss) — nothing feature-specific to add here.
-:host {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-}

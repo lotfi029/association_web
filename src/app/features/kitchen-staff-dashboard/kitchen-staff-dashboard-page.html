@@ -19,7 +19,6 @@
   <div class="metrics">
     <ams-metric label="المطابخ النشطة" [value]="k.activeKitchens" [detail]="context() === 'hr' ? 'كل المطابخ' : 'في نطاقك'" />
     <ams-metric label="إجمالي الطاقم" [value]="k.totalStaff" detail="موظفون مُسندون" />
-    <ams-metric label="في إجازة / إذن اليوم" [value]="k.onLeaveToday" detail="من الإجازات المعتمدة" />
     <ams-metric label="مطابخ بلا طاقم" [value]="k.kitchensWithNoStaff" detail="نشطة" />
     <ams-metric label="في أكثر من مطبخ" [value]="k.employeesInMoreThanOneKitchen" detail="موظف" />
     <ams-metric label="حسابات غير نشطة" [value]="inactiveAssigned()" detail="مُسندون لكن غير نشطين" />
@@ -41,13 +40,6 @@
     <ams-table [interactiveRows]="false" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText">
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-      </ng-template>
-      <ng-template amsCellTemplate="today" let-row>
-        @if (row.onLeaveToday) {
-          <ams-pill variant="warning">في إجازة: {{ row.leaveTypeNameAr ?? '—' }}</ams-pill>
-        } @else {
-          <ams-pill variant="success">حاضر</ams-pill>
-        }
       </ng-template>
     </ams-table>
   }

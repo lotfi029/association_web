@@ -36,10 +36,7 @@ function fallbackCatalog(): readonly PermissionMatrixEntry[] {
   const all = [
     ...Object.values(HrPermissions.Employees),
     ...Object.values(HrPermissions.Departments),
-    ...Object.values(HrPermissions.Leaves),
     ...Object.values(IdentityPermissions.Roles),
-    ...Object.values(IdentityPermissions.PasswordPolicy),
-    ...Object.values(IdentityPermissions.AccessPolicy),
     ...Object.values(SettingsPermissions),
   ];
   return all.map((permission) => {

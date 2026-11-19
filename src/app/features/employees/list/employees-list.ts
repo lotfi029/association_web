@@ -159,7 +159,7 @@ export class EmployeesListPage {
       case 'fullNameAr':
         return `${row.fullNameAr} ${row.employeeNumber}`;
       case 'departmentNameAr':
-        return `${row.jobTitleNameAr} — ${row.departmentNameAr}`;
+        return row.departmentNameAr;
       case 'hasSystemAccess':
         return row.hasSystemAccess ? 'مفعّلة' : 'بلا صلاحية';
       default:

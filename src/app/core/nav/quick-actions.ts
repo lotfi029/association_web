@@ -16,7 +16,6 @@ export interface QuickAction {
 
 export const QUICK_ACTIONS: readonly QuickAction[] = [
   { id: 'employee', label: 'إضافة موظف', icon: 'users', path: '/employees', query: null, permission: 'HR.Employees.Create' },
-  { id: 'leave', label: 'طلب إجازة', icon: 'calendar', path: '/leaves', query: null, permission: 'HR.Leaves.Request' },
   // INV3-W2: a purchase receipt (PR) - the documents' receipt tab opens its create window.
   { id: 'receipt', label: 'استلام جديد', icon: 'download', path: '/inventory/documents', query: { tab: 'pr', new: '1', type: 'PurchaseReceipt' }, permission: 'Inventory.StockEntries.Create' },
   { id: 'beneficiary', label: 'تسجيل مستفيد', icon: 'heart', path: '/beneficiaries', query: { new: '1' }, permission: 'Inventory.Beneficiaries.Create' },

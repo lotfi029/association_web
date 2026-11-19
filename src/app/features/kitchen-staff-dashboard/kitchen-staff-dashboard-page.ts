@@ -22,11 +22,9 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'kitchen', label: 'المطبخ' },
   { key: 'number', label: 'الرقم الوظيفي' },
   { key: 'name', label: 'الاسم' },
-  { key: 'title', label: 'المسمى الوظيفي' },
   { key: 'department', label: 'القسم' },
   { key: 'since', label: 'مُسند منذ' },
   { key: 'status', label: 'حالة الموظف' },
-  { key: 'today', label: 'اليوم' },
 ];
 
 /**
@@ -88,16 +86,12 @@ export class KitchenStaffDashboardPage {
         return row.employeeNumber;
       case 'name':
         return row.fullNameAr;
-      case 'title':
-        return row.jobTitleAr ?? '—';
       case 'department':
         return row.departmentAr ?? '—';
       case 'since':
         return formatDateOnly(row.assignedFrom);
       case 'status':
         return row.isActive ? 'نشط' : 'غير نشط';
-      case 'today':
-        return row.onLeaveToday ? `في إجازة: ${row.leaveTypeNameAr ?? '—'}` : 'حاضر';
       default:
         return '';
     }

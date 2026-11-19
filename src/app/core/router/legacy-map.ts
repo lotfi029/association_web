@@ -52,8 +52,25 @@ const LENDING_HISTORY_REPORT_PARAMS = [
 export const LEGACY_RULES: readonly LegacyRule[] = [
   // HR
   { from: '/permissions', to: '/employees', query: { tab: 'permissions' } },
-  { from: '/kitchen-staff', to: '/employees', query: { tab: 'kitchen-staff' } },
-  { from: '/lookups', to: '/settings', query: { s: 'hr-lookups' } },
+  // HR-REDESIGN: the HR kitchen-staff tab is gone - its page lives on in the kitchen («لوحة طاقم المطبخ»).
+  { from: '/kitchen-staff', to: '/kitchen', query: { tab: 'staff' } },
+  {
+    from: '/employees',
+    to: '/kitchen',
+    query: { tab: 'staff' },
+    when: (q) => q['tab'] === 'kitchen-staff',
+    drop: ['tab'],
+  },
+  // HR-REDESIGN (D1): leaves, job titles / contract types and the password-policy page are removed; their old links land
+  // on Home (every signed-in user can open it), never on a missing page.
+  { from: '/leaves', to: '/home', drop: ['open', 'new', 'tab', 'status', 'page', 'pageSize'] },
+  { from: '/lookups', to: '/home', drop: ['open', 'new', 'tab'] },
+  {
+    from: '/settings',
+    to: '/home',
+    when: (q) => q['s'] === 'password' || q['s'] === 'hr-lookups' || q['s'] === 'leave-policy',
+    drop: ['s', 'open', 'new'],
+  },
 
   // Inventory
   { from: '/inventory/dashboard', to: '/inventory' },

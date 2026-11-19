@@ -24,10 +24,6 @@
               <dd>{{ d.phoneNumber || '—' }}</dd>
               <dt>القسم</dt>
               <dd>{{ d.departmentNameAr }}</dd>
-              <dt>المسمى الوظيفي</dt>
-              <dd>{{ d.jobTitleNameAr }}</dd>
-              <dt>نوع التعاقد</dt>
-              <dd>{{ d.contractTypeNameAr }}</dd>
               <dt>تاريخ التعيين</dt>
               <dd class="num">{{ formatDateOnly(d.hireDate) }}</dd>
               <dt>العنوان</dt>
@@ -144,8 +140,8 @@
 
           <!-- H4: roles held by this employee — HR.Employees.AssignRoles. The assigned-role
                list stays visible on the signed-in user's own row; only the mutating controls
-               (assign / remove) hide behind !isSelf(), matching the leaves balances table's own
-               self-guard shape (see leaves-page.html) — you can see your own roles, just not
+               (assign / remove) hide behind !isSelf(), the same self-guard
+               as the roles page — you can see your own roles, just not
                change them. -->
           <div class="roles-section">
             <h3>الأدوار</h3>
@@ -228,49 +224,6 @@
         </div>
       }
 
-      @case ('files') {
-        <div class="tab-files">
-          @if (filesError(); as msg) {
-            <p class="form-error">{{ msg }}</p>
-          }
-          @if (permissions.has(HrPermissions.Employees.UploadProfileImage)) {
-            <label class="upload-label">
-              رفع صورة شخصية (.jpg, .jpeg, .png)
-              <input type="file" accept=".jpg,.jpeg,.png" (change)="onProfileImageSelected($event)" [disabled]="filesBusy()" />
-            </label>
-          }
-          @if (permissions.has(HrPermissions.Employees.UploadContract)) {
-            <label class="upload-label">
-              رفع عقد (.pdf, .jpg, .jpeg, .png)
-              <input type="file" accept=".pdf,.jpg,.jpeg,.png" (change)="onContractSelected($event)" [disabled]="filesBusy()" />
-            </label>
-          }
-
-          @if (files.isLoading() && !files.hasValue()) {
-            <div class="drawer-loading">جارٍ التحميل…</div>
-          } @else if ((files.value() ?? []).length === 0) {
-            <ams-empty message="لا توجد ملفات." />
-          } @else {
-            <div class="rows">
-              @for (file of files.value() ?? []; track file.id) {
-                <div class="row">
-                  <div>
-                    <b>{{ file.originalName }}</b>
-                    <span class="meta">{{ file.purpose === 'ProfileImage' ? 'صورة شخصية' : 'عقد' }} — {{ fileSizeLabel(file.sizeBytes) }} — الإصدار {{ file.version }}</span>
-                  </div>
-                  <div class="row__end">
-                    <ams-button variant="ghost" size="sm" (click)="downloadFile(file.id, file.originalName)">تنزيل</ams-button>
-                    @if (permissions.has(file.purpose === 'ProfileImage' ? HrPermissions.Employees.RemoveProfileImage : HrPermissions.Employees.RemoveContract)) {
-                      <ams-button variant="danger" size="sm" [disabled]="filesBusy()" (click)="removeFile(file.purpose)">حذف</ams-button>
-                    }
-                  </div>
-                </div>
-              }
-            </div>
-          }
-        </div>
-      }
-
       @case ('kitchens') {
         <div class="tab-kitchens">
           @if (kitchens.isLoading() && !kitchens.hasValue()) {
@@ -303,63 +256,6 @@
         </div>
       }
 
-      @case ('leaves') {
-        <div class="tab-leaves">
-          @if (leaveSummary.isLoading() && !leaveSummary.hasValue()) {
-            <div class="drawer-loading">جارٍ التحميل…</div>
-          } @else if (leaveSummary.error()) {
-            <div class="drawer-error">تعذّر تحميل ملخص الإجازات.</div>
-          } @else if (leaveSummary.value(); as s) {
-            <div class="statgrid">
-              <div class="statgrid__b">
-                <div class="l">الإجازة السنوية</div>
-                <ams-meter [used]="s.annualUsed" [total]="s.annualEntitlement" unit="يوم" />
-              </div>
-              <div class="statgrid__b">
-                <div class="l">أذونات هذا الشهر</div>
-                <ams-meter [used]="s.permissionHoursThisMonth" [total]="s.permissionHoursCap" unit="ساعة" />
-              </div>
-              <div class="statgrid__b">
-                <div class="l">أيام بدون أجر</div>
-                <div class="v num">{{ s.unpaidDays }}</div>
-              </div>
-              <div class="statgrid__b">
-                <div class="l">طلبات معلّقة</div>
-                <div class="v num">{{ s.pendingCount }}</div>
-              </div>
-            </div>
-
-            @if (s.history.length === 0) {
-              <ams-empty message="لا يوجد سجل إجازات." />
-            } @else {
-              <div class="rows">
-                @for (r of s.history; track r.id) {
-                  <div class="row">
-                    <div>
-                      <b>{{ leaveKindLabel(r.kind) }}</b>
-                      <span class="meta">
-                        {{ formatDateOnly(r.startDate) }}
-                        @if (r.kind === 'HourlyPermission') {
-                          {{ formatTimeOnly(r.startTime) }}–{{ formatTimeOnly(r.endTime) }}
-                        } @else {
-                          — {{ formatDateOnly(r.endDate) }}
-                        }
-                      </span>
-                    </div>
-                    <div class="row__end">
-                      <ams-pill
-                        [variant]="r.status === 'Approved' ? 'success' : r.status === 'Rejected' ? 'danger' : r.status === 'Pending' ? 'warning' : 'archived'"
-                      >
-                        {{ leaveStatusLabel(r.status) }}
-                      </ams-pill>
-                    </div>
-                  </div>
-                }
-              </div>
-            }
-          }
-        </div>
-      }
     }
   }
 </ams-drawer>

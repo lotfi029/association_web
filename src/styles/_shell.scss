@@ -261,13 +261,13 @@
   display: none;
 }
 
-// J (D-1): the phone's bottom module bar - hidden above 760px; fixed at the bottom with ≥ 44px targets, and the content
-// gets room under it.
+// HR-REDESIGN (D4, was J D-1 at 760px): the bottom module bar - hidden above 900px; fixed at the bottom with ≥ 44px
+// targets, and the content gets room under it. Desktop is unchanged.
 .app-shell__modbar {
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .app-shell__modbar {
     position: fixed;
     inset-inline: 0;

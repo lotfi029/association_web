@@ -4,7 +4,7 @@ import type { ItemSummary } from '@data/inventory/models/item.model';
 /** INV3-W3. The item kinds as the screens say them (web-only: no API CSV carries them). */
 export const ITEM_KIND_LABELS: Readonly<Record<ItemSummary['kind'], string>> = {
   Plain: 'عادي',
-  Template: 'قالب',
+  Template: 'بمتغيرات',
   Variant: 'متغير',
 };
 
@@ -52,36 +52,24 @@ export function variantSelection(rows: readonly { readonly variantKey: string; r
   return new Set(rows.filter((r) => !r.exists).map((r) => r.variantKey));
 }
 
-/** INV3-UA: what the create form needs to know about a picked attribute and a unit. */
-export interface CreateRuleAttribute {
-  readonly id: string;
-  readonly isUnit: boolean;
-}
-
 export interface CreateRuleInput {
-  readonly isTemplate: boolean;
-  readonly attributeIds: readonly string[];
   readonly isLendable: boolean;
   readonly defaultLoanDays: number | null;
   /** The chosen stock unit takes fractions. */
   readonly stockUnitAllowsFractions: boolean;
 }
 
-/** The template names a unit attribute (its variants take their units from it - U5/U6). */
-export function hasUnitAttribute(attributeIds: readonly string[], attributes: readonly CreateRuleAttribute[]): boolean {
+/** The template's attributes include a unit attribute (its variants take their units from it - U5/U6). */
+export function hasUnitAttribute(attributeIds: readonly string[], attributes: readonly { readonly id: string; readonly isUnit: boolean }[]): boolean {
   const picked = new Set(attributeIds);
   return attributes.some((a) => a.isUnit && picked.has(a.id));
 }
 
 /**
- * The create form's own checks, before any request (the API checks the same - U4, L1, L3): at most one unit attribute,
- * loan days 1..3650 when lendable, a lending item's stock unit takes no fractions. Null = nothing to say.
+ * The create form's own checks, before any request (the API checks the same - L1, L3): loan days 1..3650 when lendable,
+ * a lending item's stock unit takes no fractions. Null = nothing to say.
  */
-export function createItemProblem(f: CreateRuleInput, attributes: readonly CreateRuleAttribute[]): string | null {
-  if (f.isTemplate) {
-    const picked = new Set(f.attributeIds);
-    if (attributes.filter((a) => a.isUnit && picked.has(a.id)).length > 1) return 'اختر سمة وحدة قياس واحدة فقط للقالب.';
-  }
+export function createItemProblem(f: CreateRuleInput): string | null {
   if (f.isLendable) {
     const d = f.defaultLoanDays;
     if (d === null || !Number.isInteger(d) || d < 1 || d > 3650) return 'مدة الإعارة الافتراضية من 1 إلى 3650 يومًا.';

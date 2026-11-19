@@ -72,11 +72,11 @@ for (const role of ROLES) {
 {
   const { context, page } = await login(browser, 'Admin');
   // J5: codes read-only + order cells on every setup tab
-  await visit(page, '/inventory/setup?tab=uoms');
+  await visit(page, '/inventory/items?tab=uoms');
   const codes = await page.locator('[data-testid="uom-code"]').allInnerTexts();
   if (!codes.length || !codes.every((c) => /^UOM-\d{4}$/.test(c.trim()) || c.trim() === '—')) fail(`setup uoms: codes ${codes.slice(0, 3)}`);
   if ((await page.locator('[data-testid="order-up"]').count()) === 0) fail('setup uoms: no order buttons');
-  await visit(page, '/inventory/setup?tab=groups');
+  await visit(page, '/inventory/items?tab=groups');
   if ((await page.locator('[data-testid="group-code"]').count()) === 0) fail('setup groups: no codes');
   await visit(page, '/inventory/setup?tab=warehouses');
   if ((await page.locator('input[aria-label="الكود"], [data-testid="wh-code-input"]').count()) > 0) fail('setup warehouses: an editable code');
@@ -84,9 +84,9 @@ for (const role of ROLES) {
   for (const [from, to] of [
     ['/settings?s=warehouses', '/inventory/setup?tab=warehouses'],
     ['/settings?s=inventory', '/inventory/setup?tab=settings'],
-    ['/inventory/items?tab=uoms', '/inventory/setup?tab=uoms'],
-    ['/inventory/items?tab=groups', '/inventory/setup?tab=groups'],
-    ['/inventory/items?tab=attributes', '/inventory/setup?tab=attributes'],
+    ['/inventory/items?tab=uoms', '/inventory/items?tab=uoms'],
+    ['/inventory/items?tab=groups', '/inventory/items?tab=groups'],
+    ['/inventory/items?tab=attributes', '/inventory/items?tab=attributes'],
   ]) {
     const at = await visit(page, from);
     if (at !== to) fail(`redirect ${from} → ${at} (want ${to})`);

@@ -2,6 +2,8 @@ import { Component, computed, effect, input, output, untracked } from '@angular/
 import { AmsIcon } from '@ui/icon/icon';
 
 export const PAGER_SIZE_OPTIONS: readonly number[] = [20, 50, 100];
+/** BEN-A: the «ملء الشاشة» option's value (core's `FIT_PAGE_SIZE` - `ui` can't import `core`). */
+export const PAGER_FIT = 0;
 
 export interface PageChange {
   readonly page: number;
@@ -41,9 +43,12 @@ export function pagerItems(page: number, pages: number): readonly PagerItem[] {
         @if (showSize()) {
           <label class="ams-pager__size">
             <span>عدد الصفوف</span>
-            <select (change)="onSize($event)">
+            <select (change)="onSize($event)" data-testid="pager-size">
+              @if (fitSize() !== null) {
+                <option [value]="0" [selected]="fitting()">ملء الشاشة ({{ fitSize() }})</option>
+              }
               @for (size of pageSizeOptions(); track size) {
-                <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+                <option [value]="size" [selected]="!fitting() && size === pageSize()">{{ size }}</option>
               }
             </select>
           </label>
@@ -110,10 +115,15 @@ export class AmsPager {
   readonly pageSizeOptions = input<readonly number[]>(PAGER_SIZE_OPTIONS);
   readonly showSize = input(true);
   readonly label = input('ترقيم الصفحات');
+  /** BEN-A: the rows that fit the screen (adds «ملء الشاشة (n)» to the size select), and whether that is the size now. */
+  readonly fitSize = input<number | null>(null);
+  readonly fitting = input(false);
   readonly pageChanged = output<PageChange>();
 
   protected readonly pages = computed(() => Math.max(1, Math.ceil(this.totalCount() / Math.max(1, this.pageSize()))));
-  protected readonly visible = computed(() => this.totalCount() > Math.min(...this.pageSizeOptions()));
+  protected readonly visible = computed(() => this.totalCount() > Math.min(this.pageSize(), ...this.pageSizeOptions()));
+  /** The size sent back with a page change: `PAGER_FIT` while the size follows the screen. */
+  private readonly sizeOut = computed(() => (this.fitting() ? PAGER_FIT : this.pageSize()));
   protected readonly items = computed(() => pagerItems(Math.min(this.page(), this.pages()), this.pages()));
   protected readonly summary = computed(() => {
     const total = this.totalCount();
@@ -126,18 +136,18 @@ export class AmsPager {
     effect(() => {
       const total = this.totalCount();
       const pages = this.pages();
-      if (total > 0 && this.page() > pages) untracked(() => this.pageChanged.emit({ page: pages, pageSize: this.pageSize() }));
+      if (total > 0 && this.page() > pages) untracked(() => this.pageChanged.emit({ page: pages, pageSize: this.sizeOut() }));
     });
   }
 
   protected go(page: number): void {
     const next = Math.min(Math.max(1, page), this.pages());
-    if (next !== this.page()) this.pageChanged.emit({ page: next, pageSize: this.pageSize() });
+    if (next !== this.page()) this.pageChanged.emit({ page: next, pageSize: this.sizeOut() });
   }
 
   protected onSize(event: Event): void {
     const size = Number((event.target as HTMLSelectElement).value);
-    if (size !== this.pageSize()) this.pageChanged.emit({ page: 1, pageSize: size });
+    if (size === PAGER_FIT ? !this.fitting() : this.fitting() || size !== this.pageSize()) this.pageChanged.emit({ page: 1, pageSize: size });
   }
 
   protected jump(event: Event): void {

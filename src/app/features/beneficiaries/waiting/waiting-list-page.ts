@@ -11,8 +11,9 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
-import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
+import { AmsFitRows } from '@ui/fit-rows/fit-rows';
 import { type TabItem } from '@ui/tabs/tabs';
+import { NARROW_QUERY, mediaSignal } from '@util/media';
 import { formatDateOnly } from '@util/date';
 import { totalCount } from '@util/server-paging';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
@@ -55,7 +56,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
  */
 @Component({
   selector: 'app-waiting-list-page',
-  imports: [AmsCard, AmsDate, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective, AmsPill, AmsSegmented],
+  imports: [AmsCard, AmsDate, AmsEmpty, AmsFitRows, AmsPagedTable, AmsCellTemplateDirective, AmsPill],
   template: `
     <div class="pagehead">
       <div>
@@ -65,10 +66,21 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     </div>
     <ams-card [flush]="true">
       <div class="toolbar">
-        <ams-segmented label="نوع الانتظار" [options]="kindSegments()" [value]="kind()" (valueChange)="kind.set($any($event))" data-testid="waiting-kinds" />
         <input class="ams-field searchbox" aria-label="بحث" placeholder="ابحث بالاسم أو الرقم" [value]="searchText()" (input)="typed($any($event.target).value)" data-testid="waiting-search" />
       </div>
-      @if (list.isLoading() && !list.hasValue()) {
+      <div class="chips" role="group" aria-label="نوع الانتظار" data-testid="waiting-kinds">
+        @for (t of kindTabs(); track t.id) {
+          <button type="button" class="chip" [class.is-on]="kind() === t.id" [attr.aria-pressed]="kind() === t.id" (click)="kind.set($any(t.id))" [attr.data-testid]="'waiting-kind-' + t.id">
+            {{ t.label }}
+            @if (t.count !== null && t.count !== undefined) {
+              <span class="chip__n" dir="ltr">{{ t.count }}</span>
+            }
+          </button>
+        }
+        <span class="chips__count"><span dir="ltr">{{ total() }}</span> في الانتظار</span>
+      </div>
+      <div amsFitRows [rowHeight]="narrow() ? 132 : 58" [reserve]="narrow() ? 88 : 130" (fitRows)="fitSize.set($event)">
+      @if ((list.isLoading() || !paging.sizeReady()) && !list.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
       } @else if (list.error()) {
         <ams-empty message="تعذّر تحميل قائمة الانتظار." data-testid="waiting-error" />
@@ -80,6 +92,8 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
           [rows]="items()"
           [page]="paging.page()"
           [pageSize]="paging.pageSize()"
+          [fitSize]="paging.fitSize()"
+          [fitting]="paging.fitting()"
           [totalCount]="total()"
           (pageChanged)="paging.changed($event)"
           [rowId]="rowId"
@@ -106,6 +120,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
           <ng-template amsCellTemplate="since" let-row><ams-date [value]="row.since" /></ng-template>
         </ams-paged-table>
       }
+      </div>
     </ams-card>
   `,
   styles: `
@@ -133,7 +148,51 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     }
     .searchbox {
       flex: 1;
-      min-width: 200px;
+      min-width: 0;
+    }
+    .chips {
+      display: flex;
+      align-items: center;
+      gap: var(--s2);
+      padding: var(--s3) var(--s4);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .chips__count {
+      margin-inline-start: auto;
+      flex: none;
+      color: var(--text-3);
+      font-size: var(--fs-sm);
+      white-space: nowrap;
+    }
+    .chip {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 var(--s3);
+      border: 1px solid var(--border);
+      border-radius: var(--r-pill);
+      background: var(--surface);
+      color: var(--text-2);
+      font: inherit;
+      font-size: var(--fs-sm);
+      white-space: nowrap;
+      cursor: pointer;
+      &:hover {
+        background: var(--hover);
+      }
+      &.is-on {
+        background: var(--accent-bg);
+        border-color: var(--accent-bd);
+        color: var(--accent-fg);
+        font-weight: 700;
+      }
+    }
+    .chip__n {
+      opacity: 0.75;
+      font-family: var(--font-num);
     }
     .loading {
       padding: var(--s5);
@@ -157,11 +216,12 @@ export class WaitingListPage {
   });
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly counts = safeRxResource({ stream: () => this.api.waitingCounts() });
-  /** RD2 (R5.4): the three kinds as segments, each with its count. */
-  protected readonly kindSegments = computed<readonly SegmentOption[]>(() => this.kindTabs().map((t) => ({ value: t.id, label: t.count === null ? t.label : `${t.label} (${t.count})` })));
+  protected readonly narrow = mediaSignal(NARROW_QUERY);
+  /** Design A: how many rows fit the screen (`amsFitRows`) - the default page size. */
+  protected readonly fitSize = signal<number | null>(null);
   protected readonly kindTabs = computed<readonly TabItem[]>(() => {
     const c = (this.counts.hasValue() ? this.counts.value() : undefined);
-    const n = (k: WaitingKind): number | null => (c ? (k === 'family' ? c.families : k === 'beneficiary' ? c.beneficiaries : c.lines) : null);
+    const n = (k: WaitingKind): number | null => (c ? ((k === 'family' ? c.families : k === 'beneficiary' ? c.beneficiaries : c.lines) ?? null) : null);
     return (Object.keys(KIND_LABELS) as WaitingKind[]).map((k) => ({ id: k, label: KIND_LABELS[k], count: n(k) }));
   });
 
@@ -176,9 +236,10 @@ export class WaitingListPage {
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => this.appliedSearch.set(value), 300);
   }
-  protected readonly paging = new PagingQuery(() => this.query(), { firstPage: 0, total: (): number => this.total() });
+  protected readonly paging = new PagingQuery(() => this.query(), { firstPage: 0, total: (): number => this.total(), fit: () => this.fitSize() });
   protected readonly list = safeHttpResource<readonly WaitingItem[]>(() => {
     const q = this.query();
+    if (!this.paging.sizeReady()) return undefined;
     let params = new HttpParams({ fromObject: { kind: q.kind, ...this.paging.params() } });
     if (q.searchText) params = params.set('searchText', q.searchText);
     return { url: '/api/waiting-list', params };

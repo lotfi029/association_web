@@ -41,7 +41,7 @@ const settle = async (fixture: { detectChanges(): void; whenStable(): Promise<un
   }
 };
 
-/** RD2 (A6 / M6, M7): the stepped side panel - per-step checks, jump rules, «حفظ الآن», review, server errors. */
+/** RD2 (A6 / M6, M7): the stepped window - per-step checks, jump rules, «حفظ الآن», review, server errors. */
 describe('ams-form-wizard (RD2 M6)', () => {
   beforeEach(() => {
     const focusable = (el: HTMLElement) => !(el as HTMLButtonElement).disabled && (el.tabIndex >= 0 || el instanceof HTMLButtonElement || el instanceof HTMLInputElement);
@@ -142,7 +142,7 @@ describe('ams-form-wizard (RD2 M6)', () => {
     expect(panel().textContent).toContain('هذا الرقم القومي مسجَّل بالفعل.');
   });
 
-  it('the slide-in animation is on the panel element (applied once, on open), not on the step pane', async () => {
+  it('the open animation is on the panel element (applied once, on open), not on the step pane', async () => {
     const { panel } = await setup();
     expect(panel().classList.contains('ams-wizard')).toBe(true);
     expect(panel().querySelector('.ams-wizard__pane')?.getAttribute('style') ?? '').not.toContain('animation');

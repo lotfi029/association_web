@@ -13,144 +13,187 @@
 
 <ams-kpi-row [items]="kpis()" label="مؤشرات المستفيدين" data-testid="families-kpis" />
 
-<ng-template #searchBox>
-  <input
-    class="ams-field searchbox"
-    aria-label="بحث"
-    placeholder="ابحث بالاسم أو رقم المستفيد أو اسم/رقم أي فرد أو رقمه القومي"
-    [value]="searchText()"
-    (input)="typed($any($event.target).value)"
-    data-testid="family-search"
-  />
-  <ams-field class="sortbox" aria-label="الترتيب" kind="select" [options]="sortOptions" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" />
-</ng-template>
+<ams-card class="board" [flush]="true">
+  <div class="toolbar">
+    <input
+      class="ams-field toolbar__search"
+      aria-label="بحث"
+      placeholder="ابحث بالاسم أو رقم المستفيد أو اسم/رقم أي فرد أو رقمه القومي"
+      [value]="searchText()"
+      (input)="typed($any($event.target).value)"
+      data-testid="family-search"
+    />
+    <ams-field class="toolbar__sort" aria-label="الترتيب" kind="select" [options]="sortOptions" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" />
+    <button type="button" class="toolbar__filters" [class.is-on]="filtersCount() > 0" (click)="filtersOpen.set(true)" data-testid="filters-open">
+      <ams-icon name="sliders" [size]="16" />
+      <span>الفلاتر</span>
+      @if (filtersCount() > 0) {
+        <span class="toolbar__badge" dir="ltr">{{ filtersCount() }}</span>
+      }
+    </button>
+  </div>
 
-<ams-facet-layout [desktop]="desktop()" [(hidden)]="facetsHidden" [storageKey]="userId()">
-  <ams-card [flush]="true">
-    @if (desktop()) {
-      <div class="toolbar">
-        <ng-container *ngTemplateOutlet="searchBox" />
-        <ams-button variant="ghost" size="sm" (click)="facetsHidden.set(!facetsHidden())" data-testid="facets-toggle">{{ facetsHidden() ? 'إظهار الفلاتر' : 'إخفاء الفلاتر' }}</ams-button>
-      </div>
-    } @else {
-      <ams-filter-bar
-        [groups]="groups()"
-        [selected]="selection()"
-        [counts]="counts()"
-        [total]="total()"
-        [inline]="!narrow()"
-        [(sheetOpen)]="sheetOpen"
-        (selectedChange)="setSelection($event)"
-      >
-        <ng-container *ngTemplateOutlet="searchBox" />
-      </ams-filter-bar>
+  <div class="chips" role="group" aria-label="الحالة">
+    <button type="button" class="chip" [class.is-on]="statusIs(null)" [attr.aria-pressed]="statusIs(null)" (click)="pickStatus(null)" data-testid="status-chip-all">
+      الكل <span class="chip__n" dir="ltr">{{ statusTotal() }}</span>
+    </button>
+    @for (s of statuses; track s.value) {
+      <button type="button" class="chip" [class.is-on]="statusIs(s.value)" [attr.aria-pressed]="statusIs(s.value)" (click)="pickStatus(s.value)" [attr.data-testid]="'status-chip-' + s.value">
+        {{ s.label }} <span class="chip__n" dir="ltr">{{ statusCount(s.value) }}</span>
+      </button>
     }
+    <span class="chips__count" data-testid="families-count"><span dir="ltr">{{ total() }}</span> مستفيد</span>
+  </div>
 
-    <details class="more-filters" data-testid="more-filters">
-      <summary>فلاتر إضافية @if (moreCount() > 0) {<span class="more-filters__n" dir="ltr">({{ moreCount() }})</span>}</summary>
-      <div class="more-filters__grid">
-        <ams-field aria-label="حالة الدخل" kind="select" [options]="incomeFilterOptions()" [value]="incomeFilter()" (valueChange)="incomeFilter.set($any($event) ?? '')" />
-        <ams-field aria-label="الحالة التعليمية" kind="select" [options]="educationFilterOptions()" [value]="educationFilter()" (valueChange)="educationFilter.set($any($event) ?? '')" />
-        <ams-field aria-label="الاحتياج" kind="select" [options]="needRootFilterOptions()" [value]="needRootFilter()" (valueChange)="setNeedRoot($any($event) ?? '')" data-testid="filter-need-root" />
-        @if (needRootFilter()) {
-          <ams-field aria-label="البند" kind="select" [options]="needCategoryFilterOptions()" [value]="needCategoryFilter()" (valueChange)="needCategoryFilter.set($any($event) ?? '')" data-testid="filter-need-category" />
-        }
-        <ams-field aria-label="رأي الباحث" kind="select" [options]="opinionFilterOptions" [value]="opinionFilter()" (valueChange)="opinionFilter.set($any($event) ?? '')" data-testid="filter-opinion" />
-        <ams-field label="صافي الدخل من" kind="number" [optional]="true" [value]="netMin()" (valueChange)="netMin.set(numberOrNull($event))" data-testid="filter-net-min" />
-        <ams-field label="إلى" kind="number" [optional]="true" [value]="netMax()" (valueChange)="netMax.set(numberOrNull($event))" data-testid="filter-net-max" />
-        <ams-field label="نصيب الفرد من" kind="number" [optional]="true" [value]="perCapitaMin()" (valueChange)="perCapitaMin.set(numberOrNull($event))" data-testid="filter-percapita-min" />
-        <ams-field label="إلى" kind="number" [optional]="true" [value]="perCapitaMax()" (valueChange)="perCapitaMax.set(numberOrNull($event))" data-testid="filter-percapita-max" />
-      </div>
-      <div class="more-filters__checks">
-        <label class="checkbox-row"><input type="checkbox" [checked]="missingIdentityOnly()" (change)="missingIdentityOnly.set($any($event.target).checked)" data-testid="filter-missing-identity" /> هوية ناقصة</label>
-        <label class="checkbox-row"><input type="checkbox" [checked]="noStandardAddressOnly()" (change)="noStandardAddressOnly.set($any($event.target).checked)" data-testid="filter-no-address" /> بدون عنوان موحّد</label>
-        <label class="checkbox-row"><input type="checkbox" [checked]="openMarriageOnly()" (change)="openMarriageOnly.set($any($event.target).checked)" data-testid="filter-open-marriage" /> لديه احتياج زواج مفتوح</label>
-        <label class="checkbox-row"><input type="checkbox" [checked]="orphansOnly()" (change)="orphansOnly.set($any($event.target).checked)" data-testid="filter-orphans" /> فيه أيتام</label>
-        @if (canHealth()) {
-          <label class="checkbox-row"><input type="checkbox" [checked]="disabledOnly()" (change)="disabledOnly.set($any($event.target).checked)" data-testid="filter-disabled" /> فيه فرد ذو إعاقة</label>
-        }
-        <label class="checkbox-row"><input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" /> عرض غير النشطين</label>
-      </div>
-    </details>
-
-    <div class="resultbar">
-      <span class="resultbar__count" data-testid="families-count"><span dir="ltr">{{ total() }}</span> مستفيد</span>
-      <ams-facet-chips [groups]="groups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
+  @if (otherChosen() > 0) {
+    <div class="chosen">
+      <ams-facet-chips [groups]="chipGroups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
+      @if (moreCount() > 0) {
+        <button type="button" class="chosen__more" (click)="filtersOpen.set(true)">+ <span dir="ltr">{{ moreCount() }}</span> فلاتر إضافية</button>
+      }
     </div>
+  }
 
+  <div class="rows" amsFitRows [rowHeight]="narrow() ? 72 : 58" [reserve]="narrow() ? 88 : 130" (fitRows)="fitSize.set($event)">
     @if (loading() && !items().length) {
       <div class="loading">جارٍ التحميل…</div>
     } @else if (failed()) {
       <ams-empty message="تعذّر تحميل المستفيدين." data-testid="families-error" />
     } @else if (items().length === 0) {
-      <ams-empty [message]="chosenCount() || searchText() ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد مستفيدون بعد.'" />
-    } @else {
-      <ams-paged-table
-        data-testid="families-table"
-        label="المستفيدون"
-        [stack]="true"
-        [columns]="columns"
-        [rows]="items()"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="total()"
-        (pageChanged)="paging.changed($event)"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        (rowClicked)="openProfile($event.id)"
-      >
-        <ng-template amsCellTemplate="beneficiary" let-row>
-          <span class="who">
-            <span class="who__avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
-            <span class="who__text">
+      <ams-empty [message]="filtersCount() || searchText() ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد مستفيدون بعد.'" />
+    } @else if (narrow()) {
+      <ul class="cards" data-testid="families-table" aria-label="المستفيدون">
+        @for (row of items(); track row.id) {
+          <li class="card ams-table-row" tabindex="0" (click)="openProfile(row.id)" (keydown.enter)="openProfile(row.id)">
+            <span class="avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
+            <span class="who">
               <b class="who__name">{{ row.nameAr }}</b>
-              <span class="who__sub">العائل: {{ row.head?.fullNameAr ?? '—' }} · <span dir="ltr">{{ row.familyNumber }}</span></span>
-              <span class="badges">
-                @if (row.hasOrphans) {
-                  <ams-pill variant="info">أيتام</ams-pill>
-                }
-                @if (canHealth() && row.hasDisabledMember) {
-                  <ams-pill variant="warning">إعاقة</ams-pill>
-                }
-                @if (row.mergedInto) {
-                  <ams-pill variant="archived">مدمج</ams-pill>
-                }
-              </span>
-              @if (row.matchedBeneficiary; as m) {
-                <span class="matched" data-testid="family-matched">تطابق: {{ m.fullNameAr }} (<span dir="ltr">{{ m.number }}</span>)</span>
-              }
+              <span class="who__sub"><span dir="ltr">{{ row.familyNumber }}</span> · {{ row.membersCount }} أفراد · {{ cellText(row, 'net') }}</span>
             </span>
-          </span>
-        </ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="statusVariant(row.status)" [attr.data-testid]="'family-status-' + row.familyNumber">{{ statusLabel(row.status) }}</ams-pill>
-        </ng-template>
-        <ng-template amsCellTemplate="priority" let-row>
-          @if (row.priority; as p) {
-            <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
-          } @else {
-            —
+            <ams-pill [variant]="statusVariant(row.status)" [attr.data-testid]="'family-status-' + row.familyNumber">{{ statusLabel(row.status) }}</ams-pill>
+            <ams-icon class="chev" name="chevronL" [size]="16" />
+          </li>
+        }
+      </ul>
+    } @else {
+      <table class="grid" data-testid="families-table" aria-label="المستفيدون">
+        <colgroup>
+          <col class="c-who" />
+          <col class="c-status" />
+          <col class="c-priority" />
+          <col class="c-members" />
+          <col class="c-net" />
+          <col class="c-area" />
+          <col class="c-chev" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">{{ T.household }}</th>
+            <th scope="col">الحالة</th>
+            <th scope="col">الأولوية</th>
+            <th scope="col" class="num">الأفراد</th>
+            <th scope="col" class="num">صافي الدخل</th>
+            <th scope="col">المنطقة</th>
+            <th scope="col"><span class="sr-only">فتح</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of items(); track row.id) {
+            <tr class="ams-table-row" tabindex="0" (click)="openProfile(row.id)" (keydown.enter)="openProfile(row.id)">
+              <td>
+                <span class="who">
+                  <span class="avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
+                  <span class="who__text">
+                    <span class="who__line">
+                      <b class="who__name" [title]="row.nameAr">{{ row.nameAr }}</b>
+                      @if (row.hasOrphans) {
+                        <ams-pill variant="info">أيتام</ams-pill>
+                      }
+                      @if (canHealth() && row.hasDisabledMember) {
+                        <ams-pill variant="warning">إعاقة</ams-pill>
+                      }
+                      @if (row.mergedInto) {
+                        <ams-pill variant="archived">مدمج</ams-pill>
+                      }
+                      @if ((row.overdueLendingUnits ?? 0) > 0) {
+                        <ams-pill variant="danger" [attr.data-testid]="'list-lending-overdue-' + row.familyNumber">عهدة متأخرة</ams-pill>
+                      }
+                    </span>
+                    @if (row.matchedBeneficiary; as m) {
+                      <span class="who__sub" data-testid="family-matched">تطابق: {{ m.fullNameAr }} (<span dir="ltr">{{ m.number }}</span>)</span>
+                    } @else {
+                      <span class="who__sub"><span dir="ltr">{{ row.familyNumber }}</span> · {{ row.head?.fullNameAr ?? '—' }}</span>
+                    }
+                  </span>
+                </span>
+              </td>
+              <td>
+                <ams-pill [variant]="statusVariant(row.status)" [attr.data-testid]="'family-status-' + row.familyNumber">{{ statusLabel(row.status) }}</ams-pill>
+              </td>
+              <td>
+                @if (row.priority; as p) {
+                  <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </td>
+              <td class="num" dir="ltr">{{ cellText(row, 'members') }}</td>
+              <td class="num" [class.neg]="row.totals && row.totals.netIncome < 0">{{ cellText(row, 'net') }}</td>
+              <td class="area" [title]="addressText(row)">{{ addressText(row) }}</td>
+              <td class="chev"><ams-icon name="chevronL" [size]="16" /></td>
+            </tr>
           }
-        </ng-template>
-        <ng-template amsCellTemplate="lending" let-row>
-          @if ((row.overdueLendingUnits ?? 0) > 0) {
-            <span class="lnd-overdue" [attr.data-testid]="'list-lending-overdue-' + row.familyNumber">
-              <span dir="ltr">{{ row.openLendingUnits ?? 0 }}</span> (متأخر <span dir="ltr">{{ row.overdueLendingUnits }}</span>)
-            </span>
-          } @else {
-            <span dir="ltr">{{ row.openLendingUnits ?? 0 }}</span>
-          }
-        </ng-template>
-        <ng-template amsCellTemplate="net" let-row>
-          <span [class.neg]="row.totals && row.totals.netIncome < 0">{{ cellText(row, 'net') }}</span>
-        </ng-template>
-      </ams-paged-table>
+        </tbody>
+      </table>
     }
-  </ams-card>
-
-  <div amsFacetPanel>
-    <ams-facet-panel [groups]="groups()" [selected]="selection()" [counts]="counts()" (selectedChange)="setSelection($event)" />
   </div>
-</ams-facet-layout>
+
+  <ams-pager
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [totalCount]="total()"
+    [fitSize]="paging.fitSize()"
+    [fitting]="paging.fitting()"
+    (pageChanged)="paging.changed($event)"
+    label="صفحات المستفيدين"
+  />
+</ams-card>
+
+<ams-dialog [(open)]="filtersOpen" title="الفلاتر" [subtitle]="total() + ' نتيجة'" size="lg" testId="families-filters">
+  <div class="filters">
+    <ams-facet-panel class="filters__facets" [groups]="groups()" [selected]="selection()" [counts]="counts()" (selectedChange)="setSelection($event)" />
+    <section class="filters__more" aria-label="فلاتر إضافية" data-testid="more-filters">
+      <h3>فلاتر إضافية</h3>
+      <div class="filters__grid">
+        <ams-field label="حالة الدخل" kind="select" [options]="incomeFilterOptions()" [value]="incomeFilter()" (valueChange)="incomeFilter.set($any($event) ?? '')" />
+        <ams-field label="الحالة التعليمية" kind="select" [options]="educationFilterOptions()" [value]="educationFilter()" (valueChange)="educationFilter.set($any($event) ?? '')" />
+        <ams-field label="الاحتياج" kind="select" [options]="needRootFilterOptions()" [value]="needRootFilter()" (valueChange)="setNeedRoot($any($event) ?? '')" data-testid="filter-need-root" />
+        @if (needRootFilter()) {
+          <ams-field label="البند" kind="select" [options]="needCategoryFilterOptions()" [value]="needCategoryFilter()" (valueChange)="needCategoryFilter.set($any($event) ?? '')" data-testid="filter-need-category" />
+        }
+        <ams-field label="رأي الباحث" kind="select" [options]="opinionFilterOptions" [value]="opinionFilter()" (valueChange)="opinionFilter.set($any($event) ?? '')" data-testid="filter-opinion" />
+        <ams-field label="صافي الدخل من" kind="number" [optional]="true" [value]="netMin()" (valueChange)="netMin.set(numberOrNull($event))" data-testid="filter-net-min" />
+        <ams-field label="صافي الدخل إلى" kind="number" [optional]="true" [value]="netMax()" (valueChange)="netMax.set(numberOrNull($event))" data-testid="filter-net-max" />
+        <ams-field label="نصيب الفرد من" kind="number" [optional]="true" [value]="perCapitaMin()" (valueChange)="perCapitaMin.set(numberOrNull($event))" data-testid="filter-percapita-min" />
+        <ams-field label="نصيب الفرد إلى" kind="number" [optional]="true" [value]="perCapitaMax()" (valueChange)="perCapitaMax.set(numberOrNull($event))" data-testid="filter-percapita-max" />
+      </div>
+      <div class="filters__checks">
+        <label class="check"><input type="checkbox" [checked]="missingIdentityOnly()" (change)="missingIdentityOnly.set($any($event.target).checked)" data-testid="filter-missing-identity" /> هوية ناقصة</label>
+        <label class="check"><input type="checkbox" [checked]="noStandardAddressOnly()" (change)="noStandardAddressOnly.set($any($event.target).checked)" data-testid="filter-no-address" /> بدون عنوان موحّد</label>
+        <label class="check"><input type="checkbox" [checked]="openMarriageOnly()" (change)="openMarriageOnly.set($any($event.target).checked)" data-testid="filter-open-marriage" /> لديه احتياج زواج مفتوح</label>
+        <label class="check"><input type="checkbox" [checked]="orphansOnly()" (change)="orphansOnly.set($any($event.target).checked)" data-testid="filter-orphans" /> فيه أيتام</label>
+        @if (canHealth()) {
+          <label class="check"><input type="checkbox" [checked]="disabledOnly()" (change)="disabledOnly.set($any($event.target).checked)" data-testid="filter-disabled" /> فيه فرد ذو إعاقة</label>
+        }
+        <label class="check"><input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" /> عرض غير النشطين</label>
+      </div>
+    </section>
+  </div>
+  <span amsDialogFooter>
+    @if (filtersCount() > 0) {
+      <ams-button variant="ghost" (click)="clearFilters()" data-testid="filters-clear">مسح الكل</ams-button>
+    }
+  </span>
+</ams-dialog>
 
 <app-family-create [open]="createOpen()" (closed)="createOpen.set(false)" (created)="onCreated($event)" />

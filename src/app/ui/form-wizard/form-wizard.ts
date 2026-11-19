@@ -64,12 +64,12 @@ const STATE_LABEL: Readonly<Record<StepState, string>> = {
 let wizardIds = 0;
 
 /**
- * RD2 (redesign v2, A6 / M6, plan §5b.1): the side panel with steps for every LONG form of the module (more than six
- * fields, or a list inside). It slides in from the inline start (the right) once, on open - never per step - 800px wide
- * (at most 94% of the viewport) over a scrim, the page visible beside it.
+ * RD2 (redesign v2, A6 / M6, plan §5b.1): the stepped window for every LONG form of the module (more than six
+ * fields, or a list inside). Since the BEN redesign (dialog style 2) it is a centred floating window - 880px on desktop,
+ * 720px on a tablet, full screen on a phone - animated once, on open, never per step.
  *
- * Header: title + subtitle + «الخطوة n من m» and a progress bar. A vertical step list (210px): number or ✓, title and
- * state - مطلوب · اختياري · مكتمل · ناقص (red) · قبل الحفظ. The pane shows the step's title and its projected fields
+ * Header: title + subtitle + «الخطوة n من m» and a progress bar. A horizontal step bar (a segmented bar on a phone):
+ * number or ✓, title and state - مطلوب · اختياري · مكتمل · ناقص (red) · قبل الحفظ. The pane shows the step's title and its projected fields
  * (`<ng-template amsWizardStep="key">`). Footer: «التالي» / «السابق» / «حفظ» on the last step / «حفظ الآن» when editing
  * (not on the last step) / «إلغاء».
  *

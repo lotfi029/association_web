@@ -12,27 +12,37 @@
 
 <ams-kpi-row [items]="kpis()" label="مؤشرات الكفلاء" data-testid="sponsors-kpis" />
 
-<ng-template #searchBox>
-  <input class="ams-field searchbox" aria-label="بحث" placeholder="ابحث بالاسم أو الهاتف أو مسؤول التواصل" [value]="searchText()" (input)="typed($any($event.target).value)" data-testid="sponsor-search" />
-</ng-template>
+<ams-card class="board" [flush]="true">
+  <div class="toolbar">
+    <input class="ams-field toolbar__search" aria-label="بحث" placeholder="ابحث بالاسم أو الهاتف أو مسؤول التواصل" [value]="searchText()" (input)="typed($any($event.target).value)" data-testid="sponsor-search" />
+    <button type="button" class="toolbar__filters" [class.is-on]="otherChosen() > 0" (click)="filtersOpen.set(true)" data-testid="filters-open">
+      <ams-icon name="sliders" [size]="16" />
+      <span>الفلاتر</span>
+      @if (otherChosen() > 0) {
+        <span class="toolbar__badge" dir="ltr">{{ otherChosen() }}</span>
+      }
+    </button>
+  </div>
 
-<ams-facet-layout [desktop]="desktop()" [(hidden)]="facetsHidden" [storageKey]="userId()">
-  <ams-card [flush]="true">
-    @if (desktop()) {
-      <div class="toolbar">
-        <ng-container *ngTemplateOutlet="searchBox" />
-        <ams-button variant="ghost" size="sm" (click)="facetsHidden.set(!facetsHidden())" data-testid="facets-toggle">{{ facetsHidden() ? 'إظهار الفلاتر' : 'إخفاء الفلاتر' }}</ams-button>
-      </div>
-    } @else {
-      <ams-filter-bar class="bar" [groups]="groups()" [selected]="selection()" [counts]="counts()" [total]="total()" [inline]="!narrow()" [(sheetOpen)]="sheetOpen" (selectedChange)="setSelection($event)">
-        <ng-container *ngTemplateOutlet="searchBox" />
-      </ams-filter-bar>
+  <div class="chips" role="group" aria-label="الحالة">
+    @for (c of quickChips(); track c.key) {
+      <button type="button" class="chip" [class.is-on]="c.on" [attr.aria-pressed]="c.on" (click)="pickChip(c.key)" [attr.data-testid]="'sponsor-chip-' + c.key">
+        {{ c.label }}
+        @if (c.count !== null) {
+          <span class="chip__n" dir="ltr">{{ c.count }}</span>
+        }
+      </button>
     }
-    <div class="resultbar">
-      <span class="resultbar__count" data-testid="sponsors-count"><span dir="ltr">{{ total() }}</span> كافل</span>
-      <ams-facet-chips [groups]="groups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
-    </div>
+    <span class="chips__count" data-testid="sponsors-count"><span dir="ltr">{{ total() }}</span> كافل</span>
+  </div>
 
+  @if (otherChosen() > 0) {
+    <div class="chosen">
+      <ams-facet-chips [groups]="chipGroups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
+    </div>
+  }
+
+  <div class="rows" amsFitRows [rowHeight]="narrow() ? 96 : 60" [reserve]="narrow() ? 88 : 130" (fitRows)="fitSize.set($event)">
     @if (loading() && !items().length) {
       <div class="loading">جارٍ التحميل…</div>
     } @else if (failed()) {
@@ -44,10 +54,13 @@
         data-testid="sponsors-table"
         label="الكفلاء والمتبرعون"
         [stack]="true"
+        [customizable]="false"
         [columns]="columns()"
         [rows]="items()"
         [page]="paging.page()"
         [pageSize]="paging.pageSize()"
+        [fitSize]="paging.fitSize()"
+        [fitting]="paging.fitting()"
         [totalCount]="total()"
         (pageChanged)="paging.changed($event)"
         [rowId]="rowId"
@@ -58,11 +71,13 @@
           <span class="who">
             <span class="who__avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
             <span class="who__text">
-              <b>{{ row.nameAr }}</b>
+              <span class="who__line">
+                <b class="who__name" [title]="row.nameAr">{{ row.nameAr }}</b>
+                @if (row.sponsorsKitchen) {
+                  <ams-pill variant="info">يرعى المطبخ</ams-pill>
+                }
+              </span>
               <span class="who__sub">{{ typeLabel(row.supplierType) }}@if (row.contactPerson) { · {{ row.contactPerson }} }</span>
-              @if (row.sponsorsKitchen) {
-                <ams-pill variant="info">يرعى المطبخ</ams-pill>
-              }
             </span>
           </span>
         </ng-template>
@@ -81,11 +96,16 @@
         </ng-template>
       </ams-paged-table>
     }
-  </ams-card>
-
-  <div amsFacetPanel>
-    <ams-facet-panel [groups]="groups()" [selected]="selection()" [counts]="counts()" (selectedChange)="setSelection($event)" />
   </div>
-</ams-facet-layout>
+</ams-card>
+
+<ams-dialog [(open)]="filtersOpen" title="الفلاتر" [subtitle]="total() + ' نتيجة'" size="md" testId="sponsors-filters">
+  <ams-facet-panel class="filters__facets" [groups]="groups()" [selected]="selection()" [counts]="counts()" (selectedChange)="setSelection($event)" />
+  <span amsDialogFooter>
+    @if (chosenCount() > 0) {
+      <ams-button variant="ghost" (click)="setSelection({})" data-testid="filters-clear">مسح الكل</ams-button>
+    }
+  </span>
+</ams-dialog>
 
 <app-sponsor-dialog [(open)]="dialogOpen" (saved)="onSaved($event)" />

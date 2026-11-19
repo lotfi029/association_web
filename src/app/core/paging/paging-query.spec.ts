@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_PAGE_SIZE, FacetQuery, lastPage, PagingQuery, readFacets, readPage, readPageSize } from './paging-query';
+import { DEFAULT_PAGE_SIZE, FacetQuery, FIT_PAGE_SIZE, lastPage, PagingQuery, readFacets, readPage, readPageSize } from './paging-query';
 
 describe('paging-query helpers', () => {
   it('reads a 1-based page; anything else is page 1', () => {
@@ -152,5 +152,52 @@ describe('RD2 FacetQuery (A2)', () => {
     }));
     query.next(convertToParamMap({ 'f.status': 'Suspended', 'f.governorate': 'g1,g2' }));
     expect(readFacets(query.value)).toEqual({ status: ['Suspended'], governorate: ['g1', 'g2'] });
+  });
+});
+
+describe('PagingQuery fit mode (BEN-A)', () => {
+  let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let navigate: ReturnType<typeof vi.fn>;
+  const fit = signal<number | null>(null);
+
+  beforeEach(() => {
+    fit.set(null);
+    query = new BehaviorSubject(convertToParamMap({}));
+    navigate = vi.fn(() => Promise.resolve(true));
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Router, useValue: { navigate } },
+        { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable(), snapshot: { queryParamMap: query.value } } },
+      ],
+    });
+  });
+
+  const create = () => TestBed.runInInjectionContext(() => new PagingQuery(undefined, { fit: () => fit() }));
+
+  it('waits for the measurement, then pages by the rows that fit', () => {
+    const p = create();
+    expect(p.fitting()).toBe(true);
+    expect(p.sizeReady()).toBe(false);
+    fit.set(11);
+    expect(p.sizeReady()).toBe(true);
+    expect(p.pageSize()).toBe(11);
+    expect(p.params()).toEqual({ page: '0', pageSize: '11' });
+  });
+
+  it('a size picked in the pager is written to the URL and stops fitting', () => {
+    fit.set(11);
+    const p = create();
+    p.changed({ page: 1, pageSize: 50 });
+    expect(navigate.mock.calls[0][1].queryParams).toEqual({ page: null, pageSize: 50 });
+    query.next(convertToParamMap({ pageSize: '50' }));
+    expect(p.fitting()).toBe(false);
+    expect(p.pageSize()).toBe(50);
+  });
+
+  it('«ملء الشاشة» drops the size from the URL', () => {
+    query.next(convertToParamMap({ pageSize: '50' }));
+    const p = create();
+    p.changed({ page: 1, pageSize: FIT_PAGE_SIZE });
+    expect(navigate.mock.calls[0][1].queryParams).toEqual({ page: null, pageSize: null });
   });
 });

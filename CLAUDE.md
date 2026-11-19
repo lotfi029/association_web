@@ -591,3 +591,15 @@ Contract: API `## ITEM-ATTR`. Release with the API change.
   settings. The J5-era `/inventory/setup?tab=groups|uoms|attributes` links redirect to `/inventory/items?tab=…`.
 - **Attachments follow the server's settings** (`Lending.PledgeRequired`, `Inventory.RequireDistributionProof`, now off by
   default); no screen forces one on its own.
+
+## BEN-A (web) — design A for beneficiaries and sponsors, dialog style 2, fit-to-screen paging (owner, 2026-11-19)
+
+- **Design A** on the families, sponsors and waiting lists: KPI tiles, one card holding the toolbar (search, «الفلاتر» with a
+  count), status chips with counts, a fixed single-line table and the pager. The facets live in one `ams-dialog`
+  («الفلاتر»); the RD2 left panel / filter bar / bottom sheet are gone from these lists (`rd2-r5`, `rd2-r6`, `rd2-z` retired).
+- **Fit to screen:** `PagingQuery` `fit: () => number | null` + `ui/fit-rows` (`[amsFitRows] [rowHeight] [reserve]
+  (fitRows)`). With no size in the URL the page size is the rows that fit the screen (no page scroll); the pager offers
+  «ملء الشاشة (n)» beside 20 / 50 / 100, and a picked size is written to the URL and scrolls. A fitting list fetches only
+  once `sizeReady()` (measured).
+- **`ams-form-wizard` is dialog style 2:** a centred floating window (880px desktop, 720px tablet) with the steps as a
+  horizontal bar; on a phone full screen, segmented progress, sticky «السابق» / «التالي». Every wizard gets it.

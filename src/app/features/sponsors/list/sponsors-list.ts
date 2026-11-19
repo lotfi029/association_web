@@ -1,9 +1,8 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { keepListState } from '@util/list-state';
 import { Component, DestroyRef, computed, inject, signal, WritableSignal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, filter, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { money } from '@core/format/format';
 import { FacetQuery, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -13,16 +12,17 @@ import { TERMS } from '@core/terms/terms';
 import { SponsorsApiService, type SponsorFacets, type SponsorListItem } from '@data/sponsors/sponsors-api.service';
 import { formatDateOnly } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
-import { DESKTOP_QUERY, NARROW_QUERY, mediaSignal } from '@util/media';
+import { NARROW_QUERY, mediaSignal } from '@util/media';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
-import { AmsFacetLayout } from '@ui/facet-panel/facet-layout';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
-import { AmsFilterBar } from '@ui/filter-bar/filter-bar';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsIcon } from '@ui/icon/icon';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
@@ -44,15 +44,15 @@ const GROUP_PARAM: Readonly<Record<string, string>> = { supplierType: 'supplierT
 @Component({
   selector: 'app-sponsors-list-page',
   imports: [
-    NgTemplateOutlet,
     AmsButton,
     AmsCard,
     AmsContactLinks,
     AmsEmpty,
     AmsFacetChips,
-    AmsFacetLayout,
+    AmsDialog,
     AmsFacetPanel,
-    AmsFilterBar,
+    AmsFitRows,
+    AmsIcon,
     AmsKpiRow,
     AmsPagedTable,
     AmsPill,
@@ -68,11 +68,10 @@ export class SponsorsListPage {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
 
-  protected readonly desktop = mediaSignal(DESKTOP_QUERY);
   protected readonly narrow = mediaSignal(NARROW_QUERY);
-  protected readonly sheetOpen = signal(false);
-  protected readonly facetsHidden = signal(false);
-  protected readonly userId = this.permissions.employeeId;
+  protected readonly filtersOpen = signal(false);
+  /** Design A: how many rows fit the screen (`amsFitRows`) - the default page size. */
+  protected readonly fitSize = signal<number | null>(null);
   protected readonly canCreate = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Create));
 
   private readonly facetQuery = new FacetQuery();
@@ -105,16 +104,17 @@ export class SponsorsListPage {
     }
     return p;
   });
-  protected readonly paging = new PagingQuery(() => this.filterParams(), { firstPage: 0, total: (): number => this.total() });
+  protected readonly paging = new PagingQuery(() => this.filterParams(), { firstPage: 0, total: (): number => this.total(), fit: () => this.fitSize() });
 
   // M3: list + facets together, 250 ms after the last change, a stale pair cancelled; counts below the drawer width only
   // once the sheet opens.
   private readonly reloadTick = signal(0);
   protected readonly loading = signal(true);
   private lastFacets: SponsorFacets | null = null;
-  private readonly request = computed(() => ({ filters: this.filterParams(), page: this.paging.params(), facets: !this.narrow() || this.sheetOpen(), tick: this.reloadTick() }));
+  private readonly request = computed(() => ({ filters: this.filterParams(), page: this.paging.params(), ready: this.paging.sizeReady(), facets: true, tick: this.reloadTick() }));
   private readonly result = toSignal(
     toObservable(this.request).pipe(
+      filter((r) => r.ready),
       debounceTime(250),
       tap(() => this.loading.set(true)),
       switchMap((r) =>
@@ -148,6 +148,50 @@ export class SponsorsListPage {
       : []),
     ...(this.hasKitchen() ? [{ key: 'kitchen', label: 'رعاية المطبخ', options: [{ value: 'yes', label: 'يرعى المطبخ' }] }] : []),
   ]);
+
+  /**
+   * Design A: the quick chips above the table - «الكل», the status (نشط / غير نشط) and, with money, «متأخرات». A chip
+   * replaces its own group's pick; «الكل» clears the status and «متأخرات». The other filters stay in «الفلاتر».
+   */
+  protected readonly quickChips = computed(() => {
+    const sel = this.selection();
+    const c = this.counts();
+    const active = sel['active'] ?? [];
+    const money = sel['money'] ?? [];
+    const lateOnly = money.length === 1 && money[0] === 'late';
+    const chips = [
+      { key: 'all', label: 'الكل', on: !active.length && !lateOnly, count: this.allFacets.hasValue() ? this.allFacets.value().total : null },
+      { key: 'active', label: 'نشط', on: active.length === 1 && active[0] === 'active' && !lateOnly, count: c['active']?.['active'] ?? null },
+      { key: 'inactive', label: 'غير نشط', on: active.length === 1 && active[0] === 'inactive' && !lateOnly, count: c['active']?.['inactive'] ?? null },
+    ];
+    if (this.hasMoney()) chips.push({ key: 'late', label: 'متأخرات', on: lateOnly, count: c['money']?.['late'] ?? null });
+    return chips;
+  });
+  protected pickChip(key: string): void {
+    const next: Record<string, readonly string[]> = { ...this.selection() };
+    delete next['active'];
+    if (key === 'late') next['money'] = ['late'];
+    else {
+      if ((next['money'] ?? []).length === 1 && next['money']?.[0] === 'late') delete next['money'];
+      if (key === 'active' || key === 'inactive') next['active'] = [key];
+    }
+    this.setSelection(next);
+  }
+  /** What the chips already show is left out of «الفلاتر»'s count and the chosen row. */
+  private readonly shownByChips = computed(() => {
+    const sel = this.selection();
+    const active = sel['active'] ?? [];
+    const money = sel['money'] ?? [];
+    return { active: active.length === 1, late: money.length === 1 && money[0] === 'late' };
+  });
+  protected readonly otherChosen = computed(() => {
+    const shown = this.shownByChips();
+    return this.chosenCount() - (shown.active ? 1 : 0) - (shown.late ? 1 : 0);
+  });
+  protected readonly chipGroups = computed(() => {
+    const shown = this.shownByChips();
+    return this.groups().filter((g) => !(g.key === 'active' && shown.active) && !(g.key === 'money' && shown.late));
+  });
 
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const f = this.allFacets.hasValue() ? this.allFacets.value() : null;

@@ -210,8 +210,8 @@ try {
   await table.getByText(`${TAG} أسرة`).first().waitFor({ timeout: 15000 });
   proof.check('«أسر»: the family is waiting', true);
   proof.check('FC-FIX-2: «أسر» has a «الأولوية» column', (await table.getByText('الأولوية', { exact: true }).count()) >= 1);
-  // RD2: the waiting kinds are a segmented radiogroup (`waiting-kinds`), the family kind «المستفيدون (n)».
-  await im.page.getByTestId('waiting-kinds').getByRole('radio', { name: /بنود احتياج/ }).click();
+  // Design A: the waiting kinds are chips (`waiting-kinds`), each with its count.
+  await im.page.getByTestId('waiting-kinds').getByRole('button', { name: /بنود احتياج/ }).click();
   // FC-FIX-2: the need has two waiting lines now (the add-as-Waiting step) - the one with this reason.
   const lineRow = table.locator('tr', { hasText: added.needNumber }).filter({ hasText: 'لا تتوفر ميزانية' });
   await lineRow.waitFor({ timeout: 15000 });

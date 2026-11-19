@@ -37,6 +37,14 @@
           variant="secondary"
           size="sm"
           [disabled]="exporting() || status() !== 'ready'"
+          (click)="exportXlsx.emit(exportInfo())"
+        >
+          <ams-icon name="download" [size]="16" /><span data-testid="report-xlsx">تصدير <bdi dir="ltr">Excel</bdi></span>
+        </ams-button>
+        <ams-button
+          variant="secondary"
+          size="sm"
+          [disabled]="exporting() || status() !== 'ready'"
           (click)="exportCsv.emit()"
         >
           <ams-icon name="download" [size]="16" /><span data-testid="report-csv">تصدير CSV</span>

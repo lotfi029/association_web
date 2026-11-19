@@ -33,6 +33,14 @@
   --heading: #0b3f52; // card titles, hero, sidebar
   --brand: #0b4a63; // logo only
   --gold: #f2c14e;
+  // Paper (design A, «الخطاب الرسمي», shared with the API's PDF/Word): navy heading and table head, teal title,
+  // zebra rows, the diagonal watermark at about 7 %.
+  --print-navy: #0b3f52;
+  --print-teal: #0e7c86;
+  --print-line: #c9d3da;
+  --print-zebra: #f3f6f8;
+  --print-muted: #5b6b77;
+  --print-watermark: rgba(11, 63, 82, 0.07);
   --on-gold: #3b2b00;
 
   // Status tones (bg · fg · border). --<tone> is the text colour.

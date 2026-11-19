@@ -50,10 +50,32 @@
     border-collapse: collapse;
   }
 
+  // Design A: a navy head with white text, zebra rows, light lines (colours printed as they are).
+  .ams-print {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
   .ams-print th,
   .ams-print td {
-    border: 1px solid #999;
+    border: 0.5px solid var(--print-line);
     padding: 4px 6px;
+  }
+
+  .ams-print th {
+    background: var(--print-navy) !important;
+    color: #fff !important;
+    font-weight: 700;
+  }
+
+  .ams-print tbody tr:nth-child(even) td {
+    background: var(--print-zebra) !important;
+  }
+
+  .ams-print tfoot td {
+    border-top: 1.5px solid var(--print-navy);
+    color: var(--print-navy);
+    font-weight: 700;
   }
 
   .ams-print tr,

@@ -46,3 +46,36 @@ export function saveBlob(blob: Blob, name: string): void {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+/** What the Excel export (design B) prints above the table: the title and the label/value rows (the applied filters). */
+export interface XlsxExportInfo {
+  readonly title: string;
+  readonly meta: readonly { readonly key: string; readonly value: string }[];
+}
+
+/** The query values that turn a server CSV report into the styled Excel sheet (`?format=xlsx`, API `XlsxExport`). */
+export function xlsxParams(
+  params: Readonly<Record<string, string | number | boolean>>,
+  info: XlsxExportInfo,
+): HttpParams {
+  let p = new HttpParams({ fromObject: { ...params, format: 'xlsx', xlsxTitle: info.title } });
+  for (const m of info.meta.slice(0, 20)) p = p.append('xlsxMeta', `${m.key}|${m.value}`);
+  return p;
+}
+
+/** Sends a CSV the screen built itself to `POST /api/exports/xlsx` and saves the styled sheet the server returns. */
+export async function downloadXlsxFromCsv(
+  http: HttpClient,
+  csv: string,
+  options: XlsxExportInfo & { readonly fileName: string },
+): Promise<void> {
+  const response: HttpResponse<Blob> = await firstValueFrom(
+    http.post(
+      '/api/exports/xlsx',
+      { title: options.title, fileName: options.fileName, meta: options.meta.slice(0, 20), csv },
+      { observe: 'response', responseType: 'blob' },
+    ),
+  );
+  const name = fileNameFrom(response.headers.get('Content-Disposition')) ?? `${options.fileName}.xlsx`;
+  saveBlob(response.body ?? new Blob([]), name);
+}

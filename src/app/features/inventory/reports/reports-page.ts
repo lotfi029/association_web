@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -10,7 +10,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
 import { downloadCsv, toCsv } from '@core/csv/csv';
-import { saveBlob } from '@core/http/download';
+import { XlsxExportInfo, downloadXlsxFromCsv, fileNameFrom, saveBlob } from '@core/http/download';
 import { InventoryReportsApiService } from '@data/inventory/reports-api.service';
 import type { ReportPage } from '@data/inventory/models/report.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -75,11 +75,13 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       [exportError]="exportError()"
       [embedded]="!!fixedKey()"
       (exportCsv)="exportCsv()"
+      (exportXlsx)="exportXlsx($event)"
     />
   `,
 })
 export class InventoryReportsPage {
   private readonly api = inject(InventoryReportsApiService);
+  private readonly http = inject(HttpClient);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly route = inject(ActivatedRoute);
   protected readonly permissions = inject(PermissionService);
@@ -330,7 +332,17 @@ export class InventoryReportsPage {
    * «جارٍ التصدير… x / y»; `notPaged` reports return everything in one call; a V3 report (`serverCsv`) downloads the
    * server's CSV. Uses the
    * applied filters only (never pending edits). */
-  protected async exportCsv(): Promise<void> {
+  protected exportCsv(): Promise<void> {
+    return this.export(null);
+  }
+
+  /** «تصدير Excel» (design B): a V3 report asks the server for `?format=xlsx`; a client-built CSV is sent to
+   * `POST /api/exports/xlsx`, which returns the same styled sheet. */
+  protected exportXlsx(info: XlsxExportInfo): Promise<void> {
+    return this.export(info);
+  }
+
+  private async export(xlsx: XlsxExportInfo | null): Promise<void> {
     const def = this.report();
     if (!def || !this.canRun() || !this.permissions.has(InventoryPermissions.Reports.Export))
       return;
@@ -339,6 +351,16 @@ export class InventoryReportsPage {
     this.exportProgress.set(null);
     try {
       // INV3: a V3 report downloads the server's own CSV (Arabic headers, every row, the formula guard).
+      if (def.serverCsv && xlsx) {
+        const res = await firstValueFrom(
+          this.api.xlsx(def.serverCsv, this.buildRequestParams(def, false), xlsx),
+        );
+        saveBlob(
+          res.body ?? new Blob([]),
+          fileNameFrom(res.headers.get('Content-Disposition')) ?? `${def.key}.xlsx`,
+        );
+        return;
+      }
       if (def.serverCsv) {
         const blob = await firstValueFrom(
           this.api.csv(def.serverCsv, this.buildRequestParams(def, false)),
@@ -376,7 +398,8 @@ export class InventoryReportsPage {
           value: (r: unknown) => (c.csvValue ? c.csvValue(r, this.ctx()) : c.value(r, this.ctx())),
         })),
       );
-      downloadCsv(`${def.key}.csv`, csv);
+      if (xlsx) await downloadXlsxFromCsv(this.http, csv, { ...xlsx, fileName: def.key });
+      else downloadCsv(`${def.key}.csv`, csv);
     } catch (error: unknown) {
       this.exportError.set(
         error instanceof HttpErrorResponse

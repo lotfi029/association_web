@@ -41,13 +41,6 @@
   margin-top: var(--s4);
 }
 
-// The flush list card has zero body padding by design (ams-card's own rule) — .row already
-// supplies its own var(--s5) via padding, so an inline edit/manager panel below a row needs the
-// same horizontal padding explicitly, indented to align under the row's own text column.
-.edit-box {
-  padding: 0 var(--s5) var(--s4) calc(var(--s5) + var(--s8));
-}
-
 // D3 (artboard HrOrg): the root card, then one card per department.
 .org-root {
   display: flex;
@@ -86,7 +79,7 @@
 
 .org-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: var(--s4);
 }
 

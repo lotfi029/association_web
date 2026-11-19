@@ -7,12 +7,11 @@ import { IdentityPermissions } from '@core/permissions/permissions';
 import { roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawerPage } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { RoleDrawer } from '../drawer/role-drawer';
+import { RoleDetailView } from '../detail/role-detail';
 import type { CreateRoleBody, RoleSummary } from '../models/role.model';
 import { RoleApiService } from '../services/role-api.service';
 import { safeHttpResource } from '@util/safe-resource';
@@ -26,17 +25,12 @@ interface CreateFormModel {
 const EMPTY_FORM: CreateFormModel = { name: '', nameAr: '', description: '' };
 
 /**
- * D3 (design v2, artboard HrRoles): two panes — the roles list, and the chosen role's editor (today's role drawer, all
- * its tabs and actions, rendered inline through `amsDrawerPage`). «دور جديد» opens a drawer.
- *
- * H4 — `/api/roles`, list + drawer, matching `employees-list` + `employee-drawer` exactly (the
- * unambiguous house pattern; there is no inline-detail-panel precedent anywhere in this app).
- * `ams-table` is the right vehicle here (unlike H5's per-employee matrix): flat rows, 4 columns,
- * the card-switch genuinely helps.
+ * HR-REDESIGN (design B): the roles as a card grid; the chosen role's detail (`app-role-detail`, section cards)
+ * below it. «دور جديد» and every edit are floating windows.
  */
 @Component({
   selector: 'app-roles-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsDrawerPage, AmsEmpty, AmsField, AmsPill, RoleDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsEmpty, AmsField, AmsPill, RoleDetailView],
   templateUrl: './roles-list.html',
   styleUrl: './roles-list.scss',
 })
@@ -83,8 +77,7 @@ export class RolesListPage {
       this.showCreateForm.set(false);
       this.createForm.set(EMPTY_FORM);
       this.roles.reload();
-      // A new role starts with an empty permission set (FR-ROL-002) — land straight on the
-      // permissions tab of what was just created, since that is exactly what needs doing next.
+      // A new role starts with an empty permission set (FR-ROL-002) — select it, its permissions are next.
       this.openRoleId.set(id);
     } catch (error: unknown) {
       this.createError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
@@ -93,9 +86,9 @@ export class RolesListPage {
     }
   }
 
-  // ─── drawer ───────────────────────────────────────────────────────────────────────────────
+  // ─── selection ───────────────────────────────────────────────────────────────────────────────
   protected readonly openRoleId = signal<string | null>(null);
-  /** D3 (two panes): the chosen role, else the first — the pane always shows one. */
+  /** The chosen role, else the first — the detail always shows one. */
   protected readonly selectedId = computed(() => {
     const id = this.openRoleId();
     return id && this.items().some((r) => r.id === id) ? id : (this.items()[0]?.id ?? null);

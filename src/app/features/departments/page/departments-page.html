@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>الأقسام</h1>
-    <p>مدير القسم يرى موظفي قسمه ويعتمد إجازاتهم.</p>
+    <p>مدير القسم يرى موظفي قسمه.</p>
   </div>
   <div class="pagehead__actions">
     <label class="includeinactive">
@@ -14,22 +14,44 @@
   </div>
 </div>
 
-<!-- D3 (artboard HrOrg): edit in a drawer. -->
-<ams-drawer [open]="editingId() !== null" title="تعديل القسم" (closed)="editingId.set(null)">
-  @if (editingId() !== null) {
-    <div class="drawer-form">
-      <ams-field label="الرمز" [value]="editForm().code" (valueChange)="updateEditField('code', $any($event))" />
-      <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
-      @if (editError(); as msg) {
-        <p class="inline-error">{{ msg }}</p>
-      }
-      <div class="form-actions">
-        <ams-button variant="primary" size="sm" [disabled]="saving()" (click)="submitEdit()">حفظ</ams-button>
-        <ams-button variant="ghost" size="sm" (click)="editingId.set(null)">إلغاء</ams-button>
-      </div>
-    </div>
-  }
-</ams-drawer>
+<!-- HR-REDESIGN (design B): every edit is a floating window, never a side panel. -->
+<ams-dialog [open]="editingId() !== null" (openChange)="!$event && editingId.set(null)" title="تعديل القسم" saveLabel="حفظ" [busy]="saving()" testId="department-edit" (saved)="submitEdit()">
+  <div class="drawer-form">
+    <ams-field label="الرمز" [value]="editForm().code" (valueChange)="updateEditField('code', $any($event))" />
+    <ams-field label="الاسم بالعربية" [value]="editForm().nameAr" (valueChange)="updateEditField('nameAr', $any($event))" />
+    @if (editError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  </div>
+</ams-dialog>
+
+<ams-dialog
+  [open]="managerPickerId() !== null"
+  (openChange)="!$event && managerPickerId.set(null)"
+  title="تعيين مدير القسم"
+  [subtitle]="managerDeptName()"
+  saveLabel="حفظ"
+  [busy]="assigningManager()"
+  testId="department-manager"
+  (saved)="submitManager()"
+>
+  <div class="drawer-form">
+    @if (managerCandidates.isLoading()) {
+      <p class="loading-note">جارٍ تحميل قائمة المرشحين…</p>
+    } @else {
+      <!-- Rendered once the candidates arrive: a native select's [value] only re-applies when the bound value changes (H2). -->
+      <ams-field label="مدير القسم" kind="select" [options]="managerOptions()" [value]="selectedManagerId()" (valueChange)="selectedManagerId.set($any($event) ?? '')" />
+    }
+    @if (managerChangeAffectsSelf()) {
+      <p class="warning-note">
+        هذا التغيير يشمل حسابك الخاص، وسيُبطل جلستك الحالية فورًا بعد الحفظ — سيتم تسجيل خروجك تلقائيًا وستحتاج لتسجيل الدخول من جديد.
+      </p>
+    }
+    @if (managerError(); as msg) {
+      <p class="inline-error">{{ msg }}</p>
+    }
+  </div>
+</ams-dialog>
 
 <!-- FW: «قسم جديد» is a floating window - both fields are required. -->
 <ams-quick-create [(open)]="showCreateForm" title="قسم جديد" saveLabel="حفظ" [showMore]="false" [busy]="creating()" testId="department-create" (saved)="submitCreate()">
@@ -83,40 +105,6 @@
               <button type="button" class="linkbtn" (click)="openManagerPicker(dept)">تعيين مدير</button>
             }
           </div>
-
-          @if (managerPickerId() === dept.id) {
-            <div class="edit-box">
-              @if (managerCandidates.isLoading()) {
-                <p class="loading-note">جارٍ تحميل قائمة المرشحين…</p>
-              } @else {
-                <!--
-                  Gated on the candidates resource having resolved, not rendered eagerly: a native `<select>`'s `[value]`
-                  binding only re-applies when the BOUND VALUE changes, not when new `<option>`s are added later (H2's
-                  live finding — the picker opened on a managed department showing «بدون مدير»).
-                -->
-                <ams-field
-                  label="مدير القسم"
-                  kind="select"
-                  [options]="managerOptions()"
-                  [value]="selectedManagerId()"
-                  (valueChange)="selectedManagerId.set($any($event) ?? '')"
-                />
-              }
-              @if (managerChangeAffectsSelf()) {
-                <p class="warning-note">
-                  هذا التغيير يشمل حسابك الخاص، وسيُبطل جلستك الحالية فورًا بعد الحفظ — سيتم تسجيل خروجك تلقائيًا
-                  وستحتاج لتسجيل الدخول من جديد.
-                </p>
-              }
-              @if (managerError(); as msg) {
-                <p class="inline-error">{{ msg }}</p>
-              }
-              <div class="form-actions">
-                <ams-button variant="primary" size="sm" [disabled]="assigningManager()" (click)="submitManager()">حفظ</ams-button>
-                <ams-button variant="ghost" size="sm" (click)="managerPickerId.set(null)">إلغاء</ams-button>
-              </div>
-            </div>
-          }
 
           @if (permissions.has(HrPermissions.Departments.Update)) {
             <div class="org-card__foot">

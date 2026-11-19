@@ -1,0 +1,252 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.pb {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--s5);
+  align-items: start;
+
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pb-side,
+.pb-card {
+  background: var(--surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+}
+
+.pb-side {
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--s4));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s6) var(--s5);
+  text-align: center;
+
+  @include bp.bp-narrow {
+    position: static;
+  }
+
+  &__avatar {
+    width: 96px;
+    height: 96px;
+    border-radius: var(--r-pill);
+    display: grid;
+    place-items: center;
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    color: var(--accent-fg);
+    font-weight: 700;
+    font-size: var(--fs-kpi);
+    margin-bottom: var(--s2);
+  }
+
+  &__name {
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+
+  &__num {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+
+  &__pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--s2);
+    margin-top: var(--s1);
+  }
+
+  &__actions {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    margin-top: var(--s4);
+
+    ams-button {
+      display: block;
+    }
+  }
+}
+
+.pb-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.pb-card {
+  padding: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+
+  @include bp.bp-phone {
+    padding: var(--s4);
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    flex-wrap: wrap;
+
+    h2 {
+      font-size: var(--fs-card);
+      font-weight: 700;
+      color: var(--heading);
+    }
+  }
+}
+
+.pb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s4) var(--s5);
+
+  @include bp.bp-narrow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &__wide {
+    grid-column: 1 / -1;
+  }
+
+  dt {
+    font-size: var(--fs-label);
+    color: var(--text-3);
+    margin-bottom: var(--s1);
+  }
+
+  dd {
+    color: var(--text);
+    overflow-wrap: break-word;
+  }
+}
+
+.pb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.pb-generated {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warning-bd);
+  background: var(--warning-bg);
+  border-radius: var(--r-input);
+
+  code {
+    display: inline-block;
+    margin-top: var(--s1);
+    font-size: var(--fs-desc);
+    font-weight: 700;
+    user-select: all;
+  }
+}
+
+.pb-roles {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    padding: var(--s1) var(--s3);
+    border-radius: var(--r-pill);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-bd);
+    color: var(--accent-fg);
+    font-size: var(--fs-sm);
+  }
+
+  &__x {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: var(--fs-desc);
+    line-height: 1;
+    padding: 0 var(--s1);
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+  }
+}
+
+.pb-kitchens {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s2) 0;
+    border-bottom: 1px solid var(--border);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    span:first-child {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__meta {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+}
+
+.pb-note {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.pb-error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.pb-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &__wide {
+    grid-column: 1 / -1;
+  }
+}

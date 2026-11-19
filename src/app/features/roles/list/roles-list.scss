@@ -1,101 +1,81 @@
 @use '../../../../styles/breakpoints' as bp;
 
-// D3 (artboard HrRoles): the roles list | the chosen role.
-.roles-split {
+// HR-REDESIGN (design B): the roles as cards, the chosen role's detail below.
+.role-grid {
+  list-style: none;
+  margin: 0 0 var(--s6);
+  padding: 0;
   display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  gap: var(--s5);
-  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s4);
+
+  @include bp.bp-tablet {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 
   @include bp.bp-narrow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include bp.bp-phone {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  li {
+    display: flex;
   }
 }
 
-.roles-list {
+.rcard {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s4);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 
-  &__head {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    padding: 20px var(--s5) var(--s3);
-    border-bottom: 1px solid var(--border);
-
-    h2 {
-      font-size: var(--fs-card);
-      font-weight: 700;
-      color: var(--heading);
-    }
-
-    .num {
-      font-size: var(--fs-label);
-      color: var(--text-2);
-    }
+  &:hover {
+    background: var(--hover);
   }
 
-  &__item {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    width: 100%;
-    padding: var(--s3) var(--s5);
-    border: 0;
-    border-bottom: 1px solid var(--border);
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
+  &[aria-current='true'] {
+    border-color: var(--accent-bd);
+    background: var(--accent-bg);
 
-    &:last-child {
-      border-bottom: 0;
-    }
-
-    &:hover {
-      background: var(--row-hover);
-    }
-
-    &[aria-current='true'] {
-      background: var(--accent-bg);
-
-      b {
-        color: var(--accent-fg);
-      }
-    }
-
-    small {
-      font-size: var(--fs-label);
-      color: var(--text-2);
+    b {
+      color: var(--accent-fg);
     }
   }
 
   &__name {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--s2);
-  }
-}
 
-.roles-pane {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
-  min-width: 0;
-
-  &__head {
-    display: flex;
-    align-items: center;
-    gap: var(--s3);
-
-    h2 {
+    b {
       font-size: var(--fs-card);
       font-weight: 700;
       color: var(--heading);
     }
   }
+
+  small {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
+
+.role-detail {
+  min-width: 0;
 }
 
 .drawer-form {

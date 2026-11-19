@@ -1,8 +1,10 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import { enumLabel } from '@util/enum-labels';
 import { AmsButton } from '@ui/button/button';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsRovingRadio } from '@ui/roving/roving-radio';
+import { AmsIcon } from '@ui/icon/icon';
+import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 
 export type PermissionMatrixState = 'inherited' | 'granted' | 'denied';
 export type PermissionMatrixMode = 'tri' | 'boolean';
@@ -49,17 +51,31 @@ export interface PermissionMatrixChange {
   readonly state: PermissionMatrixState;
 }
 
+/** Which rows the view shows: every row, only the set ones (granted / denied), only the unsaved ones. */
+export type PermissionMatrixView = 'all' | 'set' | 'dirty';
+
+interface GroupCounts {
+  readonly total: number;
+  readonly granted: number;
+  readonly denied: number;
+  readonly dirty: number;
+}
+
 interface EntityGroup {
+  readonly key: string;
   readonly entity: string;
   /** W0: the Arabic caption (`util/enum-labels.ts` `permissionEntity`), never the raw Latin entity name. */
   readonly label: string;
   readonly entries: readonly PermissionMatrixEntry[];
+  readonly counts: GroupCounts;
 }
 
 interface ModuleGroup {
   readonly module: string;
   readonly label: string;
   readonly entities: readonly EntityGroup[];
+  readonly entries: readonly PermissionMatrixEntry[];
+  readonly counts: GroupCounts;
 }
 
 /**
@@ -78,10 +94,10 @@ interface ModuleGroup {
  */
 @Component({
   selector: 'ams-permission-matrix',
-  imports: [AmsRovingRadio, AmsButton, AmsPill],
+  imports: [AmsRovingRadio, AmsButton, AmsPill, AmsIcon, AmsSegmented],
   templateUrl: './permission-matrix.html',
   styleUrl: './permission-matrix.scss',
-  host: { style: 'display: block' },
+  host: { class: 'ams-pm', style: 'display: block' },
 })
 export class AmsPermissionMatrix {
   readonly catalog = input.required<readonly PermissionMatrixEntry[]>();
@@ -100,13 +116,29 @@ export class AmsPermissionMatrix {
   readonly explainRequested = output<string>();
   readonly expandToggled = output<string>();
 
+  /** Option A: modules and their entity groups open and close; everything starts closed. */
+  private readonly openModules = signal<ReadonlySet<string>>(new Set());
+  private readonly openEntities = signal<ReadonlySet<string>>(new Set());
+  protected readonly view = signal<PermissionMatrixView>('all');
+
+  protected readonly viewOptions = computed<readonly SegmentOption[]>(() => [
+    { value: 'all', label: 'الكل' },
+    { value: 'set', label: this.mode() === 'boolean' ? 'الممنوحة' : 'المحدّدة' },
+    { value: 'dirty', label: 'المعدّلة' },
+  ]);
+
+  /** A search or a narrowed view shows every matching group open - nothing hides behind a closed heading. */
+  protected readonly forceOpen = computed(() => this.filterText().trim() !== '' || this.view() !== 'all');
+
   protected readonly groups = computed<readonly ModuleGroup[]>(() => {
     const filter = this.filterText().trim().toLowerCase();
-    const filtered = filter
-      ? this.catalog().filter(
-          (e) => e.labelAr.toLowerCase().includes(filter) || e.permission.toLowerCase().includes(filter),
-        )
-      : this.catalog();
+    const view = this.view();
+    const filtered = this.catalog().filter((e) => {
+      if (filter && !e.labelAr.toLowerCase().includes(filter) && !e.permission.toLowerCase().includes(filter)) return false;
+      if (view === 'set') return this.rowFor(e.permission).state !== 'inherited';
+      if (view === 'dirty') return !!this.rowFor(e.permission).dirty;
+      return true;
+    });
 
     const byModule = new Map<string, Map<string, PermissionMatrixEntry[]>>();
     for (const entry of filtered) {
@@ -120,16 +152,93 @@ export class AmsPermissionMatrix {
       entities.set(entry.entity, list);
     }
 
-    return [...byModule.entries()].map(([module, entities]) => ({
-      module,
-      label: enumLabel('permissionModule', module),
-      entities: [...entities.entries()].map(([entity, entries]) => ({
+    return [...byModule.entries()].map(([module, entities]) => {
+      const entityGroups = [...entities.entries()].map(([entity, entries]) => ({
+        key: `${module}.${entity}`,
         entity,
         label: enumLabel('permissionEntity', `${module}.${entity}`),
         entries,
-      })),
-    }));
+        counts: this.countOf(entries),
+      }));
+      const entries = entityGroups.flatMap((g) => g.entries);
+      return { module, label: enumLabel('permissionModule', module), entities: entityGroups, entries, counts: this.countOf(entries) };
+    });
   });
+
+  /** The bulk buttons act on what the view shows, minus the rows that can't take the state. */
+  protected bulkTargets(entries: readonly PermissionMatrixEntry[], state: PermissionMatrixState): readonly string[] {
+    return entries
+      .filter((e) => {
+        const row = this.rowFor(e.permission);
+        if (row.locked || row.state === state) return false;
+        return !(state === 'granted' && row.grantLocked);
+      })
+      .map((e) => e.permission);
+  }
+
+  protected setAll(entries: readonly PermissionMatrixEntry[], state: PermissionMatrixState): void {
+    if (this.readOnly()) return;
+    for (const permission of this.bulkTargets(entries, state)) this.stateChanged.emit({ permission, state });
+  }
+
+  protected isModuleOpen(group: ModuleGroup): boolean {
+    return this.forceOpen() || this.openModules().has(group.module) || this.holdsExpanded(group.entries);
+  }
+
+  protected isEntityOpen(group: EntityGroup): boolean {
+    return this.forceOpen() || this.openEntities().has(group.key) || this.holdsExpanded(group.entries);
+  }
+
+  protected toggleModule(group: ModuleGroup): void {
+    const open = this.isModuleOpen(group);
+    this.openModules.update((s) => toggled(s, group.module, !open));
+    // Opening a module opens its groups too, so one tap shows the rows.
+    if (!open) this.openEntities.update((s) => withAll(s, group.entities.map((g) => g.key)));
+  }
+
+  protected toggleEntity(group: EntityGroup): void {
+    const open = this.isEntityOpen(group);
+    this.openEntities.update((s) => toggled(s, group.key, !open));
+  }
+
+  protected openAll(): void {
+    const groups = this.groups();
+    this.openModules.set(new Set(groups.map((g) => g.module)));
+    this.openEntities.set(new Set(groups.flatMap((g) => g.entities.map((e) => e.key))));
+  }
+
+  protected closeAll(): void {
+    this.openModules.set(new Set());
+    this.openEntities.set(new Set());
+  }
+
+  /** The heading summary: «n من N» for a role; the overrides and the total for an employee. */
+  protected summary(counts: GroupCounts): string {
+    if (this.mode() === 'boolean') return `${counts.granted} من ${counts.total}`;
+    const parts: string[] = [];
+    if (counts.granted) parts.push(`${counts.granted} سماح`);
+    if (counts.denied) parts.push(`${counts.denied} منع`);
+    parts.push(`${counts.total} صلاحية`);
+    return parts.join(' · ');
+  }
+
+  private holdsExpanded(entries: readonly PermissionMatrixEntry[]): boolean {
+    const expanded = this.expandedPermission();
+    return expanded !== null && entries.some((e) => e.permission === expanded);
+  }
+
+  private countOf(entries: readonly PermissionMatrixEntry[]): GroupCounts {
+    let granted = 0;
+    let denied = 0;
+    let dirty = 0;
+    for (const e of entries) {
+      const row = this.rowFor(e.permission);
+      if (row.state === 'granted') granted++;
+      else if (row.state === 'denied') denied++;
+      if (row.dirty) dirty++;
+    }
+    return { total: entries.length, granted, denied, dirty };
+  }
 
   protected rowFor(permission: string): PermissionMatrixRow {
     return this.rows().get(permission) ?? { state: 'inherited' };
@@ -150,4 +259,17 @@ export class AmsPermissionMatrix {
     const current = this.rowFor(permission).state;
     this.setState(permission, current === 'granted' ? 'inherited' : 'granted');
   }
+}
+
+function toggled(set: ReadonlySet<string>, key: string, on: boolean): ReadonlySet<string> {
+  const next = new Set(set);
+  if (on) next.add(key);
+  else next.delete(key);
+  return next;
+}
+
+function withAll(set: ReadonlySet<string>, keys: readonly string[]): ReadonlySet<string> {
+  const next = new Set(set);
+  for (const k of keys) next.add(k);
+  return next;
 }

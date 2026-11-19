@@ -1,31 +1,125 @@
 @use '../../../styles/breakpoints' as bp;
 
+.ams-pm__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s4);
+}
+
+.ams-pm__spacer {
+  flex: 1 1 auto;
+}
+
+.ams-pm__empty {
+  font-size: 13px;
+  color: var(--text-2);
+  padding: var(--s4) 0;
+}
+
+/* Option A: each module is a card that opens and closes; its groups open and close inside it. */
 .ams-pm__module {
-  &:not(:first-child) {
-    margin-top: var(--s6);
+  border: 1px solid var(--border);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+
+  &:not(:first-of-type) {
+    margin-top: var(--s3);
   }
 
-  h3 {
-    font-size: 14px;
-    font-weight: 600;
-    padding: 0 0 var(--s2);
-    border-bottom: 1px solid var(--border);
+  &--open {
+    border-color: var(--border-2);
   }
+}
+
+.ams-pm__module-h {
+  margin: 0;
+  font-size: inherit;
+}
+
+.ams-pm__module-head,
+.ams-pm__entity-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+.ams-pm__module-head {
+  min-height: 48px;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-btn);
+}
+
+.ams-pm__module-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--heading);
+}
+
+.ams-pm__chev {
+  flex: none;
+  color: var(--text-2);
+}
+
+.ams-pm__count {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.ams-pm__module-body {
+  padding: 0 var(--s4) var(--s3);
+  border-top: 1px solid var(--border);
+}
+
+.ams-pm__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding: var(--s3) 0;
 }
 
 .ams-pm__entity {
-  &:not(:first-child) {
-    margin-top: var(--s3);
+  border-top: 1px solid var(--border);
+
+  &:first-of-type {
+    border-top: 0;
   }
 }
 
+.ams-pm__entity-head {
+  min-height: 44px;
+  padding: var(--s2) var(--s1);
+}
+
 .ams-pm__entity-cap {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: var(--s3) 0 var(--s1);
+  color: var(--text);
+}
+
+.ams-pm__entity-body {
+  padding-inline-start: var(--s5);
+
+  @include bp.bp-phone {
+    padding-inline-start: var(--s2);
+  }
+
+  .ams-pm__row:last-child {
+    border-bottom: 0;
+  }
 }
 
 .ams-pm__row {
@@ -188,6 +282,26 @@
 /* PHONE: one row per permission - the name and its notes, then the switch (three 44px parts sharing the width) with
    «لماذا؟» as a small link beside it. */
 @include bp.bp-phone {
+  .ams-pm__toolbar ams-segmented {
+    flex: 1 1 100%;
+  }
+
+  .ams-pm__spacer {
+    display: none;
+  }
+
+  .ams-pm__module-head {
+    padding: var(--s3);
+  }
+
+  .ams-pm__module-body {
+    padding: 0 var(--s3) var(--s2);
+  }
+
+  .ams-pm__bulk ams-button {
+    flex: 1 1 0;
+  }
+
   .ams-pm__row {
     gap: var(--s2);
     padding: var(--s3) 0;

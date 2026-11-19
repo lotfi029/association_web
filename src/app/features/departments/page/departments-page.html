@@ -89,9 +89,6 @@
               <span class="meta num" dir="ltr">{{ dept.code }}</span>
             </div>
             <ams-pill [variant]="dept.isActive ? 'success' : 'archived'">{{ dept.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-            @if (permissions.has(HrPermissions.Departments.Update)) {
-              <ams-button variant="secondary" size="sm" (click)="openEdit(dept)">تعديل</ams-button>
-            }
           </div>
           <div class="org-card__manager">
             <span class="meta">المدير</span>
@@ -108,6 +105,7 @@
 
           @if (permissions.has(HrPermissions.Departments.Update)) {
             <div class="org-card__foot">
+              <ams-button variant="secondary" size="sm" (click)="openEdit(dept)">تعديل</ams-button>
               <ams-button variant="ghost" size="sm" [disabled]="togglingActiveId() === dept.id" (click)="toggleActive(dept)">
                 {{ dept.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
               </ams-button>

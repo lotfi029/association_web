@@ -1,0 +1,144 @@
+@use 'breakpoints' as bp;
+
+// PHONE (owner request 2026-11-19, `e2e/cloud/phone.mjs`): the phone layer. Applied only below bp-phone (560px), so
+// tablets and desktops keep their sizes. Component styles are encapsulated (an attribute selector each), and design J's
+// compact density doubles its classes; the rules below start at :root and double their class so they win over both.
+// Tap targets are at least 44px; a field's text is 16px, the size under which iPhone Safari zooms into a focused input.
+
+@include bp.bp-phone {
+  :root .ams-field.ams-field {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  :root textarea.ams-field.ams-field {
+    height: auto;
+  }
+
+  // The header's scope pickers (warehouse, kitchen, fund).
+  :root .tb__scope select {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  :root .ams-date__btn.ams-date__btn {
+    height: 40px;
+    width: 40px;
+  }
+
+  :root .ams-seg__btn.ams-seg__btn,
+  :root .chip.chip,
+  :root .rchip.rchip {
+    min-height: 44px;
+  }
+
+  :root .ams-entity-picker__inputwrap.ams-entity-picker__inputwrap {
+    height: 44px;
+  }
+
+  :root .ams-entity-picker__input.ams-entity-picker__input {
+    align-self: stretch;
+    font-size: 16px;
+  }
+
+  :root .ams-order-cell__b.ams-order-cell__b {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  :root .linkbtn.linkbtn {
+    min-height: 44px;
+  }
+
+  /* A toolbar that hands its filters to ams-phone-filters: search + «فلترة» on one row. */
+  :root:root :has(> .ams-pf-host.ams-pf-host) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--s2);
+  }
+
+  :root:root :has(> .ams-pf-host.ams-pf-host) > :not(.ams-pf-host) {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  :root:root :has(> .ams-pf-host.ams-pf-host) > .ams-pf-host {
+    flex: 0 0 auto;
+    order: 2;
+  }
+
+  /* The permission matrix's card: no frame on a phone - its rows run the page's width. */
+  :root .pm-card .ams-card.ams-card {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  /* A department card: «تعديل» and «إلغاء التفعيل» share its last row. */
+  :root .org-card__foot .ams-btn.ams-btn {
+    flex: 1 1 0;
+  }
+
+  /* A smaller page header: the title at 20px, the description at 13px, less room around them. */
+  :root .pagehead.pagehead,
+  :root .ams-page-header.ams-page-header {
+    gap: var(--s2) var(--s3);
+  }
+
+  :root .pagehead.pagehead h1,
+  :root .ams-page-header.ams-page-header h1 {
+    font-size: 20px;
+  }
+
+  :root .pagehead.pagehead p {
+    margin-top: var(--s1);
+  }
+
+  :root .pagehead.pagehead p,
+  :root .ams-page-header.ams-page-header p {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* One create button: when the shown tab has its own, the page's «جديد» menu above the tabs steps aside. */
+  :root .hub:has(.hub__panel .pagehead__actions) > ams-page-header ams-menu-button {
+    display: none;
+  }
+
+  /* Tap targets the audit found under 44px: the top bar, the «جديد» menus, the segment and month buttons, the
+     reports search, the entity picker, small text buttons. */
+  :root .tb__menu.tb__menu,
+  :root .tb__icon.tb__icon {
+    width: 44px;
+    height: 44px;
+  }
+
+  :root .sd-trigger.sd-trigger,
+  :root .ams-menu-button__btn.ams-menu-button__btn,
+  :root .ams-entity-picker__input.ams-entity-picker__input {
+    height: 44px;
+  }
+
+  /* The reports search: the label's 1px border would leave its input at 42px. */
+  :root .rcat__search.rcat__search {
+    height: 46px;
+  }
+
+  :root .rcat__search.rcat__search input {
+    align-self: stretch;
+    font-size: 16px;
+  }
+
+  :root .ams-entity-picker__input.ams-entity-picker__input {
+    font-size: 16px;
+  }
+
+  :root button.seg.seg,
+  :root button.spm-navbtn.spm-navbtn,
+  :root button.btn-link.btn-link,
+  :root select.dep-select.dep-select {
+    min-height: 44px;
+  }
+}

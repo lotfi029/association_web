@@ -1,0 +1,138 @@
+@use '../../../styles/breakpoints' as bp;
+
+// Above bp-phone the wrapper takes no box: the controls sit in the toolbar's own flex / grid as before.
+:host,
+.ams-pf,
+.ams-pf__body {
+  display: contents;
+}
+
+.ams-pf__open,
+.ams-pf__scrim,
+.ams-pf__head,
+.ams-pf__foot {
+  display: none;
+}
+
+@include bp.bp-phone {
+  .ams-pf__open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s2);
+    min-height: 44px;
+    padding: 0 var(--s4);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-btn);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-body);
+    font-weight: 700;
+    cursor: pointer;
+    flex: none;
+  }
+
+  .ams-pf__n {
+    min-width: 20px;
+    padding: 0 6px;
+    line-height: 20px;
+    border-radius: var(--r-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: var(--fs-label);
+  }
+
+  .ams-pf {
+    display: none;
+  }
+
+  .ams-pf__scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    border: 0;
+    padding: 0;
+    background: var(--overlay);
+  }
+
+  .ams-pf--open {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 71;
+    max-height: 88dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border-radius: var(--r-modal) var(--r-modal) 0 0;
+    box-shadow: var(--shadow-modal);
+    padding-bottom: env(safe-area-inset-bottom);
+
+    .ams-pf__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--s3) var(--s4);
+      border-bottom: 1px solid var(--border);
+
+      h2 {
+        margin: 0;
+        font-size: var(--fs-card);
+        font-weight: 700;
+        color: var(--heading);
+      }
+    }
+
+    .ams-pf__body {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding: var(--s4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--s3);
+
+      // Every projected control takes the sheet's full width, whatever width its toolbar gave it.
+      > * {
+        width: 100%;
+        max-width: none;
+        min-width: 0;
+        flex: none;
+      }
+    }
+
+    .ams-pf__foot {
+      display: flex;
+      padding: var(--s3) var(--s4);
+      border-top: 1px solid var(--border);
+      background: var(--subsurface);
+    }
+  }
+
+  .ams-pf__close {
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--r-btn);
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+
+  .ams-pf__done {
+    flex: 1;
+    min-height: 44px;
+    border: 0;
+    border-radius: var(--r-btn);
+    background: var(--accent);
+    color: var(--on-accent);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+}

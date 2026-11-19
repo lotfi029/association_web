@@ -1,5 +1,5 @@
-import { Component, computed, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 
 export interface HubSideItem {
@@ -30,6 +30,22 @@ export interface HubSideGroup {
   selector: 'app-hub-side',
   imports: [RouterLink, AmsIcon],
   template: `
+    <!-- PHONE: below bp-phone the whole list is one picker «القسم» above the content (the list is hidden by CSS). -->
+    <label class="hside-pick">
+      <span>{{ pickLabel() }}</span>
+      <select class="ams-field" data-testid="side-select" (change)="onSelect($any($event.target).value)">
+        @if (active() === null) {
+          <option value="" selected>اختر…</option>
+        }
+        @for (g of groups(); track g.label) {
+          <optgroup [label]="g.label || pickLabel()">
+            @for (item of g.items; track item.id) {
+              <option [value]="item.id" [selected]="item.id === active()">{{ item.label }}</option>
+            }
+          </optgroup>
+        }
+      </select>
+    </label>
     <nav class="hside" [attr.aria-label]="label()" [attr.data-testid]="testId()">
       @if (searchable()) {
         <div class="hside__search">
@@ -101,6 +117,18 @@ export class HubSide {
   readonly searchPlaceholder = input('بحث');
   readonly emptyText = input('لا يوجد عنصر بهذا الاسم.');
   readonly picked = output<HubSideItem>();
+  readonly pickLabel = input('القسم');
+
+  private readonly router = inject(Router);
+
+  protected onSelect(id: string): void {
+    const item = this.groups()
+      .flatMap((g) => g.items)
+      .find((i) => i.id === id);
+    if (!item) return;
+    if (item.link) void this.router.navigate([item.link.path], { queryParams: item.link.query ?? {} });
+    else this.picked.emit(item);
+  }
 
   protected readonly q = signal('');
   protected readonly filtered = computed(() => {

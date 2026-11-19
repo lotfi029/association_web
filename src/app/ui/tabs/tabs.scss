@@ -40,6 +40,23 @@
     }
   }
 
+  // PHONE: the side that hides more tabs fades out (RTL: the start is the right edge, the end the left one).
+  &--more-start,
+  &--more-end {
+    --fade-start: black;
+    --fade-end: black;
+
+    mask-image: linear-gradient(to left, var(--fade-start), black 32px, black calc(100% - 32px), var(--fade-end));
+  }
+
+  &--more-start {
+    --fade-start: transparent;
+  }
+
+  &--more-end {
+    --fade-end: transparent;
+  }
+
   &__count {
     font-size: var(--fs-label);
     font-weight: 700;

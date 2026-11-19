@@ -31,6 +31,7 @@ import { SponsorshipDrawer } from './sponsorship-drawer';
 import { sponsorshipErrorMessage } from './sponsorship-errors';
 import { round2, sponsorshipStatusPill } from './sponsorship-view';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 /** SPM (UI spec §6): the monthly columns; a legacy (model 1) row reads «سجل قديم». */
 const COLUMNS: readonly TableColumn[] = [
@@ -53,7 +54,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-sponsorships-page',
-  imports: [
+  imports: [AmsPhoneFilters, 
     AmsButton,
     AmsCard,
     AmsEmpty,

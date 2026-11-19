@@ -48,7 +48,8 @@
   align-items: flex-end;
   padding: var(--s3) var(--s4);
 
-  > * {
+  > *,
+  ams-field {
     min-width: 160px;
   }
 }

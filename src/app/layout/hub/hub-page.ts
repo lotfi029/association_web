@@ -110,6 +110,7 @@ export interface HubRouteData {
               [searchable]="!!data.sideEntries"
               searchPlaceholder="ابحث عن تقرير"
               [emptyText]="data.sideEntries ? 'لا يوجد تقرير بهذا الاسم.' : 'لا يوجد قسم بهذا الاسم.'"
+              [pickLabel]="data.sideEntries ? 'التقرير' : 'القسم'"
               (picked)="pick($event)"
             />
             <div class="hub__panel hub__panel--side">

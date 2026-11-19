@@ -53,6 +53,14 @@
     flex-direction: column;
     align-items: stretch;
   }
+
+  /* A role's matrix (one checkbox per row): the box stays on the label's row at every width. */
+  &--bool {
+    @include bp.bp-narrow {
+      flex-direction: row;
+      align-items: center;
+    }
+  }
 }
 
 .ams-pm__info {
@@ -118,13 +126,13 @@
   &::after {
     content: '';
     position: absolute;
-    inset-inline-start: 3px;
+    left: 3px;
     top: 3px;
     width: 8px;
     height: 5px;
     border: 1.8px solid var(--on-accent);
     border-top: 0;
-    border-inline-end: 0;
+    border-right: 0;
     transform: rotate(-45deg);
   }
 }
@@ -175,4 +183,45 @@
 .ams-pm__expand {
   padding: var(--s3) 0 var(--s4);
   border-bottom: 1px solid var(--border);
+}
+
+/* PHONE: one row per permission - the name and its notes, then the switch (three 44px parts sharing the width) with
+   «لماذا؟» as a small link beside it. */
+@include bp.bp-phone {
+  .ams-pm__row {
+    gap: var(--s2);
+    padding: var(--s3) 0;
+
+    &--dirty::before {
+      inset-inline-start: -8px;
+      top: var(--s5);
+      transform: none;
+    }
+  }
+
+  .ams-pm__label {
+    flex-wrap: wrap;
+    row-gap: var(--s1);
+  }
+
+  .ams-pm__control {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+
+  .ams-pm__seg {
+    flex: 1 1 auto;
+    max-width: 280px;
+  }
+
+  .ams-pm__seg-btn {
+    flex: 1 1 0;
+    min-height: 44px;
+    font-size: var(--fs-label);
+  }
+
+  .ams-pm__check {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

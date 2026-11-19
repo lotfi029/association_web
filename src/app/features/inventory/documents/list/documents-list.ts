@@ -36,6 +36,7 @@ import {
   primaryWarehouse,
 } from '../shared/document-rules';
 import { DocumentQuickCreate } from './document-quick-create';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم', stackRole: 'main' },
@@ -63,7 +64,7 @@ const STATUS_OPTIONS: readonly FieldOption[] = [
  */
 @Component({
   selector: 'app-documents-list-page',
-  imports: [
+  imports: [AmsPhoneFilters, 
     DocumentQuickCreate,
     DocumentRecordWindow,
     AmsButton,

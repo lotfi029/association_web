@@ -53,7 +53,7 @@
 
     <ams-field label="بحث" placeholder="ابحث بالاسم أو مفتاح الصلاحية…" [value]="filterText()" (valueChange)="filterText.set($any($event) ?? '')" />
 
-    <ams-card [flush]="true">
+    <ams-card class="pm-card" [flush]="true">
       <ams-permission-matrix
         [catalog]="catalog()"
         [rows]="rows()"

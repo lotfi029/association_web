@@ -31,6 +31,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { registerProblem } from './lending-rules';
 import { CONDITION_OPTIONS, UNIT_STATUS_OPTIONS, unitStatusVariant } from './lending-shared';
 import { safeHttpResource } from '@util/safe-resource';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'unitNumber', label: 'رقم الجهاز' },
@@ -48,7 +49,7 @@ type DialogKind = 'register' | 'maintenance' | 'condition' | 'found' | null;
  * loan), and the M1 dialogs: register from existing stock, maintenance in/out, condition. */
 @Component({
   selector: 'app-lending-units',
-  imports: [
+  imports: [AmsPhoneFilters, 
     AmsQuickCreate,
     AmsButton,
     AmsCard,

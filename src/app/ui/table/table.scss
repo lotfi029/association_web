@@ -344,3 +344,22 @@ tbody tr:last-child td {
   border-top: 1px solid var(--border);
   padding-top: var(--s2);
 }
+
+/* PHONE: a compact card - less padding, and a long value wraps (never an ellipsis that hides it). */
+@include bp.bp-phone {
+  .ams-table-card {
+    gap: var(--s2);
+    padding: var(--s3) var(--s4);
+
+    &__body {
+      gap: var(--s1);
+    }
+
+    &__value {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      overflow-wrap: anywhere;
+    }
+  }
+}

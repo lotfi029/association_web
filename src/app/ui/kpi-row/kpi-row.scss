@@ -55,16 +55,14 @@
   color: var(--accent);
 }
 
+/* PHONE: two compact tiles a row - every figure on screen, no sideways scroll. */
 @include bp.bp-phone {
   .ams-kpis {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    padding-bottom: var(--s1);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s2);
   }
 
   .ams-kpi {
-    flex: 0 0 150px;
-    scroll-snap-align: start;
+    padding: var(--s2) var(--s3);
   }
 }

@@ -31,14 +31,24 @@
   gap: var(--s4);
   margin: 0;
 
-  @include bp.bp-phone {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   div {
     padding: var(--s3) var(--s4);
     border-radius: var(--r-input);
     background: var(--subsurface);
+  }
+
+  /* PHONE: the three facts as one compact strip - the code takes the room it needs, the two counts stay small. */
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--s2);
+
+    div {
+      padding: var(--s2) var(--s3);
+    }
+
+    dd {
+      font-size: var(--fs-body);
+    }
   }
 
   dt {

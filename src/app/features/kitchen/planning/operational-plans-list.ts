@@ -30,6 +30,7 @@ import { kitchenPill } from '../shared/kitchen-pill';
 import { SeasonBanner } from '../shared/season-banner';
 import { count, percent } from './plan-text';
 import { SeasonSelect } from './season-select';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -64,7 +65,7 @@ interface PlanForm {
  */
 @Component({
   selector: 'app-kitchen-operational-plans-list',
-  imports: [
+  imports: [AmsPhoneFilters, 
     AmsButton,
     AmsCard,
     AmsDateRange,
@@ -100,6 +101,7 @@ interface PlanForm {
     <app-season-banner />
 
     <div class="filters">
+      <ams-phone-filters>
       <app-kitchen-season-select [(value)]="seasonId" [allowAll]="true" [defaultActive]="false" />
       <ams-field
         label="الوجبة"
@@ -120,6 +122,7 @@ interface PlanForm {
         (valueChange)="status.set($any($event) ?? '')"
       />
       <ams-date-range [(from)]="from" [(to)]="to" />
+      </ams-phone-filters>
     </div>
 
     <ams-card [flush]="true">

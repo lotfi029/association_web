@@ -1,0 +1,105 @@
+@use '../../../styles/breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.loading,
+.lh-error,
+.lh-hint {
+  color: var(--text-2);
+}
+
+.lh-title {
+  margin: 0 0 var(--s3);
+  font-size: 15px;
+}
+
+.lh-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--surface);
+
+  &__side {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 13px;
+    color: var(--text);
+
+    &--ar {
+      text-align: right;
+    }
+
+    &--latin {
+      text-align: left;
+    }
+  }
+
+  &__name {
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  &__logo {
+    max-height: 72px;
+    max-width: 120px;
+    object-fit: contain;
+  }
+
+  &__contact {
+    margin-top: var(--s2);
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: center;
+
+    &__side--ar,
+    &__side--latin {
+      text-align: center;
+    }
+
+    &__logo {
+      justify-self: center;
+    }
+  }
+}
+
+.lh-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5);
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lh-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+
+  h3 {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-2);
+  }
+}
+
+.lh-actions {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}

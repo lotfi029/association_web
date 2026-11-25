@@ -256,6 +256,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       import('@features/finance/settings/asset-categories-list').then((m) => m.AssetCategoriesList),
     finance: () =>
       import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
+    letterhead: () =>
+      import('@features/organization/letterhead-settings-page').then((m) => m.LetterheadSettingsPage),
   },
 };
 

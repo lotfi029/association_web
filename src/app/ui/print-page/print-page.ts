@@ -1,9 +1,11 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
+import { AMS_PRINT_LETTERHEAD } from './print-letterhead';
 
 /**
  * W0 (web chain, rule 6): the printable region of a document or report. On screen it renders its content as-is;
- * on paper (`styles/_print.scss`) it is the only thing printed, on A4, under the association header
- * (the logo + «رواد للأعمال الخيرية» + the document title + its number/date line) and above optional signature lines.
+ * on paper (`styles/_print.scss`) it is the only thing printed, on A4, under the official letterhead (LH: Arabic lines
+ * right, the logo centre, English lines left - `AMS_PRINT_LETTERHEAD`, edited in «بيانات الجمعية والترويسة») + the
+ * document title + its number/date line, and above optional signature lines.
  *
  * Usage: wrap the part of a drawer or report that should print, then call `window.print()` from a «طباعة»
  * button outside it.
@@ -12,10 +14,24 @@ import { Component, input } from '@angular/core';
   selector: 'ams-print-page',
   template: `
     <div class="ams-print">
-      <div class="print-only ams-print__mark" aria-hidden="true">رواد للأعمال الخيرية</div>
+      <div class="print-only ams-print__mark" aria-hidden="true">{{ letterhead().name }}</div>
       <header class="print-only ams-print__head">
-        <img class="ams-print__logo" src="brand/rowad-logo.png" alt="" width="40" height="56" />
-        <b class="ams-print__org">رواد للأعمال الخيرية</b>
+        <div class="ams-print__lh">
+          <div class="ams-print__side ams-print__side--ar">
+            @for (line of letterhead().arabicLines; track $index) {
+              <span [class.ams-print__org]="line === letterhead().name">{{ line }}</span>
+            }
+          </div>
+          <img class="ams-print__logo" [src]="letterhead().logoUrl" alt="" />
+          <div class="ams-print__side ams-print__side--latin" dir="ltr">
+            @for (line of letterhead().latinLines; track $index) {
+              <span>{{ line }}</span>
+            }
+          </div>
+        </div>
+        @if (letterhead().contact) {
+          <div class="ams-print__contact">{{ letterhead().contact }}</div>
+        }
         <div class="ams-print__rule"></div>
         @if (title()) {
           <div class="ams-print__title">{{ title() }}</div>
@@ -44,13 +60,39 @@ import { Component, input } from '@angular/core';
       text-align: center;
       margin-bottom: 12px;
     }
+    .ams-print__lh {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+    .ams-print__side {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--print-navy);
+    }
+    .ams-print__side--ar {
+      text-align: right;
+    }
+    .ams-print__side--latin {
+      text-align: left;
+    }
     .ams-print__logo {
       display: block;
-      margin: 0 auto 4px;
+      max-width: 64px;
+      max-height: 64px;
+      object-fit: contain;
     }
     .ams-print__org {
-      font-size: 18px;
-      color: var(--print-navy);
+      font-size: 14px;
+    }
+    .ams-print__contact {
+      margin-top: 4px;
+      font-size: 10px;
+      color: var(--print-muted);
     }
     .ams-print__rule {
       margin-top: 6px;
@@ -92,6 +134,7 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class AmsPrintPage {
+  protected readonly letterhead = inject(AMS_PRINT_LETTERHEAD);
   readonly title = input<string>('');
   readonly subtitle = input<string>('');
   /** Signature lines under the content (e.g. `['توقيع المسؤول', 'توقيع المورد']`). */

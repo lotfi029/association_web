@@ -603,3 +603,14 @@ Contract: API `## ITEM-ATTR`. Release with the API change.
   once `sizeReady()` (measured).
 - **`ams-form-wizard` is dialog style 2:** a centred floating window (880px desktop, 720px tablet) with the steps as a
   horizontal bar; on a phone full screen, segmented progress, sticky «السابق» / «التالي». Every wizard gets it.
+
+## LH (web) — the official letterhead (API `## LH`)
+
+- **One source:** `data/reference/organization-letterhead.store.ts` reads `GET /api/organization/letterhead` once per session
+  (logo as an authenticated blob → object URL, revoked on reload / sign-out). The print header (`ams-print-page`) gets it
+  through `AMS_PRINT_LETTERHEAD` (`ui/print-page/print-letterhead.ts`, provided in `app.config.ts`) - `ui` never imports `data`.
+- **The lines are built once, `util/letterhead.ts` `letterheadLines`**, the way the API builds them; Arabic-Indic digits only
+  in «المشهرة برقم … لسنة …» (`arabicIndicDigits`, from code points - the date gate forbids the literal digits). The Latin
+  side renders in `dir="ltr"`.
+- **«بيانات الجمعية والترويسة»** is a Settings tab (`letterhead`, `Settings.View`; editing `Settings.Update`): the eight
+  values, the logo (PNG / JPEG ≤ 1 MB, «العودة للشعار الافتراضي») and a live preview. After a save the store reloads.

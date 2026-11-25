@@ -905,6 +905,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
             group: 'الحسابات',
           }),
           tab('finance', 'إعدادات الحسابات', ['Settings.View'], null, { group: 'الحسابات' }),
+          // LH: the official letterhead printed on every export and printed page.
+          tab('letterhead', 'بيانات الجمعية والترويسة', ['Settings.View'], null, { group: 'الجمعية' }),
         ],
       },
     ],

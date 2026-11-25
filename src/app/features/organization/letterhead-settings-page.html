@@ -1,0 +1,90 @@
+<div class="pagehead">
+  <div>
+    <h1>بيانات الجمعية والترويسة</h1>
+    <p>تظهر هذه البيانات في رأس كل ملف يُصدَّر (بي دي إف، وورد، إكسل) وفي الصفحات المطبوعة.</p>
+  </div>
+</div>
+
+@if (store.error() && !store.value()) {
+  <ams-card>
+    <p class="lh-error">تعذّر تحميل بيانات الترويسة.</p>
+    <ams-button (click)="store.reload()">إعادة المحاولة</ams-button>
+  </ams-card>
+} @else if (!store.value()) {
+  <ams-card><div class="loading">جارٍ التحميل…</div></ams-card>
+} @else {
+  <ams-card>
+    <h2 class="lh-title">المعاينة</h2>
+    <div class="lh-preview" data-testid="letterhead-preview">
+      <div class="lh-preview__side lh-preview__side--ar">
+        @for (line of preview().arabicLines; track $index) {
+          <div [class.lh-preview__name]="line === preview().name">{{ line }}</div>
+        }
+      </div>
+      <img class="lh-preview__logo" [src]="preview().logoUrl" alt="شعار الجمعية" />
+      <div class="lh-preview__side lh-preview__side--latin" dir="ltr">
+        @for (line of preview().latinLines; track $index) {
+          <div [class.lh-preview__name]="line === form().nameLatin">{{ line }}</div>
+        }
+      </div>
+    </div>
+    @if (preview().contact) {
+      <div class="lh-preview__contact">{{ preview().contact }}</div>
+    }
+  </ams-card>
+
+  <ams-card>
+    <h2 class="lh-title">البيانات</h2>
+    <div class="lh-grid">
+      <div class="lh-col">
+        <h3>بالعربية (يمين الترويسة)</h3>
+        <ams-field label="الوزارة" [optional]="true" [disabled]="!canUpdate()" [value]="valueOf('ministryAr')" (valueChange)="set('ministryAr', $any($event))" />
+        <ams-field label="اسم الجمعية" [disabled]="!canUpdate()" [error]="nameError()" [value]="valueOf('nameAr')" (valueChange)="set('nameAr', $any($event))" />
+      </div>
+      <div class="lh-col">
+        <h3>بالإنجليزية (يسار الترويسة)</h3>
+        <ams-field label="الوزارة بالإنجليزية" [optional]="true" [disabled]="!canUpdate()" [value]="valueOf('ministryLatin')" (valueChange)="set('ministryLatin', $any($event))" />
+        <ams-field label="اسم الجمعية بالإنجليزية" [optional]="true" [disabled]="!canUpdate()" [value]="valueOf('nameLatin')" (valueChange)="set('nameLatin', $any($event))" />
+      </div>
+      <div class="lh-col">
+        <h3>الإشهار</h3>
+        <ams-field label="رقم الإشهار" hint="يُكتب بالأرقام العادية، ويظهر في الترويسة العربية بالأرقام العربية." [optional]="true" [disabled]="!canUpdate()" [value]="valueOf('registrationNo')" (valueChange)="set('registrationNo', $any($event))" />
+        <ams-field label="سنة الإشهار" [optional]="true" [disabled]="!canUpdate()" [value]="valueOf('registrationYear')" (valueChange)="set('registrationYear', $any($event))" />
+      </div>
+      <div class="lh-col">
+        <h3>التواصل (سطر تحت الترويسة)</h3>
+        <ams-field label="العنوان" [optional]="true" [disabled]="!canUpdate()" [value]="valueOf('address')" (valueChange)="set('address', $any($event))" />
+        <ams-field label="الهاتف" [optional]="true" [disabled]="!canUpdate()" [value]="valueOf('phone')" (valueChange)="set('phone', $any($event))" />
+      </div>
+    </div>
+    @if (canUpdate()) {
+      <div class="lh-actions">
+        <ams-button variant="primary" [disabled]="saving()" (click)="save()">{{ saving() ? 'جارٍ الحفظ…' : 'حفظ البيانات' }}</ams-button>
+      </div>
+    }
+  </ams-card>
+
+  <ams-card>
+    <h2 class="lh-title">الشعار</h2>
+    <p class="lh-hint">
+      {{ hasCustomLogo() ? 'يُستخدم الآن شعار مرفوع.' : 'يُستخدم الآن الشعار الافتراضي للجمعية.' }}
+      يُفضَّل شعار بخلفية شفافة.
+    </p>
+    @if (canUpdate()) {
+      <ams-file-drop
+        label="اسحب صورة الشعار هنا أو اضغط للاختيار"
+        [allowedExtensions]="logoExtensions"
+        [maxMb]="logoMaxMb"
+        [disabled]="logoBusy()"
+        (fileSelected)="onLogoSelected($event)"
+        (cleared)="onLogoCleared()"
+      />
+      <div class="lh-actions">
+        <ams-button variant="primary" [disabled]="logoBusy() || !hasPendingLogo()" (click)="uploadLogo()">رفع الشعار</ams-button>
+        @if (hasCustomLogo()) {
+          <ams-button [disabled]="logoBusy()" (click)="resetLogo()">العودة للشعار الافتراضي</ams-button>
+        }
+      </div>
+    }
+  </ams-card>
+}

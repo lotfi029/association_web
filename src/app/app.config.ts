@@ -1,4 +1,4 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { authInterceptor } from '@core/http/auth.interceptor';
@@ -8,6 +8,8 @@ import { beneficiariesBadgeSources } from '@data/beneficiaries/beneficiaries-bad
 import { inventoryBadgeSources } from '@data/inventory/inventory-badge-sources';
 import { kitchenBadgeSources } from '@data/kitchen/kitchen-badge-sources';
 import { financeBadgeSources } from '@data/finance/finance-badge-sources';
+import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
+import { AMS_PRINT_LETTERHEAD } from '@ui/print-page/print-letterhead';
 
 import { routes } from './app.routes';
 
@@ -23,5 +25,7 @@ export const appConfig: ApplicationConfig = {
       provide: NAV_BADGE_SOURCES,
       useFactory: () => [...inventoryBadgeSources(), ...kitchenBadgeSources(), ...financeBadgeSources(), ...beneficiariesBadgeSources()],
     },
+    // LH: every printed page's letterhead is the saved one (`ui` can't reach `data`, so it is wired here).
+    { provide: AMS_PRINT_LETTERHEAD, useFactory: () => inject(OrganizationLetterheadStore).print },
   ],
 };

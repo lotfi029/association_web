@@ -306,6 +306,8 @@ export interface SponsorDueRow {
   readonly advance: number;
   readonly lastPaymentDate: string | null;
   readonly email?: string | null;
+  /** FIX-S1 (R-S2): 1 = the sponsor's legacy installments, 2 = his Monthly sponsorships (a row each). */
+  readonly model?: number;
 }
 
 /** `from` / `to` default to 1 January → today; 400 `Finance.ReportRangeInvalid` (from > to) or `…RangeTooLong` (> 120

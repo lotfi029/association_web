@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Observable, map, of, switchMap } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 
@@ -9,13 +9,10 @@ import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 interface TotalCountPage {
   readonly totalCount: number;
 }
-interface OverdueSponsorshipPage {
-  readonly items: readonly { readonly totals: { readonly overdueCount: number } }[];
-  readonly totalCount: number;
+/** FIX-S1: `GET /sponsorships/overdue-count` (`Finance.Contracts/Reports` `SponsorshipOverdueCount`). */
+interface SponsorshipOverdueCount {
+  readonly count: number;
 }
-
-const PAGE = 200;
-const MAX_PAGES = 10;
 
 /**
  * W11 (prototype v3.5 `fBadge`). The Finance nav badges, same shape as `kitchenBadgeSources`:
@@ -23,8 +20,9 @@ const MAX_PAGES = 10;
  *   (`Finance.Transactions.Approve`, the route's own gate).
  * - `fRev` on «الحركات المالية»: the prototype's «Draft && system-generated» = the automatic drafts marked for review —
  *   `GET /transactions?status=Draft&needsReview=true&size=1` → `totalCount` (`Finance.Transactions.View`).
- * - `fOver` on «الكفالات»: overdue installments (the prototype sums `overN` per sponsorship) — Σ `totals.overdueCount`
- *   of `GET /sponsorships?overdueOnly=true` (`Finance.Sponsorships.View`), paged at 200 (≤ 10 pages).
+ * - `fOver` on «الكفالات»: late legacy installments + late Monthly sponsor-months — `GET /sponsorships/overdue-count`
+ *   → `count` (`Finance.Sponsorships.View`; FIX-S1, the finance dashboard tile's figure — it used to sum the legacy
+ *   `totals.overdueCount` only, so a late monthly sponsor never showed).
  * All three are fund-scoped server-side. Invalidated after transaction and sponsorship writes
  * (`core/nav/badge-invalidation.interceptor.ts`).
  */
@@ -39,15 +37,8 @@ export function financeBadgeSources(): readonly NavBadgeSource[] {
   const loansPending = (): Observable<number> =>
     http.get<{ count: number }>('/api/finance/loans/pending/count').pipe(map((r) => r.count));
 
-  const overduePage = (page: number): Observable<OverdueSponsorshipPage> =>
-    http.get<OverdueSponsorshipPage>('/api/finance/sponsorships', { params: { overdueOnly: true, page, size: PAGE } });
-  const overdueFrom = (page: number, acc: number): Observable<number> =>
-    overduePage(page).pipe(
-      switchMap((res) => {
-        const sum = acc + res.items.reduce((s, row) => s + (row.totals?.overdueCount ?? 0), 0);
-        return page * PAGE < res.totalCount && page < MAX_PAGES && res.items.length > 0 ? overdueFrom(page + 1, sum) : of(sum);
-      }),
-    );
+  const overdue = (): Observable<number> =>
+    http.get<SponsorshipOverdueCount>('/api/finance/sponsorships/overdue-count').pipe(map((r) => r.count));
 
   return [
     {
@@ -66,7 +57,7 @@ export function financeBadgeSources(): readonly NavBadgeSource[] {
     {
       key: 'fOver',
       permission: FinancePermissions.Sponsorships.View,
-      load: () => overdueFrom(1, 0),
+      load: overdue,
     },
     {
       // N7: Home's late-borrowers row — `/loans/dashboard` only with Loans.View (the service never calls a source

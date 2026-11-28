@@ -290,6 +290,11 @@ const SPONSOR_DUE_COLUMNS: readonly FinanceReportColumn[] = [
   { key: 'advance', label: 'مدفوع مقدمًا', numeric: true },
   { key: 'last', label: 'آخر دفعة' },
 ];
+/** FIX-S1: «شهرية» / «سجل قديم» from the row's appended `model` (2 = Monthly). */
+function modelLabel(model: number | undefined): string {
+  return enumLabel('sponsorshipModel', model === 2 ? 'Monthly' : 'Legacy');
+}
+
 export function sponsorDueRow(x: SponsorDueRow): Record<string, string> {
   return {
     name: x.sponsorNameAr,
@@ -621,7 +626,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     key: 'rs2',
     path: 'sponsorships/sponsors-due',
     label: 'المطلوب من الكفلاء',
-    description: 'كل الكفلاء لشهر تختاره: المطلوب والمدفوع والمتبقي، والمتأخر من الشهور السابقة، والمدفوع مقدمًا.',
+    description: 'كل الكفلاء لشهر تختاره، الكفالات الشهرية والسجل القديم كلٌّ في سطره: المطلوب والمدفوع والمتبقي، والمتأخر من الشهور السابقة، والمدفوع مقدمًا.',
     requires: ['month'],
     filters: [
       { param: 'month', label: 'الشهر', kind: 'month', required: true, defaultValue: 'currentMonth' },
@@ -644,9 +649,10 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         ],
         tables: [
           {
-            columns: SPONSOR_DUE_COLUMNS,
-            rows: r.rows.map((x) => sponsorDueRow(x)),
-            footer: { ...sponsorDueRow(t), name: 'الإجمالي', phone: '', email: '', last: '' },
+            // FIX-S1: a sponsor with both models has a row each («النظام»).
+            columns: [...SPONSOR_DUE_COLUMNS, { key: 'model', label: 'النظام' }],
+            rows: r.rows.map((x) => ({ ...sponsorDueRow(x), model: modelLabel(x.model) })),
+            footer: { ...sponsorDueRow(t), name: 'الإجمالي', phone: '', email: '', last: '', model: '' },
             empty: 'لا كفلاء عليهم مستحقات في هذا الشهر.',
           },
         ],
@@ -734,7 +740,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       const r = data as OverdueAgingReport;
       return {
         metrics: [
-          { label: 'أقساط متأخرة', value: number(r.count), detail: `في ${formatDateOnly(r.asOf)}` },
+          { label: 'أقساط وأشهر متأخرة', value: number(r.count), detail: `في ${formatDateOnly(r.asOf)}` },
           { label: 'إجمالي المتأخر', value: money(r.amount) },
         ],
         tables: [
@@ -742,20 +748,21 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             title: 'الفئات',
             columns: [
               { key: 'bucket', label: 'مدة التأخير' },
-              { key: 'count', label: 'الأقساط', numeric: true },
+              { key: 'count', label: 'العدد', numeric: true },
               { key: 'amount', label: 'المبلغ', numeric: true },
             ],
             rows: r.buckets.map((b) => ({ bucket: AGING_BUCKET_LABELS[b.bucket] ?? b.bucket, count: number(b.count), amount: money(b.amount) })),
           },
           {
-            title: 'الأقساط',
+            title: 'الأقساط والأشهر المتأخرة',
             columns: [
               { key: 'number', label: 'الكفالة' },
               { key: 'sponsor', label: 'الكافل' },
               { key: 'phone', label: 'هاتف الكافل', numeric: true },
               { key: 'beneficiary', label: 'المستفيد' },
               { key: 'seq', label: 'القسط', numeric: true },
-              { key: 'due', label: 'تاريخ الاستحقاق' },
+              { key: 'due', label: 'الاستحقاق' },
+              { key: 'model', label: 'النظام' },
               { key: 'grace', label: 'أيام المهلة', numeric: true },
               { key: 'days', label: 'أيام التأخير', numeric: true },
               { key: 'bucket', label: 'الفئة' },
@@ -766,8 +773,9 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               sponsor: x.sponsorNameAr,
               phone: x.sponsorPhone ? isolate(x.sponsorPhone) : '—',
               beneficiary: x.familyNameAr,
-              seq: number(x.seqNo),
-              due: formatDateOnly(x.dueDate),
+              seq: x.model === 2 ? '—' : number(x.seqNo),
+              due: x.model === 2 ? formatMonth(x.dueDate.slice(0, 7)) : formatDateOnly(x.dueDate),
+              model: modelLabel(x.model),
               grace: number(x.graceDays),
               days: number(x.daysOverdue),
               bucket: AGING_BUCKET_LABELS[x.bucket] ?? x.bucket,

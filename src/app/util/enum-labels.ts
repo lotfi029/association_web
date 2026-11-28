@@ -318,6 +318,8 @@ export const ENUM_LABELS = {
     Completed: 'مكتملة',
     Cancelled: 'ملغاة',
   },
+  /** FIX-S1: R-S2 / R-S4 «النظام» (twin of the API's `FinanceEnumLabels` SponsorshipModel). */
+  sponsorshipModel: { Legacy: 'سجل قديم', Monthly: 'شهرية' },
   /** prototype `INST` */
   installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
   /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */

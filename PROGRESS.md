@@ -10988,3 +10988,27 @@ clean, `ng build` clean, hex/date/nameen/resource gates ok, inv3 route gate ok.
 **Decisions taken:** the runners need `PGPASSWORD` and the test password + one digit in memory (cloud, D-2 of KV2); their
 rewritten tracked screenshots (`docs/inv3-shots/`, `e2e/out/j/`) were restored, not committed.
 
+
+## FIX — the owner's fix plan (web side), with API `## FIX` (2026-11-28)
+
+Branch `claude/project-thread-2ig5xr`; **release with the API branch of the same name, never alone.**
+
+| Step | Web change |
+|---|---|
+| 1 S1 | `fOver` reads `GET /api/finance/sponsorships/overdue-count` (late installments + late monthly sponsor-months); the interceptor also invalidates it after a sponsor payment / apply-balance. R-S2 and R-S4 show «النظام» (شهرية / سجل قديم); R-S4 counts «أقساط وأشهر متأخرة»; the dashboard tile and Home row read «متأخرات الكفالات». Other labels unchanged (their meaning did not change). |
+| 2 I1 | «حفظ التغييرات» on a role's permissions opens `ams-confirm-dialog`: the added and removed permissions (catalog Arabic labels) and the member count. |
+| 2 I3 | Settings «سجل التغييرات» (`audit`, `Identity.Audit.View`): `ams-paged-table` (0-based on the wire), actor (with `HR.Employees.View`), record and `ams-date-range` filters; a row opens its fields and old / new values (`dir="ltr"`); a health row shows the server's label only. Entity words in `util/audit-labels.ts`. |
+| 2 I4 | Settings «سياسة كلمة المرور» (`password-policy`): the seven values, validated by `policyProblem` (spec) before `PUT /api/settings/password-policy`. |
+| 2 I5 | `permissions.ts` header says 198; `IdentityPermissions.Audit.View` added. |
+| 3 K1 | season report: «خطابات الكفلاء» - «خطاب الكافل · بي دي إف» / «وورد» per sponsor (blob errors parsed). |
+| 3 K2 | the production line card prints through `ams-print-page` + `styles/_print.scss` («طباعة البطاقة»). |
+| 3 K3 | five reports in `report-registry.ts` (meal waste, write-offs, returns, store stock, extras); models appended from the generator's output. |
+| 3 K4 | the kitchen reports page exports the server CSV and the Excel built from it, only with `Kitchen.Reports.Export`. |
+| 3 K5 | the delete dialog reloads the preview on `Delete.TokenRequired` as on `Delete.PlanChanged`. |
+| 4 S2 | the Inventory suppliers page listed donors and sponsors too → «الموردون», vendors only (`supplierType=Vendor`), vendor-only create; a non-vendor opened by id goes to `/sponsors/{id}`. |
+| 4 V1 | documents subtitle: «مسودة ← مُرسل ← ملغى». |
+| 4 B1 | no web caller of `/api/beneficiaries` (grep: two comments). |
+
+Checks: `ng build` (only the pre-existing NG8113 warning in `assets-cards.ts`), `ng lint` all files pass, `hex-gate` 0,
+`date-gate` 0, `nameen-gate` 0, `resource-gate` 0, unit tests 91 files / 604 tests pass (`ia.spec` catalog 198, the R-S2
+column list with «النظام»). Live API proofs: API PROGRESS `## FIX`.

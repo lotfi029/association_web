@@ -9,9 +9,12 @@ describe('KITCHEN_REPORTS', () => {
       expect([...r.requires].sort(), r.key).toEqual(required.sort());
     }
   });
-  it('has the ten KV2 reports, each with columns or tables', () => {
+  it('has the ten KV2 reports and the five FIX-K3 reports, each with columns or tables', () => {
     expect(KITCHEN_REPORTS.map((r) => r.route).sort()).toEqual(
-      ['cost-per-serving', 'distribution', 'expiry', 'materials', 'missed', 'planning-history', 'production-cost', 'production-requests', 'production-time', 'transfers'].sort(),
+      [
+        'cost-per-serving', 'distribution', 'expiry', 'materials', 'missed', 'planning-history', 'production-cost', 'production-requests',
+        'production-time', 'transfers', 'meal-waste', 'write-offs', 'returns', 'store-stock', 'extras',
+      ].sort(),
     );
     for (const r of KITCHEN_REPORTS) expect(!!r.columns !== !!r.tables, r.key).toBe(true);
   });

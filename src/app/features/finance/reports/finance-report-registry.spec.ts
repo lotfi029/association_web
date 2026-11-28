@@ -122,7 +122,8 @@ describe('the sponsorship reports (BS-W5b)', () => {
     };
     const view = findFinanceReport('rs2').view({ monthStart: '2026-10-01', monthEnd: '2026-10-31', rows: [due], total: { ...due, sponsorNameAr: '' } });
     const t = view.tables[0];
-    expect(t.columns.map((c) => c.label)).toEqual(['الكفيل', 'الهاتف', 'البريد', 'الكفالات', 'المطلوب هذا الشهر', 'المدفوع', 'المتبقي', 'متأخر سابق', 'إجمالي المستحق', 'مدفوع مقدمًا', 'آخر دفعة']);
+    expect(t.columns.map((c) => c.label)).toEqual(['الكفيل', 'الهاتف', 'البريد', 'الكفالات', 'المطلوب هذا الشهر', 'المدفوع', 'المتبقي', 'متأخر سابق', 'إجمالي المستحق', 'مدفوع مقدمًا', 'آخر دفعة', 'النظام']);
+    expect(t.rows[0]['model']).toBe('سجل قديم'); // FIX-S1: no model = a legacy row
     expect(t.rows[0]['phone']).toBe('—');
     expect(t.rows[0]['last']).toBe('—');
     expect(t.footer?.['name']).toBe('الإجمالي');

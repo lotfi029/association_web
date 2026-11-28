@@ -259,7 +259,8 @@ export class KitchenDeleteDialog {
       this.open.set(false);
       this.deleted.emit(result);
     } catch (e) {
-      if (e instanceof HttpErrorResponse && e.error?.title === 'Delete.PlanChanged') {
+      // FIX-K5: the API requires the preview's token - a missing one (Delete.TokenRequired) reloads the preview like a stale one.
+      if (e instanceof HttpErrorResponse && (e.error?.title === 'Delete.PlanChanged' || e.error?.title === 'Delete.TokenRequired')) {
         this.error.set('تغيّر أثر الحذف منذ المعاينة — راجع المعاينة الجديدة.');
         await this.load(id);
       } else {

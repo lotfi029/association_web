@@ -10,13 +10,18 @@ import type {
   ExpiryBatchRow,
   ExpiryLossRow,
   ExpiryReport,
+  ExtraReportRow,
   MaterialsReconciliationRow,
+  MealWasteReportRow,
   MissedReportRow,
   PlanningHistoryRow,
   ProductionCostRow,
   ProductionTimeRow,
   RequestReportRow,
+  ReturnReportRow,
+  StoreStockReportRow,
   TransferReportRow,
+  WriteOffReportRow,
 } from '@data/kitchen/models/kv2.model';
 import { enumLabel } from '@util/enum-labels';
 
@@ -51,7 +56,8 @@ export interface KitchenReportTableDef {
 /**
  * KW7 (BRD §15, RP-2…RP-14): one Kitchen V2 report under `/api/kitchen/reports/<route>`. A row report (`columns`) pages
  * with `page` + `pageSize` (0-based, X-Total-Count); an object report (`tables`) answers several tables at once and is not
- * paged. No CSV in V2 (API D-19). Money is null without `Kitchen.Costing.View` — `money()` shows «—».
+ * paged. FIX-K4: every row report downloads the server's CSV (`?format=csv`, `Kitchen.Reports.Export`). Money is null
+ * without `Kitchen.Costing.View` — `money()` shows «—».
  */
 export interface KitchenReportDef {
   readonly key: string;
@@ -81,6 +87,7 @@ const meal = (name: string | null) => name ?? '—';
 const optional = (v: number | null) => (v === null ? '—' : number(v));
 const lineStatus = (s: string) => enumLabel('kitchenLineStatus', s);
 const signed = (v: number) => (v > 0 ? `+${number(v)}` : number(v));
+const text = (v: string | null) => (v && v.trim() ? v : '—');
 
 /** The planning-history action words (`SeasonMealPlanHistory.Action`, and «StatusChanged» for an operational plan). */
 const HISTORY_ACTION: Readonly<Record<string, string>> = {
@@ -91,7 +98,7 @@ const HISTORY_ACTION: Readonly<Record<string, string>> = {
 };
 const HISTORY_KIND: Readonly<Record<string, string>> = { MealPlan: 'خطة وجبة', OperationalPlan: 'خطة تشغيلية' };
 
-export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
+const KV2_REPORTS: readonly KitchenReportDef[] = [
   {
     key: 'missed',
     label: 'الحصص الفائتة حسب السبب',
@@ -373,6 +380,116 @@ export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [
     ],
   },
 ];
+
+/** FIX-K3: the five row reports added on the hub (API `KitchenRowReports.cs`). The store stock is a balance as of now, so it
+ * filters by kitchen only. */
+const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
+  {
+    key: 'meal-waste',
+    label: 'هالك الوجبات',
+    description: 'كل هدر للوجبات الجاهزة: الوجبة والدفعة والحصص والسبب والقيمة.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'meal-waste',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'number', label: 'الرقم', value: (r: MealWasteReportRow) => r.number },
+      { key: 'kitchen', label: 'المطبخ', value: (r: MealWasteReportRow) => text(r.kitchenNameAr) },
+      { key: 'date', label: 'التاريخ', value: (r: MealWasteReportRow) => formatDateOnly(r.date) },
+      { key: 'meal', label: 'الوجبة', value: (r: MealWasteReportRow) => meal(r.mealNameAr) },
+      { key: 'batch', label: 'الدفعة', value: (r: MealWasteReportRow) => r.batchNumber },
+      { key: 'line', label: 'البند', value: (r: MealWasteReportRow) => text(r.lineNumber) },
+      { key: 'qty', label: 'الحصص', value: (r: MealWasteReportRow) => number(r.quantity) },
+      { key: 'reason', label: 'السبب', value: (r: MealWasteReportRow) => enumLabel('mealWasteReason', r.reason) },
+      { key: 'value', label: 'القيمة', value: (r: MealWasteReportRow) => money(r.value) },
+    ],
+  },
+  {
+    key: 'write-offs',
+    label: 'شطب المواد',
+    description: 'كل صنف شُطب من مخزن المطبخ: البند والسبب والكمية والقيمة.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'write-offs',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'number', label: 'الرقم', value: (r: WriteOffReportRow) => r.number },
+      { key: 'kitchen', label: 'المطبخ', value: (r: WriteOffReportRow) => text(r.kitchenNameAr) },
+      { key: 'date', label: 'التاريخ', value: (r: WriteOffReportRow) => formatDateOnly(r.date) },
+      { key: 'line', label: 'البند', value: (r: WriteOffReportRow) => text(r.lineNumber) },
+      { key: 'reason', label: 'السبب', value: (r: WriteOffReportRow) => enumLabel('materialWriteOffReason', r.reason) },
+      { key: 'status', label: 'الحالة', value: (r: WriteOffReportRow) => enumLabel('kitchenDocumentStatus', r.status) },
+      { key: 'item', label: 'الصنف', value: (r: WriteOffReportRow) => text(r.itemNameAr) },
+      { key: 'qty', label: 'الكمية', value: (r: WriteOffReportRow) => number(r.qty) },
+      { key: 'value', label: 'القيمة', value: (r: WriteOffReportRow) => money(r.value) },
+    ],
+  },
+  {
+    key: 'returns',
+    label: 'المرتجعات',
+    description: 'كل صنف أُرجع من المطبخ إلى المخزن الرئيسي: البند والكمية والقيمة ومستند التحويل.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'returns',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'number', label: 'الرقم', value: (r: ReturnReportRow) => r.number },
+      { key: 'kitchen', label: 'المطبخ', value: (r: ReturnReportRow) => text(r.kitchenNameAr) },
+      { key: 'date', label: 'التاريخ', value: (r: ReturnReportRow) => formatDateOnly(r.date) },
+      { key: 'line', label: 'البند', value: (r: ReturnReportRow) => text(r.lineNumber) },
+      { key: 'status', label: 'الحالة', value: (r: ReturnReportRow) => enumLabel('kitchenDocumentStatus', r.status) },
+      { key: 'item', label: 'الصنف', value: (r: ReturnReportRow) => text(r.itemNameAr) },
+      { key: 'qty', label: 'الكمية', value: (r: ReturnReportRow) => number(r.qty) },
+      { key: 'value', label: 'القيمة', value: (r: ReturnReportRow) => money(r.value) },
+      { key: 'doc', label: 'مستند التحويل', value: (r: ReturnReportRow) => text(r.documentNumber) },
+    ],
+  },
+  {
+    key: 'store-stock',
+    label: 'مخزون مخزن المطبخ',
+    description: 'رصيد كل صنف في مخزن كل مطبخ الآن: المحتجز للبنود والمشترك والقيمة.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'store-stock',
+    filters: [{ param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' }],
+    columns: [
+      { key: 'kitchen', label: 'المطبخ', value: (r: StoreStockReportRow) => text(r.kitchenNameAr) },
+      { key: 'store', label: 'المخزن', value: (r: StoreStockReportRow) => text(r.storeNameAr) },
+      { key: 'item', label: 'الصنف', value: (r: StoreStockReportRow) => text(r.itemNameAr) },
+      { key: 'qty', label: 'الرصيد', value: (r: StoreStockReportRow) => number(r.qty) },
+      { key: 'attributed', label: 'المحتجز للبنود', value: (r: StoreStockReportRow) => number(r.attributed) },
+      { key: 'shared', label: 'المشترك', value: (r: StoreStockReportRow) => number(r.shared) },
+      { key: 'rate', label: 'السعر', value: (r: StoreStockReportRow) => money(r.rate) },
+      { key: 'value', label: 'القيمة', value: (r: StoreStockReportRow) => money(r.value) },
+    ],
+  },
+  {
+    key: 'extras',
+    label: 'المواد الإضافية',
+    description: 'كل طلب مادة إضافية لبند إنتاج: النوع والسبب والتحميل والحالة والقيمة التقديرية.',
+    requires: [],
+    permission: REPORTS_VIEW,
+    route: 'extras',
+    filters: COMMON_FILTERS,
+    columns: [
+      { key: 'number', label: 'الرقم', value: (r: ExtraReportRow) => r.number },
+      { key: 'kitchen', label: 'المطبخ', value: (r: ExtraReportRow) => text(r.kitchenNameAr) },
+      { key: 'date', label: 'التاريخ', value: (r: ExtraReportRow) => formatDateOnly(r.date) },
+      { key: 'line', label: 'البند', value: (r: ExtraReportRow) => text(r.lineNumber) },
+      { key: 'meal', label: 'الوجبة', value: (r: ExtraReportRow) => meal(r.mealNameAr) },
+      { key: 'item', label: 'الصنف', value: (r: ExtraReportRow) => text(r.itemNameAr) },
+      { key: 'kind', label: 'النوع', value: (r: ExtraReportRow) => enumLabel('extraKind', r.kind) },
+      { key: 'qty', label: 'الكمية', value: (r: ExtraReportRow) => number(r.quantity) },
+      { key: 'reason', label: 'السبب', value: (r: ExtraReportRow) => enumLabel('extraReason', r.reason) },
+      { key: 'charge', label: 'التحميل', value: (r: ExtraReportRow) => enumLabel('extraCharge', r.charge) },
+      { key: 'status', label: 'الحالة', value: (r: ExtraReportRow) => enumLabel('extraStatus', r.status) },
+      { key: 'value', label: 'القيمة التقديرية', value: (r: ExtraReportRow) => money(r.estimatedValue) },
+    ],
+  },
+];
+
+/** Every kitchen report: the KV2 ten, then FIX-K3's five. */
+export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [...KV2_REPORTS, ...KITCHEN_REPORTS_ADDED];
 
 export function findKitchenReport(key: string): KitchenReportDef | undefined {
   return KITCHEN_REPORTS.find((r) => r.key === key);

@@ -1,8 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
+import { withParsedBlobError } from '@core/http/blob-error';
+import { type XlsxExportInfo, downloadXlsxFromCsv, fileNameFrom, saveBlob } from '@core/http/download';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { reportCategory } from '@core/nav/ia';
@@ -27,7 +29,9 @@ interface KitchenReportResult {
  * KW7 (BRD §15) — the Kitchen V2 reports, one generic screen over `report-registry.ts`, hosted by the Reports hub
  * (`/reports?m=kitchen&r=<key>`). UIA-R adapter to `ams-report-shell`: filters in the URL (`f.<param>`, applied with «تطبيق»),
  * 1-based page on screen and 0-based on the wire with `X-Total-Count`. An object report (`distribution`, `expiry`) is several
- * tables and not paged. No CSV in V2 (API D-19). Money is «—» without `Kitchen.Costing.View`.
+ * tables and not paged. FIX-K4: a row report exports the server's own CSV (`?format=csv`, every row, Arabic headers) and the
+ * Excel built from it — only with `Kitchen.Reports.Export` (the API checks it again before the query). Money is «—» without
+ * `Kitchen.Costing.View`.
  */
 @Component({
   selector: 'app-kitchen-kitchen-reports-page',
@@ -41,12 +45,19 @@ interface KitchenReportResult {
       [moduleId]="category.id"
       [moduleLabel]="category.label"
       [icon]="category.icon"
-      [canExport]="false"
+      [canExport]="canExport()"
+      [exporting]="exporting()"
+      [exportError]="exportError()"
+      (exportCsv)="exportCsv()"
+      (exportXlsx)="exportXlsx($event)"
     />
   `,
 })
 export class KitchenReportsPage {
   private readonly api = inject(KitchenReportsApiService);
+  private readonly http = inject(HttpClient);
+  protected readonly exporting = signal(false);
+  protected readonly exportError = signal<string | null>(null);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly route = inject(ActivatedRoute);
   protected readonly permissions = inject(PermissionService);
@@ -118,6 +129,42 @@ export class KitchenReportsPage {
       };
     }),
   );
+
+  /** FIX-K4: row reports only (an object report has no CSV), and only with Kitchen.Reports.Export. */
+  protected readonly canExport = computed(
+    () => !!this.report()?.columns && this.permissions.has(KitchenPermissions.Reports.Export) && this.canRun(),
+  );
+
+  protected exportCsv(): Promise<void> {
+    return this.export(null);
+  }
+
+  protected exportXlsx(info: XlsxExportInfo): Promise<void> {
+    return this.export(info);
+  }
+
+  private async export(xlsx: XlsxExportInfo | null): Promise<void> {
+    const def = this.report();
+    if (!def || !this.canExport()) return;
+    this.exporting.set(true);
+    this.exportError.set(null);
+    try {
+      const res = await firstValueFrom(this.api.csv(def.route, this.requestParams(def)));
+      const blob = res.body ?? new Blob([]);
+      if (xlsx) {
+        const text = await blob.text();
+        const csv = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text; // the server's UTF-8 BOM
+        await downloadXlsxFromCsv(this.http, csv, { ...xlsx, fileName: def.route });
+      } else {
+        saveBlob(blob, fileNameFrom(res.headers.get('Content-Disposition')) ?? `${def.route}.csv`);
+      }
+    } catch (raw: unknown) {
+      const error = await withParsedBlobError(raw);
+      this.exportError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء التصدير.');
+    } finally {
+      this.exporting.set(false);
+    }
+  }
 
   protected readonly canRun = computed(() => {
     const def = this.report();

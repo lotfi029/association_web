@@ -36,10 +36,13 @@ export interface FinanceDashboard {
   readonly bankTotal: number;
   readonly pendingApprovals: number;
   readonly pendingApprovalsAmount: number;
+  /** FIX-S1: late legacy installments + late Monthly sponsor-months (the latter also in `overdueSponsorMonths`). */
   readonly overdueInstallments: number;
   readonly overdueAmount: number;
   readonly draftsAwaitingAccount: number;
   readonly draftsAwaitingAccountAmount: number;
   readonly needsReview: number;
   readonly accountsNotReconciled: readonly FinanceStaleAccount[];
+  readonly overdueSponsorMonths?: number;
+  readonly overdueSponsorMonthsAmount?: number;
 }

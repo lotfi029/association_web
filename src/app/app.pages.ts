@@ -258,6 +258,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
     letterhead: () =>
       import('@features/organization/letterhead-settings-page').then((m) => m.LetterheadSettingsPage),
+    'password-policy': () =>
+      import('@features/identity/password-policy/password-policy-page').then((m) => m.PasswordPolicyPage),
+    audit: () => import('@features/identity/audit-log/audit-log-page').then((m) => m.AuditLogPage),
   },
 };
 

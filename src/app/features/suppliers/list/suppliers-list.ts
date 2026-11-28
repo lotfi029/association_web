@@ -1,7 +1,8 @@
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -15,7 +16,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
@@ -42,10 +43,6 @@ const SUPPLIER_TYPE_INFO: Record<SupplierType, { readonly variant: PillVariant; 
   Other: { variant: 'archived', label: 'أخرى' },
 };
 
-const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = (Object.keys(SUPPLIER_TYPE_INFO) as SupplierType[]).map((value) => ({
-  value,
-  label: SUPPLIER_TYPE_INFO[value].label,
-}));
 
 interface CreateFormModel {
   nameAr: string;
@@ -89,13 +86,14 @@ export class SuppliersListPage {
       : [...BASE_COLUMNS, STATUS_COLUMN],
   );
   protected readonly drawer = drawerParam();
-  protected readonly supplierTypeOptions = SUPPLIER_TYPE_OPTIONS;
 
   protected readonly includeInactive = signal(false);
 
+  /** FIX-S2: the page is «الموردون» — vendors only (`supplierType=Vendor`); donors and sponsors live on «الكفلاء
+   * والمتبرعون» (`/sponsors`), and a non-vendor opened here by id (an old link, a search hit) is sent to its sponsor page. */
   protected readonly suppliers = safeHttpResource<readonly SupplierSummary[]>(() => ({
     url: '/api/suppliers',
-    params: { includeInactive: this.includeInactive() },
+    params: { includeInactive: this.includeInactive(), supplierType: 'Vendor' },
   }));
   protected readonly items = computed(() => this.suppliers.value() ?? []);
 
@@ -109,6 +107,18 @@ export class SuppliersListPage {
     this.drawer.id() && !this.openInList() && !this.suppliers.isLoading() ? '/api/suppliers?includeInactive=true' : undefined);
   protected readonly openSupplier = computed(
     () => this.openInList() ?? (this.allSuppliers.value() ?? []).find((s) => s.id === this.drawer.id()) ?? null);
+
+  private readonly router = inject(Router);
+
+  constructor() {
+    // FIX-S2: a donor / sponsor id opened on the vendors page goes to its own page under «الكفلاء والمتبرعون».
+    effect(() => {
+      const s = this.openSupplier();
+      if (s && s.supplierType !== 'Vendor') {
+        void this.router.navigate(['/sponsors', s.id], { replaceUrl: true });
+      }
+    });
+  }
 
   protected readonly rowId = (row: SupplierSummary) => row.id;
   protected readonly cellText = (row: SupplierSummary, key: string): string => {

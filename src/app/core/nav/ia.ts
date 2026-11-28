@@ -208,7 +208,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         id: 'docs',
         label: 'المستندات',
         title: 'المستندات',
-        subtitle: 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← معتمد ← ملغى.',
+        // FIX-V1: a V3 document is submitted («إرسال», J), never «اعتماد» - the status words are Draft → Submitted → Cancelled.
+        subtitle: 'خمسة أنواع فقط — لكل نوع عمل واحد واضح. الحالة: مسودة ← مُرسل ← ملغى.',
         icon: 'list',
         path: '/inventory/documents',
         tabParam: 'tab',
@@ -385,12 +386,13 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         // RD2 (A1): the vendor Suppliers page (outside the beneficiaries module) moved here from «الأسر والموردون».
         id: 'sups',
-        label: 'الموردون والمتبرعون',
+        // FIX-S2: vendors only — donors and sponsors are «الكفلاء والمتبرعون» (`/sponsors`).
+        label: 'الموردون',
         icon: 'truck',
         path: '/suppliers',
         tabParam: 'tab',
         tabs: [
-          tab('list', 'الموردون والمتبرعون', ['Inventory.Suppliers.View'], null),
+          tab('list', 'الموردون', ['Inventory.Suppliers.View'], null),
           tab('catalogue', 'حسب الصنف', ['Inventory.Suppliers.View'], null, {
             allOf: ['Inventory.SupplierProducts.View'],
           }),
@@ -907,6 +909,10 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('finance', 'إعدادات الحسابات', ['Settings.View'], null, { group: 'الحسابات' }),
           // LH: the official letterhead printed on every export and printed page.
           tab('letterhead', 'بيانات الجمعية والترويسة', ['Settings.View'], null, { group: 'الجمعية' }),
+          // FIX-I4: the Security.Password* settings (the HR-REDESIGN page's routes and permissions are not restored).
+          tab('password-policy', 'سياسة كلمة المرور', ['Settings.View'], null, { group: 'الأمان' }),
+          // FIX-I3: the read-only audit log (Identity.Audit.View, Admin only).
+          tab('audit', 'سجل التغييرات', ['Identity.Audit.View'], null, { group: 'الأمان' }),
         ],
       },
     ],

@@ -1,27 +1,20 @@
 <div class="pagehead">
   <div>
-    <h1>الموردون والمتبرعون</h1>
-    <p>كيان واحد يفرّقه النوع. لا توجد قراءة لمورد منفرد؛ التفاصيل من سطر القائمة + أصنافه.</p>
+    <h1>الموردون</h1>
+    <p>موردو المخزن والمشتريات. الكفلاء والمتبرعون في «الكفلاء والمتبرعون».</p>
   </div>
   @if (permissions.has(SuppliersPermissions.Suppliers.Create)) {
     <div class="pagehead__actions">
       <ams-button variant="primary" (click)="showCreateForm.set(true)">
-        إضافة مورد أو متبرع
+        إضافة مورد
       </ams-button>
     </div>
   }
 </div>
 
-<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="إضافة مورد أو متبرع" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
+<ams-quick-create saveLabel="حفظ" [(open)]="showCreateForm" title="إضافة مورد" [busy]="creating()" [showMore]="true" (saved)="submitCreate()">
   <div class="formgrid">
     <ams-field label="الاسم بالعربية" [value]="createForm().nameAr" (valueChange)="updateCreateField('nameAr', $any($event))" />
-    <ams-field
-      label="النوع"
-      kind="select"
-      [options]="supplierTypeOptions"
-      [value]="createForm().supplierType"
-      (valueChange)="updateCreateField('supplierType', $any($event))"
-    />
   </div>
   @if (createError(); as msg) {
     <p class="inline-error">{{ msg }}</p>

@@ -220,6 +220,11 @@ export interface OverdueInstallmentRow {
   /** BS-A9: the sponsor and its phone (the dashboard's «تواصل»). */
   readonly sponsorSupplierId: string;
   readonly sponsorPhone: string | null;
+  /** FIX-S1: 1 = a legacy installment, 2 = a late Monthly sponsor-month (`month`; `seqNo` 0; `sponsorships` count in it;
+   * `sponsorshipNumber` / `familyNameAr` joined with «، »; `sponsorshipId` empty unless exactly one). */
+  readonly model?: number;
+  readonly month?: string | null;
+  readonly sponsorships?: number;
 }
 
 export interface AgingBucket {
@@ -282,6 +287,11 @@ export interface MonthlySponsorshipRow {
   readonly unpaidNow: number;
   readonly paidOut: number;
   readonly cashReceived: number;
+  /** FIX-S1: the figures above cover both models; these are the Monthly sponsor-months' part. */
+  readonly monthlyRequired?: number;
+  readonly monthlyCollected?: number;
+  readonly monthlyRemaining?: number;
+  readonly monthlyUnpaidNow?: number;
 }
 
 /** R-S1 `GET /reports/sponsorships/monthly?from&to&fundId` — unpaged (≤ 120 months). K1: the JSON is `rows` / `note`. */
@@ -312,6 +322,8 @@ export interface SponsorshipPaidOutRow {
   readonly amount: number;
   readonly categoryNameAr: string | null;
   readonly accountNameAr: string | null;
+  /** FIX-S1: 2 when the payee family has a Monthly sponsorship, else 1. */
+  readonly model?: number;
 }
 
 /** R-S3 `GET /reports/sponsorships/paid-out?from&to&fundId&familyId&page&pageSize` (0-based, X-Total-Count); the

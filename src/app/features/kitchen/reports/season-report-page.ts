@@ -1,9 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { withParsedBlobError } from '@core/http/blob-error';
+import { fileNameFrom, saveBlob } from '@core/http/download';
+import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
+import { firstValueFrom } from 'rxjs';
 import { money, number } from '@core/format/format';
 import type { MealPlanSummary, MissedByReason, SeasonReport, SeasonReportMaterial } from '@data/kitchen/models/kv2.model';
 import type { SeasonSponsorItem } from '@data/kitchen/models/season.model';
@@ -77,6 +81,26 @@ const optional = (v: number | null) => (v === null ? '—' : number(v));
           <ams-table-group [tables]="tables()" />
         </section>
       </ams-print-page>
+      <!-- FIX-K1: «خطاب الكافل» per sponsor - built by the API from this same report (frozen after close), on the letterhead. -->
+      @if (letterSponsors().length > 0) {
+        <ams-card class="no-print" data-testid="sponsor-letters">
+          <h2 class="sr__letters-title">خطابات الكفلاء</h2>
+          <ul class="sr__letters">
+            @for (s of letterSponsors(); track s.supplierId) {
+              <li>
+                <span>{{ s.supplierNameAr ?? '—' }}</span>
+                <span class="sr__letter-actions">
+                  <ams-button variant="secondary" size="sm" [disabled]="letterBusy() === s.supplierId" (click)="letter(r.seasonId, s.supplierId, 'pdf')">خطاب الكافل · بي دي إف</ams-button>
+                  <ams-button variant="ghost" size="sm" [disabled]="letterBusy() === s.supplierId" (click)="letter(r.seasonId, s.supplierId, 'docx')">وورد</ams-button>
+                </span>
+              </li>
+            }
+          </ul>
+          @if (letterError(); as msg) {
+            <p class="sr__error" role="alert">{{ msg }}</p>
+          }
+        </ams-card>
+      }
     } @else {
       <div class="sr__loading">جارٍ التحميل…</div>
     }
@@ -94,11 +118,38 @@ const optional = (v: number | null) => (v === null ? '—' : number(v));
     .sr__section h2 { font-size: var(--fs-card); margin: 0 0 var(--s3); }
     .sr__error { color: var(--danger); margin: 0 0 var(--s3); }
     .sr__loading { padding: var(--s8) var(--s5); text-align: center; color: var(--text-3); }
+    .sr__letters-title { font-size: var(--fs-card); margin: 0 0 var(--s3); }
+    .sr__letters { list-style: none; margin: 0; padding: 0; }
+    .sr__letters li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--border); }
+    .sr__letter-actions { display: inline-flex; gap: var(--s2); }
   `,
 })
 export class SeasonReportPage {
   private readonly route = inject(ActivatedRoute);
   private readonly errors = inject(ErrorDisplayService);
+  private readonly reportsApi = inject(KitchenReportsApiService);
+  protected readonly letterBusy = signal<string | null>(null);
+  protected readonly letterError = signal<string | null>(null);
+
+  /** FIX-K1: one entry per sponsor (a sponsor with two roles gets one letter). */
+  protected readonly letterSponsors = computed(() => {
+    const seen = new Set<string>();
+    return (this.data()?.sponsors ?? []).filter((s) => s.isActive && !seen.has(s.supplierId) && !!seen.add(s.supplierId));
+  });
+
+  protected async letter(seasonId: string, supplierId: string, format: 'pdf' | 'docx'): Promise<void> {
+    this.letterBusy.set(supplierId);
+    this.letterError.set(null);
+    try {
+      const res = await firstValueFrom(this.reportsApi.sponsorLetter(seasonId, supplierId, format));
+      saveBlob(res.body ?? new Blob([]), fileNameFrom(res.headers.get('Content-Disposition')) ?? `sponsor-letter.${format}`);
+    } catch (raw) {
+      const e = await withParsedBlobError(raw);
+      this.letterError.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر تجهيز الخطاب.');
+    } finally {
+      this.letterBusy.set(null);
+    }
+  }
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly formatInstantCairo = formatInstantCairo;
 

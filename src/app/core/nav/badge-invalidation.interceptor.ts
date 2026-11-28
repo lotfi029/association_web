@@ -24,6 +24,8 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   // W11: approving / rejecting / cancelling / reversing a sponsorship payment also moves `fOver`.
   [/^\/api\/finance\/(transactions|incomes|expenses|transfers)(\/|$)/, ['fAppr', 'fRev', 'fOver', 'lnAppr']],
   [/^\/api\/finance\/sponsorships(\/|$)/, ['fOver', 'fAppr']],
+  // FIX-S1: a Monthly sponsor payment / apply-balance moves the late sponsor-months the badge now counts.
+  [/^\/api\/finance\/sponsors\/[^/]+\/(payments|apply-balance)(\/|$)/, ['fOver', 'fAppr']],
   // R2W1: a loan write (register, approve, payout, collect, review, write-off) and an entry write move the loans'
   // «تنتظر اعتمادك» badge; payouts and collections are ordinary documents in the approvals queue.
   [/^\/api\/finance\/loans(\/|$)/, ['lnAppr', 'fAppr', 'fRev']],

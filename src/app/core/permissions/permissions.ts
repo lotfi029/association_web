@@ -1,5 +1,6 @@
 /**
- * The 195 permission strings the API checks (INV3-W0: the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
+ * The 198 permission strings the API checks (FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
  * document permissions (Receipts, Distributions, Returns, Transfers, Adjustments, KitchenIssues, KitchenReturns) — API S6; LR: +4 Inventory.Lending.* / Inventory.Retirement.*; 184 + Finance rev. 2's 16 in R2W0 + Kitchen.Extras' 4 in KXW-0; BS-W1: −5
@@ -64,6 +65,10 @@ export const IdentityPermissions = {
     Update: 'Identity.Roles.Update',
     Delete: 'Identity.Roles.Delete',
     AssignPermissions: 'Identity.Roles.AssignPermissions',
+  },
+  /** FIX-I3: the read-only audit log «سجل التغييرات» (`GET /api/audit`) — Admin only. */
+  Audit: {
+    View: 'Identity.Audit.View',
   },
 } as const;
 
@@ -462,7 +467,8 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type (the API catalog is 197 since HR-REDESIGN, which
+/** Flattened union of every permission string, for the decoded-token type (the API catalog is 198 since FIX-I3's
+ * Identity.Audit.View; 197 since HR-REDESIGN, which
  * removed 16: 8 leave, 4 employee-file, 2 password-policy, 2 access-policy; 213 since KV2; KW0 added
  * Kitchen's 18 Delete / Destinations / OverrideBatch). Earlier history: 208 total (LR +4): 38
  * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 10 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;
@@ -471,6 +477,7 @@ export type Permission =
   | (typeof HrPermissions.Employees)[keyof typeof HrPermissions.Employees]
   | (typeof HrPermissions.Departments)[keyof typeof HrPermissions.Departments]
   | (typeof IdentityPermissions.Roles)[keyof typeof IdentityPermissions.Roles]
+  | (typeof IdentityPermissions.Audit)[keyof typeof IdentityPermissions.Audit]
   | (typeof SettingsPermissions)[keyof typeof SettingsPermissions]
   | { [K in keyof typeof InventoryPermissions]: (typeof InventoryPermissions)[K][keyof (typeof InventoryPermissions)[K]] }[keyof typeof InventoryPermissions]
   | { [K in keyof typeof SuppliersPermissions]: (typeof SuppliersPermissions)[K][keyof (typeof SuppliersPermissions)[K]] }[keyof typeof SuppliersPermissions]

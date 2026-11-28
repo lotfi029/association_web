@@ -1,0 +1,75 @@
+<div class="pagehead">
+  <div>
+    <h1>سجل التغييرات</h1>
+    <p>كل تعديل على بيانات النظام: من غيّر أي سجل ومتى. للاطلاع فقط.</p>
+  </div>
+</div>
+
+<ams-card>
+  <div class="al-filters" data-testid="audit-filters">
+    @if (canPickActor()) {
+      <ams-field label="بواسطة" kind="select" [optional]="true" [options]="actorOptions()" [value]="actorId()" (valueChange)="actorId.set($any($event) ?? '')" />
+    }
+    <ams-field label="السجل" kind="select" [optional]="true" [options]="entityOptions()" [value]="entityName()" (valueChange)="entityName.set($any($event) ?? '')" />
+    <ams-date-range [(from)]="from" [(to)]="to" />
+    <ams-button variant="ghost" size="sm" (click)="clearFilters()">مسح</ams-button>
+  </div>
+
+  @if (page.error() && !page.value()) {
+    <p class="al-error">تعذّر تحميل سجل التغييرات.</p>
+    <ams-button (click)="page.reload()">إعادة المحاولة</ams-button>
+  } @else {
+    <ams-paged-table
+      data-testid="audit-table"
+      label="سجل التغييرات"
+      [columns]="columns"
+      [rows]="rows()"
+      [rowId]="rowId"
+      [cellText]="cellText"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="totalCount()"
+      (pageChanged)="paging.changed($event)"
+      (rowClicked)="open($event)"
+    >
+      <ng-template amsCellTemplate="entity" let-row>
+        {{ cellText(row, 'entity') }}
+        @if (!entityKnown(row.entityName)) {
+          <bdi class="al-code" dir="ltr">{{ row.entityName }}</bdi>
+        }
+      </ng-template>
+      <div amsTableEmpty>
+        <ams-empty message="لا تغييرات بهذه الشروط." />
+      </div>
+    </ams-paged-table>
+  }
+</ams-card>
+
+<ams-dialog [open]="detailOpen()" (openChange)="closeDetail($event)" [title]="selected() ? title(selected()!) : ''" size="md">
+  @if (selected(); as r) {
+    <dl class="al-meta">
+      <dt>الوقت</dt><dd>{{ at(r) }}</dd>
+      <dt>بواسطة</dt><dd>{{ r.actorNameAr ?? (r.actorId ? '—' : 'النظام') }}</dd>
+      <dt>الوحدة</dt><dd>{{ cellText(r, 'module') }}</dd>
+      <dt>المعرّف</dt><dd><bdi dir="ltr">{{ r.entityName }} {{ r.entityId ?? '' }}</bdi></dd>
+    </dl>
+    @if (r.redacted) {
+      <p class="al-redacted" data-testid="audit-redacted">{{ r.redactedLabel }}</p>
+    } @else {
+      @if (r.changedColumns.length > 0) {
+        <h3 class="al-sub">الحقول المتغيرة</h3>
+        <p dir="ltr" class="al-code">{{ r.changedColumns.join(', ') }}</p>
+      }
+      <div class="al-values">
+        <div>
+          <h3 class="al-sub">القيم السابقة</h3>
+          <pre dir="ltr">{{ json(r.oldValues) }}</pre>
+        </div>
+        <div>
+          <h3 class="al-sub">القيم الجديدة</h3>
+          <pre dir="ltr">{{ json(r.newValues) }}</pre>
+        </div>
+      </div>
+    }
+  }
+</ams-dialog>

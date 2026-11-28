@@ -228,6 +228,41 @@ export class RoleDetailView {
     this.desiredPermissions.set(next);
   }
 
+  // ─── FIX-I1: «حفظ التغييرات» confirms first — what is added and removed, and how many members it reaches ─────────
+  protected readonly confirmSave = signal(false);
+
+  /** The permissions this save removes (in the saved set, not in the desired one). */
+  protected readonly removed = computed(() => {
+    const desired = this.desiredPermissions();
+    return new Set([...this.baselinePermissions()].filter((p) => !desired.has(p)));
+  });
+
+  /** One line per changed permission: its Arabic label (the catalog's; the raw string, shown `dir="ltr"`, only with the
+   * fallback catalog). */
+  protected readonly changeLines = computed(() => {
+    const labels = new Map(this.catalog().map((e) => [e.permission, e.labelAr]));
+    const line = (p: string) => {
+      const label = labels.get(p) ?? p;
+      return { permission: p, label, latin: label === p };
+    };
+    return {
+      added: [...this.added()].sort().map(line),
+      removed: [...this.removed()].sort().map(line),
+    };
+  });
+
+  protected readonly memberCount = computed(() => (this.members.value() ?? []).length);
+
+  /** Opens the confirmation; the save runs from its «حفظ». */
+  protected askSavePermissions(): void {
+    if (this.isMemberOfThisRole() && !this.bypassesLackCheck() && this.added().size > 0) {
+      this.permissionsError.set('لا يمكنك إضافة صلاحية إلى دور تنتمي إليه دون امتلاك صلاحية إسناد الصلاحيات.');
+      return;
+    }
+    this.permissionsError.set(null);
+    this.confirmSave.set(true);
+  }
+
   protected async savePermissions(): Promise<void> {
     const id = this.roleId();
     if (!id) return;
@@ -242,10 +277,12 @@ export class RoleDetailView {
     try {
       // Full replace — the complete desired set, every time.
       await firstValueFrom(this.api.setPermissions(id, [...this.desiredPermissions()]));
+      this.confirmSave.set(false);
       this.toast.show('تم حفظ الصلاحيات.', 'success');
       this.detail.reload();
       this.saved.emit();
     } catch (error: unknown) {
+      this.confirmSave.set(false);
       this.permissionsError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {
       this.savingPermissions.set(false);

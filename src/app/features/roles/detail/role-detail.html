@@ -52,7 +52,7 @@
       @if (permissionsDirty() && permissions.has(IdentityPermissions.Roles.Update)) {
         <div class="rd-save">
           <span>لديك تغييرات غير محفوظة.</span>
-          <ams-button variant="primary" size="sm" [disabled]="savingPermissions()" (click)="savePermissions()">حفظ التغييرات</ams-button>
+          <ams-button variant="primary" size="sm" [disabled]="savingPermissions()" (click)="askSavePermissions()">حفظ التغييرات</ams-button>
           <ams-button variant="ghost" size="sm" (click)="resetPermissions()">تراجع</ams-button>
         </div>
       }
@@ -106,6 +106,34 @@
       }
     </div>
   </ams-dialog>
+
+  <!-- FIX-I1: the permission save is confirmed with what changes and who it reaches. -->
+  <ams-confirm-dialog
+    [(open)]="confirmSave"
+    title="حفظ صلاحيات الدور"
+    [description]="'يسري التغيير على ' + (members.hasValue() ? memberCount() + ' عضو' : 'كل أعضاء الدور') + ' في الدور «' + roleLabel(d.name, d.nameAr) + '» من دخولهم التالي.'"
+    confirmLabel="حفظ"
+    [danger]="changeLines().removed.length > 0"
+    [busy]="savingPermissions()"
+    (confirmed)="savePermissions()"
+  >
+    @if (changeLines().added.length > 0) {
+      <h3 class="rd-change-title">تُضاف ({{ changeLines().added.length }})</h3>
+      <ul class="rd-change-list" data-testid="role-save-added">
+        @for (p of changeLines().added; track p.permission) {
+          <li>@if (p.latin) { <bdi dir="ltr">{{ p.label }}</bdi> } @else { {{ p.label }} }</li>
+        }
+      </ul>
+    }
+    @if (changeLines().removed.length > 0) {
+      <h3 class="rd-change-title">تُزال ({{ changeLines().removed.length }})</h3>
+      <ul class="rd-change-list" data-testid="role-save-removed">
+        @for (p of changeLines().removed; track p.permission) {
+          <li>@if (p.latin) { <bdi dir="ltr">{{ p.label }}</bdi> } @else { {{ p.label }} }</li>
+        }
+      </ul>
+    }
+  </ams-confirm-dialog>
 
   <ams-confirm-dialog
     [(open)]="confirmDelete"

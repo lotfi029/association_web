@@ -1,0 +1,63 @@
+// FIX-I3: «سجل التغييرات». Tokens only.
+.al-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s3);
+  margin-block-end: var(--s4);
+}
+
+.al-error {
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+.al-code {
+  color: var(--text-3);
+  font-size: var(--fs-label);
+  margin-inline-start: var(--s1);
+}
+
+.al-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--s1) var(--s3);
+  margin: 0 0 var(--s3);
+  font-size: var(--fs-sm);
+
+  dt {
+    color: var(--text-3);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.al-sub {
+  margin: var(--s3) 0 var(--s1);
+  font-size: var(--fs-sm);
+}
+
+.al-redacted {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.al-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--s3);
+
+  pre {
+    margin: 0;
+    max-height: 280px;
+    overflow: auto;
+    font-size: var(--fs-label);
+    background: var(--subsurface);
+    border-radius: var(--r-sm);
+    padding: var(--s2);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}

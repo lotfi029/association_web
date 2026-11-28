@@ -907,6 +907,10 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('finance', 'إعدادات الحسابات', ['Settings.View'], null, { group: 'الحسابات' }),
           // LH: the official letterhead printed on every export and printed page.
           tab('letterhead', 'بيانات الجمعية والترويسة', ['Settings.View'], null, { group: 'الجمعية' }),
+          // FIX-I4: the Security.Password* settings (the HR-REDESIGN page's routes and permissions are not restored).
+          tab('password-policy', 'سياسة كلمة المرور', ['Settings.View'], null, { group: 'الأمان' }),
+          // FIX-I3: the read-only audit log (Identity.Audit.View, Admin only).
+          tab('audit', 'سجل التغييرات', ['Identity.Audit.View'], null, { group: 'الأمان' }),
         ],
       },
     ],

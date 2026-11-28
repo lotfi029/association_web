@@ -614,3 +614,20 @@ Contract: API `## ITEM-ATTR`. Release with the API change.
   side renders in `dir="ltr"`.
 - **«بيانات الجمعية والترويسة»** is a Settings tab (`letterhead`, `Settings.View`; editing `Settings.Update`): the eight
   values, the logo (PNG / JPEG ≤ 1 MB, «العودة للشعار الافتراضي») and a live preview. After a save the store reloads.
+
+## FIX (web) — the owner's fix plan (API `## FIX`)
+
+- **`fOver` = `GET /api/finance/sponsorships/overdue-count`** (the finance dashboard tile's figure) - never re-sum
+  `totals.overdueCount` of the sponsorship list (monthly sponsorships have no installments).
+- **R-S2 / R-S4 rows carry `model`** (2 = monthly); show it through `enumLabel('sponsorshipModel', …)` (twin of the API's
+  `FinanceEnumLabels`).
+- **A role's permission save is confirmed** (added / removed / member count) - never save straight from the matrix.
+- **Settings «سجل التغييرات» (`Identity.Audit.View`) and «سياسة كلمة المرور» (`Settings.View` / `Update`)** are Settings tabs
+  in `ia.ts`. Audit entity words live in `util/audit-labels.ts`; an unknown entity reads «سجل <الوحدة>» with its stored name
+  `dir="ltr"`. Field names and values in the audit detail are stored data, always `dir="ltr"`.
+- **Catalog 198** (`permissions.ts`, `ia.spec.ts`).
+- **Kitchen reports:** every row report exports the server CSV (`KitchenReportsApiService.csv`) with `Kitchen.Reports.Export`; a
+  new report adds its API route and its registry entry (the spec lists the routes). The sponsor letter downloads from the API;
+  the line card prints through `ams-print-page`.
+- **«الموردون» is vendors only**; donors and sponsors are «الكفلاء والمتبرعون». Never list a donor on the suppliers page.
+- **`/api/beneficiaries/*` is 410 on the API** - families are `/api/families` only.

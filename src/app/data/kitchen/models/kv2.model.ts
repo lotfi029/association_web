@@ -2125,3 +2125,88 @@ export interface SetSeasonSponsorActiveCommand {
   readonly isActive: boolean;
 }
 
+// FIX-K3: the generator output for Reports/RowReportContracts.cs (the rest of the file is unchanged).
+/** Reports/RowReportContracts.cs */
+export interface MealWasteReportRow {
+  readonly wasteId: string;
+  readonly number: string;
+  readonly kitchenId: string;
+  readonly kitchenNameAr: string | null;
+  readonly date: string;
+  readonly mealId: string;
+  readonly mealNameAr: string | null;
+  readonly batchNumber: string;
+  readonly lineNumber: string | null;
+  readonly quantity: number;
+  readonly reason: string;
+  readonly value: number | null;
+  readonly notes: string | null;
+}
+
+/** Reports/RowReportContracts.cs */
+export interface WriteOffReportRow {
+  readonly writeOffId: string;
+  readonly number: string;
+  readonly kitchenId: string;
+  readonly kitchenNameAr: string | null;
+  readonly date: string;
+  readonly lineNumber: string | null;
+  readonly reason: string;
+  readonly status: string;
+  readonly itemId: string;
+  readonly itemNameAr: string | null;
+  readonly qty: number;
+  readonly value: number | null;
+  readonly documentNumber: string | null;
+}
+
+/** Reports/RowReportContracts.cs */
+export interface ReturnReportRow {
+  readonly returnId: string;
+  readonly number: string;
+  readonly kitchenId: string;
+  readonly kitchenNameAr: string | null;
+  readonly date: string;
+  readonly lineNumber: string | null;
+  readonly status: string;
+  readonly itemId: string;
+  readonly itemNameAr: string | null;
+  readonly qty: number;
+  readonly value: number | null;
+  readonly reason: string | null;
+  readonly documentNumber: string | null;
+}
+
+/** Reports/RowReportContracts.cs */
+export interface StoreStockReportRow {
+  readonly kitchenId: string;
+  readonly kitchenNameAr: string | null;
+  readonly storeNameAr: string | null;
+  readonly itemId: string;
+  readonly itemNameAr: string | null;
+  readonly qty: number;
+  readonly rate: number | null;
+  readonly value: number | null;
+  readonly attributed: number;
+  readonly shared: number;
+}
+
+/** Reports/RowReportContracts.cs */
+export interface ExtraReportRow {
+  readonly extraId: string;
+  readonly number: string;
+  readonly kitchenId: string;
+  readonly kitchenNameAr: string | null;
+  readonly date: string;
+  readonly lineNumber: string | null;
+  readonly mealId: string;
+  readonly mealNameAr: string | null;
+  readonly itemId: string;
+  readonly itemNameAr: string | null;
+  readonly kind: string;
+  readonly quantity: number;
+  readonly reason: string;
+  readonly charge: string;
+  readonly status: string;
+  readonly estimatedValue: number | null;
+}

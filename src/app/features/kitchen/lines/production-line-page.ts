@@ -19,6 +19,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { type KpiItem, AmsKpiRow } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
@@ -53,6 +54,7 @@ const LINE_NOTES: Readonly<Record<string, string>> = {
   imports: [
     RouterLink,
     AmsButton,
+    AmsPrintPage,
     AmsCard,
     AmsDate,
     AmsDialog,
@@ -109,6 +111,11 @@ export class ProductionLinePage {
     return e instanceof HttpErrorResponse && e.status === 404 ? 'البند غير موجود أو خارج صلاحياتك.' : 'تعذّر تحميل البند.';
   });
 
+
+  /** FIX-K2: the browser print of the line card (styles/_print.scss shows only the ams-print-page region). */
+  protected print(): void {
+    window.print();
+  }
   protected readonly line = computed(() => this.detail()?.line ?? this.card()?.line ?? null);
   protected readonly status = computed(() => this.line()?.status ?? '');
   protected readonly isOpen = computed(() => !!this.line() && !CLOSED.has(this.status()));

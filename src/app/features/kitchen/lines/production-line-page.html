@@ -14,6 +14,8 @@
   @let d = detail();
   @let st = pill(l.status);
   @let a = can();
+  <!-- FIX-K2: the line card prints through ams-print-page + styles/_print.scss (title, letterhead, signatures). -->
+  <ams-print-page title="بطاقة بند الإنتاج" [subtitle]="l.number + ' · ' + (l.mealNameAr ?? '')" [signatures]="['مدير المطبخ', 'أمين المخزن']">
   <header class="head" data-testid="line-page">
     <div>
       <h1>
@@ -63,6 +65,7 @@
       @if (a.delete) {
         <ams-button variant="danger" data-testid="line-delete" (click)="del.start()">حذف</ams-button>
       }
+      <ams-button variant="ghost" data-testid="line-print" (click)="print()">طباعة البطاقة</ams-button>
     </div>
   </header>
 
@@ -309,6 +312,8 @@
       </tbody>
     </table>
   </ams-card>
+
+  </ams-print-page>
 
   <app-kitchen-request-materials-dialog [(open)]="requestOpen" [lineId]="l.id" (done)="reload()" />
   <app-kitchen-run-confirm-dialog [(open)]="runOpen" [lineId]="l.id" (confirmed)="reload()" />

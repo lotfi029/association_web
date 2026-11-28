@@ -36,6 +36,14 @@ export class KitchenReportsApiService {
   rows<T>(name: string, filter: KitchenReportFilter & Readonly<Record<string, string | number | boolean | null | undefined>>) {
     return this.http.get<T>(`${this.base}/${name}`, { params: query(filter), observe: 'response' });
   }
+  /** FIX-K4: a row report's server CSV (`?format=csv`, every row, `Kitchen.Reports.Export` — 403 without it). */
+  csv(name: string, filter: Readonly<Record<string, string | number | boolean | null | undefined>>) {
+    return this.http.get(`${this.base}/${name}`, { params: query({ ...filter, page: null, pageSize: null, format: 'csv' }), responseType: 'blob', observe: 'response' });
+  }
+  /** FIX-K1: «خطاب الكافل» — one season sponsor's letter, `pdf` or `docx` (`Kitchen.Reports.View`). */
+  sponsorLetter(seasonId: string, supplierId: string, format: 'pdf' | 'docx') {
+    return this.http.get(`${this.base}/season/${seasonId}/letters/${supplierId}`, { params: { format }, responseType: 'blob', observe: 'response' });
+  }
   static total(response: HttpResponse<unknown>): number | null {
     const raw = response.headers.get('X-Total-Count');
     return raw === null ? null : Number(raw);

@@ -229,6 +229,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       ),
     sponsorships: () =>
       import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage),
+    programs: () =>
+      import('@features/finance/programs/programs-list').then((m) => m.ProgramsListPage),
   },
   facc: {
     accounts: () =>

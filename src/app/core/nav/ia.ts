@@ -847,6 +847,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('sponsorships', 'الكفالات', ['Finance.Sponsorships.View'], 'fund', {
             badgeKeys: ['fOver'],
           }),
+          // SE-1: sponsorship programs (commitments, enrolled households, history).
+          tab('programs', 'البرامج', ['Finance.Programs.View'], 'fund'),
         ],
       },
       {

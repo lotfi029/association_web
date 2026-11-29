@@ -320,6 +320,32 @@ export const ENUM_LABELS = {
   },
   /** FIX-S1: R-S2 / R-S4 «النظام» (twin of the API's `FinanceEnumLabels` SponsorshipModel). */
   sponsorshipModel: { Legacy: 'سجل قديم', Monthly: 'شهرية' },
+  /** SE-1: the sponsorship engine's programs. */
+  programStatus: { Draft: 'مسودة', Planned: 'مخطط', Active: 'نشط', Closed: 'مغلق' },
+  commitmentKind: { Fixed: 'مبلغ ثابت', PerBeneficiary: 'لكل مستفيد' },
+  commitmentStatus: { Active: 'نشط', Paused: 'موقوف', Ended: 'منتهٍ' },
+  enrollmentStatus: { Waiting: 'في الانتظار', Active: 'نشط', Paused: 'موقوف', Exited: 'خرج' },
+  exitSettlement: { ToPool: 'تحويل نصيبه إلى رصيد البرنامج', ReduceSponsor: 'تخفيض ما يدفعه الكافل' },
+  programEventKind: {
+    Created: 'أُنشئ البرنامج',
+    StatusChanged: 'تغيّرت الحالة',
+    Updated: 'عُدّل البرنامج',
+    ItemAdded: 'أُضيف صنف',
+    ItemRemoved: 'أُزيل صنف',
+    SponsorAdded: 'أُضيف كافل',
+    SponsorAmended: 'عُدّل التزام كافل',
+    SponsorPaused: 'أُوقف التزام كافل',
+    SponsorResumed: 'استُؤنف التزام كافل',
+    SponsorEnded: 'انتهى التزام كافل',
+    Enrolled: 'سُجّل مستفيد',
+    Waitlisted: 'أُضيف مستفيد إلى الانتظار',
+    EnrollmentActivated: 'فُعّل مستفيد من الانتظار',
+    EnrollmentPaused: 'أُوقف مستفيد',
+    EnrollmentResumed: 'استُؤنف مستفيد',
+    SharesChanged: 'تغيّرت حصص الكفلاء',
+    Exited: 'خرج مستفيد',
+    Migrated: 'نُقلت كفالة شهرية',
+  },
   /** prototype `INST` */
   installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
   /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */

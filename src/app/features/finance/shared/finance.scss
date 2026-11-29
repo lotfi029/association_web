@@ -154,3 +154,13 @@ ams-card + ams-empty {
     color: var(--text);
   }
 }
+
+// SE-1: a checkbox beside the fields of a form grid (the program form, the enrollment form).
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  align-self: end;
+  min-height: 38px;
+  font-size: 14px;
+}

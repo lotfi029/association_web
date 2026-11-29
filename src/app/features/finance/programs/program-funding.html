@@ -39,6 +39,9 @@
               @if (canContribute() && !form()) {
                 <ams-button variant="ghost" size="sm" (click)="newContribution(s.sponsorSupplierId)">تسجيل مساهمة</ams-button>
               }
+              @if (canSupply() && !goodsForm()) {
+                <ams-button variant="ghost" size="sm" (click)="newGoods(s.sponsorSupplierId)">توريد عيني</ams-button>
+              }
             </td>
           </tr>
         } @empty {
@@ -67,6 +70,76 @@
       </div>
     } @else if (f.sponsors.length > 0) {
       <ams-button variant="secondary" size="sm" (click)="newContribution()">تسجيل مساهمة</ams-button>
+    }
+  }
+  @if (program().supportsGoods) {
+    <h3 class="section-title">التبرعات العينية</h3>
+    <p class="hint">يُنشأ إيصال تبرع (مسودة) في مخزن الصنف، وتُحتسب القيمة للكافل بعد استلامه وإرساله في المخزن.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="التبرعات العينية">
+      <table class="lines" data-testid="program-goods">
+        <thead>
+          <tr>
+            <th>التاريخ</th>
+            <th>الكافل</th>
+            <th>الصنف</th>
+            <th class="num">الكمية</th>
+            <th class="num">سعر الوحدة</th>
+            <th class="num">القيمة</th>
+            <th>إيصال التبرع</th>
+            <th>الحالة</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (g of goodsRows(); track g.id) {
+            <tr>
+              <td>{{ formatDateOnly(g.receivedOn) }}</td>
+              <td>{{ g.sponsorNameAr }}</td>
+              <td>{{ g.itemNameAr }} <span class="muted">({{ g.warehouseNameAr }})</span></td>
+              <td class="num">{{ number(g.quantity) }}</td>
+              <td class="num">{{ money(g.unitValue) }}</td>
+              <td class="num">{{ money(g.value) }}</td>
+              <td>
+                @if (g.receiptNumber) {
+                  <span dir="ltr">{{ g.receiptNumber }}</span>
+                } @else {
+                  —
+                }
+              </td>
+              <td><ams-pill [variant]="goodsTone(g.status)">{{ goodsLabel(g.status) }}</ams-pill></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="empty">لا تبرعات عينية.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (canSupply()) {
+      @if (goodsForm(); as g) {
+        <h3 class="section-title">توريد عيني</h3>
+        <div class="formgrid" data-testid="goods-form">
+          <ams-field label="الكافل" kind="select" [options]="sponsorOptions()" [value]="g.supplierId" (valueChange)="patchGoods({ supplierId: $any($event) || null })" />
+          <ams-field label="الصنف" kind="select" [options]="itemOptions()" [value]="g.programItemId" (valueChange)="patchGoods({ programItemId: $any($event) || null })" />
+          <ams-field label="الكمية" kind="number" [value]="g.quantity ?? ''" (valueChange)="patchGoods({ quantity: toNumber($event) })" />
+          <ams-field
+            label="سعر الوحدة"
+            kind="number"
+            [optional]="true"
+            [hint]="goodsPrice() !== null ? 'فارغ = سعر البرنامج ' + money(goodsPrice()!) : 'فارغ = قيمة الصنف في المخزن'"
+            [value]="g.unitValue ?? ''"
+            (valueChange)="patchGoods({ unitValue: toNumber($event) })"
+          />
+          <ams-field label="تاريخ التوريد" kind="date" [value]="g.date" (valueChange)="patchGoods({ date: $any($event) ?? '' })" />
+          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="g.notes" (valueChange)="patchGoods({ notes: $any($event) ?? '' })" />
+        </div>
+        <div class="doc-actions">
+          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="saveGoods()">حفظ</ams-button>
+          <ams-button variant="ghost" size="sm" (click)="goodsForm.set(null)">إلغاء</ams-button>
+        </div>
+      } @else if (f.sponsors.length > 0 && program().items.length > 0) {
+        <ams-button variant="secondary" size="sm" (click)="newGoods()">توريد عيني</ams-button>
+      }
     }
   }
 } @else if (funding.error()) {

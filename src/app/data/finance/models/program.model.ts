@@ -417,3 +417,182 @@ export interface ProgramOrderDetail {
   readonly order: ProgramOrderSummary;
   readonly lines: readonly ProgramOrderLine[];
 }
+
+// SE-4: in-kind supply, the sponsor statement, reminders, forecast, dashboard and the family timeline.
+
+export interface GoodsContributionRequest {
+  readonly supplierId: string;
+  readonly programItemId: string;
+  readonly quantity: number;
+  /** null = the program price, else the item's stock value. */
+  readonly unitValue: number | null;
+  readonly date: string;
+  readonly notes: string | null;
+}
+
+/** `status`: Pending (the receipt is not submitted yet), Counted (submitted) or Void (cancelled). */
+export interface GoodsContribution {
+  readonly id: string;
+  readonly sponsorSupplierId: string;
+  readonly sponsorNameAr: string;
+  readonly itemId: string;
+  readonly itemNameAr: string;
+  readonly warehouseId: string;
+  readonly warehouseNameAr: string;
+  readonly quantity: number;
+  readonly unitValue: number;
+  readonly value: number;
+  readonly receivedOn: string;
+  readonly notes: string | null;
+  readonly status: string;
+  readonly receiptId: string | null;
+  readonly receiptNumber: string | null;
+  readonly createdAtUtc: string;
+}
+
+export interface StatementMonth {
+  readonly month: string;
+  readonly required: number;
+  readonly cash: number;
+  readonly goods: number;
+  readonly paid: number;
+  readonly difference: number;
+  readonly running: number;
+}
+
+/** `kind` Cash or Goods. */
+export interface StatementPayment {
+  readonly date: string;
+  readonly kind: string;
+  readonly number: string | null;
+  readonly amount: number;
+  readonly detail: string | null;
+}
+
+export interface StatementFamily {
+  readonly label: string;
+  readonly familyId: string | null;
+  readonly familyNumber: string | null;
+  readonly percent: number;
+  readonly isActive: boolean;
+  readonly received: number;
+}
+
+export interface SponsorStatement {
+  readonly programId: string;
+  readonly programNumber: string;
+  readonly programNameAr: string;
+  readonly commitmentId: string;
+  readonly sponsorSupplierId: string;
+  readonly sponsorNameAr: string;
+  readonly sponsorPhone: string | null;
+  readonly kind: string;
+  readonly monthlyAmount: number;
+  readonly startMonth: string;
+  readonly endMonth: string | null;
+  readonly status: string;
+  readonly isEarmarked: boolean;
+  readonly from: string;
+  readonly to: string;
+  readonly namesHidden: boolean;
+  readonly totalRequired: number;
+  readonly totalCash: number;
+  readonly totalGoods: number;
+  readonly totalPaid: number;
+  readonly remaining: number;
+  readonly balance: number;
+  readonly debt: number;
+  readonly months: readonly StatementMonth[];
+  readonly payments: readonly StatementPayment[];
+  readonly families: readonly StatementFamily[];
+}
+
+export interface SponsorReminder {
+  readonly commitmentId: string;
+  readonly sponsorSupplierId: string;
+  readonly sponsorNameAr: string;
+  readonly phone: string | null;
+  readonly thisMonthRequired: number;
+  readonly thisMonthPaid: number;
+  readonly requiredToDate: number;
+  readonly paidToDate: number;
+  readonly remaining: number;
+  readonly monthsBehind: number;
+}
+
+export interface SponsorReminderList {
+  readonly programId: string;
+  readonly programNameAr: string;
+  readonly month: string;
+  readonly sponsors: readonly SponsorReminder[];
+}
+
+export interface ForecastMonth {
+  readonly month: string;
+  readonly cashRequired: number;
+  readonly goodsValue: number;
+  readonly rows: number;
+  readonly committed: number;
+  /** committed − cash required (negative = short). */
+  readonly gap: number;
+  readonly projectedPool: number;
+}
+
+export interface ProgramForecast {
+  readonly programId: string;
+  readonly today: string;
+  readonly pool: number;
+  readonly months: readonly ForecastMonth[];
+}
+
+export interface DashboardDue {
+  readonly rows: number;
+  readonly heldRows: number;
+  readonly cashRequired: number;
+  readonly cashShortage: number;
+  readonly goodsValue: number;
+}
+
+export interface ProgramDashboard {
+  readonly programId: string;
+  readonly today: string;
+  readonly activeEnrollments: number;
+  readonly waitingEnrollments: number;
+  readonly pausedEnrollments: number;
+  readonly exitedEnrollments: number;
+  readonly targetFamilies: number | null;
+  readonly activeSponsors: number;
+  readonly committedThisMonth: number;
+  readonly cashThisMonth: number;
+  readonly goodsThisMonth: number;
+  readonly collectedThisMonth: number;
+  readonly moneyIn: number;
+  readonly moneyOut: number;
+  readonly pool: number;
+  readonly earmarkedHeld: number;
+  readonly sponsorsOwe: number;
+  readonly pendingGoodsValue: number;
+  readonly preparedOrders: number;
+  readonly approvedOrders: number;
+  readonly pendingDeliveries: number;
+  readonly deliveredThisMonth: number;
+  readonly overdueRows: number;
+  readonly next30: DashboardDue;
+}
+
+/** `kind`: Enrolled, Waitlisted, Exited, EntryStarted, EntryEnded, Support (`state` Pending / Delivered / NotReceived). */
+export interface FamilyTimelineEvent {
+  readonly date: string;
+  readonly kind: string;
+  readonly programId: string;
+  readonly programNumber: string;
+  readonly programNameAr: string;
+  readonly supportKind: string | null;
+  readonly amount: number | null;
+  readonly itemNameAr: string | null;
+  readonly quantity: number | null;
+  readonly value: number | null;
+  readonly reference: string | null;
+  readonly state: string | null;
+  readonly note: string | null;
+}

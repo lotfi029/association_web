@@ -31,7 +31,9 @@ import { FinanceBeneficiaryPicker } from '../sponsorships/finance-beneficiary-pi
 import { ProgramDue } from './program-due';
 import { ProgramEntries } from './program-entries';
 import { ProgramFunding } from './program-funding';
+import { ProgramInsights } from './program-insights';
 import { ProgramOrders } from './program-orders';
+import { ProgramStatement } from './program-statement';
 import { currentMonthIso, monthField, monthIso } from '../sponsorships/month/spm-shared';
 import { commitmentPill, enrollmentPill, programKindText, programPill } from './program-shared';
 
@@ -53,7 +55,7 @@ const ENROLLMENT_FILTERS: readonly FieldOption[] = [
   { value: 'Exited', label: 'خرج' },
 ];
 
-type Tab = 'info' | 'sponsors' | 'enrollments' | 'entries' | 'due' | 'orders' | 'funding' | 'history';
+type Tab = 'info' | 'insights' | 'sponsors' | 'enrollments' | 'entries' | 'due' | 'orders' | 'funding' | 'history';
 
 /**
  * SE-1: one program. «البرنامج» (details, edit, plan / activate / close, the fund while unlocked, the goods list);
@@ -61,11 +63,12 @@ type Tab = 'info' | 'sponsors' | 'enrollments' | 'entries' | 'due' | 'orders' | 
  * family, pause, resume, exit with a settlement, shares - `Programs.Enroll`); «السجل». A commitment or enrollment that
  * belongs to a monthly sponsorship is shown read-only (it changes only from the sponsorship). SE-2: «بنود الدعم»
  * (`ProgramEntries`), «المستحقات» (`ProgramDue`), «أوامر الصرف» (`ProgramOrders`) and «التمويل» (`ProgramFunding`). A 404 reads
- * «غير موجود أو خارج صناديقك».
+ * «غير موجود أو خارج صناديقك». SE-4: «اللوحة» (`ProgramInsights`: dashboard, forecast, WhatsApp reminders) and «كشف حساب» per
+ * commitment on «الكفلاء» (`ProgramStatement`).
  */
 @Component({
   selector: 'app-program-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, FinanceBeneficiaryPicker, ProgramDue, ProgramEntries, ProgramFunding, ProgramOrders],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, FinanceBeneficiaryPicker, ProgramDue, ProgramEntries, ProgramFunding, ProgramInsights, ProgramOrders, ProgramStatement],
   templateUrl: './program-drawer.html',
   styleUrl: '../shared/finance.scss',
 })
@@ -100,6 +103,7 @@ export class ProgramDrawer {
   protected readonly canEnroll = computed(() => this.permissions.has(FinancePermissions.Programs.Enroll));
   protected readonly tabs: readonly DrawerTab[] = [
     { id: 'info', label: 'البرنامج' },
+    { id: 'insights', label: 'اللوحة' },
     { id: 'sponsors', label: 'الكفلاء' },
     { id: 'enrollments', label: 'المستفيدون' },
     { id: 'entries', label: 'بنود الدعم' },
@@ -109,6 +113,8 @@ export class ProgramDrawer {
     { id: 'history', label: 'السجل' },
   ];
   protected readonly activeTabId = signal<string>('info');
+  /** SE-4: the commitment whose statement is open on «الكفلاء». */
+  protected readonly statementFor = signal<string | null>(null);
   /** SE-3: the order just prepared from «المستحقات», opened first on «أوامر الصرف». */
   protected readonly openOrderId = signal<string | null>(null);
   protected readonly busy = signal(false);
@@ -158,6 +164,7 @@ export class ProgramDrawer {
       untracked(() => {
         this.activeTabId.set('info');
         this.openOrderId.set(null);
+        this.statementFor.set(null);
         this.error.set(null);
         this.editing.set(false);
         this.closing.set(false);

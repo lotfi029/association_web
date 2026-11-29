@@ -357,6 +357,7 @@ export const ENUM_LABELS = {
     LineNotReceived: 'لم يُستلم سطر',
     OrderCompleted: 'اكتمل أمر صرف',
     ContributionRecorded: 'سُجّلت مساهمة كافل',
+    GoodsContributionRecorded: 'سُجّل تبرع عيني',
   },
   /** SE-3 `ProgramOrderStatus` */
   programOrderStatus: { Prepared: 'مُعدّ', Approved: 'معتمد', Completed: 'مكتمل', Cancelled: 'ملغي' },

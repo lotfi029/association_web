@@ -2,11 +2,12 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { money } from '@core/format/format';
+import { formatDateOnly } from '@core/date/date';
+import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
-import type { ProgramDetail, ProgramFunding as ProgramFundingModel } from '@data/finance/models/program.model';
+import type { GoodsContribution, ProgramDetail, ProgramFunding as ProgramFundingModel } from '@data/finance/models/program.model';
 import { ProgramsApiService } from '@data/finance/programs-api.service';
 import { enumOptions } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
@@ -21,6 +22,18 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
   Cash: ['Cash', 'MobileWallet'],
   Bank: ['BankTransfer', 'Cheque', 'Card', 'MobileWallet'],
 };
+
+interface GoodsForm {
+  readonly supplierId: string | null;
+  readonly programItemId: string | null;
+  readonly quantity: number | null;
+  readonly unitValue: number | null;
+  readonly date: string;
+  readonly notes: string;
+}
+
+const GOODS_TONES: Readonly<Record<string, 'success' | 'warning' | 'archived'>> = { Counted: 'success', Pending: 'warning', Void: 'archived' };
+const GOODS_LABELS: Readonly<Record<string, string>> = { Counted: 'محتسب', Pending: 'بانتظار الاستلام', Void: 'ملغي' };
 
 interface ContributionForm {
   readonly supplierId: string | null;
@@ -37,6 +50,8 @@ interface ContributionForm {
  * unreversed contributions), money out (cash lines still counting), the pool, and each sponsor's contributed / charged /
  * balance / debt (what the pool advanced for a late earmarked sponsor). «تسجيل مساهمة» records a sponsor's money into the
  * program as a pending income (`Programs.Manage` + `Transactions.Create`); it counts once approved.
+ * SE-4: «التبرعات العينية» - a sponsor's in-kind supply (`Programs.Manage`): Inventory makes a draft donation receipt into
+ * the item's warehouse, and the goods count toward the sponsor once that receipt is submitted (the API's `status`).
  */
 @Component({
   selector: 'app-program-funding',
@@ -50,6 +65,8 @@ export class ProgramFunding {
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
   protected readonly money = money;
+  protected readonly number = number;
+  protected readonly formatDateOnly = formatDateOnly;
 
   readonly program = input.required<ProgramDetail>();
   readonly changed = output<void>();
@@ -81,11 +98,86 @@ export class ProgramFunding {
     return enumOptions('paymentMethod').filter((o) => allowed.includes(String(o.value)));
   });
 
+  // SE-4: in-kind supply.
+  protected readonly canSupply = computed(
+    () => this.permissions.has(FinancePermissions.Programs.Manage) && this.program().supportsGoods && this.program().status !== 'Closed',
+  );
+  protected readonly goods = safeHttpResource<readonly GoodsContribution[]>(() =>
+    this.program().supportsGoods ? `/api/finance/programs/${this.program().id}/goods-contributions` : undefined,
+  );
+  protected readonly goodsRows = computed(() => safeValue(this.goods) ?? []);
+  protected readonly goodsForm = signal<GoodsForm | null>(null);
+  protected readonly itemOptions = computed<readonly FieldOption[]>(() =>
+    this.program().items.map((i) => ({ value: i.id, label: `${i.itemNameAr} — ${i.warehouseNameAr}` })),
+  );
+  protected readonly goodsPrice = computed(() => {
+    const id = this.goodsForm()?.programItemId;
+    return this.program().items.find((i) => i.id === id)?.price ?? null;
+  });
+
+  protected goodsTone(status: string): 'success' | 'warning' | 'archived' {
+    return GOODS_TONES[status] ?? 'warning';
+  }
+
+  protected goodsLabel(status: string): string {
+    return GOODS_LABELS[status] ?? status;
+  }
+
+  protected newGoods(supplierId: string | null = null): void {
+    this.error.set(null);
+    this.form.set(null);
+    this.goodsForm.set({ supplierId, programItemId: null, quantity: null, unitValue: null, date: todayCairo(), notes: '' });
+  }
+
+  protected patchGoods(patch: Partial<GoodsForm>): void {
+    this.goodsForm.update((f) => (f ? { ...f, ...patch } : f));
+  }
+
+  protected async saveGoods(): Promise<void> {
+    const f = this.goodsForm();
+    if (!f) return;
+    if (!f.supplierId || !f.programItemId) {
+      this.error.set('اختر الكافل والصنف.');
+      return;
+    }
+    if (!f.quantity || f.quantity <= 0) {
+      this.error.set('اكتب الكمية.');
+      return;
+    }
+    if (f.unitValue !== null && f.unitValue <= 0) {
+      this.error.set('سعر الوحدة غير صحيح.');
+      return;
+    }
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(
+        this.api.recordGoods(this.program().id, {
+          supplierId: f.supplierId,
+          programItemId: f.programItemId,
+          quantity: f.quantity,
+          unitValue: f.unitValue,
+          date: f.date,
+          notes: f.notes.trim() || null,
+        }),
+      );
+      this.toast.show('سُجّل التبرع العيني - يُحتسب للكافل بعد استلامه في المخزن.', 'success');
+      this.goodsForm.set(null);
+      this.goods.reload();
+      this.changed.emit();
+    } catch (error: unknown) {
+      this.error.set(financeErrorMessage(error, this.errorDisplay));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   constructor() {
     effect(() => {
       void this.program().id;
       untracked(() => {
         this.form.set(null);
+        this.goodsForm.set(null);
         this.error.set(null);
       });
     });
@@ -97,6 +189,7 @@ export class ProgramFunding {
 
   protected newContribution(supplierId: string | null = null): void {
     this.error.set(null);
+    this.goodsForm.set(null);
     this.form.set({ supplierId, accountId: null, amount: null, date: todayCairo(), paymentMethod: null, reference: '', notes: '' });
   }
 

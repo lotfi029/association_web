@@ -7,6 +7,7 @@ import type {
   CreateProgramRequest,
   EmergencyOrderRequest,
   EnrollRequest,
+  GoodsContributionRequest,
   OrderRowInput,
   ProgramContributionRequest,
   ProgramItemLookup,
@@ -142,5 +143,10 @@ export class ProgramsApiService {
 
   lineProof(id: string, orderId: string, lineId: string) {
     return this.http.get(`${this.base}/${id}/orders/${orderId}/lines/${lineId}/proof`, { responseType: 'blob' });
+  }
+
+  // SE-4: a sponsor's in-kind supply (`Programs.Manage`); counted once its donation receipt is submitted.
+  recordGoods(id: string, request: GoodsContributionRequest) {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/goods-contributions`, request);
   }
 }

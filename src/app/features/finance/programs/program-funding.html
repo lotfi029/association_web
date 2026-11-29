@@ -1,0 +1,78 @@
+@if (funding.isLoading() && !funding.hasValue()) {
+  <div class="drawer-loading">جارٍ التحميل…</div>
+} @else if (data(); as f) {
+  <dl class="deflist" data-testid="program-funding">
+    <dt>المال الداخل</dt>
+    <dd>{{ money(f.moneyIn) }}</dd>
+    <dt>المال الخارج</dt>
+    <dd>{{ money(f.moneyOut) }}</dd>
+    <dt>رصيد البرنامج العام</dt>
+    <dd>{{ money(f.pool) }}</dd>
+  </dl>
+  <p class="hint">رصيد البرنامج العام = الداخل − الخارج − ما يحتفظ به الكفلاء المخصِّصون لمكفوليهم.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="أموال الكفلاء">
+    <table class="lines" data-testid="program-funding-sponsors">
+      <thead>
+        <tr>
+          <th>الكافل</th>
+          <th class="num">ساهم</th>
+          <th class="num">صُرف عليه</th>
+          <th class="num">الرصيد</th>
+          <th class="num">سُلفة من البرنامج</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of f.sponsors; track s.sponsorSupplierId) {
+          <tr>
+            <td>
+              {{ s.sponsorNameAr }}
+              @if (s.isEarmarked) {
+                <ams-pill variant="info">مخصِّص</ams-pill>
+              }
+            </td>
+            <td class="num">{{ money(s.contributed) }}</td>
+            <td class="num">{{ money(s.charged) }}</td>
+            <td class="num"><ams-pill [variant]="balanceVariant(s.balance)">{{ money(s.balance) }}</ams-pill></td>
+            <td class="num">{{ s.debt > 0 ? money(s.debt) : '—' }}</td>
+            <td>
+              @if (canContribute() && !form()) {
+                <ams-button variant="ghost" size="sm" (click)="newContribution(s.sponsorSupplierId)">تسجيل مساهمة</ams-button>
+              }
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty">لا كفلاء في البرنامج.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if (canContribute()) {
+    @if (form(); as c) {
+      <h3 class="section-title">تسجيل مساهمة</h3>
+      <div class="formgrid" data-testid="contribution-form">
+        <ams-field label="الكافل" kind="select" [options]="sponsorOptions()" [value]="c.supplierId" (valueChange)="patch({ supplierId: $any($event) || null })" />
+        <ams-field label="الحساب" kind="select" [options]="accountOptions()" [value]="c.accountId" (valueChange)="pickAccount($any($event) || null)" />
+        <ams-field label="المبلغ" kind="number" [value]="c.amount ?? ''" (valueChange)="patch({ amount: toNumber($event) })" />
+        <ams-field label="التاريخ" kind="date" [value]="c.date" (valueChange)="patch({ date: $any($event) ?? '' })" />
+        <ams-field label="طريقة الدفع" kind="select" [options]="methodOptions()" [value]="c.paymentMethod" (valueChange)="patch({ paymentMethod: $any($event) || null })" />
+        <ams-field label="المرجع" kind="text" [optional]="true" [value]="c.reference" (valueChange)="patch({ reference: $any($event) ?? '' })" />
+        <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="c.notes" (valueChange)="patch({ notes: $any($event) ?? '' })" />
+      </div>
+      <div class="doc-actions">
+        <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save()">حفظ</ams-button>
+        <ams-button variant="ghost" size="sm" (click)="form.set(null)">إلغاء</ams-button>
+      </div>
+    } @else if (f.sponsors.length > 0) {
+      <ams-button variant="secondary" size="sm" (click)="newContribution()">تسجيل مساهمة</ams-button>
+    }
+  }
+} @else if (funding.error()) {
+  <p class="inline-error">تعذّر تحميل التمويل.</p>
+  <ams-button variant="ghost" size="sm" (click)="funding.reload()">إعادة المحاولة</ams-button>
+}
+@if (error(); as msg) {
+  <p class="inline-error">{{ msg }}</p>
+}

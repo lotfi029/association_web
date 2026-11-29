@@ -3,8 +3,12 @@ import { Injectable, inject } from '@angular/core';
 import type {
   AddSponsorRequest,
   AddSupportEntryRequest,
+  ApproveOrderRequest,
   CreateProgramRequest,
+  EmergencyOrderRequest,
   EnrollRequest,
+  OrderRowInput,
+  ProgramContributionRequest,
   ProgramItemLookup,
   ProgramNeedLineOption,
   ProgramRequest,
@@ -104,5 +108,39 @@ export class ProgramsApiService {
 
   needLines(id: string, enrollmentId: string) {
     return this.http.get<readonly ProgramNeedLineOption[]>(`${this.base}/${id}/enrollments/${enrollmentId}/need-lines`);
+  }
+
+  // SE-3: money in, orders, delivery.
+  contribute(id: string, request: ProgramContributionRequest) {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/contributions`, request);
+  }
+
+  createOrder(id: string, kind: string, rows: readonly OrderRowInput[]) {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/orders`, { kind, rows });
+  }
+
+  createEmergencyOrder(id: string, request: EmergencyOrderRequest) {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/orders/emergency`, request);
+  }
+
+  approveOrder(id: string, orderId: string, request: ApproveOrderRequest) {
+    return this.http.post<void>(`${this.base}/${id}/orders/${orderId}/approve`, request);
+  }
+
+  cancelOrder(id: string, orderId: string, reason: string) {
+    return this.http.post<void>(`${this.base}/${id}/orders/${orderId}/cancel`, { reason });
+  }
+
+  /** `state` Delivered (a proof file is required) or NotReceived (a note is required). */
+  confirmLine(id: string, orderId: string, lineId: string, state: 'Delivered' | 'NotReceived', note: string | null, file: File | null) {
+    const form = new FormData();
+    form.append('state', state);
+    if (note) form.append('note', note);
+    if (file) form.append('file', file, file.name);
+    return this.http.post<void>(`${this.base}/${id}/orders/${orderId}/lines/${lineId}/delivery`, form);
+  }
+
+  lineProof(id: string, orderId: string, lineId: string) {
+    return this.http.get(`${this.base}/${id}/orders/${orderId}/lines/${lineId}/proof`, { responseType: 'blob' });
   }
 }

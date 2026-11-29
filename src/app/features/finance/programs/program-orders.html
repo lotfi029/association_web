@@ -1,0 +1,231 @@
+<div class="filters">
+  <ams-field label="الحالة" kind="select" [options]="statusFilters" [value]="status()" (valueChange)="status.set($any($event) ?? '')" />
+</div>
+@if (orders.isLoading() && !orders.hasValue()) {
+  <div class="drawer-loading">جارٍ التحميل…</div>
+} @else {
+  <div class="table-wrap" tabindex="0" role="region" aria-label="أوامر الصرف">
+    <table class="lines" data-testid="program-orders">
+      <thead>
+        <tr>
+          <th>الرقم</th>
+          <th>النوع</th>
+          <th class="num">الصفوف</th>
+          <th class="num">القيمة</th>
+          <th>أعدّه</th>
+          <th>الحالة</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (o of rows(); track o.id) {
+          <tr [class.selected]="selectedId() === o.id">
+            <td>
+              <span dir="ltr">{{ o.number }}</span>
+              @if (o.isEmergency) {
+                <ams-pill variant="danger">طارئ</ams-pill>
+              }
+            </td>
+            <td>{{ enumLabel('supportKind', o.kind) }}</td>
+            <td class="num">{{ number(o.confirmedCount) }} / {{ number(o.lineCount) }}</td>
+            <td class="num">{{ money(o.value) }}</td>
+            <td>{{ o.preparedByNameAr ?? '—' }} <div class="muted">{{ formatInstantCairo(o.preparedAtUtc) }}</div></td>
+            <td><ams-pill [variant]="orderPill(o.status).variant">{{ orderPill(o.status).label }}</ams-pill></td>
+            <td>
+              <ams-button variant="ghost" size="sm" (click)="open(o)">{{ selectedId() === o.id ? 'إخفاء' : 'عرض' }}</ams-button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="empty">لا أوامر صرف. اختر صفوفًا من «المستحقات» لإعداد أمر.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
+
+@if (selectedId()) {
+  @if (detail.isLoading() && !detail.hasValue()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (order(); as d) {
+    <h3 class="section-title">أمر الصرف <span dir="ltr">{{ d.order.number }}</span></h3>
+    <dl class="deflist">
+      <dt>الحالة</dt>
+      <dd><ams-pill [variant]="orderPill(d.order.status).variant">{{ orderPill(d.order.status).label }}</ams-pill></dd>
+      @if (d.order.reason) {
+        <dt>السبب</dt>
+        <dd>{{ d.order.reason }}</dd>
+      }
+      <dt>أعدّه</dt>
+      <dd>{{ d.order.preparedByNameAr ?? '—' }} — {{ formatInstantCairo(d.order.preparedAtUtc) }}</dd>
+      @if (d.order.approvedAtUtc) {
+        <dt>اعتمده</dt>
+        <dd>{{ d.order.approvedByNameAr ?? '—' }} — {{ formatInstantCairo(d.order.approvedAtUtc) }}</dd>
+      }
+      @if (d.order.cancelReason) {
+        <dt>سبب الإلغاء</dt>
+        <dd>{{ d.order.cancelReason }}</dd>
+      }
+    </dl>
+
+    <div class="table-wrap" tabindex="0" role="region" aria-label="سطور الأمر">
+      <table class="lines" data-testid="program-order-lines">
+        <thead>
+          <tr>
+            <th>المستفيد</th>
+            <th>الصرف</th>
+            <th class="num">القيمة</th>
+            <th>التمويل</th>
+            <th>المستند</th>
+            <th>التسليم</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of d.lines; track l.id) {
+            <tr>
+              <td>
+                {{ l.familyNameAr }} <span class="muted" dir="ltr">{{ l.familyNumber }}</span>
+                @if (l.beneficiaryNameAr) {
+                  <div class="muted">{{ l.beneficiaryNameAr }}</div>
+                }
+                @if (l.needNumber) {
+                  <div class="muted">بند احتياج <span dir="ltr">{{ l.needNumber }}</span></div>
+                }
+              </td>
+              <td>
+                {{ whatText(l) }}
+                @if (l.dueDate) {
+                  <div class="muted">مستحق {{ formatDateOnly(l.dueDate) }}</div>
+                }
+              </td>
+              <td class="num">
+                @if (approving() && d.order.kind === 'Goods') {
+                  <ams-field label="سعر الوحدة" kind="number" [value]="unitValues()[l.id] ?? ''" (valueChange)="setUnitValue(l.id, $event)" />
+                } @else {
+                  {{ money(l.value) }}
+                }
+              </td>
+              <td>
+                <ams-pill [variant]="fundingPill(l).variant">{{ fundingPill(l).label }}</ams-pill>
+                @if (chargesText(l); as charges) {
+                  <div class="muted">{{ charges }}</div>
+                }
+                @if (l.poolPart > 0) {
+                  <div class="muted">من رصيد البرنامج {{ money(l.poolPart) }}</div>
+                }
+              </td>
+              <td><span dir="ltr">{{ paymentText(l) }}</span></td>
+              <td>
+                <ams-pill [variant]="deliveryPill(l).variant">{{ deliveryPill(l).label }}</ams-pill>
+                @if (l.deliveryNote) {
+                  <div class="muted">{{ l.deliveryNote }}</div>
+                }
+                @if (l.proofFileName) {
+                  <ams-button variant="ghost" size="sm" (click)="downloadProof(l)">الإثبات</ams-button>
+                }
+              </td>
+              <td>
+                @if (canOrder() && d.order.status === 'Approved' && l.delivery === 'Pending') {
+                  <div class="doc-actions">
+                    <ams-button variant="ghost" size="sm" (click)="startDelivery(l, 'Delivered')">سُلّم</ams-button>
+                    <ams-button variant="ghost" size="sm" (click)="startDelivery(l, 'NotReceived')">لم يُستلم</ams-button>
+                  </div>
+                }
+              </td>
+            </tr>
+            @if (delivery(); as f) {
+              @if (f.lineId === l.id) {
+                <tr>
+                  <td colspan="7">
+                    <div class="formgrid" data-testid="delivery-form">
+                      @if (f.state === 'Delivered') {
+                        <ams-file-drop label="إثبات التسليم (صورة أو PDF)" [disabled]="busy()" (fileSelected)="patchDelivery({ file: $event })" (cleared)="patchDelivery({ file: null })" />
+                      }
+                      <ams-field label="ملاحظة" kind="textarea" [optional]="f.state === 'Delivered'" [value]="f.note" (valueChange)="patchDelivery({ note: $any($event) ?? '' })" />
+                    </div>
+                    <div class="doc-actions">
+                      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="confirmDelivery()">تأكيد</ams-button>
+                      <ams-button variant="ghost" size="sm" (click)="delivery.set(null)">إلغاء</ams-button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (d.order.status === 'Prepared') {
+      @if (approving()) {
+        @if (d.order.kind === 'Cash') {
+          <div class="formgrid" data-testid="approve-form">
+            <ams-field label="الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="pickAccount($any($event) || null)" />
+            <ams-field label="تصنيف المصروف" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="categoryId.set($any($event) || null)" />
+            <ams-field label="طريقة الدفع" kind="select" [options]="methodOptions()" [value]="paymentMethod()" (valueChange)="paymentMethod.set($any($event) || null)" />
+          </div>
+          <p class="hint">يُنشأ مصروف بانتظار الاعتماد المالي لكل سطر، باسم الأسرة.</p>
+        } @else {
+          <p class="hint">عدّل سعر الوحدة إن لزم، ثم اعتمد: تُنشأ أذون صرف مخزنية (مسودة) لكل أسرة.</p>
+        }
+        <div class="doc-actions">
+          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="approve()">اعتماد الأمر</ams-button>
+          <ams-button variant="ghost" size="sm" (click)="approving.set(false)">رجوع</ams-button>
+        </div>
+      } @else if (cancelling()) {
+        <div class="formgrid">
+          <ams-field label="سبب الإلغاء" kind="textarea" [value]="cancelReason()" (valueChange)="cancelReason.set($any($event) ?? '')" />
+        </div>
+        <div class="doc-actions">
+          <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="cancel()">تأكيد الإلغاء</ams-button>
+          <ams-button variant="ghost" size="sm" (click)="cancelling.set(false)">رجوع</ams-button>
+        </div>
+      } @else {
+        <div class="doc-actions">
+          @if (canApprove()) {
+            <ams-button variant="primary" size="sm" (click)="startApprove()">اعتماد</ams-button>
+          }
+          @if (canOrder()) {
+            <ams-button variant="danger" size="sm" (click)="cancelling.set(true)">إلغاء الأمر</ams-button>
+          }
+        </div>
+        @if (canApprove()) {
+          <p class="hint">يعتمد الأمرَ شخصٌ غير من أعدّه.</p>
+        }
+      }
+    }
+  }
+}
+
+@if (canOrder() && isActive()) {
+  @if (emergency(); as f) {
+    <h3 class="section-title">أمر صرف طارئ</h3>
+    <div class="formgrid" data-testid="emergency-form">
+      <ams-field label="المستفيد" kind="select" [options]="enrollmentOptions()" [value]="f.enrollmentId" (valueChange)="pickEnrollment($any($event) || null)" />
+      <ams-field label="نوع الدعم" kind="select" [options]="kindOptions()" [value]="f.kind" (valueChange)="patchEmergency({ kind: $any($event) ?? 'Cash' })" />
+      @if (f.kind === 'Cash') {
+        <ams-field label="المبلغ" kind="number" [value]="f.amount ?? ''" (valueChange)="patchEmergency({ amount: toNumber($event) })" />
+      } @else {
+        <ams-field label="الصنف" kind="select" [options]="itemOptions()" [value]="f.programItemId" (valueChange)="patchEmergency({ programItemId: $any($event) || null })" />
+        <ams-field label="الكمية" kind="number" [value]="f.quantity ?? ''" (valueChange)="patchEmergency({ quantity: toNumber($event) })" />
+      }
+      <ams-field label="بند الاحتياج" kind="select" [optional]="true" [options]="needLineOptions()" [value]="f.needLineId ?? ''" (valueChange)="patchEmergency({ needLineId: $any($event) || null })" />
+      <ams-field label="السبب" kind="textarea" [value]="f.reason" (valueChange)="patchEmergency({ reason: $any($event) ?? '' })" />
+    </div>
+    @if (enrollmentOptions().length === 0) {
+      <p class="hint">لا مستفيد نشط في البرنامج.</p>
+    }
+    <div class="doc-actions">
+      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="saveEmergency()">إعداد الأمر</ams-button>
+      <ams-button variant="ghost" size="sm" (click)="emergency.set(null)">إلغاء</ams-button>
+    </div>
+  } @else {
+    <ams-button variant="secondary" size="sm" [disabled]="kindOptions().length === 0" (click)="startEmergency()">أمر صرف طارئ</ams-button>
+  }
+}
+
+@if (error(); as msg) {
+  <p class="inline-error">{{ msg }}</p>
+}

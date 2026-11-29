@@ -30,6 +30,8 @@ import { NOT_IN_SCOPE, financeErrorMessage, safeValue } from '../shared/finance-
 import { FinanceBeneficiaryPicker } from '../sponsorships/finance-beneficiary-picker';
 import { ProgramDue } from './program-due';
 import { ProgramEntries } from './program-entries';
+import { ProgramFunding } from './program-funding';
+import { ProgramOrders } from './program-orders';
 import { currentMonthIso, monthField, monthIso } from '../sponsorships/month/spm-shared';
 import { commitmentPill, enrollmentPill, programKindText, programPill } from './program-shared';
 
@@ -51,19 +53,19 @@ const ENROLLMENT_FILTERS: readonly FieldOption[] = [
   { value: 'Exited', label: 'خرج' },
 ];
 
-type Tab = 'info' | 'sponsors' | 'enrollments' | 'entries' | 'due' | 'history';
+type Tab = 'info' | 'sponsors' | 'enrollments' | 'entries' | 'due' | 'orders' | 'funding' | 'history';
 
 /**
  * SE-1: one program. «البرنامج» (details, edit, plan / activate / close, the fund while unlocked, the goods list);
  * «الكفلاء» (commitments: add, amend, pause, resume, end - `Programs.Manage`); «المستفيدون» (enroll, activate a waiting
  * family, pause, resume, exit with a settlement, shares - `Programs.Enroll`); «السجل». A commitment or enrollment that
  * belongs to a monthly sponsorship is shown read-only (it changes only from the sponsorship). SE-2: «بنود الدعم»
- * (`ProgramEntries`) and «المستحقات» (`ProgramDue`). A 404 reads
+ * (`ProgramEntries`), «المستحقات» (`ProgramDue`), «أوامر الصرف» (`ProgramOrders`) and «التمويل» (`ProgramFunding`). A 404 reads
  * «غير موجود أو خارج صناديقك».
  */
 @Component({
   selector: 'app-program-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, FinanceBeneficiaryPicker, ProgramDue, ProgramEntries],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, FinanceBeneficiaryPicker, ProgramDue, ProgramEntries, ProgramFunding, ProgramOrders],
   templateUrl: './program-drawer.html',
   styleUrl: '../shared/finance.scss',
 })
@@ -102,9 +104,13 @@ export class ProgramDrawer {
     { id: 'enrollments', label: 'المستفيدون' },
     { id: 'entries', label: 'بنود الدعم' },
     { id: 'due', label: 'المستحقات' },
+    { id: 'orders', label: 'أوامر الصرف' },
+    { id: 'funding', label: 'التمويل' },
     { id: 'history', label: 'السجل' },
   ];
   protected readonly activeTabId = signal<string>('info');
+  /** SE-3: the order just prepared from «المستحقات», opened first on «أوامر الصرف». */
+  protected readonly openOrderId = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -131,7 +137,7 @@ export class ProgramDrawer {
   protected readonly sponsorRows = computed(() => safeValue(this.sponsors) ?? []);
   protected readonly enrollmentStatus = signal('');
   protected readonly enrollments = safeHttpResource<readonly ProgramEnrollment[]>(() => {
-    const url = this.tabUrl('enrollments', '/enrollments') ?? this.tabUrl('entries', '/enrollments');
+    const url = this.tabUrl('enrollments', '/enrollments') ?? this.tabUrl('entries', '/enrollments') ?? this.tabUrl('orders', '/enrollments');
     if (!url) return undefined;
     const status = this.enrollmentStatus();
     return status ? { url, params: { status } } : { url };
@@ -151,6 +157,7 @@ export class ProgramDrawer {
       this.programId();
       untracked(() => {
         this.activeTabId.set('info');
+        this.openOrderId.set(null);
         this.error.set(null);
         this.editing.set(false);
         this.closing.set(false);
@@ -165,6 +172,12 @@ export class ProgramDrawer {
       this.activeTabId();
       untracked(() => this.error.set(null));
     });
+  }
+
+  /** SE-3: an order was prepared from «المستحقات» - open it on «أوامر الصرف». */
+  protected showOrder(orderId: string): void {
+    this.openOrderId.set(orderId);
+    this.activeTabId.set('orders');
   }
 
   // ─── info ─────────────────────────────────────────────────────────────────────────────────

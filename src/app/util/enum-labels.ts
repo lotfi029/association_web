@@ -350,7 +350,20 @@ export const ENUM_LABELS = {
     EntryPaused: 'أُوقف بند دعم',
     EntryResumed: 'استُؤنف بند دعم',
     EntryEnded: 'انتهى بند دعم',
+    OrderPrepared: 'أُعدّ أمر صرف',
+    OrderApproved: 'اعتُمد أمر صرف',
+    OrderCancelled: 'أُلغي أمر صرف',
+    LineDelivered: 'سُلّم سطر',
+    LineNotReceived: 'لم يُستلم سطر',
+    OrderCompleted: 'اكتمل أمر صرف',
+    ContributionRecorded: 'سُجّلت مساهمة كافل',
   },
+  /** SE-3 `ProgramOrderStatus` */
+  programOrderStatus: { Prepared: 'مُعدّ', Approved: 'معتمد', Completed: 'مكتمل', Cancelled: 'ملغي' },
+  /** SE-3 `LineFunding` */
+  lineFunding: { Sponsor: 'من الكافل', Pool: 'من رصيد البرنامج', PoolAdvance: 'سُلفة على الكافل', Stock: 'من المخزون', Held: 'معلّق' },
+  /** SE-3 `DeliveryState` */
+  deliveryState: { Pending: 'لم يؤكَّد', Delivered: 'سُلّم', NotReceived: 'لم يُستلم' },
   /** SE-2 `SupportKind` */
   supportKind: { Cash: 'نقدي', Goods: 'عيني' },
   /** SE-2 `SupportFrequency` */

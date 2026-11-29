@@ -250,6 +250,8 @@ export interface DueRow {
   readonly value: number;
   readonly available: number;
   readonly shortage: number;
+  /** SE-3 `lineFunding`: Sponsor / Pool / PoolAdvance / Stock / Held. */
+  readonly funding: string;
 }
 
 export interface DueGoodsTotal {
@@ -287,4 +289,131 @@ export interface ProgramNeedLineOption {
   /** `needLineStatus` */
   readonly status: string;
   readonly isUrgent: boolean;
+}
+
+/** SE-3: one sponsor's money on a program. `balance` = contributed − charged (negative = he owes); `debt` = what the pool
+ * advanced for him. */
+export interface ProgramSponsorFunding {
+  readonly sponsorSupplierId: string;
+  readonly sponsorNameAr: string;
+  readonly isEarmarked: boolean;
+  readonly contributed: number;
+  readonly charged: number;
+  readonly balance: number;
+  readonly debt: number;
+}
+
+/** SE-3: `GET …/funding`. `pool` = money in − money out − what earmarked sponsors still hold. */
+export interface ProgramFunding {
+  readonly programId: string;
+  readonly moneyIn: number;
+  readonly moneyOut: number;
+  readonly pool: number;
+  readonly sponsors: readonly ProgramSponsorFunding[];
+}
+
+export interface ProgramContributionRequest {
+  readonly supplierId: string;
+  readonly accountId: string;
+  readonly amount: number;
+  readonly date: string;
+  readonly paymentMethod: string | null;
+  readonly reference: string | null;
+  readonly notes: string | null;
+}
+
+export interface OrderRowInput {
+  readonly entryId: string;
+  readonly dueDate: string;
+}
+
+export interface EmergencyOrderRequest {
+  readonly enrollmentId: string;
+  readonly kind: string;
+  readonly amount: number | null;
+  readonly programItemId: string | null;
+  readonly quantity: number | null;
+  readonly needLineId: string | null;
+  readonly reason: string;
+}
+
+export interface ApproveOrderRequest {
+  readonly accountId: string | null;
+  readonly categoryId: string | null;
+  readonly paymentMethod: string | null;
+  readonly unitValues: readonly { readonly lineId: string; readonly unitValue: number }[] | null;
+}
+
+/** SE-3: «أمر صرف». `status` = `programOrderStatus`. */
+export interface ProgramOrderSummary {
+  readonly id: string;
+  readonly number: string;
+  readonly kind: string;
+  readonly isEmergency: boolean;
+  readonly reason: string | null;
+  readonly status: string;
+  readonly lineCount: number;
+  readonly confirmedCount: number;
+  readonly value: number;
+  readonly quantity: number | null;
+  readonly preparedBy: string;
+  readonly preparedByNameAr: string | null;
+  readonly preparedAtUtc: string;
+  readonly approvedBy: string | null;
+  readonly approvedByNameAr: string | null;
+  readonly approvedAtUtc: string | null;
+  readonly cancelReason: string | null;
+  readonly completedAtUtc: string | null;
+}
+
+export interface OrderCharge {
+  readonly sponsorSupplierId: string;
+  readonly sponsorNameAr: string;
+  readonly amount: number;
+  readonly debtAmount: number;
+}
+
+export interface ProgramOrderLine {
+  readonly id: string;
+  readonly enrollmentId: string;
+  readonly familyId: string;
+  readonly familyNumber: string;
+  readonly familyNameAr: string;
+  readonly beneficiaryId: string | null;
+  readonly beneficiaryNameAr: string | null;
+  readonly entryId: string | null;
+  readonly dueDate: string | null;
+  readonly needLineId: string | null;
+  readonly needNumber: string | null;
+  readonly kind: string;
+  readonly amount: number | null;
+  readonly itemId: string | null;
+  readonly itemNameAr: string | null;
+  readonly warehouseId: string | null;
+  readonly warehouseNameAr: string | null;
+  readonly quantity: number | null;
+  readonly unitValue: number | null;
+  readonly value: number;
+  readonly funding: string;
+  readonly poolPart: number;
+  readonly debtAmount: number;
+  readonly transactionId: string | null;
+  readonly transactionNumber: string | null;
+  /** `transactionStatus` */
+  readonly transactionStatus: string | null;
+  readonly issueDocumentId: string | null;
+  readonly issueNumber: string | null;
+  /** V3 document status */
+  readonly issueStatus: string | null;
+  /** `deliveryState` */
+  readonly delivery: string;
+  readonly deliveryNote: string | null;
+  readonly deliveredAtUtc: string | null;
+  readonly proofFileName: string | null;
+  readonly charges: readonly OrderCharge[];
+}
+
+export interface ProgramOrderDetail {
+  readonly order: ProgramOrderSummary;
+  readonly lines: readonly ProgramOrderLine[];
 }

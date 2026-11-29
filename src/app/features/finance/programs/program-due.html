@@ -52,16 +52,31 @@
     <table class="lines" data-testid="due-rows">
       <thead>
         <tr>
+          @if (canOrder()) {
+            <th><span class="sr-only">اختيار</span></th>
+          }
           <th>الاستحقاق</th>
           <th>المستفيد</th>
           <th>الأولوية</th>
           <th>الدعم</th>
           <th>التوفر</th>
+          <th>التمويل</th>
         </tr>
       </thead>
       <tbody>
         @for (r of rows(); track r.entryId + r.dueDate) {
           <tr>
+            @if (canOrder()) {
+              <td>
+                <input
+                  type="checkbox"
+                  [attr.aria-label]="'اختيار ' + r.familyNameAr + ' ' + formatDateOnly(r.dueDate)"
+                  [checked]="isSelected(r)"
+                  [disabled]="!canPick(r)"
+                  (change)="toggle(r, $any($event.target).checked)"
+                />
+              </td>
+            }
             <td>
               {{ formatDateOnly(r.dueDate) }}
               @if (r.isOverdue) {
@@ -93,13 +108,29 @@
             <td>
               <ams-pill [variant]="r.shortage > 0 ? 'warning' : 'success'">{{ availabilityText(r) }}</ams-pill>
             </td>
+            <td><ams-pill [variant]="fundingPill(r).variant">{{ fundingPill(r).label }}</ams-pill></td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="empty">لا مستحقات في هذه المدة.</td>
+            <td [attr.colspan]="canOrder() ? 7 : 6" class="empty">لا مستحقات في هذه المدة.</td>
           </tr>
         }
       </tbody>
     </table>
   </div>
+}
+@if (canOrder() && list()) {
+  <div class="doc-actions" data-testid="due-order-bar">
+    <ams-button variant="primary" size="sm" [disabled]="busy() || selectedRows().length === 0" (click)="prepareOrder()">
+      إعداد أمر صرف ({{ number(selectedRows().length) }})
+    </ams-button>
+    @if (selectedKind(); as k) {
+      <span class="muted">أمر {{ enumLabel('supportKind', k) }} - صفوف من نوع واحد فقط.</span>
+    } @else {
+      <span class="muted">اختر صفوفًا من نوع واحد. الصف «المعلّق» لا يدخل أمرًا حتى يتوفر تمويله.</span>
+    }
+  </div>
+}
+@if (error(); as msg) {
+  <p class="inline-error">{{ msg }}</p>
 }

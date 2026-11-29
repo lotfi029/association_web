@@ -350,7 +350,15 @@
       }
 
       @case ('due') {
-        <app-program-due [program]="d" />
+        <app-program-due [program]="d" (ordered)="showOrder($event)" />
+      }
+
+      @case ('orders') {
+        <app-program-orders [program]="d" [enrollments]="enrollmentRows()" [openOrderId]="openOrderId()" />
+      }
+
+      @case ('funding') {
+        <app-program-funding [program]="d" (changed)="changed.emit()" />
       }
 
       @case ('history') {

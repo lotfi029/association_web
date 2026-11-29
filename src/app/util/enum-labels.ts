@@ -345,7 +345,18 @@ export const ENUM_LABELS = {
     SharesChanged: 'تغيّرت حصص الكفلاء',
     Exited: 'خرج مستفيد',
     Migrated: 'نُقلت كفالة شهرية',
+    EntryAdded: 'أُضيف بند دعم',
+    EntryUpdated: 'عُدّل بند دعم',
+    EntryPaused: 'أُوقف بند دعم',
+    EntryResumed: 'استُؤنف بند دعم',
+    EntryEnded: 'انتهى بند دعم',
   },
+  /** SE-2 `SupportKind` */
+  supportKind: { Cash: 'نقدي', Goods: 'عيني' },
+  /** SE-2 `SupportFrequency` */
+  supportFrequency: { OneTime: 'مرة واحدة', Daily: 'يوميًا', Weekly: 'أسبوعيًا', Monthly: 'شهريًا', Yearly: 'سنويًا' },
+  /** SE-2 `SupportEntryStatus` */
+  supportEntryStatus: { Active: 'نشط', Paused: 'موقوف', Ended: 'منتهٍ' },
   /** prototype `INST` */
   installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
   /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */

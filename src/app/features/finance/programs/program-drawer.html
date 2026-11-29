@@ -345,6 +345,14 @@
         }
       }
 
+      @case ('entries') {
+        <app-program-entries [program]="d" [enrollments]="enrollmentRows()" (changed)="changed.emit()" />
+      }
+
+      @case ('due') {
+        <app-program-due [program]="d" />
+      }
+
       @case ('history') {
         @if (history.isLoading() && !history.hasValue()) {
           <div class="drawer-loading">جارٍ التحميل…</div>

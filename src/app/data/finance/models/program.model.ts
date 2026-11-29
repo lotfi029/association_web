@@ -169,3 +169,122 @@ export interface ProgramWarehouseLookup {
   readonly nameAr: string;
   readonly isActive: boolean;
 }
+
+/** SE-2: what one enrollment receives. Cash = `amount`; Goods = `quantity` of `programItemId` (the item's stock unit). */
+export interface SupportEntry {
+  readonly id: string;
+  readonly enrollmentId: string;
+  readonly familyId: string;
+  readonly familyNumber: string;
+  readonly familyNameAr: string;
+  readonly beneficiaryId: string | null;
+  readonly beneficiaryNameAr: string | null;
+  readonly needLineId: string | null;
+  readonly needNumber: string | null;
+  readonly needCategoryNameAr: string | null;
+  /** `supportKind` */
+  readonly kind: string;
+  readonly amount: number | null;
+  readonly programItemId: string | null;
+  readonly itemId: string | null;
+  readonly itemNameAr: string | null;
+  readonly quantity: number | null;
+  readonly startDate: string;
+  readonly endDate: string | null;
+  /** `supportFrequency` */
+  readonly frequency: string;
+  /** `supportEntryStatus` */
+  readonly status: string;
+  /** The first occurrence on or after today (null when none is left). */
+  readonly nextDue: string | null;
+  readonly notes: string | null;
+}
+
+export interface SupportEntryRequest {
+  readonly needLineId: string | null;
+  readonly amount: number | null;
+  readonly programItemId: string | null;
+  readonly quantity: number | null;
+  readonly startDate: string;
+  readonly endDate: string | null;
+  readonly frequency: string;
+  readonly notes: string | null;
+}
+
+export interface AddSupportEntryRequest extends SupportEntryRequest {
+  readonly enrollmentId: string;
+  readonly kind: string;
+}
+
+/** SE-2: one due occurrence. `available` / `shortage` run down the list in its order (priority, urgent, date). */
+export interface DueRow {
+  readonly entryId: string;
+  readonly dueDate: string;
+  readonly listedFrom: string;
+  readonly isListed: boolean;
+  readonly isOverdue: boolean;
+  readonly enrollmentId: string;
+  readonly familyId: string;
+  readonly familyNumber: string;
+  readonly familyNameAr: string;
+  readonly beneficiaryId: string | null;
+  readonly beneficiaryNameAr: string | null;
+  readonly needLineId: string | null;
+  readonly needNumber: string | null;
+  readonly needCategoryNameAr: string | null;
+  readonly isUrgent: boolean;
+  readonly priorityId: string | null;
+  readonly priorityNameAr: string | null;
+  readonly priorityRank: number | null;
+  readonly priorityColorToken: string | null;
+  readonly kind: string;
+  readonly frequency: string;
+  readonly amount: number | null;
+  readonly programItemId: string | null;
+  readonly itemId: string | null;
+  readonly itemNameAr: string | null;
+  readonly warehouseId: string | null;
+  readonly warehouseNameAr: string | null;
+  readonly quantity: number | null;
+  readonly unitValue: number | null;
+  readonly value: number;
+  readonly available: number;
+  readonly shortage: number;
+}
+
+export interface DueGoodsTotal {
+  readonly itemId: string;
+  readonly itemNameAr: string;
+  readonly warehouseId: string;
+  readonly warehouseNameAr: string;
+  readonly required: number;
+  readonly available: number;
+  readonly shortage: number;
+  readonly value: number;
+}
+
+/** SE-2: `GET /api/finance/programs/{id}/due?from&to&listedOnly` (≤ 366 days). */
+export interface ProgramDueList {
+  readonly programId: string;
+  readonly from: string;
+  readonly to: string;
+  readonly today: string;
+  readonly leadTimeDays: number;
+  readonly cashRequired: number;
+  readonly cashAvailable: number;
+  readonly cashShortage: number;
+  readonly goodsValue: number;
+  readonly goods: readonly DueGoodsTotal[];
+  readonly rows: readonly DueRow[];
+}
+
+/** SE-2: `GET …/enrollments/{id}/need-lines` - the family's open lines (Health applied). */
+export interface ProgramNeedLineOption {
+  readonly id: string;
+  readonly needNumber: string;
+  readonly categoryNameAr: string | null;
+  readonly beneficiaryId: string | null;
+  /** `needLineStatus` */
+  readonly status: string;
+  readonly isUrgent: boolean;
+}

@@ -28,6 +28,8 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { NOT_IN_SCOPE, financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { FinanceBeneficiaryPicker } from '../sponsorships/finance-beneficiary-picker';
+import { ProgramDue } from './program-due';
+import { ProgramEntries } from './program-entries';
 import { currentMonthIso, monthField, monthIso } from '../sponsorships/month/spm-shared';
 import { commitmentPill, enrollmentPill, programKindText, programPill } from './program-shared';
 
@@ -49,18 +51,19 @@ const ENROLLMENT_FILTERS: readonly FieldOption[] = [
   { value: 'Exited', label: 'خرج' },
 ];
 
-type Tab = 'info' | 'sponsors' | 'enrollments' | 'history';
+type Tab = 'info' | 'sponsors' | 'enrollments' | 'entries' | 'due' | 'history';
 
 /**
  * SE-1: one program. «البرنامج» (details, edit, plan / activate / close, the fund while unlocked, the goods list);
  * «الكفلاء» (commitments: add, amend, pause, resume, end - `Programs.Manage`); «المستفيدون» (enroll, activate a waiting
  * family, pause, resume, exit with a settlement, shares - `Programs.Enroll`); «السجل». A commitment or enrollment that
- * belongs to a monthly sponsorship is shown read-only (it changes only from the sponsorship). A 404 reads
+ * belongs to a monthly sponsorship is shown read-only (it changes only from the sponsorship). SE-2: «بنود الدعم»
+ * (`ProgramEntries`) and «المستحقات» (`ProgramDue`). A 404 reads
  * «غير موجود أو خارج صناديقك».
  */
 @Component({
   selector: 'app-program-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, FinanceBeneficiaryPicker],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSupplierLookupPicker, FinanceBeneficiaryPicker, ProgramDue, ProgramEntries],
   templateUrl: './program-drawer.html',
   styleUrl: '../shared/finance.scss',
 })
@@ -97,6 +100,8 @@ export class ProgramDrawer {
     { id: 'info', label: 'البرنامج' },
     { id: 'sponsors', label: 'الكفلاء' },
     { id: 'enrollments', label: 'المستفيدون' },
+    { id: 'entries', label: 'بنود الدعم' },
+    { id: 'due', label: 'المستحقات' },
     { id: 'history', label: 'السجل' },
   ];
   protected readonly activeTabId = signal<string>('info');
@@ -126,7 +131,7 @@ export class ProgramDrawer {
   protected readonly sponsorRows = computed(() => safeValue(this.sponsors) ?? []);
   protected readonly enrollmentStatus = signal('');
   protected readonly enrollments = safeHttpResource<readonly ProgramEnrollment[]>(() => {
-    const url = this.tabUrl('enrollments', '/enrollments');
+    const url = this.tabUrl('enrollments', '/enrollments') ?? this.tabUrl('entries', '/enrollments');
     if (!url) return undefined;
     const status = this.enrollmentStatus();
     return status ? { url, params: { status } } : { url };

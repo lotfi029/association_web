@@ -164,3 +164,9 @@ ams-card + ams-empty {
   min-height: 38px;
   font-size: 14px;
 }
+
+// SE-2: a shortage figure in the program's due list.
+.danger {
+  color: var(--danger);
+  font-weight: 600;
+}

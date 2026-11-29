@@ -1,0 +1,105 @@
+<div class="filters">
+  <ams-date-range [(from)]="from" [(to)]="to" />
+  <label class="check-field"><input type="checkbox" [checked]="listedOnly()" (change)="listedOnly.set($any($event.target).checked)" /> ما حان إدراجه فقط</label>
+</div>
+@if (due.isLoading() && !due.hasValue()) {
+  <div class="drawer-loading">جارٍ التحميل…</div>
+} @else if (loadError()) {
+  <p class="inline-error">تعذّر تحميل المستحقات.</p>
+  <ams-button variant="ghost" size="sm" (click)="due.reload()">إعادة المحاولة</ams-button>
+} @else if (list(); as l) {
+  @if (program().status !== 'Active') {
+    <p class="hint">تظهر المستحقات بعد تفعيل البرنامج.</p>
+  }
+  <dl class="deflist" data-testid="due-totals">
+    <dt>النقدي المطلوب</dt><dd>{{ money(l.cashRequired) }}</dd>
+    <dt>المتاح في الصندوق</dt><dd>{{ money(l.cashAvailable) }}</dd>
+    <dt>العجز النقدي</dt><dd [class.danger]="l.cashShortage > 0">{{ money(l.cashShortage) }}</dd>
+    <dt>قيمة العيني</dt><dd>{{ money(l.goodsValue) }}</dd>
+  </dl>
+  @if (l.leadTimeDays > 0) {
+    <p class="hint">يُدرج الاستحقاق قبل موعده بـ {{ number(l.leadTimeDays) }} يوم.</p>
+  }
+  @if (l.goods.length > 0) {
+    <div class="table-wrap" tabindex="0" role="region" aria-label="الأصناف المطلوبة">
+      <table class="lines" data-testid="due-goods">
+        <thead>
+          <tr>
+            <th>الصنف</th>
+            <th>المخزن</th>
+            <th class="num">المطلوب</th>
+            <th class="num">المتاح</th>
+            <th class="num">العجز</th>
+            <th class="num">القيمة</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (g of l.goods; track g.itemId + g.warehouseId) {
+            <tr>
+              <td>{{ g.itemNameAr }}</td>
+              <td>{{ g.warehouseNameAr }}</td>
+              <td class="num">{{ number(g.required) }}</td>
+              <td class="num">{{ number(g.available) }}</td>
+              <td class="num" [class.danger]="g.shortage > 0">{{ number(g.shortage) }}</td>
+              <td class="num">{{ money(g.value) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+  <div class="table-wrap" tabindex="0" role="region" aria-label="المستحقات">
+    <table class="lines" data-testid="due-rows">
+      <thead>
+        <tr>
+          <th>الاستحقاق</th>
+          <th>المستفيد</th>
+          <th>الأولوية</th>
+          <th>الدعم</th>
+          <th>التوفر</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.entryId + r.dueDate) {
+          <tr>
+            <td>
+              {{ formatDateOnly(r.dueDate) }}
+              @if (r.isOverdue) {
+                <ams-pill variant="danger">متأخر</ams-pill>
+              } @else if (!r.isListed) {
+                <div class="muted">يُدرج من {{ formatDateOnly(r.listedFrom) }}</div>
+              }
+            </td>
+            <td>
+              {{ r.familyNameAr }} <span class="muted" dir="ltr">{{ r.familyNumber }}</span>
+              @if (r.beneficiaryNameAr) {
+                <div class="muted">{{ r.beneficiaryNameAr }}</div>
+              }
+            </td>
+            <td>
+              @if (r.priorityNameAr) {
+                <ams-pill [variant]="priorityVariant(r.priorityColorToken)">{{ r.priorityNameAr }}</ams-pill>
+              } @else {
+                —
+              }
+              @if (r.isUrgent) {
+                <ams-pill variant="danger">عاجل</ams-pill>
+              }
+            </td>
+            <td>
+              <ams-pill variant="info">{{ enumLabel('supportKind', r.kind) }}</ams-pill> {{ whatText(r) }}
+              <div class="muted">{{ enumLabel('supportFrequency', r.frequency) }}@if (r.needNumber) { — بند <span dir="ltr">{{ r.needNumber }}</span> }</div>
+            </td>
+            <td>
+              <ams-pill [variant]="r.shortage > 0 ? 'warning' : 'success'">{{ availabilityText(r) }}</ams-pill>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty">لا مستحقات في هذه المدة.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

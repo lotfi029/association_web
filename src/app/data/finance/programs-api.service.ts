@@ -2,13 +2,16 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type {
   AddSponsorRequest,
+  AddSupportEntryRequest,
   CreateProgramRequest,
   EnrollRequest,
   ProgramItemLookup,
+  ProgramNeedLineOption,
   ProgramRequest,
   ProgramWarehouseLookup,
   ShareInput,
   SponsorCommitmentRequest,
+  SupportEntryRequest,
 } from './models/program.model';
 
 /**
@@ -84,5 +87,22 @@ export class ProgramsApiService {
 
   warehouses() {
     return this.http.get<readonly ProgramWarehouseLookup[]>(`${this.base}/lookups/warehouses`);
+  }
+
+  // SE-2: support entries (`Programs.Enroll`) and the enrolled family's open need lines.
+  addEntry(id: string, request: AddSupportEntryRequest) {
+    return this.http.post<{ id: string }>(`${this.base}/${id}/entries`, request);
+  }
+
+  updateEntry(id: string, entryId: string, request: SupportEntryRequest) {
+    return this.http.put<void>(`${this.base}/${id}/entries/${entryId}`, request);
+  }
+
+  entryAction(id: string, entryId: string, action: 'pause' | 'resume' | 'end') {
+    return this.http.post<void>(`${this.base}/${id}/entries/${entryId}/${action}`, {});
+  }
+
+  needLines(id: string, enrollmentId: string) {
+    return this.http.get<readonly ProgramNeedLineOption[]>(`${this.base}/${id}/enrollments/${enrollmentId}/need-lines`);
   }
 }

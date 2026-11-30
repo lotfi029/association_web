@@ -6,15 +6,16 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthTokens } from '@core/auth/auth-tokens.model';
 import { REFRESH_COOLDOWN_MS, REFRESH_UNAVAILABLE_CODE } from '@core/auth/refresh-coordinator';
-import { SessionChangedError, TOKENS_STORAGE_KEY, TokenStore } from '@core/auth/token-store';
+import { readSignOutNotice } from '@core/auth/sign-out-notice';
+import { AUTH_CHANNEL, SessionChangedError, TokenStore } from '@core/auth/token-store';
 import { authInterceptor } from './auth.interceptor';
 
 const future = () => new Date(Date.now() + 15 * 60_000).toISOString();
-const pair = (n: string): AuthTokens => ({
-  accessToken: `acc-${n}`,
+const jwt = (sub: string, n: string) => `h.${btoa(JSON.stringify({ sub, n })).replaceAll('=', '')}.s`;
+const pair = (n: string, sub = 'emp-1'): AuthTokens => ({
+  accessToken: jwt(sub, n),
   accessTokenExpiresAt: future(),
-  refreshToken: `ref-${n}`,
-  refreshTokenExpiresAt: future(),
+  sessionExpiresAt: new Date(Date.now() + 10 * 3_600_000).toISOString(),
   mustChangePassword: false,
 });
 /** Default: past the refresh lease's 50 ms read-back (CW-3). */
@@ -29,7 +30,7 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('A')));
+    sessionStorage.clear();
     navigateByUrl.mockReset();
     TestBed.configureTestingModule({
       providers: [
@@ -41,6 +42,7 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
     http = TestBed.inject(HttpClient);
     backend = TestBed.inject(HttpTestingController);
     store = TestBed.inject(TokenStore);
+    store.set(pair('A'));
   });
   afterEach(() => {
     backend.verify();
@@ -56,11 +58,11 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
     backend.expectOne('/api/auth/refresh').flush(pair('B'));
     await settle();
     const retried = backend.expectOne('/api/things');
-    expect(retried.request.headers.get('Authorization')).toBe('Bearer acc-B');
+    expect(retried.request.headers.get('Authorization')).toBe(`Bearer ${pair('B').accessToken}`);
     retried.flush({ status: 409, code: 'Lookup.NameTaken' }, { status: 409, statusText: 'Conflict' });
     const error = await result.catch((e: unknown) => e);
     expect((error as HttpErrorResponse).status).toBe(409);
-    expect(store.refreshToken()).toBe('ref-B');
+    expect(store.accessToken()).toBe(pair('B').accessToken);
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
@@ -68,10 +70,25 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
     const result = firstValueFrom(http.get('/api/things'));
     backend.expectOne('/api/things').flush(null, { status: 401, statusText: 'Unauthorized' });
     await settle();
-    backend.expectOne('/api/auth/refresh').flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
+    const refresh = backend.expectOne('/api/auth/refresh');
+    expect(refresh.request.withCredentials).toBe(true);
+    expect(refresh.request.body).toBeNull();
+    refresh.flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
     await expect(result).rejects.toBeTruthy();
     expect(store.tokens()).toBeNull();
     expect(navigateByUrl).toHaveBeenCalledWith('/login');
+  });
+
+  it('SEC-3: a refresh answered Auth.SessionExpired leaves «انتهت جلسة العمل» for the sign-in page', async () => {
+    const result = firstValueFrom(http.get('/api/things'));
+    backend.expectOne('/api/things').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+    backend
+      .expectOne('/api/auth/refresh')
+      .flush({ status: 401, title: 'Auth.SessionExpired' }, { status: 401, statusText: 'Unauthorized' });
+    await expect(result).rejects.toBeTruthy();
+    expect(store.tokens()).toBeNull();
+    expect(readSignOutNotice()).toContain('انتهت جلسة العمل');
   });
 
   for (const status of [429, 503, 0]) {
@@ -85,7 +102,7 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
       const firstError = (await first.catch((e: unknown) => e)) as HttpErrorResponse;
       expect(firstError.status).toBe(status);
       expect(firstError.error.title).toBe(REFRESH_UNAVAILABLE_CODE);
-      expect(store.refreshToken()).toBe('ref-A');
+      expect(store.accessToken()).toBe(pair('A').accessToken);
       expect(navigateByUrl).not.toHaveBeenCalled();
 
       // C-1: inside the cooldown, with the access token expired, a request fails at once — no network call at all.
@@ -105,15 +122,16 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
       await settle();
       backend.expectOne('/api/things').flush({ ok: true });
       expect(await second).toEqual({ ok: true });
-      expect(store.refreshToken()).toBe('ref-B');
+      expect(store.accessToken()).toBe(pair('B').accessToken);
     });
   }
 
   it('C-2: after another employee signs in elsewhere, a request makes 0 network calls', async () => {
-    const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
-    store.set({ ...pair('A'), accessToken: jwt('emp-1') });
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('Z'), accessToken: jwt('emp-2') }));
-    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
+    const otherTab = new BroadcastChannel(AUTH_CHANNEL);
+    otherTab.postMessage({ type: 'tokens', tokens: pair('Z', 'emp-2') });
+    await settle(20);
+    otherTab.close();
+    expect(store.changedElsewhere()).toBe(true);
     const error = await firstValueFrom(http.get('/api/things')).catch((e: unknown) => e);
     expect(error instanceof SessionChangedError).toBe(true);
     await settle();

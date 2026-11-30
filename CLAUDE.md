@@ -95,11 +95,11 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
 
 ## Code-review fixes (CR-WEB, `docs/CODE-REVIEW-2026-10.md` §1–3 — rules that stay)
 
-- **One session across tabs.** `TokenStore` hears other tabs (`storage` on `ams.auth.tokens`); `RefreshCoordinator`
-  rotates under one cross-tab lock (`navigator.locks` `ams.auth.refresh`, else the localStorage lease
-  `ams.auth.refresh.lease`, 10 s), re-reads storage first, uses a pair another tab already rotated, writes the new pair
-  before releasing, and saves it only if storage still holds the token it sent. Never call `/api/auth/refresh` anywhere
-  else. A tab reloads when another tab signs out or signs in as a different employee. The API still needs AUTH-3.
+- **One session across tabs.** ~~`storage` on `ams.auth.tokens`~~ - history since SEC-3 (below): no token is in storage;
+  the tabs share the session on the `ams.auth` BroadcastChannel. `RefreshCoordinator` still rotates under one cross-tab
+  lock (`navigator.locks` `ams.auth.refresh`, else the localStorage lease `ams.auth.refresh.lease`, 10 s) and uses a token
+  another tab already rotated. Never call `/api/auth/refresh` anywhere else. A tab freezes and reloads when another tab
+  signs out or signs in as a different employee.
 - **Only the refresh's own failure signs out**; a retried request's 4xx/5xx reaches its caller. The 503 retry is
   GET/HEAD only — never resend a write.
 - **Session state resets through `invalidateAll()`.** A root store outside `data/reference` that holds one user's data
@@ -117,7 +117,7 @@ pattern) — a deliberate split per `docs/COMPLETION-PLAN.md` §5.1.
   `(rowClicked)` passes `[interactiveRows]="false"`.
 - **Query strings**: Angular 22's `HttpParams` already sends `+` as `%2B` (WEB-4 was disputed); a value interpolated into
   a URL template must be a GUID or a number — free text goes in `params`.
-- **Proofs**: `e2e/cloud/cr1.mjs` … `cr4.mjs` (+ `crlib.mjs`: psql through the `ams-modular-postgres` container on
+- **Proofs**: `e2e/cloud/cr1.mjs` (RETIRED by SEC-3) … `cr4.mjs` (+ `crlib.mjs`: psql through the `ams-modular-postgres` container on
   Windows, `psql -p 5544` elsewhere).
 
 ## FR-017 extra materials (KXW-0…KXW-5, `docs/KITCHEN-EXTRAS-WEB-PLAN.md` + its exec-plan review W1–W13 and K1–K10)
@@ -631,3 +631,24 @@ Contract: API `## ITEM-ATTR`. Release with the API change.
   the line card prints through `ams-print-page`.
 - **«الموردون» is vendors only**; donors and sponsors are «الكفلاء والمتبرعون». Never list a donor on the suppliers page.
 - **`/api/beneficiaries/*` is 410 on the API** - families are `/api/families` only.
+
+## SEC-3 (web) — the session is a cookie and memory, never storage (API `## SEC-3`)
+
+Owner decisions (2026-11-30): the refresh token in an HttpOnly cookie, the access token in memory, a session of one work
+day. **Release with the API's SEC-3, never alone.** Proof `e2e/cloud/sec3w.mjs`; specs `token-store`, `refresh-coordinator`,
+`auth.interceptor`, `idle.service`, `session-changed-notice`.
+
+- **No token is ever written to localStorage or sessionStorage.** `TokenStore` holds `{accessToken, accessTokenExpiresAt,
+  sessionExpiresAt, mustChangePassword}` in a signal; the old `ams.auth.tokens` key is deleted on start-up. The refresh
+  token is the API's `ams_rt` cookie (HttpOnly, SameSite=Strict, Path `/api/auth`) - JavaScript never sees it.
+- **Every `/api/auth/*` call is `withCredentials`** (the interceptor sets it); `/refresh` sends no body. The app
+  initializer runs `RefreshCoordinator.restore()`, so a reload or a new tab gets its access token from the cookie.
+- **Tabs talk on `ams.auth` (BroadcastChannel):** `tokens` (a sign-in or rotation - the same employee's tabs adopt it, a
+  different employee freezes the tab), `signed-out` (freezes), `activity` (the idle clock). `TokenStore.generation` stops a
+  refresh that finishes after a sign-out from bringing the session back.
+- **Sign-out is `AuthService.logout()`** (`POST /api/auth/logout`, then a broadcast clear); `/revoke` is gone.
+- **Idle (`IdleService`, started by the shell):** activity in any tab resets it; «هل ما زلت تعمل؟» at 28 minutes, sign-out at
+  30 with «تم تسجيل خروجك لعدم النشاط…»; while active, the session is renewed once the token is 5 minutes old. The work-day
+  end (`sessionExpiresAt`, or a refresh answered `Auth.SessionExpired`) signs out with «انتهت جلسة العمل…».
+- **e2e scripts read the access token through `await window.__amsAccessToken()`** (`login.mjs` `trackAccessToken`, kept on
+  the node side from the context's own login/refresh answers) - never from storage.

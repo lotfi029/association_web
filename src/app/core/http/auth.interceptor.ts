@@ -3,7 +3,8 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { switchMap, throwError, timer } from 'rxjs';
 import { catchError, retry } from 'rxjs/operators';
-import { RefreshCoordinator, isDefinitiveRefreshFailure } from '@core/auth/refresh-coordinator';
+import { RefreshCoordinator, isDefinitiveRefreshFailure, isSessionExpiredFailure } from '@core/auth/refresh-coordinator';
+import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { SessionChangedError, TokenStore } from '@core/auth/token-store';
 import type { ApiProblemDetails } from '@core/errors/api-error';
 import { isApiProblemDetails } from '@core/errors/api-error';
@@ -11,6 +12,7 @@ import { isApiProblemDetails } from '@core/errors/api-error';
 const API_PREFIX = '/api/';
 const AUTH_LOGIN = '/api/auth/login';
 const AUTH_REFRESH = '/api/auth/refresh';
+const AUTH_PREFIX = '/api/auth/';
 
 /**
  * Attaches `Authorization`/`Accept-Language`, and implements the 401/503/429 matrix
@@ -18,7 +20,7 @@ const AUTH_REFRESH = '/api/auth/refresh';
  *
  * | Response | Meaning | This interceptor |
  * |---|---|---|
- * | 401, empty body | genuinely expired/invalid token | single-flight refresh (`RefreshCoordinator`), retry once; sign out only on the refresh's own 400/401 (WEB-2, CW-2) |
+ * | 401, empty body | genuinely expired/invalid token | single-flight refresh (`RefreshCoordinator`, the HttpOnly cookie), retry once; sign out only on the refresh's own 400/401 (WEB-2, CW-2); `Auth.SessionExpired` leaves «انتهت جلسة العمل» on /login |
  * | 401, `detail === "must_change_password"` | `:86-89` | route to `/change-password`, no refresh, no sign-out |
  * | 401, `detail` ∈ stamp_mismatch/user_not_found/invalid_subject | `:48,70,77` | hard sign-out — refresh checks the same stamp, so it cannot help |
  * | 503 | the security-stamp DB read itself threw | GET/HEAD: retry with backoff; other methods: propagate (WEB-3); never sign out |
@@ -47,7 +49,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const skipAuthHeader = req.url === AUTH_LOGIN || req.url === AUTH_REFRESH;
   const token = tokenStore.accessToken();
 
-  let request = req.clone({ setHeaders: { 'Accept-Language': 'ar' } });
+  // SEC-3: the refresh cookie (Path /api/auth) must travel on the auth routes when the API is on another origin.
+  let request = req.clone({ setHeaders: { 'Accept-Language': 'ar' }, withCredentials: req.url.startsWith(AUTH_PREFIX) || req.withCredentials });
   if (token && !skipAuthHeader) {
     request = request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
   }
@@ -104,6 +107,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             // CW-2: a network drop, 429 or 5xx on /refresh keeps the session. C-1: this request (and every request in the
             // cooldown) fails with «تعذّر تجديد الجلسة مؤقتًا…»; the first request after the cooldown tries the refresh again.
             if (!isDefinitiveRefreshFailure(refreshError)) return throwError(() => refreshCoordinator.unavailableError());
+            if (isSessionExpiredFailure(refreshError)) writeSignOutNotice('session-expired');
             tokenStore.clear();
             router.navigateByUrl('/login');
             return throwError(() => refreshError);

@@ -197,12 +197,12 @@ export class DepartmentsPage {
       await firstValueFrom(this.api.assignManager(id, managerId));
       this.managerPickerId.set(null);
       if (affectsSelf) {
-        // Deliberate, immediate sign-out — see the class-level note above. `revoke()` tolerates
+        // Deliberate, immediate sign-out — see the class-level note above. `logout()` tolerates
         // the server call itself failing (the token may already be stale), always clearing local
         // state; the notice survives the navigation via `core/auth/sign-out-notice`, not a toast
         // (no `<ams-toast/>` is mounted on `/login`) or router state (lost on a hard navigation).
         writeSignOutNotice('department-manager-self-assign');
-        await firstValueFrom(this.authService.revoke());
+        await firstValueFrom(this.authService.logout());
         this.scopeStore.reset();
         this.referenceStore.invalidateAll();
         await this.router.navigateByUrl('/login');

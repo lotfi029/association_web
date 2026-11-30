@@ -47,7 +47,7 @@ try {
   proof.check('Admin: money fields present (Sponsorships.View)', rows.length > 0 && rows.every((r) => r.totalDue !== null));
   proof.check('sorted by the total due (the server order)', rows.every((r, i) => i === 0 || rows[i - 1].totalDue >= r.totalDue), rows.map((r) => r.totalDue).slice(0, 5).join(' ≥ '));
   const facets = await s.page.evaluate(async () => {
-    const t = JSON.parse(localStorage.getItem('ams.auth.tokens') ?? '{}').accessToken;
+    const t = (await window.__amsAccessToken());
     const r = await fetch('/api/finance/sponsors/facets?supplierType=DonorIndividual&active=active', { headers: { Authorization: `Bearer ${t}` } });
     return r.json();
   });

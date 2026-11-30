@@ -1,13 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TOKENS_STORAGE_KEY } from '@core/auth/token-store';
+import { AUTH_CHANNEL, TokenStore } from '@core/auth/token-store';
 import { PAGE_RELOAD, SessionChangedNotice } from './session-changed-notice';
 
-const pair = (refresh: string) => ({
+const pair = () => ({
   accessToken: 'h.e30.s',
   accessTokenExpiresAt: new Date(Date.now() + 900_000).toISOString(),
-  refreshToken: refresh,
-  refreshTokenExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  sessionExpiresAt: new Date(Date.now() + 36_000_000).toISOString(),
   mustChangePassword: false,
 });
 const settle = () => new Promise((r) => setTimeout(r, 50));
@@ -16,14 +15,12 @@ const settle = () => new Promise((r) => setTimeout(r, 50));
 describe('SessionChangedNotice (CW-4)', () => {
   const reload = vi.fn();
   beforeEach(() => {
-    localStorage.clear();
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('ref-A')));
     reload.mockReset();
     TestBed.configureTestingModule({ providers: [{ provide: PAGE_RELOAD, useValue: reload }] });
+    TestBed.inject(TokenStore).set(pair());
   });
   afterEach(() => {
     TestBed.resetTestingModule();
-    localStorage.clear();
   });
 
   it('hidden until another tab signs out; then a focused alertdialog whose button reloads', async () => {
@@ -32,8 +29,10 @@ describe('SessionChangedNotice (CW-4)', () => {
     fixture.detectChanges();
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 
-    localStorage.removeItem(TOKENS_STORAGE_KEY);
-    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
+    const otherTab = new BroadcastChannel(AUTH_CHANNEL);
+    otherTab.postMessage({ type: 'signed-out' });
+    await settle();
+    otherTab.close();
     TestBed.tick();
     await fixture.whenStable();
     await settle();

@@ -103,7 +103,7 @@ for (const role of ROLES) {
     if (await win.isVisible().catch(() => false)) fail('documents: record window not closed by Escape');
   } else log('documents: no rows to open (skipped)');
   // D-9: lending action only for a lending item + permission
-  const items = await page.evaluate(async () => (await fetch('/api/inventory/items?pageSize=200', { headers: { authorization: `Bearer ${JSON.parse(localStorage.getItem('ams.auth.tokens') ?? '{}').accessToken}` } })).json());
+  const items = await page.evaluate(async () => (await fetch('/api/inventory/items?pageSize=200', { headers: { authorization: `Bearer ${(await window.__amsAccessToken())}` } })).json());
   const lend = items.find?.((i) => i.isLendable);
   const plain = items.find?.((i) => !i.isLendable && i.kind !== 'Template');
   if (lend) {

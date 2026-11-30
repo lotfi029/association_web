@@ -34,7 +34,7 @@ const quote = (step, s) => log(`  «${step}» screen: ${s}`);
 const api = (page, method, path, body) =>
   page.evaluate(
     async ({ method, path, body }) => {
-      const t = JSON.parse(localStorage.getItem('ams.auth.tokens') ?? '{}').accessToken;
+      const t = (await window.__amsAccessToken());
       const r = await fetch(path, {
         method,
         headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json; charset=utf-8' },

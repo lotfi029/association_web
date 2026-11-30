@@ -11012,3 +11012,16 @@ Branch `claude/project-thread-2ig5xr`; **release with the API branch of the same
 Checks: `ng build` (only the pre-existing NG8113 warning in `assets-cards.ts`), `ng lint` all files pass, `hex-gate` 0,
 `date-gate` 0, `nameen-gate` 0, `resource-gate` 0, unit tests 91 files / 604 tests pass (`ia.spec` catalog 198, the R-S2
 column list with «النظام»). Live API proofs: API PROGRESS `## FIX`.
+
+
+## SE — the sponsorship engine (web side), with API `## SE` (2026-11-29)
+
+Branch `claude/project-thread-gwv6a0`; **release with the API branch of the same name, never alone.**
+
+| Phase | Web change | Proof |
+|---|---|---|
+| SE-1 | «الكفالات» → «البرامج»: the list, «برنامج جديد», and the program drawer (details, plan / activate / close, the fund, goods list; «الكفلاء» commitments; «المستفيدون» enroll, activate, pause, exit with a settlement, shares; «السجل»). A monthly sponsorship's commitment / enrollment is read-only. | `e2e/cloud/prgw1.mjs` 13/13 |
+| SE-2 | Drawer tabs «بنود الدعم» (`program-entries`: cash or one of the program's items, a frequency, an optional open need line of the family from `…/enrollments/{id}/need-lines`; edit, pause, resume, end) and «المستحقات» (`program-due`: `ams-date-range` default today … today + 30, «ما حان إدراجه فقط», cash totals, goods per item and warehouse, rows in the API's order with priority, «عاجل», «متأخر» and the shortage). Labels `supportKind`, `supportFrequency`, `supportEntryStatus`, the five `Entry*` history kinds. | `e2e/cloud/prgw2.mjs` 13/13 |
+
+Checks (SE-2): `ng build` (only the pre-existing NG8113 warning), `ng lint` clean, the gates 0, unit tests 91 files / 604 pass,
+`prgw1` 13/13 again.

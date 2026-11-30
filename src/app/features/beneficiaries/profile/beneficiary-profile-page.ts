@@ -39,6 +39,7 @@ import { FamilyInfoWizard } from './family-info-wizard';
 import { FamilyStatusDialog } from './family-status-dialog';
 import { PROFILE_TABS, addressText, profileTabOf, type ProfileTabId } from './profile-text';
 import { FamilySponsorshipsTab } from './sponsorships-tab';
+import { FamilyProgramTimeline } from './program-timeline';
 import { safeHttpResource } from '@util/safe-resource';
 
 /**
@@ -73,6 +74,7 @@ import { safeHttpResource } from '@util/safe-resource';
     FamilyNeedsTab,
     FamilyResearchTab,
     FamilySponsorshipsTab,
+    FamilyProgramTimeline,
     FamilyStatusDialog,
   ],
   templateUrl: './beneficiary-profile-page.html',
@@ -147,6 +149,7 @@ export class BeneficiaryProfilePage {
   });
   protected readonly canSponsor = computed(() => this.has(FinancePermissions.Sponsorships.Manage) && !this.merged());
   protected readonly canSeeSponsorships = computed(() => this.has(FinancePermissions.Sponsorships.View));
+  protected readonly canSeePrograms = computed(() => this.has(FinancePermissions.Programs.View));
   protected readonly canSeeAttachments = computed(() => this.has(BeneficiariesPermissions.Attachments.View));
   /** V3: the «مدمج في» link only when the caller may open a household. */
   protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.has(p)));

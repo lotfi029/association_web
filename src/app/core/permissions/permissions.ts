@@ -1,5 +1,5 @@
 /**
- * The 198 permission strings the API checks (FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 203 permission strings the API checks (SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -419,6 +419,16 @@ export const FinancePermissions = {
     View: 'Finance.Sponsorships.View',
     Manage: 'Finance.Sponsorships.Manage',
     RecordPayment: 'Finance.Sponsorships.RecordPayment',
+  },
+  // SE-1 (sponsorship engine): +5 - programs, commitments, enrollments; Orders / Approve gate phase 3.
+  Programs: {
+    View: 'Finance.Programs.View',
+    /** Create and edit programs, items and sponsor commitments; plan / activate / close. */
+    Manage: 'Finance.Programs.Manage',
+    /** Enroll households, the waiting list, shares and exits. */
+    Enroll: 'Finance.Programs.Enroll',
+    Orders: 'Finance.Programs.Orders',
+    Approve: 'Finance.Programs.Approve',
   },
   Reconciliation: {
     View: 'Finance.Reconciliation.View',

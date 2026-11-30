@@ -1,0 +1,59 @@
+<div class="pagehead">
+  <div>
+    <h1>البرامج</h1>
+    <p>برنامج الكفالة يجمع كفلاء وأسرًا في صندوق واحد: نقدي أو عيني. الكفالات الشهرية تظهر في البرنامج الافتراضي لصندوقها.</p>
+  </div>
+  @if (permissions.has(FinancePermissions.Programs.Manage)) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" (click)="toggleCreate()">برنامج جديد</ams-button>
+    </div>
+  }
+</div>
+
+<ams-quick-create saveLabel="إنشاء البرنامج" [(open)]="showCreate" title="برنامج جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
+  <div class="formgrid" data-testid="program-create">
+    <ams-field label="اسم البرنامج" [value]="nameAr()" (valueChange)="nameAr.set($any($event) ?? '')" />
+    <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundId() ?? ''" (valueChange)="fundId.set($any($event))" />
+    <ams-field label="يبدأ في" kind="date" [value]="startDate()" (valueChange)="startDate.set($any($event) ?? '')" />
+    <label class="check-field"><input type="checkbox" [checked]="supportsCash()" (change)="supportsCash.set($any($event.target).checked)" /> نقدي</label>
+    <label class="check-field"><input type="checkbox" [checked]="supportsGoods()" (change)="supportsGoods.set($any($event.target).checked)" /> عيني</label>
+  </div>
+  @if (createError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  }
+  <div qcDetails class="formgrid">
+    <ams-field label="ينتهي في" kind="date" [optional]="true" [value]="endDate()" (valueChange)="endDate.set($any($event) ?? '')" />
+    <ams-field label="العدد المستهدف من الأسر" kind="number" [optional]="true" [step]="1" [value]="targetFamilies() ?? ''" (valueChange)="setNumber('targetFamilies', $event)" />
+    <ams-field label="الميزانية الشهرية" kind="number" [optional]="true" [value]="monthlyBudget() ?? ''" (valueChange)="setNumber('monthlyBudget', $event)" />
+    <ams-field label="الوصف" kind="textarea" [optional]="true" [value]="description()" (valueChange)="description.set($any($event) ?? '')" />
+    <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="notes()" (valueChange)="notes.set($any($event) ?? '')" />
+  </div>
+</ams-quick-create>
+
+<ams-card [flush]="true">
+  <div class="filters" data-testid="program-filters">
+    <ams-field label="بحث" placeholder="الاسم أو الرقم" [value]="search()" (valueChange)="search.set($any($event) ?? '')" />
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter()" (valueChange)="statusFilter.set($any($event) ?? '')" />
+  </div>
+  @if (programs.isLoading() && !programs.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (listError(); as msg) {
+    <ams-empty [message]="msg" />
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا برامج في نطاقك." />
+  } @else {
+    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="name" let-row>
+        {{ row.nameAr }}
+        @if (row.isDefault) {
+          <ams-pill variant="archived">افتراضي</ams-pill>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="programPill(row.status).variant">{{ programPill(row.status).label }}</ams-pill>
+      </ng-template>
+    </ams-table>
+  }
+</ams-card>
+
+<app-program-drawer [programId]="drawer.id()" (closed)="drawer.close()" (changed)="programs.reload()" />

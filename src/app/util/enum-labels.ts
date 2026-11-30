@@ -320,6 +320,57 @@ export const ENUM_LABELS = {
   },
   /** FIX-S1: R-S2 / R-S4 «النظام» (twin of the API's `FinanceEnumLabels` SponsorshipModel). */
   sponsorshipModel: { Legacy: 'سجل قديم', Monthly: 'شهرية' },
+  /** SE-1: the sponsorship engine's programs. */
+  programStatus: { Draft: 'مسودة', Planned: 'مخطط', Active: 'نشط', Closed: 'مغلق' },
+  commitmentKind: { Fixed: 'مبلغ ثابت', PerBeneficiary: 'لكل مستفيد' },
+  commitmentStatus: { Active: 'نشط', Paused: 'موقوف', Ended: 'منتهٍ' },
+  enrollmentStatus: { Waiting: 'في الانتظار', Active: 'نشط', Paused: 'موقوف', Exited: 'خرج' },
+  exitSettlement: { ToPool: 'تحويل نصيبه إلى رصيد البرنامج', ReduceSponsor: 'تخفيض ما يدفعه الكافل' },
+  programEventKind: {
+    Created: 'أُنشئ البرنامج',
+    StatusChanged: 'تغيّرت الحالة',
+    Updated: 'عُدّل البرنامج',
+    ItemAdded: 'أُضيف صنف',
+    ItemRemoved: 'أُزيل صنف',
+    SponsorAdded: 'أُضيف كافل',
+    SponsorAmended: 'عُدّل التزام كافل',
+    SponsorPaused: 'أُوقف التزام كافل',
+    SponsorResumed: 'استُؤنف التزام كافل',
+    SponsorEnded: 'انتهى التزام كافل',
+    Enrolled: 'سُجّل مستفيد',
+    Waitlisted: 'أُضيف مستفيد إلى الانتظار',
+    EnrollmentActivated: 'فُعّل مستفيد من الانتظار',
+    EnrollmentPaused: 'أُوقف مستفيد',
+    EnrollmentResumed: 'استُؤنف مستفيد',
+    SharesChanged: 'تغيّرت حصص الكفلاء',
+    Exited: 'خرج مستفيد',
+    Migrated: 'نُقلت كفالة شهرية',
+    EntryAdded: 'أُضيف بند دعم',
+    EntryUpdated: 'عُدّل بند دعم',
+    EntryPaused: 'أُوقف بند دعم',
+    EntryResumed: 'استُؤنف بند دعم',
+    EntryEnded: 'انتهى بند دعم',
+    OrderPrepared: 'أُعدّ أمر صرف',
+    OrderApproved: 'اعتُمد أمر صرف',
+    OrderCancelled: 'أُلغي أمر صرف',
+    LineDelivered: 'سُلّم سطر',
+    LineNotReceived: 'لم يُستلم سطر',
+    OrderCompleted: 'اكتمل أمر صرف',
+    ContributionRecorded: 'سُجّلت مساهمة كافل',
+    GoodsContributionRecorded: 'سُجّل تبرع عيني',
+  },
+  /** SE-3 `ProgramOrderStatus` */
+  programOrderStatus: { Prepared: 'مُعدّ', Approved: 'معتمد', Completed: 'مكتمل', Cancelled: 'ملغي' },
+  /** SE-3 `LineFunding` */
+  lineFunding: { Sponsor: 'من الكافل', Pool: 'من رصيد البرنامج', PoolAdvance: 'سُلفة على الكافل', Stock: 'من المخزون', Held: 'معلّق' },
+  /** SE-3 `DeliveryState` */
+  deliveryState: { Pending: 'لم يؤكَّد', Delivered: 'سُلّم', NotReceived: 'لم يُستلم' },
+  /** SE-2 `SupportKind` */
+  supportKind: { Cash: 'نقدي', Goods: 'عيني' },
+  /** SE-2 `SupportFrequency` */
+  supportFrequency: { OneTime: 'مرة واحدة', Daily: 'يوميًا', Weekly: 'أسبوعيًا', Monthly: 'شهريًا', Yearly: 'سنويًا' },
+  /** SE-2 `SupportEntryStatus` */
+  supportEntryStatus: { Active: 'نشط', Paused: 'موقوف', Ended: 'منتهٍ' },
   /** prototype `INST` */
   installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
   /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */

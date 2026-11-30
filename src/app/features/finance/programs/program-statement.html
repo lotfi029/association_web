@@ -1,0 +1,137 @@
+<div class="statement" data-testid="sponsor-statement">
+  <div class="doc-actions">
+    <ams-button variant="secondary" size="sm" [disabled]="!s()" (click)="print()">طباعة</ams-button>
+    <ams-button variant="ghost" size="sm" (click)="closed.emit()">إغلاق الكشف</ams-button>
+  </div>
+  <div class="formgrid">
+    <ams-field label="من شهر" kind="month" [optional]="true" hint="فارغ = آخر 6 أشهر" [value]="monthField(from() ?? s()?.from)" (valueChange)="setMonth('from', $event)" />
+    <ams-field label="إلى شهر" kind="month" [optional]="true" [value]="monthField(to() ?? s()?.to)" (valueChange)="setMonth('to', $event)" />
+    <label class="check-field">
+      <input type="checkbox" data-testid="statement-hide-names" [checked]="hideNames()" (change)="hideNames.set($any($event.target).checked)" />
+      إخفاء أسماء الأسر
+    </label>
+  </div>
+  @if (loadError(); as msg) {
+    <p class="inline-error">{{ msg }}</p>
+  } @else if (statement.isLoading() && !s()) {
+    <div class="drawer-loading">جارٍ التحميل…</div>
+  } @else if (s(); as st) {
+    <ams-print-page title="كشف حساب كافل" [subtitle]="subtitle()">
+      <dl class="deflist">
+        <dt>الكافل</dt>
+        <dd>{{ st.sponsorNameAr }}</dd>
+        <dt>البرنامج</dt>
+        <dd><span dir="ltr">{{ st.programNumber }}</span> {{ st.programNameAr }}</dd>
+        <dt>الالتزام</dt>
+        <dd>{{ enumLabel('commitmentKind', st.kind) }} · {{ money(st.monthlyAmount) }} شهريًا · من {{ formatMonth(st.startMonth) }} {{ st.endMonth ? 'إلى ' + formatMonth(st.endMonth) : '(مفتوح)' }}</dd>
+        <dt>المطلوب في الفترة</dt>
+        <dd>{{ money(st.totalRequired) }}</dd>
+        <dt>المدفوع</dt>
+        <dd>{{ money(st.totalPaid) }} <span class="muted">(نقدي {{ money(st.totalCash) }} · عيني {{ money(st.totalGoods) }})</span></dd>
+        <dt>المتبقي</dt>
+        <dd><ams-pill [variant]="st.remaining > 0 ? 'danger' : 'success'">{{ money(st.remaining) }}</ams-pill></dd>
+        <dt>رصيده في البرنامج</dt>
+        <dd>{{ money(st.balance) }}@if (st.debt > 0) { <span class="muted"> · سُلفة من البرنامج {{ money(st.debt) }}</span> }</dd>
+      </dl>
+
+      <h3 class="section-title">شهرًا بشهر</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="الأشهر">
+        <table class="lines" data-testid="statement-months">
+          <thead>
+            <tr>
+              <th>الشهر</th>
+              <th class="num">المطلوب</th>
+              <th class="num">نقدي</th>
+              <th class="num">عيني</th>
+              <th class="num">المدفوع</th>
+              <th class="num">الفرق</th>
+              <th class="num">الفرق المتراكم</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of st.months; track m.month) {
+              <tr>
+                <td>{{ formatMonth(m.month) }}</td>
+                <td class="num">{{ money(m.required) }}</td>
+                <td class="num">{{ money(m.cash) }}</td>
+                <td class="num">{{ money(m.goods) }}</td>
+                <td class="num">{{ money(m.paid) }}</td>
+                <td class="num">{{ money(m.difference) }}</td>
+                <td class="num"><ams-pill [variant]="tone(m.running)">{{ money(m.running) }}</ams-pill></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="section-title">المدفوعات</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="المدفوعات">
+        <table class="lines" data-testid="statement-payments">
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>النوع</th>
+              <th>الرقم</th>
+              <th class="num">المبلغ</th>
+              <th>البيان</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of st.payments; track $index) {
+              <tr>
+                <td>{{ formatDateOnly(p.date) }}</td>
+                <td>{{ p.kind === 'Goods' ? 'عيني' : 'نقدي' }}</td>
+                <td>
+                  @if (p.number) {
+                    <span dir="ltr">{{ p.number }}</span>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="num">{{ money(p.amount) }}</td>
+                <td>{{ p.detail ?? '—' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty">لا مدفوعات في الفترة.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="section-title">الأسر التي يكفلها</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="الأسر">
+        <table class="lines" data-testid="statement-families">
+          <thead>
+            <tr>
+              <th>الأسرة</th>
+              <th class="num">نصيبه</th>
+              <th class="num">صُرف لها في الفترة</th>
+              <th>الحالة</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fam of st.families; track $index) {
+              <tr>
+                <td>
+                  {{ fam.label }}
+                  @if (fam.familyNumber) {
+                    <span class="muted" dir="ltr">{{ fam.familyNumber }}</span>
+                  }
+                </td>
+                <td class="num">{{ number(fam.percent) }}%</td>
+                <td class="num">{{ money(fam.received) }}</td>
+                <td>{{ fam.isActive ? 'مستمرة' : 'انتهت' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="empty">لا أسر مرتبطة بهذا الالتزام.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </ams-print-page>
+  }
+</div>

@@ -3,72 +3,95 @@ import { Router, UrlTree } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { authGuard } from '@core/permissions/permission.guard';
 import type { AuthTokens } from './auth-tokens.model';
-import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
+import { AUTH_CHANNEL, type AuthMessage, LEGACY_TOKENS_STORAGE_KEY, TokenStore } from './token-store';
 
 const at = (ms: number) => new Date(Date.now() + ms).toISOString();
-const pair = (n: string, refreshExpiresIn = 86_400_000): AuthTokens => ({
-  accessToken: `acc-${n}`,
+const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
+const session = (sub: string, n = '1', sessionEndsIn = 36_000_000): AuthTokens => ({
+  accessToken: `${jwt(sub)}${n}`,
   accessTokenExpiresAt: at(900_000),
-  refreshToken: `ref-${n}`,
-  refreshTokenExpiresAt: at(refreshExpiresIn),
+  sessionExpiresAt: at(sessionEndsIn),
   mustChangePassword: false,
 });
+const tick = () => new Promise((r) => setTimeout(r, 20));
 
-/** CR-WEB WEB-1 (other tabs' writes are heard) and WEB-8 (an expired refresh token is a finished session). */
-describe('TokenStore + authGuard (WEB-1, WEB-8)', () => {
-  beforeEach(() => localStorage.clear());
+/** SEC-3: the access token is in memory only; tabs share the session through the `ams.auth` channel. */
+describe('TokenStore + authGuard (SEC-3, C-2, WEB-8)', () => {
+  let other: BroadcastChannel;
+  let heard: AuthMessage[];
+
+  beforeEach(() => {
+    localStorage.clear();
+    heard = [];
+    other = new BroadcastChannel(AUTH_CHANNEL); // "another tab"
+    other.onmessage = (e: MessageEvent<AuthMessage>) => heard.push(e.data);
+  });
   afterEach(() => {
+    other.close();
     TestBed.resetTestingModule();
     localStorage.clear();
   });
 
-  const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
-
-  it('adopts the pair another tab writes; its sign-out freezes this tab (C-2)', () => {
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('A')));
+  it('never stores a token, and removes the pre-SEC-3 pair', () => {
+    localStorage.setItem(LEGACY_TOKENS_STORAGE_KEY, '{"refreshToken":"old"}');
     const store = TestBed.inject(TokenStore);
-    expect(store.refreshToken()).toBe('ref-A');
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('B')));
-    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
-    expect(store.refreshToken()).toBe('ref-B');
+    expect(localStorage.getItem(LEGACY_TOKENS_STORAGE_KEY)).toBeNull();
+    store.set(session('emp-1'));
+    expect(localStorage.length).toBe(0);
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('posts its own tokens and an explicit sign-out to the other tabs; a local clear stays local', async () => {
+    const store = TestBed.inject(TokenStore);
+    store.set(session('emp-1'));
+    await tick();
+    expect(heard.map((m) => m.type)).toEqual(['tokens']);
+    store.clear();
+    store.set(session('emp-1', '2'));
+    store.clear({ broadcast: true });
+    await tick();
+    expect(heard.map((m) => m.type)).toEqual(['tokens', 'tokens', 'signed-out']);
+  });
+
+  it('adopts the same employee\'s tokens from another tab; another employee or a sign-out freezes it (C-2)', async () => {
+    const store = TestBed.inject(TokenStore);
+    store.set(session('emp-1', 'A'));
+    other.postMessage({ type: 'tokens', tokens: session('emp-1', 'B') } satisfies AuthMessage);
+    await tick();
+    expect(store.accessToken()).toBe(`${jwt('emp-1')}B`);
     expect(store.changedElsewhere()).toBe(false);
-    localStorage.removeItem(TOKENS_STORAGE_KEY);
-    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
+    other.postMessage({ type: 'tokens', tokens: session('emp-2', 'C') } satisfies AuthMessage);
+    await tick();
+    expect(store.changedElsewhere()).toBe(true);
+    expect(store.accessToken()).toBe(`${jwt('emp-1')}B`); // never adopted
+    store.clear(); // frozen: nothing changes until reload
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('a signed-out tab adopts a sign-in from another tab and never freezes', async () => {
+    const store = TestBed.inject(TokenStore);
+    other.postMessage({ type: 'signed-out' } satisfies AuthMessage);
+    other.postMessage({ type: 'tokens', tokens: session('emp-2') } satisfies AuthMessage);
+    await tick();
+    expect(store.changedElsewhere()).toBe(false);
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('another tab\'s sign-out freezes a signed-in tab', async () => {
+    const store = TestBed.inject(TokenStore);
+    store.set(session('emp-1'));
+    other.postMessage({ type: 'signed-out' } satisfies AuthMessage);
+    await tick();
     expect(store.changedElsewhere()).toBe(true);
   });
 
-  it('another employee signing in elsewhere freezes this tab and is never adopted; the same employee is (C-2)', () => {
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('A'), accessToken: jwt('emp-1') }));
-    const store = TestBed.inject(TokenStore);
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('B'), accessToken: jwt('emp-1') }));
-    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
-    expect(store.changedElsewhere()).toBe(false);
-    expect(store.refreshToken()).toBe('ref-B');
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify({ ...pair('C'), accessToken: jwt('emp-2') }));
-    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
-    expect(store.changedElsewhere()).toBe(true);
-    expect(store.refreshToken()).toBe('ref-B'); // not adopted
-    expect(store.reloadFromStorage()?.refreshToken).toBe('ref-B'); // not even on demand
-    store.clear(); // frozen: never wipes the other tab's user
-    store.set(pair('X'));
-    expect(JSON.parse(localStorage.getItem(TOKENS_STORAGE_KEY)!).refreshToken).toBe('ref-C');
-  });
-
-  it('ignores other keys', () => {
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('A')));
-    const store = TestBed.inject(TokenStore);
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('B')));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'something.else' }));
-    expect(store.refreshToken()).toBe('ref-A');
-  });
-
-  it('authGuard: a live session passes; an expired refresh token is cleared and sent to /login', () => {
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('A')));
+  it('authGuard: a live session passes; one past its work-day end is cleared and sent to /login', () => {
     const store = TestBed.inject(TokenStore);
     const run = () => TestBed.runInInjectionContext(() => authGuard({} as never, [], {} as never));
+    store.set(session('emp-1'));
     expect(run()).toBe(true);
-    store.set(pair('B', -60_000));
-    expect(store.isRefreshTokenExpired()).toBe(true);
+    store.set(session('emp-1', '2', -60_000));
+    expect(store.isSessionExpired()).toBe(true);
     const result = run();
     expect(result instanceof UrlTree && TestBed.inject(Router).serializeUrl(result)).toBe('/login');
     expect(store.tokens()).toBeNull();

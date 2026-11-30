@@ -38,7 +38,7 @@ try {
   // W4 — a KPROOF sponsor: a custom grace, then cleared
   const sponsor = sql1(`select "Id" from sup."Suppliers" where "IsActive" and "SupplierType" <> 1 and "NameAr" like 'KPROOF%' order by "CreatedAtUtc" desc limit 1`);
   const putGrace = (g) => page.evaluate(async ([id, grace]) => {
-    const t = JSON.parse(localStorage.getItem('ams.auth.tokens') ?? '{}').accessToken;
+    const t = (await window.__amsAccessToken());
     return (await fetch(`/api/finance/sponsors/${id}/settings`, { method: 'PUT', headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` }, body: JSON.stringify({ graceDays: grace }) })).status;
   }, [sponsor, g]);
   proof.check('W4: a custom grace is set first', (await putGrace(5)) === 204, '');

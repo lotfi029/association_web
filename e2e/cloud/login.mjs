@@ -65,6 +65,7 @@ export async function login(browser, role, { viewport = { width: 1440, height: 9
   const email = ROLES[role];
   if (!email) throw new Error(`unknown role ${role}`);
   const context = await browser.newContext({ viewport, locale: 'ar-EG' });
+  await trackAccessToken(context);
   const page = await context.newPage();
   const net = [];
   page.on('response', (res) => {
@@ -78,6 +79,30 @@ export async function login(browser, role, { viewport = { width: 1440, height: 9
   await page.waitForLoadState('networkidle');
   const landing = new URL(page.url()).pathname;
   return { context, page, net, role, landing };
+}
+
+/**
+ * SEC-3: the access token lives only in the app's memory and the refresh token in an HttpOnly cookie, so a script can't
+ * read either from storage. This keeps the latest access token the context's own /api/auth/login and /refresh answers
+ * carried (node side, never written anywhere) and exposes it to page code as `await window.__amsAccessToken()`.
+ */
+export async function trackAccessToken(context) {
+  let latest = null;
+  let pending = Promise.resolve();
+  context.on('response', (res) => {
+    const path = new URL(res.url()).pathname;
+    if (res.status() !== 200 || (path !== '/api/auth/login' && path !== '/api/auth/refresh')) return;
+    pending = res
+      .json()
+      .then((body) => {
+        if (body?.accessToken) latest = body.accessToken;
+      })
+      .catch(() => undefined);
+  });
+  await context.exposeFunction('__amsAccessToken', async () => {
+    await pending;
+    return latest;
+  });
 }
 
 /**
@@ -215,8 +240,7 @@ export async function collectNav(page) {
 
 /** The signed-in user's permissions and roles, decoded in memory from the page's own token (never written anywhere). */
 export async function tokenClaims(page) {
-  const raw = await page.evaluate(() => localStorage.getItem('ams.auth.tokens'));
-  const access = raw ? JSON.parse(raw).accessToken : null;
+  const access = await page.evaluate(() => window.__amsAccessToken());
   if (!access) return { permissions: [], roles: [] };
   const payload = JSON.parse(Buffer.from(access.split('.')[1], 'base64url').toString('utf8'));
   const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);

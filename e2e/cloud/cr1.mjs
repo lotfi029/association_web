@@ -18,6 +18,14 @@
 // 8b C-2: B has a form open; A signs out and signs in as another employee → B shows the notice and sends nothing: 0 B
 //    requests (Playwright), and 0 API "Request starting" lines in a quiet window after A settles (AMS_API_LOG).
 
+// SEC-3: RETIRED. Proofs 1, 2, 6, 7, 7c, 8 and 8b drove the token pair in localStorage (`ams.auth.tokens`) and its
+// `storage` events; the session is now an HttpOnly cookie plus an access token in memory, shared on the `ams.auth`
+// BroadcastChannel. Their successors are the unit specs (token-store, refresh-coordinator, auth.interceptor, idle.service,
+// session-changed-notice) and e2e/cloud/sec3w.mjs. Kept for history; it exits at once unless AMS_RUN_RETIRED=1.
+if (process.env.AMS_RUN_RETIRED !== '1') {
+  console.log(`${new URL(import.meta.url).pathname.split('/').pop()}: retired by SEC-3 - see sec3w.mjs (0 steps, 0 failures)`);
+  process.exit(0);
+}
 import { familyHead, createFamily } from './famlib.mjs';
 import { ROLES, WEB_URL, Proof, launch, log, login, signInOnPage } from './login.mjs';
 import { must } from './api.mjs';

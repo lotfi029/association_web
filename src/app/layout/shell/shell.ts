@@ -3,6 +3,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom, map } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
+import { IdleEnd, IdleService } from '@core/auth/idle.service';
+import { writeSignOutNotice } from '@core/auth/sign-out-notice';
+import { TokenStore } from '@core/auth/token-store';
 import { longDateCairo } from '@core/date/date';
 import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
@@ -10,6 +13,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
@@ -46,7 +50,7 @@ const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterLink, RouterOutlet, AppSidebar, AppTopbar, AmsIcon, AmsToast],
+  imports: [RouterLink, RouterOutlet, AppSidebar, AppTopbar, AmsDialog, AmsIcon, AmsToast],
   template: `
     <div class="app-shell">
       <app-sidebar
@@ -91,6 +95,18 @@ const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
       </nav>
     </div>
     <ams-toast />
+    <!-- SEC-3: two minutes before the idle sign-out. -->
+    <ams-dialog
+      [open]="idleWarning() !== null"
+      title="هل ما زلت تعمل؟"
+      saveLabel="متابعة العمل"
+      cancelLabel="إغلاق"
+      testId="idle-warning"
+      (saved)="idle.extend()"
+      (closed)="idle.extend()"
+    >
+      <p>سيتم تسجيل خروجك لعدم النشاط خلال {{ idleWarning() }} — اختر «متابعة العمل» للبقاء مسجلًا.</p>
+    </ams-dialog>
   `,
   host: { '[class.shell--rail]': 'collapsed()' },
 })
@@ -101,7 +117,17 @@ export class Shell {
   private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadgeService = inject(NavBadgeService);
   private readonly authService = inject(AuthService);
+  private readonly tokenStore = inject(TokenStore);
+  protected readonly idle = inject(IdleService);
   private readonly router = inject(Router);
+
+  /** «m:ss» left before the idle sign-out, or null while no warning is due. */
+  protected readonly idleWarning = computed(() => {
+    const left = this.idle.warningLeftMs();
+    if (left === null) return null;
+    const seconds = Math.max(0, Math.ceil(left / 1000));
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  });
 
   protected readonly today = longDateCairo();
   protected readonly drawerOpen = signal(false);
@@ -245,6 +271,7 @@ export class Shell {
   });
 
   constructor() {
+    this.idle.start((reason) => void this.endSession(reason));
     // `ensure*Loaded()` is idempotent, so re-running on every scope change only fires the first load of a session.
     effect(() => {
       const scope = this.scope();
@@ -290,12 +317,21 @@ export class Shell {
   }
 
   /** M9 F3/R4: the scope/reference/badge reset happens here, the one `layout` call site that reaches all three, right
-   * after the server-side revoke and before the next employee could sign in on this same tab. */
+   * after the server-side logout and before the next employee could sign in on this same tab. */
   protected async signOut(): Promise<void> {
-    await firstValueFrom(this.authService.revoke());
+    this.idle.stop();
+    await firstValueFrom(this.authService.logout());
     this.scopeStore.reset();
     this.referenceStore.invalidateAll();
     this.navBadgeService.reset();
     await this.router.navigateByUrl('/login');
+  }
+
+  /** SEC-3: the idle clock or the session's end. This tab clears itself first (no broadcast - every tab shares the same
+   * clock and ends on its own), so a sibling's sign-out message never freezes it with the "session changed" notice. */
+  private async endSession(reason: IdleEnd): Promise<void> {
+    writeSignOutNotice(reason);
+    this.tokenStore.clear();
+    await this.signOut();
   }
 }

@@ -26,7 +26,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 
 const api = (page, path) =>
   page.evaluate(async (path) => {
-    const t = JSON.parse(localStorage.getItem('ams.auth.tokens') ?? '{}').accessToken;
+    const t = (await window.__amsAccessToken());
     const r = await fetch(path, { headers: { Authorization: `Bearer ${t}` } });
     return { status: r.status, total: Number(r.headers.get('X-Total-Count') ?? '0'), json: await r.json().catch(() => null) };
   }, path);

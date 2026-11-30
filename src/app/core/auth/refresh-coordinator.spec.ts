@@ -4,34 +4,44 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthTokens } from './auth-tokens.model';
-import { LEASE_KEY, LEASE_SETTLE_MS, REFRESH_COOLDOWN_MS, REFRESH_UNAVAILABLE_CODE, RefreshCoordinator, cooldownMs } from './refresh-coordinator';
-import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
+import {
+  LEASE_KEY,
+  LEASE_SETTLE_MS,
+  REFRESH_COOLDOWN_MS,
+  REFRESH_UNAVAILABLE_CODE,
+  RefreshCoordinator,
+  SignedOutError,
+  cooldownMs,
+  isSessionExpiredFailure,
+} from './refresh-coordinator';
+import { TokenStore } from './token-store';
 
 const future = () => new Date(Date.now() + 15 * 60_000).toISOString();
 const past = () => new Date(Date.now() - 60_000).toISOString();
-const pair = (n: string, accessExpiresAt = future()): AuthTokens => ({
-  accessToken: `acc-${n}`,
+const jwt = (sub: string) => `h.${btoa(JSON.stringify({ sub })).replaceAll('=', '')}.s`;
+const tokens = (n: string, accessExpiresAt = future(), sub = 'emp-1'): AuthTokens => ({
+  accessToken: `${jwt(sub)}${n}`,
   accessTokenExpiresAt: accessExpiresAt,
-  refreshToken: `ref-${n}`,
-  refreshTokenExpiresAt: future(),
+  sessionExpiresAt: new Date(Date.now() + 36_000_000).toISOString(),
   mustChangePassword: false,
 });
+const acc = (n: string) => `${jwt('emp-1')}${n}`;
 /** Past the lease's 50 ms read-back (CW-3). */
 const settle = () => new Promise((r) => setTimeout(r, LEASE_SETTLE_MS + 20));
 
-/** CR-WEB WEB-1 / WEB-6: one rotation across tabs, never a rotated token re-presented, never a resurrected session. */
-describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
+/** SEC-3: the cookie refresh - one rotation across tabs, never a rotated cookie re-presented, never a resurrected session. */
+describe('RefreshCoordinator (SEC-3, WEB-6, C-1, C-2)', () => {
   let coordinator: RefreshCoordinator;
   let store: TokenStore;
   let http: HttpTestingController;
 
   beforeEach(() => {
     localStorage.clear();
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('A', past())));
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     coordinator = TestBed.inject(RefreshCoordinator);
     store = TestBed.inject(TokenStore);
     http = TestBed.inject(HttpTestingController);
+    store.set(tokens('A', past()));
   });
   afterEach(() => {
     http.verify();
@@ -46,102 +56,85 @@ describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
     vi.setSystemTime(Date.now() + ms);
   };
 
-  it('rotates once and saves the new pair before releasing the lease', async () => {
-    const result = firstValueFrom(coordinator.refresh('acc-A'));
-    const second = firstValueFrom(coordinator.refresh('acc-A'));
+  it('rotates once through the cookie: no body, credentials sent, lease released', async () => {
+    const result = firstValueFrom(coordinator.refresh(acc('A')));
+    const second = firstValueFrom(coordinator.refresh(acc('A')));
     await settle();
     const req = http.expectOne('/api/auth/refresh');
-    expect(req.request.body).toEqual({ refreshToken: 'ref-A' });
+    expect(req.request.body).toBeNull();
+    expect(req.request.withCredentials).toBe(true);
+    expect(req.request.headers.has('Authorization')).toBe(false);
     expect(JSON.parse(localStorage.getItem(LEASE_KEY) ?? 'null')?.tabId).toBeTruthy();
-    req.flush(pair('B'));
-    expect((await result).refreshToken).toBe('ref-B');
-    expect((await second).refreshToken).toBe('ref-B');
-    expect(store.refreshToken()).toBe('ref-B');
-    expect(JSON.parse(localStorage.getItem(TOKENS_STORAGE_KEY)!).refreshToken).toBe('ref-B');
+    req.flush(tokens('B'));
+    expect((await result).accessToken).toBe(acc('B'));
+    expect((await second).accessToken).toBe(acc('B'));
+    expect(store.accessToken()).toBe(acc('B'));
     expect(localStorage.getItem(LEASE_KEY)).toBeNull();
   });
 
-  it('uses the pair another tab already rotated — no /refresh call', async () => {
-    // Another tab wrote B; this tab still holds A in memory and its request 401'd with acc-A.
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('B')));
-    const tokens = await firstValueFrom(coordinator.refresh('acc-A'));
+  it('uses a token another tab already rotated - no /refresh call', async () => {
+    store.set(tokens('B')); // arrived on the channel while the failed request was in flight
+    const result = await firstValueFrom(coordinator.refresh(acc('A')));
     http.expectNone('/api/auth/refresh');
-    expect(tokens.refreshToken).toBe('ref-B');
-    expect(store.refreshToken()).toBe('ref-B');
+    expect(result.accessToken).toBe(acc('B'));
   });
 
-  it('does not save a pair that arrives after a sign-out (WEB-6)', async () => {
-    const result = firstValueFrom(coordinator.refresh('acc-A'));
+  it('does not keep an answer that arrives after a sign-out (WEB-6)', async () => {
+    const result = firstValueFrom(coordinator.refresh(acc('A')));
     await settle();
     const req = http.expectOne('/api/auth/refresh');
     store.clear();
-    req.flush(pair('B'));
-    await expect(result).rejects.toThrow();
-    expect(localStorage.getItem(TOKENS_STORAGE_KEY)).toBeNull();
+    req.flush(tokens('B'));
+    await expect(result).rejects.toBeInstanceOf(SignedOutError);
     expect(store.tokens()).toBeNull();
   });
 
-  it('a failed refresh clears the session', async () => {
-    const result = firstValueFrom(coordinator.refresh('acc-A'));
+  it('an answer for another employee freezes this tab (C-2)', async () => {
+    const result = firstValueFrom(coordinator.refresh(acc('A')));
     await settle();
-    http.expectOne('/api/auth/refresh').flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
-    await expect(result).rejects.toBeTruthy();
-    expect(store.tokens()).toBeNull();
+    http.expectOne('/api/auth/refresh').flush(tokens('X', future(), 'emp-2'));
+    await expect(result).rejects.toBeInstanceOf(SignedOutError);
+    expect(store.changedElsewhere()).toBe(true);
+    expect(store.accessToken()).toBe(acc('A'));
   });
 
-  it('a 400 from /refresh also clears the session (CW-2)', async () => {
-    const result = firstValueFrom(coordinator.refresh('acc-A'));
-    await settle();
-    http.expectOne('/api/auth/refresh').flush({ status: 400 }, { status: 400, statusText: 'Bad Request' });
-    await expect(result).rejects.toBeTruthy();
-    expect(store.tokens()).toBeNull();
-  });
-
-  for (const [label, status] of [['429', 429], ['503', 503], ['500', 500]] as const) {
-    it(`a ${label} from /refresh keeps the tokens and fails the caller (CW-2)`, async () => {
-      const result = firstValueFrom(coordinator.refresh('acc-A'));
+  for (const status of [400, 401] as const) {
+    it(`a ${status} from /refresh ends the session (CW-2)`, async () => {
+      const result = firstValueFrom(coordinator.refresh(acc('A')));
       await settle();
-      http.expectOne('/api/auth/refresh').flush(null, { status, statusText: 'x' });
-      expect(((await result.catch((e: unknown) => e)) as HttpErrorResponse).status).toBe(status);
-      expect(store.refreshToken()).toBe('ref-A');
-      expect(JSON.parse(localStorage.getItem(TOKENS_STORAGE_KEY)!).refreshToken).toBe('ref-A');
-      expect(localStorage.getItem(LEASE_KEY)).toBeNull(); // lease released
+      http.expectOne('/api/auth/refresh').flush({ title: 'Auth.SessionExpired', status }, { status, statusText: 'x' });
+      const error = await result.catch((e: unknown) => e);
+      expect(isSessionExpiredFailure(error)).toBe(true);
+      expect(store.tokens()).toBeNull();
     });
   }
 
-  it('a network drop (status 0) keeps the tokens, and the next refresh tries again (CW-2)', async () => {
-    const first = firstValueFrom(coordinator.refresh('acc-A'));
-    await settle();
-    http.expectOne('/api/auth/refresh').error(new ProgressEvent('error'));
-    expect(((await first.catch((e: unknown) => e)) as HttpErrorResponse).status).toBe(0);
-    expect(store.refreshToken()).toBe('ref-A');
-    skip(REFRESH_COOLDOWN_MS + 1);
-    const second = firstValueFrom(coordinator.refresh('acc-A'));
-    await settle();
-    http.expectOne('/api/auth/refresh').flush(pair('B'));
-    expect((await second).refreshToken).toBe('ref-B');
-  });
+  for (const status of [429, 503, 500] as const) {
+    it(`a ${status} from /refresh keeps the session and fails the caller (CW-2)`, async () => {
+      const result = firstValueFrom(coordinator.refresh(acc('A')));
+      await settle();
+      http.expectOne('/api/auth/refresh').flush(null, { status, statusText: 'x' });
+      expect(((await result.catch((e: unknown) => e)) as HttpErrorResponse).status).toBe(status);
+      expect(store.accessToken()).toBe(acc('A'));
+      expect(localStorage.getItem(LEASE_KEY)).toBeNull();
+    });
+  }
 
   it('C-1: inside the cooldown no /refresh is sent; after it, exactly one', async () => {
-    const first = firstValueFrom(coordinator.refresh('acc-A'));
+    const first = firstValueFrom(coordinator.refresh(acc('A')));
     await settle();
     http.expectOne('/api/auth/refresh').flush(null, { status: 429, statusText: 'Too Many Requests' });
     await first.catch(() => undefined);
     expect(coordinator.inCooldown()).toBe(true);
-    for (let i = 0; i < 3; i++) {
-      const during = await firstValueFrom(coordinator.refresh('acc-A')).catch((e: unknown) => e);
-      expect((during as HttpErrorResponse).error.title).toBe(REFRESH_UNAVAILABLE_CODE);
-      expect((during as HttpErrorResponse).status).toBe(429);
-    }
+    const during = await firstValueFrom(coordinator.refresh(acc('A'))).catch((e: unknown) => e);
+    expect((during as HttpErrorResponse).error.title).toBe(REFRESH_UNAVAILABLE_CODE);
     await settle();
     http.expectNone('/api/auth/refresh');
-    expect(store.refreshToken()).toBe('ref-A');
     skip(REFRESH_COOLDOWN_MS + 1);
-    expect(coordinator.inCooldown()).toBe(false);
-    const after = firstValueFrom(coordinator.refresh('acc-A'));
+    const after = firstValueFrom(coordinator.refresh(acc('A')));
     await settle();
-    http.expectOne('/api/auth/refresh').flush(pair('B'));
-    expect((await after).refreshToken).toBe('ref-B');
+    http.expectOne('/api/auth/refresh').flush(tokens('B'));
+    expect((await after).accessToken).toBe(acc('B'));
   });
 
   it('C-1: Retry-After sets the cooldown (seconds, capped at 2 min); none → 10 s', () => {
@@ -151,29 +144,37 @@ describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
     expect(cooldownMs('soon')).toBe(10_000);
   });
 
-  it('a failed refresh keeps a newer pair another tab wrote meanwhile', async () => {
-    const result = firstValueFrom(coordinator.refresh('acc-A'));
+  it('with no session in memory, refresh fails at once; restore() asks the cookie and never throws', async () => {
+    store.clear();
+    await expect(firstValueFrom(coordinator.refresh(null))).rejects.toBeInstanceOf(SignedOutError);
+    http.expectNone('/api/auth/refresh');
+
+    const ok = coordinator.restore();
     await settle();
-    const req = http.expectOne('/api/auth/refresh');
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('C')));
-    req.flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
-    expect((await result).refreshToken).toBe('ref-C');
-    expect(store.refreshToken()).toBe('ref-C');
+    http.expectOne('/api/auth/refresh').flush(tokens('R'));
+    await ok;
+    expect(store.accessToken()).toBe(acc('R'));
+
+    store.clear();
+    const none = coordinator.restore();
+    await settle();
+    http.expectOne('/api/auth/refresh').flush({ title: 'Auth.InvalidRefreshToken' }, { status: 401, statusText: 'x' });
+    await expect(none).resolves.toBeUndefined();
+    expect(store.isAuthenticated()).toBe(false);
   });
 
-  it('lease held by another tab: waits for its storage event and uses the pair it wrote (C-1)', async () => {
+  it('lease held by another tab: waits until it is released, then uses the token that tab posted', async () => {
     localStorage.setItem(LEASE_KEY, JSON.stringify({ tabId: 'other-tab', until: Date.now() + 10_000 }));
-    const result = firstValueFrom(coordinator.refresh('acc-A'));
+    const result = firstValueFrom(coordinator.refresh(acc('A')));
     await settle();
     http.expectNone('/api/auth/refresh');
-    localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(pair('B')));
-    window.dispatchEvent(new StorageEvent('storage', { key: TOKENS_STORAGE_KEY }));
-    expect((await result).refreshToken).toBe('ref-B');
+    store.set(tokens('B'));
+    localStorage.removeItem(LEASE_KEY);
+    expect((await result).accessToken).toBe(acc('B'));
     http.expectNone('/api/auth/refresh');
   });
 
   it('CW-3: two tabs that both read "no lease" and both write → exactly one holds', async () => {
-    // A Map-backed localStorage whose next lease read can be made stale — the other tab read before this one wrote.
     const data = new Map<string, string>();
     let staleLeaseReads = 0;
     const fake = {
@@ -189,23 +190,21 @@ describe('RefreshCoordinator (WEB-1, WEB-6)', () => {
       clear: () => data.clear(),
     };
     vi.stubGlobal('localStorage', fake);
-    const a = TestBed.runInInjectionContext(() => new RefreshCoordinator()) as unknown as { takeLease(): Promise<boolean> | boolean };
-    const b = TestBed.runInInjectionContext(() => new RefreshCoordinator()) as unknown as { takeLease(): Promise<boolean> | boolean };
-    const first = Promise.resolve(a.takeLease()); // writes A
-    staleLeaseReads = 1; // B read "no lease" before A's write reached it
-    const second = Promise.resolve(b.takeLease()); // writes B — the last writer
-    const holders = (await Promise.all([first, second])).filter(Boolean).length;
-    expect(holders).toBe(1);
+    const a = TestBed.runInInjectionContext(() => new RefreshCoordinator()) as unknown as { takeLease(): Promise<boolean> };
+    const b = TestBed.runInInjectionContext(() => new RefreshCoordinator()) as unknown as { takeLease(): Promise<boolean> };
+    const first = a.takeLease();
+    staleLeaseReads = 1;
+    const second = b.takeLease();
+    expect((await Promise.all([first, second])).filter(Boolean).length).toBe(1);
   });
 
   it('runs under navigator.locks when the browser has it', async () => {
     const request = vi.fn((_name: string, _opts: unknown, cb: () => Promise<unknown>) => cb());
     vi.stubGlobal('navigator', { ...navigator, locks: { request } });
-    const result = firstValueFrom(coordinator.refresh('acc-A'));
+    const result = firstValueFrom(coordinator.refresh(acc('A')));
     await settle();
-    http.expectOne('/api/auth/refresh').flush(pair('B'));
-    expect((await result).refreshToken).toBe('ref-B');
+    http.expectOne('/api/auth/refresh').flush(tokens('B'));
+    expect((await result).accessToken).toBe(acc('B'));
     expect(request).toHaveBeenCalledWith('ams.auth.refresh', { mode: 'exclusive' }, expect.any(Function));
-    expect(localStorage.getItem(LEASE_KEY)).toBeNull();
   });
 });

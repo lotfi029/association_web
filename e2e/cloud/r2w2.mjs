@@ -157,7 +157,7 @@ try {
   // ─── 6. the LoansOfficer: no access → the message; access → the list ───────────────────────────────
   loanFundId = (await must('admin@local', 'GET', '/api/finance/funds')).find((f) => f.kind === 'Loan').id;
   const lo = await login(browser, 'LoansOfficer');
-  const token = await lo.page.evaluate(() => JSON.parse(localStorage.getItem('ams.auth.tokens')).accessToken);
+  const token = await lo.page.evaluate(async () => (await window.__amsAccessToken()));
   officerId = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).sub;
   const access = await must('admin@local', 'GET', `/api/finance/funds/${loanFundId}/access`);
   await must('admin@local', 'PUT', `/api/finance/funds/${loanFundId}/access`, { employeeIds: access.map((a) => a.employeeId).filter((id) => id !== officerId) });

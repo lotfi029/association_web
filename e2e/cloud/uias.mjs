@@ -15,8 +15,8 @@ const flyoutBox = (page) =>
   });
 /** The signed-in employee's id (the token's `sub`), read in the page from its own stored token - never printed. */
 const pinsKey = (page) =>
-  page.evaluate(() => {
-    const token = JSON.parse(localStorage.getItem('ams.auth.tokens')).accessToken;
+  page.evaluate(async () => {
+    const token = (await window.__amsAccessToken());
     const json = atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
     return `ams.sidebar.pins.${JSON.parse(json).sub}`;
   });

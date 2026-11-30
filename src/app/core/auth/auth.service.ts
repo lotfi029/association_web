@@ -10,8 +10,9 @@ interface LoginRequest {
 }
 
 /**
- * Thin wrappers over the four `/api/auth/*` routes (`AuthEndpoints.cs`) — there is no
- * `/api/auth/logout`; sign-out is `POST /api/auth/revoke` (G5's note).
+ * Thin wrappers over the `/api/auth/*` routes (`AuthEndpoints.cs`). SEC-3: login sets the HttpOnly refresh cookie
+ * (`ams_rt`) and answers the access token only; sign-out is `POST /api/auth/logout`, which deletes the cookie and ends the
+ * session's tokens. Both carry `withCredentials` so the cookie travels when the API is on another origin.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -27,7 +28,7 @@ export class AuthService {
 
   login(userNameOrEmail: string, password: string) {
     const body: LoginRequest = { userNameOrEmail, password };
-    return this.http.post<AuthTokens>('/api/auth/login', body).pipe(
+    return this.http.post<AuthTokens>('/api/auth/login', body, { withCredentials: true }).pipe(
       tap((tokens) => {
         this.tokenStore.set(tokens);
         this.pendingUserNameOrEmail = tokens.mustChangePassword ? userNameOrEmail : null;
@@ -48,23 +49,24 @@ export class AuthService {
     return value;
   }
 
-  /** Drops all local session state without calling the server — used when the server has already
-   * revoked it for us (`ChangePasswordHandler` bumps the security stamp and revokes every refresh
-   * token on a successful change), so a `revoke()` call would just 401/400 against an already-dead
-   * refresh token for no benefit. */
+  /** Drops this tab's session state without calling the server - used when the server has already ended the session
+   * (`ChangePasswordHandler` bumps the security stamp and revokes every refresh token on a successful change). The
+   * other tabs learn it on their own next refresh. */
   discardSession(): void {
     this.tokenStore.clear();
     this.pendingUserNameOrEmail = null;
   }
 
-  /** Revokes the current refresh token server-side, then clears local state regardless of
-   * whether the server call succeeds — a network failure on sign-out should not trap the user
-   * in a "still logged in" client state they can't get out of. */
-  revoke() {
-    const refreshToken = this.tokenStore.refreshToken();
-    const request = refreshToken
-      ? this.http.post<void>('/api/auth/revoke', { refreshToken }).pipe(catchError(() => of(void 0)))
-      : of(void 0);
-    return request.pipe(tap(() => this.discardSession()));
+  /** Ends the session server-side (the cookie is deleted), then clears local state whatever the server answered - a
+   * network failure on sign-out must not trap the user in a "still logged in" state. Every other tab of this browser
+   * follows (`signed-out` on `ams.auth`). */
+  logout() {
+    return this.http.post<void>('/api/auth/logout', null, { withCredentials: true }).pipe(
+      catchError(() => of(void 0)),
+      tap(() => {
+        this.tokenStore.clear({ broadcast: true });
+        this.pendingUserNameOrEmail = null;
+      }),
+    );
   }
 }

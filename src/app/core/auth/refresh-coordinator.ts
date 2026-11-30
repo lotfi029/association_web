@@ -1,7 +1,7 @@
 import { HttpBackend, HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, defer, finalize, firstValueFrom, shareReplay, throwError } from 'rxjs';
-import { TOKENS_STORAGE_KEY, TokenStore } from './token-store';
+import { TokenStore, subjectOf } from './token-store';
 import type { AuthTokens } from './auth-tokens.model';
 
 const LOCK_NAME = 'ams.auth.refresh';
@@ -9,24 +9,35 @@ export const LEASE_KEY = 'ams.auth.refresh.lease';
 export const LEASE_MS = 10_000;
 /** CW-3: the wait between writing the lease and reading it back — long enough for a racing tab's write to land. */
 export const LEASE_SETTLE_MS = 50;
+/** How often a tab without `navigator.locks` checks whether the lease holder finished. */
+export const LEASE_POLL_MS = 200;
 /** C-1 (CR-WEB-FU-1b): after a non-definitive refresh failure, no refresh for `Retry-After` (capped) or this long. */
 export const REFRESH_COOLDOWN_MS = 10_000;
 const MAX_COOLDOWN_MS = 120_000;
 /** Client-side code (no API code fits): «تعذّر تجديد الجلسة مؤقتًا — حاول مرة أخرى بعد لحظات» in `ar.json`. */
 export const REFRESH_UNAVAILABLE_CODE = 'Auth.RefreshUnavailable';
 
-/** The session is over: no pair in storage, or it was cleared while the refresh ran. */
+/** The session is over: no session in this tab, or it was ended while the refresh ran. */
 export class SignedOutError extends Error {}
 
 /**
- * CR-WEB-FU (CW-2): only a definitive answer ends the session — 400/401 from `/api/auth/refresh`
- * (`Auth.InvalidRefreshToken`, `Auth.AccountLocked`, `Auth.AccessRevoked`, `Auth.EmployeeInactive`) or a pair that is
- * already gone. A network drop (status 0), a 429 from the shared 10/min/IP auth bucket or a 5xx says nothing about the
- * token: the tokens stay, and the next request tries the refresh again.
+ * CR-WEB-FU (CW-2): only a definitive answer ends the session - 400/401 from `/api/auth/refresh`
+ * (`Auth.InvalidRefreshToken`, `Auth.SessionExpired`, `Auth.AccountLocked`, `Auth.AccessRevoked`, `Auth.EmployeeInactive`)
+ * or a session that is already gone. A network drop (status 0), a 429 or a 5xx says nothing about the cookie: the
+ * session stays, and the next request tries the refresh again.
  */
 export function isDefinitiveRefreshFailure(error: unknown): boolean {
   if (error instanceof SignedOutError) return true;
   return error instanceof HttpErrorResponse && (error.status === 400 || error.status === 401);
+}
+
+/** The API's code when the session's one-work-day end has passed (SEC-3). */
+export const SESSION_EXPIRED_CODE = 'Auth.SessionExpired';
+
+export function isSessionExpiredFailure(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse)) return false;
+  const body = error.error as { title?: unknown; code?: unknown } | null;
+  return body?.title === SESSION_EXPIRED_CODE || body?.code === SESSION_EXPIRED_CODE;
 }
 
 interface Lease {
@@ -35,33 +46,20 @@ interface Lease {
 }
 
 /**
- * Single-flight refresh — the most important thing in this session (G3). Read
- * `RefreshToken.cs:88-105` before changing anything here: presenting an already-revoked refresh
- * token is read as theft and revokes *every* live token for the employee. Three requests 401ing
- * at once and each firing its own `/api/auth/refresh` means the first rotates the token and the
- * other two present a now-dead one — which is exactly the reuse case, and signs the user out of
- * every session, not just this tab.
+ * Single-flight refresh (SEC-3). The refresh token is an HttpOnly cookie (`ams_rt`, Path `/api/auth`) the page never
+ * sees; `/api/auth/refresh` takes no body and answers a new access token while rotating the cookie. Presenting an
+ * already-rotated cookie is read by the API as theft and ends the whole session, so two refreshes must never race:
  *
- * `refresh()` returns the *same* shared Observable to every caller while a refresh is in flight
- * (`shareReplay` over one real HTTP call), so N concurrent 401s produce exactly one
- * `/api/auth/refresh` request and all N retries share its result.
+ * - In one tab, `refresh()` returns the *same* shared Observable to every caller while a refresh is in flight.
+ * - Across tabs the rotation runs under one lock: `navigator.locks` (`ams.auth.refresh`), else a localStorage lease
+ *   (`ams.auth.refresh.lease`, `{ tabId, until }`, 10 s; read back after 50 ms - CW-3). The lease holds no token.
+ * - Inside the lock: if this tab already holds a newer, unexpired access token than the one that failed (another tab
+ *   rotated and posted it on `ams.auth`), that one is used and `/refresh` is never called.
+ * - A refresh that finishes after a sign-out never brings the session back (WEB-6, `TokenStore.generation`), and one
+ *   that answers for a different employee (the cookie was replaced by a sign-in in another tab) freezes this tab (C-2).
  *
- * CR-WEB (WEB-1, WEB-6) — the same guarantee across tabs:
- * - The rotation runs under one cross-tab lock: `navigator.locks` (`ams.auth.refresh`) where the browser has it, else a
- *   localStorage lease (`ams.auth.refresh.lease`, `{ tabId, until }`, 10 s; written, 50 ms later read back — CW-3; a tab without it
- *   waits up to 10 s for the `storage` event on `ams.auth.tokens`). The new pair is written to storage before the lock
- *   or lease is released.
- * - Inside the lock the stored pair is re-read first: if another tab already rotated the token (or this tab's failed
- *   request carried an access token that has since been replaced), that pair is used and `/refresh` is never called.
- * - The rotated pair is saved only if storage still holds the refresh token that was sent — a refresh that finishes
- *   after a sign-out never brings the session back (WEB-6).
- *
- * The API's own grace window (AUTH-3) is still needed: a tab killed mid-refresh, two browsers, clock skew.
- *
- * Uses `HttpBackend` directly, bypassing every registered interceptor (including the auth
- * interceptor itself) — the refresh call must never recurse into its own 401 handling, and must
- * never carry a stale `Authorization` header (the refresh token in the body is what authenticates
- * it, not a bearer token).
+ * Uses `HttpBackend` directly, bypassing every interceptor: the refresh call must never recurse into its own 401
+ * handling and never carries an `Authorization` header (the cookie authenticates it).
  */
 @Injectable({ providedIn: 'root' })
 export class RefreshCoordinator {
@@ -79,7 +77,7 @@ export class RefreshCoordinator {
   }
 
   /**
-   * C-1: the one error every request gets while the session can't be renewed — the request that hit the failed refresh
+   * C-1: the one error every request gets while the session can't be renewed - the request that hit the failed refresh
    * and every request inside the cooldown. Status = the refresh's own (0 / 429 / 5xx), never 400/401, so it is never a
    * sign-out signal.
    */
@@ -92,19 +90,33 @@ export class RefreshCoordinator {
     });
   }
 
-  /** `failedAccessToken`: the bearer the 401'd request carried — if storage already holds a different one, it is used. */
-  refresh(failedAccessToken?: string | null): Observable<AuthTokens> {
+  /**
+   * Start-up (the app initializer): a reload or a new tab has no access token in memory - ask the cookie for one. Any
+   * failure just leaves the tab signed out (the guard sends it to /login). Never throws.
+   */
+  async restore(): Promise<void> {
+    if (this.tokenStore.isAuthenticated()) return;
+    try {
+      await firstValueFrom(this.refresh(null, { restoring: true }));
+    } catch {
+      // no cookie, an expired session or no network: signed out
+    }
+  }
+
+  /**
+   * `failedAccessToken`: the bearer the 401'd request carried - if this tab already holds a different, live one, it is
+   * used. `restoring`: there is no session in memory yet (start-up), so the refresh runs anyway.
+   */
+  refresh(failedAccessToken?: string | null, options: { restoring?: boolean } = {}): Observable<AuthTokens> {
     if (this.inFlight$) {
       return this.inFlight$;
     }
-    // C-1: inside the cooldown no /refresh is sent — the caller fails at once.
+    // C-1: inside the cooldown no /refresh is sent - the caller fails at once.
     if (this.inCooldown()) {
       return throwError(() => this.unavailableError());
     }
-
-    if (!this.tokenStore.refreshToken() && !this.tokenStore.reloadFromStorage()) {
-      this.tokenStore.clear();
-      return throwError(() => new SignedOutError('No refresh token available.'));
+    if (!options.restoring && !this.tokenStore.isAuthenticated()) {
+      return throwError(() => new SignedOutError('No session.'));
     }
 
     const shared$ = defer(() => this.exclusive(() => this.rotate(failedAccessToken ?? null))).pipe(
@@ -122,44 +134,46 @@ export class RefreshCoordinator {
 
   /** Runs under the cross-tab lock. */
   private async rotate(failedAccessToken: string | null): Promise<AuthTokens> {
-    const current = this.tokenStore.reloadFromStorage();
-    if (!current) throw new SignedOutError('Signed out.');
-    if (failedAccessToken && current.accessToken !== failedAccessToken && !this.tokenStore.isAccessTokenExpired()) {
-      // Another tab (or an earlier round) already rotated the pair: retry with it, never re-present a rotated token.
+    const current = this.tokenStore.tokens();
+    if (current && failedAccessToken !== null && current.accessToken !== failedAccessToken && !this.tokenStore.isAccessTokenExpired()) {
+      // Another tab (or an earlier round) already rotated: retry with its token, never present a rotated cookie.
+      return current;
+    }
+    if (current && failedAccessToken === null && this.tokenStore.receivedAt > 0 && !this.tokenStore.isAccessTokenExpired(60_000)) {
+      // A restore or keep-alive that waited for the lock while another tab rotated.
       return current;
     }
 
-    const sent = current.refreshToken;
+    const generation = this.tokenStore.generation;
+    const before = current ? subjectOf(current) : null;
     try {
       const tokens = await firstValueFrom(
-        this.http.post<AuthTokens>(
-          '/api/auth/refresh',
-          { refreshToken: sent },
-          { headers: { 'Accept-Language': 'ar', 'Content-Type': 'application/json' } },
-        ),
+        this.http.post<AuthTokens>('/api/auth/refresh', null, {
+          headers: { 'Accept-Language': 'ar' },
+          withCredentials: true,
+        }),
       );
-      const now = this.tokenStore.reloadFromStorage();
-      if (now?.refreshToken !== sent) {
-        // WEB-6: signed out (or signed in again) while the call was in flight — don't resurrect the old session.
-        if (now) return now;
+      if (this.tokenStore.generation !== generation) {
+        // WEB-6: signed out while the call was in flight - don't resurrect the session.
         throw new SignedOutError('Signed out during refresh.');
+      }
+      if (before !== null && subjectOf(tokens) !== before) {
+        // C-2: the cookie now belongs to another employee (a sign-in in another tab).
+        this.tokenStore.markChangedElsewhere();
+        throw new SignedOutError('Another employee signed in.');
       }
       this.tokenStore.set(tokens);
       return tokens;
     } catch (error: unknown) {
       if (error instanceof SignedOutError) throw error;
-      // Another tab may have rotated meanwhile: its pair is good whatever this call's answer was.
-      const now = this.tokenStore.reloadFromStorage();
-      if (now && now.refreshToken !== sent) return now;
-      // CW-2: status 0 / 429 / 5xx — keep the tokens; the caller's request fails with its own error. The lock or lease
-      // is released when this throws.
+      // CW-2: status 0 / 429 / 5xx - keep the session; the caller's request fails with its own error.
       if (!isDefinitiveRefreshFailure(error)) {
         this.startCooldown(error);
         throw error;
       }
-      // Auth.InvalidRefreshToken / Auth.AccountLocked / Auth.AccessRevoked / Auth.EmployeeInactive — none recoverable
-      // client-side. Cleared only if storage still holds the token that failed.
-      this.tokenStore.clear();
+      // Auth.InvalidRefreshToken / Auth.SessionExpired / Auth.AccountLocked / ... - none recoverable client-side.
+      // This tab only: the other tabs reach the same answer on their own next refresh.
+      if (this.tokenStore.generation === generation) this.tokenStore.clear();
       throw error;
     }
   }
@@ -176,12 +190,12 @@ export class RefreshCoordinator {
     return this.withLease(work);
   }
 
-  /** C-1: the fallback when `navigator.locks` is missing (no secure context). */
+  /** C-1: the fallback when `navigator.locks` is missing (no secure context). Waits for the holder's lease to end. */
   private async withLease<T>(work: () => Promise<T>): Promise<T> {
-    if (!(await this.takeLease())) {
-      await waitForTokensChange(LEASE_MS);
-      // The holder rotated (rotate() re-reads storage and uses that pair) or its lease ran out (take it now).
-      if (!(await this.takeLease())) return work();
+    const until = Date.now() + LEASE_MS;
+    while (!(await this.takeLease())) {
+      if (Date.now() >= until) return work(); // the holder died: its lease is about to run out anyway
+      await delay(LEASE_POLL_MS);
     }
     try {
       return await work();
@@ -192,8 +206,7 @@ export class RefreshCoordinator {
 
   /**
    * CW-3: two tabs can both read "no lease" and both write; reading back at once, each sees its own id. So the read-back
-   * waits `LEASE_SETTLE_MS`: by then the last writer's id is in storage and only that tab holds. AUTH-3 (the API's grace
-   * window) covers what is left.
+   * waits `LEASE_SETTLE_MS`: by then the last writer's id is in storage and only that tab holds.
    */
   private async takeLease(): Promise<boolean> {
     try {
@@ -203,7 +216,7 @@ export class RefreshCoordinator {
     } catch {
       return true; // storage disabled: this tab is alone anyway
     }
-    await new Promise((resolve) => setTimeout(resolve, LEASE_SETTLE_MS));
+    await delay(LEASE_SETTLE_MS);
     try {
       return readLease()?.tabId === this.tabId;
     } catch {
@@ -241,19 +254,6 @@ function readLease(): Lease | null {
   }
 }
 
-/** Resolves on the next `storage` event for the token pair, or after `ms`. */
-function waitForTokensChange(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    if (typeof window === 'undefined') return resolve();
-    const done = () => {
-      window.removeEventListener('storage', onStorage);
-      clearTimeout(timer);
-      resolve();
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === TOKENS_STORAGE_KEY || event.key === null) done();
-    };
-    const timer = setTimeout(done, ms);
-    window.addEventListener('storage', onStorage);
-  });
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

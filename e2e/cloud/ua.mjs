@@ -28,7 +28,7 @@ const WIDTHS = [390, 768, 1440];
 async function api(page, method, path, body) {
   return page.evaluate(
     async ({ method, path, body }) => {
-      const token = JSON.parse(localStorage.getItem('ams.auth.tokens') ?? '{}').accessToken;
+      const token = (await window.__amsAccessToken());
       const res = await fetch(path, {
         method,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=utf-8', Accept: 'application/json' },

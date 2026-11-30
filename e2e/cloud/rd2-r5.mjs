@@ -73,7 +73,7 @@ try {
   proof.check('M3: one list + one facets request per change (2 changes)', facetCalls === 2 && listCalls === 2, `list ${listCalls}, facets ${facetCalls}`);
   proof.check('the URL carries the filters (f.status, f.priority) and no page', url.searchParams.get('f.status') === 'Active' && !!url.searchParams.get('f.priority') && !url.searchParams.has('page'), url.search);
   const facetRes = await s.page.evaluate(async (search) => {
-    const t = JSON.parse(localStorage.getItem('ams.auth.tokens') ?? '{}').accessToken;
+    const t = (await window.__amsAccessToken());
     const q = new URLSearchParams(search);
     const p = new URLSearchParams({ includeInactive: 'false', status: q.get('f.status') ?? '', priorityId: q.get('f.priority') ?? '' });
     const r = await fetch(`/api/families/facets?${p}`, { headers: { Authorization: `Bearer ${t}` } });

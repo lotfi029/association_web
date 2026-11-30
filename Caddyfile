@@ -38,6 +38,10 @@
 		}
 		reverse_proxy api:8080
 	}
+	# SEC-3: readiness reveals whether the database answers - internal only (deploy.sh calls it inside the container).
+	handle /health/ready {
+		respond 404
+	}
 	handle /health* {
 		reverse_proxy api:8080
 	}

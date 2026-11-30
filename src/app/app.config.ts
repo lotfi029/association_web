@@ -1,6 +1,7 @@
-import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
+import { RefreshCoordinator } from '@core/auth/refresh-coordinator';
 import { authInterceptor } from '@core/http/auth.interceptor';
 import { badgeInvalidationInterceptor } from '@core/nav/badge-invalidation.interceptor';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
@@ -19,6 +20,9 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     // FetchBackend is v22's default (G3); withXhr() would be the opt-in, not used here.
     provideHttpClient(withInterceptors([authInterceptor, badgeInvalidationInterceptor])),
+    // SEC-3: the access token lives in memory only - a reload or a new tab asks the HttpOnly cookie for one before the
+    // first route is matched (a failure just leaves the tab signed out).
+    provideAppInitializer(() => inject(RefreshCoordinator).restore()),
     // M9 F12: the one place allowed to assemble `NavBadgeSource[]` from `data/<module>` services —
     // `core/nav/nav-badge.service.ts`'s own doc comment explains why this can't live in `core`.
     {

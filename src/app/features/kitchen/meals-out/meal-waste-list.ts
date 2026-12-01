@@ -15,17 +15,19 @@ import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.s
 import type { MealWasteSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { enumLabel } from '@util/enum-labels';
+import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
+import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -38,7 +40,8 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'created', label: 'التاريخ' },
 ];
 
-const REASON_OPTIONS: readonly FieldOption[] = ['Expired', 'Spoiled', 'Leftover', 'Other'].map((r) => ({ value: r, label: enumLabel('mealWasteReason', r) }));
+const REASONS = ['Expired', 'Spoiled', 'Leftover', 'Other'];
+const REASON_OPTIONS: readonly FieldOption[] = REASONS.map((r) => ({ value: r, label: enumLabel('mealWasteReason', r) }));
 
 /**
  * KW6 (BRD MB-6, MB-7, prototype `meals` «هدر الوجبات») — meal waste (`KMX_`): by hand from a batch (Expired / Spoiled /
@@ -47,7 +50,7 @@ const REASON_OPTIONS: readonly FieldOption[] = ['Expired', 'Spoiled', 'Leftover'
  */
 @Component({
   selector: 'app-kitchen-meal-waste-list',
-  imports: [RouterLink, AmsButton, AmsDrawer, AmsEmpty, AmsField, AmsPagedTable, AmsQuickCreate, AmsCellTemplateDirective, KitchenDeleteDialog],
+  imports: [RouterLink, KitchenListShell, AmsButton, AmsDialog, AmsEmpty, AmsField, AmsPagedTable, AmsQuickCreate, AmsCellTemplateDirective, KitchenDeleteDialog],
   template: `
     <div class="pagehead">
       <div>
@@ -61,30 +64,44 @@ const REASON_OPTIONS: readonly FieldOption[] = ['Expired', 'Spoiled', 'Leftover'
       }
     </div>
 
-    @if (waste.isLoading() && !waste.hasValue()) {
-      <div class="loading">جارٍ التحميل…</div>
-    } @else if (waste.error()) {
-      <p class="inline-error" role="alert">تعذّر تحميل الهدر. <ams-button size="sm" (click)="waste.reload()">إعادة المحاولة</ams-button></p>
-    } @else if (rows().length === 0) {
-      <ams-empty message="لا يوجد هدر مسجّل." />
-    } @else {
-      <ams-paged-table
-        label="هدر الوجبات"
-        [columns]="columns"
-        [rows]="page().rows"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="page().totalCount"
-        (pageChanged)="paging.changed($event)"
-        (rowClicked)="drawer.open($event.id)"
-      >
-        <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-      </ams-paged-table>
-    }
+    <app-kitchen-list-shell
+      testId="waste"
+      searchPlaceholder="ابحث برقم الهدر أو الدفعة"
+      [(search)]="search"
+      [kpis]="kpis()"
+      [chips]="chips()"
+      chipsLabel="السبب"
+      [(chip)]="chip"
+      [total]="filtered().length"
+      unit="هدر"
+    >
+      @if (waste.isLoading() && !waste.hasValue()) {
+        <div class="loading">جارٍ التحميل…</div>
+      } @else if (waste.error()) {
+        <p class="inline-error" role="alert">تعذّر تحميل الهدر. <ams-button size="sm" (click)="waste.reload()">إعادة المحاولة</ams-button></p>
+      } @else if (filtered().length === 0) {
+        <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد هدر مسجّل.'" />
+      } @else {
+        <ams-paged-table
+          label="هدر الوجبات"
+          [stack]="true"
+          [customizable]="false"
+          [columns]="columns"
+          [rows]="page().rows"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="page().totalCount"
+          (pageChanged)="paging.changed($event)"
+          (rowClicked)="drawer.open($event.id)"
+        >
+          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+        </ams-paged-table>
+      }
+    </app-kitchen-list-shell>
 
-    <ams-drawer [open]="selected() !== null" [title]="selected() ? 'هدر ' + selected()!.number : ''" (closed)="drawer.close()">
+    <ams-dialog [open]="selected() !== null" [title]="selected() ? 'هدر ' + selected()!.number : ''" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
       @if (selected(); as w) {
         <dl class="kv">
           <dt>الدفعة</dt>
@@ -122,7 +139,7 @@ const REASON_OPTIONS: readonly FieldOption[] = ['Expired', 'Spoiled', 'Leftover'
           </div>
         }
       }
-    </ams-drawer>
+    </ams-dialog>
 
     <ams-quick-create [(open)]="createOpen" title="هدر وجبات" saveLabel="تسجيل الهدر" [busy]="busy()" (saved)="create()">
       <div class="formgrid">
@@ -178,11 +195,27 @@ export class MealWasteList {
     stream: ({ params }) => this.api.waste(params),
   });
   protected readonly rows = computed(() => this.waste.value() ?? []);
-  protected readonly paging = new PagingQuery(() => [this.kitchenId()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
-    total: () => this.rows().length,
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
+  protected readonly filtered = computed(() =>
+    this.rows().filter((r) => (this.chip() === 'all' || r.reason === this.chip()) && matchesSearch(this.search(), r.number, r.batchNumber)),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(REASONS, ENUM_LABELS.mealWasteReason, this.waste.hasValue() ? countBy(this.rows(), (r) => r.reason) : null, this.chip()),
+  );
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const rows = this.rows();
+    return [
+      { key: 'records', label: 'سجلات الهدر', value: number(rows.length) },
+      { key: 'servings', label: 'الحصص المهدرة', value: number(rows.reduce((a, r) => a + r.quantity, 0)), tone: rows.length ? 'warn' : null },
+      { key: 'auto', label: 'تلقائي (انتهاء الصلاحية)', value: number(rows.filter((r) => !r.employeeId && !r.sourceDistributionId).length) },
+    ];
   });
-  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search()], {
+    ready: () => this.scope.kitchenScopeLoaded(),
+    total: () => this.filtered().length,
+  });
+  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => {
     const id = this.drawer.id();
     return id ? (this.rows().find((r) => r.id === id) ?? null) : null;

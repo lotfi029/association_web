@@ -11,10 +11,10 @@ import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.s
 import type { MealBatchSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { enumLabel } from '@util/enum-labels';
+import { ENUM_LABELS } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
@@ -22,6 +22,8 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { AmsUseBy } from '@ui/use-by/use-by';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
+import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import { kitchenPill } from '../shared/kitchen-pill';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -36,7 +38,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة' },
 ];
 
-const STATUS_OPTIONS: readonly FieldOption[] = ['Available', 'Expired', 'Depleted'].map((s) => ({ value: s, label: enumLabel('mealBatchStatus', s) }));
+const STATUS_ORDER = ['Available', 'Expired', 'Depleted'];
 const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ value: String(h), label: `خلال ${h} ساعة` }));
 
 /**
@@ -50,7 +52,7 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
   imports: [
     RouterLink,
     AmsButton,
-    AmsDrawer,
+    AmsDialog,
     AmsEmpty,
     AmsField,
     AmsPagedTable,
@@ -58,6 +60,7 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
     AmsUseBy,
     AmsCellTemplateDirective,
     KitchenDeleteDialog,
+    KitchenListShell,
   ],
   template: `
     <div class="pagehead">
@@ -67,45 +70,50 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
       </div>
     </div>
 
-    <div class="filters">
-      <ams-field
-        label="الحالة"
-        kind="select"
-        [optional]="true"
-        emptyLabel="كل الحالات"
-        [options]="statusOptions"
-        [value]="status()"
-        (valueChange)="status.set($any($event) ?? '')"
-      />
-      <ams-field
-        label="الوجبة"
-        kind="select"
-        [optional]="true"
-        emptyLabel="كل الوجبات"
-        [options]="mealOptions()"
-        [value]="mealId()"
-        (valueChange)="mealId.set($any($event) ?? '')"
-      />
-      <ams-field
-        label="تنتهي"
-        kind="select"
-        [optional]="true"
-        emptyLabel="في أي وقت"
-        [options]="expiringOptions"
-        [value]="expiring()"
-        (valueChange)="expiring.set($any($event) ?? '')"
-      />
-    </div>
-
+    <app-kitchen-list-shell
+      testId="batches"
+      searchPlaceholder="ابحث برقم الدفعة أو الوجبة أو البند"
+      [(search)]="search"
+      [kpis]="kpis()"
+      [chips]="chips()"
+      [(chip)]="chip"
+      [hasFilters]="true"
+      [filtersChosen]="(mealId() ? 1 : 0) + (expiring() ? 1 : 0)"
+      [total]="filtered().length"
+      unit="دفعة"
+      (cleared)="mealId.set(''); expiring.set('')"
+    >
+      <div shellFilters>
+        <ams-field
+          label="الوجبة"
+          kind="select"
+          [optional]="true"
+          emptyLabel="كل الوجبات"
+          [options]="mealOptions()"
+          [value]="mealId()"
+          (valueChange)="mealId.set($any($event) ?? '')"
+        />
+        <ams-field
+          label="تنتهي"
+          kind="select"
+          [optional]="true"
+          emptyLabel="في أي وقت"
+          [options]="expiringOptions"
+          [value]="expiring()"
+          (valueChange)="expiring.set($any($event) ?? '')"
+        />
+      </div>
     @if (batches.isLoading() && !batches.hasValue()) {
       <div class="loading">جارٍ التحميل…</div>
     } @else if (batches.error()) {
       <p class="inline-error" role="alert">تعذّر تحميل الدفعات. <ams-button size="sm" (click)="batches.reload()">إعادة المحاولة</ams-button></p>
-    } @else if (rows().length === 0) {
-      <ams-empty message="لا توجد دفعات وجبات." />
+    } @else if (filtered().length === 0) {
+      <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد دفعات وجبات.'" />
     } @else {
       <ams-paged-table
         label="دفعات الوجبات"
+        [stack]="true"
+        [customizable]="false"
         [columns]="columns"
         [rows]="page().rows"
         [rowId]="rowId"
@@ -129,8 +137,9 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
         </ng-template>
       </ams-paged-table>
     }
+    </app-kitchen-list-shell>
 
-    <ams-drawer [open]="selected() !== null" [title]="selected() ? 'دفعة ' + selected()!.number : ''" (closed)="drawer.close()">
+    <ams-dialog [open]="selected() !== null" [title]="selected() ? 'دفعة ' + selected()!.number : ''" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
       @if (selected(); as b) {
         <dl class="kv">
           <dt>الوجبة</dt>
@@ -169,7 +178,7 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
           }
         </div>
       }
-    </ams-drawer>
+    </ams-dialog>
 
     <app-kitchen-delete-dialog kind="batch" label="دفعة الوجبات" [id]="drawer.id()" (deleted)="onDeleted()" />
   `,
@@ -187,7 +196,6 @@ export class MealBatchesList {
   protected readonly P = KitchenPermissions;
   protected readonly drawer = drawerParam();
   protected readonly columns = COLUMNS;
-  protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly expiringOptions = EXPIRING_OPTIONS;
   protected readonly formatInstantCairo = formatInstantCairo;
   protected readonly number = number;
@@ -195,7 +203,8 @@ export class MealBatchesList {
   protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'batch');
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
 
-  protected readonly status = signal('');
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
   protected readonly mealId = signal('');
   protected readonly expiring = signal('');
   private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
@@ -203,7 +212,7 @@ export class MealBatchesList {
   protected readonly batches = safeRxResource({
     params: () => ({
       kitchenId: this.kitchenId(),
-      status: this.status() || null,
+      status: null,
       mealId: this.mealId() || null,
       expiringWithinHours: this.expiring() ? Number(this.expiring()) : null,
     }),
@@ -215,11 +224,26 @@ export class MealBatchesList {
   protected readonly mealOptions = computed<readonly FieldOption[]>(() =>
     [...this.knownMeals()].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'ar')),
   );
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.status(), this.mealId(), this.expiring()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
-    total: () => this.rows().length,
+  protected readonly filtered = computed(() =>
+    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.mealNameAr, r.lineNumber)),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(STATUS_ORDER, ENUM_LABELS.mealBatchStatus, this.batches.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
+  );
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const open = this.rows().filter((r) => r.status === 'Available');
+    const soon = open.filter((r) => r.hoursLeft <= 24);
+    return [
+      { key: 'available', label: 'حصص متاحة', value: number(open.reduce((a, r) => a + r.remaining, 0)) },
+      { key: 'batches', label: 'دفعات متاحة', value: number(open.length) },
+      { key: 'soon', label: 'تنتهي خلال 24 ساعة', value: number(soon.length), tone: soon.length ? 'warn' : null },
+    ];
   });
-  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search(), this.mealId(), this.expiring()], {
+    ready: () => this.scope.kitchenScopeLoaded(),
+    total: () => this.filtered().length,
+  });
+  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => {
     const id = this.drawer.id();
     return id ? (this.rows().find((r) => r.id === id) ?? null) : null;

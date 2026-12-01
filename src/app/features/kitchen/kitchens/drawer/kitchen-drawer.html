@@ -1,10 +1,15 @@
-<ams-drawer
+<ams-dialog
   [open]="kitchenId() !== null"
-  [title]="detail()?.nameAr ?? (listLoaded() ? 'غير موجود' : '')"
-  [tabs]="detail() ? tabs() : []"
-  [(activeTabId)]="activeTabId"
+  [title]="detail()?.nameAr ?? (listLoaded() ? 'غير موجود' : 'المطبخ')"
+  size="lg"
+  [showSave]="false"
+  cancelLabel="إغلاق"
+  testId="record-window"
   (closed)="onClose()"
 >
+  @if (detail()) {
+    <ams-tabs label="أقسام المطبخ" idPrefix="kitchen-" [tabs]="tabs()" [(active)]="activeTabId" />
+  }
   @if (!detail() && listLoaded()) {
     <p class="drawer-missing">المطبخ غير موجود أو خارج نطاقك.</p>
   } @else if (!detail()) {
@@ -105,6 +110,6 @@
       }
     }
   }
-</ams-drawer>
+</ams-dialog>
 
 <app-kitchen-delete-dialog #kitchenDelete kind="kitchen" [id]="kitchenId()" label="المطبخ" (deleted)="onDeleted()" />

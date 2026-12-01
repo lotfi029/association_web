@@ -6,8 +6,15 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField } from '@ui/field/field';
+import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsTable, TableColumn } from '@ui/table/table';
+import { KitchenListShell, matchesSearch, type ListChip } from '../shared/kitchen-list-shell';
+
+const CHIPS: readonly { key: string; label: string; test: (i: KitchenStoreItem) => boolean }[] = [
+  { key: 'attributed', label: 'مخصص لبنود', test: (i) => i.attributed > 0 },
+  { key: 'shared', label: 'مشترك', test: (i) => i.shared > 0 },
+  { key: 'transit', label: 'في الطريق', test: (i) => i.inTransit > 0 },
+];
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'item', label: 'الصنف' },
@@ -26,7 +33,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-kitchen-kitchen-store-tab',
-  imports: [AmsButton, AmsEmpty, AmsField, AmsTable],
+  imports: [AmsButton, AmsEmpty, AmsTable, KitchenListShell],
   template: `
     <div class="pagehead">
       <div>
@@ -45,20 +52,23 @@ const COLUMNS: readonly TableColumn[] = [
     } @else if (store.error()) {
       <p class="inline-error" role="alert">تعذّر تحميل مخزن المطبخ. <ams-button size="sm" (click)="store.reload()">إعادة المحاولة</ams-button></p>
     } @else if (store.value(); as s) {
-      <dl class="kv">
-        <dt>مخزن المطبخ</dt>
-        <dd>{{ s.storeNameAr ?? 'لا يوجد مخزن لهذا المطبخ' }}</dd>
-        <dt>عدد الأصناف</dt>
-        <dd>{{ s.items.length }}</dd>
-      </dl>
-      <div class="filters">
-        <ams-field label="بحث" placeholder="اسم الصنف" [value]="search()" (valueChange)="search.set($any($event) ?? '')" />
-      </div>
-      @if (rows().length === 0) {
-        <ams-empty message="لا أصناف في مخزن المطبخ." />
-      } @else {
-        <ams-table label="مخزن المطبخ" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [interactiveRows]="false" />
-      }
+      <app-kitchen-list-shell
+        testId="kstore"
+        searchPlaceholder="ابحث باسم الصنف"
+        [(search)]="search"
+        [kpis]="kpis()"
+        [chips]="chips()"
+        chipsLabel="الرصيد"
+        [(chip)]="chip"
+        [total]="rows().length"
+        unit="صنف"
+      >
+        @if (rows().length === 0) {
+          <ams-empty [message]="s.items.length ? 'لا نتائج لهذه الفلاتر.' : 'لا أصناف في مخزن المطبخ.'" />
+        } @else {
+          <ams-table label="مخزن المطبخ" [stack]="true" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [interactiveRows]="false" />
+        }
+      </app-kitchen-list-shell>
     }
   `,
   styleUrl: './kw-tabs.scss',
@@ -74,10 +84,32 @@ export class KitchenStoreTab {
     params: () => this.kitchenId() ?? undefined,
     stream: ({ params }) => this.api.store(params),
   });
+  protected readonly chip = signal('all');
+  private readonly items = computed(() => this.store.value()?.items ?? []);
+  protected readonly chips = computed<readonly ListChip[]>(() => {
+    const items = this.items();
+    const known = this.store.hasValue();
+    const n = (f: (i: KitchenStoreItem) => boolean) => (known ? items.filter(f).length : null);
+    return [
+      { key: 'all', label: 'الكل', count: known ? items.length : null },
+      ...CHIPS.map((c) => ({ key: c.key, label: c.label, count: n(c.test) })),
+    ];
+  });
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const s = this.store.value();
+    const items = this.items();
+    const values = items.filter((i) => i.value !== null);
+    return [
+      { key: 'store', label: 'مخزن المطبخ', value: s?.storeNameAr ?? 'لا يوجد مخزن' },
+      { key: 'items', label: 'الأصناف', value: number(items.length) },
+      { key: 'transit', label: 'أصناف في الطريق', value: number(items.filter((i) => i.inTransit > 0).length) },
+      ...(values.length ? [{ key: 'value', label: 'قيمة المخزن', value: money(values.reduce((a, i) => a + (i.value ?? 0), 0)) }] : []),
+    ];
+  });
   protected readonly rows = computed(() => {
-    const q = this.search().trim();
-    const items = this.store.value()?.items ?? [];
-    return (q ? items.filter((i) => (i.itemNameAr ?? '').includes(q)) : items)
+    const test = CHIPS.find((c) => c.key === this.chip())?.test;
+    return this.items()
+      .filter((i) => (!test || test(i)) && matchesSearch(this.search(), i.itemNameAr))
       .slice()
       .sort((a, b) => (a.itemNameAr ?? '').localeCompare(b.itemNameAr ?? '', 'ar'));
   });

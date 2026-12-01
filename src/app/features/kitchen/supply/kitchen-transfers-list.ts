@@ -18,13 +18,14 @@ import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { kitchenPill } from '../shared/kitchen-pill';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
+import { ENUM_LABELS } from '@util/enum-labels';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم التحويل' },
@@ -36,10 +37,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة' },
 ];
 
-const VIEW_OPTIONS: readonly FieldOption[] = [
-  { value: 'pending', label: 'بانتظار الاستلام' },
-  { value: 'all', label: 'الكل' },
-];
+const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
 
 /**
  * KW5 (BRD SU-2, prototype `supply` «الاستلام من المخزن») — the V3 two-step transfers into the kitchen store. A transfer
@@ -49,7 +47,7 @@ const VIEW_OPTIONS: readonly FieldOption[] = [
  */
 @Component({
   selector: 'app-kitchen-kitchen-transfers-list',
-  imports: [RouterLink, AmsButton, AmsDialog, AmsDrawer, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
+  imports: [KitchenListShell, RouterLink, AmsButton, AmsDialog, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
   template: `
     <div class="pagehead">
       <div>
@@ -58,37 +56,45 @@ const VIEW_OPTIONS: readonly FieldOption[] = [
       </div>
     </div>
 
-    <div class="filters">
-      <ams-field label="العرض" kind="select" [options]="viewOptions" [value]="view()" (valueChange)="view.set($any($event) ?? 'pending')" />
-    </div>
+    <app-kitchen-list-shell
+      testId="ktr"
+      searchPlaceholder="ابحث برقم التحويل أو الطلب أو البند"
+      [(search)]="search"
+      [chips]="chips()"
+      [(chip)]="chip"
+      [total]="rows().length"
+      unit="تحويل"
+    >
+      @if (transfers.isLoading() && !transfers.hasValue()) {
+        <div class="loading">جارٍ التحميل…</div>
+      } @else if (transfers.error()) {
+        <p class="inline-error" role="alert">تعذّر تحميل التحويلات. <ams-button size="sm" (click)="transfers.reload()">إعادة المحاولة</ams-button></p>
+      } @else if (rows().length === 0) {
+        <ams-empty [message]="chip() === 'InTransit' && !search() ? 'لا تحويلات بانتظار الاستلام.' : all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد تحويلات.'" />
+      } @else {
+        <ams-paged-table
+          label="التحويلات إلى المطبخ"
+          [stack]="true"
+          [customizable]="false"
+          [columns]="columns"
+          [rows]="page().rows"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="page().totalCount"
+          (pageChanged)="paging.changed($event)"
+          (rowClicked)="drawer.open($event.documentId)"
+        >
+          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+          <ng-template amsCellTemplate="status" let-row>
+            <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+          </ng-template>
+        </ams-paged-table>
+      }
+    </app-kitchen-list-shell>
 
-    @if (transfers.isLoading() && !transfers.hasValue()) {
-      <div class="loading">جارٍ التحميل…</div>
-    } @else if (transfers.error()) {
-      <p class="inline-error" role="alert">تعذّر تحميل التحويلات. <ams-button size="sm" (click)="transfers.reload()">إعادة المحاولة</ams-button></p>
-    } @else if (rows().length === 0) {
-      <ams-empty [message]="view() === 'pending' ? 'لا تحويلات بانتظار الاستلام.' : 'لا توجد تحويلات.'" />
-    } @else {
-      <ams-paged-table
-        label="التحويلات إلى المطبخ"
-        [columns]="columns"
-        [rows]="page().rows"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="page().totalCount"
-        (pageChanged)="paging.changed($event)"
-        (rowClicked)="drawer.open($event.documentId)"
-      >
-        <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
-        </ng-template>
-      </ams-paged-table>
-    }
-
-    <ams-drawer [open]="selected() !== null" [title]="selected() ? 'التحويل ' + selected()!.number : ''" (closed)="drawer.close()">
+    <ams-dialog [open]="selected() !== null" [title]="selected() ? 'التحويل ' + selected()!.number : ''" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
       @if (selected(); as t) {
         <dl class="kv">
           <dt>الحالة</dt>
@@ -144,7 +150,7 @@ const VIEW_OPTIONS: readonly FieldOption[] = [
           </div>
         }
       }
-    </ams-drawer>
+    </ams-dialog>
 
     <ams-dialog
       [(open)]="receiveOpen"
@@ -207,20 +213,28 @@ export class KitchenTransfersList {
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly drawer = drawerParam();
   protected readonly columns = COLUMNS;
-  protected readonly viewOptions = VIEW_OPTIONS;
   protected readonly formatInstantCairo = formatInstantCairo;
   protected readonly number = number;
   protected readonly money = money;
 
-  protected readonly view = signal('pending');
+  /** «بانتظار الاستلام» (InTransit) is the default chip: the page's job is receiving. */
+  protected readonly chip = signal('InTransit');
+  protected readonly search = signal('');
   private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
   protected readonly transfers = safeRxResource({
     params: () => ({ kitchenId: this.kitchenId() }),
     stream: ({ params }) => this.api.transfers(params),
   });
-  private readonly all = computed(() => this.transfers.value() ?? []);
-  protected readonly rows = computed(() => (this.view() === 'pending' ? this.all().filter((t) => t.status === 'InTransit') : this.all()));
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.view()], {
+  protected readonly all = computed(() => this.transfers.value() ?? []);
+  protected readonly rows = computed(() =>
+    this.all().filter(
+      (t) => (this.chip() === 'all' || t.status === this.chip()) && matchesSearch(this.search(), t.number, t.materialRequestNumber, t.lineNumber),
+    ),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(TRANSFER_STATUSES, ENUM_LABELS.kitchenTransferStatus, this.transfers.hasValue() ? countBy(this.all(), (t) => t.status) : null, this.chip()),
+  );
+  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search()], {
     ready: () => this.scope.kitchenScopeLoaded(),
     total: () => this.rows().length,
   });

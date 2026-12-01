@@ -18,17 +18,17 @@ import { openOnNewParam } from '@core/router/new-param';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import type { DestinationItem } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
-import { enumLabel, enumOptions } from '@util/enum-labels';
+import { ENUM_LABELS, enumLabel, enumOptions } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'type', label: 'النوع' },
@@ -58,7 +58,6 @@ const EMPTY: DestinationForm = { type: '', nameAr: '', address: '', contact: '' 
   selector: 'app-kitchen-destinations-tab',
   imports: [
     AmsButton,
-    AmsCard,
     AmsEmpty,
     AmsField,
     AmsPager,
@@ -67,6 +66,7 @@ const EMPTY: DestinationForm = { type: '', nameAr: '', address: '', contact: '' 
     AmsTable,
     AmsCellTemplateDirective,
     KitchenDeleteDialog,
+    KitchenListShell,
   ],
   styleUrl: './kw-page.scss',
   template: `
@@ -87,31 +87,25 @@ const EMPTY: DestinationForm = { type: '', nameAr: '', address: '', contact: '' 
       }
     </div>
 
-    <div class="filters">
-      <ams-field
-        label="بحث"
-        placeholder="اسم الجهة"
-        [value]="searchInput()"
-        (valueChange)="onSearch($any($event) ?? '')"
-      />
-      <ams-field
-        label="النوع"
-        kind="select"
-        [options]="typeFilterOptions"
-        [value]="type()"
-        (valueChange)="type.set($any($event) ?? '')"
-      />
-      <label class="check">
-        <input
-          type="checkbox"
-          [checked]="includeInactive()"
-          (change)="includeInactive.set($any($event.target).checked)"
-        />
-        إظهار غير النشطة
-      </label>
-    </div>
-
-    <ams-card [flush]="true">
+    <app-kitchen-list-shell
+      testId="kdest"
+      searchPlaceholder="ابحث باسم الجهة أو العنوان"
+      [(search)]="search"
+      [chips]="chips()"
+      chipsLabel="النوع"
+      [(chip)]="type"
+      [hasFilters]="true"
+      [filtersChosen]="includeInactive() ? 1 : 0"
+      [total]="rows().length"
+      unit="جهة"
+      (cleared)="includeInactive.set(false)"
+    >
+      <div shellFilters class="shell-filters">
+        <label class="check">
+          <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+          إظهار غير النشطة
+        </label>
+      </div>
       @if (res.isLoading() && !res.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
       } @else if (res.error()) {
@@ -120,9 +114,11 @@ const EMPTY: DestinationForm = { type: '', nameAr: '', address: '', contact: '' 
           <ams-button size="sm" (click)="res.reload()">إعادة المحاولة</ams-button>
         </div>
       } @else if (rows().length === 0) {
-        <ams-empty message="لا توجد جهات صرف." />
+        <ams-empty [message]="all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد جهات صرف.'" />
       } @else {
         <ams-table
+          label="جهات الصرف"
+          [stack]="true"
           [columns]="columns"
           [rows]="page().rows"
           [rowId]="rowId"
@@ -160,7 +156,7 @@ const EMPTY: DestinationForm = { type: '', nameAr: '', address: '', contact: '' 
           (pageChanged)="paging.changed($event)"
         />
       }
-    </ams-card>
+    </app-kitchen-list-shell>
 
     <ams-quick-create
       [title]="editing() ? 'تعديل جهة الصرف' : 'جهة صرف جديدة'"
@@ -221,11 +217,6 @@ export class DestinationsTab {
   private readonly dialog = viewChild(KitchenDeleteDialog);
   protected readonly columns = COLUMNS;
   protected readonly typeOptions = enumOptions('destinationType');
-  protected readonly typeFilterOptions: readonly FieldOption[] = [
-    { value: '', label: 'كل الأنواع' },
-    ...enumOptions('destinationType'),
-  ];
-
   protected readonly canManage = computed(() =>
     this.permissions.has(KitchenPermissions.Destinations.Manage),
   );
@@ -233,32 +224,21 @@ export class DestinationsTab {
     KitchenDeleteDialog.allowed(this.permissions, 'destination'),
   );
 
-  protected readonly searchInput = signal('');
-  private readonly search = signal('');
-  private searchTimer: ReturnType<typeof setTimeout> | null = null;
-  protected readonly type = signal('');
+  protected readonly search = signal('');
+  protected readonly type = signal('all');
   protected readonly includeInactive = signal(false);
 
-  protected onSearch(value: string): void {
-    this.searchInput.set(value);
-    if (this.searchTimer) clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.search.set(value.trim()), 300);
-  }
-
   protected readonly res = safeRxResource({
-    params: () => ({
-      search: this.search(),
-      type: this.type(),
-      includeInactive: this.includeInactive(),
-    }),
-    stream: ({ params }) =>
-      this.api.destinations({
-        search: params.search || null,
-        type: params.type || null,
-        includeInactive: params.includeInactive,
-      }),
+    params: () => ({ includeInactive: this.includeInactive() }),
+    stream: ({ params }) => this.api.destinations({ search: null, type: null, includeInactive: params.includeInactive }),
   });
-  protected readonly rows = computed<readonly DestinationItem[]>(() => this.res.value() ?? []);
+  protected readonly all = computed<readonly DestinationItem[]>(() => this.res.value() ?? []);
+  protected readonly chips = computed(() =>
+    statusChips(Object.keys(ENUM_LABELS.destinationType), ENUM_LABELS.destinationType, this.res.hasValue() ? countBy(this.all(), (r) => r.type) : null, this.type()),
+  );
+  protected readonly rows = computed(() =>
+    this.all().filter((r) => (this.type() === 'all' || r.type === this.type()) && matchesSearch(this.search(), r.nameAr, r.address, r.contact)),
+  );
   protected readonly paging = new PagingQuery(
     () => [this.search(), this.type(), this.includeInactive()],
     { total: () => this.rows().length },

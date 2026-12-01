@@ -15,7 +15,6 @@ import { ActiveSeasonStore } from '@data/reference/active-season.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
@@ -30,6 +29,7 @@ import { ToastBus } from '@util/toast-bus';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { SeasonBanner } from '../shared/season-banner';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import { LineInput, lineDraftError, type LineDraft } from './line-input';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -56,7 +56,6 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
   selector: 'app-kitchen-production-requests-list',
   imports: [
     AmsButton,
-    AmsCard,
     AmsEmpty,
     AmsField,
     AmsPagedTable,
@@ -66,6 +65,7 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
     AmsCellTemplateDirective,
     LineInput,
     SeasonBanner,
+    KitchenListShell,
   ],
   template: `
     <div class="pagehead">
@@ -80,22 +80,34 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
       }
     </div>
     <app-season-banner />
-    <ams-card [flush]="true">
-      <div class="filters">
+    <app-kitchen-list-shell
+      testId="requests"
+      searchPlaceholder="ابحث برقم الطلب أو الراعي"
+      [(search)]="search"
+      [chips]="chips()"
+      [(chip)]="chip"
+      [hasFilters]="canSeasons()"
+      [filtersChosen]="seasonId() ? 1 : 0"
+      [total]="filtered().length"
+      unit="طلب"
+      (cleared)="seasonId.set(null)"
+    >
+      <div shellFilters>
         @if (canSeasons()) {
           <ams-field kind="select" label="الموسم" [options]="seasonOptions()" emptyLabel="كل المواسم" [value]="seasonId()" (valueChange)="seasonId.set($any($event))" />
         }
-        <ams-field kind="select" label="الحالة" [options]="statusOptions" emptyLabel="كل الحالات" [value]="status()" (valueChange)="status.set($any($event))" />
       </div>
       @if (requests.isLoading() && !requests.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
       } @else if (requests.error()) {
         <p class="error" role="alert">تعذّر تحميل الطلبات. <button type="button" class="linklike" (click)="requests.reload()">إعادة المحاولة</button></p>
-      } @else if (rows().length === 0) {
-        <ams-empty message="لا توجد طلبات إنتاج." />
+      } @else if (filtered().length === 0) {
+        <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد طلبات إنتاج.'" />
       } @else {
         <ams-paged-table
           label="طلبات الإنتاج"
+          [stack]="true"
+          [customizable]="false"
           [columns]="columns"
           [rows]="page().rows"
           [page]="paging.page()"
@@ -113,7 +125,7 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
           </ng-template>
         </ams-paged-table>
       }
-    </ams-card>
+    </app-kitchen-list-shell>
 
     <ams-quick-create [(open)]="createOpen" [(detailed)]="detailed" title="طلب إنتاج جديد" [busy]="busy()" [showMore]="true" testId="request-create" (saved)="submit()">
       @if (!headerKitchen()) {
@@ -163,8 +175,8 @@ export class ProductionRequestsList {
 
   protected readonly columns = COLUMNS;
   protected readonly seasonId = signal<string | null>(null);
-  protected readonly status = signal<string | null>(null);
-  protected readonly statusOptions: readonly FieldOption[] = Object.entries(ENUM_LABELS.kitchenRequestStatus).map(([value, label]) => ({ value, label }));
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
 
   protected readonly canSeasons = computed(() => this.permissions.has(KitchenPermissions.Seasons.View));
   private readonly seasonList = safeHttpResource<readonly SeasonSummary[]>(() => {
@@ -180,12 +192,21 @@ export class ProductionRequestsList {
     const kitchenId = this.scope.selectedKitchenId();
     if (kitchenId) params['kitchenId'] = kitchenId;
     if (this.seasonId()) params['seasonId'] = this.seasonId()!;
-    if (this.status()) params['status'] = this.status()!;
     return { url: '/api/kitchen/production-requests', params };
   });
   protected readonly rows = computed(() => this.requests.value() ?? []);
-  protected readonly paging = new PagingQuery(() => [this.scope.selectedKitchenId(), this.seasonId(), this.status()], { total: () => this.rows().length });
-  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly filtered = computed(() =>
+    this.rows().filter(
+      (r) =>
+        (this.chip() === 'all' || r.status === this.chip()) &&
+        matchesSearch(this.search(), r.number, r.sponsorSupplierId ? this.reference.suppliers().get(r.sponsorSupplierId)?.nameAr : null),
+    ),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(Object.keys(ENUM_LABELS.kitchenRequestStatus), ENUM_LABELS.kitchenRequestStatus, this.requests.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
+  );
+  protected readonly paging = new PagingQuery(() => [this.scope.selectedKitchenId(), this.seasonId(), this.chip(), this.search()], { total: () => this.filtered().length });
+  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
 
   protected readonly rowId = (r: ProductionRequestSummary) => r.id;
   protected readonly cellText = (r: ProductionRequestSummary, key: string): string => {

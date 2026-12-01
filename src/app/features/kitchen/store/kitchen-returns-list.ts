@@ -17,10 +17,11 @@ import type { KitchenReturnSummary, MaterialQtyInput } from '@data/kitchen/model
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ReferenceLookupsApiService } from '@data/reference/services/reference-lookups-api.service';
+import { ENUM_LABELS } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
@@ -29,6 +30,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { StoreItemLine, StoreItemLines, validQty } from './store-item-lines';
 
@@ -54,10 +56,10 @@ const RETURNABLE_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'Mater
  */
 @Component({
   selector: 'app-kitchen-kitchen-returns-list',
-  imports: [
+  imports: [KitchenListShell, 
     RouterLink,
     AmsButton,
-    AmsDrawer,
+    AmsDialog,
     AmsEmpty,
     AmsField,
     AmsPagedTable,
@@ -80,33 +82,45 @@ const RETURNABLE_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'Mater
       }
     </div>
 
-    @if (returns.isLoading() && !returns.hasValue()) {
-      <div class="loading">جارٍ التحميل…</div>
-    } @else if (returns.error()) {
-      <p class="inline-error" role="alert">تعذّر تحميل المرتجعات. <ams-button size="sm" (click)="returns.reload()">إعادة المحاولة</ams-button></p>
-    } @else if (rows().length === 0) {
-      <ams-empty message="لا توجد مرتجعات." />
-    } @else {
-      <ams-paged-table
-        label="المرتجعات"
-        [columns]="columns"
-        [rows]="page().rows"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="page().totalCount"
-        (pageChanged)="paging.changed($event)"
-        (rowClicked)="drawer.open($event.id)"
-      >
-        <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
-        </ng-template>
-      </ams-paged-table>
-    }
+    <app-kitchen-list-shell
+      testId="kret"
+      searchPlaceholder="ابحث برقم المرتجع أو البند أو التحويل"
+      [(search)]="search"
+      [chips]="chips()"
+      [(chip)]="chip"
+      [total]="filtered().length"
+      unit="مرتجع"
+    >
+      @if (returns.isLoading() && !returns.hasValue()) {
+        <div class="loading">جارٍ التحميل…</div>
+      } @else if (returns.error()) {
+        <p class="inline-error" role="alert">تعذّر تحميل المرتجعات. <ams-button size="sm" (click)="returns.reload()">إعادة المحاولة</ams-button></p>
+      } @else if (filtered().length === 0) {
+        <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد مرتجعات.'" />
+      } @else {
+        <ams-paged-table
+          label="المرتجعات"
+          [stack]="true"
+          [customizable]="false"
+          [columns]="columns"
+          [rows]="page().rows"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="page().totalCount"
+          (pageChanged)="paging.changed($event)"
+          (rowClicked)="drawer.open($event.id)"
+        >
+          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+          <ng-template amsCellTemplate="status" let-row>
+            <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+          </ng-template>
+        </ams-paged-table>
+      }
+    </app-kitchen-list-shell>
 
-    <ams-drawer [open]="selected() !== null" [title]="selected() ? 'المرتجع ' + selected()!.number : ''" (closed)="drawer.close()">
+    <ams-dialog [open]="selected() !== null" [title]="selected() ? 'المرتجع ' + selected()!.number : ''" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
       @if (selected(); as r) {
         <dl class="kv">
           <dt>الحالة</dt>
@@ -152,7 +166,7 @@ const RETURNABLE_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'Mater
           </div>
         }
       }
-    </ams-drawer>
+    </ams-dialog>
 
     <ams-quick-create [(open)]="createOpen" title="مرتجع جديد للمخزن" saveLabel="إرسال المرتجع" [busy]="busy()" (saved)="create()">
       <div class="formgrid">
@@ -221,11 +235,19 @@ export class KitchenReturnsList {
     stream: ({ params }) => this.api.returns(params),
   });
   protected readonly rows = computed(() => this.returns.value() ?? []);
-  protected readonly paging = new PagingQuery(() => [this.kitchenId()], {
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
+  protected readonly filtered = computed(() =>
+    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, r.transferDocumentNumber, r.reason)),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(['Draft',  'Confirmed',  'Cancelled'], ENUM_LABELS.kitchenDocumentStatus, this.returns.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
+  );
+  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search()], {
     ready: () => this.scope.kitchenScopeLoaded(),
-    total: () => this.rows().length,
+    total: () => this.filtered().length,
   });
-  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => {
     const id = this.drawer.id();
     return id ? (this.rows().find((r) => r.id === id) ?? null) : null;

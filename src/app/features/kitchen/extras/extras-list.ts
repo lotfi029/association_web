@@ -16,10 +16,8 @@ import type { ProductionExtraPreview, ProductionExtraSummary, ProductionLineSumm
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, type FieldOption } from '@ui/field/field';
@@ -31,6 +29,7 @@ import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import { kitchenPill } from '../shared/kitchen-pill';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -59,12 +58,11 @@ const options = (labels: Readonly<Record<string, string>>): readonly FieldOption
 @Component({
   selector: 'app-kitchen-extras-list',
   imports: [
+    KitchenListShell,
     RouterLink,
     AmsButton,
-    AmsCard,
     AmsDate,
     AmsDialog,
-    AmsDrawer,
     AmsEmpty,
     AmsEntityPicker,
     AmsField,
@@ -93,9 +91,9 @@ export class ExtrasList {
   protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
 
-  protected readonly status = signal<string | null>(null);
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
   protected readonly kitchenId = signal<string | null>(null);
-  protected readonly statusOptions = options(ENUM_LABELS.extraStatus);
   protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
     this.scope.kitchenScope().kitchens.map((k) => ({ value: k.id, label: k.nameAr })),
   );
@@ -105,13 +103,18 @@ export class ExtrasList {
 
   protected readonly extras = safeHttpResource<readonly ProductionExtraSummary[]>(() => {
     const params: Record<string, string> = {};
-    if (this.status()) params['status'] = this.status()!;
     if (this.kitchenId()) params['kitchenId'] = this.kitchenId()!;
     return { url: '/api/kitchen/extras', params };
   });
   protected readonly rows = computed(() => this.extras.value() ?? []);
-  protected readonly paging = new PagingQuery(() => [this.status(), this.kitchenId()], { total: () => this.rows().length });
-  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly filtered = computed(() =>
+    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, r.itemNameAr, r.mealNameAr)),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(Object.keys(ENUM_LABELS.extraStatus), ENUM_LABELS.extraStatus, this.extras.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
+  );
+  protected readonly paging = new PagingQuery(() => [this.chip(), this.search(), this.kitchenId()], { total: () => this.filtered().length });
+  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
 
   protected readonly rowId = (r: ProductionExtraSummary) => r.id;
   protected readonly cellText = (r: ProductionExtraSummary, key: string): string => {

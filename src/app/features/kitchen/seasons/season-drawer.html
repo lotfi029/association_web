@@ -1,4 +1,5 @@
-<ams-drawer [open]="seasonId() !== null" [title]="detail.value()?.nameAr ?? ''" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+<ams-dialog [open]="seasonId() !== null" [title]="detail.value()?.nameAr ?? 'الموسم'" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="closed.emit()">
+  <ams-tabs label="أقسام الموسم" idPrefix="season-" [tabs]="tabs" [(active)]="activeTabId" />
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
@@ -189,7 +190,7 @@
       <p class="inline-error">{{ msg }}</p>
     }
   }
-</ams-drawer>
+</ams-dialog>
 
 <ams-reason-dialog
   [(open)]="cancelOpen"

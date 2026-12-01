@@ -15,7 +15,7 @@ import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.s
 import type { MealDistributionSummary, NewMealDistributionLine } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
-import { enumLabel } from '@util/enum-labels';
+import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
@@ -28,6 +28,8 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { FamilyPicker } from './family-picker';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
+import type { KpiItem } from '@ui/kpi-row/kpi-row';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -42,10 +44,7 @@ const COLUMNS: readonly TableColumn[] = [
 const MODES = ['Beneficiaries', 'Destination', 'Bulk'] as const;
 const MODE_OPTIONS: readonly FieldOption[] = MODES.map((m) => ({ value: m, label: enumLabel('mealDistributionMode', m) }));
 const METHOD_OPTIONS: readonly FieldOption[] = ['Direct', 'Transfer'].map((m) => ({ value: m, label: enumLabel('mealDistributionMethod', m) }));
-const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Approved', 'Dispatched', 'Delivered', 'Cancelled'].map((s) => ({
-  value: s,
-  label: enumLabel('mealDistributionStatus', s),
-}));
+const STATUS_ORDER = ['Draft', 'Approved', 'Dispatched', 'Delivered', 'Cancelled'];
 
 interface DraftLine {
   readonly mealId: string;
@@ -65,7 +64,7 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, q
  */
 @Component({
   selector: 'app-kitchen-meal-distributions-list',
-  imports: [AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective, FamilyPicker],
+  imports: [KitchenListShell, AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective, FamilyPicker],
   template: `
     <div class="pagehead">
       <div>
@@ -79,52 +78,58 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, q
       }
     </div>
 
-    <div class="filters">
-      <ams-field
-        label="الحالة"
-        kind="select"
-        [optional]="true"
-        emptyLabel="كل الحالات"
-        [options]="statusOptions"
-        [value]="status()"
-        (valueChange)="status.set($any($event) ?? '')"
-      />
-      <ams-field
-        label="النوع"
-        kind="select"
-        [optional]="true"
-        emptyLabel="كل الأنواع"
-        [options]="modeOptions"
-        [value]="mode()"
-        (valueChange)="mode.set($any($event) ?? '')"
-      />
-    </div>
-
-    @if (distributions.isLoading() && !distributions.hasValue()) {
-      <div class="loading">جارٍ التحميل…</div>
-    } @else if (distributions.error()) {
-      <p class="inline-error" role="alert">تعذّر تحميل الصرف. <ams-button size="sm" (click)="distributions.reload()">إعادة المحاولة</ams-button></p>
-    } @else if (rows().length === 0) {
-      <ams-empty message="لا يوجد صرف وجبات." />
-    } @else {
-      <ams-paged-table
-        label="صرف الوجبات"
-        [columns]="columns"
-        [rows]="page().rows"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="page().totalCount"
-        (pageChanged)="paging.changed($event)"
-        (rowClicked)="openPage($event.id)"
-      >
-        <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
-        </ng-template>
-      </ams-paged-table>
-    }
+    <app-kitchen-list-shell
+      testId="kmd"
+      searchPlaceholder="ابحث برقم الصرف أو الجهة أو المستلم"
+      [(search)]="search"
+      [kpis]="kpis()"
+      [chips]="chips()"
+      [(chip)]="chip"
+      [hasFilters]="true"
+      [filtersChosen]="mode() ? 1 : 0"
+      [total]="filtered().length"
+      unit="صرف"
+      (cleared)="mode.set('')"
+    >
+      <div shellFilters>
+        <ams-field
+          label="النوع"
+          kind="select"
+          [optional]="true"
+          emptyLabel="كل الأنواع"
+          [options]="modeOptions"
+          [value]="mode()"
+          (valueChange)="mode.set($any($event) ?? '')"
+        />
+      </div>
+      @if (distributions.isLoading() && !distributions.hasValue()) {
+        <div class="loading">جارٍ التحميل…</div>
+      } @else if (distributions.error()) {
+        <p class="inline-error" role="alert">تعذّر تحميل الصرف. <ams-button size="sm" (click)="distributions.reload()">إعادة المحاولة</ams-button></p>
+      } @else if (filtered().length === 0) {
+        <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد صرف وجبات.'" />
+      } @else {
+        <ams-paged-table
+          label="صرف الوجبات"
+          [stack]="true"
+          [customizable]="false"
+          [columns]="columns"
+          [rows]="page().rows"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="page().totalCount"
+          (pageChanged)="paging.changed($event)"
+          (rowClicked)="openPage($event.id)"
+        >
+          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+          <ng-template amsCellTemplate="status" let-row>
+            <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+          </ng-template>
+        </ams-paged-table>
+      }
+    </app-kitchen-list-shell>
 
     <ams-quick-create [(open)]="createOpen" title="صرف وجبات" saveLabel="حفظ كمسودة" [busy]="busy()" (saved)="create()">
       <div class="formgrid">
@@ -210,11 +215,11 @@ export class MealDistributionsList {
   private readonly referenceStore = inject(ReferenceStore);
   private readonly permissions = inject(PermissionService);
   protected readonly columns = COLUMNS;
-  protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly modeOptions = MODE_OPTIONS;
   protected readonly methodOptions = METHOD_OPTIONS;
 
-  protected readonly status = signal('');
+  protected readonly chip = signal('all');
+  protected readonly search = signal('');
   protected readonly mode = signal('');
   protected readonly headerKitchen = computed(() => this.scope.selectedKitchenId());
   protected readonly canCreate = computed(
@@ -225,15 +230,34 @@ export class MealDistributionsList {
   );
 
   protected readonly distributions = safeRxResource({
-    params: () => ({ kitchenId: this.headerKitchen(), status: this.status() || null, mode: this.mode() || null }),
+    params: () => ({ kitchenId: this.headerKitchen(), status: null, mode: this.mode() || null }),
     stream: ({ params }) => this.api.distributions(params),
   });
   protected readonly rows = computed(() => this.distributions.value() ?? []);
-  protected readonly paging = new PagingQuery(() => [this.headerKitchen(), this.status(), this.mode()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
-    total: () => this.rows().length,
+  protected readonly filtered = computed(() =>
+    this.rows().filter(
+      (r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.destinationNameAr, r.recipientNote, r.receiverName),
+    ),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(STATUS_ORDER, ENUM_LABELS.mealDistributionStatus, this.distributions.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
+  );
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const rows = this.rows();
+    const open = rows.filter((r) => r.status === 'Draft' || r.status === 'Approved');
+    const today = todayCairo();
+    return [
+      { key: 'open', label: 'بانتظار الصرف', value: number(open.length), tone: open.length ? 'accent' : null },
+      { key: 'transit', label: 'مصروف لم يُسلَّم', value: number(rows.filter((r) => r.status === 'Dispatched').length) },
+      { key: 'today', label: 'مخطط اليوم', value: number(rows.filter((r) => r.plannedDate === today && r.status !== 'Cancelled').length) },
+      { key: 'delivered', label: 'حصص مسلَّمة', value: number(rows.reduce((a, r) => a + (r.delivered ?? 0), 0)) },
+    ];
   });
-  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly paging = new PagingQuery(() => [this.headerKitchen(), this.chip(), this.mode(), this.search()], {
+    ready: () => this.scope.kitchenScopeLoaded(),
+    total: () => this.filtered().length,
+  });
+  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly createOpen = signal(false);

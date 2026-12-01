@@ -67,9 +67,7 @@ export class FinanceNamesStore {
   private readonly http = inject(HttpClient);
   private readonly permissions = inject(PermissionService);
 
-  readonly canResolve = computed(
-    () => this.permissions.has(FinancePermissions.Transactions.View) || this.permissions.has(FinancePermissions.Sponsorships.View),
-  );
+  readonly canResolve = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
 
   private readonly _accounts = signal<ReadonlyMap<string, FinanceNameRef> | null>(null);
   private readonly _accountFunds = signal<ReadonlyMap<string, FinanceNameRef>>(new Map());

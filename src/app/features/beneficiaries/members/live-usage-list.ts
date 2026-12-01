@@ -3,15 +3,14 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import type { LiveMemberUsage } from '@data/beneficiaries/models/family-member.model';
-import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
+import { SpnApiService } from '@data/sponsors/spn-api.service';
 
 /**
  * FAM-W1/W2: the `liveUsages` of a 409 `FamilyMember.HasLiveSponsorship` (a member's death/leaving, or an old head's in a
- * head change). Each `SPN_` number is a link to its sponsorship ONLY for a holder of `Finance.Sponsorships.View` whose
- * sponsorships page is open to them (V2/V3) — the ids come from the family's own sponsorship read, a Finance call made
- * only then. Otherwise the numbers are plain text. The server's sentence (with its hint) is shown by the host.
+ * head change). Each sponsorship number is a link to its sponsorship ONLY for a holder of
+ * `Beneficiaries.Sponsorships.View` (SPN) — the ids come from the family's own sponsorship read, made only then. Otherwise the numbers are plain text. The server's sentence (with its hint) is shown by the host.
  */
 @Component({
   selector: 'app-live-usage-list',
@@ -24,7 +23,7 @@ import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
           @if (links().get(n); as id) {
             <a
               class="chip-link"
-              [routerLink]="['/finance/sponsorships']"
+              [routerLink]="['/sponsorships']"
               [queryParams]="{ tab: 'sponsorships', open: id }"
               dir="ltr"
               >{{ n }}</a
@@ -40,7 +39,7 @@ import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
 })
 export class LiveUsageList {
   private readonly permissions = inject(PermissionService);
-  private readonly sponsorships = inject(SponsorshipsApiService);
+  private readonly spn = inject(SpnApiService);
 
   readonly usages = input.required<readonly LiveMemberUsage[]>();
   readonly familyId = input.required<string>();
@@ -48,8 +47,8 @@ export class LiveUsageList {
   protected readonly links = signal<ReadonlyMap<string, string>>(new Map());
   private readonly canLink = computed(
     () =>
-      this.permissions.has(FinancePermissions.Sponsorships.View) &&
-      canOpen('/finance/sponsorships', (p) => this.permissions.has(p), 'sponsorships'),
+      this.permissions.has(BeneficiariesPermissions.Sponsorships.View) &&
+      canOpen('/sponsorships', (p) => this.permissions.has(p), 'sponsorships'),
   );
 
   constructor() {
@@ -64,10 +63,8 @@ export class LiveUsageList {
 
   private async resolve(familyId: string, wanted: ReadonlySet<string>): Promise<void> {
     try {
-      const list = await firstValueFrom(this.sponsorships.byBeneficiary(familyId));
-      this.links.set(
-        new Map(list.filter((s) => wanted.has(s.number)).map((s) => [s.number, s.id])),
-      );
+      const page = await firstValueFrom(this.spn.sponsorships({ familyId }));
+      this.links.set(new Map(page.items.filter((s) => wanted.has(s.number)).map((s) => [s.number, s.id])));
     } catch {
       // Unresolved numbers stay plain text.
     }

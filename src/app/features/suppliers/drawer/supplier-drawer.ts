@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import {
-  FinancePermissions,
+  BeneficiariesPermissions,
   InventoryPermissions,
   SuppliersPermissions,
 } from '@core/permissions/permissions';
@@ -94,7 +94,7 @@ export class SupplierDrawer {
 
   protected readonly canSeeSponsorships = computed(
     () =>
-      this.permissions.has(FinancePermissions.Sponsorships.View) &&
+      this.permissions.has(BeneficiariesPermissions.Sponsorships.View) &&
       !!this.supplier() &&
       this.supplier()?.supplierType !== 'Vendor',
   );

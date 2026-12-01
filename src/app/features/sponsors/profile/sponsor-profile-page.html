@@ -28,10 +28,6 @@
       @if (canPay()) {
         <ams-button variant="secondary" (click)="recordPayment()" data-testid="sponsor-pay">تسجيل دفعة</ams-button>
       }
-      @if (canManage()) {
-        <ams-button variant="secondary" (click)="useBalance()" data-testid="sponsor-use-balance">خصم من الرصيد</ams-button>
-        <ams-button variant="secondary" (click)="addHousehold()" data-testid="sponsor-add-household">+ إضافة مستفيد</ams-button>
-      }
       @if (canEdit()) {
         <ams-button variant="secondary" (click)="openEdit()" data-testid="sponsor-edit">تعديل</ams-button>
       }
@@ -53,16 +49,17 @@
         @if (sponsorships.value()?.length) {
           <div class="table-wrap">
             <table class="sp-table" data-testid="sponsor-sponsorships">
-              <thead><tr><th>الرقم</th><th>{{ T.household }}</th><th>البند</th><th>المبلغ الشهري</th><th>الحالة</th><th>هذا الشهر</th></tr></thead>
+              <thead><tr><th>الرقم</th><th>الكفالة</th><th>النوع</th><th>الصندوق</th><th>الأسر</th><th>الاحتياجات</th><th>الحالة</th></tr></thead>
               <tbody>
                 @for (sp of sponsorships.value(); track sp.id) {
                   <tr>
-                    <td><a routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: sp.id }" dir="ltr">{{ sp.number }}</a></td>
-                    <td>{{ sp.familyNameAr }}@if (sp.member) { › {{ sp.member.fullNameAr }} }</td>
-                    <td>@if (sp.needCategoryNameAr) { {{ sp.needCategoryNameAr }} } @else { <ams-pill variant="neutral">بدون بند</ams-pill> }</td>
-                    <td class="num">{{ money(monthlyOf(sp)) }}</td>
-                    <td><ams-pill [variant]="sp.status === 'Active' ? 'success' : 'archived'">{{ statusLabel(sp.status) }}</ams-pill></td>
-                    <td>@if (sp.thisMonthAr) { <span class="muted-inline">{{ sp.thisMonthAr }}</span> } <ams-pill [variant]="monthVariant(sp.thisMonthStatus)">{{ monthLabel(sp.thisMonthStatus) }}</ams-pill></td>
+                    <td><a routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: sp.id }" dir="ltr">{{ sp.number }}</a></td>
+                    <td>{{ sp.nameAr }}</td>
+                    <td>{{ typeOf(sp.type) }}</td>
+                    <td>{{ sp.fundNameAr ?? '—' }}</td>
+                    <td class="num">{{ sp.activeFamilies }}</td>
+                    <td class="num">{{ sp.activeNeeds }}</td>
+                    <td><ams-pill [variant]="statusVariant(sp.status)">{{ statusLabel(sp.status) }}</ams-pill></td>
                   </tr>
                 }
               </tbody>
@@ -71,116 +68,60 @@
         } @else if (sponsorships.isLoading()) {
           <p class="muted">جارٍ التحميل…</p>
         } @else {
-          <ams-empty message="لا كفالات لهذا الكافل في صناديقك." />
+          <ams-empty message="لا كفالات لهذا الكفيل." />
         }
       }
-      @case ('month') {
-        @if (detail(); as d) {
-          <div class="monthbar" data-testid="sponsor-month">
-            <ams-button variant="ghost" size="sm" [icon]="true" (click)="stepMonth(-1)" data-testid="sponsor-month-prev" aria-label="الشهر السابق"><ams-icon name="chevronR" [size]="16" /></ams-button>
-            <b class="monthbar__name" data-testid="sponsor-month-name">{{ d.sponsor.monthAr }}</b>
-            <ams-button variant="ghost" size="sm" [icon]="true" (click)="stepMonth(1)" data-testid="sponsor-month-next" aria-label="الشهر التالي"><ams-icon name="chevronL" [size]="16" /></ams-button>
-            <ams-pill [variant]="monthVariant(d.sponsor.status)" data-testid="sponsor-month-status">{{ d.sponsor.statusAr }}</ams-pill>
-            @if (pending() > 0) {
-              <ams-pill variant="warning" data-testid="sponsor-month-pending">قيد الاعتماد {{ money(pending()) }}</ams-pill>
+      @case ('statement') {
+        @if (report(); as r) {
+          <div class="monthbar">
+            <span class="muted-inline">من <ams-date [value]="r.from" /> إلى <ams-date [value]="r.to" /></span>
+            <span class="spacer"></span>
+            @for (f of formats; track f.id) {
+              <ams-button variant="ghost" size="sm" [disabled]="exporting()" (click)="exportReport(f.id)" [attr.data-testid]="'sponsor-export-' + f.id">{{ f.label }}</ams-button>
             }
           </div>
-          <p class="reason">
-            <span class="dot" [attr.data-kind]="monthDot()" aria-hidden="true"></span>
-            @if (isManual()) {
-              عرض يدوي لشهر {{ d.sponsor.monthAr }} ·
-              <button type="button" class="linkbtn" (click)="backToDefault()" data-testid="sponsor-month-back">العودة إلى {{ defaultMonthAr() }}</button>
-            } @else {
-              {{ d.sponsor.reasonAr }}@if (d.sponsor.paidMonthAr) { · دفع {{ d.sponsor.paidMonthAr }} كاملًا }
-            }
-          </p>
-          <ams-kpi-row [items]="monthKpis()" label="مؤشرات الشهر" data-testid="sponsor-month-kpis" />
+          <ams-kpi-row [items]="reportKpis()" label="ملخص الكفيل" data-testid="sponsor-report-kpis" />
 
-          <h2 class="sec">المستفيدون الذين يكفلهم في {{ d.sponsor.monthAr }}</h2>
-          @if (d.households.length) {
-            <ams-table data-testid="sponsor-month-households" label="المستفيدون" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="householdColumns" [rows]="d.households" [rowId]="householdId" [cellText]="householdText" [footer]="householdFooter()">
+          <h2 class="sec">الأشهر</h2>
+          @if (r.months.length) {
+            <ams-table data-testid="sponsor-report-months" label="الأشهر" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="monthColumns" [rows]="r.months" [rowId]="monthId" [cellText]="monthText">
+              <ng-template amsCellTemplate="late" let-row><span [class.neg]="row.late > 0">{{ money(row.late) }}</span></ng-template>
+            </ams-table>
+          } @else {
+            <ams-empty message="لا أشهر في هذه الفترة." />
+          }
+
+          <h2 class="sec">{{ T.households }} المكفولون</h2>
+          @if (r.families.length) {
+            <ams-table data-testid="sponsor-report-families" [label]="T.households" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="familyColumns" [rows]="r.families" [rowId]="familyId" [cellText]="familyText">
               <ng-template amsCellTemplate="family" let-row>
-                <span>{{ row.familyNameAr }}<span class="muted-inline gap" dir="ltr">{{ row.familyNumber }}</span></span>
-              </ng-template>
-              <ng-template amsCellTemplate="need" let-row>
-                @if (row.needCategoryNameAr) {
-                  {{ row.needCategoryNameAr }} ({{ row.needAmount === null ? '—' : money(row.needAmount) }})
+                @if (row.familyId) {
+                  <a class="link" [routerLink]="['/beneficiaries', row.familyId, 'general']">{{ row.label }}</a>
                 } @else {
-                  <ams-pill variant="neutral">بدون بند</ams-pill>
+                  {{ row.label }}
                 }
+                @if (row.familyNumber) {<span class="muted-inline gap" dir="ltr">{{ row.familyNumber }}</span>}
               </ng-template>
-              <ng-template amsCellTemplate="open" let-row>
-                <a class="link" [routerLink]="['/beneficiaries', row.familyId, 'general']" [attr.data-testid]="'sponsor-open-family-' + row.familyId">فتح المستفيد</a>
-              </ng-template>
+              <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span></ng-template>
             </ams-table>
           } @else {
-            <ams-empty message="لا يكفل أحدًا في هذا الشهر." />
+            <ams-empty message="لا يكفل أحدًا في هذه الفترة." />
           }
 
-          <h2 class="sec">ما حُسب لشهر {{ d.sponsor.monthAr }}</h2>
-          @if (d.credits.length) {
-            <ams-table data-testid="sponsor-month-credits" label="ما حُسب للشهر" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="creditColumns" [rows]="d.credits" [rowId]="creditId" [cellText]="creditText">
-              <ng-template amsCellTemplate="date" let-row><span dir="ltr">{{ dateOf(row.date) }}</span></ng-template>
-              <ng-template amsCellTemplate="source" let-row>
-                <ams-pill [variant]="row.source === 'Balance' ? 'accent' : 'info'">{{ sourceLabel(row.source) }}</ams-pill>
-                @if (row.state === 'Pending') {
-                  <ams-pill variant="warning">قيد الاعتماد</ams-pill>
-                }
-              </ng-template>
+          <h2 class="sec">الدفعات</h2>
+          @if (r.payments.length) {
+            <ams-table data-testid="sponsor-report-payments" label="الدفعات" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="paymentColumns" [rows]="r.payments" [rowId]="paymentId" [cellText]="paymentText">
+              <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
+              <ng-template amsCellTemplate="date" let-row><ams-date [value]="row.paidOn" /></ng-template>
+              <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="paymentVariant(row.status)">{{ paymentText(row, 'status') }}</ams-pill></ng-template>
             </ams-table>
           } @else {
-            <ams-empty message="لم يُحسب شيء لهذا الشهر بعد." />
+            <ams-empty message="لا دفعات في هذه الفترة." />
           }
-        } @else if (monthRes.error()) {
-          <ams-empty message="تعذّر تحميل الشهر." />
+        } @else if (reportRes.error()) {
+          <ams-empty message="تعذّر تحميل كشف الكفيل." />
         } @else {
           <p class="muted">جارٍ التحميل…</p>
-        }
-      }
-      @case ('months') {
-        @if (pastRes.hasValue() && pastRes.value().length) {
-          <ams-table data-testid="sponsor-past-months" label="الأشهر السابقة" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="pastColumns" [rows]="pastRes.value()" [rowId]="pastId" [cellText]="pastText">
-            <ng-template amsCellTemplate="paid" let-row><span class="ok">{{ money(row.paid) }}</span></ng-template>
-            <ng-template amsCellTemplate="remaining" let-row><span [class.neg]="row.remaining > 0">{{ money(row.remaining) }}</span></ng-template>
-            <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="monthVariant(row.status)">{{ row.statusAr }}</ams-pill></ng-template>
-          </ams-table>
-        } @else if (pastRes.isLoading()) {
-          <p class="muted">جارٍ التحميل…</p>
-        } @else if (pastRes.error()) {
-          <ams-empty message="تعذّر تحميل الأشهر السابقة." />
-        } @else {
-          <ams-empty message="لا أشهر سابقة." />
-        }
-      }
-      @case ('ledger') {
-        @if (ledger().items.length) {
-          <ams-table data-testid="sponsor-ledger" label="حركة الرصيد" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="ledgerColumns()" [rows]="ledger().items" [rowId]="ledgerId" [cellText]="ledgerText">
-            <ng-template amsCellTemplate="date" let-row><span dir="ltr">{{ dateOf(row.date) }}</span></ng-template>
-            <ng-template amsCellTemplate="kind" let-row>
-              {{ kindLabel(row) }}@if (row.number) {<span class="muted-inline gap" dir="ltr">{{ row.number }}</span>}
-            </ng-template>
-            <ng-template amsCellTemplate="source" let-row>
-              @if (row.kind === 'Credit') {
-                <ams-pill [variant]="row.source === 'Balance' ? 'accent' : 'info'">{{ sourceLabel(row.source) }}</ams-pill>
-              } @else {
-                —
-              }
-            </ng-template>
-            <ng-template amsCellTemplate="state" let-row><ams-pill [variant]="stateVariant(row.state)">{{ stateLabel(row) }}</ams-pill></ng-template>
-            <ng-template amsCellTemplate="balance" let-row><span [class.acc]="row.balanceAfter > 0">{{ money(row.balanceAfter) }}</span></ng-template>
-            <ng-template amsCellTemplate="actions" let-row>
-              @if (row.kind === 'Credit' && row.canCancel) {
-                <ams-button variant="ghost" size="sm" (click)="cancelTarget.set(row)" [attr.data-testid]="'sponsor-credit-cancel-' + row.id">إلغاء الحساب</ams-button>
-              }
-            </ng-template>
-          </ams-table>
-          <ams-pager [page]="ledgerPage()" [pageSize]="ledgerPageSize()" [totalCount]="ledger().totalCount" (pageChanged)="onLedgerPage($event)" />
-        } @else if (ledgerRes.isLoading()) {
-          <p class="muted">جارٍ التحميل…</p>
-        } @else if (ledgerRes.error()) {
-          <ams-empty message="تعذّر تحميل حركة الرصيد." />
-        } @else {
-          <ams-empty message="لا حركات بعد." />
         }
       }
       @case ('kitchen') {
@@ -234,33 +175,20 @@
         }
       }
       @case ('info') {
-        <ams-card heading="البيانات والإعدادات">
+        <ams-card heading="البيانات">
           <dl class="review">
             <dt>الاسم</dt><dd>{{ s.nameAr }}</dd>
             <dt>النوع</dt><dd>{{ typeLabel(s.supplierType) }}</dd>
             <dt>الهاتف</dt><dd><span dir="ltr">{{ s.phone || '—' }}</span></dd>
             <dt>البريد الإلكتروني</dt><dd><span dir="ltr">{{ s.email || '—' }}</span></dd>
             <dt>مسؤول التواصل</dt><dd>{{ s.contactPerson || '—' }}</dd>
-            @if (canManage()) {
-              <dt>أيام المهلة</dt>
-              <dd data-testid="sponsor-grace-view">@if (grace.value(); as g) { {{ g.graceDays }} يوم{{ g.isDefault ? ' (الافتراضي)' : '' }} } @else { — }</dd>
-            }
           </dl>
         </ams-card>
       }
     }
   </section>
 
-  <app-sponsor-dialog [(open)]="editOpen" [source]="dialogSource()" [grace]="grace.value() ?? null" (saved)="onSaved()" />
-  <ams-confirm-dialog
-    [open]="cancelTarget() !== null"
-    title="إلغاء الحساب"
-    [description]="cancelText()"
-    confirmLabel="إلغاء الحساب"
-    [busy]="cancelBusy()"
-    (confirmed)="confirmCancel()"
-    (dismissed)="cancelTarget.set(null)"
-  />
+  <app-sponsor-dialog [(open)]="editOpen" [source]="dialogSource()" (saved)="onSaved()" />
 } @else {
   <p class="muted">جارٍ التحميل…</p>
 }

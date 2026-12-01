@@ -75,13 +75,6 @@ export class FinanceDashboardPage {
         tag: 'اعتماد', tagTone: 'warning',
         link: this.tabOpen('ftx', 'approvals') ? '/finance/transactions' : null, linkQuery: { tab: 'approvals' }, linkLabel: 'فتح',
       });
-    if (d.overdueInstallments > 0)
-      rows.push({
-        id: 'overdue', icon: 'alertCircle', title: `${number(d.overdueInstallments)} متأخرات كفالات (أقساط وأشهر)`, meta: money(d.overdueAmount),
-        tag: 'متأخر', tagTone: 'danger',
-        // BS-W5b: «لوحة الكفالات» is the page's first tab now — the overdue row opens the list itself.
-        link: this.tabOpen('fspn', 'sponsorships') ? '/finance/sponsorships' : null, linkQuery: { tab: 'sponsorships' }, linkLabel: 'فتح',
-      });
     if (d.draftsAwaitingAccount > 0)
       rows.push({
         id: 'drafts', icon: 'fileBlank', title: `${number(d.draftsAwaitingAccount)} مسودات آلية من المشتريات`, meta: `تحتاج اختيار الحساب · ${money(d.draftsAwaitingAccountAmount)}`,

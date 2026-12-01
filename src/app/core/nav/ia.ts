@@ -437,14 +437,34 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'handCoins',
         path: '/sponsors',
         tabParam: 'tab',
-        // RVF (H7): the list's API gate is Suppliers.View OR Finance.Sponsorships.View.
+        // SPN: the list's API gate is Suppliers.View OR Beneficiaries.Sponsorships.View.
         tabs: [
           tab(
             'list',
             'الكفلاء والمتبرعون',
-            ['Inventory.Suppliers.View', 'Finance.Sponsorships.View'],
+            ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'],
             null,
           ),
+        ],
+      },
+      {
+        // SPN: the sponsorship engine (needs, sponsorships, due list, orders, payments, reports, settings).
+        // Every record opens in a floating window (`?open=`), never a side panel.
+        id: 'spn',
+        label: 'الكفالات',
+        icon: 'heart',
+        path: '/sponsorships',
+        tabParam: 'tab',
+        drawerTab: 'sponsorships',
+        tabs: [
+          tab('dashboard', 'لوحة الكفالات', ['Beneficiaries.Sponsorships.View'], null),
+          tab('needs', 'الاحتياجات', ['Beneficiaries.Sponsorships.View'], null),
+          tab('sponsorships', 'الكفالات', ['Beneficiaries.Sponsorships.View'], null),
+          tab('due', 'المستحقات', ['Beneficiaries.Sponsorships.View'], null),
+          tab('orders', 'أوامر الصرف', ['Beneficiaries.Sponsorships.View'], null),
+          tab('payments', 'الدفعات', ['Beneficiaries.Sponsorships.View'], null),
+          tab('reports', 'التقارير', ['Beneficiaries.Sponsorships.View'], null),
+          tab('settings', 'الإعدادات', ['Beneficiaries.Sponsorships.Settings'], null),
         ],
       },
       {
@@ -833,23 +853,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
           },
         ],
         tabs: [tab('months', 'الشهور', ['Finance.Payroll.View'], null)],
-      },
-      {
-        id: 'fspn',
-        label: 'الكفالات',
-        icon: 'handHeart',
-        path: '/finance/sponsorships',
-        tabParam: 'tab',
-        drawerTab: 'sponsorships',
-        // BS-W5b (BS-A9 D2–D6, Main.dc.html): «لوحة الكفالات» first, then the list.
-        tabs: [
-          tab('dashboard', 'لوحة الكفالات', ['Finance.Sponsorships.View'], 'fund'),
-          tab('sponsorships', 'الكفالات', ['Finance.Sponsorships.View'], 'fund', {
-            badgeKeys: ['fOver'],
-          }),
-          // SE-1: sponsorship programs (commitments, enrolled households, history).
-          tab('programs', 'البرامج', ['Finance.Programs.View'], 'fund'),
-        ],
       },
       {
         id: 'facc',

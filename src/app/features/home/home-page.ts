@@ -44,7 +44,6 @@ const COUNT_ROWS: Readonly<
   draftKmd: { title: 'أذون صرف وجبات بانتظار الصرف', tag: 'صرف', tone: 'neutral' },
   fAppr: { title: 'حركات مالية بانتظار الاعتماد', tag: 'اعتماد مالي', tone: 'warning' },
   fRev: { title: 'حركات تلقائية تحتاج مراجعة', tag: 'مراجعة', tone: 'warning' },
-  fOver: { title: 'متأخرات الكفالات', tag: 'متأخر', tone: 'danger' },
   // R2W5: the loans workspace (G9-B) and the late borrowers of the dashboard's month KPI (N7).
   lnAppr: { title: 'تحتاج اعتمادك — القرض الحسن', tag: 'قرض', tone: 'warning' },
   lnLate: { title: 'مستفيدون متأخرون في القرض الحسن', tag: 'متأخر', tone: 'danger' },

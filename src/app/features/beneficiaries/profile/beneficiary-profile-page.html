@@ -43,7 +43,7 @@
       }
       <app-family-export [familyId]="b.id" />
       @if (canSponsor()) {
-        <ams-button variant="primary" (click)="openSponsor()" data-testid="profile-new-sponsorship">كفالة جديدة</ams-button>
+        <ams-button variant="primary" (click)="openSponsor()" data-testid="profile-new-sponsorship">احتياج كفالة</ams-button>
       }
       @if (moreItems().length) {
         <ams-menu-button label="المزيد" icon="menu" variant="secondary" [items]="moreItems()" testId="profile-more" (selected)="onMore($event)" />
@@ -103,9 +103,6 @@
       }
       @case ('sponsorships') {
         <app-beneficiary-sponsorships [familyId]="b.id" [readOnly]="!!merged()" />
-        @if (canSeePrograms()) {
-          <app-family-program-timeline [familyId]="b.id" />
-        }
       }
       @case ('distributions') {
         <app-family-distributions-tab [familyId]="b.id" />

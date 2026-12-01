@@ -246,7 +246,7 @@ const SUPPLIER_LOOKUP_PERMISSIONS = [
   SuppliersPermissions.Suppliers.View,
   KitchenPermissions.Store.View,
   FinancePermissions.Transactions.Create,
-  FinancePermissions.Sponsorships.View,
+  BeneficiariesPermissions.Sponsorships.View,
 ] as const;
 
 /**

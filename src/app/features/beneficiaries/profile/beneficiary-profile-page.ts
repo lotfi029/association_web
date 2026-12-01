@@ -9,7 +9,7 @@ import { money } from '@core/format/format';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { FamilyLendingSummary } from '@data/inventory/models/lending.model';
-import { BeneficiariesPermissions, FinancePermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import type { BeneficiarySummary, BeneficiaryUsage } from '@data/beneficiaries/models/beneficiary.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -39,13 +39,12 @@ import { FamilyInfoWizard } from './family-info-wizard';
 import { FamilyStatusDialog } from './family-status-dialog';
 import { PROFILE_TABS, addressText, profileTabOf, type ProfileTabId } from './profile-text';
 import { FamilySponsorshipsTab } from './sponsorships-tab';
-import { FamilyProgramTimeline } from './program-timeline';
 import { safeHttpResource } from '@util/safe-resource';
 
 /**
  * RD2 (redesign v2, R5.2, P10): the household's page - `/beneficiaries/<id>/<tab>`, a real page (no drawer). Header:
  * initials, name, status, priority, `BEN_`, address, «منذ»; actions «تغيير الحالة» (M1 dialog), «تصدير ▾», «كفالة
- * جديدة» (Finance's own form, unchanged), «⋯» (تعديل بيانات المستفيد - the M6 wizard; حذف المستفيد - inactive and
+ * جديدة» (opens the sponsorship engine's need form on this household), «⋯» (تعديل بيانات المستفيد - the M6 wizard; حذف المستفيد - inactive and
  * unlinked only, Admin). 7 KPIs from the stored totals. Tabs (a bar, a select on phones), each a URL segment; an old
  * `?section=` (the drawer's tab ids) still opens its tab. The crumb goes back to `returnUrl` (the list with its filters,
  * S3) when one is given. A household the API refuses reads «غير موجود أو خارج نطاقك».
@@ -74,7 +73,6 @@ import { safeHttpResource } from '@util/safe-resource';
     FamilyNeedsTab,
     FamilyResearchTab,
     FamilySponsorshipsTab,
-    FamilyProgramTimeline,
     FamilyStatusDialog,
   ],
   templateUrl: './beneficiary-profile-page.html',
@@ -147,9 +145,8 @@ export class BeneficiaryProfilePage {
     const d = this.beneficiary();
     return !!d && !d.isActive && !this.merged() && this.has(BeneficiariesPermissions.Beneficiaries.Delete);
   });
-  protected readonly canSponsor = computed(() => this.has(FinancePermissions.Sponsorships.Manage) && !this.merged());
-  protected readonly canSeeSponsorships = computed(() => this.has(FinancePermissions.Sponsorships.View));
-  protected readonly canSeePrograms = computed(() => this.has(FinancePermissions.Programs.View));
+  protected readonly canSponsor = computed(() => this.has(BeneficiariesPermissions.Sponsorships.Manage) && !this.merged());
+  protected readonly canSeeSponsorships = computed(() => this.has(BeneficiariesPermissions.Sponsorships.View));
   protected readonly canSeeAttachments = computed(() => this.has(BeneficiariesPermissions.Attachments.View));
   /** V3: the «مدمج في» link only when the caller may open a household. */
   protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.has(p)));
@@ -198,9 +195,9 @@ export class BeneficiaryProfilePage {
     if (id === 'edit') this.editOpen.set(true);
     else if (id === 'delete') void this.deleteBeneficiary();
   }
-  /** Finance's own «كفالة جديدة» form, unchanged (its page reads `familyId` to preset the household, R6). */
+  /** SPN: opens «احتياج كفالة» on «الكفالات» with this household preset (`?new=1&familyId=`). */
   protected openSponsor(): void {
-    void this.router.navigate(['/finance/sponsorships'], { queryParams: { tab: 'sponsorships', new: '1', familyId: this.id() } });
+    void this.router.navigate(['/sponsorships'], { queryParams: { tab: 'needs', new: '1', familyId: this.id() } });
   }
 
   protected onSaved(): void {

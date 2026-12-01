@@ -24,7 +24,6 @@ import { ToastBus } from '@util/toast-bus';
 import { attachmentErrorText } from '../beneficiary-errors';
 import { NeedDrawer, type NeedDrawerMode } from './need-drawer';
 import { needStatusVariant } from './need-view';
-import { SponsorshipNeedsSection } from './sponsorship-needs-section';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 /**
@@ -36,18 +35,9 @@ import { safeHttpResource, safeRxResource } from '@util/safe-resource';
  */
 @Component({
   selector: 'app-family-needs-tab',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDate, AmsEmpty, AmsPill, NeedDrawer, RouterLink, SponsorshipNeedsSection],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDate, AmsEmpty, AmsPill, NeedDrawer, RouterLink],
   template: `
-    <app-sponsorship-needs-section
-      [familyId]="family().id"
-      [familyName]="family().nameAr"
-      [people]="people.value() ?? []"
-      [readOnly]="readOnly()"
-      [refresh]="refreshTick()"
-      (changed)="onSponsorshipChanged()"
-    />
-    <h2 class="needs-title">الاحتياجات الأخرى</h2>
-    @if (canEdit()) {
+        @if (canEdit()) {
       <div class="form-actions needs-actions">
         <ams-button variant="primary" size="sm" (click)="mode.set({ kind: 'add' })" data-testid="need-add">+ بند احتياج</ams-button>
       </div>
@@ -228,16 +218,8 @@ export class FamilyNeedsTab {
     return money(value);
   }
 
-  /** SPM: a sponsorship line is a need line too - the list below re-reads. */
-  protected onSponsorshipChanged(): void {
-    this.needs.reload();
-    this.changed.emit();
-  }
-
-  protected readonly refreshTick = signal(0);
 
   protected onSaved(): void {
-    this.refreshTick.update((n) => n + 1);
     this.mode.set(null);
     this.needs.reload();
     this.changed.emit();

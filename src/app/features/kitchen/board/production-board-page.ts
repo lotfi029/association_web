@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { number } from '@core/format/format';
+import { money, number } from '@core/format/format';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -79,6 +79,32 @@ export class ProductionBoardPage {
     if (!this.canDashboard()) return undefined;
     const kitchenId = this.scope.selectedKitchenId();
     return kitchenId ? `/api/kitchen/reports/dashboard?kitchenId=${kitchenId}` : '/api/kitchen/reports/dashboard';
+  });
+
+  /** KD-6: the Kitchen fund for the header kitchen (its active season's spend) - `Kitchen.Costing.View` only. */
+  protected readonly canFund = computed(() => this.permissions.has(KitchenPermissions.Costing.View));
+  protected readonly fund = safeRxResource({
+    params: () => {
+      const kitchenId = this.scope.selectedKitchenId();
+      return this.canFund() && kitchenId ? { kitchenId } : undefined;
+    },
+    stream: ({ params }) => this.api.fund(params.kitchenId),
+  });
+  protected readonly fundItems = computed<readonly KpiItem[] | null>(() => {
+    const f = this.fund.hasValue() ? this.fund.value() : null;
+    if (!f) return null;
+    if (!f.configured) return [];
+    return [
+      { key: 'balance', label: 'رصيد الصندوق', value: money(f.balance), tone: f.balance <= 0 ? 'warn' : null },
+      {
+        key: 'pending',
+        label: 'مصروفات بانتظار الاعتماد',
+        value: money(f.pendingExpenses),
+        detail: f.pendingCount ? number(f.pendingCount) + ' مصروف' : null,
+        tone: f.needsReviewCount > 0 ? 'warn' : null,
+      },
+      { key: 'spent', label: 'المصروف في الموسم', value: money(f.spentInSeason), detail: f.seasonId ? number(f.spentCount) + ' مصروف' : 'لا موسم نشط' },
+    ];
   });
 
   protected readonly data = computed(() => (this.board.hasValue() ? (this.board.value() ?? null) : null));

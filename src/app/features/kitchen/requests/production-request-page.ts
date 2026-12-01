@@ -26,6 +26,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { LineInput, lineDraftError, type LineDraft } from './line-input';
+import { RequestCostTab } from './tabs/request-cost-tab';
 import { RequestMaterialsTab } from './tabs/request-materials-tab';
 import { RequestSupplyTab } from './tabs/request-supply-tab';
 import { RequestTimelineTab } from './tabs/request-timeline-tab';
@@ -53,6 +54,7 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
     KitchenDeleteDialog,
     LineInput,
     RequestMaterialsDialog,
+    RequestCostTab,
     RequestMaterialsTab,
     RequestSupplyTab,
     RequestTimelineTab,
@@ -141,6 +143,8 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
         <app-kitchen-request-materials-tab [requestId]="r.id" [open]="!final()" />
       } @else if (tab() === 'supply') {
         <app-kitchen-request-supply-tab [kitchenId]="r.kitchenId" [seasonId]="r.seasonId" [lineIds]="lineIds()" [version]="tick()" />
+      } @else if (tab() === 'cost') {
+        <app-kitchen-request-cost-tab [requestId]="r.id" [version]="tick()" />
       } @else if (tab() === 'timeline') {
         <app-kitchen-request-timeline-tab [requestId]="r.id" [version]="tick()" />
       }
@@ -272,6 +276,7 @@ export class ProductionRequestPage {
   protected readonly tabs = computed<readonly TabItem[]>(() => {
     const out: TabItem[] = [{ id: 'lines', label: 'البنود', count: this.detail()?.lines.length ?? null }, { id: 'materials', label: 'المواد' }];
     if (this.permissions.has(KitchenPermissions.MaterialRequests.View)) out.push({ id: 'supply', label: 'التوريد' });
+    if (this.permissions.has(KitchenPermissions.Costing.View)) out.push({ id: 'cost', label: 'التكلفة' });
     out.push({ id: 'timeline', label: 'السجل' });
     return out;
   });

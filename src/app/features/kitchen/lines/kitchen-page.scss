@@ -30,7 +30,7 @@
 
   p {
     margin: var(--s1) 0 0;
-    color: var(--muted);
+    color: var(--text-2);
     font-size: var(--fs-sm);
   }
 }
@@ -62,7 +62,7 @@
   margin: 0;
 
   dt {
-    color: var(--muted);
+    color: var(--text-2);
     font-size: var(--fs-sm);
   }
 
@@ -107,7 +107,7 @@
   }
 
   th {
-    color: var(--muted);
+    color: var(--text-2);
     font-weight: 500;
   }
 
@@ -136,7 +136,7 @@
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--text-2);
 }
 
 .error {
@@ -148,7 +148,7 @@
 .loading {
   padding: var(--s5);
   text-align: center;
-  color: var(--muted);
+  color: var(--text-2);
 }
 
 .linklike {

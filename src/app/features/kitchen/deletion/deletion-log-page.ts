@@ -117,7 +117,7 @@ const COLUMNS: readonly TableColumn[] = [
     .dl__error { padding: var(--s5); color: var(--danger); }
     .dl__missing { color: var(--text-2); }
     .dl__deflist { display: grid; grid-template-columns: max-content 1fr; gap: var(--s2) var(--s4); margin: 0; }
-    .dl__deflist dt { color: var(--muted); }
+    .dl__deflist dt { color: var(--text-2); }
     .dl__deflist dd { margin: 0; }
     .dl__docs { margin: 0; padding-inline-start: var(--s5); }
     .dl__snapshot { margin-top: var(--s4); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s2) var(--s3); }

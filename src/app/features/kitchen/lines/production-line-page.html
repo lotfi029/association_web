@@ -96,19 +96,19 @@
   <ams-card heading="التكلفة">
     <dl class="deflist" data-testid="line-cost">
       <dt>التقديرية (عند الاعتماد)</dt>
-      <dd dir="ltr">{{ money(c.cost.estCost) }} · {{ money(c.cost.estPerServing) }} للحصة</dd>
+      <dd>{{ money(c.cost.estCost) }} · {{ money(c.cost.estPerServing) }} للحصة</dd>
       <dt>الفعلية</dt>
-      <dd dir="ltr">{{ money(c.cost.actualCost) }} · {{ money(c.cost.actualPerServing) }} للحصة</dd>
+      <dd>{{ money(c.cost.actualCost) }} · {{ money(c.cost.actualPerServing) }} للحصة</dd>
       <dt>تكلفة الهدر</dt>
-      <dd dir="ltr">{{ money(c.cost.wasteCost) }}</dd>
+      <dd>{{ money(c.cost.wasteCost) }}</dd>
       <dt>الإضافات على الوجبة</dt>
-      <dd dir="ltr">{{ money(c.cost.extrasCost) }}</dd>
+      <dd>{{ money(c.cost.extrasCost) }}</dd>
       <dt>إضافات على المصروفات العامة</dt>
-      <dd dir="ltr">{{ money(c.cost.overheadExtras) }}</dd>
+      <dd>{{ money(c.cost.overheadExtras) }}</dd>
       <dt>فاقد النقل</dt>
-      <dd dir="ltr">{{ money(c.cost.transitLossValue) }}</dd>
+      <dd>{{ money(c.cost.transitLossValue) }}</dd>
       <dt>الفرق</dt>
-      <dd dir="ltr">{{ money(c.cost.variance) }}</dd>
+      <dd>{{ money(c.cost.variance) }}</dd>
     </dl>
   </ams-card>
 
@@ -139,7 +139,7 @@
             <td class="n" dir="ltr">{{ number(m.released) }}</td>
             <td class="n" dir="ltr"><b>{{ number(m.retained) }}</b></td>
             <td class="n" dir="ltr">{{ number(m.actualPerServing) }} / {{ number(m.plannedPerServing) }}</td>
-            <td class="n" dir="ltr">{{ money(m.consumedValue) }}</td>
+            <td class="n">{{ money(m.consumedValue) }}</td>
           </tr>
         } @empty {
           <tr><td colspan="12" class="muted">لا مواد بعد.</td></tr>
@@ -193,7 +193,7 @@
             <td class="n" dir="ltr">{{ number(s.sent) }}</td>
             <td class="n" dir="ltr">{{ number(s.received) }}</td>
             <td class="n" dir="ltr">{{ number(s.transitLoss) }}</td>
-            <td class="n" dir="ltr">{{ money(s.transitLossValue) }}</td>
+            <td class="n">{{ money(s.transitLossValue) }}</td>
           </tr>
         } @empty {
           <tr><td colspan="7" class="muted">لا توريد بعد.</td></tr>
@@ -231,7 +231,7 @@
               <td>{{ itemName(m.itemId) }}</td>
               <td>{{ enumLabel('lineMaterialKind', m.kind) }}</td>
               <td class="n" dir="ltr">{{ number(m.qty) }}</td>
-              <td class="n" dir="ltr">{{ money(m.value) }}</td>
+              <td class="n">{{ money(m.value) }}</td>
               <td dir="ltr">{{ m.invDocumentNumber ?? '—' }}</td>
             </tr>
           }
@@ -254,8 +254,8 @@
             <td><ams-date [value]="r.startAtUtc" time /></td>
             <td><ams-date [value]="r.endAtUtc" time /></td>
             <td class="n" dir="ltr">{{ number(r.servings) }}</td>
-            <td class="n" dir="ltr">{{ money(r.cost) }}</td>
-            <td class="n" dir="ltr">{{ money(r.wasteCost) }}</td>
+            <td class="n">{{ money(r.cost) }}</td>
+            <td class="n">{{ money(r.wasteCost) }}</td>
             <td>{{ employeeName(r.employeeId) }}</td>
           </tr>
         } @empty {
@@ -297,7 +297,7 @@
             <td class="n" dir="ltr">{{ number(m.received) }}</td>
             <td class="n" dir="ltr">{{ number(m.consumed) }}</td>
             <td class="n" dir="ltr">{{ number(m.retained) }}</td>
-            <td class="n" dir="ltr">{{ money(m.consumedValue) }}</td>
+            <td class="n">{{ money(m.consumedValue) }}</td>
           </tr>
         } @empty {
           <tr><td colspan="6" class="muted">لا مواد إضافية على هذا البند.</td></tr>

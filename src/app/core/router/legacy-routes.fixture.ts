@@ -23,7 +23,8 @@ export const OLD_ROUTES: readonly OldRoute[] = [
   {"path": "/finance/reconciliations", "anyOf": ["Finance.Reconciliation.View"]},
   {"path": "/finance/reports", "anyOf": ["Finance.Reports.View"]},
   {"path": "/finance/settings", "anyOf": ["Settings.View"]},
-  {"path": "/finance/sponsorships", "anyOf": ["Finance.Sponsorships.View"]},
+  // SPN (hand edit): was Finance.Sponsorships.View - removed with the old sponsorships; the redirect lands on the engine.
+  {"path": "/finance/sponsorships", "anyOf": ["Beneficiaries.Sponsorships.View"]},
   {"path": "/finance/transactions", "anyOf": ["Finance.Transactions.View"]},
   // INV2-S8 (hand edit): was Inventory.Adjustments.View — removed by API S6; an adjustment is a stock count now.
   // INV3-W2 (hand edit): the adjustment tab is StockCounts.View only (C3).

@@ -9,10 +9,6 @@ import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 interface TotalCountPage {
   readonly totalCount: number;
 }
-/** FIX-S1: `GET /sponsorships/overdue-count` (`Finance.Contracts/Reports` `SponsorshipOverdueCount`). */
-interface SponsorshipOverdueCount {
-  readonly count: number;
-}
 
 /**
  * W11 (prototype v3.5 `fBadge`). The Finance nav badges, same shape as `kitchenBadgeSources`:
@@ -20,10 +16,8 @@ interface SponsorshipOverdueCount {
  *   (`Finance.Transactions.Approve`, the route's own gate).
  * - `fRev` on «الحركات المالية»: the prototype's «Draft && system-generated» = the automatic drafts marked for review —
  *   `GET /transactions?status=Draft&needsReview=true&size=1` → `totalCount` (`Finance.Transactions.View`).
- * - `fOver` on «الكفالات»: late legacy installments + late Monthly sponsor-months — `GET /sponsorships/overdue-count`
- *   → `count` (`Finance.Sponsorships.View`; FIX-S1, the finance dashboard tile's figure — it used to sum the legacy
- *   `totals.overdueCount` only, so a late monthly sponsor never showed).
- * All three are fund-scoped server-side. Invalidated after transaction and sponsorship writes
+ * (SPN: the old `fOver` sponsorship badge is gone with the Finance sponsorships.)
+ * Both are fund-scoped server-side. Invalidated after transaction writes
  * (`core/nav/badge-invalidation.interceptor.ts`).
  */
 export function financeBadgeSources(): readonly NavBadgeSource[] {
@@ -36,9 +30,6 @@ export function financeBadgeSources(): readonly NavBadgeSource[] {
    */
   const loansPending = (): Observable<number> =>
     http.get<{ count: number }>('/api/finance/loans/pending/count').pipe(map((r) => r.count));
-
-  const overdue = (): Observable<number> =>
-    http.get<SponsorshipOverdueCount>('/api/finance/sponsorships/overdue-count').pipe(map((r) => r.count));
 
   return [
     {
@@ -53,11 +44,6 @@ export function financeBadgeSources(): readonly NavBadgeSource[] {
         http
           .get<TotalCountPage>('/api/finance/transactions', { params: { status: 'Draft', needsReview: true, page: 1, size: 1 } })
           .pipe(map((p) => p.totalCount)),
-    },
-    {
-      key: 'fOver',
-      permission: FinancePermissions.Sponsorships.View,
-      load: overdue,
     },
     {
       // N7: Home's late-borrowers row — `/loans/dashboard` only with Loans.View (the service never calls a source

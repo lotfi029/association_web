@@ -4,9 +4,9 @@ import { map, type Observable } from 'rxjs';
 import { totalCount } from '@util/server-paging';
 
 /**
- * RD2-R1 (M2): the sponsors' reads for «الكفلاء والمتبرعون» - `GET /api/finance/sponsors` (+ `/facets`, `/{id}/dues`) and
- * Kitchen's `GET /api/kitchen/reports/sponsors/{id}` (KW0). The list is gated `Inventory.Suppliers.View` OR
- * `Finance.Sponsorships.View`; without the latter every money field is null and the `money` facet group is absent
+ * The sponsors' reads for «الكفلاء والمتبرعون» - SPN `GET /api/spn/sponsors` (+ `/facets`, `/{id}`) and Kitchen's
+ * `GET /api/kitchen/reports/sponsors/{id}` (KW0). The list is gated `Inventory.Suppliers.View` OR
+ * `Beneficiaries.Sponsorships.View`; without the latter every money field is null and the `money` facet group is absent
  * (decided on the server, never in the web). One data path - no `/api/suppliers` fallback.
  */
 @Injectable({ providedIn: 'root' })
@@ -15,23 +15,18 @@ export class SponsorsApiService {
 
   page(params: Readonly<Record<string, string | number | boolean>>): Observable<{ items: readonly SponsorListItem[]; totalCount: number }> {
     return this.http
-      .get<readonly SponsorListItem[]>('/api/finance/sponsors', { params: { ...params }, observe: 'response' })
+      .get<readonly SponsorListItem[]>('/api/spn/sponsors', { params: { ...params }, observe: 'response' })
       .pipe(map((res) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, res.body?.length ?? 0) })));
   }
 
-  /** SPM F1: one sponsor - `GET /api/finance/sponsors/{id}` (`Inventory.Suppliers.View` OR `Finance.Sponsorships.View`), the
-   *  list's row shape and redaction (money null without `Finance.Sponsorships.View`); 404 for an unknown id or a vendor. */
+  /** SPM F1: one sponsor - `GET /api/spn/sponsors/{id}` (`Inventory.Suppliers.View` OR `Beneficiaries.Sponsorships.View`), the
+   *  list's row shape and redaction (money null without `Beneficiaries.Sponsorships.View`); 404 for an unknown id or a vendor. */
   get(supplierId: string): Observable<SponsorListItem> {
-    return this.http.get<SponsorListItem>(`/api/finance/sponsors/${supplierId}`);
+    return this.http.get<SponsorListItem>(`/api/spn/sponsors/${supplierId}`);
   }
 
   facets(params: Readonly<Record<string, string | number | boolean>>): Observable<SponsorFacets> {
-    return this.http.get<SponsorFacets>('/api/finance/sponsors/facets', { params: { ...params } });
-  }
-
-  /** `Finance.Sponsorships.View`, fund-scoped: the open installments due up to the end of next month. */
-  dues(supplierId: string): Observable<SponsorDues> {
-    return this.http.get<SponsorDues>(`/api/finance/sponsors/${supplierId}/dues`);
+    return this.http.get<SponsorFacets>('/api/spn/sponsors/facets', { params: { ...params } });
   }
 
   /** KW0 (API AF-K1): `Kitchen.Production.View` OR `Kitchen.Seasons.View`; lines + totals null without the first, seasons
@@ -41,7 +36,7 @@ export class SponsorsApiService {
   }
 }
 
-/** `SponsorListItem`. The money fields are null without `Finance.Sponsorships.View`; `sponsorsKitchen` null without a
+/** `SponsorListItem`. The money fields are null without `Beneficiaries.Sponsorships.View`; `sponsorsKitchen` null without a
  * Kitchen view. */
 export interface SponsorListItem {
   readonly id: string;
@@ -72,29 +67,6 @@ export interface SponsorListItem {
 export interface SponsorFacets {
   readonly total: number;
   readonly facets: Readonly<Record<string, Readonly<Record<string, number>>>>;
-}
-
-export interface SponsorDueItem {
-  readonly sponsorshipId: string;
-  readonly sponsorshipNumber: string;
-  readonly familyId: string;
-  readonly familyNameAr: string;
-  readonly familyNumber: string;
-  readonly member: { readonly id: string; readonly number: string; readonly fullNameAr: string } | null;
-  readonly installmentId: string;
-  readonly periodStart: string;
-  readonly periodEnd: string;
-  readonly dueDate: string;
-  readonly expectedAmount: number;
-  readonly paidAmount: number;
-  readonly remaining: number;
-  readonly isOverdue: boolean;
-}
-
-export interface SponsorDues {
-  readonly graceDays: number;
-  readonly until: string;
-  readonly items: readonly SponsorDueItem[];
 }
 
 /** KW0 (API AF-K1) - `Kitchen.Contracts` `SponsorKitchenSummary`, re-declared here (a `data` module never imports another

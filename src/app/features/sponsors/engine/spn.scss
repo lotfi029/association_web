@@ -1,0 +1,55 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host { display: flex; flex-direction: column; gap: var(--s4); }
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3);
+  > ams-field, > ams-entity-picker, > ams-supplier-lookup-picker, > app-spn-lookup-picker { flex: 1 1 180px; min-width: 0; max-width: 280px; }
+  > ams-date-range { flex: 1 1 300px; min-width: 0; max-width: 400px; }
+  .spacer { flex: 1 1 auto; }
+  @include bp.bp-phone { > ams-field, > ams-entity-picker, > ams-supplier-lookup-picker, > app-spn-lookup-picker, > ams-date-range { max-width: none; flex-basis: 100%; } }
+}
+.muted { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
+.error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
+.table-wrap { overflow-x: auto; }
+.sp-table {
+  width: 100%; border-collapse: collapse; font-size: var(--fs-sm);
+  th { text-align: start; padding: var(--s2) var(--s3); background: var(--th-bg); color: var(--th-fg); border-bottom: 1px solid var(--th-bd); white-space: nowrap; }
+  td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .num { text-align: end; white-space: nowrap; }
+  .actions { white-space: nowrap; text-align: end; > * + * { margin-inline-start: var(--s1); } }
+  tr.late td { background: var(--danger-bg); }
+  tfoot td { font-weight: 700; background: var(--subsurface); }
+}
+.linkbtn {
+  border: 0; background: none; padding: 0; color: var(--accent-fg); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline;
+}
+.sec { margin: var(--s3) 0 var(--s2); font-size: var(--fs-card); color: var(--heading); display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; .spacer { flex: 1; } }
+.review {
+  display: grid; grid-template-columns: minmax(110px, 180px) minmax(0, 1fr); gap: var(--s2) var(--s4); margin: 0;
+  dt { color: var(--text-3); font-size: var(--fs-sm); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  @include bp.bp-phone { grid-template-columns: minmax(0, 1fr); gap: 2px; dd { margin-bottom: var(--s2); } }
+}
+.grid2 {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3);
+  .full { grid-column: 1 / -1; }
+  @include bp.bp-phone { grid-template-columns: minmax(0, 1fr); }
+}
+.btnrow { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); font-size: var(--fs-sm);
+  li { display: flex; gap: var(--s2); flex-wrap: wrap; color: var(--text-2); }
+}
+.check { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--fs-sm); }
+.ok { color: var(--success); }
+.warn { color: var(--danger); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: var(--s1); padding: var(--s1) var(--s2); border: 1px solid var(--border); border-radius: var(--r-input); font-size: var(--fs-sm); }
+
+// Design A board (the beneficiaries / sponsors lists): one card holding the toolbar, the table and the pager.
+.board {
+  > .toolbar { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--border); }
+  .rows > .error, .rows > .muted { padding: var(--s4); }
+}
+.loading { padding: var(--s8) var(--s5); text-align: center; color: var(--text-3); font-size: 14px; }
+.rows ::ng-deep { td.num, th.num { white-space: nowrap; } }
+.late-value { color: var(--danger); font-weight: 700; }

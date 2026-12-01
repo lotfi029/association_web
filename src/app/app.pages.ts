@@ -104,6 +104,18 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   spons: {
     list: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
   },
+  // SPN: the sponsorship engine - one body per tab, every record in a floating window.
+  spn: {
+    dashboard: () => import('@features/sponsors/engine/spn-dashboard').then((m) => m.SpnDashboardTab),
+    needs: () => import('@features/sponsors/engine/needs/spn-needs-tab').then((m) => m.SpnNeedsTab),
+    sponsorships: () =>
+      import('@features/sponsors/engine/sponsorships/spn-sponsorships-tab').then((m) => m.SpnSponsorshipsTab),
+    due: () => import('@features/sponsors/engine/orders/spn-due-tab').then((m) => m.SpnDueTab),
+    orders: () => import('@features/sponsors/engine/orders/spn-orders-tab').then((m) => m.SpnOrdersTab),
+    payments: () => import('@features/sponsors/engine/payments/spn-payments-tab').then((m) => m.SpnPaymentsTab),
+    reports: () => import('@features/sponsors/engine/reports/spn-reports-tab').then((m) => m.SpnReportsTab),
+    settings: () => import('@features/sponsors/engine/settings/spn-settings-tab').then((m) => m.SpnSettingsTab),
+  },
   // RD2 (A4): one body for every section - it reads the section from the path.
   bset: Object.fromEntries(
     [
@@ -221,16 +233,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   fpay: {
     months: () =>
       import('@features/finance/payroll/payroll-months').then((m) => m.PayrollMonthsPage),
-  },
-  fspn: {
-    dashboard: () =>
-      import('@features/finance/sponsorships/dashboard/sponsorship-dashboard').then(
-        (m) => m.SponsorshipDashboardPage,
-      ),
-    sponsorships: () =>
-      import('@features/finance/sponsorships/sponsorships-page').then((m) => m.SponsorshipsPage),
-    programs: () =>
-      import('@features/finance/programs/programs-list').then((m) => m.ProgramsListPage),
   },
   facc: {
     accounts: () =>
@@ -458,8 +460,8 @@ export function detailRoutes(): Route[] {
     // RD2 (R6.2): a sponsor's page, /sponsors/<guid>[/<tab>].
     {
       matcher: idMatcher('sponsors', true),
-      // RVF (H7): the API's own gate - Suppliers.View OR Finance.Sponsorships.View (the finance roles hold only the second).
-      canMatch: [permissionGuard(['Inventory.Suppliers.View', 'Finance.Sponsorships.View'])],
+      // SPN: the API's own gate - Suppliers.View OR Beneficiaries.Sponsorships.View.
+      canMatch: [permissionGuard(['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'])],
       loadComponent: () =>
         import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
     },
@@ -504,20 +506,6 @@ export function detailRoutes(): Route[] {
       canMatch: [permissionGuard(['Kitchen.MealDistributions.View'])],
       loadComponent: () => import('@features/kitchen/meals-out/meal-distribution-page').then((m) => m.MealDistributionPage),
     },
-    // D7 (FinSponsorship): the sponsorship as a page (fund-scoped — R3's 404 text).
-    detail('finance/sponsorships', {
-      title: 'كفالة',
-      pageId: 'fspn',
-      tabId: 'sponsorships',
-      read: (id) => `/api/finance/sponsorships/${id}`,
-      numberKey: 'number',
-      idInput: 'sponsorshipId',
-      missingText: 'غير موجود أو خارج صناديقك.',
-      drawer: () =>
-        import('@features/finance/sponsorships/sponsorship-drawer').then(
-          (m) => m.SponsorshipDrawer,
-        ),
-    }),
     // R2W2 (G5-B): the loan page — `LoanDrawer` inline (R3: the loan fund is FundAccess-scoped, a 404 reads «… صناديقك»).
     detail('finance/loans', {
       title: 'قرض حسن',

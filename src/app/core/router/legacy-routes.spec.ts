@@ -29,7 +29,7 @@ function pageAt(path: string): { page: IaPage; section: string | null } | null {
 
 /** INV3-W3 (WD4): the old record ids behind these pages were deleted by the INV3 reset, so `?open=` is dropped and the list
  * opens - never a record. */
-const OPEN_DROPPED = ['/inventory/products', '/kitchen/plans', '/kitchen/production'];
+const OPEN_DROPPED = ['/inventory/products', '/kitchen/plans', '/kitchen/production', '/finance/sponsorships'];  // SPN: the old sponsorship ids are gone
 
 /** INV3-W5: old pages whose V3 tab is guarded differently on purpose - the balances / ledger read the V3 reports (AF-7:
  * `Reports.View` or `Stock.View` / `Transactions.View`), and purchase orders take no `Kitchen.Store.*` (WD3, G4). */

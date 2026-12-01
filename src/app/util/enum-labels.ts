@@ -19,6 +19,8 @@ export const ENUM_LABELS = {
     Inventory: 'المخزون',
     Kitchen: 'المطبخ',
     Finance: 'الحسابات',
+    // SPN: the sponsorship engine's own module.
+    Beneficiaries: 'الكفالات',
   },
   /** `PermissionCatalogEntry.entity`, keyed `Module.Entity` (several entity names repeat across modules). */
   permissionEntity: {
@@ -76,13 +78,17 @@ export const ENUM_LABELS = {
     'Finance.Funds': 'الصناديق',
     'Finance.Reconciliation': 'التسويات والجرد',
     'Finance.Reports': 'التقارير المالية',
-    'Finance.Sponsorships': 'الكفالات',
     'Finance.Transactions': 'الحركات المالية',
     // R2W0: Finance rev. 2
     'Finance.Loans': 'القرض الحسن',
     'Finance.Entries': 'التسويات البسيطة',
     'Finance.Assets': 'الأصول الثابتة',
     'Finance.Payroll': 'ترحيل الرواتب',
+    // SPN: the sponsorship engine (`Beneficiaries.*`).
+    'Beneficiaries.Sponsorships': 'الكفالات',
+    'Beneficiaries.SponsorNeeds': 'احتياجات الكفالة',
+    'Beneficiaries.SponsorPayments': 'دفعات الكفلاء',
+    'Beneficiaries.SponsorOrders': 'أوامر صرف الكفالات',
   },
   /** W6 (SE-W W3): `LinkedRequestItem.purpose` (SE-A2 F2). */
   requestPurpose: {
@@ -299,89 +305,53 @@ export const ENUM_LABELS = {
   },
   /** `TransactionHistoryItem.kind` */
   transactionHistoryKind: { Status: 'تغيير الحالة', Audit: 'تعديل' },
-  /** prototype `PRESET` */
-  sponsorshipPreset: {
-    Weekly: 'أسبوعي',
-    Monthly: 'شهري',
-    Quarterly: 'ربع سنوي',
-    SemiAnnual: 'نصف سنوي',
-    Yearly: 'سنوي',
-    Custom: 'مخصص',
-  },
-  /** prototype `UNITAR` */
-  intervalUnit: { Day: 'يوم', Week: 'أسبوع', Month: 'شهر', Year: 'سنة' },
-  /** prototype `SPST` */
-  sponsorshipStatus: {
+  // ─── SPN: the sponsorship engine (twins of the API's `SpnLabels`, Beneficiaries.Application/Features/Spn/SpnExport.cs) ───
+  spnUnit: { Day: 'يوم', Week: 'أسبوع', Month: 'شهر', Year: 'سنة' },
+  spnNeedKind: { OneTime: 'مرة واحدة', Repeating: 'متكرر' },
+  spnNature: { Cash: 'نقدي', Goods: 'عيني' },
+  spnPriceSource: { Manual: 'يدوي', Inventory: 'من المخزون' },
+  spnNeedStatus: {
     Draft: 'مسودة',
-    Active: 'نشطة',
-    Suspended: 'موقوفة',
-    Completed: 'مكتملة',
-    Cancelled: 'ملغاة',
+    PendingApproval: 'بانتظار الاعتماد',
+    Approved: 'معتمد',
+    Sponsored: 'مكفول',
+    Ended: 'منتهٍ',
+    Cancelled: 'ملغى',
   },
-  /** FIX-S1: R-S2 / R-S4 «النظام» (twin of the API's `FinanceEnumLabels` SponsorshipModel). */
-  sponsorshipModel: { Legacy: 'سجل قديم', Monthly: 'شهرية' },
-  /** SE-1: the sponsorship engine's programs. */
-  programStatus: { Draft: 'مسودة', Planned: 'مخطط', Active: 'نشط', Closed: 'مغلق' },
-  commitmentKind: { Fixed: 'مبلغ ثابت', PerBeneficiary: 'لكل مستفيد' },
-  commitmentStatus: { Active: 'نشط', Paused: 'موقوف', Ended: 'منتهٍ' },
-  enrollmentStatus: { Waiting: 'في الانتظار', Active: 'نشط', Paused: 'موقوف', Exited: 'خرج' },
-  exitSettlement: { ToPool: 'تحويل نصيبه إلى رصيد البرنامج', ReduceSponsor: 'تخفيض ما يدفعه الكافل' },
-  programEventKind: {
-    Created: 'أُنشئ البرنامج',
-    StatusChanged: 'تغيّرت الحالة',
-    Updated: 'عُدّل البرنامج',
-    ItemAdded: 'أُضيف صنف',
-    ItemRemoved: 'أُزيل صنف',
-    SponsorAdded: 'أُضيف كافل',
-    SponsorAmended: 'عُدّل التزام كافل',
-    SponsorPaused: 'أُوقف التزام كافل',
-    SponsorResumed: 'استُؤنف التزام كافل',
-    SponsorEnded: 'انتهى التزام كافل',
-    Enrolled: 'سُجّل مستفيد',
-    Waitlisted: 'أُضيف مستفيد إلى الانتظار',
-    EnrollmentActivated: 'فُعّل مستفيد من الانتظار',
-    EnrollmentPaused: 'أُوقف مستفيد',
-    EnrollmentResumed: 'استُؤنف مستفيد',
-    SharesChanged: 'تغيّرت حصص الكفلاء',
-    Exited: 'خرج مستفيد',
-    Migrated: 'نُقلت كفالة شهرية',
-    EntryAdded: 'أُضيف بند دعم',
-    EntryUpdated: 'عُدّل بند دعم',
-    EntryPaused: 'أُوقف بند دعم',
-    EntryResumed: 'استُؤنف بند دعم',
-    EntryEnded: 'انتهى بند دعم',
-    OrderPrepared: 'أُعدّ أمر صرف',
-    OrderApproved: 'اعتُمد أمر صرف',
-    OrderCancelled: 'أُلغي أمر صرف',
-    LineDelivered: 'سُلّم سطر',
-    LineNotReceived: 'لم يُستلم سطر',
-    OrderCompleted: 'اكتمل أمر صرف',
-    ContributionRecorded: 'سُجّلت مساهمة كافل',
-    GoodsContributionRecorded: 'سُجّل تبرع عيني',
+  spnCostKind: { Cost: 'التكلفة', CashAlternative: 'البديل النقدي' },
+  spnCostStatus: { Proposed: 'مقترح', Approved: 'معتمد', Rejected: 'مرفوض' },
+  spnIssueStatus: { Draft: 'مسودة', Submitted: 'صُرف', Cancelled: 'ملغى' },
+  spnSponsorshipType: { Direct: 'مباشرة', Batch: 'دفعة' },
+  spnSponsorshipStatus: { Draft: 'مسودة', Active: 'نشطة', Suspended: 'موقوفة', Closed: 'مغلقة' },
+  spnShare: { Full: 'كامل', Fixed: 'مبلغ ثابت', Responsible: 'مسؤول' },
+  spnMemberStatus: { Active: 'نشط', Ended: 'منتهٍ' },
+  spnPaysIn: { Cash: 'نقدي', Goods: 'عيني' },
+  spnPaymentStatus: { Pending: 'معلق', Approved: 'معتمد', Rejected: 'مرفوض', Cancelled: 'ملغى' },
+  spnOrderStatus: { Prepared: 'مُعدّ', Approved: 'معتمد', Executed: 'منفّذ', Completed: 'مكتمل', Cancelled: 'ملغى' },
+  spnFunding: { Member: 'من الكفيل', Pool: 'من رصيد الكفالة', Advance: 'سُلفة على الكفيل', Held: 'معلّق' },
+  spnDelivery: { Pending: 'لم يؤكَّد', Delivered: 'سُلّم', NotReceived: 'لم يُستلم' },
+  spnEvent: {
+    created: 'أُنشئ',
+    updated: 'عُدّل',
+    submitted: 'أُرسل للاعتماد',
+    approved: 'اعتُمد',
+    returned: 'أُعيد للتعديل',
+    rejected: 'رُفض',
+    sponsored: 'كُفل',
+    assigned: 'أُسند',
+    reassigned: 'أُعيد الإسناد',
+    activate: 'فُعّلت',
+    suspend: 'أُوقفت',
+    resume: 'استؤنفت',
+    closed: 'أُغلقت',
+    ended: 'انتهى',
+    cancelled: 'أُلغي',
+    recorded: 'سُجّل',
+    prepared: 'أُعدّ',
+    executed: 'نُفّذ',
+    delivered: 'سُلّم',
   },
-  /** SE-3 `ProgramOrderStatus` */
-  programOrderStatus: { Prepared: 'مُعدّ', Approved: 'معتمد', Completed: 'مكتمل', Cancelled: 'ملغي' },
-  /** SE-3 `LineFunding` */
-  lineFunding: { Sponsor: 'من الكافل', Pool: 'من رصيد البرنامج', PoolAdvance: 'سُلفة على الكافل', Stock: 'من المخزون', Held: 'معلّق' },
-  /** SE-3 `DeliveryState` */
-  deliveryState: { Pending: 'لم يؤكَّد', Delivered: 'سُلّم', NotReceived: 'لم يُستلم' },
-  /** SE-2 `SupportKind` */
-  supportKind: { Cash: 'نقدي', Goods: 'عيني' },
-  /** SE-2 `SupportFrequency` */
-  supportFrequency: { OneTime: 'مرة واحدة', Daily: 'يوميًا', Weekly: 'أسبوعيًا', Monthly: 'شهريًا', Yearly: 'سنويًا' },
-  /** SE-2 `SupportEntryStatus` */
-  supportEntryStatus: { Active: 'نشط', Paused: 'موقوف', Ended: 'منتهٍ' },
-  /** prototype `INST` */
-  installmentState: { Open: 'مفتوح', Suspended: 'موقوف', Cancelled: 'ملغي', Waived: 'متنازل عنه' },
-  /** `InstallmentItem.paymentStatus` (SponsorshipMath.PaymentStatus) */
-  installmentPaymentStatus: {
-    Paid: 'مدفوع',
-    PartiallyPaid: 'مدفوع جزئيًا',
-    Unpaid: 'غير مدفوع',
-    Suspended: 'موقوف',
-    Cancelled: 'ملغي',
-    Waived: 'متنازل عنه',
-  },
+  spnChangeKind: { Added: 'إضافة', CostChanged: 'تغيّر التكلفة', AmountChanged: 'تغيّر المبلغ' },
   reconciliationKind: { CashCount: 'جرد نقدية', BankStatement: 'كشف حساب بنكي' },
   reconciliationStatus: {
     Draft: 'مسودة',

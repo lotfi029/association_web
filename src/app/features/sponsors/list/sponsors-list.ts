@@ -36,10 +36,10 @@ const GROUP_PARAM: Readonly<Record<string, string>> = { supplierType: 'supplierT
 
 /**
  * RD2 (redesign v2, R6.1; v1 §4.2): «الكفلاء والمتبرعون» - every non-vendor supplier, from ONE read (`GET
- * /api/finance/sponsors`, M2). KPIs; the facet filters (A2: نوع الكافل · الحالة · المستحقات · رعاية المطبخ) on the left at
+ * /api/spn/sponsors`, M2). KPIs; the facet filters (A2: نوع الكافل · الحالة · المستحقات · رعاية المطبخ) on the left at
  * desktop width, the filter bar below it, one URL state; contact links (tel / WhatsApp); sorted by the total due (the
  * server's order); 20 a page. The money columns and the «المستحقات» group exist only when the server sends them
- * (`Finance.Sponsorships.View`). A row opens the sponsor's page with the list to come back to (S3).
+ * (`Beneficiaries.Sponsorships.View`). A row opens the sponsor's page with the list to come back to (S3).
  */
 @Component({
   selector: 'app-sponsors-list-page',

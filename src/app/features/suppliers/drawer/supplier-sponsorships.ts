@@ -1,40 +1,23 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { map } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { money } from '@core/format/format';
-import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions } from '@core/permissions/permissions';
-import { SponsorshipsApiService } from '@data/finance/sponsorships-api.service';
-import type { SponsorSettingsItem, SponsorshipSummary } from '@data/finance/models/sponsorship.model';
+import { SpnApiService } from '@data/sponsors/spn-api.service';
+import type { SpnSponsorshipSummary } from '@data/sponsors/models/spn.model';
 import { enumLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
-import { AmsButton } from '@ui/button/button';
-import { AmsField } from '@ui/field/field';
-import { AmsPill, PillVariant } from '@ui/pill/pill';
-import { safeHttpResource } from '@util/safe-resource';
-
-const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
-  Draft: 'archived',
-  Active: 'success',
-  Suspended: 'warning',
-  Completed: 'accent',
-  Cancelled: 'archived',
-};
+import { AmsPill, type PillVariant } from '@ui/pill/pill';
+import { safeRxResource } from '@util/safe-resource';
 
 /**
- * W10: the supplier drawer's «الكفالات» tab, for a donor (a vendor is never a sponsor — D-FIN-2):
- * - `GET /api/finance/sponsors/{supplierId}/sponsorships` (`Finance.Sponsorships.View` — the drawer renders the tab only
- *   then), the caller's funds only; a row opens `/finance/sponsorships?tab=sponsorships&open=`.
- * - «إعدادات الكافل» (`…Manage` only — the read needs it too): `GET/PUT /sponsors/{supplierId}/settings` — grace days
- *   (0–365) and the overpayment policy (Reject | Credit); `isDefault` reads «الافتراضي العام». A 404 means one of the
- *   sponsor's sponsorships is outside the caller's funds (FIN-FIX-1 C2).
- * Lives in this feature (a feature may not import another) and reads `data/finance` directly.
+ * The supplier drawer's «الكفالات» tab, for a donor (a vendor is never a sponsor): the sponsorship engine's sponsorships
+ * this supplier is a member of (`GET /api/spn/sponsorships?supplierId=`, `Beneficiaries.Sponsorships.View` - the drawer
+ * renders the tab only then). A row opens the sponsorship's window on `/sponsorships`. The grace days are an engine
+ * setting now («إعدادات الكفالات»), not a per-sponsor one.
  */
 @Component({
   selector: 'app-supplier-sponsorships',
-  imports: [AmsButton, AmsField, AmsPill, RouterLink],
+  imports: [AmsPill, RouterLink],
   template: `
     @if (list.isLoading() && !list.hasValue()) {
       <div class="ss-loading">جارٍ التحميل…</div>
@@ -45,62 +28,32 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
         <table class="ss-table" data-testid="supplier-sponsorships">
           <thead>
             <tr>
+              <th>الرقم</th>
               <th>الكفالة</th>
-              <th>المستفيد</th>
-              <th class="num">المبلغ</th>
-              <th class="num">المحصَّل</th>
-              <th class="num">المتأخر</th>
+              <th>النوع</th>
+              <th class="num">الأسر</th>
+              <th class="num">الاحتياجات</th>
               <th>الحالة</th>
             </tr>
           </thead>
           <tbody>
             @for (s of rows(); track s.id) {
               <tr>
-                <td><a class="ss-link" routerLink="/finance/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }">{{ s.number }}</a></td>
-                <td>{{ s.familyNameAr }}</td>
-                <td class="num">{{ money(s.amount) }} / {{ enumLabel('sponsorshipPreset', s.preset) }}</td>
-                <td class="num">{{ money(s.totals.received) }}</td>
-                <td class="num">{{ s.totals.overdue > 0 ? money(s.totals.overdue) : '—' }}</td>
-                <td><ams-pill [variant]="variant(s.status)">{{ enumLabel('sponsorshipStatus', s.status) }}</ams-pill></td>
+                <td><a class="ss-link" routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: s.id }" dir="ltr">{{ s.number }}</a></td>
+                <td>{{ s.nameAr }}</td>
+                <td>{{ enumLabel('spnSponsorshipType', s.type) }}</td>
+                <td class="num">{{ s.activeFamilies }}</td>
+                <td class="num">{{ s.activeNeeds }}</td>
+                <td><ams-pill [variant]="variant(s.status)">{{ enumLabel('spnSponsorshipStatus', s.status) }}</ams-pill></td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="ss-empty">لا كفالات لهذا الكافل.</td>
+                <td colspan="6" class="ss-empty">لا كفالات لهذا الكفيل.</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-    }
-
-    @if (canManage()) {
-      <h3 class="ss-head">إعدادات الكافل</h3>
-      @if (settings.isLoading() && !settings.hasValue()) {
-        <div class="ss-loading">جارٍ التحميل…</div>
-      } @else if (settingsLoadError(); as msg) {
-        <p class="ss-error" data-testid="sponsor-settings-denied">{{ msg }}</p>
-      } @else if (settings.value(); as s) {
-        <dl class="ss-deflist" data-testid="sponsor-settings">
-          <dt>مهلة التأخر</dt>
-          <dd>{{ s.graceDays }} يوم{{ s.isDefault ? ' (الافتراضي العام)' : ' (مخصص)' }}</dd>
-        </dl>
-        <div class="ss-form">
-          <ams-field
-            label="مهلة التأخر (يوم)"
-            kind="number"
-            [step]="1"
-            [minValue]="0"
-            [maxValue]="365"
-            [value]="$any(form().graceDays)"
-            (valueChange)="form.set({ graceDays: $any($event) })"
-          />
-        </div>
-        <p class="ss-hint">ينطبق على كل كفالات هذا الكافل. 0 = الشهر متأخر من أول يوم إن بدأ ولم يُسدَّد كاملًا.</p>
-        @if (saveError(); as msg) {
-          <p class="ss-error">{{ msg }}</p>
-        }
-        <ams-button variant="primary" size="sm" [disabled]="saving()" (click)="save()">حفظ لهذا الكافل</ams-button>
-      }
     }
   `,
   styles: `
@@ -113,83 +66,27 @@ const STATUS_VARIANT: Readonly<Record<string, PillVariant>> = {
     .ss-empty, .ss-loading { text-align: center; color: var(--text-3); padding: var(--s4) 0; }
     .ss-error { color: var(--danger); font-size: 13px; }
     .ss-link { color: var(--accent); text-decoration: underline; }
-    .ss-head { margin: var(--s5) 0 var(--s2); font-size: 15px; font-weight: 600; }
-    .ss-deflist { display: grid; grid-template-columns: minmax(0, 140px) minmax(0, 1fr); gap: var(--s2) var(--s4); font-size: 14px; margin: 0 0 var(--s3); }
-    .ss-deflist dt { color: var(--text-2); font-size: 13px; }
-    .ss-deflist dd { margin: 0; font-weight: 500; }
-    .ss-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: var(--s3); }
-    .ss-hint { font-size: 12px; color: var(--text-3); }
   `,
 })
 export class SupplierSponsorships {
-  private readonly api = inject(SponsorshipsApiService);
+  private readonly spn = inject(SpnApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
-  private readonly permissions = inject(PermissionService);
-  protected readonly money = money;
   protected readonly enumLabel = enumLabel;
 
   readonly supplierId = input.required<string>();
 
-  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Sponsorships.Manage));
-
-  protected readonly list = safeHttpResource<readonly SponsorshipSummary[]>(() => `/api/finance/sponsors/${this.supplierId()}/sponsorships`);
-  protected readonly rows = computed(() => (this.list.hasValue() ? this.list.value() : []));
+  protected readonly list = safeRxResource({
+    params: () => this.supplierId(),
+    stream: ({ params }) => this.spn.sponsorships({ supplierId: params, page: 0, pageSize: 500 }).pipe(map((p) => p.items)),
+  });
+  protected readonly rows = computed<readonly SpnSponsorshipSummary[]>(() => (this.list.hasValue() ? this.list.value() : []));
   protected readonly listError = computed(() => {
     const error = this.list.error();
-    return error ? this.message(error) : null;
-  });
-
-  protected readonly settings = safeHttpResource<SponsorSettingsItem>(() =>
-    this.canManage() ? `/api/finance/sponsors/${this.supplierId()}/settings` : undefined,
-  );
-  protected readonly settingsLoadError = computed(() => {
-    const error = this.settings.error();
     if (!error) return null;
-    return error instanceof HttpErrorResponse && error.status === 404
-      ? 'إعدادات هذا الكافل غير متاحة لك: له كفالات في صناديق خارج صلاحيتك.'
-      : this.message(error);
+    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';
   });
-  protected readonly form = signal<{ graceDays: number | null }>({ graceDays: 0 });
-  protected readonly saving = signal(false);
-  protected readonly saveError = signal<string | null>(null);
-
-  constructor() {
-    effect(() => {
-      const s = this.settings.hasValue() ? this.settings.value() : undefined;
-      if (!s) return;
-      untracked(() => this.form.set({ graceDays: s.graceDays }));
-    });
-  }
 
   protected variant(status: string): PillVariant {
-    return STATUS_VARIANT[status] ?? 'accent';
-  }
-
-  protected async save(): Promise<void> {
-    if (!this.canManage() || !this.settings.hasValue()) return;
-    const f = this.form();
-    const grace = f.graceDays;
-    if (grace === null || !Number.isInteger(grace) || grace < 0 || grace > 365) {
-      this.saveError.set('أيام السماح عدد صحيح بين 0 و365.');
-      return;
-    }
-    this.saving.set(true);
-    this.saveError.set(null);
-    try {
-      await firstValueFrom(this.api.setSettings(this.supplierId(), { graceDays: grace }));
-      this.toast.show('حُفظت إعدادات الكافل — تنطبق على كل كفالاته.', 'success');
-      this.settings.reload();
-      this.list.reload();
-    } catch (error: unknown) {
-      this.saveError.set(this.message(error));
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  private message(error: unknown): string {
-    if (!(error instanceof HttpErrorResponse)) return 'حدث خطأ.';
-    return error.status === 404 ? 'غير موجود أو خارج صناديقك' : this.errorDisplay.messageFor(error);
+    return status === 'Active' ? 'success' : status === 'Suspended' ? 'warning' : status === 'Draft' ? 'neutral' : 'archived';
   }
 }

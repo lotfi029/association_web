@@ -13,7 +13,7 @@ describe('IA (D1)', () => {
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
     expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(35);
     expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'stock', 'items', 'invsetup', 'sups']);
-    expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'fspn', 'facc']);
+    expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'facc']);
   });
 
   it('UIA-S: no two pages in one module share an icon (the module\'s own icon and «نظرة عامة»\'s dashboard exempt)', () => {
@@ -52,8 +52,8 @@ describe('IA (D1)', () => {
   it('FAM-W1 (V3): canOpen decides a cross-module link by the target page / tab', () => {
     const storekeeper = holder('Inventory.Beneficiaries.View');
     expect(canOpen('/beneficiaries/abc', storekeeper)).toBe(true);
-    expect(canOpen('/finance/sponsorships', storekeeper)).toBe(false);
-    expect(canOpen('/finance/sponsorships?tab=sponsorships&open=x', holder('Finance.Sponsorships.View'), 'sponsorships')).toBe(true);
+    expect(canOpen('/sponsorships', storekeeper)).toBe(false);
+    expect(canOpen('/sponsorships?tab=sponsorships&open=x', holder('Beneficiaries.Sponsorships.View'), 'sponsorships')).toBe(true);
     expect(canOpen('/no-such-page', storekeeper)).toBe(false);
   });
 
@@ -83,10 +83,11 @@ describe('IA (D1)', () => {
   });
 
   it('BS-W6: a record link with no tab lands on the page drawerTab, a bare link on the first tab', () => {
-    const viewer = holder('Finance.Sponsorships.View');
-    expect(resolveTab(page('fspn'), null, viewer)?.id).toBe('dashboard');
-    expect(resolveTab(page('fspn'), null, viewer, true)?.id).toBe('sponsorships');
-    expect(resolveTab(page('fspn'), 'dashboard', viewer, true)?.id).toBe('dashboard');
+    const viewer = holder('Beneficiaries.Sponsorships.View');
+    expect(resolveTab(page('spn'), null, viewer)?.id).toBe('dashboard');
+    expect(resolveTab(page('spn'), null, viewer, true)?.id).toBe('sponsorships');
+    expect(resolveTab(page('spn'), 'dashboard', viewer, true)?.id).toBe('dashboard');
+    expect(page('spn').tabs.filter((t) => tabAllowed(t, viewer)).map((t) => t.id)).not.toContain('settings');
   });
 
   it('links /kitchen/meals with its tab (the bare path is the old recipes URL)', () => {
@@ -130,7 +131,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(203); // SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
+    expect(catalog.size).toBe(204); // SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });

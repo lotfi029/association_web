@@ -93,7 +93,7 @@ export class ReconciliationsPage {
   // ─── accounts (filter + create) — `GET /accounts` with Accounts.View, else the finance lookup (never a 403) ───────────
   protected readonly accounts = safeHttpResource<readonly AccountOptionRow[]>(() => {
     if (this.permissions.has(FinancePermissions.Accounts.View)) return { url: '/api/finance/accounts' };
-    if (this.permissions.hasAny([FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View])) {
+    if (this.permissions.has(FinancePermissions.Transactions.View)) {
       return { url: '/api/finance/lookups/accounts' };
     }
     return undefined;

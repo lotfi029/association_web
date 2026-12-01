@@ -275,6 +275,9 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/finance/funds', to: '/settings', query: { s: 'funds' } },
   { from: '/finance/categories', to: '/settings', query: { s: 'categories' } },
   { from: '/finance/settings', to: '/settings', query: { s: 'finance' } },
+  // SPN: the old Finance sponsorships and programs are gone (their records too) - land on the engine's list.
+  { from: '/finance/sponsorships', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },
+  { from: '/finance/sponsorships/:id', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },
 ];
 
 export interface LegacyTarget {

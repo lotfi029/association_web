@@ -68,3 +68,4 @@ ams-card + ams-card { display: block; margin-top: var(--s3); }
   li[data-kind='end'] { border-color: var(--archived); }
   &__date { color: var(--text-3); margin-inline-end: var(--s2); }
 }
+.spacer { flex: 1; }

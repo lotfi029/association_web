@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, TemplateRef, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { formatDateOnly, formatMonth, monthStartCairo, todayCairo } from '@core/date/date';
+import { formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { XlsxExportInfo } from '@core/http/download';
 import { reportCategory } from '@core/nav/ia';
@@ -10,21 +10,16 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
 import { FinanceReportParams, FinanceReportsApiService } from '@data/finance/finance-reports-api.service';
-import type { FinanceBeneficiaryLookupItem } from '@data/finance/models/finance-lookup.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
-import { ReferenceStore } from '@data/reference/reference-store';
 import { enumOptions } from '@util/enum-labels';
-import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
-import type { ReportFilterEditorCtx, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
-import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import type { ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
 import {
   FinanceReportDef,
   FinanceReportFilterDef,
   FinanceReportView,
-  GROUP_BY_OPTIONS,
   findFinanceReport,
   pageParams,
 } from './finance-report-registry';
@@ -51,11 +46,7 @@ interface ReportRequest {
 function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind'] {
   switch (kind) {
     case 'date':
-    case 'month':
       return kind;
-    case 'sponsor':
-    case 'beneficiary':
-      return 'custom';
     default:
       return 'select';
   }
@@ -70,12 +61,11 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
  *
  * UIA-R: an adapter from the registry to `ams-report-shell`. The filters are `f.<param>` in the URL (applied with
  * «تطبيق»); an old link with the bare names (`fundId`, `from`, …) is mapped once [V8]. The report's view (metrics,
- * titled tables with footers, notes) maps 1:1 onto the shell's view model; the sponsor and beneficiary pickers are the
- * `custom` editors below, owned by this screen.
+ * titled tables with footers, notes) maps 1:1 onto the shell's view model.
  */
 @Component({
   selector: 'app-finance-reports-page',
-  imports: [AmsEntityPicker, AmsReportShell, AmsSupplierLookupPicker],
+  imports: [AmsReportShell],
   template: `
     <ams-report-shell
       [vm]="vm()"
@@ -92,29 +82,6 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
     />
-
-    <ng-template #sponsorEditor let-value let-label="label" let-set="set">
-      <ams-supplier-lookup-picker
-        [label]="label"
-        [search]="searchSuppliers"
-        [selectedLabel]="sponsorName(value)"
-        [value]="value || null"
-        (valueChange)="set($event)"
-      />
-    </ng-template>
-    <ng-template #beneficiaryEditor let-value let-label="label" let-set="set">
-      <ams-entity-picker
-        [label]="label"
-        placeholder="ابحث عن مستفيد…"
-        [options]="beneficiaryOptions()"
-        [loading]="beneficiaryLoading()"
-        [selectedLabel]="beneficiaryName(value)"
-        [value]="value || null"
-        (valueChange)="pickBeneficiary($event, set)"
-        (searchChanged)="onBeneficiarySearch($event)"
-        (cleared)="set(null)"
-      />
-    </ng-template>
   `,
 })
 export class FinanceReportsPage {
@@ -123,7 +90,6 @@ export class FinanceReportsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly permissions = inject(PermissionService);
   protected readonly fundScope = inject(FundScopeStore);
-  protected readonly referenceStore = inject(ReferenceStore);
   protected readonly category = reportCategory('finance');
 
   private readonly routeQuery = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
@@ -149,11 +115,6 @@ export class FinanceReportsPage {
 
   constructor() {
     this.fundScope.ensureLoaded();
-    // The sponsor chip's name, resolved through the supplier lookup (ids mode) for a caller without Suppliers.View.
-    effect(() => {
-      const id = this.query.values()['sponsorId'];
-      if (id && this.hasKind('sponsor')) this.referenceStore.resolveSuppliers([id]);
-    });
   }
 
   private hasKind(kind: FinanceReportFilterDef['kind']): boolean {
@@ -166,15 +127,6 @@ export class FinanceReportsPage {
         return monthStartCairo();
       case 'today':
         return todayCairo();
-      case 'sponsorship':
-        return 'sponsorship';
-      // BS-W5b: R-S1 / R-S3 open on 1 January (the dashboard's default range); R-S2 on the current month.
-      case 'yearStart':
-        return `${todayCairo().slice(0, 4)}-01-01`;
-      case 'currentMonth':
-        return todayCairo().slice(0, 7);
-      case 'true':
-        return 'true';
       case 'headerFund':
         return this.fundScope.fundIdParam() ?? (f.required ? (this.fundScope.funds()[0]?.id ?? '') : '');
       default:
@@ -227,16 +179,6 @@ export class FinanceReportsPage {
     const def = this.report();
     return reply !== undefined && def.totalCount ? def.totalCount(reply.data, reply.total) : 0;
   });
-  /** BS-W5b: R-S2's month picker — up to the current month + 12 (N3; the lower bound is the API's, its 400 shown). */
-  private readonly monthMax = computed(() => {
-    const [y, m] = todayCairo().split('-').map(Number);
-    const next = new Date(Date.UTC(y, m - 1 + 12, 1));
-    return next.toISOString().slice(0, 7);
-  });
-  private readonly dueOnlyOptions: readonly FieldOption[] = [
-    { value: 'true', label: 'من عليه مستحقات فقط' },
-    { value: 'false', label: 'كل الكفلاء' },
-  ];
 
   protected readonly status = computed<ReportStatus>(() => {
     if (!this.request()) return 'idle';
@@ -247,7 +189,7 @@ export class FinanceReportsPage {
 
   // ─── option lists (each only for a report that shows it, each behind its read permission — never a 403) ───────────
   private readonly lookupsAllowed = computed(() =>
-    this.permissions.hasAny([FinancePermissions.Transactions.View, FinancePermissions.Sponsorships.View]),
+    this.permissions.has(FinancePermissions.Transactions.View),
   );
 
   private readonly accounts = safeHttpResource<readonly NamedRow[]>(() => {
@@ -312,19 +254,11 @@ export class FinanceReportsPage {
         return list(enumOptions('transactionType'), 'كل الأنواع');
       case 'transactionStatus':
         return list(enumOptions('transactionStatus'), 'كل الحالات');
-      case 'sponsorshipStatus':
-        return list(enumOptions('sponsorshipStatus'), 'كل الحالات');
-      case 'groupBy':
-        return GROUP_BY_OPTIONS;
-      case 'dueOnly':
-        return this.dueOnlyOptions;
       default:
         return [];
     }
   }
 
-  private readonly sponsorEditor = viewChild<TemplateRef<ReportFilterEditorCtx>>('sponsorEditor');
-  private readonly beneficiaryEditor = viewChild<TemplateRef<ReportFilterEditorCtx>>('beneficiaryEditor');
 
   private readonly filterVms = computed<readonly ReportFilterVm[]>(() =>
     this.report().filters.map((f): ReportFilterVm => {
@@ -333,17 +267,6 @@ export class FinanceReportsPage {
       switch (kind) {
         case 'date':
           return { ...base, display: (v) => (v ? formatDateOnly(v) : '—') };
-        case 'month':
-          return { ...base, maxDate: this.monthMax(), display: (v) => (v ? formatMonth(v) : '—') };
-        case 'custom':
-          return f.kind === 'sponsor'
-            ? { ...base, editor: this.sponsorEditor(), visible: this.canLookupSuppliers(), display: (v) => (v ? (this.sponsorName(v) ?? '—') : 'كل الكفلاء') }
-            : {
-                ...base,
-                editor: this.beneficiaryEditor(),
-                visible: this.lookupsAllowed(),
-                display: (v) => (v ? (this.beneficiaryName(v) ?? '—') : 'كل المستفيدين'),
-              };
         default: {
           const options = this.optionsFor(f);
           return { ...base, options, display: (v) => options.find((o) => o.value === v)?.label ?? '—' };
@@ -367,43 +290,6 @@ export class FinanceReportsPage {
       printable: def.printable,
     };
   });
-
-  // ─── sponsor (supplier lookup) and beneficiary (finance lookup) pickers ────────────────────────────────────────────
-  protected readonly canLookupSuppliers = this.referenceStore.canLookupSuppliers;
-  protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
-  protected sponsorName(id: string): string | null {
-    return id ? (this.referenceStore.suppliers().get(id)?.nameAr ?? null) : null;
-  }
-
-  private readonly beneficiarySearch = signal('');
-  /** Names of beneficiaries picked in this session (a pick before «تطبيق» is not in the URL yet). */
-  private readonly pickedBeneficiaries = signal<ReadonlyMap<string, string>>(new Map());
-  private readonly beneficiaryResults = safeHttpResource<readonly FinanceBeneficiaryLookupItem[]>(() => {
-    const search = this.beneficiarySearch().trim();
-    return this.hasKind('beneficiary') && this.lookupsAllowed() && search
-      ? { url: '/api/finance/lookups/beneficiaries', params: { search, take: 20 } }
-      : undefined;
-  });
-  private readonly beneficiarySelected = safeHttpResource<readonly FinanceBeneficiaryLookupItem[]>(() => {
-    const id = this.query.applied()['familyId'];
-    return id && this.hasKind('beneficiary') && this.lookupsAllowed() ? { url: '/api/finance/lookups/beneficiaries', params: { ids: id } } : undefined;
-  });
-  protected readonly beneficiaryOptions = computed<readonly EntityPickerOption[]>(() =>
-    (safeValue(this.beneficiaryResults) ?? []).map((b) => ({ id: b.id, label: `${b.fullNameAr} (${b.number})` })),
-  );
-  protected readonly beneficiaryLoading = computed(() => this.beneficiaryResults.isLoading());
-  protected beneficiaryName(id: string): string | null {
-    if (!id) return null;
-    return this.pickedBeneficiaries().get(id) ?? safeValue(this.beneficiarySelected)?.find((b) => b.id === id)?.fullNameAr ?? null;
-  }
-  protected onBeneficiarySearch(text: string): void {
-    this.beneficiarySearch.set(text);
-  }
-  protected pickBeneficiary(id: string | null, set: (value: string | null) => void): void {
-    const picked = id ? safeValue(this.beneficiaryResults)?.find((b) => b.id === id) : undefined;
-    if (picked) this.pickedBeneficiaries.update((m) => new Map(m).set(picked.id, picked.fullNameAr));
-    set(id);
-  }
 
   // ─── CSV (the applied filters, never pending edits) ────────────────────────────────────────────────────────────────
   protected readonly exporting = signal(false);

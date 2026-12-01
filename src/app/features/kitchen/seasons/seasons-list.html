@@ -30,18 +30,29 @@
   }
 </ams-quick-create>
 
-<ams-card [flush]="true">
+<app-kitchen-list-shell
+  testId="seasons"
+  searchPlaceholder="ابحث باسم الموسم أو كوده أو المطبخ"
+  [(search)]="search"
+  [kpis]="kpis()"
+  [chips]="chips()"
+  [(chip)]="chip"
+  [total]="rows().length"
+  unit="موسم"
+>
   @if (seasons.isLoading() && !seasons.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
+  } @else if (seasons.error()) {
+    <p class="inline-error" role="alert">تعذّر تحميل المواسم. <ams-button size="sm" (click)="seasons.reload()">إعادة المحاولة</ams-button></p>
   } @else if (rows().length === 0) {
-    <ams-empty message="لا مواسم لهذا المطبخ." />
+    <ams-empty [message]="all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا مواسم لهذا المطبخ.'" />
   } @else {
-    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-table label="المواسم" [stack]="true" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
       </ng-template>
     </ams-table>
   }
-</ams-card>
+</app-kitchen-list-shell>
 
 <app-season-drawer [seasonId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

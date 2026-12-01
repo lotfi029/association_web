@@ -12,7 +12,6 @@ import { openOnNewParam } from '@core/router/new-param';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import type { MealSummary } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPager } from '@ui/pager/pager';
@@ -22,6 +21,8 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
+import type { KpiItem } from '@ui/kpi-row/kpi-row';
+import { KitchenListShell, matchesSearch, type ListChip } from '../shared/kitchen-list-shell';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
@@ -62,7 +63,6 @@ const EMPTY: MealForm = {
   selector: 'app-kitchen-meals-list',
   imports: [
     AmsButton,
-    AmsCard,
     AmsEmpty,
     AmsField,
     AmsPager,
@@ -70,6 +70,7 @@ const EMPTY: MealForm = {
     AmsQuickCreate,
     AmsTable,
     AmsCellTemplateDirective,
+    KitchenListShell,
   ],
   styleUrl: './kw-page.scss',
   template: `
@@ -90,31 +91,33 @@ const EMPTY: MealForm = {
       }
     </div>
 
-    <div class="filters">
-      <ams-field
-        label="بحث"
-        placeholder="الاسم أو الكود"
-        [value]="searchInput()"
-        (valueChange)="onSearch($any($event) ?? '')"
-      />
-      <ams-field
-        label="التصنيف"
-        kind="select"
-        [options]="categoryFilterOptions()"
-        [value]="categoryId()"
-        (valueChange)="categoryId.set($any($event) ?? '')"
-      />
-      <label class="check">
-        <input
-          type="checkbox"
-          [checked]="includeInactive()"
-          (change)="includeInactive.set($any($event.target).checked)"
+    <app-kitchen-list-shell
+      testId="kmeal"
+      searchPlaceholder="ابحث باسم الوجبة أو كودها"
+      [(search)]="search"
+      [kpis]="kpis()"
+      [chips]="chips()"
+      chipsLabel="الوصفة"
+      [(chip)]="chip"
+      [hasFilters]="true"
+      [filtersChosen]="(categoryId() ? 1 : 0) + (includeInactive() ? 1 : 0)"
+      [total]="rows().length"
+      unit="وجبة"
+      (cleared)="categoryId.set(''); includeInactive.set(false)"
+    >
+      <div shellFilters class="shell-filters">
+        <ams-field
+          label="التصنيف"
+          kind="select"
+          [options]="categoryFilterOptions()"
+          [value]="categoryId()"
+          (valueChange)="categoryId.set($any($event) ?? '')"
         />
-        إظهار غير النشطة
-      </label>
-    </div>
-
-    <ams-card [flush]="true">
+        <label class="check">
+          <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
+          إظهار غير النشطة
+        </label>
+      </div>
       @if (mealsRes.isLoading() && !mealsRes.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
       } @else if (mealsRes.error()) {
@@ -123,9 +126,11 @@ const EMPTY: MealForm = {
           <ams-button size="sm" (click)="mealsRes.reload()">إعادة المحاولة</ams-button>
         </div>
       } @else if (rows().length === 0) {
-        <ams-empty message="لا توجد وجبات." />
+        <ams-empty [message]="all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد وجبات.'" />
       } @else {
         <ams-table
+          label="الوجبات"
+          [stack]="true"
           [columns]="columns"
           [rows]="page().rows"
           [rowId]="rowId"
@@ -167,7 +172,7 @@ const EMPTY: MealForm = {
           (pageChanged)="paging.changed($event)"
         />
       }
-    </ams-card>
+    </app-kitchen-list-shell>
 
     <ams-quick-create
       title="وجبة جديدة"
@@ -246,17 +251,10 @@ export class MealsList {
   );
 
   // ─── filters ───
-  protected readonly searchInput = signal('');
-  private readonly search = signal('');
-  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
   protected readonly categoryId = signal('');
   protected readonly includeInactive = signal(false);
-
-  protected onSearch(value: string): void {
-    this.searchInput.set(value);
-    if (this.searchTimer) clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.search.set(value.trim()), 300);
-  }
 
   protected readonly categoriesRes = safeRxResource({ stream: () => this.api.categories(true) });
   protected readonly categoryFilterOptions = computed<readonly FieldOption[]>(() => [
@@ -274,20 +272,44 @@ export class MealsList {
 
   protected readonly mealsRes = safeRxResource({
     params: () => ({
-      search: this.search(),
       categoryId: this.categoryId(),
       includeInactive: this.includeInactive(),
     }),
     stream: ({ params }) =>
       this.api.meals({
-        search: params.search || null,
+        search: null,
         categoryId: params.categoryId || null,
         includeInactive: params.includeInactive,
       }),
   });
-  protected readonly rows = computed<readonly MealSummary[]>(() => this.mealsRes.value() ?? []);
+  protected readonly all = computed<readonly MealSummary[]>(() => this.mealsRes.value() ?? []);
+  protected readonly rows = computed(() =>
+    this.all().filter(
+      (m) =>
+        (this.chip() === 'all' || (this.chip() === 'recipe') === !!m.currentVersionCode) &&
+        matchesSearch(this.search(), m.nameAr, m.code, m.categoryNameAr),
+    ),
+  );
+  protected readonly chips = computed<readonly ListChip[]>(() => {
+    const known = this.mealsRes.hasValue();
+    const all = this.all();
+    const withRecipe = all.filter((m) => !!m.currentVersionCode).length;
+    return [
+      { key: 'all', label: 'الكل', count: known ? all.length : null },
+      { key: 'recipe', label: 'لها وصفة حالية', count: known ? withRecipe : null },
+      { key: 'noRecipe', label: 'بلا وصفة', count: known ? all.length - withRecipe : null },
+    ];
+  });
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const all = this.all();
+    return [
+      { key: 'meals', label: 'الوجبات', value: formatNumber(all.filter((m) => m.isActive).length) },
+      { key: 'noRecipe', label: 'بلا وصفة حالية', value: formatNumber(all.filter((m) => !m.currentVersionCode).length) },
+      { key: 'categories', label: 'التصنيفات', value: formatNumber((this.categoriesRes.value() ?? []).filter((c) => c.isActive).length) },
+    ];
+  });
   protected readonly paging = new PagingQuery(
-    () => [this.search(), this.categoryId(), this.includeInactive()],
+    () => [this.search(), this.chip(), this.categoryId(), this.includeInactive()],
     {
       total: () => this.rows().length,
     },

@@ -8,6 +8,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { addDays, todayCairo, weekdayOf } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { kitchenPill } from '../shared/kitchen-pill';
@@ -29,7 +30,7 @@ function weekStart(iso: string): string {
  */
 @Component({
   selector: 'app-kitchen-schedule-tab',
-  imports: [RouterLink, AmsButton, AmsCard, AmsDate, AmsEmpty, AmsPill, SeasonSelect],
+  imports: [RouterLink, AmsButton, AmsCard, AmsDate, AmsEmpty, AmsPill, AmsSegmented, SeasonSelect],
   styleUrl: './kw-page.scss',
   template: `
     <div class="pagehead">
@@ -53,6 +54,7 @@ function weekStart(iso: string): string {
         >
       </div>
       <span class="check">من <ams-date [value]="from()" /> إلى <ams-date [value]="to()" /></span>
+      <ams-segmented label="طريقة العرض" [options]="views" [(value)]="view" />
     </div>
 
     @if (res.isLoading() && !res.hasValue()) {
@@ -64,6 +66,45 @@ function weekStart(iso: string): string {
       </div>
     } @else if (total() === 0) {
       <ams-empty message="لا بنود مخططة في هذا الأسبوع." />
+    } @else if (view() === 'grid') {
+      <div class="grid-wrap">
+        <table class="week" data-testid="ksched-grid">
+          <caption class="sr-only">الأسبوع حسب الوجبة</caption>
+          <thead>
+            <tr>
+              <th scope="col">الوجبة</th>
+              @for (d of days(); track d.date) {
+                <th scope="col" [class.is-today]="d.date === today">
+                  {{ d.dayName }}<br /><span class="week__date"><ams-date [value]="d.date" /></span>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of grid(); track m.mealId) {
+              <tr>
+                <th scope="row">{{ m.mealNameAr ?? '—' }}</th>
+                @for (c of m.cells; track c.date) {
+                  <td [class]="'cell ' + c.tone" [class.is-today]="c.date === today">
+                    @if (c.items.length) {
+                      <a [routerLink]="c.link" data-testid="ksched-cell" [attr.title]="c.title">
+                        <b dir="ltr">{{ count(c.produced) }}/{{ count(c.planned) }}</b>
+                        @if (c.items.length > 1) {
+                          <span class="cell__n">{{ count(c.items.length) }} بند</span>
+                        }
+                      </a>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="legend">
+        <span class="cell is-done">مكتمل</span> <span class="cell is-late">متأخر</span>
+        <span class="cell is-missed">فائت أو مغلق ناقصًا</span> <span class="cell">قادم</span> · الخلية: منتج / مخطط (حصص).
+      </p>
     } @else {
       @for (d of days(); track d.date) {
         <ams-card
@@ -120,6 +161,69 @@ function weekStart(iso: string): string {
     }
   `,
   styles: `
+    .grid-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--r-card);
+    }
+    .week {
+      width: 100%;
+      min-width: 720px;
+      border-collapse: collapse;
+      font-size: var(--fs-sm);
+    }
+    .week th,
+    .week td {
+      padding: var(--s2);
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    .week th[scope='row'] {
+      text-align: start;
+      font-weight: 600;
+    }
+    .week__date {
+      font-weight: 400;
+      color: var(--text-2);
+    }
+    .week .is-today {
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+    .cell a {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      color: inherit;
+      text-decoration: none;
+    }
+    .cell__n {
+      font-size: 11px;
+      color: var(--text-2);
+    }
+    .cell.is-done {
+      background: var(--success-bg);
+    }
+    .cell.is-late {
+      background: var(--warning-bg);
+    }
+    .cell.is-missed {
+      background: var(--danger-bg);
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--s2);
+      align-items: center;
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .legend .cell {
+      padding: 2px var(--s2);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm, 4px);
+    }
     .today {
       outline: 2px solid var(--accent, var(--border));
       border-radius: var(--r-card);
@@ -172,7 +276,47 @@ export class ScheduleTab {
     return out;
   });
 
+  /** K-R4 (planning B): the week as a grid - one row per meal, one column per day. */
+  protected readonly views: readonly SegmentOption[] = [
+    { value: 'grid', label: 'شبكة' },
+    { value: 'list', label: 'قائمة' },
+  ];
+  protected readonly view = signal('grid');
+
+  protected readonly grid = computed(() => {
+    const items = this.res.value() ?? [];
+    const meals = new Map<string, string | null>();
+    for (const x of items) if (!meals.has(x.mealId)) meals.set(x.mealId, x.mealNameAr);
+    return [...meals.entries()]
+      .sort((a, b) => (a[1] ?? '').localeCompare(b[1] ?? '', 'ar'))
+      .map(([mealId, mealNameAr]) => ({
+        mealId,
+        mealNameAr,
+        cells: this.days().map((d) => cell(d.date, this.today, d.items.filter((x) => x.mealId === mealId))),
+      }));
+  });
+
   protected pill(status: string) {
     return kitchenPill('kitchenLineStatus', status);
   }
+}
+
+const DONE = new Set(['Produced']);
+const SHORT = new Set(['ClosedShort', 'Cancelled']);
+
+/** One grid cell: the day's lines of one meal, summed; it links to their operational plan when they share one, else the line. */
+function cell(date: string, today: string, items: readonly ScheduleItem[]) {
+  const planned = items.reduce((a, x) => a + x.plannedServings, 0);
+  const produced = items.reduce((a, x) => a + x.producedServings, 0);
+  const plans = new Set(items.map((x) => x.operationalPlanId));
+  const plan = plans.size === 1 ? [...plans][0] : null;
+  const link = plan ? ['/kitchen/operational-plans', plan] : items.length ? ['/kitchen/lines', items[0].lineId] : null;
+  let tone = '';
+  if (items.length) {
+    if (items.some((x) => SHORT.has(x.status))) tone = 'is-missed';
+    else if (items.every((x) => DONE.has(x.status))) tone = 'is-done';
+    else if (date < today) tone = 'is-late';
+  }
+  const title = items.map((x) => `${x.number} · ${kitchenPill('kitchenLineStatus', x.status).label}`).join('\n');
+  return { date, items, planned, produced, link, tone, title };
 }

@@ -85,8 +85,8 @@ const WAITING_LINE_STATUSES = ['AwaitingMaterials', 'AwaitingPurchase', 'Materia
                 </li>
               }
             </ul>
-            @if (canFollow({ path: '/kitchen/lines', tab: 'lines' })) {
-              <a class="kd__more" routerLink="/kitchen/lines" [queryParams]="{ tab: 'lines' }">فتح بنود الإنتاج</a>
+            @if (canFollow({ path: '/kitchen/production', tab: 'lines' })) {
+              <a class="kd__more" routerLink="/kitchen/production" [queryParams]="{ tab: 'lines' }">فتح بنود الإنتاج</a>
             }
           }
         </ams-card>
@@ -142,9 +142,9 @@ export class KitchenDashboardPage {
     const link = (path: string, tab: string | null) => (canOpen(path, (p) => this.permissions.has(p), tab) ? path : null);
     return [
       { label: 'مخطط اليوم (حصص)', count: d.plannedServingsToday, path: link('/kitchen/planning', null) },
-      { label: 'بانتظار المواد', count: by(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected']), path: link('/kitchen/lines', null) },
-      { label: 'جاهز للإنتاج', count: by(['Ready', 'PartiallyProduced']), path: link('/kitchen/lines', null) },
-      { label: 'أُنتج اليوم (حصص)', count: d.producedToday, path: link('/kitchen/lines', null) },
+      { label: 'بانتظار المواد', count: by(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected']), path: link('/kitchen/production', 'lines') },
+      { label: 'جاهز للإنتاج', count: by(['Ready', 'PartiallyProduced']), path: link('/kitchen/production', 'lines') },
+      { label: 'أُنتج اليوم (حصص)', count: d.producedToday, path: link('/kitchen/production', 'lines') },
       { label: 'وجبات جاهزة (حصص)', count: d.servingsOnHand, path: link('/kitchen/meals', 'batches'), query: { tab: 'batches' } },
       { label: 'صُرف اليوم (حصص)', count: d.distributedServingsToday, path: link('/kitchen/meals', 'distributions'), query: { tab: 'distributions' } },
     ];
@@ -201,7 +201,7 @@ export class KitchenDashboardPage {
         tab: 'batches',
         tone: 'danger',
       },
-      { key: 'extras', text: 'مواد إضافية بانتظار الاعتماد', count: d.pendingExtras, path: '/kitchen/requests', tab: 'extras', tone: 'warn' },
+      { key: 'extras', text: 'مواد إضافية بانتظار الاعتماد', count: d.pendingExtras, path: '/kitchen/production', tab: 'extras', tone: 'warn' },
       {
         key: 'materialRequests',
         text: 'طلبات مواد مفتوحة',
@@ -226,7 +226,7 @@ export class KitchenDashboardPage {
         tab: 'operational',
         tone: 'warn',
       },
-      { key: 'lines', text: 'بنود إنتاج تنتظر إجراءً', count: waitingLines, path: '/kitchen/lines', tab: 'lines', tone: 'warn' },
+      { key: 'lines', text: 'بنود إنتاج تنتظر إجراءً', count: waitingLines, path: '/kitchen/production', tab: 'lines', tone: 'warn' },
     ];
     return items.filter((a) => a.count > 0);
   });

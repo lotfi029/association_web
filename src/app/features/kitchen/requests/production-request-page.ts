@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
@@ -38,11 +38,13 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
   selector: 'app-kitchen-production-request-page',
   imports: [RouterLink, AmsButton, AmsCard, AmsDate, AmsDialog, AmsField, AmsPill, AmsSupplierLookupPicker, KitchenDeleteDialog, LineInput, RequestMaterialsDialog],
   template: `
+    @if (!recordId()) {
     <nav class="crumbs" aria-label="مسار التنقل">
       <a routerLink="/kitchen/requests">طلبات الإنتاج</a>
       <span>/</span>
       <span dir="ltr">{{ detail()?.request?.number ?? '' }}</span>
     </nav>
+    }
     @if (loadError(); as msg) {
       <p class="note note--danger" role="status">{{ msg }}</p>
     } @else if (detail(); as d) {
@@ -179,7 +181,12 @@ export class ProductionRequestPage {
   protected readonly number = number;
   protected readonly money = money;
 
-  protected readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  /** K-R3: set when the record opens in its list's floating window (`app-kitchen-record-window`); else the route's id. */
+  readonly recordId = input<string | null>(null);
+  /** K-R3: the record left its window (deleted) - the list closes the window and reloads. */
+  readonly left = output<void>();
+  private readonly routeId = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  protected readonly id = computed(() => this.recordId() ?? this.routeId());
   private readonly tick = signal(0);
   private readonly res = safeRxResource({
     params: () => (this.id() ? { id: this.id()!, t: this.tick() } : undefined),
@@ -333,7 +340,11 @@ export class ProductionRequestPage {
   }
 
   protected afterDelete(): void {
-    void this.router.navigate(['/kitchen/requests']);
+    if (this.recordId()) {
+      this.left.emit();
+      return;
+    }
+    void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'requests' } });
   }
 
   private async run(call: () => Promise<unknown>, success: string, after: () => void): Promise<void> {

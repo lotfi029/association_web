@@ -1,0 +1,139 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+ams-kpi-row {
+  display: block;
+  margin-bottom: var(--s4);
+}
+
+// Design A (the beneficiaries list's): one card - toolbar, quick chips, the table and the pager. Every toolbar control is
+// the system height (38px).
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--border);
+
+  &__search,
+  &__spacer {
+    flex: 1;
+    min-width: 0;
+  }
+  &__filters {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    height: 38px;
+    padding: 0 var(--s4);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-btn);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-body);
+    font-weight: 600;
+    cursor: pointer;
+    &:hover {
+      background: var(--hover);
+    }
+    &.is-on {
+      border-color: var(--accent-bd);
+      color: var(--accent-fg);
+    }
+  }
+  &__badge {
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: var(--r-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: var(--fs-label);
+    font-weight: 700;
+  }
+}
+
+.chips {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &__count {
+    margin-inline-start: auto;
+    flex: none;
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+  }
+}
+
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  &:hover {
+    background: var(--hover);
+  }
+  &.is-on {
+    background: var(--accent-bg);
+    border-color: var(--accent-bd);
+    color: var(--accent-fg);
+    font-weight: 700;
+  }
+  &__n {
+    opacity: 0.75;
+    font-family: var(--font-num);
+  }
+}
+
+.chosen {
+  padding: 0 var(--s4) var(--s3);
+}
+
+
+.loading {
+  padding: var(--s8) var(--s5);
+  text-align: center;
+  color: var(--text-3);
+  font-size: 14px;
+}
+
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+  @include bp.bp-phone {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rows {
+  display: block;
+}
+
+/* The list projects one `[shellFilters]` wrapper; its fields are the grid's cells. */
+.filters ::ng-deep [shellFilters] {
+  display: contents;
+}

@@ -14,7 +14,6 @@ import { SeasonsApiService } from '@data/kitchen/seasons-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -23,14 +22,16 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { formatDateRange } from '@util/date';
-import { enumLabel, enumOptions } from '@util/enum-labels';
+import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { SeasonBanner } from '../shared/season-banner';
 import { count, percent } from './plan-text';
 import { SeasonSelect } from './season-select';
-import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
+import type { KpiItem } from '@ui/kpi-row/kpi-row';
+import { number } from '@core/format/format';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -65,9 +66,9 @@ interface PlanForm {
  */
 @Component({
   selector: 'app-kitchen-operational-plans-list',
-  imports: [AmsPhoneFilters, 
+  imports: [
+    KitchenListShell,
     AmsButton,
-    AmsCard,
     AmsDateRange,
     AmsEmpty,
     AmsField,
@@ -100,32 +101,32 @@ interface PlanForm {
 
     <app-season-banner />
 
-    <div class="filters">
-      <ams-phone-filters>
-      <app-kitchen-season-select [(value)]="seasonId" [allowAll]="true" [defaultActive]="false" />
-      <ams-field
-        label="الوجبة"
-        kind="select"
-        [optional]="true"
-        emptyLabel="كل الوجبات"
-        [options]="mealFilterOptions()"
-        [value]="mealId()"
-        (valueChange)="mealId.set($any($event) ?? '')"
-      />
-      <ams-field
-        label="الحالة"
-        kind="select"
-        [optional]="true"
-        emptyLabel="كل الحالات"
-        [options]="statusOptions"
-        [value]="status()"
-        (valueChange)="status.set($any($event) ?? '')"
-      />
-      <ams-date-range [(from)]="from" [(to)]="to" />
-      </ams-phone-filters>
-    </div>
-
-    <ams-card [flush]="true">
+    <app-kitchen-list-shell
+      testId="kop"
+      searchPlaceholder="ابحث برقم الخطة أو اسمها أو الوجبة"
+      [(search)]="search"
+      [kpis]="kpis()"
+      [chips]="chips()"
+      [(chip)]="chip"
+      [hasFilters]="true"
+      [filtersChosen]="filtersChosen()"
+      [total]="rows().length"
+      unit="خطة"
+      (cleared)="clearFilters()"
+    >
+      <div shellFilters class="shell-filters">
+        <app-kitchen-season-select [(value)]="seasonId" [allowAll]="true" [defaultActive]="false" />
+        <ams-field
+          label="الوجبة"
+          kind="select"
+          [optional]="true"
+          emptyLabel="كل الوجبات"
+          [options]="mealFilterOptions()"
+          [value]="mealId()"
+          (valueChange)="mealId.set($any($event) ?? '')"
+        />
+        <ams-date-range [(from)]="from" [(to)]="to" />
+      </div>
       @if (res.isLoading() && !res.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
       } @else if (res.error()) {
@@ -134,9 +135,11 @@ interface PlanForm {
           <ams-button size="sm" (click)="res.reload()">إعادة المحاولة</ams-button>
         </div>
       } @else if (rows().length === 0) {
-        <ams-empty message="لا توجد خطط تشغيلية." />
+        <ams-empty [message]="all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد خطط تشغيلية.'" />
       } @else {
         <ams-table
+          label="الخطط التشغيلية"
+          [stack]="true"
           [columns]="columns"
           [rows]="page().rows"
           [rowId]="rowId"
@@ -158,7 +161,7 @@ interface PlanForm {
           (pageChanged)="paging.changed($event)"
         />
       }
-    </ams-card>
+    </app-kitchen-list-shell>
 
     <ams-quick-create
       title="خطة تشغيلية جديدة"
@@ -263,7 +266,6 @@ export class OperationalPlansList {
   private readonly permissions = inject(PermissionService);
   protected readonly columns = COLUMNS;
   protected readonly count = count;
-  protected readonly statusOptions = enumOptions('kitchenPlanStatus');
 
   protected readonly canCreate = computed(() =>
     this.permissions.has(KitchenPermissions.Plans.Create),
@@ -276,7 +278,8 @@ export class OperationalPlansList {
     this.route.snapshot.queryParamMap.get('new') === '1' ? '' : this.presetSeason,
   );
   protected readonly mealId = signal('');
-  protected readonly status = signal('');
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
   protected readonly from = signal('');
   protected readonly to = signal('');
 
@@ -296,7 +299,6 @@ export class OperationalPlansList {
       kitchenId: this.scope.selectedKitchenId(),
       seasonId: this.seasonId(),
       mealId: this.mealId(),
-      status: this.status(),
       from: this.from(),
       to: this.to(),
     }),
@@ -305,20 +307,44 @@ export class OperationalPlansList {
         kitchenId: params.kitchenId,
         seasonId: params.seasonId || null,
         mealId: params.mealId || null,
-        status: params.status || null,
+        status: null,
         from: params.from || null,
         to: params.to || null,
       }),
   });
-  protected readonly rows = computed<readonly OperationalPlanSummary[]>(
-    () => this.res.value() ?? [],
+  protected readonly all = computed<readonly OperationalPlanSummary[]>(() => this.res.value() ?? []);
+  protected readonly rows = computed(() =>
+    this.all().filter(
+      (r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.nameAr, r.mealNameAr),
+    ),
   );
+  protected readonly chips = computed(() =>
+    statusChips(Object.keys(ENUM_LABELS.kitchenPlanStatus), ENUM_LABELS.kitchenPlanStatus, this.res.hasValue() ? countBy(this.all(), (r) => r.status) : null, this.chip()),
+  );
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const all = this.all();
+    const n = (s: string) => all.filter((r) => r.status === s).length;
+    return [
+      { key: 'progress', label: 'قيد التنفيذ', value: number(n('InProgress')) },
+      { key: 'approved', label: 'معتمدة لم تبدأ', value: number(n('Approved')) },
+      { key: 'draft', label: 'مسودات', value: number(n('Draft')) },
+      { key: 'closed', label: 'مغلقة بفائت', value: number(n('Closed')) },
+    ];
+  });
+  protected readonly filtersChosen = computed(() => [this.seasonId(), this.mealId(), this.from() || this.to()].filter((v) => !!v).length);
+  protected clearFilters(): void {
+    this.seasonId.set('');
+    this.mealId.set('');
+    this.from.set('');
+    this.to.set('');
+  }
   protected readonly paging = new PagingQuery(
     () => [
       this.scope.selectedKitchenId(),
       this.seasonId(),
       this.mealId(),
-      this.status(),
+      this.chip(),
+      this.search(),
       this.from(),
       this.to(),
     ],

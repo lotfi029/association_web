@@ -16,10 +16,10 @@ import type { SeasonSummary } from '@data/kitchen/models/season.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
-import { enumLabel } from '@util/enum-labels';
+import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
@@ -29,6 +29,7 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -40,9 +41,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة' },
 ];
 
-const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', 'Rejected', 'Cancelled', 'Closed'].map(
-  (s) => ({ value: s, label: enumLabel('kitchenMaterialRequestStatus', s) }),
-);
+const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', 'Rejected', 'Cancelled', 'Closed'];
 
 /**
  * KW5 (BRD SU-2..SU-5, prototype `supply`) — «طلبات المواد»: the kitchen's asks per production line (`KMR_`), each with its
@@ -52,10 +51,10 @@ const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Submitted', 'Partially
  */
 @Component({
   selector: 'app-kitchen-material-requests-list',
-  imports: [
+  imports: [KitchenListShell, 
     RouterLink,
     AmsButton,
-    AmsDrawer,
+    AmsDialog,
     AmsEmpty,
     AmsField,
     AmsPagedTable,
@@ -72,8 +71,19 @@ const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Submitted', 'Partially
       </div>
     </div>
 
-    <div class="filters">
-      @if (seasonOptions().length) {
+    <app-kitchen-list-shell
+      testId="kmr"
+      searchPlaceholder="ابحث برقم الطلب أو البند أو التحويل أو أمر الشراء"
+      [(search)]="search"
+      [chips]="chips()"
+      [(chip)]="chip"
+      [total]="filtered().length"
+      unit="طلب"
+      [hasFilters]="seasonOptions().length > 0"
+      [filtersChosen]="seasonId() ? 1 : 0"
+      (cleared)="seasonId.set('')"
+    >
+      <div shellFilters>
         <ams-field
           label="الموسم"
           kind="select"
@@ -83,45 +93,37 @@ const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Submitted', 'Partially
           [value]="seasonId()"
           (valueChange)="seasonId.set($any($event) ?? '')"
         />
+      </div>
+      @if (requests.isLoading() && !requests.hasValue()) {
+        <div class="loading">جارٍ التحميل…</div>
+      } @else if (requests.error()) {
+        <p class="inline-error" role="alert">تعذّر تحميل طلبات المواد. <ams-button size="sm" (click)="requests.reload()">إعادة المحاولة</ams-button></p>
+      } @else if (filtered().length === 0) {
+        <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد طلبات مواد.'" />
+      } @else {
+        <ams-paged-table
+          label="طلبات المواد"
+          [stack]="true"
+          [customizable]="false"
+          [columns]="columns"
+          [rows]="page().rows"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="page().totalCount"
+          (pageChanged)="paging.changed($event)"
+          (rowClicked)="drawer.open($event.id)"
+        >
+          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+          <ng-template amsCellTemplate="status" let-row>
+            <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+          </ng-template>
+        </ams-paged-table>
       }
-      <ams-field
-        label="الحالة"
-        kind="select"
-        [optional]="true"
-        emptyLabel="كل الحالات"
-        [options]="statusOptions"
-        [value]="status()"
-        (valueChange)="status.set($any($event) ?? '')"
-      />
-    </div>
+    </app-kitchen-list-shell>
 
-    @if (requests.isLoading() && !requests.hasValue()) {
-      <div class="loading">جارٍ التحميل…</div>
-    } @else if (requests.error()) {
-      <p class="inline-error" role="alert">تعذّر تحميل طلبات المواد. <ams-button size="sm" (click)="requests.reload()">إعادة المحاولة</ams-button></p>
-    } @else if (rows().length === 0) {
-      <ams-empty message="لا توجد طلبات مواد." />
-    } @else {
-      <ams-paged-table
-        label="طلبات المواد"
-        [columns]="columns"
-        [rows]="page().rows"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="page().totalCount"
-        (pageChanged)="paging.changed($event)"
-        (rowClicked)="drawer.open($event.id)"
-      >
-        <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
-        </ng-template>
-      </ams-paged-table>
-    }
-
-    <ams-drawer [open]="selected() !== null" [title]="selected() ? 'طلب المواد ' + selected()!.number : ''" (closed)="drawer.close()">
+    <ams-dialog [open]="selected() !== null" [title]="selected() ? 'طلب المواد ' + selected()!.number : ''" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
       @if (selected(); as r) {
         <dl class="kv">
           <dt>البند</dt>
@@ -201,7 +203,7 @@ const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Submitted', 'Partially
           }
         </div>
       }
-    </ams-drawer>
+    </ams-dialog>
 
     <ams-reason-dialog
       [(open)]="cancelOpen"
@@ -225,14 +227,12 @@ export class MaterialRequestsList {
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly drawer = drawerParam();
   protected readonly columns = COLUMNS;
-  protected readonly statusOptions = STATUS_OPTIONS;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly number = number;
   protected readonly enumLabel = enumLabel;
   protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'materialRequest');
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
 
-  protected readonly status = signal('');
   protected readonly seasonId = signal('');
   private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
 
@@ -245,15 +245,23 @@ export class MaterialRequestsList {
   );
 
   protected readonly requests = safeRxResource({
-    params: () => ({ kitchenId: this.kitchenId(), seasonId: this.kitchenId() ? this.seasonId() || null : null, status: this.status() || null }),
+    params: () => ({ kitchenId: this.kitchenId(), seasonId: this.kitchenId() ? this.seasonId() || null : null, status: null }),
     stream: ({ params }) => this.api.materialRequests(params),
   });
   protected readonly rows = computed(() => this.requests.value() ?? []);
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.seasonId(), this.status()], {
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
+  protected readonly filtered = computed(() =>
+    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, r.transferDocumentNumber, r.purchaseOrderNumber)),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(STATUS_ORDER, ENUM_LABELS.kitchenMaterialRequestStatus, this.requests.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
+  );
+  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.seasonId(), this.chip(), this.search()], {
     ready: () => this.scope.kitchenScopeLoaded(),
-    total: () => this.rows().length,
+    total: () => this.filtered().length,
   });
-  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => {
     const id = this.drawer.id();
     return id ? (this.rows().find((r) => r.id === id) ?? null) : null;

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { hasCode } from '@core/errors/api-error';
@@ -11,7 +11,8 @@ import type { KitchenStaffItem, KitchenSummary, UpdateKitchenRequest } from '@da
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
@@ -19,8 +20,8 @@ import { AmsDate } from '@ui/date/date';
 import { safeHttpResource } from '@util/safe-resource';
 import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
 
-const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
-const STAFF_TAB: DrawerTab = { id: 'staff', label: 'الطاقم' };
+const INFO_TAB: TabItem = { id: 'info', label: 'البيانات' };
+const STAFF_TAB: TabItem = { id: 'staff', label: 'الطاقم' };
 
 interface InfoFormModel {
   nameAr: string;
@@ -31,7 +32,7 @@ interface InfoFormModel {
  * pattern, mirroring `WarehouseDrawer`'s own keepers tab exactly. */
 @Component({
   selector: 'app-kitchen-drawer',
-  imports: [AmsDate, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, KitchenDeleteDialog],
+  imports: [AmsDate, AmsButton, AmsDialog, AmsTabs, AmsEntityPicker, AmsField, AmsPill, KitchenDeleteDialog],
   templateUrl: './kitchen-drawer.html',
   styleUrl: './kitchen-drawer.scss',
 })
@@ -56,10 +57,18 @@ export class KitchenDrawer {
 
   /** M9 F8/R13: the "الطاقم" tab (and the fetch behind it, below) only for a caller who holds
    * `AssignStaff` — see `WarehouseDrawer`'s identical comment (Inventory side). */
-  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
+  protected readonly tabs = computed<readonly TabItem[]>(() =>
     this.permissions.has(KitchenPermissions.Kitchens.AssignStaff) ? [INFO_TAB, STAFF_TAB] : [INFO_TAB],
   );
   protected readonly activeTabId = signal('info');
+  /** K-R4 (setup A): the tab a kitchen card's button opens on («الطاقم»); a tab the caller can't see falls back to info. */
+  readonly startTab = input<string | null>(null);
+  private readonly applyStartTab = effect(() => {
+    const id = this.kitchenId();
+    const want = this.startTab();
+    if (!id) return;
+    untracked(() => this.activeTabId.set(want && this.tabs().some((t) => t.id === want) ? want : 'info'));
+  });
 
   protected readonly detail = this.kitchen;
 

@@ -12,7 +12,6 @@ import { ActiveSeasonStore } from '@data/reference/active-season.store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
@@ -21,7 +20,13 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { SeasonBanner } from '../shared/season-banner';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { SeasonDrawer } from './season-drawer';
+import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
+import { ENUM_LABELS } from '@util/enum-labels';
+import type { KpiItem } from '@ui/kpi-row/kpi-row';
+import { number } from '@core/format/format';
 import { safeHttpResource } from '@util/safe-resource';
+
+const STATUS_ORDER = ['Active', 'Planned', 'Closed', 'Cancelled'];
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
@@ -38,7 +43,7 @@ const COLUMNS: readonly TableColumn[] = [
  */
 @Component({
   selector: 'app-seasons-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, SeasonBanner, SeasonDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, SeasonBanner, SeasonDrawer, KitchenListShell],
   templateUrl: './seasons-list.html',
   styleUrl: './seasons.scss',
 })
@@ -58,7 +63,24 @@ export class SeasonsListPage {
     const kitchenId = this.scopeStore.selectedKitchenId();
     return kitchenId ? `/api/kitchen/seasons?kitchenId=${kitchenId}` : '/api/kitchen/seasons';
   });
-  protected readonly rows = computed(() => [...(this.seasons.value() ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate)));
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
+  protected readonly all = computed(() => [...(this.seasons.value() ?? [])].sort((a, b) => b.startDate.localeCompare(a.startDate)));
+  protected readonly rows = computed(() =>
+    this.all().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.nameAr, r.code, r.kitchenNameAr)),
+  );
+  protected readonly chips = computed(() =>
+    statusChips(STATUS_ORDER, ENUM_LABELS.kitchenSeasonStatus, this.seasons.hasValue() ? countBy(this.all(), (r) => r.status) : null, this.chip()),
+  );
+  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+    const all = this.all();
+    const n = (s: string) => all.filter((r) => r.status === s).length;
+    return [
+      { key: 'active', label: 'مواسم نشطة', value: number(n('Active')) },
+      { key: 'planned', label: 'مخططة', value: number(n('Planned')) },
+      { key: 'closed', label: 'مغلقة', value: number(n('Closed')) },
+    ];
+  });
 
   protected readonly rowId = (row: SeasonSummary) => row.id;
   protected readonly cellText = (row: SeasonSummary, key: string): string => {

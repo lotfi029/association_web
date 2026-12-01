@@ -221,7 +221,7 @@ for (const role of ['InventoryManager', 'Storekeeper']) {
 }
 const km = await login(browser, 'KitchenManager');
 try {
-  await visit(km.page, '/kitchen/store?tab=purchase-orders');
+  await visit(km.page, '/kitchen/supply?tab=purchase-orders');
   await settle(km.page);
   proof.check('KitchenManager: the PO tab shows «متاح بعد ربط المطبخ» and calls no inventory route', (await km.page.getByTestId('po-kitchen-deferred').count()) === 1 && !km.net.some((r) => r.path.startsWith('/api/inventory/purchase-orders') || r.path.includes('kitchen-stores')), km.net.map((r) => r.path).filter((p) => p.startsWith('/api/inventory')).join(' '));
 } catch (e) {

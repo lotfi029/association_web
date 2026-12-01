@@ -3,7 +3,7 @@
 // middle, both ways. Read-only.  node e2e/cloud/wt-ink.mjs
 import { launch, log, login, visit } from './login.mjs';
 
-const PAGES = ['/kitchen/requests', '/kitchen/lines', '/inventory/documents', '/finance/transactions', '/beneficiaries', '/employees'];
+const PAGES = ['/kitchen/production?tab=requests', '/kitchen/production?tab=lines', '/inventory/documents', '/finance/transactions', '/beneficiaries', '/employees'];
 
 /** In the page: decode the PNG with a canvas and find the label's ink box (pixels unlike the button's own fill). */
 async function inkInPage(page, buf) {

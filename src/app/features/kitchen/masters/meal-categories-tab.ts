@@ -15,13 +15,13 @@ import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import type { MealCategoryItem } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { KitchenListShell, activeChips, activeMatch, matchesSearch } from '../shared/kitchen-list-shell';
 
 /**
  * KW1 (BRD §4.2 ME-2): «تصنيفات الوجبات» — a lookup (`/api/kitchen/meal-categories`, inactive included). Add, rename and
@@ -30,7 +30,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
  */
 @Component({
   selector: 'app-kitchen-meal-categories-tab',
-  imports: [AmsButton, AmsCard, AmsField, AmsPill, AmsQuickCreate, KitchenDeleteDialog],
+  imports: [KitchenListShell, AmsButton, AmsField, AmsPill, AmsQuickCreate, KitchenDeleteDialog],
   styleUrl: './kw-page.scss',
   template: `
     <div class="pagehead">
@@ -50,7 +50,16 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
       }
     </div>
 
-    <ams-card heading="التصنيفات" [subheading]="rows().length + ''">
+    <app-kitchen-list-shell
+      testId="kcat"
+      searchPlaceholder="ابحث باسم التصنيف"
+      [(search)]="search"
+      [chips]="chips()"
+      chipsLabel="التفعيل"
+      [(chip)]="chip"
+      [total]="rows().length"
+      unit="تصنيف"
+    >
       @if (res.isLoading() && !res.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
       } @else if (res.error()) {
@@ -86,11 +95,11 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
               </div>
             </div>
           } @empty {
-            <p class="empty-note">لا توجد تصنيفات.</p>
+            <p class="empty-note">{{ all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد تصنيفات.' }}</p>
           }
         </div>
       }
-    </ams-card>
+    </app-kitchen-list-shell>
 
     <ams-quick-create
       [title]="editing() ? 'تعديل التصنيف' : 'تصنيف جديد'"
@@ -133,7 +142,13 @@ export class MealCategoriesTab {
   );
 
   protected readonly res = safeRxResource({ stream: () => this.api.categories(true) });
-  protected readonly rows = computed<readonly MealCategoryItem[]>(() =>
+  protected readonly search = signal('');
+  protected readonly chip = signal('all');
+  protected readonly chips = computed(() => activeChips(this.res.hasValue() ? this.all() : null, this.chip()));
+  protected readonly rows = computed(() =>
+    this.all().filter((c) => activeMatch(this.chip(), c.isActive) && matchesSearch(this.search(), c.nameAr)),
+  );
+  protected readonly all = computed<readonly MealCategoryItem[]>(() =>
     [...(this.res.value() ?? [])].sort(
       (a, b) => Number(b.isActive) - Number(a.isActive) || a.nameAr.localeCompare(b.nameAr, 'ar'),
     ),

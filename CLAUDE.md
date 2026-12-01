@@ -652,3 +652,23 @@ day. **Release with the API's SEC-3, never alone.** Proof `e2e/cloud/sec3w.mjs`;
   end (`sessionExpiresAt`, or a refresh answered `Auth.SessionExpired`) signs out with «انتهت جلسة العمل…».
 - **e2e scripts read the access token through `await window.__amsAccessToken()`** (`login.mjs` `trackAccessToken`, kept on
   the node side from the context's own login/refresh answers) - never from storage.
+
+## K-R (web) — the kitchen redesign (API `### K-R0`)
+
+Owner picks (2026-12-01): navigation B, dashboard B, lists A, record A, planning B, recipes A, action windows A, kitchen
+store A, ready meals A, setup A. Branch `claude/project-thread-howtkm`; **release with the API's K-R0/K-R3, never alone.**
+Proofs `e2e/cloud/kr4.mjs` (Admin / KitchenManager / Cook × 1440 / 1024 / 768 / 390, `--shots <dir>`), PROGRESS `## K-R`.
+
+- **Six kitchen pages** in `ia.ts`: اليوم (`today` = the production board, then «الطاقم»), التخطيط (the week grid first),
+  الإنتاج, التوريد والمخزن, الوجبات والصرف, الإعداد والسجلات. Every old list URL is a redirect in `legacy-map.ts`; detail
+  URLs are unchanged.
+- **The board (`features/kitchen/board`)** reads `GET /api/kitchen/board` - four lanes, a card action that opens the line's
+  record window with that action started (`production-line-page` `startAction`). Coverage is the server's figure (never
+  recomputed). A cook sees only the kitchens they staff (the API's scope). The dashboard tiles sit under it, embedded.
+- **Lists are design A** (`shared/kitchen-list-shell`): KPI tiles, one card with search, «الفلاتر» window, chips with the
+  server's counts. The lines list pages on the server (`X-Total-Count`, `/production-lines/facets`) - no 500 cap.
+- **No side panel in Kitchen:** a row opens its record in `shared/kitchen-record-window` (floating, «فتح كصفحة كاملة»); a line
+  shows one main action + two, the rest under «المزيد», and its content in tabs.
+- **Planning B:** the week grid (meal × day, produced / planned, colour by status) with a «قائمة» toggle.
+- **Setup A:** kitchens are cards (`kitchens-list`); «الطاقم» opens the kitchen window on its staff tab (`kitchen-drawer`
+  `startTab`); «المواسم» / «المخزن» select the header kitchen and go to that tab.

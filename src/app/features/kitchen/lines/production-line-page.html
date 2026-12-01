@@ -1,8 +1,10 @@
+@if (!recordId()) {
 <nav class="crumbs" aria-label="مسار التنقل">
   <a routerLink="/kitchen/lines">بنود الإنتاج</a>
   <span>/</span>
   <span dir="ltr">{{ line()?.number ?? '' }}</span>
 </nav>
+}
 
 @if (loadError(); as msg) {
   <p class="note note--danger" role="status" data-testid="line-missing">{{ msg }}</p>
@@ -13,7 +15,6 @@
   @let c = card()!;
   @let d = detail();
   @let st = pill(l.status);
-  @let a = can();
   <!-- FIX-K2: the line card prints through ams-print-page + styles/_print.scss (title, letterhead, signatures). -->
   <ams-print-page title="بطاقة بند الإنتاج" [subtitle]="l.number + ' · ' + (l.mealNameAr ?? '')" [signatures]="['مدير المطبخ', 'أمين المخزن']">
   <header class="head" data-testid="line-page">
@@ -34,42 +35,22 @@
         }
       </p>
     </div>
-    <div class="actions">
-      @if (a.run) {
-        <ams-button variant="primary" data-testid="line-run" (click)="runOpen.set(true)">تأكيد تشغيلة</ams-button>
+    <!-- K-R3 (record A): the status's main action and up to two others; the rest under «المزيد». -->
+    <div class="actions" data-testid="line-actions">
+      @for (x of headActions(); track x.id) {
+        <ams-button [variant]="x.variant" [attr.data-testid]="'line-' + x.id" (click)="doAction(x.id)">{{ x.label }}</ams-button>
       }
-      @if (a.request) {
-        <ams-button variant="secondary" data-testid="line-request-materials" (click)="requestOpen.set(true)">طلب المواد</ams-button>
+      @if (moreActions().length) {
+        <ams-menu-button label="المزيد" icon="menu" variant="secondary" testId="line-more" [items]="moreActions()" (selected)="doAction($event)" />
       }
-      @if (a.closeOut) {
-        <ams-button variant="primary" data-testid="line-close-out" (click)="startClose('out')">إغلاق البند</ams-button>
-      }
-      @if (a.extra) {
-        <ams-button variant="secondary" data-testid="line-extra" (click)="addExtra()">+ مادة إضافية</ams-button>
-      }
-      @if (a.edit) {
-        <ams-button variant="secondary" data-testid="line-edit" (click)="startEdit()">تعديل</ams-button>
-      }
-      @if (a.plan) {
-        <ams-button variant="secondary" data-testid="line-plan" (click)="startPlan()">تغيير الخطة</ams-button>
-      }
-      @if (a.sponsor) {
-        <ams-button variant="secondary" data-testid="line-sponsor" (click)="startSponsor()">تغيير الراعي</ams-button>
-      }
-      @if (a.closeShort) {
-        <ams-button variant="secondary" data-testid="line-close-short" (click)="startClose('short')">إغلاق ناقصًا</ams-button>
-      }
-      @if (a.cancel) {
-        <ams-button variant="danger" data-testid="line-cancel" (click)="cancelOpen.set(true)">إلغاء البند</ams-button>
-      }
-      @if (a.delete) {
-        <ams-button variant="danger" data-testid="line-delete" (click)="del.start()">حذف</ams-button>
-      }
-      <ams-button variant="ghost" data-testid="line-print" (click)="print()">طباعة البطاقة</ams-button>
     </div>
   </header>
 
   <ams-kpi-row [items]="kpis()" label="كميات البند" />
+
+  <ams-tabs label="أقسام البند" idPrefix="line-" [tabs]="tabs()" [(active)]="tab" />
+
+  <section class="tabpane" [hidden]="tab() !== 'summary'" data-testid="line-tab-summary">
 
   <div class="half">
     <ams-card heading="البيانات">
@@ -131,6 +112,9 @@
     </dl>
   </ams-card>
 
+  </section>
+
+  <section class="tabpane" [hidden]="tab() !== 'materials'" data-testid="line-tab-materials">
   <ams-card heading="رصيد المواد">
     <p class="muted">المستلم − المُرجَع − المستهلك − الهدر = المحتفظ به. صافي المنصرف = المستلم − المُرجَع.</p>
     <table class="mini" data-testid="line-materials">
@@ -236,6 +220,29 @@
     }
   </ams-card>
 
+  @if (d?.movements?.length) {
+    <ams-card heading="حركات المواد">
+      <table class="mini" data-testid="line-movements">
+        <thead><tr><th>الوقت</th><th>الصنف</th><th>الحركة</th><th class="n">الكمية</th><th class="n">القيمة</th><th>المستند</th></tr></thead>
+        <tbody>
+          @for (m of d!.movements; track m.id) {
+            <tr>
+              <td><ams-date [value]="m.atUtc" time /></td>
+              <td>{{ itemName(m.itemId) }}</td>
+              <td>{{ enumLabel('lineMaterialKind', m.kind) }}</td>
+              <td class="n" dir="ltr">{{ number(m.qty) }}</td>
+              <td class="n" dir="ltr">{{ money(m.value) }}</td>
+              <td dir="ltr">{{ m.invDocumentNumber ?? '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </ams-card>
+  }
+
+  </section>
+
+  <section class="tabpane" [hidden]="tab() !== 'runs'" data-testid="line-tab-runs">
   <ams-card heading="التشغيلات">
     <table class="mini" data-testid="line-runs">
       <thead><tr><th>التشغيلة</th><th>التاريخ</th><th>البداية</th><th>النهاية</th><th class="n">الحصص</th><th class="n">التكلفة</th><th class="n">الهدر</th><th>الموظف</th></tr></thead>
@@ -276,26 +283,35 @@
     </table>
   </ams-card>
 
-  @if (d?.movements?.length) {
-    <ams-card heading="حركات المواد">
-      <table class="mini" data-testid="line-movements">
-        <thead><tr><th>الوقت</th><th>الصنف</th><th>الحركة</th><th class="n">الكمية</th><th class="n">القيمة</th><th>المستند</th></tr></thead>
-        <tbody>
-          @for (m of d!.movements; track m.id) {
-            <tr>
-              <td><ams-date [value]="m.atUtc" time /></td>
-              <td>{{ itemName(m.itemId) }}</td>
-              <td>{{ enumLabel('lineMaterialKind', m.kind) }}</td>
-              <td class="n" dir="ltr">{{ number(m.qty) }}</td>
-              <td class="n" dir="ltr">{{ money(m.value) }}</td>
-              <td dir="ltr">{{ m.invDocumentNumber ?? '—' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </ams-card>
-  }
+  </section>
 
+  <section class="tabpane" [hidden]="tab() !== 'extras'" data-testid="line-tab-extras">
+  <ams-card heading="المواد الإضافية">
+    <table class="mini" data-testid="line-extras">
+      <thead><tr><th>الصنف</th><th class="n">مخطط</th><th class="n">مستلم</th><th class="n">مستهلك</th><th class="n">محتفظ به</th><th class="n">قيمة الاستهلاك</th></tr></thead>
+      <tbody>
+        @for (m of extraMaterials(); track m.itemId) {
+          <tr>
+            <td>{{ m.itemNameAr ?? '—' }}</td>
+            <td class="n" dir="ltr">{{ number(m.plannedTotal) }}</td>
+            <td class="n" dir="ltr">{{ number(m.received) }}</td>
+            <td class="n" dir="ltr">{{ number(m.consumed) }}</td>
+            <td class="n" dir="ltr">{{ number(m.retained) }}</td>
+            <td class="n" dir="ltr">{{ money(m.consumedValue) }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="muted">لا مواد إضافية على هذا البند.</td></tr>
+        }
+      </tbody>
+    </table>
+    <p class="muted">
+      طلبات المواد الإضافية واعتمادها في
+      <a routerLink="/kitchen/production" [queryParams]="{ tab: 'extras' }">المواد الإضافية</a>.
+    </p>
+  </ams-card>
+  </section>
+
+  <section class="tabpane" [hidden]="tab() !== 'history'" data-testid="line-tab-history">
   <ams-card heading="السجل">
     <table class="mini" data-testid="line-timeline">
       <thead><tr><th>الوقت</th><th>من</th><th>إلى</th><th>بواسطة</th><th>ملاحظة</th></tr></thead>
@@ -312,6 +328,7 @@
       </tbody>
     </table>
   </ams-card>
+  </section>
 
   </ams-print-page>
 

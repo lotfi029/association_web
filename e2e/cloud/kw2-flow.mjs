@@ -41,7 +41,7 @@ try {
   const { page, net } = await login(browser, 'Admin');
 
   // 0. a meal created through the «جديد» window (quick-create)
-  await page.goto(`${WEB_URL}/kitchen/masters?tab=meals&new=1`);
+  await page.goto(`${WEB_URL}/kitchen/setup?tab=meals&new=1`);
   await page.waitForLoadState('networkidle');
   const qc = page.getByTestId('kmeal-create');
   await qc.waitFor();

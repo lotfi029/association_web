@@ -10,9 +10,19 @@
   }
 </div>
 
-<ams-card [flush]="true">
-  <div class="filters">
-    <ams-field kind="select" label="الحالة" [options]="statusOptions" emptyLabel="كل الحالات" [value]="status()" (valueChange)="status.set($any($event))" />
+<app-kitchen-list-shell
+  testId="extras"
+  searchPlaceholder="ابحث برقم الطلب أو البند أو المادة"
+  [(search)]="search"
+  [chips]="chips()"
+  [(chip)]="chip"
+  [hasFilters]="kitchenOptions().length > 1"
+  [filtersChosen]="kitchenId() ? 1 : 0"
+  [total]="filtered().length"
+  unit="مادة"
+  (cleared)="kitchenId.set(null)"
+>
+  <div shellFilters>
     @if (kitchenOptions().length > 1) {
       <ams-field kind="select" label="المطبخ" [options]="kitchenOptions()" emptyLabel="كل المطابخ" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event))" />
     }
@@ -21,11 +31,13 @@
     <div class="loading">جارٍ التحميل…</div>
   } @else if (extras.error()) {
     <p class="error" role="alert">تعذّر تحميل المواد الإضافية. <button type="button" class="linklike" (click)="extras.reload()">إعادة المحاولة</button></p>
-  } @else if (rows().length === 0) {
-    <ams-empty message="لا توجد مواد إضافية." />
+  } @else if (filtered().length === 0) {
+    <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد مواد إضافية.'" />
   } @else {
     <ams-paged-table
       label="المواد الإضافية"
+      [stack]="true"
+      [customizable]="false"
       [columns]="columns"
       [rows]="page().rows"
       [page]="paging.page()"
@@ -44,9 +56,9 @@
       </ng-template>
     </ams-paged-table>
   }
-</ams-card>
+</app-kitchen-list-shell>
 
-<ams-drawer [open]="drawer.id() !== null" [title]="extra()?.number ?? 'مادة إضافية'" (closed)="drawer.close()">
+<ams-dialog [open]="drawer.id() !== null" [title]="extra()?.number ?? 'مادة إضافية'" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
   @if (detailRes.error() && !detailRes.hasValue()) {
     <p class="error">المادة الإضافية غير موجودة أو خارج صلاحياتك.</p>
   } @else if (extra(); as x) {
@@ -108,7 +120,7 @@
   } @else {
     <div class="loading">جارٍ التحميل…</div>
   }
-</ams-drawer>
+</ams-dialog>
 
 <ams-dialog [(open)]="decisionOpen" [title]="decision() === 'approve' ? 'اعتماد المادة الإضافية' : 'رفض المادة الإضافية'" [danger]="decision() === 'reject'" [saveLabel]="decision() === 'approve' ? 'اعتماد' : 'رفض'" [busy]="busy()" (saved)="decide()">
   <ams-field kind="textarea" [label]="decision() === 'approve' ? 'ملاحظة (اختياري)' : 'سبب الرفض'" [value]="decisionNote()" (valueChange)="decisionNote.set($any($event) ?? '')" />

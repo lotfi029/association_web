@@ -21,6 +21,9 @@ export interface LegacyRule {
   readonly drop?: readonly string[];
 }
 
+/** K-R1: the tabs of the new «الإنتاج» page (the KV1 page at the same path used other tab ids). */
+const KITCHEN_PRODUCTION_TABS: readonly string[] = ['lines', 'requests', 'runs', 'extras'];
+
 /** INV3-W5 (WD6): INV2 report key → V3 report key (+ a pre-set filter). `supplier-catalogue` → the suppliers' catalogue tab. */
 const OLD_INVENTORY_REPORTS: readonly (readonly [
   string,
@@ -231,41 +234,53 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/dashboard', to: '/kitchen' },
   { from: '/kitchen/staff', to: '/kitchen', query: { tab: 'staff' } },
   { from: '/kitchen/deliveries', to: '/kitchen/supply', query: { tab: 'transfers' } },
-  { from: '/kitchen/stock', to: '/kitchen/store', query: { tab: 'store' } },
-  { from: '/kitchen/write-offs', to: '/kitchen/store', query: { tab: 'write-offs' } },
-  { from: '/kitchen/returns', to: '/kitchen/store', query: { tab: 'returns' } },
+  { from: '/kitchen/stock', to: '/kitchen/supply', query: { tab: 'store' } },
+  { from: '/kitchen/write-offs', to: '/kitchen/supply', query: { tab: 'write-offs' } },
+  { from: '/kitchen/returns', to: '/kitchen/supply', query: { tab: 'returns' } },
   { from: '/kitchen/meal-batches', to: '/kitchen/meals', query: { tab: 'batches' } },
   { from: '/kitchen/distributions', to: '/kitchen/meals', query: { tab: 'distributions' } },
   { from: '/kitchen/waste', to: '/kitchen/meals', query: { tab: 'waste' } },
   { from: '/kitchen/plans', to: '/kitchen/planning', query: { tab: 'operational' }, drop: ['open'] },
   { from: '/kitchen/plans/:id', to: '/kitchen/planning', query: { tab: 'operational' } },
-  { from: '/kitchen/production/:id', to: '/kitchen/lines', query: { tab: 'lines' } },
-  { from: '/kitchen/extras/:id', to: '/kitchen/requests', query: { tab: 'extras', open: ':id' } },
+  { from: '/kitchen/production/:id', to: '/kitchen/production', query: { tab: 'lines' } },
+  { from: '/kitchen/extras/:id', to: '/kitchen/production', query: { tab: 'extras', open: ':id' } },
   { from: '/kitchen/purchase-orders', to: '/kitchen/supply', query: { tab: 'purchase-orders' } },
   { from: '/kitchen/kitchens', to: '/kitchen/setup', query: { tab: 'kitchens' } },
   { from: '/kitchen/seasons', to: '/kitchen/setup', query: { tab: 'seasons' } },
-  { from: '/kitchen/recipes', to: '/kitchen/masters', query: { tab: 'meals' } },
+  { from: '/kitchen/recipes', to: '/kitchen/setup', query: { tab: 'meals' } },
   { from: '/kitchen/reports/:key', to: '/reports', query: { m: 'kitchen', r: ':key' } },
-  // «الإنتاج» (orders / plans / extras) → lines, operational plans, requests' extras.
+  // K-R1 (navigation B): every rule points straight at its final page (a conditional rule fires only on the URL the
+  // user asked for, never on one another rule produced).
+  // The KV1 «الإنتاج» (orders / plans / extras) used the path the new «الإنتاج» page owns: only an old tab (or none)
+  // is redirected; a K-R1 tab id is the new page.
   { from: '/kitchen/production', to: '/kitchen/planning', query: { tab: 'operational' }, when: (q) => q['tab'] === 'plans', drop: ['open'] },
-  { from: '/kitchen/production', to: '/kitchen/requests', query: { tab: 'extras' }, when: (q) => q['tab'] === 'extras' },
   {
     from: '/kitchen/production',
-    to: '/kitchen/lines',
+    to: '/kitchen/production',
     query: { tab: 'lines' },
-    when: (q) => q['tab'] !== 'plans' && q['tab'] !== 'extras',
+    when: (q) => q['tab'] !== 'plans' && !KITCHEN_PRODUCTION_TABS.includes(q['tab'] ?? ''),
     drop: ['open', 'new'],
   },
-  // «المواد» → supply and the store.
+  // KV2's «بنود الإنتاج» and «طلبات الإنتاج» pages → «الإنتاج» (a tab carries).
+  { from: '/kitchen/lines', to: '/kitchen/production', query: { tab: 'lines' }, when: (q) => !q['tab'] },
+  { from: '/kitchen/lines', to: '/kitchen/production' },
+  { from: '/kitchen/requests', to: '/kitchen/production', query: { tab: 'requests' }, when: (q) => !q['tab'] },
+  { from: '/kitchen/requests', to: '/kitchen/production' },
+  // «المواد» → supply and the store, both on «التوريد والمخزن».
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'material-requests' }, when: (q) => !q['tab'] || q['tab'] === 'requests', drop: ['new'] },
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'transfers' }, when: (q) => q['tab'] === 'deliveries', drop: ['open'] },
-  { from: '/kitchen/materials', to: '/kitchen/store', query: { tab: 'store' }, when: (q) => q['tab'] === 'stock' },
-  { from: '/kitchen/materials', to: '/kitchen/store', when: (q) => q['tab'] === 'write-offs' || q['tab'] === 'returns' },
-  // The old store page's purchase-orders tab moved to «التوريد والشراء».
-  { from: '/kitchen/store', to: '/kitchen/supply', query: { tab: 'purchase-orders' }, when: (q) => q['tab'] === 'purchase-orders' },
+  { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'store' }, when: (q) => q['tab'] === 'stock' },
+  { from: '/kitchen/materials', to: '/kitchen/supply', when: (q) => q['tab'] === 'write-offs' || q['tab'] === 'returns' },
+  // KV2's «مواد المطبخ حسب البند» → «التوريد والمخزن» (a tab carries).
+  { from: '/kitchen/store', to: '/kitchen/supply', query: { tab: 'store' }, when: (q) => !q['tab'] },
+  { from: '/kitchen/store', to: '/kitchen/supply' },
+  // KV2's «الوجبات والوصفات» and «سجل الحذف» → «الإعداد والسجلات».
+  { from: '/kitchen/masters', to: '/kitchen/setup', query: { tab: 'meals' }, when: (q) => !q['tab'] },
+  { from: '/kitchen/masters', to: '/kitchen/setup' },
+  { from: '/kitchen/deletion-log', to: '/kitchen/setup', query: { tab: 'log' } },
   // The one path both IAs use: the old recipes list was /kitchen/meals (bare or `?open=<meal>`); the new page is always
   // linked with its tab (`IaPage.requiresTab`), so an old URL (never a `tab`) keeps meaning the recipes list.
-  { from: '/kitchen/meals', to: '/kitchen/masters', query: { tab: 'meals' }, when: (q) => !('tab' in q) },
+  { from: '/kitchen/meals', to: '/kitchen/setup', query: { tab: 'meals' }, when: (q) => !('tab' in q) },
 
   // Finance
   { from: '/finance/dashboard', to: '/finance' },

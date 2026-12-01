@@ -22,7 +22,8 @@ import { enumLabel, enumOptions } from '@util/enum-labels';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
@@ -32,7 +33,7 @@ import { safeHttpResource } from '@util/safe-resource';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
 
-const TABS: readonly DrawerTab[] = [
+const TABS: readonly TabItem[] = [
   { id: 'info', label: 'الموسم' },
   { id: 'sponsors', label: 'الرعاة' },
   { id: 'check', label: 'فحص الإغلاق' },
@@ -51,15 +52,15 @@ interface BlockerRoute {
 }
 
 const BLOCKER_ROUTE: Readonly<Record<string, BlockerRoute>> = {
-  OpenProductionLine: { path: '/kitchen/lines', tab: 'lines', open: 'page' },
-  PendingExtra: { path: '/kitchen/requests', tab: 'extras', open: 'drawer' },
+  OpenProductionLine: { path: '/kitchen/production', tab: 'lines', open: 'page' },
+  PendingExtra: { path: '/kitchen/production', tab: 'extras', open: 'drawer' },
   OpenMaterialRequest: { path: '/kitchen/supply', tab: 'material-requests', open: 'drawer' },
-  DraftWriteOff: { path: '/kitchen/store', tab: 'write-offs', open: 'drawer' },
-  DraftKitchenReturn: { path: '/kitchen/store', tab: 'returns', open: 'drawer' },
+  DraftWriteOff: { path: '/kitchen/supply', tab: 'write-offs', open: 'drawer' },
+  DraftKitchenReturn: { path: '/kitchen/supply', tab: 'returns', open: 'drawer' },
   OpenMealDistribution: { path: '/kitchen/meal-distributions', tab: 'distributions', open: 'page', guardPath: '/kitchen/meals' },
   OpenPurchaseOrder: { path: '/kitchen/supply', tab: 'purchase-orders', open: 'drawer' },
   OpenStoreDocument: { path: '/inventory/documents', tab: null, open: 'page' },
-  KitchenStoreStock: { path: '/kitchen/store', tab: 'returns', open: 'none' },
+  KitchenStoreStock: { path: '/kitchen/supply', tab: 'returns', open: 'none' },
   MealBatchRemaining: { path: '/kitchen/meals', tab: 'batches', open: 'drawer' },
 };
 
@@ -73,7 +74,7 @@ const BLOCKER_ROUTE: Readonly<Record<string, BlockerRoute>> = {
  */
 @Component({
   selector: 'app-season-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, AmsStatusFlow, AmsSupplierLookupPicker, KitchenDeleteDialog],
+  imports: [AmsButton, AmsDialog, AmsTabs, AmsField, AmsPill, AmsReasonDialog, AmsStatusFlow, AmsSupplierLookupPicker, KitchenDeleteDialog],
   templateUrl: './season-drawer.html',
   styleUrl: './season-drawer.scss',
 })

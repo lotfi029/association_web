@@ -211,7 +211,7 @@ export class HomePage {
         meta: [x.number, x.lineNumber, x.mealNameAr].filter(Boolean).join(' · '),
         tag: 'اعتماد مادة إضافية',
         tagTone: 'warning' as const,
-        link: '/kitchen/requests',
+        link: '/kitchen/production',
         linkQuery: { tab: 'extras', open: x.id },
         linkLabel: 'فتح',
         actions: [{ id: 'approve-extra', label: 'اعتماد', variant: 'primary' as const }],

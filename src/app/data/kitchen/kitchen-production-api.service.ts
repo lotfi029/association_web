@@ -4,6 +4,7 @@ import { query, type Created } from './kitchen-http';
 import type {
   CreateProductionExtraCommand,
   CreateProductionRequestCommand,
+  KitchenBoard,
   KitchenStoreView,
   KitchenTransferItem,
   LineReasonRequest,
@@ -16,6 +17,7 @@ import type {
   ProductionExtraPreview,
   ProductionExtraSummary,
   ProductionLineDetail,
+  ProductionLineFacets,
   ProductionLineSummary,
   ProductionRequestDetail,
   ProductionRequestSummary,
@@ -30,6 +32,20 @@ import type {
 
 /** KW3/KW4/KW5: `ProductionEndpoints.cs` — production requests and lines, supply, material requests, transfers into the store,
  * the store view and the extras. Kitchen lists are unpaged on the API (≤ 500 rows) - screens page on the client. */
+/** The lines list's filters (K-R0 adds `search`, `page`, `pageSize`). */
+export interface LineFilters {
+  readonly kitchenId?: string | null;
+  readonly seasonId?: string | null;
+  readonly mealId?: string | null;
+  readonly operationalPlanId?: string | null;
+  readonly status?: string | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly search?: string | null;
+  readonly page?: number | null;
+  readonly pageSize?: number | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class KitchenProductionApiService {
   private readonly http = inject(HttpClient);
@@ -37,7 +53,7 @@ export class KitchenProductionApiService {
 
   // ─── requests ─────────────────────────────────────────────────────────────────────────────
   requests(filters: { readonly kitchenId?: string | null; readonly seasonId?: string | null; readonly status?: string | null } = {}) {
-    return this.http.get<readonly ProductionRequestSummary[]>(`${this.base}/production-requests`, { params: query(filters) });
+    return this.http.get<readonly ProductionRequestSummary[]>(`${this.base}/production-requests`, { params: query({ ...filters }) });
   }
   request(id: string) {
     return this.http.get<ProductionRequestDetail>(`${this.base}/production-requests/${id}`);
@@ -63,19 +79,21 @@ export class KitchenProductionApiService {
   }
 
   // ─── lines ────────────────────────────────────────────────────────────────────────────────
-  /** Newest planned date first, at most 500 rows. */
-  lines(
-    filters: {
-      readonly kitchenId?: string | null;
-      readonly seasonId?: string | null;
-      readonly mealId?: string | null;
-      readonly operationalPlanId?: string | null;
-      readonly status?: string | null;
-      readonly from?: string | null;
-      readonly to?: string | null;
-    } = {},
-  ) {
-    return this.http.get<readonly ProductionLineSummary[]>(`${this.base}/production-lines`, { params: query(filters) });
+  /** Newest planned date first. No `page` = the newest 500 rows; a page is 0-based (K-R0). `status` takes a comma list. */
+  lines(filters: LineFilters = {}) {
+    return this.http.get<readonly ProductionLineSummary[]>(`${this.base}/production-lines`, { params: query({ ...filters }) });
+  }
+  /** K-R0: one page with its `X-Total-Count`. */
+  linesPage(filters: LineFilters & { readonly page: number; readonly pageSize: number }) {
+    return this.http.get<readonly ProductionLineSummary[]>(`${this.base}/production-lines`, { params: query({ ...filters }), observe: 'response' });
+  }
+  /** K-R0: the status chips' counts over the list's own filters, its status filter left out. */
+  lineFacets(filters: LineFilters = {}) {
+    return this.http.get<ProductionLineFacets>(`${this.base}/production-lines/facets`, { params: query({ ...filters }) });
+  }
+  /** K-R0 (dashboard B): the production board of one day (default today). */
+  board(kitchenId: string | null, date: string | null = null) {
+    return this.http.get<KitchenBoard>(`${this.base}/board`, { params: query({ kitchenId, date }) });
   }
   line(id: string) {
     return this.http.get<ProductionLineDetail>(`${this.base}/production-lines/${id}`);
@@ -104,7 +122,7 @@ export class KitchenProductionApiService {
   materialRequests(
     filters: { readonly kitchenId?: string | null; readonly seasonId?: string | null; readonly lineId?: string | null; readonly status?: string | null } = {},
   ) {
-    return this.http.get<readonly MaterialRequestSummary[]>(`${this.base}/material-requests`, { params: query(filters) });
+    return this.http.get<readonly MaterialRequestSummary[]>(`${this.base}/material-requests`, { params: query({ ...filters }) });
   }
   materialRequest(id: string) {
     return this.http.get<MaterialRequestSummary>(`${this.base}/material-requests/${id}`);
@@ -114,7 +132,7 @@ export class KitchenProductionApiService {
     return this.http.post<void>(`${this.base}/material-requests/${id}/cancel`, request);
   }
   transfers(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null } = {}) {
-    return this.http.get<readonly KitchenTransferItem[]>(`${this.base}/transfers`, { params: query(filters) });
+    return this.http.get<readonly KitchenTransferItem[]>(`${this.base}/transfers`, { params: query({ ...filters }) });
   }
   receiveTransfer(documentId: string, request: ReceiveTransferRequest) {
     return this.http.post<ReceiveTransferResult>(`${this.base}/transfers/${documentId}/receive`, request);
@@ -125,7 +143,7 @@ export class KitchenProductionApiService {
 
   // ─── extras ───────────────────────────────────────────────────────────────────────────────
   extras(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null; readonly status?: string | null } = {}) {
-    return this.http.get<readonly ProductionExtraSummary[]>(`${this.base}/extras`, { params: query(filters) });
+    return this.http.get<readonly ProductionExtraSummary[]>(`${this.base}/extras`, { params: query({ ...filters }) });
   }
   extra(id: string) {
     return this.http.get<ProductionExtraSummary>(`${this.base}/extras/${id}`);

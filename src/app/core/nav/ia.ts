@@ -520,7 +520,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
       },
       {
         id: 'kplan',
-        label: 'تخطيط الموسم',
+        label: 'التخطيط',
+        title: 'تخطيط الموسم',
         icon: 'calendar',
         path: '/kitchen/planning',
         ownsPaths: ['/kitchen/meal-plans', '/kitchen/operational-plans'],
@@ -536,17 +537,22 @@ export const IA_GROUPS: readonly IaGroup[] = [
           },
         ],
         tabs: [
+          tab('schedule', 'الأسبوع', ['Kitchen.Plans.View'], 'kitchen'),
           tab('season', 'خطة الموسم', ['Kitchen.Plans.View'], 'kitchen'),
           tab('operational', 'الخطط التشغيلية', ['Kitchen.Plans.View'], 'kitchen'),
-          tab('schedule', 'الجدول', ['Kitchen.Plans.View'], 'kitchen'),
         ],
       },
       {
-        id: 'kreq',
-        label: 'طلبات الإنتاج',
-        icon: 'clipboard',
-        path: '/kitchen/requests',
+        // K-R1 (navigation B): requests, lines, runs and extras on one page. Always linked with its tab: the old KV1
+        // «الإنتاج» page used this path too (legacy-map.ts).
+        id: 'kprod',
+        label: 'الإنتاج',
+        title: 'الإنتاج',
+        icon: 'flame',
+        path: '/kitchen/production',
+        ownsPaths: ['/kitchen/lines', '/kitchen/requests', '/kitchen/runs', '/kitchen/extras'],
         tabParam: 'tab',
+        requiresTab: true,
         actionsLabel: 'جديد',
         actions: [
           {
@@ -565,7 +571,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
           },
         ],
         tabs: [
+          tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyLn'] }),
           tab('requests', 'طلبات الإنتاج', ['Kitchen.Production.View'], 'kitchen'),
+          tab('runs', 'دفعات التشغيل', ['Kitchen.Production.View'], 'kitchen'),
           // KXW-3: no header kitchen (scope null) — the FinanceManager approves org-wide.
           tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null, {
             badgeKeys: ['xtrPend'],
@@ -573,24 +581,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        id: 'klines',
-        label: 'بنود الإنتاج',
-        icon: 'flame',
-        path: '/kitchen/lines',
-        ownsPaths: ['/kitchen/runs'],
-        tabParam: 'tab',
-        tabs: [
-          tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyLn'] }),
-          tab('runs', 'دفعات التشغيل', ['Kitchen.Production.View'], 'kitchen'),
-        ],
-      },
-      {
         id: 'ksupply',
-        label: 'التوريد والشراء',
+        label: 'التوريد والمخزن',
+        title: 'التوريد ومخزن المطبخ',
         icon: 'truck',
         path: '/kitchen/supply',
+        ownsPaths: ['/kitchen/store'],
         tabParam: 'tab',
         tabs: [
+          tab('store', 'مخزن المطبخ', ['Kitchen.Stock.View'], 'kitchen'),
           tab('material-requests', 'طلبات المواد', ['Kitchen.MaterialRequests.View'], 'kitchen'),
           tab('transfers', 'الاستلام من المخزن', ['Kitchen.Deliveries.View'], 'kitchen', {
             badgeKeys: ['pendTrf'],
@@ -599,11 +598,14 @@ export const IA_GROUPS: readonly IaGroup[] = [
             context: 'kitchen',
             badgeKeys: ['openPo'],
           }),
+          tab('returns', 'مرتجعات للمخزن', ['Kitchen.MaterialReturns.View'], 'kitchen'),
+          tab('write-offs', 'إتلاف المواد', ['Kitchen.MaterialWriteOffs.View'], 'kitchen'),
         ],
       },
       {
         id: 'kmeals',
-        label: 'الوجبات الجاهزة والصرف',
+        label: 'الوجبات والصرف',
+        title: 'الوجبات الجاهزة والصرف',
         icon: 'salad',
         path: '/kitchen/meals',
         ownsPaths: ['/kitchen/meal-distributions'],
@@ -637,25 +639,13 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        id: 'kstore',
-        label: 'مواد المطبخ حسب البند',
-        title: 'مواد المطبخ',
-        icon: 'store',
-        path: '/kitchen/store',
-        tabParam: 'tab',
-        tabs: [
-          tab('store', 'المخزن حسب البند', ['Kitchen.Stock.View'], 'kitchen'),
-          tab('returns', 'مرتجعات للمخزن', ['Kitchen.MaterialReturns.View'], 'kitchen'),
-          tab('write-offs', 'إتلاف المواد', ['Kitchen.MaterialWriteOffs.View'], 'kitchen'),
-        ],
-      },
-      {
-        id: 'kmasters',
-        label: 'الوجبات والوصفات',
+        // K-R1: kitchens, seasons, meals and recipes, categories, destinations and the deletion log.
+        id: 'ksetup',
+        label: 'الإعداد والسجلات',
+        title: 'إعداد المطبخ',
         icon: 'bookOpen',
-        path: '/kitchen/masters',
-        ownsPaths: ['/kitchen/recipe-versions'],
-        // /kitchen/masters/meals/:id is under the path already.
+        path: '/kitchen/setup',
+        ownsPaths: ['/kitchen/seasons', '/kitchen/masters', '/kitchen/recipe-versions', '/kitchen/deletion-log'],
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [
@@ -663,30 +653,13 @@ export const IA_GROUPS: readonly IaGroup[] = [
           { id: 'destination', label: 'جهة صرف', tab: 'destinations', permission: 'Kitchen.Destinations.Manage' },
         ],
         tabs: [
+          tab('kitchens', 'المطابخ والطاقم', ['Kitchen.Kitchens.View'], 'kitchen'),
+          tab('seasons', 'المواسم', ['Kitchen.Seasons.View'], 'kitchen'),
           tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),
           tab('categories', 'تصنيفات الوجبات', ['Kitchen.Meals.View'], null),
           tab('destinations', 'جهات الصرف', ['Kitchen.Destinations.View'], null),
+          tab('log', 'سجل الحذف', ['Kitchen.Kitchens.View'], 'kitchen'),
         ],
-      },
-      {
-        id: 'ksetup',
-        label: 'إعداد المطبخ',
-        icon: 'chef',
-        path: '/kitchen/setup',
-        ownsPaths: ['/kitchen/seasons'],
-        tabParam: 'tab',
-        tabs: [
-          tab('kitchens', 'المطابخ والطاقم', ['Kitchen.Kitchens.View'], 'kitchen'),
-          tab('seasons', 'المواسم', ['Kitchen.Seasons.View'], 'kitchen'),
-        ],
-      },
-      {
-        id: 'kdel',
-        label: 'سجل الحذف',
-        icon: 'trash',
-        path: '/kitchen/deletion-log',
-        tabParam: 'tab',
-        tabs: [tab('log', 'سجل الحذف', ['Kitchen.Kitchens.View'], 'kitchen')],
       },
     ],
   },

@@ -333,7 +333,7 @@ export class ProductionRequestPage {
   }
 
   protected afterDelete(): void {
-    void this.router.navigate(['/kitchen/requests']);
+    void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'requests' } });
   }
 
   private async run(call: () => Promise<unknown>, success: string, after: () => void): Promise<void> {

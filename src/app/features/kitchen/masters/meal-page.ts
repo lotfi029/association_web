@@ -541,7 +541,7 @@ export class MealPage {
   }
 
   protected afterDelete(): void {
-    void this.router.navigate(['/kitchen/masters'], { queryParams: { tab: 'meals' } });
+    void this.router.navigate(['/kitchen/setup'], { queryParams: { tab: 'meals' } });
   }
 
   private async run(

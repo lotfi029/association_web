@@ -8,12 +8,18 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
-  it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32; KW0: − الإنتاج − المواد − الوجبات والوصفات + تخطيط الموسم + طلبات الإنتاج + بنود الإنتاج + التوريد والشراء + الوجبات والوصفات + سجل الحذف = 35; J5: + إعداد المخزون = 36)', () => {
-    expect(IA_PAGES.length).toBe(35); // HR-REDESIGN: − الإجازات
+  it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32; KW0: − الإنتاج − المواد − الوجبات والوصفات + تخطيط الموسم + طلبات الإنتاج + بنود الإنتاج + التوريد والشراء + الوجبات والوصفات + سجل الحذف = 35; J5: + إعداد المخزون = 36; K-R1: kitchen 10 → 6 pages)', () => {
+    expect(IA_PAGES.length).toBe(31); // HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(35);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(31);
     expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'stock', 'items', 'invsetup', 'sups']);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'facc']);
+    // K-R1 (navigation B): six kitchen pages by flow.
+    expect(IA_GROUPS.find((g) => g.id === 'kit')!.pages.map((p) => p.id)).toEqual(['ktoday', 'kplan', 'kprod', 'ksupply', 'kmeals', 'ksetup']);
+    expect(page('kprod').tabs.map((t) => t.id)).toEqual(['lines', 'requests', 'runs', 'extras']);
+    expect(page('ksupply').tabs.map((t) => t.id)).toEqual(['store', 'material-requests', 'transfers', 'purchase-orders', 'returns', 'write-offs']);
+    expect(page('ksetup').tabs.map((t) => t.id)).toEqual(['kitchens', 'seasons', 'meals', 'categories', 'destinations', 'log']);
+    expect(page('kplan').tabs[0].id).toBe('schedule');
   });
 
   it('UIA-S: no two pages in one module share an icon (the module\'s own icon and «نظرة عامة»\'s dashboard exempt)', () => {
@@ -22,7 +28,7 @@ describe('IA (D1)', () => {
       expect(new Set(icons).size, `${group.id}: ${icons.join(', ')}`).toBe(icons.length);
     }
     expect(page('emps').icon).toBe('user');
-    expect(page('kstore').icon).toBe('store');
+    expect(page('kprod').icon).toBe('flame');
     expect(page('fpay').icon).toBe('banknote');
   });
 
@@ -38,15 +44,15 @@ describe('IA (D1)', () => {
     expect(pageForPath('/finance/payroll/abc')?.id).toBe('fpay');
   });
 
-  it('KXW-3/KW0: «المواد الإضافية» is unscoped — the FinanceManager (Extras.View/Approve only) sees «طلبات الإنتاج» with that tab alone', () => {
+  it('KXW-3/KW0: «المواد الإضافية» is unscoped — the FinanceManager (Extras.View/Approve only) sees «الإنتاج» with that tab alone', () => {
     const fm = holder('Kitchen.Extras.View', 'Kitchen.Extras.Approve');
-    const extras = page('kreq').tabs.find((t) => t.id === 'extras')!;
+    const extras = page('kprod').tabs.find((t) => t.id === 'extras')!;
     expect(extras.scope).toBeNull();
     expect(extras.badgeKeys).toEqual(['xtrPend']);
-    expect(pageAllowed(page('kreq'), fm)).toBe(true);
-    expect(page('kreq').tabs.filter((t) => tabAllowed(t, fm)).map((t) => t.id)).toEqual(['extras']);
-    expect(resolveTab(page('kreq'), null, fm)?.id).toBe('extras');
-    expect(pageForPath('/kitchen/requests/abc')?.id).toBe('kreq');
+    expect(pageAllowed(page('kprod'), fm)).toBe(true);
+    expect(page('kprod').tabs.filter((t) => tabAllowed(t, fm)).map((t) => t.id)).toEqual(['extras']);
+    expect(resolveTab(page('kprod'), null, fm)?.id).toBe('extras');
+    expect(pageForPath('/kitchen/requests/abc')?.id).toBe('kprod');
   });
 
   it('FAM-W1 (V3): canOpen decides a cross-module link by the target page / tab', () => {
@@ -98,10 +104,11 @@ describe('IA (D1)', () => {
 
   it('finds the page of a path by the longest prefix', () => {
     expect(pageForPath('/kitchen')?.id).toBe('ktoday');
-    expect(pageForPath('/kitchen/lines/abc')?.id).toBe('klines');
-    expect(pageForPath('/kitchen/runs/abc')?.id).toBe('klines');
+    expect(pageForPath('/kitchen/lines/abc')?.id).toBe('kprod');
+    expect(pageForPath('/kitchen/runs/abc')?.id).toBe('kprod');
+    expect(pageForPath('/kitchen/masters/meals/abc')?.id).toBe('ksetup');
     expect(pageForPath('/kitchen/operational-plans/abc')?.id).toBe('kplan');
-    expect(pageForPath('/kitchen/recipe-versions/abc')?.id).toBe('kmasters');
+    expect(pageForPath('/kitchen/recipe-versions/abc')?.id).toBe('ksetup');
     expect(pageForPath('/kitchen/seasons/abc/report')?.id).toBe('ksetup');
     expect(pageForPath('/inventory/documents/abc')?.id).toBe('docs');
     expect(pageForPath('/inventory/documents/new')?.id).toBe('docs');
@@ -143,7 +150,7 @@ describe('IA (D4)', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     const withActions = IA_PAGES.filter((p) => p.actions?.length);
-    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'kplan', 'kreq', 'kmeals', 'kmasters', 'ftx', 'floan', 'fasset', 'fpay']);
+    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'kplan', 'kprod', 'kmeals', 'ksetup', 'ftx', 'floan', 'fasset', 'fpay']);
     for (const p of withActions) {
       for (const a of p.actions!) {
         expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);

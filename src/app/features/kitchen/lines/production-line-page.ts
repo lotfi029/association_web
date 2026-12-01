@@ -315,11 +315,11 @@ export class ProductionLinePage {
 
   protected addExtra(): void {
     const l = this.line();
-    if (l) void this.router.navigate(['/kitchen/requests'], { queryParams: { tab: 'extras', new: 1, line: l.id } });
+    if (l) void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'extras', new: 1, line: l.id } });
   }
 
   protected afterDelete(): void {
-    void this.router.navigate(['/kitchen/lines']);
+    void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'lines' } });
   }
 
   private async act(call: () => Observable<unknown>, success: string, after?: () => void): Promise<void> {

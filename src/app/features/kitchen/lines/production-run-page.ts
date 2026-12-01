@@ -117,6 +117,6 @@ export class ProductionRunPage {
   protected readonly money = money;
 
   protected afterDelete(): void {
-    void this.router.navigate(['/kitchen/lines'], { queryParams: { tab: 'runs' } });
+    void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'runs' } });
   }
 }

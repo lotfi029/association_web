@@ -701,7 +701,7 @@ export class RecipeVersionPage {
 
   protected afterDelete(): void {
     const d = this.detail();
-    void this.router.navigate(d ? ['/kitchen/masters/meals', d.mealId] : ['/kitchen/masters']);
+    void this.router.navigate(d ? ['/kitchen/masters/meals', d.mealId] : ['/kitchen/setup'], { queryParams: { tab: 'meals' } });
   }
 
   private async run(

@@ -38,8 +38,9 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/inventory/stock': ['Inventory.Reports.View', 'Inventory.Stock.View'],
   '/inventory/transactions': ['Inventory.Reports.View', 'Inventory.Transactions.View'],
   '/inventory/purchase-orders': ['Inventory.PurchaseOrders.View'],
-  // KW0 (Kitchen V2, the prototype's IA): two old kitchen paths are new pages now - /kitchen/requests holds production
-  // requests (no longer material requests, which moved to «التوريد والشراء») and /kitchen/store the store by line.
+  // KW0 (Kitchen V2, the prototype's IA): two old kitchen paths changed meaning - /kitchen/requests held production
+  // requests (no longer material requests) and /kitchen/store the store by line; K-R1 moved them to «الإنتاج» and
+  // «التوريد والمخزن».
   '/kitchen/requests': ['Kitchen.Production.View'],
   '/kitchen/store': ['Kitchen.Stock.View'],
   // HR-REDESIGN: the kitchen staff view lives only in Kitchen now; the password-policy section is gone, so the bare
@@ -139,12 +140,41 @@ describe('legacy routes (D1)', () => {
   });
 
   it('keeps /kitchen/meals for the old recipes list and the new ready-meals page apart', () => {
-    expect(legacyUrl('/kitchen/meals')).toBe('/kitchen/masters?tab=meals');
-    expect(legacyUrl('/kitchen/meals?open=m1')).toBe('/kitchen/masters?open=m1&tab=meals');
+    expect(legacyUrl('/kitchen/meals')).toBe('/kitchen/setup?tab=meals');
+    expect(legacyUrl('/kitchen/meals?open=m1')).toBe('/kitchen/setup?open=m1&tab=meals');
     expect(legacyUrl('/kitchen/meals?tab=batches&open=b1')).toBe(
       '/kitchen/meals?tab=batches&open=b1',
     );
     expect(IA_PAGES.find((p) => p.path === '/kitchen/meals')?.requiresTab).toBe(true);
+  });
+
+  it('K-R1 (navigation B): the KV2 kitchen pages land on the six new pages, a tab carried', () => {
+    expect(legacyUrl('/kitchen/lines')).toBe('/kitchen/production?tab=lines');
+    expect(legacyUrl('/kitchen/lines?tab=runs')).toBe('/kitchen/production?tab=runs');
+    expect(legacyUrl('/kitchen/requests')).toBe('/kitchen/production?tab=requests');
+    expect(legacyUrl('/kitchen/requests?tab=extras&open=x1')).toBe('/kitchen/production?tab=extras&open=x1');
+    expect(legacyUrl('/kitchen/store')).toBe('/kitchen/supply?tab=store');
+    expect(legacyUrl('/kitchen/store?tab=write-offs')).toBe('/kitchen/supply?tab=write-offs');
+    expect(legacyUrl('/kitchen/masters?tab=destinations')).toBe('/kitchen/setup?tab=destinations');
+    expect(legacyUrl('/kitchen/masters')).toBe('/kitchen/setup?tab=meals');
+    expect(legacyUrl('/kitchen/deletion-log')).toBe('/kitchen/setup?tab=log');
+    expect(legacyUrl('/kitchen/extras/e1')).toBe('/kitchen/production?tab=extras&open=e1');
+    // The KV1 «الإنتاج» shared the path: its old tabs (or none) land on the lines, the new tabs are the page.
+    expect(legacyUrl('/kitchen/production')).toBe('/kitchen/production?tab=lines');
+    expect(legacyUrl('/kitchen/production?tab=orders&open=o1')).toBe('/kitchen/production?tab=lines');
+    expect(legacyUrl('/kitchen/production?tab=plans')).toBe('/kitchen/planning?tab=operational');
+    expect(legacyUrl('/kitchen/production?tab=extras')).toBe('/kitchen/production?tab=extras');
+    expect(legacyUrl('/kitchen/production?tab=runs')).toBe('/kitchen/production?tab=runs');
+    // Detail pages keep their URLs.
+    expect(legacyUrl('/kitchen/lines/l1')).toBe('/kitchen/lines/l1');
+    expect(legacyUrl('/kitchen/masters/meals/m1')).toBe('/kitchen/masters/meals/m1');
+    // No rule's target is itself redirected (a conditional rule never fires on another rule's output).
+    for (const rule of LEGACY_RULES.filter((r) => r.from.startsWith('/kitchen'))) {
+      const target = legacyTarget(rule.from.replace(/:(\w+)/g, 'x'), {});
+      if (!target) continue;
+      const again = legacyTarget(target.path, target.query);
+      expect(again === null || (again.path === target.path && again.query['tab'] === target.query['tab']), rule.from).toBe(true);
+    }
   });
 
   it('INV3-W2 (WD4): every old document URL lands on a tab of the V3 «المستندات» page', () => {

@@ -14,13 +14,13 @@ const one = (table, where = 'true') => sql(`select "Id" from kit."${table}" wher
 const TABS = [
   '/kitchen?tab=today', '/kitchen?tab=staff',
   '/kitchen/planning?tab=season', '/kitchen/planning?tab=operational', '/kitchen/planning?tab=schedule',
-  '/kitchen/requests?tab=requests', '/kitchen/requests?tab=extras',
-  '/kitchen/lines?tab=lines', '/kitchen/lines?tab=runs',
-  '/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=transfers', '/kitchen/supply?tab=purchase-orders',
+  '/kitchen/production?tab=lines', '/kitchen/production?tab=requests',
+  '/kitchen/production?tab=runs', '/kitchen/production?tab=extras',
+  '/kitchen/supply?tab=store', '/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=transfers', '/kitchen/supply?tab=purchase-orders',
   '/kitchen/meals?tab=batches', '/kitchen/meals?tab=distributions', '/kitchen/meals?tab=waste',
-  '/kitchen/store?tab=store', '/kitchen/store?tab=returns', '/kitchen/store?tab=write-offs',
-  '/kitchen/masters?tab=meals', '/kitchen/masters?tab=categories', '/kitchen/masters?tab=destinations',
-  '/kitchen/setup?tab=kitchens', '/kitchen/setup?tab=seasons', '/kitchen/deletion-log',
+  '/kitchen/supply?tab=returns', '/kitchen/supply?tab=write-offs',
+  '/kitchen/setup?tab=kitchens', '/kitchen/setup?tab=seasons', '/kitchen/setup?tab=meals',
+  '/kitchen/setup?tab=categories', '/kitchen/setup?tab=destinations', '/kitchen/setup?tab=log',
   '/reports?m=kitchen&r=missed', '/reports?m=kitchen&r=distribution',
 ];
 const details = () => [
@@ -36,13 +36,17 @@ const details = () => [
 ];
 const REDIRECTS = [
   ['/kitchen/production?tab=plans', '/kitchen/planning', 'operational'],
-  ['/kitchen/production?tab=orders', '/kitchen/lines', 'lines'],
-  ['/kitchen/production?tab=extras', '/kitchen/requests', 'extras'],
+  ['/kitchen/production?tab=orders', '/kitchen/production', 'lines'],
+  ['/kitchen/lines', '/kitchen/production', 'lines'],
+  ['/kitchen/requests?tab=extras', '/kitchen/production', 'extras'],
+  ['/kitchen/store', '/kitchen/supply', 'store'],
+  ['/kitchen/masters?tab=categories', '/kitchen/setup', 'categories'],
+  ['/kitchen/deletion-log', '/kitchen/setup', 'log'],
   ['/kitchen/materials?tab=deliveries', '/kitchen/supply', 'transfers'],
   ['/kitchen/materials?tab=requests', '/kitchen/supply', 'material-requests'],
-  ['/kitchen/materials?tab=stock', '/kitchen/store', 'store'],
-  ['/kitchen/recipes', '/kitchen/masters', 'meals'],
-  ['/kitchen/meals', '/kitchen/masters', 'meals'],
+  ['/kitchen/materials?tab=stock', '/kitchen/supply', 'store'],
+  ['/kitchen/recipes', '/kitchen/setup', 'meals'],
+  ['/kitchen/meals', '/kitchen/setup', 'meals'],
   ['/kitchen/store?tab=purchase-orders', '/kitchen/supply', 'purchase-orders'],
 ];
 

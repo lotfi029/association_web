@@ -156,41 +156,35 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     operational: () => import('@features/kitchen/planning/operational-plans-list').then((m) => m.OperationalPlansList),
     schedule: () => import('@features/kitchen/planning/schedule-tab').then((m) => m.ScheduleTab),
   },
-  kreq: {
+  // K-R1 (navigation B): «الإنتاج» = the old request and line pages; «التوريد والمخزن» = supply + the store; «الإعداد والسجلات»
+  // = setup + masters + the deletion log.
+  kprod: {
+    lines: () => import('@features/kitchen/lines/production-lines-list').then((m) => m.ProductionLinesList),
     requests: () => import('@features/kitchen/requests/production-requests-list').then((m) => m.ProductionRequestsList),
+    runs: () => import('@features/kitchen/lines/production-runs-list').then((m) => m.ProductionRunsList),
     extras: () => import('@features/kitchen/extras/extras-list').then((m) => m.ExtrasList),
   },
-  klines: {
-    lines: () => import('@features/kitchen/lines/production-lines-list').then((m) => m.ProductionLinesList),
-    runs: () => import('@features/kitchen/lines/production-runs-list').then((m) => m.ProductionRunsList),
-  },
   ksupply: {
+    store: () => import('@features/kitchen/store/kitchen-store-tab').then((m) => m.KitchenStoreTab),
     'material-requests': () => import('@features/kitchen/supply/material-requests-list').then((m) => m.MaterialRequestsList),
     transfers: () => import('@features/kitchen/supply/kitchen-transfers-list').then((m) => m.KitchenTransfersList),
     'purchase-orders': () =>
       import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
+    returns: () => import('@features/kitchen/store/kitchen-returns-list').then((m) => m.KitchenReturnsList),
+    'write-offs': () => import('@features/kitchen/store/write-offs-list').then((m) => m.WriteOffsList),
   },
   kmeals: {
     batches: () => import('@features/kitchen/meals-out/meal-batches-list').then((m) => m.MealBatchesList),
     distributions: () => import('@features/kitchen/meals-out/meal-distributions-list').then((m) => m.MealDistributionsList),
     waste: () => import('@features/kitchen/meals-out/meal-waste-list').then((m) => m.MealWasteList),
   },
-  kstore: {
-    store: () => import('@features/kitchen/store/kitchen-store-tab').then((m) => m.KitchenStoreTab),
-    returns: () => import('@features/kitchen/store/kitchen-returns-list').then((m) => m.KitchenReturnsList),
-    'write-offs': () => import('@features/kitchen/store/write-offs-list').then((m) => m.WriteOffsList),
-  },
-  kmasters: {
-    meals: () => import('@features/kitchen/masters/meals-list').then((m) => m.MealsList),
-    categories: () => import('@features/kitchen/masters/meal-categories-tab').then((m) => m.MealCategoriesTab),
-    destinations: () => import('@features/kitchen/masters/destinations-tab').then((m) => m.DestinationsTab),
-  },
   ksetup: {
     kitchens: () =>
       import('@features/kitchen/kitchens/list/kitchens-list').then((m) => m.KitchensListPage),
     seasons: () => import('@features/kitchen/seasons/seasons-list').then((m) => m.SeasonsListPage),
-  },
-  kdel: {
+    meals: () => import('@features/kitchen/masters/meals-list').then((m) => m.MealsList),
+    categories: () => import('@features/kitchen/masters/meal-categories-tab').then((m) => m.MealCategoriesTab),
+    destinations: () => import('@features/kitchen/masters/destinations-tab').then((m) => m.DestinationsTab),
     log: () => import('@features/kitchen/deletion/deletion-log-page').then((m) => m.DeletionLogPage),
   },
 
@@ -313,10 +307,10 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
     {
       id: 'line-card',
       label: 'بطاقة بند الإنتاج',
-      hint: 'من «بنود الإنتاج»: افتح البند لترى بطاقته',
-      path: '/kitchen/lines',
+      hint: 'من «الإنتاج»: افتح البند لترى بطاقته',
+      path: '/kitchen/production',
       query: { tab: 'lines' },
-      anyOf: tabGuard('klines', 'lines'),
+      anyOf: tabGuard('kprod', 'lines'),
     },
     {
       id: 'season-report',

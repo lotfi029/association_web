@@ -1087,6 +1087,41 @@ export interface ProductionLineDetail {
   readonly history: readonly LineStatusItem[];
 }
 
+/** Production/ProductionContracts.cs (K-R0) */
+export interface ProductionLineFacets {
+  readonly total: number;
+  readonly facets: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
+/** Production/ProductionContracts.cs (K-R0) */
+export interface KitchenBoardCard {
+  readonly line: ProductionLineSummary;
+  readonly lane: string;
+  readonly coveragePercent: number | null;
+  readonly missingItems: number;
+}
+
+/** Production/ProductionContracts.cs (K-R0) */
+export interface KitchenBoardBatch {
+  readonly id: string;
+  readonly number: string;
+  readonly mealId: string;
+  readonly mealNameAr: string | null;
+  readonly remaining: number;
+  readonly useByUtc: string;
+  readonly hoursLeft: number;
+}
+
+/** Production/ProductionContracts.cs (K-R0) */
+export interface KitchenBoard {
+  readonly date: string;
+  readonly kitchenId: string | null;
+  readonly cards: readonly KitchenBoardCard[];
+  readonly expiringBatches: readonly KitchenBoardBatch[];
+  readonly plannedServings: number;
+  readonly producedServings: number;
+}
+
 /** Production/ProductionContracts.cs */
 export interface PlanSuggestion {
   readonly id: string;

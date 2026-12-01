@@ -105,6 +105,9 @@ export class ProductionLinePage {
   readonly recordId = input<string | null>(null);
   /** K-R3: the record left its window (deleted) - the list closes the window and reloads. */
   readonly left = output<void>();
+  /** K-R4 (dashboard B): the board card's main action - opened once, as soon as the line has loaded and allows it. */
+  readonly startAction = input<string | null>(null);
+  private startedAction = false;
   private readonly routeId = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
   protected readonly id = computed(() => this.recordId() ?? this.routeId());
   private readonly tick = signal(0);
@@ -183,6 +186,13 @@ export class ProductionLinePage {
     return this.actions()
       .filter((x) => !shown.has(x.id))
       .map((x) => ({ id: x.id, label: x.label, path: null, query: null }));
+  });
+  private readonly autoStart = effect(() => {
+    const want = this.startAction();
+    const list = this.actions();
+    if (!want || this.startedAction || !this.card() || !this.detail()) return;
+    this.startedAction = true;
+    if (list.some((x) => x.id === want)) this.doAction(want);
   });
   protected doAction(id: string): void {
     switch (id) {

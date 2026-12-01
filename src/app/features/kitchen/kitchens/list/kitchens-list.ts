@@ -5,8 +5,11 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { Router } from '@angular/router';
 import { KitchensApiService } from '@data/kitchen/kitchens-api.service';
 import type { CreateKitchenCommand, KitchenSummary } from '@data/kitchen/models/kitchen.model';
+import type { SeasonSummary } from '@data/kitchen/models/kv2.model';
+import { ScopeStore } from '@data/reference/scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -14,16 +17,9 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { KitchenDrawer } from '../drawer/kitchen-drawer';
 import { safeHttpResource } from '@util/safe-resource';
-
-const COLUMNS: readonly TableColumn[] = [
-  { key: 'nameAr', label: 'الاسم' },
-  { key: 'location', label: 'الموقع' },
-  { key: 'isActive', label: 'الحالة' },
-];
 
 interface CreateFormModel {
   nameAr: string;
@@ -32,11 +28,12 @@ interface CreateFormModel {
 
 const EMPTY_FORM: CreateFormModel = { nameAr: '', location: '' };
 
-/** M6 — `/kitchen/kitchens` (prototype `vKitchens`). Kitchen CRUD plus staff assign/remove,
+/** K-R4 (setup A): one card per kitchen - name, location, status, its active season - with buttons to its data,
+ * staff, seasons and store. M6 — `/kitchen/kitchens` (prototype `vKitchens`). Kitchen CRUD plus staff assign/remove,
  * deliberately unscoped (K0 disagreement 6), mirroring Inventory's own warehouses screen exactly. */
 @Component({
   selector: 'app-kitchens-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, KitchenDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, KitchenDrawer],
   templateUrl: './kitchens-list.html',
   styleUrl: './kitchens-list.scss',
 })
@@ -47,8 +44,11 @@ export class KitchensListPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly KitchenPermissions = KitchenPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
-  protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
+  private readonly router = inject(Router);
+  private readonly scope = inject(ScopeStore);
+  /** Which drawer tab a card's button asked for («الطاقم» opens on staff). */
+  protected readonly drawerTab = signal<string | null>(null);
 
   protected readonly includeInactive = signal(false);
 
@@ -63,19 +63,28 @@ export class KitchensListPage {
   protected readonly allKitchens = safeHttpResource<readonly KitchenSummary[]>(() => '/api/kitchens?includeInactive=true');
   protected readonly openKitchen = computed(() => (this.allKitchens.value() ?? []).find((k) => k.id === this.drawer.id()) ?? null);
 
-  protected readonly rowId = (row: KitchenSummary) => row.id;
-  protected readonly cellText = (row: KitchenSummary, key: string): string => {
-    switch (key) {
-      case 'nameAr':
-        return row.nameAr;
-      case 'location':
-        return row.location ?? '—';
-      case 'isActive':
-        return row.isActive ? 'نشط' : 'غير نشط';
-      default:
-        return '';
-    }
-  };
+  protected readonly canSeasons = computed(() => this.permissions.has(KitchenPermissions.Seasons.View));
+  protected readonly canStaff = computed(() => this.permissions.has(KitchenPermissions.Kitchens.AssignStaff));
+  protected readonly canStore = computed(() => this.permissions.has(KitchenPermissions.Stock.View));
+  /** One read: every Active season the caller can see, keyed by kitchen. */
+  private readonly activeSeasons = safeHttpResource<readonly SeasonSummary[]>(() =>
+    this.canSeasons() ? { url: '/api/kitchen/seasons', params: { status: 'Active' } } : undefined,
+  );
+  protected readonly seasonByKitchen = computed(() => new Map((this.activeSeasons.value() ?? []).map((s) => [s.kitchenId, s.nameAr])));
+
+  protected openCard(id: string, tab: string | null = null): void {
+    this.drawerTab.set(tab);
+    this.drawer.open(id);
+  }
+  protected closeDrawer(): void {
+    this.drawerTab.set(null);
+    this.drawer.close();
+  }
+  /** «المواسم» / «المخزن»: pick the kitchen in the header first, then go to the page. */
+  protected goTo(id: string, path: string, tab: string): void {
+    this.scope.selectKitchen(id);
+    void this.router.navigate([path], { queryParams: { tab } });
+  }
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly showCreateForm = signal(false);

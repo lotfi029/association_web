@@ -29,17 +29,42 @@
     <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
     عرض غير النشط أيضًا
   </label>
-  @if (kitchens.isLoading()) {
+  @if (kitchens.isLoading() && !kitchens.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
+  } @else if (kitchens.error()) {
+    <p class="inline-error" role="alert">تعذّر تحميل المطابخ. <ams-button size="sm" (click)="kitchens.reload()">إعادة المحاولة</ams-button></p>
   } @else if (items().length === 0) {
     <ams-empty message="لا توجد مطابخ." />
   } @else {
-    <ams-table [columns]="columns" [rows]="items()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
-      <ng-template amsCellTemplate="isActive" let-row>
-        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-      </ng-template>
-    </ams-table>
+    <ul class="kcards" data-testid="kitchen-cards">
+      @for (k of items(); track k.id) {
+        <li class="kcard" [class.is-off]="!k.isActive" data-testid="kitchen-card">
+          <div class="kcard__head">
+            <button type="button" class="kcard__name" (click)="openCard(k.id)">{{ k.nameAr }}</button>
+            <ams-pill [variant]="k.isActive ? 'success' : 'archived'">{{ k.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+          </div>
+          <dl class="kcard__facts">
+            <div><dt>الموقع</dt><dd>{{ k.location ?? '—' }}</dd></div>
+            @if (canSeasons()) {
+              <div><dt>الموسم النشط</dt><dd>{{ seasonByKitchen().get(k.id) ?? 'لا يوجد' }}</dd></div>
+            }
+          </dl>
+          <div class="kcard__actions">
+            <ams-button size="sm" variant="ghost" (click)="openCard(k.id)">البيانات</ams-button>
+            @if (canStaff()) {
+              <ams-button size="sm" variant="ghost" (click)="openCard(k.id, 'staff')" data-testid="kitchen-card-staff">الطاقم</ams-button>
+            }
+            @if (canSeasons()) {
+              <ams-button size="sm" variant="ghost" (click)="goTo(k.id, '/kitchen/setup', 'seasons')">المواسم</ams-button>
+            }
+            @if (canStore() && k.isActive) {
+              <ams-button size="sm" variant="ghost" (click)="goTo(k.id, '/kitchen/supply', 'store')">المخزن</ams-button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
   }
 </ams-card>
 
-<app-kitchen-drawer [kitchenId]="drawer.id()" [kitchen]="openKitchen()" [listLoaded]="allKitchens.hasValue()" (closed)="drawer.close()" (saved)="onKitchenSaved()" />
+<app-kitchen-drawer [kitchenId]="drawer.id()" [kitchen]="openKitchen()" [listLoaded]="allKitchens.hasValue()" [startTab]="drawerTab()" (closed)="closeDrawer()" (saved)="onKitchenSaved()" />

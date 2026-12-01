@@ -11025,3 +11025,17 @@ Branch `claude/project-thread-gwv6a0`; **release with the API branch of the same
 
 Checks (SE-2): `ng build` (only the pre-existing NG8113 warning), `ng lint` clean, the gates 0, unit tests 91 files / 604 pass,
 `prgw1` 13/13 again.
+
+## K-R — the kitchen redesign (web side), with API `### K-R0` (2026-12-01)
+
+- K-R1 `a027770`: navigation B (six pages, old URLs redirect), board / paging / facet clients.
+- K-R2 `b9acbe8`: every kitchen list on design A; the seven side panels are floating windows; deletion log dates dd/mm/yyyy.
+- K-R3 `f1df87f`: record windows, line tabs and the 11-button header cut to 3 + «المزيد», recipe versions as tabs, kitchen
+  store bars + item movements (API K-R3), ready meals by use-by.
+- K-R4: the production board as «اليوم» (four lanes, card action → record window), the week grid (planning B), kitchen
+  cards (setup A, «الطاقم» opens the staff tab).
+- Verify: tsc, lint, 580 unit tests, build (budget warnings only, pre-existing), every gate.
+- `e2e/cloud/kr4.mjs` (3 roles × 3 pages × 4 widths + the card action + «الطاقم»): **all checks passed** - no page wider
+  than the screen, no failed call, no GUID, no foreign date, no Latin outside `dir="ltr"`. The probe needs the kproof
+  KitchenManager and Cook staffed on a kitchen with lines.
+- Not done: a staff count on the kitchen card (it needs a per-kitchen staff read gated on `Kitchens.AssignStaff`).

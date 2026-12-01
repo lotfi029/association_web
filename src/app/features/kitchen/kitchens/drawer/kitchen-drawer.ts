@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { hasCode } from '@core/errors/api-error';
@@ -61,6 +61,14 @@ export class KitchenDrawer {
     this.permissions.has(KitchenPermissions.Kitchens.AssignStaff) ? [INFO_TAB, STAFF_TAB] : [INFO_TAB],
   );
   protected readonly activeTabId = signal('info');
+  /** K-R4 (setup A): the tab a kitchen card's button opens on («الطاقم»); a tab the caller can't see falls back to info. */
+  readonly startTab = input<string | null>(null);
+  private readonly applyStartTab = effect(() => {
+    const id = this.kitchenId();
+    const want = this.startTab();
+    if (!id) return;
+    untracked(() => this.activeTabId.set(want && this.tabs().some((t) => t.id === want) ? want : 'info'));
+  });
 
   protected readonly detail = this.kitchen;
 

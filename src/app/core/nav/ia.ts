@@ -512,8 +512,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/kitchen',
         tabParam: 'tab',
         tabs: [
-          tab('today', 'لوحة المطبخ', ['Kitchen.Dashboard.View'], 'kitchen'),
-          tab('staff', 'لوحة طاقم المطبخ', ['Kitchen.Kitchens.View'], 'kitchen', {
+          // K-R4 (dashboard B): «اليوم» opens on the production board; the dashboard tiles sit under it.
+          tab('today', 'لوحة الإنتاج', ['Kitchen.Production.View', 'Kitchen.Dashboard.View'], 'kitchen'),
+          tab('staff', 'الطاقم', ['Kitchen.Kitchens.View'], 'kitchen', {
             context: 'kitchen',
           }),
         ],

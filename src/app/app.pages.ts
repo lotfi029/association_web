@@ -145,7 +145,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
 
   // Kitchen (KW0, KITCHEN-V2-WEB-PLAN §1: the prototype's IA)
   ktoday: {
-    today: () => import('@features/kitchen/dashboard/kitchen-dashboard-page').then((m) => m.KitchenDashboardPage),
+    today: () => import('@features/kitchen/board/production-board-page').then((m) => m.ProductionBoardPage),
     staff: () =>
       import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then(
         (m) => m.KitchenStaffDashboardPage,

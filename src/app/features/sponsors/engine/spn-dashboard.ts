@@ -1,14 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import type { SpnDashboardFilter, SpnExportFormat } from '@data/sponsors/models/spn.model';
+import type { SpnDashboardFilter, SpnDashboardRow, SpnExportFormat } from '@data/sponsors/models/spn.model';
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
+import { AmsCard } from '@ui/card/card';
+import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective } from '@ui/table/table';
+import { formatDateOnly } from '@util/date';
+import { spnTable } from './spn-table';
 import { AmsButton } from '@ui/button/button';
-import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
@@ -21,56 +28,62 @@ import { EXPORT_FORMATS, spnLabel, sponsorshipStatusVariant } from './spn-shared
 /** SPN «لوحة الكفالات» (`GET /api/spn/dashboard`): the totals and one row per sponsorship, filtered current / upcoming / late. */
 @Component({
   selector: 'app-spn-dashboard',
-  imports: [RouterLink, AmsButton, AmsDate, AmsEmpty, AmsField, AmsKpiRow, AmsPill, AmsSegmented],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsKpiRow, AmsPagedTable, AmsPill, AmsSegmented],
   template: `
-    <div class="toolbar">
-      <ams-segmented label="العرض" [options]="filterOptions" [(value)]="filter" />
-      @if (filter() === 'upcoming') {
-        <ams-field kind="number" label="خلال (يوم)" [(value)]="days" />
-      }
-      <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
-      <span class="spacer"></span>
-      @if (canExport()) {
-        @for (f of formats; track f.id) {
-          <ams-button variant="ghost" size="sm" [disabled]="exporting()" (click)="exportAs(f.id)" [attr.data-testid]="'spn-dash-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
-        }
-      }
-    </div>
-
     @if (data.value(); as d) {
       <ams-kpi-row [items]="kpis()" label="مؤشرات الكفالات" />
-      @if (d.rows.length) {
-        <div class="table-wrap">
-          <table class="sp-table" data-testid="spn-dashboard-rows">
-            <thead>
-              <tr><th>الرقم</th><th>الكفالة</th><th>النوع</th><th>الصندوق</th><th>الأسر</th><th>المطلوب</th><th>المحصّل</th><th>المتأخر</th><th>الاستحقاق القادم</th><th>الحالة</th></tr>
-            </thead>
-            <tbody>
-              @for (r of d.rows; track r.sponsorshipId) {
-                <tr [class.late]="r.late > 0">
-                  <td><a routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: r.sponsorshipId }" dir="ltr">{{ r.number }}</a></td>
-                  <td>{{ r.nameAr }}</td>
-                  <td>{{ label('spnSponsorshipType', r.type) }}</td>
-                  <td>{{ r.fundNameAr ?? '—' }}</td>
-                  <td class="num">{{ r.families }}</td>
-                  <td class="num">{{ money(r.required) }}</td>
-                  <td class="num">{{ money(r.collected) }}</td>
-                  <td class="num">{{ r.late ? money(r.late) + ' (' + r.lateCount + ')' : '—' }}</td>
-                  <td>@if (r.nextDueOn) { <ams-date [value]="r.nextDueOn" /> · {{ money(r.nextDueAmount) }} } @else { — }</td>
-                  <td><ams-pill [variant]="statusVariant(r.status)">{{ label('spnSponsorshipStatus', r.status) }}</ams-pill></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <ams-empty message="لا كفالات في هذا العرض." />
-      }
-    } @else if (data.error()) {
-      <p class="error" role="alert">تعذّر تحميل اللوحة. <button class="linkbtn" (click)="data.reload()">إعادة المحاولة</button></p>
-    } @else {
-      <p class="muted">جارٍ التحميل…</p>
     }
+    <ams-card class="board" [flush]="true">
+      <div class="toolbar">
+        <ams-segmented label="العرض" [options]="filterOptions" [(value)]="filter" />
+        @if (filter() === 'upcoming') {
+          <ams-field kind="number" label="خلال (يوم)" [(value)]="days" />
+        }
+        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
+        <span class="spacer"></span>
+        @if (canExport()) {
+          @for (f of formats; track f.id) {
+            <ams-button variant="ghost" size="sm" [disabled]="exporting()" (click)="exportAs(f.id)" [attr.data-testid]="'spn-dash-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
+          }
+        }
+      </div>
+
+      <div class="rows" amsFitRows [rowHeight]="56" [reserve]="150" (fitRows)="fitSize.set($event)">
+        @if (data.value(); as d) {
+          @if (d.rows.length) {
+            <ams-paged-table
+              data-testid="spn-dashboard-rows"
+              label="الكفالات"
+              [stack]="true"
+              [customizable]="false"
+              [columns]="columns"
+              [rows]="page().rows"
+              [page]="paging.page()"
+              [pageSize]="paging.pageSize()"
+              [fitSize]="paging.fitSize()"
+              [fitting]="paging.fitting()"
+              [totalCount]="page().totalCount"
+              (pageChanged)="paging.changed($event)"
+              [rowId]="rowId"
+              [cellText]="cellText"
+              (rowClicked)="open($event)"
+            >
+              <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
+              <ng-template amsCellTemplate="late" let-row>
+                @if (row.late > 0) { <span class="late-value">{{ money(row.late) }} ({{ row.lateCount }})</span> } @else { — }
+              </ng-template>
+              <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="statusVariant(row.status)">{{ label('spnSponsorshipStatus', row.status) }}</ams-pill></ng-template>
+            </ams-paged-table>
+          } @else {
+            <ams-empty message="لا كفالات في هذا العرض." />
+          }
+        } @else if (data.error()) {
+          <p class="error" role="alert">تعذّر تحميل اللوحة. <button class="linkbtn" (click)="data.reload()">إعادة المحاولة</button></p>
+        } @else {
+          <p class="loading">جارٍ التحميل…</p>
+        }
+      </div>
+    </ams-card>
   `,
   styleUrl: './spn.scss',
 })
@@ -103,6 +116,35 @@ export class SpnDashboardTab {
 
   private readonly params = computed(() => ({ filter: this.filter() as SpnDashboardFilter, days: this.filter() === 'upcoming' ? (this.days() ?? 30) : null, fundId: this.fundId() }));
   protected readonly data = safeRxResource({ params: () => this.params(), stream: ({ params }) => this.api.dashboard(params) });
+
+  protected readonly fitSize = signal<number | null>(null);
+  private readonly rows = computed(() => this.data.value()?.rows ?? []);
+  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filter(), this.days(), this.fundId()], {
+    total: (): number => this.rows().length,
+    fit: () => this.fitSize(),
+  });
+  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+  protected readonly rowId = (r: SpnDashboardRow): string => r.sponsorshipId;
+
+  private readonly table = spnTable<SpnDashboardRow>([
+    { key: 'number', label: 'الرقم', hideAt: 'phone', text: (r) => r.number },
+    { key: 'name', label: 'الكفالة', stackRole: 'main', text: (r) => r.nameAr },
+    { key: 'type', label: 'النوع', hideAt: 'tablet', text: (r) => spnLabel('spnSponsorshipType', r.type) },
+    { key: 'fund', label: 'الصندوق', hideAt: 'tablet', text: (r) => r.fundNameAr ?? '—' },
+    { key: 'families', label: 'الأسر', numeric: true, text: (r) => String(r.families) },
+    { key: 'required', label: 'المطلوب', numeric: true, text: (r) => money(r.required) },
+    { key: 'collected', label: 'المحصّل', numeric: true, text: (r) => money(r.collected) },
+    { key: 'late', label: 'المتأخر', numeric: true, stackRole: 'end', text: (r) => (r.late ? `${money(r.late)} (${r.lateCount})` : '—') },
+    { key: 'next', label: 'الاستحقاق القادم', hideAt: 'tablet', text: (r) => (r.nextDueOn ? `${formatDateOnly(r.nextDueOn)} · ${money(r.nextDueAmount)}` : '—') },
+    { key: 'status', label: 'الحالة', text: (r) => spnLabel('spnSponsorshipStatus', r.status) },
+  ]);
+  protected readonly columns = this.table.columns;
+  protected readonly cellText = this.table.cellText;
+
+  private readonly router = inject(Router);
+  protected open(r: SpnDashboardRow): void {
+    void this.router.navigate(['/sponsorships'], { queryParams: { tab: 'sponsorships', open: r.sponsorshipId } });
+  }
 
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const d = this.data.value();

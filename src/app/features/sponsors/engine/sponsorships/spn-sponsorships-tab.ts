@@ -4,64 +4,74 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { AmsButton } from '@ui/button/button';
-import { AmsDate } from '@ui/date/date';
+import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { AmsPager } from '@ui/pager/pager';
+import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
+import { formatDateOnly } from '@util/date';
+import { PagingQuery } from '@core/paging/paging-query';
+import type { SpnSponsorshipSummary } from '@data/sponsors/models/spn.model';
 import { safeRxResource } from '@util/safe-resource';
 import { queryValue, useOpenParam } from '../spn-open-param';
-import { PAGE_SIZE, options, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
+import { options, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
 import { SpnSponsorshipForm } from './spn-sponsorship-form';
 import { SpnSponsorshipWindow } from './spn-sponsorship-window';
 
 /** SPN «الكفالات» (`/api/spn/sponsorships`): the list, the create / edit form and the sponsorship window. */
 @Component({
   selector: 'app-spn-sponsorships-tab',
-  imports: [AmsButton, AmsDate, AmsEmpty, AmsField, AmsPager, AmsPill, SpnSponsorshipForm, SpnSponsorshipWindow],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, SpnSponsorshipForm, SpnSponsorshipWindow],
   template: `
-    <div class="toolbar">
-      <ams-field label="بحث" placeholder="الرقم، الاسم، الكفيل" [value]="search()" (valueChange)="setSearch($event)" />
-      <ams-field kind="select" label="النوع" [options]="typeOptions" [value]="type()" (valueChange)="setFilter(type, $event)" />
-      <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="setFilter(status, $event)" />
-      <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="fundId()" (valueChange)="setFilter(fundId, $event)" />
-      <span class="spacer"></span>
-      @if (canManage()) {
-        <ams-button variant="primary" (click)="openCreate()" data-testid="spn-sponsorship-new">كفالة جديدة</ams-button>
-      }
-    </div>
+    <ams-card class="board" [flush]="true">
+      <div class="toolbar">
+        <ams-field label="بحث" placeholder="الرقم، الاسم، الكفيل" [value]="search()" (valueChange)="setSearch($event)" />
+        <ams-field kind="select" label="النوع" [options]="typeOptions" [value]="type()" (valueChange)="type.set($event)" />
+        <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
+        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="fundId()" (valueChange)="fundId.set($event)" />
+        <span class="spacer"></span>
+        @if (canManage()) {
+          <ams-button variant="primary" (click)="openCreate()" data-testid="spn-sponsorship-new">كفالة جديدة</ams-button>
+        }
+      </div>
 
-    @if (list.value(); as l) {
-      @if (l.items.length) {
-        <div class="table-wrap">
-          <table class="sp-table" data-testid="spn-sponsorships">
-            <thead><tr><th>الرقم</th><th>الاسم</th><th>النوع</th><th>الصندوق</th><th>الكفلاء</th><th>الأسر</th><th>الاحتياجات</th><th>البداية</th><th>الحالة</th></tr></thead>
-            <tbody>
-              @for (s of l.items; track s.id) {
-                <tr>
-                  <td><button class="linkbtn" (click)="open.show(s.id)" dir="ltr">{{ s.number }}</button></td>
-                  <td>{{ s.nameAr }}</td>
-                  <td>{{ label('spnSponsorshipType', s.type) }}</td>
-                  <td>{{ s.fundNameAr ?? '—' }}</td>
-                  <td>{{ s.sponsorsAr ?? '—' }}</td>
-                  <td class="num">{{ s.activeFamilies }}@if (s.targetFamilies) { / {{ s.targetFamilies }} }</td>
-                  <td class="num">{{ s.activeNeeds }}</td>
-                  <td><ams-date [value]="s.startDate" /></td>
-                  <td><ams-pill [variant]="statusVariant(s.status)">{{ label('spnSponsorshipStatus', s.status) }}</ams-pill></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        <ams-pager [page]="page()" [pageSize]="pageSize()" [totalCount]="l.totalCount" (pageChanged)="page.set($event.page); pageSize.set($event.pageSize)" />
-      } @else {
-        <ams-empty message="لا كفالات مطابقة." />
-      }
-    } @else if (list.error()) {
-      <p class="error" role="alert">تعذّر تحميل الكفالات. <button class="linkbtn" (click)="list.reload()">إعادة المحاولة</button></p>
-    } @else {
-      <p class="muted">جارٍ التحميل…</p>
-    }
+      <div class="rows" amsFitRows [rowHeight]="56" [reserve]="150" (fitRows)="fitSize.set($event)">
+        @if (list.value(); as l) {
+          @if (l.items.length) {
+            <ams-paged-table
+              data-testid="spn-sponsorships"
+              label="الكفالات"
+              [stack]="true"
+              [customizable]="false"
+              [columns]="columns"
+              [rows]="l.items"
+              [page]="paging.page()"
+              [pageSize]="paging.pageSize()"
+              [fitSize]="paging.fitSize()"
+              [fitting]="paging.fitting()"
+              [totalCount]="l.totalCount"
+              (pageChanged)="paging.changed($event)"
+              [rowId]="rowId"
+              [cellText]="cellText"
+              (rowClicked)="open.show($event.id)"
+            >
+              <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
+              <ng-template amsCellTemplate="status" let-row>
+                <ams-pill [variant]="statusVariant(row.status)">{{ label('spnSponsorshipStatus', row.status) }}</ams-pill>
+              </ng-template>
+            </ams-paged-table>
+          } @else {
+            <ams-empty message="لا كفالات مطابقة." />
+          }
+        } @else if (list.error()) {
+          <p class="error" role="alert">تعذّر تحميل الكفالات. <button class="linkbtn" (click)="list.reload()">إعادة المحاولة</button></p>
+        } @else {
+          <div class="loading">جارٍ التحميل…</div>
+        }
+      </div>
+    </ams-card>
 
     <app-spn-sponsorship-form [(open)]="formOpen" [sponsorshipId]="formId()" [presetSupplierId]="presetSupplier" (saved)="afterSave($event)" />
     <app-spn-sponsorship-window [open]="!!open.id()" (openChange)="!$event && open.close()" [sponsorshipId]="open.id()" (changed)="list.reload()" (edit)="edit($event)" />
@@ -91,24 +101,60 @@ export class SpnSponsorshipsTab {
   protected readonly type = signal<string | null>('');
   protected readonly status = signal<string | null>('');
   protected readonly fundId = signal<string | null>('');
-  protected readonly page = signal(1);
-  protected readonly pageSize = signal(PAGE_SIZE);
   private readonly searchDebounced = signal<string | null>('');
   private timer: ReturnType<typeof setTimeout> | undefined;
 
+  private readonly filters = computed(() => ({
+    search: this.searchDebounced(),
+    type: this.type(),
+    status: this.status(),
+    fundId: this.fundId(),
+    supplierId: this.presetSupplier,
+    familyId: this.presetFamily,
+  }));
+  protected readonly fitSize = signal<number | null>(null);
+  protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: () => this.fitSize() });
   protected readonly list = safeRxResource({
-    params: () => ({
-      search: this.searchDebounced(),
-      type: this.type(),
-      status: this.status(),
-      fundId: this.fundId(),
-      supplierId: this.presetSupplier,
-      familyId: this.presetFamily,
-      page: this.page() - 1,
-      pageSize: this.pageSize(),
-    }),
+    params: () => (this.paging.sizeReady() ? { ...this.filters(), ...this.paging.params() } : undefined),
     stream: ({ params }) => this.api.sponsorships(params),
   });
+
+  protected readonly columns: readonly TableColumn[] = [
+    { key: 'number', label: 'الرقم', stackRole: 'end' },
+    { key: 'name', label: 'الاسم', stackRole: 'main' },
+    { key: 'type', label: 'النوع', hideAt: 'tablet' },
+    { key: 'fund', label: 'الصندوق', hideAt: 'drawer' },
+    { key: 'sponsors', label: 'الكفلاء' },
+    { key: 'families', label: 'الأسر', numeric: true },
+    { key: 'needs', label: 'الاحتياجات', numeric: true, hideAt: 'tablet' },
+    { key: 'start', label: 'البداية', hideAt: 'drawer' },
+    { key: 'status', label: 'الحالة', stackRole: 'end' },
+  ];
+  protected readonly rowId = (r: SpnSponsorshipSummary): string => r.id;
+  protected readonly cellText = (r: SpnSponsorshipSummary, key: string): string => {
+    switch (key) {
+      case 'number':
+        return r.number;
+      case 'name':
+        return r.nameAr;
+      case 'type':
+        return spnLabel('spnSponsorshipType', r.type);
+      case 'fund':
+        return r.fundNameAr ?? '—';
+      case 'sponsors':
+        return r.sponsorsAr ?? '—';
+      case 'families':
+        return r.targetFamilies ? `${r.activeFamilies} / ${r.targetFamilies}` : String(r.activeFamilies);
+      case 'needs':
+        return String(r.activeNeeds);
+      case 'start':
+        return formatDateOnly(r.startDate);
+      case 'status':
+        return spnLabel('spnSponsorshipStatus', r.status);
+      default:
+        return '';
+    }
+  };
 
   protected readonly formOpen = signal(false);
   protected readonly formId = signal<string | null>(null);
@@ -120,15 +166,7 @@ export class SpnSponsorshipsTab {
   protected setSearch(value: string | null): void {
     this.search.set(value);
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.searchDebounced.set(value);
-      this.page.set(1);
-    }, 300);
-  }
-
-  protected setFilter(target: { set(v: string | null): void }, value: string | null): void {
-    target.set(value);
-    this.page.set(1);
+    this.timer = setTimeout(() => this.searchDebounced.set(value), 300);
   }
 
   protected openCreate(): void {

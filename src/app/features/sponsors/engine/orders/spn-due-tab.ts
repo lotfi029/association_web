@@ -8,13 +8,19 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnDueRow } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsDate } from '@ui/date/date';
+import { AmsCard } from '@ui/card/card';
+import { AmsDateRange } from '@ui/field/date-range';
+import { AmsFitRows } from '@ui/fit-rows/fit-rows';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
+import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
-import { addDays, todayCairo } from '@util/date';
+import { addDays, formatDateOnly, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
@@ -28,62 +34,77 @@ const keyOf = (r: SpnDueRow): string => `${r.assignmentId}|${r.day}`;
  */
 @Component({
   selector: 'app-spn-due-tab',
-  imports: [AmsButton, AmsDate, AmsDialog, AmsEmpty, AmsField, AmsKpiRow, AmsPill, SpnLookupPicker],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsEmpty, AmsField, AmsFitRows, AmsKpiRow, AmsPagedTable, AmsPill, SpnLookupPicker],
   template: `
-    <div class="toolbar">
-      <app-spn-lookup-picker label="الكفالة" [search]="sponsorshipSearch" [(value)]="sponsorshipId" [(selectedLabel)]="sponsorshipLabel" />
-      <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
-      <ams-field kind="date" label="من" [(value)]="from" />
-      <ams-field kind="date" label="إلى" [minDate]="from() ?? null" [(value)]="to" />
-      <ams-field kind="select" label="النوع" [options]="kindOptions" [(value)]="kind" />
-    </div>
-
     @if (due.value(); as d) {
       <ams-kpi-row [items]="kpis()" label="ملخص المستحق" />
-      @if (d.rows.length) {
-        <div class="toolbar">
-          <span class="muted">المحدد: {{ selected().size }} — {{ money(selectedTotal()) }}</span>
-          <span class="spacer"></span>
-          @if (canPrepare()) {
-            <ams-button variant="primary" [disabled]="!selected().size" (click)="orderOpen.set(true)" data-testid="spn-due-order">إعداد أمر صرف</ams-button>
-          }
-        </div>
-        <div class="table-wrap">
-          <table class="sp-table" data-testid="spn-due">
-            <thead><tr><th></th><th>الكفالة</th><th>الاحتياج</th><th>الأسرة</th><th>الفرد</th><th>التاريخ</th><th>النوع</th><th>المبلغ / الكمية</th><th>الكفيل</th><th>التمويل</th></tr></thead>
-            <tbody>
-              @for (r of d.rows; track keyOf(r)) {
-                <tr>
-                  <td>
-                    @if (canPrepare() && r.funding !== 'Held') {
-                      <input type="checkbox" [checked]="selected().has(keyOf(r))" [disabled]="!pickable(r)" (change)="toggle(r, $any($event.target).checked)" [attr.aria-label]="'اختيار ' + r.needNumber" />
-                    }
-                  </td>
-                  <td dir="ltr">{{ r.sponsorshipNumber }}</td>
-                  <td><span dir="ltr">{{ r.needNumber }}</span> {{ r.titleAr }}</td>
-                  <td>{{ r.familyNameAr }}</td>
-                  <td>{{ r.beneficiaryNameAr ?? '—' }}</td>
-                  <td><ams-date [value]="r.day" /></td>
-                  <td>{{ label('spnNature', r.kind) }}@if (r.isCashAlternative) { <span class="muted">(بديل نقدي)</span> }</td>
-                  <td class="num">{{ r.kind === 'Goods' && r.quantity !== null ? r.quantity : money(r.amount) }}</td>
-                  <td>{{ r.memberNameAr ?? '—' }}</td>
-                  <td><ams-pill [variant]="fundingVariant(r.funding)">{{ label('spnFunding', r.funding) }}</ams-pill></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <ams-empty message="لا مستحقات في هذه الفترة." />
-      }
-    } @else if (due.error()) {
-      <p class="error" role="alert">تعذّر تحميل المستحق. <button class="linkbtn" (click)="due.reload()">إعادة المحاولة</button></p>
-    } @else {
-      <p class="muted">جارٍ التحميل…</p>
     }
+    <ams-card class="board" [flush]="true">
+      <div class="toolbar">
+        <app-spn-lookup-picker label="الكفالة" [search]="sponsorshipSearch" [(value)]="sponsorshipId" [(selectedLabel)]="sponsorshipLabel" />
+        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
+        <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
+        <ams-field kind="select" label="النوع" [options]="kindOptions" [(value)]="kind" />
+      </div>
+      @if (canPrepare() && (due.value()?.rows?.length ?? 0) > 0) {
+        <div class="toolbar">
+          <span class="muted" data-testid="spn-due-selected">المحدد: {{ selected().size }} — {{ money(selectedTotal()) }}</span>
+          <span class="spacer"></span>
+          <ams-button variant="primary" [disabled]="!selected().size" (click)="openOrder()" data-testid="spn-due-order">إعداد أمر صرف</ams-button>
+        </div>
+      }
+
+      <div class="rows" amsFitRows [rowHeight]="56" [reserve]="210" (fitRows)="fitSize.set($event)">
+        @if (due.value(); as d) {
+          @if (d.rows.length) {
+            <ams-paged-table
+              data-testid="spn-due"
+              label="المستحق"
+              [stack]="true"
+              [customizable]="false"
+              [interactiveRows]="false"
+              [columns]="columns()"
+              [rows]="page().rows"
+              [page]="paging.page()"
+              [pageSize]="paging.pageSize()"
+              [fitSize]="paging.fitSize()"
+              [fitting]="paging.fitting()"
+              [totalCount]="page().totalCount"
+              (pageChanged)="paging.changed($event)"
+              [rowId]="keyOf"
+              [cellText]="cellText"
+            >
+              <ng-template amsCellTemplate="pick" let-row>
+                @if (row.funding !== 'Held') {
+                  <input type="checkbox" class="ams-checkbox" [checked]="selected().has(keyOf(row))" [disabled]="!pickable(row)" (change)="toggle(row, $any($event.target).checked)" [attr.aria-label]="'اختيار ' + row.needNumber" />
+                }
+              </ng-template>
+              <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span></ng-template>
+              <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber }}</span> {{ row.titleAr }}</ng-template>
+              <ng-template amsCellTemplate="kind" let-row>{{ label('spnNature', row.kind) }}@if (row.isCashAlternative) { <span class="muted"> (بديل نقدي)</span> }</ng-template>
+              <ng-template amsCellTemplate="funding" let-row><ams-pill [variant]="fundingVariant(row.funding)">{{ label('spnFunding', row.funding) }}</ams-pill></ng-template>
+            </ams-paged-table>
+          } @else {
+            <ams-empty message="لا مستحقات في هذه الفترة." />
+          }
+        } @else if (due.error()) {
+          <p class="error" role="alert">تعذّر تحميل المستحق. <button class="linkbtn" (click)="due.reload()">إعادة المحاولة</button></p>
+        } @else {
+          <p class="loading">جارٍ التحميل…</p>
+        }
+      </div>
+    </ams-card>
 
     <ams-dialog [(open)]="orderOpen" title="إعداد أمر صرف" size="sm" saveLabel="إعداد" [busy]="busy()" (saved)="createOrder()" testId="spn-order-create">
       <p>{{ selected().size }} بندًا من كفالة <span dir="ltr">{{ pickedSponsorship() }}</span> — {{ money(selectedTotal()) }}</p>
+      @if (pickedFund(); as fm) {
+        <p class="muted" data-testid="spn-order-fund">
+          رصيد صندوق «{{ fm.fundNameAr }}» الآن: {{ money(fm.balance) }}
+          @if (first()?.kind === 'Cash' && fm.balance < selectedTotal()) {
+            <span class="late-value"> — لا يكفي لهذا الأمر الآن، ويُرفض التنفيذ إن بقي كذلك.</span>
+          }
+        </p>
+      }
       <ams-field kind="textarea" label="ملاحظات (اختياري)" [(value)]="notes" />
       <p class="muted">يُعتمد الأمر من شخص آخر، ثم يُنفّذ بعد التحقق من رصيد الصندوق.</p>
       @if (error()) {
@@ -115,8 +136,8 @@ export class SpnDueTab {
   protected readonly sponsorshipId = signal<string | null>(null);
   protected readonly sponsorshipLabel = signal<string | null>(null);
   protected readonly fundId = signal<string | null>('');
-  protected readonly from = signal<string | null>(todayCairo());
-  protected readonly to = signal<string | null>(addDays(todayCairo(), 30));
+  protected readonly from = signal(todayCairo());
+  protected readonly to = signal(addDays(todayCairo(), 30));
   protected readonly kind = signal<string | null>('');
 
   protected readonly sponsorshipSearch: SpnSearch = async (text) => {
@@ -125,7 +146,7 @@ export class SpnDueTab {
   };
 
   protected readonly due = safeRxResource({
-    params: () => ({ sponsorshipId: this.sponsorshipId(), fundId: this.fundId() || null, from: this.from(), to: this.to(), kind: this.kind() || null }),
+    params: () => ({ sponsorshipId: this.sponsorshipId(), fundId: this.fundId() || null, from: this.from() || null, to: this.to() || null, kind: this.kind() || null }),
     stream: ({ params }) => {
       this.selected.set(new Map());
       return this.api.due(params);
@@ -134,17 +155,77 @@ export class SpnDueTab {
 
   protected readonly selected = signal<ReadonlyMap<string, SpnDueRow>>(new Map());
   protected readonly selectedTotal = computed(() => [...this.selected().values()].reduce((s, r) => s + (r.amount ?? 0), 0));
-  private readonly first = computed(() => this.selected().values().next().value ?? null);
+  protected readonly first = computed(() => this.selected().values().next().value ?? null);
   protected readonly pickedSponsorship = computed(() => this.first()?.sponsorshipNumber ?? '');
+
+
+  protected readonly fitSize = signal<number | null>(null);
+  private readonly rows = computed(() => this.due.value()?.rows ?? []);
+  protected readonly paging: PagingQuery = new PagingQuery(
+    () => [this.sponsorshipId(), this.fundId(), this.from(), this.to(), this.kind()],
+    { total: (): number => this.rows().length, fit: () => this.fitSize() },
+  );
+  protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
+
+  protected readonly columns = computed<readonly TableColumn[]>(() => [
+    ...(this.canPrepare() ? [{ key: 'pick', label: 'اختيار', stackRole: 'action' } as TableColumn] : []),
+    { key: 'sponsorship', label: 'الكفالة', hideAt: 'phone' },
+    { key: 'need', label: 'الاحتياج', stackRole: 'main' },
+    { key: 'family', label: 'الأسرة' },
+    { key: 'person', label: 'الفرد', hideAt: 'tablet' },
+    { key: 'day', label: 'التاريخ' },
+    { key: 'kind', label: 'النوع', hideAt: 'tablet' },
+    { key: 'amount', label: 'المبلغ / الكمية', numeric: true, stackRole: 'end' },
+    { key: 'member', label: 'الكفيل', hideAt: 'tablet' },
+    { key: 'funding', label: 'التمويل' },
+  ]);
+
+  protected readonly cellText = (row: SpnDueRow, key: string): string => {
+    switch (key) {
+      case 'sponsorship': return row.sponsorshipNumber;
+      case 'need': return `${row.needNumber ?? ''} ${row.titleAr}`.trim();
+      case 'family': return row.familyNameAr ?? '—';
+      case 'person': return row.beneficiaryNameAr ?? '—';
+      case 'day': return formatDateOnly(row.day);
+      case 'kind': return spnLabel('spnNature', row.kind);
+      case 'amount': return row.kind === 'Goods' && row.quantity !== null ? String(row.quantity) : money(row.amount);
+      case 'member': return row.memberNameAr ?? '—';
+      case 'funding': return spnLabel('spnFunding', row.funding);
+      default: return '';
+    }
+  };
+
+  /** «رصيد الصندوق»: the chosen fund's balance now (`GET /api/spn/funds/{id}/money`). */
+  private readonly fundMoney = safeRxResource({
+    params: () => (this.fundId() ? { id: this.fundId() as string } : undefined),
+    stream: ({ params }) => this.api.fundMoney(params.id),
+  });
+  /** The fund of the picked rows, read when the order window opens. */
+  private readonly orderFundId = signal<string | null>(null);
+  private readonly orderFund = safeRxResource({
+    params: () => (this.orderFundId() ? { id: this.orderFundId() as string } : undefined),
+    stream: ({ params }) => this.api.fundMoney(params.id),
+  });
+  protected readonly pickedFund = computed(() => (this.orderFundId() ? this.orderFund.value() : undefined));
+
+  protected openOrder(): void {
+    const id = this.first()?.fundId ?? null;
+    if (id && id === this.orderFundId()) this.orderFund.reload();
+    else this.orderFundId.set(id);
+    this.error.set('');
+    this.orderOpen.set(true);
+  }
 
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const d = this.due.value();
     if (!d) return [];
+    const fm = this.fundMoney.value();
     return [
       { key: 'total', label: 'إجمالي المستحق', value: money(d.total) },
       { key: 'cash', label: 'منه نقدي', value: money(d.cashTotal) },
       { key: 'held', label: 'معلّق (بلا تمويل)', value: money(d.heldTotal), tone: d.heldTotal > 0 ? 'warn' : null },
       { key: 'rows', label: 'البنود', value: String(d.rows.length) },
+      ...(fm ? [{ key: 'fund', label: 'رصيد الصندوق', value: money(fm.balance) }] : []),
     ];
   });
 
@@ -156,6 +237,7 @@ export class SpnDueTab {
   /** Only rows of the first picked row's sponsorship and kind can join it (one order = one sponsorship, one kind). */
   protected pickable(r: SpnDueRow): boolean {
     const f = this.first();
+    if (!this.canPrepare() || r.funding === 'Held') return false;
     return !f || (f.sponsorshipId === r.sponsorshipId && f.kind === r.kind);
   }
 

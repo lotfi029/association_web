@@ -6,7 +6,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import type { SpnOrderDetail, SpnOrderLineItem } from '@data/sponsors/models/spn.model';
+import type { SpnFundMoney, SpnOrderDetail, SpnOrderLineItem } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
@@ -56,6 +56,10 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
           <dt>أُعدّ في</dt><dd><ams-date [value]="d.order.createdAtUtc" [time]="true" /></dd>
           @if (d.order.approvedAtUtc) { <dt>اعتُمد في</dt><dd><ams-date [value]="d.order.approvedAtUtc" [time]="true" /></dd> }
           @if (d.order.executedAtUtc) { <dt>نُفّذ في</dt><dd><ams-date [value]="d.order.executedAtUtc" [time]="true" /></dd> }
+          @if (d.order.status === 'Approved' && fundNow(); as fm) {
+            <dt>رصيد الصندوق الآن</dt>
+            <dd data-testid="spn-order-fund-now">{{ money(fm.balance) }}@if (d.order.kind === 'Cash' && fm.balance < d.order.total) { <span class="late-value"> — لا يكفي للتنفيذ</span> }</dd>
+          }
           @if (d.fundBalanceAtExecution !== null) { <dt>رصيد الصندوق عند التنفيذ</dt><dd>{{ money(d.fundBalanceAtExecution) }}</dd> }
           @if (d.order.cancelReason) { <dt>سبب الإلغاء</dt><dd>{{ d.order.cancelReason }}</dd> }
           @if (d.notes) { <dt>ملاحظات</dt><dd>{{ d.notes }}</dd> }
@@ -147,6 +151,8 @@ export class SpnOrderWindow {
   protected readonly file = signal<File | null>(null);
   protected readonly note = signal<string | null>('');
   protected readonly dialogError = signal('');
+  /** The fund's balance now (`GET /api/spn/funds/{id}/money`), shown before an Approved order is executed. */
+  protected readonly fundNow = signal<SpnFundMoney | null>(null);
 
   constructor() {
     effect(() => {
@@ -161,7 +167,12 @@ export class SpnOrderWindow {
     this.loadError.set('');
     this.detail.set(null);
     try {
-      this.detail.set(await firstValueFrom(this.api.order(id)));
+      const d = await firstValueFrom(this.api.order(id));
+      this.detail.set(d);
+      this.fundNow.set(null);
+      if (d.order.status === 'Approved') {
+        this.fundNow.set(await firstValueFrom(this.api.fundMoney(d.order.fundId)).catch(() => null));
+      }
     } catch (e) {
       const http = httpError(e);
       this.loadError.set(http ? this.errors.messageFor(http) : 'تعذّر تحميل أمر الصرف.');

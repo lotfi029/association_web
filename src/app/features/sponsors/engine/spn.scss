@@ -3,9 +3,10 @@
 :host { display: flex; flex-direction: column; gap: var(--s4); }
 .toolbar {
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s3);
-  > ams-field, > ams-entity-picker, > ams-supplier-lookup-picker { flex: 1 1 180px; min-width: 0; max-width: 280px; }
+  > ams-field, > ams-entity-picker, > ams-supplier-lookup-picker, > app-spn-lookup-picker { flex: 1 1 180px; min-width: 0; max-width: 280px; }
+  > ams-date-range { flex: 1 1 300px; min-width: 0; max-width: 400px; }
   .spacer { flex: 1 1 auto; }
-  @include bp.bp-phone { > ams-field, > ams-entity-picker, > ams-supplier-lookup-picker { max-width: none; flex-basis: 100%; } }
+  @include bp.bp-phone { > ams-field, > ams-entity-picker, > ams-supplier-lookup-picker, > app-spn-lookup-picker, > ams-date-range { max-width: none; flex-basis: 100%; } }
 }
 .muted { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
 .error { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
@@ -43,3 +44,12 @@
 .warn { color: var(--danger); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .chip { display: inline-flex; align-items: center; gap: var(--s1); padding: var(--s1) var(--s2); border: 1px solid var(--border); border-radius: var(--r-input); font-size: var(--fs-sm); }
+
+// Design A board (the beneficiaries / sponsors lists): one card holding the toolbar, the table and the pager.
+.board {
+  > .toolbar { padding: var(--s3) var(--s4); border-bottom: 1px solid var(--border); }
+  .rows > .error, .rows > .muted { padding: var(--s4); }
+}
+.loading { padding: var(--s8) var(--s5); text-align: center; color: var(--text-3); font-size: 14px; }
+.rows ::ng-deep { td.num, th.num { white-space: nowrap; } }
+.late-value { color: var(--danger); font-weight: 700; }

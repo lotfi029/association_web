@@ -13,6 +13,8 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
+import { spnTable } from '../spn-table';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { options, spnLabel } from '../spn-shared';
@@ -20,7 +22,7 @@ import { options, spnLabel } from '../spn-shared';
 /** SPN «الإعدادات»: the engine's three settings and the duration types (`/api/spn/settings`, `/duration-types`). */
 @Component({
   selector: 'app-spn-settings-tab',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsPill],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDialog, AmsEmpty, AmsField, AmsPill, AmsTable],
   template: `
     <ams-card heading="إعدادات الكفالات">
       @if (settings.value(); as s) {
@@ -50,27 +52,20 @@ import { options, spnLabel } from '../spn-shared';
         }
       </div>
       @if (durations.value()?.length) {
-        <div class="table-wrap">
-          <table class="sp-table" data-testid="spn-durations">
-            <thead><tr><th>الاسم</th><th>كل</th><th>الوحدة</th><th>الترتيب</th><th>الحالة</th><th></th></tr></thead>
-            <tbody>
-              @for (d of durations.value(); track d.id) {
-                <tr>
-                  <td>{{ d.nameAr }}</td>
-                  <td class="num">{{ d.every }}</td>
-                  <td>{{ unitLabel(d.unit) }}</td>
-                  <td class="num">{{ d.sortOrder }}</td>
-                  <td><ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></td>
-                  <td class="actions">
-                    @if (canEdit()) {
-                      <ams-button variant="ghost" size="sm" (click)="openEdit(d)">تعديل</ams-button>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <ams-table
+          data-testid="spn-durations"
+          label="أنواع المدد"
+          [stack]="true"
+          [customizable]="false"
+          [interactiveRows]="canEdit()"
+          [columns]="durationTable.columns"
+          [rows]="durations.value() ?? []"
+          [rowId]="durationId"
+          [cellText]="durationTable.cellText"
+          (rowClicked)="openEdit($event)"
+        >
+          <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'نشط' : 'غير نشط' }}</ams-pill></ng-template>
+        </ams-table>
       } @else if (durations.isLoading()) {
         <p class="muted">جارٍ التحميل…</p>
       } @else {
@@ -100,6 +95,15 @@ export class SpnSettingsTab {
 
   protected readonly settings = safeRxResource({ params: () => ({}), stream: () => this.api.settings() });
   protected readonly durations = safeRxResource({ params: () => ({}), stream: () => this.api.durationTypes(true) });
+  protected readonly durationId = (d: SpnDurationTypeItem): string => d.id;
+  /** A row click opens its edit window (when the caller may edit). */
+  protected readonly durationTable = spnTable<SpnDurationTypeItem>([
+    { key: 'name', label: 'الاسم', stackRole: 'main', text: (d) => d.nameAr },
+    { key: 'every', label: 'كل', numeric: true, text: (d) => String(d.every) },
+    { key: 'unit', label: 'الوحدة', text: (d) => spnLabel('spnUnit', d.unit) },
+    { key: 'order', label: 'الترتيب', numeric: true, hideAt: 'phone', text: (d) => String(d.sortOrder) },
+    { key: 'status', label: 'الحالة', stackRole: 'end', text: (d) => (d.isActive ? 'نشط' : 'غير نشط') },
+  ]);
 
   protected readonly switchDay = signal<number | null>(null);
   protected readonly grace = signal<number | null>(null);
@@ -126,9 +130,6 @@ export class SpnSettingsTab {
     });
   }
 
-  protected unitLabel(u: SpnUnit): string {
-    return spnLabel('spnUnit', u);
-  }
 
   protected saveSettings(): void {
     this.busy.set(true);

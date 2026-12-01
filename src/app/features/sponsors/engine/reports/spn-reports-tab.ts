@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, of, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -8,7 +8,17 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService, type SpnReportKind } from '@data/sponsors/spn-api.service';
 import type {
   SpnExportFormat,
+  SpnFamilyNeedRow,
   SpnFamilyReport,
+  SpnNeedSummary,
+  SpnOverallFund,
+  SpnReportMember,
+  SpnReportNeedRow,
+  SpnSponsorFamily,
+  SpnSponsorMonth,
+  SpnStatementDue,
+  SpnStatementLine,
+  SpnStatementPayment,
   SpnOverallReport,
   SpnParams,
   SpnSponsorReport,
@@ -16,17 +26,21 @@ import type {
   SpnSponsorshipReport,
 } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
+import { AmsDateRange } from '@ui/field/date-range';
+import { AmsCellTemplateDirective, AmsTable } from '@ui/table/table';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented } from '@ui/segmented/segmented';
-import { addDays, formatMonth, todayCairo } from '@util/date';
+import { addDays, formatDateOnly, formatMonth, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { SpnSearches } from '../spn-searches';
+import { spnTable } from '../spn-table';
 import { EXPORT_FORMATS, httpError, needStatusVariant, paymentStatusVariant, spnLabel } from '../spn-shared';
 
 type ReportKind = 'overall' | 'sponsorship' | 'sponsor' | 'family' | 'statement';
@@ -43,7 +57,7 @@ interface Run {
  */
 @Component({
   selector: 'app-spn-reports-tab',
-  imports: [RouterLink, AmsButton, AmsDate, AmsEmpty, AmsField, AmsKpiRow, AmsPill, AmsSegmented, SpnLookupPicker],
+  imports: [RouterLink, AmsButton, AmsCard, AmsCellTemplateDirective, AmsDate, AmsDateRange, AmsEmpty, AmsTable, AmsField, AmsKpiRow, AmsPill, AmsSegmented, SpnLookupPicker],
   template: `
     <div class="toolbar">
       <ams-segmented label="التقرير" [options]="kindOptions" [value]="kind()" (valueChange)="setKind($event)" />
@@ -75,8 +89,7 @@ interface Run {
           <label class="check"><input type="checkbox" [checked]="hideNames()" (change)="hideNames.set($any($event.target).checked)" /> إخفاء أسماء الأسر</label>
         }
       }
-      <ams-field kind="date" label="من" [(value)]="from" />
-      <ams-field kind="date" label="إلى" [minDate]="from() ?? null" [(value)]="to" />
+      <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
       <ams-button variant="primary" [disabled]="!canRun()" (click)="load()" data-testid="spn-report-run">عرض</ams-button>
       <span class="spacer"></span>
       @if (canExport() && run(); as r) {
@@ -106,75 +119,26 @@ interface Run {
           @if (v.overall; as o) {
             <ams-kpi-row [items]="overallKpis()" label="ملخص الكفالات" />
             <h3 class="sec">الصناديق</h3>
-            @if (o.funds.length) {
-              <div class="table-wrap">
-                <table class="sp-table" data-testid="spn-report-funds">
-                  <thead><tr><th>الصندوق</th><th>الكفالات</th><th>المطلوب</th><th>المحصّل</th><th>المتأخر</th><th>المصروف نقدًا</th><th>الرصيد</th></tr></thead>
-                  <tbody>
-                    @for (f of o.funds; track f.fundId) {
-                      <tr>
-                        <td>{{ f.fundNameAr ?? '—' }}</td>
-                        <td class="num">{{ f.sponsorships }}</td>
-                        <td class="num">{{ money(f.required) }}</td>
-                        <td class="num">{{ money(f.collected) }}</td>
-                        <td class="num">{{ money(f.late) }}</td>
-                        <td class="num">{{ money(f.spentCash) }}</td>
-                        <td class="num">{{ money(f.balance) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <ams-empty message="لا صناديق في هذه الفترة." />
-            }
+            <ams-card [flush]="true">
+              <ams-table data-testid="spn-report-funds" label="الصناديق" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.funds.columns" [cellText]="t.funds.cellText" [rows]="o.funds" [rowId]="byFund" />
+            </ams-card>
             <h3 class="sec">أكثر الكفلاء دفعًا</h3>
-            @if (o.topSponsors.length) {
-              <div class="table-wrap">
-                <table class="sp-table">
-                  <thead><tr><th>الكفيل</th><th>المدفوع</th><th>المتأخر</th></tr></thead>
-                  <tbody>
-                    @for (s of o.topSponsors; track s.supplierId) {
-                      <tr><td><button class="linkbtn" (click)="openSponsor(s.supplierId, s.nameAr)">{{ s.nameAr ?? '—' }}</button></td><td class="num">{{ money(s.paid) }}</td><td class="num">{{ money(s.late) }}</td></tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <ams-empty message="لا دفعات في هذه الفترة." />
-            }
+            <ams-card [flush]="true">
+              <ams-table label="أكثر الكفلاء دفعًا" [stack]="true" [customizable]="false" [columns]="t.top.columns" [cellText]="t.top.cellText" [rows]="o.topSponsors" [rowId]="bySupplier" (rowClicked)="openSponsor($event.supplierId, $event.nameAr)">
+                <ng-template amsCellTemplate="late" let-row><span [class.late-value]="row.late > 0">{{ money(row.late) }}</span></ng-template>
+              </ams-table>
+            </ams-card>
             <h3 class="sec">المتوقع في الشهور القادمة</h3>
-            <div class="table-wrap">
-              <table class="sp-table">
-                <thead><tr><th>الشهر</th><th>المستحق</th></tr></thead>
-                <tbody>
-                  @for (m of o.forecast; track m.month) {
-                    <tr><td>{{ month(m.month) }}</td><td class="num">{{ money(m.due) }}</td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <ams-card [flush]="true">
+              <ams-table label="المتوقع" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.forecast.columns" [cellText]="t.forecast.cellText" [rows]="o.forecast" [rowId]="byMonth" />
+            </ams-card>
             <h3 class="sec">احتياجات بلا كفيل</h3>
-            @if (o.unsponsored.length) {
-              <div class="table-wrap">
-                <table class="sp-table">
-                  <thead><tr><th>الرقم</th><th>الاحتياج</th><th>الأسرة</th><th>النوع</th><th>الحالة</th></tr></thead>
-                  <tbody>
-                    @for (n of o.unsponsored; track n.id) {
-                      <tr>
-                        <td><a routerLink="/sponsorships" [queryParams]="{ tab: 'needs', open: n.id }" dir="ltr">{{ n.number }}</a></td>
-                        <td>{{ n.titleAr }}</td>
-                        <td>{{ n.familyNameAr }}</td>
-                        <td>{{ label('spnNature', n.nature) }}</td>
-                        <td><ams-pill [variant]="needVariant(n.status)">{{ label('spnNeedStatus', n.status) }}</ams-pill></td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <ams-empty message="كل الاحتياجات المعتمدة مكفولة." />
-            }
+            <ams-card [flush]="true">
+              <ams-table label="احتياجات بلا كفيل" [stack]="true" [customizable]="false" [columns]="t.unsponsored.columns" [cellText]="t.unsponsored.cellText" [rows]="o.unsponsored" [rowId]="byId" (rowClicked)="openNeed($event.id)">
+                <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
+                <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="needVariant(row.status)">{{ label('spnNeedStatus', row.status) }}</ams-pill></ng-template>
+              </ams-table>
+            </ams-card>
           }
         }
         @case ('sponsorship') {
@@ -182,52 +146,18 @@ interface Run {
             <p class="muted"><span dir="ltr">{{ s.number }}</span> {{ s.nameAr }} — {{ label('spnSponsorshipType', s.type) }} — {{ s.fundNameAr ?? '—' }}</p>
             <ams-kpi-row [items]="sponsorshipKpis()" label="ملخص الكفالة" />
             <h3 class="sec">الكفلاء</h3>
-            @if (s.members.length) {
-              <div class="table-wrap">
-                <table class="sp-table" data-testid="spn-report-members">
-                  <thead><tr><th>الكفيل</th><th>المساهمة</th><th>الحالة</th><th>المطلوب</th><th>المدفوع</th><th>المتأخر</th><th>مقدمًا</th><th>الرصيد</th></tr></thead>
-                  <tbody>
-                    @for (m of s.members; track m.memberId) {
-                      <tr [class.late]="m.late > 0">
-                        <td>{{ m.sponsorNameAr ?? '—' }}</td>
-                        <td>{{ label('spnShare', m.share) }}</td>
-                        <td>{{ label('spnMemberStatus', m.status) }}</td>
-                        <td class="num">{{ money(m.required) }}</td>
-                        <td class="num">{{ money(m.paid) }}</td>
-                        <td class="num">{{ money(m.late) }}</td>
-                        <td class="num">{{ money(m.advance) }}</td>
-                        <td class="num">{{ money(m.balance) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <ams-empty message="لا كفلاء." />
-            }
+            <ams-card [flush]="true">
+              <ams-table data-testid="spn-report-members" label="الكفلاء" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.members.columns" [cellText]="t.members.cellText" [rows]="s.members" [rowId]="byMember">
+                <ng-template amsCellTemplate="late" let-row><span [class.late-value]="row.late > 0">{{ money(row.late) }}</span></ng-template>
+              </ams-table>
+            </ams-card>
             <h3 class="sec">الاحتياجات</h3>
-            @if (s.needs.length) {
-              <div class="table-wrap">
-                <table class="sp-table">
-                  <thead><tr><th>الأسرة</th><th>الاحتياج</th><th>النوع</th><th>المستحق</th><th>المصروف نقدًا</th><th>الكمية العينية</th><th>قيمة العيني</th></tr></thead>
-                  <tbody>
-                    @for (n of s.needs; track n.needId) {
-                      <tr>
-                        <td><a [routerLink]="['/beneficiaries', n.familyId]"><span dir="ltr">{{ n.familyNumber }}</span> {{ n.familyNameAr }}</a></td>
-                        <td><span dir="ltr">{{ n.needNumber }}</span> {{ n.titleAr }}</td>
-                        <td>{{ label('spnNature', n.nature) }}</td>
-                        <td class="num">{{ money(n.due) }}</td>
-                        <td class="num">{{ money(n.spentCash) }}</td>
-                        <td class="num">{{ n.goodsQuantity }}</td>
-                        <td class="num">{{ money(n.goodsValue) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <ams-empty message="لا احتياجات في هذه الفترة." />
-            }
+            <ams-card [flush]="true">
+              <ams-table label="الاحتياجات" [stack]="true" [customizable]="false" [columns]="t.spNeeds.columns" [cellText]="t.spNeeds.cellText" [rows]="s.needs" [rowId]="byNeed" (rowClicked)="openFamily($event.familyId)">
+                <ng-template amsCellTemplate="family" let-row><span dir="ltr">{{ row.familyNumber }}</span> {{ row.familyNameAr }}</ng-template>
+                <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber }}</span> {{ row.titleAr }}</ng-template>
+              </ams-table>
+            </ams-card>
           }
         }
         @case ('sponsor') {
@@ -235,111 +165,45 @@ interface Run {
             <p class="muted">{{ s.sponsorNameAr ?? '—' }}</p>
             <ams-kpi-row [items]="sponsorKpis()" label="ملخص الكفيل" />
             <h3 class="sec">الشهور</h3>
-            <div class="table-wrap">
-              <table class="sp-table" data-testid="spn-report-months">
-                <thead><tr><th>الشهر</th><th>المطلوب</th><th>المدفوع</th><th>المتأخر</th></tr></thead>
-                <tbody>
-                  @for (m of s.months; track m.month) {
-                    <tr [class.late]="m.late > 0"><td>{{ month(m.month) }}</td><td class="num">{{ money(m.required) }}</td><td class="num">{{ money(m.paid) }}</td><td class="num">{{ money(m.late) }}</td></tr>
-                  } @empty {
-                    <tr><td colspan="4" class="muted">لا مطالبات في هذه الفترة.</td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <ams-card [flush]="true">
+              <ams-table data-testid="spn-report-months" label="الشهور" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.months.columns" [cellText]="t.months.cellText" [rows]="s.months" [rowId]="byMonth">
+                <ng-template amsCellTemplate="late" let-row><span [class.late-value]="row.late > 0">{{ money(row.late) }}</span></ng-template>
+              </ams-table>
+            </ams-card>
             <h3 class="sec">الأسر المكفولة</h3>
-            <div class="table-wrap">
-              <table class="sp-table">
-                <thead><tr><th>الأسرة</th><th>الكفالة</th><th>الاحتياجات</th><th>المستحق</th></tr></thead>
-                <tbody>
-                  @for (f of s.families; track $index) {
-                    <tr>
-                      <td>
-                        @if (f.familyId) {
-                          <a [routerLink]="['/beneficiaries', f.familyId]">@if (f.familyNumber) { <span dir="ltr">{{ f.familyNumber }}</span> }{{ f.label }}</a>
-                        } @else {
-                          {{ f.label }}
-                        }
-                      </td>
-                      <td dir="ltr">{{ f.sponsorshipNumber }}</td>
-                      <td class="num">{{ f.needs }}</td>
-                      <td class="num">{{ money(f.due) }}</td>
-                    </tr>
-                  } @empty {
-                    <tr><td colspan="4" class="muted">لا أسر.</td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <ams-card [flush]="true">
+              <ams-table label="الأسر المكفولة" [stack]="true" [customizable]="false" [columns]="t.families.columns" [cellText]="t.families.cellText" [rows]="s.families" [rowId]="byRef" (rowClicked)="openFamily($event.familyId)">
+                <ng-template amsCellTemplate="family" let-row>@if (row.familyNumber) { <span dir="ltr">{{ row.familyNumber }}</span> }{{ row.label }}</ng-template>
+                <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span></ng-template>
+              </ams-table>
+            </ams-card>
             <h3 class="sec">الاستحقاقات</h3>
-            <div class="table-wrap">
-              <table class="sp-table">
-                <thead><tr><th>التاريخ</th><th>الاحتياج</th><th>المبلغ</th><th>المغطّى</th><th></th></tr></thead>
-                <tbody>
-                  @for (d of s.dues; track $index) {
-                    <tr [class.late]="d.isLate">
-                      <td><ams-date [value]="d.day" /></td>
-                      <td>@if (d.needNumber) { <span dir="ltr">{{ d.needNumber }}</span> }{{ d.titleAr }}</td>
-                      <td class="num">{{ money(d.amount) }}</td>
-                      <td class="num">{{ money(d.covered) }}</td>
-                      <td>@if (d.isLate) { <ams-pill variant="danger">متأخر</ams-pill> }</td>
-                    </tr>
-                  } @empty {
-                    <tr><td colspan="5" class="muted">لا استحقاقات.</td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <ams-card [flush]="true">
+              <ams-table label="الاستحقاقات" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.dues.columns" [cellText]="t.dues.cellText" [rows]="s.dues" [rowId]="byRef">
+                <ng-template amsCellTemplate="need" let-row>@if (row.needNumber) { <span dir="ltr">{{ row.needNumber }}</span> }{{ row.titleAr }}</ng-template>
+                <ng-template amsCellTemplate="late" let-row>@if (row.isLate) { <ams-pill variant="danger">متأخر</ams-pill> }</ng-template>
+              </ams-table>
+            </ams-card>
             <h3 class="sec">الدفعات</h3>
-            <div class="table-wrap">
-              <table class="sp-table">
-                <thead><tr><th>الرقم</th><th>تاريخ الدفع</th><th>المبلغ</th><th>المرجع</th><th>الحالة</th></tr></thead>
-                <tbody>
-                  @for (p of s.payments; track p.id) {
-                    <tr>
-                      <td dir="ltr">{{ p.number }}</td>
-                      <td><ams-date [value]="p.paidOn" /></td>
-                      <td class="num">{{ money(p.amount) }}</td>
-                      <td>{{ p.reference ?? '—' }}</td>
-                      <td><ams-pill [variant]="paymentVariant(p.status)">{{ label('spnPaymentStatus', p.status) }}</ams-pill></td>
-                    </tr>
-                  } @empty {
-                    <tr><td colspan="5" class="muted">لا دفعات.</td></tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <ams-card [flush]="true">
+              <ams-table label="الدفعات" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.payments.columns" [cellText]="t.payments.cellText" [rows]="s.payments" [rowId]="byId">
+                <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
+                <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="paymentVariant(row.status)">{{ label('spnPaymentStatus', row.status) }}</ams-pill></ng-template>
+              </ams-table>
+            </ams-card>
           }
         }
         @case ('family') {
           @if (v.family; as f) {
             <p class="muted"><a [routerLink]="['/beneficiaries', f.familyId]"><span dir="ltr">{{ f.familyNumber }}</span> {{ f.familyNameAr }}</a></p>
             <ams-kpi-row [items]="familyKpis()" label="ملخص الأسرة" />
-            @if (f.needs.length) {
-              <div class="table-wrap">
-                <table class="sp-table" data-testid="spn-report-family">
-                  <thead><tr><th>الاحتياج</th><th>النوع</th><th>الحالة</th><th>الفرد</th><th>الكفالة</th><th>الكفيل</th><th>المستحق</th><th>استُلم نقدًا</th><th>استُلم عينًا</th><th>غير مغطّى</th></tr></thead>
-                  <tbody>
-                    @for (n of f.needs; track n.needId) {
-                      <tr>
-                        <td><span dir="ltr">{{ n.needNumber }}</span> {{ n.titleAr }}</td>
-                        <td>{{ label('spnNature', n.nature) }}</td>
-                        <td><ams-pill [variant]="needVariant(n.status)">{{ label('spnNeedStatus', n.status) }}</ams-pill></td>
-                        <td>{{ n.beneficiaryNameAr ?? '—' }}</td>
-                        <td dir="ltr">{{ n.sponsorshipNumber ?? '—' }}</td>
-                        <td>{{ n.sponsorNameAr ?? '—' }}</td>
-                        <td class="num">{{ money(n.due) }}</td>
-                        <td class="num">{{ money(n.receivedCash) }}</td>
-                        <td class="num">{{ n.receivedGoodsQuantity }} · {{ money(n.receivedGoodsValue) }}</td>
-                        <td class="num">{{ money(n.uncovered) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <ams-empty message="لا احتياجات كفالة لهذه الأسرة." />
-            }
+            <ams-card [flush]="true">
+              <ams-table data-testid="spn-report-family" label="احتياجات الأسرة" [stack]="true" [customizable]="false" [columns]="t.familyNeeds.columns" [cellText]="t.familyNeeds.cellText" [rows]="f.needs" [rowId]="byNeed" (rowClicked)="openNeed($event.needId)">
+                <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber }}</span> {{ row.titleAr }}</ng-template>
+                <ng-template amsCellTemplate="status" let-row><ams-pill [variant]="needVariant(row.status)">{{ label('spnNeedStatus', row.status) }}</ams-pill></ng-template>
+                <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber ?? '—' }}</span></ng-template>
+              </ams-table>
+            </ams-card>
           }
         }
         @case ('statement') {
@@ -350,28 +214,11 @@ interface Run {
               @if (m.fixedAmount !== null) {
                 <p class="muted">مبلغ ثابت: {{ money(m.fixedAmount) }}</p>
               }
-              @if (m.lines.length) {
-                <div class="table-wrap">
-                  <table class="sp-table">
-                    <thead><tr><th>الأسرة</th><th>الاحتياج</th><th>الكمية</th><th>سعر الوحدة</th><th>المرات</th><th>المبلغ</th></tr></thead>
-                    <tbody>
-                      @for (l of m.lines; track $index) {
-                        <tr>
-                          <td>{{ l.familyLabel }}</td>
-                          <td>@if (l.needNumber) { <span dir="ltr">{{ l.needNumber }}</span> }{{ l.titleAr }}</td>
-                          <td class="num">{{ l.quantity ?? '—' }}</td>
-                          <td class="num">{{ l.unitPrice === null ? '—' : money(l.unitPrice) }}</td>
-                          <td class="num">{{ l.occurrences }}</td>
-                          <td class="num">{{ money(l.amount) }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                    <tfoot><tr><td colspan="5">الإجمالي</td><td class="num">{{ money(m.total) }}</td></tr></tfoot>
-                  </table>
-                </div>
-              } @else {
-                <p class="muted">لا بنود في هذه الفترة — الإجمالي {{ money(m.total) }}</p>
-              }
+              <ams-card [flush]="true">
+                <ams-table label="بنود البيان" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.statement.columns" [cellText]="t.statement.cellText" [rows]="m.lines" [rowId]="byRef" [footer]="{ family: 'الإجمالي', amount: money(m.total) }">
+                  <ng-template amsCellTemplate="need" let-row>@if (row.needNumber) { <span dir="ltr">{{ row.needNumber }}</span> }{{ row.titleAr }}</ng-template>
+                </ams-table>
+              </ams-card>
             } @empty {
               <ams-empty message="لا كفلاء في هذا البيان." />
             }
@@ -389,7 +236,7 @@ interface Run {
         }
       }
     } @else {
-      <p class="muted">جارٍ التحميل…</p>
+      <p class="loading">جارٍ التحميل…</p>
     }
   `,
   styleUrl: '../spn.scss',
@@ -408,6 +255,127 @@ export class SpnReportsTab {
   protected readonly formats = EXPORT_FORMATS;
   protected readonly canExport = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Export));
 
+  private readonly router = inject(Router);
+  private readonly refIds = new WeakMap<object, string>();
+  private refSeq = 0;
+  /** A stable id for a row that has none of its own (a statement line, a due, a sponsored family). */
+  protected readonly byRef = (row: object): string => {
+    let id = this.refIds.get(row);
+    if (!id) {
+      id = `r${++this.refSeq}`;
+      this.refIds.set(row, id);
+    }
+    return id;
+  };
+  protected readonly byId = (r: { id: string }): string => r.id;
+  protected readonly byFund = (r: SpnOverallFund): string => r.fundId;
+  protected readonly bySupplier = (r: { supplierId: string }): string => r.supplierId;
+  protected readonly byMonth = (r: { month: string }): string => r.month;
+  protected readonly byMember = (r: SpnReportMember): string => r.memberId;
+  protected readonly byNeed = (r: { needId: string }): string => r.needId;
+
+  /** The report tables (`ams-table`): columns and cell text in one place each. */
+  protected readonly t = {
+    funds: spnTable<SpnOverallFund>([
+      { key: 'fund', label: 'الصندوق', stackRole: 'main', text: (r) => r.fundNameAr ?? '—' },
+      { key: 'sponsorships', label: 'الكفالات', numeric: true, text: (r) => String(r.sponsorships) },
+      { key: 'required', label: 'المطلوب', numeric: true, text: (r) => money(r.required) },
+      { key: 'collected', label: 'المحصّل', numeric: true, text: (r) => money(r.collected) },
+      { key: 'late', label: 'المتأخر', numeric: true, text: (r) => money(r.late) },
+      { key: 'spent', label: 'المصروف نقدًا', numeric: true, text: (r) => money(r.spentCash) },
+      { key: 'balance', label: 'الرصيد', numeric: true, stackRole: 'end', text: (r) => money(r.balance) },
+    ]),
+    top: spnTable<SpnOverallReport['topSponsors'][number]>([
+      { key: 'sponsor', label: 'الكفيل', stackRole: 'main', text: (r) => r.nameAr ?? '—' },
+      { key: 'paid', label: 'المدفوع', numeric: true, stackRole: 'end', text: (r) => money(r.paid) },
+      { key: 'late', label: 'المتأخر', numeric: true, text: (r) => money(r.late) },
+    ]),
+    forecast: spnTable<SpnOverallReport['forecast'][number]>([
+      { key: 'month', label: 'الشهر', stackRole: 'main', text: (r) => formatMonth(r.month) },
+      { key: 'due', label: 'المستحق', numeric: true, stackRole: 'end', text: (r) => money(r.due) },
+    ]),
+    unsponsored: spnTable<SpnNeedSummary>([
+      { key: 'number', label: 'الرقم', text: (r) => r.number },
+      { key: 'title', label: 'الاحتياج', stackRole: 'main', text: (r) => r.titleAr },
+      { key: 'family', label: 'الأسرة', text: (r) => r.familyNameAr ?? '—' },
+      { key: 'nature', label: 'النوع', hideAt: 'tablet', text: (r) => spnLabel('spnNature', r.nature) },
+      { key: 'status', label: 'الحالة', stackRole: 'end', text: (r) => spnLabel('spnNeedStatus', r.status) },
+    ]),
+    members: spnTable<SpnReportMember>([
+      { key: 'sponsor', label: 'الكفيل', stackRole: 'main', text: (r) => r.sponsorNameAr ?? '—' },
+      { key: 'share', label: 'المساهمة', text: (r) => spnLabel('spnShare', r.share) },
+      { key: 'status', label: 'الحالة', hideAt: 'tablet', text: (r) => spnLabel('spnMemberStatus', r.status) },
+      { key: 'required', label: 'المطلوب', numeric: true, text: (r) => money(r.required) },
+      { key: 'paid', label: 'المدفوع', numeric: true, stackRole: 'end', text: (r) => money(r.paid) },
+      { key: 'late', label: 'المتأخر', numeric: true, text: (r) => money(r.late) },
+      { key: 'advance', label: 'مقدمًا', numeric: true, hideAt: 'tablet', text: (r) => money(r.advance) },
+      { key: 'balance', label: 'الرصيد', numeric: true, text: (r) => money(r.balance) },
+    ]),
+    spNeeds: spnTable<SpnReportNeedRow>([
+      { key: 'family', label: 'الأسرة', text: (r) => `${r.familyNumber ?? ''} ${r.familyNameAr ?? ''}`.trim() },
+      { key: 'need', label: 'الاحتياج', stackRole: 'main', text: (r) => `${r.needNumber ?? ''} ${r.titleAr}`.trim() },
+      { key: 'nature', label: 'النوع', hideAt: 'tablet', text: (r) => spnLabel('spnNature', r.nature) },
+      { key: 'due', label: 'المستحق', numeric: true, stackRole: 'end', text: (r) => money(r.due) },
+      { key: 'spent', label: 'المصروف نقدًا', numeric: true, text: (r) => money(r.spentCash) },
+      { key: 'qty', label: 'الكمية العينية', numeric: true, hideAt: 'tablet', text: (r) => String(r.goodsQuantity) },
+      { key: 'value', label: 'قيمة العيني', numeric: true, text: (r) => money(r.goodsValue) },
+    ]),
+    months: spnTable<SpnSponsorMonth>([
+      { key: 'month', label: 'الشهر', stackRole: 'main', text: (r) => formatMonth(r.month) },
+      { key: 'required', label: 'المطلوب', numeric: true, text: (r) => money(r.required) },
+      { key: 'paid', label: 'المدفوع', numeric: true, stackRole: 'end', text: (r) => money(r.paid) },
+      { key: 'late', label: 'المتأخر', numeric: true, text: (r) => money(r.late) },
+    ]),
+    families: spnTable<SpnSponsorFamily>([
+      { key: 'family', label: 'الأسرة', stackRole: 'main', text: (r) => `${r.familyNumber ?? ''} ${r.label}`.trim() },
+      { key: 'sponsorship', label: 'الكفالة', text: (r) => r.sponsorshipNumber },
+      { key: 'needs', label: 'الاحتياجات', numeric: true, text: (r) => String(r.needs) },
+      { key: 'due', label: 'المستحق', numeric: true, stackRole: 'end', text: (r) => money(r.due) },
+    ]),
+    dues: spnTable<SpnStatementDue>([
+      { key: 'day', label: 'التاريخ', text: (r) => formatDateOnly(r.day) },
+      { key: 'need', label: 'الاحتياج', stackRole: 'main', text: (r) => `${r.needNumber ?? ''} ${r.titleAr}`.trim() },
+      { key: 'amount', label: 'المبلغ', numeric: true, stackRole: 'end', text: (r) => money(r.amount) },
+      { key: 'covered', label: 'المغطّى', numeric: true, text: (r) => money(r.covered) },
+      { key: 'late', label: 'التأخر', text: (r) => (r.isLate ? 'متأخر' : '') },
+    ]),
+    payments: spnTable<SpnStatementPayment>([
+      { key: 'number', label: 'الرقم', text: (r) => r.number },
+      { key: 'paidOn', label: 'تاريخ الدفع', text: (r) => formatDateOnly(r.paidOn) },
+      { key: 'amount', label: 'المبلغ', numeric: true, stackRole: 'end', text: (r) => money(r.amount) },
+      { key: 'reference', label: 'المرجع', hideAt: 'tablet', text: (r) => r.reference ?? '—' },
+      { key: 'status', label: 'الحالة', text: (r) => spnLabel('spnPaymentStatus', r.status) },
+    ]),
+    familyNeeds: spnTable<SpnFamilyNeedRow>([
+      { key: 'need', label: 'الاحتياج', stackRole: 'main', text: (r) => `${r.needNumber} ${r.titleAr}` },
+      { key: 'nature', label: 'النوع', hideAt: 'tablet', text: (r) => spnLabel('spnNature', r.nature) },
+      { key: 'status', label: 'الحالة', text: (r) => spnLabel('spnNeedStatus', r.status) },
+      { key: 'person', label: 'الفرد', hideAt: 'tablet', text: (r) => r.beneficiaryNameAr ?? '—' },
+      { key: 'sponsorship', label: 'الكفالة', hideAt: 'tablet', text: (r) => r.sponsorshipNumber ?? '—' },
+      { key: 'sponsor', label: 'الكفيل', text: (r) => r.sponsorNameAr ?? '—' },
+      { key: 'due', label: 'المستحق', numeric: true, stackRole: 'end', text: (r) => money(r.due) },
+      { key: 'cash', label: 'استُلم نقدًا', numeric: true, text: (r) => money(r.receivedCash) },
+      { key: 'goods', label: 'استُلم عينًا', numeric: true, hideAt: 'tablet', text: (r) => `${r.receivedGoodsQuantity} · ${money(r.receivedGoodsValue)}` },
+      { key: 'uncovered', label: 'غير مغطّى', numeric: true, text: (r) => money(r.uncovered) },
+    ]),
+    statement: spnTable<SpnStatementLine>([
+      { key: 'family', label: 'الأسرة', text: (r) => r.familyLabel },
+      { key: 'need', label: 'الاحتياج', stackRole: 'main', text: (r) => `${r.needNumber ?? ''} ${r.titleAr}`.trim() },
+      { key: 'qty', label: 'الكمية', numeric: true, text: (r) => (r.quantity === null ? '—' : String(r.quantity)) },
+      { key: 'price', label: 'سعر الوحدة', numeric: true, hideAt: 'tablet', text: (r) => (r.unitPrice === null ? '—' : money(r.unitPrice)) },
+      { key: 'times', label: 'المرات', numeric: true, text: (r) => String(r.occurrences) },
+      { key: 'amount', label: 'المبلغ', numeric: true, stackRole: 'end', text: (r) => money(r.amount) },
+    ]),
+  };
+
+  protected openNeed(id: string): void {
+    void this.router.navigate(['/sponsorships'], { queryParams: { tab: 'needs', open: id } });
+  }
+
+  protected openFamily(id: string | null): void {
+    if (id) void this.router.navigate(['/beneficiaries', id]);
+  }
+
   protected readonly kindOptions = [
     { value: 'overall', label: 'عام' },
     { value: 'sponsorship', label: 'كفالة' },
@@ -422,8 +390,8 @@ export class SpnReportsTab {
   ];
 
   protected readonly kind = signal<ReportKind>('overall');
-  protected readonly from = signal<string | null>(addDays(todayCairo(), -90));
-  protected readonly to = signal<string | null>(todayCairo());
+  protected readonly from = signal(addDays(todayCairo(), -90));
+  protected readonly to = signal(todayCairo());
   protected readonly fundId = signal<string | null>('');
   protected readonly months = signal<number | null>(6);
   protected readonly sponsorshipId = signal<string | null>(null);
@@ -563,7 +531,7 @@ export class SpnReportsTab {
   }
 
   protected load(): void {
-    const base = { from: this.from(), to: this.to() };
+    const base = { from: this.from() || null, to: this.to() || null };
     const kind = this.kind();
     const run: Run =
       kind === 'overall' ? { kind, id: null, params: { ...base, fundId: this.fundId() || null, months: this.months() ?? 6 } }

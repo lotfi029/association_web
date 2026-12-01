@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
@@ -31,6 +30,8 @@ import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { SeasonBanner } from '../shared/season-banner';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import { LineInput, lineDraftError, type LineDraft } from './line-input';
+import { KitchenRecordWindow } from '../shared/kitchen-record-window';
+import { ProductionRequestPage } from './production-request-page';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الطلب', stackRole: 'main' },
@@ -54,7 +55,7 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
  */
 @Component({
   selector: 'app-kitchen-production-requests-list',
-  imports: [
+  imports: [KitchenRecordWindow, ProductionRequestPage, 
     AmsButton,
     AmsEmpty,
     AmsField,
@@ -116,7 +117,7 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
           (pageChanged)="paging.changed($event)"
           [rowId]="rowId"
           [cellText]="cellText"
-          (rowClicked)="open($event)"
+          (rowClicked)="openRecord($event.id)"
         >
           <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
           <ng-template amsCellTemplate="status" let-row>
@@ -159,11 +160,24 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
         <ams-field kind="textarea" label="الوصف (اختياري)" [value]="notes()" (valueChange)="notes.set($any($event) ?? '')" />
       </div>
     </ams-quick-create>
+    <app-kitchen-record-window [recordId]="openId()" title="طلب الإنتاج" route="/kitchen/requests" (closed)="closeRecord()">
+      @if (openId(); as rid) {
+        <app-kitchen-production-request-page [recordId]="rid" (left)="closeRecord()" />
+      }
+    </app-kitchen-record-window>
   `,
   styleUrl: '../lines/kitchen-page.scss',
 })
 export class ProductionRequestsList {
-  private readonly router = inject(Router);
+  /** K-R3 (record A): the row opened in its floating window. */
+  protected readonly openId = signal<string | null>(null);
+  protected openRecord(id: string): void {
+    this.openId.set(id);
+  }
+  protected closeRecord(): void {
+    this.openId.set(null);
+    this.requests.reload();
+  }
   private readonly api = inject(KitchenProductionApiService);
   private readonly scope = inject(ScopeStore);
   private readonly seasons = inject(ActiveSeasonStore);
@@ -242,9 +256,6 @@ export class ProductionRequestsList {
 
   protected pill(status: string) {
     return kitchenPill('kitchenRequestStatus', status);
-  }
-  protected open(row: ProductionRequestSummary): void {
-    void this.router.navigate(['/kitchen/requests', row.id]);
   }
 
   // ─── create ─────────────────────────────────────────────────────────────────────────────────
@@ -328,7 +339,7 @@ export class ProductionRequestsList {
       );
       this.toast.show('أُنشئ طلب الإنتاج.', 'success');
       this.createOpen.set(false);
-      void this.router.navigate(['/kitchen/requests', id]);
+      this.openId.set(id);
     } catch (e) {
       this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر إنشاء الطلب.');
     } finally {

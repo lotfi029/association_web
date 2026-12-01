@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal, type Signal } from '@angular/core';
-import { Router } from '@angular/router';
 import { number } from '@core/format/format';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -18,6 +17,8 @@ import { safeHttpResource } from '@util/safe-resource';
 import { totalCount } from '@util/server-paging';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenListShell, statusChips } from '../shared/kitchen-list-shell';
+import { KitchenRecordWindow } from '../shared/kitchen-record-window';
+import { ProductionLinePage } from './production-line-page';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'البند', stackRole: 'main' },
@@ -37,7 +38,7 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
  * opens the line's record `/kitchen/lines/:id`. */
 @Component({
   selector: 'app-kitchen-production-lines-list',
-  imports: [KitchenListShell, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
+  imports: [KitchenRecordWindow, ProductionLinePage, KitchenListShell, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
   template: `
     <app-kitchen-list-shell
       testId="lines"
@@ -78,7 +79,7 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
           (pageChanged)="paging.changed($event)"
           [rowId]="rowId"
           [cellText]="cellText"
-          (rowClicked)="open($event)"
+          (rowClicked)="openRecord($event.id)"
         >
           <ng-template amsCellTemplate="number" let-row>
             <span dir="ltr">{{ row.number }}</span>
@@ -90,11 +91,24 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
         </ams-paged-table>
       }
     </app-kitchen-list-shell>
+    <app-kitchen-record-window [recordId]="openId()" title="بند الإنتاج" route="/kitchen/lines" (closed)="closeRecord()">
+      @if (openId(); as rid) {
+        <app-kitchen-production-line-page [recordId]="rid" (left)="closeRecord()" />
+      }
+    </app-kitchen-record-window>
   `,
   styleUrl: './kitchen-page.scss',
 })
 export class ProductionLinesList {
-  private readonly router = inject(Router);
+  /** K-R3 (record A): the row opened in its floating window. */
+  protected readonly openId = signal<string | null>(null);
+  protected openRecord(id: string): void {
+    this.openId.set(id);
+  }
+  protected closeRecord(): void {
+    this.openId.set(null);
+    this.lines.reload();
+  }
   private readonly scope = inject(ScopeStore);
   private readonly reference = inject(ReferenceStore);
   private readonly permissions = inject(PermissionService);
@@ -183,9 +197,6 @@ export class ProductionLinesList {
   };
   protected pill(status: string) {
     return kitchenPill('kitchenLineStatus', status);
-  }
-  protected open(row: ProductionLineSummary): void {
-    void this.router.navigate(['/kitchen/lines', row.id]);
   }
 }
 

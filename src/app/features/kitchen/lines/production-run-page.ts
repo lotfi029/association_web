@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -18,11 +18,13 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
   selector: 'app-kitchen-production-run-page',
   imports: [RouterLink, AmsButton, AmsCard, AmsDate, KitchenDeleteDialog],
   template: `
+    @if (!recordId()) {
     <nav class="crumbs" aria-label="مسار التنقل">
       <a routerLink="/kitchen/lines" [queryParams]="{ tab: 'runs' }">دفعات التشغيل</a>
       <span>/</span>
       <span dir="ltr">{{ run()?.number ?? '' }}</span>
     </nav>
+    }
     @if (res.error() && !res.hasValue()) {
       <p class="note note--danger" role="status">{{ loadError() }}</p>
     } @else if (run(); as r) {
@@ -105,7 +107,12 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 export class ProductionRunPage {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
-  protected readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  /** K-R3: set when the record opens in its list's floating window (`app-kitchen-record-window`); else the route's id. */
+  readonly recordId = input<string | null>(null);
+  /** K-R3: the record left its window (deleted) - the list closes the window and reloads. */
+  readonly left = output<void>();
+  private readonly routeId = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  protected readonly id = computed(() => this.recordId() ?? this.routeId());
   protected readonly res = safeHttpResource<ProductionRunSummary>(() => (this.id() ? `/api/kitchen/production-runs/${this.id()}` : undefined));
   protected readonly run = computed(() => (this.res.hasValue() ? (this.res.value() ?? null) : null));
   protected readonly loadError = computed(() => {
@@ -117,6 +124,10 @@ export class ProductionRunPage {
   protected readonly money = money;
 
   protected afterDelete(): void {
+    if (this.recordId()) {
+      this.left.emit();
+      return;
+    }
     void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'runs' } });
   }
 }

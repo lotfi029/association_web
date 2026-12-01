@@ -78,6 +78,7 @@ interface DispositionRow {
       } @else {
         <p class="muted">لا يحتفظ البند بأي مواد.</p>
       }
+      <p class="impact" data-testid="kitchen-close-impact">{{ impact() }}</p>
       @if (error(); as e) {
         <p class="error" role="alert">{{ e }}</p>
       }
@@ -86,6 +87,7 @@ interface DispositionRow {
   styles: `
     .muted { color: var(--muted); font-size: var(--fs-sm); }
     .error { color: var(--danger); font-size: var(--fs-sm); }
+    .impact { margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--accent-bg); color: var(--accent-fg); font-size: var(--fs-sm); }
     .mini { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin-block: var(--s3); }
     .mini th, .mini td { padding: var(--s2); border-bottom: 1px solid var(--border); text-align: start; }
     .mini th { color: var(--muted); font-weight: 500; }
@@ -128,6 +130,19 @@ export class CloseLineDialog {
       }
     });
   }
+
+  /** K-R3 (action windows A): what the confirm will do, before it is pressed. */
+  protected readonly impact = computed(() => {
+    const rs = this.rows();
+    const n = (a: Action) => rs.filter((r) => r.action === a).length;
+    const parts = [
+      `يغلق البند${this.mode() === 'short' ? ' ناقصًا' : ''}`,
+      n('Retain') ? `يبقى ${n('Retain')} صنف مشتركًا في مخزن المطبخ` : '',
+      n('Return') ? `يُرجَع ${n('Return')} صنف لمخزن رئيسي` : '',
+      n('Waste') ? `يُسجَّل ${n('Waste')} صنف هدرًا` : '',
+    ].filter(Boolean);
+    return parts.join('، ') + '.';
+  });
 
   protected setAction(index: number, event: Event): void {
     const action = (event.target as HTMLSelectElement).value as Action;

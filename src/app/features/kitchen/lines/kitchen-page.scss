@@ -159,3 +159,20 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+// K-R3 (record A): the line record's tab panes - the printed card shows every pane.
+.tabpane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+@media print {
+  .tabpane[hidden] {
+    display: flex !important;
+  }
+}

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, type Observable } from 'rxjs';
@@ -308,7 +308,12 @@ export class MealDistributionPage {
   protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'distribution');
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
 
-  protected readonly id = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  /** K-R3: set when the record opens in its list's floating window (`app-kitchen-record-window`); else the route's id. */
+  readonly recordId = input<string | null>(null);
+  /** K-R3: the record left its window (deleted) - the list closes the window and reloads. */
+  readonly left = output<void>();
+  private readonly routeId = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
+  protected readonly id = computed(() => this.recordId() ?? this.routeId());
   protected readonly detail = safeRxResource({
     params: () => this.id() ?? undefined,
     stream: ({ params }) => this.api.distribution(params),
@@ -475,6 +480,10 @@ export class MealDistributionPage {
   }
 
   protected onDeleted(): void {
+    if (this.recordId()) {
+      this.left.emit();
+      return;
+    }
     void this.router.navigate([LIST], { queryParams: { tab: 'distributions' } });
   }
 }

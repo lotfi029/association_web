@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
 import { money, number } from '@core/format/format';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
@@ -12,6 +11,8 @@ import { formatDateOnly, formatInstantCairo } from '@util/date';
 import { safeHttpResource } from '@util/safe-resource';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import { KitchenListShell, matchesSearch } from '../shared/kitchen-list-shell';
+import { KitchenRecordWindow } from '../shared/kitchen-record-window';
+import { ProductionRunPage } from './production-run-page';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'التشغيلة', stackRole: 'main' },
@@ -28,7 +29,7 @@ const COLUMNS: readonly TableColumn[] = [
  * `Kitchen.Costing.View`. A row opens `/kitchen/runs/:id`. */
 @Component({
   selector: 'app-kitchen-production-runs-list',
-  imports: [KitchenListShell, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective],
+  imports: [KitchenRecordWindow, ProductionRunPage, KitchenListShell, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective],
   template: `
     <div class="pagehead">
       <div>
@@ -56,18 +57,31 @@ const COLUMNS: readonly TableColumn[] = [
           (pageChanged)="paging.changed($event)"
           [rowId]="rowId"
           [cellText]="cellText"
-          (rowClicked)="open($event)"
+          (rowClicked)="openRecord($event.id)"
         >
           <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
           <ng-template amsCellTemplate="line" let-row><span dir="ltr">{{ row.lineNumber ?? '—' }}</span></ng-template>
         </ams-paged-table>
       }
     </app-kitchen-list-shell>
+    <app-kitchen-record-window [recordId]="openId()" title="التشغيلة" route="/kitchen/runs" (closed)="closeRecord()">
+      @if (openId(); as rid) {
+        <app-kitchen-production-run-page [recordId]="rid" (left)="closeRecord()" />
+      }
+    </app-kitchen-record-window>
   `,
   styleUrl: './kitchen-page.scss',
 })
 export class ProductionRunsList {
-  private readonly router = inject(Router);
+  /** K-R3 (record A): the row opened in its floating window. */
+  protected readonly openId = signal<string | null>(null);
+  protected openRecord(id: string): void {
+    this.openId.set(id);
+  }
+  protected closeRecord(): void {
+    this.openId.set(null);
+    this.runs.reload();
+  }
   private readonly scope = inject(ScopeStore);
 
   protected readonly columns = COLUMNS;
@@ -114,7 +128,4 @@ export class ProductionRunsList {
         return '';
     }
   };
-  protected open(row: ProductionRunSummary): void {
-    void this.router.navigate(['/kitchen/runs', row.id]);
-  }
 }

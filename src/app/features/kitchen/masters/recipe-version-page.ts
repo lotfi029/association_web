@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, type Observable } from 'rxjs';
@@ -81,15 +81,17 @@ interface HeaderForm {
   ],
   styleUrl: './kw-page.scss',
   template: `
-    <nav class="crumbs" aria-label="مسار التنقل">
-      <a routerLink="/kitchen/masters" [queryParams]="{ tab: 'meals' }">الوجبات والوصفات</a>
-      <ams-icon name="chevronL" [size]="14" />
-      @if (detail(); as d) {
-        <a [routerLink]="['/kitchen/masters/meals', d.mealId]">{{ d.mealNameAr }}</a>
+    @if (!recordId()) {
+      <nav class="crumbs" aria-label="مسار التنقل">
+        <a routerLink="/kitchen/masters" [queryParams]="{ tab: 'meals' }">الوجبات والوصفات</a>
         <ams-icon name="chevronL" [size]="14" />
-      }
-      <span dir="auto">{{ version()?.code ?? 'وصفة' }}</span>
-    </nav>
+        @if (detail(); as d) {
+          <a [routerLink]="['/kitchen/masters/meals', d.mealId]">{{ d.mealNameAr }}</a>
+          <ams-icon name="chevronL" [size]="14" />
+        }
+        <span dir="auto">{{ version()?.code ?? 'وصفة' }}</span>
+      </nav>
+    }
 
     @if (loadError(); as msg) {
       <div class="missing" role="status" data-testid="kversion-missing">{{ msg }}</div>
@@ -370,9 +372,14 @@ export class RecipeVersionPage {
     this.permissions.hasAny([InventoryPermissions.Products.View, KitchenPermissions.Meals.View]),
   );
 
-  private readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), {
+  /** Recipes A: set when the version is shown inside its meal's version tabs (no crumbs, no navigation away). */
+  readonly recordId = input<string | null>(null);
+  /** Inside the meal: a copy was made (its id), or the version changed / was deleted (null) - the meal reloads. */
+  readonly changed = output<string | null>();
+  private readonly routeId = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), {
     initialValue: this.route.snapshot.paramMap.get('id') ?? '',
   });
+  private readonly id = computed(() => this.recordId() ?? this.routeId());
   private readonly res = safeRxResource({
     params: () => ({ id: this.id() }),
     stream: ({ params }) => this.api.version(params.id),
@@ -691,7 +698,8 @@ export class RecipeVersionPage {
         }),
       );
       this.toast.show('أُنشئت نسخة جديدة قابلة للتعديل.', 'success');
-      void this.router.navigate(['/kitchen/recipe-versions', id]);
+      if (this.recordId()) this.changed.emit(id);
+      else void this.router.navigate(['/kitchen/recipe-versions', id]);
     } catch (e) {
       this.toast.show(this.text(e), 'danger');
     } finally {
@@ -700,6 +708,10 @@ export class RecipeVersionPage {
   }
 
   protected afterDelete(): void {
+    if (this.recordId()) {
+      this.changed.emit(null);
+      return;
+    }
     const d = this.detail();
     void this.router.navigate(d ? ['/kitchen/masters/meals', d.mealId] : ['/kitchen/setup'], { queryParams: { tab: 'meals' } });
   }
@@ -717,6 +729,7 @@ export class RecipeVersionPage {
       this.toast.show(ok, 'success');
       done();
       this.res.reload();
+      if (this.recordId()) this.changed.emit(this.id());
     } catch (e) {
       if (toastError) this.toast.show(this.text(e), 'danger');
       else this.formError.set(this.text(e));

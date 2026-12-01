@@ -30,6 +30,8 @@ import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { FamilyPicker } from './family-picker';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
+import { KitchenRecordWindow } from '../shared/kitchen-record-window';
+import { MealDistributionPage } from './meal-distribution-page';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -64,7 +66,7 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, q
  */
 @Component({
   selector: 'app-kitchen-meal-distributions-list',
-  imports: [KitchenListShell, AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective, FamilyPicker],
+  imports: [KitchenRecordWindow, MealDistributionPage, KitchenListShell, AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective, FamilyPicker],
   template: `
     <div class="pagehead">
       <div>
@@ -121,7 +123,7 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, q
           [pageSize]="paging.pageSize()"
           [totalCount]="page().totalCount"
           (pageChanged)="paging.changed($event)"
-          (rowClicked)="openPage($event.id)"
+          (rowClicked)="openRecord($event.id)"
         >
           <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
           <ng-template amsCellTemplate="status" let-row>
@@ -201,10 +203,24 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, q
         <p class="inline-error" role="alert">{{ e }}</p>
       }
     </ams-quick-create>
+    <app-kitchen-record-window [recordId]="openId()" title="الصرف" route="/kitchen/meal-distributions" (closed)="closeRecord()">
+      @if (openId(); as rid) {
+        <app-kitchen-meal-distribution-page [recordId]="rid" (left)="closeRecord()" />
+      }
+    </app-kitchen-record-window>
   `,
   styleUrl: '../store/kw-tabs.scss',
 })
 export class MealDistributionsList {
+  /** K-R3 (record A): the row opened in its floating window. */
+  protected readonly openId = signal<string | null>(null);
+  protected openRecord(id: string): void {
+    this.openId.set(id);
+  }
+  protected closeRecord(): void {
+    this.openId.set(null);
+    this.distributions.reload();
+  }
   private readonly api = inject(KitchenMealsOutApiService);
   private readonly masters = inject(KitchenMastersApiService);
   private readonly scope = inject(ScopeStore);

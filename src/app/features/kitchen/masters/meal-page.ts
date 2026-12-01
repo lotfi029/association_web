@@ -11,26 +11,17 @@ import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.serv
 import type { MealDetail, RecipeVersionSummary } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { RecipeVersionPage } from './recipe-version-page';
 
-const VERSION_COLUMNS: readonly TableColumn[] = [
-  { key: 'code', label: 'الكود' },
-  { key: 'name', label: 'الوصفة' },
-  { key: 'version', label: 'النسخة' },
-  { key: 'mode', label: 'النوع' },
-  { key: 'yield', label: 'حجم الدفعة' },
-  { key: 'ingredients', label: 'المكونات' },
-  { key: 'state', label: 'الحالة' },
-];
 
 interface MealForm {
   readonly nameAr: string;
@@ -60,14 +51,13 @@ interface VersionForm {
     RouterLink,
     AmsButton,
     AmsCard,
-    AmsDate,
     AmsDialog,
     AmsField,
     AmsIcon,
     AmsPill,
-    AmsTable,
-    AmsCellTemplateDirective,
+    AmsTabs,
     KitchenDeleteDialog,
+    RecipeVersionPage,
   ],
   styleUrl: './kw-page.scss',
   template: `
@@ -157,33 +147,12 @@ interface VersionForm {
         @if (versions().length === 0) {
           <p class="empty-note">لا توجد وصفات لهذه الوجبة بعد.</p>
         } @else {
-          <ams-table
-            [columns]="versionColumns"
-            [rows]="versions()"
-            [rowId]="versionId"
-            [cellText]="versionText"
-            [customizable]="false"
-            (rowClicked)="openVersionPage($event.id)"
-          >
-            <ng-template amsCellTemplate="code" let-row
-              ><span dir="ltr">{{ row.code }}</span></ng-template
-            >
-            <ng-template amsCellTemplate="state" let-row>
-              <span class="actions">
-                @if (row.isCurrent) {
-                  <ams-pill variant="success">حالية</ams-pill>
-                }
-                @if (row.isFrozen) {
-                  <ams-pill variant="info">مجمّدة</ams-pill>
-                  @if (row.frozenAtUtc) {
-                    <ams-date [value]="row.frozenAtUtc" time />
-                  }
-                } @else {
-                  <ams-pill variant="neutral">قابلة للتعديل</ams-pill>
-                }
-              </span>
-            </ng-template>
-          </ams-table>
+          <ams-tabs label="نسخ الوصفة" idPrefix="kversion-" [tabs]="versionTabs()" [active]="activeVersion() ?? ''" (activeChange)="pickedVersion.set($event)" [phoneSelect]="true" selectLabel="النسخة" />
+          @if (activeVersion(); as vid) {
+            <div class="version-pane" data-testid="kversion-pane">
+              <app-kitchen-recipe-version-page [recordId]="vid" (changed)="versionChanged($event)" />
+            </div>
+          }
         }
       </ams-card>
 
@@ -305,6 +274,9 @@ interface VersionForm {
     </ams-dialog>
   `,
   styles: `
+    .version-pane {
+      margin-top: var(--s4);
+    }
     .card-actions {
       display: flex;
       flex-wrap: wrap;
@@ -323,7 +295,6 @@ export class MealPage {
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
   protected readonly formatNumber = formatNumber;
-  protected readonly versionColumns = VERSION_COLUMNS;
   protected readonly shelfLifeUnits = enumOptions('shelfLifeUnit');
   protected readonly modeOptions = enumOptions('recipeMode');
 
@@ -375,33 +346,25 @@ export class MealPage {
     return enumLabel('shelfLifeUnit', u);
   }
 
-  protected readonly versionId = (row: RecipeVersionSummary) => row.id;
-  protected readonly versionText = (row: RecipeVersionSummary, key: string): string => {
-    switch (key) {
-      case 'code':
-        return row.code;
-      case 'name':
-        return row.nameAr;
-      case 'version':
-        return String(row.version);
-      case 'mode':
-        return enumLabel('recipeMode', row.mode);
-      case 'yield':
-        return row.mode === 'PerBatch' ? `${formatNumber(row.yieldServings)} حصة` : '—';
-      case 'ingredients':
-        return formatNumber(row.ingredientCount);
-      case 'state':
-        return [row.isCurrent ? 'حالية' : '', row.isFrozen ? 'مجمّدة' : 'قابلة للتعديل']
-          .filter(Boolean)
-          .join('، ');
-      default:
-        return '';
-    }
-  };
-
-  protected openVersionPage(id: string): void {
-    void this.router.navigate(['/kitchen/recipe-versions', id]);
+  /** Recipes A: one tab per version (newest first), the current one marked; the current one opens first. */
+  protected readonly versionTabs = computed<readonly TabItem[]>(() =>
+    this.versions().map((v) => ({
+      id: v.id,
+      label: `${v.isCurrent ? '★ ' : ''}نسخة ${v.version}${v.isFrozen ? ' · مجمّدة' : ''}`,
+    })),
+  );
+  protected readonly pickedVersion = signal<string | null>(null);
+  protected readonly activeVersion = computed(() => {
+    const vs = this.versions();
+    const picked = this.pickedVersion();
+    if (picked && vs.some((v) => v.id === picked)) return picked;
+    return (vs.find((v) => v.isCurrent) ?? vs[0])?.id ?? null;
+  });
+  protected versionChanged(id: string | null): void {
+    if (id) this.pickedVersion.set(id);
+    this.res.reload();
   }
+
 
   protected readonly busy = signal(false);
   protected readonly formError = signal<string | null>(null);
@@ -532,7 +495,7 @@ export class MealPage {
       );
       this.toast.show('أُنشئت النسخة.', 'success');
       this.versionOpen.set(false);
-      this.openVersionPage(id);
+      this.versionChanged(id);
     } catch (e) {
       this.formError.set(this.text(e));
     } finally {

@@ -1290,6 +1290,23 @@ export interface KitchenStoreView {
 }
 
 /** Production/ProductionContracts.cs */
+export interface KitchenStoreItemMovements {
+  readonly kitchenId: string;
+  readonly itemId: string;
+  readonly itemNameAr: string | null;
+  readonly movements: readonly KitchenStoreItemMovement[];
+}
+
+export interface KitchenStoreItemMovement {
+  readonly atUtc: string;
+  readonly lineId: string;
+  readonly lineNumber: string | null;
+  readonly kind: string;
+  readonly qty: number;
+  readonly value: number | null;
+  readonly documentNumber: string | null;
+}
+
 export interface KitchenStoreItem {
   readonly itemId: string;
   readonly itemNameAr: string | null;

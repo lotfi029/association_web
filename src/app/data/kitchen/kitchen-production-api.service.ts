@@ -6,6 +6,7 @@ import type {
   CreateProductionRequestCommand,
   KitchenBoard,
   KitchenStoreView,
+  KitchenStoreItemMovements,
   KitchenTransferItem,
   LineReasonRequest,
   LineSupplyPlan,
@@ -139,6 +140,10 @@ export class KitchenProductionApiService {
   }
   store(kitchenId: string) {
     return this.http.get<KitchenStoreView>(`${this.base}/store`, { params: query({ kitchenId }) });
+  }
+  /** K-R3 (store A): one item's line movements in the kitchen store (newest first, ≤ 200). */
+  storeItem(kitchenId: string, itemId: string) {
+    return this.http.get<KitchenStoreItemMovements>(`${this.base}/store/items/${itemId}`, { params: query({ kitchenId }) });
   }
 
   // ─── extras ───────────────────────────────────────────────────────────────────────────────

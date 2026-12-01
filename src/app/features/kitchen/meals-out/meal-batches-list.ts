@@ -19,7 +19,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsUseBy } from '@ui/use-by/use-by';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
@@ -57,6 +57,7 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
     AmsField,
     AmsPagedTable,
     AmsPill,
+    AmsTable,
     AmsUseBy,
     AmsCellTemplateDirective,
     KitchenDeleteDialog,
@@ -110,32 +111,47 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
     } @else if (filtered().length === 0) {
       <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد دفعات وجبات.'" />
     } @else {
-      <ams-paged-table
-        label="دفعات الوجبات"
-        [stack]="true"
-        [customizable]="false"
-        [columns]="columns"
-        [rows]="page().rows"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="page().totalCount"
-        (pageChanged)="paging.changed($event)"
-        (rowClicked)="drawer.open($event.id)"
-      >
-        <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-        <ng-template amsCellTemplate="useBy" let-row>
-          @if (row.status === 'Depleted') {
-            —
-          } @else {
-            <ams-use-by [useBy]="row.useByUtc" />
-          }
-        </ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
-        </ng-template>
-      </ams-paged-table>
+      @if (open().length) {
+        <ams-paged-table
+          label="دفعات الوجبات"
+          [stack]="true"
+          [customizable]="false"
+          [columns]="columns"
+          [rows]="page().rows"
+          [rowId]="rowId"
+          [cellText]="cellText"
+          [page]="paging.page()"
+          [pageSize]="paging.pageSize()"
+          [totalCount]="page().totalCount"
+          (pageChanged)="paging.changed($event)"
+          (rowClicked)="drawer.open($event.id)"
+        >
+          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+          <ng-template amsCellTemplate="useBy" let-row><ams-use-by [useBy]="row.useByUtc" /></ng-template>
+          <ng-template amsCellTemplate="remaining" let-row><strong dir="ltr">{{ number(row.remaining) }}</strong></ng-template>
+          <ng-template amsCellTemplate="status" let-row>
+            @if (canDistribute()) {
+              <ams-button size="sm" variant="secondary" (click)="$event.stopPropagation(); distribute()" [attr.data-testid]="'kmb-give-' + row.number">صرف</ams-button>
+            } @else {
+              <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+            }
+          </ng-template>
+        </ams-paged-table>
+      } @else {
+        <ams-empty message="لا دفعات متاحة للصرف الآن." />
+      }
+      @if (done().length) {
+        <details class="done-group" data-testid="kmb-done">
+          <summary>منتهية ونافدة (<span dir="ltr">{{ done().length }}</span>)</summary>
+          <ams-table label="دفعات منتهية ونافدة" [stack]="true" [columns]="columns" [rows]="done()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+            <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
+            <ng-template amsCellTemplate="useBy" let-row>{{ row.status === 'Depleted' ? '—' : formatInstantCairo(row.useByUtc) }}</ng-template>
+            <ng-template amsCellTemplate="status" let-row>
+              <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+            </ng-template>
+          </ams-table>
+        </details>
+      }
     }
     </app-kitchen-list-shell>
 
@@ -170,6 +186,9 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
           <p class="note note--danger">الميزان لا يتطابق: المنتج لا يساوي المصروف + الهدر + المتبقي.</p>
         }
         <div class="actions" style="margin-top: var(--s4)">
+          @if (b.status === 'Available' && b.remaining > 0 && canDistribute()) {
+            <ams-button (click)="distribute()" data-testid="kmb-give">صرف</ams-button>
+          }
           @if (b.remaining > 0 && permissions.has(P.MealWaste.Create)) {
             <ams-button variant="secondary" (click)="waste(b)" data-testid="kmb-waste">هدر من الدفعة</ams-button>
           }
@@ -181,6 +200,20 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
     </ams-dialog>
 
     <app-kitchen-delete-dialog kind="batch" label="دفعة الوجبات" [id]="drawer.id()" (deleted)="onDeleted()" />
+  `,
+  styles: `
+    .done-group {
+      margin-top: var(--s4);
+      color: var(--text-2);
+    }
+    .done-group summary {
+      cursor: pointer;
+      padding: var(--s2) 0;
+      font-weight: 600;
+    }
+    .done-group[open] summary {
+      margin-bottom: var(--s2);
+    }
   `,
   styleUrl: '../store/kw-tabs.scss',
 })
@@ -239,11 +272,26 @@ export class MealBatchesList {
       { key: 'soon', label: 'تنتهي خلال 24 ساعة', value: number(soon.length), tone: soon.length ? 'warn' : null },
     ];
   });
+  /** Ready meals A: the batches that can still be given, nearest use-by first (the order dispatch draws them in). */
+  protected readonly open = computed(() =>
+    this.filtered()
+      .filter((r) => r.status === 'Available')
+      .slice()
+      .sort((a, b) => a.useByUtc.localeCompare(b.useByUtc) || a.number.localeCompare(b.number)),
+  );
+  /** Expired and depleted batches: history, shown muted under the open ones. */
+  protected readonly done = computed(() =>
+    this.filtered()
+      .filter((r) => r.status !== 'Available')
+      .slice()
+      .sort((a, b) => b.useByUtc.localeCompare(a.useByUtc)),
+  );
+  protected readonly canDistribute = computed(() => this.permissions.has(KitchenPermissions.MealDistributions.Create));
   protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search(), this.mealId(), this.expiring()], {
     ready: () => this.scope.kitchenScopeLoaded(),
-    total: () => this.filtered().length,
+    total: () => this.open().length,
   });
-  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
+  protected readonly page = computed(() => clientPage(this.open(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => {
     const id = this.drawer.id();
     return id ? (this.rows().find((r) => r.id === id) ?? null) : null;
@@ -297,6 +345,11 @@ export class MealBatchesList {
 
   protected sponsorName(id: string | null): string {
     return id ? (this.referenceStore.suppliers().get(id)?.nameAr ?? '—') : '—';
+  }
+
+  /** «صرف»: the distributions tab's own create window (dispatch picks batches nearest use-by first). */
+  protected distribute(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: 'distributions', new: '1', open: null }, queryParamsHandling: 'merge' });
   }
 
   /** «هدر» from a batch: the meal-waste tab's own create form, preset to this batch. */

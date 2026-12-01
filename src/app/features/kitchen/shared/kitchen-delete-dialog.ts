@@ -163,7 +163,7 @@ const DOC_AR: Readonly<Record<string, string>> = {
     .kdel__list { margin: 0; padding-inline-start: var(--s5); }
     .kdel__blockers { border: 1px solid var(--danger-bd); background: var(--danger-bg); border-radius: var(--r-sm); padding: var(--s2) var(--s3); margin-block: var(--s2); }
     .kdel__check { display: flex; gap: var(--s2); align-items: center; margin-top: var(--s2); }
-    .muted { color: var(--muted); }
+    .muted { color: var(--text-2); }
     .error { color: var(--danger); }
   `,
 })

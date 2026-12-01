@@ -110,7 +110,7 @@ const optional = (v: number | null) => (v === null ? '—' : number(v));
     .sr__bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--s4); }
     .sr__head { margin-bottom: var(--s4); }
     .sr__title { font-size: var(--fs-page); margin: 0 0 var(--s2); }
-    .sr__code { font-size: var(--fs-sm); color: var(--muted); }
+    .sr__code { font-size: var(--fs-sm); color: var(--text-2); }
     .sr__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; color: var(--text-2); }
     .sr__note { margin: var(--s2) 0 0; font-size: var(--fs-sm); color: var(--text-2); }
     .sr__note--warn { color: var(--warning); }

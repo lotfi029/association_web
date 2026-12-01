@@ -106,7 +106,7 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
                 <td dir="ltr">{{ l.operationalPlanNumber ?? '—' }}</td>
                 <td class="n" dir="ltr">{{ number(l.plannedServings) }}</td>
                 <td class="n" dir="ltr">{{ number(l.producedServings) }}</td>
-                <td class="n" dir="ltr">{{ money(l.estPerServing) }}</td>
+                <td class="n">{{ money(l.estPerServing) }}</td>
                 <td><ams-pill [variant]="lp.variant">{{ lp.label }}</ams-pill></td>
               </tr>
             } @empty {

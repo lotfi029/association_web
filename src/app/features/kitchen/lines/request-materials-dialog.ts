@@ -80,11 +80,11 @@ import { ToastBus } from '@util/toast-bus';
   `,
   styles: `
     .check { display: flex; gap: var(--s2); align-items: center; }
-    .muted { color: var(--muted); font-size: var(--fs-sm); }
+    .muted { color: var(--text-2); font-size: var(--fs-sm); }
     .error { color: var(--danger); font-size: var(--fs-sm); }
     .mini { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin-top: var(--s3); }
     .mini th, .mini td { padding: var(--s2); border-bottom: 1px solid var(--border); text-align: start; }
-    .mini th { color: var(--muted); font-weight: 500; }
+    .mini th { color: var(--text-2); font-weight: 500; }
     .mini .n { text-align: end; }
   `,
 })

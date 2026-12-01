@@ -35,7 +35,8 @@ export function money(value: number | null | undefined): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value);
-  return `${formatted} ج.م.`;
+  // A negative amount starts with a left-to-right mark, so the minus stays in front of the digits in RTL text.
+  return value < 0 ? `\u200E${formatted} ج.م.` : `${formatted} ج.م.`;
 }
 
 /** A document/entity code or number (`RCV_000087`, `EMP_0001`, a warehouse `code`) — passed

@@ -54,11 +54,11 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
           <dt>الحصص</dt>
           <dd dir="ltr">{{ number(r.servings) }}</dd>
           <dt>التكلفة</dt>
-          <dd dir="ltr">{{ money(r.cost) }}</dd>
+          <dd>{{ money(r.cost) }}</dd>
           <dt>تكلفة الحصة</dt>
-          <dd dir="ltr">{{ money(r.costPerServing) }}</dd>
+          <dd>{{ money(r.costPerServing) }}</dd>
           <dt>تكلفة الهدر</dt>
-          <dd dir="ltr">{{ money(r.wasteCost) }}</dd>
+          <dd>{{ money(r.wasteCost) }}</dd>
           <dt>إذن الصرف</dt>
           <dd dir="ltr">{{ r.siDocumentNumber ?? '—' }}</dd>
           <dt>تسوية الهدر</dt>
@@ -90,7 +90,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
                 <td class="n" dir="ltr">{{ number(l.consumed) }}</td>
                 <td class="n" dir="ltr">{{ number(l.wasted) }}</td>
                 <td class="n" dir="ltr">{{ number(l.fromShared) }}</td>
-                <td class="n" dir="ltr">{{ money(l.rate) }}</td>
+                <td class="n">{{ money(l.rate) }}</td>
                 <td>{{ l.varianceReason ?? '—' }}</td>
               </tr>
             }

@@ -85,7 +85,7 @@
       <dt>على حساب</dt>
       <dd>{{ enumLabel('extraCharge', x.charge) }}</dd>
       <dt>القيمة التقديرية</dt>
-      <dd dir="ltr">{{ money(x.estimatedValue) }}</dd>
+      <dd>{{ money(x.estimatedValue) }}</dd>
       <dt>يحتاج اعتمادًا</dt>
       <dd>{{ x.approvalRequired ? 'نعم' : 'لا' }}</dd>
       <dt>طلبها</dt>
@@ -148,13 +148,13 @@
   @if (preview(); as p) {
     <dl class="deflist" data-testid="extra-preview-result">
       <dt>قيمة الوحدة</dt>
-      <dd dir="ltr">{{ money(p.unitValue) }}</dd>
+      <dd>{{ money(p.unitValue) }}</dd>
       <dt>القيمة</dt>
-      <dd dir="ltr">{{ money(p.value) }}</dd>
+      <dd>{{ money(p.value) }}</dd>
       <dt>تكلفة الحصة الآن</dt>
-      <dd dir="ltr">{{ money(p.estPerServing) }}</dd>
+      <dd>{{ money(p.estPerServing) }}</dd>
       <dt>بعد الإضافة</dt>
-      <dd dir="ltr">{{ money(p.newPerServing) }}</dd>
+      <dd>{{ money(p.newPerServing) }}</dd>
       <dt>الاعتماد</dt>
       <dd>{{ p.approvalRequired ? 'تحتاج اعتمادًا (فوق الحد أو قيمة غير معروفة)' : 'تُعتمد تلقائيًا (داخل الحد)' }}</dd>
     </dl>

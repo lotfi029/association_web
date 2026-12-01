@@ -27,7 +27,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
-import { recipientText } from './meal-distributions-list';
+import { recipientText } from './recipient-text';
 
 const PROOF_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.pdf'] as const;
 const LIST = '/kitchen/meals';

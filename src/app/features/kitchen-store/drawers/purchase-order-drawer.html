@@ -1,6 +1,6 @@
 <ams-drawer
   [open]="open()"
-  [title]="detail.value() ? detail.value()!.number + ' · أمر شراء' : 'أمر شراء يدوي'"
+  [title]="detail.value() ? detail.value()!.number + ' · أمر شراء' : currentId() ? 'أمر شراء' : 'أمر شراء يدوي'"
   [tabs]="[]"
   (closed)="closed.emit()"
 >
@@ -38,6 +38,8 @@
         >إنشاء المسودة</ams-button
       >
     </div>
+  } @else if (detail.error() && !detail.hasValue()) {
+    <p class="inline-error" role="status" data-testid="po-not-found">أمر الشراء غير موجود أو خارج صلاحياتك.</p>
   } @else if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {

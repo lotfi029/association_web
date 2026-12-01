@@ -116,6 +116,7 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
       <ams-tabs label="أقسام الطلب" idPrefix="kreq-" [tabs]="tabs()" [(active)]="tab" [phoneSelect]="true" />
       @if (tab() === 'lines') {
       <ams-card heading="البنود">
+        <div class="scroll">
         <table class="mini" data-testid="request-lines">
           <thead>
             <tr><th>البند</th><th>الوجبة</th><th>التاريخ</th><th>الخطة</th><th class="n">مخطط</th><th class="n">منتج</th><th class="n">تقدير الحصة</th><th>الحالة</th></tr>
@@ -138,6 +139,7 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
             }
           </tbody>
         </table>
+        </div>
       </ams-card>
       } @else if (tab() === 'materials') {
         <app-kitchen-request-materials-tab [requestId]="r.id" [open]="!final()" />

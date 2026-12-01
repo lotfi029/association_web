@@ -270,7 +270,7 @@ export class SponsorProfilePage {
     const x = this.editExtras();
     return s ? { id: s.id, nameAr: s.nameAr, supplierType: s.supplierType, phone: s.phone, email: s.email, contactPerson: s.contactPerson, ...(x ?? {}) } : null;
   });
-  /** F1: every field the dialog edits comes from the page's one `/api/finance/sponsors/{id}` row (address, tax number and
+  /** F1: every field the dialog edits comes from the page's one `/api/spn/sponsors/{id}` row (address, tax number and
    * notes included) - no suppliers-list read. */
   protected openEdit(): void {
     const s = this.sponsor();

@@ -36,7 +36,7 @@ const TABS: readonly DrawerTab[] = [
 ];
 /** D5: «الاستلامات» — the latest receipts from this supplier (INV3: purchase receipts, `Inventory.StockEntries.View`). */
 const RECEIPTS_TAB: DrawerTab = { id: 'rcv', label: 'الاستلامات' };
-/** W10: «الكفالات» (+ «إعدادات الكافل») — a donor only, and only with `Finance.Sponsorships.View`. */
+/** W10: «الكفالات» (+ «إعدادات الكافل») — a donor only, and only with `Beneficiaries.Sponsorships.View`. */
 const SPONSORSHIPS_TAB: DrawerTab = { id: 'spn', label: 'الكفالات' };
 
 const SUPPLIER_TYPE_INFO: Record<

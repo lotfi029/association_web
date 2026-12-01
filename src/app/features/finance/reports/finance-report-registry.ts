@@ -1,4 +1,4 @@
-import { formatDateOnly, formatInstantCairo, formatMonth } from '@core/date/date';
+import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
 import type { LoanFundSummary } from '@data/finance/models/loan.model';
 import type { PositionReport } from '@data/finance/models/position.model';

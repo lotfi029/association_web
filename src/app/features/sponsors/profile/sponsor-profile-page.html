@@ -77,7 +77,7 @@
             <span class="muted-inline">من <ams-date [value]="r.from" /> إلى <ams-date [value]="r.to" /></span>
             <span class="spacer"></span>
             @for (f of formats; track f.id) {
-              <ams-button variant="ghost" size="sm" [disabled]="exporting()" (click)="exportReport(f.id)" [attr.data-testid]="'sponsor-export-' + f.id">{{ f.label }}</ams-button>
+              <ams-button variant="ghost" size="sm" [disabled]="exporting()" (click)="exportReport(f.id)" [attr.data-testid]="'sponsor-export-' + f.id"><span dir="ltr">{{ f.label }}</span></ams-button>
             }
           </div>
           <ams-kpi-row [items]="reportKpis()" label="ملخص الكفيل" data-testid="sponsor-report-kpis" />

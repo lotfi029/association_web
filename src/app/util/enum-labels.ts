@@ -320,6 +320,7 @@ export const ENUM_LABELS = {
   },
   spnCostKind: { Cost: 'التكلفة', CashAlternative: 'البديل النقدي' },
   spnCostStatus: { Proposed: 'مقترح', Approved: 'معتمد', Rejected: 'مرفوض' },
+  spnIssueStatus: { Draft: 'مسودة', Submitted: 'صُرف', Cancelled: 'ملغى' },
   spnSponsorshipType: { Direct: 'مباشرة', Batch: 'دفعة' },
   spnSponsorshipStatus: { Draft: 'مسودة', Active: 'نشطة', Suspended: 'موقوفة', Closed: 'مغلقة' },
   spnShare: { Full: 'كامل', Fixed: 'مبلغ ثابت', Responsible: 'مسؤول' },

@@ -36,7 +36,7 @@ export class SponsorsApiService {
   }
 }
 
-/** `SponsorListItem`. The money fields are null without `Finance.Sponsorships.View`; `sponsorsKitchen` null without a
+/** `SponsorListItem`. The money fields are null without `Beneficiaries.Sponsorships.View`; `sponsorsKitchen` null without a
  * Kitchen view. */
 export interface SponsorListItem {
   readonly id: string;

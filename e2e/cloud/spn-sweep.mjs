@@ -1,0 +1,37 @@
+// SPN web review: every «الكفالات» tab as Admin - no failed /api call, no console error, no Latin, no GUID; opens one
+// floating window per tab and checks it the same way.
+import { launch, login, log, visit, visibleGuids, latinWords } from './login.mjs';
+
+const TABS = ['dashboard', 'needs', 'sponsorships', 'due', 'orders', 'payments', 'reports', 'settings'];
+const browser = await launch();
+const s = await login(browser, 'Admin');
+const errors = [];
+s.page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+s.page.on('pageerror', (e) => errors.push(String(e)));
+let bad = 0;
+for (const t of TABS) {
+  const from = s.net.length; errors.length = 0;
+  await visit(s.page, `/sponsorships?tab=${t}`);
+  const report = async (where) => {
+    const failed = s.net.slice(from).filter((r) => r.status >= 400);
+    const latin = await latinWords(s.page); const guids = await visibleGuids(s.page);
+    const ok = !failed.length && !errors.length && !latin.length && !guids.length;
+    if (!ok) bad++;
+    log(`${ok ? 'PASS' : 'FAIL'} ${where} failed=${JSON.stringify(failed)} console=${JSON.stringify(errors.slice(0,3))} latin=${latin} guids=${guids.length}`);
+  };
+  await report(t);
+  // open the first window the tab offers: a primary button (not «عرض»), else a link button in a table
+  const btn = s.page.locator('main ams-button[variant="primary"] button:not([disabled]), main .linkbtn').first();
+  if (await btn.count()) {
+    const label = (await btn.innerText()).trim();
+    await btn.click(); await s.page.waitForLoadState('networkidle'); await s.page.waitForTimeout(400);
+    const dlg = await s.page.locator('[role="dialog"]').count();
+    log(`  ${t}: clicked «${label}» dialog=${dlg}`);
+    await report(`${t}/window`);
+    await s.page.screenshot({ path: `${process.env.SHOTS}/${t}.png`, fullPage: true });
+    await s.page.keyboard.press('Escape');
+  } else log(`  ${t}: nothing to open`);
+}
+await browser.close();
+log(bad ? `${bad} FAIL` : 'ALL PASS');
+process.exit(bad ? 1 : 0);

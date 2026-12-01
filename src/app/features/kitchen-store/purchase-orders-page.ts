@@ -41,6 +41,7 @@ const COLUMNS: readonly TableColumn[] = [
 const STATUS_FILTER: readonly FieldOption[] = [
   { value: '', label: 'كل الحالات' },
   { value: 'Draft', label: 'مسودة' },
+  { value: 'KitchenApproved', label: 'اعتمده المطبخ' },
   { value: 'Sent', label: 'أُرسل للمورد' },
   { value: 'PartiallyReceived', label: 'استُلم جزئيًا' },
   { value: 'Received', label: 'مستلم' },
@@ -100,13 +101,18 @@ export class PurchaseOrdersPage {
   protected readonly version = signal(0);
   /** KW5: the PO list needs `Inventory.PurchaseOrders.View`; a kitchen caller without it reads no route here. */
   protected readonly noAccess = computed(
-    () => !this.permissions.has(InventoryPermissions.PurchaseOrders.View),
+    () =>
+      !this.permissions.hasAny([
+        InventoryPermissions.PurchaseOrders.View,
+        InventoryPermissions.PurchaseOrders.FinanceApprove,
+        KitchenPermissions.Purchases.Approve,
+        KitchenPermissions.Purchases.Receive,
+      ]),
   );
   protected readonly orders = safeHttpResource<readonly PurchaseOrderSummary[]>(() => {
     this.version();
     if (this.noAccess()) return undefined;
     const params = new URLSearchParams({ kind: 'All' });
-    if (this.side() === 'kitchen') params.set('source', 'KitchenLine');
     if (this.status()) params.set('status', this.status());
     if (this.kitchenId()) params.set('kitchenId', this.kitchenId()!);
     return `/api/inventory/purchase-orders?${params.toString()}`;

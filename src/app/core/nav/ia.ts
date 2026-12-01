@@ -288,7 +288,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         tabs: [
           // INV3-W5 (WD3, G4): V3 purchase orders are `Inventory.PurchaseOrders.*` only - no Kitchen.Store alternative.
-          tab('purchase-orders', 'أوامر الشراء', ['Inventory.PurchaseOrders.View'], 'warehouse', {
+          // KD-3: the finance approver of kitchen POs reads them too.
+          tab('purchase-orders', 'أوامر الشراء', ['Inventory.PurchaseOrders.View', 'Inventory.PurchaseOrders.FinanceApprove'], 'warehouse', {
             context: 'inventory',
             badgeKeys: ['openPo'],
           }),
@@ -595,7 +596,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('transfers', 'الاستلام من المخزن', ['Kitchen.Deliveries.View'], 'kitchen', {
             badgeKeys: ['pendTrf'],
           }),
-          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View'], 'kitchen', {
+          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View', 'Kitchen.Purchases.Approve', 'Kitchen.Purchases.Receive'], 'kitchen', {
             context: 'kitchen',
             badgeKeys: ['openPo'],
           }),

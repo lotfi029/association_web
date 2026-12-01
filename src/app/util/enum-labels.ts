@@ -192,6 +192,8 @@ export const ENUM_LABELS = {
     // KW: the Kitchen V2 sources (API `PurchaseOrderSource` 4 and 5).
     KitchenExtra: 'مادة إضافية',
     KitchenLine: 'بند إنتاج',
+    // KD-2: one purchase order per production request (API `PurchaseOrderSource` 6).
+    KitchenRequest: 'طلب إنتاج',
   },
   /** W5 (KS-A2 P6): `MealAvailability.status` — the check's banner. */
   mealAvailabilityStatus: {
@@ -616,6 +618,8 @@ export const ENUM_LABELS = {
   destinationType: { Branch: 'فرع', School: 'مدرسة', Hospital: 'مستشفى', Centre: 'مركز', ExternalPoint: 'نقطة خارجية' },
   materialWriteOffReason: { Expired: 'منتهي الصلاحية', Spoiled: 'فاسد', Damaged: 'تالف', Other: 'غير ذلك' },
   kitchenSeasonStatus: { Planned: 'مخطط', Active: 'نشط', Closed: 'مغلق', Cancelled: 'ملغى' },
+  /** KD-1 / KD-5: where a request material's price came from (API `PriceSources`, `RequestCostSheet`). */
+  kitchenPriceSource: { Override: 'سعر الطلب', Invoice: 'الفاتورة', Stock: 'متوسط المخزون', Estimate: 'تقديري', None: 'بلا سعر' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

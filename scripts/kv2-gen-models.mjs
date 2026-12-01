@@ -14,7 +14,7 @@ const map = (t) => {
   let m;
   let r;
   if ((m = t.match(/^IReadOnlyList<(.+)>$/)) || (m = t.match(/^List<(.+)>$/)) || (m = t.match(/^IEnumerable<(.+)>$/))) r = `readonly ${wrap(map(m[1]).t)}[]`;
-  else if ((m = t.match(/^IReadOnlyDictionary<(.+),\s*(.+)>$/))) r = `Readonly<Record<string, ${map(m[2]).t}>>`;
+  else if ((m = t.match(/^IReadOnlyDictionary<([^,<>]+),\s*(.+)>$/))) r = `Readonly<Record<string, ${map(m[2]).t}>>`;
   else if (['Guid', 'string', 'DateOnly', 'DateTime', 'DateTimeOffset', 'TimeOnly'].includes(t)) r = 'string';
   else if (['int', 'long', 'decimal', 'double', 'short', 'byte'].includes(t)) r = 'number';
   else if (t === 'bool') r = 'boolean';

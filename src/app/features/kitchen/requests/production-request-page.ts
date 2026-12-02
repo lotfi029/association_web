@@ -214,18 +214,17 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
       @for (p of supplyPlans(); track p.lineId) {
         <h3 class="sechead" dir="ltr">{{ p.lineNumber }}</h3>
         <table class="mini">
-          <thead><tr><th>الصنف</th><th class="n">المطلوب</th><th class="n">من مخزن المطبخ</th><th class="n">من المخزن الرئيسي</th><th class="n">للشراء</th></tr></thead>
+          <thead><tr><th>الصنف</th><th class="n">المطلوب</th><th class="n">من مخزن المطبخ</th><th class="n">للشراء</th></tr></thead>
           <tbody>
             @for (i of p.items; track i.itemId) {
               <tr>
                 <td>{{ i.itemNameAr ?? '—' }}</td>
                 <td class="n" dir="ltr">{{ number(i.required) }}</td>
                 <td class="n" dir="ltr">{{ number(i.fromStore) }}</td>
-                <td class="n" dir="ltr">{{ number(i.fromMain) }}</td>
                 <td class="n" dir="ltr">{{ number(i.purchase) }}</td>
               </tr>
             } @empty {
-              <tr><td colspan="5" class="muted">لا شيء ينقص هذا البند.</td></tr>
+              <tr><td colspan="4" class="muted">لا شيء ينقص هذا البند.</td></tr>
             }
           </tbody>
         </table>

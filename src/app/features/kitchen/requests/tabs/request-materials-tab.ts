@@ -93,11 +93,11 @@ import { ToastBus } from '@util/toast-bus';
 
     <ams-dialog [(open)]="priceOpen" title="سعر الطلب" [subtitle]="priceItem()?.itemNameAr ?? null" size="sm" saveLabel="حفظ" [busy]="busy()" (saved)="savePrice()">
       <div class="rows">
-        <p class="muted">يغيّر تكلفة هذا الطلب فقط - لا يغيّر سعر المخزون ولا أمر الشراء.</p>
+        <p class="muted">يغيّر تكلفة هذا الطلب فقط - لا يغيّر سعر مخزن المطبخ ولا أمر الشراء.</p>
         <ams-field kind="number" label="السعر للوحدة" [minValue]="0" [value]="price()" (valueChange)="price.set($any($event))" />
         <ams-field kind="textarea" label="ملاحظة (اختياري)" [value]="note()" (valueChange)="note.set($any($event) ?? '')" />
         @if (priceItem()?.priceSource === 'Override') {
-          <ams-button variant="secondary" data-testid="price-remove" [disabled]="busy()" (click)="removePrice()">الرجوع إلى سعر المخزون</ams-button>
+          <ams-button variant="secondary" data-testid="price-remove" [disabled]="busy()" (click)="removePrice()">الرجوع إلى متوسط مخزن المطبخ</ams-button>
         }
       </div>
       @if (error(); as e) {

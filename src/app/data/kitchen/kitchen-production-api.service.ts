@@ -151,8 +151,9 @@ export class KitchenProductionApiService {
   cancelLine(id: string, request: LineReasonRequest) {
     return this.http.post<void>(`${this.base}/production-lines/${id}/cancel`, request);
   }
-  supplyPlan(id: string, sourceWarehouseId: string | null = null) {
-    return this.http.get<LineSupplyPlan>(`${this.base}/production-lines/${id}/supply-plan`, { params: query({ sourceWarehouseId }) });
+  /** KD-8: from the kitchen store only, the rest to buy. */
+  supplyPlan(id: string) {
+    return this.http.get<LineSupplyPlan>(`${this.base}/production-lines/${id}/supply-plan`);
   }
   requestMaterials(lineId: string, request: RequestLineMaterialsRequest) {
     return this.http.post<MaterialRequestSummary>(`${this.base}/production-lines/${lineId}/request-materials`, request);

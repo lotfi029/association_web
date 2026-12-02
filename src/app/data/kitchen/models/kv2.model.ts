@@ -139,6 +139,12 @@ export interface KitchenDevProductionResult {
   readonly producedServings: number;
 }
 
+/** Dev/KitchenDevContracts.cs */
+export interface KitchenDevLineTransferCommand {
+  readonly lineId: string;
+  readonly sourceWarehouseId: string;
+}
+
 /** Events/KitchenIntegrationEvents.cs */
 export interface MaterialsIssuedToKitchen {
   readonly eventId: string;
@@ -1315,7 +1321,7 @@ export interface LineSupplyPlan {
 /** Production/ProductionContracts.cs */
 export interface RequestLineMaterialsCommand {
   readonly lineId: string;
-  readonly sourceWarehouseId: string;
+  readonly sourceWarehouseId: string | null;
   readonly purchase: boolean;
   readonly requestedDeliveryDate: string | null;
   readonly notes: string | null;
@@ -1323,7 +1329,7 @@ export interface RequestLineMaterialsCommand {
 
 /** Production/ProductionContracts.cs */
 export interface RequestLineMaterialsRequest {
-  readonly sourceWarehouseId: string;
+  readonly sourceWarehouseId: string | null;
   readonly purchase: boolean;
   readonly requestedDeliveryDate: string | null;
   readonly notes: string | null;
@@ -1332,7 +1338,7 @@ export interface RequestLineMaterialsRequest {
 /** Production/ProductionContracts.cs */
 export interface RequestRequestMaterialsCommand {
   readonly requestId: string;
-  readonly sourceWarehouseId: string;
+  readonly sourceWarehouseId: string | null;
   readonly purchase: boolean;
   readonly requestedDeliveryDate: string | null;
   readonly notes: string | null;

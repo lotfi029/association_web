@@ -43,12 +43,15 @@
   }
 
   &__pop {
-    position: absolute;
-    top: calc(100% + 6px);
-    inset-inline-start: 0;
-    z-index: 60;
+    // Placed by the component (fixed, under or above the field, kept inside the screen).
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 90;
     width: 320px;
-    max-width: calc(100vw - 32px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
     padding: var(--s3);
     background: var(--surface);
     border: 1px solid var(--border-card);

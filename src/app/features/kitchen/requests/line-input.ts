@@ -11,6 +11,8 @@ export interface LineDraft {
   readonly servings: number | null;
   readonly plannedDate: string | null;
   readonly operationalPlanId: string | null;
+  /** The line's own name (optional) - without one the line is shown by its meal's name. */
+  readonly nameAr?: string | null;
 }
 
 /**
@@ -26,6 +28,7 @@ export interface LineDraft {
       <ams-field kind="select" label="الوجبة" [options]="mealOptions()" [value]="value().mealId" (valueChange)="patch({ mealId: $any($event), operationalPlanId: null })" />
       <ams-field kind="number" label="عدد الحصص" [step]="1" [minValue]="1" [value]="value().servings" (valueChange)="patch({ servings: $any($event) })" />
       <ams-field kind="date" label="التاريخ المخطط" [value]="value().plannedDate" (valueChange)="patch({ plannedDate: $any($event), operationalPlanId: null })" />
+      <ams-field kind="text" label="اسم البند (اختياري)" placeholder="اسم الوجبة" [value]="value().nameAr ?? ''" (valueChange)="patch({ nameAr: $any($event) })" />
       @if (showPlan() && seasonId()) {
         <ams-field
           kind="select"
@@ -76,10 +79,16 @@ export class LineInput {
   }
 }
 
+/** The name a draft sends: trimmed, null when empty (the API then shows the meal's name). */
+export function lineDraftName(line: LineDraft): string | null {
+  return (line.nameAr ?? '').trim() || null;
+}
+
 /** A draft's own check: meal, whole servings ≥ 1 and a date. */
 export function lineDraftError(line: LineDraft): string | null {
   if (!line.mealId) return 'اختر الوجبة لكل بند.';
   if (!line.servings || line.servings < 1 || !Number.isInteger(line.servings)) return 'عدد الحصص يجب أن يكون عددًا صحيحًا أكبر من صفر.';
   if (!line.plannedDate) return 'اختر التاريخ المخطط لكل بند.';
+  if ((line.nameAr ?? '').trim().length > 120) return 'اسم البند لا يزيد عن 120 حرفًا.';
   return null;
 }

@@ -555,6 +555,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ownsPaths: ['/kitchen/lines', '/kitchen/requests', '/kitchen/runs', '/kitchen/extras'],
         tabParam: 'tab',
         requiresTab: true,
+        // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.
+        tabAliases: { runs: 'lines' },
         actionsLabel: 'جديد',
         actions: [
           {
@@ -575,7 +577,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [
           tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyLn'] }),
           tab('requests', 'طلبات الإنتاج', ['Kitchen.Production.View'], 'kitchen'),
-          tab('runs', 'دفعات التشغيل', ['Kitchen.Production.View'], 'kitchen'),
           // KXW-3: no header kitchen (scope null) — the FinanceManager approves org-wide.
           tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null, {
             badgeKeys: ['xtrPend'],
@@ -590,18 +591,18 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/kitchen/supply',
         ownsPaths: ['/kitchen/store'],
         tabParam: 'tab',
+        // K-R5: four tabs - requests hold the transfers, returns hold the write-offs (each behind a switch, `part=`).
+        tabAliases: { transfers: 'material-requests', 'write-offs': 'returns' },
         tabs: [
           tab('store', 'مخزن المطبخ', ['Kitchen.Stock.View'], 'kitchen'),
-          tab('material-requests', 'طلبات المواد', ['Kitchen.MaterialRequests.View'], 'kitchen'),
-          tab('transfers', 'الاستلام من المخزن', ['Kitchen.Deliveries.View'], 'kitchen', {
+          tab('material-requests', 'طلبات المواد والاستلام', ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View'], 'kitchen', {
             badgeKeys: ['pendTrf'],
           }),
           tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View', 'Kitchen.Purchases.Approve', 'Kitchen.Purchases.Receive'], 'kitchen', {
             context: 'kitchen',
             badgeKeys: ['openPo'],
           }),
-          tab('returns', 'مرتجعات للمخزن', ['Kitchen.MaterialReturns.View'], 'kitchen'),
-          tab('write-offs', 'إتلاف المواد', ['Kitchen.MaterialWriteOffs.View'], 'kitchen'),
+          tab('returns', 'المرتجعات والإتلاف', ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'], 'kitchen'),
         ],
       },
       {
@@ -613,6 +614,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ownsPaths: ['/kitchen/meal-distributions'],
         tabParam: 'tab',
         requiresTab: true,
+        // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.
+        tabAliases: { runs: 'lines' },
         actionsLabel: 'جديد',
         actions: [
           {
@@ -980,6 +983,7 @@ export function canOpen(
   const page = pageForPath(path.split('?')[0]);
   if (!page) return false;
   if (tab === null) return pageAllowed(page, has);
-  const t = page.tabs.find((x) => x.id === tab);
+  const id = page.tabAliases?.[tab] ?? tab;
+  const t = page.tabs.find((x) => x.id === id);
   return !!t && tabAllowed(t, has);
 }

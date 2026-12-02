@@ -49,7 +49,7 @@
       (rowClicked)="drawer.open($event.id)"
     >
       <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
-      <ng-template amsCellTemplate="line" let-row><span dir="ltr">{{ row.lineNumber ?? '—' }}</span></ng-template>
+      <ng-template amsCellTemplate="line" let-row><bdi>{{ lineNames.label(row.lineId, row.lineNumber) }}</bdi></ng-template>
       <ng-template amsCellTemplate="status" let-row>
         @let p = pill(row.status);
         <ams-pill [variant]="p.variant">{{ p.label }}</ams-pill>
@@ -73,7 +73,7 @@
     </p>
     <dl class="deflist">
       <dt>البند</dt>
-      <dd><a [routerLink]="['/kitchen/lines', x.lineId]" dir="ltr">{{ x.lineNumber ?? '—' }}</a></dd>
+      <dd><a [routerLink]="['/kitchen/lines', x.lineId]">{{ lineNames.label(x.lineId, x.lineNumber) }}</a></dd>
       <dt>الوجبة</dt>
       <dd>{{ x.mealNameAr ?? '—' }}</dd>
       <dt>المادة</dt>

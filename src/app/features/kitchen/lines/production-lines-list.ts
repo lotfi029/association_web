@@ -21,7 +21,8 @@ import { KitchenRecordWindow } from '../shared/kitchen-record-window';
 import { ProductionLinePage } from './production-line-page';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'البند', stackRole: 'main' },
+  { key: 'name', label: 'البند', stackRole: 'main' },
+  { key: 'number', label: 'الرقم' },
   { key: 'date', label: 'التاريخ المخطط' },
   { key: 'meal', label: 'الوجبة' },
   { key: 'plan', label: 'الخطة' },
@@ -33,7 +34,7 @@ const COLUMNS: readonly TableColumn[] = [
 
 const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready', 'PartiallyProduced', 'ToClose', 'Produced', 'ClosedShort', 'Cancelled'];
 
-/** KW4 (BRD §9) → K-R2 (lists A): the header kitchen's production lines - search (number or meal), status chips with the
+/** KW4 (BRD §9) → K-R2 (lists A): the header kitchen's production lines - search (number, line or request name, meal), status chips with the
  * server's counts (`/production-lines/facets`), the other filters in «الفلاتر», server paging (K-R0: no 500 cap). A row
  * opens the line's record `/kitchen/lines/:id`. */
 @Component({
@@ -42,7 +43,7 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
   template: `
     <app-kitchen-list-shell
       testId="lines"
-      searchPlaceholder="ابحث برقم البند أو اسم الوجبة"
+      searchPlaceholder="ابحث باسم البند أو رقمه أو الوجبة أو الطلب"
       [(search)]="search"
       [chips]="chips()"
       [(chip)]="chip"
@@ -175,6 +176,8 @@ export class ProductionLinesList {
   protected readonly rowId = (r: ProductionLineSummary) => r.id;
   protected readonly cellText = (r: ProductionLineSummary, key: string): string => {
     switch (key) {
+      case 'name':
+        return r.displayNameAr ?? r.mealNameAr ?? '—';
       case 'number':
         return r.number;
       case 'date':

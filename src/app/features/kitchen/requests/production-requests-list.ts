@@ -29,12 +29,13 @@ import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { SeasonBanner } from '../shared/season-banner';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
-import { LineInput, lineDraftError, type LineDraft } from './line-input';
+import { LineInput, lineDraftError, lineDraftName, type LineDraft } from './line-input';
 import { KitchenRecordWindow } from '../shared/kitchen-record-window';
 import { ProductionRequestPage } from './production-request-page';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الطلب', stackRole: 'main' },
+  { key: 'code', label: 'الرقم' },
   { key: 'date', label: 'التاريخ' },
   { key: 'kitchen', label: 'المطبخ · الموسم' },
   { key: 'sponsor', label: 'الراعي' },
@@ -83,7 +84,7 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
     <app-season-banner />
     <app-kitchen-list-shell
       testId="requests"
-      searchPlaceholder="ابحث برقم الطلب أو الراعي"
+      searchPlaceholder="ابحث باسم الطلب أو رقمه أو الراعي"
       [(search)]="search"
       [chips]="chips()"
       [(chip)]="chip"
@@ -119,7 +120,8 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
           [cellText]="cellText"
           (rowClicked)="openRecord($event.id)"
         >
-          <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
+          <ng-template amsCellTemplate="number" let-row><strong>{{ row.nameAr || '—' }}</strong></ng-template>
+          <ng-template amsCellTemplate="code" let-row><span dir="ltr" class="muted">{{ row.number }}</span></ng-template>
           <ng-template amsCellTemplate="status" let-row>
             @let p = pill(row.status);
             <ams-pill [variant]="p.variant">{{ p.label }}</ams-pill>
@@ -129,6 +131,15 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
     </app-kitchen-list-shell>
 
     <ams-quick-create [(open)]="createOpen" [(detailed)]="detailed" title="طلب إنتاج جديد" [busy]="busy()" [showMore]="true" testId="request-create" (saved)="submit()">
+      <ams-field
+        kind="text"
+        label="اسم الطلب"
+        data-testid="request-name"
+        [placeholder]="(kitchenName() ?? 'المطبخ') + ' — التاريخ'"
+        hint="اسم يعرفه الناس، مثل «إفطار رمضان - الأسبوع الأول». يُترك فارغًا فيُسمّى باسم المطبخ والتاريخ."
+        [value]="nameAr()"
+        (valueChange)="nameAr.set($any($event) ?? '')"
+      />
       @if (!headerKitchen()) {
         <ams-field kind="select" label="المطبخ" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event))" />
       }
@@ -213,7 +224,7 @@ export class ProductionRequestsList {
     this.rows().filter(
       (r) =>
         (this.chip() === 'all' || r.status === this.chip()) &&
-        matchesSearch(this.search(), r.number, r.sponsorSupplierId ? this.reference.suppliers().get(r.sponsorSupplierId)?.nameAr : null),
+        matchesSearch(this.search(), r.number, r.nameAr, r.sponsorSupplierId ? this.reference.suppliers().get(r.sponsorSupplierId)?.nameAr : null),
     ),
   );
   protected readonly chips = computed(() =>
@@ -226,6 +237,8 @@ export class ProductionRequestsList {
   protected readonly cellText = (r: ProductionRequestSummary, key: string): string => {
     switch (key) {
       case 'number':
+        return r.nameAr || '—';
+      case 'code':
         return r.number;
       case 'date':
         return formatDateOnly(r.requestedOn);
@@ -274,6 +287,8 @@ export class ProductionRequestsList {
   protected readonly periodFrom = signal<string | null>(null);
   protected readonly periodTo = signal<string | null>(null);
   protected readonly notes = signal('');
+  protected readonly nameAr = signal('');
+  protected readonly kitchenName = computed(() => this.scope.kitchenScope().kitchens.find((k) => k.id === this.kitchenId())?.nameAr ?? null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly searchSuppliers = this.reference.searchSuppliers;
@@ -290,6 +305,7 @@ export class ProductionRequestsList {
     this.periodFrom.set(null);
     this.periodTo.set(null);
     this.notes.set('');
+    this.nameAr.set('');
     this.error.set(null);
     this.createOpen.set(true);
   }
@@ -312,6 +328,7 @@ export class ProductionRequestsList {
     }
     const from = this.periodFrom();
     const to = this.periodTo();
+    if (this.nameAr().trim().length > 120) return this.error.set('اسم الطلب لا يزيد عن 120 حرفًا.');
     if (from && to && to < from) return this.error.set('نهاية فترة الإنتاج يجب أن تكون في يوم بدايتها أو بعده.');
     this.busy.set(true);
     this.error.set(null);
@@ -327,6 +344,7 @@ export class ProductionRequestsList {
           periodTo: to,
           responsibleEmployeeId: null,
           notes: this.notes().trim() || null,
+          nameAr: this.nameAr().trim() || null,
           lines: this.lines().map((l) => ({
             mealId: l.mealId!,
             servings: l.servings!,
@@ -334,6 +352,7 @@ export class ProductionRequestsList {
             sponsorSupplierId: sponsor,
             operationalPlanId: l.operationalPlanId,
             recipeVersionId: null,
+            nameAr: lineDraftName(l),
           })),
         }),
       );

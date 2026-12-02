@@ -25,6 +25,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import { kitchenPill } from '../shared/kitchen-pill';
+import { LineNamesStore } from '@data/kitchen/line-names.store';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الدفعة' },
@@ -163,7 +164,7 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
           <dt>الحالة</dt>
           <dd><ams-pill [variant]="pill(b.status).variant">{{ pill(b.status).label }}</ams-pill></dd>
           <dt>البند</dt>
-          <dd>@if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', b.lineId]" class="ltr">{{ b.lineNumber ?? 'فتح البند' }}</a>} @else {<span class="ltr">{{ b.lineNumber ?? '—' }}</span>}</dd>
+          <dd>@if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', b.lineId]">{{ b.lineNumber ? lineNames.label(b.lineId, b.lineNumber) : 'فتح البند' }}</a>} @else {<span>{{ lineNames.label(b.lineId, b.lineNumber) }}</span>}</dd>
           <dt>الراعي</dt>
           <dd>{{ sponsorName(b.sponsorSupplierId) }}</dd>
           <dt>وقت الإنتاج</dt>
@@ -251,14 +252,16 @@ export class MealBatchesList {
     }),
     stream: ({ params }) => this.api.batches(params),
   });
+  protected readonly lineNames = inject(LineNamesStore);
   protected readonly rows = computed(() => this.batches.value() ?? []);
+  private readonly resolveNames = effect(() => this.lineNames.resolve(this.rows().map((r) => r.lineId)));
   /** The meals the kitchen has batches of (names from the batches themselves - no meal-list read needed). */
   private readonly knownMeals = signal<ReadonlyMap<string, string>>(new Map());
   protected readonly mealOptions = computed<readonly FieldOption[]>(() =>
     [...this.knownMeals()].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'ar')),
   );
   protected readonly filtered = computed(() =>
-    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.mealNameAr, r.lineNumber)),
+    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.mealNameAr, r.lineNumber, this.lineNames.label(r.lineId, r.lineNumber))),
   );
   protected readonly chips = computed(() =>
     statusChips(STATUS_ORDER, ENUM_LABELS.mealBatchStatus, this.batches.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
@@ -321,7 +324,7 @@ export class MealBatchesList {
       case 'meal':
         return row.mealNameAr ?? '—';
       case 'line':
-        return row.lineNumber ?? '—';
+        return this.lineNames.label(row.lineId, row.lineNumber);
       case 'produced':
         return number(row.produced);
       case 'distributed':

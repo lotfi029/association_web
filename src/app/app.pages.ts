@@ -159,19 +159,16 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // K-R1 (navigation B): «الإنتاج» = the old request and line pages; «التوريد والمخزن» = supply + the store; «الإعداد والسجلات»
   // = setup + masters + the deletion log.
   kprod: {
-    lines: () => import('@features/kitchen/lines/production-lines-list').then((m) => m.ProductionLinesList),
+    lines: () => import('@features/kitchen/lines/lines-and-runs-tab').then((m) => m.LinesAndRunsTab),
     requests: () => import('@features/kitchen/requests/production-requests-list').then((m) => m.ProductionRequestsList),
-    runs: () => import('@features/kitchen/lines/production-runs-list').then((m) => m.ProductionRunsList),
     extras: () => import('@features/kitchen/extras/extras-list').then((m) => m.ExtrasList),
   },
   ksupply: {
     store: () => import('@features/kitchen/store/kitchen-store-tab').then((m) => m.KitchenStoreTab),
-    'material-requests': () => import('@features/kitchen/supply/material-requests-list').then((m) => m.MaterialRequestsList),
-    transfers: () => import('@features/kitchen/supply/kitchen-transfers-list').then((m) => m.KitchenTransfersList),
+    'material-requests': () => import('@features/kitchen/supply/requests-and-transfers-tab').then((m) => m.RequestsAndTransfersTab),
     'purchase-orders': () =>
       import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
-    returns: () => import('@features/kitchen/store/kitchen-returns-list').then((m) => m.KitchenReturnsList),
-    'write-offs': () => import('@features/kitchen/store/write-offs-list').then((m) => m.WriteOffsList),
+    returns: () => import('@features/kitchen/store/returns-and-write-offs-tab').then((m) => m.ReturnsAndWriteOffsTab),
   },
   kmeals: {
     batches: () => import('@features/kitchen/meals-out/meal-batches-list').then((m) => m.MealBatchesList),

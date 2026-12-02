@@ -40,6 +40,15 @@ for (const f of files) {
       const type = p.slice(0, i).trim(), n = p.slice(i + 1).trim();
       return `  readonly ${n[0].toLowerCase()}${n.slice(1)}: ${map(type).t};`;
     });
+    // Members in the record body (an init property or a computed one) are serialized too.
+    if (m[0].endsWith('{')) {
+      let d = 1, j = re.lastIndex;
+      while (j < s.length && d > 0) { if (s[j] === '{') d++; else if (s[j] === '}') d--; j++; }
+      const body = s.slice(re.lastIndex, j - 1);
+      for (const b of body.matchAll(/public\s+([\w<>?,\s\[\]]+?)\s+(\w+)\s*(?:\{\s*get|=>)/g)) {
+        fields.push(`  readonly ${b[2][0].toLowerCase()}${b[2].slice(1)}: ${map(b[1]).t};`);
+      }
+    }
     out.push(`/** ${f.slice(root.length + 1)} */\nexport interface ${name} {\n${fields.join('\n')}\n}\n`);
   }
 }

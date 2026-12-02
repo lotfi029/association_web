@@ -14,9 +14,9 @@ const one = (table, where = 'true') => sql(`select "Id" from kit."${table}" wher
 const TABS = [
   '/kitchen?tab=today', '/kitchen?tab=staff',
   '/kitchen/planning?tab=season', '/kitchen/planning?tab=operational', '/kitchen/planning?tab=schedule',
-  '/kitchen/production?tab=lines', '/kitchen/production?tab=requests', '/kitchen/production?tab=runs', '/kitchen/production?tab=extras',
-  '/kitchen/supply?tab=store', '/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=transfers', '/kitchen/supply?tab=purchase-orders',
-  '/kitchen/supply?tab=returns', '/kitchen/supply?tab=write-offs',
+  '/kitchen/production?tab=lines', '/kitchen/production?tab=requests', '/kitchen/production?tab=lines&part=runs', '/kitchen/production?tab=runs', '/kitchen/production?tab=extras',
+  '/kitchen/supply?tab=store', '/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=material-requests&part=transfers', '/kitchen/supply?tab=transfers', '/kitchen/supply?tab=purchase-orders',
+  '/kitchen/supply?tab=returns', '/kitchen/supply?tab=returns&part=write-offs', '/kitchen/supply?tab=write-offs',
   '/kitchen/meals?tab=batches', '/kitchen/meals?tab=distributions', '/kitchen/meals?tab=waste',
   '/kitchen/setup?tab=kitchens', '/kitchen/setup?tab=seasons', '/kitchen/setup?tab=meals',
   '/kitchen/setup?tab=categories', '/kitchen/setup?tab=destinations', '/kitchen/setup?tab=log',
@@ -30,7 +30,7 @@ const DETAILS = [
   `/kitchen/masters/meals/${one('Meals')}`,
   `/kitchen/supply?tab=purchase-orders&open=${poId}`,
 ];
-const REQUEST_TABS = ['lines', 'materials', 'supply', 'cost', 'timeline'];
+const REQUEST_TABS = ['lines', 'supply', 'history'];
 
 const findings = [];
 const browser = await launch();

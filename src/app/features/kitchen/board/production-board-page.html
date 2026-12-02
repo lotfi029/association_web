@@ -55,8 +55,8 @@
               @let p = pill(c.line.status);
               @let a = action(c);
               <article class="card" data-testid="board-card">
-                <button type="button" class="card__open" (click)="open(c)" [attr.aria-label]="'فتح البند ' + c.line.number">
-                  <span class="card__meal">{{ c.line.mealNameAr ?? '—' }}</span>
+                <button type="button" class="card__open" (click)="open(c)" [attr.aria-label]="'فتح البند ' + (c.line.displayNameAr ?? c.line.number)">
+                  <span class="card__meal">{{ c.line.displayNameAr ?? c.line.mealNameAr ?? '—' }}</span>
                   <span class="card__meta">
                     <span dir="ltr">{{ c.line.number }}</span> · <ams-date [value]="c.line.plannedDate" />
                   </span>

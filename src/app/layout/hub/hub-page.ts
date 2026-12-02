@@ -321,7 +321,11 @@ export class HubPage {
       // An unknown tab id (or, on a `tabFromPath` page, none - its bare path): settle the URL on the tab actually shown.
       if (requested === null ? !!page.tabFromPath : requested !== tab.id) {
         if (page.tabFromPath) void this.router.navigate([page.path, tab.id], { queryParamsHandling: 'merge', replaceUrl: true });
-        else this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: tab.id }, queryParamsHandling: 'merge', replaceUrl: true });
+        else {
+          // K-R5: a merged tab keeps the old tab id as its `part`, so an old link still lands on the same list inside it.
+          const part = requested !== null && page.tabAliases?.[requested] === tab.id ? { part: requested } : {};
+          this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: tab.id, ...part }, queryParamsHandling: 'merge', replaceUrl: true });
+        }
       }
       // UIA-R: the catalog loads no report screen; one loads when a report (`r`) is opened.
       if (page.layout === 'catalog' && !this.sideKey()) return;

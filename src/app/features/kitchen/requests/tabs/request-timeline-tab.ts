@@ -29,7 +29,7 @@ import { safeRxResource } from '@util/safe-resource';
                   <span dir="ltr" class="num">{{ e.number }}</span>
                 }
                 @if (e.lineNumber) {
-                  <span class="muted">البند <span dir="ltr">{{ e.lineNumber }}</span></span>
+                  <span class="muted">البند @if (e.lineNameAr) {{{ e.lineNameAr }} }<span dir="ltr">{{ e.lineNumber }}</span></span>
                 }
                 @if (e.amount !== null) {
                   <span class="amt">{{ money(e.amount) }}</span>

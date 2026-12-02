@@ -31,6 +31,7 @@ import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import { kitchenPill } from '../shared/kitchen-pill';
+import { LineNamesStore } from '@data/kitchen/line-names.store';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم', stackRole: 'main' },
@@ -106,9 +107,11 @@ export class ExtrasList {
     if (this.kitchenId()) params['kitchenId'] = this.kitchenId()!;
     return { url: '/api/kitchen/extras', params };
   });
+  protected readonly lineNames = inject(LineNamesStore);
   protected readonly rows = computed(() => this.extras.value() ?? []);
+  private readonly resolveNames = effect(() => this.lineNames.resolve(this.rows().map((r) => r.lineId)));
   protected readonly filtered = computed(() =>
-    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, r.itemNameAr, r.mealNameAr)),
+    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, this.lineNames.label(r.lineId, r.lineNumber), r.itemNameAr, r.mealNameAr)),
   );
   protected readonly chips = computed(() =>
     statusChips(Object.keys(ENUM_LABELS.extraStatus), ENUM_LABELS.extraStatus, this.extras.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
@@ -122,7 +125,7 @@ export class ExtrasList {
       case 'number':
         return r.number;
       case 'line':
-        return r.lineNumber ?? '—';
+        return this.lineNames.label(r.lineId, r.lineNumber);
       case 'meal':
         return r.mealNameAr ?? '—';
       case 'item':
@@ -245,7 +248,7 @@ export class ExtrasList {
   protected readonly lineOptions = computed<readonly FieldOption[]>(() =>
     (this.openLines.value() ?? [])
       .filter((l) => EXTRA_LINE.has(l.status) || l.id === this.lineId())
-      .map((l) => ({ value: l.id, label: `${l.number} — ${l.mealNameAr ?? '—'}` })),
+      .map((l) => ({ value: l.id, label: `${l.displayNameAr ?? l.mealNameAr ?? '—'} (${l.number})` })),
   );
   private readonly products = signal<readonly ProductLookupItem[]>([]);
   protected readonly productOptions = computed<readonly EntityPickerOption[]>(() =>

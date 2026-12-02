@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
@@ -32,6 +32,7 @@ import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { StoreItemLine, StoreItemLines, validQty } from './store-item-lines';
+import { LineNamesStore } from '@data/kitchen/line-names.store';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -142,7 +143,7 @@ const LINE_STATUSES = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'Materia
           <dt>البند</dt>
           <dd>
             @if (w.lineId) {
-              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', w.lineId]" class="ltr">{{ w.lineNumber ?? 'فتح البند' }}</a>} @else {<span class="ltr">{{ w.lineNumber ?? '—' }}</span>}
+              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', w.lineId]">{{ w.lineNumber ? lineNames.label(w.lineId, w.lineNumber) : 'فتح البند' }}</a>} @else {<span>{{ lineNames.label(w.lineId, w.lineNumber) }}</span>}
             } @else {
               —
             }
@@ -268,11 +269,13 @@ export class WriteOffsList {
     params: () => ({ kitchenId: this.kitchenId(), status: this.status() || null }),
     stream: ({ params }) => this.api.writeOffs(params),
   });
+  protected readonly lineNames = inject(LineNamesStore);
   protected readonly rows = computed(() => this.writeOffs.value() ?? []);
+  private readonly resolveNames = effect(() => this.lineNames.resolve(this.rows().map((r) => r.lineId)));
   protected readonly search = signal('');
   protected readonly chip = signal('all');
   protected readonly filtered = computed(() =>
-    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, r.saDocumentNumber, r.notes)),
+    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, this.lineNames.label(r.lineId, r.lineNumber), r.saDocumentNumber, r.notes)),
   );
   protected readonly chips = computed(() =>
     statusChips(['Draft',  'Confirmed',  'Cancelled'], ENUM_LABELS.kitchenDocumentStatus, this.writeOffs.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
@@ -329,7 +332,7 @@ export class WriteOffsList {
       case 'number':
         return row.number;
       case 'line':
-        return row.lineNumber ?? '—';
+        return this.lineNames.label(row.lineId, row.lineNumber);
       case 'reason':
         return enumLabel('materialWriteOffReason', row.reason);
       case 'items':

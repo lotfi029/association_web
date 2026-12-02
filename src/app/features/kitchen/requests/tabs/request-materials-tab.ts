@@ -107,7 +107,7 @@ import { ToastBus } from '@util/toast-bus';
   `,
   styleUrl: '../../lines/kitchen-page.scss',
   styles: `
-    .scroll { overflow-x: auto; }
+    .scroll { overflow-x: auto; position: relative; }
     .buy { color: var(--warning); font-weight: 600; }
   `,
 })

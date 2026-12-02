@@ -11,8 +11,10 @@ import { kitchenBadgeSources } from '@data/kitchen/kitchen-badge-sources';
 import { financeBadgeSources } from '@data/finance/finance-badge-sources';
 import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { AMS_PRINT_LETTERHEAD } from '@ui/print-page/print-letterhead';
+import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 
 import { routes } from './app.routes';
+import { purchaseOrderWindow } from './purchase-order-window';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -31,5 +33,7 @@ export const appConfig: ApplicationConfig = {
     },
     // LH: every printed page's letterhead is the saved one (`ui` can't reach `data`, so it is wired here).
     { provide: AMS_PRINT_LETTERHEAD, useFactory: () => inject(OrganizationLetterheadStore).print },
+    // KD-N: a production request opens its PO in place; the PO window is the kitchen-store feature's (boundaries).
+    { provide: PURCHASE_ORDER_WINDOW, useFactory: purchaseOrderWindow },
   ],
 };

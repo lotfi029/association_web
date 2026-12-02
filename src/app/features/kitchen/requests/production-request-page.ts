@@ -185,7 +185,7 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
           <dl class="deflist">
             <dt>الأصناف المطلوبة</dt>
             <dd dir="ltr">{{ number(m.items.length) }}</dd>
-            <dt>من مخزن المطبخ أو المخازن</dt>
+            <dt>متوفرة في مخزن المطبخ</dt>
             <dd dir="ltr">{{ number(coveredCount()) }}</dd>
             <dt>للشراء</dt>
             <dd dir="ltr">{{ number(toBuyCount()) }}</dd>
@@ -205,7 +205,7 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
         }
         <label class="check">
           <input type="checkbox" [checked]="supply()" (change)="supply.set($any($event.target).checked)" data-testid="request-approve-supply" />
-          اطلب المواد الآن: تحويل من كل مخزن، وأمر شراء واحد لما ينقص
+          اطلب المواد الآن: أمر شراء واحد لما ينقص في مخزن المطبخ
         </label>
       </div>
     </ams-dialog>

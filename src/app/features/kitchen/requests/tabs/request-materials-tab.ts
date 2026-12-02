@@ -16,8 +16,8 @@ import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 
 /**
- * KD-1 / KD-5: «المواد» of a production request - for each item what the request needs, what the kitchen store already
- * covers, what the main warehouses can send (per warehouse) and what is left to buy, priced. The price comes from the
+ * KD-1 / KD-5 / KD-7: «المواد» of a production request - for each item what the request needs, what the kitchen's own store
+ * already covers and what is left to buy, priced (the main warehouses are not a source - KD-7). The price comes from the
  * request's own price, else the stock's moving average, else an estimate; a `Kitchen.Costing.Manage` holder sets the
  * request's own price (costing only - never a stock value) while the request is open. Money is null without Costing.View.
  */
@@ -39,7 +39,6 @@ import { ToastBus } from '@util/toast-bus';
                 <th>الصنف</th>
                 <th class="n">المطلوب</th>
                 <th class="n">من مخزن المطبخ</th>
-                <th class="n">من المخازن</th>
                 <th class="n">للشراء</th>
                 @if (showMoney()) {
                   <th class="n">سعر الوحدة</th>
@@ -57,14 +56,6 @@ import { ToastBus } from '@util/toast-bus';
                   <td>{{ i.itemNameAr ?? '—' }}</td>
                   <td class="n" dir="ltr">{{ number(i.needed) }}</td>
                   <td class="n" dir="ltr">{{ number(i.fromStore) }}</td>
-                  <td class="n">
-                    <span dir="ltr">{{ number(i.fromWarehouses) }}</span>
-                    @for (w of i.warehouses; track w.warehouseId) {
-                      @if (w.take > 0) {
-                        <small class="wh">{{ w.warehouseNameAr }}: <span dir="ltr">{{ number(w.take) }}</span></small>
-                      }
-                    }
-                  </td>
                   <td class="n" dir="ltr" [class.buy]="i.toBuy > 0">{{ number(i.toBuy) }}</td>
                   @if (showMoney()) {
                     <td class="n">{{ i.unitPrice === null ? '—' : money(i.unitPrice) }}</td>
@@ -84,7 +75,7 @@ import { ToastBus } from '@util/toast-bus';
             @if (showMoney() && m.items.length) {
               <tfoot>
                 <tr>
-                  <th colspan="5">الإجمالي (منه للشراء {{ m.toBuyValue === null ? '—' : money(m.toBuyValue) }})</th>
+                  <th colspan="4">الإجمالي (منه للشراء {{ m.toBuyValue === null ? '—' : money(m.toBuyValue) }})</th>
                   <th colspan="2"></th>
                   <th class="n">{{ m.totalValue === null ? '—' : money(m.totalValue) }}</th>
                   @if (canPrice()) {
@@ -117,7 +108,6 @@ import { ToastBus } from '@util/toast-bus';
   styleUrl: '../../lines/kitchen-page.scss',
   styles: `
     .scroll { overflow-x: auto; }
-    .wh { display: block; color: var(--text-2); font-size: var(--fs-label); }
     .buy { color: var(--warning); font-weight: 600; }
   `,
 })
@@ -143,7 +133,7 @@ export class RequestMaterialsTab {
   protected readonly data = computed<RequestMaterials | null>(() => (this.res.hasValue() ? (this.res.value() ?? null) : null));
   protected readonly showMoney = computed(() => this.permissions.has(KitchenPermissions.Costing.View));
   protected readonly canPrice = computed(() => this.open() && this.permissions.has(KitchenPermissions.Costing.Manage));
-  protected readonly cols = computed(() => 5 + (this.showMoney() ? 3 : 0) + (this.canPrice() ? 1 : 0));
+  protected readonly cols = computed(() => 4 + (this.showMoney() ? 3 : 0) + (this.canPrice() ? 1 : 0));
 
   reload(): void {
     this.tick.update((t) => t + 1);

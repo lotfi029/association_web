@@ -45,7 +45,7 @@ const COLUMNS: readonly TableColumn[] = [
 ];
 
 /** The lines an extra may name (API `CreateProductionExtraHandler`: approved and open). */
-const EXTRA_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected', 'Ready', 'PartiallyProduced', 'ToClose']);
+const EXTRA_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected', 'Ready', 'InProduction', 'PartiallyProduced', 'ToClose']);
 
 const options = (labels: Readonly<Record<string, string>>): readonly FieldOption[] => Object.entries(labels).map(([value, label]) => ({ value, label }));
 

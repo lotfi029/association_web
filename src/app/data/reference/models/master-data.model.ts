@@ -110,6 +110,9 @@ export interface WarehouseSummary {
   readonly isKitchenStore?: boolean;
   /** INV2-S8 (D2): a transfer into it waits in transit until received. */
   readonly requireReceiving?: boolean;
+  /** KPW-9: the fund that pays for what it receives. */
+  readonly fundId?: string | null;
+  readonly fundNameAr?: string | null;
 }
 
 export interface KitchenSummary {

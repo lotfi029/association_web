@@ -240,8 +240,12 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/meal-batches', to: '/kitchen/meals', query: { tab: 'batches' } },
   { from: '/kitchen/distributions', to: '/kitchen/meals', query: { tab: 'distributions' } },
   { from: '/kitchen/waste', to: '/kitchen/meals', query: { tab: 'waste' } },
-  { from: '/kitchen/plans', to: '/kitchen/planning', query: { tab: 'operational' }, drop: ['open'] },
-  { from: '/kitchen/plans/:id', to: '/kitchen/planning', query: { tab: 'operational' } },
+  // KPW-1: planning is gone - every planning URL lands on the production requests.
+  { from: '/kitchen/plans', to: '/kitchen/production', query: { tab: 'requests' }, drop: ['open'] },
+  { from: '/kitchen/plans/:id', to: '/kitchen/production', query: { tab: 'requests' } },
+  { from: '/kitchen/planning', to: '/kitchen/production', query: { tab: 'requests' }, drop: ['tab', 'open'] },
+  { from: '/kitchen/operational-plans/:id', to: '/kitchen/production', query: { tab: 'requests' } },
+  { from: '/kitchen/meal-plans/:id', to: '/kitchen/production', query: { tab: 'requests' } },
   { from: '/kitchen/production/:id', to: '/kitchen/production', query: { tab: 'lines' } },
   { from: '/kitchen/extras/:id', to: '/kitchen/production', query: { tab: 'extras', open: ':id' } },
   { from: '/kitchen/purchase-orders', to: '/kitchen/supply', query: { tab: 'purchase-orders' } },
@@ -253,7 +257,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // user asked for, never on one another rule produced).
   // The KV1 «الإنتاج» (orders / plans / extras) used the path the new «الإنتاج» page owns: only an old tab (or none)
   // is redirected; a K-R1 tab id is the new page.
-  { from: '/kitchen/production', to: '/kitchen/planning', query: { tab: 'operational' }, when: (q) => q['tab'] === 'plans', drop: ['open'] },
+  { from: '/kitchen/production', to: '/kitchen/production', query: { tab: 'requests' }, when: (q) => q['tab'] === 'plans', drop: ['open'] },
   {
     from: '/kitchen/production',
     to: '/kitchen/production',

@@ -415,17 +415,6 @@ export class PurchaseOrderDrawer {
   }
 
   // ─── send / cancel / close short ──────────────────────────────────────────────────────────
-  protected async send(): Promise<void> {
-    const d = this.detail.value();
-    if (!d) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.send(d.id));
-      this.toast.show(`أُرسل أمر الشراء ${d.number} للمورد.`, 'success');
-      this.detail.reload();
-      this.changed.emit();
-    });
-  }
-
   private readonly cancelDialog = viewChild.required<AmsReasonDialog>('cancelDialog');
   private readonly closeDialog = viewChild.required<AmsReasonDialog>('closeDialog');
 
@@ -453,96 +442,28 @@ export class PurchaseOrderDrawer {
     });
   }
 
-  // ─── KD-3: the two approvals of a kitchen-raised PO ──────────────────────────────────────────
-  /** A PO the kitchen raised (`source` ≠ Manual) needs the kitchen's approval, then the finance approval (its «send»). */
+  // ─── KPW-7: finance approves every PO (its «send») ───────────────────────────────────────────
+  /** A PO the kitchen raised (`source` ≠ Manual) - shown for context only; every PO takes the same one approval. */
   protected readonly kitchenRaised = computed(() => {
     const d = this.detail.value();
     return !!d && d.source !== 'Manual';
   });
-  protected readonly flowSteps = computed(() =>
-    this.kitchenRaised()
-      ? ['Draft', 'KitchenApproved', 'Sent', 'PartiallyReceived', 'Received']
-      : ['Draft', 'Sent', 'PartiallyReceived', 'Received'],
-  );
-  /** A manual PO is sent by Inventory; a kitchen-raised one only after the kitchen approved it (the finance approval). */
-  protected readonly canSend = computed(() => {
-    const d = this.detail.value();
-    return !!d && d.status === 'Draft' && !this.kitchenRaised() && this.canManage();
-  });
-  protected readonly canKitchenApprove = computed(() => {
-    const d = this.detail.value();
-    return !!d && d.status === 'Draft' && this.kitchenRaised() && this.permissions.has(KitchenPermissions.Purchases.Approve);
-  });
-  protected readonly canFinanceApprove = computed(() => {
+  protected readonly flowSteps = computed(() => ['Draft', 'Sent', 'PartiallyReceived', 'Received']);
+  /** Draft (or an older KitchenApproved) → Sent, by a `FinanceApprove` holder; the API refuses the PO's own creator. */
+  protected readonly canApproveSend = computed(() => {
     const d = this.detail.value();
     return (
-      !!d && d.status === 'KitchenApproved' && this.permissions.has(InventoryPermissions.PurchaseOrders.FinanceApprove)
+      !!d &&
+      (d.status === 'Draft' || d.status === 'KitchenApproved') &&
+      this.permissions.has(InventoryPermissions.PurchaseOrders.FinanceApprove)
     );
   });
   protected readonly waitingNote = computed(() => {
     const d = this.detail.value();
-    if (!d || !this.kitchenRaised()) return null;
-    if (d.status === 'Draft' && !this.canKitchenApprove()) return 'بانتظار اعتماد مدير المطبخ واختيار المورد.';
-    if (d.status === 'KitchenApproved' && !this.canFinanceApprove()) return 'اعتمده المطبخ — بانتظار اعتماد المدير المالي.';
+    if (!d || this.canApproveSend()) return null;
+    if (d.status === 'Draft' || d.status === 'KitchenApproved') return 'بانتظار اعتماد المدير المالي وإرساله للمورد.';
     return null;
   });
-
-  protected readonly approveOpen = signal(false);
-  protected readonly approveSupplierId = signal<string | null>(null);
-  protected readonly approveEstimates = signal<Readonly<Record<string, number | null>>>({});
-  protected readonly approveError = signal<string | null>(null);
-  protected readonly approveTotal = computed(() => {
-    const d = this.detail.value();
-    if (!d) return null;
-    let total = 0;
-    for (const l of d.lines) {
-      const e = this.approveEstimates()[l.id];
-      if (e === null || e === undefined) return null;
-      total += e * l.quantity;
-    }
-    return Math.round(total * 100) / 100;
-  });
-
-  protected startKitchenApprove(): void {
-    const d = this.detail.value();
-    if (!d) return;
-    this.approveSupplierId.set(d.supplierId);
-    this.approveEstimates.set(Object.fromEntries(d.lines.map((l) => [l.id, l.estimatedUnitCost ?? null])));
-    this.approveError.set(null);
-    this.approveOpen.set(true);
-  }
-  protected setEstimate(lineId: string, value: number | null): void {
-    this.approveEstimates.update((m) => ({ ...m, [lineId]: value }));
-  }
-
-  protected async kitchenApprove(): Promise<void> {
-    const d = this.detail.value();
-    if (!d) return;
-    if (!this.approveSupplierId()) return this.approveError.set('اختر المورد.');
-    const estimates = this.approveEstimates();
-    for (const l of d.lines) {
-      const e = estimates[l.id];
-      if (e !== null && e !== undefined && (!(e >= 0) || e > 10_000_000)) return this.approveError.set('سعر تقديري غير صالح.');
-    }
-    this.busy.set(true);
-    this.approveError.set(null);
-    try {
-      await firstValueFrom(
-        this.api.kitchenApprove(d.id, {
-          supplierId: this.approveSupplierId(),
-          lines: d.lines.map((l) => ({ lineId: l.id, estimatedUnitCost: estimates[l.id] ?? null })),
-        }),
-      );
-      this.toast.show(`اعتمد المطبخ أمر الشراء ${d.number} — بانتظار المدير المالي.`, 'success');
-      this.approveOpen.set(false);
-      this.detail.reload();
-      this.changed.emit();
-    } catch (error: unknown) {
-      this.approveError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.busy.set(false);
-    }
-  }
 
   protected readonly financeOpen = signal(false);
   protected readonly estimateTotal = computed(() => {
@@ -555,7 +476,7 @@ export class PurchaseOrderDrawer {
     if (!d) return;
     await this.run(async () => {
       await firstValueFrom(this.api.send(d.id));
-      this.toast.show(`اعتمد المدير المالي أمر الشراء ${d.number} وأُرسل للمورد.`, 'success');
+      this.toast.show(`اعتُمد أمر الشراء ${d.number} وأُرسل للمورد.`, 'success');
       this.financeOpen.set(false);
       this.detail.reload();
       this.changed.emit();
@@ -570,6 +491,8 @@ export class PurchaseOrderDrawer {
   protected readonly receiveOpen = signal(false);
   protected readonly receiveQty = signal<Readonly<Record<string, number | null>>>({});
   protected readonly receiveRate = signal<Readonly<Record<string, number | null>>>({});
+  /** KPW-8: «تحديث سعر الصنف؟» per line - the price becomes the supplier's last known price. */
+  protected readonly receiveUpdate = signal<Readonly<Record<string, boolean>>>({});
   protected readonly receiveNotes = signal('');
   protected readonly receiveFile = signal<File | null>(null);
   protected readonly receiveError = signal<string | null>(null);
@@ -585,6 +508,7 @@ export class PurchaseOrderDrawer {
     const open = d.lines.filter((l) => this.remaining(l) > 0);
     this.receiveQty.set(Object.fromEntries(open.map((l) => [l.id, this.remaining(l)])));
     this.receiveRate.set(Object.fromEntries(open.map((l) => [l.id, l.estimatedUnitCost ?? null])));
+    this.receiveUpdate.set(Object.fromEntries(open.map((l) => [l.id, false])));
     this.receiveNotes.set('');
     this.receiveFile.set(null);
     this.receiveError.set(null);
@@ -596,12 +520,15 @@ export class PurchaseOrderDrawer {
   protected setReceiveRate(lineId: string, value: number | null): void {
     this.receiveRate.update((m) => ({ ...m, [lineId]: value }));
   }
+  protected setReceiveUpdate(lineId: string, value: boolean): void {
+    this.receiveUpdate.update((m) => ({ ...m, [lineId]: value }));
+  }
   protected readonly openLines = computed(() => (this.detail.value()?.lines ?? []).filter((l) => this.remaining(l) > 0));
 
   protected async kitchenReceive(): Promise<void> {
     const d = this.detail.value();
     if (!d) return;
-    const lines: { purchaseOrderLineId: string; qty: number; rate: number }[] = [];
+    const lines: { purchaseOrderLineId: string; qty: number; rate: number; updatePrice: boolean }[] = [];
     for (const l of this.openLines()) {
       const qty = this.receiveQty()[l.id] ?? 0;
       if (!qty) continue;
@@ -609,7 +536,9 @@ export class PurchaseOrderDrawer {
       if (!(qty > 0)) return this.receiveError.set('الكمية يجب أن تكون أكبر من صفر.');
       if (rate === null || rate === undefined || !(rate > 0) || rate > 10_000_000)
         return this.receiveError.set('أدخل السعر الفعلي لكل صنف مستلم.');
-      lines.push({ purchaseOrderLineId: l.id, qty: Math.round(qty * 1000) / 1000, rate: Math.round(rate * 1e6) / 1e6 });
+      lines.push({ purchaseOrderLineId: l.id, qty: Math.round(qty * 1000) / 1000, rate: Math.round(rate * 1e6) / 1e6,
+        updatePrice: this.receiveUpdate()[l.id] ?? false,
+      });
     }
     if (!lines.length) return this.receiveError.set('أدخل كمية صنف واحد على الأقل.');
     this.busy.set(true);

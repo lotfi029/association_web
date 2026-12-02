@@ -556,6 +556,7 @@ export const ENUM_LABELS = {
     AwaitingPurchase: 'بانتظار الشراء',
     MaterialsRejected: 'رُفضت المواد',
     Ready: 'جاهز للإنتاج',
+    InProduction: 'قيد الإنتاج',
     PartiallyProduced: 'أُنتج جزئيًا',
     ToClose: 'بانتظار الإغلاق',
     Produced: 'مكتمل الإنتاج',

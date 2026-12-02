@@ -2,16 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { query, type Created } from './kitchen-http';
 import type {
-  CloseOutRequest,
-  CloseShortRequest,
-  ConfirmProductionRunCommand,
   CreateKitchenReturnCommand,
   CreateMaterialWriteOffCommand,
+  FinishProductionLineRequest,
   KitchenReturnSummary,
   MaterialWriteOffSummary,
   ProductionLineCard,
   ProductionLineSummary,
   ProductionRunSummary,
+  ReturnLineLeftoverRequest,
   RunPreview,
 } from './models/kv2.model';
 
@@ -29,11 +28,21 @@ export class KitchenRunsApiService {
   card(lineId: string) {
     return this.http.get<ProductionLineCard>(`${this.base}/production-lines/${lineId}/card`);
   }
-  closeOut(lineId: string, request: CloseOutRequest) {
-    return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/close-out`, request);
+  /** KPW: «إنتاج» - the line starts (Ready → InProduction). */
+  start(lineId: string) {
+    return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/start`, {});
   }
-  closeShort(lineId: string, request: CloseShortRequest) {
-    return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/close-short`, request);
+  /** KPW: «إنتاج الكل» - every ready line of the request. */
+  startRequest(requestId: string) {
+    return this.http.post<readonly ProductionLineSummary[]>(`${this.base}/production-requests/${requestId}/start`, {});
+  }
+  /** KPW: «تم الإنتاج» - servings, materials used, waste; the leftover stays on the line until returned by hand. */
+  finish(lineId: string, request: FinishProductionLineRequest) {
+    return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/finish`, request);
+  }
+  /** KPW: «إرجاع للمخزن» (manual, owner decision 1). */
+  returnLeftover(lineId: string, request: ReturnLineLeftoverRequest) {
+    return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/return-leftover`, request);
   }
 
   runs(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null } = {}) {
@@ -41,10 +50,6 @@ export class KitchenRunsApiService {
   }
   run(id: string) {
     return this.http.get<ProductionRunSummary>(`${this.base}/production-runs/${id}`);
-  }
-  /** `servings ≤ maxProducible` (409 `Run.ExceedsMaxProducible`); quantities take 3 decimals. */
-  confirmRun(command: ConfirmProductionRunCommand) {
-    return this.http.post<ProductionRunSummary>(`${this.base}/production-runs`, command);
   }
 
   returns(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null } = {}) {

@@ -22,6 +22,9 @@ export interface CreateWarehouseCommand {
   /** KS-A1 (S1): makes the warehouse a kitchen store; changes only while it holds no stock and no open document
    * (409 `Warehouse.KitchenLinkLocked`). */
   readonly kitchenId?: string | null;
+  /** KPW-9: the fund that pays for what it receives. Null on create = the default (Kitchen fund for a kitchen store,
+   * General otherwise); null on update keeps the current one. */
+  readonly fundId?: string | null;
 }
 
 export interface UpdateWarehouseRequest {
@@ -34,6 +37,9 @@ export interface UpdateWarehouseRequest {
   /** KS-A1 (S1): makes the warehouse a kitchen store; changes only while it holds no stock and no open document
    * (409 `Warehouse.KitchenLinkLocked`). */
   readonly kitchenId?: string | null;
+  /** KPW-9: the fund that pays for what it receives. Null on create = the default (Kitchen fund for a kitchen store,
+   * General otherwise); null on update keeps the current one. */
+  readonly fundId?: string | null;
 }
 
 /** `WarehouseKeeperItem` — `EmployeeNumber`/`FullNameAr` are resolved server-side via

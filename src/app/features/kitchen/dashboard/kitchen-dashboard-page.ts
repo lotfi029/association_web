@@ -141,9 +141,10 @@ export class KitchenDashboardPage {
       d.linesByStatus.filter((s) => statuses.includes(s.status)).reduce((sum, s) => sum + s.count, 0);
     const link = (path: string, tab: string | null) => (canOpen(path, (p) => this.permissions.has(p), tab) ? path : null);
     return [
-      { label: 'مخطط اليوم (حصص)', count: d.plannedServingsToday, path: link('/kitchen/planning', null) },
+      { label: 'مطلوب اليوم (حصص)', count: d.plannedServingsToday, path: link('/kitchen/production', 'requests'), query: { tab: 'requests' } },
       { label: 'بانتظار المواد', count: by(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected']), path: link('/kitchen/production', 'lines') },
-      { label: 'جاهز للإنتاج', count: by(['Ready', 'PartiallyProduced']), path: link('/kitchen/production', 'lines') },
+      { label: 'جاهز للإنتاج', count: by(['Ready']), path: link('/kitchen/production', 'lines') },
+      { label: 'قيد الإنتاج', count: by(['InProduction', 'PartiallyProduced']), path: link('/kitchen/production', 'lines') },
       { label: 'أُنتج اليوم (حصص)', count: d.producedToday, path: link('/kitchen/production', 'lines') },
       { label: 'وجبات جاهزة (حصص)', count: d.servingsOnHand, path: link('/kitchen/meals', 'batches'), query: { tab: 'batches' } },
       { label: 'صُرف اليوم (حصص)', count: d.distributedServingsToday, path: link('/kitchen/meals', 'distributions'), query: { tab: 'distributions' } },
@@ -153,7 +154,7 @@ export class KitchenDashboardPage {
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const d = this.data();
     if (!d) return [];
-    const planned = d.plannedThisSeason > 0 ? ` من ${number(d.plannedThisSeason)} مخطط` : null;
+    const planned = d.plannedThisSeason > 0 ? ` من ${number(d.plannedThisSeason)} مطلوبة` : null;
     return [
       { key: 'producedToday', label: 'حصص أُنتجت اليوم', value: number(d.producedToday) },
       { key: 'producedSeason', label: 'حصص أُنتجت هذا الموسم', value: number(d.producedThisSeason), detail: planned },
@@ -216,14 +217,6 @@ export class KitchenDashboardPage {
         count: d.distributionsOpen,
         path: '/kitchen/meals',
         tab: 'distributions',
-        tone: 'warn',
-      },
-      {
-        key: 'plans',
-        text: 'خطط تشغيلية تنتهي خلال 3 أيام',
-        count: d.plansEndingIn3Days,
-        path: '/kitchen/planning',
-        tab: 'operational',
         tone: 'warn',
       },
       { key: 'lines', text: 'بنود إنتاج تنتظر إجراءً', count: waitingLines, path: '/kitchen/production', tab: 'lines', tone: 'warn' },

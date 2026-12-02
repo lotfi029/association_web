@@ -71,7 +71,7 @@ export function searchHitLink(hit: SearchHit): { path: string; query: Record<str
     case 'production-line':
       return { path: `/kitchen/lines/${id}`, query: null };
     case 'operational-plan':
-      return { path: `/kitchen/operational-plans/${id}`, query: null };
+      return { path: '/kitchen/production', query: { tab: 'requests' } };
     case 'production-extra':
       return { path: '/kitchen/production', query: { tab: 'extras', open: id } };
     case 'transaction':

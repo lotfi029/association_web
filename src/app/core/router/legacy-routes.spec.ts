@@ -39,7 +39,9 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/inventory/transactions': ['Inventory.Reports.View', 'Inventory.Transactions.View'],
   // KD-3: a kitchen-raised PO is read by the finance approver and by the kitchen that approves / receives it.
   '/inventory/purchase-orders': ['Inventory.PurchaseOrders.FinanceApprove', 'Inventory.PurchaseOrders.View'],
-  '/kitchen/purchase-orders': ['Kitchen.Purchases.Approve', 'Kitchen.Purchases.Receive', 'Kitchen.Store.View'],
+  '/kitchen/purchase-orders': ['Kitchen.Purchases.Receive', 'Kitchen.Store.View'],
+  // KPW-1: planning is gone - the old plans list lands on «طلبات الإنتاج».
+  '/kitchen/plans': ['Kitchen.Production.View'],
   // KW0 (Kitchen V2, the prototype's IA): two old kitchen paths changed meaning - /kitchen/requests held production
   // requests (no longer material requests) and /kitchen/store the store by line; K-R1 moved them to «الإنتاج» and
   // «التوريد والمخزن».
@@ -171,7 +173,7 @@ describe('legacy routes (D1)', () => {
     // The KV1 «الإنتاج» shared the path: its old tabs (or none) land on the lines, the new tabs are the page.
     expect(legacyUrl('/kitchen/production')).toBe('/kitchen/production?tab=lines');
     expect(legacyUrl('/kitchen/production?tab=orders&open=o1')).toBe('/kitchen/production?tab=lines');
-    expect(legacyUrl('/kitchen/production?tab=plans')).toBe('/kitchen/planning?tab=operational');
+    expect(legacyUrl('/kitchen/production?tab=plans')).toBe('/kitchen/production?tab=requests');
     expect(legacyUrl('/kitchen/production?tab=extras')).toBe('/kitchen/production?tab=extras');
     expect(legacyUrl('/kitchen/production?tab=runs')).toBe('/kitchen/production?tab=runs');
     // Detail pages keep their URLs.

@@ -245,7 +245,7 @@ export interface ReferenceSupplier {
 const SUPPLIER_LOOKUP_PERMISSIONS = [
   SuppliersPermissions.Suppliers.View,
   KitchenPermissions.Store.View,
-  KitchenPermissions.Purchases.Approve,
+  KitchenPermissions.Production.Create,
   FinancePermissions.Transactions.Create,
   BeneficiariesPermissions.Sponsorships.View,
 ] as const;

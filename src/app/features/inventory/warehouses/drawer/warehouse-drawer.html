@@ -20,6 +20,8 @@
                   <ams-pill variant="info">مخزن مطبخ</ams-pill>
                 }
               </dd>
+              <dt>الصندوق</dt>
+              <dd data-testid="warehouse-fund">{{ d.fundNameAr || '—' }}</dd>
               <dt>العنوان</dt>
               <dd>{{ d.address || '—' }}</dd>
               <dt>ملاحظات</dt>
@@ -73,6 +75,18 @@
                 [value]="infoForm().kitchenId"
                 (valueChange)="updateInfoField('kitchenId', $any($event) ?? '')"
               />
+              @if (canPickFund()) {
+                <ams-field
+                  label="الصندوق"
+                  kind="select"
+                  [options]="fundOptions()"
+                  [value]="infoForm().fundId"
+                  hint="الصندوق الذي يدفع ثمن ما يُستلم في هذا المخزن."
+                  (valueChange)="updateInfoField('fundId', $any($event) ?? '')"
+                />
+              } @else {
+                <ams-field label="الصندوق" [value]="detail()?.fundNameAr ?? '—'" [disabled]="true" hint="تغيّره المالية." />
+              }
               <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="updateInfoField('address', $any($event))" />
               <ams-field label="ملاحظات" [value]="infoForm().notes" (valueChange)="updateInfoField('notes', $any($event))" />
             </div>

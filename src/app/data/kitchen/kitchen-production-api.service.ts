@@ -13,7 +13,6 @@ import type {
   LineSupplyPlan,
   MaterialRequestSummary,
   NewProductionLine,
-  PlanSuggestion,
   ProductionExtraBadge,
   ProductionExtraCreated,
   ProductionExtraPreview,
@@ -30,11 +29,13 @@ import type {
   ReceiveTransferResult,
   RequestLineMaterialsRequest,
   OtherCostRequest,
+  LineOtherCostRequest,
+  CreateRequestPurchaseOrderRequest,
+  RequestPurchaseResult,
   RequestMaterials,
   RequestOtherCost,
   RequestTimeline,
   RenameProductionLineRequest,
-  SetLinePlanRequest,
   SetLineSponsorRequest,
   SetRequestPriceRequest,
   UpdateProductionLineRequest,
@@ -80,8 +81,13 @@ export class KitchenProductionApiService {
   }
   /** Freezes each line's recipe version and estimates; answers each line's supply plan. KD-2: with `supply` (the default)
    * approval also asks for the materials - a transfer per warehouse and one purchase order for what is missing. */
-  approveRequest(id: string, supply = true) {
-    return this.http.post<readonly LineSupplyPlan[]>(`${this.base}/production-requests/${id}/approve`, {}, { params: query({ supply }) });
+  /** KPW: approval only gives store shares; buying is «إنشاء أمر شراء». */
+  approveRequest(id: string) {
+    return this.http.post<readonly LineSupplyPlan[]>(`${this.base}/production-requests/${id}/approve`, {});
+  }
+  /** KPW: buy what the chosen lines lack - a new Draft PO, or lines appended to `purchaseOrderId` (a Draft PO of the store). */
+  createPurchaseOrder(id: string, request: CreateRequestPurchaseOrderRequest) {
+    return this.http.post<RequestPurchaseResult>(`${this.base}/production-requests/${id}/purchase-order`, request);
   }
   /** KD-1: what the request needs, what the store and the warehouses cover, what is to buy, priced (any status). */
   requestMaterialPlan(id: string) {
@@ -111,6 +117,19 @@ export class KitchenProductionApiService {
   removeRequestOtherCost(id: string, costId: string, reason: string | null) {
     return this.http.delete<void>(`${this.base}/production-requests/${id}/other-costs/${costId}`, { params: query({ reason }) });
   }
+  /** KPW-10: a line's own costs (and its share of older request-wide ones). */
+  lineOtherCosts(lineId: string) {
+    return this.http.get<readonly RequestOtherCost[]>(`${this.base}/production-lines/${lineId}/other-costs`);
+  }
+  addLineOtherCost(lineId: string, request: LineOtherCostRequest) {
+    return this.http.post<Created>(`${this.base}/production-lines/${lineId}/other-costs`, request);
+  }
+  updateLineOtherCost(lineId: string, costId: string, request: LineOtherCostRequest) {
+    return this.http.put<void>(`${this.base}/production-lines/${lineId}/other-costs/${costId}`, request);
+  }
+  removeLineOtherCost(lineId: string, costId: string, reason: string | null) {
+    return this.http.delete<void>(`${this.base}/production-lines/${lineId}/other-costs/${costId}`, { params: query({ reason }) });
+  }
   /** KOC: names used before, most used first (the add window's suggestions). */
   otherCostNames(kitchenId: string | null, search: string | null = null) {
     return this.http.get<readonly string[]>(`${this.base}/other-cost-names`, { params: query({ kitchenId, search }) });
@@ -138,9 +157,6 @@ export class KitchenProductionApiService {
   }
   requestMaterialsForRequest(id: string, request: RequestLineMaterialsRequest) {
     return this.http.post<readonly MaterialRequestSummary[]>(`${this.base}/production-requests/${id}/request-materials`, request);
-  }
-  planSuggestions(seasonId: string, mealId: string, date: string) {
-    return this.http.get<readonly PlanSuggestion[]>(`${this.base}/plan-suggestions`, { params: query({ seasonId, mealId, date }) });
   }
 
   // ─── lines ────────────────────────────────────────────────────────────────────────────────
@@ -173,9 +189,6 @@ export class KitchenProductionApiService {
   }
   updateLine(id: string, request: UpdateProductionLineRequest) {
     return this.http.put<void>(`${this.base}/production-lines/${id}`, request);
-  }
-  setLinePlan(id: string, request: SetLinePlanRequest) {
-    return this.http.put<void>(`${this.base}/production-lines/${id}/plan`, request);
   }
   setLineSponsor(id: string, request: SetLineSponsorRequest) {
     return this.http.put<void>(`${this.base}/production-lines/${id}/sponsor`, request);

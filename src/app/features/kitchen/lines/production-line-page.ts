@@ -11,7 +11,7 @@ import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.serv
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { LineNamesStore } from '@data/kitchen/line-names.store';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
-import type { PlanSuggestion, ProductionLineCard, ProductionLineDetail, RecipeVersionSummary } from '@data/kitchen/models/kv2.model';
+import type { ProductionLineCard, ProductionLineDetail, RecipeVersionSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -26,15 +26,15 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
-import { formatDateOnly } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
-import { CloseLineDialog } from './close-line-dialog';
-import { RequestMaterialsDialog } from './request-materials-dialog';
+import { PurchaseOrderDialog } from '../requests/purchase-order-dialog';
+import { RequestOtherCosts } from '../requests/tabs/request-other-costs';
+import { ReturnLeftoverDialog } from './return-leftover-dialog';
 import { RunConfirmDialog } from './run-confirm-dialog';
 
 interface LineAction {
@@ -43,13 +43,16 @@ interface LineAction {
 }
 
 const CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
+/** KPW-5: a line may be bought for while it waits for materials or is ready. */
+const BUYABLE = new Set(['AwaitingMaterials', 'Ready']);
 
 /**
  * KW4 (BRD §9.1): the production line card («ملف بند الإنتاج», `/kitchen/lines/:id`). One read of `/card` (materials balance,
  * one serving, cost, supply, runs, batches, timeline - frozen once the line closes) and one of `/production-lines/{id}` (the
  * ingredients' retained / pending, material requests, movements) for the actions. Each button is a permission AND the
- * line's state, as the API handlers decide it: edit (Draft), plan (no run yet), sponsor, request materials / run (approved
- * and open), close-out (ToClose), close short, cancel (open, no run), delete. Money is «—» without `Kitchen.Costing.View`.
+ * line's state, as the API handlers decide it (KPW): «إنشاء أمر شراء» (AwaitingMaterials / Ready), «إنتاج» (Ready),
+ * «تم الإنتاج» (InProduction), «إرجاع للمخزن» (Produced with materials left), edit (Draft), sponsor, cancel (open, no
+ * production yet), delete. Money is «—» without `Kitchen.Costing.View`.
  */
 const LINE_NOTES: Readonly<Record<string, string>> = {
   approved: 'اعتُمد',
@@ -74,8 +77,9 @@ const LINE_NOTES: Readonly<Record<string, string>> = {
     AmsReasonDialog,
     AmsSupplierLookupPicker,
     KitchenDeleteDialog,
-    CloseLineDialog,
-    RequestMaterialsDialog,
+    PurchaseOrderDialog,
+    RequestOtherCosts,
+    ReturnLeftoverDialog,
     RunConfirmDialog,
   ],
   templateUrl: './production-line-page.html',
@@ -147,13 +151,13 @@ export class ProductionLinePage {
     const runs = l?.runCount ?? 0;
     return {
       edit: w && this.isDraft() && this.permissions.has(KitchenPermissions.Production.Create),
-      plan: w && this.isOpen() && runs === 0 && this.permissions.has(KitchenPermissions.Production.Create),
       sponsor: w && this.isOpen() && this.permissions.has(KitchenPermissions.Production.Create),
       rename: w && this.permissions.has(KitchenPermissions.Production.Create),
-      request: w && this.isApproved() && this.permissions.has(KitchenPermissions.MaterialRequests.Submit),
-      run: w && this.isApproved() && this.permissions.has(KitchenPermissions.Production.Produce),
-      closeOut: w && this.status() === 'ToClose' && this.permissions.has(KitchenPermissions.Production.Produce),
-      closeShort: w && this.isApproved() && this.permissions.has(KitchenPermissions.Production.Cancel),
+      purchase: w && BUYABLE.has(this.status()) && this.permissions.has(KitchenPermissions.MaterialRequests.Submit),
+      start: w && this.status() === 'Ready' && this.permissions.has(KitchenPermissions.Production.Produce),
+      finish: w && this.status() === 'InProduction' && this.permissions.has(KitchenPermissions.Production.Produce),
+      returnLeftover:
+        w && this.status() === 'Produced' && this.hasLeftover() && this.permissions.has(KitchenPermissions.Production.Produce),
       cancel: w && this.isOpen() && runs === 0 && this.permissions.has(KitchenPermissions.Production.Cancel),
       extra: this.isApproved() && this.permissions.has(KitchenPermissions.Extras.Create),
       delete: KitchenDeleteDialog.allowed(this.permissions, 'line'),
@@ -164,15 +168,14 @@ export class ProductionLinePage {
   private readonly actions = computed<readonly LineAction[]>(() => {
     const a = this.can();
     const all: (LineAction & { on: boolean })[] = [
-      { id: 'run', label: 'تأكيد تشغيلة', on: a.run },
-      { id: 'close-out', label: 'إغلاق البند', on: a.closeOut },
-      { id: 'request-materials', label: 'طلب المواد', on: a.request },
+      { id: 'start', label: 'إنتاج', on: a.start },
+      { id: 'finish', label: 'تم الإنتاج', on: a.finish },
+      { id: 'purchase', label: 'إنشاء أمر شراء', on: a.purchase },
+      { id: 'return-leftover', label: 'إرجاع للمخزن', on: a.returnLeftover },
       { id: 'edit', label: 'تعديل', on: a.edit },
       { id: 'extra', label: '+ مادة إضافية', on: a.extra },
-      { id: 'plan', label: 'تغيير الخطة', on: a.plan },
       { id: 'sponsor', label: 'تغيير الراعي', on: a.sponsor },
       { id: 'rename', label: 'تعديل الاسم', on: a.rename },
-      { id: 'close-short', label: 'إغلاق ناقصًا', on: a.closeShort },
       { id: 'cancel', label: 'إلغاء البند', on: a.cancel },
       { id: 'delete', label: 'حذف', on: a.delete },
       { id: 'print', label: 'طباعة البطاقة', on: true },
@@ -200,32 +203,40 @@ export class ProductionLinePage {
   });
   protected doAction(id: string): void {
     switch (id) {
-      case 'run': this.runOpen.set(true); break;
-      case 'close-out': this.startClose('out'); break;
-      case 'request-materials': this.requestOpen.set(true); break;
+      case 'start': void this.startLine(); break;
+      case 'finish': this.runOpen.set(true); break;
+      case 'purchase': this.purchaseOpen.set(true); break;
+      case 'return-leftover': this.returnOpen.set(true); break;
       case 'edit': this.startEdit(); break;
       case 'extra': this.addExtra(); break;
-      case 'plan': this.startPlan(); break;
       case 'sponsor': this.startSponsor(); break;
       case 'rename': this.startRename(); break;
-      case 'close-short': this.startClose('short'); break;
       case 'cancel': this.cancelOpen.set(true); break;
       case 'delete': this.del()?.start(); break;
       case 'print': this.print(); break;
     }
   }
 
-  /** K-R3: the five tabs of the line record (print shows every one). */
+  /** K-R3: the tabs of the line record (print shows every one). */
   protected readonly tab = signal('summary');
   private readonly del = viewChild<KitchenDeleteDialog>('del');
   protected readonly extraMaterials = computed(() => (this.card()?.materials ?? []).filter((m) => m.isExtra));
+  /** KPW-3: materials the line still holds after production - offered back to the store by hand. */
+  protected readonly hasLeftover = computed(() => (this.card()?.materials ?? []).some((m) => m.retained > 0));
+  /** KPW-5: the purchase window opens on this line only. */
+  protected readonly purchaseLines = computed(() => {
+    const l = this.line();
+    return l ? [{ id: l.id, label: l.displayNameAr ?? l.mealNameAr ?? l.number, hint: null }] : [];
+  });
+  protected readonly purchasePreselect = computed(() => (this.line() ? [this.line()!.id] : []));
   protected readonly tabs = computed<readonly TabItem[]>(() => {
     const c = this.card();
     return [
       { id: 'summary', label: 'ملخص' },
       { id: 'materials', label: 'المواد', count: c ? c.materials.filter((m) => !m.isExtra).length : null },
-      { id: 'runs', label: 'التشغيلات', count: c ? c.runs.length : null },
+      { id: 'runs', label: 'الإنتاج', count: c ? c.runs.length : null },
       { id: 'extras', label: 'المواد الإضافية', count: c ? this.extraMaterials().length : null },
+      { id: 'other-costs', label: 'تكاليف أخرى' },
       { id: 'history', label: 'السجل' },
     ];
   });
@@ -234,11 +245,11 @@ export class ProductionLinePage {
     const c = this.card();
     if (!c) return [];
     return [
-      { key: 'planned', label: 'مخطط', value: number(c.plannedServings) },
+      { key: 'planned', label: 'المطلوب', value: number(c.plannedServings) },
       { key: 'produced', label: 'منتج', value: number(c.producedServings) },
       { key: 'open', label: 'مفتوح', value: number(c.openServings) },
-      { key: 'over', label: 'فوق الخطة', value: number(c.overPlan) },
-      { key: 'runs', label: 'التشغيلات', value: number(c.runCount) },
+      { key: 'over', label: 'فوق المطلوب', value: number(c.overPlan) },
+      { key: 'per-meal', label: this.perMealLabel(), value: money(c.cost.totalPerServing) },
       { key: 'hours', label: 'ساعات الإنتاج', value: number(c.productionHours) },
     ];
   });
@@ -332,36 +343,6 @@ export class ProductionLinePage {
     );
   }
 
-  // ─── plan ───────────────────────────────────────────────────────────────────────────────────
-  protected readonly planOpen = signal(false);
-  protected readonly planId = signal<string | null>(null);
-  protected readonly suggestions = signal<readonly PlanSuggestion[]>([]);
-  protected readonly planOptions = computed<readonly FieldOption[]>(() =>
-    this.suggestions().map((s) => ({
-      value: s.id,
-      label: `${s.number} — ${s.nameAr} (${formatDateOnly(s.fromDate)} – ${formatDateOnly(s.toDate)})${s.coversDate ? ' · تغطي التاريخ' : ''}`,
-    })),
-  );
-
-  protected async startPlan(): Promise<void> {
-    const d = this.detail();
-    if (!d) return;
-    this.planId.set(d.line.operationalPlanId);
-    this.dialogError.set(null);
-    this.planOpen.set(true);
-    try {
-      this.suggestions.set(await firstValueFrom(this.production.planSuggestions(d.seasonId, d.line.mealId, d.line.plannedDate)));
-    } catch {
-      this.suggestions.set([]);
-    }
-  }
-
-  protected async savePlan(): Promise<void> {
-    const l = this.line();
-    if (!l) return;
-    await this.act(() => this.production.setLinePlan(l.id, { operationalPlanId: this.planId() }), 'تغيّرت خطة البند.', () => this.planOpen.set(false));
-  }
-
   // ─── sponsor ────────────────────────────────────────────────────────────────────────────────
   protected readonly sponsorOpen = signal(false);
   protected readonly sponsorId = signal<string | null>(null);
@@ -410,15 +391,21 @@ export class ProductionLinePage {
   }
 
   // ─── the other dialogs ──────────────────────────────────────────────────────────────────────
-  protected readonly requestOpen = signal(false);
+  protected readonly purchaseOpen = signal(false);
   protected readonly runOpen = signal(false);
-  protected readonly closeOpen = signal(false);
-  protected readonly closeMode = signal<'out' | 'short'>('out');
+  protected readonly returnOpen = signal(false);
   protected readonly cancelOpen = signal(false);
 
-  protected startClose(mode: 'out' | 'short'): void {
-    this.closeMode.set(mode);
-    this.closeOpen.set(true);
+  /** KPW-3: «إنتاج» - the line starts (Ready → InProduction). */
+  protected async startLine(): Promise<void> {
+    const l = this.line();
+    if (!l) return;
+    await this.act(() => this.runsApi.start(l.id), 'بدأ إنتاج البند.');
+  }
+
+  /** «تكلفة الوجبة» - marked «تقديرية» until the line has produced servings. */
+  protected perMealLabel(): string {
+    return this.card()?.cost.perServingEstimated ? 'تكلفة الوجبة (تقديرية)' : 'تكلفة الوجبة';
   }
 
   protected async cancelLine(reason: string): Promise<void> {
@@ -450,7 +437,7 @@ export class ProductionLinePage {
       this.reload();
     } catch (e) {
       const message = e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.';
-      if (this.editOpen() || this.planOpen() || this.sponsorOpen() || this.renameOpen()) this.dialogError.set(message);
+      if (this.editOpen() || this.sponsorOpen() || this.renameOpen()) this.dialogError.set(message);
       else this.toast.show(message, 'danger');
     } finally {
       this.busy.set(false);

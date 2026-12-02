@@ -151,11 +151,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
         (m) => m.KitchenStaffDashboardPage,
       ),
   },
-  kplan: {
-    season: () => import('@features/kitchen/planning/season-planning-tab').then((m) => m.SeasonPlanningTab),
-    operational: () => import('@features/kitchen/planning/operational-plans-list').then((m) => m.OperationalPlansList),
-    schedule: () => import('@features/kitchen/planning/schedule-tab').then((m) => m.ScheduleTab),
-  },
   // K-R1 (navigation B): «الإنتاج» = the old request and line pages; «التوريد والمخزن» = supply + the store; «الإعداد والسجلات»
   // = setup + masters + the deletion log.
   kprod: {
@@ -471,16 +466,6 @@ export function detailRoutes(): Route[] {
       matcher: idMatcher('kitchen/runs'),
       canMatch: [permissionGuard(['Kitchen.Production.View'])],
       loadComponent: () => import('@features/kitchen/lines/production-run-page').then((m) => m.ProductionRunPage),
-    },
-    {
-      matcher: idMatcher('kitchen/operational-plans'),
-      canMatch: [permissionGuard(['Kitchen.Plans.View'])],
-      loadComponent: () => import('@features/kitchen/planning/operational-plan-page').then((m) => m.OperationalPlanPage),
-    },
-    {
-      matcher: idMatcher('kitchen/meal-plans'),
-      canMatch: [permissionGuard(['Kitchen.Plans.View'])],
-      loadComponent: () => import('@features/kitchen/planning/meal-plan-page').then((m) => m.MealPlanPage),
     },
     {
       matcher: idMatcher('kitchen/masters/meals'),

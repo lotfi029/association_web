@@ -1,5 +1,5 @@
 /**
- * The 207 permission strings the API checks (KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 201 permission strings the API checks (KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -309,13 +309,6 @@ export const KitchenPermissions = {
     Confirm: 'Kitchen.MaterialWriteOffs.Confirm',
     Delete: 'Kitchen.MaterialWriteOffs.Delete',
   },
-  Plans: {
-    View: 'Kitchen.Plans.View',
-    Create: 'Kitchen.Plans.Create',
-    Update: 'Kitchen.Plans.Update',
-    Approve: 'Kitchen.Plans.Approve',
-    Delete: 'Kitchen.Plans.Delete',
-  },
   Production: {
     View: 'Kitchen.Production.View',
     Create: 'Kitchen.Production.Create',
@@ -372,9 +365,8 @@ export const KitchenPermissions = {
     View: 'Kitchen.Costing.View',
     Manage: 'Kitchen.Costing.Manage',
   },
-  /** KD-3 / KD-4: the kitchen's approval of its own PO (picks the vendor) and receiving it into the store. */
+  /** KD-4: receiving the kitchen's PO into its store (KPW-7: `Approve` removed - finance approves every PO). */
   Purchases: {
-    Approve: 'Kitchen.Purchases.Approve',
     Receive: 'Kitchen.Purchases.Receive',
   },
   /** KXW-0 (FR-017, API KX-A1): extra materials on a production order. `Approve` is dangerous and org-wide (the

@@ -8,8 +8,8 @@ describe('searchHitLink (KXW-3)', () => {
     expect(searchHitLink(hit('production-extra'))).toEqual({ path: '/kitchen/production', query: { tab: 'extras', open: '01a13f4e-0000-7000-8000-000000000001' } });
   });
 
-  it('keeps the plan link as it was', () => {
-    expect(searchHitLink(hit('operational-plan', 'p1'))).toEqual({ path: '/kitchen/operational-plans/p1', query: null });
+  it('sends an old plan hit to the production requests (KPW-1), the rest as it was', () => {
+    expect(searchHitLink(hit('operational-plan', 'p1'))).toEqual({ path: '/kitchen/production', query: { tab: 'requests' } });
     expect(searchHitLink(hit('production-line', 'l1'))).toEqual({ path: '/kitchen/lines/l1', query: null });
     expect(searchHitLink(hit('production-request', 'r1'))).toEqual({ path: '/kitchen/requests/r1', query: null });
   });

@@ -46,7 +46,7 @@ const COLUMNS: readonly TableColumn[] = [
 ];
 
 /** Lines a return may come from: anything approved (not a Draft, not cancelled). */
-const RETURNABLE_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected', 'Ready', 'PartiallyProduced', 'ToClose', 'Produced', 'ClosedShort']);
+const RETURNABLE_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected', 'Ready', 'InProduction', 'PartiallyProduced', 'ToClose', 'Produced', 'ClosedShort']);
 
 /**
  * KW5 (BRD KM-2, KM-3, prototype `kstore` «مرتجعات للمخزن») — kitchen returns to a main warehouse by V3 transfer: (a) from a

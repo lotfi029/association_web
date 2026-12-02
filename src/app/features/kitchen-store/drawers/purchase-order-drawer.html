@@ -1,6 +1,6 @@
 <ams-drawer
   [open]="open()"
-  [title]="detail.value() ? detail.value()!.number + ' · أمر شراء' : 'أمر شراء يدوي'"
+  [title]="detail.value() ? detail.value()!.number + ' · أمر شراء' : currentId() ? 'أمر شراء' : 'أمر شراء يدوي'"
   [tabs]="[]"
   (closed)="closed.emit()"
 >
@@ -38,6 +38,8 @@
         >إنشاء المسودة</ams-button
       >
     </div>
+  } @else if (detail.error() && !detail.hasValue()) {
+    <p class="inline-error" role="status" data-testid="po-not-found">أمر الشراء غير موجود أو خارج صلاحياتك.</p>
   } @else if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
@@ -52,7 +54,7 @@
         <p class="note">أُغلق الأمر بما استُلم — لا يُنتظر المزيد.</p>
       } @else {
         <ams-status-flow
-          [steps]="['Draft', 'Sent', 'PartiallyReceived', 'Received']"
+          [steps]="flowSteps()"
           [current]="d.status"
         />
       }
@@ -75,6 +77,20 @@
                 <span dir="ltr">{{ kl.number ?? '—' }}</span>
               }
             </dd>
+          }
+          @if (d.kitchenRequestId) {
+            <dt>طلب الإنتاج</dt>
+            <dd>
+              <a [routerLink]="['/kitchen/requests', d.kitchenRequestId]" dir="ltr" data-testid="po-kitchen-request">{{ d.kitchenRequestNumber ?? 'فتح الطلب' }}</a>
+            </dd>
+          }
+          @if (d.kitchenApprovedAtUtc) {
+            <dt>اعتمده المطبخ</dt>
+            <dd>{{ formatInstantCairo(d.kitchenApprovedAtUtc) }}</dd>
+          }
+          @if (kitchenRaised() && d.sentAtUtc) {
+            <dt>اعتمدته المالية</dt>
+            <dd>{{ formatInstantCairo(d.sentAtUtc) }}</dd>
           }
           @if (requestedDeliveryDate(); as rd) {
             <dt>التوريد المطلوب في</dt>
@@ -227,6 +243,9 @@
       </div>
     }
 
+    @if (waitingNote(); as wn) {
+      <p class="note no-print" data-testid="po-waiting">{{ wn }}</p>
+    }
     @if (readOnlyNote(); as note) {
       <p class="note">{{ note }}</p>
     }
@@ -246,9 +265,24 @@
       </div>
     }
     <div class="doc-actions no-print">
-      @if (d.status === 'Draft' && canManage()) {
+      @if (canSend()) {
         <ams-button variant="primary" [disabled]="busy() || d.lines.length === 0" (click)="send()"
           >إرسال للمورد</ams-button
+        >
+      }
+      @if (canKitchenApprove()) {
+        <ams-button variant="primary" data-testid="po-kitchen-approve" [disabled]="busy() || d.lines.length === 0" (click)="startKitchenApprove()"
+          >اعتماد المطبخ</ams-button
+        >
+      }
+      @if (canFinanceApprove()) {
+        <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy()" (click)="financeOpen.set(true)"
+          >اعتماد المالية</ams-button
+        >
+      }
+      @if (canKitchenReceive()) {
+        <ams-button variant="primary" data-testid="po-kitchen-receive" [disabled]="busy()" (click)="startKitchenReceive()"
+          >استلام في المطبخ</ams-button
         >
       }
       @if (canReceive()) {
@@ -266,7 +300,7 @@
         >
       }
       <ams-button variant="secondary" (click)="print()">طباعة التقرير</ams-button>
-      @if ((d.status === 'Draft' || d.status === 'Sent') && canManage()) {
+      @if ((d.status === 'Draft' || d.status === 'KitchenApproved' || d.status === 'Sent') && canManage()) {
         <ams-button variant="danger" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
       }
     </div>
@@ -287,3 +321,140 @@
   description="يُغلق الأمر بالكميات المستلمة ولا يُنتظر الباقي."
   confirmLabel="إغلاق"
 />
+
+@if (detail.value(); as d) {
+  <ams-dialog
+    [(open)]="approveOpen"
+    title="اعتماد المطبخ"
+    [subtitle]="d.number"
+    size="md"
+    saveLabel="اعتماد"
+    testId="po-kitchen-approve-dialog"
+    [busy]="busy()"
+    (saved)="kitchenApprove()"
+  >
+    <p class="note">اختر المورد وراجع السعر التقديري لكل صنف. بعد الاعتماد يذهب الأمر للمدير المالي.</p>
+    <ams-supplier-lookup-picker
+      label="المورد"
+      type="Vendor"
+      [search]="searchSuppliers"
+      [selectedLabel]="supplierLabel(approveSupplierId())"
+      [value]="approveSupplierId()"
+      (valueChange)="approveSupplierId.set($event)"
+    />
+    <div class="table-wrap" tabindex="0" role="region" aria-label="الأسعار التقديرية">
+      <table class="lines">
+        <thead>
+          <tr><th>الصنف</th><th class="num">الكمية</th><th>السعر التقديري للوحدة</th></tr>
+        </thead>
+        <tbody>
+          @for (line of d.lines; track line.id) {
+            <tr>
+              <td>{{ line.productNameAr ?? referenceStore.items().get(line.productId)?.nameAr ?? '—' }}</td>
+              <td class="num">{{ number(line.quantity) }} {{ lineUnit(line) }}</td>
+              <td>
+                <ams-field
+                  [label]="'سعر ' + (line.productNameAr ?? '')"
+                  kind="number"
+                  [minValue]="0"
+                  [value]="approveEstimates()[line.id] ?? null"
+                  (valueChange)="setEstimate(line.id, $any($event))"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p>الإجمالي التقديري: <strong>{{ money(approveTotal()) }}</strong></p>
+    @if (approveError(); as e) {
+      <p class="inline-error" role="alert">{{ e }}</p>
+    }
+  </ams-dialog>
+
+  <ams-dialog
+    [(open)]="financeOpen"
+    title="اعتماد المالية"
+    [subtitle]="d.number"
+    size="sm"
+    saveLabel="اعتماد وإرسال للمورد"
+    testId="po-finance-approve-dialog"
+    [busy]="busy()"
+    (saved)="financeApprove()"
+  >
+    <dl class="deflist">
+      <dt>المورد</dt>
+      <dd>{{ d.supplierNameAr ?? supplierLabel(d.supplierId) ?? '—' }}</dd>
+      <dt>عدد الأصناف</dt>
+      <dd>{{ d.lines.length }}</dd>
+      <dt>الإجمالي التقديري</dt>
+      <dd>{{ estimateTotal() === null ? '—' : money(estimateTotal()!) }}</dd>
+    </dl>
+    <p class="note">يُرسل الأمر للمورد بعد الاعتماد، ويستلمه المطبخ بالسعر الفعلي.</p>
+    @if (error(); as msg) {
+      <p class="inline-error" role="alert">{{ msg }}</p>
+    }
+  </ams-dialog>
+
+  <ams-dialog
+    [(open)]="receiveOpen"
+    title="استلام في المطبخ"
+    [subtitle]="d.number"
+    size="lg"
+    saveLabel="تأكيد الاستلام"
+    testId="po-kitchen-receive-dialog"
+    [busy]="busy()"
+    (saved)="kitchenReceive()"
+  >
+    <p class="note">اكتب الكمية المستلمة والسعر الفعلي من الفاتورة. تدخل الأصناف مخزن المطبخ مباشرة.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="أصناف الاستلام">
+      <table class="lines">
+        <thead>
+          <tr><th>الصنف</th><th class="num">المتبقي</th><th>المستلم</th><th>السعر الفعلي للوحدة</th></tr>
+        </thead>
+        <tbody>
+          @for (line of openLines(); track line.id) {
+            <tr>
+              <td>{{ line.productNameAr ?? referenceStore.items().get(line.productId)?.nameAr ?? '—' }}</td>
+              <td class="num">{{ number(remaining(line)) }} {{ lineUnit(line) }}</td>
+              <td>
+                <ams-field
+                  [label]="'كمية ' + (line.productNameAr ?? '')"
+                  kind="number"
+                  [minValue]="0"
+                  [value]="receiveQty()[line.id] ?? null"
+                  (valueChange)="setReceiveQty(line.id, $any($event))"
+                />
+              </td>
+              <td>
+                <ams-field
+                  [label]="'سعر ' + (line.productNameAr ?? '')"
+                  kind="number"
+                  [minValue]="0"
+                  [value]="receiveRate()[line.id] ?? null"
+                  (valueChange)="setReceiveRate(line.id, $any($event))"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ams-field
+      label="ملاحظات (اختياري)"
+      [value]="receiveNotes()"
+      (valueChange)="receiveNotes.set($any($event) ?? '')"
+    />
+    <ams-file-drop
+      label="الفاتورة (اختياري)"
+      [allowedExtensions]="['.pdf', '.jpg', '.jpeg', '.png']"
+      [maxMb]="10"
+      (fileSelected)="receiveFile.set($event)"
+      (cleared)="receiveFile.set(null)"
+    />
+    <p>إجمالي الفاتورة: <strong>{{ money(receiveTotal()) }}</strong></p>
+    @if (receiveError(); as e) {
+      <p class="inline-error" role="alert">{{ e }}</p>
+    }
+  </ams-dialog>
+}

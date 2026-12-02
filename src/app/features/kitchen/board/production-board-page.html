@@ -13,6 +13,13 @@
     </p>
   } @else if (data(); as b) {
     <ams-kpi-row label="إنتاج اليوم" [items]="strip()" data-testid="board-strip" />
+    @if (fundItems(); as fi) {
+      @if (fi.length) {
+        <ams-kpi-row label="صندوق المطبخ" [items]="fi" data-testid="board-fund" />
+      } @else {
+        <p class="board__fund-note" data-testid="board-fund">لم يُعدّ صندوق المطبخ بعد - يضبطه المدير المالي.</p>
+      }
+    }
 
     @if (b.expiringBatches.length) {
       <div class="board__expiring" data-testid="board-expiring">

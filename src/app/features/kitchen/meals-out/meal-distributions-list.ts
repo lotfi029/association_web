@@ -32,6 +32,7 @@ import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import { KitchenRecordWindow } from '../shared/kitchen-record-window';
 import { MealDistributionPage } from './meal-distribution-page';
+import { recipientText } from './recipient-text';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -467,12 +468,4 @@ export class MealDistributionsList {
       this.busy.set(false);
     }
   }
-}
-
-/** Who a distribution goes to, in words (a destination's name is copied onto the header, MD-1). */
-export function recipientText(row: Pick<MealDistributionSummary, 'mode' | 'destinationNameAr' | 'recipientNote' | 'lines'>): string {
-  if (row.mode === 'Destination') return row.destinationNameAr ?? '—';
-  if (row.mode === 'Bulk') return row.recipientNote || '—';
-  const families = new Set(row.lines.map((l) => l.familyId).filter((id) => !!id));
-  return families.size ? `${families.size} أسرة` : '—';
 }

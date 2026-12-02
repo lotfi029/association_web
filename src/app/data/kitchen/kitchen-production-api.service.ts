@@ -5,6 +5,7 @@ import type {
   CreateProductionExtraCommand,
   CreateProductionRequestCommand,
   KitchenBoard,
+  KitchenFundSummary,
   KitchenStoreView,
   KitchenStoreItemMovements,
   KitchenTransferItem,
@@ -22,11 +23,16 @@ import type {
   ProductionLineSummary,
   ProductionRequestDetail,
   ProductionRequestSummary,
+  ReceivePurchaseRequest,
   ReceiveTransferRequest,
+  RequestCostSheet,
   ReceiveTransferResult,
   RequestLineMaterialsRequest,
+  RequestMaterials,
+  RequestTimeline,
   SetLinePlanRequest,
   SetLineSponsorRequest,
+  SetRequestPriceRequest,
   UpdateProductionLineRequest,
   UpdateProductionRequestRequest,
 } from './models/kv2.model';
@@ -68,9 +74,42 @@ export class KitchenProductionApiService {
   addLine(requestId: string, line: NewProductionLine) {
     return this.http.post<Created>(`${this.base}/production-requests/${requestId}/lines`, line);
   }
-  /** Freezes each line's recipe version and estimates; answers each line's supply plan. */
-  approveRequest(id: string) {
-    return this.http.post<readonly LineSupplyPlan[]>(`${this.base}/production-requests/${id}/approve`, {});
+  /** Freezes each line's recipe version and estimates; answers each line's supply plan. KD-2: with `supply` (the default)
+   * approval also asks for the materials - a transfer per warehouse and one purchase order for what is missing. */
+  approveRequest(id: string, supply = true) {
+    return this.http.post<readonly LineSupplyPlan[]>(`${this.base}/production-requests/${id}/approve`, {}, { params: query({ supply }) });
+  }
+  /** KD-1: what the request needs, what the store and the warehouses cover, what is to buy, priced (any status). */
+  requestMaterialPlan(id: string) {
+    return this.http.get<RequestMaterials>(`${this.base}/production-requests/${id}/materials`);
+  }
+  /** KD-5: the request's own price for one item (costing only; `Kitchen.Costing.Manage`). */
+  setRequestPrice(id: string, itemId: string, request: SetRequestPriceRequest) {
+    return this.http.put<void>(`${this.base}/production-requests/${id}/prices/${itemId}`, request);
+  }
+  removeRequestPrice(id: string, itemId: string) {
+    return this.http.delete<void>(`${this.base}/production-requests/${id}/prices/${itemId}`);
+  }
+  /** KD-5: the cost sheet - live until every line is closed, then frozen. */
+  requestCostSheet(id: string) {
+    return this.http.get<RequestCostSheet>(`${this.base}/production-requests/${id}/cost-sheet`);
+  }
+  /** KD-6: everything that happened to the request, oldest first. */
+  requestTimeline(id: string) {
+    return this.http.get<RequestTimeline>(`${this.base}/production-requests/${id}/timeline`);
+  }
+  /** KD-6: the Kitchen fund for one kitchen (and what a season spent). */
+  fund(kitchenId: string, seasonId: string | null = null) {
+    return this.http.get<KitchenFundSummary>(`${this.base}/fund`, { params: query({ kitchenId, seasonId }) });
+  }
+  /** KD-4: the kitchen receives its own purchase order - real prices per line and an optional invoice file. */
+  receivePurchase(purchaseOrderId: string, request: ReceivePurchaseRequest, invoice: File | null = null) {
+    const url = `${this.base}/purchase-orders/${purchaseOrderId}/receive`;
+    if (!invoice) return this.http.post<ReceiveTransferResult>(url, request);
+    const form = new FormData();
+    form.append('payload', JSON.stringify(request));
+    form.append('file', invoice, invoice.name);
+    return this.http.post<ReceiveTransferResult>(url, form);
   }
   requestMaterialsForRequest(id: string, request: RequestLineMaterialsRequest) {
     return this.http.post<readonly MaterialRequestSummary[]>(`${this.base}/production-requests/${id}/request-materials`, request);

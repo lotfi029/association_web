@@ -4,12 +4,14 @@
  * (D4); `estimatedUnitCost` is SE-A3's read-only estimate (null = «بلا سعر», hidden). Status and source travel as names.
  */
 export type PurchaseOrderStatus =
-  'Draft' | 'Sent' | 'PartiallyReceived' | 'Received' | 'Cancelled' | 'ClosedShort';
-export type PurchaseOrderSource = 'Manual' | 'KitchenMealCheck' | 'KitchenPlanRelease' | 'KitchenExtra' | 'KitchenLine';
+  'Draft' | 'KitchenApproved' | 'Sent' | 'PartiallyReceived' | 'Received' | 'Cancelled' | 'ClosedShort';
+export type PurchaseOrderSource =
+  'Manual' | 'KitchenMealCheck' | 'KitchenPlanRelease' | 'KitchenExtra' | 'KitchenLine' | 'KitchenRequest';
 
 /** Draft / Sent / PartiallyReceived — the prototype's `openPo`. */
 export const OPEN_PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [
   'Draft',
+  'KitchenApproved',
   'Sent',
   'PartiallyReceived',
 ];
@@ -64,6 +66,18 @@ export interface PurchaseOrderDetail {
   readonly sentAtUtc: string | null;
   readonly lines: readonly PurchaseOrderLineDetail[];
   readonly seasonId?: string | null;
+  /** KD-2 / KD-3: the production request a kitchen PO was raised for, and its two approvals. */
+  readonly kitchenRequestId?: string | null;
+  readonly kitchenRequestNumber?: string | null;
+  readonly kitchenApprovedByEmployeeId?: string | null;
+  readonly kitchenApprovedAtUtc?: string | null;
+  readonly sentByEmployeeId?: string | null;
+}
+
+/** KD-3: the kitchen's approval - the vendor (required on the order before or with it) and optional line estimates. */
+export interface KitchenApprovePurchaseOrderRequest {
+  readonly supplierId: string | null;
+  readonly lines: readonly { readonly lineId: string; readonly estimatedUnitCost: number | null }[] | null;
 }
 
 export interface PurchaseOrderFilters {

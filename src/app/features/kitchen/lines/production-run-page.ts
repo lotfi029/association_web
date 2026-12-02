@@ -78,6 +78,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
         </dl>
       </ams-card>
       <ams-card heading="المواد">
+        <div class="scroll">
         <table class="mini">
           <thead>
             <tr><th>الصنف</th><th class="n">مخطط</th><th class="n">مستهلك</th><th class="n">هدر</th><th class="n">من المشترك</th><th class="n">السعر</th><th>سبب الفرق</th></tr>
@@ -96,6 +97,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
             }
           </tbody>
         </table>
+        </div>
       </ams-card>
     } @else {
       <div class="loading">جارٍ التحميل…</div>

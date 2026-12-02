@@ -40,6 +40,8 @@ const STATUS_MAP: Record<string, DocStatusInfo> = {
   Ready: { variant: 'info', label: 'جاهز للإنتاج' },
   MaterialsRejected: { variant: 'danger', label: 'المواد مرفوضة' },
   AwaitingPurchase: { variant: 'warning', label: 'بانتظار الشراء' },
+  // KD-3: a kitchen-raised order the kitchen manager approved, waiting for the finance manager (API status 7).
+  KitchenApproved: { variant: 'accent', label: 'اعتمده المطبخ' },
   Sent: { variant: 'info', label: 'أُرسل للمورد' },
   PartiallyReceived: { variant: 'info', label: 'استُلم جزئيًا' },
   ClosedShort: { variant: 'archived', label: 'أُغلق بالمستلم' },

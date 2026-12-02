@@ -37,7 +37,9 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/inventory/batches': ['Inventory.Reports.View', 'Inventory.Stock.View'],
   '/inventory/stock': ['Inventory.Reports.View', 'Inventory.Stock.View'],
   '/inventory/transactions': ['Inventory.Reports.View', 'Inventory.Transactions.View'],
-  '/inventory/purchase-orders': ['Inventory.PurchaseOrders.View'],
+  // KD-3: a kitchen-raised PO is read by the finance approver and by the kitchen that approves / receives it.
+  '/inventory/purchase-orders': ['Inventory.PurchaseOrders.FinanceApprove', 'Inventory.PurchaseOrders.View'],
+  '/kitchen/purchase-orders': ['Kitchen.Purchases.Approve', 'Kitchen.Purchases.Receive', 'Kitchen.Store.View'],
   // KW0 (Kitchen V2, the prototype's IA): two old kitchen paths changed meaning - /kitchen/requests held production
   // requests (no longer material requests) and /kitchen/store the store by line; K-R1 moved them to «الإنتاج» and
   // «التوريد والمخزن».

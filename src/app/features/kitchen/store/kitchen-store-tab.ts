@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { money, number } from '@core/format/format';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenStoreItem } from '@data/kitchen/models/kv2.model';
@@ -14,6 +14,7 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
 import { KitchenListShell, matchesSearch, type ListChip } from '../shared/kitchen-list-shell';
 import { KitchenMaterialBar } from '../shared/kitchen-material-bar';
 import type { KitchenStoreItemMovement } from '@data/kitchen/models/kv2.model';
+import { LineNamesStore } from '@data/kitchen/line-names.store';
 
 const CHIPS: readonly { key: string; label: string; test: (i: KitchenStoreItem) => boolean }[] = [
   { key: 'attributed', label: 'مخصص لبنود', test: (i) => i.attributed > 0 },
@@ -107,7 +108,7 @@ const MOVE_COLUMNS: readonly TableColumn[] = [
         <ams-empty message="لا حركات لهذا الصنف." />
       } @else {
         <ams-table label="حركات الصنف" [stack]="true" [columns]="moveColumns" [rows]="moveRows()" [rowId]="moveId" [cellText]="moveText" [interactiveRows]="false">
-          <ng-template amsCellTemplate="line" let-row><span dir="ltr">{{ row.lineNumber ?? '—' }}</span></ng-template>
+          <ng-template amsCellTemplate="line" let-row><bdi>{{ lineNames.label(row.lineId, row.lineNumber) }}</bdi></ng-template>
           <ng-template amsCellTemplate="doc" let-row><span dir="ltr">{{ row.documentNumber ?? '—' }}</span></ng-template>
         </ams-table>
       }
@@ -172,13 +173,15 @@ export class KitchenStoreTab {
     stream: ({ params }) => this.api.storeItem(params.k, params.i),
   });
   protected readonly moveRows = computed(() => this.moves.value()?.movements ?? []);
+  protected readonly lineNames = inject(LineNamesStore);
+  private readonly resolveNames = effect(() => this.lineNames.resolve(this.moveRows().map((m) => m.lineId)));
   protected readonly moveId = (m: KitchenStoreItemMovement) => `${m.atUtc}|${m.lineId}|${m.kind}|${m.documentNumber ?? ''}|${m.qty}`;
   protected readonly moveText = (m: KitchenStoreItemMovement, key: string): string => {
     switch (key) {
       case 'at':
         return formatInstantCairo(m.atUtc);
       case 'line':
-        return m.lineNumber ?? '—';
+        return this.lineNames.label(m.lineId, m.lineNumber);
       case 'kind':
         return enumLabel('lineMaterialKind', m.kind);
       case 'qty':

@@ -45,6 +45,10 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   // «التوريد والمخزن».
   '/kitchen/requests': ['Kitchen.Production.View'],
   '/kitchen/store': ['Kitchen.Stock.View'],
+  // K-R5 (fewer tabs): transfers live in the material-requests tab, write-offs in the returns tab, each behind a switch.
+  '/kitchen/deliveries': ['Kitchen.Deliveries.View', 'Kitchen.MaterialRequests.View'],
+  '/kitchen/returns': ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'],
+  '/kitchen/write-offs': ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'],
   // K-R4 (dashboard B): «اليوم» opens on the production board, which a Production.View holder reads too.
   '/kitchen/dashboard': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
   // HR-REDESIGN: the kitchen staff view lives only in Kitchen now; the password-policy section is gone, so the bare
@@ -70,7 +74,8 @@ function landing(
   if (!at) throw new Error(`${old.path} → ${target.path}: no IA page`);
   const page = at.page;
   const tabId = at.section ?? target.query[page.tabParam];
-  const tab = tabId ? page.tabs.find((t) => t.id === tabId) : page.tabs[0];
+  const wanted = tabId ? (page.tabAliases?.[tabId] ?? tabId) : null;
+  const tab = wanted ? page.tabs.find((t) => t.id === wanted) : page.tabs[0];
   if (!tab) throw new Error(`${old.path} → ${target.path}?${page.tabParam}=${tabId}: no such tab`);
   return { page, tab, query: { ...target.query } };
 }

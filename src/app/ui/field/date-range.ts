@@ -2,6 +2,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Component, ElementRef, computed, inject, input, model, signal } from '@angular/core';
 import { DATE_RANGE_PRESETS, type DateRangePreset, datePresetRange, todayCairo } from '@util/date';
 import { useFocusReturn } from '@ui/overlay/focus-return';
+import { useFixedPopup } from '@ui/overlay/fixed-popup';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsCalendar } from './calendar';
 import { AmsDateInput } from './date-input';
@@ -136,6 +137,7 @@ export class AmsDateRange {
 
   constructor() {
     useFocusReturn(() => this.open());
+    useFixedPopup(() => this.open(), '.ams-range', '.ams-range__pop', 500);
   }
 
   protected readonly presetList = computed(() =>

@@ -135,8 +135,27 @@
   color: var(--danger);
 }
 
+.note--info {
+  border-color: var(--info-bd);
+  background: var(--info-bg);
+  color: var(--text);
+}
+
+.nextstep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  margin-block-end: var(--s3);
+}
+
 .muted {
   color: var(--text-2);
+}
+
+.sub {
+  margin-inline-start: var(--s2);
+  font-size: var(--fs-label);
 }
 
 .error {
@@ -177,4 +196,4 @@
   }
 }
 
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; position: relative; }

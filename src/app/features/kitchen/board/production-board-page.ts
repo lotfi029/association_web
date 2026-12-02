@@ -145,7 +145,7 @@ export class ProductionBoardPage {
       list.sort(
         (a, b) =>
           a.line.plannedDate.localeCompare(b.line.plannedDate) ||
-          (a.line.mealNameAr ?? '').localeCompare(b.line.mealNameAr ?? '', 'ar') ||
+          (a.line.displayNameAr ?? a.line.mealNameAr ?? '').localeCompare(b.line.displayNameAr ?? b.line.mealNameAr ?? '', 'ar') ||
           a.line.number.localeCompare(b.line.number),
       );
     }

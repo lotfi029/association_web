@@ -16,8 +16,8 @@ describe('IA (D1)', () => {
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'facc']);
     // K-R1 (navigation B): six kitchen pages by flow.
     expect(IA_GROUPS.find((g) => g.id === 'kit')!.pages.map((p) => p.id)).toEqual(['ktoday', 'kplan', 'kprod', 'ksupply', 'kmeals', 'ksetup']);
-    expect(page('kprod').tabs.map((t) => t.id)).toEqual(['lines', 'requests', 'runs', 'extras']);
-    expect(page('ksupply').tabs.map((t) => t.id)).toEqual(['store', 'material-requests', 'transfers', 'purchase-orders', 'returns', 'write-offs']);
+    expect(page('kprod').tabs.map((t) => t.id)).toEqual(['lines', 'requests', 'extras']);
+    expect(page('ksupply').tabs.map((t) => t.id)).toEqual(['store', 'material-requests', 'purchase-orders', 'returns']);
     expect(page('ksetup').tabs.map((t) => t.id)).toEqual(['kitchens', 'seasons', 'meals', 'categories', 'destinations', 'log']);
     expect(page('kplan').tabs[0].id).toBe('schedule');
   });

@@ -1038,6 +1038,7 @@ export interface NewProductionLine {
   readonly sponsorSupplierId: string | null;
   readonly operationalPlanId: string | null;
   readonly recipeVersionId: string | null;
+  readonly nameAr: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1051,6 +1052,7 @@ export interface CreateProductionRequestCommand {
   readonly responsibleEmployeeId: string | null;
   readonly notes: string | null;
   readonly lines: readonly NewProductionLine[] | null;
+  readonly nameAr: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1062,6 +1064,7 @@ export interface UpdateProductionRequestCommand {
   readonly periodTo: string | null;
   readonly responsibleEmployeeId: string | null;
   readonly notes: string | null;
+  readonly nameAr: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1072,6 +1075,7 @@ export interface UpdateProductionRequestRequest {
   readonly periodTo: string | null;
   readonly responsibleEmployeeId: string | null;
   readonly notes: string | null;
+  readonly nameAr: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1093,6 +1097,17 @@ export interface UpdateProductionLineRequest {
   readonly servings: number;
   readonly plannedDate: string;
   readonly recipeVersionId: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RenameProductionLineCommand {
+  readonly id: string;
+  readonly nameAr: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RenameProductionLineRequest {
+  readonly nameAr: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1151,6 +1166,7 @@ export interface ProductionRequestSummary {
   readonly plannedServings: number;
   readonly producedServings: number;
   readonly createdAtUtc: string;
+  readonly nameAr: string;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1177,6 +1193,9 @@ export interface ProductionLineSummary {
   readonly estReadyDate: string | null;
   readonly approvedAtUtc: string | null;
   readonly runCount: number;
+  readonly nameAr: string | null;
+  readonly requestNameAr: string | null;
+  readonly displayNameAr: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1695,6 +1714,7 @@ export interface RequestTimelineEvent {
   readonly lineNumber: string | null;
   readonly amount: number | null;
   readonly note: string | null;
+  readonly lineNameAr: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1702,6 +1722,16 @@ export interface RequestTimeline {
   readonly requestId: string;
   readonly number: string;
   readonly events: readonly RequestTimelineEvent[];
+  readonly nameAr: string;
+}
+
+/** Production/ProductionContracts.cs */
+export interface ProductionLineName {
+  readonly id: string;
+  readonly number: string;
+  readonly nameAr: string | null;
+  readonly requestId: string;
+  readonly requestNameAr: string | null;
 }
 
 /** Production/RunContracts.cs */

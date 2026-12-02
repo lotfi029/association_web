@@ -20,6 +20,7 @@ import type {
   ProductionExtraSummary,
   ProductionLineDetail,
   ProductionLineFacets,
+  ProductionLineName,
   ProductionLineSummary,
   ProductionRequestDetail,
   ProductionRequestSummary,
@@ -30,6 +31,7 @@ import type {
   RequestLineMaterialsRequest,
   RequestMaterials,
   RequestTimeline,
+  RenameProductionLineRequest,
   SetLinePlanRequest,
   SetLineSponsorRequest,
   SetRequestPriceRequest,
@@ -137,6 +139,14 @@ export class KitchenProductionApiService {
   }
   line(id: string) {
     return this.http.get<ProductionLineDetail>(`${this.base}/production-lines/${id}`);
+  }
+  /** KD-N: the line's own name, any status; null or blank clears it (the meal's name shows again). */
+  renameLine(id: string, request: RenameProductionLineRequest) {
+    return this.http.put<void>(`${this.base}/production-lines/${id}/name`, request);
+  }
+  /** KD-N: names for line ids (≤ 200, kitchen scope); callers chunk through `LineNamesStore`. */
+  lineNames(ids: readonly string[]) {
+    return this.http.get<readonly ProductionLineName[]>(`${this.base}/production-lines/names`, { params: { ids: [...ids] } });
   }
   updateLine(id: string, request: UpdateProductionLineRequest) {
     return this.http.put<void>(`${this.base}/production-lines/${id}`, request);

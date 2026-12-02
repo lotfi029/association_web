@@ -9,6 +9,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
+import { LineNamesStore } from '@data/kitchen/line-names.store';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
 import type { PlanSuggestion, ProductionLineCard, ProductionLineDetail, RecipeVersionSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -89,6 +90,7 @@ export class ProductionLinePage {
 
   private readonly router = inject(Router);
   private readonly production = inject(KitchenProductionApiService);
+  private readonly lineNames = inject(LineNamesStore);
   private readonly runsApi = inject(KitchenRunsApiService);
   private readonly masters = inject(KitchenMastersApiService);
   private readonly errors = inject(ErrorDisplayService);
@@ -147,6 +149,7 @@ export class ProductionLinePage {
       edit: w && this.isDraft() && this.permissions.has(KitchenPermissions.Production.Create),
       plan: w && this.isOpen() && runs === 0 && this.permissions.has(KitchenPermissions.Production.Create),
       sponsor: w && this.isOpen() && this.permissions.has(KitchenPermissions.Production.Create),
+      rename: w && this.permissions.has(KitchenPermissions.Production.Create),
       request: w && this.isApproved() && this.permissions.has(KitchenPermissions.MaterialRequests.Submit),
       run: w && this.isApproved() && this.permissions.has(KitchenPermissions.Production.Produce),
       closeOut: w && this.status() === 'ToClose' && this.permissions.has(KitchenPermissions.Production.Produce),
@@ -168,6 +171,7 @@ export class ProductionLinePage {
       { id: 'extra', label: '+ مادة إضافية', on: a.extra },
       { id: 'plan', label: 'تغيير الخطة', on: a.plan },
       { id: 'sponsor', label: 'تغيير الراعي', on: a.sponsor },
+      { id: 'rename', label: 'تعديل الاسم', on: a.rename },
       { id: 'close-short', label: 'إغلاق ناقصًا', on: a.closeShort },
       { id: 'cancel', label: 'إلغاء البند', on: a.cancel },
       { id: 'delete', label: 'حذف', on: a.delete },
@@ -203,6 +207,7 @@ export class ProductionLinePage {
       case 'extra': this.addExtra(); break;
       case 'plan': this.startPlan(); break;
       case 'sponsor': this.startSponsor(); break;
+      case 'rename': this.startRename(); break;
       case 'close-short': this.startClose('short'); break;
       case 'cancel': this.cancelOpen.set(true); break;
       case 'delete': this.del()?.start(); break;
@@ -380,6 +385,30 @@ export class ProductionLinePage {
     );
   }
 
+  // ─── name (KD-N) ────────────────────────────────────────────────────────────────────────────
+  protected readonly renameOpen = signal(false);
+  protected readonly renameValue = signal('');
+
+  protected startRename(): void {
+    this.renameValue.set(this.line()?.nameAr ?? '');
+    this.dialogError.set(null);
+    this.renameOpen.set(true);
+  }
+
+  protected async saveRename(): Promise<void> {
+    const l = this.line();
+    if (!l) return;
+    const nameAr = this.renameValue().trim();
+    if (nameAr.length > 120) {
+      this.dialogError.set('اسم البند أطول من 120 حرفًا.');
+      return;
+    }
+    await this.act(() => this.production.renameLine(l.id, { nameAr: nameAr || null }), 'حُفظ اسم البند.', () => {
+      this.lineNames.forget(l.id);
+      this.renameOpen.set(false);
+    });
+  }
+
   // ─── the other dialogs ──────────────────────────────────────────────────────────────────────
   protected readonly requestOpen = signal(false);
   protected readonly runOpen = signal(false);
@@ -421,7 +450,7 @@ export class ProductionLinePage {
       this.reload();
     } catch (e) {
       const message = e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.';
-      if (this.editOpen() || this.planOpen() || this.sponsorOpen()) this.dialogError.set(message);
+      if (this.editOpen() || this.planOpen() || this.sponsorOpen() || this.renameOpen()) this.dialogError.set(message);
       else this.toast.show(message, 'danger');
     } finally {
       this.busy.set(false);

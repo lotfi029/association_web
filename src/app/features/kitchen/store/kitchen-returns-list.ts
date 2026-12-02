@@ -33,6 +33,7 @@ import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { StoreItemLine, StoreItemLines, validQty } from './store-item-lines';
+import { LineNamesStore } from '@data/kitchen/line-names.store';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -128,7 +129,7 @@ const RETURNABLE_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'Mater
           <dt>البند</dt>
           <dd>
             @if (r.lineId) {
-              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', r.lineId]" class="ltr">{{ r.lineNumber ?? 'فتح البند' }}</a>} @else {<span class="ltr">{{ r.lineNumber ?? '—' }}</span>}
+              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', r.lineId]">{{ r.lineNumber ? lineNames.label(r.lineId, r.lineNumber) : 'فتح البند' }}</a>} @else {<span>{{ lineNames.label(r.lineId, r.lineNumber) }}</span>}
             } @else {
               مرتجع عام
             }
@@ -234,11 +235,13 @@ export class KitchenReturnsList {
     params: () => ({ kitchenId: this.kitchenId() }),
     stream: ({ params }) => this.api.returns(params),
   });
+  protected readonly lineNames = inject(LineNamesStore);
   protected readonly rows = computed(() => this.returns.value() ?? []);
+  private readonly resolveNames = effect(() => this.lineNames.resolve(this.rows().map((r) => r.lineId)));
   protected readonly search = signal('');
   protected readonly chip = signal('all');
   protected readonly filtered = computed(() =>
-    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, r.transferDocumentNumber, r.reason)),
+    this.rows().filter((r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.lineNumber, this.lineNames.label(r.lineId, r.lineNumber), r.transferDocumentNumber, r.reason)),
   );
   protected readonly chips = computed(() =>
     statusChips(['Draft',  'Confirmed',  'Cancelled'], ENUM_LABELS.kitchenDocumentStatus, this.returns.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
@@ -274,7 +277,7 @@ export class KitchenReturnsList {
   protected readonly lineOptions = computed<readonly FieldOption[]>(() =>
     (this.kitchenLines.value() ?? [])
       .filter((l) => RETURNABLE_LINE.has(l.status))
-      .map((l) => ({ value: l.id, label: `${l.number} — ${l.mealNameAr ?? '—'}` })),
+      .map((l) => ({ value: l.id, label: `${l.displayNameAr ?? l.mealNameAr ?? '—'} (${l.number})` })),
   );
   private readonly targets = safeRxResource({
     params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Kitchens.View) ? true : undefined),
@@ -300,7 +303,7 @@ export class KitchenReturnsList {
       case 'number':
         return row.number;
       case 'line':
-        return row.lineNumber ?? 'مرتجع عام';
+        return row.lineId ? this.lineNames.label(row.lineId, row.lineNumber) : 'مرتجع عام';
       case 'target':
         return this.warehouseName(row.targetWarehouseId);
       case 'transfer':

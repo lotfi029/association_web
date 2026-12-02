@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, effect, inject, input, output } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -11,6 +11,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { safeHttpResource } from '@util/safe-resource';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { LineNamesStore } from '@data/kitchen/line-names.store';
 
 /** KW4 (BRD §11, PR-8): one confirmed run (`/kitchen/runs/:id`) - its lines (planned / consumed / wasted / rate), cost
  * («—» without `Kitchen.Costing.View`), the Inventory issue and waste documents, the batch it made, and its delete. */
@@ -20,7 +21,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
   template: `
     @if (!recordId()) {
     <nav class="crumbs" aria-label="مسار التنقل">
-      <a routerLink="/kitchen/lines" [queryParams]="{ tab: 'runs' }">دفعات التشغيل</a>
+      <a routerLink="/kitchen/production" [queryParams]="{ tab: 'lines', part: 'runs' }">دفعات التشغيل</a>
       <span>/</span>
       <span dir="ltr">{{ run()?.number ?? '' }}</span>
     </nav>
@@ -32,7 +33,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
         <div>
           <h1><span dir="ltr">{{ r.number }}</span></h1>
           <p>
-            البند <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber ?? '—' }}</a>
+            البند <a [routerLink]="['/kitchen/lines', r.lineId]">{{ lineNames.label(r.lineId, r.lineNumber) }}</a>
           </p>
         </div>
         <div class="actions">
@@ -117,6 +118,8 @@ export class ProductionRunPage {
   protected readonly id = computed(() => this.recordId() ?? this.routeId());
   protected readonly res = safeHttpResource<ProductionRunSummary>(() => (this.id() ? `/api/kitchen/production-runs/${this.id()}` : undefined));
   protected readonly run = computed(() => (this.res.hasValue() ? (this.res.value() ?? null) : null));
+  protected readonly lineNames = inject(LineNamesStore);
+  private readonly resolveName = effect(() => this.lineNames.resolve([this.run()?.lineId]));
   protected readonly loadError = computed(() => {
     const e = this.res.error();
     return e instanceof HttpErrorResponse && e.status === 404 ? 'التشغيلة غير موجودة أو خارج صلاحياتك.' : 'تعذّر تحميل التشغيلة.';
@@ -130,6 +133,6 @@ export class ProductionRunPage {
       this.left.emit();
       return;
     }
-    void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'runs' } });
+    void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'lines', part: 'runs' } });
   }
 }

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { money, number } from '@core/format/format';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
@@ -13,6 +13,7 @@ import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import { KitchenListShell, matchesSearch } from '../shared/kitchen-list-shell';
 import { KitchenRecordWindow } from '../shared/kitchen-record-window';
 import { ProductionRunPage } from './production-run-page';
+import { LineNamesStore } from '@data/kitchen/line-names.store';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'التشغيلة', stackRole: 'main' },
@@ -60,7 +61,7 @@ const COLUMNS: readonly TableColumn[] = [
           (rowClicked)="openRecord($event.id)"
         >
           <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
-          <ng-template amsCellTemplate="line" let-row><span dir="ltr">{{ row.lineNumber ?? '—' }}</span></ng-template>
+          <ng-template amsCellTemplate="line" let-row><bdi>{{ lineNames.label(row.lineId, row.lineNumber) }}</bdi></ng-template>
         </ams-paged-table>
       }
     </app-kitchen-list-shell>
@@ -90,9 +91,11 @@ export class ProductionRunsList {
     const params: Record<string, string> = kitchenId ? { kitchenId } : {};
     return { url: '/api/kitchen/production-runs', params };
   });
+  protected readonly lineNames = inject(LineNamesStore);
   protected readonly rows = computed(() => this.runs.value() ?? []);
+  private readonly resolveNames = effect(() => this.lineNames.resolve(this.rows().map((r) => r.lineId)));
   protected readonly search = signal('');
-  protected readonly filtered = computed(() => this.rows().filter((r) => matchesSearch(this.search(), r.number, r.lineNumber, r.batchNumber)));
+  protected readonly filtered = computed(() => this.rows().filter((r) => matchesSearch(this.search(), r.number, r.lineNumber, this.lineNames.label(r.lineId, r.lineNumber), r.batchNumber)));
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const rows = this.rows();
     const costs = rows.filter((r) => r.cost !== null);
@@ -111,7 +114,7 @@ export class ProductionRunsList {
       case 'number':
         return r.number;
       case 'line':
-        return r.lineNumber ?? '—';
+        return this.lineNames.label(r.lineId, r.lineNumber);
       case 'date':
         return formatDateOnly(r.runDate);
       case 'time':

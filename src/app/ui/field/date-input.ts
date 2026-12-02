@@ -13,6 +13,7 @@ import {
 } from '@util/date';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
+import { useFixedPopup } from '@ui/overlay/fixed-popup';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsCalendar } from './calendar';
 
@@ -131,6 +132,7 @@ export class AmsDateInput {
 
   constructor() {
     useFocusReturn(() => this.open());
+    useFixedPopup(() => this.open(), '.ams-date', '.ams-date__pop', 320);
     // The model → the text, unless the text already means this value (mid-typing keeps the user's own text).
     effect(() => {
       const iso = this.value() ?? '';

@@ -81,7 +81,7 @@ import { safeRxResource } from '@util/safe-resource';
   `,
   styleUrl: '../../lines/kitchen-page.scss',
   styles: `
-    .scroll { overflow-x: auto; }
+    .scroll { overflow-x: auto; position: relative; }
     .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
     .kpis > div { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r-sm); }
     @media (max-width: 760px) { .kpis { grid-template-columns: 1fr; } }

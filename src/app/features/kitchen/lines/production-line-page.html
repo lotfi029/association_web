@@ -16,12 +16,12 @@
   @let d = detail();
   @let st = pill(l.status);
   <!-- FIX-K2: the line card prints through ams-print-page + styles/_print.scss (title, letterhead, signatures). -->
-  <ams-print-page title="بطاقة بند الإنتاج" [subtitle]="l.number + ' · ' + (l.mealNameAr ?? '')" [signatures]="['مدير المطبخ', 'أمين المخزن']">
+  <ams-print-page title="بطاقة بند الإنتاج" [subtitle]="(l.displayNameAr ?? l.mealNameAr ?? '') + ' · ' + l.number" [signatures]="['مدير المطبخ', 'أمين المخزن']">
   <header class="head" data-testid="line-page">
     <div>
       <h1>
-        <span dir="ltr">{{ l.number }}</span>
-        <span>{{ l.mealNameAr ?? '—' }}</span>
+        <span data-testid="line-name">{{ l.displayNameAr ?? l.mealNameAr ?? '—' }}</span>
+        <span class="muted sub" dir="ltr">{{ l.number }}</span>
         <ams-pill [variant]="st.variant">{{ st.label }}</ams-pill>
         @if (c.frozen) {
           <ams-pill variant="neutral">مجمّد</ams-pill>
@@ -29,7 +29,7 @@
       </h1>
       <p>
         طلب الإنتاج
-        <a [routerLink]="['/kitchen/requests', l.requestId]" dir="ltr">{{ c.requestNumber }}</a>
+        <a [routerLink]="['/kitchen/requests', l.requestId]">{{ l.requestNameAr ?? c.requestNumber }}</a>
         @if (l.closedReason) {
           · {{ l.closedReason }}
         }
@@ -359,6 +359,14 @@
 <ams-dialog [(open)]="sponsorOpen" title="راعي البند" saveLabel="حفظ" [busy]="busy()" (saved)="saveSponsor()">
   <ams-supplier-lookup-picker label="الراعي" [search]="searchSuppliers" [selectedLabel]="sponsorLabel()" [value]="sponsorId()" (valueChange)="sponsorId.set($event)" />
   <p class="muted">اتركه فارغًا لبند بلا راعٍ. تتبع التشغيلات والدفعات والصرف راعي البند.</p>
+  @if (dialogError(); as e) {
+    <p class="error" role="alert">{{ e }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [(open)]="renameOpen" title="اسم البند" saveLabel="حفظ" [busy]="busy()" (saved)="saveRename()">
+  <ams-field kind="text" label="اسم البند" [value]="renameValue()" (valueChange)="renameValue.set($any($event) ?? '')" />
+  <p class="muted">اتركه فارغًا ليظهر اسم الوجبة.</p>
   @if (dialogError(); as e) {
     <p class="error" role="alert">{{ e }}</p>
   }

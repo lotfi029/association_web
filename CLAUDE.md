@@ -672,3 +672,16 @@ Proofs `e2e/cloud/kr4.mjs` (Admin / KitchenManager / Cook × 1440 / 1024 / 768 /
 - **Planning B:** the week grid (meal × day, produced / planned, colour by status) with a «قائمة» toggle.
 - **Setup A:** kitchens are cards (`kitchens-list`); «الطاقم» opens the kitchen window on its staff tab (`kitchen-drawer`
   `startTab`); «المواسم» / «المخزن» select the header kitchen and go to that tab.
+
+## KD-N (web) — names instead of codes, a simpler production request (API `## KD-N`)
+
+- **A line is shown by its name:** `data/kitchen/line-names.store.ts` `LineNamesStore` resolves line ids through
+  `GET /production-lines/names` (chunks of 150) and `label(id, number)` gives the name, else the number, else «—». A screen
+  that shows a line calls `resolve(ids)` for the rows it renders. A request shows its `nameAr`.
+- **The request window has three tabs** («البنود», «المواد والشراء», «التكلفة والسجل») and a next-step banner; approval always
+  raises the PO and its actions open in place (`core/kitchen/purchase-order-window.ts`, an InjectionToken - a feature never
+  imports another feature).
+- **Merged tabs are one tab with parts** (`shared/kitchen-parts-tab.ts`, `?part=`): lines + runs, material requests +
+  transfers, returns + write-offs. The old tab ids live on as `IaPage.tabAliases`; the hub keeps the old id as `part`.
+- **A scrolling table box is `position: relative`** - otherwise a `.sr-only` header label escapes it and widens the page in RTL.
+- Proof: `e2e/cloud/kd-review.mjs` (4 roles × 4 widths).

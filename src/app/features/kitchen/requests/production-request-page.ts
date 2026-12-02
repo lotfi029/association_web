@@ -8,7 +8,7 @@ import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
-import type { LineSupplyPlan, ProductionRequestDetail, RequestMaterials } from '@data/kitchen/models/kv2.model';
+import type { ProductionRequestDetail, RequestMaterials } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -21,23 +21,22 @@ import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
-import { RequestMaterialsDialog } from '../lines/request-materials-dialog';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
-import { LineInput, lineDraftError, type LineDraft } from './line-input';
+import { LineInput, lineDraftError, lineDraftName, type LineDraft } from './line-input';
 import { RequestCostTab } from './tabs/request-cost-tab';
 import { RequestMaterialsTab } from './tabs/request-materials-tab';
 import { RequestSupplyTab } from './tabs/request-supply-tab';
 import { RequestTimelineTab } from './tabs/request-timeline-tab';
 
 const FINAL = new Set(['Completed', 'PartiallyCompleted', 'Cancelled']);
-const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
 
 /**
- * KW3 (BRD §9, PQ-1..PQ-7): one production request (`/kitchen/requests/:id`). Header (edit while the request is not
- * final), its lines (each to the line card), «+ بند», «اعتماد» (freezes each Draft line's recipe and estimates and shows
- * the supply plans the API answers), «طلب المواد» for every approved open line at once, and delete.
+ * KW3 / KD-N: one production request (`/kitchen/requests/:id`), titled by its name. A banner says the next step; three tabs:
+ * «البنود» (each to its line card), «المواد والشراء» (what the request needs, what the kitchen store covers, and the one
+ * purchase order with its next step in place) and «التكلفة والسجل». «اعتماد» freezes each Draft line's recipe and always asks
+ * for what is missing (KD-2/KD-7), then shows «المواد والشراء». Edit (name included) while the request is not final; delete.
  */
 @Component({
   selector: 'app-kitchen-production-request-page',
@@ -53,7 +52,6 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
     AmsTabs,
     KitchenDeleteDialog,
     LineInput,
-    RequestMaterialsDialog,
     RequestCostTab,
     RequestMaterialsTab,
     RequestSupplyTab,
@@ -64,7 +62,7 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
     <nav class="crumbs" aria-label="مسار التنقل">
       <a routerLink="/kitchen/requests">طلبات الإنتاج</a>
       <span>/</span>
-      <span dir="ltr">{{ detail()?.request?.number ?? '' }}</span>
+      <span>{{ detail()?.request?.nameAr ?? '' }}</span>
     </nav>
     }
     @if (loadError(); as msg) {
@@ -76,17 +74,14 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
       <header class="head" data-testid="request-page">
         <div>
           <h1>
-            <span dir="ltr">{{ r.number }}</span>
+            <span data-testid="request-name">{{ r.nameAr }}</span>
             <ams-pill [variant]="st.variant">{{ st.label }}</ams-pill>
           </h1>
-          <p>{{ r.kitchenNameAr ?? '—' }} · {{ r.seasonNameAr ?? '—' }}</p>
+          <p><span dir="ltr">{{ r.number }}</span> · {{ r.kitchenNameAr ?? '—' }} · {{ r.seasonNameAr ?? '—' }}</p>
         </div>
         <div class="actions">
           @if (a.approve) {
             <ams-button variant="primary" data-testid="request-approve" [disabled]="busy()" (click)="startApprove()">اعتماد</ams-button>
-          }
-          @if (a.materials) {
-            <ams-button variant="secondary" data-testid="request-materials" (click)="materialsOpen.set(true)">طلب المواد</ams-button>
           }
           @if (a.addLine) {
             <ams-button variant="secondary" data-testid="request-add-line" (click)="startAddLine()">+ بند</ams-button>
@@ -99,6 +94,14 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
           }
         </div>
       </header>
+      @if (nextStep(); as n) {
+        <p class="note note--info nextstep" role="status" data-testid="request-next-step">
+          <strong>الخطوة التالية:</strong> {{ n.text }}
+          @if (n.tab && tab() !== n.tab) {
+            <button type="button" class="linklike" (click)="tab.set(n.tab)">{{ n.tabLabel }}</button>
+          }
+        </p>
+      }
       <ams-card>
         <dl class="deflist">
           <dt>تاريخ الطلب</dt>
@@ -125,7 +128,10 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
             @for (l of d.lines; track l.id) {
               @let lp = linePill(l.status);
               <tr>
-                <td><a [routerLink]="['/kitchen/lines', l.id]" dir="ltr">{{ l.number }}</a></td>
+                <td>
+                  <a [routerLink]="['/kitchen/lines', l.id]">{{ l.displayNameAr ?? l.mealNameAr ?? '—' }}</a>
+                  <span class="muted sub" dir="ltr">{{ l.number }}</span>
+                </td>
                 <td>{{ l.mealNameAr ?? '—' }}</td>
                 <td><ams-date [value]="l.plannedDate" /></td>
                 <td dir="ltr">{{ l.operationalPlanNumber ?? '—' }}</td>
@@ -141,22 +147,24 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
         </table>
         </div>
       </ams-card>
-      } @else if (tab() === 'materials') {
-        <app-kitchen-request-materials-tab [requestId]="r.id" [open]="!final()" />
       } @else if (tab() === 'supply') {
-        <app-kitchen-request-supply-tab [kitchenId]="r.kitchenId" [seasonId]="r.seasonId" [lineIds]="lineIds()" [version]="tick()" />
-      } @else if (tab() === 'cost') {
-        <app-kitchen-request-cost-tab [requestId]="r.id" [version]="tick()" />
-      } @else if (tab() === 'timeline') {
+        <app-kitchen-request-materials-tab [requestId]="r.id" [open]="!final()" />
+        @if (canSeePurchases()) {
+          <app-kitchen-request-supply-tab [kitchenId]="r.kitchenId" [seasonId]="r.seasonId" [lineIds]="lineIds()" [lineNames]="lineNames()" [version]="tick()" (changed)="reload()" />
+        }
+      } @else if (tab() === 'history') {
+        @if (canSeeCost()) {
+          <app-kitchen-request-cost-tab [requestId]="r.id" [version]="tick()" />
+        }
         <app-kitchen-request-timeline-tab [requestId]="r.id" [version]="tick()" />
       }
-      <app-kitchen-request-materials-dialog [(open)]="materialsOpen" [requestId]="r.id" (done)="reload()" />
     } @else {
       <div class="loading">جارٍ التحميل…</div>
     }
 
     <ams-dialog [(open)]="editOpen" title="تعديل طلب الإنتاج" size="md" saveLabel="حفظ" [busy]="busy()" (saved)="saveEdit()">
       <div class="rows">
+        <ams-field kind="text" label="اسم الطلب" [value]="nameAr()" (valueChange)="nameAr.set($any($event) ?? '')" />
         <ams-supplier-lookup-picker label="الراعي (اختياري)" [search]="searchSuppliers" [selectedLabel]="sponsorLabel()" [value]="sponsorId()" (valueChange)="sponsorId.set($event)" />
         <div class="formgrid">
           <ams-field kind="date" label="تاريخ الطلب" [value]="requestedOn()" (valueChange)="requestedOn.set($any($event))" />
@@ -203,37 +211,10 @@ const LINE_CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
         } @else {
           <div class="loading">جارٍ حساب المواد…</div>
         }
-        <label class="check">
-          <input type="checkbox" [checked]="supply()" (change)="supply.set($any($event.target).checked)" data-testid="request-approve-supply" />
-          اطلب المواد الآن: أمر شراء واحد لما ينقص في مخزن المطبخ
-        </label>
+        @if (toBuyCount() > 0) {
+          <p class="muted">يُطلب ما ينقص تلقائيًا بأمر شراء واحد يتابَع في «المواد والشراء».</p>
+        }
       </div>
-    </ams-dialog>
-
-    <ams-dialog [(open)]="plansOpen" title="خطط التوريد بعد الاعتماد" size="lg" saveLabel="تم" [showSave]="false" cancelLabel="إغلاق">
-      @for (p of supplyPlans(); track p.lineId) {
-        <h3 class="sechead" dir="ltr">{{ p.lineNumber }}</h3>
-        <table class="mini">
-          <thead><tr><th>الصنف</th><th class="n">المطلوب</th><th class="n">من مخزن المطبخ</th><th class="n">للشراء</th></tr></thead>
-          <tbody>
-            @for (i of p.items; track i.itemId) {
-              <tr>
-                <td>{{ i.itemNameAr ?? '—' }}</td>
-                <td class="n" dir="ltr">{{ number(i.required) }}</td>
-                <td class="n" dir="ltr">{{ number(i.fromStore) }}</td>
-                <td class="n" dir="ltr">{{ number(i.purchase) }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="4" class="muted">لا شيء ينقص هذا البند.</td></tr>
-            }
-          </tbody>
-        </table>
-      }
-      @if (supplied()) {
-        <p class="muted">أُرسلت طلبات المواد وأمر الشراء - تابعها في «التوريد».</p>
-      } @else {
-        <p class="muted">لإرسال الطلب إلى المخزن استخدم «طلب المواد».</p>
-      }
     </ams-dialog>
 
     <app-kitchen-delete-dialog #del kind="request" [id]="id()" label="طلب الإنتاج" (deleted)="afterDelete()" />
@@ -272,14 +253,34 @@ export class ProductionRequestPage {
   protected readonly final = computed(() => FINAL.has(this.detail()?.request.status ?? ''));
   protected readonly lineIds = computed(() => this.detail()?.lines.map((l) => l.id) ?? []);
 
-  // ─── tabs (KD) ─────────────────────────────────────────────────────────────────────────────
+  protected readonly lineNames = computed(
+    () => new Map((this.detail()?.lines ?? []).map((l) => [l.id, l.displayNameAr ?? l.mealNameAr ?? l.number] as const)),
+  );
+
+  // ─── tabs (KD-N: three) ──────────────────────────────────────────────────────────────────────
+  protected readonly canSeePurchases = computed(() => this.permissions.has(KitchenPermissions.MaterialRequests.View));
+  protected readonly canSeeCost = computed(() => this.permissions.has(KitchenPermissions.Costing.View));
   protected readonly tab = signal('lines');
-  protected readonly tabs = computed<readonly TabItem[]>(() => {
-    const out: TabItem[] = [{ id: 'lines', label: 'البنود', count: this.detail()?.lines.length ?? null }, { id: 'materials', label: 'المواد' }];
-    if (this.permissions.has(KitchenPermissions.MaterialRequests.View)) out.push({ id: 'supply', label: 'التوريد' });
-    if (this.permissions.has(KitchenPermissions.Costing.View)) out.push({ id: 'cost', label: 'التكلفة' });
-    out.push({ id: 'timeline', label: 'السجل' });
-    return out;
+  protected readonly tabs = computed<readonly TabItem[]>(() => [
+    { id: 'lines', label: 'البنود', count: this.detail()?.lines.length ?? null },
+    { id: 'supply', label: 'المواد والشراء' },
+    { id: 'history', label: this.canSeeCost() ? 'التكلفة والسجل' : 'السجل' },
+  ]);
+
+  /** KD-N: one sentence on what happens next, read from the lines' statuses (the most urgent wins). */
+  protected readonly nextStep = computed<{ text: string; tab: string | null; tabLabel: string } | null>(() => {
+    const d = this.detail();
+    if (!d || FINAL.has(d.request.status)) return null;
+    const has = (st: string) => d.lines.some((l) => l.status === st);
+    const supply = { tab: 'supply', tabLabel: 'افتح «المواد والشراء»' };
+    if (!d.lines.length) return { text: 'أضف بندًا واحدًا على الأقل (+ بند).', tab: null, tabLabel: '' };
+    if (has('Draft')) return { text: 'اعتمد الطلب؛ يُطلب ما ينقص من المواد تلقائيًا.', tab: null, tabLabel: '' };
+    if (has('MaterialsRejected')) return { text: 'رُفضت مواد بعض البنود - افتح البند واطلبها من جديد أو ألغه.', tab: null, tabLabel: '' };
+    if (has('AwaitingPurchase')) return { text: 'تابِع أمر الشراء: اعتماد المطبخ، ثم المالية، ثم الاستلام.', ...supply };
+    if (has('AwaitingMaterials')) return { text: 'بانتظار وصول المواد إلى مخزن المطبخ.', ...supply };
+    if (has('Ready') || has('PartiallyProduced')) return { text: 'سجّل الإنتاج من صفحة البند الجاهز.', tab: 'lines', tabLabel: 'افتح «البنود»' };
+    if (has('ToClose')) return { text: 'أغلق البنود التي انتهى إنتاجها من صفحة كل بند.', tab: 'lines', tabLabel: 'افتح «البنود»' };
+    return null;
   });
 
   protected readonly can = computed(() => {
@@ -289,7 +290,6 @@ export class ProductionRequestPage {
     const create = this.permissions.has(KitchenPermissions.Production.Create);
     return {
       approve: w && create && !!d?.lines.some((l) => l.status === 'Draft'),
-      materials: w && this.permissions.has(KitchenPermissions.MaterialRequests.Submit) && !!d?.lines.some((l) => l.status !== 'Draft' && !LINE_CLOSED.has(l.status)),
       addLine: w && create && live,
       edit: w && create && live,
       delete: KitchenDeleteDialog.allowed(this.permissions, 'request'),
@@ -320,13 +320,7 @@ export class ProductionRequestPage {
   protected readonly dialogError = signal<string | null>(null);
 
   // ─── approve ────────────────────────────────────────────────────────────────────────────────
-  protected readonly plansOpen = signal(false);
-  protected readonly supplyPlans = signal<readonly LineSupplyPlan[]>([]);
-  protected readonly materialsOpen = signal(false);
-
   protected readonly approveOpen = signal(false);
-  protected readonly supply = signal(true);
-  protected readonly supplied = signal(false);
   protected readonly approvePlan = signal<RequestMaterials | null>(null);
   protected readonly approvePlanError = signal(false);
   protected readonly coveredCount = computed(() => this.approvePlan()?.items.filter((i) => i.toBuy <= 0).length ?? 0);
@@ -338,7 +332,6 @@ export class ProductionRequestPage {
     if (!d) return;
     this.approvePlan.set(null);
     this.approvePlanError.set(false);
-    this.supply.set(true);
     this.approveOpen.set(true);
     try {
       this.approvePlan.set(await firstValueFrom(this.api.requestMaterialPlan(d.request.id)));
@@ -352,13 +345,10 @@ export class ProductionRequestPage {
     if (!d) return;
     this.busy.set(true);
     try {
-      const supply = this.supply();
-      const plans = await firstValueFrom(this.api.approveRequest(d.request.id, supply));
-      this.toast.show(supply ? 'اعتُمد الطلب وطُلبت المواد.' : 'اعتُمد الطلب.', 'success');
+      await firstValueFrom(this.api.approveRequest(d.request.id));
+      this.toast.show(this.toBuyCount() > 0 ? 'اعتُمد الطلب وطُلب ما ينقص.' : 'اعتُمد الطلب.', 'success');
       this.approveOpen.set(false);
-      this.supplied.set(supply);
-      this.supplyPlans.set(plans);
-      if (plans.length) this.plansOpen.set(true);
+      this.tab.set('supply');
       this.reload();
     } catch (e) {
       this.toast.show(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الاعتماد.', 'danger');
@@ -369,6 +359,7 @@ export class ProductionRequestPage {
 
   // ─── edit ───────────────────────────────────────────────────────────────────────────────────
   protected readonly editOpen = signal(false);
+  protected readonly nameAr = signal('');
   protected readonly sponsorId = signal<string | null>(null);
   protected readonly requestedOn = signal<string | null>(null);
   protected readonly periodFrom = signal<string | null>(null);
@@ -383,6 +374,7 @@ export class ProductionRequestPage {
   protected startEdit(): void {
     const d = this.detail();
     if (!d) return;
+    this.nameAr.set(d.request.nameAr);
     this.sponsorId.set(d.request.sponsorSupplierId);
     this.requestedOn.set(d.request.requestedOn);
     this.periodFrom.set(d.request.periodFrom);
@@ -395,7 +387,11 @@ export class ProductionRequestPage {
   protected async saveEdit(): Promise<void> {
     const d = this.detail();
     const requestedOn = this.requestedOn();
-    if (!d || !requestedOn) return this.dialogError.set('اختر تاريخ الطلب.');
+    const nameAr = this.nameAr().trim();
+    if (!d) return;
+    if (!nameAr) return this.dialogError.set('اكتب اسم الطلب.');
+    if (nameAr.length > 120) return this.dialogError.set('اسم الطلب أطول من 120 حرفًا.');
+    if (!requestedOn) return this.dialogError.set('اختر تاريخ الطلب.');
     const from = this.periodFrom();
     const to = this.periodTo();
     if (from && to && to < from) return this.dialogError.set('نهاية فترة الإنتاج يجب أن تكون في يوم بدايتها أو بعده.');
@@ -403,6 +399,7 @@ export class ProductionRequestPage {
       () =>
         firstValueFrom(
           this.api.updateRequest(d.request.id, {
+            nameAr,
             sponsorSupplierId: this.sponsorId(),
             requestedOn,
             periodFrom: from,
@@ -441,6 +438,7 @@ export class ProductionRequestPage {
             sponsorSupplierId: d.request.sponsorSupplierId,
             operationalPlanId: l.operationalPlanId,
             recipeVersionId: null,
+            nameAr: lineDraftName(l),
           }),
         ),
       'أُضيف البند.',

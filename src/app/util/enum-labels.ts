@@ -619,7 +619,7 @@ export const ENUM_LABELS = {
   materialWriteOffReason: { Expired: 'منتهي الصلاحية', Spoiled: 'فاسد', Damaged: 'تالف', Other: 'غير ذلك' },
   kitchenSeasonStatus: { Planned: 'مخطط', Active: 'نشط', Closed: 'مغلق', Cancelled: 'ملغى' },
   /** KD-1 / KD-5: where a request material's price came from (API `PriceSources`, `RequestCostSheet`). */
-  kitchenPriceSource: { Override: 'سعر الطلب', Invoice: 'الفاتورة', Stock: 'متوسط المخزون', Estimate: 'تقديري', None: 'بلا سعر' },
+  kitchenPriceSource: { Override: 'سعر الطلب', Invoice: 'الفاتورة', Stock: 'متوسط مخزن المطبخ', Estimate: 'تقديري', None: 'بلا سعر' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

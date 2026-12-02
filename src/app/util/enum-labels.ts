@@ -620,6 +620,16 @@ export const ENUM_LABELS = {
   kitchenSeasonStatus: { Planned: 'مخطط', Active: 'نشط', Closed: 'مغلق', Cancelled: 'ملغى' },
   /** KD-1 / KD-5: where a request material's price came from (API `PriceSources`, `RequestCostSheet`). */
   kitchenPriceSource: { Override: 'سعر الطلب', Invoice: 'الفاتورة', Stock: 'متوسط مخزن المطبخ', Estimate: 'تقديري', None: 'بلا سعر' },
+  /** KOC: the payment of a production request's «تكلفة أخرى» - its Kitchen-fund expense's status (web-only words). */
+  kitchenOtherCostPayment: {
+    Recording: 'قيد التسجيل',
+    Draft: 'مسودة',
+    PendingApproval: 'بانتظار الاعتماد',
+    Approved: 'مدفوع',
+    Rejected: 'مرفوض',
+    Cancelled: 'ملغي',
+    Reversed: 'معكوس',
+  },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

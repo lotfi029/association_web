@@ -26,6 +26,7 @@ import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { LineInput, lineDraftError, lineDraftName, type LineDraft } from './line-input';
 import { RequestCostTab } from './tabs/request-cost-tab';
+import { RequestOtherCosts } from './tabs/request-other-costs';
 import { RequestMaterialsTab } from './tabs/request-materials-tab';
 import { RequestSupplyTab } from './tabs/request-supply-tab';
 import { RequestTimelineTab } from './tabs/request-timeline-tab';
@@ -53,6 +54,7 @@ const FINAL = new Set(['Completed', 'PartiallyCompleted', 'Cancelled']);
     KitchenDeleteDialog,
     LineInput,
     RequestCostTab,
+    RequestOtherCosts,
     RequestMaterialsTab,
     RequestSupplyTab,
     RequestTimelineTab,
@@ -156,6 +158,7 @@ const FINAL = new Set(['Completed', 'PartiallyCompleted', 'Cancelled']);
         @if (canSeeCost()) {
           <app-kitchen-request-cost-tab [requestId]="r.id" [version]="tick()" />
         }
+        <app-kitchen-request-other-costs [requestId]="r.id" [kitchenId]="r.kitchenId" [lineNames]="lineNames()" [cancelled]="r.status === 'Cancelled'" [version]="tick()" (changed)="reload()" />
         <app-kitchen-request-timeline-tab [requestId]="r.id" [version]="tick()" />
       }
     } @else {
@@ -264,7 +267,7 @@ export class ProductionRequestPage {
   protected readonly tabs = computed<readonly TabItem[]>(() => [
     { id: 'lines', label: 'البنود', count: this.detail()?.lines.length ?? null },
     { id: 'supply', label: 'المواد والشراء' },
-    { id: 'history', label: this.canSeeCost() ? 'التكلفة والسجل' : 'السجل' },
+    { id: 'history', label: this.canSeeCost() ? 'التكلفة والسجل' : 'التكاليف والسجل' },
   ]);
 
   /** KD-N: one sentence on what happens next, read from the lines' statuses (the most urgent wins). */

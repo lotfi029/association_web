@@ -29,7 +29,9 @@ import type {
   RequestCostSheet,
   ReceiveTransferResult,
   RequestLineMaterialsRequest,
+  OtherCostRequest,
   RequestMaterials,
+  RequestOtherCost,
   RequestTimeline,
   RenameProductionLineRequest,
   SetLinePlanRequest,
@@ -91,6 +93,27 @@ export class KitchenProductionApiService {
   }
   removeRequestPrice(id: string, itemId: string) {
     return this.http.delete<void>(`${this.base}/production-requests/${id}/prices/${itemId}`);
+  }
+  /** KOC: the request's other costs (labour, gas, …), each with its Kitchen-fund expense's payment status. Money null
+   * without `Kitchen.Costing.View`. */
+  requestOtherCosts(id: string) {
+    return this.http.get<readonly RequestOtherCost[]>(`${this.base}/production-requests/${id}/other-costs`);
+  }
+  /** KOC: add one (`Kitchen.Costing.Manage`) - it becomes a Draft expense on the Kitchen fund. */
+  addRequestOtherCost(id: string, request: OtherCostRequest) {
+    return this.http.post<Created>(`${this.base}/production-requests/${id}/other-costs`, request);
+  }
+  /** KOC: edit one while its expense is still a Draft (or after it was rejected - a fresh Draft is sent). */
+  updateRequestOtherCost(id: string, costId: string, request: OtherCostRequest) {
+    return this.http.put<void>(`${this.base}/production-requests/${id}/other-costs/${costId}`, request);
+  }
+  /** KOC: remove one (its Draft or pending expense is cancelled). */
+  removeRequestOtherCost(id: string, costId: string, reason: string | null) {
+    return this.http.delete<void>(`${this.base}/production-requests/${id}/other-costs/${costId}`, { params: query({ reason }) });
+  }
+  /** KOC: names used before, most used first (the add window's suggestions). */
+  otherCostNames(kitchenId: string | null, search: string | null = null) {
+    return this.http.get<readonly string[]>(`${this.base}/other-cost-names`, { params: query({ kitchenId, search }) });
   }
   /** KD-5: the cost sheet - live until every line is closed, then frozen. */
   requestCostSheet(id: string) {

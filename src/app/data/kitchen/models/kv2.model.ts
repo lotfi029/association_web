@@ -1641,6 +1641,15 @@ export interface SetRequestPriceRequest {
 }
 
 /** Production/ProductionContracts.cs */
+export interface OtherCostRequest {
+  readonly lineId: string | null;
+  readonly nameAr: string;
+  readonly unitAmount: number;
+  readonly quantity: number;
+  readonly note: string | null;
+}
+
+/** Production/ProductionContracts.cs */
 export interface SetRequestPriceCommand {
   readonly requestId: string;
   readonly itemId: string;
@@ -1673,6 +1682,17 @@ export interface CostSheetMeal {
   readonly servings: number;
   readonly cost: number | null;
   readonly costPerServing: number | null;
+  readonly materialsCost: number | null;
+  readonly otherCost: number | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface CostSheetOtherCost {
+  readonly id: string;
+  readonly nameAr: string;
+  readonly lineId: string | null;
+  readonly mealId: string | null;
+  readonly total: number | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1686,6 +1706,56 @@ export interface RequestCostSheet {
   readonly totalCost: number | null;
   readonly totalServings: number;
   readonly costPerServing: number | null;
+  readonly materialsCost: number | null;
+  readonly otherCostsTotal: number | null;
+  readonly otherCosts: readonly CostSheetOtherCost[] | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RequestOtherCost {
+  readonly id: string;
+  readonly lineId: string | null;
+  readonly lineNumber: string | null;
+  readonly lineNameAr: string | null;
+  readonly nameAr: string;
+  readonly unitAmount: number | null;
+  readonly quantity: number;
+  readonly total: number | null;
+  readonly note: string | null;
+  readonly expenseId: string;
+  readonly expenseNumber: string | null;
+  readonly paymentStatus: string;
+  readonly paymentNeedsReview: boolean;
+  readonly byEmployeeId: string | null;
+  readonly atUtc: string;
+}
+
+/** Production/ProductionContracts.cs */
+export interface AddRequestOtherCostCommand {
+  readonly requestId: string;
+  readonly lineId: string | null;
+  readonly nameAr: string;
+  readonly unitAmount: number;
+  readonly quantity: number;
+  readonly note: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface UpdateRequestOtherCostCommand {
+  readonly requestId: string;
+  readonly costId: string;
+  readonly lineId: string | null;
+  readonly nameAr: string;
+  readonly unitAmount: number;
+  readonly quantity: number;
+  readonly note: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RemoveRequestOtherCostCommand {
+  readonly requestId: string;
+  readonly costId: string;
+  readonly reason: string | null;
 }
 
 /** Production/ProductionContracts.cs */

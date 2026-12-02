@@ -25,6 +25,8 @@ import { safeRxResource } from '@util/safe-resource';
       <ams-print-page [title]="'ورقة تكلفة ' + s.number" [subtitle]="status(s)" [signatures]="['مدير المطبخ', 'المدير المالي']">
         <p class="muted no-print">{{ status(s) }}</p>
         <div class="kpis">
+          <div><span class="muted">المواد</span><strong>{{ s.materialsCost === null ? '—' : money(s.materialsCost) }}</strong></div>
+          <div><span class="muted">تكاليف أخرى</span><strong data-testid="cost-other-total">{{ s.otherCostsTotal === null ? '—' : money(s.otherCostsTotal) }}</strong></div>
           <div><span class="muted">إجمالي التكلفة</span><strong>{{ s.totalCost === null ? '—' : money(s.totalCost) }}</strong></div>
           <div><span class="muted">الوجبات</span><strong dir="ltr">{{ number(s.totalServings) }}</strong></div>
           <div><span class="muted">تكلفة الوجبة</span><strong>{{ s.costPerServing === null ? '—' : money(s.costPerServing) }}</strong></div>
@@ -32,17 +34,19 @@ import { safeRxResource } from '@util/safe-resource';
         <ams-card heading="الوجبات">
           <div class="scroll">
             <table class="mini" data-testid="cost-meals">
-              <thead><tr><th>الوجبة</th><th class="n">الوجبات المنتجة</th><th class="n">التكلفة</th><th class="n">تكلفة الوجبة</th></tr></thead>
+              <thead><tr><th>الوجبة</th><th class="n">الوجبات المنتجة</th><th class="n">المواد</th><th class="n">تكاليف أخرى</th><th class="n">التكلفة</th><th class="n">تكلفة الوجبة</th></tr></thead>
               <tbody>
                 @for (m of s.meals; track m.mealId) {
                   <tr>
                     <td>{{ m.mealNameAr ?? '—' }}</td>
                     <td class="n" dir="ltr">{{ number(m.servings) }}</td>
+                    <td class="n">{{ m.materialsCost === null ? '—' : money(m.materialsCost) }}</td>
+                    <td class="n">{{ m.otherCost === null ? '—' : money(m.otherCost) }}</td>
                     <td class="n">{{ m.cost === null ? '—' : money(m.cost) }}</td>
                     <td class="n">{{ m.costPerServing === null ? '—' : money(m.costPerServing) }}</td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="4" class="muted">لا وجبات منتجة بعد.</td></tr>
+                  <tr><td colspan="6" class="muted">لا وجبات منتجة بعد.</td></tr>
                 }
               </tbody>
             </table>
@@ -82,8 +86,9 @@ import { safeRxResource } from '@util/safe-resource';
   styleUrl: '../../lines/kitchen-page.scss',
   styles: `
     .scroll { overflow-x: auto; position: relative; }
-    .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
+    .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s3); }
     .kpis > div { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--r-sm); }
+    @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
     @media (max-width: 760px) { .kpis { grid-template-columns: 1fr; } }
   `,
 })

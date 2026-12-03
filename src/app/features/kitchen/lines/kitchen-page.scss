@@ -207,3 +207,11 @@
   b { font-size: var(--fs-lg, 1.1rem); }
   @media (max-width: 760px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* The cost card's estimate / actual comparison and its folded details. */
+.costcompare { margin-top: var(--s3); }
+.costdetails {
+  margin-top: var(--s3);
+  > summary { cursor: pointer; color: var(--accent); }
+  > .deflist { margin-top: var(--s2); }
+}

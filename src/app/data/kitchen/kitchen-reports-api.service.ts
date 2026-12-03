@@ -32,7 +32,7 @@ export class KitchenReportsApiService {
   sponsor(supplierId: string) {
     return this.http.get<SponsorKitchenSummary>(`${this.base}/sponsors/${supplierId}`);
   }
-  /** A row report by its route name (`missed`, `planning-history`, …), with the total from X-Total-Count. */
+  /** A row report by its route name (`production-cost`, `distribution`, …), with the total from X-Total-Count. */
   rows<T>(name: string, filter: KitchenReportFilter & Readonly<Record<string, string | number | boolean | null | undefined>>) {
     return this.http.get<T>(`${this.base}/${name}`, { params: query(filter), observe: 'response' });
   }

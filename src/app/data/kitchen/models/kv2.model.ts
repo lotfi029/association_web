@@ -623,6 +623,7 @@ export interface NewMealDistributionLine {
   readonly familyId: string | null;
   readonly quantity: number;
   readonly overrideBatchId: string | null;
+  readonly supplierId: string | null;
 }
 
 /** MealsOut/MealOutContracts.cs */
@@ -630,7 +631,6 @@ export interface CreateMealDistributionCommand {
   readonly kitchenId: string;
   readonly seasonId: string | null;
   readonly mode: string;
-  readonly method: string;
   readonly destinationId: string | null;
   readonly recipientNote: string | null;
   readonly plannedDate: string;
@@ -692,6 +692,8 @@ export interface MealDistributionLineItem {
   readonly delivered: number | null;
   readonly overrideBatchId: string | null;
   readonly allocations: readonly MealAllocationItem[];
+  readonly supplierId: string | null;
+  readonly supplierNameAr: string | null;
 }
 
 /** MealsOut/MealOutContracts.cs */
@@ -708,7 +710,6 @@ export interface MealDistributionSummary {
   readonly kitchenId: string;
   readonly seasonId: string;
   readonly mode: string;
-  readonly method: string;
   readonly destinationId: string | null;
   readonly destinationNameAr: string | null;
   readonly recipientNote: string | null;
@@ -753,231 +754,6 @@ export interface MealWasteSummary {
 /** MealsOut/MealOutContracts.cs */
 export interface RunMealExpiryCommand {
   readonly asOfUtc: string;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface OperationalPlanFigures {
-  readonly planned: number;
-  readonly actual: number;
-  readonly open: number;
-  readonly missed: number;
-  readonly overPlan: number;
-  readonly executionPercent: number;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface MealPlanFigures {
-  readonly target: number | null;
-  readonly plannedTotal: number;
-  readonly actual: number;
-  readonly unplanned: number;
-  readonly open: number;
-  readonly missed: number;
-  readonly committed: number;
-  readonly remainingTarget: number | null;
-  readonly remainingUnplanned: number | null;
-  readonly overTarget: number;
-  readonly achievementPercent: number | null;
-  readonly targetBelowActual: boolean;
-  readonly missedByReason: readonly MissedByReason[];
-}
-
-/** Planning/PlanningContracts.cs */
-export interface MissedByReason {
-  readonly reason: string;
-  readonly missed: number;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface PlanLineItem {
-  readonly lineId: string;
-  readonly number: string;
-  readonly requestId: string;
-  readonly plannedDate: string;
-  readonly plannedServings: number;
-  readonly producedServings: number;
-  readonly status: string;
-  readonly operationalPlanId: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface OperationalPlanSummary {
-  readonly id: string;
-  readonly number: string;
-  readonly kitchenId: string;
-  readonly seasonId: string;
-  readonly mealPlanId: string;
-  readonly mealId: string;
-  readonly mealNameAr: string | null;
-  readonly nameAr: string;
-  readonly fromDate: string;
-  readonly toDate: string;
-  readonly description: string | null;
-  readonly status: string;
-  readonly endedOn: string | null;
-  readonly missedReason: string | null;
-  readonly missedReasonText: string | null;
-  readonly cancelReason: string | null;
-  readonly figures: OperationalPlanFigures;
-  readonly lineCount: number;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface OperationalPlanDetail {
-  readonly plan: OperationalPlanSummary;
-  readonly lines: readonly PlanLineItem[];
-}
-
-/** Planning/PlanningContracts.cs */
-export interface MealPlanSummary {
-  readonly id: string;
-  readonly kitchenId: string;
-  readonly seasonId: string;
-  readonly mealId: string;
-  readonly mealNameAr: string | null;
-  readonly target: number | null;
-  readonly isAuto: boolean;
-  readonly notes: string | null;
-  readonly figures: MealPlanFigures;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface MealPlanRow {
-  readonly mealPlan: MealPlanSummary;
-  readonly plans: readonly OperationalPlanDetail[];
-  readonly unplannedLines: readonly PlanLineItem[];
-}
-
-/** Planning/PlanningContracts.cs */
-export interface SeasonPlanning {
-  readonly seasonId: string;
-  readonly seasonStatus: string;
-  readonly totals: SeasonPlanTotals;
-  readonly mealPlans: readonly MealPlanRow[];
-}
-
-/** Planning/PlanningContracts.cs */
-export interface SeasonPlanTotals {
-  readonly target: number | null;
-  readonly plannedTotal: number;
-  readonly actual: number;
-  readonly unplanned: number;
-  readonly open: number;
-  readonly missed: number;
-  readonly committed: number;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface PlanHistoryItem {
-  readonly atUtc: string;
-  readonly employeeId: string | null;
-  readonly action: string;
-  readonly fromStatus: string | null;
-  readonly toStatus: string | null;
-  readonly oldTarget: number | null;
-  readonly newTarget: number | null;
-  readonly note: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface CreateMealPlanCommand {
-  readonly seasonId: string;
-  readonly mealId: string;
-  readonly target: number | null;
-  readonly notes: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface SetMealPlanTargetCommand {
-  readonly id: string;
-  readonly target: number | null;
-  readonly reason: string;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface SetMealPlanTargetRequest {
-  readonly target: number | null;
-  readonly reason: string;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface CreateOperationalPlanCommand {
-  readonly seasonId: string;
-  readonly mealId: string;
-  readonly nameAr: string;
-  readonly plannedQty: number;
-  readonly fromDate: string;
-  readonly toDate: string;
-  readonly description: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface UpdateOperationalPlanCommand {
-  readonly id: string;
-  readonly nameAr: string;
-  readonly plannedQty: number;
-  readonly fromDate: string;
-  readonly toDate: string;
-  readonly description: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface UpdateOperationalPlanRequest {
-  readonly nameAr: string;
-  readonly plannedQty: number;
-  readonly fromDate: string;
-  readonly toDate: string;
-  readonly description: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface ApproveOperationalPlanCommand {
-  readonly id: string;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface CancelOperationalPlanCommand {
-  readonly id: string;
-  readonly reason: string;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface ReasonRequest {
-  readonly reason: string;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface SetMissedReasonCommand {
-  readonly id: string;
-  readonly reason: string;
-  readonly text: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface SetMissedReasonRequest {
-  readonly reason: string;
-  readonly text: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface ScheduleItem {
-  readonly lineId: string;
-  readonly number: string;
-  readonly requestId: string;
-  readonly requestNumber: string;
-  readonly plannedDate: string;
-  readonly mealId: string;
-  readonly mealNameAr: string | null;
-  readonly plannedServings: number;
-  readonly producedServings: number;
-  readonly status: string;
-  readonly operationalPlanId: string | null;
-  readonly operationalPlanNumber: string | null;
-}
-
-/** Planning/PlanningContracts.cs */
-export interface RunPlanEndCommand {
-  readonly asOf: string;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1117,9 +893,6 @@ export interface ProductionLineSummary {
   readonly requestId: string;
   readonly mealId: string;
   readonly mealNameAr: string | null;
-  readonly mealPlanId: string | null;
-  readonly operationalPlanId: string | null;
-  readonly operationalPlanNumber: string | null;
   readonly sponsorSupplierId: string | null;
   readonly recipeVersionId: string;
   readonly recipeVersionCode: string | null;
@@ -2081,7 +1854,6 @@ export interface LineCardSupply {
 export interface ProductionLineCard {
   readonly line: ProductionLineSummary;
   readonly requestNumber: string;
-  readonly operationalPlanNumber: string | null;
   readonly plannedServings: number;
   readonly producedServings: number;
   readonly openServings: number;
@@ -2216,41 +1988,6 @@ export interface KitchenDecision {
   readonly entityId: string | null;
   readonly entityNumber: string | null;
   readonly actions: readonly string[];
-}
-
-/** Reports/ReportContracts.cs */
-export interface MissedReportRow {
-  readonly planId: string;
-  readonly planNumber: string;
-  readonly planNameAr: string;
-  readonly seasonId: string;
-  readonly mealId: string;
-  readonly mealNameAr: string | null;
-  readonly fromDate: string;
-  readonly toDate: string;
-  readonly endedOn: string | null;
-  readonly planned: number;
-  readonly actual: number;
-  readonly missed: number;
-  readonly reason: string;
-  readonly reasonText: string | null;
-}
-
-/** Reports/ReportContracts.cs */
-export interface PlanningHistoryRow {
-  readonly kind: string;
-  readonly refId: string;
-  readonly number: string | null;
-  readonly mealId: string;
-  readonly mealNameAr: string | null;
-  readonly atUtc: string;
-  readonly employeeId: string | null;
-  readonly action: string;
-  readonly fromStatus: string | null;
-  readonly toStatus: string | null;
-  readonly oldTarget: number | null;
-  readonly newTarget: number | null;
-  readonly note: string | null;
 }
 
 /** Reports/ReportContracts.cs */
@@ -2498,9 +2235,6 @@ export interface SeasonReport {
   readonly endDate: string;
   readonly closedAtUtc: string | null;
   readonly carryOverToSeasonId: string | null;
-  readonly planning: SeasonPlanTotals;
-  readonly mealPlans: readonly MealPlanSummary[];
-  readonly missedByReason: readonly MissedByReason[];
   readonly production: SeasonReportProduction;
   readonly meals: SeasonReportMeals;
   readonly materials: readonly SeasonReportMaterial[];
@@ -2524,7 +2258,6 @@ export interface KitchenDashboard {
   readonly producedToday: number;
   readonly producedThisSeason: number;
   readonly plannedThisSeason: number;
-  readonly missedThisSeason: number;
   readonly servingsOnHand: number;
   readonly batchesExpiringIn24h: number;
   readonly expiredServingsOnHand: number;
@@ -2532,7 +2265,6 @@ export interface KitchenDashboard {
   readonly transfersToReceive: number;
   readonly distributionsOpen: number;
   readonly pendingExtras: number;
-  readonly plansEndingIn3Days: number;
   readonly costThisSeason: number | null;
   readonly costPerServingThisSeason: number | null;
   readonly plannedServingsToday: number;
@@ -2582,6 +2314,27 @@ export interface SponsorKitchenSummary {
   readonly totals: SponsorKitchenTotals | null;
   readonly lines: readonly SponsorKitchenLine[] | null;
   readonly seasons: readonly SponsorKitchenSeason[] | null;
+  readonly received: SponsorMealsReceived | null;
+}
+
+/** Reports/ReportContracts.cs */
+export interface SponsorMealsReceived {
+  readonly distributionCount: number;
+  readonly servingsDelivered: number;
+  readonly servingsOpen: number;
+  readonly latest: readonly SponsorReceivedDistribution[];
+}
+
+/** Reports/ReportContracts.cs */
+export interface SponsorReceivedDistribution {
+  readonly id: string;
+  readonly number: string;
+  readonly kitchenId: string;
+  readonly kitchenNameAr: string | null;
+  readonly status: string;
+  readonly plannedDate: string;
+  readonly actualDate: string | null;
+  readonly servings: number;
 }
 
 /** Reports/RowReportContracts.cs */

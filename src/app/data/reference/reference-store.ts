@@ -246,6 +246,8 @@ const SUPPLIER_LOOKUP_PERMISSIONS = [
   SuppliersPermissions.Suppliers.View,
   KitchenPermissions.Store.View,
   KitchenPermissions.Production.Create,
+  KitchenPermissions.MealDistributions.Create,
+  KitchenPermissions.MealDistributions.View,
   FinancePermissions.Transactions.Create,
   BeneficiariesPermissions.Sponsorships.View,
 ] as const;

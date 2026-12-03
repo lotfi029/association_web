@@ -34,10 +34,6 @@ const TABLE_AR: Readonly<Record<string, string>> = {
   MaterialWriteOffs: 'أذون الإتلاف',
   ProductionLines: 'بنود الإنتاج',
   ProductionRequests: 'طلبات الإنتاج',
-  OperationalPlanHistory: 'سجل الخطط التشغيلية',
-  OperationalPlans: 'الخطط التشغيلية',
-  SeasonMealPlanHistory: 'سجل خطط الوجبات',
-  SeasonMealPlans: 'خطط الوجبات',
   RecipeVersionIngredients: 'مكونات الوصفات',
   RecipeVersions: 'نسخ الوصفات',
   Meals: 'الوجبات',
@@ -54,7 +50,6 @@ const TABLE_AR: Readonly<Record<string, string>> = {
 /** The delete engine's recalculation and note codes (API KitchenDeleteEngine / KitchenDeletePlanner). */
 const RECALC_AR: Readonly<Record<string, string>> = {
   LineMaterialsAndProduced: 'مواد البنود وكميات إنتاجها',
-  PlanFigures: 'أرقام الخطط',
   Readiness: 'جاهزية البنود',
   SeasonSnapshotStale: 'تقرير الموسم المحفوظ',
 };

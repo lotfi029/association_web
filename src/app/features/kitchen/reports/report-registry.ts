@@ -13,8 +13,6 @@ import type {
   ExtraReportRow,
   MaterialsReconciliationRow,
   MealWasteReportRow,
-  MissedReportRow,
-  PlanningHistoryRow,
   ProductionCostRow,
   ProductionTimeRow,
   RequestReportRow,
@@ -89,70 +87,7 @@ const lineStatus = (s: string) => enumLabel('kitchenLineStatus', s);
 const signed = (v: number) => (v > 0 ? `+${number(v)}` : number(v));
 const text = (v: string | null) => (v && v.trim() ? v : '—');
 
-/** The planning-history action words (`SeasonMealPlanHistory.Action`, and «StatusChanged» for an operational plan). */
-const HISTORY_ACTION: Readonly<Record<string, string>> = {
-  Added: 'أُضيفت الوجبة للخطة',
-  AutoAdded: 'أُضيفت تلقائيًا',
-  TargetChanged: 'تغيّر المستهدف',
-  StatusChanged: 'تغيّرت الحالة',
-};
-const HISTORY_KIND: Readonly<Record<string, string>> = { MealPlan: 'خطة وجبة', OperationalPlan: 'خطة تشغيلية' };
-
 const KV2_REPORTS: readonly KitchenReportDef[] = [
-  {
-    key: 'missed',
-    label: 'الحصص الفائتة حسب السبب',
-    description: 'كل خطة تشغيلية انتهت بحصص لم تُنتج: المخطط والمنفذ والفائت وسببه.',
-    requires: [],
-    permission: REPORTS_VIEW,
-    route: 'missed',
-    filters: COMMON_FILTERS,
-    columns: [
-      { key: 'plan', label: 'الخطة', value: (r: MissedReportRow) => `${r.planNameAr} (${r.planNumber})` },
-      { key: 'meal', label: 'الوجبة', value: (r: MissedReportRow) => meal(r.mealNameAr) },
-      { key: 'period', label: 'الفترة', value: (r: MissedReportRow) => `${formatDateOnly(r.fromDate)} — ${formatDateOnly(r.toDate)}` },
-      { key: 'ended', label: 'انتهت في', value: (r: MissedReportRow) => formatDateOnly(r.endedOn) },
-      { key: 'planned', label: 'المخطط', value: (r: MissedReportRow) => number(r.planned) },
-      { key: 'actual', label: 'المنفذ', value: (r: MissedReportRow) => number(r.actual) },
-      { key: 'missed', label: 'الفائت', value: (r: MissedReportRow) => number(r.missed) },
-      {
-        key: 'reason',
-        label: 'السبب',
-        value: (r: MissedReportRow) => enumLabel('kitchenMissedReason', r.reason) + (r.reasonText ? ` — ${r.reasonText}` : ''),
-      },
-    ],
-  },
-  {
-    key: 'planning-history',
-    label: 'سجل التخطيط',
-    description: 'التغييرات على مستهدفات الوجبات وحالات الخطط التشغيلية: متى ومن وماذا.',
-    requires: [],
-    permission: REPORTS_VIEW,
-    route: 'planning-history',
-    filters: COMMON_FILTERS,
-    columns: [
-      { key: 'at', label: 'الوقت', value: (r: PlanningHistoryRow) => formatInstantCairo(r.atUtc) },
-      { key: 'kind', label: 'النوع', value: (r: PlanningHistoryRow) => HISTORY_KIND[r.kind] ?? '—' },
-      { key: 'number', label: 'الرقم', value: (r: PlanningHistoryRow) => r.number ?? '—' },
-      { key: 'meal', label: 'الوجبة', value: (r: PlanningHistoryRow) => meal(r.mealNameAr) },
-      { key: 'action', label: 'الإجراء', value: (r: PlanningHistoryRow) => HISTORY_ACTION[r.action] ?? '—' },
-      {
-        key: 'change',
-        label: 'التغيير',
-        value: (r: PlanningHistoryRow) => {
-          if (r.oldTarget !== null || r.newTarget !== null) return `${optional(r.oldTarget)} ← ${optional(r.newTarget)}`;
-          if (r.toStatus) return `${r.fromStatus ? enumLabel('kitchenPlanStatus', r.fromStatus) : '—'} ← ${enumLabel('kitchenPlanStatus', r.toStatus)}`;
-          return '—';
-        },
-      },
-      {
-        key: 'by',
-        label: 'بواسطة',
-        value: (r: PlanningHistoryRow, c) => (r.employeeId ? (c.referenceStore.employeeNames().get(r.employeeId)?.fullNameAr ?? '—') : 'النظام'),
-      },
-      { key: 'note', label: 'ملاحظة', value: (r: PlanningHistoryRow) => r.note || '—' },
-    ],
-  },
   {
     key: 'production-cost',
     label: 'تكلفة الإنتاج',

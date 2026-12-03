@@ -716,3 +716,10 @@ Proof `e2e/cloud/kh.mjs` (Admin / KitchenManager / Cook × 1440 / 1024 / 768 / 3
 - **Layout:** the plan's breakpoints map onto the three mixins - `bp-tablet` puts the decisions on top in one column,
   `bp-narrow` two tiles / one chart a row and three decisions until «عرض الباقي», `bp-phone` the date full width.
 - **The greeting's hour is Cairo's** through `util/date` `cairoHour()` (the date gate keeps `Intl` there).
+
+## MSP (web) — meals to sponsors, no «الطريقة», no planning (API `## MSP`)
+
+- A meal distribution in Sponsor mode picks a donor per line (supplier lookup, donors only); the recipient text says «كفيل: …».
+- «الطريقة» is gone from every distribution screen and label; planning screens, reports and labels are gone (old URLs redirect).
+- The sponsor profile shows «وجبات استلمها» from the API's `received`.
+- The kitchen home's «فتح الموسم» action opens the season; short dates use `util/date` `formatDayMonth` (dd/MM).

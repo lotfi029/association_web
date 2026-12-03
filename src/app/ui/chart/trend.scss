@@ -1,0 +1,20 @@
+.ams-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  position: relative;
+
+  &--good {
+    color: var(--success);
+  }
+
+  &--bad {
+    color: var(--danger);
+  }
+
+  &--flat {
+    color: var(--text-3);
+  }
+}

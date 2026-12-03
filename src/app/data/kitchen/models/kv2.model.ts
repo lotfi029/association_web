@@ -256,14 +256,6 @@ export interface KitchenSummary {
 }
 
 /** Kitchens/KitchenContracts.cs */
-export interface KitchenStaffItem {
-  readonly employeeId: string;
-  readonly assignedOn: string;
-  readonly employeeNumber: string;
-  readonly fullNameAr: string;
-}
-
-/** Kitchens/KitchenContracts.cs */
 export interface ScopeItem {
   readonly id: string;
   readonly code: string | null;
@@ -296,52 +288,6 @@ export interface UpdateKitchenCommand {
 export interface SetKitchenActiveCommand {
   readonly id: string;
   readonly isActive: boolean;
-}
-
-/** Kitchens/KitchenContracts.cs */
-export interface AssignKitchenStaffCommand {
-  readonly kitchenId: string;
-  readonly employeeId: string;
-}
-
-/** Kitchens/KitchenContracts.cs */
-export interface RemoveKitchenStaffCommand {
-  readonly kitchenId: string;
-  readonly employeeId: string;
-}
-
-/** Kitchens/KitchenStaffDashboardContracts.cs */
-export interface KitchenStaffDashboardRow {
-  readonly employeeId: string;
-  readonly employeeNumber: string;
-  readonly fullNameAr: string;
-  readonly departmentAr: string | null;
-  readonly kitchenId: string;
-  readonly kitchenNameAr: string;
-  readonly assignedFrom: string;
-  readonly isActive: boolean;
-}
-
-/** Kitchens/KitchenStaffDashboardContracts.cs */
-export interface KitchenStaffDashboardKpis {
-  readonly activeKitchens: number;
-  readonly totalStaff: number;
-  readonly kitchensWithNoStaff: number;
-  readonly employeesInMoreThanOneKitchen: number;
-}
-
-/** Kitchens/KitchenStaffDashboardContracts.cs */
-export interface KitchenStaffDashboard {
-  readonly kpis: KitchenStaffDashboardKpis;
-  readonly rows: readonly KitchenStaffDashboardRow[];
-}
-
-/** Kitchens/KitchenStaffDashboardContracts.cs */
-export interface EmployeeKitchenItem {
-  readonly kitchenId: string;
-  readonly kitchenNameAr: string;
-  readonly isActive: boolean;
-  readonly assignedFrom: string;
 }
 
 /** Lookups/EmployeeLookupContracts.cs */
@@ -2153,6 +2099,123 @@ export interface ProductionLineCard {
   readonly timeline: readonly LineStatusItem[];
   readonly frozen: boolean;
   readonly frozenAtUtc: string | null;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHome {
+  readonly kitchenId: string | null;
+  readonly date: string;
+  readonly dashboard: KitchenDashboard;
+  readonly kpis: KitchenHomeKpis;
+  readonly daily: readonly KitchenHomeDay[];
+  readonly season: KitchenHomeSeason | null;
+  readonly mealCost: KitchenHomeMealCost | null;
+  readonly fund: KitchenHomeFund | null;
+  readonly insights: readonly KitchenHomeInsight[];
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeKpi {
+  readonly value: number;
+  readonly previous: number | null;
+  readonly changePercent: number | null;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeKpis {
+  readonly plannedToday: KitchenHomeKpi;
+  readonly producedToday: KitchenHomeKpi;
+  readonly distributedToday: KitchenHomeKpi;
+  readonly seasonProduced: KitchenHomeKpi;
+  readonly costPerServing: KitchenHomeKpi | null;
+  readonly servingsOnHand: number;
+  readonly batchesExpiringIn24h: number;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeDay {
+  readonly date: string;
+  readonly planned: number;
+  readonly produced: number;
+  readonly distributed: number;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeSeason {
+  readonly seasonId: string;
+  readonly nameAr: string;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly planned: number;
+  readonly produced: number;
+  readonly progressPercent: number | null;
+  readonly daysElapsed: number;
+  readonly daysTotal: number;
+  readonly timePercent: number | null;
+  readonly pledged: number | null;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeMealCost {
+  readonly weeks: readonly KitchenHomeCostWeek[];
+  readonly target: number | null;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeCostWeek {
+  readonly from: string;
+  readonly to: string;
+  readonly servings: number;
+  readonly costPerServing: number | null;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeFund {
+  readonly fundId: string;
+  readonly nameAr: string;
+  readonly balance: number;
+  readonly pending: number;
+  readonly pendingCount: number;
+  readonly averageDailySpend: number;
+  readonly daysOfCover: number | null;
+  readonly warnDays: number;
+  readonly low: boolean;
+  readonly spendFrom: string;
+  readonly spend: readonly KitchenHomeSpendPart[];
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeSpendPart {
+  readonly kind: string;
+  readonly labelAr: string;
+  readonly amount: number;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeInsight {
+  readonly kind: string;
+  readonly severity: string;
+  readonly textAr: string;
+  readonly action: string | null;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenDecisions {
+  readonly total: number;
+  readonly items: readonly KitchenDecision[];
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenDecision {
+  readonly kind: string;
+  readonly severity: string;
+  readonly titleAr: string;
+  readonly detailAr: string;
+  readonly key: string;
+  readonly kitchenId: string;
+  readonly entityId: string | null;
+  readonly entityNumber: string | null;
+  readonly actions: readonly string[];
 }
 
 /** Reports/ReportContracts.cs */

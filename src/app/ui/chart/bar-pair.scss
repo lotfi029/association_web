@@ -1,0 +1,46 @@
+@use './chart';
+
+.ams-bars {
+  margin: 0;
+  display: grid;
+  gap: var(--s3);
+  position: relative;
+
+  &__plot {
+    display: flex;
+    gap: var(--s2);
+    height: 190px;
+  }
+
+  &__group {
+    flex: 1 1 0;
+    min-width: 0;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 6px;
+  }
+
+  &__cols {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+    min-height: 0;
+    border-bottom: 1px solid var(--chart-grid);
+  }
+
+  &__bar {
+    flex: 0 1 14px;
+    min-height: 1px;
+    border-radius: 3px 3px 0 0;
+  }
+
+  &__label {
+    font-size: 11px;
+    color: var(--text-3);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

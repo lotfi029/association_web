@@ -101,10 +101,7 @@
   }
 }
 
-@if (canDashboard()) {
-  <h2 class="board__section">مؤشرات المطبخ</h2>
-  <app-kitchen-kitchen-dashboard-page />
-} @else if (!canBoard()) {
+@if (!canBoard()) {
   <ams-empty message="لا تملك صلاحية عرض لوحة الإنتاج." />
 }
 

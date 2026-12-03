@@ -1,0 +1,43 @@
+.ams-ring {
+  position: relative;
+  margin: 0;
+  width: 140px;
+  aspect-ratio: 1;
+  flex: none;
+
+  &__svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  &__track {
+    fill: none;
+    stroke: var(--chart-track);
+  }
+
+  &__arc {
+    fill: none;
+    stroke-linecap: round;
+  }
+
+  &__center {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    gap: 2px;
+
+    b {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--heading);
+    }
+
+    small {
+      font-size: 11px;
+      color: var(--text-3);
+    }
+  }
+}

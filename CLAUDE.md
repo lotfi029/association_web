@@ -695,3 +695,24 @@ Owner request (2026-12-03): every holder of a kitchen permission works in every 
   `/kitchen-staff`, `/kitchen/staff` and `/employees?tab=kitchen-staff` URLs land on `/kitchen`.
 - `kv2-baseline.ts` lists the removed staff routes for `scripts/kv2-route-gate.mjs`. `KitchenStaff` stays in the audit and
   delete-dialog labels (history; the delete engine still removes those rows).
+
+## KH (web) — the kitchen home, option ز (API `## KH`)
+
+Owner pick (2026-12-03; plan https://claude.ai/artifact/59DJLqZqvurBzWLSgWCviX, Part B, B1–B9 at their defaults). Branch
+`claude/project-thread-y8knh7`; **release with the API's KH (`GET /api/kitchen/home`, `/api/kitchen/decisions`), never alone.**
+Proof `e2e/cloud/kh.mjs` (Admin / KitchenManager / Cook × 1440 / 1024 / 768 / 390, `--shots <dir>`).
+
+- **`ktoday` has two tabs:** `home` «اللوحة» (`features/kitchen/home`, first) and `board` «اللوحة التشغيلية» (the production
+  board); the old tab id `today` is an alias of `board`. The old embedded dashboard (`features/kitchen/dashboard`) is gone -
+  its figures are the home's tiles.
+- **One read each:** `data/kitchen/kitchen-home-api.ts` (home + decisions). Every figure is the server's; money is null
+  without `Kitchen.Costing.View` and the money cards hide.
+- **Charts are `ui/chart/*`** (bar pair, stacked bar, ring, line, split bar, trend; the flow strip is the existing `ui/flow-strip`) - pure SVG/CSS, tokens only,
+  formatters passed in (`ui` can't import `core`). A new kitchen chart reuses them.
+- **«بانتظار قرارك»:** each decision's action maps to a place that already does the work - a line action opens the line's
+  record window with `startAction`, a PO action `PURCHASE_ORDER_WINDOW.open`, everything else a route or a copy; never a new
+  form. «تأجيل للغد» hides a decision's `key` until tomorrow (`ams.kitchen.home.postponed.<employeeId>`, `util/safe-storage`);
+  a changed key shows again.
+- **Layout:** the plan's breakpoints map onto the three mixins - `bp-tablet` puts the decisions on top in one column,
+  `bp-narrow` two tiles / one chart a row and three decisions until «عرض الباقي», `bp-phone` the date full width.
+- **The greeting's hour is Cairo's** through `util/date` `cairoHour()` (the date gate keeps `Intl` there).

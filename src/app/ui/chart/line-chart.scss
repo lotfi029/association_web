@@ -1,0 +1,66 @@
+.ams-line {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  position: relative;
+
+  &__plot {
+    position: relative;
+    height: 150px;
+    border-bottom: 1px solid var(--chart-grid);
+  }
+
+  &__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  &__path {
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  &__target {
+    stroke: var(--chart-target);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 5;
+  }
+
+  &__target-label {
+    position: absolute;
+    inset-inline-start: 0;
+    transform: translateY(-120%);
+    font-size: 11px;
+    color: var(--chart-target);
+    background: var(--surface);
+    padding-inline: 4px;
+  }
+
+  &__dot {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    transform: translate(50%, -50%);
+    box-shadow: 0 0 0 2px var(--surface);
+  }
+
+  &__labels {
+    position: relative;
+    height: 16px;
+    font-size: 11px;
+    color: var(--text-3);
+
+    span {
+      position: absolute;
+      top: 0;
+      transform: translateX(50%);
+      white-space: nowrap;
+    }
+  }
+}

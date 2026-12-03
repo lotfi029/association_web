@@ -71,6 +71,47 @@
           <ams-empty message="لا كفالات لهذا الكفيل." />
         }
       }
+      @case ('needs') {
+        <div class="monthbar">
+          <span class="muted-inline">احتياجات يستفيد منها هذا الكفيل نفسه - تُكفل من كفلاء آخرين.</span>
+          <span class="spacer"></span>
+          @if (canManage()) {
+            <ams-button variant="primary" size="sm" (click)="newNeed()" data-testid="sponsor-need-new">احتياج جديد</ams-button>
+          }
+        </div>
+        @if (needsRes.value()?.length) {
+          <div class="table-wrap">
+            <table class="sp-table" data-testid="sponsor-needs">
+              <thead><tr><th>الرقم</th><th>الاحتياج</th><th>الطبيعة</th><th>الاستحقاق</th><th>التكلفة</th><th>الكفالة</th><th>الحالة</th></tr></thead>
+              <tbody>
+                @for (n of needsRes.value(); track n.id) {
+                  <tr>
+                    <td><a href="" (click)="$event.preventDefault(); needOpenId.set(n.id)" dir="ltr">{{ n.number }}</a></td>
+                    <td>{{ n.titleAr }}</td>
+                    <td>{{ needLabel('spnNature', n.nature) }}</td>
+                    <td><ams-date [value]="n.dueDate" /></td>
+                    <td class="num">{{ n.currentAmount === null ? '—' : money(n.currentAmount) }}</td>
+                    <td>
+                      @if (n.sponsorshipId) {
+                        <a routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: n.sponsorshipId }" dir="ltr">{{ n.sponsorshipNumber }}</a>
+                      } @else {
+                        —
+                      }
+                    </td>
+                    <td><ams-pill [variant]="needVariant(n.status)">{{ needLabel('spnNeedStatus', n.status) }}</ams-pill></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else if (needsRes.isLoading()) {
+          <p class="muted">جارٍ التحميل…</p>
+        } @else if (needsRes.error()) {
+          <p class="muted" role="alert">تعذّر تحميل الاحتياجات.</p>
+        } @else {
+          <ams-empty message="لا احتياجات لهذا الكفيل." />
+        }
+      }
       @case ('statement') {
         @if (report(); as r) {
           <div class="monthbar">
@@ -189,6 +230,8 @@
   </section>
 
   <app-sponsor-dialog [(open)]="editOpen" [source]="dialogSource()" (saved)="onSaved()" />
+  <app-spn-need-form [(open)]="needFormOpen" [needId]="needFormId()" [presetSupplierId]="id()" (saved)="afterNeedSave($event)" />
+  <app-spn-need-window [open]="!!needOpenId()" (openChange)="!$event && needOpenId.set(null)" [needId]="needOpenId()" (changed)="onSaved()" (edit)="editNeed($event)" />
 } @else {
   <p class="muted">جارٍ التحميل…</p>
 }

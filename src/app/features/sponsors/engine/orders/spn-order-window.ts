@@ -15,7 +15,7 @@ import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { ToastBus } from '@util/toast-bus';
-import { deliveryVariant, fundingVariant, httpError, orderStatusVariant, spnLabel } from '../spn-shared';
+import { deliveryVariant, fundingVariant, httpError, orderStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
 
 const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
 
@@ -68,12 +68,12 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
         <h3 class="sec">البنود</h3>
         <div class="table-wrap">
           <table class="sp-table" data-testid="spn-order-lines">
-            <thead><tr><th>الاحتياج</th><th>الأسرة</th><th>الفرد</th><th>الاستحقاق</th><th>المبلغ / الكمية</th><th>التمويل</th><th>إذن الصرف</th><th>الاستلام</th><th></th></tr></thead>
+            <thead><tr><th>الاحتياج</th><th>المستفيد</th><th>الفرد</th><th>الاستحقاق</th><th>المبلغ / الكمية</th><th>التمويل</th><th>إذن الصرف</th><th>الاستلام</th><th></th></tr></thead>
             <tbody>
               @for (l of d.lines; track l.id) {
                 <tr>
                   <td><span dir="ltr">{{ l.needNumber }}</span> {{ l.needTitleAr }}</td>
-                  <td><a [routerLink]="['/beneficiaries', l.familyId]">{{ l.familyNameAr }}</a></td>
+                  <td><a [routerLink]="recipientLink(l.recipient)">{{ recipientText(l.recipient) }}</a></td>
                   <td>{{ l.beneficiaryNameAr ?? '—' }}</td>
                   <td><ams-date [value]="l.dueDate" /></td>
                   <td class="num">
@@ -105,7 +105,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
 
     <ams-dialog [open]="!!confirming()" (openChange)="!$event && confirming.set(null)" title="تأكيد الاستلام" size="sm" saveLabel="تأكيد" [busy]="busy()" (saved)="confirm()" testId="spn-line-confirm">
       @if (confirming(); as l) {
-        <p><span dir="ltr">{{ l.needNumber }}</span> {{ l.needTitleAr }} — {{ l.familyNameAr }}</p>
+        <p><span dir="ltr">{{ l.needNumber }}</span> {{ l.needTitleAr }} — {{ recipientText(l.recipient) }}</p>
         <div class="btnrow" role="radiogroup" aria-label="النتيجة">
           <label class="check"><input type="radio" name="spn-delivered" [checked]="delivered()" (change)="delivered.set(true)" /> سُلّم</label>
           <label class="check"><input type="radio" name="spn-delivered" [checked]="!delivered()" (change)="delivered.set(false)" /> لم يُستلم</label>
@@ -125,6 +125,8 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
   styleUrl: '../spn.scss',
 })
 export class SpnOrderWindow {
+  protected readonly recipientText = recipientText;
+  protected readonly recipientLink = recipientLink;
   protected readonly api = inject(SpnApiService);
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);

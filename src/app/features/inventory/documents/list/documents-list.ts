@@ -246,6 +246,10 @@ export class DocumentsListPage {
           ? (this.reference.suppliers().get(row.supplierId)?.nameAr ?? '—')
           : '—';
       case 'StockIssue':
+        if (row.issueTo === 'Sponsor') {
+          this.reference.resolveSuppliers(row.supplierId ? [row.supplierId] : []);
+          return `كفيل: ${(row.supplierId && this.reference.suppliers().get(row.supplierId)?.nameAr) || '—'}`;
+        }
         if (row.issueTo === 'Internal')
           return row.reason ? `استخدام داخلي — ${row.reason}` : 'استخدام داخلي';
         return row.familyId

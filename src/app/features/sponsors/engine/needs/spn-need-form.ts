@@ -15,7 +15,8 @@ import { SpnSearches } from '../spn-searches';
 import { httpError, options } from '../spn-shared';
 
 /**
- * SPN «احتياج جديد» / «تعديل الاحتياج» (`POST /families/{id}/needs`, `PUT /needs/{id}`): the household, the person, what
+ * SPN «احتياج جديد» / «تعديل الاحتياج» (`POST /families/{id}/needs`, `POST /sponsors/{id}/needs` - SPN-R, a need for a
+ * sponsor, no person - and `PUT /needs/{id}`): the household (or the sponsor), the person, what
  * is needed and how often, and its proposed cost (cash: an amount; goods: an item, a quantity and a price - typed or from
  * stock), with an optional cash alternative for goods. Edits apply while the need is a draft.
  */
@@ -28,8 +29,15 @@ import { httpError, options } from '../spn-shared';
         <p class="muted">جارٍ التحميل…</p>
       } @else {
         <div class="grid2">
-          <app-spn-lookup-picker class="full" label="الأسرة" [search]="searches.family" [disabled]="!!needId()" [(value)]="familyId" [(selectedLabel)]="familyLabel" />
-          <ams-field kind="select" label="الفرد (اختياري)" [options]="memberOptions()" [(value)]="beneficiaryId" />
+          @if (!needId() && !presetFamilyId() && !presetSupplierId()) {
+            <ams-segmented class="full" label="الاحتياج لـ" [options]="recipientOptions" [(value)]="recipientKind" />
+          }
+          @if (recipientKind() === 'Sponsor') {
+            <app-spn-lookup-picker class="full" label="الكفيل" [search]="searches.sponsor" [disabled]="!!needId() || !!presetSupplierId()" [(value)]="supplierId" [(selectedLabel)]="supplierLabel" />
+          } @else {
+            <app-spn-lookup-picker class="full" label="الأسرة" [search]="searches.family" [disabled]="!!needId()" [(value)]="familyId" [(selectedLabel)]="familyLabel" />
+            <ams-field kind="select" label="الفرد (اختياري)" [options]="memberOptions()" [(value)]="beneficiaryId" />
+          }
           <ams-field label="عنوان الاحتياج" [(value)]="title" />
           <ams-segmented label="النوع" [options]="kindOptions" [(value)]="kind" />
           <ams-segmented label="الطبيعة" [options]="natureOptions" [(value)]="nature" />
@@ -84,8 +92,11 @@ export class SpnNeedForm {
   readonly open = model(false);
   readonly needId = input<string | null>(null);
   readonly presetFamilyId = input<string | null>(null);
+  /** SPN-R: open the form for a need of this sponsor (the sponsor page's «احتياجات له»). */
+  readonly presetSupplierId = input<string | null>(null);
   readonly saved = output<string>();
 
+  protected readonly recipientOptions = options('spnRecipientKind', ['Family', 'Sponsor']);
   protected readonly kindOptions = options('spnNeedKind', ['OneTime', 'Repeating']);
   protected readonly natureOptions = options('spnNature', ['Cash', 'Goods']);
   protected readonly priceOptions = options('spnPriceSource', ['Manual', 'Inventory']);
@@ -94,6 +105,9 @@ export class SpnNeedForm {
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
+  protected readonly recipientKind = signal<string>('Family');
+  protected readonly supplierId = signal<string | null>(null);
+  protected readonly supplierLabel = signal<string | null>(null);
   protected readonly familyId = signal<string | null>(null);
   protected readonly familyLabel = signal<string | null>(null);
   protected readonly beneficiaryId = signal<string | null>('');
@@ -172,6 +186,10 @@ export class SpnNeedForm {
 
   private async reset(): Promise<void> {
     const family = this.presetFamilyId();
+    const supplier = this.presetSupplierId();
+    this.recipientKind.set(supplier ? 'Sponsor' : 'Family');
+    this.supplierId.set(supplier);
+    this.supplierLabel.set(supplier ? await this.searches.sponsorLabel(supplier) : null);
     this.familyId.set(family);
     this.familyLabel.set(family ? await this.searches.familyLabel(family) : null);
     this.beneficiaryId.set('');
@@ -197,8 +215,12 @@ export class SpnNeedForm {
   private async fill(id: string): Promise<void> {
     const d = await firstValueFrom(this.api.need(id));
     const n = d.need;
+    const sponsor = n.recipient.kind === 'Sponsor';
+    this.recipientKind.set(sponsor ? 'Sponsor' : 'Family');
+    this.supplierId.set(sponsor ? n.recipient.id : null);
+    this.supplierLabel.set(sponsor ? n.recipient.nameAr : null);
     this.familyId.set(n.familyId);
-    this.familyLabel.set(`${n.familyNumber} — ${n.familyNameAr}`);
+    this.familyLabel.set(n.familyId ? `${n.familyNumber} — ${n.familyNameAr}` : null);
     this.beneficiaryId.set(n.beneficiaryId ?? '');
     this.needLineId.set(d.needLineId);
     this.title.set(n.titleAr);
@@ -239,13 +261,14 @@ export class SpnNeedForm {
     if (problem) return;
     const nature = this.nature() as SpnNature;
     const goods = nature === 'Goods';
+    const forSponsor = this.recipientKind() === 'Sponsor';
     const cost: SpnCostInput = goods
       ? { quantity: this.quantity(), unitPrice: this.priceSource() === 'Manual' ? this.unitPrice() : null, amount: null }
       : { quantity: null, unitPrice: null, amount: this.amount() };
     const body: SpnNeedRequest = {
       need: {
-        beneficiaryId: this.beneficiaryId() || null,
-        needLineId: this.needLineId(),
+        beneficiaryId: forSponsor ? null : this.beneficiaryId() || null,
+        needLineId: forSponsor ? null : this.needLineId(),
         titleAr: (this.title() ?? '').trim(),
         kind: this.kind() === 'Repeating' ? 'Repeating' : 'OneTime',
         nature,
@@ -262,8 +285,8 @@ export class SpnNeedForm {
     };
     this.busy.set(true);
     const id = this.needId();
-    const family = this.familyId() as string;
-    const call = id ? firstValueFrom(this.api.updateNeed(id, body)).then(() => id) : firstValueFrom(this.api.createNeed(family, body)).then((r) => r.id);
+    const create = forSponsor ? this.api.createSponsorNeed(this.supplierId() as string, body) : this.api.createNeed(this.familyId() as string, body);
+    const call = id ? firstValueFrom(this.api.updateNeed(id, body)).then(() => id) : firstValueFrom(create).then((r) => r.id);
     call
       .then((savedId) => {
         this.toast.show(id ? 'حُفظ الاحتياج.' : 'أُضيف الاحتياج مسودةً.', 'success');
@@ -278,7 +301,9 @@ export class SpnNeedForm {
   }
 
   private check(): string {
-    if (!this.familyId()) return 'اختر الأسرة.';
+    if (this.recipientKind() === 'Sponsor') {
+      if (!this.supplierId()) return 'اختر الكفيل.';
+    } else if (!this.familyId()) return 'اختر الأسرة.';
     if ((this.title() ?? '').trim().length < 2) return 'اكتب عنوان الاحتياج.';
     if (!this.dueDate()) return 'اختر تاريخ الاستحقاق.';
     if (this.kind() === 'Repeating' && !this.durationTypeId()) return 'اختر مدة التكرار.';

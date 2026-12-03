@@ -17,7 +17,7 @@ import { todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { SpnEndDialog, type SpnEndInput } from '../spn-end-dialog';
 import { SpnEvents } from '../spn-events';
-import { httpError, needStatusVariant, options, spnLabel } from '../spn-shared';
+import { httpError, needStatusVariant, options, recipientLink, recipientText, spnLabel } from '../spn-shared';
 
 /** SPN: one need in a floating window - its data, costs (propose, decide), the approval steps, assignments and history. */
 @Component({
@@ -52,8 +52,10 @@ import { httpError, needStatusVariant, options, spnLabel } from '../spn-shared';
         }
 
         <dl class="review">
-          <dt>الأسرة</dt><dd><a routerLink="/beneficiaries/{{ d.need.familyId }}" dir="ltr">{{ d.need.familyNumber }}</a> {{ d.need.familyNameAr }}</dd>
-          <dt>الفرد</dt><dd>{{ d.need.beneficiaryNameAr ?? 'الأسرة كلها' }}</dd>
+          <dt>المستفيد</dt><dd><a [routerLink]="recipientLink(d.need.recipient)">{{ recipientText(d.need.recipient) }}</a></dd>
+          @if (d.need.recipient.kind === 'Family') {
+            <dt>الفرد</dt><dd>{{ d.need.beneficiaryNameAr ?? 'الأسرة كلها' }}</dd>
+          }
           <dt>النوع</dt><dd>{{ label('spnNeedKind', d.need.kind) }}@if (d.need.durationNameAr) { — كل {{ d.need.durationNameAr }} }</dd>
           <dt>الطبيعة</dt><dd>{{ label('spnNature', d.need.nature) }}@if (d.need.nature === 'Goods') { — {{ label('spnPriceSource', d.priceSource) }} }</dd>
           <dt>الاستحقاق</dt><dd><ams-date [value]="d.need.dueDate" />@if (d.need.endDate) { حتى <ams-date [value]="d.need.endDate" /> }</dd>
@@ -160,6 +162,8 @@ import { httpError, needStatusVariant, options, spnLabel } from '../spn-shared';
   styleUrl: '../spn.scss',
 })
 export class SpnNeedWindow {
+  protected readonly recipientText = recipientText;
+  protected readonly recipientLink = recipientLink;
   protected readonly api = inject(SpnApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);

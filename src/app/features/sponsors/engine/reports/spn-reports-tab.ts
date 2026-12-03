@@ -24,6 +24,7 @@ import type {
   SpnSponsorReport,
   SpnSponsorStatement,
   SpnSponsorshipReport,
+  SpnRecipient,
 } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -41,7 +42,7 @@ import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { SpnSearches } from '../spn-searches';
 import { spnTable } from '../spn-table';
-import { EXPORT_FORMATS, httpError, needStatusVariant, paymentStatusVariant, spnLabel } from '../spn-shared';
+import { EXPORT_FORMATS, httpError, needStatusVariant, paymentStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
 
 type ReportKind = 'overall' | 'sponsorship' | 'sponsor' | 'family' | 'statement';
 
@@ -153,8 +154,8 @@ interface Run {
             </ams-card>
             <h3 class="sec">الاحتياجات</h3>
             <ams-card [flush]="true">
-              <ams-table label="الاحتياجات" [stack]="true" [customizable]="false" [columns]="t.spNeeds.columns" [cellText]="t.spNeeds.cellText" [rows]="s.needs" [rowId]="byNeed" (rowClicked)="openFamily($event.familyId)">
-                <ng-template amsCellTemplate="family" let-row><span dir="ltr">{{ row.familyNumber }}</span> {{ row.familyNameAr }}</ng-template>
+              <ams-table label="الاحتياجات" [stack]="true" [customizable]="false" [columns]="t.spNeeds.columns" [cellText]="t.spNeeds.cellText" [rows]="s.needs" [rowId]="byNeed" (rowClicked)="openRecipient($event.recipient)">
+                <ng-template amsCellTemplate="family" let-row>{{ recipientText(row.recipient) }}</ng-template>
                 <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber }}</span> {{ row.titleAr }}</ng-template>
               </ams-table>
             </ams-card>
@@ -297,7 +298,7 @@ export class SpnReportsTab {
     unsponsored: spnTable<SpnNeedSummary>([
       { key: 'number', label: 'الرقم', text: (r) => r.number },
       { key: 'title', label: 'الاحتياج', stackRole: 'main', text: (r) => r.titleAr },
-      { key: 'family', label: 'الأسرة', text: (r) => r.familyNameAr ?? '—' },
+      { key: 'family', label: 'المستفيد', text: (r) => recipientText(r.recipient) },
       { key: 'nature', label: 'النوع', hideAt: 'tablet', text: (r) => spnLabel('spnNature', r.nature) },
       { key: 'status', label: 'الحالة', stackRole: 'end', text: (r) => spnLabel('spnNeedStatus', r.status) },
     ]),
@@ -312,7 +313,7 @@ export class SpnReportsTab {
       { key: 'balance', label: 'الرصيد', numeric: true, text: (r) => money(r.balance) },
     ]),
     spNeeds: spnTable<SpnReportNeedRow>([
-      { key: 'family', label: 'الأسرة', text: (r) => `${r.familyNumber ?? ''} ${r.familyNameAr ?? ''}`.trim() },
+      { key: 'family', label: 'المستفيد', text: (r) => recipientText(r.recipient) },
       { key: 'need', label: 'الاحتياج', stackRole: 'main', text: (r) => `${r.needNumber ?? ''} ${r.titleAr}`.trim() },
       { key: 'nature', label: 'النوع', hideAt: 'tablet', text: (r) => spnLabel('spnNature', r.nature) },
       { key: 'due', label: 'المستحق', numeric: true, stackRole: 'end', text: (r) => money(r.due) },
@@ -374,6 +375,14 @@ export class SpnReportsTab {
 
   protected openFamily(id: string | null): void {
     if (id) void this.router.navigate(['/beneficiaries', id]);
+  }
+
+  protected readonly recipientText = recipientText;
+
+  /** SPN-R: a need row opens its family's page, or its sponsor's when the sponsor is the recipient. */
+  protected openRecipient(r: SpnRecipient | null | undefined): void {
+    const link = recipientLink(r);
+    if (link) void this.router.navigate(link);
   }
 
   protected readonly kindOptions = [

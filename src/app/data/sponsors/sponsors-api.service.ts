@@ -110,4 +110,20 @@ export interface SponsorKitchenSummary {
         readonly isActive: boolean;
       }[]
     | null;
+  /** MSP - meals delivered to this sponsor (Sponsor mode); null without the meal-distribution view. */
+  readonly received: {
+    readonly distributionCount: number;
+    readonly servingsDelivered: number;
+    readonly servingsOpen: number;
+    readonly latest: readonly {
+      readonly id: string;
+      readonly number: string;
+      readonly kitchenId: string;
+      readonly kitchenNameAr: string | null;
+      readonly status: string;
+      readonly plannedDate: string;
+      readonly actualDate: string | null;
+      readonly servings: number;
+    }[];
+  } | null;
 }

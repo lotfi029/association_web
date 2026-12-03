@@ -667,6 +667,8 @@ export interface MealBatchSummary {
   readonly unitCost: number | null;
   readonly status: string;
   readonly hoursLeft: number;
+  readonly materialsUnitCost: number | null;
+  readonly otherUnitCost: number | null;
 }
 
 /** MealsOut/MealOutContracts.cs */
@@ -2091,6 +2093,9 @@ export interface LineCardCost {
   readonly totalCost: number | null;
   readonly totalPerServing: number | null;
   readonly perServingEstimated: boolean;
+  readonly estTotalCost: number | null;
+  readonly estTotalPerServing: number | null;
+  readonly actualTotalPerServing: number | null;
 }
 
 /** Production/RunContracts.cs */

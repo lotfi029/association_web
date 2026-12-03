@@ -171,6 +171,10 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
           <dd>{{ formatInstantCairo(b.producedAtUtc) }}</dd>
           <dt>صالحة حتى</dt>
           <dd>{{ formatInstantCairo(b.useByUtc) }}</dd>
+          <dt>المواد للحصة</dt>
+          <dd>{{ money(b.materialsUnitCost) }}</dd>
+          <dt>تكاليف أخرى للحصة</dt>
+          <dd>{{ money(b.otherUnitCost) }}</dd>
           <dt>تكلفة الحصة</dt>
           <dd>{{ money(b.unitCost) }}</dd>
         </dl>

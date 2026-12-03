@@ -83,7 +83,7 @@
     </ams-card>
   </div>
 
-  <!-- KPW-10: meal cost = (materials + other costs) ÷ servings; «تقديرية» until the line has produced. -->
+  <!-- KPW-10 + cost merge: one card. Actual and estimate both include other costs (materials + other) ÷ servings. -->
   <ams-card heading="تكلفة الوجبة">
     <div class="costblock" data-testid="line-cost-block">
       <div><span class="muted">المواد</span><b>{{ money(c.cost.actualCost ?? c.cost.estCost) }}</b></div>
@@ -97,25 +97,42 @@
         }
       </div>
     </div>
-  </ams-card>
 
-  <ams-card heading="تفاصيل التكلفة">
-    <dl class="deflist" data-testid="line-cost">
-      <dt>التقديرية (عند الاعتماد)</dt>
-      <dd>{{ money(c.cost.estCost) }} · {{ money(c.cost.estPerServing) }} للحصة</dd>
-      <dt>الفعلية</dt>
-      <dd>{{ money(c.cost.actualCost) }} · {{ money(c.cost.actualPerServing) }} للحصة</dd>
-      <dt>تكلفة الهدر</dt>
-      <dd>{{ money(c.cost.wasteCost) }}</dd>
-      <dt>الإضافات على الوجبة</dt>
-      <dd>{{ money(c.cost.extrasCost) }}</dd>
-      <dt>إضافات على المصروفات العامة</dt>
-      <dd>{{ money(c.cost.overheadExtras) }}</dd>
-      <dt>فاقد النقل</dt>
-      <dd>{{ money(c.cost.transitLossValue) }}</dd>
-      <dt>الفرق</dt>
-      <dd>{{ money(c.cost.variance) }}</dd>
-    </dl>
+    <div class="scroll costcompare">
+      <table class="mini" data-testid="line-cost">
+        <thead>
+          <tr><th></th><th class="n">التقديرية (عند الاعتماد)</th><th class="n">الفعلية</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">الإجمالي</th>
+            <td class="n">{{ money(c.cost.estTotalCost) }}</td>
+            <td class="n">{{ c.cost.actualCost === null ? '—' : money(c.cost.totalCost) }}</td>
+          </tr>
+          <tr>
+            <th scope="row">للحصة</th>
+            <td class="n">{{ money(c.cost.estTotalPerServing) }}</td>
+            <td class="n">{{ money(c.cost.actualTotalPerServing) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <details class="costdetails" data-testid="line-cost-details">
+      <summary>التفاصيل</summary>
+      <dl class="deflist">
+        <dt>تكلفة الهدر</dt>
+        <dd>{{ money(c.cost.wasteCost) }}</dd>
+        <dt>الإضافات على الوجبة</dt>
+        <dd>{{ money(c.cost.extrasCost) }}</dd>
+        <dt>إضافات على المصروفات العامة</dt>
+        <dd>{{ money(c.cost.overheadExtras) }}</dd>
+        <dt>فاقد النقل</dt>
+        <dd>{{ money(c.cost.transitLossValue) }}</dd>
+        <dt>الفرق (للحصة)</dt>
+        <dd>{{ money(c.cost.variance) }}</dd>
+      </dl>
+    </details>
   </ams-card>
 
   </section>

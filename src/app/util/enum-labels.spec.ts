@@ -6,7 +6,7 @@ describe('enum-labels registry (W0)', () => {
     expect(enumLabel('permissionModule', 'Finance')).toBe('الحسابات');
     expect(enumLabel('permissionEntity', 'Kitchen.Seasons')).toBe('مواسم المطبخ');
     expect(Object.keys(ENUM_LABELS.permissionModule)).toHaveLength(7); // SPN: + Beneficiaries
-    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(58); // SPN: − Finance.Sponsorships, + 4 Beneficiaries.Sponsor*. // HR-REDESIGN: − HR.Leaves, Identity.AccessPolicy, Identity.PasswordPolicy (197 catalog). INV3-W0: + Adjustments, ItemAttributes, OpeningBalances, Receipts − Batches = the API catalog's 58 entities; INV2-S7: + Inventory.StockEntries, Inventory.StockCounts; INV2-S8: − 7 old document entities (188 catalog)
+    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(63); // KPC: = the API catalog's 63 entities (+ Identity.Audit, Kitchen.Purchases, Destinations, Requests, Masters, Delete; − Kitchen.Plans). SPN: − Finance.Sponsorships, + 4 Beneficiaries.Sponsor*. // HR-REDESIGN: − HR.Leaves, Identity.AccessPolicy, Identity.PasswordPolicy (197 catalog). INV3-W0: + Adjustments, ItemAttributes, OpeningBalances, Receipts − Batches = the API catalog's 58 entities; INV2-S7: + Inventory.StockEntries, Inventory.StockCounts; INV2-S8: − 7 old document entities (188 catalog)
   });
 
   it('copies the FR-017 extras words from KitchenCsvLabels.cs (KXW-0)', () => {

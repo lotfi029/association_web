@@ -11,6 +11,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
+import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { enumLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
@@ -23,7 +24,7 @@ import { ToastBus } from '@util/toast-bus';
  */
 @Component({
   selector: 'app-kitchen-request-materials-tab',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsField],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsSegmented],
   template: `
     @if (res.error()) {
       <p class="note note--danger" role="status">تعذّر تحميل المواد. <button type="button" class="linklike" (click)="reload()">إعادة المحاولة</button></p>
@@ -32,6 +33,36 @@ import { ToastBus } from '@util/toast-bus';
         @if (m.hasDraftLines) {
           <p class="muted">البنود غير المعتمدة محسوبة من نسخة الوصفة الحالية لكل وجبة.</p>
         }
+        @if (m.lines?.length) {
+          <ams-segmented label="عرض المواد" [options]="views" [(value)]="view" />
+        }
+        @if (view() === 'meal' && m.lines?.length) {
+          @for (l of m.lines; track l.lineId) {
+            <section class="meal" [attr.data-testid]="'materials-line-' + l.lineId">
+              <h3>{{ l.displayNameAr ?? l.mealNameAr ?? '—' }} <span class="muted sub">{{ number(l.plannedServings) }} حصة</span></h3>
+              <div class="scroll">
+                <table class="mini">
+                  <thead>
+                    <tr><th>الصنف</th><th class="n">المطلوب</th><th class="n">في المخزن له</th><th class="n">في الطريق</th><th class="n">للشراء</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (i of l.items; track i.itemId) {
+                      <tr>
+                        <td>{{ i.itemNameAr ?? '—' }}</td>
+                        <td class="n" dir="ltr">{{ number(i.needed) }}</td>
+                        <td class="n" dir="ltr">{{ number(i.available) }}</td>
+                        <td class="n" dir="ltr">{{ number(i.onOrder) }}</td>
+                        <td class="n" dir="ltr" [class.buy]="i.toBuy > 0">{{ number(i.toBuy) }}</td>
+                      </tr>
+                    } @empty {
+                      <tr><td colspan="5" class="muted">لا مواد لهذا البند.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          }
+        } @else {
         <div class="scroll">
           <table class="mini" data-testid="request-materials-table">
             <thead>
@@ -86,6 +117,7 @@ import { ToastBus } from '@util/toast-bus';
             }
           </table>
         </div>
+        }
       </ams-card>
     } @else {
       <div class="loading">جارٍ التحميل…</div>
@@ -109,6 +141,10 @@ import { ToastBus } from '@util/toast-bus';
   styles: `
     .scroll { overflow-x: auto; position: relative; }
     .buy { color: var(--warning); font-weight: 600; }
+    ams-segmented { display: block; margin-block-end: var(--s3); }
+    .meal + .meal { margin-block-start: var(--s4); }
+    .meal h3 { font-size: var(--fs-md, 1rem); margin: 0 0 var(--s2); }
+    .sub { font-weight: 400; font-size: var(--fs-sm); }
   `,
 })
 export class RequestMaterialsTab {
@@ -125,6 +161,11 @@ export class RequestMaterialsTab {
   /** A price changed - the page reloads what depends on it. */
   readonly changed = output<void>();
 
+  protected readonly views: readonly SegmentOption[] = [
+    { value: 'total', label: 'الإجمالي' },
+    { value: 'meal', label: 'لكل وجبة' },
+  ];
+  protected readonly view = signal('total');
   private readonly tick = signal(0);
   protected readonly res = safeRxResource({
     params: () => ({ id: this.requestId(), t: this.tick() }),

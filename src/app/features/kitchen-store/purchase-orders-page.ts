@@ -40,8 +40,8 @@ const COLUMNS: readonly TableColumn[] = [
 
 const STATUS_FILTER: readonly FieldOption[] = [
   { value: '', label: 'كل الحالات' },
-  { value: 'Draft', label: 'مسودة' },
-  { value: 'KitchenApproved', label: 'اعتمده المطبخ' },
+  { value: 'Draft', label: 'بانتظار الاعتماد المالي' },
+  { value: 'KitchenApproved', label: 'اعتمده المطبخ (سابقًا)' },
   { value: 'Sent', label: 'أُرسل للمورد' },
   { value: 'PartiallyReceived', label: 'استُلم جزئيًا' },
   { value: 'Received', label: 'مستلم' },
@@ -93,7 +93,13 @@ export class PurchaseOrdersPage {
       initialValue: 'kitchen' as StoreSide,
     },
   );
-  protected readonly status = signal('');
+  /** KPW-7: every PO waits for the finance approval as a Draft; a finance approver who doesn't manage POs opens on them. */
+  protected readonly status = signal(
+    this.permissions.has(InventoryPermissions.PurchaseOrders.FinanceApprove) &&
+      !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)
+      ? 'Draft'
+      : '',
+  );
   private readonly kitchenId = computed(() =>
     this.side() === 'kitchen' ? this.scopeStore.selectedKitchenId() : null,
   );
@@ -105,7 +111,6 @@ export class PurchaseOrdersPage {
       !this.permissions.hasAny([
         InventoryPermissions.PurchaseOrders.View,
         InventoryPermissions.PurchaseOrders.FinanceApprove,
-        KitchenPermissions.Purchases.Approve,
         KitchenPermissions.Purchases.Receive,
       ]),
   );

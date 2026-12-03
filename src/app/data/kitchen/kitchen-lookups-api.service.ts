@@ -37,8 +37,7 @@ export class KitchenLookupsApiService {
     return this.http.get<readonly BeneficiaryLookupItem[]>('/api/kitchen/lookups/beneficiaries', { params: { search } });
   }
 
-  /** M9 F1/R1: `Kitchen.MaterialRequests.Create`/`Kitchen.Meals.Update` (any Kitchen-module write
-   * permission that needs to name a product) — the read side has no dedicated permission of its
+  /** `Kitchen.Kitchens.View` (the API's gate) — the read side has no dedicated permission of its
    * own, matching `searchBeneficiaries`'s identical shape. */
   searchProducts(search: string) {
     return this.http.get<readonly ProductLookupItem[]>('/api/kitchen/lookups/products', { params: { search } });

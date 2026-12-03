@@ -88,7 +88,7 @@
             <dt>اعتمده المطبخ</dt>
             <dd>{{ formatInstantCairo(d.kitchenApprovedAtUtc) }}</dd>
           }
-          @if (kitchenRaised() && d.sentAtUtc) {
+          @if (d.sentAtUtc) {
             <dt>اعتمدته المالية</dt>
             <dd>{{ formatInstantCairo(d.sentAtUtc) }}</dd>
           }
@@ -265,19 +265,9 @@
       </div>
     }
     <div class="doc-actions no-print">
-      @if (canSend()) {
-        <ams-button variant="primary" [disabled]="busy() || d.lines.length === 0" (click)="send()"
-          >إرسال للمورد</ams-button
-        >
-      }
-      @if (canKitchenApprove()) {
-        <ams-button variant="primary" data-testid="po-kitchen-approve" [disabled]="busy() || d.lines.length === 0" (click)="startKitchenApprove()"
-          >اعتماد المطبخ</ams-button
-        >
-      }
-      @if (canFinanceApprove()) {
-        <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy()" (click)="financeOpen.set(true)"
-          >اعتماد المالية</ams-button
+      @if (canApproveSend()) {
+        <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
+          >اعتماد وإرسال</ams-button
         >
       }
       @if (canKitchenReceive()) {
@@ -324,57 +314,8 @@
 
 @if (detail.value(); as d) {
   <ams-dialog
-    [(open)]="approveOpen"
-    title="اعتماد المطبخ"
-    [subtitle]="d.number"
-    size="md"
-    saveLabel="اعتماد"
-    testId="po-kitchen-approve-dialog"
-    [busy]="busy()"
-    (saved)="kitchenApprove()"
-  >
-    <p class="note">اختر المورد وراجع السعر التقديري لكل صنف. بعد الاعتماد يذهب الأمر للمدير المالي.</p>
-    <ams-supplier-lookup-picker
-      label="المورد"
-      type="Vendor"
-      [search]="searchSuppliers"
-      [selectedLabel]="supplierLabel(approveSupplierId())"
-      [value]="approveSupplierId()"
-      (valueChange)="approveSupplierId.set($event)"
-    />
-    <div class="table-wrap" tabindex="0" role="region" aria-label="الأسعار التقديرية">
-      <table class="lines">
-        <thead>
-          <tr><th>الصنف</th><th class="num">الكمية</th><th>السعر التقديري للوحدة</th></tr>
-        </thead>
-        <tbody>
-          @for (line of d.lines; track line.id) {
-            <tr>
-              <td>{{ line.productNameAr ?? referenceStore.items().get(line.productId)?.nameAr ?? '—' }}</td>
-              <td class="num">{{ number(line.quantity) }} {{ lineUnit(line) }}</td>
-              <td>
-                <ams-field
-                  [label]="'سعر ' + (line.productNameAr ?? '')"
-                  kind="number"
-                  [minValue]="0"
-                  [value]="approveEstimates()[line.id] ?? null"
-                  (valueChange)="setEstimate(line.id, $any($event))"
-                />
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <p>الإجمالي التقديري: <strong>{{ money(approveTotal()) }}</strong></p>
-    @if (approveError(); as e) {
-      <p class="inline-error" role="alert">{{ e }}</p>
-    }
-  </ams-dialog>
-
-  <ams-dialog
     [(open)]="financeOpen"
-    title="اعتماد المالية"
+    title="اعتماد وإرسال"
     [subtitle]="d.number"
     size="sm"
     saveLabel="اعتماد وإرسال للمورد"
@@ -384,13 +325,13 @@
   >
     <dl class="deflist">
       <dt>المورد</dt>
-      <dd>{{ d.supplierNameAr ?? supplierLabel(d.supplierId) ?? '—' }}</dd>
+      <dd>{{ d.supplierNameAr ?? supplierLabel(d.supplierId) ?? 'الجمعية' }}</dd>
       <dt>عدد الأصناف</dt>
       <dd>{{ d.lines.length }}</dd>
       <dt>الإجمالي التقديري</dt>
       <dd>{{ estimateTotal() === null ? '—' : money(estimateTotal()!) }}</dd>
     </dl>
-    <p class="note">يُرسل الأمر للمورد بعد الاعتماد، ويستلمه المطبخ بالسعر الفعلي.</p>
+    <p class="note">يُرسل الأمر للمورد بعد الاعتماد. بلا مورد يُسجَّل باسم «الجمعية». السعر الفعلي يُكتب عند الاستلام. لا يعتمد الأمر من أنشأه.</p>
     @if (error(); as msg) {
       <p class="inline-error" role="alert">{{ msg }}</p>
     }
@@ -406,11 +347,11 @@
     [busy]="busy()"
     (saved)="kitchenReceive()"
   >
-    <p class="note">اكتب الكمية المستلمة والسعر الفعلي من الفاتورة. تدخل الأصناف مخزن المطبخ مباشرة.</p>
+    <p class="note">اكتب الكمية المستلمة والسعر الفعلي من الفاتورة (مطلوب). علّم «تحديث سعر الصنف؟» ليصبح السعر آخر سعر معروف عند المورد.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="أصناف الاستلام">
       <table class="lines">
         <thead>
-          <tr><th>الصنف</th><th class="num">المتبقي</th><th>المستلم</th><th>السعر الفعلي للوحدة</th></tr>
+          <tr><th>الصنف</th><th class="num">المتبقي</th><th>المستلم</th><th>السعر الفعلي للوحدة</th><th>تحديث سعر الصنف؟</th></tr>
         </thead>
         <tbody>
           @for (line of openLines(); track line.id) {
@@ -433,6 +374,15 @@
                   [minValue]="0"
                   [value]="receiveRate()[line.id] ?? null"
                   (valueChange)="setReceiveRate(line.id, $any($event))"
+                />
+              </td>
+              <td class="check">
+                <input
+                  type="checkbox"
+                  [checked]="receiveUpdate()[line.id] ?? false"
+                  (change)="setReceiveUpdate(line.id, $any($event.target).checked)"
+                  [attr.aria-label]="'تحديث سعر ' + (line.productNameAr ?? 'الصنف')"
+                  [attr.data-testid]="'po-update-price-' + line.id"
                 />
               </td>
             </tr>

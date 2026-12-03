@@ -45,7 +45,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة', stackRole: 'end' },
 ];
 
-const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate: todayCairo(), operationalPlanId: null });
+const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate: todayCairo() });
 
 /**
  * KW3 (BRD §9 PQ-1/PQ-2/PQ-8, prototype `reqs`): production requests of the header kitchen - filters (season, status),
@@ -150,7 +150,7 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
       }
       @for (line of lines(); track $index; let i = $index) {
         <div class="row">
-          <app-kitchen-line-input [value]="line" (valueChange)="setLine(i, $event)" [seasonId]="season()?.id ?? null" [showPlan]="detailed()" />
+          <app-kitchen-line-input [value]="line" (valueChange)="setLine(i, $event)" />
           @if (lines().length > 1) {
             <ams-button variant="ghost" (click)="removeLine(i)">حذف البند</ams-button>
           }
@@ -161,6 +161,7 @@ const emptyLine = (): LineDraft => ({ mealId: null, servings: null, plannedDate:
         <p class="error" role="alert">{{ e }}</p>
       }
       <div qcDetails class="rows">
+        <ams-supplier-lookup-picker label="المورد (اختياري)" type="Vendor" [search]="searchSuppliers" [selectedLabel]="supplierLabel()" [value]="supplierId()" (valueChange)="supplierId.set($event)" />
         <ams-supplier-lookup-picker label="الراعي (اختياري)" [search]="searchSuppliers" [selectedLabel]="sponsorLabel()" [value]="sponsorId()" (valueChange)="sponsorId.set($event)" />
         <div class="formgrid">
           <ams-field kind="date" label="تاريخ الطلب" [value]="requestedOn()" (valueChange)="requestedOn.set($any($event))" />
@@ -283,6 +284,11 @@ export class ProductionRequestsList {
   protected readonly season = computed(() => this.seasons.of(this.kitchenId()) ?? null);
   protected readonly lines = signal<readonly LineDraft[]>([emptyLine()]);
   protected readonly sponsorId = signal<string | null>(null);
+  protected readonly supplierId = signal<string | null>(null);
+  protected readonly supplierLabel = computed(() => {
+    const id = this.supplierId();
+    return id ? (this.reference.suppliers().get(id)?.nameAr ?? null) : null;
+  });
   protected readonly requestedOn = signal<string | null>(todayCairo());
   protected readonly periodFrom = signal<string | null>(null);
   protected readonly periodTo = signal<string | null>(null);
@@ -301,6 +307,7 @@ export class ProductionRequestsList {
     this.kitchenId.set(this.headerKitchen());
     this.lines.set([emptyLine()]);
     this.sponsorId.set(null);
+    this.supplierId.set(null);
     this.requestedOn.set(todayCairo());
     this.periodFrom.set(null);
     this.periodTo.set(null);
@@ -339,6 +346,7 @@ export class ProductionRequestsList {
           kitchenId,
           seasonId: this.season()?.id ?? null,
           sponsorSupplierId: sponsor,
+          supplierId: this.supplierId(),
           requestedOn: this.requestedOn(),
           periodFrom: from,
           periodTo: to,
@@ -350,7 +358,6 @@ export class ProductionRequestsList {
             servings: l.servings!,
             plannedDate: l.plannedDate!,
             sponsorSupplierId: sponsor,
-            operationalPlanId: l.operationalPlanId,
             recipeVersionId: null,
             nameAr: lineDraftName(l),
           })),

@@ -16,8 +16,6 @@ export const KITCHEN_DELETABLE = {
   batch: { route: '/api/kitchen/meal-batches', permission: 'Kitchen.MealWaste.Delete' },
   distribution: { route: '/api/kitchen/meal-distributions', permission: 'Kitchen.MealDistributions.Delete' },
   waste: { route: '/api/kitchen/meal-waste', permission: 'Kitchen.MealWaste.Delete' },
-  operationalPlan: { route: '/api/kitchen/operational-plans', permission: 'Kitchen.Plans.Delete' },
-  mealPlan: { route: '/api/kitchen/meal-plans', permission: 'Kitchen.Plans.Delete' },
   destination: { route: '/api/kitchen/destinations', permission: 'Kitchen.Masters.Delete' },
   category: { route: '/api/kitchen/meal-categories', permission: 'Kitchen.Meals.Delete' },
   recipeVersion: { route: '/api/kitchen/recipe-versions', permission: 'Kitchen.Meals.Delete' },

@@ -22,6 +22,7 @@
 
 .table-wrap {
   overflow-x: auto;
+  position: relative;
 }
 
 .lines {
@@ -151,4 +152,8 @@
 
 .receive {
   margin-top: var(--s4);
+}
+
+.lines td.check {
+  text-align: center;
 }

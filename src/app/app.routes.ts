@@ -46,7 +46,7 @@ export const routes: Routes = [
       // KW0: R1 (production order) and the plan report are gone with their records (KV2) - the line card and the season
       // planning replace them; the season report keeps its URL.
       { path: 'kitchen/production/:orderId/report', redirectTo: '/kitchen/production?tab=lines' },
-      { path: 'kitchen/plans/:planId/report', redirectTo: '/kitchen/planning?tab=season' },
+      { path: 'kitchen/plans/:planId/report', redirectTo: '/kitchen/production?tab=requests' },
       {
         path: 'kitchen/seasons/:seasonId/report',
         canMatch: [permissionGuard(KitchenPermissions.Reports.View)],

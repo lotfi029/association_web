@@ -54,7 +54,9 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
             <thead>
               <tr>
                 <th>التكلفة</th>
-                <th>تخص</th>
+                @if (!forLine()) {
+                  <th>تخص</th>
+                }
                 @if (showMoney()) {
                   <th class="n">المبلغ للوحدة</th>
                 }
@@ -77,7 +79,9 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
                       <div class="muted small">{{ c.note }}</div>
                     }
                   </td>
-                  <td>{{ target(c) }}</td>
+                  @if (!forLine()) {
+                    <td>{{ target(c) }}</td>
+                  }
                   @if (showMoney()) {
                     <td class="n">{{ c.unitAmount === null ? '—' : money(c.unitAmount) }}</td>
                   }
@@ -112,7 +116,7 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
             @if (showMoney() && costs().length) {
               <tfoot>
                 <tr>
-                  <th [attr.colspan]="4">الإجمالي</th>
+                  <th [attr.colspan]="forLine() ? 3 : 4">الإجمالي</th>
                   <th class="n">{{ money(total()) }}</th>
                   <th [attr.colspan]="canManage() ? 2 : 1"></th>
                 </tr>
@@ -149,7 +153,9 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
           <ams-field kind="number" label="الكمية" [minValue]="0" [step]="0.001" [value]="quantity()" (valueChange)="quantity.set($any($event)); dirty.set(true)" />
         </div>
         <p class="total" data-testid="other-cost-live-total">الإجمالي: <strong>{{ liveTotal() === null ? '—' : money(liveTotal()!) }}</strong></p>
-        <ams-field kind="select" label="تخص" [options]="lineOptions()" [value]="lineId()" (valueChange)="lineId.set($any($event) ?? ''); dirty.set(true)" />
+        @if (!forLine()) {
+          <ams-field kind="select" label="تخص" [options]="lineOptions()" [value]="lineId()" (valueChange)="lineId.set($any($event) ?? ''); dirty.set(true)" />
+        }
         <ams-field kind="textarea" label="ملاحظة (اختياري)" [value]="note()" (valueChange)="note.set($any($event) ?? ''); dirty.set(true)" />
         @if (error(); as e) {
           <p class="error" role="alert">{{ e }}</p>
@@ -190,7 +196,10 @@ export class RequestOtherCosts {
   protected readonly money = money;
   protected readonly number = number;
 
-  readonly requestId = input.required<string>();
+  /** The request (request mode). */
+  readonly requestId = input<string>('');
+  /** KPW-10: a production line's own costs (line mode) - the line endpoints, no «تخص» choice. */
+  readonly forLine = input<string | null>(null);
   readonly kitchenId = input<string | null>(null);
   /** The request's lines: id → name (the «تخص» choice). */
   readonly lineNames = input<ReadonlyMap<string, string>>(new Map());
@@ -202,15 +211,15 @@ export class RequestOtherCosts {
 
   private readonly tick = signal(0);
   protected readonly res = safeRxResource({
-    params: () => ({ id: this.requestId(), v: this.version(), t: this.tick() }),
-    stream: ({ params }) => this.api.requestOtherCosts(params.id),
+    params: () => ({ id: this.requestId(), line: this.forLine(), v: this.version(), t: this.tick() }),
+    stream: ({ params }) => (params.line ? this.api.lineOtherCosts(params.line) : this.api.requestOtherCosts(params.id)),
   });
   protected readonly costs = computed<readonly RequestOtherCost[]>(() => (this.res.hasValue() ? (this.res.value() ?? []) : []));
   protected readonly total = computed(() => Math.round(this.costs().reduce((s, c) => s + (c.total ?? 0), 0) * 100) / 100);
 
   protected readonly showMoney = computed(() => this.permissions.has(KitchenPermissions.Costing.View));
   protected readonly canManage = computed(() => !this.cancelled() && this.permissions.has(KitchenPermissions.Costing.Manage));
-  protected readonly cols = computed(() => 4 + (this.showMoney() ? 2 : 0) + (this.canManage() ? 1 : 0));
+  protected readonly cols = computed(() => (this.forLine() ? 3 : 4) + (this.showMoney() ? 2 : 0) + (this.canManage() ? 1 : 0));
 
   private readonly namesRes = safeRxResource({
     params: () => (this.formOpen() ? { k: this.kitchenId() } : undefined),
@@ -221,8 +230,9 @@ export class RequestOtherCosts {
     const typed = this.name().trim();
     return all.filter((n) => n !== typed && (!typed || n.includes(typed))).slice(0, 6);
   });
+  /** KPW-10: a new cost names a line; an older request-wide one keeps «الطلب كله» while edited. */
   protected readonly lineOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'الطلب كله (تُوزَّع على الوجبات)' },
+    ...(this.editing() && !this.editing()!.lineId ? [{ value: '', label: 'الطلب كله (تُوزَّع على الوجبات)' }] : []),
     ...[...this.lineNames()].map(([id, name]) => ({ value: id, label: name })),
   ]);
 
@@ -266,7 +276,7 @@ export class RequestOtherCosts {
 
   protected startAdd(): void {
     this.editing.set(null);
-    this.fill('', null, 1, '', '');
+    this.fill('', null, 1, [...this.lineNames().keys()][0] ?? '', '');
   }
   protected startEdit(c: RequestOtherCost): void {
     this.editing.set(c);
@@ -291,11 +301,17 @@ export class RequestOtherCosts {
     if (name.length > 120) return this.error.set('اسم التكلفة أطول من 120 حرفًا.');
     if (amount === null || !(amount > 0) || !isMoney(amount)) return this.error.set('أدخل مبلغًا أكبر من صفر (منزلتان عشريتان على الأكثر).');
     if (qty === null || !(qty > 0)) return this.error.set('أدخل كمية أكبر من صفر.');
+    const line = this.forLine();
+    if (!line && !this.lineId() && !this.editing()) return this.error.set('اختر البند الذي تخصه التكلفة.');
     const body = { lineId: this.lineId() || null, nameAr: name, unitAmount: amount, quantity: Math.round(qty * 1000) / 1000, note: this.note().trim() || null };
     const c = this.editing();
     await this.call(
       async () => {
-        if (c) await firstValueFrom(this.api.updateRequestOtherCost(this.requestId(), c.id, body));
+        if (line) {
+          const lineBody = { nameAr: body.nameAr, unitAmount: body.unitAmount, quantity: body.quantity, note: body.note };
+          if (c) await firstValueFrom(this.api.updateLineOtherCost(line, c.id, lineBody));
+          else await firstValueFrom(this.api.addLineOtherCost(line, lineBody));
+        } else if (c) await firstValueFrom(this.api.updateRequestOtherCost(this.requestId(), c.id, body));
         else await firstValueFrom(this.api.addRequestOtherCost(this.requestId(), body));
       },
       c ? 'حُفظت التكلفة.' : 'أُضيفت التكلفة وسُجّل مصروفها مسودة في صندوق المطبخ.',
@@ -318,7 +334,11 @@ export class RequestOtherCosts {
     const c = this.removing();
     if (!c) return;
     await this.call(
-      () => firstValueFrom(this.api.removeRequestOtherCost(this.requestId(), c.id, this.reason().trim() || null)),
+      () => {
+        const line = this.forLine();
+        const reason = this.reason().trim() || null;
+        return firstValueFrom(line ? this.api.removeLineOtherCost(line, c.id, reason) : this.api.removeRequestOtherCost(this.requestId(), c.id, reason));
+      },
       'أُزيلت التكلفة.',
       () => this.removeOpen.set(false),
     );

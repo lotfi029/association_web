@@ -521,30 +521,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        id: 'kplan',
-        label: 'التخطيط',
-        title: 'تخطيط الموسم',
-        icon: 'calendar',
-        path: '/kitchen/planning',
-        ownsPaths: ['/kitchen/meal-plans', '/kitchen/operational-plans'],
-        tabParam: 'tab',
-        actionsLabel: 'جديد',
-        actions: [
-          {
-            id: 'operational',
-            label: 'خطة تشغيلية',
-            detail: 'كمية وجبة في فترة',
-            tab: 'operational',
-            permission: 'Kitchen.Plans.Create',
-          },
-        ],
-        tabs: [
-          tab('schedule', 'الأسبوع', ['Kitchen.Plans.View'], 'kitchen'),
-          tab('season', 'خطة الموسم', ['Kitchen.Plans.View'], 'kitchen'),
-          tab('operational', 'الخطط التشغيلية', ['Kitchen.Plans.View'], 'kitchen'),
-        ],
-      },
-      {
         // K-R1 (navigation B): requests, lines, runs and extras on one page. Always linked with its tab: the old KV1
         // «الإنتاج» page used this path too (legacy-map.ts).
         id: 'kprod',
@@ -552,7 +528,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         title: 'الإنتاج',
         icon: 'flame',
         path: '/kitchen/production',
-        ownsPaths: ['/kitchen/lines', '/kitchen/requests', '/kitchen/runs', '/kitchen/extras'],
+        ownsPaths: ['/kitchen/lines', '/kitchen/requests', '/kitchen/runs', '/kitchen/extras', '/kitchen/operational-plans', '/kitchen/meal-plans'],
         tabParam: 'tab',
         requiresTab: true,
         // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.
@@ -598,7 +574,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('material-requests', 'طلبات المواد والاستلام', ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View'], 'kitchen', {
             badgeKeys: ['pendTrf'],
           }),
-          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View', 'Kitchen.Purchases.Approve', 'Kitchen.Purchases.Receive'], 'kitchen', {
+          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View', 'Kitchen.Purchases.Receive'], 'kitchen', {
             context: 'kitchen',
             badgeKeys: ['openPo'],
           }),

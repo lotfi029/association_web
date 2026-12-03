@@ -197,3 +197,13 @@
 }
 
 .scroll { overflow-x: auto; position: relative; }
+
+/* KPW-10: the meal cost block - materials / other / total / per meal; wraps to two columns on a phone. */
+.costblock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s3);
+  > div { display: grid; gap: var(--s1); align-content: start; }
+  b { font-size: var(--fs-lg, 1.1rem); }
+  @media (max-width: 760px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

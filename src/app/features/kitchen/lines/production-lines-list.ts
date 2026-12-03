@@ -32,7 +32,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة', stackRole: 'end' },
 ];
 
-const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready', 'PartiallyProduced', 'ToClose', 'Produced', 'ClosedShort', 'Cancelled'];
+const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready', 'InProduction', 'PartiallyProduced', 'ToClose', 'Produced', 'ClosedShort', 'Cancelled'];
 
 /** KW4 (BRD §9) → K-R2 (lists A): the header kitchen's production lines - search (number, line or request name, meal), status chips with the
  * server's counts (`/production-lines/facets`), the other filters in «الفلاتر», server paging (K-R0: no 500 cap). A row

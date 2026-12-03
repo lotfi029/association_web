@@ -13,7 +13,8 @@ const one = (table, where = 'true') => sql(`select "Id" from kit."${table}" wher
 
 const TABS = [
   '/kitchen?tab=today', '/kitchen?tab=staff',
-  '/kitchen/planning?tab=season', '/kitchen/planning?tab=operational', '/kitchen/planning?tab=schedule',
+  // KPW-1: planning is gone - its old URL must still land somewhere clean.
+  '/kitchen/planning?tab=season',
   '/kitchen/production?tab=lines', '/kitchen/production?tab=requests', '/kitchen/production?tab=lines&part=runs', '/kitchen/production?tab=runs', '/kitchen/production?tab=extras',
   '/kitchen/supply?tab=store', '/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=material-requests&part=transfers', '/kitchen/supply?tab=transfers', '/kitchen/supply?tab=purchase-orders',
   '/kitchen/supply?tab=returns', '/kitchen/supply?tab=returns&part=write-offs', '/kitchen/supply?tab=write-offs',
@@ -22,11 +23,11 @@ const TABS = [
   '/kitchen/setup?tab=categories', '/kitchen/setup?tab=destinations', '/kitchen/setup?tab=log',
 ];
 const requestId = sql(`select r."Id" from kit."ProductionRequests" r where exists (select 1 from kit."ProductionLines" l where l."RequestId" = r."Id") order by r."CreatedAtUtc" desc limit 1`);
-const poId = sql(`select "Id" from inv."PurchaseOrders" where "Source" = 6 order by ("Status" = 7) desc, "CreatedAtUtc" desc limit 1`);
+const poId = sql(`select "Id" from inv."PurchaseOrders" where "Source" = 6 order by ("Status" = 0) desc, "CreatedAtUtc" desc limit 1`);
 const DETAILS = [
-  `/kitchen/lines/${one('ProductionLines', `"RunCount" > 0`)}`,
+  // A line of a kitchen the test roles staff when there is one (a line of another kitchen is a correct 404 for them).
+  `/kitchen/lines/${sql(`select "Id" from kit."ProductionLines" order by ("KitchenId" in (select "KitchenId" from kit."KitchenStaff")) desc, "CreatedAtUtc" desc limit 1`)}`,
   `/kitchen/runs/${one('ProductionRuns')}`,
-  `/kitchen/operational-plans/${one('OperationalPlans')}`,
   `/kitchen/masters/meals/${one('Meals')}`,
   `/kitchen/supply?tab=purchase-orders&open=${poId}`,
 ];

@@ -50,6 +50,7 @@ const STATUS_MAP: Record<string, DocStatusInfo> = {
   // KW0 (Kitchen V2): statuses the new kitchen screens add. Their kitchen-specific words come from `util/enum-labels.ts`
   // (`kitchenLineStatus`, … — twins of API `KitchenLabels.cs`) through `kitchenPill`; these entries give the variant.
   InTransit: { variant: 'info', label: 'في الطريق' },
+  InProduction: { variant: 'info', label: 'قيد الإنتاج' },
   PartiallyProduced: { variant: 'info', label: 'أُنتج جزئيًا' },
   ToClose: { variant: 'warning', label: 'بانتظار الإغلاق' },
   Delivered: { variant: 'success', label: 'تم التسليم' },

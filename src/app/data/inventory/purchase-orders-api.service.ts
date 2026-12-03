@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import type {
   AddPurchaseOrderLineRequest,
   CreatePurchaseOrderCommand,
-  KitchenApprovePurchaseOrderRequest,
   PurchaseOrderDetail,
   PurchaseOrderFilters,
   PurchaseOrderSummary,
@@ -52,12 +51,8 @@ export class PurchaseOrdersApiService {
     return this.http.delete<void>(`/api/inventory/purchase-orders/lines/${lineId}`);
   }
 
-  /** Draft → Sent; 400 `PurchaseOrder.SupplierRequired` without a supplier. */
-  /** KD-3: Draft → KitchenApproved (`Kitchen.Purchases.Approve`). */
-  kitchenApprove(id: string, request: KitchenApprovePurchaseOrderRequest) {
-    return this.http.post<void>(`/api/inventory/purchase-orders/${id}/kitchen-approve`, request);
-  }
-
+  /** KPW-7: the finance approval - Draft (or KitchenApproved) → Sent, `PurchaseOrders.FinanceApprove`; no supplier = «الجمعية»;
+   * 409 `PurchaseOrder.SameApprover` for the order's creator (an admin exempt). */
   send(id: string) {
     return this.http.put<void>(`/api/inventory/purchase-orders/${id}/send`, {});
   }

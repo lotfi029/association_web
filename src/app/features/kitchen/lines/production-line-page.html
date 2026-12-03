@@ -61,29 +61,19 @@
         <dd dir="ltr">{{ l.recipeVersionCode ?? '—' }}</dd>
         <dt>الراعي</dt>
         <dd>{{ sponsorName(l.sponsorSupplierId) }}</dd>
-        <dt>الخطة التشغيلية</dt>
-        <dd>
-          @if (l.operationalPlanId) {
-            <a [routerLink]="['/kitchen/operational-plans', l.operationalPlanId]" dir="ltr">{{ c.operationalPlanNumber ?? l.operationalPlanNumber ?? '—' }}</a>
-          } @else {
-            بلا خطة
-          }
-        </dd>
-        <dt>خطة الوجبة</dt>
-        <dd><a [routerLink]="['/kitchen/meal-plans', l.mealPlanId]">فتح</a></dd>
       </dl>
     </ams-card>
     <ams-card heading="التواريخ">
       <dl class="deflist">
-        <dt>المخطط</dt>
+        <dt>تاريخ الإنتاج</dt>
         <dd><ams-date [value]="l.plannedDate" /></dd>
         <dt>الجاهزية المتوقعة</dt>
         <dd><ams-date [value]="l.estReadyDate" /></dd>
         <dt>الاعتماد</dt>
         <dd><ams-date [value]="l.approvedAtUtc" time /></dd>
-        <dt>أول تشغيلة</dt>
+        <dt>بدء الإنتاج</dt>
         <dd><ams-date [value]="c.firstRunAtUtc" time /></dd>
-        <dt>آخر تشغيلة</dt>
+        <dt>انتهاء الإنتاج</dt>
         <dd><ams-date [value]="c.lastRunAtUtc" time /></dd>
         @if (c.frozen) {
           <dt>جُمّد في</dt>
@@ -93,7 +83,23 @@
     </ams-card>
   </div>
 
-  <ams-card heading="التكلفة">
+  <!-- KPW-10: meal cost = (materials + other costs) ÷ servings; «تقديرية» until the line has produced. -->
+  <ams-card heading="تكلفة الوجبة">
+    <div class="costblock" data-testid="line-cost-block">
+      <div><span class="muted">المواد</span><b>{{ money(c.cost.actualCost ?? c.cost.estCost) }}</b></div>
+      <div><span class="muted">تكاليف أخرى</span><b>{{ money(c.cost.otherCost) }}</b></div>
+      <div><span class="muted">الإجمالي</span><b>{{ money(c.cost.totalCost) }}</b></div>
+      <div>
+        <span class="muted">للوجبة</span>
+        <b>{{ money(c.cost.totalPerServing) }}</b>
+        @if (c.cost.perServingEstimated) {
+          <ams-pill variant="neutral">تقديري</ams-pill>
+        }
+      </div>
+    </div>
+  </ams-card>
+
+  <ams-card heading="تفاصيل التكلفة">
     <dl class="deflist" data-testid="line-cost">
       <dt>التقديرية (عند الاعتماد)</dt>
       <dd>{{ money(c.cost.estCost) }} · {{ money(c.cost.estPerServing) }} للحصة</dd>
@@ -120,7 +126,7 @@
     <table class="mini" data-testid="line-materials">
       <thead>
         <tr>
-          <th>الصنف</th><th class="n">مخطط</th><th class="n">مستلم</th><th class="n">من المشترك</th><th class="n">مُرجَع</th>
+          <th>الصنف</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">من المشترك</th><th class="n">مُرجَع</th>
           <th class="n">صافي المنصرف</th><th class="n">مستهلك</th><th class="n">هدر</th><th class="n">أُفرج للمشترك</th>
           <th class="n">محتفظ به</th><th class="n">للحصة (فعلي)</th><th class="n">قيمة الاستهلاك</th>
         </tr>
@@ -149,7 +155,7 @@
     @if (d?.ingredients?.length) {
       <h3 class="sechead">المتابعة الحالية</h3>
       <table class="mini">
-        <thead><tr><th>الصنف</th><th class="n">مخطط</th><th class="n">محتفظ به</th><th class="n">في الطريق</th></tr></thead>
+        <thead><tr><th>الصنف</th><th class="n">المطلوب</th><th class="n">محتفظ به</th><th class="n">في الطريق</th></tr></thead>
         <tbody>
           @for (i of d!.ingredients; track i.itemId) {
             <tr>
@@ -243,9 +249,9 @@
   </section>
 
   <section class="tabpane" [hidden]="tab() !== 'runs'" data-testid="line-tab-runs">
-  <ams-card heading="التشغيلات">
+  <ams-card heading="الإنتاج">
     <table class="mini" data-testid="line-runs">
-      <thead><tr><th>التشغيلة</th><th>التاريخ</th><th>البداية</th><th>النهاية</th><th class="n">الحصص</th><th class="n">التكلفة</th><th class="n">الهدر</th><th>الموظف</th></tr></thead>
+      <thead><tr><th>الرقم</th><th>التاريخ</th><th>البداية</th><th>النهاية</th><th class="n">الحصص</th><th class="n">التكلفة</th><th class="n">الهدر</th><th>الموظف</th></tr></thead>
       <tbody>
         @for (r of c.runs; track r.id) {
           <tr>
@@ -259,7 +265,7 @@
             <td>{{ employeeName(r.employeeId) }}</td>
           </tr>
         } @empty {
-          <tr><td colspan="8" class="muted">لا تشغيلات بعد.</td></tr>
+          <tr><td colspan="8" class="muted">لم يُنتج البند بعد.</td></tr>
         }
       </tbody>
     </table>
@@ -288,7 +294,7 @@
   <section class="tabpane" [hidden]="tab() !== 'extras'" data-testid="line-tab-extras">
   <ams-card heading="المواد الإضافية">
     <table class="mini" data-testid="line-extras">
-      <thead><tr><th>الصنف</th><th class="n">مخطط</th><th class="n">مستلم</th><th class="n">مستهلك</th><th class="n">محتفظ به</th><th class="n">قيمة الاستهلاك</th></tr></thead>
+      <thead><tr><th>الصنف</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">مستهلك</th><th class="n">محتفظ به</th><th class="n">قيمة الاستهلاك</th></tr></thead>
       <tbody>
         @for (m of extraMaterials(); track m.itemId) {
           <tr>
@@ -309,6 +315,10 @@
       <a routerLink="/kitchen/production" [queryParams]="{ tab: 'extras' }">المواد الإضافية</a>.
     </p>
   </ams-card>
+  </section>
+
+  <section class="tabpane" [hidden]="tab() !== 'other-costs'" data-testid="line-tab-other-costs">
+    <app-kitchen-request-other-costs [requestId]="l.requestId" [forLine]="l.id" [kitchenId]="d?.kitchenId ?? null" (changed)="reload()" />
   </section>
 
   <section class="tabpane" [hidden]="tab() !== 'history'" data-testid="line-tab-history">
@@ -332,9 +342,16 @@
 
   </ams-print-page>
 
-  <app-kitchen-request-materials-dialog [(open)]="requestOpen" [lineId]="l.id" (done)="reload()" />
+  <app-kitchen-purchase-order-dialog
+    [(open)]="purchaseOpen"
+    [requestId]="l.requestId"
+    [kitchenId]="d?.kitchenId ?? null"
+    [lines]="purchaseLines()"
+    [preselect]="purchasePreselect()"
+    (done)="reload()"
+  />
   <app-kitchen-run-confirm-dialog [(open)]="runOpen" [lineId]="l.id" (confirmed)="reload()" />
-  <app-kitchen-close-line-dialog [(open)]="closeOpen" [mode]="closeMode()" [lineId]="l.id" [materials]="c.materials" (closed)="reload()" />
+  <app-kitchen-return-leftover-dialog [(open)]="returnOpen" [lineId]="l.id" [materials]="c.materials" (returned)="reload()" />
 }
 
 <ams-dialog [(open)]="editOpen" title="تعديل البند" saveLabel="حفظ" [busy]="busy()" (saved)="saveEdit()">
@@ -343,14 +360,6 @@
     <ams-field kind="date" label="التاريخ المخطط" [value]="editDate()" (valueChange)="editDate.set($any($event))" />
     <ams-field kind="select" label="نسخة الوصفة" [options]="versionOptions()" [value]="editVersion()" (valueChange)="editVersion.set($any($event))" />
   </div>
-  @if (dialogError(); as e) {
-    <p class="error" role="alert">{{ e }}</p>
-  }
-</ams-dialog>
-
-<ams-dialog [(open)]="planOpen" title="الخطة التشغيلية للبند" saveLabel="حفظ" [busy]="busy()" (saved)="savePlan()">
-  <ams-field kind="select" label="الخطة" [options]="planOptions()" emptyLabel="بلا خطة" [value]="planId()" (valueChange)="planId.set($any($event))" />
-  <p class="muted">تتغير الخطة حتى أول تشغيلة مؤكدة.</p>
   @if (dialogError(); as e) {
     <p class="error" role="alert">{{ e }}</p>
   }
@@ -375,7 +384,7 @@
 <ams-reason-dialog
   [(open)]="cancelOpen"
   title="إلغاء البند"
-  description="تُلغى معه طلبات المواد التي لم يبدأ تنفيذها؛ ما يصل بعدها يذهب للمخزون المشترك."
+  description="تُلغى معه طلبات المواد التي لم يبدأ تنفيذها؛ ما يصل بعدها يذهب لمخزن المطبخ."
   confirmLabel="إلغاء البند"
   (confirmed)="cancelLine($event)"
 />

@@ -125,7 +125,6 @@ export interface KitchenDevPostedLine {
 export interface KitchenDevProductionCommand {
   readonly seasonId: string;
   readonly mealId: string;
-  readonly operationalPlanId: string | null;
   readonly lineId: string | null;
   readonly servings: number;
   readonly plannedDate: string | null;
@@ -204,6 +203,9 @@ export interface KitchenPurchaseRequested {
   readonly requestedDeliveryDate: string | null;
   readonly productionRequestId: string | null;
   readonly productionRequestNumber: string | null;
+  readonly supplierId: string | null;
+  readonly appendToExisting: boolean | null;
+  readonly requestedByEmployeeId: string | null;
 }
 
 /** Events/KitchenIntegrationEvents.cs */
@@ -1036,7 +1038,6 @@ export interface NewProductionLine {
   readonly servings: number;
   readonly plannedDate: string;
   readonly sponsorSupplierId: string | null;
-  readonly operationalPlanId: string | null;
   readonly recipeVersionId: string | null;
   readonly nameAr: string | null;
 }
@@ -1053,6 +1054,7 @@ export interface CreateProductionRequestCommand {
   readonly notes: string | null;
   readonly lines: readonly NewProductionLine[] | null;
   readonly nameAr: string | null;
+  readonly supplierId: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1065,6 +1067,7 @@ export interface UpdateProductionRequestCommand {
   readonly responsibleEmployeeId: string | null;
   readonly notes: string | null;
   readonly nameAr: string | null;
+  readonly supplierId: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1076,6 +1079,7 @@ export interface UpdateProductionRequestRequest {
   readonly responsibleEmployeeId: string | null;
   readonly notes: string | null;
   readonly nameAr: string | null;
+  readonly supplierId: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1111,17 +1115,6 @@ export interface RenameProductionLineRequest {
 }
 
 /** Production/ProductionContracts.cs */
-export interface SetLinePlanCommand {
-  readonly id: string;
-  readonly operationalPlanId: string | null;
-}
-
-/** Production/ProductionContracts.cs */
-export interface SetLinePlanRequest {
-  readonly operationalPlanId: string | null;
-}
-
-/** Production/ProductionContracts.cs */
 export interface SetLineSponsorCommand {
   readonly id: string;
   readonly sponsorSupplierId: string | null;
@@ -1146,7 +1139,6 @@ export interface LineReasonRequest {
 /** Production/ProductionContracts.cs */
 export interface ApproveProductionRequestCommand {
   readonly id: string;
-  readonly supply: boolean;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1167,6 +1159,7 @@ export interface ProductionRequestSummary {
   readonly producedServings: number;
   readonly createdAtUtc: string;
   readonly nameAr: string;
+  readonly supplierId: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1176,7 +1169,7 @@ export interface ProductionLineSummary {
   readonly requestId: string;
   readonly mealId: string;
   readonly mealNameAr: string | null;
-  readonly mealPlanId: string;
+  readonly mealPlanId: string | null;
   readonly operationalPlanId: string | null;
   readonly operationalPlanNumber: string | null;
   readonly sponsorSupplierId: string | null;
@@ -1195,6 +1188,8 @@ export interface ProductionLineSummary {
   readonly runCount: number;
   readonly nameAr: string | null;
   readonly requestNameAr: string | null;
+  readonly storedStatus: string | null;
+  readonly isShort: boolean;
   readonly displayNameAr: string | null;
 }
 
@@ -1297,17 +1292,6 @@ export interface KitchenBoard {
 }
 
 /** Production/ProductionContracts.cs */
-export interface PlanSuggestion {
-  readonly id: string;
-  readonly number: string;
-  readonly nameAr: string;
-  readonly fromDate: string;
-  readonly toDate: string;
-  readonly status: string;
-  readonly coversDate: boolean;
-}
-
-/** Production/ProductionContracts.cs */
 export interface SupplyWarehouse {
   readonly warehouseId: string;
   readonly warehouseNameAr: string;
@@ -1361,6 +1345,37 @@ export interface RequestRequestMaterialsCommand {
   readonly purchase: boolean;
   readonly requestedDeliveryDate: string | null;
   readonly notes: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface CreateRequestPurchaseOrderCommand {
+  readonly requestId: string;
+  readonly lineIds: readonly string[] | null;
+  readonly supplierId: string | null;
+  readonly purchaseOrderId: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface CreateRequestPurchaseOrderRequest {
+  readonly lineIds: readonly string[] | null;
+  readonly supplierId: string | null;
+  readonly purchaseOrderId: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RequestPurchaseLine {
+  readonly lineId: string;
+  readonly lineNumber: string;
+  readonly itemId: string;
+  readonly quantity: number;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RequestPurchaseResult {
+  readonly purchaseOrderId: string;
+  readonly appended: boolean;
+  readonly requestedDeliveryDate: string | null;
+  readonly lines: readonly RequestPurchaseLine[];
 }
 
 /** Production/ProductionContracts.cs */
@@ -1420,6 +1435,7 @@ export interface ReceivePurchaseLine {
   readonly purchaseOrderLineId: string;
   readonly qty: number;
   readonly rate: number;
+  readonly updatePrice: boolean;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1621,6 +1637,30 @@ export interface RequestMaterialItem {
   readonly value: number | null;
   readonly toBuyValue: number | null;
   readonly warehouses: readonly RequestMaterialWarehouse[];
+  readonly available: number;
+  readonly onOrder: number;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RequestMaterialLineItem {
+  readonly itemId: string;
+  readonly itemNameAr: string | null;
+  readonly needed: number;
+  readonly available: number;
+  readonly onOrder: number;
+  readonly toBuy: number;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RequestMaterialLine {
+  readonly lineId: string;
+  readonly number: string;
+  readonly mealId: string;
+  readonly mealNameAr: string | null;
+  readonly displayNameAr: string | null;
+  readonly status: string;
+  readonly plannedServings: number;
+  readonly items: readonly RequestMaterialLineItem[];
 }
 
 /** Production/ProductionContracts.cs */
@@ -1632,6 +1672,7 @@ export interface RequestMaterials {
   readonly items: readonly RequestMaterialItem[];
   readonly totalValue: number | null;
   readonly toBuyValue: number | null;
+  readonly lines: readonly RequestMaterialLine[] | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1759,6 +1800,40 @@ export interface RemoveRequestOtherCostCommand {
 }
 
 /** Production/ProductionContracts.cs */
+export interface AddLineOtherCostCommand {
+  readonly lineId: string;
+  readonly nameAr: string;
+  readonly unitAmount: number;
+  readonly quantity: number;
+  readonly note: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface UpdateLineOtherCostCommand {
+  readonly lineId: string;
+  readonly costId: string;
+  readonly nameAr: string;
+  readonly unitAmount: number;
+  readonly quantity: number;
+  readonly note: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RemoveLineOtherCostCommand {
+  readonly lineId: string;
+  readonly costId: string;
+  readonly reason: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface LineOtherCostRequest {
+  readonly nameAr: string;
+  readonly unitAmount: number;
+  readonly quantity: number;
+  readonly note: string | null;
+}
+
+/** Production/ProductionContracts.cs */
 export interface KitchenFundSummary {
   readonly configured: boolean;
   readonly fundId: string | null;
@@ -1832,17 +1907,6 @@ export interface RunIngredientInput {
   readonly consumed: number;
   readonly wasted: number;
   readonly varianceReason: string | null;
-}
-
-/** Production/RunContracts.cs */
-export interface ConfirmProductionRunCommand {
-  readonly lineId: string;
-  readonly runDate: string | null;
-  readonly startAtUtc: string;
-  readonly endAtUtc: string;
-  readonly servings: number;
-  readonly ingredients: readonly RunIngredientInput[] | null;
-  readonly notes: string | null;
 }
 
 /** Production/RunContracts.cs */
@@ -1957,34 +2021,39 @@ export interface MaterialWriteOffSummary {
 }
 
 /** Production/RunContracts.cs */
-export interface LineDisposition {
-  readonly itemId: string;
-  readonly action: string;
-  readonly targetWarehouseId: string | null;
-}
-
-/** Production/RunContracts.cs */
-export interface CloseOutProductionLineCommand {
+export interface StartProductionLineCommand {
   readonly lineId: string;
-  readonly dispositions: readonly LineDisposition[] | null;
 }
 
 /** Production/RunContracts.cs */
-export interface CloseShortProductionLineCommand {
+export interface StartProductionRequestCommand {
+  readonly requestId: string;
+}
+
+/** Production/RunContracts.cs */
+export interface FinishProductionLineCommand {
   readonly lineId: string;
-  readonly reason: string;
-  readonly dispositions: readonly LineDisposition[] | null;
+  readonly servings: number;
+  readonly ingredients: readonly RunIngredientInput[] | null;
+  readonly notes: string | null;
 }
 
 /** Production/RunContracts.cs */
-export interface CloseOutRequest {
-  readonly dispositions: readonly LineDisposition[] | null;
+export interface FinishProductionLineRequest {
+  readonly servings: number;
+  readonly ingredients: readonly RunIngredientInput[] | null;
+  readonly notes: string | null;
 }
 
 /** Production/RunContracts.cs */
-export interface CloseShortRequest {
-  readonly reason: string;
-  readonly dispositions: readonly LineDisposition[] | null;
+export interface ReturnLineLeftoverCommand {
+  readonly lineId: string;
+  readonly items: readonly MaterialQtyInput[];
+}
+
+/** Production/RunContracts.cs */
+export interface ReturnLineLeftoverRequest {
+  readonly items: readonly MaterialQtyInput[];
 }
 
 /** Production/RunContracts.cs */
@@ -2018,6 +2087,10 @@ export interface LineCardCost {
   readonly overheadExtras: number | null;
   readonly transitLossValue: number | null;
   readonly variance: number | null;
+  readonly otherCost: number | null;
+  readonly totalCost: number | null;
+  readonly totalPerServing: number | null;
+  readonly perServingEstimated: boolean;
 }
 
 /** Production/RunContracts.cs */
@@ -2131,6 +2204,8 @@ export interface ProductionCostRow {
   readonly extrasCost: number | null;
   readonly overheadExtras: number | null;
   readonly variance: number | null;
+  readonly materialsCost: number | null;
+  readonly otherCost: number | null;
 }
 
 /** Reports/ReportContracts.cs */
@@ -2315,6 +2390,8 @@ export interface SeasonReportProduction {
   readonly costPerServing: number | null;
   readonly wasteCost: number | null;
   readonly transitLossValue: number | null;
+  readonly materialsCost: number | null;
+  readonly otherCost: number | null;
 }
 
 /** Reports/ReportContracts.cs */

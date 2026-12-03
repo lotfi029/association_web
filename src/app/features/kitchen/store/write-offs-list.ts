@@ -47,7 +47,7 @@ const COLUMNS: readonly TableColumn[] = [
 const REASONS = ['Expired', 'Spoiled', 'Damaged', 'Other'] as const;
 const REASON_OPTIONS: readonly FieldOption[] = REASONS.map((r) => ({ value: r, label: enumLabel('materialWriteOffReason', r) }));
 const STATUS_OPTIONS: readonly FieldOption[] = ['Draft', 'Confirmed', 'Cancelled'].map((s) => ({ value: s, label: enumLabel('kitchenDocumentStatus', s) }));
-const LINE_STATUSES = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected', 'Ready', 'PartiallyProduced', 'ToClose']);
+const LINE_STATUSES = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected', 'Ready', 'InProduction', 'PartiallyProduced', 'ToClose']);
 
 /**
  * KW5 (BRD KM-4, prototype `kstore` «إتلاف المواد») — write-offs (`KMW_`): Expired / Spoiled / Damaged / Other, Draft →

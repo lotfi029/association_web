@@ -25,5 +25,8 @@ export const KV2_BASELINE = {
     '/api/kitchen/reports/meals-by-sponsor',
     '/api/kitchen/reports/production',
     '/api/kitchen/lookups/production-meals',
+    // KPW-1: planning removed.
+    '/api/kitchen/operational-plans',
+    '/api/kitchen/meal-plans',
   ],
 } as const;

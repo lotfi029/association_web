@@ -135,6 +135,11 @@ export class SpnApiService {
     return this.http.post<{ id: string }>(`${BASE}/families/${familyId}/needs`, body);
   }
 
+  /** SPN-R: a need for a sponsor (a donor) - no person and no need line. */
+  createSponsorNeed(supplierId: string, body: SpnNeedRequest): Observable<{ id: string }> {
+    return this.http.post<{ id: string }>(`${BASE}/sponsors/${supplierId}/needs`, body);
+  }
+
   updateNeed(id: string, body: SpnNeedRequest): Observable<void> {
     return this.http.put<void>(`${BASE}/needs/${id}`, body);
   }

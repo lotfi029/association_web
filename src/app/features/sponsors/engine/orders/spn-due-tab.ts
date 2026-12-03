@@ -24,7 +24,7 @@ import { addDays, formatDateOnly, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
-import { fundingVariant, httpError, options, spnLabel } from '../spn-shared';
+import { fundingVariant, httpError, options, recipientText, spnLabel } from '../spn-shared';
 
 const keyOf = (r: SpnDueRow): string => `${r.assignmentId}|${r.day}`;
 
@@ -171,7 +171,7 @@ export class SpnDueTab {
     ...(this.canPrepare() ? [{ key: 'pick', label: 'اختيار', stackRole: 'action' } as TableColumn] : []),
     { key: 'sponsorship', label: 'الكفالة', hideAt: 'phone' },
     { key: 'need', label: 'الاحتياج', stackRole: 'main' },
-    { key: 'family', label: 'الأسرة' },
+    { key: 'family', label: 'المستفيد' },
     { key: 'person', label: 'الفرد', hideAt: 'tablet' },
     { key: 'day', label: 'التاريخ' },
     { key: 'kind', label: 'النوع', hideAt: 'tablet' },
@@ -184,7 +184,7 @@ export class SpnDueTab {
     switch (key) {
       case 'sponsorship': return row.sponsorshipNumber;
       case 'need': return `${row.needNumber ?? ''} ${row.titleAr}`.trim();
-      case 'family': return row.familyNameAr ?? '—';
+      case 'family': return recipientText(row.recipient);
       case 'person': return row.beneficiaryNameAr ?? '—';
       case 'day': return formatDateOnly(row.day);
       case 'kind': return spnLabel('spnNature', row.kind);

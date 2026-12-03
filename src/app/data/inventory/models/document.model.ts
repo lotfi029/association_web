@@ -8,7 +8,8 @@ export type DocType =
   'OpeningBalance' | 'PurchaseReceipt' | 'StockIssue' | 'StockTransfer' | 'StockAdjustment';
 export type DocStatus = 'Draft' | 'Submitted' | 'InTransit' | 'Cancelled';
 export type ReceiptKind = 'Purchase' | 'Donation';
-export type IssueTo = 'Family' | 'Kitchen' | 'Internal';
+/** SPN-R: `Sponsor` - a sponsorship order's goods to a sponsor (system-made only; `supplierId` names him). */
+export type IssueTo = 'Family' | 'Kitchen' | 'Internal' | 'Sponsor';
 
 /** `DocumentDetail.allowedActions` — lower case, exactly as the API writes them. */
 export type DocAction =

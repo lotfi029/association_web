@@ -143,12 +143,14 @@
           label="صرف إلى"
           kind="select"
           hint="المطبخ يأخذ مواده بطلبات المواد من «التوريد والشراء»، لا بإذن صرف"
-          [disabled]="!editable() || isReturn()"
-          [options]="issueToOptions"
+          [disabled]="!editable() || isReturn() || header().issueTo === 'Sponsor'"
+          [options]="issueToOptions()"
           [value]="header().issueTo ?? ''"
           (valueChange)="patchHeader({ issueTo: $any($event) })"
         />
-        @if (header().issueTo === 'Family') {
+        @if (header().issueTo === 'Sponsor') {
+          <ams-field label="الكفيل" [disabled]="true" [value]="sponsorName()" />
+        } @else if (header().issueTo === 'Family') {
           <app-family-picker [disabled]="!editable() || isReturn()" [value]="header().familyId" (valueChange)="patchHeader({ familyId: $event })" />
         } @else {
           <ams-field

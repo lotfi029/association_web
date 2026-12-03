@@ -28,7 +28,7 @@ import { SpnPaymentForm } from '../payments/spn-payment-form';
 import { SpnEndDialog, type SpnEndInput } from '../spn-end-dialog';
 import { SpnEvents } from '../spn-events';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
-import { EXPORT_FORMATS, httpError, paymentStatusVariant, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
+import { EXPORT_FORMATS, httpError, paymentStatusVariant, recipientLink, recipientText, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
 import { SpnMemberForm } from './spn-member-form';
 
 type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: string } | { kind: 'assignment'; id: string; name: string };
@@ -168,12 +168,12 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
         </h3>
         <div class="table-wrap">
           <table class="sp-table" data-testid="spn-sp-assignments">
-            <thead><tr><th>الاحتياج</th><th>الأسرة</th><th>الفرد</th><th>الطبيعة</th><th>على</th><th>التكلفة</th><th>من</th><th>إلى</th><th></th></tr></thead>
+            <thead><tr><th>الاحتياج</th><th>المستفيد</th><th>الفرد</th><th>الطبيعة</th><th>على</th><th>التكلفة</th><th>من</th><th>إلى</th><th></th></tr></thead>
             <tbody>
               @for (a of d.assignments; track a.id) {
                 <tr [class.muted]="a.status === 'Ended'">
                   <td><a routerLink="/sponsorships" [queryParams]="{ tab: 'needs', open: a.needId }" dir="ltr">{{ a.needNumber }}</a> {{ a.titleAr }}</td>
-                  <td><a routerLink="/beneficiaries/{{ a.familyId }}" dir="ltr">{{ a.familyNumber }}</a> {{ a.familyNameAr }}</td>
+                  <td><a [routerLink]="recipientLink(a.recipient)">{{ recipientText(a.recipient) }}</a></td>
                   <td>{{ a.beneficiaryNameAr ?? '—' }}</td>
                   <td>{{ label('spnNature', a.nature) }}</td>
                   <td>{{ a.memberNameAr ?? 'رصيد الكفالة' }}</td>
@@ -343,6 +343,8 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
   styleUrl: '../spn.scss',
 })
 export class SpnSponsorshipWindow {
+  protected readonly recipientText = recipientText;
+  protected readonly recipientLink = recipientLink;
   protected readonly api = inject(SpnApiService);
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
@@ -431,7 +433,11 @@ export class SpnSponsorshipWindow {
 
   protected readonly needSearch: SpnSearch = async (text) => {
     const page = await firstValueFrom(this.api.needs({ search: text || null, unassigned: true, status: 'Approved', page: 0, pageSize: 20 }));
-    return page.items.map((n) => ({ id: n.id, label: `${n.number} — ${n.titleAr} — ${n.familyNameAr}` }));
+    // SPN-R (A2): a sponsor never sponsors himself - hide the needs whose recipient is one of this sponsorship's members.
+    const own = new Set((this.detail()?.members ?? []).map((m) => m.supplierId));
+    return page.items
+      .filter((n) => !(n.recipient.kind === 'Sponsor' && own.has(n.recipient.id)))
+      .map((n) => ({ id: n.id, label: `${n.number} — ${n.titleAr} — ${recipientText(n.recipient)}` }));
   };
 
   protected readonly endTitle = computed(() => {

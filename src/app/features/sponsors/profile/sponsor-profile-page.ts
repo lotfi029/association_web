@@ -11,7 +11,7 @@ import { BeneficiariesPermissions, InventoryPermissions, KitchenPermissions, Sup
 import { LendingApiService } from '@data/inventory/lending-api.service';
 import { TERMS } from '@core/terms/terms';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import type { SpnExportFormat, SpnSponsorFamily, SpnSponsorMonth, SpnSponsorshipSummary, SpnStatementPayment } from '@data/sponsors/models/spn.model';
+import type { SpnExportFormat, SpnNeedSummary, SpnSponsorFamily, SpnSponsorMonth, SpnSponsorshipSummary, SpnStatementPayment } from '@data/sponsors/models/spn.model';
 import { SponsorsApiService } from '@data/sponsors/sponsors-api.service';
 import { formatDateOnly, formatMonth } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
@@ -27,11 +27,15 @@ import { docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { SponsorDialog, type SponsorDraftSource } from '../form/sponsor-dialog';
+import { SpnNeedForm } from '../engine/needs/spn-need-form';
+import { SpnNeedWindow } from '../engine/needs/spn-need-window';
+import { needStatusVariant } from '../engine/spn-shared';
 import { safeRxResource } from '@util/safe-resource';
 
 const TABS = [
   { id: 'sponsorships', label: 'الكفالات', money: true },
   { id: 'statement', label: 'كشف الكفيل', money: true },
+  { id: 'needs', label: 'احتياجات له', money: true },
   { id: 'kitchen', label: 'رعاية المطبخ', money: false },
   { id: 'lending', label: 'أجهزة معارة', money: false },
   { id: 'info', label: 'البيانات', money: false },
@@ -64,6 +68,8 @@ const OLD_TABS: Readonly<Record<string, TabId>> = { dues: 'statement', payments:
     AmsTable,
     AmsTabs,
     SponsorDialog,
+    SpnNeedForm,
+    SpnNeedWindow,
   ],
   templateUrl: './sponsor-profile-page.html',
   styleUrl: './sponsor-profile-page.scss',
@@ -139,6 +145,33 @@ export class SponsorProfilePage {
       { key: 'retired', label: 'مُكهّنة', value: String(u.retired) },
     ];
   });
+
+  // ─── «احتياجات له» (SPN-R: needs whose recipient is this sponsor) ─────────────────────────────────────────────────
+  protected readonly needsRes = safeRxResource({
+    params: () => (this.canMoney() && this.active() === 'needs' ? { id: this.id(), t: this.reload() } : null),
+    stream: ({ params }) =>
+      params ? this.spn.needs({ supplierId: params.id, page: 0, pageSize: 500 }).pipe(map((p) => p.items)) : of([] as readonly SpnNeedSummary[]),
+  });
+  protected readonly needFormOpen = signal(false);
+  protected readonly needFormId = signal<string | null>(null);
+  protected readonly needOpenId = signal<string | null>(null);
+  protected readonly needVariant = needStatusVariant;
+  protected needLabel(group: 'spnNeedStatus' | 'spnNature', value: string): string {
+    return enumLabel(group, value);
+  }
+  protected newNeed(): void {
+    this.needFormId.set(null);
+    this.needFormOpen.set(true);
+  }
+  protected editNeed(id: string): void {
+    this.needOpenId.set(null);
+    this.needFormId.set(id);
+    this.needFormOpen.set(true);
+  }
+  protected afterNeedSave(id: string): void {
+    this.reload.update((n) => n + 1);
+    if (!this.needFormId()) this.needOpenId.set(id);
+  }
 
   // ─── «كشف الكفيل» (the SPN sponsor report: months, families, dues, payments) ─────────────────────────────────────
   protected readonly reportRes = safeRxResource({

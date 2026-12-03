@@ -2,11 +2,24 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type { PillVariant } from '@ui/pill/pill';
 import type { FieldOption } from '@ui/field/field';
 import { enumLabel, type EnumKind } from '@util/enum-labels';
-import type { SpnExportFormat } from '@data/sponsors/models/spn.model';
+import type { SpnExportFormat, SpnRecipient } from '@data/sponsors/models/spn.model';
 
 /** SPN screens: the Arabic words come from `util/enum-labels.ts` (`spn*` groups); the pill tones live here, once. */
 export function spnLabel(group: EnumKind, value: string | null | undefined): string {
   return value ? enumLabel(group, value) : '—';
+}
+
+/** SPN-R: one recipient label - «BEN_… اسم الأسرة» or «كفيل: الاسم». */
+export function recipientText(r: SpnRecipient | null | undefined): string {
+  if (!r) return '—';
+  if (r.kind === 'Sponsor') return `كفيل: ${r.nameAr ?? '—'}`;
+  return `${r.number ?? ''} ${r.nameAr ?? ''}`.trim() || '—';
+}
+
+/** SPN-R: where a recipient's page is - the family page, or the sponsor page. */
+export function recipientLink(r: SpnRecipient | null | undefined): readonly string[] | null {
+  if (!r) return null;
+  return r.kind === 'Sponsor' ? ['/sponsors', r.id] : ['/beneficiaries', r.id];
 }
 
 export function needStatusVariant(s: string): PillVariant {

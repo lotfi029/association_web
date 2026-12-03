@@ -244,10 +244,18 @@ export class DocumentPage {
     { value: 'Donation', label: 'تبرع عيني' },
     { value: 'Purchase', label: 'شراء' },
   ];
-  protected readonly issueToOptions: readonly FieldOption[] = [
+  /** SPN-R: «كفيل» only on an issue the sponsorship engine made for a sponsor - never offered as a new choice. */
+  protected readonly issueToOptions = computed<readonly FieldOption[]>(() => [
     { value: 'Family', label: 'أسرة' },
     { value: 'Internal', label: 'استخدام داخلي' },
-  ];
+    ...(this.header().issueTo === 'Sponsor' ? [{ value: 'Sponsor', label: 'كفيل' }] : []),
+  ]);
+  protected readonly sponsorName = computed(() => {
+    const id = this.header().supplierId;
+    if (!id) return '—';
+    this.reference.resolveSuppliers([id]);
+    return this.reference.suppliers().get(id)?.nameAr ?? '—';
+  });
   protected readonly reasonOptions = computed<readonly FieldOption[]>(() => {
     const r = this.header().reason;
     const list = ADJUSTMENT_REASONS.map((x) => ({ value: x, label: x }));
@@ -404,7 +412,7 @@ export class DocumentPage {
     }));
     this.lines.set(rows.length || !this.actions().has('edit') ? rows : [this.blankLine()]);
     for (const r of rows) if (r.itemId) void this.ensureUoms(r.itemId);
-    this.attachKind.set(doc.header.docType === 'StockIssue' && doc.header.issueTo === 'Family' ? 'Proof' : 'Other');
+    this.attachKind.set(doc.header.docType === 'StockIssue' && (doc.header.issueTo === 'Family' || doc.header.issueTo === 'Sponsor') ? 'Proof' : 'Other');
     this.dirty.set(false);
   }
 

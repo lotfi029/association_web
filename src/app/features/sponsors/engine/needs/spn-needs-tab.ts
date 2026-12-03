@@ -21,14 +21,16 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { queryValue, useOpenParam } from '../spn-open-param';
-import { httpError, needStatusVariant, options, spnLabel } from '../spn-shared';
+import { httpError, needStatusVariant, options, recipientText, spnLabel } from '../spn-shared';
+import { SpnLookupPicker } from '../spn-lookup-picker';
+import { SpnSearches } from '../spn-searches';
 import { SpnNeedForm } from './spn-need-form';
 import { SpnNeedWindow } from './spn-need-window';
 
 /** SPN «الاحتياجات» (`/api/spn/needs`): the decisions waiting for the caller, the needs list, the form and the need window. */
 @Component({
   selector: 'app-spn-needs-tab',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnNeedForm, SpnNeedWindow],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow],
   template: `
     @if (canApprove() && pending.value()?.length) {
       <ams-card heading="بانتظار قرارك">
@@ -60,9 +62,10 @@ import { SpnNeedWindow } from './spn-need-window';
 
     <ams-card class="board" [flush]="true">
       <div class="toolbar">
-        <ams-field label="بحث" placeholder="الرقم، العنوان، الأسرة" [value]="search()" (valueChange)="setSearch($event)" />
+        <ams-field label="بحث" placeholder="الرقم، العنوان، المستفيد" [value]="search()" (valueChange)="setSearch($event)" />
         <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
         <ams-field kind="select" label="الطبيعة" [options]="natureOptions" [value]="nature()" (valueChange)="nature.set($event)" />
+        <app-spn-lookup-picker label="مستفيد كفيل" [search]="searches.sponsor" [(value)]="supplierId" [(selectedLabel)]="supplierLabel" data-testid="spn-needs-recipient-sponsor" />
         <label class="check"><input type="checkbox" [checked]="unassigned()" (change)="unassigned.set($any($event.target).checked)" /> بلا كفيل فقط</label>
         <span class="spacer"></span>
         @if (canManage()) {
@@ -128,6 +131,10 @@ export class SpnNeedsTab {
 
   protected readonly open = useOpenParam();
   protected readonly presetFamily = queryValue('familyId');
+  protected readonly searches = inject(SpnSearches);
+  /** SPN-R: needs whose recipient is this sponsor (`?supplierId=` opens it pre-filtered). */
+  protected readonly supplierId = signal<string | null>(queryValue('supplierId'));
+  protected readonly supplierLabel = signal<string | null>(null);
 
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...options('spnNeedStatus', ['Draft', 'PendingApproval', 'Approved', 'Sponsored', 'Ended', 'Cancelled'])];
   protected readonly natureOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...options('spnNature', ['Cash', 'Goods'])];
@@ -144,6 +151,7 @@ export class SpnNeedsTab {
     nature: this.nature(),
     unassigned: this.unassigned() || null,
     familyId: this.presetFamily,
+    supplierId: this.supplierId(),
   }));
   protected readonly fitSize = signal<number | null>(null);
   protected readonly paging: PagingQuery = new PagingQuery(() => this.filters(), { firstPage: 0, total: (): number => this.list.value()?.totalCount ?? 0, fit: () => this.fitSize() });
@@ -155,7 +163,7 @@ export class SpnNeedsTab {
   protected readonly columns: readonly TableColumn[] = [
     { key: 'number', label: 'الرقم', stackRole: 'end' },
     { key: 'title', label: 'العنوان', stackRole: 'main' },
-    { key: 'family', label: 'الأسرة' },
+    { key: 'family', label: 'المستفيد' },
     { key: 'person', label: 'الفرد', hideAt: 'drawer' },
     { key: 'kind', label: 'النوع', hideAt: 'tablet' },
     { key: 'nature', label: 'الطبيعة', hideAt: 'drawer' },
@@ -172,7 +180,7 @@ export class SpnNeedsTab {
       case 'title':
         return r.titleAr;
       case 'family':
-        return r.familyNameAr;
+        return recipientText(r.recipient);
       case 'person':
         return r.beneficiaryNameAr ?? '—';
       case 'kind':
@@ -194,7 +202,7 @@ export class SpnNeedsTab {
 
   protected readonly pendingColumns: readonly TableColumn[] = [
     { key: 'need', label: 'الاحتياج', stackRole: 'main' },
-    { key: 'family', label: 'الأسرة' },
+    { key: 'family', label: 'المستفيد' },
     { key: 'request', label: 'الطلب' },
     { key: 'amount', label: 'المبلغ', numeric: true },
     { key: 'from', label: 'يسري من', hideAt: 'tablet' },
@@ -206,7 +214,7 @@ export class SpnNeedsTab {
       case 'need':
         return `${p.needNumber} ${p.titleAr}`;
       case 'family':
-        return p.familyNameAr;
+        return recipientText(p.recipient);
       case 'request':
         return (p.costId ? 'تغيير ' + spnLabel('spnCostKind', p.costKind) : 'احتياج جديد') + (p.reason ? ` — ${p.reason}` : '');
       case 'amount':
@@ -226,6 +234,8 @@ export class SpnNeedsTab {
 
   constructor() {
     openOnNewParam(() => this.canManage(), () => true, () => this.openCreate(), ['familyId']);
+    const preset = this.supplierId();
+    if (preset) void this.searches.sponsorLabel(preset).then((label) => this.supplierLabel.set(label));
   }
 
   protected setSearch(value: string | null): void {

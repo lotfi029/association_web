@@ -316,6 +316,8 @@ export const ENUM_LABELS = {
   spnUnit: { Day: 'يوم', Week: 'أسبوع', Month: 'شهر', Year: 'سنة' },
   spnNeedKind: { OneTime: 'مرة واحدة', Repeating: 'متكرر' },
   spnNature: { Cash: 'نقدي', Goods: 'عيني' },
+  /** SPN-R: who a need is for (API `SpnRecipient.Kind`). */
+  spnRecipientKind: { Family: 'أسرة', Sponsor: 'كفيل' },
   spnPriceSource: { Manual: 'يدوي', Inventory: 'من المخزون' },
   spnNeedStatus: {
     Draft: 'مسودة',

@@ -62,6 +62,8 @@ export interface SponsorListItem {
   readonly address?: string | null;
   readonly taxNumber?: string | null;
   readonly notes?: string | null;
+  /** SPN-R: this sponsor's own live needs (a sponsor as a recipient). */
+  readonly liveNeedsForSponsor?: number;
 }
 
 export interface SponsorFacets {

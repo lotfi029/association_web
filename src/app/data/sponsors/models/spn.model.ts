@@ -108,6 +108,16 @@ export interface SpnCostInput {
   readonly amount: number | null;
 }
 
+/** SPN-R: who a need is for - a family («أسرة») or a sponsor («كفيل»; no number). */
+export type SpnRecipientKind = 'Family' | 'Sponsor';
+
+export interface SpnRecipient {
+  readonly kind: SpnRecipientKind;
+  readonly id: string;
+  readonly number: string | null;
+  readonly nameAr: string | null;
+}
+
 export interface SpnNeedRequest {
   readonly need: SpnNeedInput;
   readonly cost: SpnCostInput | null;
@@ -117,9 +127,9 @@ export interface SpnNeedRequest {
 export interface SpnNeedSummary {
   readonly id: string;
   readonly number: string;
-  readonly familyId: string;
-  readonly familyNumber: string;
-  readonly familyNameAr: string;
+  readonly familyId: string | null;
+  readonly familyNumber: string | null;
+  readonly familyNameAr: string | null;
   readonly beneficiaryId: string | null;
   readonly beneficiaryNameAr: string | null;
   readonly titleAr: string;
@@ -139,6 +149,7 @@ export interface SpnNeedSummary {
   readonly sponsorshipId: string | null;
   readonly sponsorshipNumber: string | null;
   readonly sponsorshipNameAr: string | null;
+  readonly recipient: SpnRecipient;
 }
 
 export interface SpnCostItem {
@@ -176,9 +187,9 @@ export interface SpnAssignmentItem {
   readonly nature: SpnNature;
   readonly sponsorshipId: string;
   readonly sponsorshipNumber: string;
-  readonly familyId: string;
-  readonly familyNumber: string;
-  readonly familyNameAr: string;
+  readonly familyId: string | null;
+  readonly familyNumber: string | null;
+  readonly familyNameAr: string | null;
   readonly beneficiaryNameAr: string | null;
   readonly memberId: string | null;
   readonly memberNameAr: string | null;
@@ -188,6 +199,7 @@ export interface SpnAssignmentItem {
   readonly status: 'Active' | 'Ended';
   readonly endReason: string | null;
   readonly currentAmount: number | null;
+  readonly recipient: SpnRecipient;
 }
 
 export interface SpnNeedDetail {
@@ -210,7 +222,7 @@ export interface SpnNeedDetail {
 export interface SpnPendingItem {
   readonly needId: string;
   readonly needNumber: string;
-  readonly familyNameAr: string;
+  readonly familyNameAr: string | null;
   readonly titleAr: string;
   readonly costId: string | null;
   readonly costKind: SpnCostKind | null;
@@ -220,6 +232,7 @@ export interface SpnPendingItem {
   readonly proposedBy: string;
   readonly proposedAtUtc: string;
   readonly canDecide: boolean;
+  readonly recipient: SpnRecipient;
 }
 
 // ---------- sponsorships ----------
@@ -425,7 +438,7 @@ export interface SpnDueRow {
   readonly needId: string;
   readonly needNumber: string | null;
   readonly titleAr: string;
-  readonly familyId: string;
+  readonly familyId: string | null;
   readonly familyNumber: string | null;
   readonly familyNameAr: string | null;
   readonly beneficiaryId: string | null;
@@ -440,6 +453,7 @@ export interface SpnDueRow {
   readonly memberNameAr: string | null;
   readonly funding: SpnFunding;
   readonly isCashAlternative: boolean;
+  readonly recipient: SpnRecipient;
 }
 
 export interface SpnDueList {
@@ -491,7 +505,7 @@ export interface SpnOrderLineItem {
   readonly needId: string;
   readonly needNumber: string | null;
   readonly needTitleAr: string | null;
-  readonly familyId: string;
+  readonly familyId: string | null;
   readonly familyNumber: string | null;
   readonly familyNameAr: string | null;
   readonly beneficiaryId: string | null;
@@ -513,6 +527,7 @@ export interface SpnOrderLineItem {
   readonly confirmedAtUtc: string | null;
   readonly issueNumber: string | null;
   readonly issueStatus: string | null;
+  readonly recipient: SpnRecipient;
 }
 
 export interface SpnOrderDetail {
@@ -571,9 +586,9 @@ export interface SpnReportMember {
 }
 
 export interface SpnReportNeedRow {
-  readonly familyId: string;
-  readonly familyNumber: string;
-  readonly familyNameAr: string;
+  readonly familyId: string | null;
+  readonly familyNumber: string | null;
+  readonly familyNameAr: string | null;
   readonly needId: string;
   readonly needNumber: string;
   readonly titleAr: string;
@@ -582,6 +597,7 @@ export interface SpnReportNeedRow {
   readonly spentCash: number;
   readonly goodsQuantity: number;
   readonly goodsValue: number;
+  readonly recipient: SpnRecipient;
 }
 
 export interface SpnSponsorshipReport {

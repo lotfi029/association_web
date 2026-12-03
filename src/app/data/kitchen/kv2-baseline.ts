@@ -28,5 +28,9 @@ export const KV2_BASELINE = {
     // KPW-1: planning removed.
     '/api/kitchen/operational-plans',
     '/api/kitchen/meal-plans',
+    // KST: kitchen staff removed (`/api/kitchens/{id}/staff` is a template - no prefix to match).
+    '/api/kitchen/staff-dashboard',
+    '/api/kitchen/staff',
+    '/api/kitchens/staff-candidates',
   ],
 } as const;

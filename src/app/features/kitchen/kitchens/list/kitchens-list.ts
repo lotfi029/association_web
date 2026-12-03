@@ -29,8 +29,8 @@ interface CreateFormModel {
 const EMPTY_FORM: CreateFormModel = { nameAr: '', location: '' };
 
 /** K-R4 (setup A): one card per kitchen - name, location, status, its active season - with buttons to its data,
- * staff, seasons and store. M6 — `/kitchen/kitchens` (prototype `vKitchens`). Kitchen CRUD plus staff assign/remove,
- * deliberately unscoped (K0 disagreement 6), mirroring Inventory's own warehouses screen exactly. */
+ * seasons and store (KST: no staff - every kitchen permission covers every kitchen). M6 — `/kitchen/kitchens`
+ * (prototype `vKitchens`). Kitchen CRUD, deliberately unscoped (K0 disagreement 6), mirroring Inventory's own warehouses screen exactly. */
 @Component({
   selector: 'app-kitchens-list-page',
   imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, KitchenDrawer],
@@ -47,8 +47,6 @@ export class KitchensListPage {
   protected readonly drawer = drawerParam();
   private readonly router = inject(Router);
   private readonly scope = inject(ScopeStore);
-  /** Which drawer tab a card's button asked for («الطاقم» opens on staff). */
-  protected readonly drawerTab = signal<string | null>(null);
 
   protected readonly includeInactive = signal(false);
 
@@ -64,7 +62,6 @@ export class KitchensListPage {
   protected readonly openKitchen = computed(() => (this.allKitchens.value() ?? []).find((k) => k.id === this.drawer.id()) ?? null);
 
   protected readonly canSeasons = computed(() => this.permissions.has(KitchenPermissions.Seasons.View));
-  protected readonly canStaff = computed(() => this.permissions.has(KitchenPermissions.Kitchens.AssignStaff));
   protected readonly canStore = computed(() => this.permissions.has(KitchenPermissions.Stock.View));
   /** One read: every Active season the caller can see, keyed by kitchen. */
   private readonly activeSeasons = safeHttpResource<readonly SeasonSummary[]>(() =>
@@ -72,12 +69,10 @@ export class KitchensListPage {
   );
   protected readonly seasonByKitchen = computed(() => new Map((this.activeSeasons.value() ?? []).map((s) => [s.kitchenId, s.nameAr])));
 
-  protected openCard(id: string, tab: string | null = null): void {
-    this.drawerTab.set(tab);
+  protected openCard(id: string): void {
     this.drawer.open(id);
   }
   protected closeDrawer(): void {
-    this.drawerTab.set(null);
     this.drawer.close();
   }
   /** «المواسم» / «المخزن»: pick the kitchen in the header first, then go to the page. */

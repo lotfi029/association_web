@@ -146,10 +146,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Kitchen (KW0, KITCHEN-V2-WEB-PLAN §1: the prototype's IA)
   ktoday: {
     today: () => import('@features/kitchen/board/production-board-page').then((m) => m.ProductionBoardPage),
-    staff: () =>
-      import('@features/kitchen-staff-dashboard/kitchen-staff-dashboard-page').then(
-        (m) => m.KitchenStaffDashboardPage,
-      ),
   },
   // K-R1 (navigation B): «الإنتاج» = the old request and line pages; «التوريد والمخزن» = supply + the store; «الإعداد والسجلات»
   // = setup + masters + the deletion log.

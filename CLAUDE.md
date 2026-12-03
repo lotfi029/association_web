@@ -659,19 +659,18 @@ Owner picks (2026-12-01): navigation B, dashboard B, lists A, record A, planning
 store A, ready meals A, setup A. Branch `claude/project-thread-howtkm`; **release with the API's K-R0/K-R3, never alone.**
 Proofs `e2e/cloud/kr4.mjs` (Admin / KitchenManager / Cook × 1440 / 1024 / 768 / 390, `--shots <dir>`), PROGRESS `## K-R`.
 
-- **Six kitchen pages** in `ia.ts`: اليوم (`today` = the production board, then «الطاقم»), التخطيط (the week grid first),
+- **Six kitchen pages** in `ia.ts`: اليوم (`today` = the production board; KST removed «الطاقم»), التخطيط (the week grid first),
   الإنتاج, التوريد والمخزن, الوجبات والصرف, الإعداد والسجلات. Every old list URL is a redirect in `legacy-map.ts`; detail
   URLs are unchanged.
 - **The board (`features/kitchen/board`)** reads `GET /api/kitchen/board` - four lanes, a card action that opens the line's
   record window with that action started (`production-line-page` `startAction`). Coverage is the server's figure (never
-  recomputed). A cook sees only the kitchens they staff (the API's scope). The dashboard tiles sit under it, embedded.
+  recomputed). Every kitchen permission covers every kitchen (KST). The dashboard tiles sit under it, embedded.
 - **Lists are design A** (`shared/kitchen-list-shell`): KPI tiles, one card with search, «الفلاتر» window, chips with the
   server's counts. The lines list pages on the server (`X-Total-Count`, `/production-lines/facets`) - no 500 cap.
 - **No side panel in Kitchen:** a row opens its record in `shared/kitchen-record-window` (floating, «فتح كصفحة كاملة»); a line
   shows one main action + two, the rest under «المزيد», and its content in tabs.
 - **Planning B:** the week grid (meal × day, produced / planned, colour by status) with a «قائمة» toggle.
-- **Setup A:** kitchens are cards (`kitchens-list`); «الطاقم» opens the kitchen window on its staff tab (`kitchen-drawer`
-  `startTab`); «المواسم» / «المخزن» select the header kitchen and go to that tab.
+- **Setup A:** kitchens are cards (`kitchens-list`), a card opens the kitchen window (no tabs since KST); «المواسم» / «المخزن» select the header kitchen and go to that tab.
 
 ## KD-N (web) — names instead of codes, a simpler production request (API `## KD-N`)
 
@@ -685,3 +684,14 @@ Proofs `e2e/cloud/kr4.mjs` (Admin / KitchenManager / Cook × 1440 / 1024 / 768 /
   transfers, returns + write-offs. The old tab ids live on as `IaPage.tabAliases`; the hub keeps the old id as `part`.
 - **A scrolling table box is `position: relative`** - otherwise a `.sr-only` header label escapes it and widens the page in RTL.
 - Proof: `e2e/cloud/kd-review.mjs` (4 roles × 4 widths).
+
+## KST (web) — kitchen staff removed (API `### KST`)
+
+Owner request (2026-12-03): every holder of a kitchen permission works in every kitchen. **Release with the API's KST, never alone.**
+
+- Gone: the kitchen window's staff tab, the cards' «الطاقم» button, «لوحة طاقم المطبخ» (`ktoday`'s `staff` tab and
+  `features/kitchen-staff-dashboard`), the employee profile's «المطابخ» card, the staff API calls and models.
+- `Kitchen.Kitchens.AssignStaff` / `ViewAll` / `OperateAll` are removed from `permissions.ts` (catalog **194**). The old
+  `/kitchen-staff`, `/kitchen/staff` and `/employees?tab=kitchen-staff` URLs land on `/kitchen`.
+- `kv2-baseline.ts` lists the removed staff routes for `scripts/kv2-route-gate.mjs`. `KitchenStaff` stays in the audit and
+  delete-dialog labels (history; the delete engine still removes those rows).

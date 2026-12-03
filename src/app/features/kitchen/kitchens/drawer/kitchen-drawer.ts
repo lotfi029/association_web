@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { hasCode } from '@core/errors/api-error';
@@ -7,32 +7,25 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchensApiService } from '@data/kitchen/kitchens-api.service';
-import type { KitchenStaffItem, KitchenSummary, UpdateKitchenRequest } from '@data/kitchen/models/kitchen.model';
+import type { KitchenSummary, UpdateKitchenRequest } from '@data/kitchen/models/kitchen.model';
 import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
-import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsDate } from '@ui/date/date';
-import { safeHttpResource } from '@util/safe-resource';
 import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
-
-const INFO_TAB: TabItem = { id: 'info', label: 'البيانات' };
-const STAFF_TAB: TabItem = { id: 'staff', label: 'الطاقم' };
 
 interface InfoFormModel {
   nameAr: string;
   location: string;
 }
 
-/** M6 — the kitchen drawer (prototype `vKitchens`'s row detail). "الطاقم" is the staff assign/remove
- * pattern, mirroring `WarehouseDrawer`'s own keepers tab exactly. */
+/** M6 — the kitchen drawer (prototype `vKitchens`'s row detail). KST: no staff tab - every holder of a kitchen
+ * permission works in every kitchen. */
 @Component({
   selector: 'app-kitchen-drawer',
-  imports: [AmsDate, AmsButton, AmsDialog, AmsTabs, AmsEntityPicker, AmsField, AmsPill, KitchenDeleteDialog],
+  imports: [AmsButton, AmsDialog, AmsField, AmsPill, KitchenDeleteDialog],
   templateUrl: './kitchen-drawer.html',
   styleUrl: './kitchen-drawer.scss',
 })
@@ -54,21 +47,6 @@ export class KitchenDrawer {
   readonly listLoaded = input(false);
   readonly closed = output<void>();
   readonly saved = output<void>();
-
-  /** M9 F8/R13: the "الطاقم" tab (and the fetch behind it, below) only for a caller who holds
-   * `AssignStaff` — see `WarehouseDrawer`'s identical comment (Inventory side). */
-  protected readonly tabs = computed<readonly TabItem[]>(() =>
-    this.permissions.has(KitchenPermissions.Kitchens.AssignStaff) ? [INFO_TAB, STAFF_TAB] : [INFO_TAB],
-  );
-  protected readonly activeTabId = signal('info');
-  /** K-R4 (setup A): the tab a kitchen card's button opens on («الطاقم»); a tab the caller can't see falls back to info. */
-  readonly startTab = input<string | null>(null);
-  private readonly applyStartTab = effect(() => {
-    const id = this.kitchenId();
-    const want = this.startTab();
-    if (!id) return;
-    untracked(() => this.activeTabId.set(want && this.tabs().some((t) => t.id === want) ? want : 'info'));
-  });
 
   protected readonly detail = this.kitchen;
 
@@ -157,82 +135,8 @@ export class KitchenDrawer {
     this.onClose();
   }
 
-  // ─── staff tab ────────────────────────────────────────────────────────────────────────────
-  protected readonly staff = safeHttpResource<readonly KitchenStaffItem[]>(() => {
-    const id = this.kitchenId();
-    const canView = this.permissions.has(KitchenPermissions.Kitchens.AssignStaff);
-    return id && canView && this.activeTabId() === 'staff' ? `/api/kitchens/${id}/staff` : undefined;
-  });
-
-  protected readonly candidateOptions = signal<readonly EntityPickerOption[]>([]);
-  protected readonly candidateSearching = signal(false);
-  protected readonly pickedCandidateId = signal<string | null>(null);
-  protected readonly pickedCandidateLabel = signal<string | null>(null);
-  protected readonly assigning = signal(false);
-  protected readonly removingEmployeeId = signal<string | null>(null);
-  protected readonly staffError = signal<string | null>(null);
-
-  protected onCandidateSearch(search: string): void {
-    this.candidateSearching.set(true);
-    firstValueFrom(this.api.staffCandidates(search)).then(
-      (rows) => {
-        this.candidateOptions.set(rows.map((r) => ({ id: r.id, label: `${r.fullNameAr} (${r.employeeNumber})`, disabled: !r.isActive })));
-        this.candidateSearching.set(false);
-      },
-      () => this.candidateSearching.set(false),
-    );
-  }
-
-  protected onCandidatePicked(id: string | null): void {
-    this.pickedCandidateId.set(id);
-    this.pickedCandidateLabel.set(id ? (this.candidateOptions().find((o) => o.id === id)?.label ?? null) : null);
-  }
-
-  protected async assignStaff(): Promise<void> {
-    const kitchenId = this.kitchenId();
-    const employeeId = this.pickedCandidateId();
-    if (!kitchenId || !employeeId) return;
-    this.assigning.set(true);
-    this.staffError.set(null);
-    try {
-      await firstValueFrom(this.api.assignStaff(kitchenId, employeeId));
-      this.toast.show('تم إسناد عضو الطاقم.', 'success');
-      this.pickedCandidateId.set(null);
-      this.pickedCandidateLabel.set(null);
-      this.candidateOptions.set([]);
-      this.staff.reload();
-      this.scopeStore.invalidateKitchenScope();
-      this.saved.emit();
-    } catch (error: unknown) {
-      this.staffError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.assigning.set(false);
-    }
-  }
-
-  protected async removeStaff(employeeId: string): Promise<void> {
-    const kitchenId = this.kitchenId();
-    if (!kitchenId) return;
-    this.removingEmployeeId.set(employeeId);
-    this.staffError.set(null);
-    try {
-      await firstValueFrom(this.api.removeStaff(kitchenId, employeeId));
-      this.toast.show('تمت إزالة عضو الطاقم.', 'success');
-      this.staff.reload();
-      this.scopeStore.invalidateKitchenScope();
-      this.saved.emit();
-    } catch (error: unknown) {
-      this.staffError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.removingEmployeeId.set(null);
-    }
-  }
-
   protected onClose(): void {
-    this.activeTabId.set('info');
     this.editingInfo.set(false);
-    this.pickedCandidateId.set(null);
-    this.pickedCandidateLabel.set(null);
     this.closed.emit();
   }
 }

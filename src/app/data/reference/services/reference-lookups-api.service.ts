@@ -43,13 +43,6 @@ export class ReferenceLookupsApiService {
     });
   }
 
-  /** `Kitchen.Kitchens.AssignStaff`. */
-  kitchenStaffCandidates(search: string, take = 20) {
-    return this.http.get<readonly EmployeeLookupItem[]>('/api/kitchens/staff-candidates', {
-      params: { search, take },
-    });
-  }
-
   /** `Inventory.Warehouses.View`. Capped at 200 ids (400 above) — see `MAX_LOOKUP_IDS`. */
   inventoryEmployeeNames(ids: readonly string[]) {
     return this.http.get<readonly EmployeeLookupItem[]>('/api/inventory/lookups/employees', {

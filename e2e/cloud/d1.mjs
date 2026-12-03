@@ -43,9 +43,9 @@ try {
   // ─── data (KPROOF): a produced order (meal cost, R1) and an Active season (R2) ──────────────────────────────────
   // INV3-W: the produce chain (receipt into the kitchen store → kitchen request → issue → receive → produce) can't run in
   // V3 until the kitchen plan - an issue to a kitchen is refused (Issue.KitchenNotAvailable, WD3). The N4 checks below are
-  // reachability checks, so they read an existing KPROOF Produced order and Active KPROOF season in a kitchen the
-  // KitchenManager is staffed on (psql read only, never a write) instead of building fresh ones.
-  const km0 = `select k."KitchenId" from kit."KitchenStaff" k join hr."AspNetUsers" u on u."Id" = k."EmployeeId" where u."Email" = '${ROLES.KitchenManager}'`;
+  // reachability checks, so they read an existing KPROOF Produced order and Active KPROOF season (KST: the
+  // KitchenManager works in every kitchen; psql read only, never a write) instead of building fresh ones.
+  const km0 = `select "Id" from kit."Kitchens"`;
   const [produced, orderNumber] = sql1(`select o."Id", o."Number" from kit."ProductionOrders" o join kit."MealBatches" b on b."ProductionOrderId" = o."Id" where o."Status" = 2 and o."KitchenId" in (${km0}) order by o."CreatedAtUtc" desc limit 1`).split('|');
   const season = sql1(`select s."Id" from kit."Seasons" s where s."Status" = 2 and s."NameAr" like 'KPROOF-موسم%' and s."KitchenId" in (${km0}) order by s."CreatedAtUtc" desc limit 1`);
   if (!produced || !season) throw new Error(`no KPROOF produced order / Active season for ${ROLES.KitchenManager} (order «${produced}», season «${season}»)`);
@@ -202,11 +202,11 @@ try {
   await km.context.close();
   // HR kitchen staff
   const hr = await login(browser, 'HR');
-  // HR-REDESIGN: the HR kitchen-staff tab is gone; its old URL lands on the kitchen's own «الموظفون» tab.
+  // HR-REDESIGN, then KST: kitchen staff are gone; the old HR URL lands on the kitchen's «اليوم».
   await visit(hr.page, '/employees?tab=kitchen-staff');
   const hrStaffUrl = new URL(hr.page.url());
-  reach.push(['old HR «موظفو المطبخ» URL → /kitchen?tab=staff (or /home without kitchen access)', 'HR', '/employees?tab=kitchen-staff',
-    (hrStaffUrl.pathname === '/kitchen' && hrStaffUrl.searchParams.get('tab') === 'staff') || hrStaffUrl.pathname === '/home']);
+  reach.push(['old HR «موظفو المطبخ» URL → /kitchen (or /home without kitchen access)', 'HR', '/employees?tab=kitchen-staff',
+    (hrStaffUrl.pathname === '/kitchen' && !hrStaffUrl.searchParams.get('tab')) || hrStaffUrl.pathname === '/home']);
   await proof.step(hr, 'N4 old HR kitchen staff URL');
   await hr.context.close();
   // overrides, Inventory kitchen-store + POs, catalogue — Admin holds them all

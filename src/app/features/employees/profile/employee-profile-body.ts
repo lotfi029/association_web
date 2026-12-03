@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { HrPermissions, IdentityPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { formatDateOnly } from '@core/date/date';
@@ -12,7 +12,6 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { EmployeeApiService } from '../services/employee-api.service';
-import type { EmployeeKitchenItem } from '@data/kitchen/models/kitchen-staff.model';
 import {
   DepartmentSummary,
   EMPLOYMENT_STATUSES,
@@ -65,9 +64,6 @@ export class EmployeeProfileBody {
   protected readonly canPickRoles = computed(
     () => this.canAssignRoles() && !this.isSelf() && this.permissions.has(IdentityPermissions.Roles.View),
   );
-  protected readonly showKitchens = computed(() =>
-    this.permissions.hasAny([HrPermissions.Employees.View, KitchenPermissions.Kitchens.View]),
-  );
 
   protected readonly dialog = signal<EditDialog>(null);
   protected readonly busy = signal(false);
@@ -97,10 +93,6 @@ export class EmployeeProfileBody {
       ...(this.allRoles.value() ?? []).filter((r) => !assigned.has(r.id)).map((r) => ({ value: r.id, label: r.nameAr ?? r.name })),
     ];
   });
-
-  protected readonly kitchens = safeHttpResource<readonly EmployeeKitchenItem[]>(() =>
-    this.showKitchens() ? `/api/kitchen/staff/by-employee/${this.detail().id}` : undefined,
-  );
 
   // ---- form models ----
   protected readonly infoForm = signal({

@@ -1,0 +1,205 @@
+<div class="pagehead home__head">
+  <div>
+    <h1>لوحة المطبخ</h1>
+    <p>{{ greeting() }} — {{ kitchenName() }} · {{ dayLabel() }}</p>
+  </div>
+  <div class="home__date">
+    <ams-field kind="date" label="اليوم" [value]="date()" [maxDate]="today" (valueChange)="pickDate($any($event))" data-testid="home-date" />
+  </div>
+</div>
+
+@if (quickActions().length) {
+  <nav class="home__quick" aria-label="إجراءات سريعة" data-testid="home-quick">
+    @for (q of quickActions(); track q.key) {
+      <a class="home__quick-link" [routerLink]="q.target.path" [queryParams]="q.target.query">{{ q.label }}</a>
+    }
+  </nav>
+}
+
+<div class="home">
+  <div class="home__main">
+    @if (home.error()) {
+      <p class="home__error" role="alert">
+        {{ errorText() }}
+        <ams-button variant="secondary" size="sm" (click)="home.reload()">إعادة المحاولة</ams-button>
+      </p>
+    } @else if (data(); as h) {
+      <section class="tiles" aria-label="مؤشرات اليوم" data-testid="home-tiles">
+        @for (t of tiles(); track t.key) {
+          <div class="tile" [class.is-warn]="t.tone === 'warn'" [class.is-danger]="t.tone === 'danger'" [attr.data-testid]="'home-tile-' + t.key">
+            <span class="tile__label">{{ t.label }}</span>
+            <span class="tile__value">{{ t.value }}</span>
+            @if (t.change !== null) {
+              <ams-trend [change]="t.change" [goodWhen]="t.goodWhen" [against]="t.against" />
+            }
+            @if (t.detail) {
+              <span class="tile__detail">{{ t.detail }}</span>
+            }
+          </div>
+        }
+      </section>
+
+      @if (insights().length) {
+        <section class="insights" aria-label="ملاحظات" data-testid="home-insights">
+          @for (i of insights(); track $index) {
+            @let it = insightTarget(i);
+            <div class="insight" [class]="'insight--' + severityVariant(i.severity)">
+              <ams-pill [variant]="severityVariant(i.severity)">{{ severityLabel(i.severity) }}</ams-pill>
+              <span class="insight__text">{{ i.textAr }}</span>
+              @if (it) {
+                <a class="insight__link" [routerLink]="it.path" [queryParams]="it.query">عرض</a>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <div class="charts">
+        <ams-card heading="الأسبوع" subheading="الحصص المطلوبة والمنتجة والمصروفة لكل يوم" class="charts__wide">
+          @if (week().length) {
+            <ams-bar-pair [series]="weekSeries" [points]="week()" caption="حصص آخر 7 أيام" [format]="numberFormat" />
+          } @else {
+            <ams-empty message="لا بيانات لهذا الأسبوع." />
+          }
+        </ams-card>
+
+        <ams-card heading="البنود حسب الحالة" subheading="بنود الإنتاج المفتوحة وما أُنتج">
+          @if (lineSegments().length) {
+            <ams-stacked-bar [segments]="lineSegments()" caption="البنود حسب الحالة" [format]="numberFormat" />
+          } @else {
+            <ams-empty message="لا بنود إنتاج." />
+          }
+          @if (linesLink(); as ll) {
+            <a class="card-link" [routerLink]="ll.path" [queryParams]="ll.query">كل البنود</a>
+          }
+        </ams-card>
+
+        <ams-card heading="الموسم" [subheading]="h.season ? h.season.nameAr : 'لا موسم نشط'">
+          @if (h.season; as s) {
+            <ams-ring
+              [value]="s.progressPercent"
+              [secondary]="s.timePercent"
+              valueTone="produced"
+              secondaryTone="planned"
+              [centerLabel]="seasonPercent(s.progressPercent)"
+              caption="الإنتاج مقابل الوقت المنقضي"
+            />
+            <dl class="facts">
+              <div><dt>أُنتج</dt><dd>{{ number(s.produced) }} / {{ number(s.planned) }} حصة</dd></div>
+              <div><dt>الأيام</dt><dd>{{ number(s.daysElapsed) }} من {{ number(s.daysTotal) }}</dd></div>
+              <div><dt>من</dt><dd>{{ formatDate(s.startDate) }}</dd></div>
+              <div><dt>إلى</dt><dd>{{ formatDate(s.endDate) }}</dd></div>
+              @if (canCost()) {
+                <div><dt>التعهدات</dt><dd>{{ money(s.pledged) }}</dd></div>
+              }
+            </dl>
+          } @else {
+            <ams-empty message="لا موسم نشط لهذا المطبخ." />
+          }
+        </ams-card>
+
+        @if (canCost()) {
+          <ams-card heading="تكلفة الحصة" subheading="آخر 8 أسابيع">
+            @if (hasCost()) {
+              <ams-line-chart
+                [points]="costPoints()"
+                [target]="h.mealCost?.target ?? null"
+                targetLabel="الهدف"
+                caption="تكلفة الحصة لكل أسبوع"
+                [format]="moneyFormat"
+              />
+            } @else {
+              <ams-empty message="لا تكلفة مسجلة بعد." />
+            }
+          </ams-card>
+
+          <ams-card heading="الصندوق" [subheading]="h.fund ? h.fund.nameAr : 'لم يُعدّ الصندوق'" data-testid="home-fund">
+            @if (h.fund; as f) {
+              <dl class="facts">
+                <div><dt>الرصيد</dt><dd [class.is-danger]="f.low">{{ money(f.balance) }}</dd></div>
+                <div><dt>بانتظار الاعتماد</dt><dd>{{ money(f.pending) }} ({{ number(f.pendingCount) }})</dd></div>
+                <div>
+                  <dt>يكفي</dt>
+                  <dd [class.is-danger]="f.low">{{ f.daysOfCover !== null ? number(f.daysOfCover) + ' يوم' : '—' }}</dd>
+                </div>
+                <div><dt>متوسط الصرف اليومي</dt><dd>{{ money(f.averageDailySpend) }}</dd></div>
+              </dl>
+              <p class="note">الرصيد هو رصيد الصندوق كله، لا هذا المطبخ وحده.</p>
+              @if (spendRows().length) {
+                <ams-split-bar [rows]="spendRows()" [caption]="'الصرف منذ ' + formatDate(f.spendFrom)" [format]="moneyFormat" />
+              }
+              @if (fundLink(); as fl) {
+                <a class="card-link" [routerLink]="fl.path" [queryParams]="fl.query">الحسابات</a>
+              }
+            } @else {
+              <ams-empty message="اختر مطبخًا لعرض صندوقه." />
+            }
+          </ams-card>
+        }
+
+        <ams-card heading="مسار الإنتاج اليوم" class="charts__wide">
+          <ams-flow-strip [stages]="flow()" />
+        </ams-card>
+      </div>
+    } @else {
+      <div class="home__loading">جارٍ التحميل…</div>
+    }
+  </div>
+
+  <aside class="decisions" aria-labelledby="decisions-title" data-testid="home-decisions">
+    <header class="decisions__head">
+      <h2 id="decisions-title">بانتظار قرارك</h2>
+      @if (decisionsLoaded()) {
+        <span class="decisions__n" dir="ltr">{{ decisionsTotal() }}</span>
+      }
+    </header>
+
+    @if (decisionsError(); as de) {
+      <p class="home__error" role="alert">
+        {{ de }}
+        <ams-button variant="secondary" size="sm" (click)="decisionsRead.reload()">إعادة المحاولة</ams-button>
+      </p>
+    } @else if (!decisionsLoaded()) {
+      <div class="home__loading">جارٍ التحميل…</div>
+    } @else if (decisions().length === 0) {
+      <p class="decisions__none">لا شيء ينتظر قرارك الآن.</p>
+    } @else {
+      <ul class="decisions__list" [class.is-all]="showAll()">
+        @for (d of decisions(); track d.key; let i = $index) {
+          <li class="decision" [class]="severityTone(d)" [class.is-extra]="i >= narrowLimit" data-testid="home-decision">
+            <div class="decision__title">
+              <b>{{ d.titleAr }}</b>
+              @if (d.entityNumber) {
+                <span class="decision__no" dir="ltr">{{ d.entityNumber }}</span>
+              }
+            </div>
+            <p class="decision__detail">{{ d.detailAr }}</p>
+            <div class="decision__actions">
+              @for (b of buttons(d); track b.id) {
+                <ams-button [variant]="b.primary ? 'primary' : 'secondary'" size="sm" (click)="act(d, b.id)">{{ b.label }}</ams-button>
+              }
+              <ams-button variant="ghost" size="sm" (click)="postpone(d)">تأجيل للغد</ams-button>
+            </div>
+          </li>
+        }
+      </ul>
+      @if (!showAll() && decisions().length > narrowLimit) {
+        <ams-button class="decisions__more" variant="ghost" size="sm" (click)="showAll.set(true)">
+          عرض الباقي ({{ number(decisions().length - narrowLimit) }})
+        </ams-button>
+      }
+    }
+    @if (decisionsLoaded() && decisionsTotal() > decisions().length) {
+      <p class="note">يُعرض أهم {{ number(decisions().length) }} من {{ number(decisionsTotal()) }}.</p>
+    }
+    @if (postponedCount() > 0) {
+      <button type="button" class="linklike" (click)="restorePostponed()">إظهار المؤجلة ({{ number(postponedCount()) }})</button>
+    }
+  </aside>
+</div>
+
+<app-kitchen-record-window [recordId]="openId()" title="بند الإنتاج" route="/kitchen/lines" (closed)="close()">
+  @if (openId(); as rid) {
+    <app-kitchen-production-line-page [recordId]="rid" [startAction]="openAction()" (left)="close()" />
+  }
+</app-kitchen-record-window>

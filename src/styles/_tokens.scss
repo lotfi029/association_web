@@ -62,6 +62,15 @@
   --archived-bd: #e7e3da;
   --toast-ok: #4ade80;
 
+  // KH: chart series (the kitchen home). planned = a quiet slate, produced = the accent, distributed = gold-brown,
+  // grid / target lines decoration only.
+  --chart-planned: #7f8b98;
+  --chart-produced: #0e7c86;
+  --chart-distributed: #a8740e;
+  --chart-grid: #ece8df;
+  --chart-target: #b91c1c;
+  --chart-track: #f1f3f3;
+
   // Table
   --th-bg: #f7f8f8;
   --th-fg: #45514e;
@@ -181,6 +190,12 @@
   --th-fg: #5cc8d1;
   --th-bd: #2a2e35;
   --row-hover: #1d2026;
+  --chart-planned: #5b6573;
+  --chart-produced: #2bb3bf;
+  --chart-distributed: #e0a93a;
+  --chart-grid: #2a2e35;
+  --chart-target: #f87171;
+  --chart-track: #1d2026;
   --shadow-card: none;
   --shadow-pop: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
   --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5);

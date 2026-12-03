@@ -512,9 +512,12 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'dashboard',
         path: '/kitchen',
         tabParam: 'tab',
+        // KH (option ز): «اليوم» opens on the kitchen home; the production board is the second tab. An old `tab=today` link
+        // (K-R4) lands on the board.
+        tabAliases: { today: 'board' },
         tabs: [
-          // K-R4 (dashboard B): «اليوم» opens on the production board; the dashboard tiles sit under it.
-          tab('today', 'لوحة الإنتاج', ['Kitchen.Production.View', 'Kitchen.Dashboard.View'], 'kitchen'),
+          tab('home', 'اللوحة', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], 'kitchen'),
+          tab('board', 'اللوحة التشغيلية', ['Kitchen.Production.View'], 'kitchen'),
         ],
       },
       {

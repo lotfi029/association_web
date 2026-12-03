@@ -638,6 +638,8 @@ export const ENUM_LABELS = {
     Cancelled: 'ملغي',
     Reversed: 'معكوس',
   },
+  /** KH: the kitchen fund's spend split (twin of API `KitchenLabels` spend kinds; the API also sends `labelAr`). */
+  kitchenSpendKind: { Materials: 'مواد خام', Labour: 'عمالة', Gas: 'غاز', Other: 'أخرى' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

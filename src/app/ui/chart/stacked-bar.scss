@@ -1,0 +1,27 @@
+@use './chart';
+
+.ams-stack {
+  margin: 0;
+  display: grid;
+  gap: var(--s3);
+  position: relative;
+
+  &__bar {
+    display: flex;
+    gap: 2px;
+    height: 18px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    background: var(--chart-track);
+
+    span {
+      flex: 0 1 0;
+      min-width: 3px;
+    }
+  }
+
+  &__legend b {
+    color: var(--text);
+    font-weight: 600;
+  }
+}

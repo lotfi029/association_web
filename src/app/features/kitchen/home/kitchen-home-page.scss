@@ -1,0 +1,387 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// KH (option ز): main column + the «بانتظار قرارك» column (on the left in RTL). Under the tablet breakpoint the decisions
+// move on top and the charts go two per row; under the narrow one, one chart per row and three decisions until «عرض الباقي».
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.home__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s4);
+  flex-wrap: wrap;
+
+  h1 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  p {
+    margin: var(--s1) 0 0;
+    color: var(--text-2);
+    font-size: 13px;
+  }
+}
+
+.home__date {
+  width: 200px;
+  max-width: 100%;
+}
+
+.home__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.home__quick-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--accent-bd);
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+  }
+}
+
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--s4);
+  align-items: start;
+}
+
+.home__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.home__error {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  color: var(--danger);
+  margin: 0;
+}
+
+.home__loading {
+  padding: var(--s6) var(--s4);
+  text-align: center;
+  color: var(--text-3);
+}
+
+// ─── tiles ───
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  min-width: 0;
+
+  &.is-warn {
+    border-color: var(--warning-bd);
+    background: var(--warning-bg);
+  }
+
+  &.is-danger {
+    border-color: var(--danger-bd);
+    background: var(--danger-bg);
+  }
+}
+
+.tile__label {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.tile__value {
+  color: var(--text-strong);
+  font-size: 24px;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.tile__detail {
+  color: var(--warning);
+  font-size: 12px;
+}
+
+// ─── insights ───
+.insights {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.insight {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--surface);
+  font-size: 13px;
+
+  &.insight--danger {
+    border-color: var(--danger-bd);
+  }
+
+  &.insight--warning {
+    border-color: var(--warning-bd);
+  }
+
+  &.insight--info {
+    border-color: var(--info-bd);
+  }
+}
+
+.insight__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.insight__link,
+.card-link {
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.card-link {
+  display: inline-block;
+  margin-top: var(--s3);
+}
+
+// ─── charts ───
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+
+  > * {
+    min-width: 0;
+  }
+}
+
+.charts__wide {
+  grid-column: 1 / -1;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s4);
+  margin: var(--s3) 0 0;
+
+  div {
+    min-width: 0;
+  }
+
+  dt {
+    color: var(--text-3);
+    font-size: 12px;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text);
+    font-weight: 600;
+    overflow-wrap: break-word;
+
+    &.is-danger {
+      color: var(--danger);
+    }
+  }
+}
+
+.note {
+  margin: var(--s2) 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+// ─── decisions ───
+.decisions {
+  position: sticky;
+  top: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--border-card);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.decisions__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+}
+
+.decisions__n {
+  min-width: 24px;
+  padding: 0 var(--s2);
+  border-radius: var(--r-pill);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.decisions__none {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.decisions__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-inline-start-width: 4px;
+  border-radius: var(--r-input);
+  background: var(--surface);
+
+  &.is-danger {
+    border-inline-start-color: var(--danger);
+  }
+
+  &.is-warn {
+    border-inline-start-color: var(--warning);
+  }
+
+  &.is-info {
+    border-inline-start-color: var(--info);
+  }
+}
+
+.decision__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.decision__no {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.decision__detail {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.decision__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.decisions__more {
+  display: none;
+}
+
+.linklike {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@include bp.bp-tablet {
+  .home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .decisions {
+    position: static;
+    order: -1;
+  }
+}
+
+@include bp.bp-narrow {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .decisions__list:not(.is-all) .decision.is-extra {
+    display: none;
+  }
+
+  .decisions__more {
+    display: inline-flex;
+    align-self: flex-start;
+  }
+}
+
+@include bp.bp-phone {
+  .home__date {
+    width: 100%;
+  }
+
+  .tile__value {
+    font-size: 20px;
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

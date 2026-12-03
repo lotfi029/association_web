@@ -17,7 +17,6 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { ProductionLinePage } from '../lines/production-line-page';
-import { KitchenDashboardPage } from '../dashboard/kitchen-dashboard-page';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenRecordWindow } from '../shared/kitchen-record-window';
 
@@ -40,7 +39,7 @@ interface CardAction {
  * every kitchen in the caller's scope; a cook sees only their own kitchens). A card shows the meal, servings, planned date and
  * how much of its materials is covered; it opens the line's record window, and its main action (طلب المواد / تأكيد تشغيلة /
  * إغلاق البند) opens that window on the action's dialog. Above: today's servings, batches expiring within 24 hours and
- * transfers to receive; below: the kitchen dashboard's tiles and «يحتاج انتباه». On a phone one lane shows at a time.
+ * transfers to receive. KH: the kitchen dashboard's figures moved to «اللوحة» (`features/kitchen/home`). On a phone one lane shows at a time.
  */
 @Component({
   selector: 'app-kitchen-production-board-page',
@@ -52,7 +51,6 @@ interface CardAction {
     AmsKpiRow,
     AmsPill,
     AmsSegmented,
-    KitchenDashboardPage,
     KitchenRecordWindow,
     ProductionLinePage,
   ],

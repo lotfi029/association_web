@@ -19,6 +19,11 @@ export function todayCairo(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: CAIRO_TZ }).format(new Date());
 }
 
+/** KH: the current hour (0-23) in Egypt local time, for a greeting. */
+export function cairoHour(): number {
+  return Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: CAIRO_TZ }).format(new Date())) % 24;
+}
+
 /** D1 (design v2 topbar/home): today in Egypt local time as an Arabic long date with western digits — «الأربعاء، 30
  * سبتمبر» (`withYear` adds the year). Always from `Africa/Cairo`, never the browser's own zone. */
 export function longDateCairo(withYear = false): string {

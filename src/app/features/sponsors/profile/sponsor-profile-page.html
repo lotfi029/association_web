@@ -181,6 +181,16 @@
               }
             </ams-card>
           }
+          @if (k.received; as r) {
+            <ams-card heading="وجبات استلمها">
+              <p class="line">عمليات الصرف: {{ r.distributionCount }} · الحصص المسلّمة: {{ r.servingsDelivered }} · قيد الصرف: {{ r.servingsOpen }}</p>
+              @for (rd of r.latest; track rd.id) {
+                <p class="line"><a [routerLink]="['/kitchen/meal-distributions', rd.id]" dir="ltr">{{ rd.number }}</a> — {{ rd.servings }} حصة · {{ rd.kitchenNameAr ?? '—' }} · <ams-date [value]="rd.actualDate ?? rd.plannedDate" /> · {{ distributionStatus(rd.status) }}</p>
+              } @empty {
+                <p class="muted">لم يستلم وجبات بعد.</p>
+              }
+            </ams-card>
+          }
           @if (k.seasons !== null) {
             <ams-card heading="المواسم">
               @for (se of k.seasons; track se.sponsorId) {

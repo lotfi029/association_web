@@ -9,7 +9,7 @@ import { fileNameFrom, saveBlob } from '@core/http/download';
 import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
 import { firstValueFrom } from 'rxjs';
 import { money, number } from '@core/format/format';
-import type { MealPlanSummary, MissedByReason, SeasonReport, SeasonReportMaterial } from '@data/kitchen/models/kv2.model';
+import type { SeasonReport, SeasonReportMaterial } from '@data/kitchen/models/kv2.model';
 import type { SeasonSponsorItem } from '@data/kitchen/models/season.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -22,11 +22,8 @@ import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { kitchenPill } from '../shared/kitchen-pill';
 
-const optional = (v: number | null) => (v === null ? '—' : number(v));
-
 /**
- * KW7 (BRD RP-10/RP-15, SE-4) — «تقرير الموسم»: `GET /api/kitchen/reports/season/{id}` - planning against the targets, the
- * meal plans, missed servings by reason, production (cost «—» without `Kitchen.Costing.View`), meals out, materials and the
+ * KW7 (BRD RP-10/RP-15, SE-4) — «تقرير الموسم»: `GET /api/kitchen/reports/season/{id}` - production (cost «—» without `Kitchen.Costing.View`), meals out, materials and the
  * declared sponsors. A closed season's report is frozen at close (`frozen`); `stale` says the frozen copy predates a later
  * change. Printable with `ams-print-page`. Replaces R2.
  */
@@ -61,11 +58,6 @@ const optional = (v: number | null) => (v === null ? '—' : number(v));
             <p class="sr__note">رُحِّل رصيد مخزن المطبخ إلى موسم لاحق عند الإغلاق.</p>
           }
         </header>
-
-        <section class="sr__section">
-          <h2>التخطيط</h2>
-          <ams-kpi-row label="أرقام التخطيط" [items]="planningKpis()" />
-        </section>
 
         <section class="sr__section">
           <h2>الإنتاج</h2>
@@ -171,20 +163,6 @@ export class SeasonReportPage {
     return r ? `${r.kitchenNameAr ?? ''} · ${formatDateOnly(r.startDate)} — ${formatDateOnly(r.endDate)}` : '';
   });
 
-  protected readonly planningKpis = computed<readonly KpiItem[]>(() => {
-    const p = this.data()?.planning;
-    if (!p) return [];
-    return [
-      { key: 'target', label: 'المستهدف', value: optional(p.target) },
-      { key: 'planned', label: 'المخطط', value: number(p.plannedTotal) },
-      { key: 'actual', label: 'المنفذ', value: number(p.actual) },
-      { key: 'unplanned', label: 'غير مخطط', value: number(p.unplanned) },
-      { key: 'open', label: 'مفتوح', value: number(p.open) },
-      { key: 'missed', label: 'فائت', value: number(p.missed), tone: p.missed > 0 ? 'warn' : null },
-      { key: 'committed', label: 'ملتزم به', value: number(p.committed) },
-    ];
-  });
-
   protected readonly productionKpis = computed<readonly KpiItem[]>(() => {
     const p = this.data()?.production;
     if (!p) return [];
@@ -215,52 +193,6 @@ export class SeasonReportPage {
     const r = this.data();
     if (!r) return [];
     return [
-      {
-        title: 'خطط الوجبات',
-        columns: [
-          { key: 'meal', label: 'الوجبة' },
-          { key: 'target', label: 'المستهدف' },
-          { key: 'planned', label: 'المخطط' },
-          { key: 'actual', label: 'المنفذ' },
-          { key: 'missed', label: 'الفائت' },
-          { key: 'pct', label: 'الإنجاز' },
-        ],
-        rows: r.mealPlans,
-        cellText: (row: unknown, key: string) => {
-          const m = row as MealPlanSummary;
-          const f = m.figures;
-          switch (key) {
-            case 'meal':
-              return m.mealNameAr ?? '—';
-            case 'target':
-              return optional(f.target);
-            case 'planned':
-              return number(f.plannedTotal);
-            case 'actual':
-              return number(f.actual);
-            case 'missed':
-              return number(f.missed);
-            case 'pct':
-              return f.achievementPercent === null ? '—' : `${number(f.achievementPercent)}٪`;
-            default:
-              return '';
-          }
-        },
-        empty: 'لا خطط وجبات لهذا الموسم.',
-      },
-      {
-        title: 'الحصص الفائتة حسب السبب',
-        columns: [
-          { key: 'reason', label: 'السبب' },
-          { key: 'missed', label: 'الحصص' },
-        ],
-        rows: r.missedByReason,
-        cellText: (row: unknown, key: string) => {
-          const m = row as MissedByReason;
-          return key === 'reason' ? enumLabel('kitchenMissedReason', m.reason) : number(m.missed);
-        },
-        empty: 'لا حصص فائتة.',
-      },
       {
         title: 'المواد',
         columns: [

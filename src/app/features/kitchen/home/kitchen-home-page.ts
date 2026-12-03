@@ -23,7 +23,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsFlowStrip, type FlowStage } from '@ui/flow-strip/flow-strip';
 import { AmsPill } from '@ui/pill/pill';
-import { addDays, cairoHour, formatDateOnly, todayCairo, weekdayOf } from '@util/date';
+import { addDays, cairoHour, formatDateOnly, formatDayMonth, todayCairo, weekdayOf } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { readJson, writeJson } from '@util/safe-storage';
 import { ToastBus } from '@util/toast-bus';
@@ -78,6 +78,7 @@ const ACTION_LABELS: Record<string, string> = {
   openFund: 'فتح الصندوق',
   remind: 'نسخ تذكير',
   funding: 'طلب تمويل',
+  openSeason: 'فتح الموسم',
 };
 
 /** The line statuses on the stacked bar, in the order a line moves (labels from `kitchenLineStatus`). */
@@ -314,7 +315,7 @@ export class KitchenHomePage {
   }
 
   protected readonly costPoints = computed<readonly LinePoint[]>(() =>
-    (this.data()?.mealCost?.weeks ?? []).map((w) => ({ key: w.from, label: formatDateOnly(w.from).slice(0, 5), value: w.costPerServing })),
+    (this.data()?.mealCost?.weeks ?? []).map((w) => ({ key: w.from, label: formatDayMonth(w.from), value: w.costPerServing })),
   );
   protected readonly hasCost = computed(() => this.costPoints().some((p) => p.value !== null));
 
@@ -405,6 +406,8 @@ export class KitchenHomePage {
         return canOpen('/kitchen/meals', this.has, 'waste');
       case 'openFund':
         return canOpen('/finance/accounts', this.has, 'accounts');
+      case 'openSeason':
+        return !!d.entityId && canOpen('/kitchen/setup', this.has, 'seasons');
       default:
         return false;
     }
@@ -438,6 +441,8 @@ export class KitchenHomePage {
         return this.go('/kitchen/meals', id ? { tab: 'waste', new: '1', batch: id } : { tab: 'waste', new: '1' });
       case 'openFund':
         return this.go('/finance/accounts', { tab: 'accounts' });
+      case 'openSeason':
+        return this.go('/kitchen/setup', { tab: 'seasons', open: id ?? '' });
       case 'remind':
         return this.copy(`تذكير: ${d.titleAr}${d.entityNumber ? ' (' + d.entityNumber + ')' : ''} — ${d.detailAr}`);
       case 'funding':

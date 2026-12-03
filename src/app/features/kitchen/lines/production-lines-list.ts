@@ -25,7 +25,6 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
   { key: 'date', label: 'التاريخ المخطط' },
   { key: 'meal', label: 'الوجبة' },
-  { key: 'plan', label: 'الخطة' },
   { key: 'planned', label: 'مخطط', numeric: true },
   { key: 'produced', label: 'منتج', numeric: true },
   { key: 'open', label: 'مفتوح', numeric: true },
@@ -184,8 +183,6 @@ export class ProductionLinesList {
         return formatDateOnly(r.plannedDate);
       case 'meal':
         return `${r.mealNameAr ?? '—'}${r.recipeVersionCode ? ` (${r.recipeVersionCode})` : ''}`;
-      case 'plan':
-        return r.operationalPlanNumber ?? 'بلا خطة';
       case 'planned':
         return number(r.plannedServings);
       case 'produced':

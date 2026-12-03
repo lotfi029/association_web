@@ -55,6 +55,14 @@ export function formatDateOnly(value: string | null | undefined): string {
   return isolate(`${day}/${month}/${year}`);
 }
 
+/** MSP: the day and month only («dd/MM», isolated) - a chart axis label where the year is clear from context.
+ * Never `formatDateOnly(...).slice(...)`: the isolate marks make the slice cut the wrong characters. */
+export function formatDayMonth(value: string | null | undefined): string {
+  if (!value) return '—';
+  const [, month, day] = value.slice(0, 10).split('-');
+  return isolate(`${day}/${month}`);
+}
+
 /** BS-W0: U+2066 LEFT-TO-RIGHT ISOLATE … U+2069 POP DIRECTIONAL ISOLATE. A formatted date in a plain string (a table
  * cell, an option label, a toast) can't carry `dir="ltr"`, so the string isolates itself: «17/10/2026 13:31» never
  * reorders inside an Arabic sentence. Templates use `<ams-date>` (a `dir="ltr"` span) instead. Exact text compares strip

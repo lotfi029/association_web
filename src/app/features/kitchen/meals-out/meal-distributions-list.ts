@@ -23,6 +23,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { kitchenPill } from '../shared/kitchen-pill';
@@ -38,41 +39,41 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
   { key: 'mode', label: 'النوع' },
   { key: 'recipient', label: 'إلى' },
-  { key: 'method', label: 'الطريقة' },
   { key: 'planned', label: 'التاريخ المخطط' },
   { key: 'qty', label: 'مطلوب / مصروف / مسلَّم', numeric: true },
   { key: 'status', label: 'الحالة' },
 ];
 
-const MODES = ['Beneficiaries', 'Destination', 'Bulk'] as const;
+const MODES = ['Beneficiaries', 'Sponsor', 'Destination', 'Bulk'] as const;
 const MODE_OPTIONS: readonly FieldOption[] = MODES.map((m) => ({ value: m, label: enumLabel('mealDistributionMode', m) }));
-const METHOD_OPTIONS: readonly FieldOption[] = ['Direct', 'Transfer'].map((m) => ({ value: m, label: enumLabel('mealDistributionMethod', m) }));
 const STATUS_ORDER = ['Draft', 'Approved', 'Dispatched', 'Delivered', 'Cancelled'];
 
 interface DraftLine {
   readonly mealId: string;
   readonly familyId: string | null;
   readonly familyLabel: string | null;
+  readonly supplierId: string | null;
+  readonly supplierLabel: string | null;
   readonly quantity: number | null;
   readonly overrideBatchId: string;
 }
 
-const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, quantity: null, overrideBatchId: '' };
+const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, supplierId: null, supplierLabel: null, quantity: null, overrideBatchId: '' };
 
 /**
  * KW6 (BRD MD-1..MD-7, prototype `meals` «صرف الوجبات») — meal distributions (`KMD_`), Draft → Approved → Dispatched →
  * Delivered, or Cancelled. «صرف وجبات» (`Kitchen.MealDistributions.Create`, `?new=1`) asks the mode (مستفيدون: a family per
- * line; جهة صرف: a destination; صرف عام: a recipient note), the method, the planned date and the lines (meal + servings; an
+ * line; كفلاء ومتبرعون: a donor per line, never a vendor; جهة صرف: a destination; صرف عام: a recipient note), the planned date and the lines (meal + servings; an
  * explicit batch only with `Kitchen.MealDistributions.OverrideBatch`). A row opens `/kitchen/meal-distributions/:id`.
  */
 @Component({
   selector: 'app-kitchen-meal-distributions-list',
-  imports: [KitchenRecordWindow, MealDistributionPage, KitchenListShell, AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective, FamilyPicker],
+  imports: [KitchenRecordWindow, MealDistributionPage, KitchenListShell, AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective, FamilyPicker, AmsSupplierLookupPicker],
   template: `
     <div class="pagehead">
       <div>
         <h1>صرف الوجبات</h1>
-        <p>صرف الوجبات الجاهزة لمستفيدين أو لجهة أو صرف عام: مسودة ← اعتماد ← صرف (تُخصم الدفعات بالأقرب انتهاءً) ← تسليم.</p>
+        <p>صرف الوجبات الجاهزة لمستفيدين أو لكفلاء ومتبرعين أو لجهة أو صرف عام: مسودة ← اعتماد ← صرف (تُخصم الدفعات بالأقرب انتهاءً) ← تسليم.</p>
       </div>
       @if (canCreate()) {
         <div class="actions">
@@ -140,7 +141,6 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, q
           <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event) ?? '')" />
         }
         <ams-field label="النوع" kind="select" [options]="modeOptions" [value]="formMode()" (valueChange)="setMode($any($event) ?? 'Beneficiaries')" />
-        <ams-field label="الطريقة" kind="select" [options]="methodOptions" [value]="method()" (valueChange)="method.set($any($event) ?? 'Direct')" />
         <ams-field label="التاريخ المخطط" kind="date" [value]="plannedDate()" (valueChange)="plannedDate.set($any($event) ?? '')" />
         @if (formMode() === 'Destination') {
           <ams-field label="جهة الصرف" kind="select" [options]="destinationOptions()" [value]="destinationId()" (valueChange)="destinationId.set($any($event) ?? '')" />
@@ -167,6 +167,17 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, q
               [selectedLabel]="l.familyLabel"
               (valueChange)="patchLine(i, { familyId: $event })"
               (selectedLabelChange)="patchLine(i, { familyLabel: $event })"
+            />
+          }
+          @if (formMode() === 'Sponsor') {
+            <ams-supplier-lookup-picker
+              [label]="'الكفيل / المتبرع ' + (i + 1)"
+              type="Donor"
+              placeholder="ابحث عن كفيل أو متبرع…"
+              [search]="searchSuppliers"
+              [selectedLabel]="l.supplierLabel"
+              [value]="l.supplierId"
+              (valueChange)="pickSupplier(i, $event)"
             />
           }
           <ams-field
@@ -233,7 +244,7 @@ export class MealDistributionsList {
   private readonly permissions = inject(PermissionService);
   protected readonly columns = COLUMNS;
   protected readonly modeOptions = MODE_OPTIONS;
-  protected readonly methodOptions = METHOD_OPTIONS;
+  protected readonly searchSuppliers = this.referenceStore.searchSuppliers;
 
   protected readonly chip = signal('all');
   protected readonly search = signal('');
@@ -280,7 +291,6 @@ export class MealDistributionsList {
   protected readonly createOpen = signal(false);
   protected readonly kitchenId = signal('');
   protected readonly formMode = signal<string>('Beneficiaries');
-  protected readonly method = signal('Direct');
   protected readonly plannedDate = signal('');
   protected readonly destinationId = signal('');
   protected readonly recipientNote = signal('');
@@ -342,8 +352,6 @@ export class MealDistributionsList {
         return enumLabel('mealDistributionMode', row.mode);
       case 'recipient':
         return recipientText(row);
-      case 'method':
-        return enumLabel('mealDistributionMethod', row.method);
       case 'planned':
         return formatDateOnly(row.plannedDate);
       case 'qty':
@@ -377,10 +385,20 @@ export class MealDistributionsList {
   protected setMode(mode: string): void {
     this.formMode.set(mode);
     if (mode !== 'Beneficiaries') this.lines.update((ls) => ls.map((l) => ({ ...l, familyId: null, familyLabel: null })));
+    if (mode !== 'Sponsor') this.lines.update((ls) => ls.map((l) => ({ ...l, supplierId: null, supplierLabel: null })));
   }
 
   protected patchLine(i: number, patch: Partial<DraftLine>): void {
     this.lines.update((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  }
+
+  /** The picker's row label, kept beside the id so the chosen donor stays named. */
+  protected async pickSupplier(i: number, id: string | null): Promise<void> {
+    this.patchLine(i, { supplierId: id, supplierLabel: null });
+    if (!id) return;
+    const rows = await this.referenceStore.searchSuppliers({ search: '', type: 'Donor' }).catch(() => []);
+    const row = rows.find((r) => r.id === id) ?? this.referenceStore.suppliers().get(id);
+    if (row) this.patchLine(i, { supplierLabel: row.nameAr });
   }
 
   protected addLine(): void {
@@ -394,7 +412,6 @@ export class MealDistributionsList {
   protected openCreate(): void {
     this.kitchenId.set(this.headerKitchen() ?? this.kitchenOptions()[0]?.value ?? '');
     this.formMode.set('Beneficiaries');
-    this.method.set('Direct');
     this.plannedDate.set(todayCairo());
     this.destinationId.set('');
     this.recipientNote.set('');
@@ -432,6 +449,10 @@ export class MealDistributionsList {
         this.error.set(`اختر أسرة السطر ${i + 1}.`);
         return;
       }
+      if (mode === 'Sponsor' && !l.supplierId) {
+        this.error.set(`اختر الكفيل أو المتبرع للسطر ${i + 1}.`);
+        return;
+      }
       if (l.quantity === null || !Number.isInteger(l.quantity) || l.quantity < 1) {
         this.error.set(`حصص السطر ${i + 1} عدد صحيح أكبر من صفر.`);
         return;
@@ -439,6 +460,7 @@ export class MealDistributionsList {
       lines.push({
         mealId: l.mealId,
         familyId: mode === 'Beneficiaries' ? l.familyId : null,
+        supplierId: mode === 'Sponsor' ? l.supplierId : null,
         quantity: l.quantity,
         overrideBatchId: this.canOverride() && l.overrideBatchId ? l.overrideBatchId : null,
       });
@@ -451,7 +473,6 @@ export class MealDistributionsList {
           kitchenId,
           seasonId: null,
           mode,
-          method: this.method(),
           destinationId: mode === 'Destination' ? this.destinationId() : null,
           recipientNote: this.recipientNote().trim() || null,
           plannedDate: this.plannedDate(),

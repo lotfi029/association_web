@@ -49,7 +49,6 @@ export interface LineFilters {
   readonly kitchenId?: string | null;
   readonly seasonId?: string | null;
   readonly mealId?: string | null;
-  readonly operationalPlanId?: string | null;
   readonly status?: string | null;
   readonly from?: string | null;
   readonly to?: string | null;

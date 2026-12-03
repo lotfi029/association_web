@@ -102,8 +102,6 @@ const LIST = '/kitchen/meals';
           <dd>{{ kitchenName(d.kitchenId) }}</dd>
           <dt>النوع</dt>
           <dd>{{ enumLabel('mealDistributionMode', d.mode) }}</dd>
-          <dt>الطريقة</dt>
-          <dd>{{ enumLabel('mealDistributionMethod', d.method) }}</dd>
           <dt>إلى</dt>
           <dd>{{ recipient() }}</dd>
           <dt>التاريخ المخطط</dt>
@@ -137,6 +135,9 @@ const LIST = '/kitchen/meals';
               @if (d.mode === 'Beneficiaries') {
                 <th>الأسرة</th>
               }
+              @if (d.mode === 'Sponsor') {
+                <th>الكفيل / المتبرع</th>
+              }
               <th class="num">مطلوب</th>
               <th class="num">مصروف</th>
               <th class="num">مسلَّم</th>
@@ -149,6 +150,9 @@ const LIST = '/kitchen/meals';
                 <td>{{ l.mealNameAr ?? '—' }}</td>
                 @if (d.mode === 'Beneficiaries') {
                   <td>{{ familyName(l.familyId) }}</td>
+                }
+                @if (d.mode === 'Sponsor') {
+                  <td>{{ l.supplierNameAr ?? '—' }}</td>
                 }
                 <td class="num">{{ number(l.requested) }}</td>
                 <td class="num">{{ number(l.dispatched) }}</td>
@@ -252,7 +256,7 @@ const LIST = '/kitchen/meals';
           <tbody>
             @for (l of d.lines; track l.id) {
               <tr>
-                <td>{{ l.mealNameAr ?? '—' }}{{ d.mode === 'Beneficiaries' ? ' — ' + familyName(l.familyId) : '' }}</td>
+                <td>{{ l.mealNameAr ?? '—' }}{{ d.mode === 'Beneficiaries' ? ' — ' + familyName(l.familyId) : d.mode === 'Sponsor' ? ' — ' + (l.supplierNameAr ?? '—') : '' }}</td>
                 <td class="num">{{ number(l.dispatched) }}</td>
                 <td>
                   <ams-field

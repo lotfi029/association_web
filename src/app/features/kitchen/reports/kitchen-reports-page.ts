@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom, map } from 'rxjs';
@@ -66,7 +66,7 @@ export class KitchenReportsPage {
 
   private readonly paramMap = toSignal(this.route.paramMap, { initialValue: this.route.snapshot.paramMap });
   private readonly queryMap = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
-  protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'missed');
+  protected readonly reportKey = computed(() => this.paramMap().get('key') ?? this.queryMap().get('r') ?? 'production-cost');
   protected readonly report = computed(() => findKitchenReport(this.reportKey()));
   private readonly ctx = computed<KitchenReportCtx>(() => ({ referenceStore: this.referenceStore }));
 
@@ -212,16 +212,6 @@ export class KitchenReportsPage {
     const v = this.result.value();
     return v.total ?? (Array.isArray(v.body) ? v.body.length : 0);
   });
-
-  constructor() {
-    // R1: the planning history names its employees through the kitchen lookups.
-    effect(() => {
-      const body = this.body();
-      if (this.report()?.key !== 'planning-history' || !Array.isArray(body)) return;
-      const ids = [...new Set((body as { employeeId: string | null }[]).map((r) => r.employeeId).filter((id): id is string => !!id))];
-      if (ids.length > 0) this.referenceStore.resolveEmployeeNames(ids);
-    });
-  }
 
   protected readonly status = computed<ReportStatus>(() => {
     if (!this.canRun()) return 'idle';

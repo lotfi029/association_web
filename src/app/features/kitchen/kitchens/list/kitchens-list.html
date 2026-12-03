@@ -51,9 +51,6 @@
           </dl>
           <div class="kcard__actions">
             <ams-button size="sm" variant="ghost" (click)="openCard(k.id)">البيانات</ams-button>
-            @if (canStaff()) {
-              <ams-button size="sm" variant="ghost" (click)="openCard(k.id, 'staff')" data-testid="kitchen-card-staff">الطاقم</ams-button>
-            }
             @if (canSeasons()) {
               <ams-button size="sm" variant="ghost" (click)="goTo(k.id, '/kitchen/setup', 'seasons')">المواسم</ams-button>
             }
@@ -67,4 +64,4 @@
   }
 </ams-card>
 
-<app-kitchen-drawer [kitchenId]="drawer.id()" [kitchen]="openKitchen()" [listLoaded]="allKitchens.hasValue()" [startTab]="drawerTab()" (closed)="closeDrawer()" (saved)="onKitchenSaved()" />
+<app-kitchen-drawer [kitchenId]="drawer.id()" [kitchen]="openKitchen()" [listLoaded]="allKitchens.hasValue()" (closed)="closeDrawer()" (saved)="onKitchenSaved()" />

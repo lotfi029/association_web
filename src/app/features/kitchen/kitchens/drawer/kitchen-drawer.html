@@ -7,16 +7,11 @@
   testId="record-window"
   (closed)="onClose()"
 >
-  @if (detail()) {
-    <ams-tabs label="أقسام المطبخ" idPrefix="kitchen-" [tabs]="tabs()" [(active)]="activeTabId" />
-  }
   @if (!detail() && listLoaded()) {
     <p class="drawer-missing">المطبخ غير موجود أو خارج نطاقك.</p>
   } @else if (!detail()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail(); as d) {
-    @switch (activeTabId()) {
-      @case ('info') {
         <div class="tab-info">
           @if (!editingInfo()) {
             <dl class="deflist">
@@ -60,55 +55,6 @@
             </div>
           }
         </div>
-      }
-
-      @case ('staff') {
-        <div class="tab-staff">
-          <p class="hint hint--warn">قد يستغرق ظهور التعيين حتى 15 دقيقة (عند تجديد الجلسة).</p>
-          @if (staff.isLoading() && !staff.hasValue()) {
-            <div class="drawer-loading">جارٍ التحميل…</div>
-          } @else {
-            <div class="rows">
-              @for (s of staff.value() ?? []; track s.employeeId) {
-                <div class="row">
-                  <div>
-                    <b>{{ s.fullNameAr || '—' }}</b>
-                    <span class="meta">{{ s.employeeNumber }} — منذ <ams-date [value]="s.assignedOn" /></span>
-                  </div>
-                  @if (permissions.has(KitchenPermissions.Kitchens.AssignStaff)) {
-                    <ams-button class="end" variant="ghost" size="sm" [disabled]="removingEmployeeId() === s.employeeId" (click)="removeStaff(s.employeeId)">
-                      إزالة
-                    </ams-button>
-                  }
-                </div>
-              } @empty {
-                <p class="empty-note">لا يوجد طاقم لهذا المطبخ.</p>
-              }
-            </div>
-          }
-
-          @if (permissions.has(KitchenPermissions.Kitchens.AssignStaff)) {
-            <div class="add-staff">
-              <ams-entity-picker
-                label="إضافة عضو طاقم"
-                hint="ابحث بالاسم أو الرقم الوظيفي"
-                [options]="candidateOptions()"
-                [loading]="candidateSearching()"
-                [value]="pickedCandidateId()"
-                [selectedLabel]="pickedCandidateLabel()"
-                (valueChange)="onCandidatePicked($any($event))"
-                (cleared)="onCandidatePicked(null)"
-                (searchChanged)="onCandidateSearch($event)"
-              />
-              <ams-button variant="primary" size="sm" [disabled]="!pickedCandidateId() || assigning()" (click)="assignStaff()">إسناد</ams-button>
-            </div>
-          }
-          @if (staffError(); as msg) {
-            <p class="inline-error">{{ msg }}</p>
-          }
-        </div>
-      }
-    }
   }
 </ams-dialog>
 

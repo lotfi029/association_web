@@ -4,7 +4,7 @@
 // /api/ statuses (no 403, no 5xx) and the visible-GUID check; touched pages also get the Latin-word check.
 // INV3-W: trimmed for Inventory V3 - the kitchen-store screens (W2/W3 store sections, the mode switches) and the store's
 // receipt / issue / count are kitchen-deferred (WD3) and dropped; the settings radio (W4), the warehouses list's kitchen
-// stores and the link lock (W2, FIX-3), the roles (W1) and the staff dashboard (W5) stay (HR-REDESIGN: HR's kitchen-staff tab and the employee drawer are gone;
+// stores and the link lock (W2, FIX-3) and the roles (W1) stay; W5 is now the old staff URLs' redirects (KST: kitchen staff are gone; HR-REDESIGN: HR's kitchen-staff tab and the employee drawer are gone;
 // HR reads the profile's «المطابخ» card).
 import { chain, lib } from './chain.mjs';
 import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
@@ -92,33 +92,18 @@ try {
   // count from the store, and the Admin's three mode switches with the buttons following them all went with them.
   const kms = await login(browser, 'KitchenManager');
 
-  // ─── staff dashboard (W5): Kitchen; HR's kitchen-staff tab and the employee drawer went with HR-REDESIGN ──────
-  // HR keeps the employee profile's «المطابخ» card; the old /kitchen-staff URL lands on the kitchen's own tab (or Home
-  // for a role without kitchen access).
+  // ─── KST: kitchen staff are gone (every kitchen permission covers every kitchen) - the old staff URLs land on the
+  // kitchen's «اليوم», or on Home for a role without kitchen access; the staff dashboard and the profile «المطابخ» are gone.
   const hr = await login(browser, 'HR');
   await visit(hr.page, '/kitchen-staff');
   const hrOld = new URL(hr.page.url());
-  proof.check('W5 HR: the old /kitchen-staff URL lands on /kitchen?tab=staff or /home (HR-REDESIGN)',
-    (hrOld.pathname === '/kitchen' && hrOld.searchParams.get('tab') === 'staff') || hrOld.pathname === '/home', hrOld.pathname + hrOld.search);
+  proof.check('W5 HR: the old /kitchen-staff URL lands on /kitchen or /home (KST)',
+    (hrOld.pathname === '/kitchen' && !hrOld.searchParams.get('tab')) || hrOld.pathname === '/home', hrOld.pathname + hrOld.search);
   await proof.step(hr, 'W5 HR old /kitchen-staff');
-  await visit(hr.page, `/employees/${f.users.km.id}`);
-  const kitchenItems = hr.page.locator('.pb-kitchens li', { hasText: kitchenName });
-  await kitchenItems.first().waitFor({ timeout: 10000 }).catch(() => {});
-  proof.check('W5 HR: the employee profile «المطابخ» lists the KitchenManager\'s kitchen', (await kitchenItems.count()) >= 1, 'staff/by-employee');
-  await proof.step(hr, 'W5 employee profile «المطابخ»');
-  // the seeded KitchenManager's own `notes` is the English «CLOUD-0A test login» (API scripts/cloud-seed-users.sh) — data, not UI
-  await latin(hr, 'the employee profile', ['test', 'login']);
-  await proof.sweep(hr, 'w4-hr-employee-kitchens', {});
   await visit(kms.page, '/kitchen/staff');
-  const kmScope = new Set(((await lib.api('GET', '/api/kitchens/mine', km)).kitchens ?? []).map((k) => k.nameAr));
-  const kmDash = await lib.api('GET', '/api/kitchen/staff-dashboard', km);
-  const outside = kmDash.rows.filter((r) => !kmScope.has(r.kitchenNameAr));
-  const kmTable = await kms.page.locator('tr, .ams-table-card', { hasText: kitchenName }).count();
-  proof.check('W5 KitchenManager «لوحة طاقم المطبخ»: the same dashboard, only the manager\'s own kitchens', outside.length === 0 && kmTable >= 2,
-    `${kmDash.rows.length} rows, ${outside.length} outside the manager's ${kmScope.size} kitchens`);
-  await proof.step(kms, 'W5 /kitchen/staff');
-  await latin(kms, '/kitchen/staff');
-  await proof.sweep(kms, 'w4-km-kitchen-staff', { table: true });
+  const kmOld = new URL(kms.page.url());
+  proof.check('W5 KitchenManager: the old /kitchen/staff URL lands on /kitchen (KST)', kmOld.pathname === '/kitchen', kmOld.pathname + kmOld.search);
+  await proof.step(kms, 'W5 KitchenManager old /kitchen/staff');
   await kms.context.close();
 
   // ─── HR regression ──────────────────────────────────────────────────────────────────────────────────

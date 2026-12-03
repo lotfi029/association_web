@@ -55,12 +55,12 @@ const LENDING_HISTORY_REPORT_PARAMS = [
 export const LEGACY_RULES: readonly LegacyRule[] = [
   // HR
   { from: '/permissions', to: '/employees', query: { tab: 'permissions' } },
-  // HR-REDESIGN: the HR kitchen-staff tab is gone - its page lives on in the kitchen («لوحة طاقم المطبخ»).
-  { from: '/kitchen-staff', to: '/kitchen', query: { tab: 'staff' } },
+  // HR-REDESIGN, then KST: kitchen staff are gone (every kitchen permission covers every kitchen) - the old links land on
+  // the kitchen's «اليوم».
+  { from: '/kitchen-staff', to: '/kitchen' },
   {
     from: '/employees',
     to: '/kitchen',
-    query: { tab: 'staff' },
     when: (q) => q['tab'] === 'kitchen-staff',
     drop: ['tab'],
   },
@@ -232,7 +232,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // Kitchen (KW0: KITCHEN-V2-WEB-PLAN §1, the prototype's IA). Production orders, plans and deliveries are gone with their
   // records (KV2), so an old order / plan / delivery link lands on its new list.
   { from: '/kitchen/dashboard', to: '/kitchen' },
-  { from: '/kitchen/staff', to: '/kitchen', query: { tab: 'staff' } },
+  { from: '/kitchen/staff', to: '/kitchen' },
   { from: '/kitchen/deliveries', to: '/kitchen/supply', query: { tab: 'transfers' } },
   { from: '/kitchen/stock', to: '/kitchen/supply', query: { tab: 'store' } },
   { from: '/kitchen/write-offs', to: '/kitchen/supply', query: { tab: 'write-offs' } },

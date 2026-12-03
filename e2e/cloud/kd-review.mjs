@@ -26,7 +26,7 @@ const requestId = sql(`select r."Id" from kit."ProductionRequests" r where exist
 const poId = sql(`select "Id" from inv."PurchaseOrders" where "Source" = 6 order by ("Status" = 0) desc, "CreatedAtUtc" desc limit 1`);
 const DETAILS = [
   // A line of a kitchen the test roles staff when there is one (a line of another kitchen is a correct 404 for them).
-  `/kitchen/lines/${sql(`select "Id" from kit."ProductionLines" order by ("KitchenId" in (select "KitchenId" from kit."KitchenStaff")) desc, "CreatedAtUtc" desc limit 1`)}`,
+  `/kitchen/lines/${sql(`select "Id" from kit."ProductionLines" order by "CreatedAtUtc" desc limit 1`)}`,
   `/kitchen/runs/${one('ProductionRuns')}`,
   `/kitchen/masters/meals/${one('Meals')}`,
   `/kitchen/supply?tab=purchase-orders&open=${poId}`,

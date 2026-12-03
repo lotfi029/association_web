@@ -69,15 +69,6 @@ try {
     }
     log(`${role}: board ${cards} card(s)`);
 
-    await visit(page, '/kitchen/setup?tab=kitchens');
-    const staff = page.getByTestId('kitchen-card-staff').first();
-    if (await staff.count()) {
-      await staff.click();
-      await page.waitForTimeout(800);
-      const sel = await page.locator('[role="tab"][aria-selected="true"]', { hasText: 'الطاقم' }).count();
-      if (!sel) fail(`${role}: «الطاقم» did not open the staff tab`);
-      if (SHOTS) await page.screenshot({ path: join(SHOTS, `${role}-kitchen-staff.png`) });
-    }
     await s.context.close();
   }
 } finally {

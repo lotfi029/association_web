@@ -131,29 +131,6 @@
       </section>
     }
 
-    @if (showKitchens()) {
-      <section class="pb-card">
-        <header class="pb-card__head"><h2>المطابخ</h2></header>
-        @if (kitchens.isLoading() && !kitchens.hasValue()) {
-          <p class="pb-note">جارٍ التحميل…</p>
-        } @else if (kitchens.error()) {
-          <p class="pb-note">تعذّر تحميل المطابخ.</p>
-        } @else if ((kitchens.value() ?? []).length === 0) {
-          <p class="pb-note">لا يعمل في أي مطبخ.</p>
-        } @else {
-          <ul class="pb-kitchens">
-            @for (k of kitchens.value() ?? []; track k.kitchenId) {
-              <li>
-                <span>{{ k.kitchenNameAr }}</span>
-                <span class="pb-kitchens__meta num">منذ {{ formatDateOnly(k.assignedFrom) }}</span>
-                <ams-pill [variant]="k.isActive ? 'success' : 'archived'">{{ k.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-              </li>
-            }
-          </ul>
-        }
-        <p class="pb-note">إسناد الموظفين للمطابخ يتم من وحدة المطبخ.</p>
-      </section>
-    }
 
     <ng-content />
   </div>

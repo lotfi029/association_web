@@ -53,9 +53,10 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/kitchen/write-offs': ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'],
   // K-R4 (dashboard B): «اليوم» opens on the production board, which a Production.View holder reads too.
   '/kitchen/dashboard': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
-  // HR-REDESIGN: the kitchen staff view lives only in Kitchen now; the password-policy section is gone, so the bare
-  // Settings URL opens its first remaining section.
-  '/kitchen-staff': ['Kitchen.Kitchens.View'],
+  // KST: kitchen staff are gone - the old staff URLs land on the kitchen's «اليوم» (the production board). The
+  // password-policy section is gone (HR-REDESIGN), so the bare Settings URL opens its first remaining section.
+  '/kitchen-staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
+  '/kitchen/staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
   '/settings': ['Finance.Funds.View'],
 };
 

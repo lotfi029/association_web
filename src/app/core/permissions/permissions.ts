@@ -1,5 +1,5 @@
 /**
- * The 197 permission strings the API checks (KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 194 permission strings the API checks (KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -259,11 +259,8 @@ export const BeneficiariesPermissions = {
 } as const;
 
 /**
- * M0. Mirrored verbatim from `Kitchen.Contracts/KitchenPermissions.cs` — 43 constants (plan §4's
- * 39 plus K0 disagreement 10's 4-permission `MaterialReturns` group, folded in when returns were
- * pulled into v1). `Kitchens.OperateAll` is `ImpliedBy` `Kitchens.ViewAll`, itself `ImpliedBy`
- * `Kitchens.View` — the same two-level chain as Inventory's `Warehouses.OperateAll`/
- * `Stock.ViewAllWarehouses` pair (INV-FIX-1/H2/D2), reused here for the identical reason.
+ * Mirrored from `Kitchen.Contracts/KitchenPermissions.cs` (60 since KST). KST removed
+ * `Kitchens.AssignStaff`, `ViewAll` and `OperateAll`: every holder of a kitchen permission works in every kitchen.
  */
 export const KitchenPermissions = {
   Kitchens: {
@@ -271,12 +268,6 @@ export const KitchenPermissions = {
     Create: 'Kitchen.Kitchens.Create',
     Update: 'Kitchen.Kitchens.Update',
     ChangeStatus: 'Kitchen.Kitchens.ChangeStatus',
-    AssignStaff: 'Kitchen.Kitchens.AssignStaff',
-    /** Read-only, mirroring `InventoryPermissions.Stock.ViewAllWarehouses` — visibility across
-     * every kitchen, never the right to act in one the caller isn't staff of. */
-    ViewAll: 'Kitchen.Kitchens.ViewAll',
-    /** The distinct cross-kitchen WRITE grant, mirroring `InventoryPermissions.Warehouses.OperateAll`. */
-    OperateAll: 'Kitchen.Kitchens.OperateAll',
   },
   Meals: {
     View: 'Kitchen.Meals.View',
@@ -474,7 +465,7 @@ export const FinancePermissions = {
 } as const;
 
 /** Flattened union of every permission string, for the decoded-token type (the API catalog is 198 since FIX-I3's
- * Identity.Audit.View; 197 since HR-REDESIGN, which
+ * Identity.Audit.View; 194 since KST (− 3 kitchen staff permissions); 197 since HR-REDESIGN, which
  * removed 16: 8 leave, 4 employee-file, 2 password-policy, 2 access-policy; 213 since KV2; KW0 added
  * Kitchen's 18 Delete / Destinations / OverrideBatch). Earlier history: 208 total (LR +4): 38
  * HR/Identity/Settings + 56 Inventory + 8 Suppliers + 10 Beneficiaries + 53 Kitchen + 39 Finance (R2W0: +16, KXW-0: +4;

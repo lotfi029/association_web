@@ -199,34 +199,6 @@
   }
 }
 
-.pb-kitchens {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: var(--s3);
-    padding: var(--s2) 0;
-    border-bottom: 1px solid var(--border);
-
-    &:last-child {
-      border-bottom: 0;
-    }
-
-    span:first-child {
-      flex: 1;
-      min-width: 0;
-    }
-  }
-
-  &__meta {
-    color: var(--text-2);
-    font-size: var(--fs-sm);
-  }
-}
-
 .pb-note {
   color: var(--text-2);
   font-size: var(--fs-sm);

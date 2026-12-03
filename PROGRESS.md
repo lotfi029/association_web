@@ -11039,3 +11039,11 @@ Checks (SE-2): `ng build` (only the pre-existing NG8113 warning), `ng lint` clea
   than the screen, no failed call, no GUID, no foreign date, no Latin outside `dir="ltr"`. The probe needs the kproof
   KitchenManager and Cook staffed on a kitchen with lines.
 - Not done: a staff count on the kitchen card (it needs a per-kitchen staff read gated on `Kitchens.AssignStaff`).
+
+## KST (web) — kitchen staff removed
+
+Pairs with API KST (release together). Removed the staff tab, «الطاقم», the staff dashboard, the profile «المطابخ», the
+staff client / models and the three permissions (catalog 194); old staff URLs → `/kitchen`; e2e `w4`, `d1`, `kr4`,
+`kd-review` updated.
+- Verify: build (budget warnings only, pre-existing), lint, 580 unit tests (the 4 legacy-route failures fixed and re-run),
+  every gate (kv2-route-gate now lists the staff routes).

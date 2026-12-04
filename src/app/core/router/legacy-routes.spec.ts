@@ -29,7 +29,7 @@ function pageAt(path: string): { page: IaPage; section: string | null } | null {
 
 /** INV3-W3 (WD4): the old record ids behind these pages were deleted by the INV3 reset, so `?open=` is dropped and the list
  * opens - never a record. */
-const OPEN_DROPPED = ['/inventory/products', '/kitchen/plans', '/kitchen/production', '/finance/sponsorships'];  // SPN: the old sponsorship ids are gone
+const OPEN_DROPPED = ['/inventory/products', '/kitchen/plans', '/kitchen/production', '/kitchen/requests', '/finance/sponsorships'];  // SPN: the old sponsorship ids are gone
 
 /** INV3-W5: old pages whose V3 tab is guarded differently on purpose - the balances / ledger read the V3 reports (AF-7:
  * `Reports.View` or `Stock.View` / `Transactions.View`), and purchase orders take no `Kitchen.Store.*` (WD3, G4). */
@@ -58,6 +58,11 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/kitchen-staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
   '/kitchen/staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
   '/settings': ['Finance.Funds.View'],
+  // PNK (production without kitchens): kitchen stores are ordinary warehouses now, kitchens became the production
+  // settings and seasons are gone - each old list lands on a page with its own guard.
+  '/inventory/kitchen-stores': ['Inventory.PurchaseOrders.FinanceApprove', 'Inventory.PurchaseOrders.View'],
+  '/kitchen/kitchens': ['Kitchen.Settings.View'],
+  '/kitchen/seasons': ['Kitchen.Production.View'],
 };
 
 /** HR-REDESIGN (D1): screens that were deleted - their old URLs land on Home. */
@@ -163,8 +168,8 @@ describe('legacy routes (D1)', () => {
   it('K-R1 (navigation B): the KV2 kitchen pages land on the six new pages, a tab carried', () => {
     expect(legacyUrl('/kitchen/lines')).toBe('/kitchen/production?tab=lines');
     expect(legacyUrl('/kitchen/lines?tab=runs')).toBe('/kitchen/production?tab=runs');
-    expect(legacyUrl('/kitchen/requests')).toBe('/kitchen/production?tab=requests');
-    expect(legacyUrl('/kitchen/requests?tab=extras&open=x1')).toBe('/kitchen/production?tab=extras&open=x1');
+    expect(legacyUrl('/kitchen/requests')).toBe('/kitchen/production?tab=lines');
+    expect(legacyUrl('/kitchen/requests?tab=extras&open=x1')).toBe('/kitchen/production?tab=lines');
     expect(legacyUrl('/kitchen/store')).toBe('/kitchen/supply?tab=store');
     expect(legacyUrl('/kitchen/store?tab=write-offs')).toBe('/kitchen/supply?tab=write-offs');
     expect(legacyUrl('/kitchen/masters?tab=destinations')).toBe('/kitchen/setup?tab=destinations');
@@ -174,7 +179,7 @@ describe('legacy routes (D1)', () => {
     // The KV1 «الإنتاج» shared the path: its old tabs (or none) land on the lines, the new tabs are the page.
     expect(legacyUrl('/kitchen/production')).toBe('/kitchen/production?tab=lines');
     expect(legacyUrl('/kitchen/production?tab=orders&open=o1')).toBe('/kitchen/production?tab=lines');
-    expect(legacyUrl('/kitchen/production?tab=plans')).toBe('/kitchen/production?tab=requests');
+    expect(legacyUrl('/kitchen/production?tab=plans')).toBe('/kitchen/production?tab=lines');
     expect(legacyUrl('/kitchen/production?tab=extras')).toBe('/kitchen/production?tab=extras');
     expect(legacyUrl('/kitchen/production?tab=runs')).toBe('/kitchen/production?tab=runs');
     // Detail pages keep their URLs.
@@ -201,7 +206,7 @@ describe('legacy routes (D1)', () => {
       '/inventory/documents?tab=si',
     );
     expect(legacyUrl('/inventory/kitchen-stores')).toBe(
-      '/inventory/purchase-orders?tab=kitchen-stores',
+      '/inventory/purchase-orders?tab=purchase-orders',
     );
     expect(legacyUrl('/inventory/stock-entries?type=Receipt&purpose=Donation')).toBe(
       '/inventory/documents?tab=pr',

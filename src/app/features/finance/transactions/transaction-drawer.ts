@@ -288,8 +288,6 @@ export class TransactionDrawer {
       partyText: (d.type === 'Income' ? d.sourceText : d.payeeText) ?? '',
       reference: d.reference ?? '',
       notes: d.notes ?? '',
-      kitchenId: d.kitchenId,
-      seasonId: d.seasonId,
       fromAccountId: d.fromAccountId,
       toAccountId: d.toAccountId,
     });
@@ -338,8 +336,6 @@ export class TransactionDrawer {
           payeeText: income ? null : f.partyText.trim() || null,
           reference: f.reference.trim() || null,
           notes: f.notes.trim() || null,
-          kitchenId: f.kitchenId,
-          seasonId: f.kitchenId ? f.seasonId : null,
           fromAccountId: f.fromAccountId,
           toAccountId: f.toAccountId,
         }),

@@ -41,7 +41,7 @@ export interface KitchenWarehouseLookupItem {
   readonly fundId: string | null;
 }
 
-/** M7/M9. `/api/kitchen/lookups` (singular "kitchen", deliberately distinct from `/api/kitchens`) —
+/** M7/M9. `/api/kitchen/lookups` (the kitchen module's own lookups) —
  * cross-module reference reads a Cook-only or KitchenManager-only user (no `Inventory.Products.View`)
  * can still make, re-exposed through Kitchen's own DTOs; search falls back to active items only,
  * matching the same convention as every other `ams-entity-picker` search source in this app. */

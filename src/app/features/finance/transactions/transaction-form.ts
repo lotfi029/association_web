@@ -6,8 +6,6 @@ import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.serv
 import type {
   AccountLookupItem,
   CategoryLookupItem,
-  FinanceKitchenLookupItem,
-  FinanceSeasonLookupItem,
 } from '@data/finance/models/finance-lookup.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';

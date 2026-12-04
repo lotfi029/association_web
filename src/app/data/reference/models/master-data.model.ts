@@ -9,7 +9,6 @@
  * - `CategorySummary` — `Inventory.Contracts/Categories/CategoryContracts.cs:5`
  * - `UnitOfMeasureSummary` — `Inventory.Contracts/Units/UnitOfMeasureContracts.cs:5`
  * - `WarehouseSummary` — `Inventory.Contracts/Warehouses/WarehouseContracts.cs:5`
- * - `KitchenSummary` — `Kitchen.Contracts/Kitchens/KitchenContracts.cs:5`
  * - `MealSummary` — `Kitchen.Contracts/Meals/MealContracts.cs:5`
  * - `SupplierSummary` — `Suppliers.Contracts/Suppliers/SupplierContracts.cs:5`
  * - `BeneficiarySummary` — `Beneficiaries.Contracts/Beneficiaries/BeneficiaryContracts.cs:5`
@@ -128,13 +127,6 @@ export interface WarehouseCategorySummary {
   readonly isActive: boolean;
   readonly isGeneral: boolean;
   readonly warehouseCount: number;
-}
-
-export interface KitchenSummary {
-  readonly id: string;
-  readonly nameAr: string;
-  readonly location: string | null;
-  readonly isActive: boolean;
 }
 
 /** KW0: the fields of `GET /api/kitchen/meals` (`Kitchen.Contracts` `MealSummary`) a name / picker needs. */

@@ -45,8 +45,6 @@ const AUDIT_COLUMN: Readonly<Record<string, string>> = {
   PayeeText: 'المستفيد',
   Reference: 'المرجع',
   Notes: 'الملاحظات',
-  KitchenId: 'المطبخ',
-  SeasonId: 'الموسم',
   Status: 'الحالة',
   ApprovedBy: 'الاعتماد',
   ApprovedAtUtc: 'الاعتماد',

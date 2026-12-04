@@ -723,3 +723,20 @@ Proof `e2e/cloud/kh.mjs` (Admin / KitchenManager / Cook × 1440 / 1024 / 768 / 3
 - «الطريقة» is gone from every distribution screen and label; planning screens, reports and labels are gone (old URLs redirect).
 - The sponsor profile shows «وجبات استلمها» from the API's `received`.
 - The kitchen home's «فتح الموسم» action opens the season; short dates use `util/date` `formatDayMonth` (dd/MM).
+
+## PNK (web) — production without kitchens (API `## PNK`)
+
+Owner plan 2026-12-04 (D1-D15). Branch `claude/project-thread-d6vuyn`; **release with the API's PNK, never alone.**
+
+- **Gone:** kitchens, seasons and production requests - their screens, data clients, models, the kitchen picker in the header
+  and the kitchen / season fields on finance documents. Old URLs redirect (`legacy-map.ts`: `/kitchen/requests`,
+  `/kitchen/seasons`, `/kitchen/kitchens`, `/inventory/kitchen-stores`). `kv2-baseline.ts` lists the removed API prefixes,
+  so `scripts/kv2-route-gate.mjs` fails on any of them.
+- **Kitchen IA:** `kprod` = lines + extras (`runs` / `requests` alias lines); `ksetup` gains «إعدادات الإنتاج»
+  (`production-settings`, `Kitchen.Settings.View`; `kitchens` / `seasons` alias it). A line is created with its meal, recipe
+  version, servings, date, warehouse and fund (defaults from the settings) and approved on its own.
+- **A line's purchase order** picks a destination (a warehouse or the kitchen); the fund follows it and stays editable.
+- **Ready meals** move to a warehouse and back from the line card; a delete shows the blockers in order, never a cascade.
+- **Inventory:** warehouses take a required category (`warehouse-categories`), no linked kitchen. **Suppliers:** types come
+  from the types table, with per-feature rules.
+- Catalog **185** (`permissions.ts`, `ia.spec.ts`).

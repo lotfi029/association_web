@@ -12,7 +12,7 @@ describe('KITCHEN_REPORTS', () => {
   it('has the eight KV2 reports and the five FIX-K3 reports, each with columns or tables', () => {
     expect(KITCHEN_REPORTS.map((r) => r.route).sort()).toEqual(
       [
-        'cost-per-serving', 'distribution', 'expiry', 'materials', 'production-cost', 'production-requests',
+        'cost-per-serving', 'distribution', 'expiry', 'materials', 'production-cost',
         'production-time', 'transfers', 'meal-waste', 'write-offs', 'returns', 'store-stock', 'extras',
       ].sort(),
     );

@@ -175,7 +175,7 @@
           @if (k.lines !== null) {
             <ams-card heading="آخر بنود الإنتاج">
               @for (l of k.lines; track l.lineId) {
-                <p class="line"><a [routerLink]="['/kitchen/lines', l.lineId]" dir="ltr">{{ l.number }}</a> — {{ l.mealNameAr ?? '—' }} ({{ l.producedServings }} من {{ l.plannedServings }} حصة) · {{ l.kitchenNameAr ?? '—' }} · <ams-date [value]="l.plannedDate" /> · <ams-pill [variant]="pill(l.status).variant">{{ pill(l.status).label }}</ams-pill></p>
+                <p class="line"><a [routerLink]="['/kitchen/lines', l.lineId]" dir="ltr">{{ l.number }}</a> — {{ l.mealNameAr ?? '—' }} ({{ l.producedServings }} من {{ l.plannedServings }} حصة) · <ams-date [value]="l.plannedDate" /> · <ams-pill [variant]="pill(l.status).variant">{{ pill(l.status).label }}</ams-pill></p>
               } @empty {
                 <p class="muted">لا بنود.</p>
               }
@@ -185,18 +185,9 @@
             <ams-card heading="وجبات استلمها">
               <p class="line">عمليات الصرف: {{ r.distributionCount }} · الحصص المسلّمة: {{ r.servingsDelivered }} · قيد الصرف: {{ r.servingsOpen }}</p>
               @for (rd of r.latest; track rd.id) {
-                <p class="line"><a [routerLink]="['/kitchen/meal-distributions', rd.id]" dir="ltr">{{ rd.number }}</a> — {{ rd.servings }} حصة · {{ rd.kitchenNameAr ?? '—' }} · <ams-date [value]="rd.actualDate ?? rd.plannedDate" /> · {{ distributionStatus(rd.status) }}</p>
+                <p class="line"><a [routerLink]="['/kitchen/meal-distributions', rd.id]" dir="ltr">{{ rd.number }}</a> — {{ rd.servings }} حصة · <ams-date [value]="rd.actualDate ?? rd.plannedDate" /> · {{ distributionStatus(rd.status) }}</p>
               } @empty {
                 <p class="muted">لم يستلم وجبات بعد.</p>
-              }
-            </ams-card>
-          }
-          @if (k.seasons !== null) {
-            <ams-card heading="المواسم">
-              @for (se of k.seasons; track se.sponsorId) {
-                <p class="line">{{ se.seasonNameAr }} — {{ se.kitchenNameAr ?? '—' }}@if (se.contributionAr) { · {{ se.contributionAr }} }@if (se.pledgedAmount !== null) { · {{ money(se.pledgedAmount) }} }</p>
-              } @empty {
-                <p class="muted">لا مواسم.</p>
               }
             </ams-card>
           }

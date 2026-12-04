@@ -5,7 +5,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
-import type { UpdateWarehouseRequest, WarehouseKeeperItem, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
+import type { UpdateWarehouseRequest, WarehouseCategorySummary, WarehouseKeeperItem, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
 import type { EmployeeLookupItem } from '@data/reference/models/reference.model';
 import { ReferenceLookupsApiService } from '@data/reference/services/reference-lookups-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -40,7 +40,7 @@ interface InfoFormModel {
   /** Never shown (Arabic-only, KS-W1 W1) — resent unchanged so an edit keeps the stored value (D8). */
   warehouseType: WarehouseType;
   /** W4 (KS-W1 W2): '' = a main warehouse. Locked server-side once the store holds stock or an open document. */
-  kitchenId: string;
+  categoryId: string;
   /** KPW-9: '' = keep the current fund. */
   fundId: string;
   address: string;
@@ -88,15 +88,15 @@ export class WarehouseDrawer {
 
   protected readonly detail = computed(() => this.warehouse());
 
-  /** W4 (KS-W1 W2): the kitchen a store can be linked to (active kitchens, plus the current link if it's inactive). */
-  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => {
-    const current = this.detail()?.kitchenId;
-    return [
-      { value: '', label: 'بلا مطبخ (مخزن رئيسي)' },
-      ...[...this.referenceStore.kitchens().values()]
-        .filter((k) => k.isActive || k.id === current)
-        .map((k) => ({ value: k.id, label: k.nameAr })),
-    ];
+  /** PNK (D12): the warehouse categories - the active ones, plus the current one if it's inactive. */
+  private readonly categories = safeHttpResource<readonly WarehouseCategorySummary[]>(() =>
+    this.editingInfo() ? '/api/inventory/warehouse-categories?includeInactive=true' : undefined,
+  );
+  protected readonly categoryOptions = computed<readonly FieldOption[]>(() => {
+    const current = this.detail()?.categoryId;
+    return (this.categories.value() ?? [])
+      .filter((c) => c.isActive || c.id === current)
+      .map((c) => ({ value: c.id, label: c.nameAr }));
   });
 
   /** KPW-9: the funds a warehouse can be paid from - read only by a `Finance.Funds.View` holder while editing; anyone
@@ -112,14 +112,9 @@ export class WarehouseDrawer {
       .map((f) => ({ value: f.id, label: f.nameAr }));
   });
 
-  protected kitchenName(d: WarehouseSummary): string {
-    if (!d.kitchenId) return 'بلا مطبخ (مخزن رئيسي)';
-    return d.kitchenNameAr ?? this.referenceStore.kitchens().get(d.kitchenId)?.nameAr ?? '—';
-  }
-
   // ─── info tab ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', warehouseType: 'Main', kitchenId: '', fundId: '', address: '', notes: '' });
+  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', warehouseType: 'Main', categoryId: '', fundId: '', address: '', notes: '' });
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
@@ -131,7 +126,7 @@ export class WarehouseDrawer {
       code: d.code,
       nameAr: d.nameAr,
       warehouseType: d.warehouseType as WarehouseType,
-      kitchenId: d.kitchenId ?? '',
+      categoryId: d.categoryId ?? '',
       fundId: d.fundId ?? '',
       address: d.address ?? '',
       notes: d.notes ?? '',
@@ -155,7 +150,7 @@ export class WarehouseDrawer {
     const request: UpdateWarehouseRequest = {
       nameAr: f.nameAr.trim(),
       warehouseType: f.warehouseType,
-      kitchenId: f.kitchenId || null,
+      categoryId: f.categoryId,
       fundId: f.fundId || null,
       address: f.address.trim() || null,
       notes: f.notes.trim() || null,

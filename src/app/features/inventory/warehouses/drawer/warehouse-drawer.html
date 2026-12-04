@@ -13,11 +13,11 @@
               <dd>{{ d.nameAr }}</dd>
               <dt>النوع</dt>
               <dd>{{ warehouseTypeLabel(d.warehouseType) }}</dd>
-              <dt>المطبخ المرتبط</dt>
+              <dt>الفئة</dt>
               <dd>
-                {{ kitchenName(d) }}
-                @if (d.kitchenId) {
-                  <ams-pill variant="info">مخزن مطبخ</ams-pill>
+                {{ d.categoryNameAr || '—' }}
+                @if (d.outsideMainStock) {
+                  <ams-pill variant="info">خارج المخزون الرئيسي</ams-pill>
                 }
               </dd>
               <dt>الصندوق</dt>
@@ -69,11 +69,11 @@
                 (valueChange)="updateInfoField('warehouseType', $any($event))"
               />
               <ams-field
-                label="المطبخ المرتبط"
+                label="الفئة"
                 kind="select"
-                [options]="kitchenOptions()"
-                [value]="infoForm().kitchenId"
-                (valueChange)="updateInfoField('kitchenId', $any($event) ?? '')"
+                [options]="categoryOptions()"
+                [value]="infoForm().categoryId"
+                (valueChange)="updateInfoField('categoryId', $any($event) ?? '')"
               />
               @if (canPickFund()) {
                 <ams-field

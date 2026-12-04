@@ -1,23 +1,32 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, type Signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
-import type { ProductionLineFacets, ProductionLineSummary, SeasonSummary } from '@data/kitchen/models/kv2.model';
+import { openOnNewParam } from '@core/router/new-param';
+import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
+import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
+import type { ProductionLineFacets, ProductionLineSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
+import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
-import { formatDateOnly } from '@util/date';
+import { formatDateOnly, todayCairo } from '@util/date';
 import { ENUM_LABELS } from '@util/enum-labels';
-import { safeHttpResource } from '@util/safe-resource';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
+import { ToastBus } from '@util/toast-bus';
 import { totalCount } from '@util/server-paging';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenListShell, statusChips } from '../shared/kitchen-list-shell';
 import { KitchenRecordWindow } from '../shared/kitchen-record-window';
+import { LineInput, lineDraftError, lineDraftName, type LineDraft } from './line-input';
 import { ProductionLinePage } from './production-line-page';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -35,11 +44,20 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
 
 /** KW4 (BRD §9) → K-R2 (lists A): the header kitchen's production lines - search (number, line or request name, meal), status chips with the
  * server's counts (`/production-lines/facets`), the other filters in «الفلاتر», server paging (K-R0: no 500 cap). A row
- * opens the line's record `/kitchen/lines/:id`. */
+ * opens the line's record `/kitchen/lines/:id`. PNK: «بند إنتاج جديد» (`?new=1`) opens the floating create window - the
+ * line's fields, its fund and warehouse, each with a «الافتراضي» box that fills the production settings' default. */
 @Component({
   selector: 'app-kitchen-production-lines-list',
-  imports: [KitchenRecordWindow, ProductionLinePage, KitchenListShell, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
+  imports: [KitchenRecordWindow, ProductionLinePage, KitchenListShell, LineInput, AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective],
   template: `
+    @if (canCreate()) {
+      <div class="head">
+        <span></span>
+        <div class="actions">
+          <ams-button variant="primary" (click)="openCreate()" data-testid="lines-new">بند إنتاج جديد</ams-button>
+        </div>
+      </div>
+    }
     <app-kitchen-list-shell
       testId="lines"
       searchPlaceholder="ابحث باسم البند أو رقمه أو الوجبة أو الطلب"
@@ -53,9 +71,8 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
       (cleared)="clearFilters()"
     >
       <div shellFilters class="shell-filters" data-testid="lines-filters">
-        @if (canSeasons()) {
-          <ams-field kind="select" label="الموسم" [options]="seasonOptions()" emptyLabel="كل المواسم" [value]="seasonId()" (valueChange)="seasonId.set($any($event))" />
-        }
+        <ams-field kind="select" label="المخزن" [options]="warehouseOptions()" emptyLabel="كل المخازن" [value]="warehouseId()" (valueChange)="warehouseId.set($any($event) || null)" />
+        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" emptyLabel="كل الصناديق" [value]="fundId()" (valueChange)="fundId.set($any($event) || null)" />
         <ams-field kind="select" label="الوجبة" [options]="mealOptions()" emptyLabel="كل الوجبات" [value]="mealId()" (valueChange)="mealId.set($any($event))" />
         <ams-field kind="date" label="من" [value]="from()" (valueChange)="from.set($any($event))" />
         <ams-field kind="date" label="إلى" [value]="to()" (valueChange)="to.set($any($event))" />
@@ -96,6 +113,27 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
         <app-kitchen-production-line-page [recordId]="rid" (left)="closeRecord()" />
       }
     </app-kitchen-record-window>
+    <ams-quick-create [(open)]="createOpen" title="بند إنتاج جديد" saveLabel="إنشاء البند" [busy]="busy()" [showMore]="false" (saved)="create()" testId="line-create">
+      <app-kitchen-line-input [(value)]="draft" />
+      <div class="pick">
+        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" emptyLabel="اختر الصندوق" [value]="newFundId()" [disabled]="useDefaultFund()" (valueChange)="newFundId.set($any($event) || null)" />
+        <label class="check">
+          <input type="checkbox" [checked]="useDefaultFund()" [disabled]="!defaults()?.defaultFundId" (change)="setDefaultFund($any($event.target).checked)" data-testid="line-default-fund" />
+          اختر الصندوق الافتراضي للمطبخ
+        </label>
+        <ams-field kind="select" label="المخزن" [options]="warehouseOptions()" emptyLabel="اختر المخزن" [value]="newWarehouseId()" [disabled]="useDefaultWarehouse()" (valueChange)="newWarehouseId.set($any($event) || null)" />
+        <label class="check">
+          <input type="checkbox" [checked]="useDefaultWarehouse()" [disabled]="!defaults()?.defaultWarehouseId" (change)="setDefaultWarehouse($any($event.target).checked)" data-testid="line-default-warehouse" />
+          اختر المخزن الافتراضي للمطبخ
+        </label>
+      </div>
+      @if (!defaults()?.defaultFundId || !defaults()?.defaultWarehouseId) {
+        <p class="hint">لا يوجد صندوق أو مخزن افتراضي في «إعدادات الإنتاج» - اختر من القائمة.</p>
+      }
+      @if (createError(); as e) {
+        <p class="inline-error" role="alert">{{ e }}</p>
+      }
+    </ams-quick-create>
   `,
   styleUrl: './kitchen-page.scss',
 })
@@ -109,36 +147,41 @@ export class ProductionLinesList {
     this.openId.set(null);
     this.lines.reload();
   }
-  private readonly scope = inject(ScopeStore);
+  private readonly lookups = inject(KitchenLookupsApiService);
+  private readonly production = inject(KitchenProductionApiService);
+  private readonly errors = inject(ErrorDisplayService);
+  private readonly toast = inject(ToastBus);
   private readonly reference = inject(ReferenceStore);
   private readonly permissions = inject(PermissionService);
 
   protected readonly columns = COLUMNS;
   protected readonly search = signal('');
   protected readonly chip = signal('all');
-  protected readonly seasonId = signal<string | null>(null);
+  protected readonly warehouseId = signal<string | null>(null);
+  protected readonly fundId = signal<string | null>(null);
   protected readonly mealId = signal<string | null>(null);
   protected readonly from = signal<string | null>(null);
   protected readonly to = signal<string | null>(null);
 
-  protected readonly canSeasons = computed(() => this.permissions.has(KitchenPermissions.Seasons.View));
-  private readonly seasons = safeHttpResource<readonly SeasonSummary[]>(() =>
-    this.canSeasons() ? { url: '/api/kitchen/seasons', params: clean({ kitchenId: this.scope.selectedKitchenId() }) } : undefined,
+  private readonly warehouses = safeRxResource({ params: () => true, stream: () => this.lookups.warehouses('All') });
+  private readonly funds = safeRxResource({ params: () => true, stream: () => this.lookups.funds() });
+  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
+    (this.warehouses.value() ?? []).filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.nameAr })),
   );
-  protected readonly seasonOptions = computed<readonly FieldOption[]>(() =>
-    (this.seasons.value() ?? []).map((s) => ({ value: s.id, label: s.nameAr })),
+  protected readonly fundOptions = computed<readonly FieldOption[]>(() =>
+    (this.funds.value() ?? []).filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr })),
   );
   protected readonly mealOptions = computed<readonly FieldOption[]>(() =>
     [...this.reference.meals().values()].map((m) => ({ value: m.id, label: m.nameAr })),
   );
-  protected readonly filtersChosen = computed(() => [this.seasonId(), this.mealId(), this.from(), this.to()].filter((v) => !!v).length);
+  protected readonly filtersChosen = computed(() => [this.warehouseId(), this.fundId(), this.mealId(), this.from(), this.to()].filter((v) => !!v).length);
   protected readonly filtered = computed(() => this.filtersChosen() > 0 || !!this.search() || this.chip() !== 'all');
 
   /** Every filter but the status: the facets' query (the chips keep counting the other statuses). */
   private readonly baseFilters = computed(() =>
     clean({
-      kitchenId: this.scope.selectedKitchenId(),
-      seasonId: this.seasonId(),
+      warehouseId: this.warehouseId(),
+      fundId: this.fundId(),
       mealId: this.mealId(),
       from: this.from(),
       to: this.to(),
@@ -165,8 +208,84 @@ export class ProductionLinesList {
     ),
   );
 
+  /** PNK: the create window. */
+  protected readonly canCreate = computed(() => this.permissions.has(KitchenPermissions.Production.Create));
+  protected readonly createOpen = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  protected readonly draft = signal<LineDraft>({ mealId: null, servings: null, plannedDate: null, nameAr: null });
+  protected readonly newFundId = signal<string | null>(null);
+  protected readonly newWarehouseId = signal<string | null>(null);
+  protected readonly useDefaultFund = signal(false);
+  protected readonly useDefaultWarehouse = signal(false);
+  private readonly settings = safeRxResource({ params: () => (this.canCreate() ? true : undefined), stream: () => this.production.settings() });
+  protected readonly defaults = computed(() => this.settings.value() ?? null);
+
+  constructor() {
+    openOnNewParam(
+      () => this.canCreate(),
+      () => !this.settings.isLoading(),
+      () => this.openCreate(),
+    );
+  }
+
+  protected openCreate(): void {
+    const d = this.defaults();
+    this.draft.set({ mealId: null, servings: null, plannedDate: todayCairo(), nameAr: null });
+    this.useDefaultFund.set(!!d?.defaultFundId);
+    this.useDefaultWarehouse.set(!!d?.defaultWarehouseId);
+    this.newFundId.set(d?.defaultFundId ?? null);
+    this.newWarehouseId.set(d?.defaultWarehouseId ?? null);
+    this.createError.set(null);
+    this.createOpen.set(true);
+  }
+
+  protected setDefaultFund(on: boolean): void {
+    this.useDefaultFund.set(on);
+    if (on) this.newFundId.set(this.defaults()?.defaultFundId ?? null);
+  }
+
+  protected setDefaultWarehouse(on: boolean): void {
+    this.useDefaultWarehouse.set(on);
+    if (on) this.newWarehouseId.set(this.defaults()?.defaultWarehouseId ?? null);
+  }
+
+  protected async create(): Promise<void> {
+    const d = this.draft();
+    const problem = lineDraftError(d) ?? (!this.newFundId() ? 'اختر الصندوق.' : null) ?? (!this.newWarehouseId() ? 'اختر المخزن.' : null);
+    if (problem) {
+      this.createError.set(problem);
+      return;
+    }
+    this.busy.set(true);
+    this.createError.set(null);
+    try {
+      const created = await firstValueFrom(
+        this.production.createLine({
+          mealId: d.mealId!,
+          servings: d.servings!,
+          plannedDate: d.plannedDate!,
+          recipeVersionId: null,
+          sponsorSupplierId: null,
+          fundId: this.newFundId(),
+          warehouseId: this.newWarehouseId(),
+          nameAr: lineDraftName(d),
+        }),
+      );
+      this.toast.show('أُنشئ بند الإنتاج.', 'success');
+      this.createOpen.set(false);
+      this.lines.reload();
+      this.openRecord(created.id);
+    } catch (e) {
+      this.createError.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر إنشاء البند.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected clearFilters(): void {
-    this.seasonId.set(null);
+    this.warehouseId.set(null);
+    this.fundId.set(null);
     this.mealId.set(null);
     this.from.set(null);
     this.to.set(null);

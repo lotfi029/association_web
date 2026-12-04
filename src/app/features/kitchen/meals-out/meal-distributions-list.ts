@@ -14,7 +14,6 @@ import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.serv
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealDistributionSummary, NewMealDistributionLine } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
@@ -27,7 +26,6 @@ import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-loo
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { kitchenPill } from '../shared/kitchen-pill';
-import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { FamilyPicker } from './family-picker';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
@@ -137,9 +135,6 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, s
 
     <ams-quick-create [(open)]="createOpen" title="صرف وجبات" saveLabel="حفظ كمسودة" [busy]="busy()" (saved)="create()">
       <div class="formgrid">
-        @if (!headerKitchen()) {
-          <ams-field label="المطبخ" kind="select" [options]="kitchenOptions()" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event) ?? '')" />
-        }
         <ams-field label="النوع" kind="select" [options]="modeOptions" [value]="formMode()" (valueChange)="setMode($any($event) ?? 'Beneficiaries')" />
         <ams-field label="التاريخ المخطط" kind="date" [value]="plannedDate()" (valueChange)="plannedDate.set($any($event) ?? '')" />
         @if (formMode() === 'Destination') {
@@ -235,8 +230,6 @@ export class MealDistributionsList {
   }
   private readonly api = inject(KitchenMealsOutApiService);
   private readonly masters = inject(KitchenMastersApiService);
-  private readonly scope = inject(ScopeStore);
-  private readonly gate = inject(KitchenWriteGate);
   private readonly router = inject(Router);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -249,16 +242,13 @@ export class MealDistributionsList {
   protected readonly chip = signal('all');
   protected readonly search = signal('');
   protected readonly mode = signal('');
-  protected readonly headerKitchen = computed(() => this.scope.selectedKitchenId());
-  protected readonly canCreate = computed(
-    () => this.permissions.has(KitchenPermissions.MealDistributions.Create) && this.gate.canCreateFor(this.headerKitchen()),
-  );
+  protected readonly canCreate = computed(() => this.permissions.has(KitchenPermissions.MealDistributions.Create));
   protected readonly canOverride = computed(
     () => this.permissions.has(KitchenPermissions.MealDistributions.OverrideBatch) && this.permissions.has(KitchenPermissions.Stock.View),
   );
 
   protected readonly distributions = safeRxResource({
-    params: () => ({ kitchenId: this.headerKitchen(), status: null, mode: this.mode() || null }),
+    params: () => ({ status: null, mode: this.mode() || null, supplierId: null }),
     stream: ({ params }) => this.api.distributions(params),
   });
   protected readonly rows = computed(() => this.distributions.value() ?? []);
@@ -281,15 +271,13 @@ export class MealDistributionsList {
       { key: 'delivered', label: 'حصص مسلَّمة', value: number(rows.reduce((a, r) => a + (r.delivered ?? 0), 0)) },
     ];
   });
-  protected readonly paging = new PagingQuery(() => [this.headerKitchen(), this.chip(), this.mode(), this.search()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
+  protected readonly paging = new PagingQuery(() => [this.chip(), this.mode(), this.search()], {
     total: () => this.filtered().length,
   });
   protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly createOpen = signal(false);
-  protected readonly kitchenId = signal('');
   protected readonly formMode = signal<string>('Beneficiaries');
   protected readonly plannedDate = signal('');
   protected readonly destinationId = signal('');
@@ -297,14 +285,7 @@ export class MealDistributionsList {
   protected readonly lines = signal<readonly DraftLine[]>([EMPTY_LINE]);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  private readonly formKitchen = computed(() => this.headerKitchen() ?? (this.kitchenId() || null));
 
-  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
-    this.scope
-      .kitchenScope()
-      .kitchens.filter((k) => k.isActive && this.scope.canOperateKitchen(k.id))
-      .map((k) => ({ value: k.id, label: k.nameAr })),
-  );
   private readonly destinations = safeRxResource({
     params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Destinations.View) ? true : undefined),
     stream: ({ params }) => (params ? this.masters.destinations() : of([])),
@@ -316,10 +297,7 @@ export class MealDistributionsList {
   );
   /** Available batches of the kitchen: the meals that can be served now, and the batches an override may name. */
   private readonly batches = safeRxResource({
-    params: () => {
-      const k = this.formKitchen();
-      return this.createOpen() && k && this.permissions.has(KitchenPermissions.Stock.View) ? { kitchenId: k, status: 'Available' } : undefined;
-    },
+    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Stock.View) ? { status: 'Available' } : undefined),
     stream: ({ params }) => this.api.batches(params),
   });
   protected readonly mealOptions = computed<readonly FieldOption[]>(() => {
@@ -338,7 +316,7 @@ export class MealDistributionsList {
   constructor() {
     openOnNewParam(
       () => this.canCreate(),
-      () => this.scope.kitchenScopeLoaded(),
+      () => true,
       () => this.openCreate(),
     );
   }
@@ -410,7 +388,6 @@ export class MealDistributionsList {
   }
 
   protected openCreate(): void {
-    this.kitchenId.set(this.headerKitchen() ?? this.kitchenOptions()[0]?.value ?? '');
     this.formMode.set('Beneficiaries');
     this.plannedDate.set(todayCairo());
     this.destinationId.set('');
@@ -421,11 +398,6 @@ export class MealDistributionsList {
   }
 
   protected async create(): Promise<void> {
-    const kitchenId = this.formKitchen();
-    if (!kitchenId) {
-      this.error.set('اختر المطبخ.');
-      return;
-    }
     if (!this.plannedDate()) {
       this.error.set('اختر التاريخ المخطط.');
       return;
@@ -463,6 +435,7 @@ export class MealDistributionsList {
         supplierId: mode === 'Sponsor' ? l.supplierId : null,
         quantity: l.quantity,
         overrideBatchId: this.canOverride() && l.overrideBatchId ? l.overrideBatchId : null,
+        lineId: null,
       });
     }
     this.busy.set(true);
@@ -470,8 +443,6 @@ export class MealDistributionsList {
     try {
       const { id } = await firstValueFrom(
         this.api.createDistribution({
-          kitchenId,
-          seasonId: null,
           mode,
           destinationId: mode === 'Destination' ? this.destinationId() : null,
           recipientNote: this.recipientNote().trim() || null,

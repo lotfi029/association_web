@@ -12,9 +12,32 @@ export type { SupplierSummary } from '@data/reference/models/master-data.model';
  * code (same convention as Inventory's `WarehouseType`). */
 export type SupplierType = 'Vendor' | 'DonorIndividual' | 'DonorOrganisation' | 'Government' | 'Other';
 
+/** PNK: a row of `GET /api/suppliers/types` (`SupplierTypeItem`). `code` is a seeded code (Vendor, …) or `ST-0006`… */
+export interface SupplierTypeItem {
+  readonly id: string;
+  readonly code: string;
+  readonly nameAr: string;
+  readonly sortOrder: number;
+  readonly isActive: boolean;
+  readonly supplierCount: number;
+  /** The features (`SupplierTypeFeature`) this type is allowed for. */
+  readonly allowedFor: readonly string[];
+}
+
+/** PNK: the four places a type rule applies to. */
+export type SupplierTypeFeature = 'PurchaseOrderSupplier' | 'LineSponsor' | 'MealRecipient' | 'Sponsorship';
+
+/** PNK: a row of `GET /api/suppliers/type-rules` - at least one type (an empty rule is refused). */
+export interface SupplierTypeRuleItem {
+  readonly feature: SupplierTypeFeature;
+  readonly nameAr: string;
+  readonly supplierTypeIds: readonly string[];
+}
+
 export interface CreateSupplierCommand {
   readonly nameAr: string;
-  readonly supplierType: SupplierType;
+  /** A type code: a seeded one (`SupplierType`) or a custom row's code. The API resolves it to the type row. */
+  readonly supplierType: SupplierType | string;
   readonly phone?: string | null;
   readonly email?: string | null;
   readonly address?: string | null;

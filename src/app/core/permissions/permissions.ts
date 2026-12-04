@@ -1,5 +1,5 @@
 /**
- * The 194 permission strings the API checks (KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 185 permission strings the API checks (PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -259,15 +259,15 @@ export const BeneficiariesPermissions = {
 } as const;
 
 /**
- * Mirrored from `Kitchen.Contracts/KitchenPermissions.cs` (60 since KST). KST removed
+ * Mirrored from `Kitchen.Contracts/KitchenPermissions.cs` (51 since PNK: kitchens, seasons and production requests removed;
+ * + `Settings.View` / `Update`). Before: 60 since KST. KST removed
  * `Kitchens.AssignStaff`, `ViewAll` and `OperateAll`: every holder of a kitchen permission works in every kitchen.
  */
 export const KitchenPermissions = {
-  Kitchens: {
-    View: 'Kitchen.Kitchens.View',
-    Create: 'Kitchen.Kitchens.Create',
-    Update: 'Kitchen.Kitchens.Update',
-    ChangeStatus: 'Kitchen.Kitchens.ChangeStatus',
+  /** PNK: the production settings (default fund and warehouse of a new line). */
+  Settings: {
+    View: 'Kitchen.Settings.View',
+    Update: 'Kitchen.Settings.Update',
   },
   Meals: {
     View: 'Kitchen.Meals.View',
@@ -339,11 +339,6 @@ export const KitchenPermissions = {
     View: 'Kitchen.Store.View',
     Operate: 'Kitchen.Store.Operate',
   },
-  /** W0 (web chain). SE-A1: seasons — Manage creates, activates and closes them (closing deactivates the kitchen). */
-  Seasons: {
-    View: 'Kitchen.Seasons.View',
-    Manage: 'Kitchen.Seasons.Manage',
-  },
   /** W0 (web chain). FIX-5: `View` = meal cost, batch money and every money field in Kitchen reads (null without it);
    * `Manage` = edit a batch's money. The Cook gets none. */
   Costing: {
@@ -368,21 +363,9 @@ export const KitchenPermissions = {
     View: 'Kitchen.Destinations.View',
     Manage: 'Kitchen.Destinations.Manage',
   },
-  /** KV2-K9: production requests (the lines and runs are `Production.Delete`). */
-  Requests: {
-    Delete: 'Kitchen.Requests.Delete',
-  },
   /** KV2-K9: destinations and season sponsors. */
   Masters: {
     Delete: 'Kitchen.Masters.Delete',
-  },
-  /** KV2-K9 (§19.4): `WithEffects` = a delete that cancels stock documents or reaches other records (dangerous);
-   * `ClosedSeason` = touching a closed season; `Season` / `Kitchen` = Admin only. */
-  Delete: {
-    WithEffects: 'Kitchen.Delete.WithEffects',
-    ClosedSeason: 'Kitchen.Delete.ClosedSeason',
-    Season: 'Kitchen.Delete.Season',
-    Kitchen: 'Kitchen.Delete.Kitchen',
   },
 } as const;
 
@@ -464,7 +447,8 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type (the API catalog is 198 since FIX-I3's
+/** Flattened union of every permission string, for the decoded-token type (the API catalog is 185 since PNK (− 4
+ * Kitchens, − 2 Seasons, − 5 deletes, + 2 Settings); before: 198 since FIX-I3's
  * Identity.Audit.View; 194 since KST (− 3 kitchen staff permissions); 197 since HR-REDESIGN, which
  * removed 16: 8 leave, 4 employee-file, 2 password-policy, 2 access-policy; 213 since KV2; KW0 added
  * Kitchen's 18 Delete / Destinations / OverrideBatch). Earlier history: 208 total (LR +4): 38

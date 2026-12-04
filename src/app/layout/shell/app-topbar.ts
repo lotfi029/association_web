@@ -3,7 +3,6 @@ import { useOverlay } from '@ui/overlay/overlay-stack';
 import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IaScope } from '@core/nav/ia';
-import { ActiveSeasonStore } from '@data/reference/active-season.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsIcon } from '@ui/icon/icon';
@@ -18,7 +17,7 @@ export interface BellItem {
 
 /**
  * D1 (design v2): the 64px topbar, ported from `design/v2/Topbar.dc.html` — (search: hidden until DA, D-2), the Cairo
- * date chip, the scope selector of the current tab (warehouse / kitchen + its active season / fund — the same
+ * date chip, the scope selector of the current tab (warehouse / fund — the same
  * `ScopeStore` / `FundScopeStore` as before), and the bell (D-3): the non-zero nav-badge counts this user can see, each a
  * link. The artboard's «مساعدة» button is not shown — there is no help content to open. Below 900px a menu button
  * opens the sidebar drawer.
@@ -32,7 +31,6 @@ export interface BellItem {
 export class AppTopbar {
   protected readonly scopeStore = inject(ScopeStore);
   protected readonly fundScope = inject(FundScopeStore);
-  protected readonly activeSeasons = inject(ActiveSeasonStore);
   private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly date = input('');
@@ -57,11 +55,6 @@ export class AppTopbar {
   protected onWarehouse(event: Event): void {
     const value = (event.target as HTMLSelectElement).value;
     this.scopeStore.selectWarehouse(value === 'all' ? null : value);
-  }
-
-  protected onKitchen(event: Event): void {
-    const value = (event.target as HTMLSelectElement).value;
-    this.scopeStore.selectKitchen(value === 'all' ? null : value);
   }
 
   protected onFund(event: Event): void {

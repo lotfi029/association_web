@@ -518,7 +518,7 @@ export class RecipeVersionPage {
     this.searching.set(true);
     try {
       let options: EntityPickerOption[];
-      if (this.permissions.has(KitchenPermissions.Kitchens.View)) {
+      if (this.permissions.has(KitchenPermissions.Meals.View)) {
         const rows = await firstValueFrom(this.lookups.searchProducts(text));
         options = rows
           .filter((r) => r.isActive && !r.isTemplate)

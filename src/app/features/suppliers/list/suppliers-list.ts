@@ -126,7 +126,7 @@ export class SuppliersListPage {
       case 'name':
         return row.nameAr;
       case 'supplierType':
-        return SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.label ?? enumLabel('supplierType', row.supplierType);
+        return row.supplierTypeNameAr || SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.label || enumLabel('supplierType', row.supplierType);
       case 'phone':
         return row.phone ?? '—';
       case 'contactPerson':
@@ -141,7 +141,7 @@ export class SuppliersListPage {
   };
 
   protected typeVariant(row: SupplierSummary): PillVariant {
-    return SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.variant ?? 'accent';
+    return SUPPLIER_TYPE_INFO[row.supplierType as SupplierType]?.variant ?? 'neutral';
   }
 
 

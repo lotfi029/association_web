@@ -88,7 +88,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   {
     from: '/inventory/kitchen-stores',
     to: '/inventory/purchase-orders',
-    query: { tab: 'kitchen-stores' },
+    query: { tab: 'purchase-orders' },
   },
   { from: '/inventory/kitchen-issues', to: '/inventory/documents', query: { tab: 'si' } },
   { from: '/inventory/kitchen-returns', to: '/inventory/documents', query: { tab: 'pr' } },
@@ -241,23 +241,23 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/distributions', to: '/kitchen/meals', query: { tab: 'distributions' } },
   { from: '/kitchen/waste', to: '/kitchen/meals', query: { tab: 'waste' } },
   // KPW-1: planning is gone - every planning URL lands on the production requests.
-  { from: '/kitchen/plans', to: '/kitchen/production', query: { tab: 'requests' }, drop: ['open'] },
-  { from: '/kitchen/plans/:id', to: '/kitchen/production', query: { tab: 'requests' } },
-  { from: '/kitchen/planning', to: '/kitchen/production', query: { tab: 'requests' }, drop: ['tab', 'open'] },
-  { from: '/kitchen/operational-plans/:id', to: '/kitchen/production', query: { tab: 'requests' } },
-  { from: '/kitchen/meal-plans/:id', to: '/kitchen/production', query: { tab: 'requests' } },
+  { from: '/kitchen/plans', to: '/kitchen/production', query: { tab: 'lines' }, drop: ['open'] },
+  { from: '/kitchen/plans/:id', to: '/kitchen/production', query: { tab: 'lines' } },
+  { from: '/kitchen/planning', to: '/kitchen/production', query: { tab: 'lines' }, drop: ['tab', 'open'] },
+  { from: '/kitchen/operational-plans/:id', to: '/kitchen/production', query: { tab: 'lines' } },
+  { from: '/kitchen/meal-plans/:id', to: '/kitchen/production', query: { tab: 'lines' } },
   { from: '/kitchen/production/:id', to: '/kitchen/production', query: { tab: 'lines' } },
   { from: '/kitchen/extras/:id', to: '/kitchen/production', query: { tab: 'extras', open: ':id' } },
   { from: '/kitchen/purchase-orders', to: '/kitchen/supply', query: { tab: 'purchase-orders' } },
-  { from: '/kitchen/kitchens', to: '/kitchen/setup', query: { tab: 'kitchens' } },
-  { from: '/kitchen/seasons', to: '/kitchen/setup', query: { tab: 'seasons' } },
+  { from: '/kitchen/kitchens', to: '/kitchen/setup', query: { tab: 'production-settings' } },
+  { from: '/kitchen/seasons', to: '/kitchen/production', query: { tab: 'lines' } },
   { from: '/kitchen/recipes', to: '/kitchen/setup', query: { tab: 'meals' } },
   { from: '/kitchen/reports/:key', to: '/reports', query: { m: 'kitchen', r: ':key' } },
   // K-R1 (navigation B): every rule points straight at its final page (a conditional rule fires only on the URL the
   // user asked for, never on one another rule produced).
   // The KV1 «الإنتاج» (orders / plans / extras) used the path the new «الإنتاج» page owns: only an old tab (or none)
   // is redirected; a K-R1 tab id is the new page.
-  { from: '/kitchen/production', to: '/kitchen/production', query: { tab: 'requests' }, when: (q) => q['tab'] === 'plans', drop: ['open'] },
+  { from: '/kitchen/production', to: '/kitchen/production', query: { tab: 'lines' }, when: (q) => q['tab'] === 'plans', drop: ['open'] },
   {
     from: '/kitchen/production',
     to: '/kitchen/production',
@@ -268,8 +268,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // KV2's «بنود الإنتاج» and «طلبات الإنتاج» pages → «الإنتاج» (a tab carries).
   { from: '/kitchen/lines', to: '/kitchen/production', query: { tab: 'lines' }, when: (q) => !q['tab'] },
   { from: '/kitchen/lines', to: '/kitchen/production' },
-  { from: '/kitchen/requests', to: '/kitchen/production', query: { tab: 'requests' }, when: (q) => !q['tab'] },
-  { from: '/kitchen/requests', to: '/kitchen/production' },
+  { from: '/kitchen/requests', to: '/kitchen/production', query: { tab: 'lines' }, drop: ['open', 'new'] },
   // «المواد» → supply and the store, both on «التوريد والمخزن».
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'material-requests' }, when: (q) => !q['tab'] || q['tab'] === 'requests', drop: ['new'] },
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'transfers' }, when: (q) => q['tab'] === 'deliveries', drop: ['open'] },

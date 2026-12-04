@@ -12,12 +12,12 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
 import { KitchenReportsApiService } from '@data/kitchen/kitchen-reports-api.service';
-import type { SeasonSummary } from '@data/kitchen/models/season.model';
+import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import type { ReportFilterVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
-import { safeHttpResource, safeRxResource } from '@util/safe-resource';
+import { safeRxResource } from '@util/safe-resource';
 import { KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
 
 interface KitchenReportResult {
@@ -73,31 +73,23 @@ export class KitchenReportsPage {
   protected readonly query: ReportQuery = new ReportQuery({
     params: () => this.report()?.filters.map((f) => f.param) ?? [],
     total: () => this.totalCount(),
-    linked: { kitchenId: ['seasonId'] },
   });
 
-  /** The season picker: the applied kitchen's seasons (every season in scope with no kitchen), only with `Seasons.View`. */
-  private readonly seasons = safeHttpResource<readonly SeasonSummary[]>(() => {
-    if (!this.permissions.has(KitchenPermissions.Seasons.View)) return undefined;
-    if (!this.report()?.filters.some((f) => f.kind === 'season')) return undefined;
-    const kitchenId = this.query.values()['kitchenId'];
-    return kitchenId ? `/api/kitchen/seasons?kitchenId=${kitchenId}` : '/api/kitchen/seasons';
-  });
+  private readonly lookups = inject(KitchenLookupsApiService);
+  private readonly funds = safeRxResource({ params: () => true, stream: () => this.lookups.funds() });
+  private readonly warehouses = safeRxResource({ params: () => true, stream: () => this.lookups.warehouses('All') });
 
   private optionsFor(kind: string): readonly FieldOption[] {
     switch (kind) {
-      case 'kitchen':
+      case 'fund':
         return [
-          { value: '', label: 'كل المطابخ' },
-          ...[...this.referenceStore.kitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
+          { value: '', label: 'كل الصناديق' },
+          ...(this.funds.hasValue() ? this.funds.value() : []).map((f) => ({ value: f.id, label: f.nameAr })),
         ];
-      case 'season':
+      case 'warehouse':
         return [
-          { value: '', label: 'كل المواسم' },
-          ...(this.seasons.hasValue() ? this.seasons.value() : []).map((s) => ({
-            value: s.id,
-            label: s.kitchenNameAr && !this.query.values()['kitchenId'] ? `${s.nameAr} — ${s.kitchenNameAr}` : s.nameAr,
-          })),
+          { value: '', label: 'كل المخازن' },
+          ...(this.warehouses.hasValue() ? this.warehouses.value() : []).map((w) => ({ value: w.id, label: w.nameAr })),
         ];
       case 'meal':
         return [
@@ -125,7 +117,6 @@ export class KitchenReportsPage {
         kind: 'select',
         options,
         display: (v: string) => options.find((o) => o.value === v)?.label ?? '—',
-        visible: f.kind !== 'season' || this.permissions.has(KitchenPermissions.Seasons.View),
       };
     }),
   );

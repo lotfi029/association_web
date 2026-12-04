@@ -2,16 +2,17 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { money, number } from '@core/format/format';
+import { number } from '@core/format/format';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenBoardCard, KitchenDashboard } from '@data/kitchen/models/kv2.model';
-import { ScopeStore } from '@data/reference/scope.store';
+import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
@@ -35,8 +36,8 @@ interface CardAction {
 }
 
 /**
- * K-R4 (dashboard B): «لوحة الإنتاج» - the day's production lines in four lanes (`GET /api/kitchen/board`, the header kitchen or
- * every kitchen in the caller's scope; a cook sees only their own kitchens). A card shows the meal, servings, planned date and
+ * K-R4 (dashboard B): «لوحة الإنتاج» - the day's production lines in four lanes (`GET /api/kitchen/board`, every line or the lines of
+ * one warehouse - PNK: no kitchens). A card shows the meal, servings, planned date and
  * how much of its materials is covered; it opens the line's record window, and its main action (طلب المواد / تأكيد تشغيلة /
  * إغلاق البند) opens that window on the action's dialog. Above: today's servings, batches expiring within 24 hours and
  * transfers to receive. KH: the kitchen dashboard's figures moved to «اللوحة» (`features/kitchen/home`). On a phone one lane shows at a time.
@@ -48,6 +49,7 @@ interface CardAction {
     AmsButton,
     AmsDate,
     AmsEmpty,
+    AmsField,
     AmsKpiRow,
     AmsPill,
     AmsSegmented,
@@ -59,50 +61,31 @@ interface CardAction {
 })
 export class ProductionBoardPage {
   private readonly api = inject(KitchenProductionApiService);
-  private readonly scope = inject(ScopeStore);
+  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
   protected readonly number = number;
   protected readonly lanes = LANES;
 
+  /** PNK: the warehouse filter (null = every line). */
+  protected readonly warehouseId = signal<string | null>(null);
+  private readonly warehouses = safeRxResource({ params: () => true, stream: () => this.lookups.warehouses('All') });
+  protected readonly warehouseOptions = computed(() =>
+    (this.warehouses.hasValue() ? this.warehouses.value() : []).filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.nameAr })),
+  );
+
   protected readonly canBoard = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly canDashboard = computed(() => this.permissions.has(KitchenPermissions.Dashboard.View));
 
   protected readonly board = safeRxResource({
-    params: () => (this.canBoard() ? { kitchenId: this.scope.selectedKitchenId() ?? null } : undefined),
-    stream: ({ params }) => this.api.board(params.kitchenId),
+    params: () => (this.canBoard() ? { warehouseId: this.warehouseId() } : undefined),
+    stream: ({ params }) => this.api.board(params.warehouseId),
   });
   /** Transfers to receive come from the dashboard read (the board does not carry them). */
   private readonly dashboard = safeHttpResource<KitchenDashboard>(() => {
     if (!this.canDashboard()) return undefined;
-    const kitchenId = this.scope.selectedKitchenId();
-    return kitchenId ? `/api/kitchen/reports/dashboard?kitchenId=${kitchenId}` : '/api/kitchen/reports/dashboard';
-  });
-
-  /** KD-6: the Kitchen fund for the header kitchen (its active season's spend) - `Kitchen.Costing.View` only. */
-  protected readonly canFund = computed(() => this.permissions.has(KitchenPermissions.Costing.View));
-  protected readonly fund = safeRxResource({
-    params: () => {
-      const kitchenId = this.scope.selectedKitchenId();
-      return this.canFund() && kitchenId ? { kitchenId } : undefined;
-    },
-    stream: ({ params }) => this.api.fund(params.kitchenId),
-  });
-  protected readonly fundItems = computed<readonly KpiItem[] | null>(() => {
-    const f = this.fund.hasValue() ? this.fund.value() : null;
-    if (!f) return null;
-    if (!f.configured) return [];
-    return [
-      { key: 'balance', label: 'رصيد الصندوق', value: money(f.balance), tone: f.balance <= 0 ? 'warn' : null },
-      {
-        key: 'pending',
-        label: 'مصروفات بانتظار الاعتماد',
-        value: money(f.pendingExpenses),
-        detail: f.pendingCount ? number(f.pendingCount) + ' مصروف' : null,
-        tone: f.needsReviewCount > 0 ? 'warn' : null,
-      },
-      { key: 'spent', label: 'المصروف في الموسم', value: money(f.spentInSeason), detail: f.seasonId ? number(f.spentCount) + ' مصروف' : 'لا موسم نشط' },
-    ];
+    const warehouseId = this.warehouseId();
+    return warehouseId ? `/api/kitchen/reports/dashboard?warehouseId=${warehouseId}` : '/api/kitchen/reports/dashboard';
   });
 
   protected readonly data = computed(() => (this.board.hasValue() ? (this.board.value() ?? null) : null));

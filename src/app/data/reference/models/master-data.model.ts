@@ -104,15 +104,30 @@ export interface WarehouseSummary {
   readonly address: string | null;
   readonly notes: string | null;
   readonly isActive: boolean;
-  /** KS-A1 (S2): a kitchen store (مخزن المطبخ) is a warehouse linked to a kitchen. */
-  readonly kitchenId?: string | null;
-  readonly kitchenNameAr?: string | null;
+  /** The one system kitchen store. */
   readonly isKitchenStore?: boolean;
+  /** D12: every warehouse has a category; «خارج المخزون الرئيسي» is the category's flag. */
+  readonly categoryId: string;
+  readonly categoryNameAr: string | null;
+  readonly outsideMainStock: boolean;
   /** INV2-S8 (D2): a transfer into it waits in transit until received. */
   readonly requireReceiving?: boolean;
   /** KPW-9: the fund that pays for what it receives. */
   readonly fundId?: string | null;
   readonly fundNameAr?: string | null;
+}
+
+/** D12: a warehouse category. */
+export interface WarehouseCategorySummary {
+  readonly id: string;
+  readonly code: string;
+  readonly nameAr: string;
+  readonly outsideMainStock: boolean;
+  readonly notes: string | null;
+  readonly sortOrder: number;
+  readonly isActive: boolean;
+  readonly isGeneral: boolean;
+  readonly warehouseCount: number;
 }
 
 export interface KitchenSummary {
@@ -138,6 +153,11 @@ export interface SupplierSummary {
   readonly id: string;
   readonly nameAr: string;
   readonly supplierType: string;
+  /** PNK: the type row (`sup.SupplierTypes`) and its Arabic name; a custom type has no fixed code word. */
+  readonly supplierTypeId?: string | null;
+  readonly supplierTypeNameAr?: string | null;
+  /** PNK: the seeded «الجمعية» row - read-only. */
+  readonly isSystem?: boolean;
   readonly phone: string | null;
   readonly email: string | null;
   readonly address: string | null;

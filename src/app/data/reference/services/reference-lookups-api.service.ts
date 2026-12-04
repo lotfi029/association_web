@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import type {
   BeneficiaryLookupItem,
   EmployeeLookupItem,
-  MyKitchenScope,
   MyWarehouseScope,
   ProductLookupItem,
   ReferenceMealBatch,
@@ -68,7 +67,7 @@ export class ReferenceLookupsApiService {
   /** `Kitchen.Kitchens.View`. No `search`/`ids`/`take` in the live contract — the Kitchen module's
    * own warehouse lookup is a short, unfiltered list. KS-A1 (S2): the API lists Main warehouses by default and the
    * kitchen stores only with `kind=Kitchen` — W3 (web chain) passes the kind, and the store asks for both. */
-  kitchenWarehouses(kind?: 'Kitchen') {
+  kitchenWarehouses(kind?: 'Main' | 'Kitchen' | 'All') {
     return this.http.get<readonly WarehouseLookupItem[]>('/api/kitchen/lookups/warehouses', kind ? { params: { kind } } : {});
   }
 
@@ -107,10 +106,6 @@ export class ReferenceLookupsApiService {
     return this.http.get<MyWarehouseScope>('/api/inventory/warehouses/mine');
   }
 
-  /** Any authenticated caller — no permission gate. Backs the header's kitchen scope selector. */
-  myKitchenScope() {
-    return this.http.get<MyKitchenScope>('/api/kitchens/mine');
-  }
 }
 
 /** Builds the repeated-key `ids=a&ids=b` query form — see the class doc comment for why a single

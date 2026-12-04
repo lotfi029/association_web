@@ -10,6 +10,8 @@ import type {
   ProductionLineCard,
   ProductionLineSummary,
   ProductionRunSummary,
+  MealStockMove,
+  MoveMealsToWarehouseRequest,
   ReturnLineLeftoverRequest,
   RunPreview,
 } from './models/kv2.model';
@@ -32,10 +34,6 @@ export class KitchenRunsApiService {
   start(lineId: string) {
     return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/start`, {});
   }
-  /** KPW: «إنتاج الكل» - every ready line of the request. */
-  startRequest(requestId: string) {
-    return this.http.post<readonly ProductionLineSummary[]>(`${this.base}/production-requests/${requestId}/start`, {});
-  }
   /** KPW: «تم الإنتاج» - servings, materials used, waste; the leftover stays on the line until returned by hand. */
   finish(lineId: string, request: FinishProductionLineRequest) {
     return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/finish`, request);
@@ -45,14 +43,23 @@ export class KitchenRunsApiService {
     return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/return-leftover`, request);
   }
 
-  runs(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null } = {}) {
+  /** «نقل إلى مخزن»: ready servings of the line into a warehouse as stock of the meal item. */
+  mealsToWarehouse(lineId: string, request: MoveMealsToWarehouseRequest) {
+    return this.http.post<MealStockMove>(`${this.base}/production-lines/${lineId}/meals/to-warehouse`, request);
+  }
+  /** «إرجاع للمطبخ»: servings back from the warehouse into the line's batches. */
+  mealsFromWarehouse(lineId: string, request: MoveMealsToWarehouseRequest) {
+    return this.http.post<MealStockMove>(`${this.base}/production-lines/${lineId}/meals/from-warehouse`, request);
+  }
+
+  runs(filters: { readonly lineId?: string | null } = {}) {
     return this.http.get<readonly ProductionRunSummary[]>(`${this.base}/production-runs`, { params: query(filters) });
   }
   run(id: string) {
     return this.http.get<ProductionRunSummary>(`${this.base}/production-runs/${id}`);
   }
 
-  returns(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null } = {}) {
+  returns(filters: { readonly lineId?: string | null } = {}) {
     return this.http.get<readonly KitchenReturnSummary[]>(`${this.base}/returns`, { params: query(filters) });
   }
   /** To an active main warehouse (409 `KitchenStock.ReturnTargetInvalid`). */
@@ -60,7 +67,7 @@ export class KitchenRunsApiService {
     return this.http.post<KitchenReturnSummary>(`${this.base}/returns`, command);
   }
 
-  writeOffs(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null; readonly status?: string | null } = {}) {
+  writeOffs(filters: { readonly lineId?: string | null; readonly status?: string | null } = {}) {
     return this.http.get<readonly MaterialWriteOffSummary[]>(`${this.base}/write-offs`, { params: query(filters) });
   }
   writeOff(id: string) {

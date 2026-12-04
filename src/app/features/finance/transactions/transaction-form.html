@@ -82,24 +82,6 @@
       <ams-field label="أو جهة غير مسجلة" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
     }
   }
-  @if (type() !== 'Transfer' && kitchenFund()) {
-    <ams-field
-      label="المطبخ (لصندوق المطبخ)"
-      kind="select"
-      [options]="kitchenOptions()"
-      [value]="value().kitchenId ?? ''"
-      (valueChange)="setKitchen($any($event))"
-    />
-    @if (value().kitchenId) {
-      <ams-field
-        label="الموسم"
-        kind="select"
-        [options]="seasonOptions()"
-        [value]="value().seasonId ?? ''"
-        (valueChange)="set('seasonId', $any($event))"
-      />
-    }
-  }
   @if (!compact()) {
     <ams-field label="مرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
     <ams-field label="ملاحظات" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />

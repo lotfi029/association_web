@@ -6,9 +6,7 @@ import type {
   FinanceBeneficiaryLookupItem,
   FinanceEmployeeLookupItem,
   FinanceFamilyMemberLookupItem,
-  FinanceKitchenLookupItem,
   FinanceLookupQuery,
-  FinanceSeasonLookupItem,
 } from './models/finance-lookup.model';
 
 /**
@@ -43,16 +41,6 @@ export class FinanceLookupsApiService {
    * for an unknown family; `[]` for an inactive or merged one. */
   familyMembers(familyId: string) {
     return this.http.get<readonly FinanceFamilyMemberLookupItem[]>(`/api/finance/lookups/beneficiaries/${familyId}/members`);
-  }
-
-  kitchens(query: FinanceLookupQuery) {
-    return this.http.get<readonly FinanceKitchenLookupItem[]>('/api/finance/lookups/kitchens', { params: lookupParams(query) });
-  }
-
-  seasons(query: FinanceLookupQuery & { readonly kitchenId?: string | null }) {
-    let params = lookupParams(query);
-    if (query.kitchenId) params = params.set('kitchenId', query.kitchenId);
-    return this.http.get<readonly FinanceSeasonLookupItem[]>('/api/finance/lookups/seasons', { params });
   }
 
   /** WA (G-A1): `GET /api/finance/lookups/employees?search&ids&take`. */

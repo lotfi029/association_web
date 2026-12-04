@@ -5,8 +5,8 @@
  * matches on a path boundary only (`/api/kitchen/stock` never matches `/api/kitchen/store`).
  */
 export const KV2_BASELINE = {
-  apiCommit: '4e8f1da',
-  catalog: 213,
+  apiCommit: '441b309',
+  catalog: 185,
   removedPrefixes: [
     '/api/meals',
     '/api/meal-batches',
@@ -23,7 +23,6 @@ export const KV2_BASELINE = {
     '/api/kitchen/stock',
     '/api/kitchen/sponsors',
     '/api/kitchen/reports/meals-by-sponsor',
-    '/api/kitchen/reports/production',
     '/api/kitchen/lookups/production-meals',
     // KPW-1: planning removed.
     '/api/kitchen/operational-plans',
@@ -34,6 +33,11 @@ export const KV2_BASELINE = {
     // KST: kitchen staff removed (`/api/kitchens/{id}/staff` is a template - no prefix to match).
     '/api/kitchen/staff-dashboard',
     '/api/kitchen/staff',
-    '/api/kitchens/staff-candidates',
+    // PNK: kitchens, seasons and production requests removed (the line stands alone).
+    '/api/kitchens',
+    '/api/kitchen/seasons',
+    '/api/kitchen/reports/season',
+    '/api/kitchen/production-requests',
+    '/api/kitchen/fund',
   ],
 } as const;

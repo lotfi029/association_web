@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, permissionGuard } from '@core/permissions/permission.guard';
-import { KitchenPermissions } from '@core/permissions/permissions';
+import { authGuard } from '@core/permissions/permission.guard';
 import { LEGACY_ROUTES } from '@core/router/legacy-routes';
 import { detailRoutes, hubRoutes } from './app.pages';
 import { Shell } from '@layout/shell/shell';
@@ -46,12 +45,11 @@ export const routes: Routes = [
       // KW0: R1 (production order) and the plan report are gone with their records (KV2) - the line card and the season
       // planning replace them; the season report keeps its URL.
       { path: 'kitchen/production/:orderId/report', redirectTo: '/kitchen/production?tab=lines' },
-      { path: 'kitchen/plans/:planId/report', redirectTo: '/kitchen/production?tab=requests' },
-      {
-        path: 'kitchen/seasons/:seasonId/report',
-        canMatch: [permissionGuard(KitchenPermissions.Reports.View)],
-        loadComponent: () => import('@features/kitchen/reports/season-report-page').then((m) => m.SeasonReportPage),
-      },
+      { path: 'kitchen/plans/:planId/report', redirectTo: '/kitchen/production?tab=lines' },
+      // PNK: kitchens, seasons and production requests are gone - their pages land on the lines list.
+      { path: 'kitchen/seasons/:seasonId/report', redirectTo: '/kitchen/production?tab=lines' },
+      { path: 'kitchen/requests/:id', redirectTo: '/kitchen/production?tab=lines' },
+      { path: 'kitchen/seasons', redirectTo: '/kitchen/production?tab=lines' },
     ],
   },
   {

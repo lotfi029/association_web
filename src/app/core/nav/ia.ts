@@ -50,7 +50,7 @@ export type IaIcon =
   | 'trash';
 
 /** The header scope a tab filters by (the old URL-prefix rule, now per tab). */
-export type IaScope = 'warehouse' | 'kitchen' | 'fund' | null;
+export type IaScope = 'warehouse' | 'fund' | null;
 
 export interface IaTab {
   readonly id: string;
@@ -286,6 +286,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'store',
         path: '/inventory/purchase-orders',
         tabParam: 'tab',
+        // PNK: the kitchen-stores tab is gone (warehouse categories replace kitchen stores).
+        tabAliases: { 'kitchen-stores': 'purchase-orders' },
         tabs: [
           // INV3-W5 (WD3, G4): V3 purchase orders are `Inventory.PurchaseOrders.*` only - no Kitchen.Store alternative.
           // KD-3: the finance approver of kitchen POs reads them too.
@@ -293,13 +295,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
             context: 'inventory',
             badgeKeys: ['openPo'],
           }),
-          tab(
-            'kitchen-stores',
-            'مخازن المطابخ',
-            ['Inventory.Stock.View', 'Kitchen.Store.View'],
-            'warehouse',
-            { context: 'inventory' },
-          ),
         ],
       },
       {
@@ -381,6 +376,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         tabs: [
           tab('warehouses', 'المخازن وأمناؤها', ['Inventory.Warehouses.View'], null),
+          tab('categories', 'الفئات', ['Inventory.Warehouses.View'], null),
           tab('settings', 'الإعدادات', ['Settings.View'], null),
         ],
       },
@@ -397,6 +393,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('catalogue', 'حسب الصنف', ['Inventory.Suppliers.View'], null, {
             allOf: ['Inventory.SupplierProducts.View'],
           }),
+          tab('types', 'أنواع الموردين', ['Inventory.Suppliers.View'], null),
         ],
       },
     ],
@@ -516,8 +513,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // (K-R4) lands on the board.
         tabAliases: { today: 'board' },
         tabs: [
-          tab('home', 'اللوحة', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], 'kitchen'),
-          tab('board', 'اللوحة التشغيلية', ['Kitchen.Production.View'], 'kitchen'),
+          tab('home', 'اللوحة', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
+          tab('board', 'اللوحة التشغيلية', ['Kitchen.Production.View'], null),
         ],
       },
       {
@@ -528,18 +525,18 @@ export const IA_GROUPS: readonly IaGroup[] = [
         title: 'الإنتاج',
         icon: 'flame',
         path: '/kitchen/production',
-        ownsPaths: ['/kitchen/lines', '/kitchen/requests', '/kitchen/runs', '/kitchen/extras', '/kitchen/operational-plans', '/kitchen/meal-plans'],
+        ownsPaths: ['/kitchen/lines', '/kitchen/runs', '/kitchen/extras', '/kitchen/operational-plans', '/kitchen/meal-plans'],
         tabParam: 'tab',
         requiresTab: true,
         // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.
-        tabAliases: { runs: 'lines' },
+        tabAliases: { runs: 'lines', requests: 'lines' },
         actionsLabel: 'جديد',
         actions: [
           {
-            id: 'request',
-            label: 'طلب إنتاج',
-            detail: 'وجبات بعدد حصص وتاريخ',
-            tab: 'requests',
+            id: 'line',
+            label: 'بند إنتاج',
+            detail: 'وجبة بعدد حصص وتاريخ',
+            tab: 'lines',
             permission: 'Kitchen.Production.Create',
           },
           {
@@ -551,8 +548,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           },
         ],
         tabs: [
-          tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], 'kitchen', { badgeKeys: ['readyLn'] }),
-          tab('requests', 'طلبات الإنتاج', ['Kitchen.Production.View'], 'kitchen'),
+          tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], null, { badgeKeys: ['readyLn'] }),
           // KXW-3: no header kitchen (scope null) — the FinanceManager approves org-wide.
           tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null, {
             badgeKeys: ['xtrPend'],
@@ -570,15 +566,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // K-R5: four tabs - requests hold the transfers, returns hold the write-offs (each behind a switch, `part=`).
         tabAliases: { transfers: 'material-requests', 'write-offs': 'returns' },
         tabs: [
-          tab('store', 'مخزن المطبخ', ['Kitchen.Stock.View'], 'kitchen'),
-          tab('material-requests', 'طلبات المواد والاستلام', ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View'], 'kitchen', {
+          tab('store', 'مخزن المطبخ', ['Kitchen.Stock.View'], null),
+          tab('material-requests', 'طلبات المواد والاستلام', ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View'], null, {
             badgeKeys: ['pendTrf'],
           }),
-          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View', 'Kitchen.Purchases.Receive'], 'kitchen', {
+          tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View', 'Kitchen.Purchases.Receive'], null, {
             context: 'kitchen',
             badgeKeys: ['openPo'],
           }),
-          tab('returns', 'المرتجعات والإتلاف', ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'], 'kitchen'),
+          tab('returns', 'المرتجعات والإتلاف', ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'], null),
         ],
       },
       {
@@ -610,13 +606,13 @@ export const IA_GROUPS: readonly IaGroup[] = [
           },
         ],
         tabs: [
-          tab('batches', 'الوجبات الجاهزة', ['Kitchen.Stock.View'], 'kitchen', {
+          tab('batches', 'الوجبات الجاهزة', ['Kitchen.Stock.View'], null, {
             badgeKeys: ['expMeals'],
           }),
-          tab('distributions', 'صرف الوجبات', ['Kitchen.MealDistributions.View'], 'kitchen', {
+          tab('distributions', 'صرف الوجبات', ['Kitchen.MealDistributions.View'], null, {
             badgeKeys: ['draftKmd'],
           }),
-          tab('waste', 'هدر الوجبات', ['Kitchen.MealWaste.View'], 'kitchen'),
+          tab('waste', 'هدر الوجبات', ['Kitchen.MealWaste.View'], null),
         ],
       },
       {
@@ -626,7 +622,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         title: 'إعداد المطبخ',
         icon: 'bookOpen',
         path: '/kitchen/setup',
-        ownsPaths: ['/kitchen/seasons', '/kitchen/masters', '/kitchen/recipe-versions', '/kitchen/deletion-log'],
+        // PNK: kitchens and seasons are gone; an old tab id lands on the production settings.
+        tabAliases: { kitchens: 'production-settings', seasons: 'production-settings' },
+        ownsPaths: ['/kitchen/masters', '/kitchen/recipe-versions', '/kitchen/deletion-log'],
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [
@@ -634,12 +632,11 @@ export const IA_GROUPS: readonly IaGroup[] = [
           { id: 'destination', label: 'جهة صرف', tab: 'destinations', permission: 'Kitchen.Destinations.Manage' },
         ],
         tabs: [
-          tab('kitchens', 'المطابخ والطاقم', ['Kitchen.Kitchens.View'], 'kitchen'),
-          tab('seasons', 'المواسم', ['Kitchen.Seasons.View'], 'kitchen'),
           tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),
           tab('categories', 'تصنيفات الوجبات', ['Kitchen.Meals.View'], null),
           tab('destinations', 'جهات الصرف', ['Kitchen.Destinations.View'], null),
-          tab('log', 'سجل الحذف', ['Kitchen.Kitchens.View'], 'kitchen'),
+          tab('production-settings', 'إعدادات الإنتاج', ['Kitchen.Settings.View'], null),
+          tab('log', 'سجل الحذف', ['Kitchen.Production.View'], null),
         ],
       },
     ],
@@ -836,7 +833,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         layout: 'catalog',
         tabs: [
           tab('inventory', 'المخزون', ['Inventory.Reports.View'], 'warehouse'),
-          tab('kitchen', 'المطبخ', ['Kitchen.Reports.View'], 'kitchen'),
+          tab('kitchen', 'المطبخ', ['Kitchen.Reports.View'], null),
           tab('finance', 'الحسابات', ['Finance.Reports.View'], 'fund'),
         ],
       },

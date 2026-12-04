@@ -65,7 +65,7 @@
               <ams-field
                 label="النوع"
                 kind="select"
-                [options]="supplierTypeOptions"
+                [options]="supplierTypeOptions()"
                 [value]="infoForm().supplierType"
                 (valueChange)="updateInfoField('supplierType', $any($event))"
               />

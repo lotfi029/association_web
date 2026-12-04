@@ -6,7 +6,12 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
-import type { CreateWarehouseCommand, WarehouseKind, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
+import type {
+  CreateWarehouseCommand,
+  WarehouseCategorySummary,
+  WarehouseSummary,
+  WarehouseType,
+} from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -23,7 +28,7 @@ const BASE_COLUMNS: readonly TableColumn[] = [
   { key: 'code', label: 'الكود' },
   { key: 'nameAr', label: 'الاسم' },
   { key: 'warehouseType', label: 'النوع' },
-  { key: 'kitchen', label: 'المطبخ المرتبط' },
+  { key: 'category', label: 'الفئة' },
   { key: 'address', label: 'العنوان' },
 ];
 const KEEPERS_COLUMN: TableColumn = { key: 'keepers', label: 'أمناء المخزن' };
@@ -45,19 +50,13 @@ interface CreateFormModel {
   code: string;
   nameAr: string;
   warehouseType: WarehouseType;
-  kitchenId: string;
+  categoryId: string;
   address: string;
   notes: string;
 }
 
-const EMPTY_FORM: CreateFormModel = { code: '', nameAr: '', warehouseType: 'Main', kitchenId: '', address: '', notes: '' };
+const EMPTY_FORM: CreateFormModel = { code: '', nameAr: '', warehouseType: 'Main', categoryId: '', address: '', notes: '' };
 
-/** W4 (KS-W1 W2): رئيسي / مخازن المطابخ — the API's `kind` (Main is its default). */
-const KIND_OPTIONS: readonly FieldOption[] = [
-  { value: 'Main', label: 'رئيسي' },
-  { value: 'Kitchen', label: 'مخازن المطابخ' },
-  { value: 'All', label: 'الكل' },
-];
 
 /** M1 — `/inventory/warehouses` (prototype `vWhs`). The "أمناء المخزن" column needs employee
  * names per warehouse, which the list endpoint doesn't return (only the drawer's own
@@ -87,19 +86,30 @@ export class WarehousesListPage {
   protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;
 
   protected readonly includeInactive = signal(false);
-  protected readonly kind = signal<WarehouseKind>('Main');
-  protected readonly kindOptions = KIND_OPTIONS;
+  /** D12: '' = the main stock (the API's default `kind=Main`), 'all' = every warehouse, else one category. */
+  protected readonly categoryFilter = signal('');
 
-  /** W4 (KS-W1 W2): the kitchens a store can be linked to (active ones). */
-  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'بلا مطبخ (مخزن رئيسي)' },
-    ...[...this.referenceStore.activeKitchens().values()].map((k) => ({ value: k.id, label: k.nameAr })),
+  protected readonly categories = safeHttpResource<readonly WarehouseCategorySummary[]>(
+    () => '/api/inventory/warehouse-categories?includeInactive=true',
+  );
+  protected readonly filterOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'المخزون الرئيسي' },
+    { value: 'all', label: 'كل المخازن' },
+    ...(this.categories.value() ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.nameAr })),
   ]);
+  /** D12: the categories a new warehouse can take (active ones); the general one first. */
+  protected readonly categoryOptions = computed<readonly FieldOption[]>(() =>
+    (this.categories.value() ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.nameAr })),
+  );
+  private readonly generalCategoryId = computed(() => (this.categories.value() ?? []).find((c) => c.isGeneral)?.id ?? '');
 
-  protected readonly warehouses = safeHttpResource<readonly WarehouseSummary[]>(() => ({
-    url: '/api/inventory/warehouses',
-    params: { includeInactive: this.includeInactive(), kind: this.kind() },
-  }));
+  protected readonly warehouses = safeHttpResource<readonly WarehouseSummary[]>(() => {
+    const filter = this.categoryFilter();
+    const params: Record<string, string | boolean> = { includeInactive: this.includeInactive() };
+    if (filter === 'all') params['kind'] = 'All';
+    else if (filter) params['categoryId'] = filter;
+    return { url: '/api/inventory/warehouses', params };
+  });
   protected readonly items = computed(() => this.warehouses.value() ?? []);
 
   /** Always `includeInactive: true` — the source for `WarehouseDrawer`'s `warehouse` input, same
@@ -128,8 +138,8 @@ export class WarehousesListPage {
         return row.nameAr;
       case 'warehouseType':
         return WAREHOUSE_TYPE_LABELS[row.warehouseType as WarehouseType] ?? row.warehouseType;
-      case 'kitchen':
-        return row.kitchenNameAr ?? (row.kitchenId ? (this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—') : '—');
+      case 'category':
+        return row.categoryNameAr ?? '—';
       case 'address':
         return row.address ?? '—';
       case 'keepers':
@@ -174,10 +184,15 @@ export class WarehousesListPage {
       this.createError.set('الاسم مطلوب.');
       return;
     }
+    const categoryId = f.categoryId || this.generalCategoryId();
+    if (!categoryId) {
+      this.createError.set('اختر الفئة.');
+      return;
+    }
     const command: CreateWarehouseCommand = {
       nameAr: f.nameAr.trim(),
       warehouseType: f.warehouseType,
-      kitchenId: f.kitchenId || null,
+      categoryId,
       address: f.address.trim() || null,
       notes: f.notes.trim() || null,
     };

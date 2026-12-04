@@ -6,6 +6,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
+import { KitchenLookupsApiService, type KitchenFundLookupItem, type KitchenWarehouseLookupItem } from '@data/kitchen/kitchen-lookups-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { RequestPurchaseResult } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -22,13 +23,14 @@ export interface PurchaseLineChoice {
 }
 
 /**
- * KPW-5/6 (owner decision 3, «full flexibility»): «إنشاء أمر شراء» for a production request's lines. The caller passes the
- * lines it may buy for (approved, waiting for materials or ready) and which start ticked; the API buys what each still
- * lacks from the request's one plan. A supplier is optional (none = the request's default, else «الجمعية»), and the order
- * can be a new Draft PO or lines added to a Draft PO of the kitchen store that already exists. Finance approves and sends it.
+ * PNK (production without kitchens): «إنشاء أمر شراء» for one or more production lines. The caller passes the lines it may buy
+ * for (approved, waiting for materials or ready) and which start ticked; the API buys what each still lacks. Everything else is
+ * optional: the warehouse it is delivered to (none = the production store), the fund (none = the first line's fund, or the
+ * warehouse's own), the supplier (none = «الجمعية»), a delivery date, and an existing Draft PO of the same warehouse to add
+ * to. Finance approves and sends it.
  */
 @Component({
-  selector: 'app-kitchen-purchase-order-dialog',
+  selector: 'app-kitchen-line-purchase-order-dialog',
   imports: [AmsDialog, AmsField, AmsSupplierLookupPicker],
   template: `
     <ams-dialog
@@ -57,6 +59,14 @@ export interface PurchaseLineChoice {
             <p class="muted">لا بنود تنتظر مواد.</p>
           }
         </fieldset>
+        <ams-field
+          kind="select"
+          label="يُسلَّم إلى"
+          [options]="warehouseOptions()"
+          [value]="warehouseId()"
+          (valueChange)="pickWarehouse($any($event) ?? '')"
+        />
+        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="fundId()" (valueChange)="fundId.set($any($event) ?? ''); dirty.set(true)" />
         <ams-supplier-lookup-picker
           label="المورد (اختياري)"
           type="Vendor"
@@ -65,7 +75,8 @@ export interface PurchaseLineChoice {
           [value]="supplierId()"
           (valueChange)="supplierId.set($event); dirty.set(true)"
         />
-        <p class="muted small">بلا مورد: مورد الطلب إن وُجد، وإلا «الجمعية». الأسعار اختيارية هنا وتُكتب عند الاستلام.</p>
+        <p class="muted small">بلا مورد: «الجمعية». الأسعار اختيارية هنا وتُكتب عند الاستلام.</p>
+        <ams-field kind="date" label="تاريخ التسليم المطلوب (اختياري)" [value]="deliveryDate()" (valueChange)="deliveryDate.set($any($event) ?? ''); dirty.set(true)" />
         @if (drafts().length) {
           <ams-field kind="select" label="أمر الشراء" [options]="poOptions()" [value]="poId()" (valueChange)="poId.set($any($event) ?? ''); dirty.set(true)" />
         }
@@ -87,8 +98,9 @@ export interface PurchaseLineChoice {
     .error { color: var(--danger); margin: 0; }
   `,
 })
-export class PurchaseOrderDialog {
+export class LinePurchaseOrderDialog {
   private readonly api = inject(KitchenProductionApiService);
+  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly orders = inject(PurchaseOrdersApiService);
   private readonly permissions = inject(PermissionService);
   private readonly reference = inject(ReferenceStore);
@@ -96,8 +108,6 @@ export class PurchaseOrderDialog {
   private readonly toast = inject(ToastBus);
 
   readonly open = model(false);
-  readonly requestId = input.required<string>();
-  readonly kitchenId = input<string | null>(null);
   readonly lines = input<readonly PurchaseLineChoice[]>([]);
   /** The lines ticked when the window opens (empty = all). */
   readonly preselect = input<readonly string[]>([]);
@@ -107,6 +117,11 @@ export class PurchaseOrderDialog {
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
   protected readonly supplierId = signal<string | null>(null);
   protected readonly poId = signal('');
+  protected readonly warehouseId = signal('');
+  protected readonly fundId = signal('');
+  protected readonly deliveryDate = signal('');
+  protected readonly warehouses = signal<readonly KitchenWarehouseLookupItem[]>([]);
+  protected readonly funds = signal<readonly KitchenFundLookupItem[]>([]);
   protected readonly drafts = signal<readonly PurchaseOrderSummary[]>([]);
   protected readonly busy = signal(false);
   protected readonly dirty = signal(false);
@@ -116,6 +131,16 @@ export class PurchaseOrderDialog {
     const id = this.supplierId();
     return id ? (this.reference.suppliers().get(id)?.nameAr ?? null) : null;
   });
+  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'مخزن الإنتاج' },
+    ...this.warehouses()
+      .filter((w) => w.isActive)
+      .map((w) => ({ value: w.id, label: w.nameAr })),
+  ]);
+  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: this.warehouseId() ? 'صندوق المخزن' : 'صندوق البند' },
+    ...this.funds().map((f) => ({ value: f.id, label: f.nameAr })),
+  ]);
   protected readonly poOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'أمر شراء جديد' },
     ...this.drafts().map((d) => ({ value: d.id, label: `إضافة إلى ${d.number} (مسودة${d.supplierNameAr ? ' — ' + d.supplierNameAr : ''})` })),
@@ -131,19 +156,44 @@ export class PurchaseOrderDialog {
     this.picked.set(new Set(pre.length ? pre : this.lines().map((l) => l.id)));
     this.supplierId.set(null);
     this.poId.set('');
+    this.warehouseId.set('');
+    this.fundId.set('');
+    this.deliveryDate.set('');
     this.dirty.set(false);
     this.error.set(null);
+    void this.loadPickers();
     void this.loadDrafts();
   });
 
-  private async loadDrafts(): Promise<void> {
-    const kitchen = this.kitchenId();
-    if (!kitchen || !this.canListOrders()) return this.drafts.set([]);
+  private async loadPickers(): Promise<void> {
     try {
-      this.drafts.set(await firstValueFrom(this.orders.list({ status: 'Draft', kitchenId: kitchen, kind: 'Kitchen' })));
+      const [warehouses, funds] = await Promise.all([firstValueFrom(this.lookups.warehouses('Main')), firstValueFrom(this.lookups.funds())]);
+      this.warehouses.set(warehouses);
+      this.funds.set(funds);
+    } catch {
+      this.warehouses.set([]);
+      this.funds.set([]);
+    }
+  }
+
+  /** The Draft POs the lines can be added to: same delivery warehouse (none = the production store). */
+  private async loadDrafts(): Promise<void> {
+    if (!this.canListOrders()) return this.drafts.set([]);
+    const warehouse = this.warehouseId();
+    try {
+      this.drafts.set(
+        await firstValueFrom(this.orders.list(warehouse ? { status: 'Draft', warehouseId: warehouse } : { status: 'Draft', kind: 'Kitchen' })),
+      );
     } catch {
       this.drafts.set([]);
     }
+  }
+
+  protected pickWarehouse(id: string): void {
+    this.warehouseId.set(id);
+    this.poId.set('');
+    this.dirty.set(true);
+    void this.loadDrafts();
   }
 
   protected toggle(id: string): void {
@@ -163,7 +213,14 @@ export class PurchaseOrderDialog {
     this.error.set(null);
     try {
       const result = await firstValueFrom(
-        this.api.createPurchaseOrder(this.requestId(), { lineIds: ids, supplierId: this.supplierId(), purchaseOrderId: this.poId() || null }),
+        this.api.createLinesPurchaseOrder({
+          lineIds: ids,
+          destinationWarehouseId: this.warehouseId() || null,
+          fundId: this.fundId() || null,
+          supplierId: this.supplierId(),
+          purchaseOrderId: this.poId() || null,
+          requestedDeliveryDate: this.deliveryDate() || null,
+        }),
       );
       this.toast.show(result.appended ? 'أُضيفت المواد إلى أمر الشراء.' : 'أُنشئ أمر الشراء وينتظر اعتماد المالية.', 'success');
       this.open.set(false);

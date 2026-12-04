@@ -28,8 +28,6 @@ export interface TransactionSummary extends TransactionLinks {
   readonly toAccountNameAr: string | null;
   readonly categoryId: string | null;
   readonly categoryNameAr: string | null;
-  readonly kitchenId: string | null;
-  readonly seasonId: string | null;
   readonly sponsorshipId: string | null;
   readonly isSystemGenerated: boolean;
   readonly needsReview: boolean;
@@ -94,10 +92,6 @@ export interface TransactionDetail extends TransactionLinks {
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
-  readonly kitchenId: string | null;
-  readonly kitchenNameAr: string | null;
-  readonly seasonId: string | null;
-  readonly seasonNameAr: string | null;
   readonly sponsorshipId: string | null;
   readonly sourceReceiptId: string | null;
   readonly sourcePurchaseOrderId: string | null;
@@ -136,8 +130,6 @@ export interface TransactionFilters {
   readonly fundId?: string | null;
   readonly accountId?: string | null;
   readonly categoryId?: string | null;
-  readonly kitchenId?: string | null;
-  readonly seasonId?: string | null;
   readonly from?: string | null;
   readonly to?: string | null;
   readonly needsReview?: boolean | null;
@@ -157,8 +149,6 @@ export interface CreateIncomeCommand {
   readonly sourceText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
-  readonly kitchenId: string | null;
-  readonly seasonId: string | null;
   /** Rev. 2 (R2W6): collects an approved OwedToUs entry — the API forces the category «تحصيل مستحقات» and the party. */
   readonly settlesEntryId?: string | null;
 }
@@ -175,8 +165,6 @@ export interface CreateExpenseCommand {
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
-  readonly kitchenId: string | null;
-  readonly seasonId: string | null;
   readonly productionOrderId: string | null;
   /** Rev. 2 (R2W6): pays an approved WeOwe entry — the API forces the category «سداد مستحقات» and the party. */
   readonly settlesEntryId?: string | null;
@@ -208,8 +196,6 @@ export interface UpdateTransactionRequest {
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
-  readonly kitchenId: string | null;
-  readonly seasonId: string | null;
   readonly fromAccountId: string | null;
   readonly toAccountId: string | null;
 }

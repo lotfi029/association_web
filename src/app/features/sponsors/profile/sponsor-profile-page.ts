@@ -101,7 +101,7 @@ export class SponsorProfilePage {
   protected readonly canPay = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Record));
   protected readonly canEdit = computed(() => this.permissions.has(SuppliersPermissions.Suppliers.Update));
   protected readonly canKitchen = computed(() =>
-    [KitchenPermissions.Production.View, KitchenPermissions.Seasons.View, KitchenPermissions.MealDistributions.View].some((p) => this.permissions.has(p)),
+    [KitchenPermissions.Production.View, KitchenPermissions.MealDistributions.View].some((p) => this.permissions.has(p)),
   );
 
   // ─── the sponsor (F1: one read) ──────────────────────────────────────────────────────────────────────────────────

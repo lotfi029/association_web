@@ -56,8 +56,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   invpo: {
     'purchase-orders': () =>
       import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
-    'kitchen-stores': () =>
-      import('@features/kitchen-store/kitchen-store-page').then((m) => m.KitchenStorePage),
   },
   lend: {
     dash: () =>
@@ -86,6 +84,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   invsetup: {
     warehouses: () =>
       import('@features/inventory/warehouses/list/warehouses-list').then((m) => m.WarehousesListPage),
+    categories: () =>
+      import('@features/inventory/warehouses/categories/warehouse-categories-tab').then((m) => m.WarehouseCategoriesTab),
     settings: () =>
       import('@features/inventory/settings/inventory-settings-page').then((m) => m.InventorySettingsPage),
   },
@@ -141,6 +141,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       import('@features/suppliers/catalogue/supplier-catalogue-page').then(
         (m) => m.SupplierCataloguePage,
       ),
+    types: () => import('@features/suppliers/types/supplier-types-tab').then((m) => m.SupplierTypesTab),
   },
 
   // Kitchen (KW0, KITCHEN-V2-WEB-PLAN §1: the prototype's IA)
@@ -152,7 +153,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // = setup + masters + the deletion log.
   kprod: {
     lines: () => import('@features/kitchen/lines/lines-and-runs-tab').then((m) => m.LinesAndRunsTab),
-    requests: () => import('@features/kitchen/requests/production-requests-list').then((m) => m.ProductionRequestsList),
     extras: () => import('@features/kitchen/extras/extras-list').then((m) => m.ExtrasList),
   },
   ksupply: {
@@ -168,12 +168,11 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     waste: () => import('@features/kitchen/meals-out/meal-waste-list').then((m) => m.MealWasteList),
   },
   ksetup: {
-    kitchens: () =>
-      import('@features/kitchen/kitchens/list/kitchens-list').then((m) => m.KitchensListPage),
-    seasons: () => import('@features/kitchen/seasons/seasons-list').then((m) => m.SeasonsListPage),
     meals: () => import('@features/kitchen/masters/meals-list').then((m) => m.MealsList),
     categories: () => import('@features/kitchen/masters/meal-categories-tab').then((m) => m.MealCategoriesTab),
     destinations: () => import('@features/kitchen/masters/destinations-tab').then((m) => m.DestinationsTab),
+    'production-settings': () =>
+      import('@features/kitchen/settings/production-settings-tab').then((m) => m.ProductionSettingsTab),
     log: () => import('@features/kitchen/deletion/deletion-log-page').then((m) => m.DeletionLogPage),
   },
 
@@ -300,15 +299,6 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
       path: '/kitchen/production',
       query: { tab: 'lines' },
       anyOf: tabGuard('kprod', 'lines'),
-    },
-    {
-      id: 'season-report',
-      label: 'تقرير الموسم',
-      hint: 'من «المواسم»: افتح الموسم ثم «تقرير الموسم»',
-      path: '/kitchen/setup',
-      query: { tab: 'seasons' },
-      anyOf: tabGuard('ksetup', 'seasons'),
-      allOf: ['Kitchen.Reports.View'],
     },
   ],
 };
@@ -449,11 +439,6 @@ export function detailRoutes(): Route[] {
         import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
     },
     // KW0 (KITCHEN-V2-WEB-PLAN §1): the kitchen detail pages - each a page component reading `paramMap 'id'`.
-    {
-      matcher: idMatcher('kitchen/requests'),
-      canMatch: [permissionGuard(['Kitchen.Production.View'])],
-      loadComponent: () => import('@features/kitchen/requests/production-request-page').then((m) => m.ProductionRequestPage),
-    },
     {
       matcher: idMatcher('kitchen/lines'),
       canMatch: [permissionGuard(['Kitchen.Production.View'])],

@@ -16,17 +16,9 @@
   [(search)]="search"
   [chips]="chips()"
   [(chip)]="chip"
-  [hasFilters]="kitchenOptions().length > 1"
-  [filtersChosen]="kitchenId() ? 1 : 0"
   [total]="filtered().length"
   unit="مادة"
-  (cleared)="kitchenId.set(null)"
 >
-  <div shellFilters>
-    @if (kitchenOptions().length > 1) {
-      <ams-field kind="select" label="المطبخ" [options]="kitchenOptions()" emptyLabel="كل المطابخ" [value]="kitchenId()" (valueChange)="kitchenId.set($any($event))" />
-    }
-  </div>
   @if (extras.isLoading() && !extras.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (extras.error()) {

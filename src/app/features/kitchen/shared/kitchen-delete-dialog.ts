@@ -67,10 +67,8 @@ const DOC_AR: Readonly<Record<string, string>> = {
 
 /**
  * KW8 (BRD §19, ADR-KV2-2): the one kitchen delete dialog. Opening it reads the preview (what the delete takes with it, the
- * stock documents it cancels, the blockers); «حذف» sends the reason, `cascade` (required when the preview cascades) and the
- * preview's token. A 409 `Delete.PlanChanged` reloads the preview. Shown only with the resource's delete permission; a
- * delete that cancels stock documents needs `Kitchen.Delete.WithEffects`, one in a closed season `Kitchen.Delete.ClosedSeason`
- * (the API checks both - the dialog explains, never hides).
+ * stock documents it cancels, the blockers); «حذف» sends the reason and the preview's token. A 409 `Delete.PlanChanged`
+ * reloads the preview. Shown only with the resource's delete permission (PNK: no cascade or «حذف مع آثار» permission).
  */
 @Component({
   selector: 'app-kitchen-delete-dialog',
@@ -131,20 +129,8 @@ const DOC_AR: Readonly<Record<string, string>> = {
               }
             </div>
           }
-          @if (p.withEffects && !hasWithEffects()) {
-            <p class="error">هذا الحذف يلغي مستندات مخزون ويحتاج صلاحية «الحذف مع الآثار».</p>
-          }
-          @if (p.closedSeason && !hasClosedSeason()) {
-            <p class="error">السجل في موسم مغلق ويحتاج صلاحية «الحذف في موسم مغلق».</p>
-          }
           @if (!p.blockers.length) {
             <ams-field kind="textarea" label="سبب الحذف" [(value)]="reason" data-testid="kitchen-delete-reason" />
-            @if (p.cascades) {
-              <label class="kdel__check">
-                <input type="checkbox" [checked]="cascade()" (change)="cascade.set($any($event.target).checked)" data-testid="kitchen-delete-cascade" />
-                احذف السجلات المرتبطة أيضًا
-              </label>
-            }
           }
           @if (error(); as e) {
             <p class="error" role="alert">{{ e }}</p>
@@ -157,7 +143,6 @@ const DOC_AR: Readonly<Record<string, string>> = {
     .kdel__h { font-size: var(--fs-sm); margin: var(--s3) 0 var(--s1); }
     .kdel__list { margin: 0; padding-inline-start: var(--s5); }
     .kdel__blockers { border: 1px solid var(--danger-bd); background: var(--danger-bg); border-radius: var(--r-sm); padding: var(--s2) var(--s3); margin-block: var(--s2); }
-    .kdel__check { display: flex; gap: var(--s2); align-items: center; margin-top: var(--s2); }
     .muted { color: var(--text-2); }
     .error { color: var(--danger); }
   `,
@@ -181,13 +166,10 @@ export class KitchenDeleteDialog {
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly reason = signal('');
-  protected readonly cascade = signal(false);
 
-  protected readonly hasWithEffects = computed(() => this.permissions.has('Kitchen.Delete.WithEffects'));
-  protected readonly hasClosedSeason = computed(() => this.permissions.has('Kitchen.Delete.ClosedSeason'));
   protected readonly canDelete = computed(() => {
     const p = this.preview();
-    return !!p && !p.blockers.length && (!p.withEffects || this.hasWithEffects()) && (!p.closedSeason || this.hasClosedSeason());
+    return !!p && !p.blockers.length;
   });
 
   /** Whether the caller holds the delete permission of `kind` (hosts show «حذف» only with it). */
@@ -240,15 +222,11 @@ export class KitchenDeleteDialog {
       this.error.set('اكتب سبب الحذف.');
       return;
     }
-    if (p.cascades && !this.cascade()) {
-      this.error.set('أكّد حذف السجلات المرتبطة أيضًا.');
-      return;
-    }
     this.busy.set(true);
     this.error.set(null);
     try {
       const result = await firstValueFrom(
-        this.api.delete(this.kind(), id, { reason: this.reason().trim(), cascade: p.cascades, token: p.token }),
+        this.api.delete(this.kind(), id, { reason: this.reason().trim(), token: p.token }),
       );
       this.toast.show(`تم الحذف${result.number ? ` (${result.number})` : ''}.`, 'success');
       this.open.set(false);
@@ -271,6 +249,5 @@ export class KitchenDeleteDialog {
     this.loadError.set(null);
     this.error.set(null);
     this.reason.set('');
-    this.cascade.set(false);
   }
 }

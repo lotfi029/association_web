@@ -9,13 +9,12 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenHomeApiService } from '@data/kitchen/kitchen-home-api';
 import type { KitchenDecision, KitchenHomeInsight, KitchenHomeKpi } from '@data/kitchen/models/kv2.model';
-import { ScopeStore } from '@data/reference/scope.store';
+import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsBarPair, type BarPairPoint } from '@ui/chart/bar-pair';
 import type { ChartFormat, ChartSeries, ChartTone } from '@ui/chart/chart';
 import { AmsLineChart, type LinePoint } from '@ui/chart/line-chart';
-import { AmsRing } from '@ui/chart/ring';
 import { AmsSplitBar, type SplitRow } from '@ui/chart/split-bar';
 import { AmsStackedBar, type StackedSegment } from '@ui/chart/stacked-bar';
 import { AmsTrend } from '@ui/chart/trend';
@@ -78,7 +77,6 @@ const ACTION_LABELS: Record<string, string> = {
   openFund: 'فتح الصندوق',
   remind: 'نسخ تذكير',
   funding: 'طلب تمويل',
-  openSeason: 'فتح الموسم',
 };
 
 /** The line statuses on the stacked bar, in the order a line moves (labels from `kitchenLineStatus`). */
@@ -99,8 +97,8 @@ const NARROW_DECISIONS = 3;
 
 /**
  * KH (option ز, plan Part B): «اللوحة» — the kitchen's home. Two reads (`GET /api/kitchen/home`, `GET /api/kitchen/decisions`)
- * for the header kitchen (none = every kitchen) and the picked day: the KPIs with their comparisons, up to three insights,
- * six charts (the week, the lines by status, the season ring, the cost per serving against its target, the fund's spend,
+ * for the picked warehouse (none = every line) and the picked day: the KPIs with their comparisons, up to three insights,
+ * six charts (the week, the lines by status, the cost per serving against its target, the fund's spend,
  * the production flow) and «بانتظار قرارك» — each decision with its own actions. A line opens in the line's record window,
  * a purchase order in its own window, everything else on its page; every link is shown only when the caller can open it.
  * Money is «—» when the API sends null (no `Kitchen.Costing.View`). Postponing hides a decision until tomorrow (per
@@ -118,7 +116,6 @@ const NARROW_DECISIONS = 3;
     AmsFlowStrip,
     AmsLineChart,
     AmsPill,
-    AmsRing,
     AmsSplitBar,
     AmsStackedBar,
     AmsTrend,
@@ -130,7 +127,7 @@ const NARROW_DECISIONS = 3;
 })
 export class KitchenHomePage {
   private readonly api = inject(KitchenHomeApiService);
-  private readonly scope = inject(ScopeStore);
+  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly router = inject(Router);
@@ -149,13 +146,20 @@ export class KitchenHomePage {
   /** The picked day (ISO); today by default. */
   protected readonly date = signal(this.today);
 
+  /** PNK: the warehouse filter (null = every line). */
+  protected readonly warehouseId = signal<string | null>(null);
+  private readonly warehouses = safeRxResource({ params: () => true, stream: () => this.lookups.warehouses('All') });
+  protected readonly warehouseOptions = computed(() =>
+    (this.warehouses.hasValue() ? this.warehouses.value() : []).filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.nameAr })),
+  );
+
   protected readonly home = safeRxResource({
-    params: () => ({ kitchenId: this.scope.selectedKitchenId() ?? null, date: this.date() }),
-    stream: ({ params }) => this.api.home(params.kitchenId, params.date === this.today ? null : params.date),
+    params: () => ({ warehouseId: this.warehouseId(), date: this.date() }),
+    stream: ({ params }) => this.api.home(params.warehouseId, params.date === this.today ? null : params.date),
   });
   protected readonly decisionsRead = safeRxResource({
-    params: () => ({ kitchenId: this.scope.selectedKitchenId() ?? null }),
-    stream: ({ params }) => this.api.decisions(params.kitchenId),
+    params: () => ({ warehouseId: this.warehouseId() }),
+    stream: ({ params }) => this.api.decisions(params.warehouseId),
   });
 
   protected readonly data = computed(() => (this.home.hasValue() ? (this.home.value() ?? null) : null));
@@ -173,10 +177,10 @@ export class KitchenHomePage {
   protected readonly greeting = computed(() => {
     return cairoHour() < 12 ? 'صباح الخير' : 'مساء الخير';
   });
-  protected readonly kitchenName = computed(() => {
-    const id = this.scope.selectedKitchenId();
-    if (!id) return 'كل المطابخ';
-    return this.scope.kitchenScope().kitchens.find((k) => k.id === id)?.nameAr ?? '—';
+  protected readonly warehouseName = computed(() => {
+    const id = this.warehouseId();
+    if (!id) return 'كل المخازن';
+    return this.warehouseOptions().find((w) => w.value === id)?.label ?? '—';
   });
   protected readonly dayLabel = computed(() => {
     const d = this.date();
@@ -190,7 +194,7 @@ export class KitchenHomePage {
 
   protected readonly quickActions = computed<readonly QuickAction[]>(() => {
     const items: { key: string; label: string; path: string; tab: string; extra?: Record<string, string>; perm?: string }[] = [
-      { key: 'request', label: 'طلب إنتاج', path: '/kitchen/production', tab: 'requests', extra: { new: '1' }, perm: KitchenPermissions.Production.Create },
+      { key: 'line', label: 'بند إنتاج', path: '/kitchen/production', tab: 'lines', extra: { new: '1' }, perm: KitchenPermissions.Production.Create },
       { key: 'board', label: 'اللوحة التشغيلية', path: '/kitchen', tab: 'board' },
       { key: 'distribute', label: 'صرف وجبات', path: '/kitchen/meals', tab: 'distributions', extra: { new: '1' }, perm: KitchenPermissions.MealDistributions.Create },
       { key: 'waste', label: 'هدر وجبات', path: '/kitchen/meals', tab: 'waste', extra: { new: '1' }, perm: KitchenPermissions.MealWaste.Create },
@@ -222,7 +226,7 @@ export class KitchenHomePage {
       tile('planned', 'حصص مطلوبة', k.plannedToday, weekAgo),
       tile('produced', 'حصص أُنتجت', k.producedToday, weekAgo),
       tile('distributed', 'حصص صُرفت', k.distributedToday, weekAgo),
-      tile('season', 'أُنتج في الموسم', k.seasonProduced, 'عن 7 أيام مضت'),
+      tile('last30', 'أُنتج في 30 يومًا', k.producedLast30Days, 'عن 7 أيام مضت'),
     ];
     out.push({
       key: 'cost',
@@ -330,7 +334,7 @@ export class KitchenHomePage {
     const by = (statuses: readonly string[]) => d.linesByStatus.filter((s) => statuses.includes(s.status)).reduce((sum, s) => sum + s.count, 0);
     const link = (path: string, tab: string) => (canOpen(path, this.has, tab) ? path : null);
     return [
-      { label: 'مطلوب (حصص)', count: d.plannedServingsToday, path: link('/kitchen/production', 'requests'), query: { tab: 'requests' } },
+      { label: 'مطلوب (حصص)', count: d.plannedServingsToday, path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
       { label: 'بانتظار المواد', count: by(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected']), path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
       { label: 'جاهز للإنتاج', count: by(['Ready']), path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
       { label: 'قيد الإنتاج', count: by(['InProduction', 'PartiallyProduced']), path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
@@ -406,8 +410,6 @@ export class KitchenHomePage {
         return canOpen('/kitchen/meals', this.has, 'waste');
       case 'openFund':
         return canOpen('/finance/accounts', this.has, 'accounts');
-      case 'openSeason':
-        return !!d.entityId && canOpen('/kitchen/setup', this.has, 'seasons');
       default:
         return false;
     }
@@ -441,8 +443,6 @@ export class KitchenHomePage {
         return this.go('/kitchen/meals', id ? { tab: 'waste', new: '1', batch: id } : { tab: 'waste', new: '1' });
       case 'openFund':
         return this.go('/finance/accounts', { tab: 'accounts' });
-      case 'openSeason':
-        return this.go('/kitchen/setup', { tab: 'seasons', open: id ?? '' });
       case 'remind':
         return this.copy(`تذكير: ${d.titleAr}${d.entityNumber ? ' (' + d.entityNumber + ')' : ''} — ${d.detailAr}`);
       case 'funding':
@@ -523,6 +523,5 @@ export class KitchenHomePage {
   }
 
   protected readonly canCost = computed(() => this.has(KitchenPermissions.Costing.View));
-  protected readonly seasonPercent = (v: number | null) => (v === null ? '—' : `${number(Math.round(v))}%`);
   protected readonly percentFormat: ChartFormat = (v) => (v === null ? '—' : `${number(Math.round(v))}%`);
 }

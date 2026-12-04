@@ -47,20 +47,6 @@ export interface FinanceFamilyMemberLookupItem {
   readonly isOrphan: boolean;
 }
 
-export interface FinanceKitchenLookupItem {
-  readonly id: string;
-  readonly nameAr: string;
-  readonly isActive: boolean;
-}
-
-/** Every season status (a historic season is a valid dimension). */
-export interface FinanceSeasonLookupItem {
-  readonly id: string;
-  readonly code: string;
-  readonly nameAr: string;
-  readonly kitchenId: string;
-  readonly status: string;
-}
 
 /** WA (G-A1): the fund access list's and the account custodian's employee picker. `take` is clamped to [1, 50]. */
 export interface FinanceEmployeeLookupItem {

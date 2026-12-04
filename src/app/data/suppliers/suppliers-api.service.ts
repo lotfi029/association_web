@@ -1,6 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { CreateSupplierCommand, SupplierProductItem, SupplierSummary, UpdateSupplierRequest } from './models/supplier.model';
+import type {
+  CreateSupplierCommand,
+  SupplierProductItem,
+  SupplierSummary,
+  SupplierTypeItem,
+  SupplierTypeRuleItem,
+  UpdateSupplierRequest,
+} from './models/supplier.model';
 
 /**
  * M2. `/api/suppliers` — read verbatim from `Suppliers.Contracts/Suppliers/SupplierContracts.cs`
@@ -36,5 +43,37 @@ export class SuppliersApiService {
   /** `Inventory.SupplierProducts.View`. Products this supplier carries. */
   products(id: string) {
     return this.http.get<readonly SupplierProductItem[]>(`/api/suppliers/${id}/products`);
+  }
+
+  /** PNK: the type table (lookup readers). */
+  types(includeInactive = false) {
+    return this.http.get<readonly SupplierTypeItem[]>('/api/suppliers/types', { params: { includeInactive } });
+  }
+
+  /** PNK, `Inventory.Suppliers.Update`. */
+  createType(input: { nameAr: string; sortOrder?: number | null }) {
+    return this.http.post<{ id: string }>('/api/suppliers/types', input);
+  }
+
+  updateType(id: string, input: { nameAr: string; sortOrder: number }) {
+    return this.http.put<void>(`/api/suppliers/types/${id}`, input);
+  }
+
+  setTypeActive(id: string, isActive: boolean) {
+    return this.http.put<void>(`/api/suppliers/types/${id}/active`, { isActive });
+  }
+
+  reorderTypes(items: readonly { id: string; sortOrder: number }[]) {
+    return this.http.put<void>('/api/suppliers/types/reorder', { items });
+  }
+
+  /** PNK: which types each feature accepts (lookup readers). */
+  typeRules() {
+    return this.http.get<readonly SupplierTypeRuleItem[]>('/api/suppliers/type-rules');
+  }
+
+  /** PNK, `Inventory.Suppliers.Update`. `feature` is a fixed enum name, never free text. */
+  setTypeRule(feature: string, supplierTypeIds: readonly string[]) {
+    return this.http.put<void>(`/api/suppliers/type-rules/${feature}`, { supplierTypeIds });
   }
 }

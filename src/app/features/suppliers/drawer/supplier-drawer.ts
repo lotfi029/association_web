@@ -28,7 +28,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { SupplierSponsorships } from './supplier-sponsorships';
 import { AmsDate } from '@ui/date/date';
-import { safeHttpResource } from '@util/safe-resource';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 const TABS: readonly DrawerTab[] = [
   { id: 'info', label: 'البيانات' },
@@ -50,16 +50,10 @@ const SUPPLIER_TYPE_INFO: Record<
   Other: { variant: 'archived', label: 'أخرى' },
 };
 
-const SUPPLIER_TYPE_OPTIONS: readonly FieldOption[] = (
-  Object.keys(SUPPLIER_TYPE_INFO) as SupplierType[]
-).map((value) => ({
-  value,
-  label: SUPPLIER_TYPE_INFO[value].label,
-}));
 
 interface InfoFormModel {
   nameAr: string;
-  supplierType: SupplierType;
+  supplierType: string;
   phone: string;
   email: string;
   address: string;
@@ -85,7 +79,16 @@ export class SupplierDrawer {
   protected readonly permissions = inject(PermissionService);
   protected readonly SuppliersPermissions = SuppliersPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
-  protected readonly supplierTypeOptions = SUPPLIER_TYPE_OPTIONS;
+  /** PNK: the type select reads the type table (active types, plus the supplier's own one if it was deactivated);
+   * the value is the type's code, which the API resolves. */
+  private readonly typeRows = safeRxResource({ stream: () => this.api.types(true) });
+  protected readonly supplierTypeOptions = computed<readonly FieldOption[]>(() => {
+    const current = this.supplier()?.supplierType;
+    return [...(this.typeRows.value() ?? [])]
+      .filter((t) => t.isActive || t.code === current)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((t) => ({ value: t.code, label: t.nameAr }));
+  });
 
   readonly supplierId = input.required<string | null>();
   readonly supplier = input.required<SupplierSummary | null>();
@@ -154,11 +157,13 @@ export class SupplierDrawer {
   protected readonly activeTabId = signal('info');
 
   protected supplierTypeLabel(type: string): string {
+    const d = this.supplier();
+    if (d?.supplierType === type && d.supplierTypeNameAr) return d.supplierTypeNameAr;
     return SUPPLIER_TYPE_INFO[type as SupplierType]?.label ?? enumLabel('supplierType', type);
   }
 
   protected supplierTypeVariant(type: string): PillVariant {
-    return SUPPLIER_TYPE_INFO[type as SupplierType]?.variant ?? 'accent';
+    return SUPPLIER_TYPE_INFO[type as SupplierType]?.variant ?? 'neutral';
   }
 
   // ─── info tab ─────────────────────────────────────────────────────────────────────────────
@@ -182,7 +187,7 @@ export class SupplierDrawer {
     if (!d) return;
     this.infoForm.set({
       nameAr: d.nameAr,
-      supplierType: d.supplierType as SupplierType,
+      supplierType: d.supplierType,
       phone: d.phone ?? '',
       email: d.email ?? '',
       address: d.address ?? '',

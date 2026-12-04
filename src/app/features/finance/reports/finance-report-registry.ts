@@ -10,7 +10,6 @@ import type {
   FundStatement,
   IncomeExpenseGroup,
   IncomeExpenseReport,
-  KitchenAmount,
   KitchenFinanceReport,
   MovementReport,
   RegisterPage,
@@ -31,8 +30,6 @@ export type FinanceReportFilterKind =
   | 'fund'
   | 'account'
   | 'category'
-  | 'kitchen'
-  | 'season'
   | 'transactionType'
   | 'transactionStatus';
 
@@ -159,18 +156,6 @@ function categoryTable(title: string, rows: readonly CategoryAmount[]): FinanceR
     ],
     rows: rows.map((c) => ({ category: text(c.categoryNameAr), amount: money(c.amount) })),
     empty: 'لا مبالغ في الفترة.',
-  };
-}
-
-function kitchenAmountTable(title: string, head: string, rows: readonly KitchenAmount[]): FinanceReportTable {
-  return {
-    title,
-    columns: [
-      { key: 'name', label: head },
-      { key: 'amount', label: 'المصروف', numeric: true },
-    ],
-    rows: rows.map((k) => ({ name: k.nameAr ?? 'غير محدد', amount: money(k.amount) })),
-    empty: 'لا مصروفات في الفترة.',
   };
 }
 
@@ -369,7 +354,6 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       FUND_OPTIONAL,
       { param: 'accountId', label: 'الحساب', kind: 'account' },
       { param: 'categoryId', label: 'البند', kind: 'category' },
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
     ],
     view: (data) => {
       const r = data as IncomeExpenseReport;
@@ -408,17 +392,17 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   {
     key: 'kitchen',
     path: 'kitchen',
-    label: 'تقرير المطبخ المالي',
-    description: 'تمويل صندوق المطبخ ومصروفاته حسب البند والمطبخ والموسم، والمسودات الآلية المفتوحة — من الحركات المعتمدة في صناديق نطاقك.',
+    label: 'تقرير صندوق الإنتاج',
+    description: 'تمويل صندوق واحد ومصروفاته حسب البند، والمسودات الآلية المفتوحة — صندوق المطبخ إن لم تختر صندوقًا، من الحركات المعتمدة في صناديق نطاقك.',
     requires: ['from', 'to'],
-    filters: [FROM, TO, { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' }, { param: 'seasonId', label: 'الموسم', kind: 'season' }],
+    filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => {
       const r = data as KitchenFinanceReport;
       return {
         metrics: [
-          { label: 'رصيد صندوق المطبخ', value: money(r.balance), detail: `حتى ${formatDateOnly(r.to)}` },
+          { label: 'رصيد الصندوق', value: money(r.balance), detail: `حتى ${formatDateOnly(r.to)}` },
           { label: 'تمويل وارد من صناديق أخرى', value: money(r.fundingReceived), detail: period(r.from, r.to) },
-          { label: 'مصروفات المطبخ', value: money(r.expense), detail: 'في الفترة (إجمالي)' },
+          { label: 'مصروفات الصندوق', value: money(r.expense), detail: 'في الفترة (إجمالي)' },
           // API RV5 (FIN-F4): reversals beside the gross figures, never netted into them.
           { label: 'مصروفات معكوسة', value: money(r.expenseReversed ?? 0), detail: `الصافي ${money(r.expense - (r.expenseReversed ?? 0))}` },
           { label: 'تمويل معكوس', value: money(r.fundingReversed ?? 0), detail: `الصافي ${money(r.fundingReceived - (r.fundingReversed ?? 0))}` },
@@ -427,8 +411,6 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         ],
         tables: [
           categoryTable('المصروفات حسب البند', r.expenseByCategory),
-          kitchenAmountTable('المصروفات حسب المطبخ', 'المطبخ', r.byKitchen),
-          kitchenAmountTable('المصروفات حسب الموسم', 'الموسم', r.bySeason),
         ],
       };
     },
@@ -447,8 +429,6 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       FUND_OPTIONAL,
       { param: 'accountId', label: 'الحساب', kind: 'account' },
       { param: 'categoryId', label: 'البند', kind: 'category' },
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'seasonId', label: 'الموسم', kind: 'season' },
     ],
     paged: true,
     totalCount: (data) => (data as RegisterPage).totalCount,

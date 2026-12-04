@@ -3,6 +3,8 @@ import { Injectable, inject } from '@angular/core';
 import type {
   CreateWarehouseCommand,
   UpdateWarehouseRequest,
+  WarehouseCategoryInput,
+  WarehouseCategorySummary,
   WarehouseKeeperItem,
   WarehouseKind,
   WarehouseSummary,
@@ -19,11 +21,39 @@ import type {
 export class WarehousesApiService {
   private readonly http = inject(HttpClient);
 
-  /** `Inventory.Warehouses.View`. KS-A1 (S2): `kind` Main (default) | Kitchen | All; `kitchenId` narrows to one kitchen's stores. */
-  list(includeInactive = false, kind?: WarehouseKind, kitchenId?: string) {
+  /** `Inventory.Warehouses.View`. KS-A1 (S2): `kind` Main (default) | Kitchen | All; D12: `categoryId` narrows to one
+   * category (an «outside main stock» category shows only when named or with `kind=All`). */
+  list(includeInactive = false, kind?: WarehouseKind, categoryId?: string) {
     return this.http.get<readonly WarehouseSummary[]>('/api/inventory/warehouses', {
-      params: { includeInactive, ...(kind ? { kind } : {}), ...(kitchenId ? { kitchenId } : {}) },
+      params: { includeInactive, ...(kind ? { kind } : {}), ...(categoryId ? { categoryId } : {}) },
     });
+  }
+
+  /** D12: `Inventory.Warehouses.View`. */
+  categories(includeInactive = false) {
+    return this.http.get<readonly WarehouseCategorySummary[]>('/api/inventory/warehouse-categories', {
+      params: { includeInactive },
+    });
+  }
+
+  /** D12: `Inventory.Warehouses.Update`. The code is server-generated. */
+  createCategory(input: WarehouseCategoryInput) {
+    return this.http.post<{ id: string }>('/api/inventory/warehouse-categories', input);
+  }
+
+  /** D12: `Inventory.Warehouses.Update`. */
+  updateCategory(id: string, input: WarehouseCategoryInput) {
+    return this.http.put<void>(`/api/inventory/warehouse-categories/${id}`, input);
+  }
+
+  /** D12: `Inventory.Warehouses.Update`. */
+  setCategoryActive(id: string, isActive: boolean) {
+    return this.http.put<void>(`/api/inventory/warehouse-categories/${id}/active`, { isActive });
+  }
+
+  /** D12: `Inventory.Warehouses.Update`. Two rows swap their order. */
+  reorderCategories(items: readonly { id: string; sortOrder: number }[]) {
+    return this.http.put<void>('/api/inventory/warehouse-categories/reorder', items);
   }
 
   /** `Inventory.Warehouses.Create`. `code` must be unique (`WarehouseErrors.CodeTaken`). */

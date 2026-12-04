@@ -1,6 +1,6 @@
 import { categoryRows } from '@util/category-tree';
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
-import { firstValueFrom, forkJoin, map, of, type Observable } from 'rxjs';
+import { firstValueFrom, forkJoin, of, type Observable } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import {
   BeneficiariesPermissions,
@@ -13,7 +13,6 @@ import type {
   BeneficiarySummary,
   CategorySummary,
   ItemSummary,
-  KitchenSummary,
   MealSummary,
   SupplierSummary,
   UnitOfMeasureSummary,
@@ -26,7 +25,6 @@ import type {
   SupplierLookupItem,
   WarehouseLookupItem,
 } from './models/reference.model';
-import { ActiveSeasonStore } from './active-season.store';
 import { FinanceNamesStore } from './finance-names.store';
 import { FundScopeStore } from './fund-scope.store';
 import { SessionResets } from '@core/auth/session-resets';
@@ -269,7 +267,6 @@ const SUPPLIER_LOOKUP_PERMISSIONS = [
 @Injectable({ providedIn: 'root' })
 export class ReferenceStore {
   private readonly permissions = inject(PermissionService);
-  private readonly activeSeasons = inject(ActiveSeasonStore);
   /** W8: the header fund pick and the finance names — reset with everything else below. */
   private readonly fundScope = inject(FundScopeStore);
   private readonly financeNames = inject(FinanceNamesStore);
@@ -325,15 +322,9 @@ export class ReferenceStore {
 
   private readonly kitchenWarehousesBatch = new BatchIdCache<WarehouseLookupItem, ReferenceWarehouse>(
     // W3: Main warehouses and kitchen stores (a delivery or issue from a kitchen's own store names it too).
-    () => forkJoin([this.lookups.kitchenWarehouses(), this.lookups.kitchenWarehouses('Kitchen')]).pipe(map(([main, stores]) => [...main, ...stores])),
+    () => this.lookups.kitchenWarehouses('All'),
     (row) => row.id,
     (row) => ({ id: row.id, code: row.code, nameAr: row.nameAr, isActive: row.isActive }),
-  );
-
-  private readonly kitchensWholeCache = new WholeListCache<KitchenSummary, ReferenceKitchen>(
-    () => (this.permissions.has(KitchenPermissions.Kitchens.View) ? this.masterData.kitchens(true) : emptyOf<KitchenSummary>()),
-    (row) => row.id,
-    (row) => ({ id: row.id, nameAr: row.nameAr, isActive: row.isActive }),
   );
 
   private readonly mealsCache = new WholeListCache<MealSummary, MealSummary>(
@@ -451,11 +442,6 @@ export class ReferenceStore {
     return this.kitchenWarehousesBatch.resolved();
   });
 
-  readonly kitchens = computed(() => {
-    this.kitchensWholeCache.ensureLoaded();
-    return this.kitchensWholeCache.byId();
-  });
-
   /** INV3-W1: every item by id (inactive and templates included - R1, a name never filters). The whole list for
    * `Products.View`, plus what `resolveItems` fetched since; the kitchen lookup otherwise. */
   readonly items = computed<ReadonlyMap<string, ReferenceItem>>(() => {
@@ -517,13 +503,12 @@ export class ReferenceStore {
   /** The active main warehouses (pickers). INV2-S8: `warehouses()` also names the kitchen stores (a kitchen return's or a
    * kitchen-store entry's warehouse), which the pickers that listed main warehouses only keep leaving out. */
   readonly activeWarehouses = computed(() => new Map([...onlyActive(this.warehouses())].filter(([, w]) => !w.isKitchenStore)));
-  readonly activeKitchens = computed(() => onlyActive(this.kitchens()));
   /** The items a picker may offer: active, never a template (D4 - a template is never stocked). */
   readonly activeItems = computed(() => new Map([...onlyActive(this.items())].filter(([, i]) => i.kind !== 'Template')));
   readonly activeBeneficiaries = computed(() => onlyActive(this.beneficiaries()));
 
   /** Employee id -> name, merged across whichever of the two batch lookups this caller can use.
-   * A caller with neither `Inventory.Warehouses.View` nor `Kitchen.Kitchens.View` (e.g. plain HR)
+   * A caller with neither `Inventory.Warehouses.View` nor `Kitchen.Production.View` (e.g. plain HR)
    * resolves nothing here — HR already has its own employee list and drawer, unaffected by M0. */
   readonly employeeNames = computed<ReadonlyMap<string, ReferenceEmployee>>(() => {
     const merged = new Map<string, ReferenceEmployee>();
@@ -577,7 +562,7 @@ export class ReferenceStore {
   resolveEmployeeNames(ids: readonly string[]): void {
     if (this.permissions.has(InventoryPermissions.Warehouses.View)) {
       this.inventoryEmployeeNamesBatch.request(ids);
-    } else if (this.permissions.has(KitchenPermissions.Kitchens.View)) {
+    } else if (this.permissions.has(KitchenPermissions.Production.View)) {
       this.kitchenEmployeeNamesBatch.request(ids);
     }
   }
@@ -606,14 +591,12 @@ export class ReferenceStore {
 
   invalidateAll(): void {
     this.sessionResets.resetAll();
-    this.activeSeasons.reset();
     this.fundScope.reset();
     this.financeNames.reset();
     this.categoriesCache.invalidate();
     this.unitsCache.invalidate();
     this.warehousesWholeCache.invalidate();
     this.kitchenWarehousesBatch.invalidate();
-    this.kitchensWholeCache.invalidate();
     this.mealsCache.invalidate();
     this.suppliersCache.invalidate();
     this.suppliersLookupBatch.invalidate();

@@ -30,7 +30,7 @@ import { safeHttpResource } from '@util/safe-resource';
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
   { key: 'store', label: 'المخزن' },
-  { key: 'kitchen', label: 'المطبخ' },
+  { key: 'kitchen', label: 'للمطبخ' },
   { key: 'supplier', label: 'المورد' },
   { key: 'source', label: 'المصدر' },
   { key: 'progress', label: 'المستلم / المطلوب', numeric: true },
@@ -100,9 +100,6 @@ export class PurchaseOrdersPage {
       ? 'Draft'
       : '',
   );
-  private readonly kitchenId = computed(() =>
-    this.side() === 'kitchen' ? this.scopeStore.selectedKitchenId() : null,
-  );
 
   protected readonly version = signal(0);
   /** KW5: the PO list needs `Inventory.PurchaseOrders.View`; a kitchen caller without it reads no route here. */
@@ -119,7 +116,6 @@ export class PurchaseOrdersPage {
     if (this.noAccess()) return undefined;
     const params = new URLSearchParams({ kind: 'All' });
     if (this.status()) params.set('status', this.status());
-    if (this.kitchenId()) params.set('kitchenId', this.kitchenId()!);
     return `/api/inventory/purchase-orders?${params.toString()}`;
   });
   /** KW (gap from KW5): a kitchen caller without `Inventory.PurchaseOrders.View` sees its kitchen's POs through its material
@@ -135,9 +131,7 @@ export class PurchaseOrdersPage {
   protected readonly requestPos = safeHttpResource<readonly MaterialRequestSummary[]>(() => {
     this.version();
     if (!this.viaRequests()) return undefined;
-    const params = new URLSearchParams();
-    if (this.kitchenId()) params.set('kitchenId', this.kitchenId()!);
-    return `/api/kitchen/material-requests?${params.toString()}`;
+    return '/api/kitchen/material-requests';
   });
   protected readonly requestPoRows = computed(() =>
     (this.requestPos.value() ?? [])
@@ -150,9 +144,8 @@ export class PurchaseOrdersPage {
 
   /** UIA-P: the API answers the whole list, so it pages here (search and filters first) — server paging later. */
   protected readonly paging = new PagingQuery(
-    () => [this.side(), this.status(), this.kitchenId()],
+    () => [this.side(), this.status()],
     {
-      ready: () => this.side() !== 'kitchen' || this.scopeStore.kitchenScopeLoaded(),
       total: (): number => this.rows().length,
     },
   );
@@ -184,9 +177,7 @@ export class PurchaseOrdersPage {
       case 'store':
         return row.warehouseNameAr ?? '—';
       case 'kitchen':
-        return row.kitchenId
-          ? (this.referenceStore.kitchens().get(row.kitchenId)?.nameAr ?? '—')
-          : '—';
+        return row.toKitchen ? 'نعم' : 'لا';
       case 'supplier':
         return row.supplierNameAr ?? 'لم يُحدد';
       case 'source':

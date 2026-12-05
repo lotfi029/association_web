@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -31,7 +31,6 @@ const BASE_COLUMNS: readonly TableColumn[] = [
   { key: 'category', label: 'الفئة' },
   { key: 'address', label: 'العنوان' },
 ];
-const KEEPERS_COLUMN: TableColumn = { key: 'keepers', label: 'أمناء المخزن' };
 const STATUS_COLUMN: TableColumn = { key: 'isActive', label: 'الحالة' };
 
 const WAREHOUSE_TYPE_LABELS: Record<WarehouseType, string> = {
@@ -58,10 +57,7 @@ interface CreateFormModel {
 const EMPTY_FORM: CreateFormModel = { code: '', nameAr: '', warehouseType: 'Main', categoryId: '', address: '', notes: '' };
 
 
-/** M1 — `/inventory/warehouses` (prototype `vWhs`). The "أمناء المخزن" column needs employee
- * names per warehouse, which the list endpoint doesn't return (only the drawer's own
- * `GET /{id}/keepers` does) — resolved here with one `keepers()` call per row, debounced by the
- * browser's own request handling; acceptable at this list's size (warehouses are a short list). */
+/** M1 — `/inventory/warehouses` (prototype `vWhs`). KL (2026-12-05): no keepers column - keepers are gone. */
 @Component({
   selector: 'app-warehouses-list-page',
   imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, WarehouseDrawer],
@@ -75,12 +71,7 @@ export class WarehousesListPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
-  /** M9 F8/R13: the "أمناء المخزن" column (and the per-row fetch it drives, below) only for a
-   * caller who holds `AssignKeeper` — `GET /{id}/keepers` itself requires it server-side, so every
-   * row's fetch 403'd for anyone else and rendered as a permanent "…". */
-  protected readonly columns = computed<readonly TableColumn[]>(() =>
-    this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper) ? [...BASE_COLUMNS, KEEPERS_COLUMN, STATUS_COLUMN] : [...BASE_COLUMNS, STATUS_COLUMN],
-  );
+  protected readonly columns = computed<readonly TableColumn[]>(() => [...BASE_COLUMNS, STATUS_COLUMN]);
   protected readonly drawer = drawerParam();
   protected readonly warehouseTypeLabels = WAREHOUSE_TYPE_LABELS;
   protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;
@@ -117,18 +108,6 @@ export class WarehousesListPage {
   protected readonly allWarehouses = safeHttpResource<readonly WarehouseSummary[]>(() => '/api/inventory/warehouses?includeInactive=true&kind=All');
   protected readonly openWarehouse = computed(() => (this.allWarehouses.value() ?? []).find((w) => w.id === this.drawer.id()) ?? null);
 
-  /** `warehouseId -> "name, name"` — populated by the `effect()` below, never written from
-   * `cellText`/`keeperNamesFor` themselves. Angular signals forbid writing to a signal while a
-   * template is being rendered (NG0600) — the original version of this tried to kick off each
-   * row's fetch (and mark it "loading") from inside `cellText`, which is called *during* the
-   * table's own render pass, and reliably threw NG0600 the moment more than one row needed a
-   * lookup. An `effect()` runs as its own separate reactive job, outside any template render, so
-   * it can freely write the cache once each fetch's `.then()` resolves (already async, so it was
-   * never the write itself doing the writing mid-render — it was the synchronous "mark as loading"
-   * write that ran inline with the read). */
-  private readonly keeperNamesCache = signal<ReadonlyMap<string, string>>(new Map());
-  private readonly requestedKeeperIds = new Set<string>();
-
   protected readonly rowId = (row: WarehouseSummary) => row.id;
   protected readonly cellText = (row: WarehouseSummary, key: string): string => {
     switch (key) {
@@ -142,31 +121,12 @@ export class WarehousesListPage {
         return row.categoryNameAr ?? '—';
       case 'address':
         return row.address ?? '—';
-      case 'keepers':
-        return this.keeperNamesCache().get(row.id) ?? '…';
       case 'isActive':
         return row.isActive ? 'نشط' : 'غير نشط';
       default:
         return '';
     }
   };
-
-  constructor() {
-    effect(() => {
-      if (!this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper)) return;
-      for (const row of this.items()) {
-        if (this.requestedKeeperIds.has(row.id)) continue;
-        this.requestedKeeperIds.add(row.id);
-        firstValueFrom(this.api.keepers(row.id)).then(
-          (keepers) => {
-            const text = keepers.length ? keepers.map((k) => k.fullNameAr).join('، ') : 'لا يوجد';
-            this.keeperNamesCache.update((current) => new Map(current).set(row.id, text));
-          },
-          () => this.keeperNamesCache.update((current) => new Map(current).set(row.id, '—')),
-        );
-      }
-    });
-  }
 
   // ─── create ───────────────────────────────────────────────────────────────────────────────
   protected readonly showCreateForm = signal(false);
@@ -216,8 +176,6 @@ export class WarehousesListPage {
   protected onWarehouseSaved(): void {
     this.warehouses.reload();
     this.allWarehouses.reload();
-    this.keeperNamesCache.set(new Map());
-    this.requestedKeeperIds.clear();
     this.referenceStore.invalidateAll();
   }
 }

@@ -44,6 +44,10 @@ export interface PurchaseOrderSummary {
   readonly receivedQuantity: number;
   readonly createdAtUtc: string;
   readonly toKitchen: boolean;
+  /** KL-A3 (Q4): when the kitchen sent its draft to finance - «أُرسل للاعتماد». */
+  readonly sentForApprovalAtUtc?: string | null;
+  /** KL-A3: a kitchen-raised draft that was sent for approval and waits for finance. */
+  readonly awaitsFinance?: boolean;
 }
 
 export interface PurchaseOrderDetail {
@@ -68,6 +72,12 @@ export interface PurchaseOrderDetail {
   readonly kitchenLineNumber: string | null;
   readonly requestedDeliveryDate: string | null;
   readonly sentByEmployeeId: string | null;
+  /** KL-A3 (Q4): when and by whom the kitchen sent its draft to finance. */
+  readonly sentForApprovalAtUtc?: string | null;
+  readonly sentForApprovalByEmployeeId?: string | null;
+  readonly awaitsFinance?: boolean;
+  /** Raised from a production line: finance can send it only after it was sent for approval. */
+  readonly kitchenRaised?: boolean;
 }
 
 /** KD-3: the kitchen's approval - the vendor (required on the order before or with it) and optional line estimates. */
@@ -84,6 +94,8 @@ export interface PurchaseOrderFilters {
   readonly kitchenId?: string;
   readonly supplierId?: string;
   readonly source?: string;
+  /** KL-A3: 'true' = only kitchen drafts sent for approval. */
+  readonly awaitsFinance?: string;
 }
 
 export interface CreatePurchaseOrderCommand {

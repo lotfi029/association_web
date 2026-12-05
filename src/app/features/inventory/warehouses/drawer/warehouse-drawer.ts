@@ -5,22 +5,16 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
-import type { UpdateWarehouseRequest, WarehouseCategorySummary, WarehouseKeeperItem, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
-import type { EmployeeLookupItem } from '@data/reference/models/reference.model';
-import { ReferenceLookupsApiService } from '@data/reference/services/reference-lookups-api.service';
+import type { UpdateWarehouseRequest, WarehouseCategorySummary, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
-import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsDate } from '@ui/date/date';
 import { safeHttpResource } from '@util/safe-resource';
 
 const INFO_TAB: DrawerTab = { id: 'info', label: 'البيانات' };
-const KEEPERS_TAB: DrawerTab = { id: 'keepers', label: 'أمناء المخزن' };
 
 const WAREHOUSE_TYPE_LABELS: Record<WarehouseType, string> = {
   Main: 'رئيسي',
@@ -47,19 +41,15 @@ interface InfoFormModel {
   notes: string;
 }
 
-/** M1 — the warehouse drawer (prototype `vWhs`'s row detail). "أمناء المخزن" is the keeper
- * assign/remove pattern the plan's own exit proof calls out: assign, then remove, a keeper (names
- * shown) and check the staleness notice. */
+/** M1 — the warehouse drawer (prototype `vWhs`'s row detail). KL: no keepers tab any more. */
 @Component({
   selector: 'app-warehouse-drawer',
-  imports: [AmsDate, AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill],
   templateUrl: './warehouse-drawer.html',
   styleUrl: './warehouse-drawer.scss',
 })
 export class WarehouseDrawer {
   private readonly api = inject(WarehousesApiService);
-  private readonly scopeStore = inject(ScopeStore);
-  private readonly lookups = inject(ReferenceLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -78,12 +68,8 @@ export class WarehouseDrawer {
   readonly closed = output<void>();
   readonly saved = output<void>();
 
-  /** M9 F8/R13: the "keepers" tab (and the fetch behind it, below) only for a caller who holds
-   * `AssignKeeper` — the same permission `GET .../keepers` itself requires server-side, so
-   * offering the tab without it just produced a 403 rendered as an empty list. */
-  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
-    this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper) ? [INFO_TAB, KEEPERS_TAB] : [INFO_TAB],
-  );
+  /** KL (2026-12-05): warehouse keepers are gone - every holder of an inventory permission manages every warehouse. */
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => [INFO_TAB]);
   protected readonly activeTabId = signal('info');
 
   protected readonly detail = computed(() => this.warehouse());
@@ -210,89 +196,9 @@ export class WarehouseDrawer {
     }
   }
 
-  // ─── keepers tab ──────────────────────────────────────────────────────────────────────────
-  protected readonly keepers = safeHttpResource<readonly WarehouseKeeperItem[]>(() => {
-    const id = this.warehouseId();
-    const canView = this.permissions.has(InventoryPermissions.Warehouses.AssignKeeper);
-    return id && canView && this.activeTabId() === 'keepers' ? `/api/inventory/warehouses/${id}/keepers` : undefined;
-  });
-
-  protected readonly candidateOptions = signal<readonly EntityPickerOption[]>([]);
-  protected readonly candidateSearching = signal(false);
-  protected readonly pickedCandidateId = signal<string | null>(null);
-  /** The picked candidate's own display label, so `ams-entity-picker`'s `selectedLabel` input can
-   * show it as a "chosen" chip instead of silently leaving the last-typed search text on screen
-   * once a value is actually picked (its own `value`/`selectedLabel` are two separate inputs —
-   * binding only `value` and never `selectedLabel` looked "picked" internally but showed nothing
-   * different visually, confirmed live). */
-  protected readonly pickedCandidateLabel = signal<string | null>(null);
-  protected readonly assigning = signal(false);
-  protected readonly removingEmployeeId = signal<string | null>(null);
-  protected readonly keeperError = signal<string | null>(null);
-
-  protected onCandidateSearch(search: string): void {
-    this.candidateSearching.set(true);
-    firstValueFrom(this.lookups.warehouseKeeperCandidates(search)).then(
-      (rows: readonly EmployeeLookupItem[]) => {
-        this.candidateOptions.set(rows.map((r) => ({ id: r.id, label: `${r.fullNameAr} (${r.employeeNumber})`, disabled: !r.isActive })));
-        this.candidateSearching.set(false);
-      },
-      () => this.candidateSearching.set(false),
-    );
-  }
-
-  protected onCandidatePicked(id: string | null): void {
-    this.pickedCandidateId.set(id);
-    this.pickedCandidateLabel.set(id ? (this.candidateOptions().find((o) => o.id === id)?.label ?? null) : null);
-  }
-
-  protected async assignKeeper(): Promise<void> {
-    const warehouseId = this.warehouseId();
-    const employeeId = this.pickedCandidateId();
-    if (!warehouseId || !employeeId) return;
-    this.assigning.set(true);
-    this.keeperError.set(null);
-    try {
-      await firstValueFrom(this.api.assignKeeper(warehouseId, employeeId));
-      this.toast.show('تم إسناد أمين المخزن.', 'success');
-      this.pickedCandidateId.set(null);
-      this.pickedCandidateLabel.set(null);
-      this.candidateOptions.set([]);
-      this.keepers.reload();
-      // M9 F17: a keeper assignment can change who this employee's own `ScopeStore` scope
-      // includes on their next load — invalidate so a stale scope isn't kept around.
-      this.scopeStore.invalidateWarehouseScope();
-      this.saved.emit();
-    } catch (error: unknown) {
-      this.keeperError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.assigning.set(false);
-    }
-  }
-
-  protected async removeKeeper(employeeId: string): Promise<void> {
-    const warehouseId = this.warehouseId();
-    if (!warehouseId) return;
-    this.removingEmployeeId.set(employeeId);
-    this.keeperError.set(null);
-    try {
-      await firstValueFrom(this.api.removeKeeper(warehouseId, employeeId));
-      this.toast.show('تمت إزالة أمين المخزن.', 'success');
-      this.keepers.reload();
-      this.scopeStore.invalidateWarehouseScope();
-      this.saved.emit();
-    } catch (error: unknown) {
-      this.keeperError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.removingEmployeeId.set(null);
-    }
-  }
-
   protected onClose(): void {
     this.activeTabId.set('info');
     this.editingInfo.set(false);
-    this.pickedCandidateId.set(null);
-    this.pickedCandidateLabel.set(null);
     this.closed.emit();
   }
 }

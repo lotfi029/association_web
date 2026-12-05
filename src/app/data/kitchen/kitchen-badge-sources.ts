@@ -37,11 +37,5 @@ export function kitchenBadgeSources(): readonly NavBadgeSource[] {
       permission: KitchenPermissions.Stock.View,
       load: () => mealsOut.batches({ status: 'Expired' }).pipe(map((rows) => rows.length)),
     },
-    // AF-K4: pending extras the caller may approve (never their own).
-    {
-      key: 'xtrPend',
-      permission: KitchenPermissions.Extras.View,
-      load: () => production.extrasBadge().pipe(map((b) => b.pendingApproval)),
-    },
   ];
 }

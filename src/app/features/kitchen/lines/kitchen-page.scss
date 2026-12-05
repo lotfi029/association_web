@@ -210,6 +210,8 @@
 
 /* The cost card's estimate / actual comparison and its folded details. */
 .costcompare { margin-top: var(--s3); }
+.costcompare__total th,
+.costcompare__total td { font-weight: 600; border-top: 1px solid var(--border); }
 .costdetails {
   margin-top: var(--s3);
   > summary { cursor: pointer; color: var(--accent); }
@@ -242,3 +244,37 @@
   font-size: 13px;
   color: var(--danger);
 }
+
+.preview {
+  display: grid;
+  gap: var(--s2);
+  margin-block-start: var(--s3);
+}
+.preview__title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.preview__scroll {
+  position: relative;
+  overflow-x: auto;
+  max-block-size: 220px;
+}
+.preview__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  th,
+  td {
+    padding: var(--s1) var(--s2);
+    border-block-end: 1px solid var(--border);
+    text-align: start;
+    white-space: nowrap;
+  }
+  th {
+    color: var(--text-3);
+    font-weight: 500;
+  }
+}
+
+.notes-text { white-space: pre-line; }

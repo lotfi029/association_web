@@ -15,7 +15,10 @@ import type {
   LineReasonRequest,
   LineSupplyPlan,
   MaterialRequestSummary,
-  ProductionExtraBadge,
+  AddKitchenWarehouseRequest,
+  EditProductionExtraRequest,
+  KitchenWarehouseItem,
+  ProductionLinePreview,
   ProductionExtraCreated,
   ProductionExtraPreview,
   ProductionExtraSummary,
@@ -109,9 +112,31 @@ export class KitchenProductionApiService {
   lineFacets(filters: LineFilters = {}) {
     return this.http.get<ProductionLineFacets>(`${this.base}/production-lines/facets`, { params: query({ ...filters }) });
   }
-  /** K-R0 (dashboard B): the production board of one day (default today). */
-  board(warehouseId: string | null, date: string | null = null) {
-    return this.http.get<KitchenBoard>(`${this.base}/board`, { params: query({ warehouseId, date }) });
+  /** K-R0 (dashboard B): the production board of one day (default today); every line, no warehouse filter (KL). */
+  board(date: string | null = null, search: string | null = null) {
+    return this.http.get<KitchenBoard>(`${this.base}/board`, { params: query({ date, search }) });
+  }
+  /** KL-A3: what a new line needs, what the store and its warehouse hold, and the estimate (Production.Create). */
+  linePreview(mealId: string, servings: number, recipeVersionId: string | null, warehouseId: string | null) {
+    return this.http.get<ProductionLinePreview>(`${this.base}/production-lines/preview`, {
+      params: query({ mealId, servings, recipeVersionId, warehouseId }),
+    });
+  }
+
+  // ─── kitchen warehouses (KL-A6) ───────────────────────────────────────────────────────────
+  /** «مخازن المطبخ»: the warehouses a line may use, one default (Settings.View or Production.Create). */
+  kitchenWarehouses() {
+    return this.http.get<readonly KitchenWarehouseItem[]>(`${this.base}/warehouses`);
+  }
+  addKitchenWarehouse(request: AddKitchenWarehouseRequest) {
+    return this.http.post<Created>(`${this.base}/warehouses`, request);
+  }
+  /** 409 while open lines use the warehouse or it is the default. */
+  removeKitchenWarehouse(id: string) {
+    return this.http.delete<void>(`${this.base}/warehouses/${id}`);
+  }
+  setDefaultKitchenWarehouse(id: string) {
+    return this.http.put<void>(`${this.base}/warehouses/${id}/default`, {});
   }
   line(id: string) {
     return this.http.get<ProductionLineDetail>(`${this.base}/production-lines/${id}`);
@@ -170,12 +195,13 @@ export class KitchenProductionApiService {
   receiveTransfer(documentId: string, request: ReceiveTransferRequest) {
     return this.http.post<ReceiveTransferResult>(`${this.base}/transfers/${documentId}/receive`, request);
   }
-  store() {
-    return this.http.get<KitchenStoreView>(`${this.base}/store`);
+  /** KL-A6: one kitchen warehouse (null = the default). */
+  store(warehouseId: string | null = null) {
+    return this.http.get<KitchenStoreView>(`${this.base}/store`, { params: query({ warehouseId }) });
   }
-  /** K-R3 (store A): one item's line movements in the kitchen store (newest first, ≤ 200). */
-  storeItem(itemId: string) {
-    return this.http.get<KitchenStoreItemMovements>(`${this.base}/store/items/${itemId}`);
+  /** K-R3 (store A): one item's line movements in a kitchen warehouse (newest first, ≤ 200). */
+  storeItem(itemId: string, warehouseId: string | null = null) {
+    return this.http.get<KitchenStoreItemMovements>(`${this.base}/store/items/${itemId}`, { params: query({ warehouseId }) });
   }
 
   // ─── extras ───────────────────────────────────────────────────────────────────────────────
@@ -185,22 +211,18 @@ export class KitchenProductionApiService {
   extra(id: string) {
     return this.http.get<ProductionExtraSummary>(`${this.base}/extras/${id}`);
   }
-  extrasBadge() {
-    return this.http.get<ProductionExtraBadge>(`${this.base}/extras/badge`);
-  }
   previewExtra(lineId: string, itemId: string, quantity: number) {
     return this.http.get<ProductionExtraPreview>(`${this.base}/extras/preview`, { params: query({ lineId, itemId, quantity }) });
   }
   createExtra(command: CreateProductionExtraCommand) {
     return this.http.post<ProductionExtraCreated>(`${this.base}/extras`, command);
   }
-  approveExtra(id: string, note: string | null) {
-    return this.http.post<void>(`${this.base}/extras/${id}/approve`, { note });
+  /** KL-A1: an extra is edited in place until its line is produced (no approval step). */
+  editExtra(id: string, request: EditProductionExtraRequest) {
+    return this.http.put<void>(`${this.base}/extras/${id}`, request);
   }
-  rejectExtra(id: string, note: string | null) {
-    return this.http.post<void>(`${this.base}/extras/${id}/reject`, { note });
-  }
-  cancelExtra(id: string, reason: string | null) {
+  /** Removes the extra from its line; the reason is optional. */
+  cancelExtra(id: string, reason: string | null = null) {
     return this.http.post<void>(`${this.base}/extras/${id}/cancel`, { reason });
   }
 }

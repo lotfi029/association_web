@@ -101,61 +101,6 @@
           }
         </div>
       }
-
-      @case ('keepers') {
-        <div class="tab-keepers">
-          <p class="hint hint--warn">قد يستغرق ظهور التعيين حتى 15 دقيقة (عند تجديد الجلسة).</p>
-          @if (keepers.isLoading() && !keepers.hasValue()) {
-            <div class="drawer-loading">جارٍ التحميل…</div>
-          } @else {
-            <div class="rows">
-              @for (k of keepers.value() ?? []; track k.employeeId) {
-                <div class="row">
-                  <div>
-                    <b>{{ k.fullNameAr || '—' }}</b>
-                    <span class="meta">{{ k.employeeNumber }} — منذ <ams-date [value]="k.assignedOn" /></span>
-                  </div>
-                  @if (permissions.has(InventoryPermissions.Warehouses.AssignKeeper)) {
-                    <ams-button
-                      class="end"
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="removingEmployeeId() === k.employeeId"
-                      (click)="removeKeeper(k.employeeId)"
-                    >
-                      إزالة
-                    </ams-button>
-                  }
-                </div>
-              } @empty {
-                <p class="empty-note">لا يوجد أمناء لهذا المخزن.</p>
-              }
-            </div>
-          }
-
-          @if (permissions.has(InventoryPermissions.Warehouses.AssignKeeper)) {
-            <div class="add-keeper">
-              <ams-entity-picker
-                label="إضافة أمين مخزن"
-                hint="ابحث بالاسم أو الرقم الوظيفي"
-                [options]="candidateOptions()"
-                [loading]="candidateSearching()"
-                [value]="pickedCandidateId()"
-                [selectedLabel]="pickedCandidateLabel()"
-                (valueChange)="onCandidatePicked($any($event))"
-                (cleared)="onCandidatePicked(null)"
-                (searchChanged)="onCandidateSearch($event)"
-              />
-              <ams-button variant="primary" size="sm" [disabled]="!pickedCandidateId() || assigning()" (click)="assignKeeper()">
-                إسناد
-              </ams-button>
-            </div>
-          }
-          @if (keeperError(); as msg) {
-            <p class="inline-error">{{ msg }}</p>
-          }
-        </div>
-      }
     }
   }
 </ams-drawer>

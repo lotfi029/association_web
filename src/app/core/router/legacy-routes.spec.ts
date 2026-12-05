@@ -175,7 +175,7 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/kitchen/masters?tab=destinations')).toBe('/kitchen/setup?tab=destinations');
     expect(legacyUrl('/kitchen/masters')).toBe('/kitchen/setup?tab=meals');
     expect(legacyUrl('/kitchen/deletion-log')).toBe('/kitchen/setup?tab=log');
-    expect(legacyUrl('/kitchen/extras/e1')).toBe('/kitchen/production?tab=extras&open=e1');
+    expect(legacyUrl('/kitchen/extras/e1')).toBe('/kitchen/production?tab=lines');
     // The KV1 «الإنتاج» shared the path: its old tabs (or none) land on the lines, the new tabs are the page.
     expect(legacyUrl('/kitchen/production')).toBe('/kitchen/production?tab=lines');
     expect(legacyUrl('/kitchen/production?tab=orders&open=o1')).toBe('/kitchen/production?tab=lines');

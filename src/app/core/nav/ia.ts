@@ -529,7 +529,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         requiresTab: true,
         // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.
-        tabAliases: { runs: 'lines', requests: 'lines' },
+        tabAliases: { runs: 'lines', requests: 'lines', extras: 'lines' },
         actionsLabel: 'جديد',
         actions: [
           {
@@ -539,20 +539,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
             tab: 'lines',
             permission: 'Kitchen.Production.Create',
           },
-          {
-            id: 'extra',
-            label: 'مادة إضافية',
-            detail: 'على بند إنتاج مفتوح',
-            tab: 'extras',
-            permission: 'Kitchen.Extras.Create',
-          },
         ],
         tabs: [
           tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], null, { badgeKeys: ['readyLn'] }),
-          // KXW-3: no header kitchen (scope null) — the FinanceManager approves org-wide.
-          tab('extras', 'المواد الإضافية', ['Kitchen.Extras.View'], null, {
-            badgeKeys: ['xtrPend'],
-          }),
         ],
       },
       {
@@ -636,6 +625,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('categories', 'تصنيفات الوجبات', ['Kitchen.Meals.View'], null),
           tab('destinations', 'جهات الصرف', ['Kitchen.Destinations.View'], null),
           tab('production-settings', 'إعدادات الإنتاج', ['Kitchen.Settings.View'], null),
+          tab('kitchen-warehouses', 'مخازن المطبخ', ['Kitchen.Settings.View'], null),
           tab('log', 'سجل الحذف', ['Kitchen.Production.View'], null),
         ],
       },

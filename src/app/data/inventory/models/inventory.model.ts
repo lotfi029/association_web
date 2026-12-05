@@ -40,19 +40,10 @@ export interface UpdateWarehouseRequest {
   readonly fundId?: string | null;
 }
 
-/** `WarehouseKeeperItem` — `EmployeeNumber`/`FullNameAr` are resolved server-side via
- * `IEmployeeDirectory`; both fall back to `''` for a stale/deleted employee id. */
 export interface WarehouseCategoryInput {
   readonly nameAr: string;
   readonly outsideMainStock: boolean;
   readonly notes?: string | null;
-}
-
-export interface WarehouseKeeperItem {
-  readonly employeeId: string;
-  readonly assignedOn: string;
-  readonly employeeNumber: string;
-  readonly fullNameAr: string;
 }
 
 /** `InventorySettingItem` — `value` is always a plain string on the wire regardless of the

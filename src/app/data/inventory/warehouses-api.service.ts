@@ -5,13 +5,12 @@ import type {
   UpdateWarehouseRequest,
   WarehouseCategoryInput,
   WarehouseCategorySummary,
-  WarehouseKeeperItem,
   WarehouseKind,
   WarehouseSummary,
 } from './models/inventory.model';
 
 /**
- * M1. `/api/inventory/warehouses` (master-data + keeper CRUD) — read verbatim from
+ * M1. `/api/inventory/warehouses` (master data; KL: keepers removed) — read verbatim from
  * `Inventory.Contracts/Warehouses/WarehouseContracts.cs` and
  * `Inventory.Infrastructure/Endpoints/WarehouseEndpoints.cs`. Keeper-candidate search
  * (`GET /keeper-candidates`) and the `mine` scope read are B1 lookups already covered by
@@ -77,26 +76,5 @@ export class WarehousesApiService {
     return this.http.put<void>(`/api/inventory/warehouses/${id}/require-receiving`, {
       requireReceiving,
     });
-  }
-
-  /** `Inventory.Warehouses.AssignKeeper`. Org-wide administration — never scoped to the caller's
-   * own kept warehouses, so the first keeper of a brand-new warehouse can be assigned by anyone
-   * holding this permission. */
-  keepers(warehouseId: string) {
-    return this.http.get<readonly WarehouseKeeperItem[]>(
-      `/api/inventory/warehouses/${warehouseId}/keepers`,
-    );
-  }
-
-  /** `Inventory.Warehouses.AssignKeeper`. 409s with `WarehouseErrors.KeeperAlreadyAssigned` if the
-   * employee already keeps this warehouse. */
-  assignKeeper(warehouseId: string, employeeId: string) {
-    return this.http.post<void>(`/api/inventory/warehouses/${warehouseId}/keepers`, { employeeId });
-  }
-
-  /** `Inventory.Warehouses.AssignKeeper`. 409s with `WarehouseErrors.KeeperNotAssigned` if not
-   * currently a keeper. */
-  removeKeeper(warehouseId: string, employeeId: string) {
-    return this.http.delete<void>(`/api/inventory/warehouses/${warehouseId}/keepers/${employeeId}`);
   }
 }

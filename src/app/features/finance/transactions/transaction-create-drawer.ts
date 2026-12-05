@@ -122,8 +122,6 @@ export class TransactionCreateDrawer {
     const method = (f.paymentMethod as PaymentMethod | null) ?? null;
     const reference = f.reference.trim() || null;
     const notes = f.notes.trim() || null;
-    const kitchenId = f.kitchenId;
-    const seasonId = f.kitchenId ? f.seasonId : null;
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -141,8 +139,6 @@ export class TransactionCreateDrawer {
                 sourceText: settlesEntryId ? null : f.partyText.trim() || null,
                 reference,
                 notes,
-                kitchenId,
-                seasonId,
                 settlesEntryId,
               })
             : this.api.createExpense({
@@ -156,8 +152,6 @@ export class TransactionCreateDrawer {
                 payeeText: settlesEntryId ? null : f.partyText.trim() || null,
                 reference,
                 notes,
-                kitchenId,
-                seasonId,
                 productionOrderId: null,
                 settlesEntryId,
               }),

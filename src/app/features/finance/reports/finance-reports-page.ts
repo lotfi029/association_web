@@ -107,7 +107,6 @@ export class FinanceReportsPage {
       const f = this.report().filters.find((x) => x.param === param);
       return f ? this.defaultFor(f) : '';
     },
-    linked: { kitchenId: ['seasonId'] },
     legacy: true,
     firstPage: 1,
     total: () => this.totalCount(),
@@ -164,7 +163,7 @@ export class FinanceReportsPage {
     const error = this.result.error();
     if (!error) return null;
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 404) return this.report().key === 'kitchen' ? 'صندوق المطبخ خارج نطاقك.' : NOT_IN_SCOPE;
+      if (error.status === 404) return this.report().key === 'kitchen' ? 'الصندوق خارج نطاقك.' : NOT_IN_SCOPE;
       return this.errorDisplay.messageFor(error);
     }
     return 'حدث خطأ أثناء تحميل التقرير.';
@@ -202,16 +201,6 @@ export class FinanceReportsPage {
     if (this.permissions.has(FinancePermissions.Categories.View)) return { url: '/api/finance/categories', params: { includeInactive: true } };
     return this.lookupsAllowed() ? { url: '/api/finance/lookups/categories' } : undefined;
   });
-  private readonly kitchens = safeHttpResource<readonly NamedRow[]>(() =>
-    this.hasKind('kitchen') && this.lookupsAllowed() ? { url: '/api/finance/lookups/kitchens', params: { take: 50 } } : undefined,
-  );
-  private readonly seasons = safeHttpResource<readonly NamedRow[]>(() => {
-    if (!this.hasKind('season') || !this.lookupsAllowed()) return undefined;
-    const kitchenId = this.query.values()['kitchenId'];
-    const params: Record<string, string | number> = { take: 50 };
-    if (kitchenId) params['kitchenId'] = kitchenId;
-    return { url: '/api/finance/lookups/seasons', params };
-  });
 
   private withAll(label: string, rows: readonly FieldOption[]): readonly FieldOption[] {
     return [{ value: '', label }, ...rows];
@@ -239,16 +228,6 @@ export class FinanceReportsPage {
         return list(
           (safeValue(this.categories) ?? []).map((c) => ({ value: c.id, label: c.nameAr })),
           'كل البنود',
-        );
-      case 'kitchen':
-        return list(
-          (safeValue(this.kitchens) ?? []).map((k) => ({ value: k.id, label: k.nameAr })),
-          'كل المطابخ',
-        );
-      case 'season':
-        return list(
-          (safeValue(this.seasons) ?? []).map((s) => ({ value: s.id, label: s.code ? `${s.nameAr} (${s.code})` : s.nameAr })),
-          'كل المواسم',
         );
       case 'transactionType':
         return list(enumOptions('transactionType'), 'كل الأنواع');

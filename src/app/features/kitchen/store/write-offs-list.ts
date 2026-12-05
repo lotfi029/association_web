@@ -14,7 +14,6 @@ import { openOnNewParam } from '@core/router/new-param';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
 import type { MaterialQtyInput, MaterialWriteOffSummary } from '@data/kitchen/models/kv2.model';
-import { ScopeStore } from '@data/reference/scope.store';
 import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
@@ -30,7 +29,6 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
-import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { StoreItemLine, StoreItemLines, validQty } from './store-item-lines';
 import { LineNamesStore } from '@data/kitchen/line-names.store';
 
@@ -240,8 +238,6 @@ const LINE_STATUSES = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'Materia
 export class WriteOffsList {
   private readonly api = inject(KitchenRunsApiService);
   private readonly production = inject(KitchenProductionApiService);
-  private readonly scope = inject(ScopeStore);
-  private readonly gate = inject(KitchenWriteGate);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -260,13 +256,12 @@ export class WriteOffsList {
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
 
   protected readonly status = signal('');
-  private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
   protected readonly canCreate = computed(
-    () => !!this.kitchenId() && this.permissions.has(KitchenPermissions.MaterialWriteOffs.Create) && this.permissions.has(KitchenPermissions.Stock.View) && this.gate.canCreateFor(this.kitchenId()),
+    () => this.permissions.has(KitchenPermissions.MaterialWriteOffs.Create) && this.permissions.has(KitchenPermissions.Stock.View),
   );
 
   protected readonly writeOffs = safeRxResource({
-    params: () => ({ kitchenId: this.kitchenId(), status: this.status() || null }),
+    params: () => ({ lineId: null, status: this.status() || null }),
     stream: ({ params }) => this.api.writeOffs(params),
   });
   protected readonly lineNames = inject(LineNamesStore);
@@ -280,8 +275,7 @@ export class WriteOffsList {
   protected readonly chips = computed(() =>
     statusChips(['Draft',  'Confirmed',  'Cancelled'], ENUM_LABELS.kitchenDocumentStatus, this.writeOffs.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
   );
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.status(), this.chip(), this.search()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
+  protected readonly paging = new PagingQuery(() => [this.status(), this.chip(), this.search()], {
     total: () => this.filtered().length,
   });
   protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
@@ -304,13 +298,13 @@ export class WriteOffsList {
   protected readonly error = signal<string | null>(null);
 
   private readonly store = safeRxResource({
-    params: () => (this.createOpen() && this.kitchenId() ? this.kitchenId()! : undefined),
-    stream: ({ params }) => this.production.store(params),
+    params: () => (this.createOpen() ? true : undefined),
+    stream: () => this.production.store(),
   });
   protected readonly storeItems = computed(() => this.store.value()?.items ?? []);
   private readonly kitchenLines = safeRxResource({
-    params: () => (this.createOpen() && this.kitchenId() && this.permissions.has(KitchenPermissions.Production.View) ? this.kitchenId()! : undefined),
-    stream: ({ params }) => this.production.lines({ kitchenId: params }),
+    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Production.View) ? true : undefined),
+    stream: () => this.production.lines({}),
   });
   protected readonly lineOptions = computed<readonly FieldOption[]>(() =>
     (this.kitchenLines.value() ?? [])
@@ -321,7 +315,7 @@ export class WriteOffsList {
   constructor() {
     openOnNewParam(
       () => this.canCreate(),
-      () => this.scope.kitchenScopeLoaded(),
+      () => true,
       () => this.openCreate(),
     );
   }
@@ -362,8 +356,6 @@ export class WriteOffsList {
   }
 
   protected async create(): Promise<void> {
-    const kitchenId = this.kitchenId();
-    if (!kitchenId) return;
     const items = this.collect();
     if (!items) return;
     this.busy.set(true);
@@ -371,7 +363,6 @@ export class WriteOffsList {
     try {
       const { id } = await firstValueFrom(
         this.api.createWriteOff({
-          kitchenId,
           lineId: this.lineId() || null,
           reason: this.reason(),
           notes: this.notes().trim() || null,

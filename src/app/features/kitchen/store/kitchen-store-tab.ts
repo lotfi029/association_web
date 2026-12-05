@@ -2,7 +2,6 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { money, number } from '@core/format/format';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenStoreItem } from '@data/kitchen/models/kv2.model';
-import { ScopeStore } from '@data/reference/scope.store';
 import { safeRxResource } from '@util/safe-resource';
 import { formatInstantCairo } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
@@ -61,9 +60,7 @@ const MOVE_COLUMNS: readonly TableColumn[] = [
       </div>
     </div>
 
-    @if (!kitchenId()) {
-      <ams-empty message="اختر مطبخًا من أعلى الصفحة لعرض مخزنه." />
-    } @else if (store.isLoading() && !store.hasValue()) {
+    @if (store.isLoading() && !store.hasValue()) {
       <div class="loading">جارٍ التحميل…</div>
     } @else if (store.error()) {
       <p class="inline-error" role="alert">تعذّر تحميل مخزن المطبخ. <ams-button size="sm" (click)="store.reload()">إعادة المحاولة</ams-button></p>
@@ -118,14 +115,12 @@ const MOVE_COLUMNS: readonly TableColumn[] = [
 })
 export class KitchenStoreTab {
   private readonly api = inject(KitchenProductionApiService);
-  private readonly scope = inject(ScopeStore);
   protected readonly columns = COLUMNS;
-  protected readonly kitchenId = computed(() => this.scope.selectedKitchenId());
   protected readonly search = signal('');
 
   protected readonly store = safeRxResource({
-    params: () => this.kitchenId() ?? undefined,
-    stream: ({ params }) => this.api.store(params),
+    params: () => true,
+    stream: () => this.api.store(),
   });
   protected readonly chip = signal('all');
   private readonly items = computed(() => this.store.value()?.items ?? []);
@@ -143,7 +138,7 @@ export class KitchenStoreTab {
     const items = this.items();
     const values = items.filter((i) => i.value !== null);
     return [
-      { key: 'store', label: 'مخزن المطبخ', value: s?.storeNameAr ?? 'لا يوجد مخزن' },
+      { key: 'store', label: 'مخزن الإنتاج', value: s?.storeNameAr ?? '—' },
       { key: 'items', label: 'الأصناف', value: number(items.length) },
       { key: 'transit', label: 'أصناف في الطريق', value: number(items.filter((i) => i.inTransit > 0).length) },
       ...(values.length ? [{ key: 'value', label: 'قيمة المخزن', value: money(values.reduce((a, i) => a + (i.value ?? 0), 0)) }] : []),
@@ -166,11 +161,10 @@ export class KitchenStoreTab {
   protected readonly moveColumns = MOVE_COLUMNS;
   protected readonly moves = safeRxResource({
     params: () => {
-      const k = this.kitchenId();
       const i = this.openItemId();
-      return k && i ? { k, i } : undefined;
+      return i ? i : undefined;
     },
-    stream: ({ params }) => this.api.storeItem(params.k, params.i),
+    stream: ({ params }) => this.api.storeItem(params),
   });
   protected readonly moveRows = computed(() => this.moves.value()?.movements ?? []);
   protected readonly lineNames = inject(LineNamesStore);

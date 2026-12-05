@@ -34,7 +34,7 @@ export interface PurchaseOrderSummary {
   readonly number: string;
   readonly warehouseId: string;
   readonly warehouseNameAr: string | null;
-  readonly kitchenId: string | null;
+  readonly fundId: string | null;
   readonly supplierId: string | null;
   readonly supplierNameAr: string | null;
   readonly source: PurchaseOrderSource;
@@ -43,6 +43,7 @@ export interface PurchaseOrderSummary {
   readonly orderedQuantity: number;
   readonly receivedQuantity: number;
   readonly createdAtUtc: string;
+  readonly toKitchen: boolean;
 }
 
 export interface PurchaseOrderDetail {
@@ -50,28 +51,23 @@ export interface PurchaseOrderDetail {
   readonly number: string;
   readonly warehouseId: string;
   readonly warehouseNameAr: string | null;
-  readonly kitchenId: string | null;
+  readonly fundId: string | null;
   readonly supplierId: string | null;
   readonly supplierNameAr: string | null;
   readonly source: PurchaseOrderSource;
   readonly status: PurchaseOrderStatus;
-  readonly sourceKitchenId: string | null;
-  readonly sourceProductionOrderId: string | null;
-  readonly sourcePlanId: string | null;
-  readonly sourceMealId: string | null;
-  readonly servings: number | null;
   readonly notes: string | null;
   readonly cancelReason: string | null;
   readonly createdAtUtc: string;
   readonly sentAtUtc: string | null;
   readonly lines: readonly PurchaseOrderLineDetail[];
-  readonly seasonId?: string | null;
-  /** KD-2 / KD-3: the production request a kitchen PO was raised for, and its two approvals. */
-  readonly kitchenRequestId?: string | null;
-  readonly kitchenRequestNumber?: string | null;
-  readonly kitchenApprovedByEmployeeId?: string | null;
-  readonly kitchenApprovedAtUtc?: string | null;
-  readonly sentByEmployeeId?: string | null;
+  /** PNK: true when the order delivers into a warehouse outside the main stock (a kitchen store). */
+  readonly toKitchen: boolean;
+  /** The production line a production purchase serves (the first one), with its number. */
+  readonly kitchenLineId: string | null;
+  readonly kitchenLineNumber: string | null;
+  readonly requestedDeliveryDate: string | null;
+  readonly sentByEmployeeId: string | null;
 }
 
 /** KD-3: the kitchen's approval - the vendor (required on the order before or with it) and optional line estimates. */

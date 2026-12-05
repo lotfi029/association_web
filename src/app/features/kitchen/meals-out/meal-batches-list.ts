@@ -10,7 +10,6 @@ import { drawerParam } from '@core/router/drawer-param';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealBatchSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { ENUM_LABELS } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
@@ -224,7 +223,6 @@ const EXPIRING_OPTIONS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ v
 })
 export class MealBatchesList {
   private readonly api = inject(KitchenMealsOutApiService);
-  private readonly scope = inject(ScopeStore);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly referenceStore = inject(ReferenceStore);
@@ -245,11 +243,9 @@ export class MealBatchesList {
   protected readonly chip = signal('all');
   protected readonly mealId = signal('');
   protected readonly expiring = signal('');
-  private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
 
   protected readonly batches = safeRxResource({
     params: () => ({
-      kitchenId: this.kitchenId(),
       status: null,
       mealId: this.mealId() || null,
       expiringWithinHours: this.expiring() ? Number(this.expiring()) : null,
@@ -294,8 +290,7 @@ export class MealBatchesList {
       .sort((a, b) => b.useByUtc.localeCompare(a.useByUtc)),
   );
   protected readonly canDistribute = computed(() => this.permissions.has(KitchenPermissions.MealDistributions.Create));
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search(), this.mealId(), this.expiring()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
+  protected readonly paging = new PagingQuery(() => [this.chip(), this.search(), this.mealId(), this.expiring()], {
     total: () => this.open().length,
   });
   protected readonly page = computed(() => clientPage(this.open(), this.paging.page(), this.paging.pageSize()));

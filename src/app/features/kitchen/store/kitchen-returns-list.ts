@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
@@ -15,8 +15,7 @@ import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-ap
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
 import type { KitchenReturnSummary, MaterialQtyInput } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
-import { ReferenceLookupsApiService } from '@data/reference/services/reference-lookups-api.service';
+import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { ENUM_LABELS } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
@@ -31,7 +30,6 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
-import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 import { StoreItemLine, StoreItemLines, validQty } from './store-item-lines';
 import { LineNamesStore } from '@data/kitchen/line-names.store';
 
@@ -209,9 +207,7 @@ const RETURNABLE_LINE = new Set(['AwaitingMaterials', 'AwaitingPurchase', 'Mater
 export class KitchenReturnsList {
   private readonly api = inject(KitchenRunsApiService);
   private readonly production = inject(KitchenProductionApiService);
-  private readonly lookups = inject(ReferenceLookupsApiService);
-  private readonly scope = inject(ScopeStore);
-  private readonly gate = inject(KitchenWriteGate);
+  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
@@ -226,13 +222,12 @@ export class KitchenReturnsList {
   protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'return');
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
 
-  private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
   protected readonly canCreate = computed(
-    () => !!this.kitchenId() && this.permissions.has(KitchenPermissions.MaterialReturns.Confirm) && this.permissions.has(KitchenPermissions.Stock.View) && this.gate.canCreateFor(this.kitchenId()),
+    () => this.permissions.has(KitchenPermissions.MaterialReturns.Confirm) && this.permissions.has(KitchenPermissions.Stock.View),
   );
 
   protected readonly returns = safeRxResource({
-    params: () => ({ kitchenId: this.kitchenId() }),
+    params: () => ({ lineId: null }),
     stream: ({ params }) => this.api.returns(params),
   });
   protected readonly lineNames = inject(LineNamesStore);
@@ -246,8 +241,7 @@ export class KitchenReturnsList {
   protected readonly chips = computed(() =>
     statusChips(['Draft',  'Confirmed',  'Cancelled'], ENUM_LABELS.kitchenDocumentStatus, this.returns.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
   );
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
+  protected readonly paging = new PagingQuery(() => [this.chip(), this.search()], {
     total: () => this.filtered().length,
   });
   protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
@@ -266,13 +260,13 @@ export class KitchenReturnsList {
   protected readonly error = signal<string | null>(null);
 
   private readonly store = safeRxResource({
-    params: () => (this.createOpen() && this.kitchenId() ? this.kitchenId()! : undefined),
-    stream: ({ params }) => this.production.store(params),
+    params: () => (this.createOpen() ? true : undefined),
+    stream: () => this.production.store(),
   });
   protected readonly storeItems = computed(() => this.store.value()?.items ?? []);
   private readonly kitchenLines = safeRxResource({
-    params: () => (this.createOpen() && this.kitchenId() && this.permissions.has(KitchenPermissions.Production.View) ? this.kitchenId()! : undefined),
-    stream: ({ params }) => this.production.lines({ kitchenId: params }),
+    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Production.View) ? true : undefined),
+    stream: () => this.production.lines({}),
   });
   protected readonly lineOptions = computed<readonly FieldOption[]>(() =>
     (this.kitchenLines.value() ?? [])
@@ -280,8 +274,8 @@ export class KitchenReturnsList {
       .map((l) => ({ value: l.id, label: `${l.displayNameAr ?? l.mealNameAr ?? '—'} (${l.number})` })),
   );
   private readonly targets = safeRxResource({
-    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Kitchens.View) ? true : undefined),
-    stream: ({ params }) => (params ? this.lookups.kitchenWarehouses() : of([])),
+    params: () => (this.createOpen() ? true : undefined),
+    stream: () => this.lookups.warehouses('Main'),
   });
   /** The lookup lists main warehouses only (default kind); the server accepts an active one only. */
   protected readonly targetOptions = computed<readonly FieldOption[]>(() =>
@@ -292,7 +286,7 @@ export class KitchenReturnsList {
     effect(() => this.referenceStore.resolveWarehouses(this.rows().map((r) => r.targetWarehouseId)));
     openOnNewParam(
       () => this.canCreate(),
-      () => this.scope.kitchenScopeLoaded(),
+      () => true,
       () => this.openCreate(),
     );
   }
@@ -337,8 +331,6 @@ export class KitchenReturnsList {
   }
 
   protected async create(): Promise<void> {
-    const kitchenId = this.kitchenId();
-    if (!kitchenId) return;
     if (!this.targetId()) {
       this.error.set('اختر المخزن الرئيسي الذي يُرجع إليه.');
       return;
@@ -350,7 +342,6 @@ export class KitchenReturnsList {
     try {
       const r = await firstValueFrom(
         this.api.createReturn({
-          kitchenId,
           lineId: this.lineId() || null,
           targetWarehouseId: this.targetId(),
           reason: this.reason().trim() || null,

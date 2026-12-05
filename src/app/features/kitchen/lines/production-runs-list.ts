@@ -3,7 +3,6 @@ import { money, number } from '@core/format/format';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import type { ProductionRunSummary } from '@data/kitchen/models/kv2.model';
-import { ScopeStore } from '@data/reference/scope.store';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
@@ -26,7 +25,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'batch', label: 'الدفعة' },
 ];
 
-/** KW4 (BRD §11): the confirmed runs of the header kitchen (`GET /api/kitchen/production-runs`); money «—» without
+/** KW4 (BRD §11): the confirmed runs  (`GET /api/kitchen/production-runs`); money «—» without
  * `Kitchen.Costing.View`. A row opens `/kitchen/runs/:id`. */
 @Component({
   selector: 'app-kitchen-production-runs-list',
@@ -83,13 +82,10 @@ export class ProductionRunsList {
     this.openId.set(null);
     this.runs.reload();
   }
-  private readonly scope = inject(ScopeStore);
 
   protected readonly columns = COLUMNS;
   protected readonly runs = safeHttpResource<readonly ProductionRunSummary[]>(() => {
-    const kitchenId = this.scope.selectedKitchenId();
-    const params: Record<string, string> = kitchenId ? { kitchenId } : {};
-    return { url: '/api/kitchen/production-runs', params };
+    return { url: '/api/kitchen/production-runs' };
   });
   protected readonly lineNames = inject(LineNamesStore);
   protected readonly rows = computed(() => this.runs.value() ?? []);
@@ -105,7 +101,7 @@ export class ProductionRunsList {
       ...(costs.length ? [{ key: 'cost', label: 'تكلفة التشغيلات', value: money(costs.reduce((a, r) => a + (r.cost ?? 0), 0)) }] : []),
     ];
   });
-  protected readonly paging = new PagingQuery(() => [this.scope.selectedKitchenId(), this.search()], { total: () => this.filtered().length });
+  protected readonly paging = new PagingQuery(() => [this.search()], { total: () => this.filtered().length });
   protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
 
   protected readonly rowId = (r: ProductionRunSummary) => r.id;

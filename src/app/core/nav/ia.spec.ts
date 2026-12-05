@@ -16,9 +16,9 @@ describe('IA (D1)', () => {
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'fasset', 'fpay', 'facc']);
     // K-R1 (navigation B): six kitchen pages by flow.
     expect(IA_GROUPS.find((g) => g.id === 'kit')!.pages.map((p) => p.id)).toEqual(['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup']);
-    expect(page('kprod').tabs.map((t) => t.id)).toEqual(['lines', 'requests', 'extras']);
+    expect(page('kprod').tabs.map((t) => t.id)).toEqual(['lines', 'extras']);
     expect(page('ksupply').tabs.map((t) => t.id)).toEqual(['store', 'material-requests', 'purchase-orders', 'returns']);
-    expect(page('ksetup').tabs.map((t) => t.id)).toEqual(['kitchens', 'seasons', 'meals', 'categories', 'destinations', 'log']);
+    expect(page('ksetup').tabs.map((t) => t.id)).toEqual(['meals', 'categories', 'destinations', 'production-settings', 'log']);
   });
 
   it('UIA-S: no two pages in one module share an icon (the module\'s own icon and «نظرة عامة»\'s dashboard exempt)', () => {
@@ -51,7 +51,6 @@ describe('IA (D1)', () => {
     expect(pageAllowed(page('kprod'), fm)).toBe(true);
     expect(page('kprod').tabs.filter((t) => tabAllowed(t, fm)).map((t) => t.id)).toEqual(['extras']);
     expect(resolveTab(page('kprod'), null, fm)?.id).toBe('extras');
-    expect(pageForPath('/kitchen/requests/abc')?.id).toBe('kprod');
   });
 
   it('FAM-W1 (V3): canOpen decides a cross-module link by the target page / tab', () => {
@@ -108,7 +107,6 @@ describe('IA (D1)', () => {
     expect(pageForPath('/kitchen/masters/meals/abc')?.id).toBe('ksetup');
     expect(pageForPath('/kitchen/operational-plans/abc')?.id).toBe('kprod');
     expect(pageForPath('/kitchen/recipe-versions/abc')?.id).toBe('ksetup');
-    expect(pageForPath('/kitchen/seasons/abc/report')?.id).toBe('ksetup');
     expect(pageForPath('/inventory/documents/abc')?.id).toBe('docs');
     expect(pageForPath('/inventory/documents/new')?.id).toBe('docs');
     expect(pageForPath('/finance')?.id).toBe('fov');
@@ -137,7 +135,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(194); // KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
+    expect(catalog.size).toBe(185); // PNK: − 9 (kitchens, seasons and production requests removed). KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });

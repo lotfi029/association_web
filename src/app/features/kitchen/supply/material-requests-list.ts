@@ -12,16 +12,13 @@ import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
-import type { SeasonSummary } from '@data/kitchen/models/season.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
-import { safeHttpResource, safeRxResource } from '@util/safe-resource';
+import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
@@ -56,7 +53,6 @@ const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', '
     AmsButton,
     AmsDialog,
     AmsEmpty,
-    AmsField,
     AmsPagedTable,
     AmsPill,
     AmsReasonDialog,
@@ -79,21 +75,7 @@ const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', '
       [(chip)]="chip"
       [total]="filtered().length"
       unit="طلب"
-      [hasFilters]="seasonOptions().length > 0"
-      [filtersChosen]="seasonId() ? 1 : 0"
-      (cleared)="seasonId.set('')"
     >
-      <div shellFilters>
-        <ams-field
-          label="الموسم"
-          kind="select"
-          [optional]="true"
-          emptyLabel="كل المواسم"
-          [options]="seasonOptions()"
-          [value]="seasonId()"
-          (valueChange)="seasonId.set($any($event) ?? '')"
-        />
-      </div>
       @if (requests.isLoading() && !requests.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
       } @else if (requests.error()) {
@@ -218,7 +200,6 @@ const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', '
 })
 export class MaterialRequestsList {
   private readonly api = inject(KitchenProductionApiService);
-  private readonly scope = inject(ScopeStore);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
@@ -233,19 +214,8 @@ export class MaterialRequestsList {
   protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'materialRequest');
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
 
-  protected readonly seasonId = signal('');
-  private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
-
-  private readonly seasons = safeHttpResource<readonly SeasonSummary[]>(() => {
-    const k = this.kitchenId();
-    return k && this.permissions.has(KitchenPermissions.Seasons.View) ? `/api/kitchen/seasons?kitchenId=${k}` : undefined;
-  });
-  protected readonly seasonOptions = computed<readonly FieldOption[]>(() =>
-    (this.seasons.value() ?? []).map((s) => ({ value: s.id, label: s.nameAr })),
-  );
-
   protected readonly requests = safeRxResource({
-    params: () => ({ kitchenId: this.kitchenId(), seasonId: this.kitchenId() ? this.seasonId() || null : null, status: null }),
+    params: () => ({ status: null }),
     stream: ({ params }) => this.api.materialRequests(params),
   });
   protected readonly rows = computed(() => this.requests.value() ?? []);
@@ -257,8 +227,7 @@ export class MaterialRequestsList {
   protected readonly chips = computed(() =>
     statusChips(STATUS_ORDER, ENUM_LABELS.kitchenMaterialRequestStatus, this.requests.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
   );
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.seasonId(), this.chip(), this.search()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
+  protected readonly paging = new PagingQuery(() => [this.chip(), this.search()], {
     total: () => this.filtered().length,
   });
   protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));

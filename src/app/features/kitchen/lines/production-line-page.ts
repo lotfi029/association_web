@@ -31,9 +31,10 @@ import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
-import { KitchenWriteGate } from '../shared/kitchen-write-gate';
-import { PurchaseOrderDialog } from '../requests/purchase-order-dialog';
-import { RequestOtherCosts } from '../requests/tabs/request-other-costs';
+import { KitchenLookupsApiService, type KitchenFundLookupItem, type KitchenWarehouseLookupItem } from '@data/kitchen/kitchen-lookups-api.service';
+import { LineMaterialsTab } from './line-materials-tab';
+import { LineOtherCosts } from './line-other-costs';
+import { LinePurchaseOrderDialog } from './line-purchase-order-dialog';
 import { ReturnLeftoverDialog } from './return-leftover-dialog';
 import { RunConfirmDialog } from './run-confirm-dialog';
 
@@ -77,8 +78,9 @@ const LINE_NOTES: Readonly<Record<string, string>> = {
     AmsReasonDialog,
     AmsSupplierLookupPicker,
     KitchenDeleteDialog,
-    PurchaseOrderDialog,
-    RequestOtherCosts,
+    LineMaterialsTab,
+    LineOtherCosts,
+    LinePurchaseOrderDialog,
     ReturnLeftoverDialog,
     RunConfirmDialog,
   ],
@@ -99,7 +101,7 @@ export class ProductionLinePage {
   private readonly masters = inject(KitchenMastersApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly gate = inject(KitchenWriteGate);
+  private readonly lookups = inject(KitchenLookupsApiService);
   protected readonly permissions = inject(PermissionService);
   protected readonly reference = inject(ReferenceStore);
   protected readonly P = KitchenPermissions;
@@ -116,7 +118,7 @@ export class ProductionLinePage {
   private startedAction = false;
   private readonly routeId = toSignal(inject(ActivatedRoute).paramMap.pipe(map((p) => p.get('id'))), { initialValue: null });
   protected readonly id = computed(() => this.recordId() ?? this.routeId());
-  private readonly tick = signal(0);
+  protected readonly tick = signal(0);
 
   private readonly cardRes = safeRxResource({
     params: () => (this.id() ? { id: this.id()!, t: this.tick() } : undefined),
@@ -144,7 +146,8 @@ export class ProductionLinePage {
   protected readonly isOpen = computed(() => !!this.line() && !CLOSED.has(this.status()));
   protected readonly isDraft = computed(() => this.status() === 'Draft');
   protected readonly isApproved = computed(() => this.isOpen() && !this.isDraft());
-  protected readonly writable = computed(() => this.gate.canCreateFor(this.detail()?.kitchenId));
+  /** PNK: no kitchen scope any more - every holder of the permission acts on every line. */
+  protected readonly writable = computed(() => true);
   protected readonly can = computed(() => {
     const l = this.line();
     const w = this.writable();
@@ -160,6 +163,8 @@ export class ProductionLinePage {
         w && this.status() === 'Produced' && this.hasLeftover() && this.permissions.has(KitchenPermissions.Production.Produce),
       cancel: w && this.isOpen() && runs === 0 && this.permissions.has(KitchenPermissions.Production.Cancel),
       extra: this.isApproved() && this.permissions.has(KitchenPermissions.Extras.Create),
+      mealsOut: this.permissions.has(KitchenPermissions.MealDistributions.Confirm) && this.readyInKitchen() > 0,
+      mealsBack: this.permissions.has(KitchenPermissions.MealDistributions.Confirm) && this.inWarehouse() > 0,
       delete: KitchenDeleteDialog.allowed(this.permissions, 'line'),
     };
   });
@@ -172,6 +177,8 @@ export class ProductionLinePage {
       { id: 'finish', label: 'تم الإنتاج', on: a.finish },
       { id: 'purchase', label: 'إنشاء أمر شراء', on: a.purchase },
       { id: 'return-leftover', label: 'إرجاع للمخزن', on: a.returnLeftover },
+      { id: 'meals-out', label: 'نقل إلى مخزن', on: a.mealsOut },
+      { id: 'meals-back', label: 'إرجاع للمطبخ', on: a.mealsBack },
       { id: 'edit', label: 'تعديل', on: a.edit },
       { id: 'extra', label: '+ مادة إضافية', on: a.extra },
       { id: 'sponsor', label: 'تغيير الراعي', on: a.sponsor },
@@ -207,6 +214,8 @@ export class ProductionLinePage {
       case 'finish': this.runOpen.set(true); break;
       case 'purchase': this.purchaseOpen.set(true); break;
       case 'return-leftover': this.returnOpen.set(true); break;
+      case 'meals-out': void this.startMove('out'); break;
+      case 'meals-back': void this.startMove('back'); break;
       case 'edit': this.startEdit(); break;
       case 'extra': this.addExtra(); break;
       case 'sponsor': this.startSponsor(); break;
@@ -308,6 +317,28 @@ export class ProductionLinePage {
   protected readonly editServings = signal<number | null>(null);
   protected readonly editDate = signal<string | null>(null);
   protected readonly editVersion = signal<string | null>(null);
+  protected readonly editFund = signal<string | null>(null);
+  protected readonly editWarehouse = signal<string | null>(null);
+  protected readonly funds = signal<readonly KitchenFundLookupItem[]>([]);
+  protected readonly warehouses = signal<readonly KitchenWarehouseLookupItem[]>([]);
+  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'صندوق المخزن' },
+    ...this.funds().map((f) => ({ value: f.id, label: f.nameAr })),
+  ]);
+  protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'مخزن الإنتاج' },
+    ...this.warehouses().map((w) => ({ value: w.id, label: w.nameAr })),
+  ]);
+  private async loadSources(): Promise<void> {
+    if (this.funds().length && this.warehouses().length) return;
+    try {
+      const [f, w] = await Promise.all([firstValueFrom(this.lookups.funds()), firstValueFrom(this.lookups.warehouses('Main'))]);
+      this.funds.set(f);
+      this.warehouses.set(w.filter((x) => x.isActive));
+    } catch {
+      /* the selects keep their default entry */
+    }
+  }
   protected readonly versions = signal<readonly RecipeVersionSummary[]>([]);
   protected readonly versionOptions = computed<readonly FieldOption[]>(() =>
     this.versions().map((v) => ({ value: v.id, label: `${v.code} — ${enumLabel('recipeMode', v.mode)}${v.isCurrent ? ' (الحالية)' : ''}` })),
@@ -321,8 +352,11 @@ export class ProductionLinePage {
     this.editServings.set(l.plannedServings);
     this.editDate.set(l.plannedDate);
     this.editVersion.set(l.recipeVersionId);
+    this.editFund.set(l.fundId ?? null);
+    this.editWarehouse.set(l.warehouseId ?? null);
     this.dialogError.set(null);
     this.editOpen.set(true);
+    void this.loadSources();
     try {
       this.versions.set((await firstValueFrom(this.masters.meal(l.mealId))).versions);
     } catch {
@@ -338,7 +372,14 @@ export class ProductionLinePage {
       this.dialogError.set('أدخل عدد حصص صحيحًا وتاريخًا.');
       return;
     }
-    await this.act(() => this.production.updateLine(l.id, { servings, plannedDate: date, recipeVersionId: this.editVersion() }), 'حُفظ البند.', () =>
+    await this.act(() => this.production.updateLine(l.id, {
+          servings,
+          plannedDate: date,
+          recipeVersionId: this.editVersion(),
+          fundId: this.editFund() || null,
+          warehouseId: this.editWarehouse() || null,
+          setSources: true,
+        }), 'حُفظ البند.', () =>
       this.editOpen.set(false),
     );
   }
@@ -390,6 +431,50 @@ export class ProductionLinePage {
     });
   }
 
+  // ─── meals to / from a warehouse (PNK, D10) ────────────────────────────────────────────────────
+  protected readonly readyInKitchen = computed(() => (this.card()?.batches ?? []).reduce((t, b) => t + b.remaining, 0));
+  protected readonly inWarehouse = computed(() => (this.card()?.batches ?? []).reduce((t, b) => t + (b.inWarehouse ?? 0), 0));
+  protected readonly moveOpen = signal(false);
+  protected readonly moveMode = signal<'out' | 'back'>('out');
+  protected readonly moveQty = signal<number | null>(null);
+  protected readonly moveWarehouse = signal<string | null>(null);
+  protected readonly moveNotes = signal('');
+  protected readonly moveMax = computed(() => (this.moveMode() === 'out' ? this.readyInKitchen() : this.inWarehouse()));
+  protected readonly moveWarehouseOptions = computed<readonly FieldOption[]>(() =>
+    this.warehouses().map((w) => ({ value: w.id, label: w.nameAr })),
+  );
+
+  protected async startMove(mode: 'out' | 'back'): Promise<void> {
+    this.moveMode.set(mode);
+    this.moveQty.set(null);
+    this.moveWarehouse.set(null);
+    this.moveNotes.set('');
+    this.dialogError.set(null);
+    this.moveOpen.set(true);
+    await this.loadSources();
+  }
+
+  protected async saveMove(): Promise<void> {
+    const l = this.line();
+    const qty = this.moveQty();
+    const warehouseId = this.moveWarehouse();
+    if (!l || !qty || qty < 1 || !Number.isInteger(qty) || qty > this.moveMax()) {
+      this.dialogError.set(`أدخل عدد حصص صحيحًا من 1 إلى ${number(this.moveMax())}.`);
+      return;
+    }
+    if (!warehouseId) {
+      this.dialogError.set('اختر المخزن.');
+      return;
+    }
+    const body = { quantity: qty, warehouseId, notes: this.moveNotes().trim() || null };
+    const out = this.moveMode() === 'out';
+    await this.act(
+      () => (out ? this.runsApi.mealsToWarehouse(l.id, body) : this.runsApi.mealsFromWarehouse(l.id, body)),
+      out ? 'نُقلت الحصص إلى المخزن.' : 'أُرجعت الحصص للمطبخ.',
+      () => this.moveOpen.set(false),
+    );
+  }
+
   // ─── the other dialogs ──────────────────────────────────────────────────────────────────────
   protected readonly purchaseOpen = signal(false);
   protected readonly runOpen = signal(false);
@@ -437,7 +522,7 @@ export class ProductionLinePage {
       this.reload();
     } catch (e) {
       const message = e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.';
-      if (this.editOpen() || this.sponsorOpen() || this.renameOpen()) this.dialogError.set(message);
+      if (this.editOpen() || this.sponsorOpen() || this.renameOpen() || this.moveOpen()) this.dialogError.set(message);
       else this.toast.show(message, 'danger');
     } finally {
       this.busy.set(false);

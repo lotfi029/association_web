@@ -139,7 +139,7 @@ export interface IncomeExpenseGroup {
   readonly expense: number;
 }
 
-/** `GET /reports/income-expense?from&to&fundId&accountId&categoryId&kitchenId`. */
+/** `GET /reports/income-expense?from&to&fundId&accountId&categoryId`. */
 export interface IncomeExpenseReport {
   readonly from: string;
   readonly to: string;
@@ -152,13 +152,7 @@ export interface IncomeExpenseReport {
   readonly byAccount: readonly IncomeExpenseGroup[];
 }
 
-export interface KitchenAmount {
-  readonly id: string | null;
-  readonly nameAr: string | null;
-  readonly amount: number;
-}
-
-/** `GET /reports/kitchen?from&to&kitchenId&seasonId` — 404 `Finance.FundNotFound` when the Kitchen fund is outside scope. */
+/** `GET /reports/kitchen?from&to&fundId` (PNK D14: one fund, the Kitchen fund when none) — 404 `Finance.FundNotFound` when the fund is outside scope. */
 export interface KitchenFinanceReport {
   readonly fundId: string;
   readonly from: string;
@@ -166,8 +160,6 @@ export interface KitchenFinanceReport {
   readonly fundingReceived: number;
   readonly expense: number;
   readonly expenseByCategory: readonly CategoryAmount[];
-  readonly byKitchen: readonly KitchenAmount[];
-  readonly bySeason: readonly KitchenAmount[];
   readonly openAutoDrafts: number;
   readonly openAutoDraftsAmount: number;
   readonly needsReview: number;
@@ -203,7 +195,7 @@ export interface RegisterRow {
   readonly cancelledAtUtc: string | null;
 }
 
-/** `GET /reports/register?from&to&type&status&fundId&accountId&categoryId&kitchenId&seasonId&page&size` (paged). */
+/** `GET /reports/register?from&to&type&status&fundId&accountId&categoryId&page&size` (paged). */
 export interface RegisterPage {
   readonly rows: readonly RegisterRow[];
   readonly totalCount: number;

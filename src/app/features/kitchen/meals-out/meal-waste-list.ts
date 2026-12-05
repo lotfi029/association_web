@@ -14,7 +14,6 @@ import { openOnNewParam } from '@core/router/new-param';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealWasteSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
@@ -28,7 +27,6 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
-import { KitchenWriteGate } from '../shared/kitchen-write-gate';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -169,8 +167,6 @@ const REASON_OPTIONS: readonly FieldOption[] = REASONS.map((r) => ({ value: r, l
 })
 export class MealWasteList {
   private readonly api = inject(KitchenMealsOutApiService);
-  private readonly scope = inject(ScopeStore);
-  private readonly gate = inject(KitchenWriteGate);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly referenceStore = inject(ReferenceStore);
@@ -186,12 +182,10 @@ export class MealWasteList {
   protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'waste');
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
 
-  private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
-  /** A batch belongs to one kitchen; «كل المطابخ» still lets the form pick any batch in scope (the server checks it). */
-  protected readonly canCreate = computed(() => this.permissions.has(KitchenPermissions.MealWaste.Create) && this.gate.canCreateFor(this.kitchenId()));
+  protected readonly canCreate = computed(() => this.permissions.has(KitchenPermissions.MealWaste.Create));
 
   protected readonly waste = safeRxResource({
-    params: () => ({ kitchenId: this.kitchenId() }),
+    params: () => ({ mealBatchId: null, lineId: null }),
     stream: ({ params }) => this.api.waste(params),
   });
   protected readonly rows = computed(() => this.waste.value() ?? []);
@@ -211,8 +205,7 @@ export class MealWasteList {
       { key: 'auto', label: 'تلقائي (انتهاء الصلاحية)', value: number(rows.filter((r) => !r.employeeId && !r.sourceDistributionId).length) },
     ];
   });
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
+  protected readonly paging = new PagingQuery(() => [this.chip(), this.search()], {
     total: () => this.filtered().length,
   });
   protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
@@ -231,7 +224,7 @@ export class MealWasteList {
   protected readonly error = signal<string | null>(null);
 
   private readonly batches = safeRxResource({
-    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Stock.View) ? { kitchenId: this.kitchenId() } : undefined), // Available and Expired: the API accepts waste on an expired batch
+    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Stock.View) ? {} : undefined), // Available and Expired: the API accepts waste on an expired batch
     stream: ({ params }) => this.api.batches(params),
   });
   protected readonly batchOptions = computed<readonly FieldOption[]>(() =>
@@ -246,7 +239,7 @@ export class MealWasteList {
     effect(() => this.referenceStore.resolveEmployeeNames(this.rows().map((r) => r.employeeId).filter((id): id is string => !!id)));
     openOnNewParam(
       () => this.canCreate(),
-      () => this.scope.kitchenScopeLoaded(),
+      () => true,
       () => this.openCreate(presetBatch),
       ['batch'],
     );
@@ -315,7 +308,7 @@ export class MealWasteList {
     this.busy.set(true);
     this.error.set(null);
     try {
-      await firstValueFrom(this.api.createWaste({ mealBatchId: this.batchId(), quantity: q, reason: this.reason(), notes: this.notes().trim() || null }));
+      await firstValueFrom(this.api.createWaste({ mealBatchId: this.batchId(), quantity: q, reason: this.reason(), notes: this.notes().trim() || null, lineId: null }));
       this.toast.show('سُجّل الهدر.', 'success');
       this.createOpen.set(false);
       this.waste.reload();

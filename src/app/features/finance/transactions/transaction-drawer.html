@@ -139,10 +139,6 @@
             <dt>{{ partyLabel() }}</dt>
             <dd>{{ party() || '—' }}</dd>
           }
-          @if (d.kitchenNameAr) {
-            <dt>المطبخ / الموسم</dt>
-            <dd>{{ d.kitchenNameAr }}{{ d.seasonNameAr ? ' · ' + d.seasonNameAr : '' }}</dd>
-          }
           @if (d.sourceReceiptId) {
             <dt>إيصال الاستلام</dt>
             <dd>
@@ -253,8 +249,6 @@
         <app-transaction-form
           [type]="editableType() ?? 'Expense'"
           [fundId]="d.fundId"
-          [kitchenLabel]="d.kitchenNameAr"
-          [seasonLabel]="d.seasonNameAr"
           [accountLabels]="accountLabels()"
           [(value)]="form"
         />

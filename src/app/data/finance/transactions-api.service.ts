@@ -33,8 +33,6 @@ export class TransactionsApiService {
     set('fundId', filters.fundId);
     set('accountId', filters.accountId);
     set('categoryId', filters.categoryId);
-    set('kitchenId', filters.kitchenId);
-    set('seasonId', filters.seasonId);
     set('from', filters.from);
     set('to', filters.to);
     set('needsReview', filters.needsReview);

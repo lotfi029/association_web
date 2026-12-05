@@ -29,6 +29,13 @@
 }
 
 .home__date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  max-width: 100%;
+}
+
+.home__date > ams-field {
   width: 200px;
   max-width: 100%;
 }
@@ -373,7 +380,8 @@
 }
 
 @include bp.bp-phone {
-  .home__date {
+  .home__date,
+  .home__date > ams-field {
     width: 100%;
   }
 

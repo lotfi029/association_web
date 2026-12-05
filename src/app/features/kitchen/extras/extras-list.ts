@@ -14,7 +14,6 @@ import { KitchenLookupsApiService, type ProductLookupItem } from '@data/kitchen/
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { ProductionExtraPreview, ProductionExtraSummary, ProductionLineSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
@@ -79,7 +78,6 @@ const options = (labels: Readonly<Record<string, string>>): readonly FieldOption
 export class ExtrasList {
   private readonly api = inject(KitchenProductionApiService);
   private readonly lookups = inject(KitchenLookupsApiService);
-  private readonly scope = inject(ScopeStore);
   private readonly reference = inject(ReferenceStore);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -94,18 +92,12 @@ export class ExtrasList {
 
   protected readonly search = signal('');
   protected readonly chip = signal('all');
-  protected readonly kitchenId = signal<string | null>(null);
-  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() =>
-    this.scope.kitchenScope().kitchens.map((k) => ({ value: k.id, label: k.nameAr })),
-  );
   protected readonly kindOptions = options(ENUM_LABELS.extraKind);
   protected readonly reasonOptions = options(ENUM_LABELS.extraReason);
   protected readonly chargeOptions = options(ENUM_LABELS.extraCharge);
 
   protected readonly extras = safeHttpResource<readonly ProductionExtraSummary[]>(() => {
-    const params: Record<string, string> = {};
-    if (this.kitchenId()) params['kitchenId'] = this.kitchenId()!;
-    return { url: '/api/kitchen/extras', params };
+    return { url: '/api/kitchen/extras' };
   });
   protected readonly lineNames = inject(LineNamesStore);
   protected readonly rows = computed(() => this.extras.value() ?? []);
@@ -116,7 +108,7 @@ export class ExtrasList {
   protected readonly chips = computed(() =>
     statusChips(Object.keys(ENUM_LABELS.extraStatus), ENUM_LABELS.extraStatus, this.extras.hasValue() ? countBy(this.rows(), (r) => r.status) : null, this.chip()),
   );
-  protected readonly paging = new PagingQuery(() => [this.chip(), this.search(), this.kitchenId()], { total: () => this.filtered().length });
+  protected readonly paging = new PagingQuery(() => [this.chip(), this.search()], { total: () => this.filtered().length });
   protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
 
   protected readonly rowId = (r: ProductionExtraSummary) => r.id;

@@ -6,8 +6,6 @@ import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.serv
 import type {
   AccountLookupItem,
   CategoryLookupItem,
-  FinanceKitchenLookupItem,
-  FinanceSeasonLookupItem,
 } from '@data/finance/models/finance-lookup.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';
@@ -36,8 +34,6 @@ export interface TransactionFormValue {
   partyText: string;
   reference: string;
   notes: string;
-  kitchenId: string | null;
-  seasonId: string | null;
   fromAccountId: string | null;
   toAccountId: string | null;
 }
@@ -56,8 +52,6 @@ export function emptyTransactionForm(): TransactionFormValue {
     partyText: '',
     reference: '',
     notes: '',
-    kitchenId: null,
-    seasonId: null,
     fromAccountId: null,
     toAccountId: null,
   };
@@ -79,8 +73,6 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
  * - The payment method is offered by the account type (D-FIN-22).
  * - Source / payee through the `SupplierLookupPicker` (`/api/suppliers/lookup`; donors for an income); a beneficiary
  *   payee through `GET /lookups/beneficiaries?search`.
- * - Kitchen (`/lookups/kitchens`) and season (`/lookups/seasons?kitchenId`) only on a Kitchen-fund account
- *   (`Finance.KitchenOnlyOnKitchenFund`).
  *
  * `ui` pickers never fetch; this feature component runs the lookups (the page is gated on `Transactions.View`, the
  * lookups' gate, and the form only renders with `Transactions.Create`, the supplier lookup's).
@@ -98,15 +90,12 @@ export class TransactionForm {
   readonly type = input.required<EditableTransactionType>();
   /** The fund the accounts are listed from (`null` = every fund in scope). */
   readonly fundId = input<string | null>(null);
-  /** Names of the document's current kitchen / season (an inactive or historic one is not in the pickers' lists). */
-  readonly kitchenLabel = input<string | null>(null);
-  readonly seasonLabel = input<string | null>(null);
   /** The Draft's current accounts' names (an account outside the active lookup still shows). */
   readonly accountLabels = input<Readonly<Record<string, string>>>({});
   readonly value = model.required<TransactionFormValue>();
   /** R2W6: the document settles an entry — the API forces the category and the party, so neither is asked. */
   readonly settling = input(false);
-  /** FW: the create window's quick view - only the required fields (accounts, category, amount, date, kitchen). */
+  /** FW: the create window's quick view - only the required fields (accounts, category, amount, date). */
   readonly compact = input(false);
 
   protected readonly today = todayCairo();
@@ -143,7 +132,7 @@ export class TransactionForm {
         this.selectedAccountFund = row.fundId;
       }
     } catch {
-      // Not fatal: the kitchen dimension then follows the Draft's own kitchen.
+      // Not fatal: the payment methods then follow every account type.
     }
   }
 
@@ -163,42 +152,15 @@ export class TransactionForm {
     return [{ value: '', label: 'غير محددة' }, ...[...new Set(allowed)].map((m) => ({ value: m, label: enumLabel('paymentMethod', m) }))];
   });
 
-  /** The kitchen dimension applies to a Kitchen-fund account only; with no account picked yet it follows the fund given. */
-  protected readonly kitchenFund = computed(() => {
-    const account = this.selectedAccount();
-    if (account) return account.fundKind === 'Kitchen';
-    return this.value().kitchenId !== null;
-  });
-  protected readonly kitchens = safeHttpResource<readonly FinanceKitchenLookupItem[]>(() =>
-    this.type() !== 'Transfer' && this.kitchenFund() ? { url: '/api/finance/lookups/kitchens', params: { take: 50 } } : undefined,
-  );
-  protected readonly kitchenOptions = computed<readonly FieldOption[]>(() => {
-    const rows = (this.kitchens.hasValue() ? this.kitchens.value() : []).map((k) => ({ value: k.id, label: k.nameAr }));
-    const current = this.value().kitchenId;
-    if (current && !rows.some((r) => r.value === current)) rows.unshift({ value: current, label: this.kitchenLabel() ?? 'المطبخ الحالي' });
-    return [{ value: '', label: 'بدون مطبخ' }, ...rows];
-  });
-  protected readonly seasons = safeHttpResource<readonly FinanceSeasonLookupItem[]>(() => {
-    const kitchenId = this.value().kitchenId;
-    return kitchenId && this.kitchenFund() ? { url: '/api/finance/lookups/seasons', params: { kitchenId, take: 50 } } : undefined;
-  });
-  protected readonly seasonOptions = computed<readonly FieldOption[]>(() => {
-    const rows = (this.seasons.hasValue() ? this.seasons.value() : []).map((s) => ({ value: s.id, label: s.nameAr }));
-    const current = this.value().seasonId;
-    if (current && !rows.some((r) => r.value === current)) rows.unshift({ value: current, label: this.seasonLabel() ?? 'الموسم الحالي' });
-    return [{ value: '', label: 'بدون موسم' }, ...rows];
-  });
-
   constructor() {
     queueMicrotask(() => void this.resolveCurrentAccount());
-    // An account outside the Kitchen fund drops the kitchen and the season; a method the account type refuses is cleared.
+    // A method the account type refuses is cleared.
     effect(() => {
       const account = this.selectedAccount();
       untracked(() => {
         if (!account) return;
         const v = this.value();
         const patch: Partial<TransactionFormValue> = {};
-        if (account.fundKind !== 'Kitchen' && (v.kitchenId || v.seasonId)) Object.assign(patch, { kitchenId: null, seasonId: null });
         if (v.paymentMethod && !(METHODS_BY_ACCOUNT[account.type] ?? []).includes(v.paymentMethod)) patch.paymentMethod = null;
         if (Object.keys(patch).length) this.value.update((f) => ({ ...f, ...patch }));
       });
@@ -207,10 +169,6 @@ export class TransactionForm {
 
   protected set<K extends keyof TransactionFormValue>(key: K, value: TransactionFormValue[K]): void {
     this.value.update((f) => ({ ...f, [key]: value }));
-  }
-
-  protected setKitchen(id: string | null): void {
-    this.value.update((f) => ({ ...f, kitchenId: id || null, seasonId: id === f.kitchenId ? f.seasonId : null }));
   }
 
   // ─── source / payee ──────────────────────────────────────────────────────────────────────

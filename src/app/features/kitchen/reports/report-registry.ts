@@ -15,7 +15,6 @@ import type {
   MealWasteReportRow,
   ProductionCostRow,
   ProductionTimeRow,
-  RequestReportRow,
   ReturnReportRow,
   StoreStockReportRow,
   TransferReportRow,
@@ -28,7 +27,7 @@ export interface KitchenReportCtx {
 }
 
 /** The filters every KV2 row report takes (`ReportEndpoints.cs`); `withinHours` is the expiry report's own. */
-export type KitchenReportFilterKind = 'kitchen' | 'season' | 'meal' | 'date' | 'number';
+export type KitchenReportFilterKind = 'fund' | 'warehouse' | 'meal' | 'date' | 'number';
 
 export interface KitchenReportFilterDef {
   readonly param: string;
@@ -74,8 +73,8 @@ export interface KitchenReportDef {
 const REPORTS_VIEW = 'Kitchen.Reports.View';
 
 const COMMON_FILTERS: readonly KitchenReportFilterDef[] = [
-  { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-  { param: 'seasonId', label: 'الموسم', kind: 'season' },
+  { param: 'fundId', label: 'الصندوق', kind: 'fund' },
+  { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
   { param: 'mealId', label: 'الوجبة', kind: 'meal' },
   { param: 'from', label: 'من تاريخ', kind: 'date' },
   { param: 'to', label: 'إلى تاريخ', kind: 'date' },
@@ -84,7 +83,6 @@ const COMMON_FILTERS: readonly KitchenReportFilterDef[] = [
 const meal = (name: string | null) => name ?? '—';
 const optional = (v: number | null) => (v === null ? '—' : number(v));
 const lineStatus = (s: string) => enumLabel('kitchenLineStatus', s);
-const signed = (v: number) => (v > 0 ? `+${number(v)}` : number(v));
 const text = (v: string | null) => (v && v.trim() ? v : '—');
 
 const KV2_REPORTS: readonly KitchenReportDef[] = [
@@ -156,32 +154,6 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
       { key: 'produced', label: 'الحصص المنتجة', value: (r: ProductionTimeRow) => number(r.producedServings) },
       { key: 'perHour', label: 'حصص في الساعة', value: (r: ProductionTimeRow) => optional(r.servingsPerHour) },
       { key: 'delay', label: 'التأخير (يوم)', value: (r: ProductionTimeRow) => optional(r.delayDays) },
-    ],
-  },
-  {
-    key: 'production-requests',
-    label: 'طلبات الإنتاج',
-    description: 'كل طلب مع بنوده: المخطط والمنتج والزيادة أو النقص، والتكلفة الفعلية وتكلفة الحصة والهدر.',
-    requires: [],
-    permission: REPORTS_VIEW,
-    route: 'production-requests',
-    filters: COMMON_FILTERS,
-    columns: [
-      { key: 'number', label: 'الطلب', value: (r: RequestReportRow) => r.number },
-      { key: 'date', label: 'تاريخ الطلب', value: (r: RequestReportRow) => formatDateOnly(r.requestedOn) },
-      { key: 'status', label: 'الحالة', value: (r: RequestReportRow) => enumLabel('kitchenRequestStatus', r.status) },
-      { key: 'lines', label: 'البنود', value: (r: RequestReportRow) => number(r.lines.length) },
-      {
-        key: 'meals',
-        label: 'الوجبات',
-        value: (r: RequestReportRow) => [...new Set(r.lines.map((l) => l.mealNameAr ?? '—'))].join('، ') || '—',
-      },
-      { key: 'planned', label: 'المخطط', value: (r: RequestReportRow) => number(r.plannedServings) },
-      { key: 'produced', label: 'المنتج', value: (r: RequestReportRow) => number(r.producedServings) },
-      { key: 'overUnder', label: 'زيادة / نقص', value: (r: RequestReportRow) => signed(r.overUnder) },
-      { key: 'cost', label: 'التكلفة الفعلية', value: (r: RequestReportRow) => money(r.actualCost) },
-      { key: 'per', label: 'تكلفة الحصة', value: (r: RequestReportRow) => money(r.actualPerServing) },
-      { key: 'waste', label: 'الهدر', value: (r: RequestReportRow) => money(r.wasteCost) },
     ],
   },
   {
@@ -283,8 +255,8 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'expiry',
     filters: [
-      { param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' },
-      { param: 'seasonId', label: 'الموسم', kind: 'season' },
+      { param: 'fundId', label: 'الصندوق', kind: 'fund' },
+      { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'mealId', label: 'الوجبة', kind: 'meal' },
       { param: 'withinHours', label: 'خلال (ساعة)', kind: 'number' },
     ],
@@ -317,7 +289,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
 ];
 
 /** FIX-K3: the five row reports added on the hub (API `KitchenRowReports.cs`). The store stock is a balance as of now, so it
- * filters by kitchen only. */
+ * takes no filter. */
 const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
   {
     key: 'meal-waste',
@@ -329,7 +301,6 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     filters: COMMON_FILTERS,
     columns: [
       { key: 'number', label: 'الرقم', value: (r: MealWasteReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: MealWasteReportRow) => text(r.kitchenNameAr) },
       { key: 'date', label: 'التاريخ', value: (r: MealWasteReportRow) => formatDateOnly(r.date) },
       { key: 'meal', label: 'الوجبة', value: (r: MealWasteReportRow) => meal(r.mealNameAr) },
       { key: 'batch', label: 'الدفعة', value: (r: MealWasteReportRow) => r.batchNumber },
@@ -349,7 +320,6 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     filters: COMMON_FILTERS,
     columns: [
       { key: 'number', label: 'الرقم', value: (r: WriteOffReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: WriteOffReportRow) => text(r.kitchenNameAr) },
       { key: 'date', label: 'التاريخ', value: (r: WriteOffReportRow) => formatDateOnly(r.date) },
       { key: 'line', label: 'البند', value: (r: WriteOffReportRow) => text(r.lineNumber) },
       { key: 'reason', label: 'السبب', value: (r: WriteOffReportRow) => enumLabel('materialWriteOffReason', r.reason) },
@@ -369,7 +339,6 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     filters: COMMON_FILTERS,
     columns: [
       { key: 'number', label: 'الرقم', value: (r: ReturnReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: ReturnReportRow) => text(r.kitchenNameAr) },
       { key: 'date', label: 'التاريخ', value: (r: ReturnReportRow) => formatDateOnly(r.date) },
       { key: 'line', label: 'البند', value: (r: ReturnReportRow) => text(r.lineNumber) },
       { key: 'status', label: 'الحالة', value: (r: ReturnReportRow) => enumLabel('kitchenDocumentStatus', r.status) },
@@ -382,13 +351,12 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
   {
     key: 'store-stock',
     label: 'مخزون مخزن المطبخ',
-    description: 'رصيد كل صنف في مخزن كل مطبخ الآن: المحتجز للبنود والمشترك والقيمة.',
+    description: 'رصيد كل صنف في مخزن المطبخ الآن: المحتجز للبنود والمشترك والقيمة.',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'store-stock',
-    filters: [{ param: 'kitchenId', label: 'المطبخ', kind: 'kitchen' }],
+    filters: [],
     columns: [
-      { key: 'kitchen', label: 'المطبخ', value: (r: StoreStockReportRow) => text(r.kitchenNameAr) },
       { key: 'store', label: 'المخزن', value: (r: StoreStockReportRow) => text(r.storeNameAr) },
       { key: 'item', label: 'الصنف', value: (r: StoreStockReportRow) => text(r.itemNameAr) },
       { key: 'qty', label: 'الرصيد', value: (r: StoreStockReportRow) => number(r.qty) },
@@ -408,7 +376,6 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     filters: COMMON_FILTERS,
     columns: [
       { key: 'number', label: 'الرقم', value: (r: ExtraReportRow) => r.number },
-      { key: 'kitchen', label: 'المطبخ', value: (r: ExtraReportRow) => text(r.kitchenNameAr) },
       { key: 'date', label: 'التاريخ', value: (r: ExtraReportRow) => formatDateOnly(r.date) },
       { key: 'line', label: 'البند', value: (r: ExtraReportRow) => text(r.lineNumber) },
       { key: 'meal', label: 'الوجبة', value: (r: ExtraReportRow) => meal(r.mealNameAr) },
@@ -423,7 +390,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
   },
 ];
 
-/** Every kitchen report: the KV2 ten, then FIX-K3's five. */
+/** Every kitchen report: the KV2 nine, then FIX-K3's five. */
 export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [...KV2_REPORTS, ...KITCHEN_REPORTS_ADDED];
 
 export function findKitchenReport(key: string): KitchenReportDef | undefined {

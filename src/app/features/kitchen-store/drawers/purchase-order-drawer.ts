@@ -67,13 +67,6 @@ export interface PoStoreOption {
  * Receipt stock entries (INV2-S8), each linking to its page. The list has no `purchaseOrderId` filter: store + supplier +
  * Draft, then this PO's rows.
  */
-/** KV2-K6: the kitchen fields of `PurchaseOrderDetail` (API `Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs`). */
-interface KitchenPoFields {
-  readonly kitchenLineId?: string | null;
-  readonly kitchenLineNumber?: string | null;
-  readonly requestedDeliveryDate?: string | null;
-}
-
 @Component({
   selector: 'app-purchase-order-drawer',
   imports: [
@@ -150,29 +143,19 @@ export class PurchaseOrderDrawer {
     if (!d) return '';
     return d.warehouseNameAr ?? this.referenceStore.warehouses().get(d.warehouseId)?.nameAr ?? '—';
   });
-  protected readonly kitchenName = computed(() => {
-    const d = this.detail.value();
-    const id = d?.kitchenId ?? d?.sourceKitchenId;
-    if (!id) return '—';
-    return this.referenceStore.kitchens().get(id)?.nameAr ?? '—';
-  });
   protected readonly sourceText = computed(() => {
     const d = this.detail.value();
     if (!d) return '';
-    const meal = d.sourceMealId ? this.referenceStore.meals().get(d.sourceMealId)?.nameAr : null;
-    return (
-      purchaseOrderSourceLabel(d.source) +
-      (meal && d.servings ? ` — ${meal} × ${d.servings} حصة` : '')
-    );
+    return purchaseOrderSourceLabel(d.source);
   });
   /** KV2-K6 (SU-4): a kitchen purchase names its production line and the requested delivery date (the API's
    * `PurchaseOrderDetail` carries both since KV2; the shared inventory model predates them). */
   protected readonly kitchenLine = computed(() => {
-    const d = this.detail.value() as (PurchaseOrderDetail & KitchenPoFields) | undefined;
+    const d = this.detail.value();
     return d?.kitchenLineId ? { id: d.kitchenLineId, number: d.kitchenLineNumber ?? null } : null;
   });
   protected readonly requestedDeliveryDate = computed(
-    () => (this.detail.value() as (PurchaseOrderDetail & KitchenPoFields) | undefined)?.requestedDeliveryDate ?? null,
+    () => this.detail.value()?.requestedDeliveryDate ?? null,
   );
   protected readonly hasEstimates = computed(() =>
     (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null),
@@ -486,7 +469,7 @@ export class PurchaseOrderDrawer {
   // ─── KD-4: the kitchen receives its own PO into its store ───────────────────────────────────
   protected readonly canKitchenReceive = computed(() => {
     const d = this.detail.value();
-    return !!d && this.isOpen() && !!d.kitchenId && this.permissions.has(KitchenPermissions.Purchases.Receive);
+    return !!d && this.isOpen() && d.toKitchen && this.permissions.has(KitchenPermissions.Purchases.Receive);
   });
   protected readonly receiveOpen = signal(false);
   protected readonly receiveQty = signal<Readonly<Record<string, number | null>>>({});

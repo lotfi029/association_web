@@ -12,8 +12,8 @@ export interface LineDraft {
 }
 
 /**
- * KW3 / KPW-1: one line of a production request - meal, servings, production date and an optional name (planning is
- * gone, so a line names no plan). Used by the request's create window and by «+ بند» on the request page.
+ * PNK: a production line's main fields - meal, servings, production date and an optional name. Used by the lines
+ * list's create window («بند إنتاج جديد»).
  */
 @Component({
   selector: 'app-kitchen-line-input',

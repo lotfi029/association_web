@@ -75,7 +75,7 @@ export interface BeneficiaryLookupItem {
   readonly isSuspended?: boolean;
 }
 
-/** `ScopeItem` — one row of `MyWarehouseScope.warehouses` / `MyKitchenScope.kitchens`. `code` is
+/** `ScopeItem` — one row of `MyWarehouseScope.warehouses`. `code` is
  * `null` for kitchen items (kitchens have no code, unlike warehouses). `canOperate` (B1.1,
  * per-item operate scope, review R3) is always sent by the API now — true when the caller holds
  * the `*.OperateAll` permission, or keeps/staffs this specific item. */
@@ -97,9 +97,3 @@ export interface MyWarehouseScope {
   readonly warehouses: readonly ScopeItem[];
 }
 
-/** `GET /api/kitchens/mine` — any authenticated caller. */
-export interface MyKitchenScope {
-  readonly hasAll: boolean;
-  readonly canOperateAll: boolean;
-  readonly kitchens: readonly ScopeItem[];
-}

@@ -62,8 +62,8 @@
         <dl class="deflist">
           <dt>المخزن</dt>
           <dd>{{ storeName() }}</dd>
-          <dt>المطبخ</dt>
-          <dd>{{ kitchenName() }}</dd>
+          <dt>للمطبخ</dt>
+          <dd>{{ d.toKitchen ? 'نعم' : 'لا' }}</dd>
           <dt>المورد</dt>
           <dd>{{ d.supplierNameAr ?? supplierLabel(d.supplierId) ?? 'لم يُحدد' }}</dd>
           <dt>المصدر</dt>
@@ -77,16 +77,6 @@
                 <span dir="ltr">{{ kl.number ?? '—' }}</span>
               }
             </dd>
-          }
-          @if (d.kitchenRequestId) {
-            <dt>طلب الإنتاج</dt>
-            <dd>
-              <a [routerLink]="['/kitchen/requests', d.kitchenRequestId]" dir="ltr" data-testid="po-kitchen-request">{{ d.kitchenRequestNumber ?? 'فتح الطلب' }}</a>
-            </dd>
-          }
-          @if (d.kitchenApprovedAtUtc) {
-            <dt>اعتمده المطبخ</dt>
-            <dd>{{ formatInstantCairo(d.kitchenApprovedAtUtc) }}</dd>
           }
           @if (d.sentAtUtc) {
             <dt>اعتمدته المالية</dt>

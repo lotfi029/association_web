@@ -8,7 +8,6 @@ import type {
   CreateMealCommand,
   CreateRecipeVersionRequest,
   DestinationItem,
-  KitchenStoreLink,
   MealCategoryItem,
   MealDetail,
   MealSummary,
@@ -97,8 +96,4 @@ export class KitchenMastersApiService {
     return this.http.put<void>(`${this.base}/destinations/${id}/active`, { isActive });
   }
 
-  /** `Kitchen.Kitchens.View`: the kitchen's V3 store warehouse. */
-  storeLink(kitchenId: string) {
-    return this.http.get<KitchenStoreLink>(`/api/kitchens/${kitchenId}/store`);
-  }
 }

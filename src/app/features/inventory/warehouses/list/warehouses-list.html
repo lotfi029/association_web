@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>المخازن</h1>
-    <p>أمين المخزن يرى ويعمل على مخازنه المسندة فقط، إلا بصلاحية العمل على كل المخازن. مخزن مرتبط بمطبخ هو «مخزن مطبخ» منفصل عن المخزون الرئيسي.</p>
+    <p>أمين المخزن يرى ويعمل على مخازنه المسندة فقط، إلا بصلاحية العمل على كل المخازن. لكل مخزن فئة، وفئة «خارج المخزون الرئيسي» تُبقي مخازنها خارج القوائم والتقارير الرئيسية إلا عند اختيارها.</p>
   </div>
   @if (permissions.has(InventoryPermissions.Warehouses.Create)) {
     <div class="pagehead__actions">
@@ -23,18 +23,19 @@
       [value]="createForm().warehouseType"
       (valueChange)="updateCreateField('warehouseType', $any($event))"
     />
+    <ams-field
+      label="الفئة"
+      kind="select"
+      emptyLabel="عام (الافتراضي)"
+      [options]="categoryOptions()"
+      [value]="createForm().categoryId"
+      (valueChange)="updateCreateField('categoryId', $any($event) ?? '')"
+    />
   </div>
   @if (createError(); as msg) {
     <p class="inline-error">{{ msg }}</p>
   }
   <div qcDetails class="formgrid">
-    <ams-field
-      label="المطبخ المرتبط (اختياري)"
-      kind="select"
-      [options]="kitchenOptions()"
-      [value]="createForm().kitchenId"
-      (valueChange)="updateCreateField('kitchenId', $any($event) ?? '')"
-    />
     <ams-field label="العنوان (اختياري)" [value]="createForm().address" (valueChange)="updateCreateField('address', $any($event))" />
     <ams-field label="ملاحظات (اختياري)" [value]="createForm().notes" (valueChange)="updateCreateField('notes', $any($event))" />
   </div>
@@ -42,7 +43,7 @@
 
 <ams-card [flush]="true">
   <div class="toolbar">
-    <ams-field label="النوع" kind="select" [options]="kindOptions" [value]="kind()" (valueChange)="kind.set($any($event) ?? 'Main')" />
+    <ams-field label="عرض" kind="select" [options]="filterOptions()" [value]="categoryFilter()" (valueChange)="categoryFilter.set($any($event) ?? '')" />
   <label class="checkbox-row toolbar-check">
     <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
     عرض غير النشط أيضًا

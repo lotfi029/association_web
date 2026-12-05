@@ -12,7 +12,6 @@ import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { DeliveredLine, MealDistributionLineItem, MealDistributionSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
@@ -98,8 +97,6 @@ const LIST = '/kitchen/meals';
 
       <ams-card heading="البيانات">
         <dl class="kv">
-          <dt>المطبخ</dt>
-          <dd>{{ kitchenName(d.kitchenId) }}</dd>
           <dt>النوع</dt>
           <dd>{{ enumLabel('mealDistributionMode', d.mode) }}</dd>
           <dt>إلى</dt>
@@ -299,7 +296,6 @@ export class MealDistributionPage {
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly referenceStore = inject(ReferenceStore);
-  private readonly scope = inject(ScopeStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly P = KitchenPermissions;
   protected readonly LIST = LIST;
@@ -366,10 +362,6 @@ export class MealDistributionPage {
 
   protected pill(status: string) {
     return kitchenPill('mealDistributionStatus', status);
-  }
-
-  protected kitchenName(id: string): string {
-    return this.scope.kitchenScope().kitchens.find((k) => k.id === id)?.nameAr ?? this.referenceStore.kitchens().get(id)?.nameAr ?? '—';
   }
 
   protected familyName(id: string | null): string {

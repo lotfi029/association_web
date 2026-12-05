@@ -5,11 +5,10 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import type { CreateSupplierCommand } from '@data/suppliers/models/supplier.model';
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { enumLabel } from '@util/enum-labels';
+import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, type FieldOption } from '@ui/field/field';
-import { SPONSOR_TYPES, type SponsorType } from '../sponsor-types';
 
 /** What the dialog edits (null id = a new sponsor). */
 export interface SponsorDraftSource {
@@ -43,7 +42,7 @@ interface Draft {
     <ams-quick-create [(open)]="open" [startDetailed]="editing()" [title]="title()" [subtitle]="source()?.nameAr ?? null" [busy]="busy()" [dirty]="dirty()" testId="sponsor-dialog" (saved)="save()">
       <div class="dlg-form">
         <ams-field label="الاسم" [value]="draft().nameAr" [error]="errors()['nameAr'] ?? null" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="sponsor-name" />
-        <ams-field label="نوع الكافل" kind="select" [options]="typeOptions" [value]="draft().supplierType" [error]="errors()['supplierType'] ?? null" (valueChange)="patch('supplierType', $any($event) ?? '')" data-testid="sponsor-type" />
+        <ams-field label="نوع الكافل" kind="select" [options]="typeOptions()" [value]="draft().supplierType" [error]="errors()['supplierType'] ?? null" (valueChange)="patch('supplierType', $any($event) ?? '')" data-testid="sponsor-type" />
         <ams-field label="الهاتف" [optional]="true" hint="يفضل إضافة رقم للتواصل" [value]="draft().phone" [error]="errors()['phone'] ?? null" (valueChange)="patch('phone', $any($event) ?? '')" data-testid="sponsor-phone" />
         @if (error(); as e) {
           <p class="inline-error" role="alert" data-testid="sponsor-error">{{ e }}</p>
@@ -71,7 +70,16 @@ export class SponsorDialog {
   readonly source = input<SponsorDraftSource | null>(null);
   readonly saved = output<string>();
 
-  protected readonly typeOptions: readonly FieldOption[] = SPONSOR_TYPES.map((t) => ({ value: t, label: enumLabel('supplierType', t) }));
+  /** PNK: the sponsor kinds are the active types the «الكفالات» rule allows (plus the sponsor's own type if it no longer
+   * is); the value is the type's code, which the API resolves. */
+  private readonly typeRows = safeRxResource({ stream: () => this.suppliers.types(true) });
+  protected readonly typeOptions = computed<readonly FieldOption[]>(() => {
+    const current = this.source()?.supplierType;
+    return [...(this.typeRows.value() ?? [])]
+      .filter((t) => (t.isActive && t.allowedFor.includes('Sponsorship')) || t.code === current)
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((t) => ({ value: t.code, label: t.nameAr }));
+  });
   /** FW: a new sponsor starts with the name, type and the phone it asks for; editing shows every field. */
   protected readonly editing = computed(() => !!this.source()?.id);
   protected readonly title = computed(() => (this.source()?.id ? 'تعديل كافل' : 'إضافة كافل'));
@@ -89,7 +97,7 @@ export class SponsorDialog {
         const s = this.source();
         const d: Draft = {
           nameAr: s?.nameAr ?? '',
-          supplierType: s?.supplierType && (SPONSOR_TYPES as readonly string[]).includes(s.supplierType) ? s.supplierType : '',
+          supplierType: s?.supplierType && s.supplierType !== 'Vendor' ? s.supplierType : '',
           phone: s?.phone ?? '',
           email: s?.email ?? '',
           contactPerson: s?.contactPerson ?? '',
@@ -124,7 +132,7 @@ export class SponsorDialog {
     const blank = (v: string) => v.trim() || null;
     const command: CreateSupplierCommand = {
       nameAr: d.nameAr.trim(),
-      supplierType: d.supplierType as SponsorType,
+      supplierType: d.supplierType,
       phone: blank(d.phone),
       email: blank(d.email),
       contactPerson: blank(d.contactPerson),

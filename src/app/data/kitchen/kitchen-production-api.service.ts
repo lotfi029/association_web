@@ -2,17 +2,19 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { query, type Created } from './kitchen-http';
 import type {
+  CreateLinePurchaseOrderRequest,
   CreateProductionExtraCommand,
-  CreateProductionRequestCommand,
+  CreateProductionLineCommand,
   KitchenBoard,
-  KitchenFundSummary,
-  KitchenStoreView,
   KitchenStoreItemMovements,
+  KitchenStoreView,
   KitchenTransferItem,
+  LineMaterialsView,
+  LineOtherCost,
+  LineOtherCostRequest,
   LineReasonRequest,
   LineSupplyPlan,
   MaterialRequestSummary,
-  NewProductionLine,
   ProductionExtraBadge,
   ProductionExtraCreated,
   ProductionExtraPreview,
@@ -21,33 +23,23 @@ import type {
   ProductionLineFacets,
   ProductionLineName,
   ProductionLineSummary,
-  ProductionRequestDetail,
-  ProductionRequestSummary,
+  ProductionSettings,
   ReceivePurchaseRequest,
   ReceiveTransferRequest,
-  RequestCostSheet,
   ReceiveTransferResult,
-  RequestLineMaterialsRequest,
-  OtherCostRequest,
-  LineOtherCostRequest,
-  CreateRequestPurchaseOrderRequest,
-  RequestPurchaseResult,
-  RequestMaterials,
-  RequestOtherCost,
-  RequestTimeline,
   RenameProductionLineRequest,
+  RequestPurchaseResult,
   SetLineSponsorRequest,
-  SetRequestPriceRequest,
   UpdateProductionLineRequest,
-  UpdateProductionRequestRequest,
+  UpdateProductionSettingsRequest,
 } from './models/kv2.model';
 
-/** KW3/KW4/KW5: `ProductionEndpoints.cs` — production requests and lines, supply, material requests, transfers into the store,
+/** `ProductionEndpoints.cs` — standalone production lines, supply, material requests, transfers into the store,
  * the store view and the extras. Kitchen lists are unpaged on the API (≤ 500 rows) - screens page on the client. */
 /** The lines list's filters (K-R0 adds `search`, `page`, `pageSize`). */
 export interface LineFilters {
-  readonly kitchenId?: string | null;
-  readonly seasonId?: string | null;
+  readonly fundId?: string | null;
+  readonly warehouseId?: string | null;
   readonly mealId?: string | null;
   readonly status?: string | null;
   readonly from?: string | null;
@@ -62,63 +54,24 @@ export class KitchenProductionApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/kitchen';
 
-  // ─── requests ─────────────────────────────────────────────────────────────────────────────
-  requests(filters: { readonly kitchenId?: string | null; readonly seasonId?: string | null; readonly status?: string | null } = {}) {
-    return this.http.get<readonly ProductionRequestSummary[]>(`${this.base}/production-requests`, { params: query({ ...filters }) });
+  // ─── production settings, purchase orders, other costs ─────────────────────────────────────
+  /** The default production fund and warehouse a new line starts with. */
+  settings() {
+    return this.http.get<ProductionSettings>(`${this.base}/settings`);
   }
-  request(id: string) {
-    return this.http.get<ProductionRequestDetail>(`${this.base}/production-requests/${id}`);
+  updateSettings(request: UpdateProductionSettingsRequest) {
+    return this.http.put<void>(`${this.base}/settings`, request);
   }
-  createRequest(command: CreateProductionRequestCommand) {
-    return this.http.post<Created>(`${this.base}/production-requests`, command);
+  /** Buy what the chosen lines lack - a new Draft PO, or lines appended to `purchaseOrderId` (a Draft PO). */
+  createLinesPurchaseOrder(request: CreateLinePurchaseOrderRequest) {
+    return this.http.post<RequestPurchaseResult>(`${this.base}/production-lines/purchase-order`, request);
   }
-  updateRequest(id: string, request: UpdateProductionRequestRequest) {
-    return this.http.put<void>(`${this.base}/production-requests/${id}`, request);
+  createLinePurchaseOrder(lineId: string, request: CreateLinePurchaseOrderRequest) {
+    return this.http.post<RequestPurchaseResult>(`${this.base}/production-lines/${lineId}/purchase-order`, request);
   }
-  addLine(requestId: string, line: NewProductionLine) {
-    return this.http.post<Created>(`${this.base}/production-requests/${requestId}/lines`, line);
-  }
-  /** Freezes each line's recipe version and estimates; answers each line's supply plan. KD-2: with `supply` (the default)
-   * approval also asks for the materials - a transfer per warehouse and one purchase order for what is missing. */
-  /** KPW: approval only gives store shares; buying is «إنشاء أمر شراء». */
-  approveRequest(id: string) {
-    return this.http.post<readonly LineSupplyPlan[]>(`${this.base}/production-requests/${id}/approve`, {});
-  }
-  /** KPW: buy what the chosen lines lack - a new Draft PO, or lines appended to `purchaseOrderId` (a Draft PO of the store). */
-  createPurchaseOrder(id: string, request: CreateRequestPurchaseOrderRequest) {
-    return this.http.post<RequestPurchaseResult>(`${this.base}/production-requests/${id}/purchase-order`, request);
-  }
-  /** KD-1: what the request needs, what the store and the warehouses cover, what is to buy, priced (any status). */
-  requestMaterialPlan(id: string) {
-    return this.http.get<RequestMaterials>(`${this.base}/production-requests/${id}/materials`);
-  }
-  /** KD-5: the request's own price for one item (costing only; `Kitchen.Costing.Manage`). */
-  setRequestPrice(id: string, itemId: string, request: SetRequestPriceRequest) {
-    return this.http.put<void>(`${this.base}/production-requests/${id}/prices/${itemId}`, request);
-  }
-  removeRequestPrice(id: string, itemId: string) {
-    return this.http.delete<void>(`${this.base}/production-requests/${id}/prices/${itemId}`);
-  }
-  /** KOC: the request's other costs (labour, gas, …), each with its Kitchen-fund expense's payment status. Money null
-   * without `Kitchen.Costing.View`. */
-  requestOtherCosts(id: string) {
-    return this.http.get<readonly RequestOtherCost[]>(`${this.base}/production-requests/${id}/other-costs`);
-  }
-  /** KOC: add one (`Kitchen.Costing.Manage`) - it becomes a Draft expense on the Kitchen fund. */
-  addRequestOtherCost(id: string, request: OtherCostRequest) {
-    return this.http.post<Created>(`${this.base}/production-requests/${id}/other-costs`, request);
-  }
-  /** KOC: edit one while its expense is still a Draft (or after it was rejected - a fresh Draft is sent). */
-  updateRequestOtherCost(id: string, costId: string, request: OtherCostRequest) {
-    return this.http.put<void>(`${this.base}/production-requests/${id}/other-costs/${costId}`, request);
-  }
-  /** KOC: remove one (its Draft or pending expense is cancelled). */
-  removeRequestOtherCost(id: string, costId: string, reason: string | null) {
-    return this.http.delete<void>(`${this.base}/production-requests/${id}/other-costs/${costId}`, { params: query({ reason }) });
-  }
-  /** KPW-10: a line's own costs (and its share of older request-wide ones). */
+  /** A line's other costs, each with its expense's payment status. Money null without `Kitchen.Costing.View`. */
   lineOtherCosts(lineId: string) {
-    return this.http.get<readonly RequestOtherCost[]>(`${this.base}/production-lines/${lineId}/other-costs`);
+    return this.http.get<readonly LineOtherCost[]>(`${this.base}/production-lines/${lineId}/other-costs`);
   }
   addLineOtherCost(lineId: string, request: LineOtherCostRequest) {
     return this.http.post<Created>(`${this.base}/production-lines/${lineId}/other-costs`, request);
@@ -129,23 +82,11 @@ export class KitchenProductionApiService {
   removeLineOtherCost(lineId: string, costId: string, reason: string | null) {
     return this.http.delete<void>(`${this.base}/production-lines/${lineId}/other-costs/${costId}`, { params: query({ reason }) });
   }
-  /** KOC: names used before, most used first (the add window's suggestions). */
-  otherCostNames(kitchenId: string | null, search: string | null = null) {
-    return this.http.get<readonly string[]>(`${this.base}/other-cost-names`, { params: query({ kitchenId, search }) });
+  /** Names used before, most used first (the add window's suggestions). */
+  otherCostNames(search: string | null = null) {
+    return this.http.get<readonly string[]>(`${this.base}/other-cost-names`, { params: query({ search }) });
   }
-  /** KD-5: the cost sheet - live until every line is closed, then frozen. */
-  requestCostSheet(id: string) {
-    return this.http.get<RequestCostSheet>(`${this.base}/production-requests/${id}/cost-sheet`);
-  }
-  /** KD-6: everything that happened to the request, oldest first. */
-  requestTimeline(id: string) {
-    return this.http.get<RequestTimeline>(`${this.base}/production-requests/${id}/timeline`);
-  }
-  /** KD-6: the Kitchen fund for one kitchen (and what a season spent). */
-  fund(kitchenId: string, seasonId: string | null = null) {
-    return this.http.get<KitchenFundSummary>(`${this.base}/fund`, { params: query({ kitchenId, seasonId }) });
-  }
-  /** KD-4: the kitchen receives its own purchase order - real prices per line and an optional invoice file. */
+  /** The kitchen receives a purchase order - real prices per line and an optional invoice file. */
   receivePurchase(purchaseOrderId: string, request: ReceivePurchaseRequest, invoice: File | null = null) {
     const url = `${this.base}/purchase-orders/${purchaseOrderId}/receive`;
     if (!invoice) return this.http.post<ReceiveTransferResult>(url, request);
@@ -153,9 +94,6 @@ export class KitchenProductionApiService {
     form.append('payload', JSON.stringify(request));
     form.append('file', invoice, invoice.name);
     return this.http.post<ReceiveTransferResult>(url, form);
-  }
-  requestMaterialsForRequest(id: string, request: RequestLineMaterialsRequest) {
-    return this.http.post<readonly MaterialRequestSummary[]>(`${this.base}/production-requests/${id}/request-materials`, request);
   }
 
   // ─── lines ────────────────────────────────────────────────────────────────────────────────
@@ -172,11 +110,23 @@ export class KitchenProductionApiService {
     return this.http.get<ProductionLineFacets>(`${this.base}/production-lines/facets`, { params: query({ ...filters }) });
   }
   /** K-R0 (dashboard B): the production board of one day (default today). */
-  board(kitchenId: string | null, date: string | null = null) {
-    return this.http.get<KitchenBoard>(`${this.base}/board`, { params: query({ kitchenId, date }) });
+  board(warehouseId: string | null, date: string | null = null) {
+    return this.http.get<KitchenBoard>(`${this.base}/board`, { params: query({ warehouseId, date }) });
   }
   line(id: string) {
     return this.http.get<ProductionLineDetail>(`${this.base}/production-lines/${id}`);
+  }
+  /** A new standalone line (Draft); fund and warehouse default from the production settings. */
+  createLine(command: CreateProductionLineCommand) {
+    return this.http.post<Created>(`${this.base}/production-lines`, command);
+  }
+  /** Freezes the recipe version and estimates; answers the line's supply plan (store shares only). */
+  approveLine(id: string) {
+    return this.http.post<LineSupplyPlan>(`${this.base}/production-lines/${id}/approve`, {});
+  }
+  /** Needed / from the store / from the warehouse / consumed / on order / to buy, priced. */
+  lineMaterials(id: string) {
+    return this.http.get<LineMaterialsView>(`${this.base}/production-lines/${id}/materials`);
   }
   /** KD-N: the line's own name, any status; null or blank clears it (the meal's name shows again). */
   renameLine(id: string, request: RenameProductionLineRequest) {
@@ -200,13 +150,10 @@ export class KitchenProductionApiService {
   supplyPlan(id: string) {
     return this.http.get<LineSupplyPlan>(`${this.base}/production-lines/${id}/supply-plan`);
   }
-  requestMaterials(lineId: string, request: RequestLineMaterialsRequest) {
-    return this.http.post<MaterialRequestSummary>(`${this.base}/production-lines/${lineId}/request-materials`, request);
-  }
 
   // ─── material requests, transfers, store ──────────────────────────────────────────────────
   materialRequests(
-    filters: { readonly kitchenId?: string | null; readonly seasonId?: string | null; readonly lineId?: string | null; readonly status?: string | null } = {},
+    filters: { readonly lineId?: string | null; readonly status?: string | null } = {},
   ) {
     return this.http.get<readonly MaterialRequestSummary[]>(`${this.base}/material-requests`, { params: query({ ...filters }) });
   }
@@ -217,22 +164,22 @@ export class KitchenProductionApiService {
   cancelMaterialRequest(id: string, request: LineReasonRequest) {
     return this.http.post<void>(`${this.base}/material-requests/${id}/cancel`, request);
   }
-  transfers(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null } = {}) {
+  transfers(filters: { readonly lineId?: string | null } = {}) {
     return this.http.get<readonly KitchenTransferItem[]>(`${this.base}/transfers`, { params: query({ ...filters }) });
   }
   receiveTransfer(documentId: string, request: ReceiveTransferRequest) {
     return this.http.post<ReceiveTransferResult>(`${this.base}/transfers/${documentId}/receive`, request);
   }
-  store(kitchenId: string) {
-    return this.http.get<KitchenStoreView>(`${this.base}/store`, { params: query({ kitchenId }) });
+  store() {
+    return this.http.get<KitchenStoreView>(`${this.base}/store`);
   }
   /** K-R3 (store A): one item's line movements in the kitchen store (newest first, ≤ 200). */
-  storeItem(kitchenId: string, itemId: string) {
-    return this.http.get<KitchenStoreItemMovements>(`${this.base}/store/items/${itemId}`, { params: query({ kitchenId }) });
+  storeItem(itemId: string) {
+    return this.http.get<KitchenStoreItemMovements>(`${this.base}/store/items/${itemId}`);
   }
 
   // ─── extras ───────────────────────────────────────────────────────────────────────────────
-  extras(filters: { readonly kitchenId?: string | null; readonly lineId?: string | null; readonly status?: string | null } = {}) {
+  extras(filters: { readonly lineId?: string | null; readonly status?: string | null } = {}) {
     return this.http.get<readonly ProductionExtraSummary[]>(`${this.base}/extras`, { params: query({ ...filters }) });
   }
   extra(id: string) {

@@ -3,7 +3,7 @@
  * INV3-W5: the INV2 product, category, unit and contribution-kind shapes are gone with their routes - the V3 masters
  * live in `item.model.ts`. `WarehouseSummary` is the wire shape `data/reference` already reads for `ReferenceStore`.
  */
-export type { WarehouseSummary } from '@data/reference/models/master-data.model';
+export type { WarehouseSummary, WarehouseCategorySummary } from '@data/reference/models/master-data.model';
 
 /** `WarehouseType` (`Inventory.Domain/Enums/WarehouseType.cs`) — travels as its enum name string,
  * never a numeric code. */
@@ -19,9 +19,8 @@ export interface CreateWarehouseCommand {
   readonly warehouseType: WarehouseType;
   readonly address?: string | null;
   readonly notes?: string | null;
-  /** KS-A1 (S1): makes the warehouse a kitchen store; changes only while it holds no stock and no open document
-   * (409 `Warehouse.KitchenLinkLocked`). */
-  readonly kitchenId?: string | null;
+  /** D12: required - the warehouse's category. */
+  readonly categoryId: string;
   /** KPW-9: the fund that pays for what it receives. Null on create = the default (Kitchen fund for a kitchen store,
    * General otherwise); null on update keeps the current one. */
   readonly fundId?: string | null;
@@ -34,9 +33,8 @@ export interface UpdateWarehouseRequest {
   readonly warehouseType: WarehouseType;
   readonly address?: string | null;
   readonly notes?: string | null;
-  /** KS-A1 (S1): makes the warehouse a kitchen store; changes only while it holds no stock and no open document
-   * (409 `Warehouse.KitchenLinkLocked`). */
-  readonly kitchenId?: string | null;
+  /** D12: required - the warehouse's category. */
+  readonly categoryId: string;
   /** KPW-9: the fund that pays for what it receives. Null on create = the default (Kitchen fund for a kitchen store,
    * General otherwise); null on update keeps the current one. */
   readonly fundId?: string | null;
@@ -44,6 +42,12 @@ export interface UpdateWarehouseRequest {
 
 /** `WarehouseKeeperItem` — `EmployeeNumber`/`FullNameAr` are resolved server-side via
  * `IEmployeeDirectory`; both fall back to `''` for a stale/deleted employee id. */
+export interface WarehouseCategoryInput {
+  readonly nameAr: string;
+  readonly outsideMainStock: boolean;
+  readonly notes?: string | null;
+}
+
 export interface WarehouseKeeperItem {
   readonly employeeId: string;
   readonly assignedOn: string;

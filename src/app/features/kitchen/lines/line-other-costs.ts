@@ -6,11 +6,11 @@ import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
-import type { RequestOtherCost } from '@data/kitchen/models/kv2.model';
+import type { LineOtherCost } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { enumLabel } from '@util/enum-labels';
@@ -30,18 +30,18 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
 };
 
 /**
- * KOC: «تكاليف أخرى» of a production request - labour, gas, … - each a name, a unit amount × a quantity, on one line (its
- * meal) or the whole request (split by servings). Each one is a Draft expense on the Kitchen fund that Finance pays; the
- * pill shows where that payment is. A `Kitchen.Costing.Manage` holder adds, edits (while the expense is a Draft, or after it
- * was rejected) and removes them in a floating window. Money is null without `Kitchen.Costing.View`.
+ * «تكاليف أخرى» of one production line - labour, gas, … - each a name, a unit amount × a quantity. Each one is a Draft
+ * expense on the line's fund that Finance pays; the pill shows where that payment is. A `Kitchen.Costing.Manage` holder
+ * adds, edits (while the expense is a Draft, or after it was rejected) and removes them in a floating window. Money is null
+ * without `Kitchen.Costing.View`.
  */
 @Component({
-  selector: 'app-kitchen-request-other-costs',
+  selector: 'app-kitchen-line-other-costs',
   imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsPill, AmsQuickCreate],
   template: `
     <ams-card heading="تكاليف أخرى">
       <div class="head no-print">
-        <p class="muted">عمالة وغاز وغيرها - تُضاف إلى تكلفة الوجبات وتُصرف من صندوق المطبخ بعد اعتماد المالية.</p>
+        <p class="muted">عمالة وغاز وغيرها - تُضاف إلى تكلفة الوجبة وتُصرف من صندوق البند بعد اعتماد المالية.</p>
         @if (canManage()) {
           <ams-button data-testid="other-cost-add" (click)="startAdd()">+ تكلفة أخرى</ams-button>
         }
@@ -54,9 +54,6 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
             <thead>
               <tr>
                 <th>التكلفة</th>
-                @if (!forLine()) {
-                  <th>تخص</th>
-                }
                 @if (showMoney()) {
                   <th class="n">المبلغ للوحدة</th>
                 }
@@ -79,9 +76,6 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
                       <div class="muted small">{{ c.note }}</div>
                     }
                   </td>
-                  @if (!forLine()) {
-                    <td>{{ target(c) }}</td>
-                  }
                   @if (showMoney()) {
                     <td class="n">{{ c.unitAmount === null ? '—' : money(c.unitAmount) }}</td>
                   }
@@ -116,7 +110,7 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
             @if (showMoney() && costs().length) {
               <tfoot>
                 <tr>
-                  <th [attr.colspan]="forLine() ? 3 : 4">الإجمالي</th>
+                  <th colspan="3">الإجمالي</th>
                   <th class="n">{{ money(total()) }}</th>
                   <th [attr.colspan]="canManage() ? 2 : 1"></th>
                 </tr>
@@ -132,7 +126,7 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
     <ams-quick-create
       [(open)]="formOpen"
       [title]="editing() ? 'تعديل تكلفة أخرى' : 'تكلفة أخرى'"
-      subtitle="تُسجَّل مصروفًا مسودة على صندوق المطبخ"
+      subtitle="تُسجَّل مصروفًا مسودة على صندوق البند"
       [showMore]="false"
       [busy]="busy()"
       [dirty]="dirty()"
@@ -153,9 +147,6 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
           <ams-field kind="number" label="الكمية" [minValue]="0" [step]="0.001" [value]="quantity()" (valueChange)="quantity.set($any($event)); dirty.set(true)" />
         </div>
         <p class="total" data-testid="other-cost-live-total">الإجمالي: <strong>{{ liveTotal() === null ? '—' : money(liveTotal()!) }}</strong></p>
-        @if (!forLine()) {
-          <ams-field kind="select" label="تخص" [options]="lineOptions()" [value]="lineId()" (valueChange)="lineId.set($any($event) ?? ''); dirty.set(true)" />
-        }
         <ams-field kind="textarea" label="ملاحظة (اختياري)" [value]="note()" (valueChange)="note.set($any($event) ?? ''); dirty.set(true)" />
         @if (error(); as e) {
           <p class="error" role="alert">{{ e }}</p>
@@ -165,7 +156,7 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
 
     <ams-dialog [(open)]="removeOpen" title="إزالة تكلفة أخرى" [subtitle]="removing()?.nameAr ?? null" size="sm" saveLabel="إزالة" [busy]="busy()" (saved)="remove()">
       <div class="rows">
-        <p class="muted">يُلغى مصروفها في صندوق المطبخ إن لم يُعتمد بعد.</p>
+        <p class="muted">يُلغى مصروفها إن لم يُعتمد بعد.</p>
         <ams-field kind="textarea" label="السبب (اختياري)" [value]="reason()" (valueChange)="reason.set($any($event) ?? '')" />
         @if (error(); as e) {
           <p class="error" role="alert">{{ e }}</p>
@@ -173,7 +164,7 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
       </div>
     </ams-dialog>
   `,
-  styleUrl: '../../lines/kitchen-page.scss',
+  styleUrl: './kitchen-page.scss',
   styles: `
     .scroll { overflow-x: auto; position: relative; }
     .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin-bottom: var(--s2); }
@@ -188,7 +179,7 @@ const PAYMENT_VARIANT: Readonly<Record<string, PillVariant>> = {
     @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
   `,
 })
-export class RequestOtherCosts {
+export class LineOtherCosts {
   private readonly api = inject(KitchenProductionApiService);
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
@@ -196,46 +187,34 @@ export class RequestOtherCosts {
   protected readonly money = money;
   protected readonly number = number;
 
-  /** The request (request mode). */
-  readonly requestId = input<string>('');
-  /** KPW-10: a production line's own costs (line mode) - the line endpoints, no «تخص» choice. */
-  readonly forLine = input<string | null>(null);
-  readonly kitchenId = input<string | null>(null);
-  /** The request's lines: id → name (the «تخص» choice). */
-  readonly lineNames = input<ReadonlyMap<string, string>>(new Map());
-  /** A cancelled request takes no cost. */
+  readonly lineId = input.required<string>();
+  /** A cancelled line takes no cost. */
   readonly cancelled = input(false);
   readonly version = input(0);
-  /** A cost changed - the page reloads the cost sheet. */
+  /** A cost changed - the page reloads the line's cost. */
   readonly changed = output<void>();
 
   private readonly tick = signal(0);
   protected readonly res = safeRxResource({
-    params: () => ({ id: this.requestId(), line: this.forLine(), v: this.version(), t: this.tick() }),
-    stream: ({ params }) => (params.line ? this.api.lineOtherCosts(params.line) : this.api.requestOtherCosts(params.id)),
+    params: () => ({ line: this.lineId(), v: this.version(), t: this.tick() }),
+    stream: ({ params }) => this.api.lineOtherCosts(params.line),
   });
-  protected readonly costs = computed<readonly RequestOtherCost[]>(() => (this.res.hasValue() ? (this.res.value() ?? []) : []));
+  protected readonly costs = computed<readonly LineOtherCost[]>(() => (this.res.hasValue() ? (this.res.value() ?? []) : []));
   protected readonly total = computed(() => Math.round(this.costs().reduce((s, c) => s + (c.total ?? 0), 0) * 100) / 100);
 
   protected readonly showMoney = computed(() => this.permissions.has(KitchenPermissions.Costing.View));
   protected readonly canManage = computed(() => !this.cancelled() && this.permissions.has(KitchenPermissions.Costing.Manage));
-  protected readonly cols = computed(() => (this.forLine() ? 3 : 4) + (this.showMoney() ? 2 : 0) + (this.canManage() ? 1 : 0));
+  protected readonly cols = computed(() => 3 + (this.showMoney() ? 2 : 0) + (this.canManage() ? 1 : 0));
 
   private readonly namesRes = safeRxResource({
-    params: () => (this.formOpen() ? { k: this.kitchenId() } : undefined),
-    stream: ({ params }) => this.api.otherCostNames(params.k),
+    params: () => (this.formOpen() ? { open: true } : undefined),
+    stream: () => this.api.otherCostNames(),
   });
   protected readonly suggestions = computed(() => {
     const all = this.namesRes.hasValue() ? (this.namesRes.value() ?? []) : [];
     const typed = this.name().trim();
     return all.filter((n) => n !== typed && (!typed || n.includes(typed))).slice(0, 6);
   });
-  /** KPW-10: a new cost names a line; an older request-wide one keeps «الطلب كله» while edited. */
-  protected readonly lineOptions = computed<readonly FieldOption[]>(() => [
-    ...(this.editing() && !this.editing()!.lineId ? [{ value: '', label: 'الطلب كله (تُوزَّع على الوجبات)' }] : []),
-    ...[...this.lineNames()].map(([id, name]) => ({ value: id, label: name })),
-  ]);
-
   reload(): void {
     this.tick.update((t) => t + 1);
   }
@@ -245,25 +224,20 @@ export class RequestOtherCosts {
   protected variant(s: string): PillVariant {
     return PAYMENT_VARIANT[s] ?? 'neutral';
   }
-  protected target(c: RequestOtherCost): string {
-    if (!c.lineId) return 'الطلب كله';
-    return this.lineNames().get(c.lineId) ?? c.lineNameAr ?? c.lineNumber ?? '—';
-  }
   /** The API's own rule: an edit while the expense is a Draft, or once it was rejected, cancelled or reversed. */
-  protected editable(c: RequestOtherCost): boolean {
+  protected editable(c: LineOtherCost): boolean {
     return ['Draft', 'Rejected', 'Cancelled', 'Reversed'].includes(c.paymentStatus);
   }
-  protected removable(c: RequestOtherCost): boolean {
+  protected removable(c: LineOtherCost): boolean {
     return c.paymentStatus !== 'Approved' && c.paymentStatus !== 'Recording';
   }
 
   // ─── the form ────────────────────────────────────────────────────────────────────────────────
   protected readonly formOpen = signal(false);
-  protected readonly editing = signal<RequestOtherCost | null>(null);
+  protected readonly editing = signal<LineOtherCost | null>(null);
   protected readonly name = signal('');
   protected readonly unitAmount = signal<number | null>(null);
   protected readonly quantity = signal<number | null>(1);
-  protected readonly lineId = signal('');
   protected readonly note = signal('');
   protected readonly dirty = signal(false);
   protected readonly busy = signal(false);
@@ -276,17 +250,16 @@ export class RequestOtherCosts {
 
   protected startAdd(): void {
     this.editing.set(null);
-    this.fill('', null, 1, [...this.lineNames().keys()][0] ?? '', '');
+    this.fill('', null, 1, '');
   }
-  protected startEdit(c: RequestOtherCost): void {
+  protected startEdit(c: LineOtherCost): void {
     this.editing.set(c);
-    this.fill(c.nameAr, c.unitAmount, c.quantity, c.lineId ?? '', c.note ?? '');
+    this.fill(c.nameAr, c.unitAmount, c.quantity, c.note ?? '');
   }
-  private fill(name: string, amount: number | null, qty: number | null, line: string, note: string): void {
+  private fill(name: string, amount: number | null, qty: number | null, note: string): void {
     this.name.set(name);
     this.unitAmount.set(amount);
     this.quantity.set(qty);
-    this.lineId.set(line);
     this.note.set(note);
     this.dirty.set(false);
     this.error.set(null);
@@ -301,30 +274,25 @@ export class RequestOtherCosts {
     if (name.length > 120) return this.error.set('اسم التكلفة أطول من 120 حرفًا.');
     if (amount === null || !(amount > 0) || !isMoney(amount)) return this.error.set('أدخل مبلغًا أكبر من صفر (منزلتان عشريتان على الأكثر).');
     if (qty === null || !(qty > 0)) return this.error.set('أدخل كمية أكبر من صفر.');
-    const line = this.forLine();
-    if (!line && !this.lineId() && !this.editing()) return this.error.set('اختر البند الذي تخصه التكلفة.');
-    const body = { lineId: this.lineId() || null, nameAr: name, unitAmount: amount, quantity: Math.round(qty * 1000) / 1000, note: this.note().trim() || null };
+    const line = this.lineId();
+    const body = { nameAr: name, unitAmount: amount, quantity: Math.round(qty * 1000) / 1000, note: this.note().trim() || null };
     const c = this.editing();
     await this.call(
       async () => {
-        if (line) {
-          const lineBody = { nameAr: body.nameAr, unitAmount: body.unitAmount, quantity: body.quantity, note: body.note };
-          if (c) await firstValueFrom(this.api.updateLineOtherCost(line, c.id, lineBody));
-          else await firstValueFrom(this.api.addLineOtherCost(line, lineBody));
-        } else if (c) await firstValueFrom(this.api.updateRequestOtherCost(this.requestId(), c.id, body));
-        else await firstValueFrom(this.api.addRequestOtherCost(this.requestId(), body));
+        if (c) await firstValueFrom(this.api.updateLineOtherCost(line, c.id, body));
+        else await firstValueFrom(this.api.addLineOtherCost(line, body));
       },
-      c ? 'حُفظت التكلفة.' : 'أُضيفت التكلفة وسُجّل مصروفها مسودة في صندوق المطبخ.',
+      c ? 'حُفظت التكلفة.' : 'أُضيفت التكلفة وسُجّل مصروفها مسودة.',
       () => this.formOpen.set(false),
     );
   }
 
   // ─── remove ──────────────────────────────────────────────────────────────────────────────────
   protected readonly removeOpen = signal(false);
-  protected readonly removing = signal<RequestOtherCost | null>(null);
+  protected readonly removing = signal<LineOtherCost | null>(null);
   protected readonly reason = signal('');
 
-  protected startRemove(c: RequestOtherCost): void {
+  protected startRemove(c: LineOtherCost): void {
     this.removing.set(c);
     this.reason.set('');
     this.error.set(null);
@@ -334,11 +302,7 @@ export class RequestOtherCosts {
     const c = this.removing();
     if (!c) return;
     await this.call(
-      () => {
-        const line = this.forLine();
-        const reason = this.reason().trim() || null;
-        return firstValueFrom(line ? this.api.removeLineOtherCost(line, c.id, reason) : this.api.removeRequestOtherCost(this.requestId(), c.id, reason));
-      },
+      () => firstValueFrom(this.api.removeLineOtherCost(this.lineId(), c.id, this.reason().trim() || null)),
       'أُزيلت التكلفة.',
       () => this.removeOpen.set(false),
     );

@@ -13,7 +13,6 @@ import { drawerParam } from '@core/router/drawer-param';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenTransferItem, ReceiveTransferLine } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
@@ -204,7 +203,6 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
 })
 export class KitchenTransfersList {
   private readonly api = inject(KitchenProductionApiService);
-  private readonly scope = inject(ScopeStore);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
@@ -220,9 +218,8 @@ export class KitchenTransfersList {
   /** «بانتظار الاستلام» (InTransit) is the default chip: the page's job is receiving. */
   protected readonly chip = signal('InTransit');
   protected readonly search = signal('');
-  private readonly kitchenId = computed(() => this.scope.selectedKitchenId());
   protected readonly transfers = safeRxResource({
-    params: () => ({ kitchenId: this.kitchenId() }),
+    params: () => ({}),
     stream: ({ params }) => this.api.transfers(params),
   });
   protected readonly all = computed(() => this.transfers.value() ?? []);
@@ -234,8 +231,7 @@ export class KitchenTransfersList {
   protected readonly chips = computed(() =>
     statusChips(TRANSFER_STATUSES, ENUM_LABELS.kitchenTransferStatus, this.transfers.hasValue() ? countBy(this.all(), (t) => t.status) : null, this.chip()),
   );
-  protected readonly paging = new PagingQuery(() => [this.kitchenId(), this.chip(), this.search()], {
-    ready: () => this.scope.kitchenScopeLoaded(),
+  protected readonly paging = new PagingQuery(() => [this.chip(), this.search()], {
     total: () => this.rows().length,
   });
   protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));

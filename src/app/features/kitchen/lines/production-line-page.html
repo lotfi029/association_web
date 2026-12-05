@@ -28,8 +28,7 @@
         }
       </h1>
       <p>
-        طلب الإنتاج
-        <a [routerLink]="['/kitchen/requests', l.requestId]">{{ l.requestNameAr ?? c.requestNumber }}</a>
+        الصندوق: {{ l.fundNameAr ?? 'صندوق المخزن' }} · مخزن المواد: {{ l.warehouseNameAr ?? 'مخزن الإنتاج' }}
         @if (l.closedReason) {
           · {{ l.closedReason }}
         }
@@ -138,6 +137,9 @@
   </section>
 
   <section class="tabpane" [hidden]="tab() !== 'materials'" data-testid="line-tab-materials">
+  @if (tab() === 'materials') {
+    <app-kitchen-line-materials-tab [lineId]="l.id" />
+  }
   <ams-card heading="رصيد المواد">
     <p class="muted">المستلم − المُرجَع − المستهلك − الهدر = المحتفظ به. صافي المنصرف = المستلم − المُرجَع.</p>
     <table class="mini" data-testid="line-materials">
@@ -290,17 +292,18 @@
 
   <ams-card heading="الدفعات">
     <table class="mini" data-testid="line-batches">
-      <thead><tr><th>الدفعة</th><th class="n">منتج</th><th class="n">متبقٍ</th><th>تنتهي</th></tr></thead>
+      <thead><tr><th>الدفعة</th><th class="n">منتج</th><th class="n">في المطبخ</th><th class="n">في المخازن</th><th>تنتهي</th></tr></thead>
       <tbody>
         @for (b of c.batches; track b.id) {
           <tr>
             <td><a routerLink="/kitchen/meals" [queryParams]="{ tab: 'batches', open: b.id }" dir="ltr">{{ b.number }}</a></td>
             <td class="n" dir="ltr">{{ number(b.produced) }}</td>
             <td class="n" dir="ltr">{{ number(b.remaining) }}</td>
+            <td class="n" dir="ltr">{{ number(b.inWarehouse ?? 0) }}</td>
             <td><ams-date [value]="b.useByUtc" time /></td>
           </tr>
         } @empty {
-          <tr><td colspan="4" class="muted">لا دفعات بعد.</td></tr>
+          <tr><td colspan="5" class="muted">لا دفعات بعد.</td></tr>
         }
       </tbody>
     </table>
@@ -335,7 +338,7 @@
   </section>
 
   <section class="tabpane" [hidden]="tab() !== 'other-costs'" data-testid="line-tab-other-costs">
-    <app-kitchen-request-other-costs [requestId]="l.requestId" [forLine]="l.id" [kitchenId]="d?.kitchenId ?? null" (changed)="reload()" />
+    <app-kitchen-line-other-costs [lineId]="l.id" [cancelled]="l.status === 'Cancelled'" [version]="tick()" (changed)="reload()" />
   </section>
 
   <section class="tabpane" [hidden]="tab() !== 'history'" data-testid="line-tab-history">
@@ -359,10 +362,8 @@
 
   </ams-print-page>
 
-  <app-kitchen-purchase-order-dialog
+  <app-kitchen-line-purchase-order-dialog
     [(open)]="purchaseOpen"
-    [requestId]="l.requestId"
-    [kitchenId]="d?.kitchenId ?? null"
     [lines]="purchaseLines()"
     [preselect]="purchasePreselect()"
     (done)="reload()"
@@ -376,6 +377,28 @@
     <ams-field kind="number" label="عدد الحصص" [step]="1" [minValue]="1" [value]="editServings()" (valueChange)="editServings.set($any($event))" />
     <ams-field kind="date" label="التاريخ المخطط" [value]="editDate()" (valueChange)="editDate.set($any($event))" />
     <ams-field kind="select" label="نسخة الوصفة" [options]="versionOptions()" [value]="editVersion()" (valueChange)="editVersion.set($any($event))" />
+    <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="editFund() ?? ''" (valueChange)="editFund.set($any($event) || null)" />
+    <ams-field kind="select" label="مخزن المواد" [options]="warehouseOptions()" [value]="editWarehouse() ?? ''" (valueChange)="editWarehouse.set($any($event) || null)" />
+  </div>
+  @if (dialogError(); as e) {
+    <p class="error" role="alert">{{ e }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog
+  [(open)]="moveOpen"
+  [title]="moveMode() === 'out' ? 'نقل حصص إلى مخزن' : 'إرجاع حصص للمطبخ'"
+  saveLabel="حفظ"
+  [busy]="busy()"
+  (saved)="saveMove()"
+>
+  <p class="muted">
+    @if (moveMode() === 'out') { الحصص الجاهزة في المطبخ: {{ number(readyInKitchen()) }} } @else { الحصص في المخازن: {{ number(inWarehouse()) }} }
+  </p>
+  <div class="formgrid">
+    <ams-field kind="number" label="عدد الحصص" [step]="1" [minValue]="1" [value]="moveQty()" (valueChange)="moveQty.set($any($event))" />
+    <ams-field kind="select" label="المخزن" placeholder="اختر المخزن" [options]="moveWarehouseOptions()" [value]="moveWarehouse()" (valueChange)="moveWarehouse.set($any($event) || null)" />
+    <ams-field kind="text" label="ملاحظات" [value]="moveNotes()" (valueChange)="moveNotes.set($any($event) ?? '')" />
   </div>
   @if (dialogError(); as e) {
     <p class="error" role="alert">{{ e }}</p>

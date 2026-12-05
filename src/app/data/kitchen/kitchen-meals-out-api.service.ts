@@ -19,7 +19,6 @@ export class KitchenMealsOutApiService {
 
   batches(
     filters: {
-      readonly kitchenId?: string | null;
       readonly mealId?: string | null;
       readonly lineId?: string | null;
       readonly status?: string | null;
@@ -32,7 +31,7 @@ export class KitchenMealsOutApiService {
     return this.http.get<MealBatchSummary>(`${this.base}/meal-batches/${id}`);
   }
 
-  distributions(filters: { readonly kitchenId?: string | null; readonly status?: string | null; readonly mode?: string | null } = {}) {
+  distributions(filters: { readonly status?: string | null; readonly mode?: string | null; readonly supplierId?: string | null } = {}) {
     return this.http.get<readonly MealDistributionSummary[]>(`${this.base}/meal-distributions`, { params: query(filters) });
   }
   distribution(id: string) {
@@ -65,7 +64,7 @@ export class KitchenMealsOutApiService {
     return this.http.get(`${this.base}/meal-distributions/${id}/proof`, { responseType: 'blob' });
   }
 
-  waste(filters: { readonly kitchenId?: string | null; readonly mealBatchId?: string | null } = {}) {
+  waste(filters: { readonly mealBatchId?: string | null; readonly lineId?: string | null } = {}) {
     return this.http.get<readonly MealWasteSummary[]>(`${this.base}/meal-waste`, { params: query(filters) });
   }
   createWaste(command: CreateMealWasteCommand) {

@@ -276,7 +276,6 @@ export class Shell {
     effect(() => {
       const scope = this.scope();
       if (scope === 'warehouse') this.scopeStore.ensureWarehouseScopeLoaded();
-      if (scope === 'kitchen') this.scopeStore.ensureKitchenScopeLoaded();
       if (scope === 'fund' && this.fundScope.canRead()) this.fundScope.ensureLoaded();
     });
     // HR-REDESIGN (D4): the narrow menu follows the module of the page on screen.

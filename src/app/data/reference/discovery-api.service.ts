@@ -72,8 +72,9 @@ export function searchHitLink(hit: SearchHit): { path: string; query: Record<str
       return { path: `/kitchen/lines/${id}`, query: null };
     case 'operational-plan':
       return { path: '/kitchen/production', query: { tab: 'requests' } };
+    // KL: extras live on their line's page; the search result carries only the extra's id.
     case 'production-extra':
-      return { path: '/kitchen/production', query: { tab: 'extras', open: id } };
+      return { path: '/kitchen/production', query: { tab: 'lines' } };
     case 'transaction':
       return { path: '/finance/transactions', query: { tab: 'register', open: id } };
     default:

@@ -11047,3 +11047,19 @@ staff client / models and the three permissions (catalog 194); old staff URLs �
 `kd-review` updated.
 - Verify: build (budget warnings only, pre-existing), lint, 580 unit tests (the 4 legacy-route failures fixed and re-run),
   every gate (kv2-route-gate now lists the staff routes).
+
+## KL (web) — the combined kitchen plan: dashboard, line page, extras without approval, kitchen warehouses
+
+Pairs with API KL (PR #72, release together, after a `pg_dump`). Plan https://claude.ai/artifact/UJwQvV53txMHnHrZKAWETQ.
+- Kitchen home: period picker (7 days / 30 days / this month / custom ≤ 3 years) + day/week/month/year grouping; line
+  costs list with the total (actual for produced lines, else «تقديري»); expiry count + latest warnings; recipients donut
+  (`ui/chart/donut`); target + up to 3 notes; no fund panel, no kitchen/warehouse filter.
+- Production board: list layout as its own tab beside «اللوحة», one shared day stepper.
+- Line page: cost table estimated / current / actual per part (recipe, extras, other) with totals and per serving; materials
+  with unit and status; notes shown; extras managed on the line (`line-extras.ts`, no reason box, editable until produced).
+- Extras tab and approval removed (badge, permission, routes in `kv2-baseline.ts`); old URLs land on the lines tab.
+- Line PO window: items first, «المزيد من التفاصيل» for supplier / delivery / fund; no sponsor; creation date never editable;
+  «أُرسل للاعتماد» mark.
+- «مخازن المطبخ» (ksetup tab): add / remove / make default; warehouse keepers removed everywhere (drawer tab, client calls,
+  models). Catalog 181.
+- Verify: build, lint, 581 unit tests, every gate.

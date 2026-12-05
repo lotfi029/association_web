@@ -187,7 +187,7 @@ export class PurchaseOrdersPage {
       case 'date':
         return formatInstantCairo(row.createdAtUtc);
       case 'status':
-        return docStatusPill(row.status).label;
+        return docStatusPill(row.status).label + (row.status === 'Draft' && row.sentForApprovalAtUtc ? ' - أُرسل للاعتماد' : '');
       default:
         return '';
     }

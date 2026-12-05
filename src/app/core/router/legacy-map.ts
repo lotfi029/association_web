@@ -247,7 +247,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/operational-plans/:id', to: '/kitchen/production', query: { tab: 'lines' } },
   { from: '/kitchen/meal-plans/:id', to: '/kitchen/production', query: { tab: 'lines' } },
   { from: '/kitchen/production/:id', to: '/kitchen/production', query: { tab: 'lines' } },
-  { from: '/kitchen/extras/:id', to: '/kitchen/production', query: { tab: 'extras', open: ':id' } },
+  { from: '/kitchen/extras/:id', to: '/kitchen/production', query: { tab: 'lines' } },
   { from: '/kitchen/purchase-orders', to: '/kitchen/supply', query: { tab: 'purchase-orders' } },
   { from: '/kitchen/kitchens', to: '/kitchen/setup', query: { tab: 'production-settings' } },
   { from: '/kitchen/seasons', to: '/kitchen/production', query: { tab: 'lines' } },

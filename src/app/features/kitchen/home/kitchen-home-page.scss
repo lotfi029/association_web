@@ -28,15 +28,12 @@
   }
 }
 
-.home__date {
+.home__period {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s2);
-  max-width: 100%;
-}
-
-.home__date > ams-field {
-  width: 200px;
+  align-items: flex-end;
+  gap: var(--s2) var(--s4);
+  margin: 0 0 var(--s3);
   max-width: 100%;
 }
 
@@ -226,7 +223,104 @@
     &.is-danger {
       color: var(--danger);
     }
+
+    &.is-warn {
+      color: var(--warning);
+    }
   }
+}
+
+.facts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.warn-title {
+  margin: var(--s3) 0 var(--s1);
+  font-size: 13px;
+  color: var(--heading);
+}
+
+.warnings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s1);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s1) var(--s3);
+    padding: var(--s1) var(--s2);
+    border-inline-start: 3px solid var(--warning);
+    background: var(--warning-bg);
+    border-radius: 6px;
+    font-size: 13px;
+  }
+
+  small {
+    color: var(--text-3);
+  }
+}
+
+.warnings__meal {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.costs {
+  position: relative;
+  overflow-x: auto;
+  margin-top: var(--s2);
+}
+
+.costs__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: var(--s2);
+    text-align: start;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  thead th {
+    color: var(--text-3);
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  tbody tr {
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--warning-bg);
+      outline: none;
+    }
+  }
+
+  tfoot th,
+  tfoot td {
+    border-bottom: 0;
+    color: var(--heading);
+    font-weight: 600;
+  }
+}
+
+.costs__no {
+  display: block;
+  color: var(--text-3);
+}
+
+.costs__est {
+  margin-inline-start: var(--s1);
+  color: var(--warning);
+  font-size: 11px;
 }
 
 .note {
@@ -380,8 +474,7 @@
 }
 
 @include bp.bp-phone {
-  .home__date,
-  .home__date > ams-field {
+  .home__period > * {
     width: 100%;
   }
 
@@ -390,6 +483,6 @@
   }
 
   .facts {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

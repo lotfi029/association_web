@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, type Signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, switchMap, timer } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { number } from '@core/format/format';
+import { money, number, qty } from '@core/format/format';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -121,12 +121,48 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
           <input type="checkbox" [checked]="useDefaultFund()" [disabled]="!defaults()?.defaultFundId" (change)="setDefaultFund($any($event.target).checked)" data-testid="line-default-fund" />
           اختر الصندوق الافتراضي للمطبخ
         </label>
-        <ams-field kind="select" label="المخزن" [options]="warehouseOptions()" emptyLabel="اختر المخزن" [value]="newWarehouseId()" [disabled]="useDefaultWarehouse()" (valueChange)="newWarehouseId.set($any($event) || null)" />
+        <ams-field kind="select" label="المخزن" [options]="createWarehouseOptions()" emptyLabel="اختر من مخازن المطبخ" [value]="newWarehouseId()" [disabled]="useDefaultWarehouse()" (valueChange)="newWarehouseId.set($any($event) || null)" />
         <label class="check">
           <input type="checkbox" [checked]="useDefaultWarehouse()" [disabled]="!defaults()?.defaultWarehouseId" (change)="setDefaultWarehouse($any($event.target).checked)" data-testid="line-default-warehouse" />
           اختر المخزن الافتراضي للمطبخ
         </label>
       </div>
+      <ams-field kind="textarea" label="ملاحظات (اختياري)" [value]="newNotes()" (valueChange)="newNotes.set($any($event) ?? '')" data-testid="line-notes" />
+      @if (preview.value(); as pv) {
+        <section class="preview" aria-label="المواد المطلوبة">
+          <h3 class="preview__title">المواد المطلوبة</h3>
+          @if (pv.items.length === 0) {
+            <p class="hint">لا توجد مكونات في الوصفة الحالية.</p>
+          } @else {
+            <div class="preview__scroll">
+              <table class="preview__table">
+                <thead>
+                  <tr><th scope="col">المادة</th><th scope="col">المطلوب</th><th scope="col">في مخزون المطبخ</th><th scope="col">في المخزن</th><th scope="col">الحالة</th></tr>
+                </thead>
+                <tbody>
+                  @for (i of pv.items; track i.itemId) {
+                    <tr>
+                      <td>{{ i.itemNameAr ?? '—' }}</td>
+                      <td>{{ qtyText(i.needed, i.unitNameAr) }}</td>
+                      <td>{{ qtyText(i.inStore, i.unitNameAr) }}</td>
+                      <td>{{ qtyText(i.inWarehouse, i.unitNameAr) }}</td>
+                      <td>{{ i.enough ? 'متوفر' : 'ناقص' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="hint">
+              {{ pv.allEnough ? 'كل المواد متوفرة.' : 'بعض المواد ناقصة - يمكن طلبها بأمر شراء بعد اعتماد البند.' }}
+              @if (pv.estimatedTotal !== null) {
+                التكلفة التقديرية {{ moneyText(pv.estimatedTotal) }}@if (pv.estimatedPerServing !== null) { ({{ moneyText(pv.estimatedPerServing) }} للوجبة)}.
+              }
+            </p>
+          }
+        </section>
+      } @else if (preview.isLoading()) {
+        <p class="hint">جارٍ حساب المواد…</p>
+      }
       @if (!defaults()?.defaultFundId || !defaults()?.defaultWarehouseId) {
         <p class="hint">لا يوجد صندوق أو مخزن افتراضي في «إعدادات الإنتاج» - اختر من القائمة.</p>
       }
@@ -216,6 +252,26 @@ export class ProductionLinesList {
   protected readonly draft = signal<LineDraft>({ mealId: null, servings: null, plannedDate: null, nameAr: null });
   protected readonly newFundId = signal<string | null>(null);
   protected readonly newWarehouseId = signal<string | null>(null);
+  protected readonly newNotes = signal('');
+  /** KL-A6: a line picks its warehouse only from «مخازن المطبخ». */
+  private readonly kitchenWarehouses = safeRxResource({
+    params: () => (this.canCreate() ? true : undefined),
+    stream: () => this.production.kitchenWarehouses(),
+  });
+  protected readonly createWarehouseOptions = computed<readonly FieldOption[]>(() =>
+    (this.kitchenWarehouses.value() ?? []).filter((w) => w.warehouseIsActive).map((w) => ({ value: w.warehouseId, label: w.warehouseNameAr ?? '—' })),
+  );
+  /** B3: what the recipe needs and whether the warehouse holds it, before the line exists. */
+  protected readonly preview = safeRxResource({
+    params: () => {
+      const d = this.draft();
+      const servings = d.servings ?? 0;
+      return this.createOpen() && d.mealId && servings > 0 ? { mealId: d.mealId, servings, warehouseId: this.newWarehouseId() } : undefined;
+    },
+    stream: ({ params }) => timer(300).pipe(switchMap(() => this.production.linePreview(params.mealId, params.servings, null, params.warehouseId))),
+  });
+  protected readonly qtyText = (value: number, unit: string | null) => qty(value, unit);
+  protected readonly moneyText = (value: number | null) => money(value);
   protected readonly useDefaultFund = signal(false);
   protected readonly useDefaultWarehouse = signal(false);
   private readonly settings = safeRxResource({ params: () => (this.canCreate() ? true : undefined), stream: () => this.production.settings() });
@@ -236,6 +292,7 @@ export class ProductionLinesList {
     this.useDefaultWarehouse.set(!!d?.defaultWarehouseId);
     this.newFundId.set(d?.defaultFundId ?? null);
     this.newWarehouseId.set(d?.defaultWarehouseId ?? null);
+    this.newNotes.set('');
     this.createError.set(null);
     this.createOpen.set(true);
   }
@@ -270,6 +327,7 @@ export class ProductionLinesList {
           fundId: this.newFundId(),
           warehouseId: this.newWarehouseId(),
           nameAr: lineDraftName(d),
+          notes: this.newNotes().trim() || null,
         }),
       );
       this.toast.show('أُنشئ بند الإنتاج.', 'success');

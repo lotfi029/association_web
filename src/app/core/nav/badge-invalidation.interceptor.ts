@@ -15,9 +15,9 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   // KW0: every Kitchen V2 write - lines move with requests, transfers, runs, extras and deletes; meals with runs and distributions.
   [/^\/api\/kitchen\/(production-requests|production-lines|production-runs|material-requests|transfers|returns|write-offs)(\/|$)/, ['readyLn', 'pendTrf', 'openPo']],
   [/^\/api\/kitchen\/(production-runs|meal-distributions|meal-waste|meal-batches)(\/|$)/, ['draftKmd', 'expMeals']],
-  [/^\/api\/kitchen\/extras(\/|$)/, ['xtrPend', 'readyLn']],
+  [/^\/api\/kitchen\/extras(\/|$)/, ['readyLn']],
   // A season cancel cancels its open lines; a delete of a season, a kitchen or a plan cascades to lines, runs and batches.
-  [/^\/api\/kitchen\/(seasons|operational-plans|meal-plans)(\/|$)|^\/api\/kitchens\/[^/]+$/, ['readyLn', 'pendTrf', 'draftKmd', 'expMeals', 'xtrPend']],
+  [/^\/api\/kitchen\/(seasons|operational-plans|meal-plans)(\/|$)|^\/api\/kitchens\/[^/]+$/, ['readyLn', 'pendTrf', 'draftKmd', 'expMeals']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyLn']],
   // FC W3: a family / person status, waiting on or off, a need line's status or delete move «قائمة الانتظار».
   [/^\/api\/(families|need-lines|needs)(\/|$)/, ['waiting']],

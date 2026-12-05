@@ -429,24 +429,45 @@ export class PurchaseOrderDrawer {
   /** A PO the kitchen raised (`source` ≠ Manual) - shown for context only; every PO takes the same one approval. */
   protected readonly kitchenRaised = computed(() => {
     const d = this.detail.value();
-    return !!d && d.source !== 'Manual';
+    return !!d && (d.kitchenRaised ?? d.source !== 'Manual');
   });
   protected readonly flowSteps = computed(() => ['Draft', 'Sent', 'PartiallyReceived', 'Received']);
+  protected readonly isDraft = computed(() => {
+    const s = this.detail.value()?.status;
+    return s === 'Draft' || s === 'KitchenApproved';
+  });
+  /** KL-A3 (Q4): a kitchen draft is sent to finance first («أُرسل للاعتماد»); finance can't send it before. */
+  protected readonly sentForApproval = computed(() => this.detail.value()?.sentForApprovalAtUtc ?? null);
+  protected readonly canSendForApproval = computed(
+    () =>
+      this.kitchenRaised() &&
+      this.isDraft() &&
+      !this.sentForApproval() &&
+      (this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) || this.permissions.has(KitchenPermissions.MaterialRequests.Submit)),
+  );
   /** Draft (or an older KitchenApproved) → Sent, by a `FinanceApprove` holder; the API refuses the PO's own creator. */
-  protected readonly canApproveSend = computed(() => {
-    const d = this.detail.value();
-    return (
-      !!d &&
-      (d.status === 'Draft' || d.status === 'KitchenApproved') &&
-      this.permissions.has(InventoryPermissions.PurchaseOrders.FinanceApprove)
-    );
-  });
+  protected readonly canApproveSend = computed(
+    () =>
+      this.isDraft() &&
+      (!this.kitchenRaised() || !!this.sentForApproval()) &&
+      this.permissions.has(InventoryPermissions.PurchaseOrders.FinanceApprove),
+  );
   protected readonly waitingNote = computed(() => {
-    const d = this.detail.value();
-    if (!d || this.canApproveSend()) return null;
-    if (d.status === 'Draft' || d.status === 'KitchenApproved') return 'بانتظار اعتماد المدير المالي وإرساله للمورد.';
-    return null;
+    if (!this.isDraft() || this.canApproveSend()) return null;
+    const at = this.sentForApproval();
+    if (this.kitchenRaised() && !at) return 'مسودة من المطبخ - لم تُرسل للاعتماد بعد.';
+    return 'بانتظار اعتماد المدير المالي وإرساله للمورد.';
   });
+  protected async sendToFinance(): Promise<void> {
+    const d = this.detail.value();
+    if (!d) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.sendForApproval(d.id));
+      this.toast.show(`أُرسل أمر الشراء ${d.number} للاعتماد.`, 'success');
+      this.detail.reload();
+      this.changed.emit();
+    });
+  }
 
   protected readonly financeOpen = signal(false);
   protected readonly estimateTotal = computed(() => {

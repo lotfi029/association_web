@@ -57,6 +57,12 @@ export class PurchaseOrdersApiService {
     return this.http.put<void>(`/api/inventory/purchase-orders/${id}/send`, {});
   }
 
+  /** KL-A3 (Q4): the kitchen sends its draft to finance («أُرسل للاعتماد»); `PurchaseOrders.Manage` OR
+   * `Kitchen.MaterialRequests.Submit`. A kitchen-raised draft can't be sent to the supplier before this. */
+  sendForApproval(id: string) {
+    return this.http.put<void>(`/api/inventory/purchase-orders/${id}/send-for-approval`, {});
+  }
+
   /** Draft/Sent with a reason; 409 `PurchaseOrder.HasReceipts` once something was received. */
   cancel(id: string, reason: string) {
     return this.http.put<void>(`/api/inventory/purchase-orders/${id}/cancel`, { reason });

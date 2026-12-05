@@ -11,7 +11,7 @@ import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.serv
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { LineNamesStore } from '@data/kitchen/line-names.store';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
-import type { ProductionLineCard, ProductionLineDetail, RecipeVersionSummary } from '@data/kitchen/models/kv2.model';
+import type { KitchenWarehouseItem, ProductionLineCard, ProductionLineDetail, RecipeVersionSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -21,7 +21,7 @@ import { AmsField, type FieldOption } from '@ui/field/field';
 import { type KpiItem, AmsKpiRow } from '@ui/kpi-row/kpi-row';
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
-import { AmsPill } from '@ui/pill/pill';
+import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { docStatusPill } from '@ui/status-flow/status-flow';
@@ -33,6 +33,7 @@ import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenLookupsApiService, type KitchenFundLookupItem, type KitchenWarehouseLookupItem } from '@data/kitchen/kitchen-lookups-api.service';
 import { LineMaterialsTab } from './line-materials-tab';
+import { LineExtras } from './line-extras';
 import { LineOtherCosts } from './line-other-costs';
 import { LinePurchaseOrderDialog } from './line-purchase-order-dialog';
 import { ReturnLeftoverDialog } from './return-leftover-dialog';
@@ -79,6 +80,7 @@ const LINE_NOTES: Readonly<Record<string, string>> = {
     AmsSupplierLookupPicker,
     KitchenDeleteDialog,
     LineMaterialsTab,
+    LineExtras,
     LineOtherCosts,
     LinePurchaseOrderDialog,
     ReturnLeftoverDialog,
@@ -229,13 +231,16 @@ export class ProductionLinePage {
   /** K-R3: the tabs of the line record (print shows every one). */
   protected readonly tab = signal('summary');
   private readonly del = viewChild<KitchenDeleteDialog>('del');
+  private readonly extrasPane = viewChild<LineExtras>('extrasPane');
   protected readonly extraMaterials = computed(() => (this.card()?.materials ?? []).filter((m) => m.isExtra));
   /** KPW-3: materials the line still holds after production - offered back to the store by hand. */
   protected readonly hasLeftover = computed(() => (this.card()?.materials ?? []).some((m) => m.retained > 0));
   /** KPW-5: the purchase window opens on this line only. */
   protected readonly purchaseLines = computed(() => {
     const l = this.line();
-    return l ? [{ id: l.id, label: l.displayNameAr ?? l.mealNameAr ?? l.number, hint: null }] : [];
+    return l
+      ? [{ id: l.id, label: l.displayNameAr ?? l.mealNameAr ?? l.number, hint: null, warehouseId: l.warehouseId, warehouseNameAr: l.warehouseNameAr, fundId: l.fundId }]
+      : [];
   });
   protected readonly purchasePreselect = computed(() => (this.line() ? [this.line()!.id] : []));
   protected readonly tabs = computed<readonly TabItem[]>(() => {
@@ -319,22 +324,23 @@ export class ProductionLinePage {
   protected readonly editVersion = signal<string | null>(null);
   protected readonly editFund = signal<string | null>(null);
   protected readonly editWarehouse = signal<string | null>(null);
+  protected readonly editNotes = signal('');
   protected readonly funds = signal<readonly KitchenFundLookupItem[]>([]);
-  protected readonly warehouses = signal<readonly KitchenWarehouseLookupItem[]>([]);
+  protected readonly warehouses = signal<readonly KitchenWarehouseItem[]>([]);
   protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'صندوق المخزن' },
     ...this.funds().map((f) => ({ value: f.id, label: f.nameAr })),
   ]);
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'مخزن الإنتاج' },
-    ...this.warehouses().map((w) => ({ value: w.id, label: w.nameAr })),
+    { value: '', label: 'المخزن الافتراضي للمطبخ' },
+    ...this.warehouses().map((w) => ({ value: w.warehouseId, label: w.warehouseNameAr ?? '—' })),
   ]);
   private async loadSources(): Promise<void> {
     if (this.funds().length && this.warehouses().length) return;
     try {
-      const [f, w] = await Promise.all([firstValueFrom(this.lookups.funds()), firstValueFrom(this.lookups.warehouses('Main'))]);
+      const [f, w] = await Promise.all([firstValueFrom(this.lookups.funds()), firstValueFrom(this.production.kitchenWarehouses())]);
       this.funds.set(f);
-      this.warehouses.set(w.filter((x) => x.isActive));
+      this.warehouses.set(w.filter((x) => x.warehouseIsActive));
     } catch {
       /* the selects keep their default entry */
     }
@@ -354,6 +360,7 @@ export class ProductionLinePage {
     this.editVersion.set(l.recipeVersionId);
     this.editFund.set(l.fundId ?? null);
     this.editWarehouse.set(l.warehouseId ?? null);
+    this.editNotes.set(l.notes ?? '');
     this.dialogError.set(null);
     this.editOpen.set(true);
     void this.loadSources();
@@ -379,6 +386,8 @@ export class ProductionLinePage {
           fundId: this.editFund() || null,
           warehouseId: this.editWarehouse() || null,
           setSources: true,
+          notes: this.editNotes().trim() || null,
+          setNotes: true,
         }), 'حُفظ البند.', () =>
       this.editOpen.set(false),
     );
@@ -441,8 +450,9 @@ export class ProductionLinePage {
   protected readonly moveNotes = signal('');
   protected readonly moveMax = computed(() => (this.moveMode() === 'out' ? this.readyInKitchen() : this.inWarehouse()));
   protected readonly moveWarehouseOptions = computed<readonly FieldOption[]>(() =>
-    this.warehouses().map((w) => ({ value: w.id, label: w.nameAr })),
+    this.mainWarehouses().map((w) => ({ value: w.id, label: w.nameAr })),
   );
+  private readonly mainWarehouses = signal<readonly KitchenWarehouseLookupItem[]>([]);
 
   protected async startMove(mode: 'out' | 'back'): Promise<void> {
     this.moveMode.set(mode);
@@ -451,7 +461,12 @@ export class ProductionLinePage {
     this.moveNotes.set('');
     this.dialogError.set(null);
     this.moveOpen.set(true);
-    await this.loadSources();
+    if (this.mainWarehouses().length) return;
+    try {
+      this.mainWarehouses.set((await firstValueFrom(this.lookups.warehouses('Main'))).filter((w) => w.isActive));
+    } catch {
+      this.mainWarehouses.set([]);
+    }
   }
 
   protected async saveMove(): Promise<void> {
@@ -488,6 +503,20 @@ export class ProductionLinePage {
     await this.act(() => this.runsApi.start(l.id), 'بدأ إنتاج البند.');
   }
 
+  /** KL-A2: the cost parts the API sends (Recipe / Extras / Other). */
+  protected costPartLabel(part: string): string {
+    return part === 'Recipe' ? 'مواد الوصفة' : part === 'Extras' ? 'المواد الإضافية' : part === 'Other' ? 'تكاليف أخرى' : part;
+  }
+
+  /** KL-A2: a material's status on the line - استُهلك / كافٍ / ناقص. */
+  protected materialStatusLabel(status: string): string {
+    return status === 'Consumed' ? 'استُهلك' : status === 'Enough' ? 'كافٍ' : status === 'Short' ? 'ناقص' : '—';
+  }
+
+  protected materialStatusVariant(status: string): PillVariant {
+    return status === 'Consumed' ? 'archived' : status === 'Enough' ? 'success' : 'warning';
+  }
+
   /** «تكلفة الوجبة» - marked «تقديرية» until the line has produced servings. */
   protected perMealLabel(): string {
     return this.card()?.cost.perServingEstimated ? 'تكلفة الوجبة (تقديرية)' : 'تكلفة الوجبة';
@@ -500,8 +529,8 @@ export class ProductionLinePage {
   }
 
   protected addExtra(): void {
-    const l = this.line();
-    if (l) void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'extras', new: 1, line: l.id } });
+    this.tab.set('extras');
+    this.extrasPane()?.startAdd();
   }
 
   protected afterDelete(): void {

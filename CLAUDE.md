@@ -740,3 +740,13 @@ Owner plan 2026-12-04 (D1-D15). Branch `claude/project-thread-d6vuyn`; **release
 - **Inventory:** warehouses take a required category (`warehouse-categories`), no linked kitchen. **Suppliers:** types come
   from the types table, with per-feature rules.
 - Catalog **185** (`permissions.ts`, `ia.spec.ts`).
+
+## KL (web) — the combined kitchen plan (API `## KL`)
+
+Release with API KL (PR #72), never alone.
+- **No extras approval and no extras tab:** extras live on the line page (`lines/line-extras.ts`), editable until the line is
+  produced; the extras URLs and `/api/kitchen/extras/badge` are removed (`kv2-baseline.ts`).
+- **Kitchen warehouses:** ksetup «مخازن المطبخ» (`settings/kitchen-warehouses-tab.ts`) is the only place they are managed; a
+  line picks its warehouse from that list. No warehouse keepers anywhere - every inventory permission covers every warehouse.
+- **The line cost table** reads `LineCardCost.parts` (estimated / current / actual) - never recompute a part.
+- **The kitchen home** reads period + groupBy from the API; money is null without `Kitchen.Costing.View`.

@@ -1,16 +1,16 @@
 <div class="pagehead">
   <div>
-    <h1>لوحة الإنتاج</h1>
-    <p>بنود إنتاج اليوم حسب مرحلتها: ما ينتظر المواد، وما هو جاهز، وما يُنتج الآن، وما اكتمل اليوم.</p>
+    <h1>اللوحة التشغيلية</h1>
+    <p>بنود الإنتاج لليوم حسب مرحلتها: ما ينتظر المواد، وما هو جاهز، وما يُنتج الآن، وما اكتمل.</p>
   </div>
   <div class="board__filter">
+    <ams-field kind="date" label="اليوم" [value]="date()" (valueChange)="date.set($any($event) || null)" />
     <ams-field
-      kind="select"
-      label="المخزن"
-      emptyLabel="كل المخازن"
-      [options]="warehouseOptions()"
-      [value]="warehouseId()"
-      (valueChange)="warehouseId.set($any($event) || null)"
+      label="بحث"
+      placeholder="رقم البند أو اسمه أو الوجبة"
+      [value]="searchInput()"
+      (valueChange)="onSearch($any($event) ?? '')"
+      data-testid="board-search"
     />
   </div>
 </div>
@@ -39,73 +39,86 @@
       </div>
     }
 
-    <div class="board__picker">
-      <ams-segmented label="المرحلة" [options]="laneOptions()" [value]="lane()" (valueChange)="pickedLane.set($event)" />
+    <div class="board__stages">
+      <ams-segmented label="المرحلة" [options]="stageOptions()" [value]="stage()" (valueChange)="stage.set($event)" />
     </div>
 
-    <div class="board" data-testid="production-board">
-      @for (l of lanes; track l.key) {
-        @let cards = byLane().get(l.key) ?? [];
-        <section class="lane" [class.is-picked]="lane() === l.key" [attr.aria-label]="l.label" [attr.data-testid]="'board-lane-' + l.key">
-          <header class="lane__head">
-            <h2>{{ l.label }}</h2>
-            <span class="lane__n" dir="ltr">{{ cards.length }}</span>
-          </header>
-          @if (cards.length === 0) {
-            <p class="lane__empty">{{ l.empty }}</p>
-          } @else {
-            @for (c of cards; track c.line.id) {
+    @if (rows().length === 0) {
+      <ams-empty [message]="emptyText()" />
+    } @else {
+      <div class="board__table" data-testid="production-board">
+        <table class="ams-table">
+          <thead>
+            <tr>
+              <th scope="col">البند</th>
+              <th scope="col">المرحلة</th>
+              <th scope="col">التاريخ</th>
+              <th scope="col">الحصص</th>
+              <th scope="col">المواد</th>
+              <th scope="col">الحالة</th>
+              <th scope="col"><span class="sr-only">إجراء</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of rows(); track c.line.id) {
               @let p = pill(c.line.status);
               @let a = action(c);
-              <article class="card" data-testid="board-card">
-                <button type="button" class="card__open" (click)="open(c)" [attr.aria-label]="'فتح البند ' + (c.line.displayNameAr ?? c.line.number)">
-                  <span class="card__meal">{{ c.line.displayNameAr ?? c.line.mealNameAr ?? '—' }}</span>
-                  <span class="card__meta">
-                    <span dir="ltr">{{ c.line.number }}</span> · <ams-date [value]="c.line.plannedDate" />
-                  </span>
-                  <span class="card__servings">
-                    {{ number(c.line.producedServings) }} / {{ number(c.line.plannedServings) }} حصة
-                  </span>
-                </button>
-                @if (c.coveragePercent !== null && c.lane !== 'Done') {
-                  <div class="cover" [class]="coverageTone(c)">
-                    <div
-                      class="cover__bar"
-                      role="meter"
-                      aria-label="تغطية المواد"
-                      aria-valuemin="0"
-                      aria-valuemax="100"
-                      [attr.aria-valuenow]="c.coveragePercent"
-                    >
-                      <span [style.width.%]="c.coveragePercent"></span>
+              <tr data-testid="board-card" tabindex="0" (click)="open(c)" (keydown.enter)="open(c)">
+                <td>
+                  <span class="row__meal">{{ c.line.displayNameAr ?? c.line.mealNameAr ?? '—' }}</span>
+                  <span class="row__meta" dir="ltr">{{ c.line.number }}</span>
+                </td>
+                <td>{{ laneLabel(c.lane) }}</td>
+                <td><ams-date [value]="c.line.plannedDate" /></td>
+                <td>{{ number(c.line.producedServings) }} / {{ number(c.line.plannedServings) }}</td>
+                <td>
+                  @if (c.coveragePercent !== null && c.lane !== 'Done') {
+                    <div class="cover" [class]="coverageTone(c)">
+                      <div
+                        class="cover__bar"
+                        role="meter"
+                        aria-label="تغطية المواد"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        [attr.aria-valuenow]="c.coveragePercent"
+                      >
+                        <span [style.width.%]="c.coveragePercent"></span>
+                      </div>
+                      <span class="cover__text">
+                        <span dir="ltr">{{ number(c.coveragePercent) }}%</span>
+                        @if (c.missingItems > 0) {
+                          · ينقص {{ number(c.missingItems) }} صنف
+                        }
+                      </span>
                     </div>
-                    <span class="cover__text">
-                      المواد <span dir="ltr">{{ number(c.coveragePercent) }}%</span>
-                      @if (c.missingItems > 0) {
-                        · ينقص {{ number(c.missingItems) }} صنف
-                      }
-                    </span>
-                  </div>
-                }
-                <div class="card__foot">
-                  <ams-pill [variant]="p.variant">{{ p.label }}</ams-pill>
-                  @if (a) {
-                    <ams-button size="sm" variant="primary" (click)="open(c, a.id)" data-testid="board-card-action">{{ a.label }}</ams-button>
+                  } @else {
+                    —
                   }
-                </div>
-              </article>
+                </td>
+                <td><ams-pill [variant]="p.variant">{{ p.label }}</ams-pill></td>
+                <td>
+                  @if (a) {
+                    <ams-button
+                      size="sm"
+                      variant="primary"
+                      (click)="$event.stopPropagation(); open(c, a.id)"
+                      data-testid="board-card-action"
+                    >{{ a.label }}</ams-button>
+                  }
+                </td>
+              </tr>
             }
-          }
-        </section>
-      }
-    </div>
+          </tbody>
+        </table>
+      </div>
+    }
   } @else {
     <div class="board__loading">جارٍ التحميل…</div>
   }
 }
 
 @if (!canBoard()) {
-  <ams-empty message="لا تملك صلاحية عرض لوحة الإنتاج." />
+  <ams-empty message="لا تملك صلاحية عرض اللوحة التشغيلية." />
 }
 
 <app-kitchen-record-window [recordId]="openId()" title="بند الإنتاج" route="/kitchen/lines" (closed)="close()">

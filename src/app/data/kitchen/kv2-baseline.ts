@@ -39,5 +39,7 @@ export const KV2_BASELINE = {
     '/api/kitchen/reports/season',
     '/api/kitchen/production-requests',
     '/api/kitchen/fund',
+    // KL-A1: extras need no approval (`/api/kitchen/extras/{id}/approve|reject` are templates - no prefix to match).
+    '/api/kitchen/extras/badge',
   ],
 } as const;

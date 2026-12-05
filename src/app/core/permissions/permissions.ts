@@ -1,5 +1,5 @@
 /**
- * The 185 permission strings the API checks (PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 181 permission strings the API checks (KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -118,9 +118,6 @@ export const InventoryPermissions = {
     Create: 'Inventory.Warehouses.Create',
     Update: 'Inventory.Warehouses.Update',
     ChangeStatus: 'Inventory.Warehouses.ChangeStatus',
-    AssignKeeper: 'Inventory.Warehouses.AssignKeeper',
-    /** INV-FIX-1/H2/D2 — the cross-warehouse WRITE grant, `ImpliedBy` `Stock.ViewAllWarehouses`. */
-    OperateAll: 'Inventory.Warehouses.OperateAll',
   },
   /** INV3: purchase receipts (PR), stock issues (SI) and transfers (ST) keep the INV2 movement strings (D8); `Receive` is
    * the receiving step of a two-step transfer. */
@@ -155,9 +152,6 @@ export const InventoryPermissions = {
   },
   Stock: {
     View: 'Inventory.Stock.View',
-    /** The all-scope read passed to `ApplyWarehouseScope` (N2) — Inventory's analogue of HR's
-     * view-all permission in `ApplyScope`. */
-    ViewAllWarehouses: 'Inventory.Stock.ViewAllWarehouses',
   },
   Transactions: {
     View: 'Inventory.Transactions.View',
@@ -349,12 +343,11 @@ export const KitchenPermissions = {
   Purchases: {
     Receive: 'Kitchen.Purchases.Receive',
   },
-  /** KXW-0 (FR-017, API KX-A1): extra materials on a production order. `Approve` is dangerous and org-wide (the
-   * FinanceManager, no staff row); the KitchenManager holds View/Create/Cancel, the Cook View. Reduce is `Cancel`. */
+  /** KXW-0 (FR-017): extra materials on a production line. KL (2026-12-05): no approval step - added, edited or removed
+   * from the line page until it is produced. */
   Extras: {
     View: 'Kitchen.Extras.View',
     Create: 'Kitchen.Extras.Create',
-    Approve: 'Kitchen.Extras.Approve',
     Cancel: 'Kitchen.Extras.Cancel',
     Delete: 'Kitchen.Extras.Delete',
   },

@@ -200,6 +200,8 @@ export interface KitchenPurchaseRequested {
   readonly appendToExisting: boolean | null;
   readonly requestedByEmployeeId: string | null;
   readonly fundId: string | null;
+  readonly notes: string | null;
+  readonly sendForApproval: boolean | null;
 }
 
 /** Events/KitchenIntegrationEvents.cs */
@@ -243,6 +245,14 @@ export interface ProductLookupItem {
   readonly isActive: boolean;
   readonly stockUomId: string | null;
   readonly isTemplate: boolean;
+}
+
+/** Lookups/KitchenLookupContracts.cs */
+export interface FundLookupItem {
+  readonly id: string;
+  readonly code: string;
+  readonly nameAr: string;
+  readonly isActive: boolean;
 }
 
 /** Lookups/KitchenLookupContracts.cs */
@@ -721,6 +731,7 @@ export interface CreateProductionLineCommand {
   readonly fundId: string | null;
   readonly warehouseId: string | null;
   readonly nameAr: string | null;
+  readonly notes: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -732,6 +743,8 @@ export interface UpdateProductionLineCommand {
   readonly fundId: string | null;
   readonly warehouseId: string | null;
   readonly setSources: boolean;
+  readonly notes: string | null;
+  readonly setNotes: boolean;
 }
 
 /** Production/ProductionContracts.cs */
@@ -742,6 +755,8 @@ export interface UpdateProductionLineRequest {
   readonly fundId: string | null;
   readonly warehouseId: string | null;
   readonly setSources: boolean;
+  readonly notes: string | null;
+  readonly setNotes: boolean;
 }
 
 /** Production/ProductionContracts.cs */
@@ -810,6 +825,7 @@ export interface ProductionLineSummary {
   readonly warehouseId: string | null;
   readonly warehouseNameAr: string | null;
   readonly createdByEmployeeId: string | null;
+  readonly notes: string | null;
   readonly displayNameAr: string | null;
 }
 
@@ -877,6 +893,7 @@ export interface KitchenBoardCard {
   readonly lane: string;
   readonly coveragePercent: number | null;
   readonly missingItems: number;
+  readonly status: string;
 }
 
 /** Production/ProductionContracts.cs */
@@ -893,7 +910,6 @@ export interface KitchenBoardBatch {
 /** Production/ProductionContracts.cs */
 export interface KitchenBoard {
   readonly date: string;
-  readonly warehouseId: string | null;
   readonly cards: readonly KitchenBoardCard[];
   readonly expiringBatches: readonly KitchenBoardBatch[];
   readonly plannedServings: number;
@@ -938,6 +954,18 @@ export interface CreateLinePurchaseOrderCommand {
   readonly supplierId: string | null;
   readonly purchaseOrderId: string | null;
   readonly requestedDeliveryDate: string | null;
+  readonly items: readonly LinePurchaseItem[] | null;
+  readonly notes: string | null;
+  readonly sendForApproval: boolean;
+}
+
+/** Production/ProductionContracts.cs */
+export interface LinePurchaseItem {
+  readonly itemId: string;
+  readonly quantity: number;
+  readonly uomId: string | null;
+  readonly unitPrice: number | null;
+  readonly lineId: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -948,6 +976,9 @@ export interface CreateLinePurchaseOrderRequest {
   readonly supplierId: string | null;
   readonly purchaseOrderId: string | null;
   readonly requestedDeliveryDate: string | null;
+  readonly items: readonly LinePurchaseItem[] | null;
+  readonly notes: string | null;
+  readonly sendForApproval: boolean;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1119,9 +1150,6 @@ export interface ProductionExtraPreview {
   readonly estCost: number | null;
   readonly estPerServing: number | null;
   readonly newPerServing: number | null;
-  readonly approvalRequired: boolean;
-  readonly approvalLimit: number;
-  readonly approvalPercent: number;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1129,10 +1157,10 @@ export interface CreateProductionExtraCommand {
   readonly lineId: string;
   readonly itemId: string;
   readonly quantity: number;
-  readonly kind: string;
-  readonly reasonCategory: string;
-  readonly reasonText: string;
-  readonly charge: string;
+  readonly kind: string | null;
+  readonly reasonCategory: string | null;
+  readonly reasonText: string | null;
+  readonly charge: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1143,26 +1171,28 @@ export interface ProductionExtraCreated {
 }
 
 /** Production/ProductionContracts.cs */
-export interface ApproveProductionExtraCommand {
+export interface EditProductionExtraCommand {
   readonly id: string;
-  readonly note: string | null;
+  readonly quantity: number;
+  readonly kind: string | null;
+  readonly reasonCategory: string | null;
+  readonly reasonText: string | null;
+  readonly charge: string | null;
 }
 
 /** Production/ProductionContracts.cs */
-export interface RejectProductionExtraCommand {
-  readonly id: string;
-  readonly note: string | null;
+export interface EditProductionExtraRequest {
+  readonly quantity: number;
+  readonly kind: string | null;
+  readonly reasonCategory: string | null;
+  readonly reasonText: string | null;
+  readonly charge: string | null;
 }
 
 /** Production/ProductionContracts.cs */
 export interface CancelProductionExtraCommand {
   readonly id: string;
   readonly reason: string | null;
-}
-
-/** Production/ProductionContracts.cs */
-export interface ExtraNoteRequest {
-  readonly note: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1178,25 +1208,15 @@ export interface ProductionExtraSummary {
   readonly kind: string;
   readonly quantity: number;
   readonly reasonCategory: string;
-  readonly reasonText: string;
+  readonly reasonText: string | null;
   readonly charge: string;
   readonly estimatedValue: number | null;
-  readonly approvalRequired: boolean;
   readonly status: string;
   readonly requestedByEmployeeId: string;
   readonly requestedAtUtc: string;
-  readonly decidedByEmployeeId: string | null;
-  readonly decidedAtUtc: string | null;
-  readonly decisionNote: string | null;
-  readonly canApprove: boolean;
   readonly suggestRecipeUpdate: boolean;
   readonly cancellable: boolean;
-}
-
-/** Production/ProductionContracts.cs */
-export interface ProductionExtraBadge {
-  readonly pendingApproval: number;
-  readonly pendingMine: number;
+  readonly editable: boolean;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1217,6 +1237,40 @@ export interface UpdateProductionSettingsCommand {
 export interface UpdateProductionSettingsRequest {
   readonly defaultFundId: string | null;
   readonly defaultWarehouseId: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface KitchenWarehouseItem {
+  readonly id: string;
+  readonly warehouseId: string;
+  readonly warehouseCode: string | null;
+  readonly warehouseNameAr: string | null;
+  readonly warehouseIsActive: boolean;
+  readonly isDefault: boolean;
+  readonly sortOrder: number;
+  readonly openLines: number;
+}
+
+/** Production/ProductionContracts.cs */
+export interface AddKitchenWarehouseCommand {
+  readonly warehouseId: string;
+  readonly makeDefault: boolean;
+}
+
+/** Production/ProductionContracts.cs */
+export interface AddKitchenWarehouseRequest {
+  readonly warehouseId: string;
+  readonly makeDefault: boolean;
+}
+
+/** Production/ProductionContracts.cs */
+export interface RemoveKitchenWarehouseCommand {
+  readonly id: string;
+}
+
+/** Production/ProductionContracts.cs */
+export interface SetDefaultKitchenWarehouseCommand {
+  readonly id: string;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1300,6 +1354,30 @@ export interface ProductionLineName {
   readonly id: string;
   readonly number: string;
   readonly nameAr: string | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface ProductionLinePreviewItem {
+  readonly itemId: string;
+  readonly itemNameAr: string | null;
+  readonly unitNameAr: string | null;
+  readonly needed: number;
+  readonly inStore: number;
+  readonly inWarehouse: number;
+  readonly enough: boolean;
+  readonly unitPrice: number | null;
+  readonly priceSource: string;
+  readonly value: number | null;
+}
+
+/** Production/ProductionContracts.cs */
+export interface ProductionLinePreview {
+  readonly recipeVersionId: string;
+  readonly servings: number;
+  readonly items: readonly ProductionLinePreviewItem[];
+  readonly allEnough: boolean;
+  readonly estimatedTotal: number | null;
+  readonly estimatedPerServing: number | null;
 }
 
 /** Production/RunContracts.cs */
@@ -1488,6 +1566,16 @@ export interface LineCardMaterial {
   readonly consumedValue: number | null;
   readonly wastedValue: number | null;
   readonly isExtra: boolean;
+  readonly unitNameAr: string | null;
+  readonly status: string | null;
+}
+
+/** Production/RunContracts.cs */
+export interface LineCardCostPart {
+  readonly part: string;
+  readonly estimated: number | null;
+  readonly current: number | null;
+  readonly actual: number | null;
 }
 
 /** Production/RunContracts.cs */
@@ -1508,6 +1596,9 @@ export interface LineCardCost {
   readonly estTotalCost: number | null;
   readonly estTotalPerServing: number | null;
   readonly actualTotalPerServing: number | null;
+  readonly currentCost: number | null;
+  readonly currentPerServing: number | null;
+  readonly parts: readonly LineCardCostPart[] | null;
 }
 
 /** Production/RunContracts.cs */
@@ -1568,13 +1659,16 @@ export interface ProductionLineCard {
 
 /** Reports/HomeContracts.cs */
 export interface KitchenHome {
-  readonly warehouseId: string | null;
-  readonly date: string;
-  readonly dashboard: KitchenDashboard;
+  readonly from: string;
+  readonly to: string;
+  readonly groupBy: string;
   readonly kpis: KitchenHomeKpis;
-  readonly daily: readonly KitchenHomeDay[];
-  readonly mealCost: KitchenHomeMealCost | null;
-  readonly fund: KitchenHomeFund | null;
+  readonly linesByStatus: readonly KitchenDashboardLineCount[];
+  readonly series: readonly KitchenHomeBucket[];
+  readonly mealCostTarget: number | null;
+  readonly lineCosts: KitchenHomeLineCosts | null;
+  readonly readyMeals: KitchenHomeReadyMeals;
+  readonly distributedByRecipient: readonly KitchenHomeRecipient[];
   readonly insights: readonly KitchenHomeInsight[];
 }
 
@@ -1590,54 +1684,71 @@ export interface KitchenHomeKpis {
   readonly plannedToday: KitchenHomeKpi;
   readonly producedToday: KitchenHomeKpi;
   readonly distributedToday: KitchenHomeKpi;
-  readonly producedLast30Days: KitchenHomeKpi;
+  readonly plannedInPeriod: KitchenHomeKpi;
+  readonly producedInPeriod: KitchenHomeKpi;
+  readonly distributedInPeriod: KitchenHomeKpi;
   readonly costPerServing: KitchenHomeKpi | null;
-  readonly servingsOnHand: number;
-  readonly batchesExpiringIn24h: number;
 }
 
 /** Reports/HomeContracts.cs */
-export interface KitchenHomeDay {
-  readonly date: string;
+export interface KitchenHomeBucket {
+  readonly from: string;
+  readonly to: string;
   readonly planned: number;
   readonly produced: number;
   readonly distributed: number;
-}
-
-/** Reports/HomeContracts.cs */
-export interface KitchenHomeMealCost {
-  readonly weeks: readonly KitchenHomeCostWeek[];
-  readonly target: number | null;
-}
-
-/** Reports/HomeContracts.cs */
-export interface KitchenHomeCostWeek {
-  readonly from: string;
-  readonly to: string;
-  readonly servings: number;
   readonly costPerServing: number | null;
 }
 
 /** Reports/HomeContracts.cs */
-export interface KitchenHomeFund {
-  readonly fundId: string;
-  readonly nameAr: string;
-  readonly balance: number;
-  readonly pending: number;
-  readonly pendingCount: number;
-  readonly averageDailySpend: number;
-  readonly daysOfCover: number | null;
-  readonly warnDays: number;
-  readonly low: boolean;
-  readonly spendFrom: string;
-  readonly spend: readonly KitchenHomeSpendPart[];
+export interface KitchenHomeLineCosts {
+  readonly lines: readonly KitchenHomeLineCost[];
+  readonly lineCount: number;
+  readonly total: number;
+  readonly servings: number;
+  readonly perServing: number | null;
 }
 
 /** Reports/HomeContracts.cs */
-export interface KitchenHomeSpendPart {
-  readonly kind: string;
+export interface KitchenHomeLineCost {
+  readonly lineId: string;
+  readonly number: string;
+  readonly displayNameAr: string | null;
+  readonly plannedDate: string;
+  readonly status: string;
+  readonly servings: number;
+  readonly materials: number;
+  readonly other: number;
+  readonly total: number;
+  readonly perServing: number | null;
+  readonly estimated: boolean;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeReadyMeals {
+  readonly servingsOnHand: number;
+  readonly batchesExpiring: number;
+  readonly servingsExpiring: number;
+  readonly expiredServings: number;
+  readonly openDistributions: number;
+  readonly warnings: readonly KitchenHomeExpiryWarning[];
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeExpiryWarning {
+  readonly batchId: string;
+  readonly number: string;
+  readonly mealId: string;
+  readonly mealNameAr: string | null;
+  readonly remaining: number;
+  readonly useByUtc: string;
+}
+
+/** Reports/HomeContracts.cs */
+export interface KitchenHomeRecipient {
+  readonly mode: string;
   readonly labelAr: string;
-  readonly amount: number;
+  readonly servings: number;
 }
 
 /** Reports/HomeContracts.cs */
@@ -1895,7 +2006,6 @@ export interface KitchenDashboardLineCount {
 
 /** Reports/ReportContracts.cs */
 export interface KitchenDashboard {
-  readonly warehouseId: string | null;
   readonly linesByStatus: readonly KitchenDashboardLineCount[];
   readonly producedToday: number;
   readonly producedLast30Days: number;
@@ -1904,9 +2014,7 @@ export interface KitchenDashboard {
   readonly batchesExpiringIn24h: number;
   readonly expiredServingsOnHand: number;
   readonly openMaterialRequests: number;
-  readonly transfersToReceive: number;
   readonly distributionsOpen: number;
-  readonly pendingExtras: number;
   readonly costLast30Days: number | null;
   readonly costPerServingLast30Days: number | null;
   readonly plannedServingsToday: number;

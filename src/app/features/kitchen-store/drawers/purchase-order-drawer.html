@@ -233,6 +233,9 @@
       </div>
     }
 
+    @if (isDraft() && sentForApproval(); as at) {
+      <p class="note no-print" data-testid="po-sent-for-approval">أُرسل للاعتماد {{ formatInstantCairo(at) }}</p>
+    }
     @if (waitingNote(); as wn) {
       <p class="note no-print" data-testid="po-waiting">{{ wn }}</p>
     }
@@ -255,6 +258,11 @@
       </div>
     }
     <div class="doc-actions no-print">
+      @if (canSendForApproval()) {
+        <ams-button variant="primary" data-testid="po-send-for-approval" [disabled]="busy() || d.lines.length === 0" (click)="sendToFinance()"
+          >إرسال للاعتماد</ams-button
+        >
+      }
       @if (canApproveSend()) {
         <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
           >اعتماد وإرسال</ams-button

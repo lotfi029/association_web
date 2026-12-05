@@ -22,8 +22,8 @@ export class KitchenReportsApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/kitchen/reports';
 
-  dashboard(warehouseId: string | null = null) {
-    return this.http.get<KitchenDashboard>(`${this.base}/dashboard`, { params: query({ warehouseId }) });
+  dashboard() {
+    return this.http.get<KitchenDashboard>(`${this.base}/dashboard`);
   }
   /** The production report for a date range (replaces the season report), narrowed by fund, warehouse and sponsor. */
   production(from: string, to: string, fundId: string | null = null, warehouseId: string | null = null, sponsorSupplierId: string | null = null) {

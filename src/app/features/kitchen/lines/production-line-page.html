@@ -28,7 +28,7 @@
         }
       </h1>
       <p>
-        الصندوق: {{ l.fundNameAr ?? 'صندوق المخزن' }} · مخزن المواد: {{ l.warehouseNameAr ?? 'مخزن الإنتاج' }}
+        الصندوق: {{ l.fundNameAr ?? 'صندوق المخزن' }} · مخزن المواد: {{ l.warehouseNameAr ?? '—' }}
         @if (l.closedReason) {
           · {{ l.closedReason }}
         }
@@ -60,6 +60,8 @@
         <dd dir="ltr">{{ l.recipeVersionCode ?? '—' }}</dd>
         <dt>الراعي</dt>
         <dd>{{ sponsorName(l.sponsorSupplierId) }}</dd>
+        <dt>ملاحظات</dt>
+        <dd class="notes-text" data-testid="line-notes-view">{{ l.notes || '—' }}</dd>
       </dl>
     </ams-card>
     <ams-card heading="التواريخ">
@@ -97,20 +99,36 @@
       </div>
     </div>
 
+    <!-- KL-A2: each cost part estimated (approval day), current (planned quantities at today's prices) and actual. -->
     <div class="scroll costcompare">
       <table class="mini" data-testid="line-cost">
         <thead>
-          <tr><th></th><th class="n">التقديرية (عند الاعتماد)</th><th class="n">الفعلية</th></tr>
+          <tr>
+            <th></th>
+            <th class="n">التقديرية (عند الاعتماد)</th>
+            <th class="n">الحالية (بأسعار اليوم)</th>
+            <th class="n">الفعلية</th>
+          </tr>
         </thead>
         <tbody>
-          <tr>
+          @for (p of c.cost.parts ?? []; track p.part) {
+            <tr [attr.data-testid]="'line-cost-part-' + p.part">
+              <th scope="row">{{ costPartLabel(p.part) }}</th>
+              <td class="n">{{ money(p.estimated) }}</td>
+              <td class="n">{{ money(p.current) }}</td>
+              <td class="n">{{ money(p.actual) }}</td>
+            </tr>
+          }
+          <tr class="costcompare__total">
             <th scope="row">الإجمالي</th>
             <td class="n">{{ money(c.cost.estTotalCost) }}</td>
+            <td class="n">{{ money(c.cost.currentCost) }}</td>
             <td class="n">{{ c.cost.actualCost === null ? '—' : money(c.cost.totalCost) }}</td>
           </tr>
           <tr>
             <th scope="row">للحصة</th>
             <td class="n">{{ money(c.cost.estTotalPerServing) }}</td>
+            <td class="n">{{ money(c.cost.currentPerServing) }}</td>
             <td class="n">{{ money(c.cost.actualTotalPerServing) }}</td>
           </tr>
         </tbody>
@@ -145,7 +163,7 @@
     <table class="mini" data-testid="line-materials">
       <thead>
         <tr>
-          <th>الصنف</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">من المشترك</th><th class="n">مُرجَع</th>
+          <th>الصنف</th><th>الوحدة</th><th>الحالة</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">من المشترك</th><th class="n">مُرجَع</th>
           <th class="n">صافي المنصرف</th><th class="n">مستهلك</th><th class="n">هدر</th><th class="n">أُفرج للمشترك</th>
           <th class="n">محتفظ به</th><th class="n">للحصة (فعلي)</th><th class="n">قيمة الاستهلاك</th>
         </tr>
@@ -154,6 +172,12 @@
         @for (m of c.materials; track m.itemId) {
           <tr>
             <td>{{ m.itemNameAr ?? '—' }}@if (m.isExtra) { <span class="muted">(إضافي)</span> }</td>
+            <td>{{ m.unitNameAr ?? '—' }}</td>
+            <td>
+              @if (m.status) {
+                <ams-pill [variant]="materialStatusVariant(m.status)">{{ materialStatusLabel(m.status) }}</ams-pill>
+              } @else { — }
+            </td>
             <td class="n" dir="ltr">{{ number(m.plannedTotal) }}</td>
             <td class="n" dir="ltr">{{ number(m.received) }}</td>
             <td class="n" dir="ltr">{{ number(m.fromShared) }}</td>
@@ -167,7 +191,7 @@
             <td class="n">{{ money(m.consumedValue) }}</td>
           </tr>
         } @empty {
-          <tr><td colspan="12" class="muted">لا مواد بعد.</td></tr>
+          <tr><td colspan="14" class="muted">لا مواد بعد.</td></tr>
         }
       </tbody>
     </table>
@@ -312,9 +336,10 @@
   </section>
 
   <section class="tabpane" [hidden]="tab() !== 'extras'" data-testid="line-tab-extras">
-  <ams-card heading="المواد الإضافية">
+  <app-kitchen-line-extras #extrasPane [lineId]="l.id" [open]="l.status !== 'Produced' && l.status !== 'ClosedShort' && l.status !== 'Cancelled'" [version]="tick()" (changed)="reload()" />
+  <ams-card heading="استهلاك المواد الإضافية">
     <table class="mini" data-testid="line-extras">
-      <thead><tr><th>الصنف</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">مستهلك</th><th class="n">محتفظ به</th><th class="n">قيمة الاستهلاك</th></tr></thead>
+      <thead><tr><th>الصنف</th><th>الوحدة</th><th>الحالة</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">مستهلك</th><th class="n">محتفظ به</th><th class="n">قيمة الاستهلاك</th></tr></thead>
       <tbody>
         @for (m of extraMaterials(); track m.itemId) {
           <tr>
@@ -330,10 +355,7 @@
         }
       </tbody>
     </table>
-    <p class="muted">
-      طلبات المواد الإضافية واعتمادها في
-      <a routerLink="/kitchen/production" [queryParams]="{ tab: 'extras' }">المواد الإضافية</a>.
-    </p>
+
   </ams-card>
   </section>
 
@@ -379,6 +401,7 @@
     <ams-field kind="select" label="نسخة الوصفة" [options]="versionOptions()" [value]="editVersion()" (valueChange)="editVersion.set($any($event))" />
     <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="editFund() ?? ''" (valueChange)="editFund.set($any($event) || null)" />
     <ams-field kind="select" label="مخزن المواد" [options]="warehouseOptions()" [value]="editWarehouse() ?? ''" (valueChange)="editWarehouse.set($any($event) || null)" />
+    <ams-field kind="textarea" label="ملاحظات (اختياري)" [value]="editNotes()" (valueChange)="editNotes.set($any($event) ?? '')" />
   </div>
   @if (dialogError(); as e) {
     <p class="error" role="alert">{{ e }}</p>

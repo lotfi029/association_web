@@ -8,7 +8,6 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenBoardCard, KitchenDashboard } from '@data/kitchen/models/kv2.model';
-import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -36,8 +35,8 @@ interface CardAction {
 }
 
 /**
- * K-R4 (dashboard B): «لوحة الإنتاج» - the day's production lines in four lanes (`GET /api/kitchen/board`, every line or the lines of
- * one warehouse - PNK: no kitchens). A card shows the meal, servings, planned date and
+ * K-R4 / KL-B2: «اللوحة التشغيلية» - the day's production lines as one list (owner Q1: a list, not four lanes), filtered by stage,
+ * date and search (`GET /api/kitchen/board?date&search`; no warehouse filter - it shows all production). A row shows the meal, servings, planned date and
  * how much of its materials is covered; it opens the line's record window, and its main action (طلب المواد / تأكيد تشغيلة /
  * إغلاق البند) opens that window on the action's dialog. Above: today's servings, batches expiring within 24 hours and
  * transfers to receive. KH: the kitchen dashboard's figures moved to «اللوحة» (`features/kitchen/home`). On a phone one lane shows at a time.
@@ -61,32 +60,33 @@ interface CardAction {
 })
 export class ProductionBoardPage {
   private readonly api = inject(KitchenProductionApiService);
-  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
   protected readonly number = number;
   protected readonly lanes = LANES;
 
-  /** PNK: the warehouse filter (null = every line). */
-  protected readonly warehouseId = signal<string | null>(null);
-  private readonly warehouses = safeRxResource({ params: () => true, stream: () => this.lookups.warehouses('All') });
-  protected readonly warehouseOptions = computed(() =>
-    (this.warehouses.hasValue() ? this.warehouses.value() : []).filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.nameAr })),
-  );
+  /** KL-B2: the day shown (null = today on the server) and the search (line number, name or meal), applied after a pause. */
+  protected readonly date = signal<string | null>(null);
+  protected readonly searchInput = signal('');
+  private readonly search = signal<string | null>(null);
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  protected onSearch(value: string): void {
+    this.searchInput.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.search.set(value.trim() || null), 300);
+  }
 
   protected readonly canBoard = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly canDashboard = computed(() => this.permissions.has(KitchenPermissions.Dashboard.View));
 
   protected readonly board = safeRxResource({
-    params: () => (this.canBoard() ? { warehouseId: this.warehouseId() } : undefined),
-    stream: ({ params }) => this.api.board(params.warehouseId),
+    params: () => (this.canBoard() ? { date: this.date(), search: this.search() } : undefined),
+    stream: ({ params }) => this.api.board(params.date, params.search),
   });
-  /** Transfers to receive come from the dashboard read (the board does not carry them). */
-  private readonly dashboard = safeHttpResource<KitchenDashboard>(() => {
-    if (!this.canDashboard()) return undefined;
-    const warehouseId = this.warehouseId();
-    return warehouseId ? `/api/kitchen/reports/dashboard?warehouseId=${warehouseId}` : '/api/kitchen/reports/dashboard';
-  });
+  /** Open material requests come from the dashboard read (the board does not carry them). */
+  private readonly dashboard = safeHttpResource<KitchenDashboard>(() =>
+    this.canDashboard() ? '/api/kitchen/reports/dashboard' : undefined,
+  );
 
   protected readonly data = computed(() => (this.board.hasValue() ? (this.board.value() ?? null) : null));
   protected readonly errorText = computed(() => {
@@ -110,10 +110,10 @@ export class ProductionBoardPage {
     ];
     if (d) {
       items.push({
-        key: 'transfers',
-        label: 'تحويلات بانتظار الاستلام',
-        value: number(d.transfersToReceive),
-        tone: d.transfersToReceive > 0 ? 'warn' : null,
+        key: 'requests',
+        label: 'طلبات مواد مفتوحة',
+        value: number(d.openMaterialRequests),
+        tone: d.openMaterialRequests > 0 ? 'warn' : null,
       });
     }
     return items;
@@ -133,16 +133,23 @@ export class ProductionBoardPage {
     return out;
   });
 
-  /** Phone: one lane at a time, picked here (the first lane with cards by default). */
-  protected readonly pickedLane = signal('');
-  protected readonly lane = computed(() => {
-    const picked = this.pickedLane();
-    if (picked) return picked;
-    return LANES.find((l) => (this.byLane().get(l.key)?.length ?? 0) > 0)?.key ?? LANES[0].key;
+  /** KL-B2 (Q1 = a list): one stage at a time, or every line ('' = all). */
+  protected readonly stage = signal('');
+  protected readonly stageOptions = computed<readonly SegmentOption[]>(() => [
+    { value: '', label: `الكل (${this.data()?.cards.length ?? 0})` },
+    ...LANES.map((l) => ({ value: l.key, label: `${l.label} (${this.byLane().get(l.key)?.length ?? 0})` })),
+  ]);
+  protected readonly rows = computed(() => {
+    const picked = this.stage();
+    return LANES.filter((l) => !picked || l.key === picked).flatMap((l) => this.byLane().get(l.key) ?? []);
   });
-  protected readonly laneOptions = computed<readonly SegmentOption[]>(() =>
-    LANES.map((l) => ({ value: l.key, label: `${l.label} (${this.byLane().get(l.key)?.length ?? 0})` })),
-  );
+  protected readonly emptyText = computed(() => {
+    if (this.search()) return 'لا بنود تطابق البحث.';
+    return LANES.find((l) => l.key === this.stage())?.empty ?? 'لا بنود لهذا اليوم.';
+  });
+  protected laneLabel(key: string): string {
+    return LANES.find((l) => l.key === key)?.label ?? '—';
+  }
 
   protected readonly expiringLink = computed(() => canOpen('/kitchen/meals', (p) => this.permissions.has(p), 'batches'));
 

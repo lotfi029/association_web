@@ -153,7 +153,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // = setup + masters + the deletion log.
   kprod: {
     lines: () => import('@features/kitchen/lines/lines-and-runs-tab').then((m) => m.LinesAndRunsTab),
-    extras: () => import('@features/kitchen/extras/extras-list').then((m) => m.ExtrasList),
   },
   ksupply: {
     store: () => import('@features/kitchen/store/kitchen-store-tab').then((m) => m.KitchenStoreTab),
@@ -173,6 +172,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     destinations: () => import('@features/kitchen/masters/destinations-tab').then((m) => m.DestinationsTab),
     'production-settings': () =>
       import('@features/kitchen/settings/production-settings-tab').then((m) => m.ProductionSettingsTab),
+    'kitchen-warehouses': () =>
+      import('@features/kitchen/settings/kitchen-warehouses-tab').then((m) => m.KitchenWarehousesTab),
     log: () => import('@features/kitchen/deletion/deletion-log-page').then((m) => m.DeletionLogPage),
   },
 

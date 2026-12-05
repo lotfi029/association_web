@@ -17,7 +17,7 @@ import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { safeHttpResource } from '@util/safe-resource';
 
 /** LR RP1 «لوحة الإعارة» (plan §9): KPIs + overdue / due-soon / open-for-long lists with the receiver's phone (D10).
- * INV3-W4: the D18 check («مطابقة الأرصدة») for `Stock.ViewAllWarehouses` - every lending item's balance in a warehouse
+ * INV3-W4: the D18 check («مطابقة الأرصدة») for `Stock.View` (KL: no keepers) - every lending item's balance in a warehouse
  * must equal its units there (`/lending/reconcile`, empty while it holds). */
 @Component({
   selector: 'app-lending-dashboard',
@@ -30,7 +30,7 @@ export class LendingDashboardTab {
   private readonly permissions = inject(PermissionService);
   protected readonly ref = inject(ReferenceStore);
   protected readonly canReconcile = computed(() =>
-    this.permissions.has(InventoryPermissions.Stock.ViewAllWarehouses),
+    this.permissions.has(InventoryPermissions.Stock.View),
   );
   protected readonly reconcile = safeHttpResource<readonly LendingReconcileRow[]>(() =>
     this.canReconcile() ? { url: '/api/inventory/lending/reconcile' } : undefined,

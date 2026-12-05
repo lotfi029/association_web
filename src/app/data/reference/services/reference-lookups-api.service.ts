@@ -35,13 +35,6 @@ const MAX_LOOKUP_IDS = 200;
 export class ReferenceLookupsApiService {
   private readonly http = inject(HttpClient);
 
-  /** `Inventory.Warehouses.AssignKeeper`. */
-  warehouseKeeperCandidates(search: string, take = 20) {
-    return this.http.get<readonly EmployeeLookupItem[]>('/api/inventory/warehouses/keeper-candidates', {
-      params: { search, take },
-    });
-  }
-
   /** `Inventory.Warehouses.View`. Capped at 200 ids (400 above) — see `MAX_LOOKUP_IDS`. */
   inventoryEmployeeNames(ids: readonly string[]) {
     return this.http.get<readonly EmployeeLookupItem[]>('/api/inventory/lookups/employees', {

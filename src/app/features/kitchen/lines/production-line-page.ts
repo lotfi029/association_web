@@ -155,6 +155,7 @@ export class ProductionLinePage {
     const w = this.writable();
     const runs = l?.runCount ?? 0;
     return {
+      approve: w && this.isDraft() && this.permissions.has(KitchenPermissions.Production.Create),
       edit: w && this.isDraft() && this.permissions.has(KitchenPermissions.Production.Create),
       sponsor: w && this.isOpen() && this.permissions.has(KitchenPermissions.Production.Create),
       rename: w && this.permissions.has(KitchenPermissions.Production.Create),
@@ -175,6 +176,7 @@ export class ProductionLinePage {
   private readonly actions = computed<readonly LineAction[]>(() => {
     const a = this.can();
     const all: (LineAction & { on: boolean })[] = [
+      { id: 'approve', label: 'اعتماد', on: a.approve },
       { id: 'start', label: 'إنتاج', on: a.start },
       { id: 'finish', label: 'تم الإنتاج', on: a.finish },
       { id: 'purchase', label: 'إنشاء أمر شراء', on: a.purchase },
@@ -212,6 +214,7 @@ export class ProductionLinePage {
   });
   protected doAction(id: string): void {
     switch (id) {
+      case 'approve': void this.approveLine(); break;
       case 'start': void this.startLine(); break;
       case 'finish': this.runOpen.set(true); break;
       case 'purchase': this.purchaseOpen.set(true); break;
@@ -495,6 +498,13 @@ export class ProductionLinePage {
   protected readonly runOpen = signal(false);
   protected readonly returnOpen = signal(false);
   protected readonly cancelOpen = signal(false);
+
+  /** «اعتماد» - a Draft line is approved (Draft → بانتظار المواد / جاهز); the API needs its warehouse and fund. */
+  protected async approveLine(): Promise<void> {
+    const l = this.line();
+    if (!l) return;
+    await this.act(() => this.production.approveLine(l.id), 'اعتُمد البند.');
+  }
 
   /** KPW-3: «إنتاج» - the line starts (Ready → InProduction). */
   protected async startLine(): Promise<void> {

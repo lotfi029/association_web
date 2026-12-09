@@ -22,7 +22,6 @@ import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { RecipeVersionPage } from './recipe-version-page';
 
-
 interface MealForm {
   readonly nameAr: string;
   readonly categoryId: string;
@@ -147,10 +146,21 @@ interface VersionForm {
         @if (versions().length === 0) {
           <p class="empty-note">لا توجد وصفات لهذه الوجبة بعد.</p>
         } @else {
-          <ams-tabs label="نسخ الوصفة" idPrefix="kversion-" [tabs]="versionTabs()" [active]="activeVersion() ?? ''" (activeChange)="pickedVersion.set($event)" [phoneSelect]="true" selectLabel="النسخة" />
+          <ams-tabs
+            label="نسخ الوصفة"
+            idPrefix="kversion-"
+            [tabs]="versionTabs()"
+            [active]="activeVersion() ?? ''"
+            (activeChange)="pickedVersion.set($event)"
+            [phoneSelect]="true"
+            selectLabel="النسخة"
+          />
           @if (activeVersion(); as vid) {
             <div class="version-pane" data-testid="kversion-pane">
-              <app-kitchen-recipe-version-page [recordId]="vid" (changed)="versionChanged($event)" />
+              <app-kitchen-recipe-version-page
+                [recordId]="vid"
+                (changed)="versionChanged($event)"
+              />
             </div>
           }
         }
@@ -265,8 +275,9 @@ interface VersionForm {
         />
       </div>
       <p class="note">
-        لكل حصة: الكمية × عدد الحصص. لكل دفعة: الكمية × عدد الدفعات (الحصص ÷ حجم الدفعة مقربًا
-        لأعلى). النسخ لا يعيد حساب الكميات عند تغيير النوع.
+        الكميات تُحسب لكل وجبة: لكل وجبة الكمية × عدد الوجبات، ولكل دفعة الكمية ÷ حجم الدفعة × عدد
+        الوجبات (الوحدة غير القابلة للكسر تُقرَّب لأعلى). النسخ لا يعيد حساب الكميات عند تغيير
+        النوع.
       </p>
       @if (formError(); as e) {
         <p class="inline-error" role="alert">{{ e }}</p>
@@ -364,7 +375,6 @@ export class MealPage {
     if (id) this.pickedVersion.set(id);
     this.res.reload();
   }
-
 
   protected readonly busy = signal(false);
   protected readonly formError = signal<string | null>(null);

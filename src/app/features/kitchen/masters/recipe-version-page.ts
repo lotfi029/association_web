@@ -1,10 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { number as formatNumber } from '@core/format/format';
+import { money as formatMoney, number as formatNumber } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { ItemsApiService } from '@data/inventory/items-api.service';
@@ -32,10 +41,13 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'item', label: 'الصنف' },
   { key: 'qty', label: 'الكمية' },
   { key: 'stockQty', label: 'بوحدة المخزون' },
-  { key: 'perServing', label: 'للحصة الواحدة' },
+  { key: 'perServing', label: 'للوجبة الواحدة' },
   { key: 'notes', label: 'ملاحظات' },
   { key: 'actions', label: '' },
 ];
+
+/** MCS: shown only to a reader with `Kitchen.Costing.View` (the API sends the money as null otherwise). */
+const COST_COLUMN: TableColumn = { key: 'cost', label: 'التكلفة للوجبة' };
 
 interface IngredientForm {
   /** null = a new ingredient. */
@@ -115,7 +127,7 @@ interface HeaderForm {
           <p>
             {{ modeLabel(v.mode) }}
             @if (v.mode === 'PerBatch') {
-              · حجم الدفعة {{ formatNumber(v.yieldServings) }} حصة
+              · حجم الدفعة {{ formatNumber(v.yieldServings) }} وجبة
             }
             @if (v.frozenAtUtc) {
               · جُمّدت في <ams-date [value]="v.frozenAtUtc" time />
@@ -172,6 +184,19 @@ interface HeaderForm {
         <p class="note">أضف المكونات أولًا؛ لا تُفعَّل ولا تُجمَّد نسخة بلا مكونات.</p>
       }
 
+      @if (canSeeCost() && ingredients().length > 0) {
+        <p class="note cost-summary" data-testid="kversion-cost">
+          تكلفة الوجبة الواحدة: <b>{{ moneyText(detail()?.costPerServing) }}</b>
+          @if (v.mode === 'PerBatch') {
+            · تكلفة الدفعة ({{ formatNumber(v.yieldServings) }}):
+            <b>{{ moneyText(detail()?.costPerBatch) }}</b>
+          }
+          @if (detail()?.unpricedCount; as n) {
+            · <ams-pill variant="warning">بلا سعر: {{ formatNumber(n) }}</ams-pill>
+          }
+        </p>
+      }
+
       <ams-card heading="المكونات" [subheading]="ingredients().length + ''">
         @if (editable() && canUpdate()) {
           <div class="actions" style="margin-bottom: var(--s3)">
@@ -184,7 +209,7 @@ interface HeaderForm {
           <p class="empty-note">لا توجد مكونات.</p>
         } @else {
           <ams-table
-            [columns]="columns"
+            [columns]="columns()"
             [rows]="ingredients()"
             [rowId]="rowId"
             [cellText]="cellText"
@@ -358,7 +383,12 @@ export class RecipeVersionPage {
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
   protected readonly formatNumber = formatNumber;
-  protected readonly columns = COLUMNS;
+  protected readonly canSeeCost = computed(() =>
+    this.permissions.has(KitchenPermissions.Costing.View),
+  );
+  protected readonly columns = computed<readonly TableColumn[]>(() =>
+    this.canSeeCost() ? [...COLUMNS.slice(0, 4), COST_COLUMN, ...COLUMNS.slice(4)] : COLUMNS,
+  );
   protected readonly modeOptions = enumOptions('recipeMode');
 
   protected readonly canUpdate = computed(() =>
@@ -406,6 +436,10 @@ export class RecipeVersionPage {
     });
   }
 
+  protected moneyText(value: number | null | undefined): string {
+    return value === null || value === undefined ? '—' : formatMoney(value);
+  }
+
   protected modeLabel(mode: string): string {
     return enumLabel('recipeMode', mode);
   }
@@ -437,6 +471,10 @@ export class RecipeVersionPage {
         return `${formatNumber(row.stockQty)} ${stockUnit}`.trim();
       case 'perServing':
         return `${formatNumber(row.perServingStockQty)} ${stockUnit}`.trim();
+      case 'cost':
+        return row.costPerServing === null
+          ? 'بلا سعر'
+          : `${this.moneyText(row.costPerServing)} (${enumLabel('kitchenPriceSource', row.priceSource)})`;
       case 'notes':
         return row.notes || '—';
       default:
@@ -448,8 +486,8 @@ export class RecipeVersionPage {
     const v = this.version();
     if (!v) return '';
     return v.mode === 'PerBatch'
-      ? `الكمية لدفعة واحدة (${formatNumber(v.yieldServings)} حصة)؛ الاحتياج = الكمية × عدد الدفعات.`
-      : 'الكمية لحصة واحدة؛ الاحتياج = الكمية × عدد الحصص.';
+      ? `الكمية لدفعة واحدة (${formatNumber(v.yieldServings)} وجبة)؛ الاحتياج = الكمية ÷ ${formatNumber(v.yieldServings)} × عدد الوجبات (الوحدة غير القابلة للكسر تُقرَّب لأعلى).`
+      : 'الكمية لوجبة واحدة؛ الاحتياج = الكمية × عدد الوجبات.';
   });
 
   protected readonly busy = signal(false);
@@ -713,7 +751,9 @@ export class RecipeVersionPage {
       return;
     }
     const d = this.detail();
-    void this.router.navigate(d ? ['/kitchen/masters/meals', d.mealId] : ['/kitchen/setup'], { queryParams: { tab: 'meals' } });
+    void this.router.navigate(d ? ['/kitchen/masters/meals', d.mealId] : ['/kitchen/setup'], {
+      queryParams: { tab: 'meals' },
+    });
   }
 
   private async run(

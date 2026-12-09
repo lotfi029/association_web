@@ -395,6 +395,9 @@ export interface RecipeIngredientItem {
   readonly stockQty: number;
   readonly perServingStockQty: number;
   readonly notes: string | null;
+  readonly unitPrice: number | null;
+  readonly priceSource: string;
+  readonly costPerServing: number | null;
 }
 
 /** Masters/MasterContracts.cs */
@@ -403,6 +406,9 @@ export interface RecipeVersionDetail {
   readonly mealId: string;
   readonly mealNameAr: string;
   readonly ingredients: readonly RecipeIngredientItem[];
+  readonly costPerServing: number | null;
+  readonly costPerBatch: number | null;
+  readonly unpricedCount: number;
 }
 
 /** Masters/MasterContracts.cs */

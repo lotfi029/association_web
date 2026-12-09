@@ -38,7 +38,6 @@ const TABLE_AR: Readonly<Record<string, string>> = {
   RecipeVersions: 'نسخ الوصفات',
   Meals: 'الوجبات',
   MealCategories: 'تصنيفات الوجبات',
-  DistributionDestinations: 'جهات الصرف',
   SeasonSponsors: 'رعاة المواسم',
   SeasonReportSnapshots: 'تقارير المواسم المجمدة',
   Seasons: 'المواسم',

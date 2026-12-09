@@ -83,6 +83,7 @@ const ACTION_LABELS: Record<string, string> = {
   buy: 'شراء المواد',
   openLine: 'فتح البند',
   finish: 'إنهاء الإنتاج',
+  returnLeftover: 'إرجاع للمخزن',
   receive: 'استلام',
   openPurchaseOrder: 'فتح أمر الشراء',
   remind: 'نسخ تذكير',
@@ -102,7 +103,6 @@ const LINE_STATUS_TONES: readonly { status: string; tone: ChartTone }[] = [
 const RECIPIENT_TONES: Record<string, ChartTone> = {
   Beneficiaries: 'produced',
   Bulk: 'planned',
-  Destination: 'distributed',
   Sponsor: 'accent',
   Other: 'neutral',
 };
@@ -254,12 +254,16 @@ export class KitchenHomePage {
       .map((i) => ({ key: i.key, label: i.label, target: { path: i.path, query: { tab: i.tab, ...(i.extra ?? {}) } } }));
   });
 
+  /** KLF M2: the day tiles are the period's last day - «اليوم» only when the period ends today. */
+  protected readonly dayWord = computed(() => (this.to() === this.today ? 'اليوم' : 'في آخر يوم من الفترة'));
+
   // ─── KPIs ────────────────────────────────────────────────────────────────────────────────
   protected readonly tiles = computed<readonly HomeTile[]>(() => {
     const h = this.data();
     if (!h) return [];
     const k = h.kpis;
     const weekAgo = 'عن نفس اليوم الأسبوع الماضي';
+    const day = this.dayWord();
     const prev = 'عن الفترة السابقة';
     const tile = (key: string, label: string, kpi: KitchenHomeKpi, against: string): HomeTile => ({
       key,
@@ -273,9 +277,9 @@ export class KitchenHomePage {
     });
     const r = h.readyMeals;
     return [
-      tile('plannedToday', 'مطلوب اليوم (حصص)', k.plannedToday, weekAgo),
-      tile('producedToday', 'أُنتج اليوم (حصص)', k.producedToday, weekAgo),
-      tile('distributedToday', 'صُرف اليوم (حصص)', k.distributedToday, weekAgo),
+      tile('plannedToday', `مطلوب ${day} (حصص)`, k.plannedToday, weekAgo),
+      tile('producedToday', `أُنتج ${day} (حصص)`, k.producedToday, weekAgo),
+      tile('distributedToday', `صُرف ${day} (حصص)`, k.distributedToday, weekAgo),
       tile('plannedPeriod', 'مطلوب في الفترة', k.plannedInPeriod, prev),
       tile('producedPeriod', 'أُنتج في الفترة', k.producedInPeriod, prev),
       tile('distributedPeriod', 'صُرف في الفترة', k.distributedInPeriod, prev),
@@ -389,13 +393,13 @@ export class KitchenHomePage {
     const by = (statuses: readonly string[]) => h.linesByStatus.filter((s) => statuses.includes(s.status)).reduce((sum, s) => sum + s.count, 0);
     const link = (path: string, tab: string) => (canOpen(path, this.has, tab) ? path : null);
     return [
-      { label: 'مطلوب اليوم (حصص)', count: h.kpis.plannedToday.value, path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
+      { label: `مطلوب ${this.dayWord()} (حصص)`, count: h.kpis.plannedToday.value, path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
       { label: 'بانتظار المواد', count: by(['AwaitingMaterials', 'AwaitingPurchase', 'MaterialsRejected']), path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
       { label: 'جاهز للإنتاج', count: by(['Ready']), path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
       { label: 'قيد الإنتاج', count: by(['InProduction', 'PartiallyProduced']), path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
-      { label: 'أُنتج اليوم (حصص)', count: h.kpis.producedToday.value, path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
+      { label: `أُنتج ${this.dayWord()} (حصص)`, count: h.kpis.producedToday.value, path: link('/kitchen/production', 'lines'), query: { tab: 'lines' } },
       { label: 'وجبات جاهزة (حصص)', count: h.readyMeals.servingsOnHand, path: link('/kitchen/meals', 'batches'), query: { tab: 'batches' } },
-      { label: 'صُرف اليوم (حصص)', count: h.kpis.distributedToday.value, path: link('/kitchen/meals', 'distributions'), query: { tab: 'distributions' } },
+      { label: `صُرف ${this.dayWord()} (حصص)`, count: h.kpis.distributedToday.value, path: link('/kitchen/meals', 'distributions'), query: { tab: 'distributions' } },
     ];
   });
 
@@ -469,6 +473,7 @@ export class KitchenHomePage {
       case 'openLine':
       case 'buy':
       case 'finish':
+      case 'returnLeftover':
         return !!d.entityId && canOpen('/kitchen/production', this.has, 'lines');
       case 'receive':
       case 'openPurchaseOrder':
@@ -495,6 +500,8 @@ export class KitchenHomePage {
         return this.openLine(id, 'purchase');
       case 'finish':
         return this.openLine(id, 'finish');
+      case 'returnLeftover':
+        return this.openLine(id, 'return-leftover');
       case 'receive':
       case 'openPurchaseOrder':
         if (id) this.poWindow.open(id, { changed: () => this.reloadAll(), closed: () => this.reloadAll() });

@@ -169,7 +169,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   ksetup: {
     meals: () => import('@features/kitchen/masters/meals-list').then((m) => m.MealsList),
     categories: () => import('@features/kitchen/masters/meal-categories-tab').then((m) => m.MealCategoriesTab),
-    destinations: () => import('@features/kitchen/masters/destinations-tab').then((m) => m.DestinationsTab),
     'production-settings': () =>
       import('@features/kitchen/settings/production-settings-tab').then((m) => m.ProductionSettingsTab),
     'kitchen-warehouses': () =>

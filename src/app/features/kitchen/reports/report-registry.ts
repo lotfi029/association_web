@@ -3,7 +3,7 @@ import { money, number } from '@core/format/format';
 import type { ReferenceStore } from '@data/reference/reference-store';
 import type {
   CostPerServingRow,
-  DistributionDestinationRow,
+  DistributionModeRow,
   DistributionMealRow,
   DistributionReport,
   DistributionSponsorRow,
@@ -217,21 +217,15 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
         ],
       },
       {
-        title: 'حسب الجهة',
-        rows: (d) => (d as DistributionReport).byDestination,
+        title: 'حسب المستلم',
+        rows: (d) => (d as DistributionReport).byMode,
         columns: [
-          { key: 'mode', label: 'النوع', value: (r: DistributionDestinationRow) => enumLabel('mealDistributionMode', r.mode) },
-          {
-            key: 'destination',
-            label: 'الجهة',
-            value: (r: DistributionDestinationRow) =>
-              r.destinationNameAr ? `${r.destinationNameAr}${r.destinationType ? ` (${enumLabel('destinationType', r.destinationType)})` : ''}` : '—',
-          },
-          { key: 'meal', label: 'الوجبة', value: (r: DistributionDestinationRow) => meal(r.mealNameAr) },
-          { key: 'count', label: 'أذون الصرف', value: (r: DistributionDestinationRow) => number(r.distributions) },
-          { key: 'dispatched', label: 'المصروف', value: (r: DistributionDestinationRow) => number(r.dispatched) },
-          { key: 'delivered', label: 'المسلَّم', value: (r: DistributionDestinationRow) => number(r.delivered) },
-          { key: 'families', label: 'الأسر', value: (r: DistributionDestinationRow) => number(r.families) },
+          { key: 'mode', label: 'المستلم', value: (r: DistributionModeRow) => enumLabel('mealDistributionMode', r.mode) },
+          { key: 'meal', label: 'الوجبة', value: (r: DistributionModeRow) => meal(r.mealNameAr) },
+          { key: 'count', label: 'أذون الصرف', value: (r: DistributionModeRow) => number(r.distributions) },
+          { key: 'dispatched', label: 'المصروف', value: (r: DistributionModeRow) => number(r.dispatched) },
+          { key: 'delivered', label: 'المسلَّم', value: (r: DistributionModeRow) => number(r.delivered) },
+          { key: 'families', label: 'الأسر', value: (r: DistributionModeRow) => number(r.families) },
         ],
       },
       {

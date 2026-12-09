@@ -3,16 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { query, type Created } from './kitchen-http';
 import type {
   AddRecipeIngredientRequest,
-  CreateDestinationCommand,
   CreateMealCategoryCommand,
   CreateMealCommand,
   CreateRecipeVersionRequest,
-  DestinationItem,
   MealCategoryItem,
   MealDetail,
   MealSummary,
   RecipeVersionDetail,
-  UpdateDestinationRequest,
   UpdateMealCategoryRequest,
   UpdateMealRequest,
   UpdateRecipeIngredientRequest,
@@ -20,8 +17,7 @@ import type {
 } from './models/kv2.model';
 
 /** KW1 (KITCHEN-V2-WEB-PLAN §2): `Kitchen.Infrastructure/Endpoints/MasterEndpoints.cs` — meal categories, meals, recipe versions,
- * destinations and the kitchen's store link. Reads `Kitchen.Meals.View` / `Kitchen.Destinations.View`; writes their Create /
- * Update / ChangeStatus / Manage. */
+ * and the kitchen's store link. Reads `Kitchen.Meals.View`; writes its Create / Update / ChangeStatus (KLF: destinations removed). */
 @Injectable({ providedIn: 'root' })
 export class KitchenMastersApiService {
   private readonly http = inject(HttpClient);
@@ -82,18 +78,4 @@ export class KitchenMastersApiService {
   freezeVersion(id: string) {
     return this.http.post<void>(`${this.base}/recipe-versions/${id}/freeze`, {});
   }
-
-  destinations(filters: { readonly search?: string | null; readonly type?: string | null; readonly includeInactive?: boolean } = {}) {
-    return this.http.get<readonly DestinationItem[]>(`${this.base}/destinations`, { params: query(filters) });
-  }
-  createDestination(command: CreateDestinationCommand) {
-    return this.http.post<Created>(`${this.base}/destinations`, command);
-  }
-  updateDestination(id: string, request: UpdateDestinationRequest) {
-    return this.http.put<void>(`${this.base}/destinations/${id}`, request);
-  }
-  setDestinationActive(id: string, isActive: boolean) {
-    return this.http.put<void>(`${this.base}/destinations/${id}/active`, { isActive });
-  }
-
 }

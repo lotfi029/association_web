@@ -63,13 +63,9 @@ export const INVENTORY_SETTING_KEYS = {
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
   AdjustmentApprovalThreshold: 'Inventory.AdjustmentApprovalThreshold',
   LowStockCheckIntervalMinutes: 'Inventory.LowStockCheckIntervalMinutes',
-  /** KS-A1 (S6/D2): `Kitchen` (default) | `Inventory` | `Both` — which module operates the kitchen stores. */
-  KitchenStoreManagedFrom: 'Inventory.KitchenStoreManagedFrom',
   /** KXW-4 (FR-017, C11): an extra needs approval above this value (EGP, ≥ 0) … */
   KitchenExtraApprovalLimit: 'Kitchen.ExtraApprovalLimit',
   /** … or above this percent (0–100) of the order's planned material cost. */
   KitchenExtraApprovalPercent: 'Kitchen.ExtraApprovalPercent',
 } as const;
 
-/** KS-A1 (S6): the `KitchenStoreManagedFrom` values. */
-export type KitchenStoreManagedFrom = 'Kitchen' | 'Inventory' | 'Both';

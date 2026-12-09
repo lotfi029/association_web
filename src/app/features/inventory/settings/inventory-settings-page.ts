@@ -13,13 +13,12 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { safeHttpResource } from '@util/safe-resource';
 
-type SettingEditorKind = 'bool' | 'number' | 'managed-from';
+type SettingEditorKind = 'bool' | 'number';
 
 const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: 'bool',
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: 'number',
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: 'number',
-  [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: 'managed-from',
   [INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit]: 'number',
   [INVENTORY_SETTING_KEYS.KitchenExtraApprovalPercent]: 'number',
 };
@@ -44,11 +43,6 @@ const SETTING_TEXT: Record<string, { readonly label: string; readonly group: str
     label: 'دورية فحص الحد الأدنى (دقيقة)',
     group: 'المهام الآلية',
     description: 'دورية فحص الأصناف تحت الحد الأدنى، من 0 إلى 10080 دقيقة (أسبوع).',
-  },
-  [INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom]: {
-    label: 'مكان إدارة مخزن المطبخ',
-    group: 'المطبخ',
-    description: 'من أين يُدار مخزن المطبخ (الاستلام، الصرف، التسوية): من وحدة المطبخ، أو من وحدة المخازن، أو من الاثنين. الخادم يفرضه.',
   },
   [INVENTORY_SETTING_KEYS.KitchenExtraApprovalLimit]: {
     label: 'حد اعتماد المادة الإضافية (ج.م.)',
@@ -82,13 +76,6 @@ export function settingValueError(key: string, value: string): string | null {
   return null;
 }
 
-/** KS-W1 W4: the three `KitchenStoreManagedFrom` values as a radio group (prototype `KMFT`). */
-export const MANAGED_FROM_OPTIONS: readonly FieldOption[] = [
-  { value: 'Kitchen', label: 'المطبخ' },
-  { value: 'Inventory', label: 'المخازن' },
-  { value: 'Both', label: 'كلاهما' },
-];
-
 /** M9 F5/C5/R8: the server stores/returns bools as `"True"`/`"False"` (`InvariantCulture`), so the
  * options — and everything compared against `item.value` — use that exact casing; the displayed
  * labels read "نعم"/"لا" rather than the raw English word. */
@@ -119,7 +106,6 @@ export class InventorySettingsPage {
   protected readonly items = computed(() =>
     [...(this.settings.value() ?? [])].sort((a, b) => Number(a.category === 'Kitchen') - Number(b.category === 'Kitchen')),
   );
-  protected readonly managedFromOptions = MANAGED_FROM_OPTIONS;
 
   protected textFor(key: string): { readonly label: string; readonly group: string; readonly description: string } {
     return SETTING_TEXT[key] ?? { label: 'إعداد آخر', group: '—', description: '' };
@@ -174,12 +160,7 @@ export class InventorySettingsPage {
     this.rowError.set(errors);
     try {
       await firstValueFrom(this.api.update(item.key, value));
-      if (item.key === INVENTORY_SETTING_KEYS.KitchenStoreManagedFrom) {
-        const where = { Kitchen: 'وحدة المطبخ', Inventory: 'وحدة المخازن', Both: 'الوحدتين معًا' }[value] ?? '—';
-        this.toast.show(`مخزن المطبخ يُدار الآن من ${where} — الخادم يرفض العمليات من الوحدة الأخرى.`, 'success');
-      } else {
-        this.toast.show('تم الحفظ.', 'success');
-      }
+      this.toast.show('تم الحفظ.', 'success');
       this.settings.reload();
     } catch (error: unknown) {
       const message = error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.';

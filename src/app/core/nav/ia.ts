@@ -582,7 +582,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           {
             id: 'distribution',
             label: 'صرف وجبات',
-            detail: 'لمستفيدين أو جهة أو صرف عام',
+            detail: 'لمستفيدين أو كفلاء أو عام',
             tab: 'distributions',
             permission: 'Kitchen.MealDistributions.Create',
           },
@@ -605,25 +605,23 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        // K-R1: kitchens, seasons, meals and recipes, categories, destinations and the deletion log.
+        // K-R1: kitchens, seasons, meals and recipes, categories and the deletion log (KLF: destinations removed).
         id: 'ksetup',
         label: 'الإعداد والسجلات',
         title: 'إعداد المطبخ',
         icon: 'bookOpen',
         path: '/kitchen/setup',
         // PNK: kitchens and seasons are gone; an old tab id lands on the production settings.
-        tabAliases: { kitchens: 'production-settings', seasons: 'production-settings' },
+        tabAliases: { kitchens: 'production-settings', seasons: 'production-settings', destinations: 'meals' },
         ownsPaths: ['/kitchen/masters', '/kitchen/recipe-versions', '/kitchen/deletion-log'],
         tabParam: 'tab',
         actionsLabel: 'جديد',
         actions: [
           { id: 'meal', label: 'وجبة', tab: 'meals', permission: 'Kitchen.Meals.Create' },
-          { id: 'destination', label: 'جهة صرف', tab: 'destinations', permission: 'Kitchen.Destinations.Manage' },
         ],
         tabs: [
           tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),
           tab('categories', 'تصنيفات الوجبات', ['Kitchen.Meals.View'], null),
-          tab('destinations', 'جهات الصرف', ['Kitchen.Destinations.View'], null),
           tab('production-settings', 'إعدادات الإنتاج', ['Kitchen.Settings.View'], null),
           tab('kitchen-warehouses', 'مخازن المطبخ', ['Kitchen.Settings.View'], null),
           tab('log', 'سجل الحذف', ['Kitchen.Production.View'], null),

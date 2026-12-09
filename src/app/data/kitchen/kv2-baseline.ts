@@ -41,5 +41,7 @@ export const KV2_BASELINE = {
     '/api/kitchen/fund',
     // KL-A1: extras need no approval (`/api/kitchen/extras/{id}/approve|reject` are templates - no prefix to match).
     '/api/kitchen/extras/badge',
+    // KLF: «جهات الصرف» removed (distributions go to families, sponsors or general).
+    '/api/kitchen/destinations',
   ],
 } as const;

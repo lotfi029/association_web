@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { ChartFormat, ChartSeries, defaultChartFormat, percentOf, toneVar } from './chart';
+import { AmsScrollEnd } from './scroll-end';
 
 /** One category (a day) with one value per series, in the series order. */
 export interface BarPairPoint {
@@ -22,6 +23,7 @@ export interface BarPairPoint {
           <li><i [style.background]="tone(s.tone)"></i>{{ s.label }}</li>
         }
       </ul>
+      <div class="ams-bars__scroll" [amsScrollEnd]="points().length" tabindex="-1">
       <div class="ams-bars__plot" aria-hidden="true">
         @for (p of points(); track p.key) {
           <div class="ams-bars__group" [attr.data-point]="p.key">
@@ -38,6 +40,7 @@ export interface BarPairPoint {
             <span class="ams-bars__label">{{ p.label }}</span>
           </div>
         }
+      </div>
       </div>
       <table class="sr-only">
         <caption>{{ caption() }}</caption>
@@ -62,6 +65,7 @@ export interface BarPairPoint {
       </table>
     </figure>
   `,
+  imports: [AmsScrollEnd],
   styleUrl: './bar-pair.scss',
 })
 export class AmsBarPair {

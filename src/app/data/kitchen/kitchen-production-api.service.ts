@@ -18,6 +18,8 @@ import type {
   AddKitchenWarehouseRequest,
   EditProductionExtraRequest,
   KitchenWarehouseItem,
+  LineLeftover,
+  StoreRetirementStatus,
   ProductionLinePreview,
   ProductionExtraCreated,
   ProductionExtraPreview,
@@ -137,6 +139,18 @@ export class KitchenProductionApiService {
   }
   setDefaultKitchenWarehouse(id: string) {
     return this.http.put<void>(`${this.base}/warehouses/${id}/default`, {});
+  }
+  /** KLF: the old hidden kitchen store's retirement (Settings.View); `None` / `Done` = nothing to do. */
+  storeRetirement() {
+    return this.http.get<StoreRetirementStatus>(`${this.base}/warehouses/store-retirement`);
+  }
+  /** KLF: run the retirement now (Settings.Update); a refusal is the server's ProblemDetails. */
+  runStoreRetirement() {
+    return this.http.post<StoreRetirementStatus>(`${this.base}/warehouses/store-retirement/run`, {});
+  }
+  /** KLF (H3): closed lines (Produced / ClosedShort) that still hold materials, until returned by hand (Production.View). */
+  lineLeftovers() {
+    return this.http.get<readonly LineLeftover[]>(`${this.base}/production-lines/leftovers`);
   }
   line(id: string) {
     return this.http.get<ProductionLineDetail>(`${this.base}/production-lines/${id}`);

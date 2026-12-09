@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { ChartFormat, ChartTone, defaultChartFormat, toneVar } from './chart';
+import { AmsScrollEnd } from './scroll-end';
 
 export interface LinePoint {
   readonly key: string;
@@ -23,6 +24,8 @@ interface Plotted {
   template: `
     <figure class="ams-line">
       <figcaption class="sr-only">{{ caption() }}</figcaption>
+      <div class="ams-line__scroll" [amsScrollEnd]="points().length" tabindex="-1">
+      <div class="ams-line__inner" [style.min-width.px]="points().length * 44">
       <div class="ams-line__plot" aria-hidden="true">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="ams-line__svg" focusable="false">
           @if (targetY() !== null) {
@@ -46,6 +49,8 @@ interface Plotted {
           <span [style.right.%]="plotted()[i].x">{{ p.label }}</span>
         }
       </div>
+      </div>
+      </div>
       <table class="sr-only">
         <caption>{{ caption() }}</caption>
         <tbody>
@@ -65,6 +70,7 @@ interface Plotted {
       </table>
     </figure>
   `,
+  imports: [AmsScrollEnd],
   styleUrl: './line-chart.scss',
 })
 export class AmsLineChart {

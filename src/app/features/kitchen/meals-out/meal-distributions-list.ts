@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
@@ -10,7 +10,6 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
-import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealDistributionSummary, NewMealDistributionLine } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -42,7 +41,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة' },
 ];
 
-const MODES = ['Beneficiaries', 'Sponsor', 'Destination', 'Bulk'] as const;
+const MODES = ['Beneficiaries', 'Sponsor', 'Bulk'] as const;
 const MODE_OPTIONS: readonly FieldOption[] = MODES.map((m) => ({ value: m, label: enumLabel('mealDistributionMode', m) }));
 const STATUS_ORDER = ['Draft', 'Approved', 'Dispatched', 'Delivered', 'Cancelled'];
 
@@ -61,7 +60,7 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, s
 /**
  * KW6 (BRD MD-1..MD-7, prototype `meals` «صرف الوجبات») — meal distributions (`KMD_`), Draft → Approved → Dispatched →
  * Delivered, or Cancelled. «صرف وجبات» (`Kitchen.MealDistributions.Create`, `?new=1`) asks the mode (مستفيدون: a family per
- * line; كفلاء ومتبرعون: a donor per line, never a vendor; جهة صرف: a destination; صرف عام: a recipient note), the planned date and the lines (meal + servings; an
+ * line; كفلاء ومتبرعون: a donor per line, never a vendor; عام: a recipient note - KLF: «جهات الصرف» removed), the planned date and the lines (meal + servings; an
  * explicit batch only with `Kitchen.MealDistributions.OverrideBatch`). A row opens `/kitchen/meal-distributions/:id`.
  */
 @Component({
@@ -71,7 +70,7 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, s
     <div class="pagehead">
       <div>
         <h1>صرف الوجبات</h1>
-        <p>صرف الوجبات الجاهزة لمستفيدين أو لكفلاء ومتبرعين أو لجهة أو صرف عام: مسودة ← اعتماد ← صرف (تُخصم الدفعات بالأقرب انتهاءً) ← تسليم.</p>
+        <p>صرف الوجبات الجاهزة لمستفيدين أو لكفلاء ومتبرعين أو صرف عام: مسودة ← اعتماد ← صرف (تُخصم الدفعات بالأقرب انتهاءً) ← تسليم.</p>
       </div>
       @if (canCreate()) {
         <div class="actions">
@@ -137,9 +136,6 @@ const EMPTY_LINE: DraftLine = { mealId: '', familyId: null, familyLabel: null, s
       <div class="formgrid">
         <ams-field label="النوع" kind="select" [options]="modeOptions" [value]="formMode()" (valueChange)="setMode($any($event) ?? 'Beneficiaries')" />
         <ams-field label="التاريخ المخطط" kind="date" [value]="plannedDate()" (valueChange)="plannedDate.set($any($event) ?? '')" />
-        @if (formMode() === 'Destination') {
-          <ams-field label="جهة الصرف" kind="select" [options]="destinationOptions()" [value]="destinationId()" (valueChange)="destinationId.set($any($event) ?? '')" />
-        }
         @if (formMode() === 'Bulk') {
           <ams-field class="full" label="المستلم (نص)" [value]="recipientNote()" (valueChange)="recipientNote.set($any($event) ?? '')" />
         }
@@ -229,7 +225,6 @@ export class MealDistributionsList {
     this.distributions.reload();
   }
   private readonly api = inject(KitchenMealsOutApiService);
-  private readonly masters = inject(KitchenMastersApiService);
   private readonly router = inject(Router);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -254,7 +249,7 @@ export class MealDistributionsList {
   protected readonly rows = computed(() => this.distributions.value() ?? []);
   protected readonly filtered = computed(() =>
     this.rows().filter(
-      (r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.destinationNameAr, r.recipientNote, r.receiverName),
+      (r) => (this.chip() === 'all' || r.status === this.chip()) && matchesSearch(this.search(), r.number, r.recipientNote, r.receiverName),
     ),
   );
   protected readonly chips = computed(() =>
@@ -280,21 +275,11 @@ export class MealDistributionsList {
   protected readonly createOpen = signal(false);
   protected readonly formMode = signal<string>('Beneficiaries');
   protected readonly plannedDate = signal('');
-  protected readonly destinationId = signal('');
   protected readonly recipientNote = signal('');
   protected readonly lines = signal<readonly DraftLine[]>([EMPTY_LINE]);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  private readonly destinations = safeRxResource({
-    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Destinations.View) ? true : undefined),
-    stream: ({ params }) => (params ? this.masters.destinations() : of([])),
-  });
-  protected readonly destinationOptions = computed<readonly FieldOption[]>(() =>
-    (this.destinations.value() ?? [])
-      .filter((d) => d.isActive)
-      .map((d) => ({ value: d.id, label: `${d.nameAr} (${enumLabel('destinationType', d.type)})` })),
-  );
   /** Available batches of the kitchen: the meals that can be served now, and the batches an override may name. */
   private readonly batches = safeRxResource({
     params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Stock.View) ? { status: 'Available' } : undefined),
@@ -390,7 +375,6 @@ export class MealDistributionsList {
   protected openCreate(): void {
     this.formMode.set('Beneficiaries');
     this.plannedDate.set(todayCairo());
-    this.destinationId.set('');
     this.recipientNote.set('');
     this.lines.set([EMPTY_LINE]);
     this.error.set(null);
@@ -403,10 +387,6 @@ export class MealDistributionsList {
       return;
     }
     const mode = this.formMode();
-    if (mode === 'Destination' && !this.destinationId()) {
-      this.error.set('اختر جهة الصرف.');
-      return;
-    }
     if (mode === 'Bulk' && !this.recipientNote().trim()) {
       this.error.set('اكتب المستلم في الصرف العام.');
       return;
@@ -444,7 +424,6 @@ export class MealDistributionsList {
       const { id } = await firstValueFrom(
         this.api.createDistribution({
           mode,
-          destinationId: mode === 'Destination' ? this.destinationId() : null,
           recipientNote: this.recipientNote().trim() || null,
           plannedDate: this.plannedDate(),
           lines,

@@ -40,7 +40,18 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة', stackRole: 'end' },
 ];
 
-const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready', 'InProduction', 'PartiallyProduced', 'ToClose', 'Produced', 'ClosedShort', 'Cancelled'];
+const STATUS_ORDER = [
+  'Draft',
+  'AwaitingMaterials',
+  'AwaitingPurchase',
+  'Ready',
+  'InProduction',
+  'PartiallyProduced',
+  'ToClose',
+  'Produced',
+  'ClosedShort',
+  'Cancelled',
+];
 
 /** KW4 (BRD §9) → K-R2 (lists A): the header kitchen's production lines - search (number, line or request name, meal), status chips with the
  * server's counts (`/production-lines/facets`), the other filters in «الفلاتر», server paging (K-R0: no 500 cap). A row
@@ -48,13 +59,27 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
  * line's fields, its fund and warehouse, each with a «الافتراضي» box that fills the production settings' default. */
 @Component({
   selector: 'app-kitchen-production-lines-list',
-  imports: [KitchenRecordWindow, ProductionLinePage, KitchenListShell, LineInput, AmsButton, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsQuickCreate, AmsCellTemplateDirective],
+  imports: [
+    KitchenRecordWindow,
+    ProductionLinePage,
+    KitchenListShell,
+    LineInput,
+    AmsButton,
+    AmsEmpty,
+    AmsField,
+    AmsPagedTable,
+    AmsPill,
+    AmsQuickCreate,
+    AmsCellTemplateDirective,
+  ],
   template: `
     @if (canCreate()) {
       <div class="head">
         <span></span>
         <div class="actions">
-          <ams-button variant="primary" (click)="openCreate()" data-testid="lines-new">بند إنتاج جديد</ams-button>
+          <ams-button variant="primary" (click)="openCreate()" data-testid="lines-new"
+            >بند إنتاج جديد</ams-button
+          >
         </div>
       </div>
     }
@@ -71,16 +96,40 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
       (cleared)="clearFilters()"
     >
       <div shellFilters class="shell-filters" data-testid="lines-filters">
-        <ams-field kind="select" label="المخزن" [options]="warehouseOptions()" emptyLabel="كل المخازن" [value]="warehouseId()" (valueChange)="warehouseId.set($any($event) || null)" />
-        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" emptyLabel="كل الصناديق" [value]="fundId()" (valueChange)="fundId.set($any($event) || null)" />
-        <ams-field kind="select" label="الوجبة" [options]="mealOptions()" emptyLabel="كل الوجبات" [value]="mealId()" (valueChange)="mealId.set($any($event))" />
+        <ams-field
+          kind="select"
+          label="المخزن"
+          [options]="warehouseOptions()"
+          emptyLabel="كل المخازن"
+          [value]="warehouseId()"
+          (valueChange)="warehouseId.set($any($event) || null)"
+        />
+        <ams-field
+          kind="select"
+          label="الصندوق"
+          [options]="fundOptions()"
+          emptyLabel="كل الصناديق"
+          [value]="fundId()"
+          (valueChange)="fundId.set($any($event) || null)"
+        />
+        <ams-field
+          kind="select"
+          label="الوجبة"
+          [options]="mealOptions()"
+          emptyLabel="كل الوجبات"
+          [value]="mealId()"
+          (valueChange)="mealId.set($any($event))"
+        />
         <ams-field kind="date" label="من" [value]="from()" (valueChange)="from.set($any($event))" />
         <ams-field kind="date" label="إلى" [value]="to()" (valueChange)="to.set($any($event))" />
       </div>
       @if (lines.isLoading() && !lines.hasValue()) {
         <div class="loading">جارٍ التحميل…</div>
       } @else if (lines.error()) {
-        <p class="error" role="alert">تعذّر تحميل البنود. <button type="button" class="linklike" (click)="lines.reload()">إعادة المحاولة</button></p>
+        <p class="error" role="alert">
+          تعذّر تحميل البنود.
+          <button type="button" class="linklike" (click)="lines.reload()">إعادة المحاولة</button>
+        </p>
       } @else if (rows().length === 0) {
         <ams-empty [message]="filtered() ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد بنود إنتاج.'" />
       } @else {
@@ -108,26 +157,73 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
         </ams-paged-table>
       }
     </app-kitchen-list-shell>
-    <app-kitchen-record-window [recordId]="openId()" title="بند الإنتاج" route="/kitchen/lines" (closed)="closeRecord()">
+    <app-kitchen-record-window
+      [recordId]="openId()"
+      title="بند الإنتاج"
+      route="/kitchen/lines"
+      (closed)="closeRecord()"
+    >
       @if (openId(); as rid) {
         <app-kitchen-production-line-page [recordId]="rid" (left)="closeRecord()" />
       }
     </app-kitchen-record-window>
-    <ams-quick-create [(open)]="createOpen" title="بند إنتاج جديد" saveLabel="إنشاء البند" [busy]="busy()" [showMore]="false" (saved)="create()" testId="line-create">
+    <ams-quick-create
+      [(open)]="createOpen"
+      title="بند إنتاج جديد"
+      saveLabel="إنشاء البند"
+      [busy]="busy()"
+      [showMore]="false"
+      (saved)="create()"
+      testId="line-create"
+    >
       <app-kitchen-line-input [(value)]="draft" />
       <div class="pick">
-        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" emptyLabel="اختر الصندوق" [value]="newFundId()" [disabled]="useDefaultFund()" (valueChange)="newFundId.set($any($event) || null)" />
+        <ams-field
+          kind="select"
+          label="الصندوق"
+          [options]="fundOptions()"
+          emptyLabel="اختر الصندوق"
+          [value]="newFundId()"
+          [disabled]="useDefaultFund()"
+          (valueChange)="newFundId.set($any($event) || null)"
+        />
         <label class="check">
-          <input type="checkbox" [checked]="useDefaultFund()" [disabled]="!defaults()?.defaultFundId" (change)="setDefaultFund($any($event.target).checked)" data-testid="line-default-fund" />
+          <input
+            type="checkbox"
+            [checked]="useDefaultFund()"
+            [disabled]="!defaults()?.defaultFundId"
+            (change)="setDefaultFund($any($event.target).checked)"
+            data-testid="line-default-fund"
+          />
           اختر الصندوق الافتراضي للمطبخ
         </label>
-        <ams-field kind="select" label="المخزن" [options]="createWarehouseOptions()" emptyLabel="اختر من مخازن المطبخ" [value]="newWarehouseId()" [disabled]="useDefaultWarehouse()" (valueChange)="newWarehouseId.set($any($event) || null)" />
+        <ams-field
+          kind="select"
+          label="المخزن"
+          [options]="createWarehouseOptions()"
+          emptyLabel="اختر من مخازن المطبخ"
+          [value]="newWarehouseId()"
+          [disabled]="useDefaultWarehouse()"
+          (valueChange)="newWarehouseId.set($any($event) || null)"
+        />
         <label class="check">
-          <input type="checkbox" [checked]="useDefaultWarehouse()" [disabled]="!defaults()?.defaultWarehouseId" (change)="setDefaultWarehouse($any($event.target).checked)" data-testid="line-default-warehouse" />
+          <input
+            type="checkbox"
+            [checked]="useDefaultWarehouse()"
+            [disabled]="!defaults()?.defaultWarehouseId"
+            (change)="setDefaultWarehouse($any($event.target).checked)"
+            data-testid="line-default-warehouse"
+          />
           اختر المخزن الافتراضي للمطبخ
         </label>
       </div>
-      <ams-field kind="textarea" label="ملاحظات (اختياري)" [value]="newNotes()" (valueChange)="newNotes.set($any($event) ?? '')" data-testid="line-notes" />
+      <ams-field
+        kind="textarea"
+        label="ملاحظات (اختياري)"
+        [value]="newNotes()"
+        (valueChange)="newNotes.set($any($event) ?? '')"
+        data-testid="line-notes"
+      />
       @if (preview.value(); as pv) {
         <section class="preview" aria-label="المواد المطلوبة">
           <h3 class="preview__title">المواد المطلوبة</h3>
@@ -137,7 +233,13 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
             <div class="preview__scroll">
               <table class="preview__table">
                 <thead>
-                  <tr><th scope="col">المادة</th><th scope="col">المطلوب</th><th scope="col">في مخزون المطبخ</th><th scope="col">في المخزن</th><th scope="col">الحالة</th></tr>
+                  <tr>
+                    <th scope="col">المادة</th>
+                    <th scope="col">المطلوب</th>
+                    <th scope="col">في مخزون المطبخ</th>
+                    <th scope="col">في المخزن</th>
+                    <th scope="col">الحالة</th>
+                  </tr>
                 </thead>
                 <tbody>
                   @for (i of pv.items; track i.itemId) {
@@ -153,10 +255,22 @@ const STATUS_ORDER = ['Draft', 'AwaitingMaterials', 'AwaitingPurchase', 'Ready',
               </table>
             </div>
             <p class="hint">
-              {{ pv.allEnough ? 'كل المواد متوفرة.' : 'بعض المواد ناقصة - يمكن طلبها بأمر شراء بعد اعتماد البند.' }}
+              {{
+                pv.allEnough
+                  ? 'كل المواد متوفرة.'
+                  : 'بعض المواد ناقصة - يمكن طلبها بأمر شراء بعد اعتماد البند.'
+              }}
               @if (pv.estimatedTotal !== null) {
-                التكلفة التقديرية {{ moneyText(pv.estimatedTotal) }}@if (pv.estimatedPerServing !== null) { ({{ moneyText(pv.estimatedPerServing) }} للوجبة)}.
+                التكلفة التقديرية {{ moneyText(pv.estimatedTotal) }}
+                @if (pv.estimatedPerServing !== null) {
+                  ({{ moneyText(pv.estimatedPerServing) }} للوجبة)
+                }
+                .
               }
+            </p>
+            <p class="hint">
+              الكميات = كمية الوصفة للوجبة الواحدة × عدد الوجبات (لا تُقرَّب إلى دفعات كاملة؛ الوحدة
+              غير القابلة للكسر تُقرَّب لأعلى). تكلفة البند = تكلفة الوجبة الواحدة × عدد الوجبات.
             </p>
           }
         </section>
@@ -199,19 +313,35 @@ export class ProductionLinesList {
   protected readonly from = signal<string | null>(null);
   protected readonly to = signal<string | null>(null);
 
-  private readonly warehouses = safeRxResource({ params: () => true, stream: () => this.lookups.warehouses('All') });
-  private readonly funds = safeRxResource({ params: () => true, stream: () => this.lookups.funds() });
+  private readonly warehouses = safeRxResource({
+    params: () => true,
+    stream: () => this.lookups.warehouses('All'),
+  });
+  private readonly funds = safeRxResource({
+    params: () => true,
+    stream: () => this.lookups.funds(),
+  });
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
-    (this.warehouses.value() ?? []).filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.nameAr })),
+    (this.warehouses.value() ?? [])
+      .filter((w) => w.isActive)
+      .map((w) => ({ value: w.id, label: w.nameAr })),
   );
   protected readonly fundOptions = computed<readonly FieldOption[]>(() =>
-    (this.funds.value() ?? []).filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr })),
+    (this.funds.value() ?? [])
+      .filter((f) => f.isActive)
+      .map((f) => ({ value: f.id, label: f.nameAr })),
   );
   protected readonly mealOptions = computed<readonly FieldOption[]>(() =>
     [...this.reference.meals().values()].map((m) => ({ value: m.id, label: m.nameAr })),
   );
-  protected readonly filtersChosen = computed(() => [this.warehouseId(), this.fundId(), this.mealId(), this.from(), this.to()].filter((v) => !!v).length);
-  protected readonly filtered = computed(() => this.filtersChosen() > 0 || !!this.search() || this.chip() !== 'all');
+  protected readonly filtersChosen = computed(
+    () =>
+      [this.warehouseId(), this.fundId(), this.mealId(), this.from(), this.to()].filter((v) => !!v)
+        .length,
+  );
+  protected readonly filtered = computed(
+    () => this.filtersChosen() > 0 || !!this.search() || this.chip() !== 'all',
+  );
 
   /** Every filter but the status: the facets' query (the chips keep counting the other statuses). */
   private readonly baseFilters = computed(() =>
@@ -224,17 +354,26 @@ export class ProductionLinesList {
       search: this.search(),
     }),
   );
-  protected readonly paging = new PagingQuery(() => [this.baseFilters(), this.chip()], { firstPage: 0, total: () => this.total() });
+  protected readonly paging = new PagingQuery(() => [this.baseFilters(), this.chip()], {
+    firstPage: 0,
+    total: () => this.total(),
+  });
   protected readonly lines = safeHttpResource<readonly ProductionLineSummary[]>(() => ({
     url: '/api/kitchen/production-lines',
-    params: { ...this.baseFilters(), ...(this.chip() === 'all' ? {} : { status: this.chip() }), ...this.paging.params() },
+    params: {
+      ...this.baseFilters(),
+      ...(this.chip() === 'all' ? {} : { status: this.chip() }),
+      ...this.paging.params(),
+    },
   }));
   private readonly facets = safeHttpResource<ProductionLineFacets>(() => ({
     url: '/api/kitchen/production-lines/facets',
     params: this.baseFilters(),
   }));
   protected readonly rows = computed(() => this.lines.value() ?? []);
-  protected readonly total: Signal<number> = computed((): number => totalCount(this.lines.headers(), this.lines.value()?.length ?? 0));
+  protected readonly total: Signal<number> = computed((): number =>
+    totalCount(this.lines.headers(), this.lines.value()?.length ?? 0),
+  );
   protected readonly chips = computed(() =>
     statusChips(
       STATUS_ORDER,
@@ -245,11 +384,18 @@ export class ProductionLinesList {
   );
 
   /** PNK: the create window. */
-  protected readonly canCreate = computed(() => this.permissions.has(KitchenPermissions.Production.Create));
+  protected readonly canCreate = computed(() =>
+    this.permissions.has(KitchenPermissions.Production.Create),
+  );
   protected readonly createOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly createError = signal<string | null>(null);
-  protected readonly draft = signal<LineDraft>({ mealId: null, servings: null, plannedDate: null, nameAr: null });
+  protected readonly draft = signal<LineDraft>({
+    mealId: null,
+    servings: null,
+    plannedDate: null,
+    nameAr: null,
+  });
   protected readonly newFundId = signal<string | null>(null);
   protected readonly newWarehouseId = signal<string | null>(null);
   protected readonly newNotes = signal('');
@@ -259,22 +405,34 @@ export class ProductionLinesList {
     stream: () => this.production.kitchenWarehouses(),
   });
   protected readonly createWarehouseOptions = computed<readonly FieldOption[]>(() =>
-    (this.kitchenWarehouses.value() ?? []).filter((w) => w.warehouseIsActive).map((w) => ({ value: w.warehouseId, label: w.warehouseNameAr ?? '—' })),
+    (this.kitchenWarehouses.value() ?? [])
+      .filter((w) => w.warehouseIsActive)
+      .map((w) => ({ value: w.warehouseId, label: w.warehouseNameAr ?? '—' })),
   );
   /** B3: what the recipe needs and whether the warehouse holds it, before the line exists. */
   protected readonly preview = safeRxResource({
     params: () => {
       const d = this.draft();
       const servings = d.servings ?? 0;
-      return this.createOpen() && d.mealId && servings > 0 ? { mealId: d.mealId, servings, warehouseId: this.newWarehouseId() } : undefined;
+      return this.createOpen() && d.mealId && servings > 0
+        ? { mealId: d.mealId, servings, warehouseId: this.newWarehouseId() }
+        : undefined;
     },
-    stream: ({ params }) => timer(300).pipe(switchMap(() => this.production.linePreview(params.mealId, params.servings, null, params.warehouseId))),
+    stream: ({ params }) =>
+      timer(300).pipe(
+        switchMap(() =>
+          this.production.linePreview(params.mealId, params.servings, null, params.warehouseId),
+        ),
+      ),
   });
   protected readonly qtyText = (value: number, unit: string | null) => qty(value, unit);
   protected readonly moneyText = (value: number | null) => money(value);
   protected readonly useDefaultFund = signal(false);
   protected readonly useDefaultWarehouse = signal(false);
-  private readonly settings = safeRxResource({ params: () => (this.canCreate() ? true : undefined), stream: () => this.production.settings() });
+  private readonly settings = safeRxResource({
+    params: () => (this.canCreate() ? true : undefined),
+    stream: () => this.production.settings(),
+  });
   protected readonly defaults = computed(() => this.settings.value() ?? null);
 
   constructor() {
@@ -309,7 +467,10 @@ export class ProductionLinesList {
 
   protected async create(): Promise<void> {
     const d = this.draft();
-    const problem = lineDraftError(d) ?? (!this.newFundId() ? 'اختر الصندوق.' : null) ?? (!this.newWarehouseId() ? 'اختر المخزن.' : null);
+    const problem =
+      lineDraftError(d) ??
+      (!this.newFundId() ? 'اختر الصندوق.' : null) ??
+      (!this.newWarehouseId() ? 'اختر المخزن.' : null);
     if (problem) {
       this.createError.set(problem);
       return;
@@ -335,7 +496,9 @@ export class ProductionLinesList {
       this.lines.reload();
       this.openRecord(created.id);
     } catch (e) {
-      this.createError.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر إنشاء البند.');
+      this.createError.set(
+        e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر إنشاء البند.',
+      );
     } finally {
       this.busy.set(false);
     }

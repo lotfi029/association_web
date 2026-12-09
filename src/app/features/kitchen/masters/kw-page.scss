@@ -203,3 +203,10 @@
   flex-direction: column;
   gap: var(--s3);
 }
+
+/* MCS: the recipe's cost per meal / per batch line above the ingredients. */
+.cost-summary {
+  margin-bottom: var(--s3);
+  font-size: 14px;
+  color: var(--text);
+}

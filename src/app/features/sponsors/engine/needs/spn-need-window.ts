@@ -19,7 +19,7 @@ import { SpnEndDialog, type SpnEndInput } from '../spn-end-dialog';
 import { SpnEvents } from '../spn-events';
 import { httpError, needStatusVariant, options, recipientLink, recipientText, spnLabel } from '../spn-shared';
 
-/** SPN: one need in a floating window - its data, costs (propose, decide), the approval steps, assignments and history. */
+/** SPN: one need in a floating window - its data, costs (propose, apply, withdraw), «تفعيل», assignments and history. */
 @Component({
   selector: 'app-spn-need-window',
   imports: [RouterLink, AmsButton, AmsDate, AmsDialog, AmsField, AmsPill, AmsReasonDialog, SpnEndDialog, SpnEvents],
@@ -29,16 +29,16 @@ import { httpError, needStatusVariant, options, recipientLink, recipientText, sp
         <div class="sec">
           <ams-pill [variant]="statusVariant(d.need.status)">{{ label('spnNeedStatus', d.need.status) }}</ams-pill>
           @if (d.need.hasPendingCost) {
-            <ams-pill variant="warning">تكلفة بانتظار الاعتماد</ams-pill>
+            <ams-pill variant="warning">تكلفة مقترحة لم تُطبّق</ams-pill>
           }
           <span class="spacer"></span>
           <div class="btnrow">
             @if (canManage() && d.need.status === 'Draft') {
               <ams-button variant="ghost" size="sm" (click)="edit.emit(d.need.id)" data-testid="spn-need-edit">تعديل</ams-button>
-              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.submitNeed(d.need.id), 'أُرسل الاحتياج للاعتماد.')" data-testid="spn-need-submit">إرسال للاعتماد</ams-button>
+              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.submitNeed(d.need.id), 'فُعّل الاحتياج.')" data-testid="spn-need-submit">تفعيل</ams-button>
             }
-            @if (canApprove() && d.need.status === 'PendingApproval' && d.canApprove) {
-              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.approveNeed(d.need.id, null), 'اعتُمد الاحتياج.')" data-testid="spn-need-approve">اعتماد</ams-button>
+            @if (canManage() && d.need.status === 'PendingApproval') {
+              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.submitNeed(d.need.id), 'فُعّل الاحتياج.')" data-testid="spn-need-approve">تفعيل</ams-button>
               <ams-button variant="ghost" size="sm" (click)="returnOpen.set(true)" data-testid="spn-need-return">إرجاع</ams-button>
             }
             @if (canManage() && (d.need.status === 'Approved' || d.need.status === 'Sponsored')) {
@@ -47,9 +47,6 @@ import { httpError, needStatusVariant, options, recipientLink, recipientText, sp
             }
           </div>
         </div>
-        @if (d.need.status === 'PendingApproval' && !d.canApprove) {
-          <p class="muted">أرسلته أنت — يعتمده شخص آخر.</p>
-        }
 
         <dl class="review">
           <dt>المستفيد</dt><dd><a [routerLink]="recipientLink(d.need.recipient)">{{ recipientText(d.need.recipient) }}</a></dd>
@@ -92,9 +89,9 @@ import { httpError, needStatusVariant, options, recipientLink, recipientText, sp
                   <td><ams-pill [variant]="costVariant(c)">{{ label('spnCostStatus', c.status) }}</ams-pill></td>
                   <td>{{ c.decisionNote ?? c.reason ?? '—' }}</td>
                   <td class="actions">
-                    @if (c.status === 'Proposed' && canApprove() && d.need.status !== 'Draft' && d.need.status !== 'PendingApproval') {
-                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="run(api.decideCost(c.id, true, null), 'اعتُمدت التكلفة.')">اعتماد</ams-button>
-                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="rejectCost.set(c.id)">رفض</ams-button>
+                    @if (c.status === 'Proposed' && canManage() && d.need.status !== 'Draft' && d.need.status !== 'PendingApproval') {
+                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="run(api.applyCost(c.id), 'طُبّقت التكلفة.')">تطبيق</ams-button>
+                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="rejectCost.set(c.id)">سحب</ams-button>
                     }
                   </td>
                 </tr>
@@ -134,7 +131,7 @@ import { httpError, needStatusVariant, options, recipientLink, recipientText, sp
       }
     </ams-dialog>
 
-    <ams-dialog [(open)]="proposeOpen" title="تغيير التكلفة" saveLabel="إرسال للاعتماد" [busy]="busy()" (saved)="propose()" testId="spn-cost-propose">
+    <ams-dialog [(open)]="proposeOpen" title="تغيير التكلفة" saveLabel="حفظ المقترح" [busy]="busy()" (saved)="propose()" testId="spn-cost-propose">
       @if (detail()?.need?.nature === 'Goods') {
         <ams-field kind="select" label="النوع" [options]="costKindOptions" [(value)]="pKind" />
       }
@@ -156,7 +153,7 @@ import { httpError, needStatusVariant, options, recipientLink, recipientText, sp
     </ams-dialog>
 
     <ams-reason-dialog [(open)]="returnOpen" title="إرجاع الاحتياج" description="يعود الاحتياج مسودةً لتعديله." confirmLabel="إرجاع" (confirmed)="returnNeed($event)" />
-    <ams-reason-dialog [open]="!!rejectCost()" (openChange)="!$event && rejectCost.set(null)" title="رفض التكلفة" fieldLabel="الملاحظة" confirmLabel="رفض" (confirmed)="reject($event)" />
+    <ams-reason-dialog [open]="!!rejectCost()" (openChange)="!$event && rejectCost.set(null)" title="سحب التكلفة المقترحة" fieldLabel="السبب" confirmLabel="سحب" (confirmed)="reject($event)" />
     <app-spn-end-dialog [(open)]="endOpen" title="إنهاء الاحتياج" description="تتوقف استحقاقاته من هذا التاريخ، وما مضى يبقى كما هو." [busy]="busy()" (confirmed)="end($event)" testId="spn-need-end-dialog" />
   `,
   styleUrl: '../spn.scss',
@@ -179,7 +176,6 @@ export class SpnNeedWindow {
   protected readonly statusVariant = needStatusVariant;
   protected readonly today = todayCairo();
   protected readonly canManage = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Manage));
-  protected readonly canApprove = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorNeeds.Approve));
   protected readonly costKindOptions = options('spnCostKind', ['Cost', 'CashAlternative']);
 
   protected readonly detail = signal<SpnNeedDetail | null>(null);
@@ -253,7 +249,7 @@ export class SpnNeedWindow {
   protected reject(note: string): void {
     const costId = this.rejectCost();
     this.rejectCost.set(null);
-    if (costId) this.run(this.api.decideCost(costId, false, note), 'رُفضت التكلفة.');
+    if (costId) this.run(this.api.withdrawCost(costId, note), 'سُحبت التكلفة.');
   }
 
   protected end(input: SpnEndInput): void {
@@ -295,7 +291,7 @@ export class SpnNeedWindow {
     firstValueFrom(this.api.proposeCost(d.need.id, { kind, cost, effectiveFrom: from, reason: (this.pReason() ?? '').trim() || null }))
       .then(() => {
         this.proposeOpen.set(false);
-        this.toast.show('أُرسلت التكلفة الجديدة للاعتماد.', 'success');
+        this.toast.show('حُفظت التكلفة المقترحة - طبّقها من القائمة.', 'success');
         this.load();
         this.changed.emit();
       })

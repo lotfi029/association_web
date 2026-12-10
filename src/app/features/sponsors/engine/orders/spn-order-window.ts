@@ -20,7 +20,7 @@ import { deliveryVariant, fundingVariant, httpError, orderStatusVariant, recipie
 const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
 
 /**
- * SPN «أمر الصرف» window (`/api/spn/orders/{id}`): approve (a different person), execute (the fund's balance is checked then),
+ * SPN «أمر الصرف» window (`/api/spn/orders/{id}`): execute in one step from Prepared (the fund's balance is checked then; NOAPP),
  * cancel while Prepared or Approved, and — once executed — confirm each line: delivered with a proof, or not received with a note.
  */
 @Component({
@@ -32,14 +32,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
         <div class="btnrow">
           <ams-pill [variant]="statusVariant(d.order.status)">{{ label('spnOrderStatus', d.order.status) }}</ams-pill>
           <span class="spacer"></span>
-          @if (d.order.status === 'Prepared') {
-            @if (d.order.canApprove) {
-              <ams-button variant="primary" [disabled]="busy()" (click)="run(api.approveOrder(d.order.id), 'اعتُمد الأمر.')">اعتماد</ams-button>
-            } @else if (canApprove()) {
-              <span class="muted">أعددته أنت — يعتمده شخص آخر</span>
-            }
-          }
-          @if (d.order.status === 'Approved' && canApprove()) {
+          @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
             <ams-button variant="primary" [disabled]="busy()" (click)="run(api.executeOrder(d.order.id), 'نُفّذ الأمر.')" data-testid="spn-order-execute">تنفيذ</ams-button>
           }
           @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
@@ -56,7 +49,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
           <dt>أُعدّ في</dt><dd><ams-date [value]="d.order.createdAtUtc" [time]="true" /></dd>
           @if (d.order.approvedAtUtc) { <dt>اعتُمد في</dt><dd><ams-date [value]="d.order.approvedAtUtc" [time]="true" /></dd> }
           @if (d.order.executedAtUtc) { <dt>نُفّذ في</dt><dd><ams-date [value]="d.order.executedAtUtc" [time]="true" /></dd> }
-          @if (d.order.status === 'Approved' && fundNow(); as fm) {
+          @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && fundNow(); as fm) {
             <dt>رصيد الصندوق الآن</dt>
             <dd data-testid="spn-order-fund-now">{{ money(fm.balance) }}@if (d.order.kind === 'Cash' && fm.balance < d.order.total) { <span class="late-value"> — لا يكفي للتنفيذ</span> }</dd>
           }
@@ -143,7 +136,6 @@ export class SpnOrderWindow {
   readonly changed = output<void>();
 
   protected readonly canPrepare = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorOrders.Prepare));
-  protected readonly canApprove = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorOrders.Approve));
   protected readonly detail = signal<SpnOrderDetail | null>(null);
   protected readonly loadError = signal('');
   protected readonly busy = signal(false);
@@ -153,7 +145,7 @@ export class SpnOrderWindow {
   protected readonly file = signal<File | null>(null);
   protected readonly note = signal<string | null>('');
   protected readonly dialogError = signal('');
-  /** The fund's balance now (`GET /api/spn/funds/{id}/money`), shown before an Approved order is executed. */
+  /** The fund's balance now (`GET /api/spn/funds/{id}/money`), shown before an order is executed. */
   protected readonly fundNow = signal<SpnFundMoney | null>(null);
 
   constructor() {
@@ -172,7 +164,7 @@ export class SpnOrderWindow {
       const d = await firstValueFrom(this.api.order(id));
       this.detail.set(d);
       this.fundNow.set(null);
-      if (d.order.status === 'Approved') {
+      if (d.order.status === 'Prepared' || d.order.status === 'Approved') {
         this.fundNow.set(await firstValueFrom(this.api.fundMoney(d.order.fundId)).catch(() => null));
       }
     } catch (e) {

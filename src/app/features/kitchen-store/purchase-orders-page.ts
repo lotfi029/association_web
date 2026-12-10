@@ -40,7 +40,7 @@ const COLUMNS: readonly TableColumn[] = [
 
 const STATUS_FILTER: readonly FieldOption[] = [
   { value: '', label: 'كل الحالات' },
-  { value: 'Draft', label: 'بانتظار الاعتماد المالي' },
+  { value: 'Draft', label: 'مسودة' },
   { value: 'KitchenApproved', label: 'اعتمده المطبخ (سابقًا)' },
   { value: 'Sent', label: 'أُرسل للمورد' },
   { value: 'PartiallyReceived', label: 'استُلم جزئيًا' },
@@ -93,13 +93,8 @@ export class PurchaseOrdersPage {
       initialValue: 'kitchen' as StoreSide,
     },
   );
-  /** KPW-7: every PO waits for the finance approval as a Draft; a finance approver who doesn't manage POs opens on them. */
-  protected readonly status = signal(
-    this.permissions.has(InventoryPermissions.PurchaseOrders.FinanceApprove) &&
-      !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)
-      ? 'Draft'
-      : '',
-  );
+  /** NOAPP: no finance approval - the list opens on every status. */
+  protected readonly status = signal('');
 
   protected readonly version = signal(0);
   /** KW5: the PO list needs `Inventory.PurchaseOrders.View`; a kitchen caller without it reads no route here. */
@@ -107,7 +102,6 @@ export class PurchaseOrdersPage {
     () =>
       !this.permissions.hasAny([
         InventoryPermissions.PurchaseOrders.View,
-        InventoryPermissions.PurchaseOrders.FinanceApprove,
         KitchenPermissions.Purchases.Receive,
       ]),
   );
@@ -187,7 +181,7 @@ export class PurchaseOrdersPage {
       case 'date':
         return formatInstantCairo(row.createdAtUtc);
       case 'status':
-        return docStatusPill(row.status).label + (row.status === 'Draft' && row.sentForApprovalAtUtc ? ' - أُرسل للاعتماد' : '');
+        return docStatusPill(row.status).label;
       default:
         return '';
     }

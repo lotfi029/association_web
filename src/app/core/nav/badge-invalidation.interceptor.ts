@@ -21,12 +21,8 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyLn']],
   // FC W3: a family / person status, waiting on or off, a need line's status or delete move «قائمة الانتظار».
   [/^\/api\/(families|need-lines|needs)(\/|$)/, ['waiting']],
-  [/^\/api\/finance\/(transactions|incomes|expenses|transfers)(\/|$)/, ['fAppr', 'fRev', 'lnAppr']],
-  // R2W1: a loan write (register, approve, payout, collect, review, write-off) and an entry write move the loans'
-  // «تنتظر اعتمادك» badge; payouts and collections are ordinary documents in the approvals queue.
-  [/^\/api\/finance\/loans(\/|$)/, ['lnAppr', 'fAppr', 'fRev']],
-  [/^\/api\/finance\/entries(\/|$)/, ['lnAppr']],
-  [/^\/api\/finance\/payroll(\/|$)/, ['fAppr']],
+  // NOAPP: no approval badges; a loan's payout or collection is an ordinary document (it may carry `needsReview`).
+  [/^\/api\/finance\/(transactions|incomes|expenses|transfers|loans)(\/|$)/, ['fRev']],
 ];
 
 /** KW0: a kitchen PO's receipt reaches the line through the outbox (`PurchaseOrderReceived`), a moment after the write

@@ -32,7 +32,7 @@ export function versionFromEtag(etag: string | null): string | null {
 /**
  * INV3-W1. The five V3 stock documents - one service, the type picks the route (`DOCUMENT_ROUTES`), API
  * `DocumentEndpoints.cs`. Gates: OB `OpeningBalances.*`; PR / SI / ST `StockEntries.*` (`Receive` = an ST's receiving
- * step); SA `StockCounts.*` (+ `Adjustments.Approve` above the threshold). Header, lines, delete, amend and return take
+ * step); SA `StockCounts.*` (no approval threshold, NOAPP). Header, lines, delete, amend and return take
  * the type's Create permission. Lists are bare arrays + `X-Total-Count` (0-based `page`).
  */
 @Injectable({ providedIn: 'root' })

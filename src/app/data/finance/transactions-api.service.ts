@@ -54,12 +54,6 @@ export class TransactionsApiService {
     return this.http.get<readonly TransactionHistoryItem[]>(`/api/finance/transactions/${id}/history`);
   }
 
-  /** My approval queue (`Finance.Transactions.Approve`): PendingApproval in scope, my own excluded under
-   * `RequireDifferentApprover`, oldest first. */
-  approvals(page = 1, size = 50) {
-    return this.http.get<TransactionPage>('/api/finance/approvals', { params: { page, size } });
-  }
-
   createIncome(command: CreateIncomeCommand) {
     return this.http.post<{ id: string }>('/api/finance/incomes', command);
   }
@@ -78,14 +72,6 @@ export class TransactionsApiService {
 
   submit(id: string) {
     return this.http.post<void>(`/api/finance/transactions/${id}/submit`, {});
-  }
-
-  approve(id: string) {
-    return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/approve`, {});
-  }
-
-  reject(id: string, reason: string) {
-    return this.http.post<void>(`/api/finance/transactions/${id}/reject`, { reason });
   }
 
   cancel(id: string, reason: string | null) {

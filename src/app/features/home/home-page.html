@@ -40,7 +40,7 @@
       }
     </div>
     @if (visibleTasks().length) {
-      <ams-attention-list [items]="visibleTasks()" [busy]="busy()" (acted)="onAction($event)" />
+      <ams-attention-list [items]="visibleTasks()" [busy]="busy()" />
     } @else {
       <div class="home-tasks__empty">
         <span class="home-tasks__empty-icon" aria-hidden="true"><ams-icon name="check" [size]="20" /></span>

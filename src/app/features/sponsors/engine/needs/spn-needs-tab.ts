@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -33,10 +33,10 @@ import { SpnNeedWindow } from './spn-need-window';
   imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow],
   template: `
     @if (canApprove() && pending.value()?.length) {
-      <ams-card heading="بانتظار قرارك">
+      <ams-card heading="بانتظار التفعيل">
         <ams-table
           data-testid="spn-pending"
-          label="بانتظار قرارك"
+          label="بانتظار التفعيل"
           [stack]="true"
           [customizable]="false"
           [columns]="pendingColumns"
@@ -49,10 +49,8 @@ import { SpnNeedWindow } from './spn-need-window';
           <ng-template amsCellTemplate="actions" let-row>
             <span class="btnrow">
               @if (row.canDecide) {
-                <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="$event.stopPropagation(); decide(row, true)" (keydown.enter)="$event.stopPropagation()">اعتماد</ams-button>
-                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="$event.stopPropagation(); refusing.set(row)" (keydown.enter)="$event.stopPropagation()">{{ row.costId ? 'رفض' : 'إرجاع' }}</ams-button>
-              } @else {
-                <span class="muted">أرسلته أنت — يعتمده شخص آخر</span>
+                <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="$event.stopPropagation(); decide(row, true)" (keydown.enter)="$event.stopPropagation()">{{ row.costId ? 'تطبيق' : 'تفعيل' }}</ams-button>
+                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="$event.stopPropagation(); refusing.set(row)" (keydown.enter)="$event.stopPropagation()">{{ row.costId ? 'سحب' : 'إرجاع' }}</ams-button>
               }
             </span>
           </ng-template>
@@ -114,7 +112,7 @@ import { SpnNeedWindow } from './spn-need-window';
 
     <app-spn-need-form [(open)]="formOpen" [needId]="formNeedId()" [presetFamilyId]="presetFamily" (saved)="afterSave($event)" />
     <app-spn-need-window [open]="!!open.id()" (openChange)="!$event && open.close()" [needId]="open.id()" (changed)="refresh()" (edit)="editNeed($event)" />
-    <ams-reason-dialog [open]="!!refusing()" (openChange)="!$event && refusing.set(null)" [title]="refusing()?.costId ? 'رفض التكلفة' : 'إرجاع الاحتياج'" fieldLabel="السبب" confirmLabel="تأكيد" (confirmed)="refuse($event)" />
+    <ams-reason-dialog [open]="!!refusing()" (openChange)="!$event && refusing.set(null)" [title]="refusing()?.costId ? 'سحب التكلفة المقترحة' : 'إرجاع الاحتياج'" fieldLabel="السبب" confirmLabel="تأكيد" (confirmed)="refuse($event)" />
   `,
   styleUrl: '../spn.scss',
 })
@@ -127,7 +125,7 @@ export class SpnNeedsTab {
   protected readonly label = spnLabel;
   protected readonly statusVariant = needStatusVariant;
   protected readonly canManage = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Manage));
-  protected readonly canApprove = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorNeeds.Approve));
+  protected readonly canApprove = this.canManage;
 
   protected readonly open = useOpenParam();
   protected readonly presetFamily = queryValue('familyId');
@@ -266,14 +264,16 @@ export class SpnNeedsTab {
 
   protected decide(p: SpnPendingItem, approve: boolean, note: string | null = null): void {
     this.busy.set(true);
-    const call = p.costId
-      ? this.api.decideCost(p.costId, approve, note)
+    const call: Observable<unknown> = p.costId
+      ? approve
+        ? this.api.applyCost(p.costId)
+        : this.api.withdrawCost(p.costId, note ?? '')
       : approve
-        ? this.api.approveNeed(p.needId, note)
+        ? this.api.submitNeed(p.needId)
         : this.api.returnNeed(p.needId, note ?? '');
     firstValueFrom(call)
       .then(() => {
-        this.toast.show(approve ? 'اعتُمد.' : p.costId ? 'رُفضت التكلفة.' : 'أُرجع الاحتياج مسودةً.', 'success');
+        this.toast.show(approve ? (p.costId ? 'طُبّقت التكلفة.' : 'فُعّل الاحتياج.') : p.costId ? 'سُحبت التكلفة.' : 'أُرجع الاحتياج مسودةً.', 'success');
         this.refresh();
       })
       .catch((e: unknown) => {

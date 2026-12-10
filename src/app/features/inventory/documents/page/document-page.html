@@ -338,11 +338,6 @@
         </tbody>
       </table>
     </div>
-    @if (approvalHint() && editable()) {
-      <p class="lines__hint" data-testid="doc-approval-hint">
-        إذا تجاوزت قيمة التسوية حد الاعتماد المحدد في الإعدادات، يعتمدها من يملك صلاحية «اعتماد التسويات».
-      </p>
-    }
     @if (type() === 'PurchaseReceipt' && header().receiptKind === 'Donation') {
       <p class="lines__hint">التبرع العيني يُسجَّل بقيمته التقديرية (سعر أكبر من صفر) حتى لا يخفض متوسط التكلفة.</p>
     }

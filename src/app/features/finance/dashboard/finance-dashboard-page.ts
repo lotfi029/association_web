@@ -71,9 +71,9 @@ export class FinanceDashboardPage {
     const rows: AttentionItem[] = [];
     if (d.pendingApprovals > 0)
       rows.push({
-        id: 'approvals', icon: 'clock', title: `${number(d.pendingApprovals)} حركات بانتظار الاعتماد`, meta: money(d.pendingApprovalsAmount),
-        tag: 'اعتماد', tagTone: 'warning',
-        link: this.tabOpen('ftx', 'approvals') ? '/finance/transactions' : null, linkQuery: { tab: 'approvals' }, linkLabel: 'فتح',
+        id: 'approvals', icon: 'clock', title: `${number(d.pendingApprovals)} حركات تنتظر الترحيل`, meta: money(d.pendingApprovalsAmount),
+        tag: 'ترحيل', tagTone: 'warning',
+        link: this.tabOpen('ftx', 'register') ? '/finance/transactions' : null, linkQuery: { tab: 'register', status: 'PendingApproval' }, linkLabel: 'فتح',
       });
     if (d.draftsAwaitingAccount > 0)
       rows.push({

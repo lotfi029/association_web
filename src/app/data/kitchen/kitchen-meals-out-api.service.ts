@@ -40,9 +40,6 @@ export class KitchenMealsOutApiService {
   createDistribution(command: CreateMealDistributionCommand) {
     return this.http.post<Created>(`${this.base}/meal-distributions`, command);
   }
-  approve(id: string) {
-    return this.http.post<void>(`${this.base}/meal-distributions/${id}/approve`, {});
-  }
   /** Batches are allocated FEFO here, all or nothing. */
   dispatch(id: string) {
     return this.http.post<void>(`${this.base}/meal-distributions/${id}/dispatch`, {});

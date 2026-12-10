@@ -106,7 +106,7 @@ export interface CashCountLineInput {
   readonly count: number;
 }
 
-/** `ReconciliationApproved` — the approve reply; `adjustmentNumber` is the posted `ADJ_…` when the difference was not 0. */
+/** `ReconciliationApproved` — the submit reply (NOAPP); `adjustmentNumber` is the posted `ADJ_…` when the difference was not 0. */
 export interface ReconciliationApproved {
   readonly id: string;
   readonly difference: number;

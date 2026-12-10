@@ -43,10 +43,9 @@ interface ItemRow {
 
 /**
  * KL (owner, 2026-12-05): «إنشاء أمر شراء» for one or more production lines. It opens on the items only - what the picked
- * lines still lack, each editable (quantity, unit, price), removable, plus any item added by hand - with the notes and
- * «إرسال للاعتماد». «المزيد من التفاصيل» shows the rest, prefilled from the line: the lines it buys for, the warehouse it is
+ * lines still lack, each editable (quantity, unit, price), removable, plus any item added by hand - with the notes. «المزيد من التفاصيل» shows the rest, prefilled from the line: the lines it buys for, the warehouse it is
  * delivered to (always the line's own), the fund, the supplier (none = «الجمعية»), the delivery date and an existing Draft
- * PO to add to. No sponsor on a PO, and its date is never edited (the server stamps it). Finance approves and sends it.
+ * PO to add to. No sponsor on a PO, and its date is never edited (the server stamps it). It is created as a Draft; whoever manages POs sends it to the supplier in one step (NOAPP).
  */
 @Component({
   selector: 'app-kitchen-line-purchase-order-dialog',
@@ -95,10 +94,6 @@ interface ItemRow {
           }
         </section>
         <ams-field kind="textarea" label="ملاحظات (اختياري)" [value]="notes()" (valueChange)="notes.set($any($event) ?? ''); dirty.set(true)" />
-        <label class="check">
-          <input type="checkbox" [checked]="sendForApproval()" (change)="sendForApproval.set(!sendForApproval()); dirty.set(true)" data-testid="po-send-for-approval" />
-          <span>إرسال للاعتماد الآن <span class="muted small">(تراه المالية «أُرسل للاعتماد»)</span></span>
-        </label>
 
         @if (!details()) {
           <div>
@@ -188,7 +183,7 @@ export class LinePurchaseOrderDialog {
   protected readonly items = signal<readonly ItemRow[]>([]);
   protected readonly loadingItems = signal(false);
   protected readonly notes = signal('');
-  protected readonly sendForApproval = signal(true);
+  
   protected readonly supplierId = signal<string | null>(null);
   protected readonly poId = signal('');
   protected readonly fundId = signal('');
@@ -224,7 +219,7 @@ export class LinePurchaseOrderDialog {
   );
 
   private readonly canListOrders = computed(() =>
-    this.permissions.hasAny([InventoryPermissions.PurchaseOrders.View, InventoryPermissions.PurchaseOrders.FinanceApprove, KitchenPermissions.Purchases.Receive]),
+    this.permissions.hasAny([InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Purchases.Receive]),
   );
 
   private readonly onOpen = effect(() => {
@@ -233,7 +228,6 @@ export class LinePurchaseOrderDialog {
     this.picked.set(new Set(pre.length ? pre : this.lines().map((l) => l.id)));
     this.details.set(false);
     this.notes.set('');
-    this.sendForApproval.set(true);
     this.supplierId.set(null);
     this.poId.set('');
     this.fundId.set(this.firstPicked()?.fundId ?? '');
@@ -374,11 +368,11 @@ export class LinePurchaseOrderDialog {
           requestedDeliveryDate: this.deliveryDate() || null,
           items,
           notes: this.notes().trim() || null,
-          sendForApproval: this.sendForApproval(),
+          sendForApproval: false,
         }),
       );
       this.toast.show(
-        result.appended ? 'أُضيفت المواد إلى أمر الشراء.' : this.sendForApproval() ? 'أُنشئ أمر الشراء وأُرسل للاعتماد.' : 'أُنشئ أمر الشراء.',
+        result.appended ? 'أُضيفت المواد إلى أمر الشراء.' : 'أُنشئ أمر الشراء كمسودة.',
         'success',
       );
       this.open.set(false);

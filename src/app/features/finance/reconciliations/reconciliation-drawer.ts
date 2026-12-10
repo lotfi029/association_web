@@ -41,8 +41,9 @@ interface Figure {
  * - Draft (`…Prepare`): the cash count editor (denomination × count, live total against the system balance) saved with
  *   `PUT /cash-count`; the bank statement balance (`PUT /statement-balance`) and the cleared items
  *   (`PUT /cleared-items`) with the live outstanding and difference; the reason (required when the difference is not 0 —
- *   checked here first, 400 `Reconciliation.ReasonRequired` otherwise); «إرسال للاعتماد» saves what changed, then submits.
- * - PendingApproval: «اعتماد وترحيل الفرق» (`…Approve`) → the posted `ADJ_…` number; «إعادة إلى المسودة» and «إلغاء»
+ *   checked here first, 400 `Reconciliation.ReasonRequired` otherwise); «ترحيل» saves what changed, then submits — NOAPP:
+ *   one step, answering the posted `ADJ_…` number.
+ * - PendingApproval (left from before NOAPP): «ترحيل الفرق» (the same submit), «إعادة إلى المسودة» and «إلغاء»
  *   (`…Prepare`). 409 `Reconciliation.SnapshotChanged` (or a live preview that no longer matches the snapshot) shows the
  *   banner with «إعادة إلى المسودة».
  * - Approved: the reason, the adjustment and the period-lock note.
@@ -76,7 +77,6 @@ export class ReconciliationDrawer {
   private readonly cancelDialog = viewChild.required<AmsReasonDialog>('cancelDialog');
 
   protected readonly canPrepare = computed(() => this.permissions.has(FinancePermissions.Reconciliation.Prepare));
-  protected readonly canApprove = computed(() => this.permissions.has(FinancePermissions.Reconciliation.Approve));
   protected readonly canOpenTransactions = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
   protected readonly activeTabId = signal('info');
   protected readonly busy = signal(false);
@@ -315,21 +315,23 @@ export class ReconciliationDrawer {
     }
     await this.run(async () => {
       if (!(await this.saveChanges(d))) return;
-      await firstValueFrom(this.api.submit(d.id, reason || null));
-      this.toast.show(`أُرسلت ${d.number} للاعتماد.`, 'success');
+      const result = await firstValueFrom(this.api.submit(d.id, reason || null));
+      this.posted(result.adjustmentNumber);
     });
   }
 
-  protected async approve(): Promise<void> {
+  /** PendingApproval left from before NOAPP: the same submit, with the stored reason. */
+  protected async post(): Promise<void> {
     const d = this.d();
     if (!d) return;
     await this.run(async () => {
-      const result = await firstValueFrom(this.api.approve(d.id));
-      this.toast.show(
-        result.adjustmentNumber ? `اعتُمدت التسوية ورُحّل الفرق في ${result.adjustmentNumber}.` : 'اعتُمدت التسوية بلا فرق.',
-        'success',
-      );
+      const result = await firstValueFrom(this.api.submit(d.id, d.reason ?? null));
+      this.posted(result.adjustmentNumber);
     });
+  }
+
+  private posted(adjustmentNumber: string | null): void {
+    this.toast.show(adjustmentNumber ? `رُحّلت التسوية ورُحّل الفرق في ${adjustmentNumber}.` : 'رُحّلت التسوية بلا فرق.', 'success');
   }
 
   protected async returnToDraft(): Promise<void> {

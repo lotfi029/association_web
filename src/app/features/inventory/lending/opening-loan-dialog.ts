@@ -27,7 +27,7 @@ import { CONDITION_OPTIONS } from './lending-shared';
 
 /**
  * LR-FIX-1 «قرض قائم» (M1): devices already with a household when the system started. The API creates the units directly on
- * loan - no stock movement - and hands the lending over at the given date. Manager only (Lending.Manage + Retirement.Approve);
+ * loan - no stock movement - and hands the lending over at the given date. Lending.Manage (NOAPP);
  * the gate lives with the caller's button.
  */
 @Component({

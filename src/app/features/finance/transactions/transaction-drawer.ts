@@ -51,7 +51,7 @@ import { TransactionLinksChips } from '../shared/transaction-links';
 import { safeHttpResource } from '@util/safe-resource';
 
 const FLOW = ['Draft', 'PendingApproval', 'Approved'] as const;
-type ReasonAction = 'cancel' | 'reject' | 'reverse';
+type ReasonAction = 'cancel' | 'reverse';
 
 /**
  * W9 (prototype v3.5 `ftx` drawer) — one money document: `GET /transactions/{id}` (`Finance.Transactions.View`; a 404 is
@@ -62,9 +62,9 @@ type ReasonAction = 'cancel' | 'reject' | 'reverse';
  * - A Draft the caller may edit (`…Create`, their own or a system-generated one): «تعديل المسودة» (`PUT`, the shared
  *   `TransactionForm`) and the attachment (upload / remove, Draft only).
  * - A vendor-receipt draft (`isSystemGenerated`, maybe no account, `amount: 0`) opens straight in the form, and
- *   «إرسال للاعتماد» stays off until the account (and the category) is picked and the amount is above zero.
- * - Workflow by permission and state, each call gated (never a 403): submit (`…Submit`), approve / reject {reason}
- *   (`…Approve`), cancel {reason} (`…Cancel`, Draft or PendingApproval), reverse {reason} (`…Reverse`, Approved,
+ *   «ترحيل» stays off until the account (and the category) is picked and the amount is above zero.
+ * - Workflow by permission and state, each call gated (never a 403): submit = «ترحيل» (`…Submit`, Draft or a
+ *   PendingApproval left from before NOAPP - one step, no approver), cancel {reason} (`…Cancel`, Draft or PendingApproval), reverse {reason} (`…Reverse`, Approved,
  *   not already reversed, not itself a reversal).
  * - The W9 codes answer with a way out (`TRANSACTION_WAY_OUT`); `Finance.InsufficientBalance` adds the account balance.
  */
@@ -169,19 +169,17 @@ export class TransactionDrawer {
       (this.isOwn() || d.isSystemGenerated)
     );
   });
-  protected readonly canSubmit = computed(
-    () => this.d()?.status === 'Draft' && this.has(FinancePermissions.Transactions.Submit),
-  );
+  /** NOAPP: submit posts in one step; a document left PendingApproval from before gets the same action. */
+  protected readonly canSubmit = computed(() => {
+    const s = this.d()?.status;
+    return (s === 'Draft' || s === 'PendingApproval') && this.has(FinancePermissions.Transactions.Submit);
+  });
   protected readonly canCancel = computed(() => {
     const s = this.d()?.status;
     return (
       (s === 'Draft' || s === 'PendingApproval') && this.has(FinancePermissions.Transactions.Cancel)
     );
   });
-  protected readonly canApprove = computed(
-    () =>
-      this.d()?.status === 'PendingApproval' && this.has(FinancePermissions.Transactions.Approve),
-  );
   /** R2W7 (C13): an approved, unreversed expense of a category of kind «شراء أصل» → «سجّل الأصل» (Assets.Manage). The
    * kind comes from `CategoryKindStore` (Categories.View) — without it the link is simply not offered. */
   private readonly categoryKinds = inject(CategoryKindStore);
@@ -305,9 +303,9 @@ export class TransactionDrawer {
       return 'التحويل يحتاج حسابين مختلفين.';
     if (!forSubmit) return null;
     if (type === 'Transfer' ? !f.fromAccountId || !f.toAccountId : !f.accountId)
-      return 'اختر الحساب قبل الإرسال للاعتماد.';
-    if (type !== 'Transfer' && !f.categoryId) return 'اختر البند قبل الإرسال للاعتماد.';
-    if (!f.amount || f.amount <= 0) return 'أدخل المبلغ (أكبر من صفر) قبل الإرسال للاعتماد.';
+      return 'اختر الحساب قبل الترحيل.';
+    if (type !== 'Transfer' && !f.categoryId) return 'اختر البند قبل الترحيل.';
+    if (!f.amount || f.amount <= 0) return 'أدخل المبلغ (أكبر من صفر) قبل الترحيل.';
     return null;
   }
 
@@ -343,7 +341,7 @@ export class TransactionDrawer {
       this.editing.set(false);
       if (thenSubmit && this.has(FinancePermissions.Transactions.Submit)) {
         await firstValueFrom(this.api.submit(d.id));
-        this.toast.show(`حُفظت المسودة ${d.number} وأُرسلت للاعتماد.`, 'success');
+        this.toast.show(`حُفظ ${d.number} ورُحّل للسجل.`, 'success');
       } else {
         this.toast.show(`حُفظت المسودة ${d.number}.`, 'success');
       }
@@ -355,34 +353,20 @@ export class TransactionDrawer {
     const d = this.d();
     if (!d || !this.canSubmit()) return;
     if (this.missing().length) {
-      this.error.set(`أكمل ${this.missing().join(' و')} في المسودة قبل الإرسال للاعتماد.`);
+      this.error.set(`أكمل ${this.missing().join(' و')} في المسودة قبل الترحيل.`);
       if (this.canEdit()) this.startEdit();
       return;
     }
     await this.run(async () => {
       await firstValueFrom(this.api.submit(d.id));
-      this.toast.show(`أُرسل ${d.number} للاعتماد.`, 'success');
-    });
-  }
-
-  protected async approve(): Promise<void> {
-    const d = this.d();
-    if (!d || !this.canApprove()) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.approve(d.id));
-      this.toast.show(`اعتُمد ${d.number} ورُحّل للسجل.`, 'success');
+      this.toast.show(`رُحّل ${d.number} للسجل.`, 'success');
     });
   }
 
   protected async askReason(action: ReasonAction): Promise<void> {
     const d = this.d();
     if (!d) return;
-    const allowed =
-      action === 'reject'
-        ? this.canApprove()
-        : action === 'cancel'
-          ? this.canCancel()
-          : this.canReverse();
+    const allowed = action === 'cancel' ? this.canCancel() : this.canReverse();
     if (!allowed) return;
     const copy = {
       cancel: [
@@ -390,10 +374,9 @@ export class TransactionDrawer {
         'يُلغى المستند ولا يرحّل شيئًا. السبب يظهر في السجل.',
         'إلغاء المستند',
       ],
-      reject: ['رفض المستند', 'يعود القرار لمن أنشأه بالسبب المكتوب.', 'رفض'],
       reverse: [
         'عكس المستند',
-        'يُنشأ مستند «عكس» بتاريخ اليوم بانتظار الاعتماد؛ ثم سجّل القيد الصحيح.',
+        'يُنشأ مستند «عكس» بتاريخ اليوم كمسودة؛ رحّله ثم سجّل القيد الصحيح.',
         'عكس المستند',
       ],
     }[action];
@@ -413,7 +396,7 @@ export class TransactionDrawer {
           );
         }
       } catch {
-        // the warning is advisory - the approval decides again on the server
+        // the warning is advisory - posting decides again on the server
       }
     }
     const reason = await this.reasonDialog().request();
@@ -422,12 +405,9 @@ export class TransactionDrawer {
       if (action === 'cancel') {
         await firstValueFrom(this.api.cancel(d.id, reason));
         this.toast.show(`أُلغي ${d.number}.`, 'success');
-      } else if (action === 'reject') {
-        await firstValueFrom(this.api.reject(d.id, reason));
-        this.toast.show(`رُفض ${d.number}.`, 'success');
       } else {
         const { id } = await firstValueFrom(this.api.reverse(d.id, reason));
-        this.toast.show(`أُنشئ مستند العكس لـ ${d.number} بانتظار الاعتماد.`, 'success');
+        this.toast.show(`أُنشئ مستند العكس لـ ${d.number} كمسودة - رحّله.`, 'success');
         this.openOther.emit(id);
       }
     });

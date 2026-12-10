@@ -263,7 +263,7 @@ export class SpnDueTab {
       }),
     )
       .then((r) => {
-        this.toast.show('أُعدّ أمر الصرف وهو بانتظار الاعتماد.', 'success');
+        this.toast.show('أُعدّ أمر الصرف - نفّذه من نافذته.', 'success');
         this.orderOpen.set(false);
         this.notes.set('');
         this.due.reload();

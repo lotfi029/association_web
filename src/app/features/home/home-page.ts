@@ -1,24 +1,17 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { longDateCairo } from '@core/date/date';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { money, number } from '@core/format/format';
+import { number } from '@core/format/format';
 import { QUICK_ACTIONS } from '@core/nav/quick-actions';
 import { IA_GROUPS, IaPage, pageAllowed, pageLink, tabAllowed } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { KitchenPermissions } from '@core/permissions/permissions';
 import { ActivityItem, DiscoveryApiService } from '@data/reference/discovery-api.service';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
-import { TransactionsApiService } from '@data/finance/transactions-api.service';
-import type { TransactionSummary } from '@data/finance/models/transaction.model';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsIcon, IconName } from '@ui/icon/icon';
-import { enumLabel } from '@util/enum-labels';
-import { pageThrough } from '@util/page-through';
-import { ToastBus } from '@util/toast-bus';
 
 import { HomeActivity } from './activity/home-activity';
 
@@ -40,10 +33,8 @@ const COUNT_ROWS: Readonly<
   readyLn: { title: 'بنود إنتاج جاهزة للتشغيل', tag: 'إنتاج', tone: 'accent' },
   expMeals: { title: 'دفعات وجبات انتهت صلاحيتها', tag: 'منتهية', tone: 'danger' },
   draftKmd: { title: 'أذون صرف وجبات بانتظار الصرف', tag: 'صرف', tone: 'neutral' },
-  fAppr: { title: 'حركات مالية بانتظار الاعتماد', tag: 'اعتماد مالي', tone: 'warning' },
   fRev: { title: 'حركات تلقائية تحتاج مراجعة', tag: 'مراجعة', tone: 'warning' },
-  // R2W5: the loans workspace (G9-B) and the late borrowers of the dashboard's month KPI (N7).
-  lnAppr: { title: 'تحتاج اعتمادك — القرض الحسن', tag: 'قرض', tone: 'warning' },
+  // R2W5: the late borrowers of the dashboard's month KPI (N7). NOAPP: no approval queue rows.
   lnLate: { title: 'مستفيدون متأخرون في القرض الحسن', tag: 'متأخر', tone: 'danger' },
 };
 
@@ -72,10 +63,8 @@ const MODULE_LABEL: Readonly<Record<ModuleId, string>> = {
 /**
  * D2 (design v2, artboard Main; N2, D-9, D-10): «الرئيسية», where every role lands.
  * - The hero greets by the token's own name with today's Cairo date and the number of open tasks.
- * - «بحاجة إلى إجراء»: the
- *   finance approval queue (inline «اعتماد» for `Finance.Transactions.Approve`, never on a document the user created —
- *   SelfApproval), then one row per other non-zero nav count linking to its tab — each only when the user may see it;
- *   module chips filter the list.
+ * - «بحاجة إلى إجراء»: one row per non-zero nav count linking to its tab — each only when the user may see it;
+ *   module chips filter the list. NOAPP: there is no approval queue (every document is finished in one step).
  * - «إجراءات سريعة» and «اليوم في الجمعية» are gated per item; a role with none of them keeps the greeting and its pages.
  * - «آخر النشاط» (D8) reads `GET /api/activity` (DA-3): each source only with its permission and scope, server-side.
  */
@@ -89,18 +78,13 @@ const MODULE_LABEL: Readonly<Record<ModuleId, string>> = {
 export class HomePage {
   private readonly permissions = inject(PermissionService);
   private readonly badges = inject(NavBadgeService);
-  private readonly transactionsApi = inject(TransactionsApiService);
   private readonly mealsOutApi = inject(KitchenMealsOutApiService);
-  private readonly errors = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
   private readonly discovery = inject(DiscoveryApiService);
 
   protected readonly today = longDateCairo(true);
   protected readonly name = computed(() => this.permissions.displayName() || 'بك');
   private readonly has = (p: string) => this.permissions.has(p);
 
-  protected readonly approvals = signal<readonly TransactionSummary[]>([]);
-  protected readonly approvalsTotal = signal<number | null>(null);
   protected readonly readyPortions = signal<number | null>(null);
   protected readonly busy = signal<string | null>(null);
   protected readonly filter = signal<ModuleId | 'all'>('all');
@@ -111,18 +95,6 @@ export class HomePage {
 
   private async load(): Promise<void> {
     const jobs: Promise<unknown>[] = [];
-    if (this.has(FinancePermissions.Transactions.Approve)) {
-      jobs.push(
-        // WEBF-7: the whole queue (1-based pages of 200), not its first page — the total and «the newest five» need
-        // every row.
-        pageThrough((page, size) => firstValueFrom(this.transactionsApi.approvals(page, size)), { firstPage: 1 })
-          .then((p) => {
-            this.approvals.set(p.items);
-            this.approvalsTotal.set(p.items.reduce((s, t) => s + t.amount, 0));
-          })
-          .catch(() => this.approvals.set([])),
-      );
-    }
     if (this.has(KitchenPermissions.Stock.View)) {
       jobs.push(
         // KW0: every available batch (in date, servings left) across the caller's kitchens.
@@ -144,39 +116,9 @@ export class HomePage {
 
   // ─── «بحاجة إلى إجراء» ─────────────────────────────────────────────────────────────────────────────────────────
 
-  private approvalTasks = computed<HomeTask[]>(() => {
-    const me = this.permissions.employeeId();
-    // The five newest (C-5: sorted, not taken on trust from the API's page order); the whole queue is one click away
-    // (its count row).
-    return [...this.approvals()]
-      .sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc) || b.number.localeCompare(a.number))
-      .slice(0, 5)
-      .map((t) => {
-        const own = !!me && t.createdBy === me;
-        const account =
-          t.accountNameAr ?? [t.fromAccountNameAr, t.toAccountNameAr].filter(Boolean).join(' ← ');
-        return {
-          id: `tx:${t.id}`,
-          module: 'fin' as const,
-          icon: 'wallet' as const,
-          title: `${enumLabel('transactionType', t.type)} ${money(t.amount)}${t.categoryNameAr ? ` — ${t.categoryNameAr}` : ''}`,
-          meta: [t.fundNameAr, account, t.number].filter(Boolean).join(' · '),
-          tag: 'اعتماد مالي',
-          tagTone: 'warning' as const,
-          link: '/finance/transactions',
-          linkQuery: { tab: 'approvals', open: t.id },
-          linkLabel: 'فتح',
-          // D-10 + SelfApproval: never an inline approve on the user's own document.
-          actions: own ? [] : [{ id: 'approve-tx', label: 'اعتماد', variant: 'primary' as const }],
-        };
-      });
-  });
-
   /** One row per other non-zero nav count the user can see (the bell's list), linking to its tab. */
   private countTasks = computed<HomeTask[]>(() => {
     const listed = new Set<string>();
-    // A queue longer than the rows shown keeps its count row too (the link to the whole queue).
-    if (this.approvals().length && this.approvals().length <= 5) listed.add('fAppr');
     const out: HomeTask[] = [];
     for (const g of IA_GROUPS) {
       if (!g.id) continue;
@@ -213,10 +155,7 @@ export class HomePage {
     return out;
   });
 
-  protected readonly tasks = computed<HomeTask[]>(() => [
-    ...this.approvalTasks(),
-    ...this.countTasks(),
-  ]);
+  protected readonly tasks = computed<HomeTask[]>(() => this.countTasks());
   protected readonly visibleTasks = computed(() =>
     this.filter() === 'all' ? this.tasks() : this.tasks().filter((t) => t.module === this.filter()),
   );
@@ -230,24 +169,6 @@ export class HomePage {
         .map((m) => ({ id: m, label: MODULE_LABEL[m], count: counts.get(m)! })),
     ];
   });
-
-  protected async onAction(event: { item: AttentionItem; action: string }): Promise<void> {
-    const [kind, id] = event.item.id.split(':');
-    this.busy.set(event.item.id);
-    try {
-if (kind === 'tx' && event.action === 'approve-tx') {
-        await firstValueFrom(this.transactionsApi.approve(id));
-        this.toast.show('تم الاعتماد.', 'success');
-        this.approvals.update((rows) => rows.filter((r) => r.id !== id));
-        this.approvalsTotal.set(this.approvals().reduce((s, t) => s + t.amount, 0));
-        this.badges.invalidateMany(['fAppr', 'fRev']);
-      }
-    } catch (error) {
-      if (error instanceof HttpErrorResponse) this.errors.toastFor(error);
-    } finally {
-      this.busy.set(null);
-    }
-  }
 
   // ─── «إجراءات سريعة» / «اليوم في الجمعية» / hero ───────────────────────────────────────────────────────────────
 
@@ -310,22 +231,13 @@ if (kind === 'tx' && event.action === 'approve-tx') {
         path: '/kitchen/meals',
         query: { tab: 'batches' },
       });
-    const total = this.approvalsTotal();
-    if (total !== null)
-      rows.push({
-        id: 'fin',
-        label: 'بانتظار الاعتماد المالي',
-        value: money(total),
-        path: '/finance/transactions',
-        query: { tab: 'approvals' },
-      });
     return rows;
   });
 
   protected readonly heroTiles = computed(() => {
     const tiles: { label: string; value: string }[] = [];
-    const appr = this.badges.count('fAppr');
-    if (appr !== null) tiles.push({ label: 'اعتمادات مالية', value: number(appr) });
+    const review = this.badges.count('fRev');
+    if (review !== null) tiles.push({ label: 'حركات تحتاج مراجعة', value: number(review) });
     const portions = this.readyPortions();
     if (portions !== null) tiles.push({ label: 'حصص جاهزة', value: number(portions) });
     const drafts = this.inventoryDrafts();

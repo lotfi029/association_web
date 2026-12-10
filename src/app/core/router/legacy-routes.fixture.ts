@@ -16,7 +16,7 @@ export const OLD_ROUTES: readonly OldRoute[] = [
   {"path": "/design-system"},
   {"path": "/employees", "anyOf": ["HR.Employees.View"]},
   {"path": "/finance/accounts", "anyOf": ["Finance.Accounts.View"]},
-  {"path": "/finance/approvals", "anyOf": ["Finance.Transactions.Approve"]},
+  {"path": "/finance/approvals", "anyOf": ["Finance.Transactions.View"]},
   {"path": "/finance/categories", "anyOf": ["Finance.Categories.View"]},
   {"path": "/finance/dashboard", "anyOf": ["Finance.Dashboard.View"]},
   {"path": "/finance/funds", "anyOf": ["Finance.Funds.View"]},

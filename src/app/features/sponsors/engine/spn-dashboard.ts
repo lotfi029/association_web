@@ -155,7 +155,7 @@ export class SpnDashboardTab {
       { key: 'collected', label: 'المحصّل', value: money(d.collected) },
       { key: 'late', label: 'المتأخر', value: money(d.late), tone: d.late > 0 ? 'danger' : null },
       { key: 'upcoming', label: 'القادم', value: money(d.upcoming) },
-      { key: 'approvals', label: 'بانتظار الاعتماد', value: String(d.pendingApprovals), tone: d.pendingApprovals ? 'warn' : null },
+      { key: 'approvals', label: 'بانتظار التفعيل', value: String(d.pendingApprovals), tone: d.pendingApprovals ? 'warn' : null },
       { key: 'unassigned', label: 'احتياجات بلا كفيل', value: String(d.unassignedNeeds), tone: d.unassignedNeeds ? 'accent' : null },
       { key: 'payments', label: 'دفعات معلقة', value: String(d.pendingPayments) },
       { key: 'orders', label: 'أوامر مفتوحة', value: String(d.openOrders) },

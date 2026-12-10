@@ -90,29 +90,22 @@
               data-testid="entry-submit"
               [disabled]="busy()"
               (click)="submit(e)"
-              >إرسال للاعتماد</ams-button
+              >ترحيل</ams-button
             >
           }
-          @if (e.status === 'Pending' && canApprove()) {
+          @if (e.status === 'Pending' && canWrite()) {
             <ams-button
               size="sm"
               variant="primary"
-              data-testid="entry-approve"
+              data-testid="entry-post"
               [disabled]="busy()"
-              (click)="approve(e)"
-              >اعتماد</ams-button
-            >
-            <ams-button
-              size="sm"
-              variant="secondary"
-              data-testid="entry-reject"
-              (click)="openPanel('reject')"
-              >رفض</ams-button
+              (click)="submit(e)"
+              >ترحيل</ams-button
             >
           }
           @if (
             (e.status === 'Draft' && canEdit()) ||
-            (e.status === 'Pending' && (canApprove() || canWrite()))
+            (e.status === 'Pending' && canWrite())
           ) {
             <ams-button
               size="sm"
@@ -148,40 +141,25 @@
           }
         </div>
 
-        @if (panel(); as p) {
-          <section class="panel" [attr.aria-label]="p === 'reject' ? 'رفض' : 'عكس'">
-            @if (p === 'reverse') {
-              <p class="hint">
-                العكس يُنشئ تسوية معاكسة بنفس المبلغ، يعتمدها شخص آخر. التسوية الأصلية لا تُعدَّل.
-              </p>
-            }
+        @if (panel()) {
+          <section class="panel" aria-label="عكس">
+            <p class="hint">العكس يُنشئ تسوية معاكسة بنفس المبلغ. التسوية الأصلية لا تُعدَّل.</p>
             <ams-field
-              [label]="p === 'reject' ? 'سبب الرفض' : 'سبب العكس'"
+              label="سبب العكس"
               kind="textarea"
               hint="ⓘ إجباري — يظهر في السجل"
               [value]="reason()"
               (valueChange)="reason.set($any($event) ?? '')"
             />
             <div class="form-actions">
-              @if (p === 'reject') {
-                <ams-button
-                  size="sm"
-                  variant="primary"
-                  data-testid="entry-reject-save"
-                  [disabled]="busy()"
-                  (click)="reject(e)"
-                  >رفض</ams-button
-                >
-              } @else {
-                <ams-button
-                  size="sm"
-                  variant="primary"
-                  data-testid="entry-reverse-save"
-                  [disabled]="busy()"
-                  (click)="reverse(e)"
-                  >إنشاء العكس</ams-button
-                >
-              }
+              <ams-button
+                size="sm"
+                variant="primary"
+                data-testid="entry-reverse-save"
+                [disabled]="busy()"
+                (click)="reverse(e)"
+                >إنشاء العكس</ams-button
+              >
               <ams-button size="sm" variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
             </div>
           </section>

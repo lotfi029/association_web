@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>طلبات التكهين</h1>
-    <p>إخراج جهاز من الخدمة يمر بطلب واعتماد من شخص آخر.</p>
+    <p>إخراج جهاز من الخدمة: سجّل الطلب ثم نفّذه في خطوة واحدة.</p>
   </div>
   @if (permissions.has(P.Retirement.Request)) {
     <div class="actions">
@@ -95,7 +95,7 @@
       </dl>
       @if (d.request.hasLostLines && d.request.status === 'Pending') {
         <p class="muted" style="padding: 0 var(--s5)" data-testid="rtr-lost-note">
-          يحتوي الطلب جهازًا مفقودًا — يُعتمد فقط. إن عُثر عليه لاحقًا يُسجَّل «عُثر عليه» من صفحة
+          يحتوي الطلب جهازًا مفقودًا — يُنفّذ فقط ولا يُلغى. إن عُثر عليه لاحقًا يُسجَّل «عُثر عليه» من صفحة
           الجهاز.
         </p>
       }
@@ -107,19 +107,8 @@
               variant="primary"
               (click)="openDialog('approve')"
               data-testid="rtr-approve"
-              >اعتماد</ams-button
+              >تنفيذ التكهين</ams-button
             >
-            @if (!d.request.hasLostLines) {
-              <ams-button
-                size="sm"
-                variant="danger"
-                (click)="openDialog('reject')"
-                data-testid="rtr-reject"
-                >رفض</ams-button
-              >
-            }
-          } @else if (permissions.has(P.Retirement.Approve)) {
-            <span class="muted">طلبته أنت — يعتمده شخص آخر</span>
           }
           @if (
             permissions.has(P.Retirement.Request) && d.request.isMine && !d.request.sourceReturnId
@@ -184,7 +173,7 @@
   (openChange)="!$event && dialog() === 'request' && dialog.set(null)"
   title="طلب تكهين"
   [busy]="busy()"
-  saveLabel="إرسال للاعتماد"
+  saveLabel="حفظ الطلب"
   (saved)="save()"
 >
   <div class="formgrid">
@@ -290,7 +279,7 @@
   (closed)="dialog.set(null)"
   [title]="dialogTitle()"
   [busy]="busy()"
-  [saveLabel]="dialog() === 'request' ? 'إرسال للاعتماد' : 'حفظ'"
+  [saveLabel]="dialog() === 'approve' ? 'تنفيذ' : 'حفظ'"
   size="md"
   (saved)="save()"
 >
@@ -307,14 +296,6 @@
       />
       <ams-field
         label="ملاحظة (اختياري)"
-        kind="textarea"
-        [value]="note()"
-        (valueChange)="note.set($any($event) ?? '')"
-      />
-    }
-    @case ('reject') {
-      <ams-field
-        label="سبب الرفض"
         kind="textarea"
         [value]="note()"
         (valueChange)="note.set($any($event) ?? '')"

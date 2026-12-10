@@ -52,9 +52,10 @@ export class ReconciliationsApiService {
     return this.http.put<void>(`${this.base}/${id}/cleared-items`, { ledgerEntryIds });
   }
 
-  /** A non-zero difference needs a reason (400 `Reconciliation.ReasonRequired`). */
+  /** NOAPP: posts at once (Draft, or PendingApproval left from before) and answers the posted adjustment. A non-zero
+   * difference needs a reason (400 `Reconciliation.ReasonRequired`). */
   submit(id: string, reason: string | null) {
-    return this.http.post<void>(`${this.base}/${id}/submit`, { reason });
+    return this.http.post<ReconciliationApproved>(`${this.base}/${id}/submit`, { reason });
   }
 
   /** PendingApproval → Draft — the way out of 409 `Reconciliation.SnapshotChanged`. */
@@ -62,9 +63,6 @@ export class ReconciliationsApiService {
     return this.http.post<void>(`${this.base}/${id}/return-to-draft`, {});
   }
 
-  approve(id: string) {
-    return this.http.post<ReconciliationApproved>(`${this.base}/${id}/approve`, {});
-  }
 
   cancel(id: string, reason: string | null) {
     return this.http.post<void>(`${this.base}/${id}/cancel`, { reason });

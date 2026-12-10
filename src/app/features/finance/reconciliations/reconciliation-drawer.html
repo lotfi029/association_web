@@ -165,7 +165,7 @@
           <p class="inline-error" data-testid="reason-error">{{ msg }}</p>
         }
         <div class="doc-actions">
-          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="submit()">إرسال للاعتماد</ams-button>
+          <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="submit()">ترحيل</ams-button>
           <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
         </div>
       } @else if (rec.status === 'PendingApproval') {
@@ -176,10 +176,8 @@
           <dd>{{ formatInstantCairo(rec.submittedAtUtc) }}</dd>
         </dl>
         <div class="doc-actions">
-          @if (canApprove()) {
-            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="approve()">اعتماد وترحيل الفرق</ams-button>
-          }
           @if (canPrepare()) {
+            <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="post()">ترحيل الفرق</ams-button>
             <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="returnToDraft()">إعادة إلى المسودة</ams-button>
             <ams-button variant="danger" size="sm" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
           }
@@ -200,10 +198,10 @@
               لا فرق
             }
           </dd>
-          <dt>اعتُمدت في</dt>
+          <dt>رُحّلت في</dt>
           <dd>{{ formatInstantCairo(rec.approvedAtUtc) }}</dd>
         </dl>
-        <p class="note" data-testid="period-locked">الفترة حتى {{ formatDateOnly(rec.asOfDate) }} مقفلة لهذا الحساب: لا يُعتمد مستند بتاريخ سابق عليه.</p>
+        <p class="note" data-testid="period-locked">الفترة حتى {{ formatDateOnly(rec.asOfDate) }} مقفلة لهذا الحساب: لا يُرحَّل مستند بتاريخ سابق عليه.</p>
       } @else if (rec.status === 'Cancelled') {
         <dl class="deflist">
           <dt>سبب الإلغاء</dt>
@@ -218,7 +216,7 @@
       @if (error(); as msg) {
         <p class="inline-error" data-testid="reconciliation-error">{{ msg }}</p>
       }
-      <p class="hint">الاعتماد يعيد حساب رصيد السجل؛ إن تغيّر منذ الإرسال يلزم إعادتها إلى المسودة. الإلغاء يحرر الحركات المعلَّمة.</p>
+      <p class="hint">الترحيل يعيد حساب رصيد السجل؛ إن تغيّر منذ الإعداد يلزم إعادتها إلى المسودة. الإلغاء يحرر الحركات المعلَّمة.</p>
     </div>
   }
 </ams-drawer>

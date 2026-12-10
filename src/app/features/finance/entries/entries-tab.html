@@ -45,8 +45,8 @@
   }
 </ams-card>
 
-@if (canApprove() && pendingRows().length) {
-  <ams-card [flush]="true" [heading]="'تنتظر الاعتماد (' + pendingTotal() + ')'">
+@if (canWrite() && pendingRows().length) {
+  <ams-card [flush]="true" [heading]="'بانتظار الترحيل (' + pendingTotal() + ')'">
     <ul class="pending-strip" data-testid="entries-pending">
       @for (row of pendingRows(); track row.id) {
         <li [attr.data-entry]="row.number">
@@ -59,30 +59,12 @@
           <ams-button
             size="sm"
             variant="primary"
-            data-testid="strip-approve"
+            data-testid="strip-post"
             [disabled]="stripBusy() === row.id"
-            (click)="approve(row)"
-            >اعتماد</ams-button
-          >
-          <ams-button
-            size="sm"
-            variant="secondary"
-            data-testid="strip-reject"
-            (click)="startReject(row)"
-            >رفض</ams-button
+            (click)="post(row)"
+            >ترحيل</ams-button
           >
           <ams-button size="sm" variant="ghost" (click)="open(row)">التفاصيل</ams-button>
-          @if (rejecting() === row.id) {
-            <div class="inline-add">
-              <ams-field
-                label="سبب الرفض"
-                hint="ⓘ إجباري"
-                [value]="rejectReason()"
-                (valueChange)="rejectReason.set($any($event) ?? '')"
-              />
-              <ams-button size="sm" variant="primary" [disabled]="stripBusy() === row.id" (click)="reject(row)">رفض</ams-button>
-            </div>
-          }
         </li>
       }
     </ul>

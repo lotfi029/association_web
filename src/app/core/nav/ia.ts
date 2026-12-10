@@ -290,8 +290,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabAliases: { 'kitchen-stores': 'purchase-orders' },
         tabs: [
           // INV3-W5 (WD3, G4): V3 purchase orders are `Inventory.PurchaseOrders.*` only - no Kitchen.Store alternative.
-          // KD-3: the finance approver of kitchen POs reads them too.
-          tab('purchase-orders', 'أوامر الشراء', ['Inventory.PurchaseOrders.View', 'Inventory.PurchaseOrders.FinanceApprove'], 'warehouse', {
+          tab('purchase-orders', 'أوامر الشراء', ['Inventory.PurchaseOrders.View'], 'warehouse', {
             context: 'inventory',
             badgeKeys: ['openPo'],
           }),
@@ -321,7 +320,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab(
             'retirement',
             'طلبات التكهين',
-            ['Inventory.Retirement.Request', 'Inventory.Retirement.Approve'],
+            ['Inventory.Retirement.Request'],
             'warehouse',
           ),
         ],
@@ -645,10 +644,12 @@ export const IA_GROUPS: readonly IaGroup[] = [
       },
       {
         id: 'ftx',
-        label: 'الحركات والاعتمادات',
+        label: 'الحركات المالية',
         icon: 'repeat',
         path: '/finance/transactions',
         tabParam: 'tab',
+        // NOAPP: the approvals queue is gone; an old `?tab=approvals` link lands on the register.
+        tabAliases: { approvals: 'register' },
         // D7 (FinOverview «تسجيل حركة»): the register's three «جديد» buttons.
         actionsLabel: 'تسجيل حركة',
         actions: [
@@ -689,9 +690,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('register', 'الحركات المالية', ['Finance.Transactions.View'], 'fund', {
             badgeKeys: ['fRev'],
           }),
-          tab('approvals', 'الاعتمادات', ['Finance.Transactions.Approve'], 'fund', {
-            badgeKeys: ['fAppr'],
-          }),
           // R2W6 (G6-A): simple entries and open amounts. Label «التسويات البسيطة», not «التسويات» (C17: `facc` already
           // has «التسويات والجرد»).
           tab('entries', 'التسويات البسيطة', ['Finance.Entries.View'], 'fund'),
@@ -706,6 +704,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'handCoins',
         path: '/finance/loans',
         tabParam: 'tab',
+        // NOAPP: «تنتظر اعتمادك» is gone; an old `?tab=pending` link lands on the loans list.
+        tabAliases: { pending: 'loans' },
         actionsLabel: 'جديد',
         actions: [
           {
@@ -738,17 +738,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('loans', 'المستفيدون والقروض', ['Finance.Loans.View'], null),
           // R2W-FU2 (A-3): the collections register, `GET /loans/collections` (Loans.View).
           tab('collections', 'التحصيلات', ['Finance.Loans.View'], null),
-          // G9-B / R2W-FU1: `GET /loans/pending` takes any of the three approve permissions; Loans.View for the workspace.
-          tab(
-            'pending',
-            'تنتظر اعتمادك',
-            ['Finance.Loans.Approve', 'Finance.Transactions.Approve', 'Finance.Entries.Approve'],
-            null,
-            {
-              allOf: ['Finance.Loans.View'],
-              badgeKeys: ['lnAppr'],
-            },
-          ),
           tab('setup', 'أنواع التمويل والإعدادات', ['Finance.Loans.View'], null),
         ],
       },

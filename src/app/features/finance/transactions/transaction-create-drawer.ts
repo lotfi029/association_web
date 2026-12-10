@@ -17,7 +17,7 @@ import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTr
 /**
  * W9 (prototype v3.5 `ftxnew`) — «إيراد / مصروف / تحويل جديد»: `POST /incomes`, `/expenses`, `/transfers`
  * (`Finance.Transactions.Create`; the page only offers it then, and `create()` re-checks). The document is created as a
- * Draft; the page then opens it (`?open=`) for the attachment and «إرسال للاعتماد».
+ * Draft; the page then opens it (`?open=`) for the attachment and «ترحيل».
  */
 @Component({
   selector: 'app-transaction-create-drawer',
@@ -26,7 +26,7 @@ import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTr
     <!-- FW: a floating window - the required fields first; «المزيد من التفاصيل» shows payment method, the party, notes. -->
     <ams-quick-create [open]="type() !== null" (openChange)="$event || closed.emit()" [(detailed)]="detailed" [title]="title()" saveLabel="إنشاء المسودة" [busy]="busy()" testId="transaction-create" (saved)="create()">
       @if (type(); as t) {
-        <p class="hint">يُنشأ مسودة، ثم تُرسل للاعتماد. التحويلات ليست إيرادًا ولا مصروفًا.</p>
+        <p class="hint">يُنشأ مسودة، ثم تُرحّل للسجل. التحويلات ليست إيرادًا ولا مصروفًا.</p>
         @if (settlesEntryId()) {
           @if (settles(); as e) {
             <div class="settles-banner" data-testid="settles-banner">

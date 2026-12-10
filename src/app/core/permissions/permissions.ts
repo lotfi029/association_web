@@ -1,5 +1,5 @@
 /**
- * The 181 permission strings the API checks (KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 168 permission strings the API checks (NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -138,7 +138,6 @@ export const InventoryPermissions = {
   },
   /** INV3: a stock adjustment (SA) whose value is above `Inventory.AdjustmentApprovalThreshold`. */
   Adjustments: {
-    Approve: 'Inventory.Adjustments.Approve',
   },
   /** INV3: receiving more than a purchase order line still expects. */
   Receipts: {
@@ -167,18 +166,15 @@ export const InventoryPermissions = {
   PurchaseOrders: {
     View: 'Inventory.PurchaseOrders.View',
     Manage: 'Inventory.PurchaseOrders.Manage',
-    /** KD-3: the finance approval of a kitchen-raised PO (its «send»); dangerous, FinanceManager + Admin. */
-    FinanceApprove: 'Inventory.PurchaseOrders.FinanceApprove',
   },
   /** LR (lending & retirement, API PR #40): lendable units, lendings and returns. */
   Lending: {
     View: 'Inventory.Lending.View',
     Manage: 'Inventory.Lending.Manage',
   },
-  /** LR: retirement «التكهين» - Approve is never the requester (API 409 Retirement.SelfApproval). */
+  /** LR: retirement «التكهين» - NOAPP: the requester also finishes it (`Request`). */
   Retirement: {
     Request: 'Inventory.Retirement.Request',
-    Approve: 'Inventory.Retirement.Approve',
   },
 } as const;
 
@@ -239,16 +235,11 @@ export const BeneficiariesPermissions = {
     Export: 'Beneficiaries.Sponsorships.Export',
     Settings: 'Beneficiaries.Sponsorships.Settings',
   },
-  SponsorNeeds: {
-    Approve: 'Beneficiaries.SponsorNeeds.Approve',
-  },
   SponsorPayments: {
     Record: 'Beneficiaries.SponsorPayments.Record',
-    Approve: 'Beneficiaries.SponsorPayments.Approve',
   },
   SponsorOrders: {
     Prepare: 'Beneficiaries.SponsorOrders.Prepare',
-    Approve: 'Beneficiaries.SponsorOrders.Approve',
   },
 } as const;
 
@@ -379,15 +370,12 @@ export const FinancePermissions = {
     /** Create and edit own drafts (and any system-generated draft). */
     Create: 'Finance.Transactions.Create',
     Submit: 'Finance.Transactions.Submit',
-    /** Approve and reject. */
-    Approve: 'Finance.Transactions.Approve',
     Cancel: 'Finance.Transactions.Cancel',
     Reverse: 'Finance.Transactions.Reverse',
   },
   Reconciliation: {
     View: 'Finance.Reconciliation.View',
     Prepare: 'Finance.Reconciliation.Prepare',
-    Approve: 'Finance.Reconciliation.Approve',
   },
   Reports: {
     View: 'Finance.Reports.View',
@@ -403,8 +391,6 @@ export const FinancePermissions = {
     Manage: 'Finance.Loans.Manage',
     /** Collect installments and log contacts. */
     Collect: 'Finance.Loans.Collect',
-    /** Approve concurrent loans and review collections. */
-    Approve: 'Finance.Loans.Approve',
     /** Request a write-off of the remaining balance (dangerous). */
     WriteOff: 'Finance.Loans.WriteOff',
     /** Loan settings, centers, villages, projects and funding types. */
@@ -414,7 +400,6 @@ export const FinancePermissions = {
     View: 'Finance.Entries.View',
     /** E1-E4. */
     Create: 'Finance.Entries.Create',
-    Approve: 'Finance.Entries.Approve',
     /** E5 forgive and E6 free entry (dangerous). */
     Free: 'Finance.Entries.Free',
   },
@@ -431,7 +416,7 @@ export const FinancePermissions = {
   },
 } as const;
 
-/** Flattened union of every permission string, for the decoded-token type (the API catalog is 185 since PNK (− 4
+/** Flattened union of every permission string, for the decoded-token type (the API catalog is 168 since NOAPP (− 10 Approve); 185 since PNK (− 4
  * Kitchens, − 2 Seasons, − 5 deletes, + 2 Settings); before: 198 since FIX-I3's
  * Identity.Audit.View; 194 since KST (− 3 kitchen staff permissions); 197 since HR-REDESIGN, which
  * removed 16: 8 leave, 4 employee-file, 2 password-policy, 2 access-policy; 213 since KV2; KW0 added

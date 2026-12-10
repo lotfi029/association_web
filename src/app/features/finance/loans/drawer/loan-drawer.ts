@@ -111,7 +111,8 @@ export class LoanDrawer {
 
   // ─── actions (R2W3): by permission × lifecycle; each call is gated like its button ─────────────────────────
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
-  protected readonly canApprove = computed(() => this.permissions.has(FinancePermissions.Loans.Approve));
+  /** NOAPP: «تفعيل» (`POST /{id}/activate`) — Loans.Manage or Loans.Setup. */
+  protected readonly canActivate = computed(() => this.permissions.hasAny([FinancePermissions.Loans.Manage, FinancePermissions.Loans.Setup]));
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
   protected readonly panel = signal<'payout' | 'edit' | 'opening' | 'writeoff' | 'contact' | null>(
@@ -127,8 +128,8 @@ export class LoanDrawer {
   protected readonly mayCancel = computed(
     () => this.canManage() && !!this.has('Draft', 'AwaitingApproval', 'PayoutPending'),
   );
-  protected readonly mayApprove = computed(
-    () => this.canApprove() && !!this.has('AwaitingApproval'),
+  protected readonly mayActivate = computed(
+    () => this.canActivate() && !!this.has('AwaitingApproval'),
   );
   /** The plain edit is for a normal loan; an opening loan answers it 409 `Loan.InvalidTransition` (R2-FIX-1 I-1). */
   protected readonly mayEdit = computed(
@@ -145,7 +146,7 @@ export class LoanDrawer {
       !!this.loaded()?.loan.isOpeningBalance &&
       !!this.has('Active', 'AwaitingApproval'),
   );
-  // R2W5: write-off (Active, Loans.WriteOff — always another approver, A3) and the contact log (Loans.Collect)
+  // R2W5: write-off (Active, Loans.WriteOff — a Draft entry, «ترحيل» posts it (NOAPP)) and the contact log (Loans.Collect)
   protected readonly mayWriteOff = computed(() => this.permissions.has(FinancePermissions.Loans.WriteOff) && !!this.has('Active'));
   protected readonly mayContact = computed(() => this.permissions.has(FinancePermissions.Loans.Collect) && !!this.loaded());
   protected readonly writeOffReason = signal('');
@@ -158,7 +159,7 @@ export class LoanDrawer {
     if (!d || !this.mayWriteOff() || !this.writeOffReason().trim()) return;
     await this.run(async () => {
       await firstValueFrom(this.api.requestWriteOff(d.loan.id, this.writeOffReason().trim(), this.writeOffFile()));
-      this.toast.show('أُرسل طلب الإعفاء — يعتمده شخص آخر', 'success');
+      this.toast.show('سُجّل الإعفاء كمسودة — رحّله من «التسويات البسيطة»', 'success');
       this.panel.set(null);
       this.writeOffReason.set('');
       this.writeOffFile.set(null);
@@ -210,7 +211,7 @@ export class LoanDrawer {
     if (!d || !this.canManage() || !this.payoutAccount()) return;
     await this.run(async () => {
       const doc = await firstValueFrom(this.api.payout(d.loan.id, { accountId: this.payoutAccount()!, date: this.payoutDate() || null, method: null, reference: this.payoutReference().trim() || null }));
-      this.toast.show(`أُنشئ مستند الصرف ${doc.number} — ينتظر الاعتماد`, 'success');
+      this.toast.show(`أُنشئ مستند الصرف ${doc.number} — رحّله من «الحركات المالية»`, 'success');
       this.panel.set(null);
     });
   }
@@ -224,12 +225,12 @@ export class LoanDrawer {
     });
   }
 
-  protected async approveConcurrent(): Promise<void> {
+  protected async activate(): Promise<void> {
     const d = this.has('AwaitingApproval');
-    if (!d || !this.canApprove()) return;
+    if (!d || !this.canActivate()) return;
     await this.run(async () => {
-      await firstValueFrom(this.api.approveConcurrent(d.loan.id));
-      this.toast.show('وُوفق على القرض المتزامن — يمكن طلب الصرف', 'success');
+      await firstValueFrom(this.api.activate(d.loan.id));
+      this.toast.show('فُعّل القرض', 'success');
     });
   }
 

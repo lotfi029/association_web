@@ -27,7 +27,7 @@ import { SpnSearches } from '../spn-searches';
 import { httpError, options, paymentStatusVariant, spnLabel } from '../spn-shared';
 import { SpnPaymentForm } from './spn-payment-form';
 
-/** SPN «الدفعات» (`/api/spn/payments`): money members paid in, recorded by one person and approved by another. */
+/** SPN «الدفعات» (`/api/spn/payments`): money members paid in, recorded, then confirmed in one action (NOAPP). */
 @Component({
   selector: 'app-spn-payments-tab',
   imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsReasonDialog, SpnLookupPicker, SpnPaymentForm],
@@ -73,11 +73,8 @@ import { SpnPaymentForm } from './spn-payment-form';
               <ng-template amsCellTemplate="actions" let-row>
                 @if (row.status === 'Pending') {
                   <span class="btnrow">
-                    @if (row.canDecide) {
-                      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.decidePayment(row.id, true, null), 'اعتُمدت الدفعة.')">اعتماد</ams-button>
-                      <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="rejecting.set(row)">رفض</ams-button>
-                    } @else if (canApprove()) {
-                      <span class="muted">سجّلتها أنت — يعتمدها شخص آخر</span>
+                    @if (canRecord()) {
+                      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.confirmPayment(row.id), 'أُكّدت الدفعة.')">تأكيد</ams-button>
                     }
                     @if (canRecord()) {
                       <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelling.set(row)">إلغاء</ams-button>
@@ -98,7 +95,6 @@ import { SpnPaymentForm } from './spn-payment-form';
     </ams-card>
 
     <app-spn-payment-form [(open)]="formOpen" [presetSupplierId]="presetSupplier" (saved)="list.reload()" />
-    <ams-reason-dialog [open]="!!rejecting()" (openChange)="!$event && rejecting.set(null)" title="رفض الدفعة" fieldLabel="السبب" confirmLabel="رفض" (confirmed)="reject($event)" />
     <ams-reason-dialog [open]="!!cancelling()" (openChange)="!$event && cancelling.set(null)" title="إلغاء الدفعة" fieldLabel="السبب" confirmLabel="إلغاء الدفعة" (confirmed)="cancel($event)" />
   `,
   styleUrl: '../spn.scss',
@@ -113,7 +109,6 @@ export class SpnPaymentsTab {
   protected readonly label = spnLabel;
   protected readonly statusVariant = paymentStatusVariant;
   protected readonly canRecord = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Record));
-  protected readonly canApprove = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Approve));
 
   protected readonly presetSupplier = queryValue('supplierId');
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...options('spnPaymentStatus', ['Pending', 'Approved', 'Rejected', 'Cancelled'])];
@@ -181,18 +176,11 @@ export class SpnPaymentsTab {
 
   protected readonly formOpen = signal(false);
   protected readonly busy = signal(false);
-  protected readonly rejecting = signal<SpnPaymentItem | null>(null);
   protected readonly cancelling = signal<SpnPaymentItem | null>(null);
 
   constructor() {
     openOnNewParam(() => this.canRecord(), () => true, () => this.formOpen.set(true), ['supplierId']);
     if (this.presetSupplier) void this.searches.sponsorLabel(this.presetSupplier).then((l) => this.supplierLabel.set(l));
-  }
-
-  protected reject(note: string): void {
-    const p = this.rejecting();
-    this.rejecting.set(null);
-    if (p) this.run(this.api.decidePayment(p.id, false, note), 'رُفضت الدفعة.');
   }
 
   protected cancel(reason: string): void {

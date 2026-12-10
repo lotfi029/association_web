@@ -160,8 +160,9 @@ export class KitchenProductionApiService {
     return this.http.post<Created>(`${this.base}/production-lines`, command);
   }
   /** Freezes the recipe version and estimates; answers the line's supply plan (store shares only). */
-  approveLine(id: string) {
-    return this.http.post<LineSupplyPlan>(`${this.base}/production-lines/${id}/approve`, {});
+  /** NOAPP: «تفعيل» - the line is activated in one step (was approve). */
+  activateLine(id: string) {
+    return this.http.post<LineSupplyPlan>(`${this.base}/production-lines/${id}/activate`, {});
   }
   /** Needed / from the store / from the warehouse / consumed / on order / to buy, priced. */
   lineMaterials(id: string) {

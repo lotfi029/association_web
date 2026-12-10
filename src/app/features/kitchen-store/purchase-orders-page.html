@@ -99,9 +99,6 @@
           <ams-pill [variant]="docStatusPill(row.status).variant">{{
             docStatusPill(row.status).label
           }}</ams-pill>
-          @if (row.status === 'Draft' && row.sentForApprovalAtUtc) {
-            <ams-pill variant="accent" data-testid="po-row-sent">أُرسل للاعتماد</ams-pill>
-          }
         </ng-template>
       </ams-paged-table>
     }

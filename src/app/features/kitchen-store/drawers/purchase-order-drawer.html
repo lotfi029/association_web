@@ -233,12 +233,6 @@
       </div>
     }
 
-    @if (isDraft() && sentForApproval(); as at) {
-      <p class="note no-print" data-testid="po-sent-for-approval">أُرسل للاعتماد {{ formatInstantCairo(at) }}</p>
-    }
-    @if (waitingNote(); as wn) {
-      <p class="note no-print" data-testid="po-waiting">{{ wn }}</p>
-    }
     @if (readOnlyNote(); as note) {
       <p class="note">{{ note }}</p>
     }
@@ -258,14 +252,9 @@
       </div>
     }
     <div class="doc-actions no-print">
-      @if (canSendForApproval()) {
-        <ams-button variant="primary" data-testid="po-send-for-approval" [disabled]="busy() || d.lines.length === 0" (click)="sendToFinance()"
-          >إرسال للاعتماد</ams-button
-        >
-      }
       @if (canApproveSend()) {
         <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
-          >اعتماد وإرسال</ams-button
+          >إرسال للمورد</ams-button
         >
       }
       @if (canKitchenReceive()) {
@@ -313,10 +302,10 @@
 @if (detail.value(); as d) {
   <ams-dialog
     [(open)]="financeOpen"
-    title="اعتماد وإرسال"
+    title="إرسال للمورد"
     [subtitle]="d.number"
     size="sm"
-    saveLabel="اعتماد وإرسال للمورد"
+    saveLabel="إرسال للمورد"
     testId="po-finance-approve-dialog"
     [busy]="busy()"
     (saved)="financeApprove()"
@@ -329,7 +318,7 @@
       <dt>الإجمالي التقديري</dt>
       <dd>{{ estimateTotal() === null ? '—' : money(estimateTotal()!) }}</dd>
     </dl>
-    <p class="note">يُرسل الأمر للمورد بعد الاعتماد. بلا مورد يُسجَّل باسم «الجمعية». السعر الفعلي يُكتب عند الاستلام. لا يعتمد الأمر من أنشأه.</p>
+    <p class="note">يُرسل الأمر للمورد الآن. بلا مورد يُسجَّل باسم «الجمعية». السعر الفعلي يُكتب عند الاستلام.</p>
     @if (error(); as msg) {
       <p class="inline-error" role="alert">{{ msg }}</p>
     }

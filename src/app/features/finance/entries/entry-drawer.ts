@@ -4,7 +4,6 @@ import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { EntriesApiService } from '@data/finance/entries-api.service';
@@ -19,12 +18,12 @@ import { safeValue } from '../shared/finance-errors';
 import { entryErrorMessage, entryStatusPill } from './entry-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
-type Panel = 'reject' | 'reverse' | null;
+type Panel = 'reverse' | null;
 
 /**
  * R2W6: one entry — the sentence (the API's), the places, the party, the fund, the status and its people, the
- * attachment. Actions by status × permission: Draft «تعديل» / «إرسال للاعتماد» / «إلغاء» (Create|Free); Pending
- * «اعتماد» / «رفض» (Approve) and «إلغاء»; Approved «عكس» with a reason (Create|Free; `Entry.HasSettlements` → «اعكس
+ * attachment. Actions by status × permission (NOAPP: one step): Draft «تعديل» / «ترحيل» / «إلغاء» (Create|Free); an entry
+ * left Pending from before NOAPP «ترحيل» / «إلغاء»; Approved «عكس» with a reason (Create|Free; `Entry.HasSettlements` → «اعكس
  * السداد أولًا»); an approved owed-to-us amount still open «إعفاء» (Free, opens E5). Never an id on screen.
  */
 @Component({
@@ -37,7 +36,6 @@ export class EntryDrawer {
   private readonly api = inject(EntriesApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly badges = inject(NavBadgeService);
   protected readonly permissions = inject(PermissionService);
   protected readonly money = money;
   protected readonly formatDateOnly = formatDateOnly;
@@ -61,7 +59,6 @@ export class EntryDrawer {
   });
 
   protected readonly canWrite = computed(() => this.permissions.hasAny([FinancePermissions.Entries.Create, FinancePermissions.Entries.Free]));
-  protected readonly canApprove = computed(() => this.permissions.has(FinancePermissions.Entries.Approve));
   protected readonly canFree = computed(() => this.permissions.has(FinancePermissions.Entries.Free));
   protected readonly canEdit = computed(() => {
     const e = this.value();
@@ -99,7 +96,6 @@ export class EntryDrawer {
       this.panel.set(null);
       this.reason.set('');
       this.entry.reload();
-      this.badges.invalidateMany(['lnAppr']);
       this.changed.emit();
     } catch (error: unknown) {
       this.error.set(entryErrorMessage(error, this.errorDisplay));
@@ -109,27 +105,17 @@ export class EntryDrawer {
   }
 
   protected submit(e: EntryItem): Promise<void> {
-    return this.run(() => firstValueFrom(this.api.submit(e.id)), 'أُرسلت للاعتماد.');
+    return this.run(() => firstValueFrom(this.api.submit(e.id)), 'رُحّلت التسوية.');
   }
   protected cancel(e: EntryItem): Promise<void> {
     return this.run(() => firstValueFrom(this.api.cancel(e.id)), 'أُلغيت التسوية.');
-  }
-  protected approve(e: EntryItem): Promise<void> {
-    return this.run(() => firstValueFrom(this.api.approve(e.id)), 'اعتُمدت التسوية.');
-  }
-  protected reject(e: EntryItem): Promise<void> {
-    if (!this.reason().trim()) {
-      this.error.set('اكتب سبب الرفض.');
-      return Promise.resolve();
-    }
-    return this.run(() => firstValueFrom(this.api.reject(e.id, this.reason().trim())), 'رُفضت التسوية.');
   }
   protected reverse(e: EntryItem): Promise<void> {
     if (!this.reason().trim()) {
       this.error.set('اكتب سبب العكس.');
       return Promise.resolve();
     }
-    return this.run(() => firstValueFrom(this.api.reverse(e.id, this.reason().trim())), 'أُنشئ مستند العكس — يعتمده شخص آخر.');
+    return this.run(() => firstValueFrom(this.api.reverse(e.id, this.reason().trim())), 'أُنشئ مستند العكس كمسودة — رحّله.');
   }
   protected download(e: EntryItem): void {
     void this.api.downloadAttachment(e.id, e.attachmentFileName ?? 'attachment');

@@ -38,7 +38,7 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/inventory/stock': ['Inventory.Reports.View', 'Inventory.Stock.View'],
   '/inventory/transactions': ['Inventory.Reports.View', 'Inventory.Transactions.View'],
   // KD-3: a kitchen-raised PO is read by the finance approver and by the kitchen that approves / receives it.
-  '/inventory/purchase-orders': ['Inventory.PurchaseOrders.FinanceApprove', 'Inventory.PurchaseOrders.View'],
+  '/inventory/purchase-orders': ['Inventory.PurchaseOrders.View'],
   '/kitchen/purchase-orders': ['Kitchen.Purchases.Receive', 'Kitchen.Store.View'],
   // KPW-1: planning is gone - the old plans list lands on «طلبات الإنتاج».
   '/kitchen/plans': ['Kitchen.Production.View'],
@@ -60,7 +60,7 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/settings': ['Finance.Funds.View'],
   // PNK (production without kitchens): kitchen stores are ordinary warehouses now, kitchens became the production
   // settings and seasons are gone - each old list lands on a page with its own guard.
-  '/inventory/kitchen-stores': ['Inventory.PurchaseOrders.FinanceApprove', 'Inventory.PurchaseOrders.View'],
+  '/inventory/kitchen-stores': ['Inventory.PurchaseOrders.View'],
   '/kitchen/kitchens': ['Kitchen.Settings.View'],
   '/kitchen/seasons': ['Kitchen.Production.View'],
 };

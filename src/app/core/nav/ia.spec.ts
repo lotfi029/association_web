@@ -36,9 +36,8 @@ describe('IA (D1)', () => {
     expect(page('fpay').tabs.every((t) => t.scope === null)).toBe(true);
     expect(page('fasset').tabs.every((t) => t.scope === 'fund')).toBe(true);
     expect(page('ftx').tabs.filter((t) => t.id === 'entries' || t.id === 'open').every((t) => t.scope === 'fund')).toBe(true);
-    const pending = page('floan').tabs.find((t) => t.id === 'pending')!;
-    expect(tabAllowed(pending, holder('Finance.Transactions.Approve'))).toBe(false);
-    expect(tabAllowed(pending, holder('Finance.Loans.View', 'Finance.Transactions.Approve'))).toBe(true);
+    // NOAPP: the loans «بانتظار الاعتماد» tab is gone (no approval engine).
+    expect(page('floan').tabs.some((t) => t.id === 'pending')).toBe(false);
     expect(pageForPath('/finance/loans/abc')?.id).toBe('floan');
     expect(pageForPath('/finance/payroll/abc')?.id).toBe('fpay');
   });
@@ -130,7 +129,7 @@ describe('IA (D2)', () => {
   it('gates every quick action by a permission of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(178); // KLF: − Kitchen.Destinations.View / Manage, − Kitchen.Masters.Delete. KL: − Warehouses.AssignKeeper / OperateAll, − Stock.ViewAllWarehouses, − Kitchen.Extras.Approve. PNK: − 9 (kitchens, seasons and production requests removed). KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
+    expect(catalog.size).toBe(168); // NOAPP: − the 10 Approve permissions (no approval engine). KLF: − Kitchen.Destinations.View / Manage, − Kitchen.Masters.Delete. KL: − Warehouses.AssignKeeper / OperateAll, − Stock.ViewAllWarehouses, − Kitchen.Extras.Approve. PNK: − 9 (kitchens, seasons and production requests removed). KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
     for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
     expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });

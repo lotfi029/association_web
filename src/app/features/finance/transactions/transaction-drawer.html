@@ -53,7 +53,7 @@
       }
       @if (d.needsReview) {
         <p class="note note--danger banner" data-testid="needs-review-banner">
-          يحتاج مراجعة: {{ d.needsReviewReason || 'راجع المستند قبل اعتماده.' }}
+          يحتاج مراجعة: {{ d.needsReviewReason || 'راجع المستند قبل ترحيله.' }}
         </p>
       }
       @if (d.isSystemGenerated && d.status === 'Draft') {
@@ -61,7 +61,7 @@
           مسودة آلية من استلام مورد في المخزون. اختر الحساب الذي دُفع منه{{
             d.amount > 0 ? '' : ' وأدخل المبلغ (الإيصال بلا أسعار)'
           }}
-          ثم أرسلها للاعتماد.
+          ثم رحّلها.
           @if (d.sourceReceiptId && canOpenReceipt()) {
             <a [routerLink]="['/inventory/documents', d.sourceReceiptId]" data-testid="tx-receipt-link">عرض إيصال الاستلام</a>
           }
@@ -258,7 +258,7 @@
           >
           @if (canSubmit()) {
             <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="save(true)"
-              >حفظ وإرسال للاعتماد</ams-button
+              >حفظ وترحيل</ams-button
             >
           }
           <ams-button variant="ghost" size="sm" (click)="editing.set(false)">رجوع</ams-button>
@@ -279,7 +279,7 @@
                 size="sm"
                 [disabled]="busy() || missing().length > 0"
                 (click)="submit()"
-                >إرسال للاعتماد</ams-button
+                >ترحيل</ams-button
               >
             }
             @if (canCancel()) {
@@ -294,22 +294,15 @@
           </div>
           @if (canSubmit() && missing().length > 0) {
             <p class="hint" data-testid="submit-blocked">
-              أكمل {{ missing().join(' و') }} قبل الإرسال للاعتماد.
+              أكمل {{ missing().join(' و') }} قبل الترحيل.
             </p>
           }
         }
-        @if (d.status === 'PendingApproval' && (canApprove() || canCancel())) {
+        @if (d.status === 'PendingApproval' && (canSubmit() || canCancel())) {
           <div class="doc-actions" data-testid="pending-actions">
-            @if (canApprove()) {
-              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="approve()"
-                >اعتماد</ams-button
-              >
-              <ams-button
-                variant="danger"
-                size="sm"
-                [disabled]="busy()"
-                (click)="askReason('reject')"
-                >رفض</ams-button
+            @if (canSubmit()) {
+              <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="submit()"
+                >ترحيل</ams-button
               >
             }
             @if (canCancel()) {
@@ -318,15 +311,11 @@
                 size="sm"
                 [disabled]="busy()"
                 (click)="askReason('cancel')"
-                >سحب وإلغاء</ams-button
+                >إلغاء</ams-button
               >
             }
           </div>
-          @if (canApprove()) {
-            <p class="hint">
-              الاعتماد يرحّل الحركة لسجل الحسابات ويتحقق من الرصيد لحظتها؛ الرفض يحتاج سببًا.
-            </p>
-          }
+          <p class="hint">الترحيل يسجّل الحركة في سجل الحسابات ويتحقق من الرصيد لحظتها.</p>
         }
         @if (canRegisterAsset()) {
           <div class="doc-actions">

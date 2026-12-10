@@ -121,9 +121,8 @@ export class LendingWizard {
   protected readonly wizard = viewChild(AmsFormWizard);
   protected readonly formatDate = formatDateOnly;
   protected readonly today = todayCairo();
-  protected readonly canHistorical =
-    this.permissions.has(InventoryPermissions.Lending.Manage) &&
-    this.permissions.has(InventoryPermissions.Retirement.Approve);
+  // NOAPP: an opening (historical) loan needs Lending.Manage alone.
+  protected readonly canHistorical = this.permissions.has(InventoryPermissions.Lending.Manage);
 
   // ─── step 1: the household, member, need line ───
   protected readonly familySearch = signal('');

@@ -148,10 +148,6 @@ export class SpnApiService {
     return this.http.post<{ status: string }>(`${BASE}/needs/${id}/submit`, {});
   }
 
-  approveNeed(id: string, note: string | null): Observable<void> {
-    return this.http.post<void>(`${BASE}/needs/${id}/approve`, { approve: true, note });
-  }
-
   returnNeed(id: string, reason: string): Observable<void> {
     return this.http.post<void>(`${BASE}/needs/${id}/return`, { reason });
   }
@@ -164,8 +160,13 @@ export class SpnApiService {
     return this.http.post<{ id: string }>(`${BASE}/needs/${id}/costs`, body);
   }
 
-  decideCost(costId: string, approve: boolean, note: string | null): Observable<void> {
-    return this.http.post<void>(`${BASE}/costs/${costId}/decide`, { approve, note });
+  /** NOAPP: a proposed cost is applied in one step (Manage), or withdrawn with a reason. */
+  applyCost(costId: string): Observable<void> {
+    return this.http.post<void>(`${BASE}/costs/${costId}/apply`, {});
+  }
+
+  withdrawCost(costId: string, reason: string): Observable<void> {
+    return this.http.post<void>(`${BASE}/costs/${costId}/withdraw`, { reason });
   }
 
   // ---------- sponsorships ----------
@@ -236,8 +237,9 @@ export class SpnApiService {
     return this.http.post<{ id: string }>(`${BASE}/sponsorships/${sponsorshipId}/payments`, body);
   }
 
-  decidePayment(id: string, approve: boolean, note: string | null): Observable<void> {
-    return this.http.post<void>(`${BASE}/payments/${id}/decide`, { approve, note });
+  /** NOAPP: a recorded payment is confirmed in one step (`SponsorPayments.Record`). */
+  confirmPayment(id: string): Observable<void> {
+    return this.http.post<void>(`${BASE}/payments/${id}/confirm`, {});
   }
 
   cancelPayment(id: string, reason: string): Observable<void> {
@@ -276,10 +278,6 @@ export class SpnApiService {
 
   order(id: string): Observable<SpnOrderDetail> {
     return this.http.get<SpnOrderDetail>(`${BASE}/orders/${id}`);
-  }
-
-  approveOrder(id: string): Observable<void> {
-    return this.http.post<void>(`${BASE}/orders/${id}/approve`, {});
   }
 
   executeOrder(id: string): Observable<void> {

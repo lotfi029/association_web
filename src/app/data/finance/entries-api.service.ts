@@ -7,7 +7,7 @@ import { queryParams } from './r2-params';
 /**
  * R2W1. `/api/finance/entries` — `EntryEndpoints.cs:31-99`. Reads (register, CSV with Reports.Export, one entry, open
  * amounts, the attachment): `Finance.Entries.View`; preview, create, edit, submit, reverse, attachment: `Entries.Create`
- * or `Entries.Free` (E5/E6 need `Free`, else 403 `Entry.NotPermitted`); approve, reject: `Entries.Approve`; cancel: any of
+ * or `Entries.Free` (E5/E6 need `Free`, else 403 `Entry.NotPermitted`); submit posts in one step (NOAPP); cancel: any of
  * the three. Fund-scoped: the lists pass the header fund (`fundId`), a 404 reads «غير موجود أو خارج صناديقك».
  */
 @Injectable({ providedIn: 'root' })
@@ -38,12 +38,6 @@ export class EntriesApiService {
   }
   submit(id: string) {
     return this.http.post<void>(`${this.base}/${id}/submit`, {});
-  }
-  approve(id: string) {
-    return this.http.post<void>(`${this.base}/${id}/approve`, {});
-  }
-  reject(id: string, reason: string) {
-    return this.http.post<void>(`${this.base}/${id}/reject`, { reason });
   }
   cancel(id: string) {
     return this.http.post<void>(`${this.base}/${id}/cancel`, {});

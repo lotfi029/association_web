@@ -13,7 +13,6 @@ import type {
   LoanFundSummary,
   LoanListFilters,
   LoanListItem,
-  LoanPendingWork,
   OpeningRequest,
   PayoutRequest,
   RegisterLoanCommand,
@@ -65,8 +64,9 @@ export class LoansApiService {
     return this.http.put<void>(`/api/finance/loans/${id}`, request);
   }
 
-  approveConcurrent(id: string) {
-    return this.http.post<void>(`/api/finance/loans/${id}/approve`, {});
+  /** NOAPP: «تفعيل» an AwaitingApproval (concurrent) loan, or an opening loan, in one step (`Loans.Manage`). */
+  activate(id: string) {
+    return this.http.post<void>(`/api/finance/loans/${id}/activate`, {});
   }
 
   cancel(id: string, reason: string) {
@@ -91,11 +91,6 @@ export class LoansApiService {
 
   collect(id: string, request: CollectionRequest) {
     return this.http.post<LoanCollectionResult>(`/api/finance/loans/${id}/collections`, request);
-  }
-
-  /** A-2: Loans.Approve | Transactions.Approve | Entries.Approve; a section the caller lacks comes back `null`. */
-  pending() {
-    return this.http.get<LoanPendingWork>('/api/finance/loans/pending');
   }
 
   reviewCollection(transactionId: string) {

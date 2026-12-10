@@ -436,38 +436,11 @@ export class PurchaseOrderDrawer {
     const s = this.detail.value()?.status;
     return s === 'Draft' || s === 'KitchenApproved';
   });
-  /** KL-A3 (Q4): a kitchen draft is sent to finance first («أُرسل للاعتماد»); finance can't send it before. */
-  protected readonly sentForApproval = computed(() => this.detail.value()?.sentForApprovalAtUtc ?? null);
-  protected readonly canSendForApproval = computed(
-    () =>
-      this.kitchenRaised() &&
-      this.isDraft() &&
-      !this.sentForApproval() &&
-      (this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) || this.permissions.has(KitchenPermissions.MaterialRequests.Submit)),
-  );
-  /** Draft (or an older KitchenApproved) → Sent, by a `FinanceApprove` holder; the API refuses the PO's own creator. */
+  /** NOAPP: a Draft PO is sent to the supplier in one step by whoever manages POs. */
+  /** NOAPP: Draft (or an older KitchenApproved) → Sent in one step, by a `PurchaseOrders.Manage` holder. */
   protected readonly canApproveSend = computed(
-    () =>
-      this.isDraft() &&
-      (!this.kitchenRaised() || !!this.sentForApproval()) &&
-      this.permissions.has(InventoryPermissions.PurchaseOrders.FinanceApprove),
+    () => this.isDraft() && this.permissions.has(InventoryPermissions.PurchaseOrders.Manage),
   );
-  protected readonly waitingNote = computed(() => {
-    if (!this.isDraft() || this.canApproveSend()) return null;
-    const at = this.sentForApproval();
-    if (this.kitchenRaised() && !at) return 'مسودة من المطبخ - لم تُرسل للاعتماد بعد.';
-    return 'بانتظار اعتماد المدير المالي وإرساله للمورد.';
-  });
-  protected async sendToFinance(): Promise<void> {
-    const d = this.detail.value();
-    if (!d) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.sendForApproval(d.id));
-      this.toast.show(`أُرسل أمر الشراء ${d.number} للاعتماد.`, 'success');
-      this.detail.reload();
-      this.changed.emit();
-    });
-  }
 
   protected readonly financeOpen = signal(false);
   protected readonly estimateTotal = computed(() => {
@@ -480,7 +453,7 @@ export class PurchaseOrderDrawer {
     if (!d) return;
     await this.run(async () => {
       await firstValueFrom(this.api.send(d.id));
-      this.toast.show(`اعتُمد أمر الشراء ${d.number} وأُرسل للمورد.`, 'success');
+      this.toast.show(`أُرسل أمر الشراء ${d.number} للمورد.`, 'success');
       this.financeOpen.set(false);
       this.detail.reload();
       this.changed.emit();

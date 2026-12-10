@@ -186,8 +186,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   ftx: {
     register: () =>
       import('@features/finance/transactions/transactions-page').then((m) => m.TransactionsPage),
-    approvals: () =>
-      import('@features/finance/approvals/approvals-page').then((m) => m.ApprovalsPage),
     entries: () => import('@features/finance/entries/entries-tab').then((m) => m.EntriesTab),
     open: () => import('@features/finance/entries/open-amounts-tab').then((m) => m.OpenAmountsTab),
   },
@@ -200,8 +198,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       import('@features/finance/loans/collections/loan-collections').then(
         (m) => m.LoanCollectionsPage,
       ),
-    pending: () =>
-      import('@features/finance/loans/pending/loans-pending').then((m) => m.LoansPendingPage),
     setup: () =>
       import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
   },

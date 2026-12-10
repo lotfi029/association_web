@@ -162,7 +162,7 @@ export class ProductionBoardPage {
     const s = c.line.status;
     if (c.lane === 'Done') return null;
     if (s === 'ToClose') return this.permissions.has(KitchenPermissions.Production.Produce) ? { id: 'close-out', label: 'إغلاق البند' } : null;
-    if (s === 'Draft') return this.permissions.has(KitchenPermissions.Production.Create) ? { id: 'approve', label: 'اعتماد' } : null;
+    if (s === 'Draft') return this.permissions.has(KitchenPermissions.Production.Create) ? { id: 'approve', label: 'تفعيل' } : null;
     if (c.lane === 'Waiting') {
       return s !== 'Draft' && this.permissions.has(KitchenPermissions.MaterialRequests.Submit) ? { id: 'request-materials', label: 'طلب المواد' } : null;
     }

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { map } from 'rxjs';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { NavBadgeSource } from '@core/nav/nav-badge-source';
 
@@ -12,8 +12,6 @@ interface TotalCountPage {
 
 /**
  * W11 (prototype v3.5 `fBadge`). The Finance nav badges, same shape as `kitchenBadgeSources`:
- * - `fAppr` on «الاعتمادات»: documents awaiting approval — `GET /approvals?size=1` → `totalCount`
- *   (`Finance.Transactions.Approve`, the route's own gate).
  * - `fRev` on «الحركات المالية»: the prototype's «Draft && system-generated» = the automatic drafts marked for review —
  *   `GET /transactions?status=Draft&needsReview=true&size=1` → `totalCount` (`Finance.Transactions.View`).
  * (SPN: the old `fOver` sponsorship badge is gone with the Finance sponsorships.)
@@ -23,20 +21,7 @@ interface TotalCountPage {
 export function financeBadgeSources(): readonly NavBadgeSource[] {
   const http = inject(HttpClient);
 
-  /**
-   * R2W-FU1 `lnAppr` («تنتظر اعتمادك» on the loans page): `GET /loans/pending/count` → `{count}` — the actionable rows
-   * of the A-2 read (own rows with `canApprove` false are not counted). Any of Loans.Approve / Transactions.Approve /
-   * Entries.Approve, the endpoint's own gate.
-   */
-  const loansPending = (): Observable<number> =>
-    http.get<{ count: number }>('/api/finance/loans/pending/count').pipe(map((r) => r.count));
-
   return [
-    {
-      key: 'fAppr',
-      permission: FinancePermissions.Transactions.Approve,
-      load: () => http.get<TotalCountPage>('/api/finance/approvals', { params: { page: 1, size: 1 } }).pipe(map((p) => p.totalCount)),
-    },
     {
       key: 'fRev',
       permission: FinancePermissions.Transactions.View,
@@ -51,15 +36,6 @@ export function financeBadgeSources(): readonly NavBadgeSource[] {
       key: 'lnLate',
       permission: FinancePermissions.Loans.View,
       load: () => http.get<{ readonly month: { readonly lateBorrowers: number } }>('/api/finance/loans/dashboard').pipe(map((d) => d.month.lateBorrowers)),
-    },
-    {
-      key: 'lnAppr',
-      permission: [
-        FinancePermissions.Loans.Approve,
-        FinancePermissions.Transactions.Approve,
-        FinancePermissions.Entries.Approve,
-      ],
-      load: loansPending,
     },
   ];
 }

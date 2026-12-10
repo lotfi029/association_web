@@ -54,11 +54,11 @@ export function problemCode(error: unknown): string | null {
 export const TRANSACTION_WAY_OUT: Readonly<Record<string, string>> = {
   'Finance.InsufficientBalance': 'رصيد الحساب لا يكفي لهذه الحركة — غذِّ الحساب بتحويل أو إيراد معتمد ثم أعد المحاولة، أو اختر حسابًا آخر في المسودة.',
   'Finance.PeriodReconciled': 'الفترة مسوّاة — استخدم عكس الحركة، ثم سجّل القيد الصحيح بتاريخ بعد آخر تسوية معتمدة.',
-  'Finance.SelfApproval': 'لا يعتمد المستند من أنشأه — يعتمده مسؤول اعتماد آخر من «الاعتمادات».',
+  'Finance.SelfApproval': 'لا يمكن تنفيذ هذا الإجراء على مستند أنشأته أنت.',
   'Finance.AlreadyReversed': 'هذا المستند معكوس بالفعل أو عليه مستند عكس قيد الاعتماد — افتح مستند العكس من الرابط في التفاصيل.',
-  'Finance.AccountRequired': 'اختر الحساب في المسودة ثم احفظها قبل الإرسال للاعتماد.',
-  'Finance.AmountRequired': 'أدخل مبلغ المسودة (أكبر من صفر) ثم احفظها قبل الإرسال للاعتماد.',
-  'Finance.CategoryRequired': 'اختر البند في المسودة ثم احفظها قبل الإرسال للاعتماد.',
+  'Finance.AccountRequired': 'اختر الحساب في المسودة ثم احفظها قبل الترحيل.',
+  'Finance.AmountRequired': 'أدخل مبلغ المسودة (أكبر من صفر) ثم احفظها قبل الترحيل.',
+  'Finance.CategoryRequired': 'اختر البند في المسودة ثم احفظها قبل الترحيل.',
   'Finance.KitchenOnlyOnKitchenFund': 'المطبخ والموسم لحركات صندوق المطبخ فقط — أزل المطبخ والموسم أو اختر حسابًا من صندوق المطبخ.',
   // R2W6: a settling income / expense (`settlesEntryId`).
   'Entry.OverSettled':

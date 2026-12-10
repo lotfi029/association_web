@@ -103,7 +103,7 @@ function emptyState(fundId: string | null): FormState {
  * «نعم» sends to «تسجيل حركة» (an entry never touches a cash box or a bank); «لا» shows the template cards (E1–E4 with
  * `Finance.Entries.Create`, E6 with `…Free`). E5 «إعفاء» opens only with `sourceEntryId` (an approved owed-to-us amount).
  * Every field has its ⓘ line; the sentence is `POST /entries/preview` (the API's own, shown as-is, debounced). «حفظ
- * كمسودة» = create (or `PUT` a Draft); «إرسال للاعتماد» = save + the attachment + submit. E4, E6 and E5 need the
+ * كمسودة» = create (or `PUT` a Draft); «ترحيل» = save + the attachment + submit (posts, NOAPP). E4, E6 and E5 need the
  * attachment at submit (`Entry.AttachmentRequired`). The fund is the header fund (or a picker under «كل الصناديق»); E3 and
  * E5 take the fund of the document they start from.
  */
@@ -436,7 +436,7 @@ export class EntryFormDrawer {
       return;
     }
     if (send && this.attachmentRequired() && !this.file() && !this.editing()?.hasAttachment) {
-      this.error.set('هذه التسوية تحتاج مستندًا — أرفق صورة المستند ثم أرسلها للاعتماد.');
+      this.error.set('هذه التسوية تحتاج مستندًا — أرفق صورة المستند ثم رحّلها.');
       return;
     }
     this.busy.set(true);
@@ -448,7 +448,7 @@ export class EntryFormDrawer {
       const file = this.file();
       if (file) await firstValueFrom(this.api.uploadAttachment(id, file));
       if (send) await firstValueFrom(this.api.submit(id));
-      this.toast.show(send ? 'أُرسلت التسوية للاعتماد — يعتمدها شخص غيرك.' : 'حُفظت التسوية كمسودة.', 'success');
+      this.toast.show(send ? 'رُحّلت التسوية للسجل.' : 'حُفظت التسوية كمسودة.', 'success');
       this.saved.emit(id);
     } catch (error: unknown) {
       this.error.set(entryErrorMessage(error, this.errorDisplay));

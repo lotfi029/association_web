@@ -200,7 +200,7 @@ export class LendingUnitsTab {
   protected readonly canMarkFound = computed(() => {
     if (
       this.detail()?.unit.status !== 'Retired' ||
-      !this.permissions.has(this.P.Retirement.Approve)
+      !this.permissions.has(this.P.Lending.Manage)
     )
       return false;
     const events = this.history().filter((e) => e.eventType !== 'PeriodChanged');

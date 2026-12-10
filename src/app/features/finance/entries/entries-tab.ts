@@ -4,7 +4,6 @@ import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
-import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
@@ -47,13 +46,14 @@ const HOW: readonly string[] = [
   'اختر القالب الأقرب لما حدث. كل قالب مكتوب تحته مثال. 9 من كل 10 حالات تُغطى بالقوالب.',
   'املأ 3–4 خانات فقط. تحت كل خانة سطر ⓘ يشرحها. المبلغ يُكتب مرة واحدة — لا مدين ولا دائن، فالتسوية متوازنة دائمًا.',
   'اقرأ الجملة الملونة «ستتغير الأرقام هكذا». إن لم تفهمها أو بدت خطأ، لا ترسل واسأل المدير المالي.',
-  'أرسل للاعتماد وأرفق صورة المستند. يعتمدها شخص غيرك. بعد الاعتماد لا تُعدَّل؛ الخطأ يُصلح بزر «عكس».',
+  'أرفق صورة المستند ثم اضغط «ترحيل». بعد الترحيل لا تُعدَّل؛ الخطأ يُصلح بزر «عكس».',
 ];
 
 /**
  * R2W6 (G6-A, prototype v3 `adj`) — tab «التسويات البسيطة» of `ftx`: `GET /api/finance/entries?template&status&fundId&
  * from&to&page&pageSize` (`Finance.Entries.View`; 0-based, `X-Total-Count` → `PagingQuery`), the header fund as
- * `fundId` (C2). The strip «تنتظر الاعتماد» (`Entries.Approve`) lists the pending entries with «اعتماد» / «رفض».
+ * `fundId` (C2). NOAPP: «ترحيل» posts in one step; the strip «بانتظار الترحيل» lists entries left Pending from before the
+ * approval step was removed, with «ترحيل» (the same submit).
  * «تسوية جديدة» (`Entries.Create` | `…Free`; `?new=1`) opens the form; `?forgive=<id>` opens E5 for that owed-to-us
  * amount (`…Free`); `?open=<id>` the entry's drawer. CSV with `Finance.Reports.Export`.
  */
@@ -67,7 +67,6 @@ export class EntriesTab {
   private readonly api = inject(EntriesApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly badges = inject(NavBadgeService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   protected readonly fundScope = inject(FundScopeStore);
@@ -81,7 +80,6 @@ export class EntriesTab {
   protected readonly entryStatusPill = entryStatusPill;
 
   protected readonly canWrite = computed(() => this.permissions.hasAny([FinancePermissions.Entries.Create, FinancePermissions.Entries.Free]));
-  protected readonly canApprove = computed(() => this.permissions.has(FinancePermissions.Entries.Approve));
   protected readonly canFree = computed(() => this.permissions.has(FinancePermissions.Entries.Free));
   protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export));
 
@@ -112,9 +110,9 @@ export class EntriesTab {
     return e ? entryErrorMessage(e, this.errorDisplay) : null;
   });
 
-  /** «تنتظر الاعتماد» — the first 20 pending entries in the header fund (`Entries.Approve` only). */
+  /** «بانتظار الترحيل» — the first 20 entries left Pending (NOAPP) in the header fund. */
   protected readonly pending = safeHttpResource<readonly EntryItem[]>(() => {
-    if (!this.fundScope.ready() || !this.canApprove()) return undefined;
+    if (!this.fundScope.ready() || !this.canWrite()) return undefined;
     const params: Record<string, string> = { status: 'Pending', page: '0', pageSize: '20' };
     const fundId = this.fundScope.fundIdParam();
     if (fundId) params['fundId'] = fundId;
@@ -124,8 +122,6 @@ export class EntriesTab {
   protected readonly pendingTotal = computed(() => totalCount(this.pending.headers(), this.pendingRows().length));
   protected readonly stripBusy = signal<string | null>(null);
   protected readonly stripError = signal<string | null>(null);
-  protected readonly rejecting = signal<string | null>(null);
-  protected readonly rejectReason = signal('');
 
   // ─── the form ────────────────────────────────────────────────────────────────────────────
   protected readonly formOpen = signal(false);
@@ -203,25 +199,8 @@ export class EntriesTab {
     this.drawer.open(row.id);
   }
 
-  protected async approve(row: EntryItem): Promise<void> {
-    await this.stripAction(row.id, () => firstValueFrom(this.api.approve(row.id)), `اعتُمدت ${row.number}.`);
-  }
-
-  protected startReject(row: EntryItem): void {
-    this.stripError.set(null);
-    this.rejectReason.set('');
-    this.rejecting.set(this.rejecting() === row.id ? null : row.id);
-  }
-
-  protected async reject(row: EntryItem): Promise<void> {
-    const reason = this.rejectReason().trim();
-    if (!reason) {
-      this.stripError.set('اكتب سبب الرفض.');
-      return;
-    }
-    if (this.stripBusy() === row.id) return;
-    // WEBF-8: the reason box closes only when the reject succeeded — on a failure the typed reason stays.
-    if (await this.stripAction(row.id, () => firstValueFrom(this.api.reject(row.id, reason)), `رُفضت ${row.number}.`)) this.rejecting.set(null);
+  protected async post(row: EntryItem): Promise<void> {
+    await this.stripAction(row.id, () => firstValueFrom(this.api.submit(row.id)), `رُحّلت ${row.number}.`);
   }
 
   private async stripAction(id: string, action: () => Promise<unknown>, done: string): Promise<boolean> {
@@ -230,7 +209,6 @@ export class EntriesTab {
     try {
       await action();
       this.toast.show(done, 'success');
-      this.badges.invalidateMany(['lnAppr']);
       this.reload();
       return true;
     } catch (error: unknown) {

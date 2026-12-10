@@ -220,8 +220,6 @@ export class DocumentPage {
   /** Upload while Draft (the API refuses otherwise), with the type's attach permission. */
   protected readonly canAttach = computed(() => !!this.doc() && this.status() === 'Draft' && this.has(DOC_GATES[this.type()].attach));
   protected readonly canLoadLines = computed(() => this.isAdjustment() && this.editable());
-  /** SA above the approval threshold needs `Adjustments.Approve` - said up front, the API checks it at submit. */
-  protected readonly approvalHint = computed(() => this.isAdjustment() && !this.has('Inventory.Adjustments.Approve'));
   protected readonly canPickUnits = computed(() => this.has('Inventory.Lending.View'));
 
   // ─── header options ───

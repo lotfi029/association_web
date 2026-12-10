@@ -216,13 +216,8 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
                   <td>{{ p.reference ?? '—' }}</td>
                   <td><ams-pill [variant]="paymentVariant(p.status)">{{ label('spnPaymentStatus', p.status) }}</ams-pill></td>
                   <td class="actions">
-                    @if (p.status === 'Pending' && canApprovePay()) {
-                      @if (p.canDecide) {
-                        <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.decidePayment(p.id, true, null), 'اعتُمدت الدفعة.')">اعتماد</ams-button>
-                        <ams-button variant="ghost" size="sm" (click)="rejecting.set(p)">رفض</ams-button>
-                      } @else {
-                        <span class="muted">سجّلتها أنت — يعتمدها شخص آخر</span>
-                      }
+                    @if (p.status === 'Pending' && canRecord()) {
+                      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.confirmPayment(p.id), 'أُكّدت الدفعة.')">تأكيد</ams-button>
                     }
                     @if (p.status === 'Pending' && canRecord()) {
                       <ams-button variant="ghost" size="sm" (click)="cancelling.set(p)">إلغاء</ams-button>
@@ -337,7 +332,6 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
       (confirmed)="end($event)"
       testId="spn-sp-end"
     />
-    <ams-reason-dialog [open]="!!rejecting()" (openChange)="!$event && rejecting.set(null)" title="رفض الدفعة" fieldLabel="السبب" confirmLabel="رفض" (confirmed)="reject($event)" />
     <ams-reason-dialog [open]="!!cancelling()" (openChange)="!$event && cancelling.set(null)" title="إلغاء الدفعة" fieldLabel="السبب" confirmLabel="إلغاء الدفعة" (confirmed)="cancelPayment($event)" />
   `,
   styleUrl: '../spn.scss',
@@ -364,7 +358,6 @@ export class SpnSponsorshipWindow {
   protected readonly canManage = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Manage));
   protected readonly canExport = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Export));
   protected readonly canRecord = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Record));
-  protected readonly canApprovePay = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Approve));
 
   protected readonly detail = signal<SpnSponsorshipDetail | null>(null);
   protected readonly moneyView = signal<SpnSponsorshipMoney | null>(null);
@@ -417,7 +410,6 @@ export class SpnSponsorshipWindow {
   protected readonly statementTo = signal<string | null>(null);
   protected readonly statement = signal<SpnMemberStatement | null>(null);
   protected readonly ending = signal<EndTarget | null>(null);
-  protected readonly rejecting = signal<SpnPaymentItem | null>(null);
   protected readonly cancelling = signal<SpnPaymentItem | null>(null);
 
   protected readonly assignMemberOptions = computed<readonly FieldOption[]>(() => {
@@ -614,12 +606,6 @@ export class SpnSponsorshipWindow {
       : e.kind === 'member' ? this.api.endMember(e.id, input.on, input.reason)
       : this.api.endAssignment(e.id, input.on, input.reason);
     this.run(call, e.kind === 'sponsorship' ? 'أُغلقت الكفالة.' : 'تم الإنهاء.', () => this.ending.set(null));
-  }
-
-  protected reject(reason: string): void {
-    const p = this.rejecting();
-    this.rejecting.set(null);
-    if (p) this.run(this.api.decidePayment(p.id, false, reason), 'رُفضت الدفعة.');
   }
 
   protected cancelPayment(reason: string): void {

@@ -99,7 +99,7 @@ export class LendingApiService {
       note,
     });
   }
-  /** LR-FIX-1 «عُثر عليه»: a device retired as lost comes back to a warehouse (Retirement.Approve). */
+  /** LR-FIX-1 «عُثر عليه»: a device retired as lost comes back to a warehouse (Lending.Manage). */
   markFound(
     id: string,
     body: { warehouseId: string; condition: string; note: string },
@@ -267,12 +267,6 @@ export class LendingApiService {
     return this.http.put<void>(`/api/inventory/retirement-requests/${id}/approve`, {
       note,
       disposalMethod,
-    });
-  }
-  rejectRetirement(id: string, note: string): Observable<void> {
-    return this.http.put<void>(`/api/inventory/retirement-requests/${id}/reject`, {
-      note,
-      disposalMethod: null,
     });
   }
   cancelRetirement(id: string): Observable<void> {

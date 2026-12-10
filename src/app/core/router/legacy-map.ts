@@ -287,7 +287,8 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
 
   // Finance
   { from: '/finance/dashboard', to: '/finance' },
-  { from: '/finance/approvals', to: '/finance/transactions', query: { tab: 'approvals' } },
+  // NOAPP: the approvals queue is gone - an old link lands on the register.
+  { from: '/finance/approvals', to: '/finance/transactions', query: { tab: 'register' } },
   { from: '/finance/reconciliations', to: '/finance/accounts', query: { tab: 'reconciliations' } },
   { from: '/finance/reports', to: '/reports', query: { m: 'finance' } },
   { from: '/finance/funds', to: '/settings', query: { s: 'funds' } },

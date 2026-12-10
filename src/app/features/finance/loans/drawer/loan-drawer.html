@@ -43,8 +43,8 @@
       @if (mayCollect()) {
         <ams-button variant="primary" data-testid="loan-collect" (click)="openCollect()">تحصيل</ams-button>
       }
-      @if (mayApprove()) {
-        <ams-button variant="primary" data-testid="loan-approve" [disabled]="busy()" (click)="approveConcurrent()">اعتماد القرض المتزامن</ams-button>
+      @if (mayActivate()) {
+        <ams-button variant="primary" data-testid="loan-activate" [disabled]="busy()" (click)="activate()">تفعيل القرض</ams-button>
       }
       @if (mayPayout()) {
         <ams-button variant="primary" data-testid="loan-payout" [disabled]="busy()" (click)="panel.set(panel() === 'payout' ? null : 'payout')">طلب صرف</ams-button>
@@ -69,9 +69,6 @@
       }
       <ams-button variant="secondary" data-testid="loan-print" (click)="print()">طباعة الكشف</ams-button>
     </div>
-    @if (d.loan.status === 'AwaitingApproval' && !mayApprove()) {
-      <p class="note" data-testid="loan-awaiting-note">بانتظار موافقة المدير على القرض المتزامن.</p>
-    }
     @if (actionError(); as e) {
       <p class="inline-error" role="alert" data-testid="loan-action-error">{{ e }}</p>
     }
@@ -93,7 +90,7 @@
     }
     @if (panel() === 'writeoff') {
       <section class="panel" data-testid="loan-writeoff-form" aria-label="طلب إعفاء">
-        <p class="hint">يُعفى المستفيد من المتبقي ({{ money(d.loan.figures.remaining) }}) — يعتمده دائمًا شخص غيرك، ويُرفض إن تغيّر الرصيد قبل الاعتماد.</p>
+        <p class="hint">يُعفى المستفيد من المتبقي ({{ money(d.loan.figures.remaining) }}) — تُنشأ تسوية إعفاء مسودة، وتُرحَّل من «التسويات»، وتُرفض إن تغيّر الرصيد قبل الترحيل.</p>
         <div class="formgrid">
           <ams-field label="السبب" kind="textarea" hint="إجباري — يظهر في التقارير" [(value)]="writeOffReason" />
           <div class="ams-fgroup">
@@ -249,7 +246,7 @@
                   <td><ams-pill [variant]="installmentPill(i.state).variant">{{ installmentPill(i.state).label }}</ams-pill></td>
                 </tr>
               } @empty {
-                <tr><td colspan="5" class="empty">جدول الأقساط يُنشأ بعد اعتماد الصرف.</td></tr>
+                <tr><td colspan="5" class="empty">جدول الأقساط يُنشأ بعد ترحيل الصرف.</td></tr>
               }
             </tbody>
           </table>

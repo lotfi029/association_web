@@ -133,7 +133,7 @@ export class SpnPaymentForm {
       }),
     )
       .then((r) => {
-        this.toast.show('سُجّلت الدفعة وهي بانتظار الاعتماد.', 'success');
+        this.toast.show('سُجّلت الدفعة - أكّدها من القائمة.', 'success');
         this.open.set(false);
         this.saved.emit(r.id);
       })

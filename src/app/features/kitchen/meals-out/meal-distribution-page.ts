@@ -73,10 +73,7 @@ const LIST = '/kitchen/meals';
           </p>
         </div>
         <div class="actions">
-          @if (d.status === 'Draft' && canConfirm()) {
-            <ams-button variant="primary" [disabled]="busy()" (click)="approveOpen.set(true)" data-testid="kmd-approve">اعتماد</ams-button>
-          }
-          @if (d.status === 'Approved' && canConfirm()) {
+          @if ((d.status === 'Draft' || d.status === 'Approved') && canConfirm()) {
             <ams-button variant="primary" [disabled]="busy()" (click)="dispatchOpen.set(true)" data-testid="kmd-dispatch">صرف</ams-button>
           }
           @if (d.status === 'Dispatched' && canConfirm()) {
@@ -206,14 +203,6 @@ const LIST = '/kitchen/meals';
       </ams-card>
 
       <ams-confirm-dialog
-        [(open)]="approveOpen"
-        title="اعتماد الصرف"
-        description="بعد الاعتماد يمكن صرف الوجبات من الدفعات."
-        [danger]="false"
-        confirmLabel="اعتماد"
-        (confirmed)="run(api.approve(d.id), 'اعتُمد الصرف.')"
-      />
-      <ams-confirm-dialog
         [(open)]="dispatchOpen"
         title="صرف الوجبات"
         description="تُخصم الحصص من الدفعات المتاحة بالأقرب انتهاءً أولًا — كلها أو لا شيء."
@@ -336,7 +325,6 @@ export class MealDistributionPage {
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
   protected readonly proofError = signal<string | null>(null);
-  protected readonly approveOpen = signal(false);
   protected readonly dispatchOpen = signal(false);
   protected readonly cancelOpen = signal(false);
 

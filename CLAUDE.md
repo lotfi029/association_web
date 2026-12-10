@@ -750,3 +750,20 @@ Release with API KL (PR #72), never alone.
   line picks its warehouse from that list. No warehouse keepers anywhere - every inventory permission covers every warehouse.
 - **The line cost table** reads `LineCardCost.parts` (estimated / current / actual) - never recompute a part.
 - **The kitchen home** reads period + groupBy from the API; money is null without `Kitchen.Costing.View`.
+
+## NOAPP (web) — no approval engine anywhere (API `## NOAPP`)
+
+Owner decision 2026-12-10. **Release with the API's NOAPP, never alone.** Every approve / reject / «أنشأتها أنت — يعتمدها
+شخص آخر» / `canApprove` text above (Finance rev. 2, FR-017 extras, KD-3, LR retirement, SPN) is history.
+
+- **Every record still starts as Draft; whoever may do it finishes it in one action** — no second person, no reject.
+  Statuses and their labels (`enum-labels.ts`, `STATUS_MAP`) are kept: a record already waiting shows the finishing action.
+- **The finishing actions:** Finance transactions / entries / reconciliations «ترحيل» (`submit` posts); a loan
+  «تفعيل» (`/loans/{id}/activate`); a PO «إرسال للمورد» (Manage, one step); retirement «تكهين» needs only
+  `Retirement.Request`; a production line «تفعيل»; a meal distribution is dispatched straight from Draft; SPN: a need
+  «تفعيل» (`submit`, also from PendingApproval, which keeps «إرجاع»), a proposed cost «تطبيق» / «سحب», a payment «تأكيد»,
+  an order «تنفيذ» from Prepared.
+- **Gone:** «الاعتمادات» (`fappr`), the loans «بانتظار الاعتماد» tab, the Home approval actions, the `fAppr` badge; their
+  old URLs are redirects in `legacy-map.ts`. Never call an approve / reject / pending route — the API answers 410.
+- Catalog **168** (`permissions.ts`, `ia.spec.ts`). `data/*-baseline.ts` files are history (they list API routes at their
+  commit). `e2e/cloud/w11.mjs`'s `fAppr` badge check is stale.

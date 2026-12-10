@@ -57,10 +57,10 @@ function statusVariant(status: RetirementSummary['status']): PillVariant {
   }
 }
 
-type DialogKind = 'request' | 'approve' | 'reject' | 'cancel' | null;
+type DialogKind = 'request' | 'approve' | 'cancel' | null;
 
 /** LR W2 «طلبات التكهين» (plan §11): the list, the request page inline, and the M1 dialogs - request (units of one warehouse),
- * approve (≠ the requester, server-checked), reject (note required), cancel (the requester, Pending only). */
+ * «تنفيذ التكهين» (NOAPP: one step, `Retirement.Request`, the requester included), cancel (the requester, Pending only). */
 @Component({
   selector: 'app-lending-retirement',
   imports: [
@@ -324,9 +324,7 @@ export class LendingRetirementTab {
       case 'request':
         return 'طلب تكهين';
       case 'approve':
-        return 'اعتماد التكهين';
-      case 'reject':
-        return 'رفض الطلب';
+        return 'تنفيذ التكهين';
       default:
         return 'إلغاء الطلب';
     }
@@ -375,7 +373,7 @@ export class LendingRetirementTab {
               this.errors.toastFor(e as HttpErrorResponse);
             }
           }
-          this.toast.show('أُرسل طلب التكهين للاعتماد', 'success');
+          this.toast.show('سُجّل طلب التكهين - نفّذه من صفحة الطلب', 'success');
           this.dialog.set(null);
           this.requests.reload();
           this.drawer.open(res.id);
@@ -389,11 +387,7 @@ export class LendingRetirementTab {
               this.disposal() || null,
             ),
           );
-          this.toast.show('اعتُمد التكهين', 'success');
-          break;
-        case 'reject':
-          await firstValueFrom(this.api.rejectRetirement(d!.request.id, this.note().trim()));
-          this.toast.show('رُفض الطلب', 'success');
+          this.toast.show('نُفّذ التكهين', 'success');
           break;
         case 'cancel':
           await firstValueFrom(this.api.cancelRetirement(d!.request.id));

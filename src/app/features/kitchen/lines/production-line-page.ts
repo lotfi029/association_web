@@ -178,7 +178,7 @@ export class ProductionLinePage {
   private readonly actions = computed<readonly LineAction[]>(() => {
     const a = this.can();
     const all: (LineAction & { on: boolean })[] = [
-      { id: 'approve', label: 'اعتماد', on: a.approve },
+      { id: 'approve', label: 'تفعيل', on: a.approve },
       { id: 'start', label: 'إنتاج', on: a.start },
       { id: 'finish', label: 'تم الإنتاج', on: a.finish },
       { id: 'purchase', label: 'إنشاء أمر شراء', on: a.purchase },
@@ -503,11 +503,11 @@ export class ProductionLinePage {
   protected readonly returnOpen = signal(false);
   protected readonly cancelOpen = signal(false);
 
-  /** «اعتماد» - a Draft line is approved (Draft → بانتظار المواد / جاهز); the API needs its warehouse and fund. */
+  /** «تفعيل» - a Draft line is activated (Draft → بانتظار المواد / جاهز); the API needs its warehouse and fund. */
   protected async approveLine(): Promise<void> {
     const l = this.line();
     if (!l) return;
-    await this.act(() => this.production.approveLine(l.id), 'اعتُمد البند.');
+    await this.act(() => this.production.activateLine(l.id), 'فُعّل البند.');
   }
 
   /** KPW-3: «إنتاج» - the line starts (Ready → InProduction). */

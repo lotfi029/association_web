@@ -5,9 +5,7 @@
   </div>
   @if (permissions.has(P.Lending.Manage)) {
     <div class="actions">
-      @if (permissions.has(P.Retirement.Approve)) {
-        <ams-button (click)="openingOpen.set(true)" data-testid="lnd-opening-new">قرض قائم</ams-button>
-      }
+      <ams-button (click)="openingOpen.set(true)" data-testid="lnd-opening-new">قرض قائم</ams-button>
       <ams-button variant="primary" (click)="wizardOpen.set(true)" data-testid="lnd-new">إعارة جديدة</ams-button>
     </div>
   }

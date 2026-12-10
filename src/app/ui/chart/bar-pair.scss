@@ -6,6 +6,12 @@
   gap: var(--s3);
   position: relative;
 
+  // KLF M1: every bar keeps a readable width; a long period scrolls sideways (newest in view, AmsScrollEnd).
+  &__scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
   &__plot {
     display: flex;
     gap: var(--s2);
@@ -14,7 +20,7 @@
 
   &__group {
     flex: 1 1 0;
-    min-width: 0;
+    min-width: 40px;
     display: grid;
     grid-template-rows: 1fr auto;
     gap: 6px;

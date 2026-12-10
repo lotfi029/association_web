@@ -8,8 +8,11 @@ import type { LineCardMaterial } from '@data/kitchen/models/kv2.model';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { ToastBus } from '@util/toast-bus';
 
+/** KLF: the line card's materials, or a closed line's leftovers from the «مخازن المطبخ» tab. */
+export type LeftoverMaterial = Pick<LineCardMaterial, 'itemId' | 'itemNameAr' | 'retained'>;
+
 interface LeftoverRow {
-  readonly material: LineCardMaterial;
+  readonly material: LeftoverMaterial;
   qty: number | null;
 }
 
@@ -25,7 +28,7 @@ interface LeftoverRow {
     <ams-dialog
       [(open)]="open"
       title="إرجاع للمخزن"
-      subtitle="ما بقي من مواد البند يعود لمخزن المطبخ"
+      subtitle="ما بقي من مواد البند يعود لمخزنه ويصبح متاحًا لبنود أخرى"
       size="md"
       saveLabel="إرجاع"
       [busy]="busy()"
@@ -85,7 +88,7 @@ export class ReturnLeftoverDialog {
   readonly open = model(false);
   readonly lineId = input.required<string>();
   /** The card's materials; only those the line still retains are listed. */
-  readonly materials = input<readonly LineCardMaterial[]>([]);
+  readonly materials = input<readonly LeftoverMaterial[]>([]);
   readonly returned = output<void>();
 
   protected readonly rows = signal<LeftoverRow[]>([]);
@@ -127,7 +130,7 @@ export class ReturnLeftoverDialog {
     this.error.set(null);
     try {
       await firstValueFrom(this.api.returnLeftover(this.lineId(), { items }));
-      this.toast.show('أُرجعت المواد لمخزن المطبخ.', 'success');
+      this.toast.show('أُرجعت المواد للمخزن.', 'success');
       this.open.set(false);
       this.returned.emit();
     } catch (e) {

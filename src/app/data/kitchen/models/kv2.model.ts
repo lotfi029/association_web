@@ -492,47 +492,6 @@ export interface FreezeRecipeVersionCommand {
   readonly id: string;
 }
 
-/** Masters/MasterContracts.cs */
-export interface DestinationItem {
-  readonly id: string;
-  readonly type: string;
-  readonly nameAr: string;
-  readonly address: string | null;
-  readonly contact: string | null;
-  readonly isActive: boolean;
-}
-
-/** Masters/MasterContracts.cs */
-export interface CreateDestinationCommand {
-  readonly type: string;
-  readonly nameAr: string;
-  readonly address: string | null;
-  readonly contact: string | null;
-}
-
-/** Masters/MasterContracts.cs */
-export interface UpdateDestinationCommand {
-  readonly id: string;
-  readonly type: string;
-  readonly nameAr: string;
-  readonly address: string | null;
-  readonly contact: string | null;
-}
-
-/** Masters/MasterContracts.cs */
-export interface UpdateDestinationRequest {
-  readonly type: string;
-  readonly nameAr: string;
-  readonly address: string | null;
-  readonly contact: string | null;
-}
-
-/** Masters/MasterContracts.cs */
-export interface SetDestinationActiveCommand {
-  readonly id: string;
-  readonly isActive: boolean;
-}
-
 /** MealsOut/MealOutContracts.cs */
 export interface MealBatchSummary {
   readonly id: string;
@@ -570,7 +529,6 @@ export interface NewMealDistributionLine {
 /** MealsOut/MealOutContracts.cs */
 export interface CreateMealDistributionCommand {
   readonly mode: string;
-  readonly destinationId: string | null;
   readonly recipientNote: string | null;
   readonly plannedDate: string;
   readonly lines: readonly NewMealDistributionLine[];
@@ -647,8 +605,6 @@ export interface MealDistributionSummary {
   readonly id: string;
   readonly number: string;
   readonly mode: string;
-  readonly destinationId: string | null;
-  readonly destinationNameAr: string | null;
   readonly recipientNote: string | null;
   readonly plannedDate: string;
   readonly actualDate: string | null;
@@ -1386,6 +1342,34 @@ export interface ProductionLinePreview {
   readonly estimatedPerServing: number | null;
 }
 
+/** Production/ProductionContracts.cs */
+export interface LineLeftover {
+  readonly lineId: string;
+  readonly number: string;
+  readonly nameAr: string | null;
+  readonly warehouseId: string | null;
+  readonly warehouseNameAr: string | null;
+  readonly plannedDate: string;
+  readonly closedAtUtc: string | null;
+  readonly items: readonly LineLeftoverItem[];
+}
+
+/** Production/ProductionContracts.cs */
+export interface LineLeftoverItem {
+  readonly itemId: string;
+  readonly itemNameAr: string;
+  readonly stockUomNameAr: string | null;
+  readonly qty: number;
+}
+
+/** Production/ProductionContracts.cs */
+export interface StoreRetirementStatus {
+  readonly status: string;
+  readonly code: string | null;
+  readonly message: string | null;
+  readonly atUtc: string | null;
+}
+
 /** Production/RunContracts.cs */
 export interface RunPreview {
   readonly lineId: string;
@@ -1853,11 +1837,8 @@ export interface DistributionMealRow {
 }
 
 /** Reports/ReportContracts.cs */
-export interface DistributionDestinationRow {
+export interface DistributionModeRow {
   readonly mode: string;
-  readonly destinationId: string | null;
-  readonly destinationNameAr: string | null;
-  readonly destinationType: string | null;
   readonly mealId: string;
   readonly mealNameAr: string | null;
   readonly distributions: number;
@@ -1880,7 +1861,7 @@ export interface DistributionSponsorRow {
 /** Reports/ReportContracts.cs */
 export interface DistributionReport {
   readonly byMeal: readonly DistributionMealRow[];
-  readonly byDestination: readonly DistributionDestinationRow[];
+  readonly byMode: readonly DistributionModeRow[];
   readonly bySponsor: readonly DistributionSponsorRow[];
 }
 

@@ -69,9 +69,7 @@ export const ENUM_LABELS = {
     'Kitchen.MealWaste': 'هدر الوجبات',
     'Kitchen.Production': 'طلبات وبنود الإنتاج',
     'Kitchen.Purchases': 'مشتريات المطبخ',
-    'Kitchen.Destinations': 'جهات التوزيع',
     'Kitchen.Requests': 'طلبات الإنتاج',
-    'Kitchen.Masters': 'البيانات الأساسية',
     'Kitchen.Delete': 'الحذف',
     'Kitchen.Reports': 'تقارير المطبخ',
     'Kitchen.Seasons': 'مواسم المطبخ',
@@ -151,7 +149,6 @@ export const ENUM_LABELS = {
     MealWaste: 'هدر وجبات',
     OperationalPlan: 'خطة تشغيلية',
     SeasonMealPlan: 'خطة وجبة',
-    DistributionDestination: 'جهة صرف',
     MealCategory: 'تصنيف وجبات',
     RecipeVersion: 'نسخة وصفة',
     Meal: 'وجبة',
@@ -205,12 +202,6 @@ export const ENUM_LABELS = {
     Ready: 'كل المكوّنات في المطبخ — يمكن الإنتاج مباشرة.',
     RequestNeeded: 'المكوّنات متوفرة في مخزن المطبخ — يُرسل طلب مواد للمخزن.',
     PurchaseNeeded: 'بعض المكوّنات ناقصة — يُنشأ أمر شراء بالنواقص.',
-  },
-  /** W4 (KS-A1 S6): `KitchenStoreManagedFrom` — prototype v3.5 `KMFT`. */
-  managedFrom: {
-    Kitchen: 'وحدة المطبخ',
-    Inventory: 'وحدة المخازن',
-    Both: 'الوحدتين معًا',
   },
   /** W6 (SE-W W4/W5): `Kitchen.Domain/Enums/MealWasteReason.cs` — R1/R2 «الهالك حسب السبب». */
   mealWasteReason: {
@@ -600,10 +591,9 @@ export const ENUM_LABELS = {
     Released: 'تحرير للمشترك',
     ReceiptCancelled: 'إلغاء استلام',
   },
-  mealDistributionMode: { Beneficiaries: 'مستفيدون', Bulk: 'صرف عام', Destination: 'جهة صرف', Sponsor: 'كفلاء ومتبرعون' },
+  mealDistributionMode: { Beneficiaries: 'مستفيدون', Bulk: 'عام', Sponsor: 'كفلاء ومتبرعون' },
   mealDistributionStatus: { Draft: 'مسودة', Approved: 'معتمد', Dispatched: 'تم الصرف', Delivered: 'تم التسليم', Cancelled: 'ملغى' },
   mealBatchStatus: { Available: 'متاحة', Expired: 'منتهية', Depleted: 'نفدت' },
-  destinationType: { Branch: 'فرع', School: 'مدرسة', Hospital: 'مستشفى', Centre: 'مركز', ExternalPoint: 'نقطة خارجية' },
   materialWriteOffReason: { Expired: 'منتهي الصلاحية', Spoiled: 'فاسد', Damaged: 'تالف', Other: 'غير ذلك' },
   kitchenSeasonStatus: { Planned: 'مخطط', Active: 'نشط', Closed: 'مغلق', Cancelled: 'ملغى' },
   /** KD-1 / KD-5: where a request material's price came from (API `PriceSources`, `RequestCostSheet`). */

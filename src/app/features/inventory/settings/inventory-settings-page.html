@@ -22,16 +22,6 @@
           <div class="row__value">
             @if (editorKindFor(item.key) === 'number') {
               <ams-field [aria-label]="textFor(item.key).label" kind="number" [value]="$any(valueFor(item))" (valueChange)="setValue(item.key, $any($event) + '')" />
-            } @else if (editorKindFor(item.key) === 'managed-from') {
-              <fieldset class="radios" [disabled]="!permissions.has(SettingsPermissions.Update)">
-                <legend class="sr-only">{{ textFor(item.key).label }}</legend>
-                @for (opt of managedFromOptions; track opt.value) {
-                  <label class="radio-row">
-                    <input type="radio" name="kitchen-store-managed-from" [value]="opt.value" [checked]="valueFor(item) === opt.value" (change)="setValue(item.key, opt.value)" />
-                    {{ opt.label }}
-                  </label>
-                }
-              </fieldset>
             } @else {
               <ams-field [aria-label]="textFor(item.key).label" kind="select" [options]="optionsFor(item.key)" [value]="valueFor(item)" (valueChange)="setValue(item.key, $any($event) ?? '')" />
             }

@@ -351,15 +351,6 @@ export const KitchenPermissions = {
     Cancel: 'Kitchen.Extras.Cancel',
     Delete: 'Kitchen.Extras.Delete',
   },
-  /** KV2-K4: delivery destinations (MD-1). */
-  Destinations: {
-    View: 'Kitchen.Destinations.View',
-    Manage: 'Kitchen.Destinations.Manage',
-  },
-  /** KV2-K9: destinations and season sponsors. */
-  Masters: {
-    Delete: 'Kitchen.Masters.Delete',
-  },
 } as const;
 
 /**

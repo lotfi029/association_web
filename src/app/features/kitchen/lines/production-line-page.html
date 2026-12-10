@@ -46,6 +46,11 @@
   </header>
 
   <ams-kpi-row [items]="kpis()" label="كميات البند" />
+  @if (leftoverNote()) {
+    <p class="note" role="status" data-testid="line-leftover-note">
+      بقيت مواد مع هذا البند بعد إغلاقه. تبقى محجوزة له حتى تُرجعها للمخزن بزر «إرجاع للمخزن».
+    </p>
+  }
 
   <ams-tabs label="أقسام البند" idPrefix="line-" [tabs]="tabs()" [(active)]="tab" />
 

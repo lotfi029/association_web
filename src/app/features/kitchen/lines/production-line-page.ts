@@ -45,6 +45,8 @@ interface LineAction {
 }
 
 const CLOSED = new Set(['Produced', 'ClosedShort', 'Cancelled']);
+/** KLF (owner, H3): a closed line keeps what it still holds until someone returns it by hand. */
+const LEFTOVER_STATUSES = new Set(['Produced', 'ClosedShort']);
 /** KPW-5: a line may be bought for while it waits for materials or is ready. */
 const BUYABLE = new Set(['AwaitingMaterials', 'Ready']);
 
@@ -53,7 +55,7 @@ const BUYABLE = new Set(['AwaitingMaterials', 'Ready']);
  * one serving, cost, supply, runs, batches, timeline - frozen once the line closes) and one of `/production-lines/{id}` (the
  * ingredients' retained / pending, material requests, movements) for the actions. Each button is a permission AND the
  * line's state, as the API handlers decide it (KPW): «إنشاء أمر شراء» (AwaitingMaterials / Ready), «إنتاج» (Ready),
- * «تم الإنتاج» (InProduction), «إرجاع للمخزن» (Produced with materials left), edit (Draft), sponsor, cancel (open, no
+ * «تم الإنتاج» (InProduction), «إرجاع للمخزن» (Produced or ClosedShort with materials left), edit (Draft), sponsor, cancel (open, no
  * production yet), delete. Money is «—» without `Kitchen.Costing.View`.
  */
 const LINE_NOTES: Readonly<Record<string, string>> = {
@@ -163,7 +165,7 @@ export class ProductionLinePage {
       start: w && this.status() === 'Ready' && this.permissions.has(KitchenPermissions.Production.Produce),
       finish: w && this.status() === 'InProduction' && this.permissions.has(KitchenPermissions.Production.Produce),
       returnLeftover:
-        w && this.status() === 'Produced' && this.hasLeftover() && this.permissions.has(KitchenPermissions.Production.Produce),
+        w && LEFTOVER_STATUSES.has(this.status()) && this.hasLeftover() && this.permissions.has(KitchenPermissions.Production.Produce),
       cancel: w && this.isOpen() && runs === 0 && this.permissions.has(KitchenPermissions.Production.Cancel),
       extra: this.isApproved() && this.permissions.has(KitchenPermissions.Extras.Create),
       mealsOut: this.permissions.has(KitchenPermissions.MealDistributions.Confirm) && this.readyInKitchen() > 0,
@@ -237,6 +239,8 @@ export class ProductionLinePage {
   private readonly extrasPane = viewChild<LineExtras>('extrasPane');
   protected readonly extraMaterials = computed(() => (this.card()?.materials ?? []).filter((m) => m.isExtra));
   /** KPW-3: materials the line still holds after production - offered back to the store by hand. */
+  /** KLF: shown on the card while a closed line still holds materials. */
+  protected readonly leftoverNote = computed(() => LEFTOVER_STATUSES.has(this.status()) && this.hasLeftover());
   protected readonly hasLeftover = computed(() => (this.card()?.materials ?? []).some((m) => m.retained > 0));
   /** KPW-5: the purchase window opens on this line only. */
   protected readonly purchaseLines = computed(() => {

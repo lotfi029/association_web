@@ -6,7 +6,10 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
-import type { KitchenWarehouseItem } from '@data/kitchen/models/kv2.model';
+import type { KitchenWarehouseItem, LineLeftover } from '@data/kitchen/models/kv2.model';
+import { RouterLink } from '@angular/router';
+import { number } from '@core/format/format';
+import { ReturnLeftoverDialog, type LeftoverMaterial } from '../lines/return-leftover-dialog';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
@@ -22,7 +25,7 @@ import { ToastBus } from '@util/toast-bus';
  */
 @Component({
   selector: 'app-kitchen-warehouses-tab',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsPill],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsPill, ReturnLeftoverDialog, RouterLink],
   template: `
     <div class="pagehead">
       <div>
@@ -30,6 +33,18 @@ import { ToastBus } from '@util/toast-bus';
         <p>المخازن التي يختار منها بند الإنتاج مخزنه. يسحب البند من رصيد مخزنه، ويُستلم فيه أمر شرائه.</p>
       </div>
     </div>
+
+    @if (retirementNote(); as note) {
+      <div class="kw-banner" [class.kw-banner--danger]="note.failed" role="status" data-testid="kw-retirement">
+        <div>
+          <b>نقل المخزن القديم للمطبخ</b>
+          <p>{{ note.text }}</p>
+        </div>
+        @if (canEdit()) {
+          <ams-button [disabled]="busy()" (click)="runRetirement()" data-testid="kw-retirement-run">تشغيل النقل الآن</ams-button>
+        }
+      </div>
+    }
 
     @if (list.error()) {
       <p class="ams-error" role="alert">
@@ -100,6 +115,54 @@ import { ToastBus } from '@util/toast-bus';
       </ams-card>
     }
 
+    @if (canSeeLeftovers()) {
+      <ams-card heading="مواد متبقية على بنود مغلقة" data-testid="kw-leftovers">
+        @if (leftovers.error()) {
+          <p class="ams-error" role="alert">
+            تعذّر تحميل المواد المتبقية.
+            <ams-button variant="ghost" (click)="leftovers.reload()">إعادة المحاولة</ams-button>
+          </p>
+        } @else if (!leftovers.value()) {
+          <p class="kw-muted">جارٍ التحميل…</p>
+        } @else if (leftoverRows().length === 0) {
+          <p class="kw-muted">لا مواد متبقية على بنود مغلقة.</p>
+        } @else {
+          <p class="kw-muted">تبقى هذه المواد محجوزة لبندها حتى تُرجعها للمخزن.</p>
+          <ul class="kw-rows">
+            @for (l of leftoverRows(); track l.lineId) {
+              <li class="kw-row">
+                <div class="kw-row__main">
+                  <a [routerLink]="['/kitchen/lines', l.lineId]"><b>{{ l.nameAr ?? l.number }}</b></a>
+                  <span class="kw-row__meta">
+                    <span dir="ltr">{{ l.number }}</span> · {{ l.warehouseNameAr ?? '—' }}
+                  </span>
+                  <span class="kw-row__meta">
+                    @for (i of l.items; track i.itemId; let last = $last) {
+                      {{ i.itemNameAr }} <bdi dir="ltr">{{ number(i.qty) }}</bdi> {{ i.stockUomNameAr ?? '' }}@if (!last) {، }
+                    }
+                  </span>
+                </div>
+                @if (canReturn()) {
+                  <div class="kw-row__actions">
+                    <ams-button variant="secondary" (click)="openReturn(l)">إرجاع للمخزن</ams-button>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </ams-card>
+    }
+
+    @if (returning(); as r) {
+      <app-kitchen-return-leftover-dialog
+        [(open)]="returnOpen"
+        [lineId]="r.lineId"
+        [materials]="returnMaterials()"
+        (returned)="leftovers.reload()"
+      />
+    }
+
     <ams-confirm-dialog
       [open]="removing() !== null"
       title="إزالة المخزن من مخازن المطبخ"
@@ -159,6 +222,27 @@ import { ToastBus } from '@util/toast-bus';
       display: flex;
       gap: var(--s2);
     }
+    .kw-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--s3);
+      margin-bottom: var(--s4);
+      padding: var(--s3) var(--s4);
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--warning);
+      border-radius: var(--r-md);
+      background: var(--surface);
+    }
+    .kw-banner--danger {
+      border-inline-start-color: var(--danger);
+    }
+    .kw-banner p {
+      margin: var(--s1) 0 0;
+      font-size: var(--fs-sm);
+      color: var(--text-2);
+    }
   `,
 })
 export class KitchenWarehousesTab {
@@ -172,6 +256,52 @@ export class KitchenWarehousesTab {
 
   readonly list = safeRxResource({ params: () => true, stream: () => this.api.kitchenWarehouses() });
   private readonly warehouses = safeRxResource({ params: () => true, stream: () => this.lookups.warehouses('All') });
+
+  readonly canSeeLeftovers = computed(() => this.permissions.has(KitchenPermissions.Production.View));
+  readonly canReturn = computed(() => this.permissions.has(KitchenPermissions.Production.Produce));
+  readonly number = number;
+
+  /** KLF: the old hidden kitchen store's move into the default kitchen warehouse (runs at start-up; a manual retry here). */
+  readonly retirement = safeRxResource({ params: () => true, stream: () => this.api.storeRetirement() });
+  readonly retirementNote = computed<{ text: string; failed: boolean } | null>(() => {
+    const s = this.retirement.value();
+    if (!s) return null;
+    if (s.status === 'Failed') return { text: `لم يكتمل نقل رصيد المخزن القديم: ${s.message ?? 'خطأ غير معروف'}`, failed: true };
+    if (s.status === 'Pending') return { text: 'لم يُنقل رصيد المخزن القديم إلى المخزن الافتراضي بعد.', failed: false };
+    return null;
+  });
+
+  /** KLF (H3): closed lines still holding materials, until someone returns them. */
+  readonly leftovers = safeRxResource({
+    params: () => (this.canSeeLeftovers() ? true : undefined),
+    stream: () => this.api.lineLeftovers(),
+  });
+  readonly leftoverRows = computed(() => this.leftovers.value() ?? []);
+  readonly returning = signal<LineLeftover | null>(null);
+  readonly returnOpen = signal(false);
+  readonly returnMaterials = computed<readonly LeftoverMaterial[]>(() =>
+    (this.returning()?.items ?? []).map((i) => ({ itemId: i.itemId, itemNameAr: i.itemNameAr, retained: i.qty })),
+  );
+
+  openReturn(l: LineLeftover): void {
+    this.returning.set(l);
+    this.returnOpen.set(true);
+  }
+
+  async runRetirement(): Promise<void> {
+    this.busy.set(true);
+    try {
+      await firstValueFrom(this.api.runStoreRetirement());
+      this.toasts.show('اكتمل نقل المخزن القديم.', 'success');
+      this.list.reload();
+      this.leftovers.reload();
+    } catch (e) {
+      this.toasts.show(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.retirement.reload();
+      this.busy.set(false);
+    }
+  }
 
   readonly pickId = signal<string | null>(null);
   readonly makeDefault = signal(false);

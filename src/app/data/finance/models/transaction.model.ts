@@ -105,6 +105,8 @@ export interface TransactionDetail extends TransactionLinks {
   readonly isSystemGenerated: boolean;
   readonly needsReview: boolean;
   readonly needsReviewReason: string | null;
+  /** INT: the source owning the amount and fund (`Sponsorship` / `KitchenCost`); null when Finance owns them. */
+  readonly lockedBy?: 'Sponsorship' | 'KitchenCost' | null;
   readonly hasAttachment: boolean;
   readonly attachmentFileName: string | null;
   readonly createdBy: string | null;

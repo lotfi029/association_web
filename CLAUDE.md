@@ -767,3 +767,9 @@ Owner decision 2026-12-10. **Release with the API's NOAPP, never alone.** Every 
   old URLs are redirects in `legacy-map.ts`. Never call an approve / reject / pending route — the API answers 410.
 - Catalog **168** (`permissions.ts`, `ia.spec.ts`). `data/*-baseline.ts` files are history (they list API routes at their
   commit). `e2e/cloud/w11.mjs`'s `fAppr` badge check is stale.
+
+## INT (web) — a Finance document owned by its source (API `## INT`)
+
+- `TransactionDetail.lockedBy` (`Sponsorship` | `KitchenCost`) shows «مستند من الكفالات» / «مستند من تكاليف بند الإنتاج» in the
+  drawer and disables the amount in the edit form (`amountLocked`); the account, date and notes stay editable. A 409
+  `Finance.SponsorshipDocumentLocked` / `Finance.KitchenCostLocked` shows the server's `detail`. Wording is «بند الإنتاج».

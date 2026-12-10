@@ -97,6 +97,8 @@ export class TransactionForm {
   readonly settling = input(false);
   /** FW: the create window's quick view - only the required fields (accounts, category, amount, date). */
   readonly compact = input(false);
+  /** INT: the amount belongs to the document's source (a sponsorship or a production line). */
+  readonly amountLocked = input(false);
 
   protected readonly today = todayCairo();
   protected readonly money = money;

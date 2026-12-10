@@ -36,6 +36,8 @@
     kind="number"
     [step]="0.01"
     [minValue]="0"
+    [disabled]="amountLocked()"
+    [hint]="amountLocked() ? 'يُعدَّل من مصدر المستند' : ''"
     [value]="$any(value().amount)"
     (valueChange)="set('amount', $any($event))"
   />

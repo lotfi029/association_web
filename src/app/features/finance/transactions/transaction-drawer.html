@@ -56,7 +56,12 @@
           يحتاج مراجعة: {{ d.needsReviewReason || 'راجع المستند قبل ترحيله.' }}
         </p>
       }
-      @if (d.isSystemGenerated && d.status === 'Draft') {
+      @if (d.lockedBy) {
+        <p class="note note--warning banner" data-testid="tx-locked-by">
+          {{ d.lockedBy === 'Sponsorship' ? 'مستند من الكفالات.' : 'مستند من تكاليف بند الإنتاج.' }}
+          المبلغ والصندوق يُعدَّلان من مصدره؛ اختر الحساب ثم رحّله.
+        </p>
+      } @else if (d.isSystemGenerated && d.status === 'Draft') {
         <p class="note note--warning banner" data-testid="system-draft-note">
           مسودة آلية من استلام مورد في المخزون. اختر الحساب الذي دُفع منه{{
             d.amount > 0 ? '' : ' وأدخل المبلغ (الإيصال بلا أسعار)'
@@ -250,6 +255,7 @@
           [type]="editableType() ?? 'Expense'"
           [fundId]="d.fundId"
           [accountLabels]="accountLabels()"
+          [amountLocked]="!!d.lockedBy"
           [(value)]="form"
         />
         <div class="doc-actions">

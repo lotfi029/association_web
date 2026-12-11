@@ -1,7 +1,8 @@
 @use '../../../../styles/breakpoints' as bp;
 
-// KH (option ز): main column + the «بانتظار قرارك» column (on the left in RTL). Under the tablet breakpoint the decisions
-// move on top and the charts go two per row; under the narrow one, one chart per row and three decisions until «عرض الباقي».
+// KRP «تقارير المطبخ»: the report column + «بانتظار قرارك» (on the left in RTL). No charts - numbers, lists and small
+// tables. Under the tablet breakpoint the decisions move on top; under the narrow one, one card per row and three decisions
+// until «عرض الباقي».
 
 :host {
   display: flex;
@@ -54,13 +55,6 @@
   color: var(--text);
   font-size: 13px;
   text-decoration: none;
-
-  &:hover,
-  &:focus-visible {
-    border-color: var(--accent-bd);
-    background: var(--accent-bg);
-    color: var(--accent-fg);
-  }
 }
 
 .home {
@@ -90,6 +84,15 @@
   padding: var(--s6) var(--s4);
   text-align: center;
   color: var(--text-3);
+}
+
+.home__quick-link:hover,
+.home__quick-link:focus-visible,
+.kr-nav__item:hover,
+.kr-nav__item:focus-visible {
+  border-color: var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
 }
 
 // ─── tiles ───
@@ -137,71 +140,160 @@
   font-size: 12px;
 }
 
-// ─── insights ───
-.insights {
+// ─── the section bar (sticky) ───
+.kr-nav {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  overflow-x: auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.kr-nav__item {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+// ─── sections ───
+.kr-section {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
-}
-
-.insight {
-  display: flex;
-  align-items: center;
   gap: var(--s3);
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-input);
-  background: var(--surface);
-  font-size: 13px;
-
-  &.insight--danger {
-    border-color: var(--danger-bd);
-  }
-
-  &.insight--warning {
-    border-color: var(--warning-bd);
-  }
-
-  &.insight--info {
-    border-color: var(--info-bd);
-  }
+  scroll-margin-top: 56px;
 }
 
-.insight__text {
-  flex: 1;
-  min-width: 0;
+.kr-section__head {
+  margin: var(--s2) 0 0;
+  padding-inline-start: var(--s2);
+  border-inline-start: 3px solid var(--accent);
+  color: var(--heading);
+  font-size: 16px;
 }
 
-.insight__link,
-.card-link {
-  color: var(--accent);
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.card-link {
-  display: inline-block;
-  margin-top: var(--s3);
-}
-
-// ─── charts ───
-.charts {
+.kr-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s4);
+  gap: var(--s3);
 
   > * {
     min-width: 0;
   }
 }
 
-.charts__wide {
-  grid-column: 1 / -1;
+.kr-tag {
+  display: inline-block;
+  margin-inline-start: var(--s1);
+  padding: 0 var(--s1);
+  border-radius: var(--r-pill);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+// ─── notes ───
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note-card {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-inline-start-width: 4px;
+  border-radius: var(--r-input);
+  background: var(--surface);
+  font-size: 13px;
+
+  &.note-card--danger {
+    border-inline-start-color: var(--danger);
+  }
+
+  &.note-card--warning {
+    border-inline-start-color: var(--warning);
+  }
+
+  &.note-card--info {
+    border-inline-start-color: var(--info);
+  }
+}
+
+.note-card__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-link {
+  display: inline-block;
+  margin-top: var(--s3);
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+// ─── lists ───
+.kr-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kr-list__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  width: 100%;
+  padding: var(--s2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+
+  small {
+    margin-inline-start: var(--s1);
+    color: var(--text-3);
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--accent-bg);
+  }
+}
+
+.kr-list__meta {
+  color: var(--text-2);
 }
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s2) var(--s4);
   margin: var(--s3) 0 0;
 
@@ -230,14 +322,27 @@
   }
 }
 
-.facts {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
+.facts--list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
 
-.warn-title {
-  margin: var(--s3) 0 var(--s1);
-  font-size: 13px;
-  color: var(--heading);
+  div {
+    display: flex;
+    justify-content: space-between;
+    padding: var(--s1) 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  dt {
+    font-size: 13px;
+    color: var(--text-2);
+  }
+
+  .facts__total dt,
+  .facts__total dd {
+    color: var(--heading);
+    font-weight: 700;
+  }
 }
 
 .warnings {
@@ -257,6 +362,11 @@
     background: var(--warning-bg);
     border-radius: 6px;
     font-size: 13px;
+
+    &.is-danger {
+      border-inline-start-color: var(--danger);
+      background: var(--danger-bg);
+    }
   }
 
   small {
@@ -269,13 +379,13 @@
   color: var(--text);
 }
 
-.costs {
+.kr-table-box {
   position: relative;
   overflow-x: auto;
   margin-top: var(--s2);
 }
 
-.costs__table {
+.kr-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
@@ -294,7 +404,7 @@
     font-size: 12px;
   }
 
-  tbody tr {
+  tbody tr[tabindex] {
     cursor: pointer;
 
     &:hover,
@@ -302,6 +412,20 @@
       background: var(--warning-bg);
       outline: none;
     }
+  }
+
+  tbody th {
+    font-weight: 600;
+  }
+
+  tr.is-partial th,
+  tr.is-partial td {
+    color: var(--text-2);
+  }
+
+  td.is-warn {
+    color: var(--warning);
+    font-weight: 600;
   }
 
   tfoot th,
@@ -459,7 +583,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .charts {
+  .kr-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

@@ -7,7 +7,7 @@ import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
-import type { KitchenBoardCard, KitchenDashboard } from '@data/kitchen/models/kv2.model';
+import type { KitchenBoardCard } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -15,7 +15,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
-import { safeHttpResource, safeRxResource } from '@util/safe-resource';
+import { safeRxResource } from '@util/safe-resource';
 import { ProductionLinePage } from '../lines/production-line-page';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenRecordWindow } from '../shared/kitchen-record-window';
@@ -37,9 +37,9 @@ interface CardAction {
 /**
  * K-R4 / KL-B2: «اللوحة التشغيلية» - the day's production lines as one list (owner Q1: a list, not four lanes), filtered by stage,
  * date and search (`GET /api/kitchen/board?date&search`; no warehouse filter - it shows all production). A row shows the meal, servings, planned date and
- * how much of its materials is covered; it opens the line's record window, and its main action (طلب المواد / تأكيد تشغيلة /
- * إغلاق البند) opens that window on the action's dialog. Above: today's servings, batches expiring within 24 hours and
- * transfers to receive. KH: the kitchen dashboard's figures moved to «اللوحة» (`features/kitchen/home`). On a phone one lane shows at a time.
+ * how much of its materials is covered; it opens the line's record window, and its main action (تفعيل / شراء المواد / بدء الإنتاج /
+ * إنهاء الإنتاج) opens that window on the action's dialog. Above: today's servings, batches expiring within 24 hours and
+ * lines waiting for materials (KRP fix 7: no read of the old `/reports/dashboard`). The materials cover is text, never a bar (no charts). KH: the kitchen dashboard's figures moved to «اللوحة» (`features/kitchen/home`). On a phone one lane shows at a time.
  */
 @Component({
   selector: 'app-kitchen-production-board-page',
@@ -77,16 +77,11 @@ export class ProductionBoardPage {
   }
 
   protected readonly canBoard = computed(() => this.permissions.has(KitchenPermissions.Production.View));
-  protected readonly canDashboard = computed(() => this.permissions.has(KitchenPermissions.Dashboard.View));
 
   protected readonly board = safeRxResource({
     params: () => (this.canBoard() ? { date: this.date(), search: this.search() } : undefined),
     stream: ({ params }) => this.api.board(params.date, params.search),
   });
-  /** Open material requests come from the dashboard read (the board does not carry them). */
-  private readonly dashboard = safeHttpResource<KitchenDashboard>(() =>
-    this.canDashboard() ? '/api/kitchen/reports/dashboard' : undefined,
-  );
 
   protected readonly data = computed(() => (this.board.hasValue() ? (this.board.value() ?? null) : null));
   protected readonly errorText = computed(() => {
@@ -97,7 +92,6 @@ export class ProductionBoardPage {
   protected readonly strip = computed<readonly KpiItem[]>(() => {
     const b = this.data();
     if (!b) return [];
-    const d = this.dashboard.hasValue() ? this.dashboard.value() : null;
     const items: KpiItem[] = [
       { key: 'planned', label: 'حصص مخططة اليوم', value: number(b.plannedServings) },
       { key: 'produced', label: 'حصص أُنتجت اليوم', value: number(b.producedServings) },
@@ -108,14 +102,8 @@ export class ProductionBoardPage {
         tone: b.expiringBatches.length > 0 ? 'warn' : null,
       },
     ];
-    if (d) {
-      items.push({
-        key: 'requests',
-        label: 'طلبات مواد مفتوحة',
-        value: number(d.openMaterialRequests),
-        tone: d.openMaterialRequests > 0 ? 'warn' : null,
-      });
-    }
+    const waiting = this.byLane().get('Waiting')?.length ?? 0;
+    items.push({ key: 'waiting', label: 'بنود تنتظر المواد', value: number(waiting), tone: waiting > 0 ? 'warn' : null });
     return items;
   });
 
@@ -161,12 +149,13 @@ export class ProductionBoardPage {
   protected action(c: KitchenBoardCard): CardAction | null {
     const s = c.line.status;
     if (c.lane === 'Done') return null;
-    if (s === 'ToClose') return this.permissions.has(KitchenPermissions.Production.Produce) ? { id: 'close-out', label: 'إغلاق البند' } : null;
     if (s === 'Draft') return this.permissions.has(KitchenPermissions.Production.Create) ? { id: 'approve', label: 'تفعيل' } : null;
     if (c.lane === 'Waiting') {
-      return s !== 'Draft' && this.permissions.has(KitchenPermissions.MaterialRequests.Submit) ? { id: 'request-materials', label: 'طلب المواد' } : null;
+      return this.permissions.has(KitchenPermissions.MaterialRequests.Submit) ? { id: 'purchase', label: 'شراء المواد' } : null;
     }
-    return this.permissions.has(KitchenPermissions.Production.Produce) ? { id: 'run', label: 'تشغيل' } : null;
+    if (!this.permissions.has(KitchenPermissions.Production.Produce)) return null;
+    // KRP fix 1: the line window handles start / finish (run, close-out and request-materials are gone since KPW).
+    return s === 'Ready' ? { id: 'start', label: 'بدء الإنتاج' } : { id: 'finish', label: 'إنهاء الإنتاج' };
   }
 
   protected coverageTone(c: KitchenBoardCard): string {
@@ -186,6 +175,5 @@ export class ProductionBoardPage {
     this.openId.set(null);
     this.openAction.set(null);
     this.board.reload();
-    this.dashboard.reload();
   }
 }

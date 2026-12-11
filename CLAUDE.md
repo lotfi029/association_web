@@ -783,3 +783,16 @@ Owner decision 2026-12-10. **Release with the API's NOAPP, never alone.** Every 
   `PurchaseOrder.KitchenWarehouseOnly` rule). Catalog **169**.
 - **«المال والمالية» in the PO window** reads `GET /purchase-orders/{id}/money` (only with `Finance.Transactions.View`); the
   fund warning (`exceedsBalance`) also shows in «بدء التنفيذ». Every figure is the API's.
+
+## KRP (web) — the kitchen reports page and the board list (API `## KRP`)
+
+Owner request 2026-12-11 (canvas boards «تقارير المطبخ» and the operational board). **Release with the API's KRP, never alone.**
+
+- **`ktoday` is «تقارير المطبخ»:** tab `home` «التقارير» (`features/kitchen/home`) and `board` «اللوحة التشغيلية». The page reads
+  ONE report, `GET /api/kitchen/reports/overview` (`KitchenHomeApiService.overview`), plus the decisions. Every figure is the
+  server's; money is null without `Kitchen.Costing.View` and its section hides.
+- **No charts or graphs on the kitchen dashboards** (owner rule): numbers, lists and small per-period tables only. A partial
+  period carries «فترة جزئية»; a partly produced line «إنتاج جزئي». The `ui/chart/*` components stay for other screens.
+- **The board** (`features/kitchen/board`) is a list: row actions are activate / purchase / start / finish (the line window's
+  `startAction` ids), it never reads `/api/kitchen/reports/dashboard`, and coverage is text, not a bar.
+- Proof: `e2e/cloud/kh.mjs` (Admin / KitchenManager / Cook × 4 widths).

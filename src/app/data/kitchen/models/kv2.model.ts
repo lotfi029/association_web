@@ -535,11 +535,6 @@ export interface CreateMealDistributionCommand {
 }
 
 /** MealsOut/MealOutContracts.cs */
-export interface ApproveMealDistributionCommand {
-  readonly id: string;
-}
-
-/** MealsOut/MealOutContracts.cs */
 export interface DispatchMealDistributionCommand {
   readonly id: string;
 }
@@ -1712,6 +1707,7 @@ export interface KitchenHomeLineCost {
   readonly total: number;
   readonly perServing: number | null;
   readonly estimated: boolean;
+  readonly partial: boolean;
 }
 
 /** Reports/HomeContracts.cs */
@@ -1765,6 +1761,171 @@ export interface KitchenDecision {
   readonly entityId: string | null;
   readonly entityNumber: string | null;
   readonly actions: readonly string[];
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportsOverview {
+  readonly from: string;
+  readonly to: string;
+  readonly groupBy: string;
+  readonly previousFrom: string;
+  readonly previousTo: string;
+  readonly home: KitchenHome;
+  readonly notes: readonly KitchenReportNote[];
+  readonly periods: readonly KitchenReportPeriod[];
+  readonly production: KitchenReportProduction;
+  readonly cost: KitchenReportCost | null;
+  readonly materials: KitchenReportMaterials;
+  readonly purchases: KitchenReportPurchases;
+  readonly meals: KitchenReportMeals;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportNote {
+  readonly kind: string;
+  readonly severity: string;
+  readonly textAr: string;
+  readonly section: string;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportPeriod {
+  readonly from: string;
+  readonly to: string;
+  readonly partial: boolean;
+  readonly planned: number;
+  readonly produced: number;
+  readonly distributed: number;
+  readonly costPerServing: number | null;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportProduction {
+  readonly planned: number;
+  readonly produced: number;
+  readonly planPercent: number | null;
+  readonly distributed: number;
+  readonly distributedPercent: number | null;
+  readonly lateCount: number;
+  readonly late: readonly KitchenReportLateLine[];
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportLateLine {
+  readonly lineId: string;
+  readonly number: string;
+  readonly displayNameAr: string | null;
+  readonly plannedDate: string;
+  readonly status: string;
+  readonly plannedServings: number;
+  readonly producedServings: number;
+  readonly daysLate: number;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportCost {
+  readonly perMeal: number | null;
+  readonly previousPerMeal: number | null;
+  readonly changePercent: number | null;
+  readonly target: number | null;
+  readonly total: number;
+  readonly parts: readonly KitchenReportCostPart[];
+  readonly overEstimate: readonly KitchenReportOverEstimate[];
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportCostPart {
+  readonly part: string;
+  readonly labelAr: string;
+  readonly value: number;
+  readonly percent: number | null;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportOverEstimate {
+  readonly lineId: string;
+  readonly number: string;
+  readonly displayNameAr: string | null;
+  readonly estimated: number;
+  readonly actual: number;
+  readonly overPercent: number;
+  readonly partial: boolean;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportMaterials {
+  readonly topConsumed: readonly KitchenReportItem[];
+  readonly consumedValue: number | null;
+  readonly wastedQty: number;
+  readonly wastedValue: number | null;
+  readonly writeOffs: number;
+  readonly writeOffValue: number | null;
+  readonly returns: number;
+  readonly returnValue: number | null;
+  readonly leftoverLines: number;
+  readonly leftovers: readonly KitchenReportLeftover[];
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportItem {
+  readonly itemId: string;
+  readonly nameAr: string | null;
+  readonly unitNameAr: string | null;
+  readonly qty: number;
+  readonly value: number | null;
+  readonly lines: number;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportLeftover {
+  readonly lineId: string;
+  readonly number: string;
+  readonly itemId: string;
+  readonly nameAr: string | null;
+  readonly unitNameAr: string | null;
+  readonly qty: number;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportPurchases {
+  readonly open: number;
+  readonly drafts: number;
+  readonly orders: readonly KitchenReportPurchaseOrder[];
+  readonly receivedValue: number | null;
+  readonly receivedOrders: number;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportPurchaseOrder {
+  readonly id: string;
+  readonly number: string;
+  readonly status: string;
+  readonly statusAr: string;
+  readonly daysOpen: number;
+  readonly lineNumber: string | null;
+  readonly remainingValue: number | null;
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportMeals {
+  readonly delivered: number;
+  readonly openDistributions: number;
+  readonly wasted: number;
+  readonly movedToWarehouse: number;
+  readonly onHand: number;
+  readonly expiring: number;
+  readonly expiredNotWrittenOff: number;
+  readonly batches: readonly KitchenReportBatch[];
+}
+
+/** Reports/KitchenReportsContracts.cs */
+export interface KitchenReportBatch {
+  readonly batchId: string;
+  readonly number: string;
+  readonly mealNameAr: string | null;
+  readonly remaining: number;
+  readonly useByUtc: string;
+  readonly expired: boolean;
 }
 
 /** Reports/ReportContracts.cs */

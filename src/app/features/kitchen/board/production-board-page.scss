@@ -49,32 +49,18 @@
 }
 
 .cover {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   font-size: 12px;
-  color: var(--text-2);
+  font-weight: 600;
+  color: var(--danger);
+  white-space: nowrap;
 }
 
-.cover__bar {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--border);
-  overflow: hidden;
-
-  span {
-    display: block;
-    height: 100%;
-    background: var(--danger);
-  }
+.cover.is-part {
+  color: var(--warning);
 }
 
-.cover.is-part .cover__bar span {
-  background: var(--warning);
-}
-
-.cover.is-full .cover__bar span {
-  background: var(--success);
+.cover.is-full {
+  color: var(--success);
 }
 
 
@@ -132,10 +118,6 @@
 .row__meta {
   font-size: 12px;
   color: var(--text-2);
-}
-
-.cover .cover__bar {
-  min-width: 90px;
 }
 
 .board__filter {

@@ -17,11 +17,17 @@ import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import {
+  FinancePermissions,
+  InventoryPermissions,
+  KitchenPermissions,
+  SuppliersPermissions,
+} from '@core/permissions/permissions';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ResolvableUom } from '@data/inventory/models/item.model';
 import type {
   PurchaseOrderDetail,
+  PurchaseOrderMoney,
   PurchaseOrderLineDetail,
 } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
@@ -57,8 +63,8 @@ export interface PoStoreOption {
 /**
  * W5 (KS-W2 W8, prototype v3.5 `pur` drawer) — one purchase order, from either module. New (`poId` null): store,
  * supplier (optional until sending), notes → Draft. Draft: header edit (supplier picker, the catalogue's preferred
- * suppliers for these products first when the caller may read the catalogue), lines add / edit / remove, «إرسال
- * للمورد», «إلغاء» with a reason. Sent / PartiallyReceived: «استلام في المخزن» — INV2-S8: opens the stock entry form
+ * suppliers for these products first when the caller may read the catalogue), lines add / edit / remove, «بدء
+ * التنفيذ» (PO-6S: Draft → InProgress), «إلغاء» with a reason. InProgress / PartiallyReceived: «استلام في المخزن» — INV2-S8: opens the stock entry form
  * as a Purchase receipt against the PO (`?purchaseOrderId=` fills the remaining lines) — «إغلاق بما استُلم» from PartiallyReceived (FIX-1 A1:
  * ClosedShort «أُغلق بالمستلم»), «إلغاء» while nothing was received. «طباعة التقرير» prints the A4 order.
  * Estimates (SE-A3 `estimatedUnitCost`) show only when non-null. Every error arrives through `ErrorDisplay`
@@ -125,13 +131,18 @@ export class PurchaseOrderDrawer {
     return this.open() && id ? `/api/inventory/purchase-orders/${id}` : undefined;
   });
 
-  /** INV3-W5 (WD3): only the Inventory side writes - `PurchaseOrders.Manage` + the store is operable (no `Kitchen.Store.*`
-   * alternative on the API: KV2 keeps every PO write in Inventory; the Kitchen side reads). */
+  /** PO-6S: the Inventory side writes with `PurchaseOrders.Manage` on an operable warehouse; the Kitchen side writes with
+   * `Kitchen.Purchases.Manage` on a kitchen warehouse («مخازن المطبخ» - the page's `storeOptions` there). The API checks the
+   * same rule (403 `PurchaseOrder.KitchenWarehouseOnly`). Before PO-6S the Kitchen side was read-only (history). */
   protected readonly canManage = computed(() => {
     const warehouseId = this.detail.value()?.warehouseId ?? this.newStoreId();
     if (!warehouseId) return false;
+    if (this.side() === 'kitchen')
+      return (
+        this.permissions.has(KitchenPermissions.Purchases.Manage) &&
+        this.storeOptions().some((o) => o.id === warehouseId)
+      );
     return (
-      this.side() === 'inventory' &&
       this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) &&
       this.scopeStore.canOperateWarehouse(warehouseId)
     );
@@ -161,7 +172,7 @@ export class PurchaseOrderDrawer {
     (this.detail.value()?.lines ?? []).some((l) => l.estimatedUnitCost != null),
   );
   protected readonly isOpen = computed(() =>
-    ['Sent', 'PartiallyReceived'].includes(this.detail.value()?.status ?? ''),
+    ['InProgress', 'PartiallyReceived'].includes(this.detail.value()?.status ?? ''),
   );
 
   protected readonly busy = signal(false);
@@ -236,7 +247,7 @@ export class PurchaseOrderDrawer {
         }),
       );
       this.createdId.set(id);
-      this.toast.show('أُنشئ أمر شراء مسودة — أضف الأصناف ثم أرسله للمورد.', 'success');
+      this.toast.show('أُنشئ أمر شراء مسودة — أضف الأصناف ثم ابدأ التنفيذ.', 'success');
       this.created.emit(id);
       this.changed.emit();
     });
@@ -431,16 +442,21 @@ export class PurchaseOrderDrawer {
     const d = this.detail.value();
     return !!d && (d.kitchenRaised ?? d.source !== 'Manual');
   });
-  protected readonly flowSteps = computed(() => ['Draft', 'Sent', 'PartiallyReceived', 'Received']);
-  protected readonly isDraft = computed(() => {
-    const s = this.detail.value()?.status;
-    return s === 'Draft' || s === 'KitchenApproved';
+  /** PO-6S: the BRD's statuses only - Draft → InProgress → PartiallyReceived → Received (+ Cancelled, ClosedShort). */
+  protected readonly flowSteps = computed(() => ['Draft', 'InProgress', 'PartiallyReceived', 'Received']);
+  protected readonly isDraft = computed(() => this.detail.value()?.status === 'Draft');
+  /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step, by whoever may manage this order (`canManage`). */
+  protected readonly canApproveSend = computed(() => this.isDraft() && this.canManage());
+
+  // ─── PO-6S (G2/G3): the order's money, for Finance readers ───────────────────────────────────
+  protected readonly canSeeMoney = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
+  protected readonly moneyRes = safeHttpResource<PurchaseOrderMoney>(() => {
+    const id = this.currentId();
+    return this.open() && id && this.canSeeMoney() ? `/api/inventory/purchase-orders/${id}/money` : undefined;
   });
-  /** NOAPP: a Draft PO is sent to the supplier in one step by whoever manages POs. */
-  /** NOAPP: Draft (or an older KitchenApproved) → Sent in one step, by a `PurchaseOrders.Manage` holder. */
-  protected readonly canApproveSend = computed(
-    () => this.isDraft() && this.permissions.has(InventoryPermissions.PurchaseOrders.Manage),
-  );
+  protected moneyDocType(type: string): string {
+    return type === 'Income' ? 'مرتجع مشتريات' : 'استلام';
+  }
 
   protected readonly financeOpen = signal(false);
   protected readonly estimateTotal = computed(() => {
@@ -453,7 +469,7 @@ export class PurchaseOrderDrawer {
     if (!d) return;
     await this.run(async () => {
       await firstValueFrom(this.api.send(d.id));
-      this.toast.show(`أُرسل أمر الشراء ${d.number} للمورد.`, 'success');
+      this.toast.show(`بدأ تنفيذ أمر الشراء ${d.number}.`, 'success');
       this.financeOpen.set(false);
       this.detail.reload();
       this.changed.emit();
@@ -532,6 +548,7 @@ export class PurchaseOrderDrawer {
       this.receiveError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {
       this.busy.set(false);
+      if (this.canSeeMoney()) this.moneyRes.reload();
     }
   }
 

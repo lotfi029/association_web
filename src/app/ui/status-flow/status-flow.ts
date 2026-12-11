@@ -40,9 +40,6 @@ const STATUS_MAP: Record<string, DocStatusInfo> = {
   Ready: { variant: 'info', label: 'جاهز للإنتاج' },
   MaterialsRejected: { variant: 'danger', label: 'المواد مرفوضة' },
   AwaitingPurchase: { variant: 'warning', label: 'بانتظار الشراء' },
-  // KD-3: a kitchen-raised order the kitchen manager approved, waiting for the finance manager (API status 7).
-  KitchenApproved: { variant: 'accent', label: 'اعتمده المطبخ' },
-  Sent: { variant: 'info', label: 'أُرسل للمورد' },
   PartiallyReceived: { variant: 'info', label: 'استُلم جزئيًا' },
   ClosedShort: { variant: 'archived', label: 'أُغلق بالمستلم' },
   Planned: { variant: 'info', label: 'مخطط' },
@@ -54,6 +51,7 @@ const STATUS_MAP: Record<string, DocStatusInfo> = {
   PartiallyProduced: { variant: 'info', label: 'أُنتج جزئيًا' },
   ToClose: { variant: 'warning', label: 'بانتظار الإغلاق' },
   Delivered: { variant: 'success', label: 'تم التسليم' },
+  // Also PO-6S: a purchase order started with its supplier, waiting for goods (API value 2, was «أُرسل للمورد»).
   InProgress: { variant: 'info', label: 'قيد التنفيذ' },
   PartiallyCompleted: { variant: 'archived', label: 'مكتمل جزئيًا' },
   PartiallyFulfilled: { variant: 'info', label: 'مُلبّى جزئيًا' },

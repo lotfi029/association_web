@@ -2,7 +2,7 @@ import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import type { KitchenWarehouseItem, MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
 import { AmsDate } from '@ui/date/date';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -41,8 +41,7 @@ const COLUMNS: readonly TableColumn[] = [
 const STATUS_FILTER: readonly FieldOption[] = [
   { value: '', label: 'كل الحالات' },
   { value: 'Draft', label: 'مسودة' },
-  { value: 'KitchenApproved', label: 'اعتمده المطبخ (سابقًا)' },
-  { value: 'Sent', label: 'أُرسل للمورد' },
+  { value: 'InProgress', label: 'قيد التنفيذ' },
   { value: 'PartiallyReceived', label: 'استُلم جزئيًا' },
   { value: 'Received', label: 'مستلم' },
   { value: 'ClosedShort', label: 'أُغلق بالمستلم' },
@@ -55,8 +54,9 @@ const STATUS_FILTER: readonly FieldOption[] = [
  * (`/kitchen/purchase-orders`, the header kitchen's). Columns number, store, kitchen, supplier, source (يدوي / فحص وجبة /
  * خطة إنتاج), received / ordered, date, status; a status filter; «أمر شراء يدوي» for a caller who may write to one of
  * the stores. The drawer (`?open=`) holds every action.
- * KW5 (KV2, SU-4): the Kitchen side lists the kitchen's purchase orders raised for production lines (`source=KitchenLine`,
- * the header kitchen's) read-only; Inventory sends, receives and closes them. The PO list is `Inventory.PurchaseOrders.View`
+ * PO-6S (2026-12-11, owner): the Kitchen side manages the orders of «مخازن المطبخ» like Inventory - create, edit, start,
+ * cancel and close short with `Kitchen.Purchases.Manage` (API `kitchen=true` lists them).
+ * KW5 (KV2, SU-4, history): the Kitchen side was read-only. The PO list is `Inventory.PurchaseOrders.View`
  * only (no `Kitchen.*` alternative on the API) - a kitchen caller without it sees a pointer to «طلبات المواد», which carry
  * each request's PO number and status, and calls nothing (zero 403).
  */
@@ -103,6 +103,7 @@ export class PurchaseOrdersPage {
       !this.permissions.hasAny([
         InventoryPermissions.PurchaseOrders.View,
         KitchenPermissions.Purchases.Receive,
+        KitchenPermissions.Purchases.Manage,
       ]),
   );
   protected readonly orders = safeHttpResource<readonly PurchaseOrderSummary[]>(() => {
@@ -110,6 +111,8 @@ export class PurchaseOrdersPage {
     if (this.noAccess()) return undefined;
     const params = new URLSearchParams({ kind: 'All' });
     if (this.status()) params.set('status', this.status());
+    // PO-6S: the Kitchen side lists the orders of the kitchen's warehouses (API `kitchen=true`).
+    if (this.side() === 'kitchen') params.set('kitchen', 'true');
     return `/api/inventory/purchase-orders?${params.toString()}`;
   });
   /** KW (gap from KW5): a kitchen caller without `Inventory.PurchaseOrders.View` sees its kitchen's POs through its material
@@ -146,13 +149,21 @@ export class PurchaseOrdersPage {
   protected readonly pageRows = computed(() =>
     clientPage(this.rows(), this.paging.page(), this.paging.pageSize()),
   );
-  /** Where a manual PO may go: the operable active main warehouses (Inventory side, `PurchaseOrders.Manage`). */
+  /** PO-6S: a kitchen-side PO is created for one of «مخازن المطبخ» (`Kitchen.Purchases.Manage`). */
+  protected readonly canManageKitchen = computed(() => this.permissions.has(KitchenPermissions.Purchases.Manage));
+  protected readonly kitchenWarehouses = safeHttpResource<readonly KitchenWarehouseItem[]>(() =>
+    this.side() === 'kitchen' && this.canManageKitchen() ? '/api/kitchen/warehouses' : undefined,
+  );
+  /** Where a manual PO may go: Inventory side = the operable active main warehouses (`PurchaseOrders.Manage`);
+   * Kitchen side = the active kitchen warehouses (`Kitchen.Purchases.Manage`, PO-6S). */
   protected readonly storeOptions = computed<readonly PoStoreOption[]>(() => {
-    if (
-      this.side() === 'kitchen' ||
-      !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)
-    )
-      return [];
+    if (this.side() === 'kitchen') {
+      if (!this.canManageKitchen()) return [];
+      return (this.kitchenWarehouses.value() ?? [])
+        .filter((w) => w.warehouseIsActive)
+        .map((w) => ({ id: w.warehouseId, nameAr: w.warehouseNameAr ?? '—' }));
+    }
+    if (!this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)) return [];
     return this.scopeStore
       .warehouseScope()
       .warehouses.filter(

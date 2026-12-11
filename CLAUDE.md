@@ -773,3 +773,13 @@ Owner decision 2026-12-10. **Release with the API's NOAPP, never alone.** Every 
 - `TransactionDetail.lockedBy` (`Sponsorship` | `KitchenCost`) shows «مستند من الكفالات» / «مستند من تكاليف بند الإنتاج» in the
   drawer and disables the amount in the edit form (`amountLocked`); the account, date and notes stay editable. A 409
   `Finance.SponsorshipDocumentLocked` / `Finance.KitchenCostLocked` shows the server's `detail`. Wording is «بند الإنتاج».
+
+## PO-6S (web) — purchase orders: six statuses, kitchen management, money (API `## PO-6S`)
+
+- **Statuses are the BRD's six:** Draft, InProgress «قيد التنفيذ», PartiallyReceived, Received, Cancelled, ClosedShort. The
+  Draft action is «بدء التنفيذ» (`PurchaseOrdersApiService.send`). «إرسال للمورد», `Sent` and `KitchenApproved` are history.
+- **The kitchen side manages its POs** with `Kitchen.Purchases.Manage`: the list reads `kitchen=true`, a new PO picks from
+  `/api/kitchen/warehouses`, and the drawer's `canManage` = the permission + the PO's warehouse in that list (the API's
+  `PurchaseOrder.KitchenWarehouseOnly` rule). Catalog **169**.
+- **«المال والمالية» in the PO window** reads `GET /purchase-orders/{id}/money` (only with `Finance.Transactions.View`); the
+  fund warning (`exceedsBalance`) also shows in «بدء التنفيذ». Every figure is the API's.

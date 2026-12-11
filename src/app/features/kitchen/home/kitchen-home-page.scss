@@ -55,13 +55,6 @@
   color: var(--text);
   font-size: 13px;
   text-decoration: none;
-
-  &:hover,
-  &:focus-visible {
-    border-color: var(--accent-bd);
-    background: var(--accent-bg);
-    color: var(--accent-fg);
-  }
 }
 
 .home {
@@ -91,6 +84,15 @@
   padding: var(--s6) var(--s4);
   text-align: center;
   color: var(--text-3);
+}
+
+.home__quick-link:hover,
+.home__quick-link:focus-visible,
+.kr-nav__item:hover,
+.kr-nav__item:focus-visible {
+  border-color: var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
 }
 
 // ─── tiles ───
@@ -162,13 +164,6 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-
-  &:hover,
-  &:focus-visible {
-    border-color: var(--accent-bd);
-    background: var(--accent-bg);
-    color: var(--accent-fg);
-  }
 }
 
 // ─── sections ───
@@ -298,7 +293,7 @@
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s2) var(--s4);
   margin: var(--s3) 0 0;
 
@@ -327,10 +322,6 @@
   }
 }
 
-.facts {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .facts--list {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
@@ -352,12 +343,6 @@
     color: var(--heading);
     font-weight: 700;
   }
-}
-
-.warn-title {
-  margin: var(--s3) 0 var(--s1);
-  font-size: 13px;
-  color: var(--heading);
 }
 
 .warnings {
@@ -393,7 +378,6 @@
   font-weight: 600;
   color: var(--text);
 }
-
 
 .kr-table-box {
   position: relative;

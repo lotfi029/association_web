@@ -5,6 +5,7 @@ import type {
   CreatePurchaseOrderCommand,
   PurchaseOrderDetail,
   PurchaseOrderFilters,
+  PurchaseOrderMoney,
   PurchaseOrderSummary,
   UpdatePurchaseOrderHeaderRequest,
   UpdatePurchaseOrderLineRequest,
@@ -51,15 +52,20 @@ export class PurchaseOrdersApiService {
     return this.http.delete<void>(`/api/inventory/purchase-orders/lines/${lineId}`);
   }
 
-  /** NOAPP: the one-step send - Draft (or KitchenApproved) → Sent, `PurchaseOrders.Manage`; no supplier = «الجمعية»;
-   * 409 `PurchaseOrder.SameApprover` for the order's creator (an admin exempt). */
+  /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step (`PurchaseOrders.Manage`, or `Kitchen.Purchases.Manage` on a
+   * kitchen warehouse); no supplier = «الجمعية». */
   send(id: string) {
     return this.http.put<void>(`/api/inventory/purchase-orders/${id}/send`, {});
   }
 
-  /** Draft/Sent with a reason; 409 `PurchaseOrder.HasReceipts` once something was received. */
+  /** Draft/InProgress with a reason; 409 `PurchaseOrder.HasReceipts` once something was received. */
   cancel(id: string, reason: string) {
     return this.http.put<void>(`/api/inventory/purchase-orders/${id}/cancel`, { reason });
+  }
+
+  /** PO-6S (G2/G3): the order's money (`Finance.Transactions.View`). */
+  money(id: string) {
+    return this.http.get<PurchaseOrderMoney>(`/api/inventory/purchase-orders/${id}/money`);
   }
 
   /** FIX-1 (A1): PartiallyReceived → ClosedShort «أُغلق بالمستلم». */

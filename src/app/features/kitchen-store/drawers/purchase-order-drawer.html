@@ -6,7 +6,7 @@
 >
   @if (!currentId()) {
     <p class="note">
-      أمر شراء يدوي: مسودة في المخزن المختار، ثم الأصناف، ثم «إرسال للمورد». بلا أسعار حتى وحدة
+      أمر شراء يدوي: مسودة في المخزن المختار، ثم الأصناف، ثم «بدء التنفيذ». بلا أسعار حتى وحدة
       الحسابات.
     </p>
     <div class="formgrid">
@@ -233,6 +233,54 @@
       </div>
     }
 
+    @if (canSeeMoney() && moneyRes.value(); as m) {
+      <h3 class="sechead">المال والمالية</h3>
+      <dl class="deflist" data-testid="po-money">
+        <dt>الإجمالي التقديري</dt>
+        <dd>{{ m.estimated === null ? '—' : money(m.estimated) }}</dd>
+        <dt>المتبقي تقديريًا</dt>
+        <dd>{{ m.remainingEstimated === null ? '—' : money(m.remainingEstimated) }}</dd>
+        @if (m.unpricedLines > 0) {
+          <dt>أصناف بلا سعر</dt>
+          <dd>{{ m.unpricedLines }}</dd>
+        }
+        <dt>قيمة المستلم</dt>
+        <dd>{{ money(m.receivedValue) }}</dd>
+        <dt>قيمة المرتجع</dt>
+        <dd>{{ money(m.returnedValue) }}</dd>
+        <dt>الصندوق</dt>
+        <dd>{{ m.fundNameAr ?? '—' }}</dd>
+        @if (m.fundBalance !== null) {
+          <dt>رصيد الصندوق</dt>
+          <dd>{{ money(m.fundBalance) }}</dd>
+          <dt>مصروفات تنتظر الترحيل</dt>
+          <dd>{{ money(m.fundPendingExpenses ?? 0) }}</dd>
+        }
+      </dl>
+      @if (m.exceedsBalance) {
+        <p class="note note--danger" data-testid="po-money-warning">
+          المتبقي التقديري أكبر من رصيد الصندوق بعد المصروفات المنتظرة — راجع المالية قبل التنفيذ.
+        </p>
+      }
+      @if (m.documents.length) {
+        <ul class="money-docs" data-testid="po-money-docs">
+          @for (doc of m.documents; track doc.id) {
+            <li>
+              <span dir="ltr">{{ doc.number }}</span> · {{ moneyDocType(doc.type) }} ·
+              {{ enumLabel('transactionStatus', doc.status) }} · {{ money(doc.amount) }}
+              @if (doc.reversed) {
+                · معكوس
+              }
+              @if (doc.needsReview) {
+                · يحتاج مراجعة
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="note">لا مستندات مالية بعد — يُنشأ مستند مسودة في المالية عند كل استلام أو مرتجع.</p>
+      }
+    }
     @if (readOnlyNote(); as note) {
       <p class="note">{{ note }}</p>
     }
@@ -254,7 +302,7 @@
     <div class="doc-actions no-print">
       @if (canApproveSend()) {
         <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
-          >إرسال للمورد</ams-button
+          >بدء التنفيذ</ams-button
         >
       }
       @if (canKitchenReceive()) {
@@ -277,7 +325,7 @@
         >
       }
       <ams-button variant="secondary" (click)="print()">طباعة التقرير</ams-button>
-      @if ((d.status === 'Draft' || d.status === 'KitchenApproved' || d.status === 'Sent') && canManage()) {
+      @if ((d.status === 'Draft' || d.status === 'InProgress') && canManage()) {
         <ams-button variant="danger" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
       }
     </div>
@@ -302,10 +350,10 @@
 @if (detail.value(); as d) {
   <ams-dialog
     [(open)]="financeOpen"
-    title="إرسال للمورد"
+    title="بدء التنفيذ"
     [subtitle]="d.number"
     size="sm"
-    saveLabel="إرسال للمورد"
+    saveLabel="بدء التنفيذ"
     testId="po-finance-approve-dialog"
     [busy]="busy()"
     (saved)="financeApprove()"
@@ -318,7 +366,10 @@
       <dt>الإجمالي التقديري</dt>
       <dd>{{ estimateTotal() === null ? '—' : money(estimateTotal()!) }}</dd>
     </dl>
-    <p class="note">يُرسل الأمر للمورد الآن. بلا مورد يُسجَّل باسم «الجمعية». السعر الفعلي يُكتب عند الاستلام.</p>
+    <p class="note">يبدأ تنفيذ الأمر الآن (قيد التنفيذ). بلا مورد يُسجَّل باسم «الجمعية». السعر الفعلي يُكتب عند الاستلام.</p>
+    @if (canSeeMoney() && moneyRes.value()?.exceedsBalance) {
+      <p class="note note--danger">تنبيه: المتبقي التقديري أكبر من رصيد الصندوق بعد المصروفات المنتظرة.</p>
+    }
     @if (error(); as msg) {
       <p class="inline-error" role="alert">{{ msg }}</p>
     }

@@ -3,18 +3,14 @@
  * `Inventory.Contracts/Purchasing/PurchaseOrderContracts.cs` (KS-A2 P7/P8, SE-A3, FIX-1 A1). Quantities only, no prices
  * (D4); `estimatedUnitCost` is SE-A3's read-only estimate (null = «بلا سعر», hidden). Status and source travel as names.
  */
+/** PO-6S (2026-12-11, owner): the six BRD statuses only - no «أُرسل» and no kitchen approval. API value 2 = InProgress. */
 export type PurchaseOrderStatus =
-  'Draft' | 'KitchenApproved' | 'Sent' | 'PartiallyReceived' | 'Received' | 'Cancelled' | 'ClosedShort';
+  'Draft' | 'InProgress' | 'PartiallyReceived' | 'Received' | 'Cancelled' | 'ClosedShort';
 export type PurchaseOrderSource =
   'Manual' | 'KitchenMealCheck' | 'KitchenPlanRelease' | 'KitchenExtra' | 'KitchenLine' | 'KitchenRequest';
 
-/** Draft / Sent / PartiallyReceived — the prototype's `openPo`. */
-export const OPEN_PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = [
-  'Draft',
-  'KitchenApproved',
-  'Sent',
-  'PartiallyReceived',
-];
+/** PO-6S: Draft / InProgress / PartiallyReceived — the open statuses (API `PurchaseOrderStatuses.Open`). */
+export const OPEN_PURCHASE_ORDER_STATUSES: readonly PurchaseOrderStatus[] = ['Draft', 'InProgress', 'PartiallyReceived'];
 
 export interface PurchaseOrderLineDetail {
   readonly id: string;
@@ -86,6 +82,36 @@ export interface KitchenApprovePurchaseOrderRequest {
   readonly lines: readonly { readonly lineId: string; readonly estimatedUnitCost: number | null }[] | null;
 }
 
+/** PO-6S (G2/G3): `GET /purchase-orders/{id}/money` (`Finance.Transactions.View`) - the order's money and its fund. */
+export interface PurchaseOrderMoneyDocument {
+  readonly id: string;
+  readonly number: string;
+  /** `Expense` = a receipt, `Income` = a purchase return. */
+  readonly type: string;
+  readonly status: string;
+  readonly amount: number;
+  readonly needsReview: boolean;
+  readonly reversed: boolean;
+  readonly sourceReceiptId: string | null;
+  readonly date: string;
+}
+
+export interface PurchaseOrderMoney {
+  readonly purchaseOrderId: string;
+  readonly estimated: number | null;
+  readonly remainingEstimated: number | null;
+  readonly unpricedLines: number;
+  readonly receivedValue: number;
+  readonly returnedValue: number;
+  readonly fundId: string | null;
+  readonly fundNameAr: string | null;
+  readonly fundBalance: number | null;
+  readonly fundPendingExpenses: number | null;
+  /** The remaining estimate is above the fund's balance net of its waiting expenses (a warning, never a block). */
+  readonly exceedsBalance: boolean;
+  readonly documents: readonly PurchaseOrderMoneyDocument[];
+}
+
 export interface PurchaseOrderFilters {
   readonly status?: string;
   readonly warehouseId?: string;
@@ -96,6 +122,8 @@ export interface PurchaseOrderFilters {
   readonly source?: string;
   /** KL-A3: 'true' = only kitchen drafts sent for approval. */
   readonly awaitsFinance?: string;
+  /** PO-6S: 'true' = orders the kitchen raised or delivered to a kitchen warehouse. */
+  readonly kitchen?: string;
 }
 
 export interface CreatePurchaseOrderCommand {

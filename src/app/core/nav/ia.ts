@@ -503,16 +503,16 @@ export const IA_GROUPS: readonly IaGroup[] = [
     pages: [
       {
         id: 'ktoday',
-        label: 'اليوم',
-        title: 'لوحة المطبخ',
+        label: 'تقارير المطبخ',
+        title: 'تقارير المطبخ',
         icon: 'dashboard',
         path: '/kitchen',
         tabParam: 'tab',
-        // KH (option ز): «اليوم» opens on the kitchen home; the production board is the second tab. An old `tab=today` link
-        // (K-R4) lands on the board.
+        // KRP (owner, 2026-12-11): «تقارير المطبخ» opens on the reports (no charts); the production board is the second tab.
+        // An old `tab=today` link (K-R4) lands on the board.
         tabAliases: { today: 'board' },
         tabs: [
-          tab('home', 'اللوحة', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
+          tab('home', 'التقارير', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
           tab('board', 'اللوحة التشغيلية', ['Kitchen.Production.View'], null),
         ],
       },

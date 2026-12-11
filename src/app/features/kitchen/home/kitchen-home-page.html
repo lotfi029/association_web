@@ -1,7 +1,7 @@
 <div class="pagehead home__head">
   <div>
-    <h1>لوحة المطبخ</h1>
-    <p>{{ greeting() }} — {{ periodLabel() }}</p>
+    <h1>تقارير المطبخ</h1>
+    <p>{{ greeting() }} — {{ rangeLabel() }}</p>
   </div>
 </div>
 
@@ -21,182 +21,464 @@
   </nav>
 }
 
+<nav class="kr-nav" aria-label="أقسام التقرير" data-testid="home-sections">
+  @for (s of sections(); track s.id) {
+    <button type="button" class="kr-nav__item" (click)="goTo(s.id)">{{ s.label }}</button>
+  }
+</nav>
+
 <div class="home">
   <div class="home__main">
     @if (periodProblem(); as pp) {
       <p class="home__error" role="alert" data-testid="home-period-problem">{{ pp }}</p>
-    } @else if (home.error()) {
+    } @else if (report.error()) {
       <p class="home__error" role="alert">
         {{ errorText() }}
-        <ams-button variant="secondary" size="sm" (click)="home.reload()">إعادة المحاولة</ams-button>
+        <ams-button variant="secondary" size="sm" (click)="report.reload()">إعادة المحاولة</ams-button>
       </p>
-    } @else if (data(); as h) {
-      <section class="tiles" aria-label="المؤشرات" data-testid="home-tiles">
-        @for (t of tiles(); track t.key) {
-          <div class="tile" [class.is-warn]="t.tone === 'warn'" [class.is-danger]="t.tone === 'danger'" [attr.data-testid]="'home-tile-' + t.key">
-            <span class="tile__label">{{ t.label }}</span>
-            <span class="tile__value">{{ t.value }}</span>
-            @if (t.change !== null) {
-              <ams-trend [change]="t.change" [goodWhen]="t.goodWhen" [against]="t.against" />
-            }
-            @if (t.detail) {
-              <span class="tile__detail">{{ t.detail }}</span>
-            }
-          </div>
-        }
-      </section>
-
-      @if (insights().length) {
-        <section class="insights" aria-label="ملاحظات" data-testid="home-insights">
-          @for (i of insights(); track $index) {
-            @let it = insightTarget(i);
-            <div class="insight" [class]="'insight--' + severityVariant(i.severity)">
-              <ams-pill [variant]="severityVariant(i.severity)">{{ severityLabel(i.severity) }}</ams-pill>
-              <span class="insight__text">{{ i.textAr }}</span>
-              @if (it) {
-                <a class="insight__link" [routerLink]="it.path" [queryParams]="it.query">عرض</a>
+    } @else if (data(); as r) {
+      <!-- ── the summary ───────────────────────────────────────────── -->
+      <section id="kr-summary" class="kr-section" aria-labelledby="kr-summary-h">
+        <h2 id="kr-summary-h" class="kr-section__head">الملخص</h2>
+        <div class="tiles" data-testid="home-tiles">
+          @for (t of tiles(); track t.key) {
+            <div class="tile" [class.is-warn]="t.tone === 'warn'" [class.is-danger]="t.tone === 'danger'" [attr.data-testid]="'home-tile-' + t.key">
+              <span class="tile__label">{{ t.label }}</span>
+              <span class="tile__value">{{ t.value }}</span>
+              @if (t.change !== null) {
+                <ams-trend [change]="t.change" [goodWhen]="t.goodWhen" [against]="t.against" />
+              }
+              @if (t.detail) {
+                <span class="tile__detail">{{ t.detail }}</span>
               }
             </div>
           }
-        </section>
-      }
+        </div>
 
-      <div class="charts">
-        <ams-card [heading]="seriesHeading()" subheading="الحصص المطلوبة والمنتجة والمصروفة" class="charts__wide" data-testid="home-series">
-          @if (seriesPoints().length) {
-            <ams-bar-pair [series]="seriesDef" [points]="seriesPoints()" [caption]="seriesHeading()" [format]="numberFormat" />
+        @if (notes().length) {
+          <ul class="notes" aria-label="ملاحظات الفترة" data-testid="home-notes">
+            @for (n of notes(); track $index) {
+              <li class="note-card" [class]="'note-card--' + noteVariant(n.severity)">
+                <ams-pill [variant]="noteVariant(n.severity)">{{ noteLabel(n.severity) }}</ams-pill>
+                <span class="note-card__text">{{ n.textAr }}</span>
+                <button type="button" class="linklike" (click)="goTo(n.section)">عرض</button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="note">لا ملاحظات على هذه الفترة.</p>
+        }
+      </section>
+
+      <!-- ── production ────────────────────────────────────────────── -->
+      <section id="kr-lines" class="kr-section" aria-labelledby="kr-lines-h">
+        <h2 id="kr-lines-h" class="kr-section__head">الإنتاج</h2>
+
+        <ams-card [heading]="periodHeading()" subheading="الحصص المطلوبة والمنتجة والمصروفة" data-testid="home-periods">
+          @if (r.periods.length) {
+            <div class="kr-table-box">
+              <table class="kr-table">
+                <thead>
+                  <tr>
+                    <th scope="col">الفترة</th>
+                    <th scope="col">مطلوب</th>
+                    <th scope="col">أُنتج</th>
+                    <th scope="col">صُرف</th>
+                    @if (canCost()) {
+                      <th scope="col">تكلفة الحصة</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of r.periods; track p.from) {
+                    <tr [class.is-partial]="p.partial">
+                      <th scope="row">
+                        {{ periodLabel(p) }}
+                        @if (p.partial) {
+                          <small class="kr-tag">فترة جزئية</small>
+                        }
+                      </th>
+                      <td class="num">{{ number(p.planned) }}</td>
+                      <td class="num">{{ number(p.produced) }}</td>
+                      <td class="num">{{ number(p.distributed) }}</td>
+                      @if (canCost()) {
+                        <td class="num">{{ money(p.costPerServing) }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">الإجمالي</th>
+                    <td class="num">{{ number(r.production.planned) }}</td>
+                    <td class="num">{{ number(r.production.produced) }}</td>
+                    <td class="num">{{ number(r.production.distributed) }}</td>
+                    @if (canCost()) {
+                      <td class="num">{{ money(r.cost?.perMeal ?? null) }}</td>
+                    }
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            @if (hasPartial()) {
+              <p class="note">«فترة جزئية»: الفترة المختارة تبدأ أو تنتهي داخل هذه الوحدة، فأرقامها لجزء منها فقط.</p>
+            }
           } @else {
             <ams-empty message="لا بيانات في هذه الفترة." />
           }
         </ams-card>
 
-        @if (canCost()) {
-          <ams-card heading="تكلفة الحصة" subheading="المواد والتكاليف الأخرى ÷ الحصص المنتجة" data-testid="home-cost">
-            @if (hasCost()) {
-              <ams-line-chart
-                [points]="costPoints()"
-                [target]="h.mealCostTarget"
-                targetLabel="الهدف"
-                caption="تكلفة الحصة لكل فترة"
-                [format]="moneyFormat"
-              />
-            } @else {
-              <ams-empty message="لا تكلفة مسجلة في هذه الفترة." />
+        <div class="kr-grid">
+          <ams-card heading="البنود حسب الحالة" subheading="بنود الإنتاج في الفترة" data-testid="home-line-statuses">
+            <dl class="facts facts--list">
+              @for (s of lineStatuses(); track s.key) {
+                <div><dt>{{ s.label }}</dt><dd class="num">{{ number(s.count) }}</dd></div>
+              }
+              <div class="facts__total"><dt>الإجمالي</dt><dd class="num">{{ number(lineTotal()) }}</dd></div>
+            </dl>
+            @if (linesLink(); as ll) {
+              <a class="card-link" [routerLink]="ll.path" [queryParams]="ll.query">كل البنود</a>
             }
           </ams-card>
-        }
 
-        <ams-card heading="البنود حسب الحالة" subheading="بنود الإنتاج في الفترة">
-          @if (lineSegments().length) {
-            <ams-stacked-bar [segments]="lineSegments()" caption="البنود حسب الحالة" [format]="numberFormat" />
-          } @else {
-            <ams-empty message="لا بنود إنتاج." />
-          }
-          @if (linesLink(); as ll) {
-            <a class="card-link" [routerLink]="ll.path" [queryParams]="ll.query">كل البنود</a>
-          }
-        </ams-card>
+          <ams-card heading="بنود متأخرة" [subheading]="'تاريخها مضى ولم يكتمل إنتاجها (' + number(r.production.lateCount) + ')'" data-testid="home-late">
+            @if (r.production.late.length) {
+              <ul class="kr-list">
+                @for (l of r.production.late; track l.lineId) {
+                  <li>
+                    <button type="button" class="kr-list__row" (click)="openLineRow(l.lineId)">
+                      <span>
+                        <b>{{ lineName(l) }}</b>
+                        <small dir="ltr">{{ l.number }}</small>
+                      </span>
+                      <span class="kr-list__meta">
+                        {{ number(l.producedServings) }} من {{ number(l.plannedServings) }} — متأخر {{ number(l.daysLate) }} يوم
+                      </span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="note">لا بنود متأخرة.</p>
+            }
+          </ams-card>
+        </div>
+      </section>
 
-        <ams-card heading="الوجبات حسب المستلم" subheading="الحصص المصروفة في الفترة" data-testid="home-recipients">
-          @if (recipients().length) {
-            <ams-donut [slices]="recipients()" centerLabel="حصة" caption="الوجبات المصروفة حسب المستلم" [format]="numberFormat" />
-          } @else {
-            <ams-empty message="لم تُصرف وجبات في هذه الفترة." />
-          }
-        </ams-card>
+      <!-- ── cost ──────────────────────────────────────────────────── -->
+      @if (canCost() && r.cost; as c) {
+        <section id="kr-costs" class="kr-section" aria-labelledby="kr-costs-h">
+          <h2 id="kr-costs-h" class="kr-section__head">التكلفة</h2>
+          <div class="kr-grid">
+            <ams-card heading="تكلفة الوجبة" subheading="المواد والتكاليف الأخرى ÷ الحصص المنتجة، حسب تاريخ الإنتاج" data-testid="home-cost">
+              <dl class="facts">
+                <div><dt>تكلفة الوجبة</dt><dd [class.is-warn]="c.perMeal !== null && c.target !== null && c.perMeal > c.target">{{ money(c.perMeal) }}</dd></div>
+                <div><dt>الفترة السابقة</dt><dd>{{ money(c.previousPerMeal) }}</dd></div>
+                <div><dt>الهدف</dt><dd>{{ money(c.target) }}</dd></div>
+                <div><dt>إجمالي التكلفة</dt><dd>{{ money(c.total) }}</dd></div>
+              </dl>
+              @if (c.changePercent !== null) {
+                <ams-trend [change]="c.changePercent" goodWhen="down" against="عن الفترة السابقة" />
+              }
+            </ams-card>
 
-        @if (h.lineCosts; as lc) {
-          <ams-card heading="بنود الإنتاج وتكلفتها" subheading="البنود في الفترة وإجمالي تكلفتها" class="charts__wide" data-testid="home-line-costs">
-            @if (lc.lines.length) {
-              <div class="costs">
-                <table class="costs__table">
+            <ams-card heading="أجزاء التكلفة" subheading="من أين تأتي تكلفة الفترة" data-testid="home-cost-parts">
+              @if (c.parts.length) {
+                <div class="kr-table-box">
+                  <table class="kr-table">
+                    <thead>
+                      <tr><th scope="col">الجزء</th><th scope="col">القيمة</th><th scope="col">النسبة</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (p of c.parts; track p.part) {
+                        <tr>
+                          <th scope="row">{{ p.labelAr }}</th>
+                          <td class="num">{{ money(p.value) }}</td>
+                          <td class="num">{{ percent(p.percent) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <ams-empty message="لا تكلفة مسجلة في هذه الفترة." />
+              }
+            </ams-card>
+          </div>
+
+          <ams-card heading="بنود تجاوزت التكلفة المقدّرة" subheading="تكلفة الحصة الفعلية أعلى من المقدّرة" data-testid="home-over-estimate">
+            @if (c.overEstimate.length) {
+              <div class="kr-table-box">
+                <table class="kr-table">
                   <thead>
                     <tr>
                       <th scope="col">البند</th>
-                      <th scope="col">التاريخ</th>
-                      <th scope="col">الحالة</th>
-                      <th scope="col">الحصص</th>
-                      <th scope="col">المواد</th>
-                      <th scope="col">أخرى</th>
-                      <th scope="col">الإجمالي</th>
-                      <th scope="col">للحصة</th>
+                      <th scope="col">المقدّرة للحصة</th>
+                      <th scope="col">الفعلية للحصة</th>
+                      <th scope="col">الزيادة</th>
                     </tr>
                   </thead>
                   <tbody>
-                    @for (l of costRows(); track l.lineId) {
-                      <tr tabindex="0" (click)="openCostLine(l)" (keydown.enter)="openCostLine(l)" data-testid="home-line-cost">
+                    @for (o of c.overEstimate; track o.lineId) {
+                      <tr tabindex="0" (click)="openLineRow(o.lineId)" (keydown.enter)="openLineRow(o.lineId)">
                         <td>
-                          <b>{{ lineName(l) }}</b>
-                          <small class="costs__no" dir="ltr">{{ l.number }}</small>
-                        </td>
-                        <td>{{ formatDate(l.plannedDate) }}</td>
-                        <td>{{ lineStatus(l.status) }}</td>
-                        <td class="num">{{ number(l.servings) }}</td>
-                        <td class="num">{{ money(l.materials) }}</td>
-                        <td class="num">{{ money(l.other) }}</td>
-                        <td class="num">
-                          {{ money(l.total) }}
-                          @if (l.estimated) {
-                            <small class="costs__est">تقديري</small>
+                          <b>{{ lineName(o) }}</b>
+                          <small class="costs__no" dir="ltr">{{ o.number }}</small>
+                          @if (o.partial) {
+                            <small class="kr-tag">إنتاج جزئي</small>
                           }
                         </td>
-                        <td class="num">{{ money(l.perServing) }}</td>
+                        <td class="num">{{ money(o.estimated) }}</td>
+                        <td class="num">{{ money(o.actual) }}</td>
+                        <td class="num is-warn">{{ percent(o.overPercent) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="note">لا بنود تجاوزت تقديرها.</p>
+            }
+          </ams-card>
+
+          @if (r.home.lineCosts; as lc) {
+            <ams-card heading="بنود الإنتاج وتكلفتها" subheading="البنود في الفترة وإجمالي تكلفتها" data-testid="home-line-costs">
+              @if (lc.lines.length) {
+                <div class="kr-table-box">
+                  <table class="kr-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">البند</th>
+                        <th scope="col">التاريخ</th>
+                        <th scope="col">الحالة</th>
+                        <th scope="col">الحصص</th>
+                        <th scope="col">المواد</th>
+                        <th scope="col">أخرى</th>
+                        <th scope="col">الإجمالي</th>
+                        <th scope="col">للحصة</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (l of costRows(); track l.lineId) {
+                        <tr tabindex="0" (click)="openLineRow(l.lineId)" (keydown.enter)="openLineRow(l.lineId)" data-testid="home-line-cost">
+                          <td>
+                            <b>{{ lineName(l) }}</b>
+                            <small class="costs__no" dir="ltr">{{ l.number }}</small>
+                          </td>
+                          <td>{{ formatDate(l.plannedDate) }}</td>
+                          <td>
+                            {{ lineStatus(l.status) }}
+                            @if (l.partial) {
+                              <small class="kr-tag">إنتاج جزئي</small>
+                            }
+                          </td>
+                          <td class="num">{{ number(l.servings) }}</td>
+                          <td class="num">{{ money(l.materials) }}</td>
+                          <td class="num">{{ money(l.other) }}</td>
+                          <td class="num">
+                            {{ money(l.total) }}
+                            @if (l.estimated) {
+                              <small class="costs__est">تقديري</small>
+                            }
+                          </td>
+                          <td class="num">{{ money(l.perServing) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <th scope="row" colspan="3">الإجمالي ({{ number(lc.lineCount) }} بند)</th>
+                        <td class="num">{{ number(lc.servings) }}</td>
+                        <td></td>
+                        <td></td>
+                        <td class="num"><b>{{ money(lc.total) }}</b></td>
+                        <td class="num">{{ money(lc.perServing) }}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                @if (hiddenCostRows() > 0) {
+                  <ams-button variant="ghost" size="sm" (click)="showAllCosts.set(true)">عرض الباقي ({{ number(hiddenCostRows()) }})</ams-button>
+                }
+              } @else {
+                <ams-empty message="لا بنود إنتاج في هذه الفترة." />
+              }
+            </ams-card>
+          }
+        </section>
+      }
+
+      <!-- ── materials ─────────────────────────────────────────────── -->
+      <section id="kr-materials" class="kr-section" aria-labelledby="kr-materials-h">
+        <h2 id="kr-materials-h" class="kr-section__head">المواد</h2>
+        @let mt = r.materials;
+        <ams-card heading="المواد في الفترة" data-testid="home-materials">
+          <dl class="facts">
+            <div><dt>قيمة المستهلك</dt><dd>{{ money(mt.consumedValue) }}</dd></div>
+            <div><dt>هدر المواد</dt><dd [class.is-warn]="mt.wastedQty > 0">{{ number(mt.wastedQty) }} <small>({{ money(mt.wastedValue) }})</small></dd></div>
+            <div><dt>شطب</dt><dd>{{ number(mt.writeOffs) }} <small>({{ money(mt.writeOffValue) }})</small></dd></div>
+            <div><dt>إرجاع للمخزن</dt><dd>{{ number(mt.returns) }} <small>({{ money(mt.returnValue) }})</small></dd></div>
+          </dl>
+        </ams-card>
+
+        <div class="kr-grid">
+          <ams-card heading="أكثر المواد استهلاكًا" data-testid="home-top-materials">
+            @if (mt.topConsumed.length) {
+              <div class="kr-table-box">
+                <table class="kr-table">
+                  <thead>
+                    <tr><th scope="col">المادة</th><th scope="col">الكمية</th><th scope="col">القيمة</th><th scope="col">البنود</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (i of mt.topConsumed; track i.itemId) {
+                      <tr>
+                        <th scope="row">{{ i.nameAr ?? '—' }}</th>
+                        <td class="num">{{ number(i.qty) }} <small>{{ i.unitNameAr ?? '' }}</small></td>
+                        <td class="num">{{ money(i.value) }}</td>
+                        <td class="num">{{ number(i.lines) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="note">لم تُستهلك مواد في هذه الفترة.</p>
+            }
+          </ams-card>
+
+          <ams-card heading="متبقٍ على بنود مغلقة" [subheading]="'مواد تنتظر الإرجاع للمخزن (' + number(mt.leftoverLines) + ' بند)'" data-testid="home-leftovers">
+            @if (mt.leftovers.length) {
+              <ul class="kr-list">
+                @for (o of mt.leftovers; track o.lineId + o.itemId) {
+                  <li>
+                    <button type="button" class="kr-list__row" (click)="openLineRow(o.lineId)">
+                      <span>
+                        <b>{{ o.nameAr ?? '—' }}</b>
+                        <small dir="ltr">{{ o.number }}</small>
+                      </span>
+                      <span class="kr-list__meta">{{ number(o.qty) }} {{ o.unitNameAr ?? '' }}</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="note">لا مواد متبقية على بنود مغلقة.</p>
+            }
+          </ams-card>
+        </div>
+      </section>
+
+      <!-- ── purchases ─────────────────────────────────────────────── -->
+      <section id="kr-purchases" class="kr-section" aria-labelledby="kr-purchases-h">
+        <h2 id="kr-purchases-h" class="kr-section__head">المشتريات</h2>
+        @let pu = r.purchases;
+        <ams-card heading="أوامر الشراء" data-testid="home-purchases">
+          <dl class="facts">
+            <div><dt>أوامر مفتوحة</dt><dd>{{ number(pu.open) }}</dd></div>
+            <div><dt>بانتظار الإرسال</dt><dd [class.is-warn]="pu.drafts > 0">{{ number(pu.drafts) }}</dd></div>
+            <div><dt>استُلمت في الفترة</dt><dd>{{ number(pu.receivedOrders) }}</dd></div>
+            <div><dt>قيمة المستلم</dt><dd>{{ money(pu.receivedValue) }}</dd></div>
+          </dl>
+          @if (pu.orders.length) {
+            <div class="kr-table-box">
+              <table class="kr-table">
+                <thead>
+                  <tr>
+                    <th scope="col">الأمر</th>
+                    <th scope="col">الحالة</th>
+                    <th scope="col">البند</th>
+                    <th scope="col">مفتوح منذ</th>
+                    <th scope="col">المتبقي</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (po of pu.orders; track po.id) {
+                    <tr
+                      [attr.tabindex]="canOpenPurchases() ? 0 : null"
+                      [class.is-clickable]="canOpenPurchases()"
+                      (click)="openPurchase(po)"
+                      (keydown.enter)="openPurchase(po)"
+                    >
+                      <th scope="row" dir="ltr">{{ po.number }}</th>
+                      <td>{{ po.statusAr }}</td>
+                      <td dir="ltr">{{ po.lineNumber ?? '—' }}</td>
+                      <td class="num">{{ number(po.daysOpen) }} يوم</td>
+                      <td class="num">{{ money(po.remainingValue) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="note">لا أوامر شراء مفتوحة.</p>
+          }
+        </ams-card>
+      </section>
+
+      <!-- ── meals ─────────────────────────────────────────────────── -->
+      <section id="kr-meals" class="kr-section" aria-labelledby="kr-meals-h">
+        <h2 id="kr-meals-h" class="kr-section__head">الوجبات</h2>
+        @let ml = r.meals;
+        <ams-card heading="الوجبات في الفترة" data-testid="home-meals">
+          <dl class="facts">
+            <div><dt>سُلّمت</dt><dd>{{ number(ml.delivered) }}</dd></div>
+            <div><dt>صرف مفتوح</dt><dd>{{ number(ml.openDistributions) }}</dd></div>
+            <div><dt>هدر</dt><dd>{{ number(ml.wasted) }}</dd></div>
+            <div><dt>نُقلت إلى مخزن</dt><dd>{{ number(ml.movedToWarehouse) }}</dd></div>
+            <div><dt>جاهزة الآن</dt><dd>{{ number(ml.onHand) }}</dd></div>
+            <div><dt>تنتهي خلال 24 ساعة</dt><dd [class.is-warn]="ml.expiring > 0">{{ number(ml.expiring) }}</dd></div>
+            <div><dt>منتهية لم تُسجّل هدرًا</dt><dd [class.is-danger]="ml.expiredNotWrittenOff > 0">{{ number(ml.expiredNotWrittenOff) }}</dd></div>
+          </dl>
+        </ams-card>
+
+        <div class="kr-grid">
+          <ams-card heading="الوجبات حسب المستلم" subheading="الحصص المصروفة في الفترة" data-testid="home-recipients">
+            @if (r.home.distributedByRecipient.length) {
+              <div class="kr-table-box">
+                <table class="kr-table">
+                  <thead>
+                    <tr><th scope="col">المستلم</th><th scope="col">الحصص</th><th scope="col">النسبة</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (x of r.home.distributedByRecipient; track x.mode) {
+                      <tr>
+                        <th scope="row">{{ x.labelAr }}</th>
+                        <td class="num">{{ number(x.servings) }}</td>
+                        <td class="num">{{ share(x.servings, recipientTotal()) }}</td>
                       </tr>
                     }
                   </tbody>
                   <tfoot>
-                    <tr>
-                      <th scope="row" colspan="3">الإجمالي ({{ number(lc.lineCount) }} بند)</th>
-                      <td class="num">{{ number(lc.servings) }}</td>
-                      <td></td>
-                      <td></td>
-                      <td class="num"><b>{{ money(lc.total) }}</b></td>
-                      <td class="num">{{ money(lc.perServing) }}</td>
-                    </tr>
+                    <tr><th scope="row">الإجمالي</th><td class="num">{{ number(recipientTotal()) }}</td><td></td></tr>
                   </tfoot>
                 </table>
               </div>
-              @if (hiddenCostRows() > 0) {
-                <ams-button variant="ghost" size="sm" (click)="showAllCosts.set(true)">عرض الباقي ({{ number(hiddenCostRows()) }})</ams-button>
-              }
             } @else {
-              <ams-empty message="لا بنود إنتاج في هذه الفترة." />
+              <ams-empty message="لم تُصرف وجبات في هذه الفترة." />
             }
           </ams-card>
-        }
 
-        <ams-card heading="الوجبات الجاهزة" subheading="الرصيد وتنبيهات الانتهاء" class="charts__wide" data-testid="home-ready-meals">
-          @let r = h.readyMeals;
-          <dl class="facts">
-            <div><dt>حصص جاهزة</dt><dd>{{ number(r.servingsOnHand) }}</dd></div>
-            <div><dt>تنتهي خلال 24 ساعة</dt><dd [class.is-warn]="r.servingsExpiring > 0">{{ number(r.servingsExpiring) }} ({{ number(r.batchesExpiring) }} دفعة)</dd></div>
-            <div><dt>انتهت صلاحيتها</dt><dd [class.is-danger]="r.expiredServings > 0">{{ number(r.expiredServings) }}</dd></div>
-            <div><dt>صرف مفتوح</dt><dd>{{ number(r.openDistributions) }}</dd></div>
-          </dl>
-          @if (r.warnings.length) {
-            <h3 class="warn-title">أحدث التنبيهات</h3>
-            <ul class="warnings" data-testid="home-expiry-warnings">
-              @for (w of r.warnings; track w.batchId) {
-                <li>
-                  <span class="warnings__meal">{{ w.mealNameAr ?? '—' }}</span>
-                  <small dir="ltr">{{ w.number }}</small>
-                  <span class="num">{{ number(w.remaining) }} حصة</span>
-                  <small>تنتهي {{ formatInstant(w.useByUtc) }}</small>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="note">لا وجبات قريبة من الانتهاء.</p>
-          }
-          @if (mealsLink(); as ml) {
-            <a class="card-link" [routerLink]="ml.path" [queryParams]="ml.query">الوجبات الجاهزة</a>
-          }
-        </ams-card>
-
-        <ams-card heading="مسار الإنتاج اليوم" class="charts__wide">
-          <ams-flow-strip [stages]="flow()" />
-        </ams-card>
-      </div>
+          <ams-card heading="دفعات الوجبات" subheading="الجاهزة والقريبة من الانتهاء والمنتهية" data-testid="home-batches">
+            @if (ml.batches.length) {
+              <ul class="warnings">
+                @for (b of ml.batches; track b.batchId) {
+                  <li [class.is-danger]="b.expired">
+                    <span class="warnings__meal">{{ b.mealNameAr ?? '—' }}</span>
+                    <small dir="ltr">{{ b.number }}</small>
+                    <span class="num">{{ number(b.remaining) }} حصة</span>
+                    <small>{{ b.expired ? 'انتهت' : 'تنتهي' }} {{ formatInstant(b.useByUtc) }}</small>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="note">لا دفعات تحتاج متابعة.</p>
+            }
+            @if (mealsLink(); as mk) {
+              <a class="card-link" [routerLink]="mk.path" [queryParams]="mk.query">الوجبات الجاهزة</a>
+            }
+          </ams-card>
+        </div>
+      </section>
     } @else {
       <div class="home__loading">جارٍ التحميل…</div>
     }

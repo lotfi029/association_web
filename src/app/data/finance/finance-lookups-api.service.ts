@@ -5,7 +5,6 @@ import type {
   CategoryLookupItem,
   FinanceBeneficiaryLookupItem,
   FinanceEmployeeLookupItem,
-  FinanceFamilyMemberLookupItem,
   FinanceLookupQuery,
 } from './models/finance-lookup.model';
 
@@ -35,12 +34,6 @@ export class FinanceLookupsApiService {
 
   beneficiaries(query: FinanceLookupQuery) {
     return this.http.get<readonly FinanceBeneficiaryLookupItem[]>('/api/finance/lookups/beneficiaries', { params: lookupParams(query) });
-  }
-
-  /** FAM-A6: the sponsorship form's «الفرد المكفول» — `Finance.Sponsorships.Manage` only. 404 `Finance.BeneficiaryNotFound`
-   * for an unknown family; `[]` for an inactive or merged one. */
-  familyMembers(familyId: string) {
-    return this.http.get<readonly FinanceFamilyMemberLookupItem[]>(`/api/finance/lookups/beneficiaries/${familyId}/members`);
   }
 
   /** WA (G-A1): `GET /api/finance/lookups/employees?search&ids&take`. */

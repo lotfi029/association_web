@@ -152,7 +152,6 @@ export class TransactionCreateDrawer {
                 payeeText: settlesEntryId ? null : f.partyText.trim() || null,
                 reference,
                 notes,
-                productionOrderId: null,
                 settlesEntryId,
               }),
       );

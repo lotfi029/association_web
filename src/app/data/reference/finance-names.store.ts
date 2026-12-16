@@ -1,13 +1,13 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
-import { firstValueFrom, forkJoin } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 
 /** A finance entity's display name as every Finance screen reads it (W9+ registers, sponsorships, reports). */
 export interface FinanceNameRef {
   readonly id: string;
-  /** Account / category / fund number or code, season code; '' for a kitchen. */
+  /** Account / category / fund number or code. */
   readonly code: string;
   readonly nameAr: string;
   readonly isActive: boolean;
@@ -35,27 +35,13 @@ interface FundRow {
   readonly nameAr: string;
   readonly isActive: boolean;
 }
-interface KitchenRow {
-  readonly id: string;
-  readonly nameAr: string;
-  readonly isActive: boolean;
-}
-interface SeasonRow {
-  readonly id: string;
-  readonly code: string;
-  readonly nameAr: string;
-}
-
-/** Ids per `?ids=` request: ≤ 150, not the API's 200 — 200 GUIDs pass Kestrel's 8 KB request line (414; see
- * `reference-store.ts` `BATCH_CHUNK_SIZE`). */
-const CHUNK = 150;
 
 /**
- * W8: account, category, fund, kitchen and season names by id for the Finance screens. Only for a caller holding
- * `Finance.Transactions.View` or `Finance.Sponsorships.View` (the finance lookups' gate) — never attempted otherwise.
+ * W8: account, category and fund names by id for the Finance screens. Only for a caller holding
+ * `Finance.Transactions.View` (the finance lookups' gate) — never attempted otherwise. (REVIEW-2026-12 L2: kitchen and
+ * season names are gone with PNK.)
  *
- * Sources (decision, contracts read verbatim): kitchens and seasons resolve through the lookups' `?ids=` (ids-mode
- * resolves inactive rows, ≤ 150 per call, chunked). The account and category lookups take **no** `ids` (they return every
+ * Sources (contracts read verbatim): the account and category lookups take **no** `ids` (they return every
  * active, in-scope row), so an inactive one would not resolve there: accounts load once from `GET /accounts` when the
  * caller holds `Accounts.View` (in-scope, inactive included), else from `GET /lookups/accounts`; categories from
  * `GET /categories?includeInactive=true` with `Categories.View`, else `GET /lookups/categories`; funds from
@@ -73,12 +59,7 @@ export class FinanceNamesStore {
   private readonly _accountFunds = signal<ReadonlyMap<string, FinanceNameRef>>(new Map());
   private readonly _categories = signal<ReadonlyMap<string, FinanceNameRef> | null>(null);
   private readonly _funds = signal<ReadonlyMap<string, FinanceNameRef> | null>(null);
-  private readonly _kitchens = signal<ReadonlyMap<string, FinanceNameRef>>(new Map());
-  private readonly _seasons = signal<ReadonlyMap<string, FinanceNameRef>>(new Map());
   private readonly loads = new Map<string, Promise<void>>();
-  private readonly pending = { kitchens: new Set<string>(), seasons: new Set<string>() };
-  private readonly missing = { kitchens: new Set<string>(), seasons: new Set<string>() };
-  private timer: ReturnType<typeof setTimeout> | null = null;
 
   /** Account id → name (the whole in-scope list, loaded on first read). */
   readonly accounts = computed<ReadonlyMap<string, FinanceNameRef>>(() => {
@@ -112,18 +93,6 @@ export class FinanceNamesStore {
     return map;
   });
 
-  readonly kitchens = this._kitchens.asReadonly();
-  readonly seasons = this._seasons.asReadonly();
-
-  /** Schedules kitchen ids for `?ids=` resolution (debounced 50 ms, chunked ≤ 150). */
-  resolveKitchens(ids: readonly string[]): void {
-    this.request('kitchens', ids);
-  }
-
-  resolveSeasons(ids: readonly string[]): void {
-    this.request('seasons', ids);
-  }
-
   /** After a finance master-data write: the next read reloads. */
   invalidate(): void {
     this._accounts.set(null);
@@ -135,11 +104,6 @@ export class FinanceNamesStore {
 
   reset(): void {
     this.invalidate();
-    this._kitchens.set(new Map());
-    this._seasons.set(new Map());
-    for (const set of [this.pending.kitchens, this.pending.seasons, this.missing.kitchens, this.missing.seasons]) set.clear();
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = null;
   }
 
   private once(key: string, load: () => Promise<void>): Promise<void> {
@@ -182,48 +146,5 @@ export class FinanceNamesStore {
       const rows = await firstValueFrom(this.http.get<readonly FundRow[]>('/api/finance/funds', { params: { includeInactive: true } }));
       this._funds.set(new Map(rows.map((r) => [r.id, { id: r.id, code: r.code, nameAr: r.nameAr, isActive: r.isActive }])));
     });
-  }
-
-  private request(kind: 'kitchens' | 'seasons', ids: readonly string[]): void {
-    if (!this.canResolve()) return;
-    const known = untracked(kind === 'kitchens' ? this._kitchens : this._seasons);
-    let changed = false;
-    for (const id of ids) {
-      if (!id || known.has(id) || this.pending[kind].has(id) || this.missing[kind].has(id)) continue;
-      this.pending[kind].add(id);
-      changed = true;
-    }
-    if (!changed) return;
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.flush(), 50);
-  }
-
-  private flush(): void {
-    this.timer = null;
-    this.flushKind('kitchens', '/api/finance/lookups/kitchens', (r: KitchenRow) => ({ id: r.id, code: '', nameAr: r.nameAr, isActive: r.isActive }));
-    this.flushKind('seasons', '/api/finance/lookups/seasons', (r: SeasonRow) => ({ id: r.id, code: r.code, nameAr: r.nameAr, isActive: true }));
-  }
-
-  private flushKind<T extends { readonly id: string }>(kind: 'kitchens' | 'seasons', url: string, normalize: (row: T) => FinanceNameRef): void {
-    const ids = [...this.pending[kind]];
-    this.pending[kind].clear();
-    if (ids.length === 0) return;
-    const calls = [];
-    for (let i = 0; i < ids.length; i += CHUNK) {
-      let params = new HttpParams();
-      for (const id of ids.slice(i, i + CHUNK)) params = params.append('ids', id);
-      calls.push(this.http.get<readonly T[]>(url, { params }));
-    }
-    const target = kind === 'kitchens' ? this._kitchens : this._seasons;
-    firstValueFrom(forkJoin(calls))
-      .then((chunks) => {
-        const next = new Map(target());
-        for (const rows of chunks) for (const row of rows) next.set(row.id, normalize(row));
-        for (const id of ids) if (!next.has(id)) this.missing[kind].add(id);
-        target.set(next);
-      })
-      .catch(() => {
-        // Unresolved ids stay unknown (the caller shows «—»). Not fatal.
-      });
   }
 }

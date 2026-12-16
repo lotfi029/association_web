@@ -1,7 +1,7 @@
 import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { query } from './kitchen-http';
-import type { KitchenDashboard, ProductionPeriodReport, SponsorKitchenSummary } from './models/kv2.model';
+import type { ProductionPeriodReport, SponsorKitchenSummary } from './models/kv2.model';
 
 /** The common filter of every row report (`/api/kitchen/reports/*`). Paged with `page` + `pageSize` (0-based, X-Total-Count). */
 export interface KitchenReportFilter {
@@ -14,7 +14,7 @@ export interface KitchenReportFilter {
   readonly pageSize?: number | null;
 }
 
-/** KW7: `ReportEndpoints.cs` — the dashboard (`Kitchen.Dashboard.View`), the production report and the row reports
+/** KW7: `ReportEndpoints.cs` — the production report and the row reports
  * (`Kitchen.Reports.View`), and the sponsor's kitchen summary (AF-K1). No CSV in V2 (D-19). Money is null without
  * `Kitchen.Costing.View`. */
 @Injectable({ providedIn: 'root' })
@@ -22,9 +22,6 @@ export class KitchenReportsApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/kitchen/reports';
 
-  dashboard() {
-    return this.http.get<KitchenDashboard>(`${this.base}/dashboard`);
-  }
   /** The production report for a date range (replaces the season report), narrowed by fund, warehouse and sponsor. */
   production(from: string, to: string, fundId: string | null = null, warehouseId: string | null = null, sponsorSupplierId: string | null = null) {
     return this.http.get<ProductionPeriodReport>(`${this.base}/production`, { params: query({ from, to, fundId, warehouseId, sponsorSupplierId }) });

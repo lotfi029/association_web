@@ -40,10 +40,6 @@ export interface PurchaseOrderSummary {
   readonly receivedQuantity: number;
   readonly createdAtUtc: string;
   readonly toKitchen: boolean;
-  /** KL-A3 (Q4): when the kitchen sent its draft to finance - «أُرسل للاعتماد». */
-  readonly sentForApprovalAtUtc?: string | null;
-  /** KL-A3: a kitchen-raised draft that was sent for approval and waits for finance. */
-  readonly awaitsFinance?: boolean;
 }
 
 export interface PurchaseOrderDetail {
@@ -68,11 +64,7 @@ export interface PurchaseOrderDetail {
   readonly kitchenLineNumber: string | null;
   readonly requestedDeliveryDate: string | null;
   readonly sentByEmployeeId: string | null;
-  /** KL-A3 (Q4): when and by whom the kitchen sent its draft to finance. */
-  readonly sentForApprovalAtUtc?: string | null;
-  readonly sentForApprovalByEmployeeId?: string | null;
-  readonly awaitsFinance?: boolean;
-  /** Raised from a production line: finance can send it only after it was sent for approval. */
+  /** Raised from a production line (or delivered to a kitchen warehouse). */
   readonly kitchenRaised?: boolean;
 }
 
@@ -117,11 +109,8 @@ export interface PurchaseOrderFilters {
   readonly warehouseId?: string;
   /** Main | Kitchen | All — the API's default here is All. */
   readonly kind?: string;
-  readonly kitchenId?: string;
   readonly supplierId?: string;
   readonly source?: string;
-  /** KL-A3: 'true' = only kitchen drafts sent for approval. */
-  readonly awaitsFinance?: string;
   /** PO-6S: 'true' = orders the kitchen raised or delivered to a kitchen warehouse. */
   readonly kitchen?: string;
 }

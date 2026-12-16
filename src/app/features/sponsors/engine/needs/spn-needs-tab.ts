@@ -32,7 +32,7 @@ import { SpnNeedWindow } from './spn-need-window';
   selector: 'app-spn-needs-tab',
   imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsTable, AmsReasonDialog, SpnLookupPicker, SpnNeedForm, SpnNeedWindow],
   template: `
-    @if (canApprove() && pending.value()?.length) {
+    @if (canActivatePending() && pending.value()?.length) {
       <ams-card heading="بانتظار التفعيل">
         <ams-table
           data-testid="spn-pending"
@@ -125,7 +125,7 @@ export class SpnNeedsTab {
   protected readonly label = spnLabel;
   protected readonly statusVariant = needStatusVariant;
   protected readonly canManage = computed(() => this.permissions.has(BeneficiariesPermissions.Sponsorships.Manage));
-  protected readonly canApprove = this.canManage;
+  protected readonly canActivatePending = this.canManage;
 
   protected readonly open = useOpenParam();
   protected readonly presetFamily = queryValue('familyId');
@@ -223,7 +223,7 @@ export class SpnNeedsTab {
         return '';
     }
   };
-  protected readonly pending = safeRxResource({ params: () => ({ on: this.canApprove() }), stream: () => this.api.pending() });
+  protected readonly pending = safeRxResource({ params: () => ({ on: this.canActivatePending() }), stream: () => this.api.pending() });
 
   protected readonly formOpen = signal(false);
   protected readonly formNeedId = signal<string | null>(null);
@@ -259,7 +259,7 @@ export class SpnNeedsTab {
 
   protected refresh(): void {
     this.list.reload();
-    if (this.canApprove()) this.pending.reload();
+    if (this.canActivatePending()) this.pending.reload();
   }
 
   protected decide(p: SpnPendingItem, approve: boolean, note: string | null = null): void {

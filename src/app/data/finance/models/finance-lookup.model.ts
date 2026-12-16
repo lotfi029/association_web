@@ -37,17 +37,6 @@ export interface FinanceBeneficiaryLookupItem {
   readonly isSuspended?: boolean;
 }
 
-/** FAM-A6 `FinanceFamilyMemberLookupItem` (`GET /lookups/beneficiaries/{familyId}/members`, `Finance.Sponsorships.Manage`):
- * the family's ACTIVE members, orphans first, then by number. No national id, gender, age or health. */
-export interface FinanceFamilyMemberLookupItem {
-  readonly id: string;
-  readonly number: string;
-  readonly fullNameAr: string;
-  readonly relationAr: string;
-  readonly isOrphan: boolean;
-}
-
-
 /** WA (G-A1): the fund access list's and the account custodian's employee picker. `take` is clamped to [1, 50]. */
 export interface FinanceEmployeeLookupItem {
   readonly id: string;

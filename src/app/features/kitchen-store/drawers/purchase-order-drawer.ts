@@ -446,7 +446,7 @@ export class PurchaseOrderDrawer {
   protected readonly flowSteps = computed(() => ['Draft', 'InProgress', 'PartiallyReceived', 'Received']);
   protected readonly isDraft = computed(() => this.detail.value()?.status === 'Draft');
   /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step, by whoever may manage this order (`canManage`). */
-  protected readonly canApproveSend = computed(() => this.isDraft() && this.canManage());
+  protected readonly canStart = computed(() => this.isDraft() && this.canManage());
 
   // ─── PO-6S (G2/G3): the order's money, for Finance readers ───────────────────────────────────
   protected readonly canSeeMoney = computed(() => this.permissions.has(FinancePermissions.Transactions.View));

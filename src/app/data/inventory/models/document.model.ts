@@ -134,7 +134,6 @@ export interface DocumentDetail {
   readonly referenceNumber: string | null;
   readonly notes: string | null;
   readonly cancelReason: string | null;
-  readonly seasonId: string | null;
   readonly twoStep: boolean;
   readonly lines: readonly DocumentLine[];
   readonly attachments: readonly DocumentAttachment[];

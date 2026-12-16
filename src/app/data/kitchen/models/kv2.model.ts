@@ -137,111 +137,6 @@ export interface KitchenDevLineTransferCommand {
   readonly sourceWarehouseId: string;
 }
 
-/** Events/KitchenIntegrationEvents.cs */
-export interface MaterialsIssuedToKitchen {
-  readonly eventId: string;
-  readonly occurredAtUtc: string;
-  readonly issueId: string;
-  readonly issueNumber: string;
-  readonly kitchenId: string;
-  readonly warehouseId: string;
-  readonly requestId: string | null;
-  readonly lines: readonly MaterialsIssuedToKitchenLine[];
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface MaterialsIssuedToKitchenLine {
-  readonly productId: string;
-  readonly batchId: string;
-  readonly batchNumber: string | null;
-  readonly expiryDate: string | null;
-  readonly unitValue: number | null;
-  readonly quantity: number;
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface MaterialsReturnedFromKitchen {
-  readonly eventId: string;
-  readonly occurredAtUtc: string;
-  readonly returnId: string;
-  readonly returnNumber: string;
-  readonly kitchenId: string;
-  readonly lines: readonly MaterialsReturnedFromKitchenLine[];
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface MaterialsReturnedFromKitchenLine {
-  readonly warehouseId: string;
-  readonly productId: string;
-  readonly batchId: string;
-  readonly quantity: number;
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface KitchenPurchaseRequested {
-  readonly eventId: string;
-  readonly occurredAtUtc: string;
-  readonly purchaseOrderId: string;
-  readonly kitchenId: string;
-  readonly storeWarehouseId: string;
-  readonly source: string;
-  readonly productionOrderId: string | null;
-  readonly planId: string | null;
-  readonly mealId: string | null;
-  readonly servings: number | null;
-  readonly lines: readonly KitchenPurchaseRequestedLine[];
-  readonly productionLineId: string | null;
-  readonly productionLineNumber: string | null;
-  readonly seasonId: string | null;
-  readonly requestedDeliveryDate: string | null;
-  readonly productionRequestId: string | null;
-  readonly productionRequestNumber: string | null;
-  readonly supplierId: string | null;
-  readonly appendToExisting: boolean | null;
-  readonly requestedByEmployeeId: string | null;
-  readonly fundId: string | null;
-  readonly notes: string | null;
-  readonly sendForApproval: boolean | null;
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface KitchenPurchaseRequestedLine {
-  readonly productId: string;
-  readonly quantity: number;
-  readonly estimatedUnitCost: number | null;
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface KitchenSeasonClosed {
-  readonly eventId: string;
-  readonly occurredAtUtc: string;
-  readonly kitchenId: string;
-  readonly seasonId: string;
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface KitchenSeasonActivated {
-  readonly eventId: string;
-  readonly occurredAtUtc: string;
-  readonly kitchenId: string;
-  readonly seasonId: string;
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface KitchenPurchaseLinesNotOrdered {
-  readonly eventId: string;
-  readonly occurredAtUtc: string;
-  readonly purchaseOrderId: string;
-  readonly lines: readonly KitchenPurchaseLineNotOrdered[];
-}
-
-/** Events/KitchenIntegrationEvents.cs */
-export interface KitchenPurchaseLineNotOrdered {
-  readonly productId: string;
-  readonly quantity: number;
-  readonly reason: string;
-}
-
 /** Lookups/EmployeeLookupContracts.cs */
 export interface EmployeeLookupItem {
   readonly id: string;
@@ -2169,23 +2064,6 @@ export interface ProductionPeriodReport {
 export interface KitchenDashboardLineCount {
   readonly status: string;
   readonly count: number;
-}
-
-/** Reports/ReportContracts.cs */
-export interface KitchenDashboard {
-  readonly linesByStatus: readonly KitchenDashboardLineCount[];
-  readonly producedToday: number;
-  readonly producedLast30Days: number;
-  readonly plannedLast30Days: number;
-  readonly servingsOnHand: number;
-  readonly batchesExpiringIn24h: number;
-  readonly expiredServingsOnHand: number;
-  readonly openMaterialRequests: number;
-  readonly distributionsOpen: number;
-  readonly costLast30Days: number | null;
-  readonly costPerServingLast30Days: number | null;
-  readonly plannedServingsToday: number;
-  readonly distributedServingsToday: number;
 }
 
 /** Reports/ReportContracts.cs */

@@ -383,22 +383,6 @@ export class TransactionDrawer {
     this.reasonTitle.set(copy[0]);
     this.reasonDescription.set(copy[1]);
     this.reasonConfirm.set(copy[2]);
-    // RVF (H2): reversing a sponsor payment cancels the «خصم من الرصيد» credits its money paid - say which, before asking.
-    if (action === 'reverse' && d.type === 'Income') {
-      try {
-        const impact = await firstValueFrom(this.api.sponsorReversalImpact(d.id));
-        if (impact.creditsToCancel.length > 0) {
-          const lines = impact.creditsToCancel
-            .map((c) => `${c.monthAr} (${money(c.amount)})`)
-            .join('، ');
-          this.reasonDescription.set(
-            `${copy[1]} سيُلغى «خصم من الرصيد» لشهر: ${lines}، ويعود الشهر غير مدفوع.`,
-          );
-        }
-      } catch {
-        // the warning is advisory - posting decides again on the server
-      }
-    }
     const reason = await this.reasonDialog().request();
     if (!reason) return;
     await this.run(async () => {

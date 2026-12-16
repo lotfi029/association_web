@@ -227,6 +227,21 @@ export interface KitchenSeasonActivated {
   readonly seasonId: string;
 }
 
+/** Events/KitchenIntegrationEvents.cs */
+export interface KitchenPurchaseLinesNotOrdered {
+  readonly eventId: string;
+  readonly occurredAtUtc: string;
+  readonly purchaseOrderId: string;
+  readonly lines: readonly KitchenPurchaseLineNotOrdered[];
+}
+
+/** Events/KitchenIntegrationEvents.cs */
+export interface KitchenPurchaseLineNotOrdered {
+  readonly productId: string;
+  readonly quantity: number;
+  readonly reason: string;
+}
+
 /** Lookups/EmployeeLookupContracts.cs */
 export interface EmployeeLookupItem {
   readonly id: string;
@@ -964,6 +979,8 @@ export interface MaterialRequestLineItem {
   readonly receivedQty: number;
   readonly purchaseQty: number;
   readonly purchaseReceivedQty: number;
+  readonly purchaseNotOrderedQty: number;
+  readonly purchaseNotOrderedReason: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1618,6 +1635,8 @@ export interface LineCardSupply {
   readonly received: number;
   readonly transitLoss: number;
   readonly transitLossValue: number | null;
+  readonly notOrdered: number;
+  readonly notOrderedReason: string | null;
 }
 
 /** Production/RunContracts.cs */

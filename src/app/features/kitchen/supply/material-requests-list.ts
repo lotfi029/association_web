@@ -166,6 +166,13 @@ const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', '
                 <td class="num">{{ number(l.purchaseQty) }}</td>
                 <td class="num">{{ number(l.purchaseReceivedQty) }}</td>
               </tr>
+              @if (l.purchaseNotOrderedQty > 0) {
+                <tr class="not-ordered" data-testid="kmr-not-ordered">
+                  <td colspan="5" class="note">
+                    {{ notOrderedText(l.purchaseNotOrderedReason) }} — {{ number(l.purchaseNotOrderedQty) }} لم تُضف لأمر الشراء، اطلبها مرة أخرى.
+                  </td>
+                </tr>
+              }
             }
           </tbody>
         </table>
@@ -210,6 +217,10 @@ export class MaterialRequestsList {
   protected readonly columns = COLUMNS;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly number = number;
+  /** REVIEW-2026-12 (H2): the server's reason a purchase quantity never reached an order. */
+  protected notOrderedText(reason: string | null): string {
+    return reason ? enumLabel('kitchenNotOrderedReason', reason) : 'تعذّر الشراء';
+  }
   protected readonly enumLabel = enumLabel;
   protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'materialRequest');
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);

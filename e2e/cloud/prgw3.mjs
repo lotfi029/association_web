@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove SE program orders (removed by SPN) and their approval; those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('prgw3.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // SE-3 web proof (orders, money in, delivery), through the real /login. Needs the API with SE-3.
 //   0. API set-up (Admin): a KPROOF program in an existing fund the FinanceManager sees, an unearmarked sponsor's
 //      commitment, a family with a one-time cash entry for today, and the sponsor's contribution (approved).

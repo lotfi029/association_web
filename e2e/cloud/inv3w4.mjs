@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove the retirement approve route (NOAPP: one-step retirement); those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('inv3w4.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // INV3-W4 — lending on V3 through the screens: the register dialog (no batch; AF-6: a second register of the same item and
 // warehouse works), a unit's source document link (the OB), a retirement quantity line read from the item balances, the
 // item page's «العُهدة» (KPIs equal the units, every sub-tab loads), the old «سجل إعارات الصنف» link, the D18 reconcile

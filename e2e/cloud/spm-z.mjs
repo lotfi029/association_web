@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove the Monthly sponsorship screens (removed by SPN) and the Finance approve route; those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('spm-z.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // Linux cloud container only. SPM-Z (plan §9): the acceptance walk of «الكفالات بالشهر», steps 1-10, quoting what the screen
 // shows at each step (Arabic text and numbers) into the log.
 //   AMS_TEST_PASSWORD=… node e2e/cloud/spm-z.mjs

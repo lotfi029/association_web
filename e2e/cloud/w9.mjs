@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove the transaction approve / self-approval rules (NOAPP: «ترحيل» posts at submit); those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('w9.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // W9 live proof (docs/WEB-CHAIN-PLAN.md W9 — Finance transactions and approvals), as Accountant, FinanceManager,
 // KitchenAccountant and Admin through the real /login. KPROOF data: this run's own accounts (createAccount, KPROOF names,
 // with an opening balance) and the chain fixture (vendor, main warehouse kept by the Storekeeper, a product). The

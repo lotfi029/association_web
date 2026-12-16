@@ -796,3 +796,11 @@ Owner request 2026-12-11 (canvas boards «تقارير المطبخ» and the op
 - **The board** (`features/kitchen/board`) is a list: row actions are activate / purchase / start / finish (the line window's
   `startAction` ids), it never reads `/api/kitchen/reports/dashboard`, and coverage is text, not a bar.
 - Proof: `e2e/cloud/kh.mjs` (Admin / KitchenManager / Cook × 4 widths).
+
+## REVIEW-2026-12 (web) — phase 1 of the full module review (API `## REVIEW-2026-12`)
+
+- **A kitchen purchase line that never reached a PO is shown on its request:** the request list adds a row under the line
+  when `purchaseNotOrderedQty > 0` (`data-testid="kmr-not-ordered"`), worded by `kitchenNotOrderedReason` in
+  `util/enum-labels.ts` (twin of API `KitchenLabels.NotOrdered`), with «اطلبها مرة أخرى».
+- **The transaction drawer no longer calls `/finance/transactions/{id}/sponsor-reversal-impact`** (removed with the old
+  sponsorships). Release with the API's REVIEW-2026-12.

@@ -609,6 +609,11 @@ export const ENUM_LABELS = {
     Reversed: 'معكوس',
   },
   /** KH: the kitchen fund's spend split (twin of API `KitchenLabels` spend kinds; the API also sends `labelAr`). */
+  /** REVIEW-2026-12 (H2): why a purchase quantity was never put on an order - twin of API `KitchenLabels.NotOrdered`. */
+  kitchenNotOrderedReason: {
+    ItemInactive: 'تعذّر الشراء: الصنف غير موجود أو غير نشط',
+    OrderNotDraft: 'تعذّر الشراء: أمر الشراء لم يعد مسودة',
+  },
   kitchenSpendKind: { Materials: 'مواد خام', Labour: 'عمالة', Gas: 'غاز', Other: 'أخرى' },
 } as const satisfies Record<string, Record<string, string>>;
 

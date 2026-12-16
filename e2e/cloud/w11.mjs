@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove the reconciliation «اعتماد وترحيل الفرق» step (NOAPP: «ترحيل» posts at submit); those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('w11.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // W11 live proof (docs/WEB-CHAIN-PLAN.md W11 — Finance 4: reconciliation, reports and badges), as Accountant,
 // FinanceManager and Admin through the real /login. KPROOF data: this run's OWN cash account (a KPROOF name, opening
 // balance), reconciled only here — concurrent proofs use other accounts. The finance users come from the API's finance

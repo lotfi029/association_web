@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove the loans «تنتظر اعتمادك» tab and /loans/pending (removed by NOAPP); those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('r2wfu1.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // R2W-FU1 live proof (A-2 «تنتظر اعتمادك» from `GET /api/finance/loans/pending`), through the real /login. KPROOF-R2W-FU1
 // data through the API in node (own borrowers; the fin11/fin15 loans are never acted on, N3). Nothing is deleted.
 //   1. FinanceManager: the five non-null sections are drawn; each KPROOF row is in its section; the collection shows the

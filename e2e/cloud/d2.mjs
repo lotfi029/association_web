@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove the Home inline finance «اعتماد» (removed by NOAPP); those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('d2.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // D2 live proof (design v2: Home, Reports hub, Settings hub — docs/DESIGN-V2-PLAN.md §2 D2, D-9/D-10/D-11, N2), through
 // the real /login, KPROOF data made through the API (UTF-8 — Node fetch).
 //   1. Home (N2) — every role: greeting, quick actions = the create actions it holds (else its own pages), every block and

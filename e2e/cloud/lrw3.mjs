@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove the retirement approve route (NOAPP: one-step retirement); those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('lrw3.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // Linux cloud container only. LR W3 (docs/LENDING-RETIREMENT-PLAN.md §8–§9): the donor's «أجهزة معارة» tab and the lending
 // reports, on a fresh KPROOF-LR world (the API repo's `tools/proofs/lending/lrlib.mjs`): donor 1 gives 3 wheelchairs, one
 // is lent to household A, one retired. As Admin:

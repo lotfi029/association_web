@@ -1,3 +1,7 @@
+// RETIRED (NOAPP, review 2026-12-16): this proof drove the retirement «اعتماد» step by a second person (one-step since NOAPP: Retirement.Request finishes it); those routes answer 410 Approval.RouteGone.
+// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
+console.log('lrz.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+process.exit(0);
 // Linux cloud container only. LR Z: the owner's acceptance walk (docs/LENDING-RETIREMENT-PLAN.md §14, items 1–12) per role -
 // Storekeeper, InventoryManager, Admin and the Beneficiaries-only viewer (`kproof.benviewer`, R10; create it first with the
 // API repo's `tools/proofs/lending/benviewer.mjs`). Data: a fresh KPROOF-LR world (`tools/proofs/lending/lrlib.mjs`).

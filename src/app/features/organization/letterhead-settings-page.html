@@ -31,6 +31,12 @@
     @if (preview().contact) {
       <div class="lh-preview__contact">{{ preview().contact }}</div>
     }
+    <div class="lh-page" data-testid="letterhead-watermark">
+      <img class="lh-page__mark" [src]="preview().logoUrl" alt="" aria-hidden="true" />
+      <p class="lh-page__note">
+        العلامة المائية هي الشعار نفسه باهتًا في منتصف كل صفحة (بي دي إف، وورد) وخلف ورقة إكسل على الشاشة.
+      </p>
+    </div>
   </ams-card>
 
   <ams-card>
@@ -68,7 +74,7 @@
     <h2 class="lh-title">الشعار</h2>
     <p class="lh-hint">
       {{ hasCustomLogo() ? 'يُستخدم الآن شعار مرفوع.' : 'يُستخدم الآن الشعار الافتراضي للجمعية.' }}
-      يُفضَّل شعار بخلفية شفافة.
+      يُفضَّل شعار بخلفية شفافة؛ يُستخدم الشعار نفسه علامةً مائية باهتة في الملفات المصدَّرة.
     </p>
     @if (canUpdate()) {
       <ams-file-drop

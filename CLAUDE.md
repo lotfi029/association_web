@@ -614,6 +614,8 @@ Contract: API `## ITEM-ATTR`. Release with the API change.
   side renders in `dir="ltr"`.
 - **«بيانات الجمعية والترويسة»** is a Settings tab (`letterhead`, `Settings.View`; editing `Settings.Update`): the eight
   values, the logo (PNG / JPEG ≤ 1 MB, «العودة للشعار الافتراضي») and a live preview. After a save the store reloads.
+- **WM:** the API's exports use the logo itself, faded, as the watermark (API `## LH` WM). The settings preview shows it
+  (`data-testid="letterhead-watermark"`, tokens only); a new logo changes the watermark too.
 
 ## FIX (web) — the owner's fix plan (API `## FIX`)
 

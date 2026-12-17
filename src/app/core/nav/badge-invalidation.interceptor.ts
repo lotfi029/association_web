@@ -12,12 +12,10 @@ import { NavBadgeService } from './nav-badge.service';
 const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   // INV3-W1: the five V3 documents - a write can move a draft, a transfer in transit (a kitchen transfer too), a PO received.
   [/^\/api\/inventory\/(opening-balances|purchase-receipts|stock-issues|stock-transfers|stock-adjustments)(\/|$)/, ['dDoc', 'trDoc', 'dSa', 'openPo', 'pendTrf', 'readyLn']],
-  // KW0: every Kitchen V2 write - lines move with requests, transfers, runs, extras and deletes; meals with runs and distributions.
-  [/^\/api\/kitchen\/(production-requests|production-lines|production-runs|material-requests|transfers|returns|write-offs)(\/|$)/, ['readyLn', 'pendTrf', 'openPo']],
+  // KW0: every Kitchen V2 write - lines move with transfers, runs, extras and deletes; meals with runs and distributions.
+  [/^\/api\/kitchen\/(production-lines|production-runs|material-requests|transfers|returns|write-offs)(\/|$)/, ['readyLn', 'pendTrf', 'openPo']],
   [/^\/api\/kitchen\/(production-runs|meal-distributions|meal-waste|meal-batches)(\/|$)/, ['draftKmd', 'expMeals']],
   [/^\/api\/kitchen\/extras(\/|$)/, ['readyLn']],
-  // A season cancel cancels its open lines; a delete of a season, a kitchen or a plan cascades to lines, runs and batches.
-  [/^\/api\/kitchen\/(seasons|operational-plans|meal-plans)(\/|$)|^\/api\/kitchens\/[^/]+$/, ['readyLn', 'pendTrf', 'draftKmd', 'expMeals']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyLn']],
   // FC W3: a family / person status, waiting on or off, a need line's status or delete move «قائمة الانتظار».
   [/^\/api\/(families|need-lines|needs)(\/|$)/, ['waiting']],

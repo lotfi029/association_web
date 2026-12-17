@@ -85,29 +85,12 @@ export interface SponsorKitchenSummary {
     | readonly {
         readonly lineId: string;
         readonly number: string;
-        readonly kitchenId: string;
-        readonly kitchenNameAr: string | null;
         readonly mealId: string;
         readonly mealNameAr: string | null;
         readonly plannedServings: number;
         readonly producedServings: number;
         readonly status: string;
         readonly plannedDate: string;
-      }[]
-    | null;
-  readonly seasons:
-    | readonly {
-        readonly sponsorId: string;
-        readonly seasonId: string;
-        readonly seasonCode: string;
-        readonly seasonNameAr: string;
-        readonly kitchenId: string;
-        readonly kitchenNameAr: string | null;
-        readonly seasonStatus: string;
-        readonly role: string;
-        readonly contributionAr: string | null;
-        readonly pledgedAmount: number | null;
-        readonly isActive: boolean;
       }[]
     | null;
   /** MSP - meals delivered to this sponsor (Sponsor mode); null without the meal-distribution view. */
@@ -118,8 +101,6 @@ export interface SponsorKitchenSummary {
     readonly latest: readonly {
       readonly id: string;
       readonly number: string;
-      readonly kitchenId: string;
-      readonly kitchenNameAr: string | null;
       readonly status: string;
       readonly plannedDate: string;
       readonly actualDate: string | null;

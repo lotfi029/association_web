@@ -804,3 +804,13 @@ Owner request 2026-12-11 (canvas boards «تقارير المطبخ» and the op
   `util/enum-labels.ts` (twin of API `KitchenLabels.NotOrdered`), with «اطلبها مرة أخرى».
 - **The transaction drawer no longer calls `/finance/transactions/{id}/sponsor-reversal-impact`** (removed with the old
   sponsorships). Release with the API's REVIEW-2026-12.
+
+## REVIEW-2026-12 (web) — phase 3 (API `### REVIEW-2026-12 phase 3`)
+
+- **Leftover fields are gone from the models:** kitchen and season ids on sponsor kitchen summaries, stock documents and
+  Finance transactions; `productionOrderId`, `sponsorshipId`; the PO `awaitsFinance` / `sentForApproval*` fields and the
+  `awaitsFinance` / `kitchenId` filters; the loan «تنتظر اعتمادك» types (`/loans/pending` is 410).
+- **`kv2.model.ts` skips `Kitchen.Contracts/Events`** (integration events never reach the web) - regenerate, never hand-edit.
+- **Finance names:** `FinanceNamesStore` resolves accounts, categories and funds only; the family-members lookup is gone.
+- **SPN:** `canApprove` is now `SpnNeedDetail.canActivate` and `SpnOrderSummary.canExecute` (the API's names).
+- The badge interceptor no longer lists the removed kitchen routes (production requests, seasons, plans, kitchens).

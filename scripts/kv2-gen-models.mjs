@@ -1,11 +1,11 @@
 // KW0: C# Kitchen.Contracts records -> TS interfaces (src/app/data/kitchen/models/kv2.model.ts).
 //   node scripts/kv2-gen-models.mjs ../association_api/src/Modules/Kitchen/Kitchen.Contracts
-// C# Kitchen.Contracts records -> TS interfaces (records that are commands/queries become request bodies only when named *Command; queries skipped).
+// C# Kitchen.Contracts records -> TS interfaces (Events/ skipped: integration events never reach the web - REVIEW-2026-12 M5) (records that are commands/queries become request bodies only when named *Command; queries skipped).
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 const root = process.argv[2];
 const files = [];
-const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (f === 'obj' || f === 'bin') continue; statSync(p).isDirectory() ? walk(p) : p.endsWith('.cs') && files.push(p); } };
+const walk = (d) => { for (const f of readdirSync(d)) { const p = join(d, f); if (f === 'obj' || f === 'bin' || f === 'Events') continue; statSync(p).isDirectory() ? walk(p) : p.endsWith('.cs') && files.push(p); } };
 walk(root);
 const map = (t) => {
   t = t.trim();

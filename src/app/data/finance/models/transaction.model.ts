@@ -28,7 +28,6 @@ export interface TransactionSummary extends TransactionLinks {
   readonly toAccountNameAr: string | null;
   readonly categoryId: string | null;
   readonly categoryNameAr: string | null;
-  readonly sponsorshipId: string | null;
   readonly isSystemGenerated: boolean;
   readonly needsReview: boolean;
   readonly reversesTransactionId: string | null;
@@ -92,10 +91,8 @@ export interface TransactionDetail extends TransactionLinks {
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
-  readonly sponsorshipId: string | null;
   readonly sourceReceiptId: string | null;
   readonly sourcePurchaseOrderId: string | null;
-  readonly productionOrderId: string | null;
   readonly reconciliationId: string | null;
   readonly reversesTransactionId: string | null;
   readonly reversesNumber: string | null;
@@ -167,7 +164,6 @@ export interface CreateExpenseCommand {
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
-  readonly productionOrderId: string | null;
   /** Rev. 2 (R2W6): pays an approved WeOwe entry — the API forces the category «سداد مستحقات» and the party. */
   readonly settlesEntryId?: string | null;
 }

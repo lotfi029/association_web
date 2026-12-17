@@ -282,7 +282,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // the retired «المستندات» page used to carry (D-4: prototype `ipos`, `ikstore`).
         id: 'invpo',
         label: 'أوامر الشراء',
-        title: 'أوامر الشراء ومخازن المطابخ',
+        title: 'أوامر الشراء',
         icon: 'store',
         path: '/inventory/purchase-orders',
         tabParam: 'tab',

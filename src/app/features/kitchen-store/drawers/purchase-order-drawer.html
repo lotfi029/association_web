@@ -300,7 +300,7 @@
       </div>
     }
     <div class="doc-actions no-print">
-      @if (canApproveSend()) {
+      @if (canStart()) {
         <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
           >بدء التنفيذ</ams-button
         >

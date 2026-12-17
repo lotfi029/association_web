@@ -216,7 +216,7 @@ export interface SpnNeedDetail {
   readonly costs: readonly SpnCostItem[];
   readonly assignments: readonly SpnAssignmentItem[];
   readonly events: readonly SpnEventItem[];
-  readonly canApprove: boolean;
+  readonly canActivate: boolean;
 }
 
 export interface SpnPendingItem {
@@ -496,7 +496,7 @@ export interface SpnOrderSummary {
   readonly executedBy: string | null;
   readonly executedAtUtc: string | null;
   readonly cancelReason: string | null;
-  readonly canApprove: boolean;
+  readonly canExecute: boolean;
 }
 
 export interface SpnOrderLineItem {

@@ -235,6 +235,51 @@ try {
   proof.check('the expense was posted at once (Approved)', posted === '3', posted);
   await clean(admin, 'execute window: association pays the rest, posted', from);
 
+  // A: a FULLY covered cash order (his pocket holds it all) still offers the account picker and posts at once.
+  {
+    const sp2 = (await must('Admin', 'POST', '/api/spn/sponsorships', { type: 'Direct',
+      sponsorship: { nameAr: `KPROOF-PTY-W كفالة مغطاة ${TAG}`, fundId: GEN, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
+      sponsor: { supplierId: sponsor, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null } }, [201])).id;
+    const need2 = (await must('Admin', 'POST', `/api/spn/families/${family}/needs`, {
+      need: { beneficiaryId: null, needLineId: null, titleAr: `KPROOF-PTY-W مصروف مغطى ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
+        dueDate: today, endDate: null, itemId: null, warehouseId: null, priceSource: 'Manual', notes: null },
+      cost: { quantity: null, unitPrice: null, amount: 80 }, cashAlternative: null }, [201])).id;
+    await must('Admin', 'POST', `/api/spn/needs/${need2}/submit`, undefined, [200]);
+    await must('Admin', 'POST', `/api/spn/sponsorships/${sp2}/activate`, undefined, [204]);
+    await must('Admin', 'POST', `/api/spn/sponsorships/${sp2}/assignments`, { needId: need2, memberId: null, fromDate: today }, [201]);
+    const member2 = (await must('Admin', 'GET', `/api/spn/sponsorships/${sp2}`)).members[0].id;
+    const pay2 = (await must('Admin', 'POST', `/api/spn/sponsorships/${sp2}/payments`, { memberId: member2, amount: 100, paidOn: today,
+      reference: `KPROOF ${TAG}`, notes: null }, [201])).id;
+    await must('Admin', 'POST', `/api/spn/payments/${pay2}/confirm`, { accountId: cash }, [204]);
+    const due2 = await must('Admin', 'GET', `/api/spn/due?sponsorshipId=${sp2}`);
+    const row2 = due2.rows.find((r) => r.needId === need2) ?? proof.fail('no due row (covered order)');
+    const order2 = (await must('Admin', 'POST', '/api/spn/orders', { sponsorshipId: sp2, kind: 'Cash',
+      rows: [{ assignmentId: row2.assignmentId, day: row2.day }], notes: `KPROOF pty web covered ${TAG}` }, [201])).id;
+    from = admin.net.length;
+    await visit(ap, '/sponsorships?tab=orders');
+    await ap.locator('tr', { hasText: `KPROOF-PTY-W كفالة مغطاة ${TAG}` }).first().click();
+    const ow2 = dialog(ap, 'spn-order-window');
+    await ow2.waitFor();
+    await settle(ap);
+    await ow2.getByTestId('spn-order-execute').click();
+    const ew2 = dialog(ap, 'spn-execute-window');
+    await ew2.waitFor();
+    await ew2.getByTestId('spn-execute-shortfall').waitFor();
+    await settle(ap);
+    const picker = await fieldSelect(ew2, 'execute-account').count();
+    proof.check('A: a covered order offers the account picker', picker === 1, `pickers ${picker}`);
+    if (picker === 1) {
+      const opts = await fieldSelect(ew2, 'execute-account').locator('option').allTextContents();
+      await fieldSelect(ew2, 'execute-account').selectOption({ label: opts.find((o) => o.includes(`KPROOF-PTY-W خزينة ${TAG}`)) });
+    }
+    await ew2.getByRole('button', { name: 'تنفيذ', exact: true }).click();
+    await ew2.waitFor({ state: 'detached' });
+    await settle(ap);
+    const st2 = lib.sql1(`select "Status" from fin."FinancialTransactions" where "SourceSponsorshipDocumentId" = '${order2}'`);
+    proof.check('A: the expense of the covered order is posted at once (Approved, not a Draft)', st2 === '3', st2);
+    await clean(admin, 'A: covered order executed with an account', from);
+  }
+
   // The register filtered by the sponsor + the drawer's party lines.
   from = admin.net.length;
   await visit(ap, `/finance/transactions?tab=register&partyType=Sponsor&partyId=${sponsor}`);

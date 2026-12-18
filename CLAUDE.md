@@ -56,6 +56,23 @@ with the matching API change.
   storage. Only `RefreshCoordinator` calls `/api/auth/refresh`.
 - **No approval screens (NOAPP).** Never call an approve, reject or pending route; the API answers 410.
 
+## PTY (party accounts)
+
+- **Screens.** `/finance?tab=parties` (`features/finance/party-accounts/`): the list with facets and KPI tiles, the
+  account window (pockets, statement, waiting lines, move between pockets, close). The three party reports sit on the
+  finance reports page. The register filters by party; the transaction drawer shows the document's party lines.
+- **The tab is any-of.** `parties` opens with `Finance.Transactions.View` **or** `Beneficiaries.Sponsorships.View`; the
+  page guard is the union of its tabs' any-of. Every action (move, close, statement CSV) is gated like its button.
+- **«—», never 0.** A sponsorship-only reader gets every amount null from the API: tiles, balances, pockets, statement
+  and spending limits show «—». The KPI tiles read the facets' `totals` (one paged list call, no client sum).
+- **SPN finance state.** The SPN payments and orders lists and the order window show the `financeState` pill
+  (`financeStateVariant`, labels in `enum-labels.ts` `financeState`, twin of `FinanceEnumLabels.cs`). After a
+  confirm / execute the screen re-reads the row and says whether it was posted or waits for posting.
+- **Supplier types.** A rule refused with `SupplierType.RuleInUse` shows the server's sentence under the rule and
+  «عرض الكل» (every number from the `numbers` extension) when there are more than 20.
+- **Proof.** `e2e/cloud/pty.mjs`: Admin, the money reader, and `PtyReader` (`kproof.ptyreader`, no role, only
+  `Beneficiaries.Sponsorships.View`) on desktop and phone. Supplier-type rules it changes are restored in a `finally`.
+
 ## Test data and proofs
 
 - Send Arabic payloads from a UTF-8 file or from Node, never inline in a shell argument.

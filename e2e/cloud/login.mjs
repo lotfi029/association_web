@@ -35,6 +35,9 @@ export const ROLES = {
   FinanceManager: 'kproof.financemanager@local',
   // R2W0 (Finance rev. 2): the API's `scripts/kproof/users.json` LoansOfficer (Loans.View/Manage/Collect).
   LoansOfficer: 'kproof.loansofficer@local',
+  // PTY P6: the dedicated sponsorship-only reader (no role, one grant Beneficiaries.Sponsorships.View) - created by
+  // e2e/cloud/pty.mjs and the API's pty proof, never a shared role user.
+  PtyReader: 'kproof.ptyreader@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

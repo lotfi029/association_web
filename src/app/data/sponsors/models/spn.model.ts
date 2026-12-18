@@ -476,6 +476,39 @@ export interface SpnCreateOrderRequest {
   readonly notes: string | null;
 }
 
+/** PTY: an account a sponsorship document can be posted to at once; `available` = balance − what waiting expenses hold. */
+export interface SpnPostAccount {
+  readonly id: string;
+  readonly number: string;
+  readonly nameAr: string;
+  readonly balance: number;
+  readonly available: number;
+}
+
+/** PTY decision 14: `GET /api/spn/payments/{id}/post-options` - may the caller post at once, and to which accounts. */
+export interface SpnPostOptions {
+  readonly canPost: boolean;
+  readonly accounts: readonly SpnPostAccount[];
+}
+
+/** PTY phase 3: `GET /api/spn/orders/{id}/execute-check` - the totals the execute window needs (a goods order: zeros). */
+export interface SpnExecuteCheck {
+  readonly total: number;
+  readonly sponsorsAvailable: number;
+  readonly shortfall: number;
+  readonly associationAvailable: number;
+  readonly canChargeAssociation: boolean;
+  readonly canPost: boolean;
+  readonly accounts: readonly SpnPostAccount[];
+}
+
+/** The execute body: `choice` Own | AssociationPaysRest (with a reason), optional `accountId` (post the expense at once). */
+export interface SpnExecuteRequest {
+  readonly choice: 'Own' | 'AssociationPaysRest';
+  readonly reason: string | null;
+  readonly accountId: string | null;
+}
+
 export interface SpnOrderSummary {
   readonly id: string;
   readonly number: string;

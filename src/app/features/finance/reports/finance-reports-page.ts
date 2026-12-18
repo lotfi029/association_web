@@ -11,7 +11,7 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
 import { FinanceReportParams, FinanceReportsApiService } from '@data/finance/finance-reports-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
-import { enumOptions } from '@util/enum-labels';
+import { enumLabel, enumOptions } from '@util/enum-labels';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import type { ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
@@ -233,6 +233,9 @@ export class FinanceReportsPage {
         return list(enumOptions('transactionType'), 'كل الأنواع');
       case 'transactionStatus':
         return list(enumOptions('transactionStatus'), 'كل الحالات');
+      case 'partyType':
+        // PTY P6: empty = the API's default (sponsors).
+        return [{ value: '', label: enumLabel('partyType', 'Sponsor') }, ...enumOptions('partyType').filter((o) => o.value !== 'Sponsor')];
       default:
         return [];
     }

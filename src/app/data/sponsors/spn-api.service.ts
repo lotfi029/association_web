@@ -4,6 +4,9 @@ import { map, type Observable } from 'rxjs';
 import { downloadFile } from '@core/http/download';
 import { totalCount } from '@util/server-paging';
 import type {
+  SpnExecuteCheck,
+  SpnExecuteRequest,
+  SpnPostOptions,
   SpnCostInput,
   SpnCostKind,
   SpnCreateOrderRequest,
@@ -237,9 +240,16 @@ export class SpnApiService {
     return this.http.post<{ id: string }>(`${BASE}/sponsorships/${sponsorshipId}/payments`, body);
   }
 
-  /** NOAPP: a recorded payment is confirmed in one step (`SponsorPayments.Record`). */
-  confirmPayment(id: string): Observable<void> {
-    return this.http.post<void>(`${BASE}/payments/${id}/confirm`, {});
+  /** NOAPP: a recorded payment is confirmed in one step (`SponsorPayments.Record`). PTY decision 14: with an `accountId`
+   * (and Finance.Transactions.Submit) its income is posted at once - or kept as a Finance Draft when the sponsor can't
+   * take new money; without one Finance gets a Draft. */
+  confirmPayment(id: string, accountId: string | null = null): Observable<void> {
+    return this.http.post<void>(`${BASE}/payments/${id}/confirm`, accountId ? { accountId } : {});
+  }
+
+  /** PTY decision 14: whether the caller may post the payment at once, and the fund's accounts (`SponsorPayments.Record`). */
+  paymentPostOptions(id: string): Observable<SpnPostOptions> {
+    return this.http.get<SpnPostOptions>(`${BASE}/payments/${id}/post-options`);
   }
 
   cancelPayment(id: string, reason: string): Observable<void> {
@@ -280,8 +290,15 @@ export class SpnApiService {
     return this.http.get<SpnOrderDetail>(`${BASE}/orders/${id}`);
   }
 
-  executeOrder(id: string): Observable<void> {
-    return this.http.post<void>(`${BASE}/orders/${id}/execute`, {});
+  /** PTY: the execute body - the short-balance choice, its reason and the account to post at once (`SponsorOrders.Prepare`;
+   * AssociationPaysRest also needs `SponsorOrders.ChargeAssociation`, posting `Finance.Transactions.Submit`). */
+  executeOrder(id: string, body: SpnExecuteRequest = { choice: 'Own', reason: null, accountId: null }): Observable<void> {
+    return this.http.post<void>(`${BASE}/orders/${id}/execute`, body);
+  }
+
+  /** PTY phase 3: the execute window's figures (`SponsorOrders.Prepare`). */
+  executeCheck(id: string): Observable<SpnExecuteCheck> {
+    return this.http.get<SpnExecuteCheck>(`${BASE}/orders/${id}/execute-check`);
   }
 
   cancelOrder(id: string, reason: string): Observable<void> {

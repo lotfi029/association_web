@@ -1,3 +1,4 @@
+import { SponsorBalanceCard } from './sponsor-balance-card';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -55,6 +56,7 @@ const OLD_TABS: Readonly<Record<string, TabId>> = { dues: 'statement', payments:
 @Component({
   selector: 'app-sponsor-profile-page',
   imports: [
+    SponsorBalanceCard,
     RouterLink,
     AmsButton,
     AmsCard,

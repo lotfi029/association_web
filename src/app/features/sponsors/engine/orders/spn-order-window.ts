@@ -15,6 +15,7 @@ import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { ToastBus } from '@util/toast-bus';
+import { SpnExecuteWindow } from './spn-execute-window';
 import { deliveryVariant, fundingVariant, httpError, orderStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
 
 const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
@@ -25,7 +26,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
  */
 @Component({
   selector: 'app-spn-order-window',
-  imports: [RouterLink, AmsButton, AmsDate, AmsDialog, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog],
+  imports: [RouterLink, AmsButton, AmsDate, AmsDialog, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, SpnExecuteWindow],
   template: `
     <ams-dialog [(open)]="open" [title]="detail() ? 'أمر الصرف ' + detail()!.order.number : 'أمر الصرف'" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="spn-order-window">
       @if (detail(); as d) {
@@ -33,7 +34,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
           <ams-pill [variant]="statusVariant(d.order.status)">{{ label('spnOrderStatus', d.order.status) }}</ams-pill>
           <span class="spacer"></span>
           @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
-            <ams-button variant="primary" [disabled]="busy()" (click)="run(api.executeOrder(d.order.id), 'نُفّذ الأمر.')" data-testid="spn-order-execute">تنفيذ</ams-button>
+            <ams-button variant="primary" [disabled]="busy()" (click)="d.order.kind === 'Cash' ? executing.set(d.order.id) : run(api.executeOrder(d.order.id), 'نُفّذ الأمر.')" data-testid="spn-order-execute">تنفيذ</ams-button>
           }
           @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
             <ams-button variant="danger" [disabled]="busy()" (click)="cancelling.set(true)">إلغاء الأمر</ams-button>
@@ -95,6 +96,8 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
         <p class="muted">جارٍ التحميل…</p>
       }
     </ams-dialog>
+    <!-- PTY P6: a cash order's «تنفيذ» goes through the execute window (shortfall, the two choices, the account). -->
+    <app-spn-execute-window [orderId]="executing()" (closed)="executing.set(null)" (executed)="onExecuted()" />
 
     <ams-dialog [open]="!!confirming()" (openChange)="!$event && confirming.set(null)" title="تأكيد الاستلام" size="sm" saveLabel="تأكيد" [busy]="busy()" (saved)="confirm()" testId="spn-line-confirm">
       @if (confirming(); as l) {
@@ -210,6 +213,15 @@ export class SpnOrderWindow {
       const http = httpError(e);
       this.toast.show(http ? this.errors.messageFor(http) : 'تعذّر تنزيل الإثبات.', 'danger');
     });
+  }
+
+  /** PTY P6: the cash order being executed in the execute window. */
+  protected readonly executing = signal<string | null>(null);
+
+  protected onExecuted(): void {
+    this.executing.set(null);
+    this.changed.emit();
+    void this.load();
   }
 
   protected run(call: Observable<unknown>, done: string, after?: () => void): void {

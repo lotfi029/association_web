@@ -46,7 +46,7 @@ const COLUMNS: readonly TableColumn[] = [
  * paging, `X-Total-Count`) + `/facets` (type, has waiting) in the «الفلاتر» window, `f.type` / `f.waiting` in the URL.
  * Every sponsor and family is listed (a party with no account yet shows at zero); the association row only with no
  * type or «الجمعية». Amounts are null for a reader without Finance.Transactions.View: shown as «—», never 0.
- * KPI tiles only for a money reader (one unpaged list call; an API "totals" field is a close-out follow-up).
+ * KPI tiles from the facets' `totals` (the API sums the list's own filtered set; null = «—» for a non-money reader).
  * `?open=<accountId>` opens the account window; `&view=statement` its statement (the sponsor and family cards link here).
  */
 @Component({
@@ -147,20 +147,13 @@ export class PartyAccountsPage {
     return e ? financeErrorMessage(e, this.errorDisplay) : null;
   });
 
-  // ─── KPI tiles: only a money reader makes the (unpaged) call ───────────────────────────────────────────────
-  private readonly reloads = signal(0);
-  private readonly all = safeRxResource({
-    params: () => (this.canMoney() ? { reload: this.reloads() } : undefined),
-    stream: () => this.api.list({}),
-  });
+  // ─── KPI tiles: the API's totals for the same filters (close-out C), «—» when null ─────────────────────────
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
-    const rows = this.canMoney() ? (this.all.value()?.items ?? null) : null;
-    const sum = (pick: (r: PartyAccountRow) => number | null, keep: (r: PartyAccountRow) => boolean): string =>
-      rows ? money(rows.filter(keep).reduce((a, r) => a + (pick(r) ?? 0), 0)) : '—';
+    const t = this.facets()?.totals ?? null;
     return [
-      { key: 'sponsors', label: 'أرصدة الكفلاء', value: sum((r) => r.balance, (r) => r.partyType === 'Sponsor') },
-      { key: 'association', label: 'أموال الجمعية', value: sum((r) => r.balance, (r) => r.partyType === 'Association') },
-      { key: 'waiting', label: 'بانتظار الترحيل', value: sum((r) => r.waiting, (r) => r.partyType !== 'Family') },
+      { key: 'sponsors', label: 'أرصدة الكفلاء', value: money(t?.sponsors ?? null) },
+      { key: 'association', label: 'أموال الجمعية', value: money(t?.association ?? null) },
+      { key: 'waiting', label: 'بانتظار الترحيل', value: money(t?.waiting ?? null) },
     ];
   });
 
@@ -183,7 +176,6 @@ export class PartyAccountsPage {
 
   protected changed(): void {
     this.result.reload();
-    this.reloads.update((n) => n + 1);
   }
 
   constructor() {

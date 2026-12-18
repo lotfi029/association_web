@@ -179,6 +179,10 @@ try {
   await settle(ap);
   const kpi = await ap.locator('[data-kpi="sponsors"] .ams-kpi__value').textContent();
   proof.check('money reader: the KPI tile shows a figure', !!kpi && kpi.trim() !== '—', kpi ?? '');
+  // Close-out C: the tiles come from the facets' totals - one (paged) list call, no unpaged one.
+  const adminList = admin.net.slice(from).filter((r) => r.method === 'GET' && r.path.split('?')[0] === '/api/finance/party-accounts');
+  proof.check('C: money reader - one paged list call, no unpaged KPI call', adminList.length === 1 && adminList[0].path.includes('page='),
+    adminList.map((c) => c.path).join(' | '));
   await ap.getByTestId('party-filters-open').click();
   await dialog(ap, 'party-filters').waitFor();
   await settle(ap);

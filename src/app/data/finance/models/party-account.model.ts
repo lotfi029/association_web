@@ -29,6 +29,14 @@ export interface PartyAccountRow {
 export interface PartyAccountFacets {
   readonly total: number;
   readonly facets: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** PTY close-out C: the KPI figures of the list with the same filters; null for a reader without Finance.Transactions.View. */
+  readonly totals?: PartyAccountTotals | null;
+}
+
+export interface PartyAccountTotals {
+  readonly sponsors: number;
+  readonly association: number;
+  readonly waiting: number;
 }
 
 export interface PartyAccountDetail {

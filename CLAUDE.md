@@ -1,11 +1,12 @@
 # association_web: working rules
 
-This file lists only the rules that are still in force. The full history (every plan's notes, about 74 KB) is in
-[docs/CLAUDE-HISTORY.md](docs/CLAUDE-HISTORY.md).
+This file lists only the rules that are still in force. The full history (every plan's notes, about 74 KB) is in the
+`lotfi029/association_docs` repo, `engineering-history/web.md`.
 - Read a section there only when you touch that area.
 - Where the history disagrees with this file, **this file wins**.
-- The `lotfi029/association_docs` repo describes the app as built. For example, party accounts are in
-  `party-accounts/`: the screens are in `05-web.md`, and `10-as-built.md` says where the code differs from the spec.
+- **All documentation lives in `lotfi029/association_docs`**: `architecture/web.md`, `modules/<module>/web.md` (pages,
+  tabs, components, API clients), `operations/`. Party accounts are in `modules/finance/party-accounts/`. Never add a
+  Markdown document to this repo; write it there.
 
 This is the Angular 22 client for `association_api`. It is Arabic only and RTL, light theme only. Release it together
 with the matching API change.

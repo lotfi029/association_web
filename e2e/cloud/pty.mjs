@@ -336,6 +336,42 @@ try {
     await clean(admin, 'A: covered order executed with an account', from);
   }
 
+  // D: removing a type still in use from a supplier-type rule - the server's sentence and «عرض الكل» (the full list).
+  {
+    const rules = await must('Admin', 'GET', '/api/suppliers/type-rules');
+    const rule = rules.find((r) => r.feature === 'Sponsorship') ?? proof.fail('no Sponsorship rule');
+    const original = [...rule.supplierTypeIds];
+    const donorType = lib.sql1(`select "Id" from sup."SupplierTypes" where "Code" = 'DonorIndividual'`);
+    const donorTypeName = lib.sql1(`select "NameAr" from sup."SupplierTypes" where "Code" = 'DonorIndividual'`);
+    try {
+      from = admin.net.length;
+      await visit(ap, '/suppliers?tab=types');
+      await settle(ap);
+      const fs2 = ap.locator('[data-testid="stype-rule"]', { has: ap.locator('legend', { hasText: rule.nameAr }) });
+      await fs2.locator('label', { hasText: donorTypeName }).locator('input[type=checkbox]').uncheck();
+      await fs2.getByRole('button', { name: 'حفظ', exact: true }).click();
+      await fs2.getByTestId('stype-rule-error').waitFor();
+      const sentence = await fs2.getByTestId('stype-rule-error').textContent();
+      proof.check('D: the refusal shows the server sentence', /لا يمكن إزالة هذا النوع/.test(sentence ?? ''), (sentence ?? '').slice(0, 120));
+      const refused = admin.net.slice(from).filter((r) => r.path.startsWith('/api/suppliers/type-rules/') && r.status === 409);
+      proof.check('D: the server refused the rule (409)', refused.length === 1, JSON.stringify(refused));
+      await fs2.getByTestId('stype-rule-all').click();
+      const win = dialog(ap, 'stype-rule-all-window');
+      await win.waitFor();
+      const listed = await win.locator('li').count();
+      proof.check('D: «عرض الكل» lists more than 20 numbers', listed > 20, `${listed} numbers`);
+      await ap.keyboard.press('Escape');
+      const back = (await must('Admin', 'GET', '/api/suppliers/type-rules')).find((r) => r.feature === 'Sponsorship').supplierTypeIds;
+      proof.check('D: the rule is unchanged', [...back].sort().join() === [...original].sort().join() && back.includes(donorType), '');
+      const unexpected = admin.net.slice(from).filter((r) => r.status >= 400 && !(r.path.startsWith('/api/suppliers/type-rules/') && r.status === 409));
+      proof.check('D: no other failed call', unexpected.length === 0, JSON.stringify(unexpected));
+      await proof.step(admin, 'D: supplier types - RuleInUse with the full list');
+    } finally {
+      // The rule is put back whatever happened above (BR-007: a configuration set, restored).
+      await must('Admin', 'PUT', '/api/suppliers/type-rules/Sponsorship', { supplierTypeIds: original }, [204]);
+    }
+  }
+
   // The register filtered by the sponsor + the drawer's party lines.
   from = admin.net.length;
   await visit(ap, `/finance/transactions?tab=register&partyType=Sponsor&partyId=${sponsor}`);

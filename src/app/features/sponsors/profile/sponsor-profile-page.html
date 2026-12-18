@@ -40,6 +40,8 @@
   @if (kpis().length) {
     <ams-kpi-row [items]="kpis()" label="مؤشرات الكافل" data-testid="sponsor-kpis" />
   }
+  <!-- PTY P6: his party account (balance, pockets, «كشف الحساب»); the card gates itself. -->
+  <app-sponsor-balance-card [supplierId]="id()" />
 
   <ams-tabs label="أقسام ملف الكافل" [tabs]="tabs()" [active]="active()" (activeChange)="selectTab($event)" [phoneSelect]="true" selectLabel="القسم" />
 

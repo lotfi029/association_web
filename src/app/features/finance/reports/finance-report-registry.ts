@@ -15,6 +15,7 @@ import type {
   RegisterPage,
 } from '@data/finance/models/finance-report.model';
 import { enumLabel } from '@util/enum-labels';
+import type { AssociationMoneyReport, FamilyReceivedReport, PartyBalancesReport } from '@data/finance/models/party-account.model';
 
 /**
  * W11 (prototype v3.5 `vFRep` / `FREPS`) — the one Finance report registry, the Kitchen/Inventory registry pattern
@@ -31,7 +32,9 @@ export type FinanceReportFilterKind =
   | 'account'
   | 'category'
   | 'transactionType'
-  | 'transactionStatus';
+  | 'transactionStatus'
+  /** PTY P6: Sponsor / Family / Association (empty = the API's default, Sponsor). */
+  | 'partyType';
 
 /** A default the page fills in when the query string has no value: this month's first day, today, the header fund. */
 export type FinanceReportDefault = 'monthStart' | 'today' | 'headerFund';
@@ -607,6 +610,114 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             ],
             rows: s.donors.map((d) => ({ name: d.name, amount: money(d.amount), count: number(d.count) })),
             empty: 'لا تبرعات في الفترة.',
+          },
+        ],
+      };
+    },
+  },
+  // ─── PTY P6: the party reports (`/api/finance/reports/{party-balances,family-received,association-money}`) ───────
+  {
+    key: 'party-balances',
+    path: 'party-balances',
+    label: 'أرصدة الكفلاء',
+    description: 'رصيد كل جيب لكل كفيل (أو أسرة، أو الجمعية) في تاريخ — من الحركات المرحّلة في صناديق نطاقك.',
+    requires: [],
+    filters: [
+      { param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' },
+      { param: 'type', label: 'نوع الطرف', kind: 'partyType' },
+      FUND_OPTIONAL,
+    ],
+    view: (data) => {
+      const r = data as PartyBalancesReport;
+      return {
+        metrics: [
+          { label: 'الإجمالي', value: money(r.total), detail: `في ${formatDateOnly(r.asOf)}` },
+          { label: 'عدد الجيوب', value: number(r.lines.length) },
+        ],
+        tables: [
+          {
+            columns: [
+              { key: 'number', label: 'رقم الحساب' },
+              { key: 'name', label: 'الاسم' },
+              { key: 'fund', label: 'الصندوق' },
+              { key: 'pocket', label: 'الجيب' },
+              { key: 'balance', label: 'الرصيد', numeric: true },
+            ],
+            rows: r.lines.map((l) => ({
+              number: l.number,
+              name: l.nameAr,
+              fund: l.fundNameAr,
+              pocket: l.sponsorshipNumber ?? 'رصيد حر',
+              balance: money(l.balance),
+            })),
+            footer: { number: 'الإجمالي', balance: money(r.total) },
+            empty: 'لا أرصدة في هذا التاريخ.',
+          },
+        ],
+      };
+    },
+  },
+  {
+    key: 'family-received',
+    path: 'family-received',
+    label: 'ما صُرف للأسر',
+    description: 'ما استلمته كل أسرة في الفترة، حسب الكفالة والجهة التي دفعت (كفيل أو الجمعية).',
+    requires: ['from', 'to'],
+    filters: [
+      { param: 'from', label: 'من', kind: 'date', required: true, defaultValue: 'monthStart' },
+      { param: 'to', label: 'إلى', kind: 'date', required: true, defaultValue: 'today' },
+    ],
+    view: (data) => {
+      const r = data as FamilyReceivedReport;
+      return {
+        metrics: [
+          { label: 'الإجمالي', value: money(r.total), detail: `${formatDateOnly(r.from)} — ${formatDateOnly(r.to)}` },
+          { label: 'عدد الأسر', value: number(new Set(r.lines.map((l) => l.familyId)).size) },
+        ],
+        tables: [
+          {
+            columns: [
+              { key: 'number', label: 'رقم الأسرة' },
+              { key: 'family', label: 'الأسرة' },
+              { key: 'sponsorship', label: 'الكفالة' },
+              { key: 'payer', label: 'الدافع' },
+              { key: 'amount', label: 'المبلغ', numeric: true },
+            ],
+            rows: r.lines.map((l) => ({
+              number: l.familyNumber,
+              family: l.familyNameAr,
+              sponsorship: l.sponsorshipNumber ?? '—',
+              payer: l.payerNameAr,
+              amount: money(l.amount),
+            })),
+            footer: { number: 'الإجمالي', amount: money(r.total) },
+            empty: 'لم تستلم أي أسرة شيئًا في الفترة.',
+          },
+        ],
+      };
+    },
+  },
+  {
+    key: 'association-money',
+    path: 'association-money',
+    label: 'أموال الجمعية',
+    description: 'أموال الجمعية في كل صندوق من صناديق نطاقك في تاريخ — ما ليس لكفيل بعينه.',
+    requires: [],
+    filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }],
+    view: (data) => {
+      const r = data as AssociationMoneyReport;
+      return {
+        metrics: [{ label: 'الإجمالي', value: money(r.total), detail: `في ${formatDateOnly(r.asOf)}` }],
+        tables: [
+          {
+            columns: [
+              { key: 'fund', label: 'الصندوق' },
+              { key: 'kind', label: 'النوع' },
+              { key: 'balance', label: 'أموال الجمعية', numeric: true },
+            ],
+            rows: r.lines.map((l) => ({ fund: l.fundNameAr, kind: enumLabel('fundKind', l.fundKind), balance: money(l.balance) })),
+            footer: { fund: 'الإجمالي', balance: money(r.total) },
+            empty: 'لا صناديق في نطاقك.',
           },
         ],
       };

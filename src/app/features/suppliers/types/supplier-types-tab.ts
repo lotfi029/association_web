@@ -8,6 +8,7 @@ import type { SupplierTypeItem, SupplierTypeRuleItem } from '@data/suppliers/mod
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsOrderCell, swapOrders } from '@ui/order-cell/order-cell';
 import { AmsPill } from '@ui/pill/pill';
@@ -22,7 +23,7 @@ import { ToastBus } from '@util/toast-bus';
  */
 @Component({
   selector: 'app-supplier-types-tab',
-  imports: [AmsButton, AmsCard, AmsField, AmsOrderCell, AmsPill, AmsQuickCreate],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsOrderCell, AmsPill, AmsQuickCreate],
   template: `
     <div class="pagehead">
       <div>
@@ -106,6 +107,12 @@ import { ToastBus } from '@util/toast-bus';
                   </label>
                 }
               </div>
+              @if (ruleError()?.feature === r.feature) {
+                <p class="inline-error" role="alert" data-testid="stype-rule-error">{{ ruleError()!.text }}</p>
+                @if (ruleError()!.numbers.length > 20) {
+                  <ams-button size="sm" variant="ghost" data-testid="stype-rule-all" (click)="allOpen.set(true)">عرض الكل ({{ ruleError()!.numbers.length }})</ams-button>
+                }
+              }
               @if (canEdit() && dirty(r)) {
                 <div class="rule__actions">
                   <ams-button size="sm" variant="primary" [disabled]="ruleBusy() === r.feature" (click)="saveRule(r)">
@@ -119,6 +126,15 @@ import { ToastBus } from '@util/toast-bus';
         </div>
       }
     </ams-card>
+
+    <!-- PTY close-out D: every number a SupplierType.RuleInUse refusal names (the message lists the first 20). -->
+    <ams-dialog [(open)]="allOpen" title="مستخدَم في" [subtitle]="(ruleError()?.numbers?.length ?? 0) + ' رقمًا'" size="sm" [showSave]="false" cancelLabel="إغلاق" testId="stype-rule-all-window">
+      <ul class="rule-numbers">
+        @for (n of ruleError()?.numbers ?? []; track n) {
+          <li dir="ltr">{{ n }}</li>
+        }
+      </ul>
+    </ams-dialog>
 
     <ams-quick-create
       [title]="editing() ? 'تعديل النوع' : 'نوع جديد'"
@@ -137,6 +153,8 @@ import { ToastBus } from '@util/toast-bus';
   `,
   styles: `
     :host { display: grid; gap: 16px; }
+    .rule-numbers { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s1); max-height: 60vh; overflow-y: auto; }
+    .rule-numbers li { padding: var(--s1) var(--s2); border-radius: var(--r-sm); background: var(--subsurface); font-family: var(--font-num); }
     .rows { display: grid; gap: 8px; }
     .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--border); }
     .row:last-child { border-bottom: 0; }
@@ -211,7 +229,13 @@ export class SupplierTypesTab {
 
   protected resetRule(r: SupplierTypeRuleItem): void {
     this.picks.update((p) => ({ ...p, [r.feature]: new Set(r.supplierTypeIds) }));
+    if (this.ruleError()?.feature === r.feature) this.ruleError.set(null);
   }
+
+  /** PTY close-out D: a rule that would drop a type still in use (409 SupplierType.RuleInUse): the server's sentence under
+   * that rule, and every number in a floating window («عرض الكل») when the sentence lists only the first 20. */
+  protected readonly ruleError = signal<{ feature: string; text: string; numbers: readonly string[] } | null>(null);
+  protected readonly allOpen = signal(false);
 
   protected async saveRule(r: SupplierTypeRuleItem): Promise<void> {
     const ids = [...this.picked(r.feature)];
@@ -222,11 +246,18 @@ export class SupplierTypesTab {
     this.ruleBusy.set(r.feature);
     try {
       await firstValueFrom(this.api.setTypeRule(r.feature, ids));
+      if (this.ruleError()?.feature === r.feature) this.ruleError.set(null);
       this.toast.show('حُفظت القاعدة.', 'success');
       this.rules.reload();
       this.types.reload();
     } catch (e) {
-      this.toast.show(this.text(e), 'danger');
+      const problem = e instanceof HttpErrorResponse ? (e.error as { title?: string; numbers?: unknown } | null) : null;
+      if (problem?.title === 'SupplierType.RuleInUse') {
+        const numbers = Array.isArray(problem.numbers) ? problem.numbers.filter((n): n is string => typeof n === 'string') : [];
+        this.ruleError.set({ feature: r.feature, text: this.text(e), numbers });
+      } else {
+        this.toast.show(this.text(e), 'danger');
+      }
     } finally {
       this.ruleBusy.set(null);
     }

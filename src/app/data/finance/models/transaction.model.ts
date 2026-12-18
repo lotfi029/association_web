@@ -1,3 +1,5 @@
+import type { PartyType, TransactionParty, TransactionPartyLine } from './party-account.model';
+
 /**
  * W9 (Finance 2). `/api/finance/transactions`, `/incomes`, `/expenses`, `/transfers`, `/approvals` — read verbatim from
  * `Finance.Contracts/Transactions/TransactionContracts.cs` and `Finance.Infrastructure/Endpoints/TransactionEndpoints.cs`.
@@ -36,6 +38,8 @@ export interface TransactionSummary extends TransactionLinks {
   readonly createdAtUtc: string;
   readonly approvedBy: string | null;
   readonly approvedAtUtc: string | null;
+  /** PTY: the sponsor (else the family) the document is about; absent = the association's only. */
+  readonly party?: TransactionParty | null;
 }
 
 /** R2-FIX-1 (A-1): the document's links (null when not set) — a loan payout / collection / their reversal carries the
@@ -104,6 +108,8 @@ export interface TransactionDetail extends TransactionLinks {
   readonly needsReviewReason: string | null;
   /** INT: the source owning the amount and fund (`Sponsorship` / `KitchenCost`); null when Finance owns them. */
   readonly lockedBy?: 'Sponsorship' | 'KitchenCost' | null;
+  /** PTY: the posted party rows, else the planned lines of a Draft. */
+  readonly partyLines?: readonly TransactionPartyLine[] | null;
   readonly hasAttachment: boolean;
   readonly attachmentFileName: string | null;
   readonly createdBy: string | null;
@@ -133,6 +139,9 @@ export interface TransactionFilters {
   readonly to?: string | null;
   readonly needsReview?: boolean | null;
   readonly search?: string | null;
+  /** PTY: with `partyId` (or the association alone): the documents that name that party. */
+  readonly partyType?: PartyType | null;
+  readonly partyId?: string | null;
   readonly page?: number;
   readonly size?: number;
 }

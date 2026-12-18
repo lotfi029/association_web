@@ -1,7 +1,7 @@
 import { PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -31,6 +31,8 @@ import { accountCell, fundCell, fundParam, statusPill, typePill } from './transa
 import { TransactionLinksChips } from '../shared/transaction-links';
 import { safeHttpResource } from '@util/safe-resource';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
+import type { PartyType } from '@data/finance/models/party-account.model';
+import { PartyPicker, type PickedParty } from '../shared/party-picker';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -38,6 +40,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'date', label: 'التاريخ' },
   { key: 'account', label: 'الحساب / الصندوق' },
   { key: 'category', label: 'البند' },
+  { key: 'party', label: 'الطرف' },
   { key: 'amount', label: 'المبلغ', numeric: true },
   { key: 'status', label: 'الحالة' },
 ];
@@ -55,7 +58,7 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [AmsPhoneFilters, 
+  imports: [AmsPhoneFilters, PartyPicker,
     TransactionLinksChips,
     AmsButton,
     AmsCard,
@@ -77,6 +80,7 @@ export class TransactionsPage {
   private readonly financeNames = inject(FinanceNamesStore);
   protected readonly fundScope = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
+  private readonly router = inject(Router);
   protected readonly columns = COLUMNS;
   protected readonly money = money;
   protected readonly typePill = typePill;
@@ -98,10 +102,13 @@ export class TransactionsPage {
   protected readonly to = signal('');
   protected readonly needsReview = signal(false);
   protected readonly searchText = signal('');
+  /** PTY P6: the party filter (`partyType` + `partyId` in the URL; the association has no id). */
+  protected readonly partyType = signal<PartyType | null>(null);
+  protected readonly partyId = signal<string | null>(null);
   private readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.fundId(), this.accountId(), this.categoryId(), this.from(), this.to(), this.needsReview(), this.search()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.fundId(), this.accountId(), this.categoryId(), this.from(), this.to(), this.needsReview(), this.search(), this.partyType(), this.partyId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
 
   constructor() {
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
@@ -130,6 +137,18 @@ export class TransactionsPage {
     this.needsReview.set(q.get('needsReview') === 'true');
     this.accountId.set(pick('accountId'));
     this.categoryId.set(pick('categoryId'));
+    const partyType = pick('partyType', ['Sponsor', 'Family', 'Association']) as PartyType | '';
+    const partyId = pick('partyId');
+    if (partyType === 'Association' || (partyType && partyId)) {
+      this.partyType.set(partyType);
+      this.partyId.set(partyType === 'Association' ? null : partyId);
+    }
+  }
+
+  protected setParty(p: PickedParty | null): void {
+    this.partyType.set(p?.type ?? null);
+    this.partyId.set(p?.id ?? null);
+    void this.router.navigate([], { queryParams: { partyType: p?.type ?? null, partyId: p?.id ?? null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   /** The header fund wins; with «كل الصناديق» (or no fund selector) the page's own fund filter applies. */
@@ -175,6 +194,7 @@ export class TransactionsPage {
   protected clearFilters(): void {
     for (const s of [this.type, this.status, this.fundFilter, this.accountId, this.categoryId, this.from, this.to, this.searchText, this.search]) s.set('');
     this.needsReview.set(false);
+    this.setParty(null);
   }
 
   // ─── the register ────────────────────────────────────────────────────────────────────────
@@ -192,6 +212,8 @@ export class TransactionsPage {
         to: this.to(),
         needsReview: this.needsReview() ? true : null,
         search: this.search(),
+        partyType: this.partyType(),
+        partyId: this.partyId(),
         page: this.paging.page(),
         size: this.paging.pageSize(),
       }),
@@ -228,6 +250,8 @@ export class TransactionsPage {
         return accountCell(row);
       case 'category':
         return row.categoryNameAr ?? '—';
+      case 'party':
+        return row.party?.nameAr ?? '—';
       case 'amount':
         return row.amount > 0 ? money(row.amount) : 'بلا سعر';
       case 'status':

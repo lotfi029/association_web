@@ -615,6 +615,27 @@ export const ENUM_LABELS = {
     OrderNotDraft: 'تعذّر الشراء: أمر الشراء لم يعد مسودة',
   },
   kitchenSpendKind: { Materials: 'مواد خام', Labour: 'عمالة', Gas: 'غاز', Other: 'أخرى' },
+  // PTY (party accounts): twins of the API's FinanceEnumLabels (PartyType / PartyLedgerKind / PartyStatus / PartyDirection)
+  // and association_docs party-accounts/05-web.md «Labels» - an Arabic change updates both repos.
+  partyType: { Sponsor: 'كفيل', Family: 'أسرة', Association: 'الجمعية' },
+  partyLedgerKind: {
+    Payment: 'دفعة كفالة',
+    Donation: 'تبرع',
+    GeneralIncome: 'إيراد عام',
+    Spending: 'صرف',
+    Received: 'استلم',
+    Loan: 'قرض',
+    LoanRepaid: 'سداد قرض',
+    ChargedForOther: 'صرف عن غيره',
+    Move: 'نقل بين الجيوب',
+    Reversal: 'عكس',
+  },
+  partyStatus: { Active: 'نشط', Closed: 'مغلق' },
+  partyDirection: { In: 'وارد', Out: 'صادر' },
+  /** The execute body's `choice` (decision 12). */
+  chargeChoice: { Own: 'من رصيده', AssociationPaysRest: 'الباقي من أموال الجمعية' },
+  /** An SPN payment's / order's state in Finance (`financeState` on the SPN lists) - twin of the API's SponsorshipDocumentState labels. */
+  financeState: { Waiting: 'بانتظار الترحيل', Posted: 'مرحّل', Rejected: 'مرفوض في المالية', Cancelled: 'أُلغي في المالية', Reversed: 'معكوس' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

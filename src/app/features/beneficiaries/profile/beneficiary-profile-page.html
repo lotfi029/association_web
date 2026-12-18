@@ -91,6 +91,8 @@
       }
       @case ('money') {
         <app-family-money-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
+        <!-- PTY P6: the family's party account (received this year, last movement, «كشف الحساب»); the card gates itself. -->
+        <app-family-finance-card [familyId]="b.id" />
       }
       @case ('needs') {
         <app-family-needs-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />

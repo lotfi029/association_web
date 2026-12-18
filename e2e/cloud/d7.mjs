@@ -3,17 +3,23 @@
 //   1. FinOverview — «الحسابات»: the cash / bank stat cards = the dashboard read, the fund cards, «تحتاج انتباهك» (each
 //      row only linking to a tab the role may open), «تسجيل حركة» only with Finance.Transactions.Create.
 //   2. «تسجيل حركة › مصروف» opens the register's «مصروف جديد» drawer (`new` / `kind` dropped from the URL).
-//   3. FinSponsorship — a row of «الكفالات» opens /finance/sponsorships/:id (header «كفالة» + number, the sponsorship
-//      drawer inline, its schedule); `?open=` keeps the drawer; the KitchenAccountant (kitchen fund only) opening a
-//      General-fund sponsorship reads «غير موجود أو خارج صناديقك» (R3).
-//   4. Sweep 390/768/1440 + axe; 1440 screenshots; zero 403 (the out-of-fund 404 is the API's), no GUID, Arabic only.
+//   3. (removed 2026-12-19) The old Finance sponsorship page (/finance/sponsorships/:id) and its API are gone since the
+//      sponsorship engine rebuild (SPN). The old URLs redirect to /sponsorships (legacy-routes.spec.ts, the ng test gate);
+//      the SPN screens are proved by spn-sweep.mjs and pty.mjs. Porting part 3 to /api/spn would only repeat them.
+//   4. Sweep 390/768/1440 + axe; 1440 screenshots (e2e/cloud/out/, gitignored); zero 403, no GUID, Arabic only.
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chain, finlib, lib } from './chain.mjs';
 import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
 
 const proof = new Proof('d7');
 const browser = await launch();
 const numbers = {};
-const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
+// fileURLToPath + join: URL.pathname gives /D:/… on Windows (ENOENT).
+const OUT = join(dirname(fileURLToPath(import.meta.url)), 'out');
+mkdirSync(OUT, { recursive: true });
+const out = (name) => join(OUT, name);
 
 async function latin(session, what) {
   const words = await latinWords(session.page, 'main', { allow: ['KPROOF', 'D7', 'SPN', 'EXP'] });
@@ -31,14 +37,7 @@ try {
   const fin = await finlib();
   const ff = await fin.financeFixture(f, { scoped: true });
   const acc = ff.tokens.accountant;
-  const spn = (await lib.api('POST', '/api/finance/sponsorships', acc, {
-    sponsorSupplierId: f.ids.donor, familyId: f.ids.beneficiary, fundId: null, categoryId: null, amount: 300, preset: 'Monthly', intervalUnit: null,
-    intervalCount: null, startDate: lib.today(), endDate: lib.dayOffset(150), purpose: `KPROOF-D7 كفالة ${f.tag}`, notes: null,
-  }, [201])).id;
-  await lib.api('POST', `/api/finance/sponsorships/${spn}/activate`, acc, undefined, [204]);
-  const spnDetail = await lib.api('GET', `/api/finance/sponsorships/${spn}`, acc);
-  numbers.sponsorship = spnDetail.number;
-  log(`data ${f.tag}: sponsorship ${numbers.sponsorship} (fund ${spnDetail.fundNameAr ?? spnDetail.fundId})`);
+  log(`data ${f.tag}: finance fixture (scoped)`);
 
   // ─── 1. FinOverview per finance role ─────────────────────────────────────────────────────────────────────────────
   for (const role of ['FinanceManager', 'Accountant', 'KitchenAccountant']) {
@@ -55,10 +54,13 @@ try {
     const main = await s.page.locator('main').innerText();
     proof.check(`${role}: every fund in its scope has its card`, d.funds.every((x) => main.includes(x.fundNameAr)), d.funds.map((x) => x.fundNameAr).join(' / '));
     const att = await s.page.$$eval('[data-testid="fin-attention"] [data-attention-id]', (els) => els.map((e) => e.getAttribute('data-attention-id')));
-    const want = [['approvals', d.pendingApprovals], ['overdue', d.overdueInstallments], ['drafts', d.draftsAwaitingAccount], ['review', d.needsReview]].filter(([, n]) => n > 0).map(([id]) => id);
+    // The dashboard builds approvals / drafts / review (no overdue row); each links to the register iff its tab opens.
+    const want = [['approvals', d.pendingApprovals], ['drafts', d.draftsAwaitingAccount], ['review', d.needsReview]].filter(([, n]) => n > 0).map(([id]) => id);
     proof.check(`${role} «تحتاج انتباهك» = the non-zero counts`, JSON.stringify(att) === JSON.stringify(want), att.join(','));
-    const apprLink = await s.page.locator('[data-attention-id="approvals"] a').count();
-    if (want.includes('approvals')) proof.check(`${role}: the approvals row links only with Finance.Transactions.Approve`, (apprLink > 0) === has('Finance.Transactions.Approve'));
+    for (const id of want) {
+      const link = await s.page.locator(`[data-attention-id="${id}"] a`).count();
+      proof.check(`${role}: the «${id}» row links iff the register opens (Finance.Transactions.View)`, (link > 0) === has('Finance.Transactions.View'));
+    }
     const menu = await s.page.locator('.pagehead ams-menu-button').count();
     proof.check(`${role}: «تسجيل حركة» iff Finance.Transactions.Create`, (menu > 0) === has('Finance.Transactions.Create'));
     await proof.step(s, 'finance overview');
@@ -70,44 +72,13 @@ try {
       await s.page.locator('.pagehead ams-menu-button button').click();
       await s.page.locator('.pagehead ams-menu-button [data-action-id="expense"]').click();
       await s.page.waitForURL((u) => u.pathname === '/finance/transactions' && !u.searchParams.has('new') && !u.searchParams.has('kind'), { timeout: 15000 });
-      const dh = await s.page.locator('.ams-scrim .ams-drawer h2').first().innerText({ timeout: 10000 }).catch(() => '');
-      proof.check('Accountant «تسجيل حركة › مصروف» → the «مصروف جديد» drawer (`new`, `kind` dropped)', dh.trim() === 'مصروف جديد', dh);
+      // The create is a floating window now (ams-quick-create, testId transaction-create), no longer a side drawer.
+      const dh = await s.page.locator('[data-testid="transaction-create"] [id^="ams-dialog-title-"]').first().innerText({ timeout: 10000 }).catch(() => '');
+      proof.check('Accountant «تسجيل حركة › مصروف» → the «مصروف جديد» window (`new`, `kind` dropped)', dh.trim() === 'مصروف جديد', dh);
       await proof.step(s, 'new expense from the overview');
       await s.page.keyboard.press('Escape');
     }
 
-    // ─── 3. the sponsorship page ───────────────────────────────────────────────────────────────────────────────────
-    if (role === 'Accountant') {
-      await visit(s.page, '/finance/sponsorships?tab=sponsorships');
-      const row = s.page.locator('tr.ams-table-row', { hasText: numbers.sponsorship }).first();
-      await row.waitFor({ timeout: 15000 });
-      await row.click();
-      await s.page.waitForURL(new RegExp(`/finance/sponsorships/${spn}$`));
-      await s.page.locator('[data-testid="detail-page"]', { hasText: numbers.sponsorship }).waitFor({ timeout: 10000 });
-      const pageBox = s.page.locator('.ams-drawer--page');
-      await pageBox.waitFor();
-      const ptext = await pageBox.innerText();
-      proof.check(`Accountant: a row opens the sponsorship page (${numbers.sponsorship}), the drawer inline with its schedule`,
-        (await s.page.locator('.ams-scrim').count()) === 0 && /القسط|الأقساط|جدول/.test(ptext), ptext.replace(/\s+/g, ' ').slice(0, 120));
-      await proof.step(s, `sponsorship page ${numbers.sponsorship}`);
-      await latin(s, 'the sponsorship page');
-      await shoot(s, 'd7-sponsorship-page');
-      await visit(s.page, `/finance/sponsorships?open=${spn}`);
-      proof.check('`/finance/sponsorships?open=` still opens the drawer', await s.page.locator('.ams-scrim .ams-drawer').waitFor({ timeout: 10000 }).then(() => true, () => false));
-      await proof.step(s, 'sponsorship ?open=');
-    }
-
-    if (role === 'KitchenAccountant' && has('Finance.Sponsorships.View')) {
-      const inScope = (await lib.request('GET', `/api/finance/sponsorships/${spn}`, { token })).status;
-      await visit(s.page, `/finance/sponsorships/${spn}`);
-      if (inScope === 404) {
-        const msg = await s.page.locator('.missing').innerText({ timeout: 10000 }).catch(() => '');
-        proof.check('KitchenAccountant: a sponsorship outside its funds reads «غير موجود أو خارج صناديقك» (R3)', msg.includes('غير موجود أو خارج صناديقك'), msg);
-        await proof.step(s, 'out-of-fund sponsorship page (the API 404)');
-      } else {
-        proof.check('KitchenAccountant: the sponsorship is in its funds — the page renders', await s.page.locator('.ams-drawer--page').waitFor({ timeout: 10000 }).then(() => true, () => false), `${inScope}`);
-      }
-    }
     await s.context.close();
   }
 } catch (error) {

@@ -236,6 +236,43 @@
           </dd>
         </dl>
 
+        <!-- PTY P6: whose money the document moves - the posted party rows, else the planned lines of a Draft. -->
+        @if (d.partyLines?.length) {
+          <h3 class="sechead">أطراف الحركة</h3>
+          <div class="party-lines" data-testid="tx-party-lines">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">الطرف</th>
+                  <th scope="col">النوع</th>
+                  <th scope="col">الاتجاه</th>
+                  <th scope="col" class="num">المبلغ</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of d.partyLines; track $index) {
+                  <tr>
+                    <td>
+                      {{ l.nameAr || '—' }}
+                      @if (l.forNameAr) {
+                        <small class="party-lines__for">عن {{ l.forNameAr }}</small>
+                      }
+                    </td>
+                    <td>
+                      {{ enumLabel('partyLedgerKind', l.kind) }}
+                      @if (!l.posted) {
+                        <ams-pill variant="warning">مخطط</ams-pill>
+                      }
+                    </td>
+                    <td>{{ enumLabel('partyDirection', l.direction) }}</td>
+                    <td class="num">{{ money(l.amount) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
         @if (canEdit() && !d.hasAttachment) {
           <h3 class="sechead">المرفق (فاتورة / إيصال)</h3>
           <ams-file-drop

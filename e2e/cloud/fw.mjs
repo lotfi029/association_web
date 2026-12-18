@@ -1,13 +1,19 @@
 // FW: every «جديد» opens a small floating window with the required fields; «المزيد من التفاصيل» grows it (pattern A)
 // or «متابعة» opens the full page / wizard already filled (pattern B). KPROOF data only; nothing is deleted (BR-007).
 // Screenshots: docs/fw-shots/. Usage: node e2e/cloud/fw.mjs [inventory|kitchen|people|finance|hr ...] (default all).
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { launch, latinWords, log, login, Proof, tabSel, visit } from './login.mjs';
 
 const ONLY = process.argv.slice(2);
 const want = (m) => ONLY.length === 0 || ONLY.includes(m);
 const proof = new Proof('fw');
 const browser = await launch();
-const SHOTS = new URL('../../docs/fw-shots/', import.meta.url).pathname;
+// docs/fw-shots/ (ignored by docs/*-shots/). Built with fileURLToPath + join: URL.pathname gives /D:/… on Windows,
+// which Node resolves to D:D:… (ENOENT).
+const SHOTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'fw-shots');
+mkdirSync(SHOTS, { recursive: true });
 const TAG = `KPROOF-${Date.now().toString(36).toUpperCase()}`;
 const settle = async (page) => { await page.waitForLoadState('networkidle'); await page.waitForTimeout(350); };
 const win = (page) => page.locator('[role="dialog"]').last();
@@ -21,7 +27,7 @@ async function expectQuick(s, name, labels, { shot } = {}) {
   proof.check(`${name}: the window asks the required fields`, missing.length === 0, missing.length ? `missing ${missing.join('، ')}` : labels.join('، '));
   const latin = await latinWords(s.page, '[role="dialog"]');
   proof.check(`${name}: Arabic only`, latin.length === 0, latin.join(' '));
-  if (shot) await s.page.screenshot({ path: `${SHOTS}${shot}.png` });
+  if (shot) await s.page.screenshot({ path: join(SHOTS, `${shot}.png`) });
   return w;
 }
 /** «المزيد من التفاصيل» grows the window and shows the given field. */
@@ -33,7 +39,7 @@ async function expectMore(s, name, label, { shot } = {}) {
   // the window's own details slot, or a shared form that grows itself (transactions, employee)
   const after = await w.getByText(label, { exact: false }).count();
   proof.check(`${name}: «المزيد من التفاصيل» shows «${label}»`, before === 0 && after > 0, `before ${before}, after ${after}`);
-  if (shot) await s.page.screenshot({ path: `${SHOTS}${shot}.png` });
+  if (shot) await s.page.screenshot({ path: join(SHOTS, `${shot}.png`) });
 }
 async function saveWindow(s, name, pathPrefix, method = 'POST') {
   const [res] = await Promise.all([
@@ -115,7 +121,7 @@ if (want('inventory')) {
     await proof.axe(s, 'inventory windows').catch(() => {});
   } catch (e) {
     proof.fail(`InventoryManager: ${e.message.split('\n')[0]}`);
-    await s.page.screenshot({ path: `${SHOTS}error-inventory.png` }).catch(() => {});
+    await s.page.screenshot({ path: join(SHOTS, 'error-inventory.png') }).catch(() => {});
   }
   await s.context.close();
 }
@@ -170,12 +176,12 @@ if (want('kitchen')) {
       ]);
       proof.check('meal request: «متابعة» opens the drawer and checks availability at once', res.status() < 500, `status ${res.status()}`);
       await settle(s.page);
-      await s.page.screenshot({ path: `${SHOTS}meal-request-drawer.png` });
+      await s.page.screenshot({ path: join(SHOTS, 'meal-request-drawer.png') });
     }
     await proof.axe(s, 'kitchen windows').catch(() => {});
   } catch (e) {
     proof.fail(`Kitchen: ${e.message.split('\n')[0]}`);
-    await s.page.screenshot({ path: `${SHOTS}error-kitchen.png` }).catch(() => {});
+    await s.page.screenshot({ path: join(SHOTS, 'error-kitchen.png') }).catch(() => {});
   }
   await s.context.close();
 }
@@ -208,7 +214,7 @@ if (want('people')) {
     await proof.axe(s, 'people windows').catch(() => {});
   } catch (e) {
     proof.fail(`People: ${e.message.split('\n')[0]}`);
-    await s.page.screenshot({ path: `${SHOTS}error-people.png` }).catch(() => {});
+    await s.page.screenshot({ path: join(SHOTS, 'error-people.png') }).catch(() => {});
   }
   await s.context.close();
 }
@@ -226,7 +232,7 @@ if (want('finance')) {
     await proof.axe(s, 'finance windows').catch(() => {});
   } catch (e) {
     proof.fail(`Finance: ${e.message.split('\n')[0]}`);
-    await s.page.screenshot({ path: `${SHOTS}error-finance.png` }).catch(() => {});
+    await s.page.screenshot({ path: join(SHOTS, 'error-finance.png') }).catch(() => {});
   }
   await s.context.close();
 }
@@ -243,7 +249,7 @@ if (want('hr')) {
     await proof.axe(s, 'hr windows').catch(() => {});
   } catch (e) {
     proof.fail(`HR: ${e.message.split('\n')[0]}`);
-    await s.page.screenshot({ path: `${SHOTS}error-hr.png` }).catch(() => {});
+    await s.page.screenshot({ path: join(SHOTS, 'error-hr.png') }).catch(() => {});
   }
   await s.context.close();
 }

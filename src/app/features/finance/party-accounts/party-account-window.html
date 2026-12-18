@@ -1,0 +1,110 @@
+<ams-dialog
+  [open]="accountId() !== null"
+  (openChange)="onOpenChange($event)"
+  [title]="head()?.nameAr ?? 'حساب'"
+  [subtitle]="head()?.number ?? null"
+  size="lg"
+  [showSave]="false"
+  cancelLabel="إغلاق"
+  testId="party-account-window"
+>
+  @if (data.isLoading() && !data.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (loadError(); as msg) {
+    <p class="party-error" role="alert">{{ msg }}</p>
+  } @else if (head(); as h) {
+    <div class="party-pills">
+      <ams-pill [variant]="partyTypePill(h.partyType)">{{ enumLabel('partyType', h.partyType) }}</ams-pill>
+      <ams-pill [variant]="partyStatusPill(h.status)">{{ enumLabel('partyStatus', h.status) }}</ams-pill>
+      @if (!h.partyActive) {
+        <ams-pill variant="warning">موقوف — لا أموال جديدة</ams-pill>
+      }
+    </div>
+    <div class="party-head" data-testid="party-head">
+      <div class="party-head__item"><span class="party-head__label">الرصيد</span><span class="party-head__value" data-money>{{ money(h.balance) }}</span></div>
+      <div class="party-head__item"><span class="party-head__label">بانتظار الترحيل</span><span class="party-head__value" data-money>{{ money(h.waiting) }}</span></div>
+      <div class="party-head__item"><span class="party-head__label">إجمالي الوارد</span><span class="party-head__value" data-money>{{ money(h.totalIn) }}</span></div>
+      <div class="party-head__item"><span class="party-head__label">إجمالي الصادر</span><span class="party-head__value" data-money>{{ money(h.totalOut) }}</span></div>
+      <div class="party-head__item"><span class="party-head__label">آخر حركة</span><span class="party-head__value">{{ date(h.lastMovementOn) }}</span></div>
+      @if (h.freeFundNameAr) {
+        <div class="party-head__item"><span class="party-head__label">صندوق الرصيد الحر</span><span class="party-head__value">{{ h.freeFundNameAr }}</span></div>
+      }
+    </div>
+
+    <h3 class="party-section-title">الجيوب</h3>
+    @if (pockets().length === 0) {
+      <p class="party-note">لا جيوب بها حركة بعد.</p>
+    } @else {
+      <div class="party-table-wrap">
+        <table class="party-table" data-testid="party-pockets">
+          <thead>
+            <tr>
+              <th scope="col">الصندوق</th>
+              <th scope="col">الجيب</th>
+              <th scope="col" class="num">الرصيد</th>
+              <th scope="col" class="num">بانتظار الترحيل</th>
+              @if (isSponsor()) {
+                <th scope="col" class="num">حد الصرف</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (p of pockets(); track p.fundId + (p.sponsorshipId ?? '')) {
+              <tr>
+                <td>{{ p.fundNameAr }}</td>
+                <td>{{ pocketLabel(p) }}</td>
+                <td class="num" data-money>{{ money(p.balance) }}</td>
+                <td class="num" data-money>{{ money(p.waiting) }}</td>
+                @if (isSponsor()) {
+                  <td class="num">
+                    @if (p.sponsorshipId) {
+                      <span data-money>{{ p.spendLimit !== null ? money(p.spendLimit) : canMoney() ? 'بلا حد' : '—' }}</span>
+                      @if (canMove()) {
+                        <ams-button size="sm" variant="ghost" data-testid="pocket-limit-edit" (click)="editLimit(p)">تعديل</ams-button>
+                      }
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <div class="party-actions">
+      @if (h.id) {
+        <ams-button variant="secondary" data-testid="party-open-statement" (click)="statement.emit(h.id)">كشف الحساب</ams-button>
+      }
+      @if (canMoveHere()) {
+        <ams-button data-testid="party-open-move" (click)="moveOpen.set(true)">نقل بين الجيوب</ams-button>
+      }
+    </div>
+  }
+</ams-dialog>
+
+<ams-dialog
+  [open]="limitOpen()"
+  (openChange)="!$event && limitPocket.set(null)"
+  title="حد الصرف"
+  [subtitle]="limitPocket() ? pocketLabel(limitPocket()!) : null"
+  size="sm"
+  saveLabel="حفظ"
+  [busy]="busy()"
+  (saved)="saveLimit()"
+  testId="party-limit-dialog"
+>
+  <p class="party-note">أقصى ما تدفعه هذه الكفالة من أموال الكفيل في أمر صرف. اتركه فارغًا ليكون بلا حد.</p>
+  <ams-field label="حد الصرف" kind="number" [optional]="true" [value]="limitValue()" (valueChange)="setLimitValue($event)" data-testid="pocket-limit-value" />
+  @if (limitError(); as msg) {
+    <p class="party-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+@if (head(); as h) {
+  @if (h.id) {
+    <app-party-move-window [open]="moveOpen()" [accountId]="h.id" [pockets]="pockets()" [freeFundId]="h.freeFundId" [freeFundNameAr]="h.freeFundNameAr" (closed)="moveOpen.set(false)" (moved)="onMoved()" />
+  }
+}

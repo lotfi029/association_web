@@ -6,6 +6,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
+import { SpnConfirmWindow } from './spn-confirm-window';
 import type { SpnPaymentItem } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -24,13 +25,13 @@ import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker } from '../spn-lookup-picker';
 import { queryValue } from '../spn-open-param';
 import { SpnSearches } from '../spn-searches';
-import { httpError, options, paymentStatusVariant, spnLabel } from '../spn-shared';
+import { financeStateVariant, httpError, options, paymentStatusVariant, spnLabel } from '../spn-shared';
 import { SpnPaymentForm } from './spn-payment-form';
 
 /** SPN «الدفعات» (`/api/spn/payments`): money members paid in, recorded, then confirmed in one action (NOAPP). */
 @Component({
   selector: 'app-spn-payments-tab',
-  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsReasonDialog, SpnLookupPicker, SpnPaymentForm],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsEmpty, AmsField, AmsFitRows, AmsPagedTable, AmsPill, AmsReasonDialog, SpnConfirmWindow, SpnLookupPicker, SpnPaymentForm],
   template: `
     <ams-card class="board" [flush]="true">
       <div class="toolbar">
@@ -66,6 +67,11 @@ import { SpnPaymentForm } from './spn-payment-form';
             >
               <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
               <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span> {{ row.sponsorshipNameAr }}</ng-template>
+              <ng-template amsCellTemplate="finance" let-row>
+                @if (row.financeState) {
+                  <ams-pill [variant]="financeVariant(row.financeState)" data-testid="spn-payment-finance">{{ label('financeState', row.financeState) }}</ams-pill>
+                } @else { — }
+              </ng-template>
               <ng-template amsCellTemplate="status" let-row>
                 <ams-pill [variant]="statusVariant(row.status)">{{ label('spnPaymentStatus', row.status) }}</ams-pill>
                 @if (row.decisionNote) { <span class="muted"> {{ row.decisionNote }}</span> }
@@ -74,7 +80,7 @@ import { SpnPaymentForm } from './spn-payment-form';
                 @if (row.status === 'Pending') {
                   <span class="btnrow">
                     @if (canRecord()) {
-                      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.confirmPayment(row.id), 'أُكّدت الدفعة.')">تأكيد</ams-button>
+                      <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="confirming.set(row)" data-testid="spn-payment-confirm">تأكيد</ams-button>
                     }
                     @if (canRecord()) {
                       <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="cancelling.set(row)">إلغاء</ams-button>
@@ -95,6 +101,7 @@ import { SpnPaymentForm } from './spn-payment-form';
     </ams-card>
 
     <app-spn-payment-form [(open)]="formOpen" [presetSupplierId]="presetSupplier" (saved)="list.reload()" />
+    <app-spn-confirm-window [paymentId]="confirming()?.id ?? null" [amount]="confirming()?.amount ?? null" [sponsorNameAr]="confirming()?.supplierNameAr ?? null" (closed)="confirming.set(null)" (confirmed)="onConfirmed()" />
     <ams-reason-dialog [open]="!!cancelling()" (openChange)="!$event && cancelling.set(null)" title="إلغاء الدفعة" fieldLabel="السبب" confirmLabel="إلغاء الدفعة" (confirmed)="cancel($event)" />
   `,
   styleUrl: '../spn.scss',
@@ -108,6 +115,7 @@ export class SpnPaymentsTab {
   protected readonly money = money;
   protected readonly label = spnLabel;
   protected readonly statusVariant = paymentStatusVariant;
+  protected readonly financeVariant = financeStateVariant;
   protected readonly canRecord = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorPayments.Record));
 
   protected readonly presetSupplier = queryValue('supplierId');
@@ -148,6 +156,7 @@ export class SpnPaymentsTab {
     { key: 'paidOn', label: 'تاريخ الدفع' },
     { key: 'reference', label: 'المرجع', hideAt: 'tablet' },
     { key: 'status', label: 'الحالة' },
+    { key: 'finance', label: 'المالية', hideAt: 'tablet' },
     { key: 'actions', label: 'إجراءات', stackRole: 'action' },
   ];
   protected readonly rowId = (r: SpnPaymentItem): string => r.id;
@@ -187,6 +196,26 @@ export class SpnPaymentsTab {
     const p = this.cancelling();
     this.cancelling.set(null);
     if (p) this.run(this.api.cancelPayment(p.id, reason), 'أُلغيت الدفعة.');
+  }
+
+  /** PTY P6: the payment being confirmed in the confirm window (the account to post at once). */
+  protected readonly confirming = signal<SpnPaymentItem | null>(null);
+
+  /** PTY close-out B: after a confirm, re-read that payment and say whether its income was posted or waits in Finance
+   * (an inactive sponsor's payment is kept as a Draft even with an account). */
+  protected async onConfirmed(): Promise<void> {
+    const row = this.confirming();
+    this.confirming.set(null);
+    this.list.reload();
+    if (!row) return;
+    let state: string | null | undefined;
+    try {
+      const page = await firstValueFrom(this.api.payments({ sponsorshipId: row.sponsorshipId, page: 0, pageSize: 500 }));
+      state = page.items.find((p) => p.id === row.id)?.financeState;
+    } catch {
+      state = null;
+    }
+    this.toast.show(state === 'Posted' ? 'أُكّدت الدفعة ورُحّلت.' : 'أُكّدت الدفعة — بانتظار الترحيل في المالية.', 'success');
   }
 
   protected run(call: Observable<unknown>, done: string): void {

@@ -694,6 +694,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
           // has «التسويات والجرد»).
           tab('entries', 'التسويات البسيطة', ['Finance.Entries.View'], 'fund'),
           tab('open', 'المستحقات المفتوحة', ['Finance.Entries.View'], 'fund'),
+          // PTY P6: every sponsor, family and the association's money. The API's own any-of gate (amounts null without
+          // Finance.Transactions.View); org-wide list, so no fund scope here. A sponsorship-only reader opens `ftx` through it.
+          tab('parties', 'حسابات الكفلاء والمستفيدين', ['Finance.Transactions.View', 'Beneficiaries.Sponsorships.View'], null),
         ],
       },
       {

@@ -1,0 +1,107 @@
+<ams-dialog
+  [open]="accountId() !== null"
+  (openChange)="onOpenChange($event)"
+  title="كشف الحساب"
+  [subtitle]="data() ? data()!.nameAr + ' · ' + data()!.number : null"
+  size="lg"
+  [showSave]="false"
+  cancelLabel="إغلاق"
+  testId="party-statement-window"
+>
+  <div class="party-filters">
+    <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
+    <ams-field label="الجيب" kind="select" [options]="pocketOptions()" [value]="pocket()" (valueChange)="pocket.set($any($event) ?? '')" data-testid="statement-pocket" />
+  </div>
+
+  @if (statement.isLoading() && !statement.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (loadError(); as msg) {
+    <p class="party-error" role="alert">{{ msg }}</p>
+  } @else if (data(); as s) {
+    <ams-print-page title="كشف حساب" [subtitle]="s.nameAr + ' · ' + s.number + ' · ' + date(s.from) + ' — ' + date(s.to)" [signatures]="['المحاسب', 'المدير المالي']">
+      <div class="party-table-wrap">
+        <table class="party-table" data-testid="statement-table">
+          <thead>
+            <tr>
+              <th scope="col">التاريخ</th>
+              <th scope="col">المستند</th>
+              <th scope="col">الجيب</th>
+              <th scope="col">النوع</th>
+              <th scope="col">الأسرة / الدافع</th>
+              <th scope="col" class="num">وارد</th>
+              <th scope="col" class="num">صادر</th>
+              <th scope="col" class="num">الرصيد</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td colspan="7">الرصيد الافتتاحي</td>
+              <td class="num" data-money data-testid="statement-opening">{{ money(s.opening) }}</td>
+            </tr>
+            @for (r of s.rows; track $index) {
+              <tr>
+                <td>{{ date(r.date) }}</td>
+                <td>@if (r.documentNumber) {<span dir="ltr">{{ r.documentNumber }}</span>} @else {—}</td>
+                <td>{{ r.sponsorshipNumber ?? free }}</td>
+                <td>{{ enumLabel('partyLedgerKind', r.kind) }}</td>
+                <td>{{ r.counterpartNameAr ?? '—' }}</td>
+                <td class="num" data-money>{{ r.direction === 'In' ? money(r.in) : '' }}</td>
+                <td class="num" data-money>{{ r.direction === 'Out' ? money(r.out) : '' }}</td>
+                <td class="num" data-money>{{ money(r.running) }}</td>
+              </tr>
+            }
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="7">الرصيد الختامي</td>
+              <td class="num" data-money data-testid="statement-closing">{{ money(s.closing) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      @if (s.rows.length === 0) {
+        <p class="party-note">لا حركات في هذه الفترة.</p>
+      }
+
+      @if (s.waiting.length > 0) {
+        <h3 class="party-section-title">بانتظار الترحيل</h3>
+        <div class="party-table-wrap">
+          <table class="party-table" data-testid="statement-waiting">
+            <thead>
+              <tr>
+                <th scope="col">التاريخ</th>
+                <th scope="col">المستند</th>
+                <th scope="col">الجيب</th>
+                <th scope="col">النوع</th>
+                <th scope="col">الاتجاه</th>
+                <th scope="col" class="num">المبلغ</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (w of s.waiting; track $index) {
+                <tr>
+                  <td>{{ date(w.date) }}</td>
+                  <td><span dir="ltr">{{ w.documentNumber }}</span></td>
+                  <td>{{ w.sponsorshipNumber ?? free }}</td>
+                  <td>{{ enumLabel('partyLedgerKind', w.kind) }}</td>
+                  <td>{{ enumLabel('partyDirection', w.direction) }}</td>
+                  <td class="num" data-money>{{ money(w.amount) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </ams-print-page>
+
+    <div class="party-actions">
+      <ams-button variant="secondary" data-testid="statement-print" (click)="print()">طباعة</ams-button>
+      @if (canExport()) {
+        <ams-button variant="secondary" data-testid="statement-csv" [disabled]="exporting()" (click)="exportCsv()">تصدير CSV</ams-button>
+      }
+    </div>
+    @if (exportError(); as msg) {
+      <p class="party-error" role="alert">{{ msg }}</p>
+    }
+  }
+</ams-dialog>

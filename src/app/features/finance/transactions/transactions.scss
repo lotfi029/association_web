@@ -99,3 +99,40 @@
   background: var(--warning-bg);
   border: 1px solid var(--warning-bd);
 }
+
+// PTY P6: the transaction drawer's «أطراف الحركة» (party lines) - a small table that scrolls inside the drawer, never the page.
+.party-lines {
+  overflow-x: auto;
+  max-width: 100%;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--fs-body);
+  }
+
+  th,
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--th-bd);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  th {
+    background: var(--th-bg);
+    color: var(--th-fg);
+    font-weight: 600;
+  }
+
+  .num {
+    font-family: var(--font-num);
+    text-align: end;
+    white-space: nowrap;
+  }
+}
+
+.party-lines__for {
+  display: block;
+  color: var(--text-3);
+}

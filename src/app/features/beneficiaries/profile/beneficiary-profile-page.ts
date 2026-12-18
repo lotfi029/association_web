@@ -1,3 +1,4 @@
+import { FamilyFinanceCard } from './family-finance-card';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TERMS } from '@core/terms/terms';
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
@@ -52,6 +53,7 @@ import { safeHttpResource } from '@util/safe-resource';
 @Component({
   selector: 'app-beneficiary-profile-page',
   imports: [
+    FamilyFinanceCard,
     RouterLink,
     AmsButton,
     AmsConfirmDialog,

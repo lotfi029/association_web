@@ -1,6 +1,13 @@
 // SPN web review: every «الكفالات» tab as Admin - no failed /api call, no console error, no Latin, no GUID; opens one
 // floating window per tab and checks it the same way.
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { launch, login, log, visit, visibleGuids, latinWords } from './login.mjs';
+
+// Screenshots: $SHOTS when set, else e2e/cloud/out/spn-sweep/ (gitignored). Unset used to write to ./undefined/.
+const SHOTS = process.env.SHOTS || join(dirname(fileURLToPath(import.meta.url)), 'out', 'spn-sweep');
+mkdirSync(SHOTS, { recursive: true });
 
 const TABS = ['dashboard', 'needs', 'sponsorships', 'due', 'orders', 'payments', 'reports', 'settings'];
 const browser = await launch();
@@ -28,7 +35,7 @@ for (const t of TABS) {
     const dlg = await s.page.locator('[role="dialog"]').count();
     log(`  ${t}: clicked «${label}» dialog=${dlg}`);
     await report(`${t}/window`);
-    await s.page.screenshot({ path: `${process.env.SHOTS}/${t}.png`, fullPage: true });
+    await s.page.screenshot({ path: join(SHOTS, `${t}.png`), fullPage: true });
     await s.page.keyboard.press('Escape');
   } else log(`  ${t}: nothing to open`);
   // a clickable table row opens its floating window (or its page) with no failed call

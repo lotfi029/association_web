@@ -5,7 +5,12 @@ Arabic-only, RTL. Modular monolith,
 mirroring the backend's shape (`core` / `ui` / `util` / `layout` / `features/*`).
 
 The backend lives at `../accosiation_api` (sibling repo, read-only from here). See its `CLAUDE.md`
-and `PROGRESS.md` for the API's own conventions and decision log.
+for the API's own rules.
+
+Plans, reviews, prompts, design prototypes and the old session log (`PROGRESS.md`) moved on 2026-12-18 to the
+`lotfi029/association_docs` repo, under `history/web/` with their old paths kept (for example
+`history/web/docs/DESIGN-V2-PLAN.md`, `history/web/design/v2/`). A `docs/...` or `design/...` path below or in a code
+comment points there.
 
 ## Development server
 
@@ -212,6 +217,4 @@ Runbook, compose file and the IP-to-domain switch: the API repo's `docs/DEPLOY-H
 ## Additional resources
 
 - [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli)
-- `PROGRESS.md` in this repo — session log, decisions, and verification results.
-- `design/hr-module-prototype.html` — the design source. Port from it; do not work from a
-  description of it.
+- `lotfi029/association_docs`, `history/web/` — the old session log, plans and design prototypes.

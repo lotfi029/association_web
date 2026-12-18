@@ -50,3 +50,15 @@ e2e/cloud/results/
 e2e/cloud/*.png
 
 Claude outputs/
+
+# 2026-12-18 clean-up: e2e screenshots and scratch diffs never go in git (old ones are in git history;
+# plans, reviews and design prototypes moved to lotfi029/association_docs history/web/).
+docs/*-shots/
+docs/uia-w/
+e2e/out/
+e2e/cloud/e2e/
+/*.patch
+/*-stat.txt
+docs/*.diff
+docs/*-log.txt
+docs/*-stat.txt

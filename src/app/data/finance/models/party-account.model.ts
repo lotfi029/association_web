@@ -1,6 +1,6 @@
 /**
  * PTY (party accounts): the shapes of `/api/finance/party-accounts/*` and the three party reports
- * (`association_api` `Finance.Contracts/Parties/PartyReadContracts.cs`; association_docs party-accounts/04-api.md).
+ * (`association_api` `Finance.Contracts/Parties/PartyReadContracts.cs`; association_docs modules/finance/party-accounts/04-api.md).
  *
  * Money: every amount is `number | null`. A null means the caller may not see money (only
  * `Beneficiaries.Sponsorships.View`, no `Finance.Transactions.View`) — show «—», never 0.

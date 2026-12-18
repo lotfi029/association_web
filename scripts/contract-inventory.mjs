@@ -1,4 +1,4 @@
-// W0 (docs/WEB-CHAIN-PLAN.md §3 W0.3): the API ↔ web contract inventory, written to docs/WEB-CHAIN-CONTRACTS.md.
+// W0 (docs/WEB-CHAIN-PLAN.md §3 W0.3): the API ↔ web contract inventory, written to e2e/out/WEB-CHAIN-CONTRACTS.md (git-ignored).
 //
 //   node scripts/contract-inventory.mjs [--api ../association_api] [--openapi http://localhost:5280/openapi/v1.json]
 //
@@ -13,7 +13,7 @@
 // - Status: `used`, else the session that builds it (SESSION_RULES), else `not for the web` with the reason.
 // Exits 1 if a route has no permission and isn't anonymous, or if a non-finance/finance count differs from the plan.
 
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,7 +25,7 @@ const arg = (name, dflt) => {
 };
 const API = resolve(arg('--api', join(WEB, '..', 'association_api')));
 const OPENAPI = arg('--openapi', 'http://localhost:5280/openapi/v1.json');
-const OUT = join(WEB, 'docs', 'WEB-CHAIN-CONTRACTS.md');
+const OUT = join(WEB, 'e2e', 'out', 'WEB-CHAIN-CONTRACTS.md'); // DOCS (2026-12-19): generated, git-ignored; no docs/ in this repo
 
 const walk = (dir, pred, acc = []) => {
   for (const name of readdirSync(dir)) {
@@ -283,6 +283,7 @@ for (const mod of ['HR / Identity', 'Inventory / Suppliers / Beneficiaries / Kit
   }
   md += '\n';
 }
+mkdirSync(join(WEB, 'e2e', 'out'), { recursive: true });
 writeFileSync(OUT, md);
 console.log(JSON.stringify({ ...summary, bySession }, null, 2));
 if (summary.noPermission.length) {

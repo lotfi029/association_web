@@ -616,7 +616,7 @@ export const ENUM_LABELS = {
   },
   kitchenSpendKind: { Materials: 'مواد خام', Labour: 'عمالة', Gas: 'غاز', Other: 'أخرى' },
   // PTY (party accounts): twins of the API's FinanceEnumLabels (PartyType / PartyLedgerKind / PartyStatus / PartyDirection)
-  // and association_docs party-accounts/05-web.md «Labels» - an Arabic change updates both repos.
+  // and association_docs modules/finance/party-accounts/05-web.md «Labels» - an Arabic change updates both repos.
   partyType: { Sponsor: 'كفيل', Family: 'أسرة', Association: 'الجمعية' },
   partyLedgerKind: {
     Payment: 'دفعة كفالة',

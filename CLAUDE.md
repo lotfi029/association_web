@@ -4,8 +4,8 @@ This file lists only the rules that are still in force. The full history (every 
 [docs/CLAUDE-HISTORY.md](docs/CLAUDE-HISTORY.md).
 - Read a section there only when you touch that area.
 - Where the history disagrees with this file, **this file wins**.
-- Ongoing feature plans live in the `lotfi029/association_docs` repo. For example, party accounts are in
-  `party-accounts/`, and the screens are described in `05-web.md` and `10-progress.md`.
+- The `lotfi029/association_docs` repo describes the app as built. For example, party accounts are in
+  `party-accounts/`: the screens are in `05-web.md`, and `10-as-built.md` says where the code differs from the spec.
 
 This is the Angular 22 client for `association_api`. It is Arabic only and RTL, light theme only. Release it together
 with the matching API change.

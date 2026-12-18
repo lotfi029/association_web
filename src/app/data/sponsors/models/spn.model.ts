@@ -359,6 +359,8 @@ export interface SpnPaymentItem {
   readonly decidedAtUtc: string | null;
   readonly decisionNote: string | null;
   readonly canDecide: boolean;
+  /** PTY: Posted / Waiting / Rejected / Cancelled / Reversed - the income in Finance; null before the confirm. */
+  readonly financeState?: string | null;
 }
 
 export interface SpnFundMoney {
@@ -530,6 +532,8 @@ export interface SpnOrderSummary {
   readonly executedAtUtc: string | null;
   readonly cancelReason: string | null;
   readonly canExecute: boolean;
+  /** PTY: the executed cash order's expense in Finance (as on a payment); null before the execute / a goods order. */
+  readonly financeState?: string | null;
 }
 
 export interface SpnOrderLineItem {

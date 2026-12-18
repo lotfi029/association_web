@@ -7,7 +7,6 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import type { SpnExecuteCheck } from '@data/sponsors/models/spn.model';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { enumLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { httpError } from '../spn-shared';
@@ -94,7 +93,6 @@ import { httpError } from '../spn-shared';
 export class SpnExecuteWindow {
   private readonly api = inject(SpnApiService);
   private readonly errors = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
   protected readonly money = money;
   protected readonly choiceLabel = enumLabel('chargeChoice', 'AssociationPaysRest');
@@ -162,7 +160,7 @@ export class SpnExecuteWindow {
         reason: charge ? this.reason().trim() : null,
         accountId: this.accountId() || null,
       }));
-      this.toast.show('نُفّذ الأمر.', 'success');
+      // The order window reloads the order and says whether the expense was posted (close-out B).
       this.executed.emit();
     } catch (e) {
       const http = httpError(e);

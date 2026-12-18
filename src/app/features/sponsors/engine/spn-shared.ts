@@ -46,6 +46,21 @@ export function paymentStatusVariant(s: string): PillVariant {
   return s === 'Approved' ? 'success' : s === 'Pending' ? 'warning' : s === 'Rejected' ? 'danger' : 'archived';
 }
 
+/** PTY: an SPN document's Finance state pill - posted, waiting, refused/cancelled in Finance, reversed. */
+export function financeStateVariant(s: string | null | undefined): PillVariant {
+  switch (s) {
+    case 'Posted':
+      return 'success';
+    case 'Waiting':
+      return 'warning';
+    case 'Rejected':
+    case 'Cancelled':
+      return 'danger';
+    default:
+      return 'archived';
+  }
+}
+
 export function orderStatusVariant(s: string): PillVariant {
   switch (s) {
     case 'Prepared':

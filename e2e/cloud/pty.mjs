@@ -123,6 +123,54 @@ try {
   await settle(ap);
   const party = lib.sql1(`select "Id" from fin."PartyAccounts" where "PartyType" = 1 and "PartyId" = '${sponsor}'`);
   proof.check('the payment was posted into his pocket (an account exists)', !!party, party);
+  // Close-out B: the exact wording - posted.
+  const toastPosted = ap.locator('.ams-toast-stack button', { hasText: 'أُكّدت الدفعة ورُحّلت.' });
+  await toastPosted.waitFor({ timeout: 10000 }).catch(() => {});
+  proof.check('B: the confirm toast says «أُكّدت الدفعة ورُحّلت.»', (await toastPosted.count()) === 1,
+    (await ap.locator('.ams-toast-stack button').allTextContents()).join(' | '));
+  await settle(ap);
+  const pill = await ap.locator('tr', { hasText: sponsorName }).first().getByTestId('spn-payment-finance').textContent().catch(() => null);
+  proof.check('B: the payment row shows «مرحّل»', pill?.trim() === 'مرحّل', pill ?? 'no pill');
+
+  // Close-out B: an inactive sponsor's payment confirmed WITH an account stays a Draft - «بانتظار الترحيل».
+  {
+    const offName = `KPROOF-PTY-W كافل موقوف ${TAG}`;
+    const off = (await must('Admin', 'POST', '/api/suppliers', { nameAr: offName, supplierType: 'DonorIndividual',
+      phone: '0106' + String(Math.floor(Math.random() * 9e6) + 1e6), email: null, address: null, contactPerson: null, taxNumber: null,
+      notes: 'KPROOF pty web inactive' }, [201])).id;
+    const spOff = (await must('Admin', 'POST', '/api/spn/sponsorships', { type: 'Direct',
+      sponsorship: { nameAr: `KPROOF-PTY-W كفالة موقوف ${TAG}`, fundId: GEN, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
+      sponsor: { supplierId: off, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null } }, [201])).id;
+    const needOff = (await must('Admin', 'POST', `/api/spn/families/${family}/needs`, {
+      need: { beneficiaryId: null, needLineId: null, titleAr: `KPROOF-PTY-W مصروف موقوف ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
+        dueDate: today, endDate: null, itemId: null, warehouseId: null, priceSource: 'Manual', notes: null },
+      cost: { quantity: null, unitPrice: null, amount: 40 }, cashAlternative: null }, [201])).id;
+    await must('Admin', 'POST', `/api/spn/needs/${needOff}/submit`, undefined, [200]);
+    await must('Admin', 'POST', `/api/spn/sponsorships/${spOff}/activate`, undefined, [204]);
+    await must('Admin', 'POST', `/api/spn/sponsorships/${spOff}/assignments`, { needId: needOff, memberId: null, fromDate: today }, [201]);
+    const memberOff = (await must('Admin', 'GET', `/api/spn/sponsorships/${spOff}`)).members[0].id;
+    await must('Admin', 'POST', `/api/spn/sponsorships/${spOff}/payments`, { memberId: memberOff, amount: 30, paidOn: today,
+      reference: `KPROOF ${TAG}`, notes: null }, [201]);
+    await must('Admin', 'PUT', `/api/suppliers/${off}/active`, { isActive: false }, [204]);
+    from = admin.net.length;
+    await visit(ap, '/sponsorships?tab=payments');
+    await ap.locator('tr', { hasText: offName }).first().getByTestId('spn-payment-confirm').click();
+    const cwOff = dialog(ap, 'spn-confirm-window');
+    await cwOff.waitFor();
+    await settle(ap);
+    const offOptions = await fieldSelect(cwOff, 'confirm-account').locator('option').allTextContents();
+    await fieldSelect(cwOff, 'confirm-account').selectOption({ label: offOptions.find((o) => o.includes(`KPROOF-PTY-W خزينة ${TAG}`)) });
+    await cwOff.getByRole('button', { name: 'تأكيد', exact: true }).click();
+    await cwOff.waitFor({ state: 'detached' });
+    const toastWaiting = ap.locator('.ams-toast-stack button', { hasText: 'أُكّدت الدفعة — بانتظار الترحيل في المالية.' });
+    await toastWaiting.waitFor({ timeout: 10000 }).catch(() => {});
+    proof.check('B: an inactive sponsor’s confirm says «أُكّدت الدفعة — بانتظار الترحيل في المالية.»', (await toastWaiting.count()) === 1,
+      (await ap.locator('.ams-toast-stack button').allTextContents()).join(' | '));
+    await settle(ap);
+    const offPill = await ap.locator('tr', { hasText: offName }).first().getByTestId('spn-payment-finance').textContent().catch(() => null);
+    proof.check('B: his payment row shows «بانتظار الترحيل»', offPill?.trim() === 'بانتظار الترحيل', offPill ?? 'no pill');
+    await clean(admin, 'B: inactive sponsor payment confirmed with an account', from);
+  }
   await clean(admin, 'confirm payment with an account', from);
 
   // The parties tab: KPIs, the filters window, the list.
@@ -231,6 +279,10 @@ try {
   await settle(ap);
   const charged = lib.sql1(`select count(*) || ':' || coalesce(sum("Amount"), 0)::numeric(18,2) from spn."OrderCharges" where "OrderId" = '${order}'`);
   proof.check('executed: the sponsor paid 200 and the association 100', charged.endsWith(':300.00'), charged);
+  const toastExec = ap.locator('.ams-toast-stack button', { hasText: 'نُفّذ الأمر ورُحّل المصروف.' });
+  await toastExec.waitFor({ timeout: 10000 }).catch(() => {});
+  proof.check('B: the execute toast says «نُفّذ الأمر ورُحّل المصروف.»', (await toastExec.count()) === 1,
+    (await ap.locator('.ams-toast-stack button').allTextContents()).join(' | '));
   const posted = lib.sql1(`select "Status" from fin."FinancialTransactions" where "SourceSponsorshipDocumentId" = '${order}'`);
   proof.check('the expense was posted at once (Approved)', posted === '3', posted);
   await clean(admin, 'execute window: association pays the rest, posted', from);

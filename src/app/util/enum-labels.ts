@@ -634,8 +634,8 @@ export const ENUM_LABELS = {
   partyDirection: { In: 'وارد', Out: 'صادر' },
   /** The execute body's `choice` (decision 12). */
   chargeChoice: { Own: 'من رصيده', AssociationPaysRest: 'الباقي من أموال الجمعية' },
-  /** An SPN payment's / order's state in Finance. No API read returns it yet (P6 deviation, close-out item) - ready for it. */
-  financeState: { Waiting: 'بانتظار الترحيل', Posted: 'مرحّل', Rejected: 'مرفوض في المالية', Reversed: 'معكوس' },
+  /** An SPN payment's / order's state in Finance (`financeState` on the SPN lists) - twin of the API's SponsorshipDocumentState labels. */
+  financeState: { Waiting: 'بانتظار الترحيل', Posted: 'مرحّل', Rejected: 'مرفوض في المالية', Cancelled: 'أُلغي في المالية', Reversed: 'معكوس' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

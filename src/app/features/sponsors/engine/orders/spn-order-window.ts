@@ -16,7 +16,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { ToastBus } from '@util/toast-bus';
 import { SpnExecuteWindow } from './spn-execute-window';
-import { deliveryVariant, fundingVariant, httpError, orderStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
+import { financeStateVariant, deliveryVariant, fundingVariant, httpError, orderStatusVariant, recipientLink, recipientText, spnLabel } from '../spn-shared';
 
 const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
 
@@ -32,6 +32,9 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
       @if (detail(); as d) {
         <div class="btnrow">
           <ams-pill [variant]="statusVariant(d.order.status)">{{ label('spnOrderStatus', d.order.status) }}</ams-pill>
+          @if (d.order.financeState) {
+            <ams-pill [variant]="financeVariant(d.order.financeState)" data-testid="spn-order-finance">{{ label('financeState', d.order.financeState) }}</ams-pill>
+          }
           <span class="spacer"></span>
           @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
             <ams-button variant="primary" [disabled]="busy()" (click)="d.order.kind === 'Cash' ? executing.set(d.order.id) : run(api.executeOrder(d.order.id), 'نُفّذ الأمر.')" data-testid="spn-order-execute">تنفيذ</ams-button>
@@ -130,6 +133,7 @@ export class SpnOrderWindow {
   protected readonly money = money;
   protected readonly label = spnLabel;
   protected readonly statusVariant = orderStatusVariant;
+  protected readonly financeVariant = financeStateVariant;
   protected readonly fundingVariant = fundingVariant;
   protected readonly deliveryVariant = deliveryVariant;
   protected readonly proofExtensions = PROOF_EXTENSIONS;
@@ -218,10 +222,13 @@ export class SpnOrderWindow {
   /** PTY P6: the cash order being executed in the execute window. */
   protected readonly executing = signal<string | null>(null);
 
-  protected onExecuted(): void {
+  protected async onExecuted(): Promise<void> {
     this.executing.set(null);
     this.changed.emit();
-    void this.load();
+    await this.load();
+    const state = this.detail()?.order.financeState;
+    const kind = this.detail()?.order.kind;
+    this.toast.show(kind !== 'Cash' ? 'نُفّذ الأمر.' : state === 'Posted' ? 'نُفّذ الأمر ورُحّل المصروف.' : 'نُفّذ الأمر — المصروف بانتظار الترحيل.', 'success');
   }
 
   protected run(call: Observable<unknown>, done: string, after?: () => void): void {

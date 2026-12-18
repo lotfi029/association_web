@@ -15,7 +15,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { safeRxResource } from '@util/safe-resource';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { useOpenParam } from '../spn-open-param';
-import { options, orderStatusVariant, spnLabel } from '../spn-shared';
+import { financeStateVariant, options, orderStatusVariant, spnLabel } from '../spn-shared';
 import { SpnOrderWindow } from './spn-order-window';
 
 /** SPN «أوامر الصرف» (`/api/spn/orders`): the list and the order window (approve, execute, cancel, confirm lines). */
@@ -53,6 +53,11 @@ import { SpnOrderWindow } from './spn-order-window';
             >
               <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
               <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span> {{ row.sponsorshipNameAr }}</ng-template>
+              <ng-template amsCellTemplate="finance" let-row>
+                @if (row.financeState) {
+                  <ams-pill [variant]="financeVariant(row.financeState)">{{ label('financeState', row.financeState) }}</ams-pill>
+                } @else { — }
+              </ng-template>
               <ng-template amsCellTemplate="status" let-row>
                 <ams-pill [variant]="statusVariant(row.status)">{{ label('spnOrderStatus', row.status) }}</ams-pill>
               </ng-template>
@@ -77,6 +82,7 @@ export class SpnOrdersTab {
   protected readonly money = money;
   protected readonly label = spnLabel;
   protected readonly statusVariant = orderStatusVariant;
+  protected readonly financeVariant = financeStateVariant;
   protected readonly open = useOpenParam();
 
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...options('spnOrderStatus', ['Prepared', 'Approved', 'Executed', 'Completed', 'Cancelled'])];
@@ -120,6 +126,7 @@ export class SpnOrdersTab {
     { key: 'lines', label: 'البنود', numeric: true, hideAt: 'tablet' },
     { key: 'created', label: 'أُعدّ في', hideAt: 'tablet' },
     { key: 'status', label: 'الحالة', stackRole: 'end' },
+    { key: 'finance', label: 'المالية', hideAt: 'tablet' },
   ];
   protected readonly rowId = (r: SpnOrderSummary): string => r.id;
   protected readonly cellText = (r: SpnOrderSummary, key: string): string => {

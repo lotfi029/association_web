@@ -4,7 +4,6 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import type { SpnPostOptions } from '@data/sponsors/models/spn.model';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import { ToastBus } from '@util/toast-bus';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { httpError } from '../spn-shared';
@@ -56,7 +55,6 @@ import { httpError } from '../spn-shared';
 export class SpnConfirmWindow {
   private readonly api = inject(SpnApiService);
   private readonly errors = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
 
   readonly paymentId = input<string | null>(null);
   readonly amount = input<number | null>(null);
@@ -107,7 +105,7 @@ export class SpnConfirmWindow {
     this.error.set(null);
     try {
       await firstValueFrom(this.api.confirmPayment(id, this.accountId() || null));
-      this.toast.show('أُكّدت الدفعة.', 'success');
+      // The opener re-reads the payment and says «رُحّلت» or «بانتظار الترحيل» (close-out B).
       this.confirmed.emit();
     } catch (e) {
       const http = httpError(e);

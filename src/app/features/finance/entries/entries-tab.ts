@@ -29,15 +29,20 @@ import { entryErrorMessage, entryStatusPill } from './entry-errors';
 import { EntryFormDrawer } from './entry-form-drawer';
 import { safeHttpResource } from '@util/safe-resource';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
+import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
+import { entryNextStep, entrySettleState, type NextStep } from '../shared/next-step';
+import { viewCounts } from '../shared/view-counts';
+import { viewsKey } from '../shared/views-key';
+import { CreatedTransaction, TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'الرقم' },
+  { key: 'title', label: 'التسوية' },
   { key: 'template', label: 'القالب' },
-  { key: 'date', label: 'التاريخ' },
-  { key: 'sentence', label: 'الأثر' },
+  { key: 'party', label: 'الطرف والصندوق' },
   { key: 'amount', label: 'المبلغ', numeric: true },
-  { key: 'fund', label: 'الصندوق' },
+  { key: 'open', label: 'المتبقي', numeric: true },
   { key: 'status', label: 'الحالة' },
+  { key: 'next', label: 'الخطوة التالية' },
 ];
 
 /** Prototype v3 `adj` «كيف أستخدمها؟» (lines 1066-1072). */
@@ -50,6 +55,12 @@ const HOW: readonly string[] = [
 ];
 
 /**
+ * FRD (EntriesC): saved views above the list - «مفتوحة» = `open=true`, «كل التسويات», «مسودات» = `status=Draft`,
+ * «فواتير لم تُدفع» = `open=true&template=Bill`, «مستحقات لنا» = `open=true&template=OwedToUs`, plus the user's own
+ * (`ams.views.<employeeId>.ftx.entries`), each counted under the header fund like the list (`X-Total-Count`); the
+ * filters behind «الفلاتر». «الخطوة التالية»: «سجّل الدفع» / «سجّل التحصيل» open the side create window here, settling
+ * the entry (`settlesEntryId`); «أكمل وثبّت» opens the entry; «ترحيل» posts an entry left Pending. «مدفوع جزئيًا» /
+ * «مسوّاة» come from `openAmount` against `amount`. The entries API has no search, so the list has none.
  * R2W6 (G6-A, prototype v3 `adj`) — tab «التسويات البسيطة» of `ftx`: `GET /api/finance/entries?template&status&fundId&
  * from&to&page&pageSize` (`Finance.Entries.View`; 0-based, `X-Total-Count` → `PagingQuery`), the header fund as
  * `fundId` (C2). NOAPP: «ترحيل» posts in one step; the strip «بانتظار الترحيل» lists entries left Pending from before the
@@ -59,7 +70,7 @@ const HOW: readonly string[] = [
  */
 @Component({
   selector: 'app-entries-tab',
-  imports: [AmsPhoneFilters, AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, EntryDrawer, EntryFormDrawer],
+  imports: [AmsPhoneFilters, AmsSavedViews, TransactionCreateDrawer, AmsButton, AmsCard, AmsEmpty, AmsDateRange, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, EntryDrawer, EntryFormDrawer],
   templateUrl: './entries-tab.html',
   styleUrls: ['../shared/finance.scss', './entries.scss'],
 })
@@ -84,11 +95,13 @@ export class EntriesTab {
   protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export));
 
   protected readonly howOpen = signal(false);
+  protected readonly showFilters = signal(false);
+  protected readonly openOnly = signal(false);
   protected readonly template = signal<string | null>(null);
   protected readonly status = signal<string | null>(null);
   protected readonly from = signal('');
   protected readonly to = signal('');
-  protected readonly paging = new PagingQuery(() => [this.template(), this.status(), this.from(), this.to(), this.fundScope.fundIdParam()], { ready: () => this.fundScope.ready(), total: (): number => this.total() });
+  protected readonly paging = new PagingQuery(() => [this.template(), this.status(), this.from(), this.to(), this.openOnly(), this.fundScope.fundIdParam()], { ready: () => this.fundScope.ready(), total: (): number => this.total() });
   protected readonly templateOptions: readonly FieldOption[] = [{ value: '', label: 'كل القوالب' }, ...enumOptions('entryTemplate')];
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('entryStatus')];
 
@@ -101,6 +114,7 @@ export class EntriesTab {
     if (this.status()) params['status'] = this.status()!;
     if (this.from()) params['from'] = this.from();
     if (this.to()) params['to'] = this.to();
+    if (this.openOnly()) params['open'] = 'true';
     return { url: '/api/finance/entries', params };
   });
   protected readonly rows = computed(() => safeValue(this.entries) ?? []);
@@ -127,6 +141,82 @@ export class EntriesTab {
   protected readonly formOpen = signal(false);
   protected readonly formEntryId = signal<string | null>(null);
   protected readonly formSourceId = signal<string | null>(null);
+
+  // ─── saved views (FRD) ───────────────────────────────────────────────────────────────────
+  protected readonly views: readonly SavedView[] = [
+    { id: 'open', label: 'مفتوحة', query: 'open=true' },
+    { id: 'all', label: 'كل التسويات', query: '' },
+    { id: 'drafts', label: 'مسودات', query: 'status=Draft' },
+    { id: 'bills', label: 'فواتير لم تُدفع', query: 'open=true&template=Bill' },
+    { id: 'owed', label: 'مستحقات لنا', query: 'open=true&template=OwedToUs' },
+  ];
+  protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'ftx', 'entries'));
+  protected readonly currentQuery = computed(() =>
+    normalizeViewQuery(
+      new URLSearchParams({
+        open: this.openOnly() ? 'true' : '',
+        template: this.template() ?? '',
+        status: this.status() ?? '',
+        from: this.from(),
+        to: this.to(),
+      }).toString(),
+    ),
+  );
+  private readonly allViews = signal<readonly SavedView[]>(this.views);
+  protected onViewsChanged(views: readonly SavedView[]): void {
+    this.allViews.set(views);
+  }
+  private readonly counter = viewCounts(() =>
+    this.fundScope.ready()
+      ? { url: '/api/finance/entries', base: { fundId: this.fundScope.fundIdParam() }, onePage: { page: 0, pageSize: 1 }, views: this.allViews() }
+      : undefined,
+  );
+  protected readonly viewCountsMap = computed(() => this.counter.counts());
+  protected pickView(query: string): void {
+    const f = viewFilters(query);
+    const pick = (k: string) => (typeof f[k] === 'string' ? (f[k] as string) : '');
+    this.openOnly.set(pick('open') === 'true');
+    this.template.set(pick('template') || null);
+    this.status.set(pick('status') || null);
+    this.from.set(pick('from'));
+    this.to.set(pick('to'));
+  }
+
+  // ─── «الخطوة التالية» ──────────────────────────────────────────────────────────────────────
+  private readonly has = (p: string): boolean => this.permissions.has(p);
+  protected nextStep(row: EntryItem): NextStep | null {
+    return entryNextStep(row, this.has);
+  }
+  protected settleState = entrySettleState;
+  protected act(row: EntryItem, step: NextStep, event: Event): void {
+    event.stopPropagation();
+    if (step.action === 'pay' || step.action === 'collect') this.settle(row.id, step.action === 'pay' ? 'Expense' : 'Income');
+    else if (step.action === 'post') void this.post(row);
+    else if (step.action === 'open' && this.canEditRow(row)) this.openForm(row.id);
+    else this.open(row);
+  }
+  private canEditRow(row: EntryItem): boolean {
+    return ['Forgive', 'Free'].includes(row.template) ? this.canFree() : this.canWrite();
+  }
+
+  // ─── settling in place (the side create window, settles mode) ──────────────────────────────────
+  protected readonly settleType = signal<'Expense' | 'Income' | null>(null);
+  protected readonly settleEntryId = signal<string | null>(null);
+  protected settle(entryId: string, type: 'Expense' | 'Income'): void {
+    this.drawer.close();
+    this.settleEntryId.set(entryId);
+    this.settleType.set(type);
+  }
+  protected closeSettle(): void {
+    this.settleType.set(null);
+    this.settleEntryId.set(null);
+  }
+  protected onSettled(created: CreatedTransaction): void {
+    this.closeSettle();
+    this.reload();
+    // A post that failed leaves a Draft: its record window (on the register) shows why.
+    if (created.postError) void this.router.navigate(['/finance/transactions'], { queryParams: { tab: 'register', open: created.id } });
+  }
 
   constructor() {
     const forgive = this.route.snapshot.queryParamMap.get('forgive');
@@ -160,6 +250,7 @@ export class EntriesTab {
   protected reload(): void {
     this.entries.reload();
     this.pending.reload();
+    this.counter.reload();
   }
 
   protected setFilter(target: { set(value: string | null): void }, value: string | null): void {
@@ -167,6 +258,7 @@ export class EntriesTab {
   }
 
   protected clear(): void {
+    this.openOnly.set(false);
     this.template.set(null);
     this.status.set(null);
     this.from.set('');
@@ -176,20 +268,20 @@ export class EntriesTab {
   protected readonly rowId = (row: EntryItem) => row.id;
   protected readonly cellText = (row: EntryItem, key: string): string => {
     switch (key) {
-      case 'number':
-        return row.number;
+      case 'title':
+        return `${row.description} ${row.number}`;
       case 'template':
         return enumLabel('entryTemplate', row.template);
-      case 'date':
-        return formatDateOnly(row.date);
-      case 'sentence':
-        return row.sentence;
+      case 'party':
+        return `${row.partyName ?? '—'} ${row.fundNameAr}`;
       case 'amount':
         return money(row.amount);
-      case 'fund':
-        return row.fundNameAr;
+      case 'open':
+        return row.openAmount === null ? '—' : money(row.openAmount);
       case 'status':
-        return enumLabel('entryStatus', row.status);
+        return entrySettleState(row)?.label ?? enumLabel('entryStatus', row.status);
+      case 'next':
+        return this.nextStep(row)?.label ?? '';
       default:
         return '';
     }

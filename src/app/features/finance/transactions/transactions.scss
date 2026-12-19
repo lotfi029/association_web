@@ -137,33 +137,8 @@
   color: var(--text-3);
 }
 
-// FRD record window: the header figure, the two-column read-only fields, the footer's far-side «إلغاء المستند».
-.tx-figure {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
+// FRD record window: the two-column read-only fields, the footer's far-side «إلغاء المستند».
 
-  &__label {
-    font-size: var(--fs-label);
-    color: var(--text-2);
-  }
-
-  &__num {
-    font-family: var(--font-num);
-    font-size: var(--fs-kpi);
-    font-weight: 700;
-    unicode-bidi: isolate;
-    color: var(--heading);
-
-    &--in {
-      color: var(--tone-in);
-    }
-
-    &--out {
-      color: var(--tone-out);
-    }
-  }
-}
 
 .deflist--two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -238,44 +213,5 @@
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
-  }
-}
-
-// FRD register: breadcrumb, the search + «الفلاتر» row, the title cell and the signed amount.
-.frd-crumb {
-  font-size: var(--fs-body);
-  color: var(--accent-fg);
-  text-decoration: none;
-}
-
-.frd-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--s2);
-  margin-block: var(--s3);
-
-  &__search {
-    flex: 1 1 280px;
-    min-width: 0;
-  }
-}
-
-.frd-title {
-  display: grid;
-  gap: 2px;
-}
-
-.frd-amount {
-  font-family: var(--font-num);
-  font-weight: 700;
-  unicode-bidi: isolate;
-
-  &--in {
-    color: var(--tone-in);
-  }
-
-  &--out {
-    color: var(--tone-out);
   }
 }

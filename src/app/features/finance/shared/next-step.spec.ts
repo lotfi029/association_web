@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { transactionNextStep, type TransactionStepRow } from './next-step';
+import { entryNextStep, entrySettleState, transactionNextStep, type EntryStepRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({
@@ -46,5 +46,34 @@ describe('transactionNextStep (FRD)', () => {
     const viewOnly = (p: string) => p === FinancePermissions.Transactions.View;
     expect(transactionNextStep(row({}), viewOnly)).toBeNull();
     expect(transactionNextStep(row({ needsReview: true }), viewOnly)?.label).toBe('أكمل البيانات');
+  });
+});
+
+describe('entryNextStep (FRD)', () => {
+  const entry = (patch: Partial<EntryStepRow>): EntryStepRow => ({ template: 'Bill', status: 'Approved', amount: 400, openAmount: 400, loanId: null, ...patch });
+  it('a Draft asks to complete and post it; a system Draft has nothing', () => {
+    expect(entryNextStep(entry({ status: 'Draft', openAmount: null }), ALL)).toEqual({ label: 'أكمل وثبّت', action: 'open', permission: FinancePermissions.Entries.Create });
+    expect(entryNextStep(entry({ status: 'Draft', template: 'Free' }), ALL)?.permission).toBe(FinancePermissions.Entries.Free);
+    expect(entryNextStep(entry({ status: 'Draft', isSystemGenerated: true }), ALL)).toBeNull();
+  });
+  it('a Pending entry left from before NOAPP posts', () => {
+    expect(entryNextStep(entry({ status: 'Pending' }), ALL)?.action).toBe('post');
+  });
+  it("an open bill is paid, an open amount owed to us collected; a loan's or a settled one has nothing", () => {
+    expect(entryNextStep(entry({}), ALL)).toEqual({ label: 'سجّل الدفع', action: 'pay', permission: FinancePermissions.Transactions.Create });
+    expect(entryNextStep(entry({ template: 'OwedToUs' }), ALL)?.label).toBe('سجّل التحصيل');
+    expect(entryNextStep(entry({ template: 'OwedToUs', loanId: 'l1' }), ALL)).toBeNull();
+    expect(entryNextStep(entry({ openAmount: 0 }), ALL)).toBeNull();
+    expect(entryNextStep(entry({ template: 'Retype', openAmount: null }), ALL)).toBeNull();
+  });
+  it('shows nothing without the permission', () => {
+    expect(entryNextStep(entry({}), (p) => p !== FinancePermissions.Transactions.Create)).toBeNull();
+  });
+  it('derives «مسوّاة» / «مدفوع جزئيًا» / «محصّل جزئيًا» from openAmount against amount', () => {
+    expect(entrySettleState(entry({ openAmount: 0 }))?.label).toBe('مسوّاة');
+    expect(entrySettleState(entry({ openAmount: 150 }))?.label).toBe('مدفوع جزئيًا');
+    expect(entrySettleState(entry({ template: 'OwedToUs', openAmount: 150 }))?.label).toBe('محصّل جزئيًا');
+    expect(entrySettleState(entry({}))).toBeNull();
+    expect(entrySettleState(entry({ status: 'Draft', openAmount: 0 }))).toBeNull();
   });
 });

@@ -13,6 +13,9 @@
 //                The one-fund kitchen accountant: home with no 403. kproof.frdclerk (no role, no Loans.View - the Accountant
 //                role holds it, so the kitchen accountant can't prove this): no loan row, no loans call, no 403.
 //                kproof.ptyreader: /finance and the register land on /not-authorized with no 403.
+//     entries  - the five views' counts = the list's X-Total-Count under the same fund; a KPROOF bill (400) shows «سجّل الدفع»;
+//                paying 150 from the side window (settles mode, «ترحيل الآن») leaves 250 open, «مدفوع جزئيًا», and moves
+//                the balance by 150; the open-amounts tiles and totals equal the rows.
 //   Every step: no failed call (≥ 400), no GUID, no Latin outside dir="ltr", no foreign date.
 //
 //   AMS_TEST_PASSWORD=… AMS_KPROOF_DB=ams_modular AMS_KPROOF_CONFIRM=ams_modular [AMS_CHROMIUM_PATH=…] node e2e/cloud/frd.mjs
@@ -33,7 +36,11 @@ const PARTS = process.argv.slice(2);
 const want = (part) => PARTS.length === 0 || PARTS.includes(part);
 
 const tid = (scope, id) => scope.locator(`[data-testid="${id}"]`);
-const num = (text) => Number(String(text).replace(/[^\d.\u2212-]/g, '').replace('\u2212', '-'));
+/** The first number in a money text («−1,250.00 ج.م.» → -1250). */
+const num = (text) => {
+  const m = String(text).replace(/,/g, '').match(/([\u2212-]?)\s*(\d+(?:\.\d+)?)/);
+  return m ? Number(m[2]) * (m[1] ? -1 : 1) : NaN;
+};
 async function settle(page) {
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.waitForTimeout(400);
@@ -79,6 +86,7 @@ log(`data ${TAG}: «${cashName}» 10000, «${bankName}» 0`);
 try {
   if (want('register')) await register();
   if (want('home')) await home();
+  if (want('entries')) await entries();
 } catch (e) {
   proof.fail(`threw: ${e.stack ?? e}`);
 } finally {
@@ -363,4 +371,71 @@ async function home() {
     proof.check(`ptyreader ${path}: no 403`, forbidden.length === 0, forbidden.map((c) => c.path).join(', '));
   }
   await pr.context.close();
+}
+
+async function entries() {
+  const s = await login(browser, 'Admin');
+  const { page } = s;
+  const bill = (await must('Admin', 'POST', '/api/finance/entries', {
+    template: 'Bill', date: today, amount: 400, fundId: GEN, fromPlace: null, toPlace: null, fromCategoryId: null,
+    toCategoryId: fin.categoryId('GENERAL-EXP'), partySupplierId: null, partyText: `KPROOF-FRD مورد ${TAG}`, relatedTransactionId: null,
+    sourceEntryId: null, description: `KPROOF-FRD فاتورة ${TAG}`, reason: null, reference: null }, [201])).id;
+  await must('Admin', 'POST', `/api/finance/entries/${bill}/submit`, undefined, [204]);
+  let mark = s.net.length;
+  await visit(page, '/finance/transactions?tab=entries');
+  await settle(page);
+  await tid(page, 'saved-views').waitFor();
+  await clean(s, 'entries opens', mark);
+
+  const VIEWS = { open: 'open=true', all: '', drafts: 'status=Draft', bills: 'open=true&template=Bill', owed: 'open=true&template=OwedToUs' };
+  for (const [id, q] of Object.entries(VIEWS)) {
+    const chip = page.locator(`[data-view="${id}"]`);
+    await chip.click();
+    await settle(page);
+    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
+    const res = await fetch(`${client.API_URL}/api/finance/entries?${q}${q ? '&' : ''}page=0&pageSize=1`, { headers: { Authorization: `Bearer ${admin}` } });
+    const listed = Number(res.headers.get('x-total-count'));
+    proof.check(`entries view «${id}» count = the list's X-Total-Count`, shown === listed, `chip ${shown}, list ${listed} (${q || 'all'})`);
+  }
+
+  await page.locator('[data-view="bills"]').click();
+  await settle(page);
+  const row = tid(page, 'entries-table').locator('tbody tr', { hasText: `KPROOF-FRD فاتورة ${TAG}` }).first();
+  proof.check('an open bill offers «سجّل الدفع»', (await row.locator('[data-next="pay"]').count()) === 1, (await row.innerText()).replace(/\s+/g, ' '));
+  mark = s.net.length;
+  await row.locator('[data-next="pay"]').click();
+  await tid(page, 'settles-banner').waitFor();
+  const create = tid(page, 'transaction-create');
+  await pickAccount(create, cashName);
+  await fill(create, 'المبلغ', '150');
+  await page.waitForTimeout(400);
+  const before = fin.balanceOf(cash);
+  await tid(page, 'quick-second').click();
+  await settle(page);
+  const open = Number(lib.sql1(`select coalesce("OpenAmount", -1) from fin."SimpleEntries" where "Id" = '${bill}'`));
+  proof.check('paying 150 leaves 250 open', open === 250, `${open}`);
+  proof.check('…and the balance moved by 150', fin.balanceOf(cash) === before - 150, `${before} → ${fin.balanceOf(cash)}`);
+  await page.locator('[data-view="all"]').click();
+  await settle(page);
+  const after = tid(page, 'entries-table').locator('tbody tr', { hasText: `KPROOF-FRD فاتورة ${TAG}` }).first();
+  const text = (await after.innerText()).replace(/\s+/g, ' ');
+  proof.check('the row reads «مدفوع جزئيًا» with 250 left', text.includes('مدفوع جزئيًا') && text.includes('250.00'), text);
+  fin.assertBalanced('frd settle');
+  await clean(s, 'entries settle', mark);
+  await page.screenshot({ path: join(OUT, 'frd-entries.png') });
+
+  // open amounts: tiles and totals = the rows.
+  mark = s.net.length;
+  await visit(page, '/finance/transactions?tab=open');
+  await settle(page);
+  const weOwe = await api('Admin', 'GET', '/api/finance/entries/open?side=weOwe');
+  const owed = await api('Admin', 'GET', '/api/finance/entries/open?side=owedToUs');
+  const sum = (rows) => Math.round(rows.reduce((t, r) => t + r.openAmount, 0) * 100) / 100;
+  const tile = async (key) => num(await page.locator(`[data-kpi="${key}"] .ams-kpi__value`).innerText());
+  proof.check('«علينا» tile = the open bills', (await tile('weOwe')) === sum(weOwe.data), `${await tile('weOwe')} / ${sum(weOwe.data)}`);
+  proof.check('«لنا» tile = the open amounts owed to us', (await tile('owed')) === sum(owed.data), `${await tile('owed')} / ${sum(owed.data)}`);
+  proof.check('the net tile', (await tile('net')) === Math.abs(Math.round((sum(owed.data) - sum(weOwe.data)) * 100) / 100), `${await tile('net')}`);
+  if (weOwe.data.length) proof.check('the weOwe total row', num(await tid(page, 'open-weowe-total').innerText()) === sum(weOwe.data), '');
+  await clean(s, 'open amounts', mark);
+  await s.context.close();
 }

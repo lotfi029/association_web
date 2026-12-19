@@ -175,3 +175,75 @@ ams-card + ams-empty {
   color: var(--danger);
   font-weight: 600;
 }
+
+// FRD lists: breadcrumb, the search + «الفلاتر» row, the title cell (bold line, then a muted line) and the signed amount.
+.frd-crumb {
+  font-size: var(--fs-body);
+  color: var(--accent-fg);
+  text-decoration: none;
+}
+
+.frd-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s2);
+  margin-block: var(--s3);
+
+  &__search {
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+}
+
+.frd-title {
+  display: grid;
+  gap: 2px;
+
+  &__sub {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
+
+.frd-amount {
+  font-family: var(--font-num);
+  font-weight: 700;
+  unicode-bidi: isolate;
+
+  &--in {
+    color: var(--tone-in);
+  }
+
+  &--out {
+    color: var(--tone-out);
+  }
+}
+
+// FRD record windows: the header band's figure (the amount, toned).
+.tx-figure {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+
+  &__label {
+    font-size: var(--fs-label);
+    color: var(--text-2);
+  }
+
+  &__num {
+    font-family: var(--font-num);
+    font-size: var(--fs-kpi);
+    font-weight: 700;
+    unicode-bidi: isolate;
+    color: var(--heading);
+
+    &--in {
+      color: var(--tone-in);
+    }
+
+    &--out {
+      color: var(--tone-out);
+    }
+  }
+}

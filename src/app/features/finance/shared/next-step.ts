@@ -63,3 +63,48 @@ function transactionStep(row: TransactionStepRow): NextStep | null {
   }
   return null;
 }
+
+/** What an entry row needs (an `EntryItem`). */
+export interface EntryStepRow {
+  readonly template: string;
+  readonly status: string;
+  readonly amount: number;
+  readonly openAmount: number | null;
+  readonly loanId?: string | null;
+  readonly isSystemGenerated?: boolean;
+}
+
+/** The templates that leave an amount open: we owe it (a bill, payroll dues) or it is owed to us. */
+const WE_OWE_TEMPLATES = ['Bill', 'Payroll'];
+
+/**
+ * An entry:
+ * - a Draft → «أكمل وثبّت» (opens it; `Entries.Free` for the free / forgive templates, else `Entries.Create`);
+ * - a Pending left from before NOAPP → «ترحيل» (the same submit);
+ * - approved with an amount still open: a bill → «سجّل الدفع», owed to us → «سجّل التحصيل» (`Transactions.Create`, the
+ *   settling document); a loan's owed amount is collected from the loans screens, so it has no step here.
+ */
+export function entryNextStep(row: EntryStepRow, has: Has): NextStep | null {
+  const step = entryStep(row);
+  return step && has(step.permission) ? step : null;
+}
+
+function entryStep(row: EntryStepRow): NextStep | null {
+  const write = ['Free', 'Forgive'].includes(row.template) ? FinancePermissions.Entries.Free : FinancePermissions.Entries.Create;
+  if (row.status === 'Draft') return row.isSystemGenerated ? null : { label: 'أكمل وثبّت', action: 'open', permission: write };
+  if (row.status === 'Pending') return { label: 'ترحيل', action: 'post', permission: write };
+  if (row.status === 'Approved' && (row.openAmount ?? 0) > 0) {
+    if (WE_OWE_TEMPLATES.includes(row.template)) return { label: 'سجّل الدفع', action: 'pay', permission: FinancePermissions.Transactions.Create };
+    if (row.template === 'OwedToUs' && !row.loanId) return { label: 'سجّل التحصيل', action: 'collect', permission: FinancePermissions.Transactions.Create };
+  }
+  return null;
+}
+
+/** The settling state of an approved open-amount entry, shown in place of «معتمدة»: «مسوّاة» when nothing is left,
+ * «مدفوع جزئيًا» / «محصّل جزئيًا» when part is; null for every other row (its own status shows). */
+export function entrySettleState(row: EntryStepRow): { readonly label: string; readonly tone: 'success' | 'warning' } | null {
+  if (row.status !== 'Approved' || row.openAmount === null) return null;
+  if (row.openAmount <= 0) return { label: 'مسوّاة', tone: 'success' };
+  if (row.openAmount < row.amount) return { label: row.template === 'OwedToUs' ? 'محصّل جزئيًا' : 'مدفوع جزئيًا', tone: 'warning' };
+  return null;
+}

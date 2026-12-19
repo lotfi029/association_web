@@ -1,4 +1,13 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="entry" [open]="entryId() !== null" [title]="title()" (closed)="closed.emit()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="entry" [open]="entryId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" (closed)="closed.emit()">
+  @if (value(); as v) {
+    <div amsDrawerFigure class="tx-figure" data-testid="entry-amount">
+      <span class="tx-figure__label">المبلغ</span>
+      <b class="tx-figure__num" dir="ltr">{{ money(v.amount) }}</b>
+      @if (v.openAmount !== null && v.openAmount > 0) {
+        <span class="tx-figure__label">المتبقي <span class="num" dir="ltr">{{ money(v.openAmount) }}</span></span>
+      }
+    </div>
+  }
   @if (entryId()) {
     @if (entry.isLoading() && !value()) {
       <div class="loading">جارٍ التحميل…</div>

@@ -1,3 +1,5 @@
+import type { DrawerChip } from '@ui/drawer/drawer';
+import { entrySettleState } from '../shared/next-step';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -85,9 +87,24 @@ export class EntryDrawer {
     });
   }
 
+  /** FRD window band: the description as the title; template and status (or «مسوّاة» / «مدفوع جزئيًا») chips; number ·
+   * date · fund; the amount as the figure. */
   protected title = computed(() => {
     const e = this.value();
-    return e ? `${enumLabel('entryTemplate', e.template)} — ${e.number}` : 'تسوية';
+    return e ? e.description?.trim() || `${enumLabel('entryTemplate', e.template)} — ${e.number}` : 'تسوية';
+  });
+  protected readonly chips = computed<readonly DrawerChip[]>(() => {
+    const e = this.value();
+    if (!e) return [];
+    const settled = entrySettleState(e);
+    return [
+      { label: enumLabel('entryTemplate', e.template), tone: 'neutral' },
+      settled ? { label: settled.label, tone: settled.tone } : { label: enumLabel('entryStatus', e.status), tone: entryStatusPill(e.status) },
+    ];
+  });
+  protected readonly meta = computed(() => {
+    const e = this.value();
+    return e ? `${e.number} · ${formatDateOnly(e.date)} · ${e.fundNameAr}` : '';
   });
 
   private async run(action: () => Promise<unknown>, done: string): Promise<void> {

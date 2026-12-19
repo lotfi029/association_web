@@ -1,5 +1,5 @@
-import { Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -9,11 +9,16 @@ import type { OpenAmountItem } from '@data/finance/models/entry.model';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { number } from '@core/format/format';
+import { CreatedTransaction, TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { safeValue } from '../shared/finance-errors';
 import { entryErrorMessage } from './entry-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
 /**
+ * FRD (OpenC): three tiles - «علينا», «لنا», the net - then the two tables with a total row. «سجّل الدفع» /
+ * «سجّل التحصيل» open the side create window here, settling the entry; a post that fails opens the Draft on the register.
  * R2W6 (prototype v3 `adj` «المستحقات المفتوحة») — tab «المستحقات المفتوحة» of `ftx`: two cards from `GET /api/finance/
  * entries/open?side=weOwe|owedToUs&fundId` (`Finance.Entries.View`, the header fund — C2). «سداد الآن» opens the expense
  * drawer in settles mode (`/finance/transactions?tab=register&new=1&kind=Expense&settles=<id>`; `Transactions.Create`),
@@ -22,7 +27,7 @@ import { safeHttpResource } from '@util/safe-resource';
  */
 @Component({
   selector: 'app-open-amounts-tab',
-  imports: [AmsCard, AmsEmpty, RouterLink],
+  imports: [AmsCard, AmsEmpty, AmsKpiRow, RouterLink, TransactionCreateDrawer],
   templateUrl: './open-amounts-tab.html',
   styleUrls: ['../shared/finance.scss', './entries.scss'],
 })
@@ -56,8 +61,35 @@ export class OpenAmountsTab {
     return e ? entryErrorMessage(e, this.errorDisplay) : null;
   });
 
-  protected settleLink(row: OpenAmountItem, kind: 'Expense' | 'Income') {
-    return { tab: 'register', new: 1, kind, settles: row.entryId };
+  private parties(rows: readonly OpenAmountItem[]): number {
+    return new Set(rows.map((r) => r.partySupplierId ?? r.partyName)).size;
+  }
+  protected readonly tiles = computed<readonly KpiItem[]>(() => {
+    const net = this.owedTotal() - this.weOweTotal();
+    return [
+      { key: 'weOwe', label: 'علينا', value: money(this.weOweTotal()), detail: `${number(this.parties(this.weOweRows()))} أطراف`, tone: this.weOweTotal() > 0 ? 'warn' : null },
+      { key: 'owed', label: 'لنا', value: money(this.owedTotal()), detail: `${number(this.parties(this.owedRows()))} أطراف` },
+      { key: 'net', label: net >= 0 ? 'الصافي لصالحنا' : 'الصافي علينا', value: money(Math.abs(net)), tone: net < 0 ? 'danger' : 'accent' },
+    ];
+  });
+
+  // ─── settling in place ─────────────────────────────────────────────────────────────────────
+  private readonly router = inject(Router);
+  protected readonly settleType = signal<'Expense' | 'Income' | null>(null);
+  protected readonly settleEntryId = signal<string | null>(null);
+  protected settle(row: OpenAmountItem, type: 'Expense' | 'Income'): void {
+    this.settleEntryId.set(row.entryId);
+    this.settleType.set(type);
+  }
+  protected closeSettle(): void {
+    this.settleType.set(null);
+    this.settleEntryId.set(null);
+  }
+  protected onSettled(created: CreatedTransaction): void {
+    this.closeSettle();
+    this.weOwe.reload();
+    this.owedToUs.reload();
+    if (created.postError) void this.router.navigate(['/finance/transactions'], { queryParams: { tab: 'register', open: created.id } });
   }
   protected forgiveLink(row: OpenAmountItem) {
     return { tab: 'entries', new: 1, forgive: row.entryId };

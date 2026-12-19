@@ -40,6 +40,9 @@ export const ROLES = {
   PtyReader: 'kproof.ptyreader@local',
   // SFW: the kitchen-store reader (no role, one grant Kitchen.Store.View) - created by e2e/cloud/sfw.mjs.
   SfwStoreReader: 'kproof.sfwstore@local',
+  // FRD: the Finance clerk with no loans (no role; Dashboard.View, Transactions.View/Create/Submit, Funds.View/AllFunds) -
+  // created by e2e/cloud/frd.mjs, because the kitchen accountant's Accountant role holds Finance.Loans.View.
+  FrdClerk: 'kproof.frdclerk@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

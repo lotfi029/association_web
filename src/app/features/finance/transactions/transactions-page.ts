@@ -152,6 +152,9 @@ export class TransactionsPage {
     this.needsAction.set(q.get('needsAction') === 'true');
     this.from.set(pick('from'));
     this.to.set(pick('to'));
+    // FRD home search: `?search=` lands in the register's search box.
+    this.searchText.set(pick('search'));
+    this.search.set(pick('search'));
     if ([...q.keys].some((k) => ['status', 'accountId', 'categoryId', 'partyType', 'needsReview'].includes(k))) this.showFilters.set(true);
     this.accountId.set(pick('accountId'));
     this.categoryId.set(pick('categoryId'));

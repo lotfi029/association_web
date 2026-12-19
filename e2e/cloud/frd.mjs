@@ -8,12 +8,17 @@
 //                a PendingApproval row offers «ترحيل», a system draft with no account «أكمل البيانات» (the list answer is
 //                patched in the browser: NOAPP left no way to make either through the API); «طباعة الإيصال» opens the
 //                record window and prints from there.
+//     home     - Admin: the four tiles open their forms; a queued Draft's «ترحيل» confirm shows «ماذا بعد؟» and the balance
+//                moves by it; «ابدأ التسوية» opens the reconciliation create for that account; «اذهب إلى»; no chart.
+//                The one-fund kitchen accountant: home with no 403. kproof.frdclerk (no role, no Loans.View - the Accountant
+//                role holds it, so the kitchen accountant can't prove this): no loan row, no loans call, no 403.
+//                kproof.ptyreader: /finance and the register land on /not-authorized with no 403.
 //   Every step: no failed call (≥ 400), no GUID, no Latin outside dir="ltr", no foreign date.
 //
 //   AMS_TEST_PASSWORD=… AMS_KPROOF_DB=ams_modular AMS_KPROOF_CONFIRM=ams_modular [AMS_CHROMIUM_PATH=…] node e2e/cloud/frd.mjs
 import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { api, must, tokenFor } from './api.mjs';
+import { api, client, must, tokenFor } from './api.mjs';
 import { lib, finlib } from './chain.mjs';
 import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
@@ -73,6 +78,7 @@ log(`data ${TAG}: «${cashName}» 10000, «${bankName}» 0`);
 
 try {
   if (want('register')) await register();
+  if (want('home')) await home();
 } catch (e) {
   proof.fail(`threw: ${e.stack ?? e}`);
 } finally {
@@ -216,4 +222,145 @@ async function register() {
   await clean(s, 'print voucher', mark);
   await page.screenshot({ path: join(OUT, 'frd-register.png') });
   await s.context.close();
+}
+
+// ─── readers ───────────────────────────────────────────────────────────────────────────────────────────────────────
+/** A proof-made user with no role and exactly `grants` (KPROOF; created once, never deleted). */
+async function ensureGrantedUser({ email, userName, nationalId, lastNameAr, grants }) {
+  let emp = await client.findEmployee(admin, { email, nationalId });
+  if (!emp) {
+    const departments = await must('Admin', 'GET', '/api/departments');
+    const department = departments.find((d) => d.isActive) ?? proof.fail('no active department');
+    await must('Admin', 'POST', '/api/employees', {
+      firstNameAr: 'KPROOF-FRD', lastNameAr, nationalId, departmentId: department.id, hireDate: '2026-01-01',
+      notes: `KPROOF frd: ${grants.join(', ')}; no role`, email }, [201]);
+    emp = await client.findEmployee(admin, { email, nationalId });
+  }
+  await client.ensureUserLogin(admin, emp.id, emp.userName ?? userName, { grant: !emp.hasSystemAccess });
+  for (const permission of grants) {
+    const granted = lib.sql1(`select count(*) from hr.user_permission_overrides where "UserId" = '${emp.id}' and "Permission" = '${permission}' and "IsGranted" and "IsActive"`);
+    if (granted === '0') {
+      await must('Admin', 'POST', `/api/employees/${emp.id}/permissions/grant`, { permission, reason: 'KPROOF frd reader', expiresAt: null }, [200, 204]);
+    }
+  }
+  const roles = await must('Admin', 'GET', `/api/employees/${emp.id}/roles`);
+  proof.check(`${userName} has no role`, roles.length === 0, roles.map((r) => r.name).join(', '));
+  return emp;
+}
+/** The permissions in `role`'s access token (the web reads the same claims). */
+async function tokenPermissions(role) {
+  const payload = JSON.parse(Buffer.from((await tokenFor(role)).split('.')[1], 'base64url').toString('utf8'));
+  return new Set(Object.entries(payload).filter(([k]) => /permission/i.test(k)).flatMap(([, v]) => (Array.isArray(v) ? v : [v])));
+}
+
+async function home() {
+  // Admin ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  const s = await login(browser, 'Admin');
+  const { page } = s;
+  const draft = (await must('Admin', 'POST', '/api/finance/expenses', {
+    date: today, amount: 75, accountId: cash, categoryId: fin.categoryId('GENERAL-EXP'), paymentMethod: null, payeeSupplierId: null,
+    payeeFamilyId: null, payeeText: null, reference: null, notes: `KPROOF-FRD صرف منتظر ${TAG}` }, [201])).id;
+  // An account opened 40 days ago and never reconciled: the dashboard's «لم تُسوَّ منذ 30 يومًا».
+  const old = new Date(`${today}T00:00:00Z`);
+  old.setUTCDate(old.getUTCDate() - 40);
+  const staleName = `KPROOF-FRD بنك قديم ${TAG}`;
+  await fin.createAccount(admin, { nameAr: staleName, type: 'Bank', fundId: GEN, opening: 0, date: old.toISOString().slice(0, 10), bankName: 'KPROOF', accountNumber: `${TAG}-OLD` });
+  let mark = s.net.length;
+  await visit(page, '/finance');
+  await settle(page);
+  await tid(page, 'home-queue').waitFor();
+  await clean(s, 'home opens', mark);
+  await page.screenshot({ path: join(OUT, 'frd-home.png') });
+  proof.check('home: four tiles', (await page.locator('[data-tile]').count()) === 4, '');
+  proof.check('home: no chart element', (await page.locator('canvas, ams-chart, .ams-chart, [data-chart]').count()) === 0, '');
+  proof.check('home: no pending-approvals metric', !(await page.locator('main').innerText()).includes('تنتظر الاعتماد'), '');
+  const go = await tid(page, 'home-go').locator('[data-go]').count();
+  proof.check('home: «اذهب إلى» lists the six Finance places', go === 6, `${go}`);
+
+  for (const [tile, label] of [['Income', 'قبض'], ['Expense', 'صرف'], ['Transfer', 'تحويل']]) {
+    await page.locator(`[data-tile="${tile}"]`).click();
+    const sw = tid(page, 'tx-kind-switch');
+    await sw.waitFor();
+    const on = await sw.locator('[aria-pressed="true"]').innerText();
+    proof.check(`tile «${label}» opens the side create window on «${label}»`, on.trim() === label, on);
+    await tid(page, 'dialog-cancel').click();
+    await page.waitForTimeout(300);
+  }
+  await page.locator('[data-tile="entry"]').click();
+  await page.waitForURL(/tab=entries/);
+  proof.check('tile «تسوية» opens the entries form', new URL(page.url()).searchParams.get('tab') === 'entries', page.url());
+  await visit(page, '/finance');
+  await settle(page);
+
+  // the queue: the Draft's «ترحيل» confirm, then the balance moves by «ماذا بعد؟».
+  mark = s.net.length;
+  const row = page.locator(`[data-attention-id="tx:${draft}"]`);
+  proof.check('queue: the waiting Draft is listed', (await row.count()) === 1, '');
+  await row.locator('button', { hasText: 'ترحيل' }).click();
+  const dialog = page.locator('.ams-confirm-dialog');
+  await dialog.waitFor();
+  await page.waitForTimeout(500);
+  const figs = await effectFigures(dialog);
+  const before = fin.balanceOf(cash);
+  proof.check('queue confirm: «ماذا بعد؟» = balance − 75', figs.length === 1 && balanceFrom(figs[0]) === before - 75, `${figs.join(' | ')} (balance ${before})`);
+  await dialog.locator('ams-button', { hasText: 'ترحيل' }).click();
+  await settle(page);
+  proof.check('queue confirm: posted, the balance moved by 75', fin.balanceOf(cash) === before - 75 && (await fin.txn(admin, draft)).status === 'Approved', `${fin.balanceOf(cash)}`);
+  proof.check('queue: the posted Draft left the queue', (await page.locator(`[data-attention-id="tx:${draft}"]`).count()) === 0, '');
+  await clean(s, 'queue posts', mark);
+
+  // «ابدأ التسوية / الجرد» on an account never reconciled → the reconciliation create for that account.
+  const acc = page.locator('[data-attention-id^="acc:"]', { hasText: staleName }).first();
+  if (await acc.count()) {
+    const name = (await acc.locator('b').first().innerText()).replace(/ لم يُسوَّ.*$/, '');
+    mark = s.net.length;
+    await acc.locator('button').first().click();
+    await page.waitForURL(/tab=reconciliations/);
+    await settle(page);
+    const select = page.locator('[data-testid="reconciliation-create"] select').first();
+    const picked = await select.evaluate((el) => el.selectedOptions[0]?.textContent ?? '').catch(() => '');
+    proof.check('«ابدأ التسوية» opens the bank-statement create for that account', picked.includes(name), `${name} → ${picked}`);
+    await clean(s, 'start reconciliation', mark);
+  } else proof.fail('queue: no account to reconcile listed');
+  await s.context.close();
+
+  // the one-fund kitchen accountant ────────────────────────────────────────────────────────────────────────────────
+  await fin.scopeKitchenAccountant(admin, await fin.ensureUser(admin, 'kproof.kitchenaccountant'));
+  const ka = await login(browser, 'KitchenAccountant');
+  mark = ka.net.length;
+  await visit(ka.page, '/finance');
+  await settle(ka.page);
+  await clean(ka, 'home: one-fund accountant', mark);
+  await ka.context.close();
+
+  // no Loans.View: no loan row, no loans call, no 403 ─────────────────────────────────────────────────────────────
+  const kaPermissions = await tokenPermissions('KitchenAccountant');
+  proof.check('the kitchen accountant holds Finance.Loans.View (so a proof clerk is needed)', kaPermissions.has('Finance.Loans.View'), `${kaPermissions.size} permissions`);
+  await ensureGrantedUser({
+    email: 'kproof.frdclerk@local', userName: 'kproof.frdclerk', nationalId: '29001010199933', lastNameAr: 'كاتب الحسابات',
+    grants: ['Finance.Dashboard.View', 'Finance.Transactions.View', 'Finance.Transactions.Create', 'Finance.Transactions.Submit', 'Finance.Funds.View', 'Finance.Funds.AllFunds'],
+  });
+  const fc = await login(browser, 'FrdClerk');
+  mark = fc.net.length;
+  await visit(fc.page, '/finance');
+  await settle(fc.page);
+  proof.check('clerk: no loan row', (await fc.page.locator('[data-attention-id="loans"]').count()) === 0, '');
+  proof.check('clerk: no loans call', !fc.net.slice(mark).some((c) => c.path.includes('/loans')), fc.net.slice(mark).filter((c) => c.path.includes('/loans')).map((c) => c.path).join(', '));
+  proof.check('clerk: no reconciliation row (no Reconciliation.Prepare)', (await fc.page.locator('[data-attention-id^="acc:"]').count()) === 0, '');
+  proof.check('clerk: three tiles (no entry create)', (await fc.page.locator('[data-tile]').count()) === 3, '');
+  await clean(fc, 'home: clerk without loans', mark);
+  await fc.context.close();
+
+  // the sponsorship-only reader: the hidden Finance pages land on /not-authorized, no 403 ─────────────────────────
+  await ensureGrantedUser({ email: 'kproof.ptyreader@local', userName: 'kproof.ptyreader', nationalId: '29001010199911', lastNameAr: 'قارئ الكفالات', grants: ['Beneficiaries.Sponsorships.View'] });
+  const pr = await login(browser, 'PtyReader');
+  for (const path of ['/finance', '/finance/accounts?tab=accounts']) {
+    mark = pr.net.length;
+    await visit(pr.page, path);
+    await settle(pr.page);
+    proof.check(`ptyreader ${path} → /not-authorized`, new URL(pr.page.url()).pathname === '/not-authorized', pr.page.url());
+    const forbidden = pr.net.slice(mark).filter((c) => c.status === 403);
+    proof.check(`ptyreader ${path}: no 403`, forbidden.length === 0, forbidden.map((c) => c.path).join(', '));
+  }
+  await pr.context.close();
 }

@@ -19,6 +19,8 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { ActivatedRoute } from '@angular/router';
+import { openOnNewParam } from '@core/router/new-param';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { ReconciliationDrawer } from './reconciliation-drawer';
@@ -86,6 +88,19 @@ export class ReconciliationsPage {
 
   constructor() {
     this.fundScope.ensureLoaded();
+    // FRD «ابدأ التسوية» / «ابدأ الجرد» (home, accounts list): `?new=1&account=<id>` opens the create form for that
+    // account, a cash count for a safe and a bank statement for a bank (Reconciliation.Prepare, the button's gate).
+    const account = inject(ActivatedRoute).snapshot.queryParamMap.get('account');
+    openOnNewParam(
+      () => this.canPrepare(),
+      () => this.accounts.status() !== 'loading',
+      () => {
+        const row = (safeValue(this.accounts) ?? []).find((a) => a.id === account);
+        this.startCreate(row?.type === 'Bank' ? 'BankStatement' : 'CashCount');
+        if (row) this.setField('accountId', row.id);
+      },
+      ['account'],
+    );
   }
 
   protected readonly canPrepare = computed(() => this.permissions.has(FinancePermissions.Reconciliation.Prepare));

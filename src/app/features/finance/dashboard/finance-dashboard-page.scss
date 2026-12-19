@@ -1,38 +1,79 @@
 @use '../../../../styles/breakpoints' as bp;
 
-.fund-grid {
-  margin-top: var(--s5);
+// FRD home (HomeC / PhoneC).
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
 }
 
-.fund-grid,
-.metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--s4);
-  margin-bottom: var(--s4);
+.home-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
 
-  @include bp.bp-narrow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  &__crumb {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
   }
 
-  @include bp.bp-phone {
+  h1 {
+    color: var(--heading);
+  }
+}
+
+.home-search {
+  max-width: 520px;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+
+  @include bp.bp-narrow {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-.fund-card {
-  &__top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s2);
-    margin-bottom: var(--s2);
+.home-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: 20px var(--s6) var(--s3);
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
   }
 
-  &__total {
-    font-size: 22px;
-    font-weight: 600;
-    margin-bottom: var(--s2);
+  a {
+    font-size: var(--fs-sm);
+  }
+}
+
+.att-empty {
+  padding: var(--s5) var(--s6);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.home-total {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin-bottom: var(--s3);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+
+  b {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--heading);
   }
 }
 
@@ -40,14 +81,10 @@
   display: flex;
   justify-content: space-between;
   gap: var(--s3);
-  padding: 2px 0;
+  padding: var(--s1) 0;
+  border-top: 1px dashed var(--border);
   font-size: 13px;
   color: var(--text-2);
-
-  &--account {
-    border-top: 1px dashed var(--border);
-    padding-top: var(--s1);
-  }
 
   .num {
     white-space: nowrap;
@@ -59,36 +96,56 @@
   }
 }
 
-// D7 (artboard FinOverview).
-:host {
+.home-split {
   display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-}
-
-.stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex-wrap: wrap;
   gap: var(--s4);
-
-  @include bp.bp-phone {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  margin-top: var(--s3);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }
 
-.att-head {
-  padding: 20px var(--s6) var(--s3);
-  border-bottom: 1px solid var(--border);
-
+.home-go {
   h2 {
     font-size: var(--fs-card);
     font-weight: 700;
     color: var(--heading);
+    margin-bottom: var(--s3);
   }
-}
 
-.att-empty {
-  padding: var(--s5) var(--s6);
-  color: var(--text-2);
-  font-size: var(--fs-sm);
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s3);
+
+    @include bp.bp-narrow {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @include bp.bp-phone {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2);
+    padding: var(--s3) var(--s4);
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 600;
+
+    &:hover,
+    &:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+  }
 }

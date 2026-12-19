@@ -228,6 +228,20 @@ describe('AmsDrawer window (SFW)', () => {
     });
   }
 
+  it('SFW-FIX-3: a click on the grip (no move) keeps a custom width and saves nothing', () => {
+    const { grip, fixture, key, width } = setup();
+    // 680 is within 48 px of the 640 snap: the old release snapped it back to 640 and saved.
+    key('ArrowRight');
+    expect(width()).toBe(680);
+    const before = localStorage.getItem('ams.win.sfw');
+    grip().dispatchEvent(pointer('pointerdown', 680));
+    grip().dispatchEvent(pointer('pointerup', 680));
+    grip().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    fixture.detectChanges();
+    expect(width()).toBe(680);
+    expect(localStorage.getItem('ams.win.sfw')).toBe(before);
+  });
+
   it('a release past the largest size opens the page', async () => {
     const { grip, fixture } = setup();
     const byUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);

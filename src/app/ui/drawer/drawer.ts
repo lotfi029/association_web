@@ -283,8 +283,8 @@ export class AmsDrawer {
     this.drag = null;
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
     if (!drag.moved) {
-      // A tap: no size change here (a phone's tap toggles in `onGripClick`).
-      this.win.endDrag();
+      // A tap: no size change and nothing saved (SFW-FIX-3: a custom width stays); a phone's tap toggles in `onGripClick`.
+      this.win.cancelDrag();
       return;
     }
     this.suppressClick = true;

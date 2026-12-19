@@ -68,7 +68,7 @@ export type ProductDrawerMode = { readonly kind: 'new' } | { readonly kind: 'edi
         <div qcDetails><ng-container [ngTemplateOutlet]="notesField" /></div>
       </ams-quick-create>
     } @else {
-      <ams-drawer [open]="mode() !== null" [title]="title()" (closed)="closed.emit()">
+      <ams-drawer sizeKey="loan-product" [open]="mode() !== null" [title]="title()" (closed)="closed.emit()">
         <ng-container [ngTemplateOutlet]="form" />
         <ng-container [ngTemplateOutlet]="notesField" />
         <div class="form-actions">

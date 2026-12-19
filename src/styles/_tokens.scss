@@ -143,7 +143,12 @@
   --sidebar: 256px;
   --sidebar-rail: 72px;
   --content-max: 1120px;
-  --drawer-w: 560px;
+  // SFW: the record window's sizes (`ui/drawer/window-size.ts` holds the same numbers) and its gap to the screen edge.
+  --win-min: 360px;
+  --win-s: 420px;
+  --win-m: 640px;
+  --win-l: 880px;
+  --win-gap: 12px;
   --modal-w: 480px;
 
   color-scheme: light;

@@ -94,7 +94,6 @@ function addDays(date: string, days: number): string {
   imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsStepper, LoanSetupHint, RouterLink],
   templateUrl: './loan-wizard.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
-  host: { style: '--drawer-w: 880px' },
 })
 export class LoanWizard {
   private readonly loans = inject(LoansApiService);

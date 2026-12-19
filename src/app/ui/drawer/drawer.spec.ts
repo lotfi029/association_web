@@ -7,9 +7,9 @@ import { AmsDrawer, AmsDrawerPage, DrawerTab } from './drawer';
   selector: 'app-inner',
   imports: [AmsDrawer],
   template: `
-    <ams-drawer [open]="true" title="الدرج" [tabs]="tabs" [(activeTabId)]="active">
+    <ams-drawer sizeKey="spec" [open]="true" title="الدرج" [tabs]="tabs" [(activeTabId)]="active">
       <p class="body">{{ active() }}</p>
-      <ams-drawer [open]="true" title="داخلي"><p class="nested">داخلي</p></ams-drawer>
+      <ams-drawer sizeKey="spec-nested" [open]="true" title="داخلي"><p class="nested">داخلي</p></ams-drawer>
     </ams-drawer>
   `,
 })

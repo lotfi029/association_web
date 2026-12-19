@@ -8,9 +8,9 @@ import { AmsMenuButton } from '@ui/menu-button/menu-button';
 @Component({
   imports: [AmsDrawer, AmsMenuButton],
   template: `
-    <ams-drawer [open]="drawerOpen()" title="الدرج" (closed)="drawerOpen.set(false)">
+    <ams-drawer sizeKey="spec-outer" [open]="drawerOpen()" title="الدرج" (closed)="drawerOpen.set(false)">
       <ams-menu-button label="جديد" [items]="items" />
-      <ams-drawer [open]="innerOpen()" title="داخلي" (closed)="innerOpen.set(false)"><p>داخلي</p></ams-drawer>
+      <ams-drawer sizeKey="spec-inner" [open]="innerOpen()" title="داخلي" (closed)="innerOpen.set(false)"><p>داخلي</p></ams-drawer>
     </ams-drawer>
   `,
 })

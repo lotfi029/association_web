@@ -370,6 +370,50 @@ async function storeReader(browser, d) {
   await s.context.close();
 }
 
+// ─── SFW-FIX: an open window across a breakpoint (fix 1), a click on the grip (fix 3) ────────────────────────────────────────────────
+async function review(browser, d) {
+  const w = windows(d).find((x) => x.key === 'account');
+  const s = await login(browser, 'Admin', { viewport: VIEWPORTS[1440] });
+  const { page } = s;
+  const from = s.net.length;
+  try {
+    await openWindow(s, w);
+    const desktop = Math.round((await box(page)).width);
+    // SFW-FIX-1: the window stays open while the screen becomes a phone: the sheet takes the phone's height (the
+    // remembered one, else half), never the desktop px read as dvh.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await settle(page, 400);
+    const b = await box(page);
+    const height = Math.round((b.height / 844) * 100);
+    // A fresh login context: nothing is remembered yet, so the phone's first height.
+    const expected = 50;
+    proof.check('fix 1: desktop → phone with the window open: a bottom sheet', near(b.x, 0, 1) && near(b.width, 390, 1), JSON.stringify(b));
+    proof.check(`fix 1: the sheet is ${expected} dvh`, near(height, expected, 2), `${height}`);
+    proof.check('fix 1: the grip turned horizontal', (await grip(page).getAttribute('aria-orientation')) === 'horizontal');
+    await page.setViewportSize(VIEWPORTS[1440]);
+    await settle(page, 400);
+    proof.check('fix 1: back to desktop: the desktop width again', near((await box(page)).width, desktop), `${(await box(page)).width} vs ${desktop}`);
+    await clean(s, 'fix 1: breakpoints', from);
+
+    // SFW-FIX-3: a click on the grip keeps a custom width (680 is within 48 px of 640: the old release snapped it).
+    await grip(page).focus();
+    await page.keyboard.press('ArrowRight');
+    await settle(page, 300);
+    const custom = Math.round((await box(page)).width);
+    const stored = await page.evaluate(() => localStorage.getItem('ams.win.account'));
+    const g = await grip(page).boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+    await settle(page, 300);
+    proof.check('fix 3: a click on the grip keeps the custom width', near((await box(page)).width, custom, 1) && near(custom, WIN.m + 40, 1), `${(await box(page)).width} vs ${custom}`);
+    proof.check('fix 3: a click saves nothing', (await page.evaluate(() => localStorage.getItem('ams.win.account'))) === stored, String(stored));
+    await clean(s, 'fix 3: grip click', from);
+  } finally {
+    await s.context.close();
+  }
+}
+
 // ─── run ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const browser = await launch();
 try {
@@ -389,6 +433,7 @@ try {
     await s.context.close();
   }
   if (!ONLY || ONLY.includes('po-kitchen')) await storeReader(browser, d);
+  if (!ONLY || ONLY.includes('account')) await review(browser, d);
 } catch (err) {
   proof.fail(err.message);
 } finally {

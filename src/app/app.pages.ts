@@ -4,7 +4,8 @@ import { permissionGuard } from '@core/permissions/permission.guard';
 import type { Permission } from '@core/permissions/permissions';
 import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
-import { IA_GROUPS, IA_PAGES, IaPage } from '@core/nav/ia';
+import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
+import { RECORD_PAGES, RecordPageKind } from '@core/nav/record-pages';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 
 type Loader = () => Promise<Type<unknown>>;
@@ -266,10 +267,6 @@ const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntr
     ),
 };
 
-/** The permissions of an IA tab (the page a link opens must be one the caller may open). */
-function tabGuard(pageId: string, tabId: string): readonly string[] {
-  return IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
-}
 
 /**
  * D-4 (R1 / R2): the per-document report pages are listed under «المطبخ» and open the list their report is launched
@@ -284,7 +281,7 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
       hint: 'من «الإنتاج»: افتح البند لترى بطاقته',
       path: '/kitchen/production',
       query: { tab: 'lines' },
-      anyOf: tabGuard('kprod', 'lines'),
+      anyOf: tabAnyOf('kprod', 'lines'),
     },
   ],
 };
@@ -384,14 +381,20 @@ const DOCUMENT_PAGE = () =>
  * `data.anyOf` when the page needs a narrower guard than its list (SFW: the kitchen PO page). */
 function detail(prefix: string, data: DetailRouteData): Route {
   const [pageId, tabId] = [data.pageId, data.tabId];
-  const guard =
-    data.anyOf ?? IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
+  const guard = data.anyOf ?? tabAnyOf(pageId, tabId);
   return {
     matcher: idMatcher(prefix),
     canMatch: [permissionGuard(guard)],
     component: DetailPage,
     data,
   };
+}
+
+/** SFW-FIX-4: a record's page from `RECORD_PAGES` - its prefix and its list tab (the guard) come from the same entry
+ * its window's «فتح كصفحة» reads (`recordPageLink`), so the two never drift. */
+function record(kind: RecordPageKind, data: Omit<DetailRouteData, 'pageId' | 'tabId'>): Route {
+  const page = RECORD_PAGES[kind];
+  return detail(page.prefix, { ...data, pageId: page.pageId, tabId: page.tabId });
 }
 
 /**
@@ -467,10 +470,8 @@ export function detailRoutes(): Route[] {
     }),
     // SFW (side floating window): full size is the record's page — the pages «فتح كصفحة» opens, each under its list's
     // module path and guarded like that list (R2). The PO has one page per side (each side's drawer opens its own).
-    detail('inventory/purchase-orders', {
+    record('poInventory', {
       title: 'أمر شراء',
-      pageId: 'invpo',
-      tabId: 'purchase-orders',
       read: (id) => `/api/inventory/purchase-orders/${id}`,
       numberKey: 'number',
       idInput: 'poId',
@@ -491,70 +492,56 @@ export function detailRoutes(): Route[] {
     }),
     // No `GET /api/suppliers/{id}` or `/api/inventory/warehouses/{id}`: the page reads the whole list (no `page` → every
     // row) and picks the record, which the drawer takes as its row input.
-    detail('suppliers', {
+    record('supplier', {
       title: 'مورد',
-      pageId: 'sups',
-      tabId: 'list',
       read: () => '/api/suppliers?includeInactive=true',
       pick: { rowInput: 'supplier' },
       numberKey: 'nameAr',
       idInput: 'supplierId',
       drawer: () => import('@features/suppliers/drawer/supplier-drawer').then((m) => m.SupplierDrawer),
     }),
-    detail('inventory/warehouses', {
+    record('warehouse', {
       title: 'مخزن',
-      pageId: 'invsetup',
-      tabId: 'warehouses',
       read: () => '/api/inventory/warehouses?includeInactive=true',
       pick: { rowInput: 'warehouse' },
       numberKey: 'nameAr',
       idInput: 'warehouseId',
       drawer: () => import('@features/inventory/warehouses/drawer/warehouse-drawer').then((m) => m.WarehouseDrawer),
     }),
-    detail('finance/transactions', {
+    record('transaction', {
       title: 'حركة مالية',
-      pageId: 'ftx',
-      tabId: 'register',
       read: (id) => `/api/finance/transactions/${id}`,
       numberKey: 'number',
       idInput: 'transactionId',
       missingText: FUND_MISSING,
       drawer: () => import('@features/finance/transactions/transaction-drawer').then((m) => m.TransactionDrawer),
     }),
-    detail('finance/entries', {
+    record('entry', {
       title: 'تسوية بسيطة',
-      pageId: 'ftx',
-      tabId: 'entries',
       read: (id) => `/api/finance/entries/${id}`,
       numberKey: 'number',
       idInput: 'entryId',
       missingText: FUND_MISSING,
       drawer: () => import('@features/finance/entries/entry-drawer').then((m) => m.EntryDrawer),
     }),
-    detail('finance/accounts', {
+    record('account', {
       title: 'خزينة أو حساب',
-      pageId: 'facc',
-      tabId: 'accounts',
       read: (id) => `/api/finance/accounts/${id}`,
       numberKey: 'nameAr',
       idInput: 'accountId',
       missingText: FUND_MISSING,
       drawer: () => import('@features/finance/accounts/account-drawer').then((m) => m.AccountDrawer),
     }),
-    detail('finance/funds', {
+    record('fund', {
       title: 'صندوق',
-      pageId: 'settings',
-      tabId: 'funds',
       read: (id) => `/api/finance/funds/${id}`,
       numberKey: 'nameAr',
       idInput: 'fundId',
       missingText: FUND_MISSING,
       drawer: () => import('@features/finance/funds/fund-drawer').then((m) => m.FundDrawer),
     }),
-    detail('finance/reconciliations', {
+    record('reconciliation', {
       title: 'تسوية أو جرد',
-      pageId: 'facc',
-      tabId: 'reconciliations',
       read: (id) => `/api/finance/reconciliations/${id}`,
       numberKey: 'number',
       idInput: 'reconciliationId',

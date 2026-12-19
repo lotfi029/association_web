@@ -219,14 +219,23 @@ export class AmsDrawer {
    * SFW «فتح كصفحة»: full size is the record's page, never a window. First the list's `?open=` leaves the current history
    * entry (`replaceUrl`), so Back from the page shows the list without the window; then the page opens; then the window
    * closes (if the list is still there) without handing focus back.
+   *
+   * SFW-FIX-2: never throws. When the page does not open (a guard refused it, a newer navigation won, or it threw), the
+   * window still closes, and `leaving` is cleared so the same list can open it again; `?open=` is not restored.
    */
   async openAsPage(): Promise<void> {
     const link = this.pageLink();
     if (!link || this.leaving()) return;
     this.leaving.set(true);
-    await this.router.navigate([], { queryParams: { open: null }, queryParamsHandling: 'merge', replaceUrl: true });
-    await this.router.navigateByUrl(link);
+    let opened: boolean;
+    try {
+      await this.router.navigate([], { queryParams: { open: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      opened = await this.router.navigateByUrl(link);
+    } catch {
+      opened = false;
+    }
     if (!this.destroyed) this.closed.emit();
+    if (!opened) this.leaving.set(false);
   }
 
   /** Escape closes an open overlay drawer (the page mode has nothing to close) — only when it is the topmost overlay
@@ -274,8 +283,8 @@ export class AmsDrawer {
     this.drag = null;
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
     if (!drag.moved) {
-      // A tap: no size change here (a phone's tap toggles in `onGripClick`).
-      this.win.endDrag();
+      // A tap: no size change and nothing saved (SFW-FIX-3: a custom width stays); a phone's tap toggles in `onGripClick`.
+      this.win.cancelDrag();
       return;
     }
     this.suppressClick = true;

@@ -1,5 +1,6 @@
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { recordPageLink } from '@core/nav/record-pages';
 import { formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
@@ -37,11 +38,8 @@ export class FundDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
-  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
-  protected readonly pageLink = computed(() => {
-    const id = this.fundId();
-    return id && (['Finance.Funds.View'] as const).some((p) => this.permissions.has(p)) ? `/finance/funds/${id}` : null;
-  });
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
+  protected readonly pageLink = computed(() => recordPageLink('fund', this.fundId(), (p) => this.permissions.has(p)));
   protected readonly money = money;
   protected readonly number = number;
   protected readonly enumLabel = enumLabel;

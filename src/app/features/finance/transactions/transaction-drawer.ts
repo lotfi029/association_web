@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { recordPageLink } from '@core/nav/record-pages';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -89,11 +90,8 @@ export class TransactionDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
-  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
-  protected readonly pageLink = computed(() => {
-    const id = this.transactionId();
-    return id && (['Finance.Transactions.View'] as const).some((p) => this.permissions.has(p)) ? `/finance/transactions/${id}` : null;
-  });
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
+  protected readonly pageLink = computed(() => recordPageLink('transaction', this.transactionId(), (p) => this.permissions.has(p)));
   /** INV3-W5: the receipt opens on the inventory document page for a reader of purchase receipts. */
   protected readonly canOpenReceipt = computed(() =>
     this.permissions.has(InventoryPermissions.StockEntries.View),

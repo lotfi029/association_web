@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { recordPageLink } from '@core/nav/record-pages';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
@@ -61,11 +62,8 @@ export class ReconciliationDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
-  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
-  protected readonly pageLink = computed(() => {
-    const id = this.reconciliationId();
-    return id && (['Finance.Reconciliation.View'] as const).some((p) => this.permissions.has(p)) ? `/finance/reconciliations/${id}` : null;
-  });
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
+  protected readonly pageLink = computed(() => recordPageLink('reconciliation', this.reconciliationId(), (p) => this.permissions.has(p)));
   protected readonly tabs = TABS;
   protected readonly money = money;
   protected readonly number = number;

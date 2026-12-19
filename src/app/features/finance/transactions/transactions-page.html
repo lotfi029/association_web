@@ -1,50 +1,52 @@
-<div class="pagehead pagehead--spaced">
+<div class="pagehead pagehead--spaced frd-head">
   <div>
+    <a class="frd-crumb" routerLink="/finance">› الحسابات</a>
     <h1>الحركات المالية</h1>
-    <p>
-      كل مستند مالي: مسودة ← مرحّل (أو ملغي). المعتمد لا يُعدَّل — التصحيح بالعكس ثم قيد جديد.
-      التحويلات ليست إيرادًا ولا مصروفًا.
-    </p>
   </div>
   @if (canCreate()) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="openNew('Income')">إيراد</ams-button>
-      <ams-button variant="secondary" (click)="openNew('Expense')">مصروف</ams-button>
+    <div class="pagehead__actions" data-testid="register-actions">
+      <ams-button variant="secondary" (click)="openNew('Income')">قبض</ams-button>
+      <ams-button variant="secondary" (click)="openNew('Expense')">صرف</ams-button>
       <ams-button variant="secondary" (click)="openNew('Transfer')">تحويل</ams-button>
     </div>
   }
 </div>
 
-<ams-card [flush]="true">
-  <div class="chips" data-testid="transaction-type-chips">
-    <button type="button" class="chip" [class.chip--on]="type() === ''" (click)="setFilter(type, '')">الكل</button>
-    @for (t of types; track t) {
-      <button type="button" class="chip" [class.chip--on]="type() === t" (click)="setFilter(type, t)">{{ enumLabel('transactionType', t) }}</button>
-    }
-    <button type="button" class="chip" data-testid="needs-review-chip" [class.chip--on]="needsReview()" (click)="toggleNeedsReview()">
-      تحتاج مراجعة
-      @if (needsReviewCount() !== null) {
-        <span class="num">({{ needsReviewCount() }})</span>
-      }
-    </button>
-  </div>
-  <div class="filters">
-    <ams-phone-filters>
-    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="setFilter(status, $any($event))" />
-    @if (headerAll() && fundScope.funds().length > 1) {
-      <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundFilter()" (valueChange)="setFund($any($event))" />
-    }
-    <app-account-picker label="الحساب" [fundId]="fundId()" [value]="accountId() || null" (valueChange)="setFilter(accountId, $event)" />
-    <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="setFilter(categoryId, $any($event))" />
-    <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFilter(from, $event)" (toChange)="setFilter(to, $event)" />
-    <app-party-picker [type]="partyType()" [partyId]="partyId()" (changed)="setParty($event)" />
-    </ams-phone-filters>
-    <ams-field label="بحث" placeholder="رقم المستند أو مرجع أو ملاحظة" [value]="searchText()" (valueChange)="onSearch($any($event))" />
-  </div>
-  <div class="filters-foot">
-    <ams-button variant="ghost" size="sm" (click)="clearFilters()">مسح التصفية</ams-button>
-  </div>
-</ams-card>
+<ams-saved-views
+  [views]="views"
+  [counts]="viewCountsMap()"
+  [current]="currentQuery()"
+  [storageKey]="viewsStorage()"
+  (picked)="pickView($event)"
+  (viewsChanged)="onViewsChanged($event)"
+/>
+
+<div class="frd-tools">
+  <ams-field class="frd-tools__search" aria-label="بحث" placeholder="ابحث برقم المستند أو البيان أو المرجع" [value]="searchText()" (valueChange)="onSearch($any($event))" />
+  <ams-button variant="secondary" data-testid="filters-toggle" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())">الفلاتر</ams-button>
+</div>
+
+@if (showFilters()) {
+  <ams-card [flush]="true">
+    <div class="filters" data-testid="register-filters">
+      <ams-phone-filters>
+        <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="type()" (valueChange)="setFilter(type, $any($event))" />
+        <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="setFilter(status, $any($event))" />
+        @if (headerAll() && fundScope.funds().length > 1) {
+          <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundFilter()" (valueChange)="setFund($any($event))" />
+        }
+        <app-account-picker label="الحساب" [fundId]="fundId()" [value]="accountId() || null" (valueChange)="setFilter(accountId, $event)" />
+        <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="setFilter(categoryId, $any($event))" />
+        <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFilter(from, $event)" (toChange)="setFilter(to, $event)" />
+        <app-party-picker [type]="partyType()" [partyId]="partyId()" (changed)="setParty($event)" />
+      </ams-phone-filters>
+    </div>
+    <div class="filters-foot">
+      <button type="button" class="chip" data-testid="needs-review-chip" [class.chip--on]="needsReview()" (click)="toggleNeedsReview()">تحتاج مراجعة</button>
+      <ams-button variant="ghost" size="sm" (click)="clearFilters()">مسح التصفية</ams-button>
+    </div>
+  </ams-card>
+}
 
 @if (register.isLoading() && !register.hasValue()) {
   <div class="loading">جارٍ التحميل…</div>
@@ -65,11 +67,14 @@
         [pageSize]="paging.pageSize()"
         [totalCount]="totalCount()"
         (pageChanged)="paging.changed($event)"
-        (rowClicked)="drawer.open($event.id)"
+        (rowClicked)="openRow($event.id)"
       >
-        <ng-template amsCellTemplate="number" let-row>
+        <ng-template amsCellTemplate="title" let-row>
+          <span class="frd-title">
+            <b>{{ rowTitle(row) }}</b>
+            <span class="sub"><span dir="ltr">{{ row.number }}</span> · {{ formatDate(row.date) }}</span>
+          </span>
           <span class="cellpills">
-            <span dir="ltr">{{ row.number }}</span>
             @if (row.isSystemGenerated) {
               <ams-pill variant="info">آلي</ams-pill>
             }
@@ -79,22 +84,24 @@
             }
           </span>
         </ng-template>
-        <ng-template amsCellTemplate="type" let-row>
-          <ams-pill [variant]="typePill(row.type).variant">{{ typePill(row.type).label }}</ams-pill>
-        </ng-template>
-        <ng-template amsCellTemplate="account" let-row>
-          <span [class.muted]="!row.accountNameAr && row.type !== 'Transfer'">{{ accountCell(row) }}</span>
-          <span class="sub">{{ fundCell(row, toFundName(row)) }}</span>
+        <ng-template amsCellTemplate="party" let-row>
+          <span>{{ row.counterpartyNameAr || '—' }}</span>
+          <span class="sub">{{ accountCell(row) }} · {{ fundCell(row, toFundName(row)) }}</span>
         </ng-template>
         <ng-template amsCellTemplate="amount" let-row>
           @if (row.amount > 0) {
-            <span class="num">{{ money(row.amount) }}</span>
+            <span dir="ltr" class="frd-amount" [class]="'frd-amount frd-amount--' + rowTone(row)">{{ rowAmount(row) }}</span>
           } @else {
-            <ams-pill variant="danger">بلا سعر</ams-pill>
+            <ams-pill variant="warning">لم يُحدَّد</ams-pill>
           }
         </ng-template>
         <ng-template amsCellTemplate="status" let-row>
           <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
+        </ng-template>
+        <ng-template amsCellTemplate="next" let-row>
+          @if (nextStep(row); as step) {
+            <ams-button size="sm" [variant]="step.action === 'post' ? 'primary' : 'secondary'" [attr.data-next]="step.action" (click)="act(row, step, $event)">{{ step.label }}</ams-button>
+          }
         </ng-template>
       </ams-paged-table>
     }
@@ -102,4 +109,12 @@
 }
 
 <app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (created)="onCreated($event)" />
-<app-transaction-drawer [transactionId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" (openOther)="drawer.open($event)" />
+<app-transaction-drawer
+  [transactionId]="drawer.id()"
+  [print]="printFor() !== null && printFor() === drawer.id()"
+  [initialError]="createdError()"
+  (closed)="closeDrawer()"
+  (changed)="onChanged()"
+  (printed)="printFor.set(null)"
+  (openOther)="openRow($event)"
+/>

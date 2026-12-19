@@ -34,9 +34,9 @@ describe('viewCounts (FRD)', () => {
     await settle();
     const reqs = http.match(() => true);
     expect(reqs.map((r) => r.request.urlWithParams).sort()).toEqual([
-      '/api/x?fundId=f1&needsAction=true&page=1&size=1',
       '/api/x?fundId=f1&page=1&size=1',
-      '/api/x?fundId=f1&status=X&page=1&size=1',
+      '/api/x?needsAction=true&fundId=f1&page=1&size=1',
+      '/api/x?status=X&fundId=f1&page=1&size=1',
     ]);
     for (const r of reqs) {
       if (r.request.params.get('status') === 'X') r.flush(null, { status: 500, statusText: 'x' });

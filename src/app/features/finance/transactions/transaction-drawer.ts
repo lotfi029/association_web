@@ -1,14 +1,4 @@
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  output,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { recordPageLink } from '@core/nav/record-pages';
@@ -17,85 +7,59 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
-import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
-import type {
-  PaymentMethod,
-  TransactionDetail,
-  TransactionHistoryItem,
-} from '@data/finance/models/transaction.model';
+import type { PaymentMethod, TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
+import { AmsEffectBox } from '@ui/effect-box/effect-box';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
-import { AmsStatusFlow } from '@ui/status-flow/status-flow';
-import {
-  NOT_IN_SCOPE,
-  TRANSACTION_EDIT_CODES,
-  financeErrorMessage,
-  isMoney,
-  safeValue,
-  transactionErrorMessage,
-} from '../shared/finance-errors';
-import {
-  EditableTransactionType,
-  TransactionForm,
-  TransactionFormValue,
-  emptyTransactionForm,
-} from './transaction-form';
+import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue, transactionErrorMessage } from '../shared/finance-errors';
+import { accountBalances, documentLegs, effectLines, rowSign, signedMoney, type LegDoc } from '../shared/effect';
+import { isWaiting, lacksPostingData } from '../shared/next-step';
+import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm } from './transaction-form';
 import { auditLine, statusPill, typePill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
+import { TransactionPrint } from './transaction-print';
 import { safeHttpResource } from '@util/safe-resource';
 
-const FLOW = ['Draft', 'PendingApproval', 'Approved'] as const;
 type ReasonAction = 'cancel' | 'reverse';
 
 /**
- * W9 (prototype v3.5 `ftx` drawer) — one money document: `GET /transactions/{id}` (`Finance.Transactions.View`; a 404 is
- * «غير موجود أو خارج صناديقك»). Tabs «المستند» and «السجل» (`GET /transactions/{id}/history`, status changes + audit).
+ * FRD record window (RecordC / SheetC) — one money document as ONE form, no edit toggle and no steps:
+ * `GET /transactions/{id}` (`Finance.Transactions.View`; a 404 is «غير موجود أو خارج صناديقك»).
  *
- * - The status flow, the needs-review reason as a banner, the reversal links (`reversesNumber` / `reversedByNumber`
- *   open that document in place), `hasAttachment` with download.
- * - A Draft the caller may edit (`…Create`, their own or a system-generated one): «تعديل المسودة» (`PUT`, the shared
- *   `TransactionForm`) and the attachment (upload / remove, Draft only).
- * - A vendor-receipt draft (`isSystemGenerated`, maybe no account, `amount: 0`) opens straight in the form, and
- *   «ترحيل» stays off until the account (and the category) is picked and the amount is above zero.
- * - Workflow by permission and state, each call gated (never a 403): submit = «ترحيل» (`…Submit`, Draft or a
- *   PendingApproval left from before NOAPP - one step, no approver), cancel {reason} (`…Cancel`, Draft or PendingApproval), reverse {reason} (`…Reverse`, Approved,
- *   not already reversed, not itself a reversal).
- * - The W9 codes answer with a way out (`TRANSACTION_WAY_OUT`); `Finance.InsufficientBalance` adds the account balance.
+ * - The header band: chips (type, status, «لم تُرحَّل بعد» on a waiting document), the statement as the title, one meta
+ *   line (number · date · account · creator) and the signed amount.
+ * - A Draft the caller may edit (`…Create`, their own or a system-generated one) is the editable form. «ترحيل» = `PUT`
+ *   when the form changed, then `submit` (`…Submit`): when the submit fails, the edits stay saved and the server's
+ *   Arabic message shows. «حفظ المسودة» = `PUT`. «إلغاء المستند» (`…Cancel`) asks a reason.
+ * - A PendingApproval document left from before NOAPP: read-only (`PUT` is Draft-only), with «ترحيل» and «إلغاء المستند».
+ * - A posted document: the same layout read-only, «طباعة» and «عكس المستند» (`…Reverse`: a Draft reversal dated today).
+ * - «ماذا بعد؟» before a post follows the document's legs (`shared/effect.ts`), with the balances of ONE accounts call.
+ * - «عرض سجل التغييرات» shows the history in place (`GET /transactions/{id}/history`).
+ * - Kept: `lockedBy` (amount and fund read-only), the system-draft note, party lines, reversal links, the attachment,
+ *   the W9 way-out errors (`Finance.InsufficientBalance` adds the balance).
+ * - `print` (the register's «طباعة الإيصال»): once loaded, the voucher prints from here.
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [
-    AmsButton,
-    AmsDrawer,
-    AmsFileDrop,
-    AmsPill,
-    AmsReasonDialog,
-    AmsStatusFlow,
-    TransactionForm,
-    RouterLink,
-    TransactionLinksChips,
-  ],
+  imports: [AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsPill, AmsReasonDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
 export class TransactionDrawer {
   private readonly api = inject(TransactionsApiService);
-  private readonly lookups = inject(FinanceLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
   protected readonly pageLink = computed(() => recordPageLink('transaction', this.transactionId(), (p) => this.permissions.has(p)));
   /** INV3-W5: the receipt opens on the inventory document page for a reader of purchase receipts. */
-  protected readonly canOpenReceipt = computed(() =>
-    this.permissions.has(InventoryPermissions.StockEntries.View),
-  );
+  protected readonly canOpenReceipt = computed(() => this.permissions.has(InventoryPermissions.StockEntries.View));
   protected readonly money = money;
   protected readonly enumLabel = enumLabel;
   protected readonly formatDateOnly = formatDateOnly;
@@ -103,20 +67,24 @@ export class TransactionDrawer {
   protected readonly typePill = typePill;
   protected readonly statusPill = statusPill;
   protected readonly auditLine = auditLine;
-  protected readonly flow = FLOW;
 
   readonly transactionId = input<string | null>(null);
+  /** FRD: print the voucher once the document is loaded (the register's «طباعة الإيصال»). */
+  readonly print = input(false);
+  /** FRD: an error to show on opening (a create whose «ترحيل الآن» failed opens its Draft here with the message). */
+  readonly initialError = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
   /** A reversal link: the page opens that document (`?open=`). */
   readonly openOther = output<string>();
+  readonly printed = output<void>();
 
   private readonly reasonDialog = viewChild.required(AmsReasonDialog);
   protected readonly reasonTitle = signal('');
   protected readonly reasonDescription = signal('');
   protected readonly reasonConfirm = signal('تأكيد');
 
-  protected readonly activeTabId = signal('info');
+  protected readonly showHistory = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -129,30 +97,25 @@ export class TransactionDrawer {
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
   protected readonly d = computed(() => safeValue(this.detail));
-  protected readonly title = computed(() => {
-    const d = this.d();
-    if (d) return `${d.number} · ${enumLabel('transactionType', d.type)}`;
-    return this.detail.error() ? NOT_IN_SCOPE : '';
-  });
-  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
-    this.d()
-      ? [
-          { id: 'info', label: 'المستند' },
-          { id: 'hist', label: 'السجل' },
-        ]
-      : [],
-  );
 
   protected readonly history = safeHttpResource<readonly TransactionHistoryItem[]>(() => {
     const id = this.transactionId();
-    return id && this.activeTabId() === 'hist'
-      ? `/api/finance/transactions/${id}/history`
-      : undefined;
+    return id && this.showHistory() ? `/api/finance/transactions/${id}/history` : undefined;
   });
   protected readonly historyRows = computed(() => safeValue(this.history) ?? []);
 
+  /** A reversal's original, for its legs (inverted) in «ماذا بعد؟». */
+  private readonly original = safeHttpResource<TransactionDetail>(() => {
+    const d = this.d();
+    return d && d.type === 'Reversal' && isWaiting(d.status) && d.reversesTransactionId ? `/api/finance/transactions/${d.reversesTransactionId}` : undefined;
+  });
+
   // ─── permissions × state ────────────────────────────────────────────────────────────────
   private readonly has = (p: string) => this.permissions.has(p);
+  protected readonly waiting = computed(() => {
+    const d = this.d();
+    return !!d && isWaiting(d.status);
+  });
   protected readonly isOwn = computed(() => {
     const d = this.d();
     return !!d && d.createdBy !== null && d.createdBy === this.permissions.employeeId();
@@ -161,42 +124,23 @@ export class TransactionDrawer {
     const t = this.d()?.type;
     return t === 'Income' || t === 'Expense' || t === 'Transfer' ? t : null;
   });
+  /** Only a Draft is edited (`PUT` is Draft-only); a PendingApproval left from before NOAPP is read-only. */
   protected readonly canEdit = computed(() => {
     const d = this.d();
-    return (
-      !!d &&
-      d.status === 'Draft' &&
-      this.editableType() !== null &&
-      this.has(FinancePermissions.Transactions.Create) &&
-      (this.isOwn() || d.isSystemGenerated)
-    );
+    return !!d && d.status === 'Draft' && this.editableType() !== null && this.has(FinancePermissions.Transactions.Create) && (this.isOwn() || d.isSystemGenerated);
   });
   /** NOAPP: submit posts in one step; a document left PendingApproval from before gets the same action. */
-  protected readonly canSubmit = computed(() => {
-    const s = this.d()?.status;
-    return (s === 'Draft' || s === 'PendingApproval') && this.has(FinancePermissions.Transactions.Submit);
-  });
-  protected readonly canCancel = computed(() => {
-    const s = this.d()?.status;
-    return (
-      (s === 'Draft' || s === 'PendingApproval') && this.has(FinancePermissions.Transactions.Cancel)
-    );
-  });
+  protected readonly canSubmit = computed(() => this.waiting() && this.has(FinancePermissions.Transactions.Submit));
+  protected readonly canCancel = computed(() => this.waiting() && this.has(FinancePermissions.Transactions.Cancel));
   protected readonly canReverse = computed(() => {
     const d = this.d();
-    return (
-      !!d &&
-      d.status === 'Approved' &&
-      !d.reversedByTransactionId &&
-      d.type !== 'Reversal' &&
-      this.has(FinancePermissions.Transactions.Reverse)
-    );
+    return !!d && d.status === 'Approved' && !d.reversedByTransactionId && d.type !== 'Reversal' && this.has(FinancePermissions.Transactions.Reverse);
   });
 
-  /** What the Draft still lacks before Submit (the vendor-receipt draft's account and amount). */
+  /** What the waiting document still lacks before a post (a vendor-receipt draft's account, category and amount). */
   protected readonly missing = computed<readonly string[]>(() => {
     const d = this.d();
-    if (!d || d.status !== 'Draft') return [];
+    if (!d || !isWaiting(d.status) || !lacksPostingData(d)) return [];
     const out: string[] = [];
     if (d.type === 'Income' || d.type === 'Expense') {
       if (!d.accountId) out.push('الحساب');
@@ -207,9 +151,7 @@ export class TransactionDrawer {
     return out;
   });
 
-  protected readonly partyLabel = computed(() =>
-    this.d()?.type === 'Income' ? 'المصدر' : 'المستفيد من الصرف',
-  );
+  protected readonly partyLabel = computed(() => (this.d()?.type === 'Income' ? 'الطرف (المصدر)' : 'الطرف (المستفيد)'));
   protected readonly party = computed(() => {
     const d = this.d();
     if (!d) return '';
@@ -217,9 +159,48 @@ export class TransactionDrawer {
     return d.payeeSupplierNameAr ?? d.payeeBeneficiaryNameAr ?? d.payeeText ?? '';
   });
 
-  // ─── edit ────────────────────────────────────────────────────────────────────────────────
-  protected readonly editing = signal(false);
+  // ─── header band ─────────────────────────────────────────────────────────────────────────
+  protected readonly title = computed(() => {
+    const d = this.d();
+    if (d) return d.notes?.trim() || `${enumLabel('transactionType', d.type)} ${d.number}`;
+    return this.detail.error() ? NOT_IN_SCOPE : '';
+  });
+  protected readonly chips = computed<readonly DrawerChip[]>(() => {
+    const d = this.d();
+    if (!d) return [];
+    const chips: DrawerChip[] = [
+      { label: typePill(d.type).label, tone: typePill(d.type).variant },
+      { label: statusPill(d.status).label, tone: statusPill(d.status).variant },
+    ];
+    if (isWaiting(d.status)) chips.push({ label: 'لم تُرحَّل بعد', tone: 'warning' });
+    else if (d.reversedByTransactionId) chips.push({ label: 'معكوس', tone: 'archived' });
+    return chips;
+  });
+  protected readonly meta = computed(() => {
+    const d = this.d();
+    if (!d) return null;
+    const account = d.type === 'Transfer' ? `${d.fromAccountNameAr ?? '—'} ← ${d.toAccountNameAr ?? '—'}` : (d.accountNameAr ?? 'الحساب لم يُحدَّد');
+    const by = d.createdByNameAr ? `أنشأها ${d.createdByNameAr}` : d.isSystemGenerated ? 'آلي' : null;
+    return [d.number, formatDateOnly(d.date), account, by].filter(Boolean).join(' · ');
+  });
+  protected readonly figure = computed(() => {
+    const d = this.d();
+    if (!d) return '';
+    return d.amount > 0 ? signedMoney(d.amount, rowSign(d.type, d.adjustmentSign)) : 'لم يُحدَّد';
+  });
+  protected readonly figureTone = computed(() => {
+    const d = this.d();
+    const sign = d ? rowSign(d.type, d.adjustmentSign) : 0;
+    return sign > 0 ? 'in' : sign < 0 ? 'out' : 'move';
+  });
+
+  // ─── the form ────────────────────────────────────────────────────────────────────────────
   protected readonly form = signal<TransactionFormValue>(emptyTransactionForm());
+  private readonly snapshot = signal('');
+  protected readonly dirty = computed(() => this.canEdit() && JSON.stringify(this.form()) !== this.snapshot());
+  /** The form is (re)filled from the document when another one opens, and after a save - never after a failed one. */
+  private formFor: string | null = null;
+  private resetForm = false;
   protected readonly accountLabels = computed<Readonly<Record<string, string>>>(() => {
     const d = this.d();
     const labels: Record<string, string> = {};
@@ -229,44 +210,72 @@ export class TransactionDrawer {
     return labels;
   });
 
+  // ─── «ماذا بعد؟» ─────────────────────────────────────────────────────────────────────────
+  private readonly balances = accountBalances(
+    () => null,
+    () => this.waiting() && this.canSubmit(),
+  );
+  protected readonly effectView = computed(() => {
+    const d = this.d();
+    if (!d || !isWaiting(d.status)) return null;
+    const names = this.balances.names();
+    const name = (id: string | null, fallback: string | null) => (id ? (names.get(id) ?? this.accountLabels()[id] ?? fallback) : fallback);
+    const f = this.canEdit() ? this.form() : null;
+    const doc: LegDoc = f
+      ? {
+          type: d.type,
+          accountId: f.accountId,
+          accountNameAr: name(f.accountId, null),
+          fromAccountId: f.fromAccountId,
+          fromAccountNameAr: name(f.fromAccountId, null),
+          toAccountId: f.toAccountId,
+          toAccountNameAr: name(f.toAccountId, null),
+          adjustmentSign: d.adjustmentSign,
+        }
+      : d;
+    const original = safeValue(this.original) ?? null;
+    const amount = f ? f.amount : d.amount;
+    return effectLines(documentLegs(doc, original), amount, this.balances.map());
+  });
+
   constructor() {
     effect(() => {
       this.transactionId();
       untracked(() => {
-        this.activeTabId.set('info');
-        this.error.set(null);
-        this.editing.set(false);
+        this.showHistory.set(false);
+        this.error.set(this.initialError());
+        this.formFor = null;
+        this.printedFor = null;
       });
     });
-    // A system draft that still lacks its account or amount opens in the form (the accountant's job on it).
     effect(() => {
       const d = this.d();
       untracked(() => {
-        if (
-          d &&
-          d.isSystemGenerated &&
-          this.canEdit() &&
-          this.missing().length > 0 &&
-          !this.editing()
-        )
-          this.startEdit();
+        if (!d) return;
+        if (d.id !== this.formFor || this.resetForm) {
+          this.fillForm(d);
+          this.formFor = d.id;
+          this.resetForm = false;
+        }
+        if (this.print() && this.printedFor !== d.id) {
+          this.printedFor = d.id;
+          this.printVoucher();
+          this.printed.emit();
+        }
       });
     });
   }
+  private printedFor: string | null = null;
 
-  protected startEdit(): void {
-    const d = this.d();
-    if (!d) return;
-    const supplierId = d.type === 'Income' ? d.sourceSupplierId : d.payeeSupplierId;
-    const supplierLabel = d.type === 'Income' ? d.sourceSupplierNameAr : d.payeeSupplierNameAr;
-    this.form.set({
+  private fillForm(d: TransactionDetail): void {
+    const value: TransactionFormValue = {
       date: d.date,
       amount: d.amount > 0 ? d.amount : null,
       accountId: d.accountId,
       categoryId: d.categoryId,
       paymentMethod: d.paymentMethod,
-      supplierId,
-      supplierLabel,
+      supplierId: d.type === 'Income' ? d.sourceSupplierId : d.payeeSupplierId,
+      supplierLabel: d.type === 'Income' ? d.sourceSupplierNameAr : d.payeeSupplierNameAr,
       familyId: d.payeeFamilyId,
       beneficiaryLabel: d.payeeBeneficiaryNameAr,
       partyText: (d.type === 'Income' ? d.sourceText : d.payeeText) ?? '',
@@ -274,78 +283,84 @@ export class TransactionDrawer {
       notes: d.notes ?? '',
       fromAccountId: d.fromAccountId,
       toAccountId: d.toAccountId,
-    });
-    this.error.set(null);
-    this.editing.set(true);
+    };
+    this.form.set(value);
+    this.snapshot.set(JSON.stringify(value));
   }
 
   /** Client checks before the `PUT` (the server re-checks every one). */
   private formProblem(f: TransactionFormValue, forSubmit: boolean): string | null {
     const type = this.editableType();
     if (!f.date) return 'التاريخ مطلوب.';
-    if (f.amount !== null && !isMoney(f.amount))
-      return 'المبلغ رقم غير سالب بمنزلتين عشريتين على الأكثر.';
-    if (type === 'Transfer' && f.fromAccountId && f.fromAccountId === f.toAccountId)
-      return 'التحويل يحتاج حسابين مختلفين.';
+    if (f.amount !== null && !isMoney(f.amount)) return 'المبلغ رقم غير سالب بمنزلتين عشريتين على الأكثر.';
+    if (type === 'Transfer' && f.fromAccountId && f.fromAccountId === f.toAccountId) return 'التحويل يحتاج حسابين مختلفين.';
     if (!forSubmit) return null;
-    if (type === 'Transfer' ? !f.fromAccountId || !f.toAccountId : !f.accountId)
-      return 'اختر الحساب قبل الترحيل.';
+    if (type === 'Transfer' ? !f.fromAccountId || !f.toAccountId : !f.accountId) return 'اختر الحساب قبل الترحيل.';
     if (type !== 'Transfer' && !f.categoryId) return 'اختر البند قبل الترحيل.';
     if (!f.amount || f.amount <= 0) return 'أدخل المبلغ (أكبر من صفر) قبل الترحيل.';
     return null;
   }
 
-  protected async save(thenSubmit = false): Promise<void> {
-    const d = this.d();
+  private async put(d: TransactionDetail): Promise<void> {
     const f = this.form();
+    const income = d.type === 'Income';
+    await firstValueFrom(
+      this.api.update(d.id, {
+        date: f.date,
+        amount: f.amount ?? 0,
+        accountId: f.accountId,
+        categoryId: f.categoryId,
+        paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null,
+        sourceSupplierId: income ? f.supplierId : null,
+        sourceText: income ? f.partyText.trim() || null : null,
+        payeeSupplierId: income ? null : f.supplierId,
+        payeeFamilyId: income ? null : f.familyId,
+        payeeText: income ? null : f.partyText.trim() || null,
+        reference: f.reference.trim() || null,
+        notes: f.notes.trim() || null,
+        fromAccountId: f.fromAccountId,
+        toAccountId: f.toAccountId,
+      }),
+    );
+    // Saved: the next load refills the form from the server (a failed save keeps what was typed).
+    this.resetForm = true;
+  }
+
+  /** «حفظ المسودة»: `PUT` only. */
+  protected async saveDraft(): Promise<void> {
+    const d = this.d();
     if (!d || !this.canEdit()) return;
-    const problem = this.formProblem(f, thenSubmit);
+    const problem = this.formProblem(this.form(), false);
     if (problem) {
       this.error.set(problem);
       return;
     }
-    const income = d.type === 'Income';
     await this.run(async () => {
-      await firstValueFrom(
-        this.api.update(d.id, {
-          date: f.date,
-          amount: f.amount ?? 0,
-          accountId: f.accountId,
-          categoryId: f.categoryId,
-          paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null,
-          sourceSupplierId: income ? f.supplierId : null,
-          sourceText: income ? f.partyText.trim() || null : null,
-          payeeSupplierId: income ? null : f.supplierId,
-          payeeFamilyId: income ? null : f.familyId,
-          payeeText: income ? null : f.partyText.trim() || null,
-          reference: f.reference.trim() || null,
-          notes: f.notes.trim() || null,
-          fromAccountId: f.fromAccountId,
-          toAccountId: f.toAccountId,
-        }),
-      );
-      this.editing.set(false);
-      if (thenSubmit && this.has(FinancePermissions.Transactions.Submit)) {
-        await firstValueFrom(this.api.submit(d.id));
-        this.toast.show(`حُفظ ${d.number} ورُحّل للسجل.`, 'success');
-      } else {
-        this.toast.show(`حُفظت المسودة ${d.number}.`, 'success');
-      }
+      await this.put(d);
+      this.toast.show(`حُفظت المسودة ${d.number}.`, 'success');
     });
   }
 
-  // ─── workflow ────────────────────────────────────────────────────────────────────────────
-  protected async submit(): Promise<void> {
+  /** «ترحيل»: `PUT` when the form changed, then `submit`. A failed submit leaves the saved edits and the message. */
+  protected async post(): Promise<void> {
     const d = this.d();
     if (!d || !this.canSubmit()) return;
-    if (this.missing().length) {
-      this.error.set(`أكمل ${this.missing().join(' و')} في المسودة قبل الترحيل.`);
-      if (this.canEdit()) this.startEdit();
+    const editing = this.canEdit();
+    if (editing) {
+      const problem = this.formProblem(this.form(), true);
+      if (problem) {
+        this.error.set(problem);
+        return;
+      }
+    } else if (this.missing().length) {
+      this.error.set(`أكمل ${this.missing().join(' و')} قبل الترحيل.`);
       return;
     }
+    const save = editing && this.dirty();
     await this.run(async () => {
+      if (save) await this.put(d);
       await firstValueFrom(this.api.submit(d.id));
-      this.toast.show(`رُحّل ${d.number} للسجل.`, 'success');
+      this.toast.show(`رُحّل ${d.number}.`, 'success');
     });
   }
 
@@ -355,16 +370,8 @@ export class TransactionDrawer {
     const allowed = action === 'cancel' ? this.canCancel() : this.canReverse();
     if (!allowed) return;
     const copy = {
-      cancel: [
-        'إلغاء المستند',
-        'يُلغى المستند ولا يرحّل شيئًا. السبب يظهر في السجل.',
-        'إلغاء المستند',
-      ],
-      reverse: [
-        'عكس المستند',
-        'يُنشأ مستند «عكس» بتاريخ اليوم كمسودة؛ رحّله ثم سجّل القيد الصحيح.',
-        'عكس المستند',
-      ],
+      cancel: ['إلغاء المستند', 'يُلغى المستند ولا يرحّل شيئًا. السبب يظهر في السجل.', 'إلغاء المستند'],
+      reverse: ['عكس المستند', 'يُنشأ مستند «عكس» بتاريخ اليوم كمسودة؛ رحّله ثم سجّل القيد الصحيح.', 'عكس المستند'],
     }[action];
     this.reasonTitle.set(copy[0]);
     this.reasonDescription.set(copy[1]);
@@ -381,6 +388,11 @@ export class TransactionDrawer {
         this.openOther.emit(id);
       }
     });
+  }
+
+  /** «طباعة»: the voucher (`app-transaction-print`, print-only) is in the window; the browser prints it. */
+  protected printVoucher(): void {
+    setTimeout(() => window.print());
   }
 
   // ─── attachment (Draft only) ─────────────────────────────────────────────────────────────
@@ -419,38 +431,26 @@ export class TransactionDrawer {
       await action();
       this.changed.emit();
     } catch (error: unknown) {
-      const balance = await this.balanceFor(error);
+      const balance = this.balanceFor(error);
       const { code, message } = transactionErrorMessage(error, this.errorDisplay, { balance });
       this.error.set(message);
-      if (code && TRANSACTION_EDIT_CODES.has(code) && this.canEdit() && !this.editing())
-        this.startEdit();
-      if (code === 'Finance.AlreadyReversed' || code === 'Finance.InvalidTransition')
-        this.changed.emit();
+      // A PUT that went through before a failed submit changed the document too.
+      if (this.resetForm || code === 'Finance.AlreadyReversed' || code === 'Finance.InvalidTransition') this.changed.emit();
     } finally {
       this.detail.reload();
-      if (this.activeTabId() === 'hist') this.history.reload();
+      this.balances.reload();
+      if (this.showHistory()) this.history.reload();
       this.busy.set(false);
     }
   }
 
-  /** `Finance.InsufficientBalance`: the paying account's current balance (from the accounts lookup), for the message. */
-  private async balanceFor(error: unknown): Promise<string | null> {
+  /** `Finance.InsufficientBalance`: the paying account's balance, from the window's one accounts list. */
+  private balanceFor(error: unknown): string | null {
     const d = this.d();
     const accountId = d?.type === 'Transfer' ? d.fromAccountId : d?.accountId;
-    if (
-      !accountId ||
-      transactionErrorMessage(error, this.errorDisplay).code !== 'Finance.InsufficientBalance'
-    )
-      return null;
-    try {
-      const name = d?.type === 'Transfer' ? d.fromAccountNameAr : d?.accountNameAr;
-      const rows = await firstValueFrom(
-        this.lookups.accounts({ fundId: d?.fundId, search: name ?? null }),
-      );
-      const row = rows.find((a) => a.id === accountId);
-      return row ? `${money(row.balance)} (${row.nameAr})` : null;
-    } catch {
-      return null;
-    }
+    if (!accountId || transactionErrorMessage(error, this.errorDisplay).code !== 'Finance.InsufficientBalance') return null;
+    const balance = this.balances.map().get(accountId);
+    const name = this.balances.names().get(accountId);
+    return balance === undefined ? null : `${money(balance)}${name ? ` (${name})` : ''}`;
   }
 }

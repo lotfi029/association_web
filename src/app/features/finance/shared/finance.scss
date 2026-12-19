@@ -7,6 +7,11 @@
   margin-bottom: var(--s3);
 }
 
+// FRD: a field across the whole form grid («البيان»).
+.formgrid__full {
+  grid-column: 1 / -1;
+}
+
 .form-actions,
 .doc-actions {
   display: flex;

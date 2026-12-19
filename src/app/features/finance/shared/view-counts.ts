@@ -11,8 +11,8 @@ type ParamValue = string | number | boolean | null | undefined;
  * that ask for one row, and the views. Undefined = not yet (the fund scope is loading) or not allowed. */
 export interface ViewCountRequest {
   readonly url: string;
-  /** The list's own base filters - the header `fundId` and any scope - merged under each view's filters, so a chip and
-   * the list it opens always count the same rows. */
+  /** The params the list forces whatever the view - the header `fundId`, any scope - laid over each view's filters (an
+   * empty one is left out), so a chip and the list it opens always count the same rows. */
   readonly base: Readonly<Record<string, ParamValue>>;
   /** One row only: `{ page: 1, size: 1 }` (transactions, 1-based) or `{ page: 0, pageSize: 1 }` (entries, 0-based). */
   readonly onePage: Readonly<Record<string, ParamValue>>;
@@ -35,7 +35,9 @@ export function viewCounts(request: () => ViewCountRequest | undefined) {
         r.views.map(async (view): Promise<readonly [string, number | null]> => {
           if (r.canCount && !r.canCount(view)) return [view.id, null];
           let params = new HttpParams();
-          for (const [k, v] of Object.entries({ ...r.base, ...viewFilters(view.query), ...r.onePage })) {
+          // The page's forced params (the header fund, the scope) win over a view's own, as they do on the list.
+          const forced = Object.fromEntries(Object.entries(r.base).filter(([, v]) => v !== null && v !== undefined && v !== ''));
+          for (const [k, v] of Object.entries({ ...viewFilters(view.query), ...forced, ...r.onePage })) {
             if (v !== null && v !== undefined && v !== '') params = params.set(k, String(v));
           }
           try {

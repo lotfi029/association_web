@@ -116,5 +116,6 @@ export function accountBalances(fundId: () => string | null | undefined, enabled
     return { url: '/api/finance/accounts', params };
   });
   const map = computed<ReadonlyMap<string, number>>(() => new Map((safeValue(list) ?? []).map((a) => [a.id, a.balance] as const)));
-  return { list, map, reload: () => list.reload() };
+  const names = computed<ReadonlyMap<string, string>>(() => new Map((safeValue(list) ?? []).map((a) => [a.id, a.nameAr] as const)));
+  return { list, map, names, reload: () => list.reload() };
 }

@@ -50,7 +50,7 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
-import { KITCHEN_PO_PAGE_READ, purchaseOrderPageLink } from '../po-page';
+import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { StoreProductOption, StoreProductSearch } from './store-product-search';
 import { safeHttpResource } from '@util/safe-resource';
@@ -109,11 +109,7 @@ export class PurchaseOrderDrawer {
     const id = this.poId();
     if (!id) return null;
     const side = this.side();
-    const allowed =
-      side === 'kitchen'
-        ? KITCHEN_PO_PAGE_READ.some((p) => this.permissions.has(p))
-        : this.permissions.has('Inventory.PurchaseOrders.View');
-    return allowed ? purchaseOrderPageLink(side, id) : null;
+    return canOpenPurchaseOrderPage(side, (p) => this.permissions.has(p)) ? purchaseOrderPageLink(side, id) : null;
   });
   /** The line card is `Kitchen.Production.View` (route guard); without it the number is plain text. */
   protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));

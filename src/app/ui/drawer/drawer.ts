@@ -42,7 +42,6 @@ let drawerIds = 0;
   providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
     <ng-template #body><ng-content /></ng-template>
-    <ng-template #closeIcon><ng-content select="[amsDrawerCloseIcon]" /></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
@@ -119,8 +118,9 @@ let drawerIds = 0;
                 <ams-icon name="external" [size]="16" />
               </button>
             }
-            <button class="ams-drawer__close" type="button" (click)="closed.emit()" aria-label="إغلاق">
-              <ng-container [ngTemplateOutlet]="closeIcon" />
+            <!-- SFW: the close icon is the window's own (no caller ever projected one, so the button used to be blank). -->
+            <button class="ams-drawer__close" type="button" (click)="closed.emit()" aria-label="إغلاق" title="إغلاق" data-testid="drawer-close">
+              <ams-icon name="x" [size]="18" />
             </button>
           </div>
           @if (win.mode() === 'phone') {

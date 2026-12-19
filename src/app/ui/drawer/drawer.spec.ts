@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { provideRouter, Router } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AmsDrawer, AmsDrawerPage, DrawerTab } from './drawer';
 
 @Component({
@@ -59,5 +60,220 @@ describe('AmsDrawer page mode (D3)', () => {
     (page!.querySelectorAll<HTMLButtonElement>('[role="tab"]')[2]).click();
     fixture.detectChanges();
     expect(page!.querySelector('.extra')?.textContent).toBe('overrides');
+  });
+});
+
+@Component({
+  imports: [AmsDrawer],
+  template: `
+    <ams-drawer sizeKey="sfw" [open]="open()" title="نافذة" [pageLink]="link()" (closed)="closedCount = closedCount + 1">
+      <p>المحتوى</p>
+    </ams-drawer>
+  `,
+})
+class WindowHost {
+  readonly open = signal(true);
+  readonly link = signal<string | null>('/finance/loans/0193a000-0000-7000-8000-000000000001');
+  closedCount = 0;
+}
+
+function setViewport(width: number, height = 900): void {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+  window.dispatchEvent(new Event('resize'));
+}
+
+function pointer(type: string, clientX: number, clientY = 400): Event {
+  const e = new MouseEvent(type, { bubbles: true, clientX, clientY, button: 0 });
+  Object.defineProperty(e, 'pointerId', { value: 1 });
+  return e;
+}
+
+/** SFW (side floating window): the overlay floats at the inline end, resizes from its grip, remembers its size per
+ * kind, and full size is the record's page. */
+describe('AmsDrawer window (SFW)', () => {
+  let router: Router;
+
+  function setup(link: string | null = '/finance/loans/0193a000-0000-7000-8000-000000000001') {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(WindowHost);
+    fixture.componentInstance.link.set(link);
+    document.body.append(fixture.nativeElement);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const grip = () => el.querySelector<HTMLElement>('[data-testid="drawer-grip"]')!;
+    const width = () => Number(grip().getAttribute('aria-valuenow'));
+    const key = (k: string) => {
+      grip().dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    return { fixture, el, grip, width, key, host: fixture.componentInstance };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    setViewport(1440);
+  });
+  afterEach(() => {
+    localStorage.clear();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+  });
+
+  it('floats at the inline end (the left in RTL), opposite the sidebar', () => {
+    const { el } = setup();
+    const scrim = el.querySelector<HTMLElement>('.ams-scrim')!;
+    expect(getComputedStyle(scrim).justifyContent).toBe('flex-end');
+    const panel = el.querySelector<HTMLElement>('[data-testid="drawer-window"]')!;
+    expect(panel.getAttribute('role')).toBe('dialog');
+    expect(panel.getAttribute('aria-modal')).toBe('true');
+    expect(panel.style.getPropertyValue('--win-w')).toBe('640px');
+  });
+
+  it('the grip is a labelled separator with its range', () => {
+    const { grip, width } = setup();
+    expect(grip().getAttribute('role')).toBe('separator');
+    expect(grip().getAttribute('aria-orientation')).toBe('vertical');
+    expect(grip().getAttribute('aria-label')).toBe('تغيير عرض النافذة');
+    expect(grip().getAttribute('aria-valuemin')).toBe('360');
+    expect(grip().getAttribute('aria-valuemax')).toBe('1416');
+    expect(width()).toBe(640);
+  });
+
+  it('keys on the grip: ArrowRight widens, ArrowLeft narrows, Home / End; each change is saved', () => {
+    const { key, width } = setup();
+    key('ArrowRight');
+    expect(width()).toBe(680);
+    key('ArrowLeft');
+    key('ArrowLeft');
+    expect(width()).toBe(600);
+    key('Home');
+    expect(width()).toBe(420);
+    key('End');
+    expect(width()).toBe(1416);
+    expect(JSON.parse(localStorage.getItem('ams.win.sfw')!)).toEqual({ w: 1416 });
+  });
+
+  it('double-click goes back to 640', () => {
+    const { key, grip, fixture, width } = setup();
+    key('End');
+    grip().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    fixture.detectChanges();
+    expect(width()).toBe(640);
+  });
+
+  it('a pointer drag measures from the outer (left) edge: dragging right widens, release snaps and saves', () => {
+    const { grip, fixture, width, el } = setup();
+    grip().dispatchEvent(pointer('pointerdown', 640));
+    grip().dispatchEvent(pointer('pointermove', 720));
+    fixture.detectChanges();
+    expect(width()).toBe(720);
+    expect(el.querySelector('[data-testid="drawer-size-chip"]')?.textContent).toContain('مخصّصة');
+    expect(localStorage.getItem('ams.win.sfw')).toBeNull();
+    grip().dispatchEvent(pointer('pointermove', 860));
+    fixture.detectChanges();
+    expect(width()).toBe(860);
+    grip().dispatchEvent(pointer('pointerup', 860));
+    fixture.detectChanges();
+    expect(width()).toBe(880);
+    expect(JSON.parse(localStorage.getItem('ams.win.sfw')!)).toEqual({ w: 880 });
+    // dragging back left narrows
+    grip().dispatchEvent(pointer('pointerdown', 880));
+    grip().dispatchEvent(pointer('pointermove', 430));
+    grip().dispatchEvent(pointer('pointerup', 430));
+    fixture.detectChanges();
+    expect(width()).toBe(420);
+  });
+
+  it('restores the size of its kind, clamped to this screen', () => {
+    localStorage.setItem('ams.win.sfw', JSON.stringify({ w: 5000 }));
+    const { width } = setup();
+    expect(width()).toBe(1416);
+  });
+
+  it('«فتح كصفحة» drops ?open= from history (replaceUrl) before it opens the page, then closes', async () => {
+    const { el, fixture, host } = setup();
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const byUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    el.querySelector<HTMLButtonElement>('[data-testid="drawer-page-link"]')!.click();
+    await fixture.whenStable();
+    await Promise.resolve();
+    expect(navigate).toHaveBeenCalledWith([], { queryParams: { open: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    expect(byUrl).toHaveBeenCalledWith('/finance/loans/0193a000-0000-7000-8000-000000000001');
+    expect(navigate.mock.invocationCallOrder[0]).toBeLessThan(byUrl.mock.invocationCallOrder[0]);
+    expect(host.closedCount).toBe(1);
+  });
+
+  it('a release past the largest size opens the page', async () => {
+    const { grip, fixture } = setup();
+    const byUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    grip().dispatchEvent(pointer('pointerdown', 640));
+    grip().dispatchEvent(pointer('pointermove', 1416 + 80));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="drawer-size-chip"]')?.textContent).toContain('اترك لفتح الصفحة الكاملة');
+    grip().dispatchEvent(pointer('pointerup', 1416 + 80));
+    await fixture.whenStable();
+    await Promise.resolve();
+    expect(byUrl).toHaveBeenCalledOnce();
+  });
+
+  it('without a page: no button, and the width stops at the largest size', () => {
+    const { el, grip, fixture, width } = setup(null);
+    const byUrl = vi.spyOn(router, 'navigateByUrl');
+    expect(el.querySelector('[data-testid="drawer-page-link"]')).toBeNull();
+    grip().dispatchEvent(pointer('pointerdown', 640));
+    grip().dispatchEvent(pointer('pointermove', 2000));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="drawer-size-chip"]')?.textContent).not.toContain('اترك');
+    grip().dispatchEvent(pointer('pointerup', 2000));
+    fixture.detectChanges();
+    expect(width()).toBe(1416);
+    expect(byUrl).not.toHaveBeenCalled();
+  });
+
+  it('Escape still closes; the grip keys never reach the document', () => {
+    const { host, key } = setup();
+    const onDoc = vi.fn();
+    document.addEventListener('keydown', onDoc);
+    key('ArrowRight');
+    expect(onDoc).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', onDoc);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(host.closedCount).toBe(1);
+  });
+
+  it('phone: a bottom sheet with two heights, a horizontal grip and a tap that toggles', () => {
+    setViewport(390, 844);
+    const { el, grip, fixture, width, key } = setup();
+    const panel = el.querySelector<HTMLElement>('[data-testid="drawer-window"]')!;
+    expect(panel.classList).toContain('ams-drawer--sheet');
+    expect(panel.style.getPropertyValue('--win-h')).toBe('50dvh');
+    expect(grip().getAttribute('aria-orientation')).toBe('horizontal');
+    expect(grip().getAttribute('aria-label')).toBe('تغيير ارتفاع النافذة');
+    expect([...el.querySelectorAll('.ams-drawer__heights [role="radio"]')].map((b) => b.textContent?.trim())).toEqual(['نصف', 'ثلاثة أرباع']);
+    grip().click();
+    fixture.detectChanges();
+    expect(width()).toBe(75);
+    key('ArrowDown');
+    expect(width()).toBe(50);
+    key('ArrowUp');
+    expect(width()).toBe(75);
+  });
+});
+
+/** SFW: the inline page mode is unchanged - no grip, no «فتح كصفحة». */
+describe('AmsDrawer page mode keeps no window controls (SFW)', () => {
+  it('has no grip, no button and no size', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(PageHost);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement.querySelector('.ams-drawer--page');
+    // (the page's own controls - Inner nests an overlay drawer in the body, which has its own)
+    expect(page.querySelector(':scope > [data-testid="drawer-grip"]')).toBeNull();
+    expect(page.querySelector(':scope > .ams-drawer__head')).toBeNull();
+    expect(page.querySelector(':scope > [data-testid="drawer-size-chip"]')).toBeNull();
+    expect(page.style.getPropertyValue('--win-w')).toBe('');
   });
 });

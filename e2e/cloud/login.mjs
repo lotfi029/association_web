@@ -38,6 +38,8 @@ export const ROLES = {
   // PTY P6: the dedicated sponsorship-only reader (no role, one grant Beneficiaries.Sponsorships.View) - created by
   // e2e/cloud/pty.mjs and the API's pty proof, never a shared role user.
   PtyReader: 'kproof.ptyreader@local',
+  // SFW: the kitchen-store reader (no role, one grant Kitchen.Store.View) - created by e2e/cloud/sfw.mjs.
+  SfwStoreReader: 'kproof.sfwstore@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -64,10 +66,10 @@ export async function launch() {
  * Opens a fresh context for `role`, logs in through `/login` and waits for the landing route.
  * Returns { context, page, net, role, landing } — `net` is the live list of recorded /api/ calls.
  */
-export async function login(browser, role, { viewport = { width: 1440, height: 900 } } = {}) {
+export async function login(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1 } = {}) {
   const email = ROLES[role];
   if (!email) throw new Error(`unknown role ${role}`);
-  const context = await browser.newContext({ viewport, locale: 'ar-EG' });
+  const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG' });
   await trackAccessToken(context);
   const page = await context.newPage();
   const net = [];

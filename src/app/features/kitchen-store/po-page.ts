@@ -10,3 +10,9 @@ export const KITCHEN_PO_PAGE_READ = ['Kitchen.Purchases.Receive', 'Kitchen.Purch
 export function purchaseOrderPageLink(side: StoreSide, id: string): string {
   return side === 'kitchen' ? `/kitchen/supply/purchase-orders/${id}` : `/inventory/purchase-orders/${id}`;
 }
+
+/** SFW: may this caller open the PO's page from `side`'s window? The kitchen side needs one of `KITCHEN_PO_PAGE_READ` (a
+ * Store.View-only or Inventory-only caller gets no button there); the inventory side the `invpo` tab's guard. */
+export function canOpenPurchaseOrderPage(side: StoreSide, has: (permission: string) => boolean): boolean {
+  return side === 'kitchen' ? KITCHEN_PO_PAGE_READ.some((p) => has(p)) : has('Inventory.PurchaseOrders.View');
+}

@@ -26,7 +26,7 @@ import { entryErrorMessage } from './entry-errors';
 import { safeHttpResource } from '@util/safe-resource';
 import { AmsRovingRadio } from '@ui/roving/roving-radio';
 
-/** The templates a user writes here (E5 opens only from an owed-to-us amount; E7 is payroll's). */
+/** The templates a user writes here (E5 opens only from an owed-to-us amount; E7 was payroll's, gone since RAP 2026-12). */
 export type EntryTemplateCode = 'Bill' | 'OwedToUs' | 'Retype' | 'Opening' | 'Forgive' | 'Free';
 
 interface TemplateCard {
@@ -47,7 +47,8 @@ const CARDS: readonly TemplateCard[] = [
   { id: 'Free', code: 'E6', title: 'تسوية حرة', example: 'لما لا تغطيه القوالب — غالبًا بطلب المحاسب الخارجي', free: true },
 ];
 
-/** C18: E6 never offers the asset and loan places as user-chosen (assets have their own screen, loans theirs). */
+/** C18: E6 never offers the asset and loan places as user-chosen (loans have their own screen; RAP 2026-12: fixed assets
+ * are gone, the API still refuses the place). */
 const FREE_PLACES = ['ExpenseType', 'IncomeType', 'WeOwe', 'OwedToUs', 'Opening'] as const;
 const TYPE_PLACES = new Set(['ExpenseType', 'IncomeType']);
 const PARTY_PLACES = new Set(['WeOwe', 'OwedToUs']);

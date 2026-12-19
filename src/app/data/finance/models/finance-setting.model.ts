@@ -19,10 +19,10 @@ export const FINANCE_SETTING_KEYS = {
   AttachmentMaxMb: 'Finance.AttachmentMaxMb',
   AttachmentAllowedExtensions: 'Finance.AttachmentAllowedExtensions',
   CashDenominations: 'Finance.CashDenominations',
-  // Rev. 2 (D-R2-18; R2W7 — before, these four read «إعداد آخر»).
+  // Rev. 2 (D-R2-18; R2W7 — before, these read «إعداد آخر»). RAP (2026-12): Finance.Assets.MinValue is retired (the API
+  // no longer returns it).
   LoansDaysToExecution: 'Finance.Loans.DaysToExecution',
   LoansLateGraceDays: 'Finance.Loans.LateGraceDays',
-  AssetsMinValue: 'Finance.Assets.MinValue',
   EntriesOpeningBalancesUntil: 'Finance.Entries.OpeningBalancesUntil',
   // SPM (plan §2, §4.5): the shown-month switch day, 1-28, default 20.
   SponsorshipsMonthSwitchDay: 'Finance.Sponsorships.MonthSwitchDay',

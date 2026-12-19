@@ -18,7 +18,7 @@ import { safeHttpResource } from '@util/safe-resource';
  * entries/open?side=weOwe|owedToUs&fundId` (`Finance.Entries.View`, the header fund — C2). «سداد الآن» opens the expense
  * drawer in settles mode (`/finance/transactions?tab=register&new=1&kind=Expense&settles=<id>`; `Transactions.Create`),
  * «تحصيل الآن» the income one; «إعفاء» (`Entries.Free`) opens E5 on «التسويات البسيطة» (`?new=1&forgive=<id>`). Payroll
- * deductions appear here on their own once a payroll is posted.
+ * deductions posted before RAP (2026-12) still appear here; nothing new posts them.
  */
 @Component({
   selector: 'app-open-amounts-tab',

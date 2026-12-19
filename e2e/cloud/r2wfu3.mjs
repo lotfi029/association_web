@@ -1,8 +1,9 @@
 // R2W-FU3 live proof (A-1: the document's own links instead of the category-kind badge), through the real /login.
-// KPROOF-R2W-FU3 data through the API in node (own loan and collection); the payroll sheet and the settlement are read
-// from earlier KPROOF runs (R2W8 far-future sheets, R2W6 settlements) and never acted on. Nothing is deleted.
+// KPROOF-R2W-FU3 data through the API in node (own loan and collection); the payroll document and the settlement are read
+// from earlier runs (an old payroll posting, R2W6 settlements) and never acted on. Nothing is deleted.
 //   1. FinanceManager «الاعتمادات» (`fAppr`): this run's pending collection shows «قرض LN_… · borrower» → the loan page.
-//   2. «الحركات المالية»: a payroll payment document's drawer shows «رواتب» → the sheet's page.
+//   2. «الحركات المالية»: a payroll-made document's drawer shows «من ترحيل الرواتب» as plain text (RAP 2026-12: the
+//      payroll sheet page is gone).
 //   3. A settlement document (`settlesEntryId`) shows «سداد مستحق» → the entry's drawer on «التسويات البسيطة».
 //   4. No category-kind badge is left (`data-testid="kind-badge"` count 0).
 import { must } from './api.mjs';
@@ -95,40 +96,21 @@ try {
   );
   await proof.step(fm, 'loan page (from approvals)', { expectUrl: `/finance/loans/${loanId}` });
 
-  // ─── 2. a payroll payment → its sheet ─────────────────────────────────────────────────────────────────────
-  let sheet = null;
-  for (let year = 2097; year <= 2105 && !sheet; year++) {
-    const list = await must(FM, 'GET', `/api/finance/payroll?year=${year}`);
-    for (const s of list) {
-      const d = await must(FM, 'GET', `/api/finance/payroll/${s.id}`);
-      const pay = d.documents.find((x) => x.kind === 'Payment');
-      if (pay) {
-        sheet = { id: s.id, number: s.number, doc: pay };
-        break;
-      }
-    }
-  }
-  if (!sheet) proof.fail('no KPROOF payroll sheet with a payment document (run r2w8 first)');
+  // ─── 2. a payroll payment → plain text (RAP 2026-12: the sheet page is gone) ────────────────────────────────
+  const pay = await findDoc((d) => !!d.payrollPostingId);
+  if (!pay) log('no payroll-made document on this database — «من ترحيل الرواتب» not exercised');
   else {
-    await visit(fm.page, `/finance/transactions?open=${sheet.doc.id}`);
+    await visit(fm.page, `/finance/transactions?open=${pay.id}`);
     const pl = fm.page.locator('[data-testid="tx-links"] [data-testid="tx-payroll-link"]');
     await pl.waitFor({ timeout: 15000 });
     proof.check(
-      `payroll payment ${sheet.doc.number}: the drawer shows «رواتب»`,
-      (await pl.innerText()).includes('رواتب'),
+      `payroll document ${pay.number}: the drawer shows «من ترحيل الرواتب» as plain text, no link`,
+      (await pl.innerText()).includes('من ترحيل الرواتب') &&
+        (await pl.evaluate((el) => el.tagName)) === 'SPAN' &&
+        (await pl.getAttribute('href')) === null,
       '',
     );
-    await proof.step(fm, 'transaction drawer › payroll link');
-    await pl.click();
-    await fm.page.waitForURL(`**/finance/payroll/${sheet.id}`, { timeout: 10000 });
-    proof.check(
-      `… → the sheet ${sheet.number}`,
-      fm.page.url().endsWith(`/finance/payroll/${sheet.id}`),
-      fm.page.url(),
-    );
-    await proof.step(fm, 'payroll sheet (from the document)', {
-      expectUrl: `/finance/payroll/${sheet.id}`,
-    });
+    await proof.step(fm, 'transaction drawer › payroll text');
   }
 
   // ─── 3. a settlement → its entry ──────────────────────────────────────────────────────────────────────────

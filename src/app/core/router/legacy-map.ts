@@ -297,6 +297,11 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // SPN: the old Finance sponsorships and programs are gone (their records too) - land on the engine's list.
   { from: '/finance/sponsorships', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },
   { from: '/finance/sponsorships/:id', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },
+  // RAP (2026-12): fixed assets and payroll posting are gone - their pages (and a payroll month's page) land on the
+  // finance overview; the old tab and record id mean nothing there.
+  { from: '/finance/assets', to: '/finance', drop: ['tab', 'open'] },
+  { from: '/finance/payroll', to: '/finance', drop: ['tab', 'open'] },
+  { from: '/finance/payroll/:id', to: '/finance', drop: ['tab', 'open'] },
 ];
 
 export interface LegacyTarget {

@@ -1,6 +1,7 @@
-// RETIRED (NOAPP, review 2026-12-16): this proof drove the payroll net-pay approve step (NOAPP: payroll posts in one step); those routes answer 410 Approval.RouteGone.
-// The one-step actions are proved by the API's scripts/kproof/noapp/probe.mjs. Kept as history; it exits without running.
-console.log('r2w8.mjs is retired (NOAPP) - the approval steps it drove were removed.');
+// RETIRED (NOAPP, review 2026-12-16; RAP 2026-12): this proof drove the payroll sheet and its net-pay approve step. NOAPP
+// removed the approve step; RAP (2026-12) removed payroll posting itself — the page, its routes and Finance.Payroll.*.
+// Kept as history; it exits without running. The removal is proved by rap.mjs.
+console.log('r2w8.mjs is retired (RAP) - payroll posting was removed.');
 process.exit(0);
 // R2W8 live proof (Finance rev. 2: payroll G8-B, the payroll page, «ما نملكه وما علينا», «صندوق القرض الحسن»), through
 // the real /login, as FinanceManager. KPROOF-R2W8 accounts through the API in node (UTF-8). The sheet is in a far-future

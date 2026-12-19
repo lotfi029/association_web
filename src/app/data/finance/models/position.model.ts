@@ -1,5 +1,6 @@
 // R2W1 — copied from association_api `Finance.Contracts/Reports/PositionContracts.cs` (finance-r2 @ e761607):
 // `GET /api/finance/reports/position?asOf` «ما نملكه وما علينا», per fund + total, already FundAccess-scoped.
+// RAP (2026-12): no `assets` any more; net = cash + loans + owedToUs − weOwe.
 
 export interface PositionFundRow {
   readonly fundId: string;
@@ -7,7 +8,6 @@ export interface PositionFundRow {
   readonly fundKind: string;
   readonly cash: number;
   readonly loans: number;
-  readonly assets: number;
   readonly owedToUs: number;
   readonly weOwe: number;
   readonly net: number;
@@ -20,7 +20,6 @@ export interface PositionReport {
   readonly funds: readonly PositionFundRow[];
   readonly cash: number;
   readonly loans: number;
-  readonly assets: number;
   readonly owedToUs: number;
   readonly weOwe: number;
   readonly net: number;

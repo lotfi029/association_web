@@ -85,13 +85,6 @@ const SETTING_TEXT: Record<string, SettingText> = {
     editor: 'number',
     order: 8,
   },
-  [FINANCE_SETTING_KEYS.AssetsMinValue]: {
-    label: 'الحد الأدنى لقيمة الأصل الثابت',
-    group: 'الأصول الثابتة',
-    description: 'أقل من هذه القيمة يُسجَّل مصروفًا عاديًا ولا يُسجَّل أصلًا — لكل مصادر الأصل.',
-    editor: 'money',
-    order: 9,
-  },
   [FINANCE_SETTING_KEYS.EntriesOpeningBalancesUntil]: {
     label: 'آخر تاريخ لأرصدة البداية',
     group: 'التسويات البسيطة',

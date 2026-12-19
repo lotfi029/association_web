@@ -1,3 +1,7 @@
+// RETIRED (RAP 2026-12): fixed assets were removed: the page, its routes and Finance.Assets.* are gone
+// Kept as history; it exits without running. The removal is proved by rap.mjs.
+console.log('r2w7.mjs is retired (RAP) - fixed assets were removed.');
+process.exit(0);
 // R2W7 live proof (Finance rev. 2: fixed assets G7-B, categories in Settings, «سجّل الأصل», the depreciation run), through
 // the real /login. KPROOF-R2W7 data through the API in node (UTF-8). Nothing is deleted (BR-007): «حذف» is proved only by
 // its refusal (`Asset.HasDepreciation`), «إلغاء آخر تشغيل» only by its confirm, then «رجوع» (N5 — the run is global, not

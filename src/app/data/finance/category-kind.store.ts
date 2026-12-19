@@ -6,9 +6,9 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { FinanceCategoriesApiService } from './finance-categories-api.service';
 
 /**
- * Each category's rev. 2 `kind`, for the two RULES that depend on it (never a display badge — since R2W-FU3 the rows
+ * Each category's rev. 2 `kind`, for the one RULE that depends on it (never a display badge — since R2W-FU3 the rows
  * show the document's own A-1 links, `features/finance/shared/transaction-links.ts`): the entry form leaves out the
- * system kinds (D-1), and the expense drawer offers «سجّل الأصل» on an `AssetPurchase` expense. Loaded once per session
+ * system kinds (D-1). RAP (2026-12): the expense drawer's «سجّل الأصل» left with fixed assets. Loaded once per session
  * from `GET /api/finance/categories?includeInactive=true` — only with `Finance.Categories.View` (that read's gate).
  */
 @Injectable({ providedIn: 'root' })

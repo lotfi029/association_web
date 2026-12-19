@@ -1,7 +1,7 @@
 // R2W1 proof (Finance rev. 2 data layer, node only): one GET per new client against the dev API as FinanceManager; each
 // reply's JSON keys are diffed against the TypeScript model the client declares (`src/app/data/finance/models/*.ts`,
 // read from source — one truth). Any extra or missing key is a failure. Nothing is written. R2W-FU adds the R2-FIX-1 /
-// R2-FIX-2 reads (pending, collections, purchase candidates, payroll accounts).
+// R2-FIX-2 reads (pending, collections). RAP (2026-12): the asset and payroll clients are gone, and so are their reads.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ const proof = new Proof('r2w1');
 
 /** interface name → its field names, from every rev. 2 model file. */
 const fields = new Map();
-for (const file of ['loan.model.ts', 'loan-setup.model.ts', 'entry.model.ts', 'asset.model.ts', 'payroll.model.ts', 'position.model.ts']) {
+for (const file of ['loan.model.ts', 'loan-setup.model.ts', 'entry.model.ts', 'position.model.ts']) {
   const src = readFileSync(join(MODELS, file), 'utf8');
   for (const m of src.matchAll(/export interface (\w+) \{([\s\S]*?)\n\}/g)) {
     fields.set(m[1], [...m[2].matchAll(/^\s*readonly (\w+)\??:/gm)].map((f) => f[1]));
@@ -99,25 +99,6 @@ try {
   const weOwe = await get('/api/finance/entries/open?side=weOwe');
   diff('GET /entries/open?side=weOwe [0]', weOwe[0], 'OpenAmountItem');
 
-  // assets-api
-  diff('GET /assets/categories [0]', (await get('/api/finance/assets/categories?includeInactive=true'))[0], 'AssetCategoryItem');
-  const reg = await get('/api/finance/assets?page=0&pageSize=1');
-  diff('GET /assets', reg, 'AssetRegister');
-  diff('GET /assets items[0]', reg.items[0], 'AssetItem');
-  const asset = await get(`/api/finance/assets/${reg.items[0].id}`);
-  diff('GET /assets/{id}', asset, 'AssetDetail');
-  const withDep = (await get('/api/finance/assets?page=0&pageSize=50')).items.find((a) => a.lastYear);
-  if (withDep) diff('GET /assets/{id} depreciation[0]', (await get(`/api/finance/assets/${withDep.id}`)).depreciation[0], 'AssetDepreciationRow');
-  diff('GET /assets/{id}/history [0]', (await get(`/api/finance/assets/${reg.items[0].id}/history`))[0], 'AssetHistoryItem');
-
-  // payroll-api
-  let sheet = null;
-  for (let y = 2090; y <= 2099 && !sheet; y++) sheet = (await get(`/api/finance/payroll?year=${y}`)).find((p) => p.lines.length && p.documents.length) ?? null;
-  diff('GET /payroll?year [posted]', sheet, 'PayrollItem');
-  diff('… lines[0]', sheet?.lines[0], 'PayrollLineItem');
-  diff('… documents[0]', sheet?.documents[0], 'PayrollDocumentItem');
-  diff('GET /payroll/{id}', await get(`/api/finance/payroll/${sheet.id}`), 'PayrollItem');
-
   // position-api
   const pos = await get('/api/finance/reports/position');
   diff('GET /reports/position', pos, 'PositionReport');
@@ -134,16 +115,6 @@ try {
   const cols = await get('/api/finance/loans/collections?page=1&pageSize=1');
   diff('GET /loans/collections', cols, 'LoanCollectionPage');
   diff('… items[0]', cols.items[0], 'LoanCollectionRow');
-  const candidates = await get('/api/finance/assets/purchase-candidates');
-  if (candidates[0]) diff('GET /assets/purchase-candidates [0]', candidates[0], 'AssetPurchaseCandidate');
-  else log('/assets/purchase-candidates: no row to compare');
-  let draft = null;
-  for (let y = 2090; y <= 2105 && !draft; y++) draft = (await get(`/api/finance/payroll?year=${y}`)).find((p) => p.status === 'Draft' && p.net > 0) ?? null;
-  if (draft) {
-    const groups = await get(`/api/finance/payroll/${draft.id}/accounts`);
-    diff('GET /payroll/{id}/accounts [0]', groups[0], 'PayrollFundAccounts');
-    if (groups[0]?.accounts[0]) diff('… accounts[0]', groups[0].accounts[0], 'PayrollAccountOption');
-  } else log('/payroll/{id}/accounts: no Draft sheet with a net to compare');
 
   // X-Total-Count on the 0-based lists (ServerPaging)
   const r = await api(FM, 'GET', '/api/finance/loans?page=0&pageSize=1');

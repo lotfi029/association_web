@@ -17,9 +17,14 @@ export const OLD_ROUTES: readonly OldRoute[] = [
   {"path": "/employees", "anyOf": ["HR.Employees.View"]},
   {"path": "/finance/accounts", "anyOf": ["Finance.Accounts.View"]},
   {"path": "/finance/approvals", "anyOf": ["Finance.Transactions.View"]},
+  // RAP (hand edit, this and the two payroll routes): the post-v2 assets and payroll pages (Finance.Assets.View /
+  // Finance.Payroll.View, both removed with the pages); the redirect lands on the finance overview.
+  {"path": "/finance/assets", "anyOf": ["Finance.Dashboard.View"]},
   {"path": "/finance/categories", "anyOf": ["Finance.Categories.View"]},
   {"path": "/finance/dashboard", "anyOf": ["Finance.Dashboard.View"]},
   {"path": "/finance/funds", "anyOf": ["Finance.Funds.View"]},
+  {"path": "/finance/payroll", "anyOf": ["Finance.Dashboard.View"]},
+  {"path": "/finance/payroll/:id", "anyOf": ["Finance.Dashboard.View"]},
   {"path": "/finance/reconciliations", "anyOf": ["Finance.Reconciliation.View"]},
   {"path": "/finance/reports", "anyOf": ["Finance.Reports.View"]},
   {"path": "/finance/settings", "anyOf": ["Settings.View"]},

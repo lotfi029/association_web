@@ -7,7 +7,8 @@ import type { TransactionLinks } from '@data/finance/models/transaction.model';
  * `CategoryKindStore` badge):
  * - «قرض LN_…» + the borrower → the loan page (`/finance/loans/:id`);
  * - «سداد مستحق» → the settled entry on «التسويات البسيطة» (`?tab=entries&open=`);
- * - «رواتب» → the payroll sheet (`/finance/payroll/:id`).
+ * - «من ترحيل الرواتب» → plain text (RAP 2026-12: the payroll sheet page is gone; old documents still say where they
+ *   came from).
  * Inside a clickable table row the click stops here, so the link wins over the row's drawer.
  */
 @Component({
@@ -39,13 +40,7 @@ import type { TransactionLinks } from '@data/finance/models/transaction.model';
       >
     }
     @if (d.payrollPostingId) {
-      <a
-        class="tx-link"
-        data-testid="tx-payroll-link"
-        [routerLink]="['/finance/payroll', d.payrollPostingId]"
-        (click)="$event.stopPropagation()"
-        >رواتب</a
-      >
+      <span class="tx-link" data-testid="tx-payroll-link">من ترحيل الرواتب</span>
     }
   `,
   styles: `

@@ -1,5 +1,5 @@
 /**
- * The 171 permission strings the API checks (PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 165 permission strings the API checks (RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -411,17 +411,7 @@ export const FinancePermissions = {
     /** E5 forgive and E6 free entry (dangerous). */
     Free: 'Finance.Entries.Free',
   },
-  Assets: {
-    View: 'Finance.Assets.View',
-    Manage: 'Finance.Assets.Manage',
-    Dispose: 'Finance.Assets.Dispose',
-    /** Run / undo the monthly depreciation (dangerous). */
-    Depreciate: 'Finance.Assets.Depreciate',
-  },
-  Payroll: {
-    View: 'Finance.Payroll.View',
-    Post: 'Finance.Payroll.Post',
-  },
+  // RAP (2026-12): the Assets and Payroll groups (6 permissions) left with fixed assets and payroll posting.
 } as const;
 
 /** Flattened union of every permission string, for the decoded-token type (the API catalog is 168 since NOAPP (− 10 Approve); 185 since PNK (− 4

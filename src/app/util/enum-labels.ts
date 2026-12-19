@@ -85,8 +85,6 @@ export const ENUM_LABELS = {
     // R2W0: Finance rev. 2
     'Finance.Loans': 'القرض الحسن',
     'Finance.Entries': 'التسويات البسيطة',
-    'Finance.Assets': 'الأصول الثابتة',
-    'Finance.Payroll': 'ترحيل الرواتب',
     // SPN: the sponsorship engine (`Beneficiaries.*`).
     'Beneficiaries.Sponsorships': 'الكفالات',
     'Beneficiaries.SponsorNeeds': 'احتياجات الكفالة',
@@ -428,10 +426,8 @@ export const ENUM_LABELS = {
     Cancelled: 'ملغاة',
     Reversed: 'معكوسة',
   },
-  assetSource: { Purchase: 'شراء', InKind: 'تبرع عيني', Opening: 'رصيد افتتاحي' },
-  assetStatus: { Active: 'قائم', Disposed: 'مستبعد' },
-  disposalType: { Sold: 'بيع', Scrapped: 'تكهين', Donated: 'تبرع', Lost: 'فقد' },
-  payrollStatus: { Draft: 'مسودة', Posted: 'مرحّل', Reversed: 'معكوس' },
+  // RAP (2026-12): assetSource / assetStatus / disposalType / payrollStatus left with their screens (twin of
+  // FinanceEnumLabels.cs). The categoryKind / entryTemplate / entryPlace words above stay: old rows still show them.
   // KXW-0 (FR-017): copied verbatim from association_api `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs`
   // (`ExtraKinds`, `ExtraReasons`, `ExtraCharges`, `ExtraSourceStatuses`; the status words from its `Statuses`).
   /** `Kitchen.Domain/Enums/ExtraEnums.cs` `ExtraKind`. */
@@ -480,8 +476,6 @@ export const ENUM_LABELS = {
     Cancelled: 'ملغي',
     NoFunding: 'بدون تمويل',
   },
-  /** `PayrollDocumentItem.kind`. */
-  payrollDocumentKind: { Payment: 'مصروف الصافي', Owed: 'مستحقات علينا' },
   /** LR: twins of the API's `Inventory.Domain/Lending/LendingEnums.cs` `LendingLabels` (an Arabic change updates both repos). */
   unitStatus: {
     Available: 'متاح',

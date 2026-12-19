@@ -744,47 +744,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('setup', 'أنواع التمويل والإعدادات', ['Finance.Loans.View'], null),
         ],
       },
-      {
-        // R2W7 (G7-B): cards per category + drawer, the register, and the monthly depreciation.
-        id: 'fasset',
-        label: 'الأصول الثابتة',
-        icon: 'monitor',
-        path: '/finance/assets',
-        tabParam: 'tab',
-        actions: [
-          {
-            id: 'asset',
-            label: 'أصل',
-            detail: 'تسجيل أصل ثابت',
-            tab: 'assets',
-            permission: 'Finance.Assets.Manage',
-          },
-        ],
-        tabs: [
-          tab('assets', 'الأصول', ['Finance.Assets.View'], 'fund'),
-          tab('register', 'السجل', ['Finance.Assets.View'], 'fund'),
-          tab('depreciation', 'نقص القيمة الشهري', ['Finance.Assets.View'], 'fund'),
-        ],
-      },
-      {
-        // R2W8 (G8-B): the months timeline + the month page. `scope: null` (C3): `GET /payroll` takes no fund — a sheet
-        // spans funds and the API scopes it by FundAccess.
-        id: 'fpay',
-        label: 'الرواتب',
-        icon: 'banknote',
-        path: '/finance/payroll',
-        tabParam: 'tab',
-        actions: [
-          {
-            id: 'payroll',
-            label: 'مسير جديد',
-            detail: 'مسير شهر',
-            tab: 'months',
-            permission: 'Finance.Payroll.Post',
-          },
-        ],
-        tabs: [tab('months', 'الشهور', ['Finance.Payroll.View'], null)],
-      },
+      // RAP (2026-12): the «الأصول الثابتة» and «الرواتب» pages left with fixed assets and payroll posting
+      // (legacy-map.ts sends their old links to /finance).
       {
         id: 'facc',
         label: 'الخزائن والبنوك',
@@ -837,9 +798,6 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [
           tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, {
-            group: 'الحسابات',
-          }),
-          tab('asset-categories', 'فئات الأصول', ['Finance.Assets.View'], null, {
             group: 'الحسابات',
           }),
           tab('finance', 'إعدادات الحسابات', ['Settings.View'], null, { group: 'الحسابات' }),

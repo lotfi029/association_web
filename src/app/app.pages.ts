@@ -202,17 +202,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     setup: () =>
       import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
   },
-  fasset: {
-    assets: () => import('@features/finance/assets/assets-cards').then((m) => m.AssetsCards),
-    register: () =>
-      import('@features/finance/assets/asset-register').then((m) => m.AssetRegisterTab),
-    depreciation: () =>
-      import('@features/finance/assets/depreciation-tab').then((m) => m.DepreciationTab),
-  },
-  fpay: {
-    months: () =>
-      import('@features/finance/payroll/payroll-months').then((m) => m.PayrollMonthsPage),
-  },
+  // RAP (2026-12): the fasset and fpay loaders left with fixed assets and payroll posting.
   facc: {
     accounts: () =>
       import('@features/finance/accounts/accounts-list').then((m) => m.AccountsListPage),
@@ -235,8 +225,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
     categories: () =>
       import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
-    'asset-categories': () =>
-      import('@features/finance/settings/asset-categories-list').then((m) => m.AssetCategoriesList),
     finance: () =>
       import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
     letterhead: () =>
@@ -472,17 +460,7 @@ export function detailRoutes(): Route[] {
       missingText: 'غير موجود أو خارج صناديقك.',
       drawer: () => import('@features/finance/loans/drawer/loan-drawer').then((m) => m.LoanDrawer),
     }),
-    // R2W8 (G8-B): the payroll month's page — `PayrollDrawer` inline (C3: `scope: null`; a 404 reads «… صناديقك»).
-    detail('finance/payroll', {
-      title: 'مسير رواتب',
-      pageId: 'fpay',
-      tabId: 'months',
-      read: (id) => `/api/finance/payroll/${id}`,
-      numberKey: 'number',
-      idInput: 'payrollId',
-      missingText: 'غير موجود أو خارج صناديقك.',
-      drawer: () => import('@features/finance/payroll/payroll-drawer').then((m) => m.PayrollDrawer),
-    }),
+    // RAP (2026-12): the payroll month's page is gone; legacy-map.ts sends /finance/payroll/:id to /finance.
     // INV3-W2: one page for every V3 document - a new one (`?type=` + the create window's prefills) and a document by id.
     // WD4: the INV2 entry and count pages' ids are gone with the data (P1), so their URLs land on the list.
     { path: 'inventory/items/new', redirectTo: '/inventory/items?new=1' },

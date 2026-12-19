@@ -1,4 +1,4 @@
-<ams-drawer [open]="open()" [title]="title()" (closed)="closed.emit()">
+<ams-drawer sizeKey="entry-form" [open]="open()" [title]="title()" (closed)="closed.emit()">
   @if (open()) {
     <div class="entry-form" data-testid="entry-form">
       @if (!entryId() && !sourceEntryId()) {

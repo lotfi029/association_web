@@ -1,44 +1,26 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, Directive, forwardRef, inject, InjectionToken, input, model, output, Signal, TemplateRef } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
 import { AmsTabs } from '@ui/tabs/tabs';
+import { AMS_DRAWER_PAGE, DrawerTab } from './drawer-page';
+import { createWindowSize, OPEN_PAGE_HINT, WIN, WindowInitialSize } from './window-size';
 
-export interface DrawerTab {
-  readonly id: string;
-  readonly label: string;
-}
-
-/**
- * D3 (design v2, «a page with the tabs of today's drawer»): a detail page (`/employees/:id`, the roles pane, …) wraps one
- * of today's drawer components in an element carrying `amsDrawerPage`, and that drawer renders **inline** — no scrim,
- * no header (the page has its own), the tabs as the v2 tab strip — so every tab, action and form of the drawer is the
- * page's, unchanged. `extraTabs` / `extra` add the page's own tabs after the drawer's (e.g. the per-employee
- * overrides); while one is active the drawer body is empty and `extra` renders with the tab id. Only the first drawer
- * inside the wrapper is inline — a drawer opened from inside it stays an overlay.
- */
-export interface DrawerPageHost {
-  readonly extraTabs: Signal<readonly DrawerTab[]>;
-  readonly extra: Signal<TemplateRef<{ $implicit: string }> | null | undefined>;
-}
+export { AMS_DRAWER_PAGE, AmsDrawerPage, type DrawerPageHost, type DrawerTab } from './drawer-page';
 
 let drawerIds = 0;
 
-export const AMS_DRAWER_PAGE = new InjectionToken<DrawerPageHost | null>('AMS_DRAWER_PAGE');
-
-@Directive({
-  selector: '[amsDrawerPage]',
-  providers: [{ provide: AMS_DRAWER_PAGE, useExisting: forwardRef(() => AmsDrawerPage) }],
-})
-export class AmsDrawerPage implements DrawerPageHost {
-  readonly extraTabs = input<readonly DrawerTab[]>([]);
-  readonly extra = input<TemplateRef<{ $implicit: string }> | null>(null);
-}
-
 /**
+ * SFW (side floating window, option A): the overlay is a floating window at the inline end (the left in RTL, opposite
+ * the sidebar), sized by `window-size.ts`. The grip on its inner edge resizes it (pointer, arrows, Home / End,
+ * double-click); the size is remembered per `sizeKey`. Full size is never a window: «فتح كصفحة», or dragging past the
+ * largest size, opens `pageLink` (`openAsPage`). On a phone it is a bottom sheet with two heights. The inline page mode
+ * (`amsDrawerPage`) is unchanged: no grip, no button, full width.
+ *
  * Ported from the prototype's .scrim/.drawer/.drawer-head/.tabs/.drawer-body — 560px wide
  * (verbatim from the source, not the 520px an earlier draft of this plan had; see G2's
  * correction). One of exactly two components allowed a shadow (with the column popover) — G2's
@@ -55,12 +37,11 @@ export class AmsDrawerPage implements DrawerPageHost {
  */
 @Component({
   selector: 'ams-drawer',
-  imports: [CdkTrapFocus, NgTemplateOutlet, RouterLink, AmsIcon, AmsTabs],
+  imports: [CdkTrapFocus, NgTemplateOutlet, AmsIcon, AmsSegmented, AmsTabs],
   // A drawer opened from inside an inline one is an overlay again.
   providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
     <ng-template #body><ng-content /></ng-template>
-    <ng-template #closeIcon><ng-content select="[amsDrawerCloseIcon]" /></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
@@ -77,24 +58,76 @@ export class AmsDrawerPage implements DrawerPageHost {
           </div>
         </section>
       }
-    } @else if (open()) {
+    } @else if (open() && !leaving()) {
       <!-- D4 (axe nested-interactive): the backdrop is not a button (it contains the whole panel); a click on it or
            Escape closes, the header's «إغلاق» button is the keyboard control. -->
       <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the keyboard closes through Escape (document) and «إغلاق» -->
-      <div class="ams-scrim" (click)="onScrimClick($event)">
+      <div class="ams-scrim" [class.ams-scrim--phone]="win.mode() === 'phone'" (click)="onScrimClick($event)">
         <!-- A11Y-2: a modal dialog — named by its title, focus kept inside (CDK trap) and given back to the opener on close. -->
-        <div class="ams-drawer" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+        <div
+          #panel
+          class="ams-drawer"
+          [class.ams-drawer--sheet]="win.mode() === 'phone'"
+          [class.is-dragging]="win.dragging()"
+          [style.--win-w.px]="win.mode() === 'phone' ? null : win.size()"
+          [style.--win-h]="win.mode() === 'phone' ? win.size() + 'dvh' : null"
+          role="dialog"
+          aria-modal="true"
+          [attr.aria-labelledby]="titleId"
+          cdkTrapFocus
+          [cdkTrapFocusAutoCapture]="true"
+          data-testid="drawer-window"
+        >
+          <!-- SFW: the grip on the inner edge (a sheet's top edge on a phone). Its keys are handled here only. -->
+          <div
+            class="ams-drawer__grip"
+            [class.ams-drawer__grip--top]="win.mode() === 'phone'"
+            role="separator"
+            tabindex="0"
+            [attr.aria-orientation]="win.mode() === 'phone' ? 'horizontal' : 'vertical'"
+            [attr.aria-label]="win.mode() === 'phone' ? 'تغيير ارتفاع النافذة' : 'تغيير عرض النافذة'"
+            [attr.aria-valuemin]="win.min()"
+            [attr.aria-valuemax]="win.max()"
+            [attr.aria-valuenow]="win.size()"
+            [attr.aria-valuetext]="win.sizeName()"
+            data-testid="drawer-grip"
+            (pointerdown)="onGripDown($event)"
+            (pointermove)="onGripMove($event)"
+            (pointerup)="onGripUp($event)"
+            (pointercancel)="onGripUp($event)"
+            (keydown)="onGripKey($event)"
+            (dblclick)="win.reset()"
+            (click)="onGripClick()"
+          >
+            <span class="ams-drawer__grip-bar" aria-hidden="true"></span>
+          </div>
+          @if (win.dragging()) {
+            <div class="ams-drawer__chip" aria-hidden="true" data-testid="drawer-size-chip">
+              @if (win.overshoot()) {
+                {{ openPageHint }}
+              } @else {
+                {{ win.sizeName() }}
+                <span dir="ltr">{{ win.size() }} {{ win.mode() === 'phone' ? 'dvh' : 'px' }}</span>
+              }
+            </div>
+          }
           <div class="ams-drawer__head">
             <h2 [id]="titleId">{{ title() }}</h2>
-            @if (pageLink(); as link) {
-              <a class="ams-drawer__open" [routerLink]="link" aria-label="فتح كصفحة" title="فتح كصفحة" data-testid="drawer-page-link">
+            @if (pageLink()) {
+              <button class="ams-drawer__open" type="button" (click)="openAsPage()" aria-label="فتح كصفحة" title="فتح كصفحة" data-testid="drawer-page-link">
                 <ams-icon name="external" [size]="16" />
-              </a>
+              </button>
             }
-            <button class="ams-drawer__close" type="button" (click)="closed.emit()" aria-label="إغلاق">
-              <ng-container [ngTemplateOutlet]="closeIcon" />
+            <!-- SFW: the close icon is the window's own (no caller ever projected one, so the button used to be blank). -->
+            <button class="ams-drawer__close" type="button" (click)="closed.emit()" aria-label="إغلاق" title="إغلاق" data-testid="drawer-close">
+              <ams-icon name="x" [size]="18" />
             </button>
           </div>
+          @if (win.mode() === 'phone') {
+            <div class="ams-drawer__heights">
+              <ams-segmented label="ارتفاع النافذة" [options]="heightOptions" [value]="heightValue()" (valueChange)="onHeightPick($event)" />
+            </div>
+          }
 
           @if (tabs().length) {
             <div class="ams-drawer__tabs" role="tablist">
@@ -126,8 +159,13 @@ export class AmsDrawer {
   readonly title = input<string>('');
   readonly tabs = input<readonly DrawerTab[]>([]);
   readonly activeTabId = model<string>('');
-  /** D3/D4: the detail page this drawer's record also has (`/employees/:id`, `/kitchen/production/:id`) — an icon link in the header. */
+  /** D3/D4: the detail page this drawer's record also has (`/employees/:id`, `/kitchen/production/:id`). SFW: «فتح كصفحة»
+   * and dragging past the largest size open it (`openAsPage`); without it the window stops at the largest size. */
   readonly pageLink = input<string | null>(null);
+  /** SFW: the kind of window, for the remembered size (`ams.win.<sizeKey>`): one value per kind, e.g. `'loan'`. */
+  readonly sizeKey = input.required<string>();
+  /** SFW: the first size on desktop when nothing is remembered (the loan wizard keeps its 880). */
+  readonly initialSize = input<WindowInitialSize>('m');
   readonly closed = output<void>();
 
   protected readonly page = inject(AMS_DRAWER_PAGE, { optional: true, skipSelf: true });
@@ -138,18 +176,63 @@ export class AmsDrawer {
   });
 
   protected readonly titleId = `ams-drawer-title-${++drawerIds}`;
+  protected readonly openPageHint = OPEN_PAGE_HINT;
+  protected readonly heightOptions: readonly SegmentOption[] = [
+    { value: String(WIN.phoneHalf), label: 'نصف' },
+    { value: String(WIN.phoneThreeQuarters), label: 'ثلاثة أرباع' },
+  ];
+  /** SFW: set by `openAsPage` — the window is gone at once (the page replaces the list) and focus is not handed back. */
+  protected readonly leaving = signal(false);
+  protected readonly win = createWindowSize({
+    sizeKey: () => this.sizeKey(),
+    initialSize: () => this.initialSize(),
+    canOpenPage: () => !!this.pageLink(),
+  });
+  protected readonly heightValue = computed(() => String(this.win.size() >= (WIN.phoneHalf + WIN.phoneThreeQuarters) / 2 ? WIN.phoneThreeQuarters : WIN.phoneHalf));
+
+  private readonly router = inject(Router);
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private destroyed = false;
+  /** The pointer drag: the panel's fixed outer edge, captured at pointerdown, and whether the pointer moved (a tap on a
+   * phone's grip toggles the height). */
+  private drag: { readonly outer: number; readonly startX: number; readonly startY: number; moved: boolean } | null = null;
+  private suppressClick = false;
+
   /** WEB-7 (C-3): on the overlay stack while open as an overlay — Escape closes only the topmost overlay. */
-  private readonly overlay = useOverlay(() => this.open() && !this.page, 'drawer');
+  private readonly overlay = useOverlay(() => this.open() && !this.page && !this.leaving(), 'drawer');
 
   constructor() {
-    // CW-6 / C-3: back to the opener row even when the list reloaded (the CDK's own restore covers the rest).
-    useFocusReturn(() => this.open() && !this.page);
+    // CW-6 / C-3: back to the opener row even when the list reloaded (the CDK's own restore covers the rest). SFW: not
+    // when the window left for its page.
+    useFocusReturn(
+      () => this.open() && !this.page && !this.leaving(),
+      () => this.leaving(),
+    );
+    // SFW: the remembered size, each time the window opens.
+    effect(() => {
+      if (this.open() && !this.page) untracked(() => this.win.load());
+    });
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+  }
+
+  /**
+   * SFW «فتح كصفحة»: full size is the record's page, never a window. First the list's `?open=` leaves the current history
+   * entry (`replaceUrl`), so Back from the page shows the list without the window; then the page opens; then the window
+   * closes (if the list is still there) without handing focus back.
+   */
+  async openAsPage(): Promise<void> {
+    const link = this.pageLink();
+    if (!link || this.leaving()) return;
+    this.leaving.set(true);
+    await this.router.navigate([], { queryParams: { open: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    await this.router.navigateByUrl(link);
+    if (!this.destroyed) this.closed.emit();
   }
 
   /** Escape closes an open overlay drawer (the page mode has nothing to close) — only when it is the topmost overlay
    * (a menu, picker or dialog opened inside it closes first). */
   protected onEscape(event: Event): void {
-    if (!this.open() || this.page || !this.overlay.isTop()) return;
+    if (!this.open() || this.page || this.leaving() || !this.overlay.isTop()) return;
     event.preventDefault();
     this.closed.emit();
   }
@@ -158,5 +241,82 @@ export class AmsDrawer {
     if (event.target === event.currentTarget) {
       this.closed.emit();
     }
+  }
+
+  protected onGripDown(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    const panel = this.panel()?.nativeElement;
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    // The window sits at the inline end (the left in RTL): its outer edge is `rect.left` (a sheet's: `rect.bottom`) and
+    // stays put while the inner edge moves, so the size is the pointer's distance from it.
+    this.drag = { outer: this.win.mode() === 'phone' ? rect.bottom : rect.left, startX: event.clientX, startY: event.clientY, moved: false };
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+    this.win.startDrag();
+    event.preventDefault();
+  }
+
+  protected onGripMove(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag) return;
+    if (Math.abs(event.clientX - drag.startX) > 3 || Math.abs(event.clientY - drag.startY) > 3) drag.moved = true;
+    if (!drag.moved) return;
+    if (this.win.mode() === 'phone') {
+      this.win.dragTo(Math.round(((drag.outer - event.clientY) / window.innerHeight) * 100));
+    } else {
+      this.win.dragTo(Math.round(event.clientX - drag.outer));
+    }
+  }
+
+  protected onGripUp(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag) return;
+    this.drag = null;
+    (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
+    if (!drag.moved) {
+      // A tap: no size change here (a phone's tap toggles in `onGripClick`).
+      this.win.endDrag();
+      return;
+    }
+    this.suppressClick = true;
+    if (this.win.endDrag() === 'page') void this.openAsPage();
+  }
+
+  /** A phone's tap on the grip switches between the two heights. */
+  protected onGripClick(): void {
+    if (this.suppressClick) {
+      this.suppressClick = false;
+      return;
+    }
+    if (this.win.mode() !== 'phone') return;
+    this.win.set(this.win.size() >= (WIN.phoneHalf + WIN.phoneThreeQuarters) / 2 ? WIN.phoneHalf : WIN.phoneThreeQuarters);
+  }
+
+  /** The separator's keys, on the grip only (never `document`): the window grows towards the page, which is on its
+   * right, so ArrowRight widens; on a phone ArrowUp is taller. */
+  protected onGripKey(event: KeyboardEvent): void {
+    const phone = this.win.mode() === 'phone';
+    switch (event.key) {
+      case phone ? 'ArrowUp' : 'ArrowRight':
+        this.win.step(1);
+        break;
+      case phone ? 'ArrowDown' : 'ArrowLeft':
+        this.win.step(-1);
+        break;
+      case 'Home':
+        this.win.toSmallest();
+        break;
+      case 'End':
+        this.win.toLargest();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  protected onHeightPick(value: string): void {
+    this.win.set(Number(value));
   }
 }

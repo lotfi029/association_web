@@ -53,6 +53,11 @@ export class WarehouseDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
+  protected readonly pageLink = computed(() => {
+    const id = this.warehouseId();
+    return id && (['Inventory.Warehouses.View'] as const).some((p) => this.permissions.has(p)) ? `/inventory/warehouses/${id}` : null;
+  });
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;

@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, ElementRef, inject, signal, viewChild, WritableSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom, map } from 'rxjs';
@@ -14,6 +14,7 @@ import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { AMS_WINDOW_SIDEBAR } from '@ui/drawer/window-size';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
@@ -109,6 +110,8 @@ const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
     </ams-dialog>
   `,
   host: { '[class.shell--rail]': 'collapsed()' },
+  // SFW: the record windows stop at the sidebar («حتى القائمة») - its width, measured (256, or the 72px rail).
+  providers: [{ provide: AMS_WINDOW_SIDEBAR, useFactory: () => signal(0) }],
 })
 export class Shell {
   protected readonly permissionService = inject(PermissionService);
@@ -120,6 +123,8 @@ export class Shell {
   private readonly tokenStore = inject(TokenStore);
   protected readonly idle = inject(IdleService);
   private readonly router = inject(Router);
+  private readonly sidebarWidth = inject(AMS_WINDOW_SIDEBAR) as WritableSignal<number>;
+  private readonly sidebarEl = viewChild(AppSidebar, { read: ElementRef });
 
   /** «m:ss» left before the idle sign-out, or null while no warning is due. */
   protected readonly idleWarning = computed(() => {
@@ -271,6 +276,16 @@ export class Shell {
   });
 
   constructor() {
+    // SFW: keep AMS_WINDOW_SIDEBAR in step with the sidebar's real width (collapse, the forced 901-1199px rail).
+    effect((onCleanup) => {
+      const el = this.sidebarEl()?.nativeElement as HTMLElement | undefined;
+      if (!el || typeof ResizeObserver === 'undefined') return;
+      const measure = (): void => this.sidebarWidth.set(Math.round(el.getBoundingClientRect().width));
+      const observer = new ResizeObserver(measure);
+      observer.observe(el);
+      measure();
+      onCleanup(() => observer.disconnect());
+    });
     this.idle.start((reason) => void this.endSession(reason));
     // `ensure*Loaded()` is idempotent, so re-running on every scope change only fires the first load of a session.
     effect(() => {

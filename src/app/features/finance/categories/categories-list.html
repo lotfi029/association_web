@@ -70,7 +70,7 @@
   </div>
 }
 
-<ams-drawer [open]="drawer.id() !== null" [title]="drawerTitle()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="drawer.close()">
+<ams-drawer sizeKey="fin-category" [open]="drawer.id() !== null" [title]="drawerTitle()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="drawer.close()">
   @if (selected(); as c) {
     @if (!editing()) {
       <dl class="deflist" data-testid="category-detail">

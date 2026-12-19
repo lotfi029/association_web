@@ -4,8 +4,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { IA_PAGES, tabAllowed } from '@core/nav/ia';
+import { Permission } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
-import { AmsDrawerPage } from '@ui/drawer/drawer';
+import { AmsDrawerPage } from '@ui/drawer/drawer-page';
 import { AmsIcon } from '@ui/icon/icon';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -21,6 +22,14 @@ export interface DetailRouteData {
   readonly idInput: string;
   /** The 404 text (R3: a fund-scoped record reads «غير موجود أو خارج صناديقك»). */
   readonly missingText?: string;
+  /** SFW: fixed inputs the drawer also needs as a page (the PO drawer's `open` and `side`). */
+  readonly inputs?: Readonly<Record<string, unknown>>;
+  /** SFW: the record has no read by id — `read()` returns its whole list (no `page`, so every row) and the page picks
+   * the row whose `id` matches, handing it to the drawer's `rowInput` (the supplier and warehouse drawers take the row). */
+  readonly pick?: { readonly rowInput: string };
+  /** SFW: the page's own guard when its list tab's any-of is wider than the record's read (the kitchen PO page: the
+   * kitchen tab opens with `Kitchen.Store.View`, which the PO read refuses). Used for the route and for `allowed`. */
+  readonly anyOf?: readonly Permission[];
 }
 
 /**
@@ -44,13 +53,14 @@ export interface DetailRouteData {
     } @else {
       <header class="head" data-testid="detail-page">
         <h1>{{ data.title }}</h1>
-        @if (number(); as n) {
-          <span class="head__number num" dir="ltr">{{ n }}</span>
-        }
+        <!-- R1: the record's number or name, «—» while it loads. -->
+        <span class="head__number num" dir="auto" data-testid="detail-number">{{ number() || '—' }}</span>
       </header>
       <div amsDrawerPage>
         @if (component(); as c) {
-          <ng-container *ngComponentOutlet="c; inputs: inputs()" />
+          @if (!data.pick || record()) {
+            <ng-container *ngComponentOutlet="c; inputs: inputs()" />
+          }
         }
       </div>
     }
@@ -113,30 +123,45 @@ export class DetailPage {
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
   private readonly list = IA_PAGES.find((p) => p.id === this.data.pageId);
   private readonly listTab = this.list?.tabs.find((t) => t.id === this.data.tabId) ?? null;
-  private readonly allowed = !!this.listTab && tabAllowed(this.listTab, (p) => this.permissions.has(p));
+  private readonly allowed = this.data.anyOf
+    ? this.data.anyOf.some((p) => this.permissions.has(p))
+    : !!this.listTab && tabAllowed(this.listTab, (p) => this.permissions.has(p));
 
   protected readonly back = computed(() =>
     this.list ? { path: this.list.path, query: { [this.list.tabParam]: this.data.tabId }, label: this.listTab?.label ?? this.list.label } : null,
   );
 
-  protected readonly head = safeHttpResource<Record<string, unknown>>(() => {
+  private readonly read = safeHttpResource<unknown>(() => {
     const id = this.id();
     return id && this.allowed ? this.data.read(id) : undefined;
   });
+  /** The record: the read's body, or with `pick` the list row whose id matches (none → not found). */
+  private readonly record = computed<Record<string, unknown> | null>(() => {
+    if (!this.read.hasValue()) return null;
+    const body = this.read.value();
+    if (!this.data.pick) return (body ?? null) as Record<string, unknown> | null;
+    const id = this.id();
+    return Array.isArray(body) ? ((body as Record<string, unknown>[]).find((r) => r && r['id'] === id) ?? null) : null;
+  });
   /** R2W2 (C11): `numberKey` may be a dotted path (`loan.number` — the loan detail nests its list row). */
   protected readonly number = computed(() => {
-    if (!this.head.hasValue()) return '';
-    let value: unknown = this.head.value();
+    let value: unknown = this.record();
+    if (!value) return '';
     for (const key of this.data.numberKey.split('.')) value = value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
     return value === undefined || value === null ? '' : String(value);
   });
   protected readonly notFound = computed(() => {
-    const e = this.head.error() as { status?: number } | undefined;
-    return !!e && (e.status === 404 || e.status === 403);
+    const e = this.read.error() as { status?: number } | undefined;
+    if (e) return e.status === 404 || e.status === 403;
+    return !!this.data.pick && this.read.hasValue() && !this.record();
   });
 
   protected readonly component = signal<Type<unknown> | null>(null);
-  protected readonly inputs = computed(() => ({ [this.data.idInput]: this.id() }));
+  protected readonly inputs = computed(() => ({
+    ...(this.data.inputs ?? {}),
+    [this.data.idInput]: this.id(),
+    ...(this.data.pick ? { [this.data.pick.rowInput]: this.record() } : {}),
+  }));
 
   constructor() {
     if (!this.allowed) {

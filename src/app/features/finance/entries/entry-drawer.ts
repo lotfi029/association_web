@@ -37,6 +37,11 @@ export class EntryDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
+  protected readonly pageLink = computed(() => {
+    const id = this.entryId();
+    return id && (['Finance.Entries.View'] as const).some((p) => this.permissions.has(p)) ? `/finance/entries/${id}` : null;
+  });
   protected readonly money = money;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly enumLabel = enumLabel;

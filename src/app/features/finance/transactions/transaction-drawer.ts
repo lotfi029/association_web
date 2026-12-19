@@ -89,6 +89,11 @@ export class TransactionDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
+  protected readonly pageLink = computed(() => {
+    const id = this.transactionId();
+    return id && (['Finance.Transactions.View'] as const).some((p) => this.permissions.has(p)) ? `/finance/transactions/${id}` : null;
+  });
   /** INV3-W5: the receipt opens on the inventory document page for a reader of purchase receipts. */
   protected readonly canOpenReceipt = computed(() =>
     this.permissions.has(InventoryPermissions.StockEntries.View),

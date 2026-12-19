@@ -1,4 +1,4 @@
-<ams-drawer [open]="open()" [title]="opening() ? 'قرض قائم' : 'قرض جديد'" (closed)="closed.emit()">
+<ams-drawer sizeKey="loan-wizard" initialSize="l" [open]="open()" [title]="opening() ? 'قرض قائم' : 'قرض جديد'" (closed)="closed.emit()">
   <ams-stepper label="خطوات تسجيل القرض" [steps]="steps()" />
 
   @if (error(); as e) {

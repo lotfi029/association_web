@@ -50,6 +50,7 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
 import { StoreProductOption, StoreProductSearch } from './store-product-search';
 import { safeHttpResource } from '@util/safe-resource';
@@ -102,6 +103,14 @@ export class PurchaseOrderDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  /** SFW «فتح كصفحة»: each side opens its own page - the inventory side with the invpo guard, the kitchen side with
+   * the kitchen permissions the PO read accepts (`KITCHEN_PO_PAGE_READ`, the same list as the route's guard). */
+  protected readonly pageLink = computed(() => {
+    const id = this.poId();
+    if (!id) return null;
+    const side = this.side();
+    return canOpenPurchaseOrderPage(side, (p) => this.permissions.has(p)) ? purchaseOrderPageLink(side, id) : null;
+  });
   /** The line card is `Kitchen.Production.View` (route guard); without it the number is plain text. */
   protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   private readonly scopeStore = inject(ScopeStore);

@@ -81,21 +81,27 @@ export class FocusReturn {
   }
 }
 
-/** Registers the calling overlay (injection context): records the opener row on open, hands it back on close. */
-export function useFocusReturn(open: () => boolean): void {
+/** Registers the calling overlay (injection context): records the opener row on open, hands it back on close.
+ * SFW: `skip()` true at close time (the window left for the record's page) hands nothing back — the page replaces the
+ * list, so there is no opener row to return to. */
+export function useFocusReturn(open: () => boolean, skip: () => boolean = () => false): void {
   const focus = inject(FocusReturn);
   let wasOpen = false;
   let opener: string | null = null;
+  const close = (): void => {
+    if (!skip()) focus.closed(opener);
+    opener = null;
+  };
   effect(() => {
     const isOpen = open();
     untracked(() => {
       if (isOpen && !wasOpen) opener = focus.opened();
-      if (!isOpen && wasOpen) focus.closed(opener);
+      if (!isOpen && wasOpen) close();
       wasOpen = isOpen;
     });
   });
   inject(DestroyRef).onDestroy(() => {
-    if (wasOpen) focus.closed(opener);
+    if (wasOpen) close();
   });
 }
 

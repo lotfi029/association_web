@@ -1,4 +1,4 @@
-<ams-drawer sizeKey="warehouse" [open]="warehouseId() !== null" [title]="detail()?.nameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="warehouse" [open]="warehouseId() !== null" [title]="detail()?.nameAr ?? ''" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="onClose()">
   @if (!detail()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail(); as d) {

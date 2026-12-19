@@ -1,4 +1,4 @@
-<ams-drawer sizeKey="supplier"
+<ams-drawer [pageLink]="pageLink()" sizeKey="supplier"
   [open]="supplierId() !== null"
   [title]="supplier()?.nameAr ?? ''"
   [tabs]="tabs()"

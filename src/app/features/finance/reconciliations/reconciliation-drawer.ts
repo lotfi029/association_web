@@ -61,6 +61,11 @@ export class ReconciliationDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
+  protected readonly pageLink = computed(() => {
+    const id = this.reconciliationId();
+    return id && (['Finance.Reconciliation.View'] as const).some((p) => this.permissions.has(p)) ? `/finance/reconciliations/${id}` : null;
+  });
   protected readonly tabs = TABS;
   protected readonly money = money;
   protected readonly number = number;

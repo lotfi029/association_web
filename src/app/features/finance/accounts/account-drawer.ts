@@ -51,6 +51,11 @@ export class AccountDrawer {
   private readonly toast = inject(ToastBus);
   private readonly fundScope = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
+  protected readonly pageLink = computed(() => {
+    const id = this.accountId();
+    return id && (['Finance.Accounts.View'] as const).some((p) => this.permissions.has(p)) ? `/finance/accounts/${id}` : null;
+  });
   protected readonly tabs = TABS;
   protected readonly money = money;
   protected readonly enumLabel = enumLabel;

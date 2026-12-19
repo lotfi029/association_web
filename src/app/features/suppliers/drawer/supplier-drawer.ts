@@ -77,6 +77,11 @@ export class SupplierDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
+  protected readonly pageLink = computed(() => {
+    const id = this.supplierId();
+    return id && (['Inventory.Suppliers.View'] as const).some((p) => this.permissions.has(p)) ? `/suppliers/${id}` : null;
+  });
   protected readonly SuppliersPermissions = SuppliersPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   /** PNK: the type select reads the type table (active types, plus the supplier's own one if it was deactivated);

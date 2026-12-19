@@ -5,6 +5,7 @@ import type { Permission } from '@core/permissions/permissions';
 import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
 import { IA_GROUPS, IA_PAGES, IaPage } from '@core/nav/ia';
+import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 
 type Loader = () => Promise<Type<unknown>>;
 
@@ -372,15 +373,19 @@ const DOCUMENT_WRITE: readonly Permission[] = [
   'Inventory.StockCounts.Create',
   'Inventory.OpeningBalances.Create',
 ];
+const PO_DRAWER = () =>
+  import('@features/kitchen-store/drawers/purchase-order-drawer').then((m) => m.PurchaseOrderDrawer);
+const FUND_MISSING = 'غير موجود أو خارج صناديقك.';
 const ITEM_PAGE = () => import('@features/inventory/items/page/item-page').then((m) => m.ItemPage);
 const DOCUMENT_PAGE = () =>
   import('@features/inventory/documents/page/document-page').then((m) => m.DocumentPage);
 
-/** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions. */
+/** A `<prefix>/<guid>` detail page over `layout/detail/detail-page.ts`, guarded by its list tab's permissions — or by
+ * `data.anyOf` when the page needs a narrower guard than its list (SFW: the kitchen PO page). */
 function detail(prefix: string, data: DetailRouteData): Route {
   const [pageId, tabId] = [data.pageId, data.tabId];
   const guard =
-    IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
+    data.anyOf ?? IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
   return {
     matcher: idMatcher(prefix),
     canMatch: [permissionGuard(guard)],
@@ -459,6 +464,102 @@ export function detailRoutes(): Route[] {
       idInput: 'loanId',
       missingText: 'غير موجود أو خارج صناديقك.',
       drawer: () => import('@features/finance/loans/drawer/loan-drawer').then((m) => m.LoanDrawer),
+    }),
+    // SFW (side floating window): full size is the record's page — the pages «فتح كصفحة» opens, each under its list's
+    // module path and guarded like that list (R2). The PO has one page per side (each side's drawer opens its own).
+    detail('inventory/purchase-orders', {
+      title: 'أمر شراء',
+      pageId: 'invpo',
+      tabId: 'purchase-orders',
+      read: (id) => `/api/inventory/purchase-orders/${id}`,
+      numberKey: 'number',
+      idInput: 'poId',
+      inputs: { open: true, side: 'inventory' },
+      drawer: PO_DRAWER,
+    }),
+    detail('kitchen/supply/purchase-orders', {
+      title: 'أمر شراء',
+      pageId: 'ksupply',
+      tabId: 'purchase-orders',
+      // The kitchen tab also opens with Kitchen.Store.View, which the PO read refuses - so the page has its own guard.
+      anyOf: KITCHEN_PO_PAGE_READ,
+      read: (id) => `/api/inventory/purchase-orders/${id}`,
+      numberKey: 'number',
+      idInput: 'poId',
+      inputs: { open: true, side: 'kitchen' },
+      drawer: PO_DRAWER,
+    }),
+    // No `GET /api/suppliers/{id}` or `/api/inventory/warehouses/{id}`: the page reads the whole list (no `page` → every
+    // row) and picks the record, which the drawer takes as its row input.
+    detail('suppliers', {
+      title: 'مورد',
+      pageId: 'sups',
+      tabId: 'list',
+      read: () => '/api/suppliers?includeInactive=true',
+      pick: { rowInput: 'supplier' },
+      numberKey: 'nameAr',
+      idInput: 'supplierId',
+      drawer: () => import('@features/suppliers/drawer/supplier-drawer').then((m) => m.SupplierDrawer),
+    }),
+    detail('inventory/warehouses', {
+      title: 'مخزن',
+      pageId: 'invsetup',
+      tabId: 'warehouses',
+      read: () => '/api/inventory/warehouses?includeInactive=true',
+      pick: { rowInput: 'warehouse' },
+      numberKey: 'nameAr',
+      idInput: 'warehouseId',
+      drawer: () => import('@features/inventory/warehouses/drawer/warehouse-drawer').then((m) => m.WarehouseDrawer),
+    }),
+    detail('finance/transactions', {
+      title: 'حركة مالية',
+      pageId: 'ftx',
+      tabId: 'register',
+      read: (id) => `/api/finance/transactions/${id}`,
+      numberKey: 'number',
+      idInput: 'transactionId',
+      missingText: FUND_MISSING,
+      drawer: () => import('@features/finance/transactions/transaction-drawer').then((m) => m.TransactionDrawer),
+    }),
+    detail('finance/entries', {
+      title: 'تسوية بسيطة',
+      pageId: 'ftx',
+      tabId: 'entries',
+      read: (id) => `/api/finance/entries/${id}`,
+      numberKey: 'number',
+      idInput: 'entryId',
+      missingText: FUND_MISSING,
+      drawer: () => import('@features/finance/entries/entry-drawer').then((m) => m.EntryDrawer),
+    }),
+    detail('finance/accounts', {
+      title: 'خزينة أو حساب',
+      pageId: 'facc',
+      tabId: 'accounts',
+      read: (id) => `/api/finance/accounts/${id}`,
+      numberKey: 'nameAr',
+      idInput: 'accountId',
+      missingText: FUND_MISSING,
+      drawer: () => import('@features/finance/accounts/account-drawer').then((m) => m.AccountDrawer),
+    }),
+    detail('finance/funds', {
+      title: 'صندوق',
+      pageId: 'settings',
+      tabId: 'funds',
+      read: (id) => `/api/finance/funds/${id}`,
+      numberKey: 'nameAr',
+      idInput: 'fundId',
+      missingText: FUND_MISSING,
+      drawer: () => import('@features/finance/funds/fund-drawer').then((m) => m.FundDrawer),
+    }),
+    detail('finance/reconciliations', {
+      title: 'تسوية أو جرد',
+      pageId: 'facc',
+      tabId: 'reconciliations',
+      read: (id) => `/api/finance/reconciliations/${id}`,
+      numberKey: 'number',
+      idInput: 'reconciliationId',
+      missingText: FUND_MISSING,
+      drawer: () => import('@features/finance/reconciliations/reconciliation-drawer').then((m) => m.ReconciliationDrawer),
     }),
     // RAP (2026-12): the payroll month's page is gone; legacy-map.ts sends /finance/payroll/:id to /finance.
     // INV3-W2: one page for every V3 document - a new one (`?type=` + the create window's prefills) and a document by id.

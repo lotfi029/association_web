@@ -1,4 +1,4 @@
-<ams-drawer sizeKey="entry" [open]="entryId() !== null" [title]="title()" (closed)="closed.emit()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="entry" [open]="entryId() !== null" [title]="title()" (closed)="closed.emit()">
   @if (entryId()) {
     @if (entry.isLoading() && !value()) {
       <div class="loading">جارٍ التحميل…</div>

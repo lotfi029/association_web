@@ -93,6 +93,7 @@ try {
   if (want('accounts')) await accounts();
   if (want('parties')) await parties();
   if (want('loans')) await loans();
+  if (want('settings')) await settingsAndReports();
 } catch (e) {
   proof.fail(`threw: ${e.stack ?? e}`);
 } finally {
@@ -717,5 +718,41 @@ async function loans() {
   await page.screenshot({ path: join(OUT, 'frd-collect-side.png') });
   await page.keyboard.press('Escape');
   await clean(s, 'collect side window', mark);
+  await s.context.close();
+}
+
+// W7: the Finance settings page and its redirects; the report catalog's four groups and the «approved only» line.
+async function settingsAndReports() {
+  const s = await login(browser, 'Admin');
+  const { page } = s;
+  let mark = s.net.length;
+  for (const [old, tab] of [['/settings?s=funds', 'funds'], ['/settings?s=categories', 'categories'], ['/settings?s=finance', 'settings'], ['/finance/funds', 'funds']]) {
+    await visit(page, old);
+    await settle(page);
+    const url = new URL(page.url());
+    proof.check(`${old} → /finance/settings?tab=${tab}`, url.pathname === '/finance/settings' && url.searchParams.get('tab') === tab, page.url());
+  }
+  await clean(s, 'settings redirects', mark);
+  await visit(page, '/settings');
+  await settle(page);
+  const sections = await page.locator('[data-side-tab], [data-tab-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tab-id')).filter(Boolean));
+  proof.check('/settings no longer lists the Finance sections', !sections.some((id) => ['funds', 'categories', 'finance'].includes(id)), sections.join(', '));
+  // the fund window's «فتح كصفحة» still opens the fund's page.
+  mark = s.net.length;
+  await visit(page, `/finance/funds/${GEN}`);
+  await settle(page);
+  proof.check('the fund page opens (its list tab is fset/funds)', page.url().includes(`/finance/funds/${GEN}`) && !page.url().includes('not-authorized'), page.url());
+  await clean(s, 'fund page', mark);
+
+  mark = s.net.length;
+  await visit(page, '/reports?m=finance');
+  await settle(page);
+  const groups = await page.locator('[data-section="finance"] .rcat__group').allInnerTexts();
+  proof.check('the finance catalog lists the four groups in order', groups.join('|') === 'الصناديق والحسابات|الإيرادات والمصروفات|الكفلاء والمستفيدون|القرض الحسن', groups.join('|'));
+  await visit(page, '/reports?m=finance&r=balances');
+  await settle(page);
+  proof.check('a report says «من الحركات المعتمدة فقط»', (await tid(page, 'report-basis').innerText().catch(() => '')).trim() === 'من الحركات المعتمدة فقط', '');
+  await clean(s, 'reports', mark);
+  await page.screenshot({ path: join(OUT, 'frd-report.png') });
   await s.context.close();
 }

@@ -9,11 +9,11 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
   it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32; KW0: − الإنتاج − المواد − الوجبات والوصفات + تخطيط الموسم + طلبات الإنتاج + بنود الإنتاج + التوريد والشراء + الوجبات والوصفات + سجل الحذف = 35; J5: + إعداد المخزون = 36; K-R1: kitchen 10 → 6 pages)', () => {
-    expect(IA_PAGES.length).toBe(28); // KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
+    expect(IA_PAGES.length).toBe(29); // FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(29);
     expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'stock', 'items', 'invsetup', 'sups']);
-    expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'facc']);
+    expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'facc', 'fset']);
     // K-R1 (navigation B): six kitchen pages by flow.
     expect(IA_GROUPS.find((g) => g.id === 'kit')!.pages.map((p) => p.id)).toEqual(['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup']);
     expect(page('kprod').tabs.map((t) => t.id)).toEqual(['lines']);
@@ -120,7 +120,9 @@ describe('IA (D2)', () => {
     expect(page('reports').tabs.map((t) => REPORT_CATEGORY_ICON[t.id])).toEqual(['package', 'chef', 'wallet']);
     expect(page('settings').tabs.every((t) => !!t.group)).toBe(true);
     const accountant = holder('Finance.Funds.View', 'Finance.Categories.View');
-    expect(page('settings').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds', 'categories']);
+    // FRD W7: the Finance sections are the `fset` page now; Settings keeps no «الحسابات» group.
+    expect(page('settings').tabs.some((t) => t.group === 'الحسابات')).toBe(false);
+    expect(page('fset').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds', 'categories']);
     expect(pageAllowed(page('settings'), holder('HR.Employees.View'))).toBe(false);
   });
 

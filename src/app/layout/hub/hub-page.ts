@@ -22,6 +22,8 @@ export interface HubSideEntry {
   readonly description?: string;
   /** UIA-R [W5]: the registry's static `requires` — a card with any reads «يحتاج اختيار». */
   readonly requires?: readonly string[];
+  /** FRD: the sub-heading the catalog lists the entry under (Finance's four groups). */
+  readonly group?: string;
 }
 
 /** R2W8: a side entry is listed when it names no permission or the caller holds one of its `anyOf`. */
@@ -267,13 +269,14 @@ export class HubPage {
             label: e.label,
             description: e.description ?? '',
             needsChoice: (e.requires?.length ?? 0) > 0,
+            group: e.group ?? null,
             path: page.path,
             query: { [page.tabParam]: t.id, [param]: e.key },
             external: false,
           }));
         for (const l of this.data.sideLinks?.[t.id] ?? []) {
           if (!l.anyOf.some(this.has) || !(l.allOf ?? []).every(this.has)) continue;
-          cards.push({ id: l.id, label: l.label, description: l.hint, needsChoice: false, path: l.path, query: l.query ?? {}, external: true });
+          cards.push({ id: l.id, label: l.label, description: l.hint, group: null, needsChoice: false, path: l.path, query: l.query ?? {}, external: true });
         }
         return { id: t.id, label: t.label, icon: REPORT_CATEGORY_ICON[t.id] ?? page.icon, cards };
       });

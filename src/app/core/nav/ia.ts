@@ -757,6 +757,20 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('reconciliations', 'التسويات والجرد', ['Finance.Reconciliation.View'], 'fund'),
         ],
       },
+      // FRD W7 (SettingsC): the Finance settings left `/settings` for a page of their own, with the same guards
+      // (legacy-map.ts sends `/settings?s=funds|categories|finance` here).
+      {
+        id: 'fset',
+        label: 'إعدادات الحسابات',
+        icon: 'settings',
+        path: '/finance/settings',
+        tabParam: 'tab',
+        tabs: [
+          tab('funds', 'الصناديق', ['Finance.Funds.View'], null),
+          tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null),
+          tab('settings', 'إعدادات الحسابات', ['Settings.View'], null),
+        ],
+      },
     ],
   },
   {
@@ -796,11 +810,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // HR-REDESIGN: the password-policy, HR lookups and leave-policy sections are gone (legacy-map.ts sends their
         // old links to Home).
         tabs: [
-          tab('funds', 'الصناديق', ['Finance.Funds.View'], null, { group: 'الحسابات' }),
-          tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null, {
-            group: 'الحسابات',
-          }),
-          tab('finance', 'إعدادات الحسابات', ['Settings.View'], null, { group: 'الحسابات' }),
+          // FRD W7: «الصناديق», «بنود الإيرادات والمصروفات» and «إعدادات الحسابات» moved to `fset` (/finance/settings).
           // LH: the official letterhead printed on every export and printed page.
           tab('letterhead', 'بيانات الجمعية والترويسة', ['Settings.View'], null, { group: 'الجمعية' }),
           // FIX-I4: the Security.Password* settings (the HR-REDESIGN page's routes and permissions are not restored).

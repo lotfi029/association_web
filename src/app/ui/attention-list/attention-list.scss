@@ -172,3 +172,21 @@
     }
   }
 }
+
+// FRD: the optional amount of a row (a draft's money), Latin digits, before the actions.
+.ams-attention__figure {
+  flex: none;
+  font-family: var(--font-num);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+  color: var(--text);
+
+  &--in {
+    color: var(--tone-in);
+  }
+
+  &--out {
+    color: var(--tone-out);
+  }
+}

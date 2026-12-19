@@ -207,6 +207,71 @@
     border-bottom: 0;
     padding-top: 0;
   }
+
+  // FRD: the tinted header band (chips, title, meta line, the figure on the far side).
+  &__head--band {
+    background: var(--band-bg);
+    align-items: flex-start;
+  }
+
+  &__titles {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: var(--s1);
+
+    h2 {
+      font-size: var(--fs-card);
+      font-weight: 700;
+      color: var(--heading);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1);
+  }
+
+  &__meta {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+
+  &__figure {
+    flex: none;
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // FRD: the window's footer (a form's «ترحيل» / «حفظ المسودة» …) - never scrolls; nothing when nothing is projected.
+  &__foot {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s3) var(--s5);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  &__foot--page {
+    border-top: 0;
+    padding-inline: 0;
+  }
 }
 
 // D3: the drawer rendered as a page section (`AMS_DRAWER_PAGE`) — a card, no scrim, no header; the body grows with the

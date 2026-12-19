@@ -62,6 +62,18 @@
   --archived-bd: #e7e3da;
   --toast-ok: #4ade80;
 
+  // FRD (Finance redesign, direction C): the tile and chip tones (money in, money out, a move, no money) and the record
+  // window's tinted header band.
+  --tone-in: var(--success);
+  --tone-in-bg: var(--success-bg);
+  --tone-out: var(--danger);
+  --tone-out-bg: var(--danger-bg);
+  --tone-move: var(--info);
+  --tone-move-bg: var(--info-bg);
+  --tone-none: var(--warning);
+  --tone-none-bg: var(--warning-bg);
+  --band-bg: var(--accent-bg);
+
   // KH: chart series (the kitchen home). planned = a quiet slate, produced = the accent, distributed = gold-brown,
   // grid / target lines decoration only.
   --chart-planned: #7f8b98;

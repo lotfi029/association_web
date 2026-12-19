@@ -1,6 +1,8 @@
-import { afterNextRender, Component, effect, ElementRef, inject, Injector, input, model, output, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, model, output, signal, untracked } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsDrawer } from '@ui/drawer/drawer';
 
 /**
  * FW (owner 2026-11-11): the floating window every «… جديد» opens - the REQUIRED fields only, then «المزيد من التفاصيل».
@@ -13,11 +15,56 @@ import { AmsDialog } from '@ui/dialog/dialog';
  *
  * Built on `ams-dialog`: focus trap, Escape, the «تجاهل التغييرات؟» guard, a bottom sheet on a phone. The caller saves on
  * `(saved)` and closes with `open.set(false)`, so a failed save keeps the window open. Every opening starts quick.
+ *
+ * FRD `placement`: `'centre'` (default) is the dialog above. `'side'` renders the same form inside `ams-drawer` (the SFW
+ * side window, a bottom sheet on a phone): no «فتح كصفحة» (nothing is saved yet), size key `<formKey>-create`, first size
+ * `'m'`. Escape, the scrim and ✕ go through the same «تجاهل التغييرات؟» guard; the buttons sit in the window's footer.
+ * `secondLabel` adds a second primary action (`second`): it comes first and primary («ترحيل الآن»), the save button
+ * («حفظ كمسودة») turns secondary.
  */
 @Component({
   selector: 'ams-quick-create',
-  imports: [AmsDialog, AmsButton],
+  imports: [AmsDialog, AmsButton, AmsDrawer, NgTemplateOutlet],
   template: `
+    <ng-template #fields>
+      <div class="qc" [attr.data-view]="detailed() ? 'detailed' : 'quick'">
+        <ng-content />
+        @if (detailed()) {
+          <div class="qc__details" data-testid="quick-details">
+            <ng-content select="[qcDetails]" />
+          </div>
+        }
+      </div>
+    </ng-template>
+    @if (placement() === 'side') {
+      <ams-drawer [open]="open()" [title]="title()" [sizeKey]="sizeKey()" initialSize="m" [pageLink]="null" (closed)="requestClose()">
+        <div class="qc-side" [attr.data-testid]="testId()">
+          @if (subtitle()) {
+            <p class="qc-side__sub">{{ subtitle() }}</p>
+          }
+          <ng-container [ngTemplateOutlet]="fields" />
+        </div>
+        <div amsDrawerFoot class="qc-side__foot">
+          @if (confirmingDiscard()) {
+            <div class="qc-side__discard" role="alert" data-testid="dialog-discard">
+              <span>تجاهل التغييرات؟</span>
+              <ams-button variant="danger" size="sm" (click)="close()">تجاهل</ams-button>
+              <ams-button variant="secondary" size="sm" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
+            </div>
+          }
+          @if (secondLabel()) {
+            <ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
+          }
+          <ams-button [variant]="secondLabel() ? 'secondary' : 'primary'" [disabled]="busy()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button>
+          <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إلغاء</ams-button>
+          @if (showMore() && !detailed()) {
+            <span class="qc__more">
+              <ams-button variant="ghost" [disabled]="busy()" data-testid="quick-more" (click)="goMore()">{{ moreLabel() }}</ams-button>
+            </span>
+          }
+        </div>
+      </ams-drawer>
+    } @else {
     <ams-dialog
       [(open)]="open"
       [title]="title()"
@@ -30,20 +77,19 @@ import { AmsDialog } from '@ui/dialog/dialog';
       (saved)="saved.emit()"
       (closed)="closed.emit()"
     >
-      <div class="qc" [attr.data-view]="detailed() ? 'detailed' : 'quick'">
-        <ng-content />
-        @if (detailed()) {
-          <div class="qc__details" data-testid="quick-details">
-            <ng-content select="[qcDetails]" />
-          </div>
-        }
-      </div>
+      <ng-container [ngTemplateOutlet]="fields" />
+      @if (secondLabel()) {
+        <span amsDialogFooter>
+          <ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
+        </span>
+      }
       @if (showMore() && !detailed()) {
         <span amsDialogFooter class="qc__more">
           <ams-button variant="ghost" [disabled]="busy()" data-testid="quick-more" (click)="goMore()">{{ moreLabel() }}</ams-button>
         </span>
       }
     </ams-dialog>
+    }
   `,
   styles: `
     :host {
@@ -66,6 +112,32 @@ import { AmsDialog } from '@ui/dialog/dialog';
     .qc__more {
       margin-inline-start: auto;
     }
+    .qc-side {
+      display: grid;
+      gap: var(--s3);
+    }
+    .qc-side__sub {
+      margin: 0;
+      color: var(--text-2);
+    }
+    .qc-side__foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--s2);
+      width: 100%;
+    }
+    .qc-side__discard {
+      flex-basis: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--s2);
+      padding: var(--s2) var(--s3);
+      border-radius: var(--r-btn);
+      background: var(--warning-bg);
+      color: var(--warning);
+    }
   `,
 })
 export class AmsQuickCreate {
@@ -85,10 +157,20 @@ export class AmsQuickCreate {
   readonly showMore = input(true);
   /** False: the full form lives elsewhere - `more` is emitted and the window closes. */
   readonly detailsInline = input(true);
+  /** FRD: `'side'` opens the form in the side window (Finance creates); `'centre'` is the dialog. */
+  readonly placement = input<'centre' | 'side'>('centre');
+  /** FRD: the form's name for the side window's remembered size (`ams.win.<formKey>-create`). */
+  readonly formKey = input('form');
+  /** FRD: a second primary action next to save («ترحيل الآن»); none = absent. */
+  readonly secondLabel = input<string | null>(null);
 
   readonly saved = output<void>();
   readonly more = output<void>();
   readonly closed = output<void>();
+  readonly second = output<void>();
+
+  protected readonly sizeKey = computed(() => `${this.formKey()}-create`);
+  protected readonly confirmingDiscard = signal(false);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -98,8 +180,37 @@ export class AmsQuickCreate {
     // itself: a value bound while the window was closed would otherwise be wiped by the reset.
     effect(() => {
       const open = this.open();
-      untracked(() => this.detailed.set(open && this.startDetailed()));
+      untracked(() => {
+        this.detailed.set(open && this.startDetailed());
+        if (!open) this.confirmingDiscard.set(false);
+      });
     });
+  }
+
+  protected onSave(): void {
+    if (this.busy()) return;
+    this.saved.emit();
+  }
+
+  protected onSecond(): void {
+    if (this.busy()) return;
+    this.second.emit();
+  }
+
+  /** The side window's close request (✕, «إلغاء», Escape, the scrim): asks first when there are unsaved edits. */
+  protected requestClose(): void {
+    if (this.busy()) return;
+    if (this.dirty() && !this.confirmingDiscard()) {
+      this.confirmingDiscard.set(true);
+      return;
+    }
+    this.close();
+  }
+
+  protected close(): void {
+    this.confirmingDiscard.set(false);
+    this.open.set(false);
+    this.closed.emit();
   }
 
   protected goMore(): void {

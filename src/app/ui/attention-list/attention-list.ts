@@ -22,6 +22,9 @@ export interface AttentionItem {
   readonly linkLabel?: string;
   /** D-10 inline actions — only for items the user can act on (the page decides). */
   readonly actions?: readonly AttentionAction[];
+  /** FRD: the row's amount, already formatted by the page («—» when hidden), shown `dir="ltr"` before the actions. */
+  readonly figure?: string | null;
+  readonly figureTone?: 'in' | 'out' | null;
 }
 
 /**
@@ -46,6 +49,9 @@ export interface AttentionItem {
             </div>
             <span class="ams-attention__meta">{{ item.meta }}</span>
           </div>
+          @if (item.figure) {
+            <span class="ams-attention__figure" dir="ltr" [class]="item.figureTone ? 'ams-attention__figure ams-attention__figure--' + item.figureTone : 'ams-attention__figure'" data-testid="attention-figure">{{ item.figure }}</span>
+          }
           @if (item.actions?.length) {
             <div class="ams-attention__actions">
               @for (action of item.actions; track action.id) {

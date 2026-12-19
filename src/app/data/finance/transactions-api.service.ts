@@ -36,6 +36,7 @@ export class TransactionsApiService {
     set('from', filters.from);
     set('to', filters.to);
     set('needsReview', filters.needsReview);
+    set('needsAction', filters.needsAction);
     set('search', filters.search?.trim());
     set('partyType', filters.partyType);
     set('partyId', filters.partyId);

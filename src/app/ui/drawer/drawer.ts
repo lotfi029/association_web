@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsSegmented, SegmentOption } from '@ui/segmented/segmented';
@@ -13,6 +14,12 @@ import { createWindowSize, OPEN_PAGE_HINT, WIN, WindowInitialSize } from './wind
 export { AMS_DRAWER_PAGE, AmsDrawerPage, type DrawerPageHost, type DrawerTab } from './drawer-page';
 
 let drawerIds = 0;
+
+/** FRD: one chip of the window's header band. */
+export interface DrawerChip {
+  readonly label: string;
+  readonly tone?: PillVariant | null;
+}
 
 /**
  * SFW (side floating window, option A): the overlay is a floating window at the inline end (the left in RTL, opposite
@@ -37,11 +44,13 @@ let drawerIds = 0;
  */
 @Component({
   selector: 'ams-drawer',
-  imports: [CdkTrapFocus, NgTemplateOutlet, AmsIcon, AmsSegmented, AmsTabs],
+  imports: [CdkTrapFocus, NgTemplateOutlet, AmsIcon, AmsPill, AmsSegmented, AmsTabs],
   // A drawer opened from inside an inline one is an overlay again.
   providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
     <ng-template #body><ng-content /></ng-template>
+    <ng-template #figure><ng-content select="[amsDrawerFigure]" /></ng-template>
+    <ng-template #foot><ng-content select="[amsDrawerFoot]" /></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
@@ -56,6 +65,7 @@ let drawerIds = 0;
               }
             }
           </div>
+          <div class="ams-drawer__foot ams-drawer__foot--page"><ng-container [ngTemplateOutlet]="foot" /></div>
         </section>
       }
     } @else if (open() && !leaving()) {
@@ -111,8 +121,26 @@ let drawerIds = 0;
               }
             </div>
           }
-          <div class="ams-drawer__head">
-            <h2 [id]="titleId">{{ title() }}</h2>
+          <div class="ams-drawer__head" [class.ams-drawer__head--band]="banded()" data-testid="drawer-head">
+            @if (banded()) {
+              <!-- FRD: the tinted band - chips, the title, one meta line, and the main figure on the far side. -->
+              <div class="ams-drawer__titles">
+                @if (chips().length) {
+                  <div class="ams-drawer__chips" data-testid="drawer-chips">
+                    @for (c of chips(); track $index) {
+                      <ams-pill [variant]="c.tone ?? 'neutral'">{{ c.label }}</ams-pill>
+                    }
+                  </div>
+                }
+                <h2 [id]="titleId">{{ title() }}</h2>
+                @if (meta()) {
+                  <p class="ams-drawer__meta" data-testid="drawer-meta">{{ meta() }}</p>
+                }
+              </div>
+              <div class="ams-drawer__figure"><ng-container [ngTemplateOutlet]="figure" /></div>
+            } @else {
+              <h2 [id]="titleId">{{ title() }}</h2>
+            }
             @if (pageLink()) {
               <button class="ams-drawer__open" type="button" (click)="openAsPage()" aria-label="فتح كصفحة" title="فتح كصفحة" data-testid="drawer-page-link">
                 <ams-icon name="external" [size]="16" />
@@ -147,6 +175,7 @@ let drawerIds = 0;
           <div class="ams-drawer__body">
             <ng-container [ngTemplateOutlet]="body" />
           </div>
+          <div class="ams-drawer__foot"><ng-container [ngTemplateOutlet]="foot" /></div>
         </div>
       </div>
     }
@@ -166,6 +195,14 @@ export class AmsDrawer {
   readonly sizeKey = input.required<string>();
   /** SFW: the first size on desktop when nothing is remembered (the loan wizard keeps its 880). */
   readonly initialSize = input<WindowInitialSize>('m');
+  /** FRD: the header band's chips (type, status, a third such as «لم تُرحَّل بعد»). With none of `chips`, `meta` or
+   * `banded`, the header is the plain title row it always was. */
+  readonly chips = input<readonly DrawerChip[]>([]);
+  /** FRD: the band's one meta line (number · date · account · creator). */
+  readonly meta = input<string | null>(null);
+  /** FRD: the band without chips or meta (a caller that projects only `[amsDrawerFigure]`). */
+  readonly band = input(false);
+  protected readonly banded = computed(() => this.band() || this.chips().length > 0 || !!this.meta());
   readonly closed = output<void>();
 
   protected readonly page = inject(AMS_DRAWER_PAGE, { optional: true, skipSelf: true });

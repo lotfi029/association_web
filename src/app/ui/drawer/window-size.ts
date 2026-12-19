@@ -176,8 +176,11 @@ export interface WindowSize {
   startDrag(): void;
   /** The raw pointer size during a drag (px or dvh). */
   dragTo(raw: number): void;
-  /** Ends a drag: `'page'` when the release should open the page, else snaps and saves. */
+  /** Ends a drag: `'page'` when the release should open the page, else snaps and saves. A drag that crossed a breakpoint
+   * (the mode changed under it) ends like `cancelDrag`. */
   endDrag(): 'page' | 'kept';
+  /** Ends a drag with no size change and nothing saved (a tap on the grip, a drag cut short by a breakpoint). */
+  cancelDrag(): void;
 }
 
 /** One store per window instance (injection context). */
@@ -192,9 +195,16 @@ export function createWindowSize(options: WindowSizeOptions): WindowSize {
 
   const mode = computed(() => modeFor(viewport().w));
   const sidebar = computed(() => (mode() === 'desktop' ? (sidebarSource?.() ?? 0) : 0));
-  const raw = signal<number | null>(null);
-  const dragging = signal(false);
-  const overshoot = signal(false);
+  /** The size the user set, tagged with the mode it was set in: px in desktop / narrow, dvh in phone. A value from another
+   * mode is never shown (SFW-FIX-1): after a breakpoint the size comes from what is remembered for the new mode. */
+  const raw = signal<{ readonly mode: WindowMode; readonly value: number } | null>(null);
+  /** The mode a drag started in; null when no drag. A drag is only live while the mode is unchanged. */
+  const dragMode = signal<WindowMode | null>(null);
+  const dragging = computed(() => dragMode() !== null && dragMode() === mode());
+  const overshootRaw = signal(false);
+  const overshoot = computed(() => dragging() && overshootRaw());
+  /** Bumped by `load()` so the remembered size is read again. */
+  const loadVersion = signal(0);
 
   const min = computed(() => minSizeFor(mode(), viewport().w));
   const max = computed(() => maxSizeFor(mode(), viewport().w, sidebar(), false));
@@ -208,9 +218,29 @@ export function createWindowSize(options: WindowSizeOptions): WindowSize {
     return WIN[options.initialSize()];
   };
 
+  /** What is remembered for this kind of window in the current mode, or null. */
+  const remembered = computed(() => {
+    loadVersion();
+    const stored = readJson<StoredSize | null>(storageKey(options.sizeKey()), null);
+    const m = mode();
+    let value: number | undefined;
+    if (stored && typeof stored === 'object') {
+      if (m === 'desktop' && typeof stored.w === 'number') value = stored.w;
+      if (m === 'narrow' && typeof stored.n === 'number') value = stored.n * viewport().w;
+      if (m === 'phone' && typeof stored.h === 'number') value = stored.h;
+    }
+    return value === undefined || !Number.isFinite(value) ? null : Math.round(value);
+  });
+  /** The current mode's own value: what the user set in this mode, else what is remembered for it, else the first size. */
+  const current = (): number => {
+    const r = raw();
+    return r && r.mode === mode() ? r.value : (remembered() ?? firstSize());
+  };
+  const setRaw = (value: number): void => raw.set({ mode: mode(), value });
+
   /** The size shown: clamped to this screen, every time the screen changes. */
   const size = computed(() => {
-    const value = raw() ?? firstSize();
+    const value = current();
     if (mode() === 'phone' && dragging()) return clamp(value, min(), options.canOpenPage() ? 100 : WIN.phoneMax);
     return clamp(value, min(), max());
   });
@@ -227,8 +257,12 @@ export function createWindowSize(options: WindowSizeOptions): WindowSize {
   };
 
   const set = (value: number): void => {
-    raw.set(clamp(value, min(), max()));
+    setRaw(clamp(value, min(), max()));
     save();
+  };
+  const cancelDrag = (): void => {
+    dragMode.set(null);
+    overshootRaw.set(false);
   };
 
   return {
@@ -241,15 +275,8 @@ export function createWindowSize(options: WindowSizeOptions): WindowSize {
     sizeName,
     snaps,
     load(): void {
-      const stored = readJson<StoredSize | null>(storageKey(options.sizeKey()), null);
-      const m = mode();
-      let value: number | undefined;
-      if (stored && typeof stored === 'object') {
-        if (m === 'desktop' && typeof stored.w === 'number') value = stored.w;
-        if (m === 'narrow' && typeof stored.n === 'number') value = stored.n * viewport().w;
-        if (m === 'phone' && typeof stored.h === 'number') value = stored.h;
-      }
-      raw.set(value === undefined || !Number.isFinite(value) ? null : Math.round(value));
+      raw.set(null);
+      loadVersion.update((v) => v + 1);
     },
     set,
     step(direction): void {
@@ -270,26 +297,29 @@ export function createWindowSize(options: WindowSizeOptions): WindowSize {
       set(mode() === 'desktop' ? WIN.m : firstSize());
     },
     startDrag(): void {
-      dragging.set(true);
-      overshoot.set(false);
+      dragMode.set(mode());
+      overshootRaw.set(false);
     },
     dragTo(value: number): void {
-      raw.set(value);
+      if (!dragging()) return;
+      setRaw(value);
       const limit = mode() === 'phone' ? WIN.phoneOpenAbove : max() + WIN.overshoot;
-      overshoot.set(options.canOpenPage() && value > limit);
+      overshootRaw.set(options.canOpenPage() && value > limit);
     },
     endDrag(): 'page' | 'kept' {
+      const live = dragging();
       const wasOvershoot = overshoot();
-      dragging.set(false);
-      overshoot.set(false);
+      cancelDrag();
+      if (!live) return 'kept';
       if (wasOvershoot) {
-        raw.set(snapValue(mode(), Math.min(raw() ?? firstSize(), max()), viewport().w, sidebar()));
+        setRaw(snapValue(mode(), Math.min(current(), max()), viewport().w, sidebar()));
         return 'page';
       }
-      raw.set(snapValue(mode(), clamp(raw() ?? firstSize(), min(), max()), viewport().w, sidebar()));
+      setRaw(snapValue(mode(), clamp(current(), min(), max()), viewport().w, sidebar()));
       save();
       return 'kept';
     },
+    cancelDrag,
   };
 }
 

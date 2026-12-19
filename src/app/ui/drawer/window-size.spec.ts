@@ -184,4 +184,79 @@ describe('window-size (SFW)', () => {
     s.dragTo(95);
     expect(s.endDrag()).toBe('page');
   });
+
+  describe('SFW-FIX-1: a window open across a breakpoint takes the new mode\'s size', () => {
+    it('desktop 640 → phone: half (50 dvh), never the px value clamped to 92', () => {
+      const s = store({ key: 'x' });
+      s.load();
+      expect(s.size()).toBe(640);
+      setViewport(390, 844);
+      expect(s.mode()).toBe('phone');
+      expect(s.size()).toBe(50);
+    });
+
+    it('desktop → phone uses the remembered height when there is one', () => {
+      localStorage.setItem(storageKey('x'), JSON.stringify({ w: 700, h: 75 }));
+      const s = store({ key: 'x' });
+      s.load();
+      expect(s.size()).toBe(700);
+      setViewport(390, 844);
+      expect(s.size()).toBe(75);
+    });
+
+    it('phone 75 → narrow: 60 % of the screen, or the remembered fraction; back to desktop: the remembered width', () => {
+      setViewport(390, 844);
+      const s = store({ key: 'y' });
+      s.load();
+      s.step(1);
+      expect(s.size()).toBe(75);
+      setViewport(820);
+      expect(s.mode()).toBe('narrow');
+      expect(s.size()).toBe(Math.round(820 * 0.6));
+      s.set(615);
+      setViewport(390, 844);
+      expect(s.size()).toBe(75);
+      setViewport(820);
+      expect(s.size()).toBe(615);
+      localStorage.setItem(storageKey('y'), JSON.stringify({ ...JSON.parse(localStorage.getItem(storageKey('y'))!), w: 880 }));
+      setViewport(1440);
+      expect(s.mode()).toBe('desktop');
+      expect(s.size()).toBe(880);
+    });
+
+    it('a mode change never saves', () => {
+      const s = store({ key: 'z' });
+      s.load();
+      setViewport(390, 844);
+      setViewport(820);
+      setViewport(1440);
+      expect(localStorage.getItem(storageKey('z'))).toBeNull();
+    });
+
+    it('a drag cut by a breakpoint ends without saving', () => {
+      const s = store({ key: 'd' });
+      s.load();
+      s.startDrag();
+      s.dragTo(900);
+      setViewport(390, 844);
+      expect(s.dragging()).toBe(false);
+      expect(s.overshoot()).toBe(false);
+      s.dragTo(80);
+      expect(s.endDrag()).toBe('kept');
+      expect(s.size()).toBe(50);
+      expect(localStorage.getItem(storageKey('d'))).toBeNull();
+    });
+  });
+
+  it('SFW-FIX-3: cancelDrag ends a drag with no size change and nothing saved', () => {
+    const s = store({ key: 'c' });
+    s.load();
+    s.set(700);
+    const before = localStorage.getItem(storageKey('c'));
+    s.startDrag();
+    s.cancelDrag();
+    expect(s.dragging()).toBe(false);
+    expect(s.size()).toBe(700);
+    expect(localStorage.getItem(storageKey('c'))).toBe(before);
+  });
 });

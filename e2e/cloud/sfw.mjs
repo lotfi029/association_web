@@ -370,6 +370,35 @@ async function storeReader(browser, d) {
   await s.context.close();
 }
 
+// ─── SFW-FIX: an open window across a breakpoint, a tap on the grip ────────────────────────────────────────────────
+async function review(browser, d) {
+  const w = windows(d).find((x) => x.key === 'account');
+  const s = await login(browser, 'Admin', { viewport: VIEWPORTS[1440] });
+  const { page } = s;
+  const from = s.net.length;
+  try {
+    await openWindow(s, w);
+    const desktop = Math.round((await box(page)).width);
+    // SFW-FIX-1: the window stays open while the screen becomes a phone: the sheet takes the phone's height (the
+    // remembered one, else half), never the desktop px read as dvh.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await settle(page, 400);
+    const b = await box(page);
+    const height = Math.round((b.height / 844) * 100);
+    // A fresh login context: nothing is remembered yet, so the phone's first height.
+    const expected = 50;
+    proof.check('fix 1: desktop → phone with the window open: a bottom sheet', near(b.x, 0, 1) && near(b.width, 390, 1), JSON.stringify(b));
+    proof.check(`fix 1: the sheet is ${expected} dvh`, near(height, expected, 2), `${height}`);
+    proof.check('fix 1: the grip turned horizontal', (await grip(page).getAttribute('aria-orientation')) === 'horizontal');
+    await page.setViewportSize(VIEWPORTS[1440]);
+    await settle(page, 400);
+    proof.check('fix 1: back to desktop: the desktop width again', near((await box(page)).width, desktop), `${(await box(page)).width} vs ${desktop}`);
+    await clean(s, 'fix 1: breakpoints', from);
+  } finally {
+    await s.context.close();
+  }
+}
+
 // ─── run ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const browser = await launch();
 try {
@@ -389,6 +418,7 @@ try {
     await s.context.close();
   }
   if (!ONLY || ONLY.includes('po-kitchen')) await storeReader(browser, d);
+  if (!ONLY || ONLY.includes('account')) await review(browser, d);
 } catch (err) {
   proof.fail(err.message);
 } finally {

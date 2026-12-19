@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -21,6 +21,15 @@ import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { statusPill } from '../../transactions/transaction-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
+import { monthStartCairo, todayCairo } from '@util/date';
+import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
+import type { LoanDashboard } from '@data/finance/models/loan.model';
+import type { TransactionStatus } from '@data/finance/models/transaction.model';
+import { CollectDialog } from '../collect-dialog/collect-dialog';
+import { collectionNextStep, type NextStep } from '../../shared/next-step';
+import { viewCounts } from '../../shared/view-counts';
+import { viewsKey } from '../../shared/views-key';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم السند' },
@@ -33,6 +42,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'scheduled', label: 'قيمة القسط', numeric: true },
   { key: 'check', label: 'المطابقة' },
   { key: 'status', label: 'الحالة' },
+  { key: 'next', label: 'الخطوة التالية' },
 ];
 
 /**
@@ -42,10 +52,14 @@ const COLUMNS: readonly TableColumn[] = [
  * Newest first (the server's order). Each row links to its document (`/finance/transactions?open=`, with Transactions.View)
  * and its loan page;
  * the check pill is `loanPaymentCheck` (`Ok` / `AmountDiffers`, R2-FIX-2 F-5); a reversed document reads «معكوس».
+ * FRD W6 (CollectionsC): tiles «محصل اليوم» (the approved collections dated today, one page of 200), «محصل هذا الشهر»
+ * (the dashboard's month figure, «من» collected + still required), «مسودات تحصيل» (the drafts view's count); saved views
+ * كل التحصيلات / هذا الشهر / مسودات / تحتاج مراجعة; «الخطوة التالية» «ترحيل» opens the document's window (it posts there,
+ * after «ماذا بعد؟»); the head's «تحصيل قسط» opens the collection form in the side window.
  */
 @Component({
   selector: 'app-loan-collections',
-  imports: [AmsPhoneFilters, 
+  imports: [AmsPhoneFilters, AmsKpiRow, AmsSavedViews, CollectDialog, 
     AmsButton,
     AmsCard,
     AmsEmpty,
@@ -131,6 +145,75 @@ export class LoanCollectionsPage {
 
   constructor() {
     void this.store.ensureLoaded();
+  }
+
+  private readonly router = inject(Router);
+  protected readonly canCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect));
+  protected readonly collect = signal<{ loanId: string | null } | null>(null);
+  protected onCollected(): void {
+    this.collect.set(null);
+    this.result.reload();
+    this.counter.reload();
+    this.today.reload();
+    this.dashboard.reload();
+  }
+
+  // ─── FRD saved views ─────────────────────────────────────────────────────────────────────
+  protected readonly views: readonly SavedView[] = [
+    { id: 'all', label: 'كل التحصيلات', query: '' },
+    { id: 'month', label: 'هذا الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}` },
+    { id: 'drafts', label: 'مسودات', query: 'status=Draft' },
+    { id: 'review', label: 'تحتاج مراجعة', query: 'needsReview=true' },
+  ];
+  protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'floan', 'collections'));
+  protected readonly currentQuery = computed(() =>
+    normalizeViewQuery(new URLSearchParams({
+      from: this.from() ?? '', to: this.to() ?? '', status: this.status() ?? '', needsReview: this.needsReview() ? 'true' : '',
+      centerId: this.centerId() ?? '', villageId: this.villageId() ?? '',
+    }).toString()),
+  );
+  private readonly allViews = signal<readonly SavedView[]>(this.views);
+  protected onViewsChanged(views: readonly SavedView[]): void {
+    this.allViews.set(views);
+  }
+  private readonly counter = viewCounts(() => ({ url: '/api/finance/loans/collections', base: {}, onePage: { page: 1, pageSize: 1 }, views: this.allViews() }));
+  protected readonly viewCountsMap = computed(() => this.counter.counts());
+  protected pickView(query: string): void {
+    const f = viewFilters(query);
+    const v = (k: string): string | null => f[k] || null;
+    this.from.set(v('from'));
+    this.to.set(v('to'));
+    this.status.set(v('status'));
+    this.needsReview.set(f['needsReview'] === 'true');
+    this.centerId.set(v('centerId'));
+    this.villageId.set(v('villageId'));
+  }
+
+  // ─── FRD tiles ───────────────────────────────────────────────────────────────────────────
+  private readonly today = safeHttpResource<LoanCollectionPage>(() => ({
+    url: '/api/finance/loans/collections',
+    params: { from: todayCairo(), to: todayCairo(), status: 'Approved', page: '1', pageSize: '200' },
+  }));
+  private readonly dashboard = safeHttpResource<LoanDashboard>(() => ({ url: '/api/finance/loans/dashboard' }));
+  protected readonly tiles = computed<readonly KpiItem[]>(() => {
+    const t = safeValue(this.today);
+    const todaySum = t && t.totalCount <= t.items.length ? t.items.reduce((sum, r) => sum + r.amount, 0) : null;
+    const m = safeValue(this.dashboard)?.month ?? null;
+    const drafts = this.viewCountsMap()['drafts'];
+    return [
+      { key: 'today', label: 'محصل اليوم', value: money(todaySum) },
+      { key: 'month', label: 'محصل هذا الشهر', value: money(m?.collectedThisMonth ?? null), detail: m ? `من ${money(m.collectedThisMonth + m.amountRequired)}` : null, tone: 'accent' },
+      { key: 'drafts', label: 'مسودات تحصيل', value: drafts === null || drafts === undefined ? '—' : String(drafts), tone: drafts ? 'warn' : null },
+    ];
+  });
+
+  // ─── «الخطوة التالية» ──────────────────────────────────────────────────────────────────────
+  protected nextStep(row: LoanCollectionRow): NextStep | null {
+    return collectionNextStep({ status: row.status as TransactionStatus, reversed: row.reversed }, (p) => this.permissions.has(p));
+  }
+  /** «ترحيل» opens the document's record window in the register, where it posts after «ماذا بعد؟». */
+  protected act(row: LoanCollectionRow): void {
+    void this.router.navigate(['/finance/transactions'], { queryParams: { tab: 'register', open: row.transactionId } });
   }
 
   protected setCenter(value: string | null): void {

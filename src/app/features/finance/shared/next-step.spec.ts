@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { accountNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, transactionNextStep, type EntryStepRow, type TransactionStepRow } from './next-step';
+import { accountNextStep, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, transactionNextStep, type EntryStepRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({
@@ -106,5 +106,28 @@ describe('reconciliationNextStep (FRD)', () => {
     expect(reconciliationResult({ kind: 'CashCount', status: 'Approved', difference: -35 })).toBe('WithDifference');
     expect(reconciliationResult({ kind: 'CashCount', status: 'Approved', difference: 0 })).toBe('Matched');
     expect(reconciliationResult({ kind: 'CashCount', status: 'Draft', difference: null })).toBeNull();
+  });
+});
+
+describe('loanNextStep (FRD)', () => {
+  const only = (p: string) => (q: string) => q === p;
+  it('a Draft (or a pre-NOAPP waiting loan) is completed; an Active one is collected; the rest has nothing', () => {
+    for (const status of ['Draft', 'AwaitingApproval', 'PayoutPending']) expect(loanNextStep({ status }, ALL)?.action).toBe('open');
+    expect(loanNextStep({ status: 'Active' }, ALL)).toEqual({ label: 'تحصيل قسط', action: 'collect', permission: FinancePermissions.Loans.Collect });
+    for (const status of ['Paid', 'WrittenOff', 'Cancelled']) expect(loanNextStep({ status }, ALL)).toBeNull();
+  });
+  it('each step needs its permission', () => {
+    expect(loanNextStep({ status: 'Draft' }, only(FinancePermissions.Loans.Collect))).toBeNull();
+    expect(loanNextStep({ status: 'Active' }, only(FinancePermissions.Loans.Manage))).toBeNull();
+  });
+});
+
+describe('collectionNextStep (FRD)', () => {
+  it('a Draft or PendingApproval collection posts; an approved or reversed one has nothing', () => {
+    expect(collectionNextStep({ status: 'Draft', reversed: false }, ALL)?.label).toBe('ترحيل');
+    expect(collectionNextStep({ status: 'PendingApproval', reversed: false }, ALL)?.action).toBe('post');
+    expect(collectionNextStep({ status: 'Approved', reversed: false }, ALL)).toBeNull();
+    expect(collectionNextStep({ status: 'Draft', reversed: true }, ALL)).toBeNull();
+    expect(collectionNextStep({ status: 'Draft', reversed: false }, (p) => p !== FinancePermissions.Transactions.Submit)).toBeNull();
   });
 });

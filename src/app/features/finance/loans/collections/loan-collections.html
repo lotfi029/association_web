@@ -1,9 +1,26 @@
 <div class="pagehead">
   <div>
+    <a class="frd-crumb" routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }">› الحسابات › القرض الحسن</a>
     <h1>التحصيلات</h1>
     <p>سجل سندات تحصيل القروض — الأحدث أولًا. السند يفتح المستند، والقرض يفتح صفحة القرض.</p>
   </div>
+  @if (canCollect()) {
+    <div class="pagehead__actions">
+      <ams-button variant="primary" data-testid="collections-collect" (click)="collect.set({ loanId: null })">تحصيل قسط</ams-button>
+    </div>
+  }
 </div>
+
+<ams-kpi-row [items]="tiles()" label="مؤشرات التحصيل" />
+
+<ams-saved-views
+  [views]="views"
+  [counts]="viewCountsMap()"
+  [current]="currentQuery()"
+  [storageKey]="viewsStorage()"
+  (picked)="pickView($event)"
+  (viewsChanged)="onViewsChanged($event)"
+/>
 
 <ams-card [flush]="true">
   <div class="filters" data-testid="collections-filters">
@@ -98,6 +115,13 @@
           }}</ams-pill>
         }
       </ng-template>
+      <ng-template amsCellTemplate="next" let-row>
+        @if (nextStep(row); as step) {
+          <ams-button size="sm" variant="primary" data-testid="collection-next" [attr.data-next]="step.action" (click)="act(row)">{{ step.label }}</ams-button>
+        }
+      </ng-template>
     </ams-paged-table>
   }
 </ams-card>
+
+<app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />

@@ -163,3 +163,36 @@ export function reconciliationResult(row: ReconciliationStepRow): 'WithDifferenc
   if (row.status !== 'Approved' || row.difference === null) return null;
   return row.difference === 0 ? 'Matched' : 'WithDifference';
 }
+
+/** What a loan row needs (`LoanListItem` / the loan page). */
+export interface LoanStepRow {
+  /** LoanStatus: Draft / AwaitingApproval / PayoutPending / Active / Paid / WrittenOff / Cancelled. */
+  readonly status: string;
+}
+
+/**
+ * A loan's next step: a Draft (or one left AwaitingApproval / PayoutPending from before NOAPP) is completed and paid out
+ * from its page («أكمل القرض», Loans.Manage); an Active loan takes a collection («تحصيل قسط», Loans.Collect); a paid,
+ * written-off or cancelled loan has none.
+ */
+export function loanNextStep(row: LoanStepRow, has: Has): NextStep | null {
+  const L = FinancePermissions.Loans;
+  if (row.status === 'Draft' || row.status === 'AwaitingApproval' || row.status === 'PayoutPending') {
+    return has(L.Manage) ? { label: 'أكمل القرض', action: 'open', permission: L.Manage } : null;
+  }
+  if (row.status === 'Active') return has(L.Collect) ? { label: 'تحصيل قسط', action: 'collect', permission: L.Collect } : null;
+  return null;
+}
+
+/** What a collection row needs (`LoanCollectionRow`): its document's status. */
+export interface CollectionStepRow {
+  readonly status: TransactionStatus;
+  readonly reversed: boolean;
+}
+
+/** A collection saved as a Draft (or left PendingApproval) is posted from its document («ترحيل», Transactions.Submit). */
+export function collectionNextStep(row: CollectionStepRow, has: Has): NextStep | null {
+  if (row.reversed || !isWaiting(row.status)) return null;
+  const T = FinancePermissions.Transactions;
+  return has(T.Submit) && has(T.View) ? { label: 'ترحيل', action: 'post', permission: T.Submit } : null;
+}

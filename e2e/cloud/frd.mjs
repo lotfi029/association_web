@@ -92,6 +92,7 @@ try {
   if (want('entries')) await entries();
   if (want('accounts')) await accounts();
   if (want('parties')) await parties();
+  if (want('loans')) await loans();
 } catch (e) {
   proof.fail(`threw: ${e.stack ?? e}`);
 } finally {
@@ -599,4 +600,122 @@ async function parties() {
   const counts = await r.page.locator('[data-testid="view-count"]').allInnerTexts();
   proof.check('reader: the views still count (no money in a count)', counts.length >= 5, counts.join('|'));
   await r.context.close();
+}
+
+// W6 loans: the dashboard (four tiles, the late and centre tables, no chart), the list's views = X-Total-Count and its next
+// step, the window band and the paid run collapsed, collections' views and tiles, the collection form in the side window.
+async function loans() {
+  const LOAN_FUND = fin.FUND.loan();
+  const center = (await must('Admin', 'POST', '/api/finance/loans/centers', { nameAr: `KPROOF-FRD مركز ${TAG}` }, [201])).id;
+  const village = (await must('Admin', 'POST', '/api/finance/loans/villages', { centerId: center, nameAr: `KPROOF-FRD قرية ${TAG}` }, [201])).id;
+  const project = (await must('Admin', 'POST', '/api/finance/loans/projects', { nameAr: `KPROOF-FRD مشروع ${TAG}` }, [201])).id;
+  const product = (await must('Admin', 'POST', '/api/finance/loans/products', { nameAr: `KPROOF-FRD تمويل ${TAG}`, amount: 12000, discountRate: 0.1, months: 12, notes: null }, [201])).id;
+  const acct = await fin.createAccount(admin, { nameAr: `KPROOF-FRD خزينة القرض ${TAG}`, fundId: LOAN_FUND, opening: 0 });
+  const gift = (await must('Admin', 'POST', '/api/finance/incomes', { date: today, amount: 30000, accountId: acct, categoryId: fin.categoryId('LOAN-DONATIONS'),
+    paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF', reference: null, notes: `KPROOF-FRD قرض ${TAG}`, kitchenId: null, seasonId: null }, [201])).id;
+  await must('Admin', 'POST', `/api/finance/transactions/${gift}/submit`, undefined, [204]);
+  const nid = (k) => `2${String(parseInt(TAG, 36) % 1e9).padStart(9, '0')}${String(k).padStart(4, '0')}`;
+  const borrower = async (k) => (await must('Admin', 'POST', '/api/finance/borrowers', { fullName: `KPROOF-FRD مستفيد ${k} ${TAG}`, nationalId: nid(k),
+    phone: null, centerId: center, villageId: village, familyId: null, notes: null }, [201])).id;
+  const register = async (b) => (await must('Admin', 'POST', '/api/finance/loans', { borrowerId: b, newBorrower: null, productId: product, projectId: project,
+    registrationDate: today, executionDateOverride: null, guarantor: null, notes: null }, [201])).id;
+  const active = await register(await borrower(1));
+  const pay = await must('Admin', 'POST', `/api/finance/loans/${active}/payout`, { accountId: acct, date: null, method: null, reference: null }, [200, 201]);
+  await must('Admin', 'POST', `/api/finance/transactions/${pay.transactionId}/submit`, undefined, [204]).catch(() => {});
+  for (let k = 0; k < 2; k++) {
+    const c = await must('Admin', 'POST', `/api/finance/loans/${active}/collections`, { date: today, amount: 900, accountId: acct, method: null, notes: null }, [200, 201]);
+    await must('Admin', 'POST', `/api/finance/transactions/${c.transactionId}/submit`, undefined, [204]).catch(() => {});
+  }
+  const draft = await register(await borrower(2));
+  const paidN = (await must('Admin', 'GET', `/api/finance/loans/${active}`)).schedule.filter((i) => i.state === 'Paid').length;
+  log(`loans ${TAG}: active ${active} (${paidN} installments paid; a collection posts at once), draft ${draft}`);
+
+  const s = await login(browser, 'Admin');
+  const { page } = s;
+  let mark = s.net.length;
+  await visit(page, '/finance/loans?tab=dashboard');
+  await settle(page);
+  await tid(page, 'dash-overall').waitFor();
+  await clean(s, 'loans dashboard', mark);
+  const dash = await must('Admin', 'GET', '/api/finance/loans/dashboard');
+  proof.check('dashboard: four tiles', (await tid(page, 'dash-overall').locator('ams-stat-card').count()) === 4, '');
+  proof.check('dashboard: «إجمالي المحصل» = the API', num(await tid(page, 'k-collected').innerText().then((t) => t.split('\n').find((l) => /\d/.test(l)) ?? t)) === dash.overall.collected, `${dash.overall.collected}`);
+  proof.check('dashboard: the late table = topLate', (await tid(page, 'dash-top-late').locator('tbody tr:not(:has(.empty))').count()) === dash.topLate.length, `${dash.topLate.length}`);
+  proof.check('dashboard: the centre table = byCenter, «الإنجاز» a percentage', (await tid(page, 'dash-centers').locator('tbody tr').count()) === dash.byCenter.length
+    && (await tid(page, 'dash-centers-total').innerText()).includes('٪'), `${dash.byCenter.length}`);
+  proof.check('dashboard: no chart', (await page.locator('main svg:not(.ams-icon):not([aria-hidden="true"]), main canvas, .bars, .hbars, [data-testid="dash-months"]').count()) === 0, '');
+  await page.screenshot({ path: join(OUT, 'frd-loans-dashboard.png') });
+
+  // the list: views = X-Total-Count; the Active row offers «تحصيل قسط», the Draft «أكمل القرض».
+  mark = s.net.length;
+  await visit(page, '/finance/loans?tab=loans');
+  await settle(page);
+  await tid(page, 'saved-views').waitFor();
+  await clean(s, 'loans list', mark);
+  const VIEWS = { all: '', regular: 'status=Regular', late: 'status=Late', drafts: 'lifecycle=Draft', paid: 'status=Paid' };
+  for (const [id, q] of Object.entries(VIEWS)) {
+    const chip = page.locator(`[data-view="${id}"]`);
+    await chip.click();
+    await settle(page);
+    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
+    const res = await fetch(`${client.API_URL}/api/finance/loans?${q}${q ? '&' : ''}page=0&pageSize=1`, { headers: { Authorization: `Bearer ${admin}` } });
+    proof.check(`loans view «${id}» count = the list's X-Total-Count`, shown === Number(res.headers.get('x-total-count')), `chip ${shown}, list ${res.headers.get('x-total-count')}`);
+  }
+  await page.locator('[data-view="all"]').click();
+  await settle(page);
+  await page.locator('[data-testid="loans-table"] input, .filters input').last().fill(`KPROOF-FRD مستفيد 1 ${TAG}`);
+  await page.waitForTimeout(700);
+  await settle(page);
+  proof.check('the Active loan offers «تحصيل قسط»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="collect"]').count()) === 1, '');
+  await page.locator('.filters input').last().fill(`KPROOF-FRD مستفيد 2 ${TAG}`);
+  await page.waitForTimeout(700);
+  await settle(page);
+  proof.check('the Draft loan offers «أكمل القرض»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="open"]').innerText().catch(() => '')).includes('أكمل القرض'), '');
+
+  // the window: the band and the paid run as one row.
+  mark = s.net.length;
+  await visit(page, `/finance/loans?tab=loans&open=${active}`);
+  await settle(page);
+  await tid(page, 'loan-head').waitFor();
+  await page.getByRole('tab', { name: 'الأقساط', exact: true }).click();
+  await page.waitForTimeout(300);
+  const run = tid(page, 'schedule-paid-run');
+  proof.check(`the window: the ${paidN} paid installments are one row «1–${paidN}»`, paidN >= 2 && (await run.count()) === 1 && (await run.innerText()).includes(`1–${paidN}`), (await run.innerText().catch(() => '')).replace(/\s+/g, ' '));
+  proof.check(`…and ${13 - paidN} rows in all (1 run + ${12 - paidN})`, (await tid(page, 'loan-schedule').locator('tbody tr').count()) === 13 - paidN, '');
+  await tid(page, 'schedule-expand').click();
+  await page.waitForTimeout(300);
+  proof.check('«عرض كل الأقساط» lists all 12', (await tid(page, 'loan-schedule').locator('tbody tr').count()) === 12, '');
+  await clean(s, 'loan window', mark);
+  await page.screenshot({ path: join(OUT, 'frd-loan-window.png') });
+
+  // collections: views = totalCount; the drafts tile; the draft offers «ترحيل»; the head opens the side window.
+  mark = s.net.length;
+  await visit(page, '/finance/loans?tab=collections');
+  await settle(page);
+  await tid(page, 'saved-views').waitFor();
+  await clean(s, 'collections', mark);
+  const CV = { all: '', month: `from=${today.slice(0, 8)}01&to=${today}`, drafts: 'status=Draft', review: 'needsReview=true' };
+  for (const [id, q] of Object.entries(CV)) {
+    const chip = page.locator(`[data-view="${id}"]`);
+    await chip.click();
+    await settle(page);
+    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
+    const api = await must('Admin', 'GET', `/api/finance/loans/collections?${q}${q ? '&' : ''}page=1&pageSize=1`);
+    proof.check(`collections view «${id}» count`, shown === api.totalCount, `chip ${shown}, api ${api.totalCount}`);
+    if (id === 'drafts') {
+      proof.check('«مسودات تحصيل» tile = the drafts count', num(await page.locator('[data-kpi="drafts"] .ams-kpi__value').innerText()) === api.totalCount, '');
+      // NOAPP: a collection posts at once, so a Draft is only a pre-NOAPP leftover; a posted row has no next step.
+      if (api.totalCount > 0) proof.check('a draft collection offers «ترحيل»', (await tid(page, 'collections-table').locator('tbody tr').first().locator('[data-next="post"]').count()) === 1, '');
+    }
+    if (id === 'all') {
+      proof.check('posted collections have no next step', (await tid(page, 'collections-table').locator('tbody tr', { hasText: `KPROOF-FRD مستفيد 1 ${TAG}` }).locator('[data-next]').count()) === 0, '');
+    }
+  }
+  await tid(page, 'collections-collect').click();
+  await tid(page, 'collect-dialog').waitFor();
+  proof.check('«تحصيل قسط» opens the collection form in the side window', (await page.locator('ams-drawer [data-testid="collect-dialog"]').count()) === 1, '');
+  await page.screenshot({ path: join(OUT, 'frd-collect-side.png') });
+  await page.keyboard.press('Escape');
+  await clean(s, 'collect side window', mark);
+  await s.context.close();
 }

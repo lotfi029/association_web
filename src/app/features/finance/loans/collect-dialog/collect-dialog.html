@@ -1,12 +1,6 @@
 @if (request()) {
-  <div class="ams-scrim" role="dialog" aria-modal="true" aria-labelledby="collect-title" data-testid="collect-dialog">
-    <div class="collect">
-      <h2 id="collect-title">
-        تحصيل قسط
-        @if (loaded(); as d) {
-          من {{ d.loan.borrowerName }}
-        }
-      </h2>
+  <ams-drawer [open]="true" [title]="windowTitle()" sizeKey="collect-create" initialSize="m" [pageLink]="null" (closed)="closed.emit()">
+    <div class="collect" data-testid="collect-dialog">
 
       @if (picking() && !loanId()) {
         <section data-testid="collect-picker" aria-label="اختيار المستفيد">
@@ -118,5 +112,5 @@
         <ams-button variant="primary" data-testid="collect-save" [disabled]="busy() || !canSave()" (click)="save()">حفظ كمسودة</ams-button>
       </div>
     </div>
-  </div>
+  </ams-drawer>
 }

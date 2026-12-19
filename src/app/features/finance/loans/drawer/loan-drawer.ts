@@ -9,7 +9,8 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
-import type { LoanDetail } from '@data/finance/models/loan.model';
+import type { LoanDetail, LoanInstallmentItem } from '@data/finance/models/loan.model';
+import type { DrawerChip } from '@ui/drawer/drawer';
 import type { BorrowerDetail, LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { telHref, waHref } from '@util/phone';
@@ -50,6 +51,11 @@ const TABS: readonly DrawerTab[] = [
  * The actions by permission × lifecycle are added by R2W3 (payout, cancel, approve, edit), R2W4 (collect) and R2W5
  * (write-off, contacts).
  */
+/** One line of the collapsed schedule: an installment, or a run of paid ones. */
+type ScheduleRow =
+  | { readonly kind: 'one'; readonly key: string; readonly item: LoanInstallmentItem }
+  | { readonly kind: 'run'; readonly key: string; readonly first: LoanInstallmentItem; readonly last: LoanInstallmentItem; readonly amount: number; readonly paid: number; readonly count: number };
+
 @Component({
   selector: 'app-loan-drawer',
   imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, CollectDialog, LoanSetupHint, RouterLink],
@@ -92,9 +98,53 @@ export class LoanDrawer {
     const e = this.detail.error();
     return e ? loanErrorMessage(e, this.errorDisplay) : null;
   });
+  /**
+   * FRD W6 (LoanWinC): the schedule with each run of two or more paid installments as one row («1–6», the dates' span, the
+   * run's sums); «عرض كل الأقساط» lists every installment again.
+   */
+  protected readonly scheduleExpanded = signal(false);
+  protected readonly scheduleRows = computed(() => {
+    // The API's schedule is not in installment order: sort by the installment number first.
+    const items = [...(this.loaded()?.schedule ?? [])].sort((a, b) => a.seqNo - b.seqNo);
+    const out: ScheduleRow[] = [];
+    let run: LoanInstallmentItem[] = [];
+    const flush = (): void => {
+      if (run.length >= 2 && !this.scheduleExpanded()) {
+        out.push({ kind: 'run', key: `run-${run[0].seqNo}`, first: run[0], last: run[run.length - 1], amount: run.reduce((t, i) => t + i.amount, 0), paid: run.reduce((t, i) => t + i.paidAmount, 0), count: run.length });
+      } else {
+        for (const i of run) out.push({ kind: 'one', key: `i-${i.seqNo}`, item: i });
+      }
+      run = [];
+    };
+    for (const i of items) {
+      if (i.state === 'Paid') run.push(i);
+      else {
+        flush();
+        out.push({ kind: 'one', key: `i-${i.seqNo}`, item: i });
+      }
+    }
+    flush();
+    return out;
+  });
+  protected readonly hasPaidRuns = computed(() => {
+    const items = [...(this.loaded()?.schedule ?? [])].sort((a, b) => a.seqNo - b.seqNo);
+    return items.some((i, n) => i.state === 'Paid' && items[n + 1]?.state === 'Paid');
+  });
+
+  /** FRD W6: the window band - the display status and the funding type as chips, «قرض حسن · <number>» as the meta. */
+  protected readonly chips = computed<readonly DrawerChip[]>(() => {
+    const d = this.loaded();
+    if (!d) return [];
+    const st = displayStatusPill(d.loan.figures.displayStatus);
+    return [{ label: st.label, tone: st.variant }, { label: d.loan.productNameAr, tone: 'neutral' }];
+  });
+  protected readonly meta = computed(() => {
+    const d = this.loaded();
+    return d ? `قرض حسن · ${d.loan.number}` : null;
+  });
   protected readonly title = computed(() => {
     const d = this.loaded();
-    if (d) return `${d.loan.number} · ${d.loan.borrowerName}`;
+    if (d) return d.loan.borrowerName;
     return this.detail.error() ? NOT_IN_SCOPE : '';
   });
 

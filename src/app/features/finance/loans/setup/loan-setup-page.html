@@ -1,18 +1,17 @@
 <div class="pagehead">
   <div>
+    <a class="frd-crumb" routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }">› الحسابات › القرض الحسن</a>
     <h1>أنواع التمويل والإعدادات</h1>
     <p>ابدأ هنا كما في دليل الشيت: الإعدادات والقوائم ← أنواع التمويل ← المستفيدين ← التحصيلات.</p>
   </div>
 </div>
 
-<ams-tabs label="أقسام الإعدادات" idPrefix="lnset-" [tabs]="sections" [(active)]="section" />
 
 @if (error(); as e) {
   <p class="inline-error" role="alert" data-testid="setup-error">{{ e }}</p>
 }
 
-@switch (section()) {
-  @case ('types') {
+<section class="setup-section" data-setup="types">
     <ams-card [flush]="true" heading="أنواع التمويل">
       @if (canSetup()) {
         <div class="card-actions">
@@ -75,8 +74,39 @@
         </div>
       }
     </ams-card>
-  }
-  @case ('centers') {
+</section>
+<section class="setup-section" data-setup="projects">
+    <ams-card heading="المشروعات" subheading="النشاط الذي يموّله القرض.">
+      @if (canSetup()) {
+        <div class="inline-add">
+          <ams-field label="مشروع جديد" [(value)]="newProject" />
+          <ams-button variant="secondary" [disabled]="busy() || !newProject().trim()" (click)="addProject()">إضافة مشروع</ams-button>
+        </div>
+      }
+      @if (projects().length === 0) {
+        <ams-empty message="لا مشروعات بعد." />
+      }
+      <ul class="tree__children tree__children--flat">
+        @for (p of projects(); track p.id) {
+          <li class="tree__row">
+            @if (editing()?.id === p.id) {
+              <ams-field aria-label="اسم المشروع" [value]="editing()!.name" (valueChange)="setEditingName($event)" />
+              <ams-button size="sm" variant="primary" (click)="saveRename()">حفظ</ams-button>
+              <ams-button size="sm" variant="ghost" (click)="editing.set(null)">إلغاء</ams-button>
+            } @else {
+              <span>{{ p.nameAr }}</span>
+              <ams-pill [variant]="p.isActive ? 'success' : 'archived'">{{ p.isActive ? 'نشط' : 'موقوف' }}</ams-pill>
+              @if (canSetup()) {
+                <ams-button size="sm" variant="ghost" (click)="editing.set({ kind: 'project', id: p.id, name: p.nameAr })">تعديل</ams-button>
+                <ams-button size="sm" variant="ghost" (click)="toggle('project', p.id, p.isActive)">{{ p.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
+              }
+            }
+          </li>
+        }
+      </ul>
+    </ams-card>
+</section>
+<section class="setup-section" data-setup="centers">
     <ams-card heading="المراكز والقرى التابعة" subheading="القرية يجب أن تكون في القائمة — يضيفها المسؤول من هنا فورًا.">
       @if (canSetup()) {
         <div class="inline-add">
@@ -130,39 +160,8 @@
         </section>
       }
     </ams-card>
-  }
-  @case ('projects') {
-    <ams-card heading="المشروعات" subheading="النشاط الذي يموّله القرض.">
-      @if (canSetup()) {
-        <div class="inline-add">
-          <ams-field label="مشروع جديد" [(value)]="newProject" />
-          <ams-button variant="secondary" [disabled]="busy() || !newProject().trim()" (click)="addProject()">إضافة مشروع</ams-button>
-        </div>
-      }
-      @if (projects().length === 0) {
-        <ams-empty message="لا مشروعات بعد." />
-      }
-      <ul class="tree__children tree__children--flat">
-        @for (p of projects(); track p.id) {
-          <li class="tree__row">
-            @if (editing()?.id === p.id) {
-              <ams-field aria-label="اسم المشروع" [value]="editing()!.name" (valueChange)="setEditingName($event)" />
-              <ams-button size="sm" variant="primary" (click)="saveRename()">حفظ</ams-button>
-              <ams-button size="sm" variant="ghost" (click)="editing.set(null)">إلغاء</ams-button>
-            } @else {
-              <span>{{ p.nameAr }}</span>
-              <ams-pill [variant]="p.isActive ? 'success' : 'archived'">{{ p.isActive ? 'نشط' : 'موقوف' }}</ams-pill>
-              @if (canSetup()) {
-                <ams-button size="sm" variant="ghost" (click)="editing.set({ kind: 'project', id: p.id, name: p.nameAr })">تعديل</ams-button>
-                <ams-button size="sm" variant="ghost" (click)="toggle('project', p.id, p.isActive)">{{ p.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
-              }
-            }
-          </li>
-        }
-      </ul>
-    </ams-card>
-  }
-  @case ('settings') {
+</section>
+<section class="setup-section" data-setup="settings">
     <ams-card heading="إعدادات الحساب">
       <div class="formgrid">
         <ams-field
@@ -189,7 +188,6 @@
         </div>
       }
     </ams-card>
-  }
-}
+</section>
 
 <app-loan-product-drawer [mode]="drawerMode()" (closed)="drawerMode.set(null)" (saved)="onProductSaved()" (copyRequested)="drawerMode.set({ kind: 'copy', product: $event })" />

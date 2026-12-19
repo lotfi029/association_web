@@ -85,7 +85,10 @@
           </span>
         </ng-template>
         <ng-template amsCellTemplate="party" let-row>
-          <span>{{ row.counterpartyNameAr || '—' }}</span>
+          <span>{{ row.counterpartyNameAr || row.party?.nameAr || '—' }}</span>
+          @if (row.party?.nameAr && row.counterpartyNameAr && row.party.nameAr !== row.counterpartyNameAr) {
+            <span class="sub" data-testid="tx-row-party">لحساب {{ row.party.nameAr }}</span>
+          }
           <span class="sub">{{ accountCell(row) }} · {{ fundCell(row, toFundName(row)) }}</span>
         </ng-template>
         <ng-template amsCellTemplate="amount" let-row>

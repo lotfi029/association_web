@@ -1,11 +1,26 @@
 <div class="pagehead">
   <div>
+    <a class="frd-crumb" routerLink="/finance">› الحسابات</a>
     <h1>حسابات الكفلاء والمستفيدين</h1>
-    <p>كل كفيل وأسرة وأموال الجمعية: الرصيد، وما ينتظر الترحيل، وآخر حركة. اختر حسابًا لعرض جيوبه وكشف حسابه.</p>
+    <p>لمن هذا المال: جيوب كل كفيل، وأموال الجمعية في كل صندوق، وما استلمته كل أسرة.</p>
   </div>
+  @if (canReports()) {
+    <div class="pagehead__actions">
+      <a class="party-link-btn" routerLink="/reports" [queryParams]="{ m: 'finance', r: 'party-balances' }" data-testid="party-reports-link">تقارير الأطراف</a>
+    </div>
+  }
 </div>
 
 <ams-kpi-row [items]="kpis()" label="مؤشرات الحسابات" />
+
+<ams-saved-views
+  [views]="views"
+  [counts]="viewCounts()"
+  [current]="currentQuery()"
+  [storageKey]="viewsStorage()"
+  (picked)="pickView($event)"
+  (viewsChanged)="onViewsChanged($event)"
+/>
 
 <ams-card [flush]="true">
   <div class="party-toolbar">
@@ -44,11 +59,29 @@
       (pageChanged)="paging.changed($event)"
       (rowClicked)="open($event)"
     >
-      <ng-template amsCellTemplate="number" let-row>
-        @if (row.number) {
-          <span dir="ltr">{{ row.number }}</span>
-        } @else {
-          <span class="muted">لا حساب بعد</span>
+      <ng-template amsCellTemplate="name" let-row>
+        <div class="frd-title">
+          <b>{{ row.nameAr }}</b>
+          <span class="frd-title__sub">
+            @if (row.partyType === 'Association') {
+              أموال الجمعية
+            } @else if (row.number) {
+              <span dir="ltr">{{ row.number }}</span>
+            } @else {
+              لا حساب بعد
+            }
+          </span>
+        </div>
+      </ng-template>
+      <ng-template amsCellTemplate="balance" let-row>
+        <span class="frd-amount" dir="ltr">{{ money(row.balance) }}</span>
+        @if (row.partyType === 'Family') {
+          <span class="frd-title__sub">استلمت حتى الآن</span>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="next" let-row>
+        @if (row.id) {
+          <button type="button" class="party-row-btn" data-testid="party-row-statement" (click)="statementOf(row, $event)">كشف حساب</button>
         }
       </ng-template>
       <ng-template amsCellTemplate="type" let-row>

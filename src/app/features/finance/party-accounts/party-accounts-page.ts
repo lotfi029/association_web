@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -12,7 +12,9 @@ import { drawerParam } from '@core/router/drawer-param';
 import type { PartyAccountFacets, PartyAccountRow, PartyListParams, PartyType } from '@data/finance/models/party-account.model';
 import { PartyAccountsApiService } from '@data/finance/party-accounts-api.service';
 import { enumLabel } from '@util/enum-labels';
-import { safeRxResource } from '@util/safe-resource';
+import { safeResource, safeRxResource } from '@util/safe-resource';
+import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
+import { viewsKey } from '../shared/views-key';
 import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -31,13 +33,22 @@ import { PartyStatementWindow } from './party-statement-window';
 import { partyStatusPill, partyTypePill } from './party-view';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'رقم الحساب' },
-  { key: 'name', label: 'الاسم' },
+  { key: 'name', label: 'الطرف' },
   { key: 'type', label: 'النوع' },
-  { key: 'status', label: 'الحالة' },
   { key: 'balance', label: 'الرصيد', numeric: true },
   { key: 'waiting', label: 'بانتظار الترحيل', numeric: true },
   { key: 'last', label: 'آخر حركة' },
+  { key: 'status', label: 'الحالة' },
+  { key: 'next', label: '' },
+];
+
+/** FRD views: by type, and «لها حركات منتظرة». The query names the list's own params (`type`, `hasWaiting`). */
+const VIEWS: readonly SavedView[] = [
+  { id: 'all', label: 'كل الحسابات', query: '' },
+  { id: 'sponsors', label: 'الكفلاء', query: 'type=Sponsor' },
+  { id: 'families', label: 'الأسر', query: 'type=Family' },
+  { id: 'association', label: 'الجمعية', query: 'type=Association' },
+  { id: 'waiting', label: 'لها حركات منتظرة', query: 'hasWaiting=true' },
 ];
 
 /**
@@ -48,12 +59,14 @@ const COLUMNS: readonly TableColumn[] = [
  * type or «الجمعية». Amounts are null for a reader without Finance.Transactions.View: shown as «—», never 0.
  * KPI tiles from the facets' `totals` (the API sums the list's own filtered set; null = «—» for a non-money reader).
  * `?open=<accountId>` opens the account window; `&view=statement` its statement (the sponsor and family cards link here).
+ * FRD W5 (restyle): saved views by type and «لها حركات منتظرة» set the same facets; their counts are the `/facets`
+ * `total` per view (never a second `GET /party-accounts`: the page makes exactly one list call). «كشف حساب» per row.
  */
 @Component({
   selector: 'app-party-accounts-page',
   imports: [
     AmsCard, AmsDialog, AmsEmpty, AmsFacetChips, AmsFacetPanel, AmsField, AmsKpiRow, AmsPagedTable, AmsPill,
-    AmsCellTemplateDirective, PartyAccountWindow, PartyStatementWindow,
+    AmsCellTemplateDirective, AmsSavedViews, PartyAccountWindow, PartyStatementWindow, RouterLink,
   ],
   templateUrl: './party-accounts-page.html',
   styleUrls: ['../shared/finance.scss', './party-accounts.scss'],
@@ -176,6 +189,54 @@ export class PartyAccountsPage {
 
   protected changed(): void {
     this.result.reload();
+    this.viewCountsResource.reload();
+  }
+
+  // ─── FRD saved views ────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly views = VIEWS;
+  protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'ftx', 'parties'));
+  protected readonly currentQuery = computed(() => {
+    const f = this.filter();
+    return normalizeViewQuery(new URLSearchParams({ type: f.type ?? '', hasWaiting: f.hasWaiting === null || f.hasWaiting === undefined ? '' : String(f.hasWaiting) }).toString());
+  });
+  private readonly allViews = signal<readonly SavedView[]>(VIEWS);
+  protected onViewsChanged(views: readonly SavedView[]): void {
+    this.allViews.set(views);
+  }
+  protected pickView(query: string): void {
+    const f = viewFilters(query);
+    const out: Record<string, readonly string[]> = {};
+    if (f['type']) out['type'] = [f['type']];
+    if (f['hasWaiting']) out['waiting'] = [f['hasWaiting']];
+    this.facetQuery.set(out);
+  }
+  /** One `/facets` call per view: its `total` is the list's count for that view (same scope, server-side). */
+  private readonly viewCountsResource = safeResource({
+    params: () => ({ views: this.allViews() }),
+    loader: async ({ params }) => {
+      const pairs = await Promise.all(
+        params.views.map(async (v): Promise<readonly [string, number | null]> => {
+          const f = viewFilters(v.query);
+          const type = (['Sponsor', 'Family', 'Association'] as const).find((t) => t === f['type']) ?? null;
+          const hasWaiting = f['hasWaiting'] === 'true' ? true : f['hasWaiting'] === 'false' ? false : null;
+          try {
+            return [v.id, (await firstValueFrom(this.api.facets({ type, hasWaiting, search: null }))).total];
+          } catch {
+            return [v.id, null];
+          }
+        }),
+      );
+      return Object.fromEntries(pairs) as Readonly<Record<string, number | null>>;
+    },
+  });
+  protected readonly viewCounts = computed(() => this.viewCountsResource.value() ?? {});
+
+  /** «تقارير الأطراف» → the party balances report (Finance.Reports.View, the report route's gate). */
+  protected readonly canReports = computed(() => this.permissions.has(FinancePermissions.Reports.View));
+
+  protected statementOf(row: PartyAccountRow, event: Event): void {
+    event.stopPropagation();
+    if (row.id) this.openStatement(row.id);
   }
 
   constructor() {

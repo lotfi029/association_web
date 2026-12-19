@@ -330,7 +330,7 @@ export class TransactionsPage {
       case 'title':
         return `${this.rowTitle(row)} · ${row.number} · ${formatDateOnly(row.date)}`;
       case 'party':
-        return `${row.counterpartyNameAr ?? '—'} · ${accountCell(row)} · ${fundCell(row, this.toFundName(row))}`;
+        return `${row.counterpartyNameAr ?? row.party?.nameAr ?? '—'}${row.party?.nameAr && row.counterpartyNameAr && row.party.nameAr !== row.counterpartyNameAr ? ` (لحساب ${row.party.nameAr})` : ''} · ${accountCell(row)} · ${fundCell(row, this.toFundName(row))}`;
       case 'amount':
         return this.rowAmount(row);
       case 'status':

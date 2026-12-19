@@ -38,6 +38,33 @@
   text-align: center;
 }
 
+.party-link-btn,
+.party-row-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent-bd);
+  }
+}
+
+.party-link-btn {
+  min-height: 40px;
+  padding: 0 var(--s4);
+  font-size: var(--fs-body);
+}
+
 .party-chips {
   padding: 0 var(--s4) var(--s3);
 }
@@ -147,4 +174,41 @@
   margin: 0 0 var(--s3);
   color: var(--text-2);
   font-size: var(--fs-sm);
+}
+
+// FRD W5: the account window's band - the kind line, then the two figures that matter, then the details.
+.party-band {
+  display: grid;
+  gap: var(--s3);
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-card);
+  background: var(--band-bg);
+}
+
+.party-band__meta {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.party-band__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: var(--s3);
+}
+
+.party-band__figure {
+  display: grid;
+  gap: var(--s1);
+}
+
+.party-band__value {
+  font-size: var(--fs-card);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.party-band .party-head {
+  margin: 0;
 }

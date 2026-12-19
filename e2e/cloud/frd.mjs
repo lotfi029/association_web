@@ -91,6 +91,7 @@ try {
   if (want('home')) await home();
   if (want('entries')) await entries();
   if (want('accounts')) await accounts();
+  if (want('parties')) await parties();
 } catch (e) {
   proof.fail(`threw: ${e.stack ?? e}`);
 } finally {
@@ -526,4 +527,76 @@ async function accounts() {
   proof.check('the KPROOF matched statement counts in «مطابقة»', expect.matched >= 1, `${expect.matched}`);
   await clean(s, 'reconciliations views', mark);
   await s.context.close();
+}
+
+// W5 parties restyle: each view's count = the list's X-Total-Count for that view; «كشف حساب» opens the statement; the
+// window band; the page makes one list call; the sponsorship-only reader sees «—» for every amount.
+async function parties() {
+  const s = await login(browser, 'Admin');
+  const { page } = s;
+  let mark = s.net.length;
+  await visit(page, '/finance/transactions?tab=parties');
+  await settle(page);
+  await tid(page, 'saved-views').waitFor();
+  await clean(s, 'parties opens', mark);
+  const listCalls = s.net.slice(mark).filter((r) => r.method === 'GET' && r.path.split('?')[0] === '/api/finance/party-accounts');
+  proof.check('parties: one list call (the counts read /facets)', listCalls.length === 1, listCalls.map((c) => c.path).join(' | '));
+  proof.check('parties: three tiles', (await page.locator('.ams-kpi__value').count()) === 3, '');
+
+  const VIEWS = { all: '', sponsors: 'type=Sponsor', families: 'type=Family', association: 'type=Association', waiting: 'hasWaiting=true' };
+  for (const [id, q] of Object.entries(VIEWS)) {
+    const chip = page.locator(`[data-view="${id}"]`);
+    await chip.click();
+    await settle(page);
+    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
+    const res = await fetch(`${client.API_URL}/api/finance/party-accounts?${q}${q ? '&' : ''}page=0&pageSize=1`, { headers: { Authorization: `Bearer ${admin}` } });
+    const listed = Number(res.headers.get('x-total-count'));
+    proof.check(`parties view «${id}» count = the list's X-Total-Count`, shown === listed, `chip ${shown}, list ${listed} (${q || 'all'})`);
+    const pills = await tid(page, 'party-table').locator('tbody tr ams-pill').allInnerTexts().catch(() => []);
+    if (id === 'sponsors') proof.check('…the sponsors view lists sponsors only', pills.length > 0 && pills.filter((t) => t.trim() === 'كفيل').length >= Math.min(listed, 20), `${pills.length}`);
+  }
+
+  // «كشف حساب» on a sponsor row with an account → the statement window.
+  await page.locator('[data-view="sponsors"]').click();
+  await settle(page);
+  const btn = tid(page, 'party-table').locator('[data-testid="party-row-statement"]').first();
+  if (await btn.count()) {
+    mark = s.net.length;
+    await btn.click();
+    await tid(page, 'party-statement-window').waitFor();
+    await settle(page);
+    proof.check('«كشف حساب» opens the statement', page.url().includes('view=statement'), page.url());
+    await clean(s, 'row statement', mark);
+    await page.keyboard.press('Escape');
+    await settle(page);
+    // the window band.
+    const id = new URL(page.url()).searchParams.get('open') ?? (await must('Admin', 'GET', '/api/finance/party-accounts?type=Sponsor&hasWaiting=false&page=0&pageSize=50')).find((r) => r.id)?.id;
+    const any = (await must('Admin', 'GET', '/api/finance/party-accounts?type=Sponsor&page=0&pageSize=50')).find((r) => r.id);
+    mark = s.net.length;
+    await visit(page, `/finance/transactions?tab=parties&open=${any.id}`);
+    const w = tid(page, 'party-account-window');
+    await w.waitFor();
+    await settle(page);
+    const band = await w.locator('.party-band').innerText();
+    const d = await must('Admin', 'GET', `/api/finance/party-accounts/${any.id}`);
+    proof.check('the window band: «حساب كفيل» and the balance', band.includes('حساب كفيل') && num(await w.locator('.party-band__value').first().innerText()) === d.balance, `${band.replace(/\s+/g, ' ')} / ${d.balance}`);
+    await clean(s, 'party window', mark);
+    await page.screenshot({ path: join(OUT, 'frd-party-window.png') });
+    void id;
+  } else proof.fail('parties: no sponsor with an account to open');
+  await s.context.close();
+
+  // the sponsorship-only reader: every amount «—».
+  const r = await login(browser, 'PtyReader');
+  mark = r.net.length;
+  await visit(r.page, '/finance/transactions?tab=parties');
+  await settle(r.page);
+  await tid(r.page, 'party-table').waitFor();
+  await clean(r, 'reader: parties', mark);
+  const kpis = await r.page.locator('.ams-kpi__value').allInnerTexts();
+  const amounts = await tid(r.page, 'party-table').locator('tbody .frd-amount').allInnerTexts();
+  proof.check('reader: the tiles and every amount are «—»', kpis.every((k) => k.trim() === '—') && amounts.length > 0 && amounts.every((t) => t.trim() === '—'), `${kpis.join('|')} / ${amounts.slice(0, 5).join('|')}`);
+  const counts = await r.page.locator('[data-testid="view-count"]').allInnerTexts();
+  proof.check('reader: the views still count (no money in a count)', counts.length >= 5, counts.join('|'));
+  await r.context.close();
 }

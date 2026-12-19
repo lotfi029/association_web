@@ -20,15 +20,25 @@
         <ams-pill variant="warning">موقوف — لا أموال جديدة</ams-pill>
       }
     </div>
-    <div class="party-head" data-testid="party-head">
-      <div class="party-head__item"><span class="party-head__label">الرصيد</span><span class="party-head__value" data-money>{{ money(h.balance) }}</span></div>
-      <div class="party-head__item"><span class="party-head__label">بانتظار الترحيل</span><span class="party-head__value" data-money>{{ money(h.waiting) }}</span></div>
-      <div class="party-head__item"><span class="party-head__label">إجمالي الوارد</span><span class="party-head__value" data-money>{{ money(h.totalIn) }}</span></div>
-      <div class="party-head__item"><span class="party-head__label">إجمالي الصادر</span><span class="party-head__value" data-money>{{ money(h.totalOut) }}</span></div>
-      <div class="party-head__item"><span class="party-head__label">آخر حركة</span><span class="party-head__value">{{ date(h.lastMovementOn) }}</span></div>
-      @if (h.freeFundNameAr) {
-        <div class="party-head__item"><span class="party-head__label">صندوق الرصيد الحر</span><span class="party-head__value">{{ h.freeFundNameAr }}</span></div>
-      }
+    <div class="party-band" data-testid="party-head">
+      <p class="party-band__meta">{{ kindLabel(h.partyType) }} · آخر حركة {{ date(h.lastMovementOn) }}</p>
+      <div class="party-band__figures">
+        <div class="party-band__figure">
+          <span class="party-head__label">{{ h.partyType === 'Family' ? 'استلمت حتى الآن' : 'الرصيد في كل الجيوب' }}</span>
+          <b class="party-band__value" dir="ltr" data-money>{{ money(h.balance) }}</b>
+        </div>
+        <div class="party-band__figure">
+          <span class="party-head__label">بانتظار الترحيل</span>
+          <b class="party-band__value" dir="ltr" data-money>{{ money(h.waiting) }}</b>
+        </div>
+      </div>
+      <div class="party-head">
+        <div class="party-head__item"><span class="party-head__label">إجمالي الوارد</span><span class="party-head__value" data-money>{{ money(h.totalIn) }}</span></div>
+        <div class="party-head__item"><span class="party-head__label">إجمالي الصادر</span><span class="party-head__value" data-money>{{ money(h.totalOut) }}</span></div>
+        @if (h.freeFundNameAr) {
+          <div class="party-head__item"><span class="party-head__label">صندوق الرصيد الحر</span><span class="party-head__value">{{ h.freeFundNameAr }}</span></div>
+        }
+      </div>
     </div>
 
     <h3 class="party-section-title">الجيوب</h3>

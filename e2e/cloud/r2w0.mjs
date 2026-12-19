@@ -9,7 +9,7 @@ import { collectNav, expectedNav, hubTabs, launch, login, Proof, tabSel, tokenCl
 const proof = new Proof('r2w0');
 const browser = await launch();
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const NEW_PAGES = ['floan', 'fasset', 'fpay'];
+const NEW_PAGES = ['floan']; // RAP (2026-12): − fasset, fpay (the assets and payroll pages are gone)
 
 try {
   for (const role of ['FinanceManager', 'Accountant', 'LoansOfficer', 'KitchenAccountant']) {
@@ -55,7 +55,7 @@ try {
   const rows = await s.page.locator('.ams-pm__row').count();
   const text = await s.page.locator('body').innerText();
   proof.check('Admin: /permissions matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows`);
-  for (const label of ['القرض الحسن', 'التسويات البسيطة', 'الأصول الثابتة', 'ترحيل الرواتب']) {
+  for (const label of ['القرض الحسن', 'التسويات البسيطة']) { // RAP (2026-12): − «الأصول الثابتة», «ترحيل الرواتب»
     proof.check(`Admin: the matrix names «${label}»`, text.includes(label), '');
   }
   await proof.step(s, 'permissions matrix (195)');

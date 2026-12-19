@@ -17,19 +17,20 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 // BS-W0: the API cloud seed's notes «CLOUD-0A test donor» / «CLOUD-0A test data» (stored data; a freshly seeded database).
 const ALLOW = ['Bank', 'test', 'login', 'product', 'donor', 'data', 'association', 'stock', 'suite', 'position', 'KXF-a', 'KXF-b', 'KXF-c', 'KXF-d', 'KXF-e', 'KXF-f', 'KXF-g'];
 // One URL per role that its permissions don't reach (the guard sends it to /not-authorized).
-// R2W9: a list per role — the original URL plus the rev. 2 pages the role may not open (loans, assets, payroll).
+// R2W9: a list per role — the original URL plus the rev. 2 pages the role may not open (loans; RAP 2026-12: the assets
+// and payroll pages are gone, their URLs land on /finance).
 // KXW-5: «المواد الإضافية» for every role without Kitchen.Extras.View (only Admin, KitchenManager, Cook, FinanceManager hold it).
 const FORBIDDEN = {
   Admin: [],
-  HR: ['/finance/settings', '/finance/loans', '/finance/assets', '/finance/payroll', '/kitchen/production?tab=extras'],
-  InventoryManager: ['/employees', '/finance/loans', '/finance/payroll', '/kitchen/production?tab=extras'],
-  Storekeeper: ['/inventory/settings', '/finance/assets', '/kitchen/production?tab=extras'],
-  KitchenManager: ['/employees', '/finance/loans', '/finance/payroll'],
-  Cook: ['/finance/dashboard', '/finance/loans', '/finance/assets'],
+  HR: ['/finance/settings', '/finance/loans', '/kitchen/production?tab=extras'],
+  InventoryManager: ['/employees', '/finance/loans', '/kitchen/production?tab=extras'],
+  Storekeeper: ['/inventory/settings', '/kitchen/production?tab=extras'],
+  KitchenManager: ['/employees', '/finance/loans'],
+  Cook: ['/finance/dashboard', '/finance/loans'],
   Accountant: ['/employees', '/kitchen/production?tab=extras'],
   KitchenAccountant: ['/inventory/documents', '/kitchen/production?tab=extras'], // INV3-W: V3 «المستندات» (INV2-S8: /inventory/stock-entries, now a redirect)
   FinanceManager: ['/employees'],
-  LoansOfficer: ['/employees', '/finance/transactions', '/finance/assets', '/finance/payroll', '/kitchen/production?tab=extras'],
+  LoansOfficer: ['/employees', '/finance/transactions', '/kitchen/production?tab=extras'],
 };
 
 const roles = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(ROLES);

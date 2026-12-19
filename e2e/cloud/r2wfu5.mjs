@@ -1,3 +1,7 @@
+// RETIRED (RAP 2026-12): fixed assets and payroll posting were removed: A-4 (purchase candidates), A-5 (payroll available) and A-6 (custody on an asset) all drove those screens
+// Kept as history; it exits without running. The removal is proved by rap.mjs.
+console.log('r2wfu5.mjs is retired (RAP) - fixed assets and payroll posting were removed.');
+process.exit(0);
 // R2W-FU5 live proof (A-4 the purchase-candidate picker, A-5 payroll «المتاح», A-6 «نقل عهدة» for the Accountant), through
 // the real /login. KPROOF-R2W-FU5 data (own expenses, asset, account, far-future sheet; N3). Nothing is deleted: the
 // pending expense created for A-5 is cancelled with a reason at the end.

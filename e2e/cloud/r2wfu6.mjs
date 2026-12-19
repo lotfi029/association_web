@@ -17,7 +17,7 @@ const browser = await launch();
 const TAG = `R2W-FU6-${Date.now().toString(36)}`;
 const FM = 'FinanceManager';
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-const COLS = ['cash', 'loans', 'assets', 'owedToUs', 'weOwe', 'net', 'openingLoans'];
+const COLS = ['cash', 'loans', 'owedToUs', 'weOwe', 'net', 'openingLoans']; // RAP (2026-12): no assets
 const ties = (r) =>
   COLS.every((k) => Math.abs(r.funds.reduce((a, f) => a + f[k], 0) - r[k]) < 0.01);
 

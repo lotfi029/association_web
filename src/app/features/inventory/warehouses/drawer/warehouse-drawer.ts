@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { recordPageLink } from '@core/nav/record-pages';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
@@ -53,11 +54,8 @@ export class WarehouseDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
-  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it (its list's guard, R2). */
-  protected readonly pageLink = computed(() => {
-    const id = this.warehouseId();
-    return id && (['Inventory.Warehouses.View'] as const).some((p) => this.permissions.has(p)) ? `/inventory/warehouses/${id}` : null;
-  });
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
+  protected readonly pageLink = computed(() => recordPageLink('warehouse', this.warehouseId(), (p) => this.permissions.has(p)));
   protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly warehouseTypeOptions = WAREHOUSE_TYPE_OPTIONS;

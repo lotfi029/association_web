@@ -843,6 +843,12 @@ export function pageLink(
   return { path: page.path, query: first ? { [page.tabParam]: first.id } : null };
 }
 
+/** An IA tab's `anyOf`, or `[]` when there is no such tab (so whatever gates on it fails closed). The one lookup behind a
+ * detail page's route guard and its window's «فتح كصفحة» (SFW-FIX-4, `record-pages.ts`). */
+export function tabAnyOf(pageId: string, tabId: string): readonly Permission[] {
+  return IA_PAGES.find((p) => p.id === pageId)?.tabs.find((t) => t.id === tabId)?.anyOf ?? [];
+}
+
 /** A tab is visible when the caller holds one of `anyOf` and all of `allOf` (the old route's guards, N3). */
 export function tabAllowed(t: IaTab, has: (p: string) => boolean): boolean {
   return t.anyOf.some(has) && (t.allOf ?? []).every(has);

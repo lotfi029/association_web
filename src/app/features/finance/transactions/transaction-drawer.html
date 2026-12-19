@@ -360,20 +360,6 @@
           </div>
           <p class="hint">الترحيل يسجّل الحركة في سجل الحسابات ويتحقق من الرصيد لحظتها.</p>
         }
-        @if (canRegisterAsset()) {
-          <div class="doc-actions">
-            <a
-              class="btn-link"
-              routerLink="/finance/assets"
-              [queryParams]="{ tab: 'assets', new: 1, purchase: d.id }"
-              data-testid="register-asset"
-              >سجّل الأصل</a
-            >
-          </div>
-          <p class="hint">
-            مصروف «شراء أصل» معتمد — سجّله أصلًا ثابتًا ليظهر في سجل الأصول ونقص القيمة الشهري.
-          </p>
-        }
         @if (canReverse()) {
           <div class="doc-actions">
             <ams-button

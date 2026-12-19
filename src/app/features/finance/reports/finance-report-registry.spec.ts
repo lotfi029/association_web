@@ -26,10 +26,9 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
             fundKind: 'General',
             cash: 10,
             loans: 0,
-            assets: 5,
             owedToUs: 1,
             weOwe: 2,
-            net: 14,
+            net: 9,
             openingLoans: 0,
           },
           {
@@ -38,7 +37,6 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
             fundKind: 'Kitchen',
             cash: 1,
             loans: 0,
-            assets: 0,
             owedToUs: 0,
             weOwe: 0,
             net: 1,
@@ -47,17 +45,19 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
         ],
         cash: 11,
         loans: 0,
-        assets: 5,
         owedToUs: 1,
         weOwe: 2,
-        net: 15,
+        net: 10,
         openingLoans: 0,
       },
       { headerFundId: 'b' },
     );
     expect(view.tables[0].rows[1]['fund']).toContain('صندوق رأس الصفحة');
     expect(view.tables[0].rows[0]['fund']).toBe('صندوق أ');
-    expect(view.tables[0].footer?.['net']).toContain('15');
+    expect(view.tables[0].footer?.['net']).toContain('10');
+    // RAP (2026-12): no assets tile, column or cell.
+    expect(view.tables[0].columns.some((c) => c.key === 'assets')).toBe(false);
+    expect(view.metrics.some((m) => m.label.includes('الأصول'))).toBe(false);
     expect(view.tables[0].columns.map((c) => c.label)).toContain('منها قروض قائمة عند البدء');
   });
 });

@@ -1,4 +1,21 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="account" [open]="accountId() !== null" [title]="title()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="account" [open]="accountId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+  @if (detail.value(); as v) {
+    <div amsDrawerFigure class="acc-figures" data-testid="account-figures">
+      <div class="tx-figure">
+        <span class="tx-figure__label">الرصيد</span>
+        <b class="tx-figure__num" dir="ltr">{{ money(v.balance) }}</b>
+      </div>
+      <div class="tx-figure" data-testid="account-after-drafts">
+        <span class="tx-figure__label">بعد ترحيل المسودات</span>
+        <b class="tx-figure__num" dir="ltr">{{ afterDrafts() === null ? '—' : money(afterDrafts()!) }}</b>
+      </div>
+    </div>
+  }
+  @if (canReconcile() && detail.value(); as v) {
+    <div amsDrawerFoot class="tx-foot">
+      <ams-button variant="primary" data-testid="account-reconcile" (click)="reconcile()">{{ v.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ التسوية' }}</ams-button>
+    </div>
+  }
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detailError(); as msg) {

@@ -247,3 +247,23 @@ ams-card + ams-empty {
     }
   }
 }
+
+// FRD record windows: the footer (actions, the far side for the destructive one).
+.tx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  width: 100%;
+
+  &__far {
+    margin-inline-start: auto;
+  }
+}
+
+// FRD account window: two figures side by side in the band.
+.acc-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s5);
+}

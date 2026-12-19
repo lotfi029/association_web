@@ -21,6 +21,10 @@ import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { ActivatedRoute } from '@angular/router';
 import { openOnNewParam } from '@core/router/new-param';
+import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
+import { reconciliationNextStep, reconciliationResult, type NextStep } from '../shared/next-step';
+import { viewCounts } from '../shared/view-counts';
+import { viewsKey } from '../shared/views-key';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { ReconciliationDrawer } from './reconciliation-drawer';
@@ -28,15 +32,17 @@ import { reconciliationPill } from './reconciliation-pill';
 import { RECONCILIATION_CODES, reconciliationCode, reconciliationErrorMessage } from './reconciliation-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
+/** «بفرق» / «مطابقة» read the approved reconciliations in one page this long; past it their counts show nothing. */
+const DERIVED_MAX = 200;
+
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'الرقم' },
   { key: 'account', label: 'الحساب' },
-  { key: 'kind', label: 'النوع' },
   { key: 'asOf', label: 'حتى تاريخ' },
   { key: 'system', label: 'رصيد السجل', numeric: true },
   { key: 'actual', label: 'الفعلي / الكشف', numeric: true },
   { key: 'difference', label: 'الفرق', numeric: true },
   { key: 'status', label: 'الحالة' },
+  { key: 'next', label: 'الخطوة التالية' },
 ];
 
 /** The wire fields the account pickers read (`AccountSummary` of `GET /accounts`, or `AccountLookupItem`). */
@@ -65,7 +71,7 @@ interface CreateForm {
  */
 @Component({
   selector: 'app-reconciliations-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
+  imports: [AmsSavedViews, AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPager, AmsPill, AmsTable, AmsCellTemplateDirective, ReconciliationDrawer],
   templateUrl: './reconciliations-page.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })
@@ -78,13 +84,17 @@ export class ReconciliationsPage {
   protected readonly columns = COLUMNS;
   protected readonly money = money;
   protected readonly pill = reconciliationPill;
+  protected readonly enumLabel = enumLabel;
   protected readonly drawer = drawerParam();
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('reconciliationStatus')];
 
   protected readonly accountFilter = signal('');
   protected readonly statusFilter = signal('');
+  /** FRD «بفرق» / «مطابقة»: derived from `difference` on approved rows, so the list reads the approved ones (up to
+   * `DERIVED_MAX`) and filters them here. */
+  protected readonly resultFilter = signal<'' | 'WithDifference' | 'Matched'>('');
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.accountFilter(), this.statusFilter()], { firstPage: 1, total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.accountFilter(), this.statusFilter(), this.resultFilter()], { firstPage: 1, total: (): number => this.totalCount() });
 
   constructor() {
     this.fundScope.ensureLoaded();
@@ -124,37 +134,108 @@ export class ReconciliationsPage {
 
   // ─── list ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly list = safeHttpResource<ReconciliationPage>(() => {
+    if (this.resultFilter()) return undefined;
     const params: Record<string, string | number> = { page: this.paging.page(), size: this.paging.pageSize() };
     if (this.accountFilter()) params['accountId'] = this.accountFilter();
     if (this.statusFilter()) params['status'] = this.statusFilter();
     return { url: '/api/finance/reconciliations', params };
   });
+  /** The approved reconciliations (one page of `DERIVED_MAX`): the «بفرق» / «مطابقة» rows and counts. */
+  private readonly approved = safeHttpResource<ReconciliationPage>(() => {
+    const params: Record<string, string | number> = { status: 'Approved', page: 1, size: DERIVED_MAX };
+    if (this.accountFilter()) params['accountId'] = this.accountFilter();
+    return { url: '/api/finance/reconciliations', params };
+  });
+  private readonly derivedRows = computed(() => {
+    const fundId = this.fundScope.fundIdParam();
+    return (safeValue(this.approved)?.items ?? []).filter((r) => !fundId || r.fundId === fundId);
+  });
   protected readonly listError = computed(() => {
     const error = this.list.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
+  private readonly derivedPage = computed(() => {
+    const result = this.resultFilter();
+    const all = this.derivedRows().filter((r) => reconciliationResult(r) === result);
+    const start = (this.paging.page() - 1) * this.paging.pageSize();
+    return { items: all.slice(start, start + this.paging.pageSize()), total: all.length };
+  });
   protected readonly rows = computed<readonly ReconciliationSummary[]>(() => {
+    if (this.resultFilter()) return this.derivedPage().items;
     const fundId = this.fundScope.fundIdParam();
     return (safeValue(this.list)?.items ?? []).filter((r) => !fundId || r.fundId === fundId);
   });
-  protected readonly totalCount = computed(() => safeValue(this.list)?.totalCount ?? 0);
+  protected readonly totalCount = computed(() => (this.resultFilter() ? this.derivedPage().total : (safeValue(this.list)?.totalCount ?? 0)));
+  protected readonly listLoading = computed(() => (this.resultFilter() ? this.approved.isLoading() && !this.approved.hasValue() : this.list.isLoading() && !this.list.hasValue()));
+
+  // ─── saved views (FRD ReconC) ───────────────────────────────────────────────────────────────
+  protected readonly views: readonly SavedView[] = [
+    { id: 'all', label: 'كل التسويات', query: '' },
+    { id: 'drafts', label: 'مسودات', query: 'status=Draft' },
+    { id: 'diff', label: 'بفرق', query: 'result=WithDifference' },
+    { id: 'matched', label: 'مطابقة', query: 'result=Matched' },
+  ];
+  protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'facc', 'reconciliations'));
+  protected readonly currentQuery = computed(() =>
+    normalizeViewQuery(new URLSearchParams({ accountId: this.accountFilter(), status: this.statusFilter(), result: this.resultFilter() }).toString()),
+  );
+  private readonly allViews = signal<readonly SavedView[]>(this.views);
+  protected onViewsChanged(views: readonly SavedView[]): void {
+    this.allViews.set(views);
+  }
+  /** Server views count with `totalCount` (like the list); derived ones on the approved rows, like their list. */
+  private readonly counter = viewCounts(() => ({
+    url: '/api/finance/reconciliations',
+    base: {},
+    onePage: { page: 1, size: 1 },
+    views: this.allViews().filter((v) => !viewFilters(v.query)['result']),
+  }));
+  protected readonly viewCountsMap = computed<Record<string, number | null>>(() => {
+    const counts: Record<string, number | null> = { ...this.counter.counts() };
+    const capped = (safeValue(this.approved)?.totalCount ?? 0) > DERIVED_MAX;
+    for (const v of this.allViews()) {
+      const f = viewFilters(v.query);
+      if (!f['result']) continue;
+      counts[v.id] = capped
+        ? null
+        : this.derivedRows().filter((r) => reconciliationResult(r) === f['result'] && (!f['accountId'] || r.accountId === f['accountId'])).length;
+    }
+    return counts;
+  });
+  protected pickView(query: string): void {
+    const f = viewFilters(query);
+    const pick = (k: string) => (typeof f[k] === 'string' ? (f[k] as string) : '');
+    this.accountFilter.set(pick('accountId'));
+    this.statusFilter.set(pick('status'));
+    const r = pick('result');
+    this.resultFilter.set(r === 'WithDifference' || r === 'Matched' ? r : '');
+  }
+  protected readonly resultLabel = (row: ReconciliationSummary): string | null => {
+    const r = reconciliationResult(row);
+    return r ? enumLabel('frdState', r) : null;
+  };
+  private readonly has = (p: string): boolean => this.permissions.has(p);
+  protected nextStep(row: ReconciliationSummary): NextStep | null {
+    return reconciliationNextStep(row, this.has);
+  }
+  protected act(row: ReconciliationSummary, event: Event): void {
+    event.stopPropagation();
+    this.drawer.open(row.id);
+  }
 
   protected setAccountFilter(value: string): void {
     this.accountFilter.set(value);
   }
   protected setStatusFilter(value: string): void {
     this.statusFilter.set(value);
+    this.resultFilter.set('');
   }
 
   protected readonly rowId = (row: ReconciliationSummary) => row.id;
   protected readonly cellText = (row: ReconciliationSummary, key: string): string => {
     switch (key) {
-      case 'number':
-        return row.number;
       case 'account':
-        return `${row.accountNameAr} (${row.accountNumber})`;
-      case 'kind':
-        return enumLabel('reconciliationKind', row.kind);
+        return `${row.accountNameAr} ${enumLabel('reconciliationKind', row.kind)} ${row.number}`;
       case 'asOf':
         return formatDateOnly(row.asOfDate);
       case 'system':
@@ -164,7 +245,9 @@ export class ReconciliationsPage {
       case 'difference':
         return money(row.difference);
       case 'status':
-        return reconciliationPill(row.status).label;
+        return this.resultLabel(row) ?? reconciliationPill(row.status).label;
+      case 'next':
+        return this.nextStep(row)?.label ?? '';
       default:
         return '';
     }
@@ -224,7 +307,7 @@ export class ReconciliationsPage {
       );
       this.toast.show('أُنشئت التسوية كمسودة.', 'success');
       this.showCreate.set(false);
-      this.list.reload();
+      this.onChanged();
       this.drawer.open(id);
     } catch (error: unknown) {
       this.createError.set(reconciliationErrorMessage(error, this.errorDisplay));
@@ -257,5 +340,7 @@ export class ReconciliationsPage {
 
   protected onChanged(): void {
     this.list.reload();
+    this.approved.reload();
+    this.counter.reload();
   }
 }

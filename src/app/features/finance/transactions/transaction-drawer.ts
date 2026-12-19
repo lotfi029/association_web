@@ -172,7 +172,7 @@ export class TransactionDrawer {
       { label: typePill(d.type).label, tone: typePill(d.type).variant },
       { label: statusPill(d.status).label, tone: statusPill(d.status).variant },
     ];
-    if (isWaiting(d.status)) chips.push({ label: 'لم تُرحَّل بعد', tone: 'warning' });
+    if (isWaiting(d.status)) chips.push({ label: enumLabel('frdState', 'NotPosted'), tone: 'warning' });
     else if (d.reversedByTransactionId) chips.push({ label: 'معكوس', tone: 'archived' });
     return chips;
   });

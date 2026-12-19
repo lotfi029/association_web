@@ -357,6 +357,13 @@ export const ENUM_LABELS = {
     Approved: 'معتمدة',
     Cancelled: 'ملغاة',
   },
+  /** FRD: derived states shown as pills - not API enums, so `FinanceEnumLabels.cs` has no twin. An approved
+   * reconciliation with a difference / without one; a document that still waits to be posted. */
+  frdState: {
+    WithDifference: 'بفرق',
+    Matched: 'مطابقة',
+    NotPosted: 'لم تُرحَّل بعد',
+  },
   // ─── R2W0 Finance rev. 2 — copied verbatim from association_api `FinanceEnumLabels.cs:79-147` (the API wording wins) ─
   categoryKind: {
     Normal: 'عادي',

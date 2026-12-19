@@ -1,3 +1,4 @@
+import { addDays } from '@util/date';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { TransactionStatus, TransactionType } from '@data/finance/models/transaction.model';
 
@@ -107,4 +108,58 @@ export function entrySettleState(row: EntryStepRow): { readonly label: string; r
   if (row.openAmount <= 0) return { label: 'مسوّاة', tone: 'success' };
   if (row.openAmount < row.amount) return { label: row.template === 'OwedToUs' ? 'محصّل جزئيًا' : 'مدفوع جزئيًا', tone: 'warning' };
   return null;
+}
+
+/** What an account row needs (an `AccountSummary`). */
+export interface AccountStepRow {
+  readonly type: string;
+  readonly isActive: boolean;
+  readonly lastReconciledOn?: string | null;
+}
+
+/** «تحتاج تسوية»: never reconciled, or last reconciled more than 30 days before `today` (Cairo, `YYYY-MM-DD`). */
+export function needsReconciliation(row: AccountStepRow, today: string): boolean {
+  if (!row.isActive) return false;
+  if (!row.lastReconciledOn) return true;
+  return row.lastReconciledOn < addDays(today, -30);
+}
+
+/**
+ * An account: an active safe → «ابدأ الجرد», an active bank → «ابدأ التسوية» (`Finance.Reconciliation.Prepare`, opening
+ * the reconciliation create for it); `urgent` when it needs reconciling. An inactive account has nothing.
+ */
+export function accountNextStep(row: AccountStepRow, has: Has, today: string): (NextStep & { readonly urgent: boolean }) | null {
+  if (!row.isActive || !has(FinancePermissions.Reconciliation.Prepare)) return null;
+  return {
+    label: row.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ التسوية',
+    action: 'reconcile',
+    permission: FinancePermissions.Reconciliation.Prepare,
+    urgent: needsReconciliation(row, today),
+  };
+}
+
+/** What a reconciliation row needs (a `ReconciliationSummary`). */
+export interface ReconciliationStepRow {
+  readonly kind: string;
+  readonly status: string;
+  readonly difference: number | null;
+}
+
+/**
+ * A reconciliation: a Draft → «أدخل العد» (a cash count) / «أدخل رصيد الكشف» (a bank statement); one left
+ * PendingApproval from before NOAPP → «ترحيل الفرق». Both open it (`Finance.Reconciliation.Prepare`). Approved or
+ * cancelled: nothing.
+ */
+export function reconciliationNextStep(row: ReconciliationStepRow, has: Has): NextStep | null {
+  const permission = FinancePermissions.Reconciliation.Prepare;
+  if (!has(permission)) return null;
+  if (row.status === 'Draft') return { label: row.kind === 'CashCount' ? 'أدخل العد' : 'أدخل رصيد الكشف', action: 'open', permission };
+  if (row.status === 'PendingApproval') return { label: 'ترحيل الفرق', action: 'open', permission };
+  return null;
+}
+
+/** An approved reconciliation reads «بفرق» or «مطابقة» (derived from `difference`); null for any other row. */
+export function reconciliationResult(row: ReconciliationStepRow): 'WithDifference' | 'Matched' | null {
+  if (row.status !== 'Approved' || row.difference === null) return null;
+  return row.difference === 0 ? 'Matched' : 'WithDifference';
 }

@@ -16,6 +16,9 @@
 //     entries  - the five views' counts = the list's X-Total-Count under the same fund; a KPROOF bill (400) shows «سجّل الدفع»;
 //                paying 150 from the side window (settles mode, «ترحيل الآن») leaves 250 open, «مدفوع جزئيًا», and moves
 //                the balance by 150; the open-amounts tiles and totals equal the rows.
+//     accounts - tiles = the accounts list; each view's count = its rows; «بعد ترحيل المسودات» = balance + pendingIn −
+//                pendingOut after a KPROOF draft; «ابدأ الجرد» on a safe opens the cash-count create for it (side window);
+//                reconciliations: «مسودات» = the API's totalCount, «بفرق» / «مطابقة» = the approved rows by difference.
 //   Every step: no failed call (≥ 400), no GUID, no Latin outside dir="ltr", no foreign date.
 //
 //   AMS_TEST_PASSWORD=… AMS_KPROOF_DB=ams_modular AMS_KPROOF_CONFIRM=ams_modular [AMS_CHROMIUM_PATH=…] node e2e/cloud/frd.mjs
@@ -87,6 +90,7 @@ try {
   if (want('register')) await register();
   if (want('home')) await home();
   if (want('entries')) await entries();
+  if (want('accounts')) await accounts();
 } catch (e) {
   proof.fail(`threw: ${e.stack ?? e}`);
 } finally {
@@ -437,5 +441,89 @@ async function entries() {
   proof.check('the net tile', (await tile('net')) === Math.abs(Math.round((sum(owed.data) - sum(weOwe.data)) * 100) / 100), `${await tile('net')}`);
   if (weOwe.data.length) proof.check('the weOwe total row', num(await tid(page, 'open-weowe-total').innerText()) === sum(weOwe.data), '');
   await clean(s, 'open amounts', mark);
+  await s.context.close();
+}
+
+async function accounts() {
+  const s = await login(browser, 'Admin');
+  const { page } = s;
+  await must('Admin', 'POST', '/api/finance/expenses', {
+    date: today, amount: 50, accountId: cash, categoryId: fin.categoryId('GENERAL-EXP'), paymentMethod: null, payeeSupplierId: null,
+    payeeFamilyId: null, payeeText: null, reference: null, notes: `KPROOF-FRD مسودة حساب ${TAG}` }, [201]);
+  let mark = s.net.length;
+  await visit(page, '/finance/accounts?tab=accounts');
+  await settle(page);
+  await tid(page, 'accounts-table').waitFor();
+  await clean(s, 'accounts opens', mark);
+
+  const list = (await must('Admin', 'GET', '/api/finance/accounts'));
+  const active = list.filter((a) => a.isActive);
+  const sum = (rows) => Math.round(rows.reduce((t, r) => t + r.balance, 0) * 100) / 100;
+  const tile = async (key) => num(await page.locator(`[data-kpi="${key}"] .ams-kpi__value`).innerText());
+  proof.check('«النقدية في الخزائن» tile = the active safes', (await tile('cash')) === sum(active.filter((a) => a.type === 'Cash')), `${await tile('cash')}`);
+  proof.check('«الأرصدة البنكية» tile = the active banks', (await tile('bank')) === sum(active.filter((a) => a.type === 'Bank')), `${await tile('bank')}`);
+  const limit = new Date(`${today}T00:00:00Z`);
+  limit.setUTCDate(limit.getUTCDate() - 30);
+  const stale = active.filter((a) => !a.lastReconciledOn || a.lastReconciledOn < limit.toISOString().slice(0, 10));
+  proof.check('«لم تُسوَّ منذ 30 يومًا» tile', (await tile('stale')) === stale.length, `${await tile('stale')} / ${stale.length}`);
+  const expected = { all: list.length, cash: list.filter((a) => a.type === 'Cash').length, bank: list.filter((a) => a.type === 'Bank').length, stale: stale.length, inactive: list.filter((a) => !a.isActive).length };
+  for (const [id, n] of Object.entries(expected)) {
+    const chip = page.locator(`[data-view="${id}"]`);
+    await chip.click();
+    await page.waitForTimeout(200);
+    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
+    const rows = await tid(page, 'accounts-table').locator('tbody tr').count().catch(() => 0);
+    proof.check(`accounts view «${id}» count = its rows`, shown === n && (n === 0 || rows === n), `chip ${shown}, rows ${rows}, list ${n}`);
+  }
+
+  // the window: «بعد ترحيل المسودات».
+  await page.locator('[data-view="all"]').click();
+  mark = s.net.length;
+  await visit(page, `/finance/accounts?tab=accounts&open=${cash}`);
+  await settle(page);
+  const d = await must('Admin', 'GET', `/api/finance/accounts/${cash}`);
+  const after = num(await tid(page, 'account-after-drafts').locator('b').innerText());
+  proof.check('«بعد ترحيل المسودات» = balance + pendingIn − pendingOut', after === Math.round((d.balance + d.pendingIn - d.pendingOut) * 100) / 100 && d.pendingOut >= 50, `${after} (balance ${d.balance}, in ${d.pendingIn}, out ${d.pendingOut})`);
+  await clean(s, 'account window', mark);
+  await page.screenshot({ path: join(OUT, 'frd-account-window.png') });
+
+  // «ابدأ الجرد» on the safe's row → the cash-count create for it, in the side window.
+  await visit(page, `/finance/accounts?tab=accounts`);
+  await settle(page);
+  await page.locator('.frd-tools__search input').fill(cashName);
+  await page.waitForTimeout(300);
+  mark = s.net.length;
+  await tid(page, 'accounts-table').locator('tbody tr', { hasText: cashName }).locator('[data-next="reconcile"]').click();
+  await page.waitForURL(/tab=reconciliations/);
+  await settle(page);
+  const create = tid(page, 'reconciliation-create');
+  await create.waitFor();
+  const picked = await create.locator('select').first().evaluate((el) => el.selectedOptions[0]?.textContent ?? '');
+  proof.check('«ابدأ الجرد» opens the cash count for that safe', picked.includes(cashName), picked);
+  proof.check('…in the side window', (await page.locator('ams-drawer .qc-side [data-testid="reconciliation-create"], .qc-side [data-testid="reconciliation-create"]').count()) >= 1, '');
+  await tid(page, 'dialog-cancel').click();
+  await clean(s, 'start cash count', mark);
+
+  // reconciliations views: one matched KPROOF bank statement, so «مطابقة» counts at least one.
+  const bankNow = (await must('Admin', 'GET', `/api/finance/accounts/${bank}`)).balance;
+  const recon = await must('Admin', 'POST', '/api/finance/reconciliations', { accountId: bank, kind: 'BankStatement', asOfDate: today, notes: `KPROOF-FRD مطابقة ${TAG}` }, [201]);
+  const reconId = recon.id ?? recon;
+  await must('Admin', 'PUT', `/api/finance/reconciliations/${reconId}/statement-balance`, { statementBalance: bankNow }, [204]);
+  await must('Admin', 'POST', `/api/finance/reconciliations/${reconId}/submit`, { reason: null }, [200, 204]);
+  await visit(page, '/finance/accounts?tab=reconciliations');
+  await settle(page);
+  mark = s.net.length;
+  const drafts = (await must('Admin', 'GET', '/api/finance/reconciliations?status=Draft&page=1&size=1')).totalCount;
+  const approved = (await must('Admin', 'GET', '/api/finance/reconciliations?status=Approved&page=1&size=200')).items;
+  const expect = { drafts, diff: approved.filter((r) => r.difference !== null && r.difference !== 0).length, matched: approved.filter((r) => r.difference === 0).length };
+  for (const [id, n] of Object.entries(expect)) {
+    const chip = page.locator(`[data-view="${id}"]`);
+    await chip.click();
+    await settle(page);
+    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
+    proof.check(`reconciliations view «${id}» count`, shown === n, `chip ${shown}, api ${n}`);
+  }
+  proof.check('the KPROOF matched statement counts in «مطابقة»', expect.matched >= 1, `${expect.matched}`);
+  await clean(s, 'reconciliations views', mark);
   await s.context.close();
 }

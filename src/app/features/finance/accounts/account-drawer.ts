@@ -1,3 +1,5 @@
+import { Router } from '@angular/router';
+import type { DrawerChip } from '@ui/drawer/drawer';
 import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { recordPageLink } from '@core/nav/record-pages';
@@ -79,6 +81,31 @@ export class AccountDrawer {
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
   protected readonly title = computed(() => safeValue(this.detail)?.nameAr ?? (this.detail.error() ? NOT_IN_SCOPE : ''));
+
+  // ─── FRD band: type · number, status and fund chips, «الرصيد» and «بعد ترحيل المسودات» ─────────────────────
+  protected readonly chips = computed<readonly DrawerChip[]>(() => {
+    const d = safeValue(this.detail);
+    return d ? [{ label: activePill(d.isActive).label, tone: activePill(d.isActive).variant }, { label: d.fundNameAr, tone: 'neutral' }] : [];
+  });
+  protected readonly meta = computed(() => {
+    const d = safeValue(this.detail);
+    return d ? `${enumLabel('accountType', d.type)} · ${d.number}` : '';
+  });
+  /** Balance + what the waiting documents add − what they take; null («—») when the API leaves either out. */
+  protected readonly afterDrafts = computed<number | null>(() => {
+    const d = safeValue(this.detail);
+    if (!d || d.pendingIn === undefined || d.pendingIn === null || d.pendingOut === undefined || d.pendingOut === null) return null;
+    return Math.round((d.balance + d.pendingIn - d.pendingOut) * 100) / 100;
+  });
+  private readonly router = inject(Router);
+  protected readonly canReconcile = computed(() => {
+    const d = safeValue(this.detail);
+    return !!d && d.isActive && this.permissions.has(FinancePermissions.Reconciliation.Prepare);
+  });
+  protected reconcile(): void {
+    const id = this.accountId();
+    if (id) void this.router.navigate(['/finance/accounts'], { queryParams: { tab: 'reconciliations', new: '1', account: id, open: null } });
+  }
 
   constructor() {
     effect(() => {

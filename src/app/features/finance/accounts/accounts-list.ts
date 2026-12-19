@@ -24,22 +24,23 @@ import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { activePill, financeErrorMessage, isMoney, safeValue } from '../shared/finance-errors';
 import { AccountDrawer } from './account-drawer';
 import { safeHttpResource } from '@util/safe-resource';
+import { Router } from '@angular/router';
+import { formatDateOnly } from '@util/date';
+import { number } from '@core/format/format';
+import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
+import { accountNextStep, needsReconciliation, type NextStep } from '../shared/next-step';
+import { viewsKey } from '../shared/views-key';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'الرقم' },
   { key: 'name', label: 'الحساب' },
   { key: 'type', label: 'النوع' },
-  { key: 'bank', label: 'البنك / رقم الحساب' },
+  { key: 'fund', label: 'الصندوق' },
   { key: 'balance', label: 'الرصيد', numeric: true },
+  { key: 'reconciled', label: 'آخر تسوية' },
   { key: 'status', label: 'الحالة' },
+  { key: 'next', label: 'الخطوة التالية' },
 ];
-
-interface AccountGroup {
-  readonly fundId: string;
-  readonly fundNameAr: string;
-  readonly total: number;
-  readonly rows: readonly AccountSummary[];
-}
 
 interface AccountForm {
   nameAr: string;
@@ -56,6 +57,10 @@ interface AccountForm {
 }
 
 /**
+ * FRD (AccountsC): tiles (cash, bank, «لم تُسوَّ منذ 30 يومًا»), client-side views (the list is not paged) - «كل
+ * الحسابات», «الخزائن», «البنوك», «تحتاج تسوية» (`lastReconciledOn` null or older than 30 days), «المعطّلة» - plus the
+ * user's own (`ams.views.<employeeId>.facc.accounts`); search by name or number; one table with «آخر تسوية» and «الخطوة
+ * التالية» («ابدأ الجرد» / «ابدأ التسوية», `Finance.Reconciliation.Prepare`, opening the reconciliation create for it).
  * W8 (prototype v3.5 `vFAcc`) — «الخزائن والحسابات البنكية»: `GET /accounts?fundId&type` (`Finance.Accounts.View`) with the
  * header fund as `fundId`, grouped per fund; «حساب جديد» (`…Manage`): Cash/Bank, the opening balance and its date (create
  * only), bank fields for Bank, the custodian through the finance employee lookup. The drawer (`?open=`) shows the details;
@@ -63,7 +68,7 @@ interface AccountForm {
  */
 @Component({
   selector: 'app-accounts-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, AccountDrawer, FinanceEmployeePicker],
+  imports: [AmsKpiRow, AmsSavedViews, AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, AccountDrawer, FinanceEmployeePicker],
   templateUrl: './accounts-list.html',
   styleUrl: '../shared/finance.scss',
 })
@@ -83,6 +88,12 @@ export class AccountsListPage {
   protected readonly typeFilterOptions: readonly FieldOption[] = [{ value: '', label: 'كل الأنواع' }, ...enumOptions('accountType')];
 
   protected readonly typeFilter = signal('');
+  protected readonly staleOnly = signal(false);
+  protected readonly inactiveOnly = signal(false);
+  protected readonly searchText = signal('');
+  private readonly router = inject(Router);
+  private readonly today = todayCairo();
+  protected readonly formatDateOnly = formatDateOnly;
 
   constructor() {
     this.fundScope.ensureLoaded();
@@ -93,7 +104,6 @@ export class AccountsListPage {
     const params: Record<string, string> = {};
     const fundId = this.fundScope.fundIdParam();
     if (fundId) params['fundId'] = fundId;
-    if (this.typeFilter()) params['type'] = this.typeFilter();
     return { url: '/api/finance/accounts', params };
   });
   protected readonly listError = computed(() => {
@@ -101,36 +111,106 @@ export class AccountsListPage {
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
 
-  protected readonly groups = computed<readonly AccountGroup[]>(() => {
-    const byFund = new Map<string, { fundNameAr: string; rows: AccountSummary[] }>();
-    for (const row of safeValue(this.accounts) ?? []) {
-      const group = byFund.get(row.fundId) ?? { fundNameAr: row.fundNameAr, rows: [] };
-      group.rows.push(row);
-      byFund.set(row.fundId, group);
-    }
-    return [...byFund.entries()].map(([fundId, g]) => ({
-      fundId,
-      fundNameAr: g.fundNameAr,
-      total: Math.round(g.rows.reduce((sum, r) => sum + r.balance, 0) * 100) / 100,
-      rows: g.rows,
-    }));
+  private readonly all = computed(() => safeValue(this.accounts) ?? []);
+  protected readonly rows = computed(() => {
+    const q = this.searchText().trim().toLowerCase();
+    return this.all().filter(
+      (a) =>
+        (!this.typeFilter() || a.type === this.typeFilter()) &&
+        (!this.staleOnly() || needsReconciliation(a, this.today)) &&
+        (this.inactiveOnly() ? !a.isActive : true) &&
+        (!q || a.nameAr.toLowerCase().includes(q) || a.number.toLowerCase().includes(q)),
+    );
   });
+
+  // ─── tiles ─────────────────────────────────────────────────────────────────────────────────
+  protected readonly tiles = computed<readonly KpiItem[]>(() => {
+    const active = this.all().filter((a) => a.isActive);
+    const cash = active.filter((a) => a.type === 'Cash');
+    const bank = active.filter((a) => a.type === 'Bank');
+    const sum = (rows: readonly AccountSummary[]) => Math.round(rows.reduce((t, r) => t + r.balance, 0) * 100) / 100;
+    const stale = active.filter((a) => needsReconciliation(a, this.today)).length;
+    return [
+      { key: 'cash', label: 'النقدية في الخزائن', value: money(sum(cash)), detail: `${number(cash.length)} خزائن` },
+      { key: 'bank', label: 'الأرصدة البنكية', value: money(sum(bank)), detail: `${number(bank.length)} حسابات` },
+      { key: 'stale', label: 'لم تُسوَّ منذ 30 يومًا', value: number(stale), tone: stale > 0 ? 'warn' : null },
+    ];
+  });
+
+  // ─── views (client-side: the list is not paged) ────────────────────────────────────────────────
+  protected readonly views: readonly SavedView[] = [
+    { id: 'all', label: 'كل الحسابات', query: '' },
+    { id: 'cash', label: 'الخزائن', query: 'type=Cash' },
+    { id: 'bank', label: 'البنوك', query: 'type=Bank' },
+    { id: 'stale', label: 'تحتاج تسوية', query: 'stale=true' },
+    { id: 'inactive', label: 'المعطّلة', query: 'inactive=true' },
+  ];
+  protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'facc', 'accounts'));
+  protected readonly currentQuery = computed(() =>
+    normalizeViewQuery(
+      new URLSearchParams({
+        type: this.typeFilter(),
+        stale: this.staleOnly() ? 'true' : '',
+        inactive: this.inactiveOnly() ? 'true' : '',
+        search: this.searchText().trim(),
+      }).toString(),
+    ),
+  );
+  private readonly allViews = signal<readonly SavedView[]>(this.views);
+  protected onViewsChanged(views: readonly SavedView[]): void {
+    this.allViews.set(views);
+  }
+  protected readonly viewCountsMap = computed<Record<string, number | null>>(() => {
+    const counts: Record<string, number | null> = {};
+    for (const v of this.allViews()) {
+      const f = viewFilters(v.query);
+      const q = typeof f['search'] === 'string' ? (f['search'] as string).toLowerCase() : '';
+      counts[v.id] = this.all().filter(
+        (a) =>
+          (!f['type'] || a.type === f['type']) &&
+          (f['stale'] !== 'true' || needsReconciliation(a, this.today)) &&
+          (f['inactive'] === 'true' ? !a.isActive : true) &&
+          (!q || a.nameAr.toLowerCase().includes(q) || a.number.toLowerCase().includes(q)),
+      ).length;
+    }
+    return counts;
+  });
+  protected pickView(query: string): void {
+    const f = viewFilters(query);
+    const pick = (k: string) => (typeof f[k] === 'string' ? (f[k] as string) : '');
+    this.typeFilter.set(pick('type'));
+    this.staleOnly.set(pick('stale') === 'true');
+    this.inactiveOnly.set(pick('inactive') === 'true');
+    this.searchText.set(pick('search'));
+  }
+
+  // ─── «الخطوة التالية» ──────────────────────────────────────────────────────────────────────
+  private readonly has = (p: string): boolean => this.permissions.has(p);
+  protected nextStep(row: AccountSummary): (NextStep & { readonly urgent: boolean }) | null {
+    return accountNextStep(row, this.has, this.today);
+  }
+  protected reconcile(row: AccountSummary, event: Event): void {
+    event.stopPropagation();
+    void this.router.navigate(['/finance/accounts'], { queryParams: { tab: 'reconciliations', new: '1', account: row.id } });
+  }
 
   protected readonly rowId = (row: AccountSummary) => row.id;
   protected readonly cellText = (row: AccountSummary, key: string): string => {
     switch (key) {
-      case 'number':
-        return row.number;
       case 'name':
-        return row.nameAr;
+        return `${row.nameAr} ${row.number}`;
       case 'type':
         return enumLabel('accountType', row.type);
-      case 'bank':
-        return row.type === 'Bank' ? [row.bankName, row.accountNumber].filter(Boolean).join(' · ') || '—' : '—';
+      case 'fund':
+        return row.fundNameAr;
       case 'balance':
         return money(row.balance);
+      case 'reconciled':
+        return row.lastReconciledOn ? formatDateOnly(row.lastReconciledOn) : row.lastReconciledOn === null ? 'لم يُسوَّ' : '—';
       case 'status':
         return activePill(row.isActive).label;
+      case 'next':
+        return this.nextStep(row)?.label ?? '';
       default:
         return '';
     }

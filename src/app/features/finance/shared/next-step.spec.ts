@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { entryNextStep, entrySettleState, transactionNextStep, type EntryStepRow, type TransactionStepRow } from './next-step';
+import { accountNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, transactionNextStep, type EntryStepRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({
@@ -75,5 +75,36 @@ describe('entryNextStep (FRD)', () => {
     expect(entrySettleState(entry({ template: 'OwedToUs', openAmount: 150 }))?.label).toBe('محصّل جزئيًا');
     expect(entrySettleState(entry({}))).toBeNull();
     expect(entrySettleState(entry({ status: 'Draft', openAmount: 0 }))).toBeNull();
+  });
+});
+
+describe('accountNextStep (FRD)', () => {
+  const today = '2026-12-19';
+  it('a safe is counted, a bank reconciled; urgent past 30 days or never', () => {
+    expect(accountNextStep({ type: 'Cash', isActive: true, lastReconciledOn: '2026-12-10' }, ALL, today)).toEqual({ label: 'ابدأ الجرد', action: 'reconcile', permission: FinancePermissions.Reconciliation.Prepare, urgent: false });
+    expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: null }, ALL, today)?.label).toBe('ابدأ التسوية');
+    expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: null }, ALL, today)?.urgent).toBe(true);
+    expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: '2026-11-18' }, ALL, today)?.urgent).toBe(true);
+    expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: '2026-11-19' }, ALL, today)?.urgent).toBe(false);
+  });
+  it('an inactive account, or no Reconciliation.Prepare, has nothing', () => {
+    expect(accountNextStep({ type: 'Cash', isActive: false }, ALL, today)).toBeNull();
+    expect(accountNextStep({ type: 'Cash', isActive: true }, (p) => p !== FinancePermissions.Reconciliation.Prepare, today)).toBeNull();
+    expect(needsReconciliation({ type: 'Cash', isActive: false, lastReconciledOn: null }, today)).toBe(false);
+  });
+});
+
+describe('reconciliationNextStep (FRD)', () => {
+  it('a Draft asks for the count or the statement; a PendingApproval one posts its difference; approved has nothing', () => {
+    expect(reconciliationNextStep({ kind: 'CashCount', status: 'Draft', difference: null }, ALL)?.label).toBe('أدخل العد');
+    expect(reconciliationNextStep({ kind: 'BankStatement', status: 'Draft', difference: null }, ALL)?.label).toBe('أدخل رصيد الكشف');
+    expect(reconciliationNextStep({ kind: 'CashCount', status: 'PendingApproval', difference: -35 }, ALL)?.label).toBe('ترحيل الفرق');
+    expect(reconciliationNextStep({ kind: 'CashCount', status: 'Approved', difference: 0 }, ALL)).toBeNull();
+    expect(reconciliationNextStep({ kind: 'CashCount', status: 'Draft', difference: null }, () => false)).toBeNull();
+  });
+  it('derives «بفرق» / «مطابقة» on approved rows only', () => {
+    expect(reconciliationResult({ kind: 'CashCount', status: 'Approved', difference: -35 })).toBe('WithDifference');
+    expect(reconciliationResult({ kind: 'CashCount', status: 'Approved', difference: 0 })).toBe('Matched');
+    expect(reconciliationResult({ kind: 'CashCount', status: 'Draft', difference: null })).toBeNull();
   });
 });

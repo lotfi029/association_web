@@ -81,5 +81,5 @@
   }
 </ams-confirm-dialog>
 
-<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" (closed)="newType.set(null)" (created)="onCreated($event)" />
+<app-transaction-create-drawer [type]="newType()" (closed)="newType.set(null)" (created)="onCreated($event)" />
 <app-transaction-drawer [transactionId]="drawer.id()" [initialError]="createdError()" (closed)="closeDrawer()" (changed)="refresh()" (openOther)="openDoc($event)" />

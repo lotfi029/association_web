@@ -12,7 +12,6 @@ import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import type { FinanceDashboard } from '@data/finance/models/finance-dashboard.model';
 import type { LoanDashboard } from '@data/finance/models/loan.model';
 import type { TransactionSummary } from '@data/finance/models/transaction.model';
-import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { AmsActionTiles, type ActionTile } from '@ui/action-tiles/action-tiles';
 import { AmsAttentionList, type AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsCard } from '@ui/card/card';
@@ -81,7 +80,6 @@ export class FinanceDashboardPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly permissions = inject(PermissionService);
   private readonly loanReadiness = inject(LoanReadinessStore);
-  protected readonly fundScope = inject(FundScopeStore);
   protected readonly plainMoney = plainMoney;
   protected readonly number = number;
   protected readonly today = longDateCairo(true);
@@ -93,10 +91,6 @@ export class FinanceDashboardPage {
     return !!t && tabAllowed(t, this.has);
   }
   protected readonly canRegister = computed(() => this.tabOpen('ftx', 'register'));
-
-  constructor() {
-    this.fundScope.ensureLoaded();
-  }
 
   // ─── sources ─────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly dashboard = safeHttpResource<FinanceDashboard>(() => '/api/finance/dashboard');

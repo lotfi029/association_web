@@ -77,6 +77,33 @@ async function pickAccount(scope, name, nth = 0) {
 }
 const effectFigures = async (scope) => (await tid(scope, 'effect-figure').allInnerTexts()).map((t) => t.trim());
 const balanceFrom = (figure) => num(figure.split('\n').pop());
+/** The list's own latest read of `base` since `from` (a one-row count call is not the list), re-asked for one row: its
+ * total and query. Null when the list made no read. */
+async function listTotal(s, from, base, sizeKey) {
+  const reads = s.net.slice(from).filter((r) => r.method === 'GET' && r.status < 400 && r.path.split('?')[0] === base
+    && new URL(r.path, 'http://x').searchParams.get(sizeKey) !== '1');
+  const last = reads.at(-1);
+  if (!last) return null;
+  const url = new URL(last.path, 'http://x');
+  url.searchParams.set(sizeKey, '1');
+  const res = await fetch(`${client.API_URL}${url.pathname}${url.search}`, { headers: { Authorization: `Bearer ${admin}` } });
+  const header = res.headers.get('x-total-count');
+  const total = header !== null ? Number(header) : (await res.json()).totalCount;
+  return { total, query: new URL(last.path, 'http://x').search };
+}
+/** Click a view chip so the list reads again: a chip already active is left by another chip first. */
+async function openView(s, id, other) {
+  const mark = s.net.length;
+  await s.page.locator(`[data-view="${id}"]`).click();
+  await settle(s.page);
+  if (s.net.slice(mark).some((r) => r.method === 'GET' && !/[?&](page)?[sS]ize=1(&|$)/.test(r.path))) return mark;
+  await s.page.locator(`[data-view="${other}"]`).click();
+  await settle(s.page);
+  const again = s.net.length;
+  await s.page.locator(`[data-view="${id}"]`).click();
+  await settle(s.page);
+  return again;
+}
 
 // ─── data ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 const GEN = fin.FUND.general();
@@ -407,15 +434,13 @@ async function entries() {
   await tid(page, 'saved-views').waitFor();
   await clean(s, 'entries opens', mark);
 
-  const VIEWS = { open: 'open=true', all: '', drafts: 'status=Draft', bills: 'open=true&template=Bill', owed: 'open=true&template=OwedToUs' };
-  for (const [id, q] of Object.entries(VIEWS)) {
-    const chip = page.locator(`[data-view="${id}"]`);
-    await chip.click();
-    await settle(page);
-    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
-    const res = await fetch(`${client.API_URL}/api/finance/entries?${q}${q ? '&' : ''}page=0&pageSize=1`, { headers: { Authorization: `Bearer ${admin}` } });
-    const listed = Number(res.headers.get('x-total-count'));
-    proof.check(`entries view «${id}» count = the list's X-Total-Count`, shown === listed, `chip ${shown}, list ${listed} (${q || 'all'})`);
+  // Each chip = the total of the very read the list makes for it (not a query rebuilt here).
+  const VIEWS = ['open', 'all', 'drafts', 'bills', 'owed'];
+  for (const id of VIEWS) {
+    const from = await openView(s, id, id === 'all' ? 'drafts' : 'all');
+    const shown = num(await page.locator(`[data-view="${id}"] [data-testid="view-count"]`).innerText());
+    const listed = await listTotal(s, from, '/api/finance/entries', 'pageSize');
+    proof.check(`entries view «${id}» count = the list's own total`, listed !== null && shown === listed.total, `chip ${shown}, list ${listed?.total} (${listed?.query})`);
   }
 
   await page.locator('[data-view="bills"]').click();
@@ -520,17 +545,19 @@ async function accounts() {
   await tid(page, 'dialog-cancel').click();
   await clean(s, 'start cash count', mark);
 
-  // reconciliations views: one matched KPROOF bank statement, so «مطابقة» counts at least one. It is dated on a bank
-  // opened 60 days ago, at its opening: an approved reconciliation locks its fund's entries up to its date
-  // (EntryRules.DateRuleAsync), so one dated today would refuse every later proof's entry in the general fund today.
-  const asOf = new Date(`${today}T00:00:00Z`);
-  asOf.setUTCDate(asOf.getUTCDate() - 60);
-  const asOfDate = asOf.toISOString().slice(0, 10);
-  const reconBank = await fin.createAccount(admin, { nameAr: `KPROOF-FRD بنك مطابق ${TAG}`, type: 'Bank', fundId: GEN, opening: 0, date: asOfDate, bankName: 'KPROOF', accountNumber: `${TAG}-REC` });
-  const recon = await must('Admin', 'POST', '/api/finance/reconciliations', { accountId: reconBank, kind: 'BankStatement', asOfDate, notes: `KPROOF-FRD مطابقة ${TAG}` }, [201]);
-  const reconId = recon.id ?? recon;
-  await must('Admin', 'PUT', `/api/finance/reconciliations/${reconId}/statement-balance`, { statementBalance: 0 }, [204]);
-  await must('Admin', 'POST', `/api/finance/reconciliations/${reconId}/submit`, { reason: null }, [200, 204]);
+  // reconciliations views. The KPROOF statements live in a fund of this run: an approved reconciliation locks its fund's
+  // entries up to its date (EntryRules.DateRuleAsync), so none touches the general fund other proofs post to. The run
+  // fund holds one matched statement and one draft, which the header-fund check below counts exactly.
+  const runFund = (await must('Admin', 'POST', '/api/finance/funds', { code: `FRDW${TAG}`.slice(0, 20), nameAr: `KPROOF-FRD صندوق ${TAG}`, notes: null }, [201])).id;
+  const statement = async (n, approve) => {
+    const acc = await fin.createAccount(admin, { nameAr: `KPROOF-FRD بنك مطابقة ${n} ${TAG}`, type: 'Bank', fundId: runFund, opening: 0, bankName: 'KPROOF', accountNumber: `${TAG}-R${n}` });
+    const r = await must('Admin', 'POST', '/api/finance/reconciliations', { accountId: acc, kind: 'BankStatement', asOfDate: today, notes: `KPROOF-FRD مطابقة ${n} ${TAG}` }, [201]);
+    const id = r.id ?? r;
+    await must('Admin', 'PUT', `/api/finance/reconciliations/${id}/statement-balance`, { statementBalance: 0 }, [204]);
+    if (approve) await must('Admin', 'POST', `/api/finance/reconciliations/${id}/submit`, { reason: null }, [200, 204]);
+  };
+  await statement(1, true);
+  await statement(2, false);
   await visit(page, '/finance/accounts?tab=reconciliations');
   await settle(page);
   mark = s.net.length;
@@ -546,6 +573,25 @@ async function accounts() {
   }
   proof.check('the KPROOF matched statement counts in «مطابقة»', expect.matched >= 1, `${expect.matched}`);
   await clean(s, 'reconciliations views', mark);
+
+  // The header fund narrows the chips and the list alike (the reconciliations API takes no fund: FRD-R3 counts the
+  // picked fund's rows on the client). The run fund: 2 in all, 1 draft, 0 with a difference, 1 matched.
+  mark = s.net.length;
+  await page.locator('#app-shell-fund-scope').selectOption(runFund);
+  await settle(page);
+  const inFund = { all: 2, drafts: 1, diff: 0, matched: 1 };
+  for (const [id, n] of Object.entries(inFund)) {
+    const chip = page.locator(`[data-view="${id}"]`);
+    await chip.click();
+    await settle(page);
+    const badge = chip.locator('[data-testid="view-count"]');
+    const shown = (await badge.count()) ? num(await badge.innerText()) : NaN;
+    const rows = await tid(page, 'reconciliations-table').locator('tbody tr', { hasText: 'KPROOF-FRD' }).count();
+    proof.check(`header fund: view «${id}» counts ${n}, and the list shows ${n}`, shown === n && rows === n, `chip ${shown}, rows ${rows}`);
+  }
+  await page.locator('#app-shell-fund-scope').selectOption('all');
+  await settle(page);
+  await clean(s, 'reconciliations header fund', mark);
   await s.context.close();
 }
 
@@ -682,11 +728,11 @@ async function loans() {
   }
   await page.locator('[data-view="all"]').click();
   await settle(page);
-  await page.locator('[data-testid="loans-table"] input, .filters input').last().fill(`KPROOF-FRD مستفيد 1 ${TAG}`);
+  await page.locator('.filters input[placeholder^="الاسم أو الرقم القومي"]').fill(`KPROOF-FRD مستفيد 1 ${TAG}`);
   await page.waitForTimeout(700);
   await settle(page);
   proof.check('the Active loan offers «تحصيل قسط»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="collect"]').count()) === 1, '');
-  await page.locator('.filters input').last().fill(`KPROOF-FRD مستفيد 2 ${TAG}`);
+  await page.locator('.filters input[placeholder^="الاسم أو الرقم القومي"]').fill(`KPROOF-FRD مستفيد 2 ${TAG}`);
   await page.waitForTimeout(700);
   await settle(page);
   proof.check('the Draft loan offers «أكمل القرض»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="open"]').innerText().catch(() => '')).includes('أكمل القرض'), '');
@@ -713,18 +759,16 @@ async function loans() {
   await settle(page);
   await tid(page, 'saved-views').waitFor();
   await clean(s, 'collections', mark);
-  const CV = { all: '', month: `from=${today.slice(0, 8)}01&to=${today}`, drafts: 'status=Draft', review: 'needsReview=true' };
-  for (const [id, q] of Object.entries(CV)) {
-    const chip = page.locator(`[data-view="${id}"]`);
-    await chip.click();
-    await settle(page);
-    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
-    const api = await must('Admin', 'GET', `/api/finance/loans/collections?${q}${q ? '&' : ''}page=1&pageSize=1`);
-    proof.check(`collections view «${id}» count`, shown === api.totalCount, `chip ${shown}, api ${api.totalCount}`);
+  for (const id of ['all', 'month', 'drafts', 'review']) {
+    const from = await openView(s, id, id === 'all' ? 'month' : 'all');
+    const shown = num(await page.locator(`[data-view="${id}"] [data-testid="view-count"]`).innerText());
+    const listed = await listTotal(s, from, '/api/finance/loans/collections', 'pageSize');
+    const total = listed?.total ?? NaN;
+    proof.check(`collections view «${id}» count = the list's own total`, shown === total, `chip ${shown}, list ${total} (${listed?.query})`);
     if (id === 'drafts') {
-      proof.check('«مسودات تحصيل» tile = the drafts count', num(await page.locator('[data-kpi="drafts"] .ams-kpi__value').innerText()) === api.totalCount, '');
+      proof.check('«مسودات تحصيل» tile = the drafts count', num(await page.locator('[data-kpi="drafts"] .ams-kpi__value').innerText()) === total, '');
       // NOAPP: a collection posts at once, so a Draft is only a pre-NOAPP leftover; a posted row has no next step.
-      if (api.totalCount > 0) proof.check('a draft collection offers «ترحيل»', (await tid(page, 'collections-table').locator('tbody tr').first().locator('[data-next="post"]').count()) === 1, '');
+      if (total > 0) proof.check('a draft collection offers «ترحيل»', (await tid(page, 'collections-table').locator('tbody tr').first().locator('[data-next="post"]').count()) === 1, '');
     }
     if (id === 'all') {
       proof.check('posted collections have no next step', (await tid(page, 'collections-table').locator('tbody tr', { hasText: `KPROOF-FRD مستفيد 1 ${TAG}` }).locator('[data-next]').count()) === 0, '');

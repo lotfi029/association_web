@@ -1,7 +1,7 @@
 // W0 live proof (docs/WEB-CHAIN-PLAN.md §3 W0.8): each of the 8 roles (+ the Kitchen-only accountant) logs in through
 // the real /login; for each: the nav equals the app's IA for that role's permissions (D1, design v2: `core/nav/ia.ts`
 // replaced prototype v3.5's `MODS`), the landing route is «الرئيسية» (N2), every nav page — and every tab it shows —
-// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 200-permission catalog, the R1 supplier lookup
+// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 165-permission catalog, the R1 supplier lookup
 // resolves names for a Kitchen role, the HR regression pages render, and the N5 responsive sweep passes.
 import { collectNav, expectedNav, hubTabs, launch, log, login, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 import { api } from './api.mjs';
@@ -62,6 +62,8 @@ try {
       const catalog = await api('Admin', 'GET', '/api/permissions/catalog');
       const total = catalog.data?.length;
       proof.check('Admin: /permissions matrix rows = the live catalog', !!total && rows === total, `${rows} rows, catalog ${total}; modules ${heads.join(' / ')}`);
+      // The catalog itself is pinned: 165 (CLAUDE.md, the four count files). A matrix that agrees with a grown catalog fails here.
+      proof.check('Admin: the permission catalog is 165', total === 165, `${total}`);
       proof.check('Admin: permission matrix module headings are Arabic', heads.length > 0 && heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));
       await proof.step(s, `permissions matrix (${total})`);
 

@@ -15,6 +15,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsDrawer } from '@ui/drawer/drawer';
 import { financeErrorMessage, problemCode, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
@@ -53,7 +54,7 @@ const BLOCKING: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-collect-dialog',
-  imports: [AmsButton, AmsField, AmsPill, LoanSetupHint],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, LoanSetupHint],
   templateUrl: './collect-dialog.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './collect-dialog.scss'],
   host: { style: 'display: contents' },
@@ -131,6 +132,11 @@ export class CollectDialog {
   // ─── the loan and its form ──────────────────────────────────────────────────────────────────
   protected readonly loan = safeHttpResource<LoanDetail>(() => (this.loanId() ? `/api/finance/loans/${this.loanId()}` : undefined));
   protected readonly loaded = computed(() => safeValue(this.loan) ?? null);
+  /** FRD W6: the side window's title, «تحصيل قسط من <المستفيد>» once the loan is read. */
+  protected readonly windowTitle = computed(() => {
+    const d = this.loaded();
+    return d ? `تحصيل قسط من ${d.loan.borrowerName}` : 'تحصيل قسط';
+  });
   private readonly accounts = safeHttpResource<readonly LoanAccountLookupItem[]>(() => (this.request() ? '/api/finance/loans/lookups/accounts' : undefined));
   protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
   /** LD-4 / C-9: an empty account picker shows the ① sentence from the readiness lines, never the access message. */

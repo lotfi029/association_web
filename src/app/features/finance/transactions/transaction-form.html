@@ -85,10 +85,10 @@
     }
   }
   @if (!compact()) {
-    <ams-field label="مرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
-    <ams-field label="ملاحظات" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+    <ams-field label="المرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
   }
+  <!-- FRD (P2): «البيان» is the document's statement (the API's Notes), the register row's title; full width. -->
+  <div class="formgrid__full">
+    <ams-field label="البيان" placeholder="مثال: فاتورة كهرباء المقر" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+  </div>
 </div>
-@if (type() !== 'Transfer' && selectedAccount(); as a) {
-  <p class="hint">رصيد الحساب المختار: <span class="num">{{ money(a.balance) }}</span></p>
-}

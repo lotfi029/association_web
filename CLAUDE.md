@@ -47,10 +47,17 @@ with the matching API change.
   this.
 - **Overlays.** Every drawer or dialog has `role="dialog" aria-modal`, traps focus and returns it to the opener, and
   registers Escape through `useOverlay`.
-- **Owner UI preference:** use floating windows (modals), never side panels. Every design must be responsive at every
-  width. Dashboards have no charts.
-- **Every create opens a floating window** (`ui/quick-create`). It shows the required fields first, and «المزيد من
-  التفاصيل» shows the rest.
+- **Owner UI preference:** records open in the floating side window (`ams-drawer`, SFW): it floats with a gap, sits left
+  of the sidebar, resizes and becomes the bottom sheet on a phone. Only confirm and reason dialogs are centred
+  (`ams-dialog`). Every design must be responsive at every width. Dashboards have no charts.
+- **Every create opens a window** (`ui/quick-create`). It shows the required fields first, and «المزيد من التفاصيل»
+  shows the rest. Finance creates (FRD) use `placement="side"` with a `formKey`, so they open in the side window;
+  elsewhere the centred placement stays the default.
+- **Finance (FRD, direction C).** Lists lead with saved views (`ui/saved-views`, stored at
+  `ams.views.<employeeId>.<page>.<tab>`) whose counts use the list's own fund and scope (`shared/view-counts.ts`), and a
+  «الخطوة التالية» column from the pure `shared/next-step.ts`, each button gated like its call. «ماذا بعد؟» comes from
+  `shared/effect.ts` with one accounts read per window. Hand-made tables add `ams-cards-phone` and a `data-label` per
+  cell so they become cards below 560px.
 - **Paging:** `PagingQuery` keeps `page` / `pageSize` in the URL. A screen that needs every row pages through
   (`util/page-through.ts`).
 - **Auth.** The refresh token is an HttpOnly cookie and the access token is held in memory. Never write a token to
@@ -59,9 +66,10 @@ with the matching API change.
 
 ## PTY (party accounts)
 
-- **Screens.** `/finance?tab=parties` (`features/finance/party-accounts/`): the list with facets and KPI tiles, the
+- **Screens.** `/finance/transactions?tab=parties` (`features/finance/party-accounts/`): the list with facets and KPI tiles, the
   account window (pockets, statement, waiting lines, move between pockets, close). The three party reports sit on the
-  finance reports page. The register filters by party; the transaction drawer shows the document's party lines.
+  finance reports page. The register filters by party; the transaction drawer shows the document's party lines. Funds,
+  categories and the finance settings are on `/finance/settings` (`fset`); the old `/settings?s=…` links redirect there.
 - **The tab is any-of.** `parties` opens with `Finance.Transactions.View` **or** `Beneficiaries.Sponsorships.View`; the
   page guard is the union of its tabs' any-of. Every action (move, close, statement CSV) is gated like its button.
 - **«—», never 0.** A sponsorship-only reader gets every amount null from the API: tiles, balances, pockets, statement

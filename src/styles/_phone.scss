@@ -142,3 +142,65 @@
     min-height: 44px;
   }
 }
+
+// FRD-W8: a plain page-level <table class="ams-cards-phone"> becomes one card per row below bp-phone, each cell a
+// «label: value» line from its `data-label` (the cell with no label is the row's title or its action). `ams-table`
+// has its own card mode; this is for the few hand-made tables (open amounts, the loans dashboard).
+@include bp.bp-phone {
+  :root table.ams-cards-phone.ams-cards-phone {
+    display: block;
+    width: 100%;
+    min-width: 0;
+
+    thead {
+      display: none;
+    }
+
+    tbody,
+    tfoot {
+      display: grid;
+      gap: var(--s2);
+      padding: var(--s2);
+    }
+
+    tr {
+      display: grid;
+      gap: var(--s1);
+      padding: var(--s3);
+      border: 1px solid var(--border);
+      border-radius: var(--r-btn);
+      background: var(--surface);
+    }
+
+    td,
+    th {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--s2);
+      padding: 0;
+      border: 0;
+      text-align: start;
+      white-space: normal;
+    }
+
+    td[data-label]::before,
+    th[data-label]::before {
+      content: attr(data-label);
+      color: var(--text-3);
+      font-weight: 400;
+    }
+
+    td:empty {
+      display: none;
+    }
+
+    td.empty {
+      justify-content: center;
+    }
+  }
+
+  :root .table-wrap:has(> table.ams-cards-phone) {
+    overflow: visible;
+  }
+}

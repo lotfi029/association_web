@@ -1,3 +1,5 @@
+import type { DrawerChip } from '@ui/drawer/drawer';
+import { reconciliationResult } from '../shared/next-step';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -99,8 +101,22 @@ export class ReconciliationDrawer {
   protected readonly d = computed(() => safeValue(this.detail));
   protected readonly title = computed(() => {
     const d = this.d();
-    if (d) return `${d.number} · ${enumLabel('reconciliationKind', d.kind)}`;
+    if (d) return `${enumLabel('reconciliationKind', d.kind)}: ${d.accountNameAr}`;
     return this.detail.error() ? NOT_IN_SCOPE : '';
+  });
+  /** FRD band: kind and status (or «بفرق» / «مطابقة») chips, number · as-of date; the difference as the figure. */
+  protected readonly chips = computed<readonly DrawerChip[]>(() => {
+    const d = this.d();
+    if (!d) return [];
+    const result = reconciliationResult(d);
+    return [
+      { label: enumLabel('reconciliationKind', d.kind), tone: 'neutral' },
+      result ? { label: enumLabel('frdState', result), tone: result === 'Matched' ? 'success' : 'warning' } : { label: reconciliationPill(d.status).label, tone: reconciliationPill(d.status).variant },
+    ];
+  });
+  protected readonly meta = computed(() => {
+    const d = this.d();
+    return d ? `${d.number} · حتى ${formatDateOnly(d.asOfDate)}` : '';
   });
   protected readonly isCash = computed(() => this.d()?.kind === 'CashCount');
   protected readonly editable = computed(() => this.d()?.status === 'Draft' && this.canPrepare());

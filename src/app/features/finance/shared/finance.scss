@@ -7,6 +7,11 @@
   margin-bottom: var(--s3);
 }
 
+// FRD: a field across the whole form grid («البيان»).
+.formgrid__full {
+  grid-column: 1 / -1;
+}
+
 .form-actions,
 .doc-actions {
   display: flex;
@@ -169,4 +174,103 @@ ams-card + ams-empty {
 .danger {
   color: var(--danger);
   font-weight: 600;
+}
+
+// FRD lists: breadcrumb, the search + «الفلاتر» row, the title cell (bold line, then a muted line) and the signed amount.
+.frd-crumb {
+  font-size: var(--fs-body);
+  color: var(--accent-fg);
+  text-decoration: none;
+}
+
+.frd-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s2);
+  margin-block: var(--s3);
+
+  &__search {
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+
+  // Optical centring (e2e/cloud/wt-ink.mjs): the final «ر» of «الفلاتر» swashes out to the left of its advance box, so
+  // the label's ink sat 1.25 px left of the button's middle at 14 px. A physical nudge to the right puts it back.
+  &__filters {
+    position: relative;
+    left: 0.09em;
+  }
+}
+
+.frd-title {
+  display: grid;
+  gap: 2px;
+
+  &__sub {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
+
+.frd-amount {
+  font-family: var(--font-num);
+  font-weight: 700;
+  unicode-bidi: isolate;
+
+  &--in {
+    color: var(--tone-in);
+  }
+
+  &--out {
+    color: var(--tone-out);
+  }
+}
+
+// FRD record windows: the header band's figure (the amount, toned).
+.tx-figure {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+
+  &__label {
+    font-size: var(--fs-label);
+    color: var(--text-2);
+  }
+
+  &__num {
+    font-family: var(--font-num);
+    font-size: var(--fs-kpi);
+    font-weight: 700;
+    unicode-bidi: isolate;
+    color: var(--heading);
+
+    &--in {
+      color: var(--tone-in);
+    }
+
+    &--out {
+      color: var(--tone-out);
+    }
+  }
+}
+
+// FRD record windows: the footer (actions, the far side for the destructive one).
+.tx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: center;
+  width: 100%;
+
+  &__far {
+    margin-inline-start: auto;
+  }
+}
+
+// FRD account window: two figures side by side in the band.
+.acc-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s5);
 }

@@ -300,6 +300,9 @@ export interface LoanLateRow {
   readonly late: number;
   readonly remaining: number;
   readonly firstUnpaid: string | null;
+  /** FRD-A4: the borrower's centre and village. */
+  readonly centerNameAr?: string | null;
+  readonly villageNameAr?: string | null;
 }
 
 export interface LoanDashboard {

@@ -1,4 +1,12 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="recon" [open]="reconciliationId() !== null" [title]="title()" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="recon" [open]="reconciliationId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+  @if (d(); as v) {
+    @if (v.difference !== null) {
+      <div amsDrawerFigure class="tx-figure" data-testid="reconciliation-difference">
+        <span class="tx-figure__label">الفرق</span>
+        <b class="tx-figure__num" dir="ltr">{{ money(v.difference) }}</b>
+      </div>
+    }
+  }
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detailError(); as msg) {

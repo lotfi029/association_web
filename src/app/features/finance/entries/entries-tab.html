@@ -2,8 +2,8 @@
   <div>
     <h1>التسويات البسيطة</h1>
     <p>
-      بديل القيود اليدوية: قالب جاهز أو «من خانة ← إلى خانة»، مبلغ واحد، وجملة توضح الأثر قبل
-      الإرسال. لا مدين ولا دائن، ولا تلمس أي خزينة أو بنك.
+      التسوية لا تحرّك فلوسًا: فاتورة وصلت ولم تُدفع بعد، أو مبلغ مستحق لنا لم نستلمه. عند الدفع أو التحصيل
+      تُسجَّل حركة من زر «الخطوة التالية».
     </p>
   </div>
   <div class="pagehead__actions">
@@ -74,30 +74,45 @@
   </ams-card>
 }
 
-<ams-card [flush]="true">
-  <div class="filters">
-    <ams-phone-filters>
-    <ams-field
-      label="القالب"
-      kind="select"
-      [options]="templateOptions"
-      [value]="template() ?? ''"
-      (valueChange)="setFilter(template, $any($event))"
-    />
-    <ams-field
-      label="الحالة"
-      kind="select"
-      [options]="statusOptions"
-      [value]="status() ?? ''"
-      (valueChange)="setFilter(status, $any($event))"
-    />
-    <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
-    </ams-phone-filters>
-  </div>
-  <div class="filters-foot">
-    <ams-button variant="ghost" size="sm" (click)="clear()">مسح التصفية</ams-button>
-  </div>
-</ams-card>
+<ams-saved-views
+  [views]="views"
+  [counts]="viewCountsMap()"
+  [current]="currentQuery()"
+  [storageKey]="viewsStorage()"
+  (picked)="pickView($event)"
+  (viewsChanged)="onViewsChanged($event)"
+/>
+
+<div class="frd-tools">
+  <ams-button variant="secondary" data-testid="filters-toggle" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())"><span class="frd-tools__filters">الفلاتر</span></ams-button>
+</div>
+
+@if (showFilters()) {
+  <ams-card [flush]="true">
+    <div class="filters" data-testid="entries-filters">
+      <ams-phone-filters>
+      <ams-field
+        label="القالب"
+        kind="select"
+        [options]="templateOptions"
+        [value]="template() ?? ''"
+        (valueChange)="setFilter(template, $any($event))"
+      />
+      <ams-field
+        label="الحالة"
+        kind="select"
+        [options]="statusOptions"
+        [value]="status() ?? ''"
+        (valueChange)="setFilter(status, $any($event))"
+      />
+      <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
+      </ams-phone-filters>
+    </div>
+    <div class="filters-foot">
+      <ams-button variant="ghost" size="sm" (click)="clear()">مسح التصفية</ams-button>
+    </div>
+  </ams-card>
+}
 
 <ams-card [flush]="true">
   @if (entries.isLoading() && !entries.hasValue()) {
@@ -119,13 +134,33 @@
       (pageChanged)="paging.changed($event)"
       (rowClicked)="open($event)"
     >
-      <ng-template amsCellTemplate="number" let-row
-        ><span dir="ltr">{{ row.number }}</span></ng-template
-      >
+      <ng-template amsCellTemplate="title" let-row>
+        <div class="frd-title">
+          <b>{{ row.description }}</b>
+          <span class="frd-title__sub"><span dir="ltr">{{ row.number }}</span> · {{ formatDateOnly(row.date) }}</span>
+        </div>
+      </ng-template>
+      <ng-template amsCellTemplate="party" let-row>
+        <div class="frd-title">
+          <span>{{ row.partyName ?? '—' }}</span>
+          <span class="frd-title__sub">{{ row.fundNameAr }}</span>
+        </div>
+      </ng-template>
+      <ng-template amsCellTemplate="amount" let-row><span class="num" dir="ltr">{{ money(row.amount) }}</span></ng-template>
+      <ng-template amsCellTemplate="open" let-row>
+        <span class="num" dir="ltr" data-testid="entry-open">{{ row.openAmount === null ? '—' : money(row.openAmount) }}</span>
+      </ng-template>
       <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="entryStatusPill(row.status)">{{
-          enumLabel('entryStatus', row.status)
-        }}</ams-pill>
+        @if (settleState(row); as st) {
+          <ams-pill [variant]="st.tone">{{ st.label }}</ams-pill>
+        } @else {
+          <ams-pill [variant]="entryStatusPill(row.status)">{{ enumLabel('entryStatus', row.status) }}</ams-pill>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="next" let-row>
+        @if (nextStep(row); as step) {
+          <ams-button size="sm" [variant]="step.action === 'open' ? 'secondary' : 'primary'" [attr.data-next]="step.action" (click)="act(row, step, $event)">{{ step.label }}</ams-button>
+        }
       </ng-template>
     </ams-paged-table>
   }
@@ -138,6 +173,7 @@
   (edit)="openForm($event)"
   (forgive)="onForgive($event)"
 />
+<app-transaction-create-drawer [type]="settleType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settleEntryId()" (closed)="closeSettle()" (created)="onSettled($event)" />
 <app-entry-form-drawer
   [open]="formOpen()"
   [entryId]="formEntryId()"

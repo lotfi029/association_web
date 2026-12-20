@@ -57,7 +57,10 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   // password-policy section is gone (HR-REDESIGN), so the bare Settings URL opens its first remaining section.
   '/kitchen-staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
   '/kitchen/staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
-  '/settings': ['Finance.Funds.View'],
+  // FRD W7: the Finance sections left Settings for `fset`, so the bare Settings URL opens «بيانات الجمعية والترويسة»;
+  // the old /finance/settings path is that page again and opens on its first tab, «الصناديق».
+  '/settings': ['Settings.View'],
+  '/finance/settings': ['Finance.Funds.View'],
   // PNK (production without kitchens): kitchen stores are ordinary warehouses now, kitchens became the production
   // settings and seasons are gone - each old list lands on a page with its own guard.
   '/inventory/kitchen-stores': ['Inventory.PurchaseOrders.View'],
@@ -130,7 +133,10 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/settings?s=ben-lookups')).toBe('/beneficiaries/settings/gov');
     expect(legacyUrl('/settings?s=ben-lookups&x=1')).toBe('/beneficiaries/settings/gov?x=1');
     expect(legacyUrl('/beneficiaries/lookups')).toBe('/beneficiaries/settings/gov');
-    expect(legacyUrl('/settings?s=finance')).toBe('/settings?s=finance');
+    // FRD W7: the Finance sections moved to «إعدادات الحسابات».
+    expect(legacyUrl('/settings?s=finance')).toBe('/finance/settings?tab=settings');
+    expect(legacyUrl('/settings?s=funds')).toBe('/finance/settings?tab=funds');
+    expect(legacyUrl('/settings?s=categories')).toBe('/finance/settings?tab=categories');
     // J5 (D-5): inventory setup lives in «إعداد المخزون».
     expect(legacyUrl('/settings?s=warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/settings?s=inventory')).toBe('/inventory/setup?tab=settings');

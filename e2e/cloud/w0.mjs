@@ -1,7 +1,7 @@
 // W0 live proof (docs/WEB-CHAIN-PLAN.md §3 W0.8): each of the 8 roles (+ the Kitchen-only accountant) logs in through
 // the real /login; for each: the nav equals the app's IA for that role's permissions (D1, design v2: `core/nav/ia.ts`
 // replaced prototype v3.5's `MODS`), the landing route is «الرئيسية» (N2), every nav page — and every tab it shows —
-// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 200-permission catalog, the R1 supplier lookup
+// opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 165-permission catalog, the R1 supplier lookup
 // resolves names for a Kitchen role, the HR regression pages render, and the N5 responsive sweep passes.
 import { collectNav, expectedNav, hubTabs, launch, log, login, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 import { api } from './api.mjs';
@@ -49,21 +49,27 @@ try {
     summary.push({ role, landing: s.landing, groups: nav.modules.length, items: Object.values(nav.items).flat().length, opened, permissions: claims.permissions.length });
 
     if (role === 'Admin') {
-      // Catalog 184 in the per-employee permission matrix
+      // The per-employee permission matrix lists the whole catalog
       await visit(s.page, '/permissions');
       const select = s.page.getByLabel('الموظف');
       const values = await select.locator('option').evaluateAll((opts) => opts.map((o) => o.value).filter(Boolean));
       await select.selectOption(values[values.length - 1]);
       await s.page.waitForLoadState('networkidle');
-      await s.page.waitForSelector('.ams-pm__row');
+      // The matrix opens with every module collapsed (`[hidden]` bodies): the rows are rendered, not visible.
+      await s.page.waitForSelector('.ams-pm__row', { state: 'attached' });
       const rows = await s.page.locator('.ams-pm__row').count();
-      const heads = await s.page.locator('.ams-pm__module h3').allInnerTexts();
-      proof.check('Admin: /permissions matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows; modules ${heads.join(' / ')}`);
-      proof.check('Admin: permission matrix module headings are Arabic', heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));
-      await proof.step(s, 'permissions matrix (195)');
+      const heads = await s.page.locator('.ams-pm__module-name').allInnerTexts();
+      const catalog = await api('Admin', 'GET', '/api/permissions/catalog');
+      const total = catalog.data?.length;
+      proof.check('Admin: /permissions matrix rows = the live catalog', !!total && rows === total, `${rows} rows, catalog ${total}; modules ${heads.join(' / ')}`);
+      // The catalog itself is pinned: 165 (CLAUDE.md, the four count files). A matrix that agrees with a grown catalog fails here.
+      proof.check('Admin: the permission catalog is 165', total === 165, `${total}`);
+      proof.check('Admin: permission matrix module headings are Arabic', heads.length > 0 && heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));
+      await proof.step(s, `permissions matrix (${total})`);
 
-      // HR regression + N5 sweep on the three HR pages and a finance placeholder
-      for (const [path, table] of [['/employees', true], ['/departments', null], ['/roles', null], ['/finance/dashboard', null]]) {
+      // HR regression + N5 sweep on the three HR pages and a finance placeholder. /employees is a card grid since
+      // HR-REDESIGN, so its sweep checks the grid instead of a table.
+      for (const [path, table] of [['/employees', '[data-testid="employees-grid"]'], ['/departments', null], ['/roles', null], ['/finance/dashboard', null]]) {
         await visit(s.page, path);
         await proof.step(s, `HR regression / sweep ${path}`, { expectUrl: path });
         await proof.sweep(s, `w0-admin${path.replaceAll('/', '-')}`, table ? { table } : {});

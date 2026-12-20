@@ -30,13 +30,10 @@ import { LoanFundSummaryView } from './loan-fund-summary';
 import { safeHttpResource } from '@util/safe-resource';
 
 const PAGE = 20;
+/** FRD W6: no chart (owner rule) - the months and statuses bars are gone; the centre and the late have their own cards. */
 const ANALYTICS: readonly TabItem[] = [
-  { id: 'center', label: 'حسب المركز' },
   { id: 'village', label: 'حسب القرية' },
   { id: 'project', label: 'حسب المشروع' },
-  { id: 'months', label: 'آخر 12 شهر' },
-  { id: 'statuses', label: 'الحالات' },
-  { id: 'late', label: 'الأكثر تأخرًا' },
   { id: 'fund', label: 'صندوق القرض' },
 ];
 
@@ -48,8 +45,9 @@ const ANALYTICS: readonly TabItem[] = [
  *   `tel:` and `wa.me` links (C8; «لا يوجد رقم» otherwise); «تحصيل» → the collect dialog (Loans.Collect);
  *   «نتيجة التواصل» → an outcome → `POST /loans/{id}/contacts` (reason Overdue when late, else DueThisMonth), then
  *   «آخر تواصل: …» on the row.
- * - Analytics tabs: by center / village / project, the last 12 months (CSS bars), the statuses, the top late, and
- *   «صندوق القرض» (`GET /loans/fund-summary`).
+ * - Analytics tabs: by village / project, and «صندوق القرض» (`GET /loans/fund-summary`).
+ * FRD W6 (LoansDashC): four tiles (التمويل، المحصل، المتبقي، المتأخرون), «متأخرون يحتاجون تواصلًا» (`topLate` with the
+ * centre and village, «تحصيل قسط»), «التحصيل حسب المركز» with «الإنجاز» as a percentage number. No chart.
  */
 @Component({
   selector: 'app-loan-dashboard',
@@ -143,22 +141,36 @@ export class LoanDashboardPage {
   }
 
   // ─── analytics ─────────────────────────────────────────────────────────────────────────────
-  protected readonly analytics = signal('center');
+  protected readonly analytics = signal('village');
   protected readonly groups = computed<readonly LoanGroupRow[]>(() => {
     const d = this.d();
     if (!d) return [];
-    return this.analytics() === 'village' ? d.byVillage : this.analytics() === 'project' ? d.byProject : d.byCenter;
+    return this.analytics() === 'project' ? d.byProject : d.byVillage;
   });
-  protected readonly months = computed(() => {
-    const rows = this.d()?.last12Months ?? [];
-    const max = Math.max(1, ...rows.map((m) => m.amount));
-    return rows.map((m) => ({ ...m, label: `${monthNameAr(m.month)} ${m.year}`, height: Math.max(2, Math.round((m.amount / max) * 100)) }));
+
+  // ─── FRD: the head, the tiles, the centre table ──────────────────────────────────────────────
+  /** «ديسمبر 2026» from the API's `today` (Cairo). */
+  protected readonly monthLabel = computed(() => {
+    const t = this.d()?.today;
+    return t ? `${monthNameAr(Number(t.slice(5, 7)))} ${t.slice(0, 4)}` : '';
   });
-  protected readonly statuses = computed(() => {
-    const counts = this.d()?.statusCounts ?? {};
-    const total = Math.max(1, Object.values(counts).reduce((a, b) => a + b, 0));
-    return Object.entries(counts).map(([status, n]) => ({ status, n, width: Math.round((n / total) * 100) }));
+  /** The centre rows' total line: the overall figures (the API's own sums), «الإنجاز» = collected ÷ net due. */
+  protected readonly centerTotal = computed(() => {
+    const rows = this.d()?.byCenter ?? [];
+    return {
+      count: rows.reduce((t, r) => t + r.count, 0),
+      netDue: rows.reduce((t, r) => t + r.netDue, 0),
+      collected: rows.reduce((t, r) => t + r.collected, 0),
+      rate: this.d()?.overall.collectionRate ?? null,
+    };
   });
+  protected collectLate(loanId: string): void {
+    if (this.canCollect()) this.collect.set({ loanId });
+  }
+  /** The head's «تحصيل قسط»: the collection form with the borrower picker. */
+  protected collectAny(): void {
+    if (this.canCollect()) this.collect.set({ loanId: null });
+  }
 
   constructor() {
     void this.store.ensureLoaded();

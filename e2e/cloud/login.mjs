@@ -40,6 +40,9 @@ export const ROLES = {
   PtyReader: 'kproof.ptyreader@local',
   // SFW: the kitchen-store reader (no role, one grant Kitchen.Store.View) - created by e2e/cloud/sfw.mjs.
   SfwStoreReader: 'kproof.sfwstore@local',
+  // FRD: the Finance clerk with no loans (no role; Dashboard.View, Transactions.View/Create/Submit, Funds.View/AllFunds) -
+  // created by e2e/cloud/frd.mjs, because the kitchen accountant's Accountant role holds Finance.Loans.View.
+  FrdClerk: 'kproof.frdclerk@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -151,14 +154,15 @@ export function plainText(text) {
 export const FOREIGN_DATE = /\b\d{4}-\d{2}-\d{2}(?:T[\d:.]+Z?)?\b|\b\d{4}\/\d{1,2}\/\d{1,2}\b|\b\d{1,2}\/\d{1,2}\/\d{2}\b(?!\/)|\b\d\/\d{1,2}\/\d{4}\b|\b\d{1,2}\/\d\/\d{4}\b|[\u0660-\u0669\u06f0-\u06f9]+/g;
 export async function foreignDates(page) {
   // A text node of named KPROOF test data is stored content (an API proof may name a meal «… ٢ …»), not the app's own
-  // formatting — skipped like `latinWords` skips it.
+  // formatting — skipped like `latinWords` skips it. The letterhead preview is skipped too: its «المشهرة برقم … لسنة …» is
+  // in Arabic-Indic digits by design (util/letterhead.ts), a registration number and year, not a date.
   const text = plainText(
     await page.evaluate(() => {
       const out = [];
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const el = n.parentElement;
-        if (!el || el.closest('script, style, [hidden]') || n.textContent.includes('KPROOF')) continue;
+        if (!el || el.closest('script, style, [hidden], [data-testid="letterhead-preview"]') || n.textContent.includes('KPROOF')) continue;
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden') continue;
         const r = el.getBoundingClientRect();

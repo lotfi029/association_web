@@ -214,6 +214,15 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       ),
   },
 
+  // FRD W7: «إعدادات الحسابات» (/finance/settings) - the three tabs moved from /settings.
+  fset: {
+    funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
+    categories: () =>
+      import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
+    settings: () =>
+      import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
+  },
+
   // Reports & settings hubs
   reports: {
     inventory: () =>
@@ -224,11 +233,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       import('@features/finance/reports/finance-reports-page').then((m) => m.FinanceReportsPage),
   },
   settings: {
-    funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
-    categories: () =>
-      import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
-    finance: () =>
-      import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
     letterhead: () =>
       import('@features/organization/letterhead-settings-page').then((m) => m.LetterheadSettingsPage),
     'password-policy': () =>
@@ -244,6 +248,7 @@ const entries = (
     description: string;
     requires: readonly string[];
     permission?: string;
+    group?: string;
   }[],
 ): readonly HubSideEntry[] =>
   list.map((r) => ({
@@ -251,6 +256,7 @@ const entries = (
     label: r.label,
     description: r.description,
     requires: r.requires,
+    ...(r.group ? { group: r.group } : {}),
     ...(r.permission ? { anyOf: [r.permission] } : {}),
   }));
 
@@ -263,7 +269,8 @@ const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntr
     import('@features/kitchen/reports/report-registry').then((m) => entries(m.KITCHEN_REPORTS)),
   finance: () =>
     import('@features/finance/reports/finance-report-registry').then((m) =>
-      entries(m.FINANCE_REPORTS),
+      // FRD: listed by the catalog's four groups, in their order (a stable sort keeps the registry order inside one).
+      entries([...m.FINANCE_REPORTS].sort((a, b) => m.FINANCE_REPORT_GROUPS.indexOf(a.group) - m.FINANCE_REPORT_GROUPS.indexOf(b.group))),
     ),
 };
 

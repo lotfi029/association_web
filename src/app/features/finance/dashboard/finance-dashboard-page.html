@@ -1,108 +1,85 @@
-<div class="pagehead">
-  <div>
-    <h1>الحسابات</h1>
-    <p>الأرصدة من الحركات المعتمدة فقط · {{ today }}</p>
-  </div>
-  @if (create().length) {
-    <div class="pagehead__actions">
-      <ams-menu-button label="تسجيل حركة" [items]="create()" />
-    </div>
+<div class="home-head">
+  <p class="home-head__crumb">الحسابات · {{ today }}</p>
+  <h1>ماذا تريد أن تسجّل؟</h1>
+  @if (canRegister()) {
+    <form class="home-search" role="search" (submit)="$event.preventDefault(); search()">
+      <ams-field aria-label="بحث في الحركات" placeholder="ابحث عن حركة أو طرف أو حساب" [value]="searchText()" (valueChange)="searchText.set($any($event) ?? '')" data-testid="home-search" />
+    </form>
   }
 </div>
+
+@if (tiles().length) {
+  <ams-action-tiles [tiles]="tiles()" label="ماذا تريد أن تسجّل؟" (picked)="pickTile($event)" data-testid="home-tiles" />
+}
 
 @if (dashboard.isLoading() && !dashboard.hasValue()) {
   <div class="loading">جارٍ التحميل…</div>
 } @else if (errorMessage(); as msg) {
   <ams-empty [message]="msg" />
 } @else if (dashboard.value(); as d) {
-  <div class="fund-grid">
-    @for (f of d.funds; track f.fundId) {
-      <ams-card>
-        <div class="fund-card" [attr.data-fund]="f.fundNameAr">
-          <div class="fund-card__top">
-            <b>{{ f.fundNameAr }}</b>
-            <ams-pill variant="archived">{{ enumLabel('fundKind', f.fundKind) }}</ams-pill>
-          </div>
-          <div class="fund-card__total num">{{ money(f.total) }}</div>
-          <div class="kv"><span>نقدية</span><span class="num">{{ money(f.cash) }}</span></div>
-          <div class="kv"><span>بنوك</span><span class="num">{{ money(f.bank) }}</span></div>
-          @for (a of topAccounts(f); track a.accountId) {
-            <div class="kv kv--account">
-              <span>{{ a.nameAr }}@if (!a.isActive) { <span class="muted"> (معطّل)</span>}</span>
-              <span class="num">{{ money(a.balance) }}</span>
-            </div>
-          }
-          @if (moreAccounts(f) > 0) {
-            <div class="kv kv--account muted">
-              @if (permissions.has(FinancePermissions.Accounts.View)) {
-                <a routerLink="/finance/accounts">و{{ number(moreAccounts(f)) }} حسابات أخرى</a>
-              } @else {
-                <span>و{{ number(moreAccounts(f)) }} حسابات أخرى</span>
-              }
-            </div>
-          }
-        </div>
-      </ams-card>
-    } @empty {
-      <ams-empty message="لا صناديق في نطاقك." />
-    }
-  </div>
-
-  <!-- D7 (artboard FinOverview): cash and bank as stat cards, then «تحتاج انتباهك» (every other dashboard count). -->
-  <div class="stats">
-    <ams-stat-card label="النقدية في الخزائن" [value]="money(d.cashTotal)" icon="banknote" caption="كل الخزائن في نطاقك" />
-    <ams-stat-card label="الأرصدة البنكية" [value]="money(d.bankTotal)" icon="landmark" caption="كل الحسابات البنكية" />
-  </div>
-
-  <section class="panel panel--flush" aria-labelledby="fin-att-h" data-testid="fin-attention">
-    <div class="att-head">
-      <h2 id="fin-att-h">تحتاج انتباهك</h2>
-    </div>
-    @if (attention().length) {
-      <ams-attention-list [items]="attention()" />
-    } @else {
-      <p class="att-empty">لا شيء يحتاج انتباهك الآن.</p>
-    }
-  </section>
-
-  <ams-card heading="حسابات لم تُسوَّ منذ 30 يومًا" [subheading]="number(d.accountsNotReconciled.length) + ' حساب'" [flush]="true">
-    @if (d.accountsNotReconciled.length === 0) {
-      <ams-empty message="كل الحسابات سُوِّيت خلال آخر 30 يومًا." />
-    } @else {
-      <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
-        <table class="lines" data-testid="stale-accounts">
-          <thead>
-            <tr>
-              <th>الرقم</th>
-              <th>الحساب</th>
-              <th>النوع</th>
-              <th>آخر تسوية</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (a of d.accountsNotReconciled; track a.accountId) {
-              <tr>
-                <td>
-                  @if (permissions.has(FinancePermissions.Accounts.View)) {
-                    <a [routerLink]="['/finance/accounts']" [queryParams]="{ open: a.accountId }">{{ a.number }}</a>
-                  } @else {
-                    {{ a.number }}
-                  }
-                </td>
-                <td>{{ a.nameAr }}</td>
-                <td>{{ enumLabel('accountType', a.type) }}</td>
-                <td>
-                  @if (a.lastReconciled) {
-                    {{ formatDateOnly(a.lastReconciled) }}
-                  } @else {
-                    <ams-pill variant="warning">لم يُسوَّ</ams-pill>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+  <div class="home-grid">
+    <section class="panel panel--flush home-queue" aria-labelledby="home-queue-h" data-testid="home-queue">
+      <div class="home-card-head">
+        <h2 id="home-queue-h">قائمة عملك <span class="num" dir="ltr">({{ number(queueCount()) }})</span></h2>
+        @if (canRegister()) {
+          <a routerLink="/finance/transactions" [queryParams]="{ tab: 'register', needsAction: 'true' }" data-testid="home-queue-all">كل الحركات</a>
+        }
       </div>
-    }
-  </ams-card>
+      @if (queue().length) {
+        <ams-attention-list [items]="queue()" [busy]="posting() ? 'tx:' + confirming()?.id : null" (acted)="act($event)" />
+      } @else {
+        <p class="att-empty">لا شيء ينتظرك الآن.</p>
+      }
+    </section>
+
+    <ams-card heading="الأرصدة الآن" data-testid="home-balances">
+      <div class="home-total">
+        <span>الإجمالي</span>
+        <b class="num" dir="ltr">{{ plainMoney(total()) }}</b>
+      </div>
+      @for (f of d.funds; track f.fundId) {
+        <div class="kv" [attr.data-fund]="f.fundNameAr">
+          <span>{{ f.fundNameAr }}</span>
+          <span class="num" dir="ltr">{{ plainMoney(f.total) }}</span>
+        </div>
+      } @empty {
+        <ams-empty message="لا صناديق في نطاقك." />
+      }
+      <div class="home-split">
+        <span>نقدية <span class="num" dir="ltr">{{ plainMoney(d.cashTotal) }}</span></span>
+        <span>بنوك <span class="num" dir="ltr">{{ plainMoney(d.bankTotal) }}</span></span>
+      </div>
+    </ams-card>
+  </div>
 }
+
+@if (goTo().length) {
+  <section class="home-go" aria-labelledby="home-go-h">
+    <h2 id="home-go-h">اذهب إلى</h2>
+    <nav class="home-go__list" aria-label="اذهب إلى" data-testid="home-go">
+      @for (g of goTo(); track g.id) {
+        <a class="home-go__link" [routerLink]="g.path" [queryParams]="g.query" [attr.data-go]="g.id">
+          {{ g.label }} <ams-icon name="chevronL" [size]="16" aria-hidden="true" />
+        </a>
+      }
+    </nav>
+  </section>
+}
+
+<ams-confirm-dialog
+  [open]="confirming() !== null"
+  [title]="confirmTitle()"
+  description="الترحيل يعتمد المستند ويحرّك الرصيد. لا يُلغى بعده إلا بعكس المستند."
+  confirmLabel="ترحيل"
+  [danger]="false"
+  [busy]="posting()"
+  (confirmed)="post()"
+  (dismissed)="closeConfirm()"
+>
+  @if (confirmEffect(); as fx) {
+    <ams-effect-box [sentence]="fx.sentence" [figures]="fx.figures" />
+  }
+</ams-confirm-dialog>
+
+<app-transaction-create-drawer [type]="newType()" (closed)="newType.set(null)" (created)="onCreated($event)" />
+<app-transaction-drawer [transactionId]="drawer.id()" [initialError]="createdError()" (closed)="closeDrawer()" (changed)="refresh()" (openOther)="openDoc($event)" />

@@ -207,6 +207,94 @@
     border-bottom: 0;
     padding-top: 0;
   }
+
+  // FRD: the tinted header band (chips, title, meta line, the figure on the far side).
+  &__head--band {
+    background: var(--band-bg);
+    align-items: flex-start;
+  }
+
+  // FRD-W8: on the phone sheet the band stacks - the window's buttons, then the titles across the whole width, then the
+  // figure under them (side by side, the title wrapped one word to a line).
+  &--sheet &__head--band {
+    flex-wrap: wrap;
+    row-gap: var(--s2);
+
+    // the first of «فتح كصفحة» / «إغلاق» (a window may have no page link) takes the row's slack.
+    > button:first-of-type {
+      margin-inline-start: auto;
+    }
+
+    .ams-drawer__titles {
+      order: 1;
+      flex-basis: 100%;
+    }
+
+    .ams-drawer__figure {
+      order: 2;
+      flex-basis: 100%;
+      justify-items: start;
+    }
+  }
+
+  &__titles {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: var(--s1);
+
+    h2 {
+      font-size: var(--fs-card);
+      font-weight: 700;
+      color: var(--heading);
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1);
+  }
+
+  &__meta {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+
+  &__figure {
+    flex: none;
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  // FRD: the window's footer (a form's «ترحيل» / «حفظ المسودة» …) - never scrolls; nothing when nothing is projected.
+  &__foot {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s3) var(--s5);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  &__foot--page {
+    border-top: 0;
+    padding-inline: 0;
+  }
 }
 
 // D3: the drawer rendered as a page section (`AMS_DRAWER_PAGE`) — a card, no scrim, no header; the body grows with the

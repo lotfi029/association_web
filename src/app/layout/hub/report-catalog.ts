@@ -16,6 +16,8 @@ export interface CatalogCard {
   readonly query: Readonly<Record<string, string>> | null;
   /** True for a link to another page («يُفتح من سجله»). */
   readonly external: boolean;
+  /** FRD: the sub-heading inside the section (Finance's four groups); null = none. */
+  readonly group?: string | null;
 }
 
 export interface CatalogSection {
@@ -55,6 +57,18 @@ export class ReportCatalog {
   });
 
   protected readonly empty = computed(() => this.shown().length === 0);
+
+  /** FRD: a section's cards under their sub-headings, in first-seen order; one untitled group when none has a group. */
+  protected groupsOf(cards: readonly CatalogCard[]): readonly { readonly label: string | null; readonly cards: readonly CatalogCard[] }[] {
+    const out: { label: string | null; cards: CatalogCard[] }[] = [];
+    for (const c of cards) {
+      const label = c.group ?? null;
+      let g = out.find((x) => x.label === label);
+      if (!g) out.push((g = { label, cards: [] }));
+      g.cards.push(c);
+    }
+    return out;
+  }
 
   protected onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);

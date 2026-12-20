@@ -216,3 +216,11 @@
     flex-basis: 100%;
   }
 }
+
+// FRD: a section's sub-heading (Finance's four groups).
+.rcat__group {
+  margin: var(--s3) 0 var(--s2);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-2);
+}

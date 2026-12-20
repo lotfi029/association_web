@@ -97,6 +97,8 @@ export class AmsReportShell {
   readonly exportError = input<string | null>(null);
   /** INV3-W5: hosted on another page's tab («الأرصدة والحركة») - no reports-hub breadcrumb. */
   readonly embedded = input(false);
+  /** FRD: the line under the description saying what the figures read («من الحركات المعتمدة فقط»); none when null. */
+  readonly basis = input<string | null>(null);
   readonly exportCsv = output<void>();
   /** «تصدير Excel» (design B): the screen asks the server for the styled sheet, with the title and filters. */
   readonly exportXlsx = output<ReportExportInfo>();

@@ -40,6 +40,10 @@ export interface TransactionSummary extends TransactionLinks {
   readonly approvedAtUtc: string | null;
   /** PTY: the sponsor (else the family) the document is about; absent = the association's only. */
   readonly party?: TransactionParty | null;
+  /** FRD-A1: who the money came from or went to - the supplier, else the family, else the free text; null on transfers. */
+  readonly counterpartyNameAr?: string | null;
+  /** FRD-A1: the document's statement («البيان»), the register row's title. */
+  readonly notes?: string | null;
 }
 
 /** R2-FIX-1 (A-1): the document's links (null when not set) — a loan payout / collection / their reversal carries the
@@ -138,6 +142,8 @@ export interface TransactionFilters {
   readonly from?: string | null;
   readonly to?: string | null;
   readonly needsReview?: boolean | null;
+  /** FRD-A2: Draft or PendingApproval, or needs review (not rejected or cancelled). */
+  readonly needsAction?: boolean | null;
   readonly search?: string | null;
   /** PTY: with `partyId` (or the association alone): the documents that name that party. */
   readonly partyType?: PartyType | null;

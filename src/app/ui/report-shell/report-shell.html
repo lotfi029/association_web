@@ -18,6 +18,9 @@
     <div>
       <h2>{{ v.title }}</h2>
       <p>{{ v.description }}</p>
+      @if (basis(); as b) {
+        <p data-testid="report-basis">{{ b }}</p>
+      }
     </div>
     <div class="rshell__actions">
       <ams-button variant="secondary" size="sm" (click)="copyLink()"

@@ -3,6 +3,14 @@ import { openOnNewParam } from '@core/router/new-param';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
+import { monthStartCairo, todayCairo } from '@util/date';
+import { RouterLink } from '@angular/router';
+import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
+import { signedMoney, rowSign } from '../shared/effect';
+import { transactionNextStep, type NextStep } from '../shared/next-step';
+import { viewCounts } from '../shared/view-counts';
+import { viewsKey } from '../shared/views-key';
+import type { CreatedTransaction } from './transaction-create-drawer';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -35,20 +43,23 @@ import type { PartyType } from '@data/finance/models/party-account.model';
 import { PartyPicker, type PickedParty } from '../shared/party-picker';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'الرقم' },
-  { key: 'type', label: 'النوع' },
-  { key: 'date', label: 'التاريخ' },
-  { key: 'account', label: 'الحساب / الصندوق' },
-  { key: 'category', label: 'البند' },
-  { key: 'party', label: 'الطرف' },
+  { key: 'title', label: 'الحركة' },
+  { key: 'party', label: 'الطرف والحساب' },
   { key: 'amount', label: 'المبلغ', numeric: true },
   { key: 'status', label: 'الحالة' },
+  { key: 'next', label: 'الخطوة التالية' },
 ];
 
 const TYPES = ['Income', 'Expense', 'Transfer', 'Adjustment', 'Reversal'] as const;
 const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled'] as const;
 
 /**
+ * FRD register (RegisterC): saved views above the list («تحتاج إجراء» = `needsAction=true`, «كل الحركات», «إيرادات
+ * الشهر», «مصروفات الشهر», plus the user's own, each counted under the same header fund), «الفلاتر» for today's filter
+ * bar, the columns الحركة (the statement as the title) · الطرف والحساب · المبلغ (signed) · الحالة · الخطوة التالية.
+ * «ترحيل» and «أكمل البيانات» open the record window (its «ماذا بعد؟» shows before the post); «طباعة الإيصال» opens it
+ * and prints the voucher from there.
+ *
  * W9 (prototype v3.5 `vFTx`) — «الحركات المالية»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
  * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with
  * «كل الصناديق» a fund filter is offered. The account filter searches the accounts lookup (capped at 50, hence a search-select); the category filter lists the categories lookup. The chip
@@ -58,7 +69,7 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [AmsPhoneFilters, PartyPicker,
+  imports: [AmsPhoneFilters, PartyPicker, AmsSavedViews, RouterLink,
     TransactionLinksChips,
     AmsButton,
     AmsCard,
@@ -91,6 +102,7 @@ export class TransactionsPage {
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('transactionStatus')];
 
   protected readonly canCreate = computed(() => this.permissions.has(FinancePermissions.Transactions.Create));
+  protected readonly showFilters = signal(false);
 
   // ─── filters ─────────────────────────────────────────────────────────────────────────────
   protected readonly type = signal('');
@@ -101,6 +113,8 @@ export class TransactionsPage {
   protected readonly from = signal('');
   protected readonly to = signal('');
   protected readonly needsReview = signal(false);
+  /** FRD-A2: Draft or PendingApproval, or needs review («تحتاج إجراء»). */
+  protected readonly needsAction = signal(false);
   protected readonly searchText = signal('');
   /** PTY P6: the party filter (`partyType` + `partyId` in the URL; the association has no id). */
   protected readonly partyType = signal<PartyType | null>(null);
@@ -108,7 +122,7 @@ export class TransactionsPage {
   private readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.fundId(), this.accountId(), this.categoryId(), this.from(), this.to(), this.needsReview(), this.search(), this.partyType(), this.partyId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.fundId(), this.accountId(), this.categoryId(), this.from(), this.to(), this.needsReview(), this.needsAction(), this.search(), this.partyType(), this.partyId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
 
   constructor() {
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
@@ -135,6 +149,13 @@ export class TransactionsPage {
     this.type.set(pick('type', TYPES));
     this.status.set(pick('status', STATUSES));
     this.needsReview.set(q.get('needsReview') === 'true');
+    this.needsAction.set(q.get('needsAction') === 'true');
+    this.from.set(pick('from'));
+    this.to.set(pick('to'));
+    // FRD home search: `?search=` lands in the register's search box.
+    this.searchText.set(pick('search'));
+    this.search.set(pick('search'));
+    if ([...q.keys].some((k) => ['status', 'accountId', 'categoryId', 'partyType', 'needsReview'].includes(k))) this.showFilters.set(true);
     this.accountId.set(pick('accountId'));
     this.categoryId.set(pick('categoryId'));
     const partyType = pick('partyType', ['Sponsor', 'Family', 'Association']) as PartyType | '';
@@ -183,6 +204,8 @@ export class TransactionsPage {
     this.needsReview.update((v) => !v);
   }
 
+  protected readonly typeOptions: readonly FieldOption[] = [{ value: '', label: 'كل الأنواع' }, ...TYPES.map((t) => ({ value: t, label: enumLabel('transactionType', t) }))];
+
   protected onSearch(value: string | null): void {
     this.searchText.set(value ?? '');
     if (this.searchTimer !== null) clearTimeout(this.searchTimer);
@@ -194,7 +217,68 @@ export class TransactionsPage {
   protected clearFilters(): void {
     for (const s of [this.type, this.status, this.fundFilter, this.accountId, this.categoryId, this.from, this.to, this.searchText, this.search]) s.set('');
     this.needsReview.set(false);
+    this.needsAction.set(false);
     this.setParty(null);
+  }
+
+  // ─── saved views (FRD) ───────────────────────────────────────────────────────────────────
+  protected readonly views: readonly SavedView[] = [
+    { id: 'action', label: 'تحتاج إجراء', query: 'needsAction=true' },
+    { id: 'all', label: 'كل الحركات', query: '' },
+    { id: 'monthIn', label: 'إيرادات الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}&type=Income` },
+    { id: 'monthOut', label: 'مصروفات الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}&type=Expense` },
+  ];
+  protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'ftx', 'register'));
+  /** The list's filters as a view query string (paging and the header fund are not part of a view). */
+  protected readonly currentQuery = computed(() =>
+    normalizeViewQuery(
+      new URLSearchParams({
+        type: this.type(),
+        status: this.status(),
+        fundId: this.headerAll() ? this.fundFilter() : '',
+        accountId: this.accountId(),
+        categoryId: this.categoryId(),
+        from: this.from(),
+        to: this.to(),
+        needsReview: this.needsReview() ? 'true' : '',
+        needsAction: this.needsAction() ? 'true' : '',
+        search: this.search(),
+        partyType: this.partyType() ?? '',
+        partyId: this.partyId() ?? '',
+      }).toString(),
+    ),
+  );
+  private readonly allViews = signal<readonly SavedView[]>(this.views);
+  protected onViewsChanged(views: readonly SavedView[]): void {
+    this.allViews.set(views);
+  }
+  private readonly counter = viewCounts(() =>
+    this.fundScope.ready()
+      ? { url: '/api/finance/transactions', base: { fundId: this.fundScope.fundIdParam() }, onePage: { page: 1, size: 1 }, views: this.allViews() }
+      : undefined,
+  );
+  protected readonly viewCountsMap = this.counter.counts;
+
+  protected pickView(query: string): void {
+    const f = viewFilters(query);
+    const pick = (key: string, allowed?: readonly string[]) => {
+      const v = f[key] ?? '';
+      return allowed && !allowed.includes(v) ? '' : v;
+    };
+    this.type.set(pick('type', TYPES));
+    this.status.set(pick('status', STATUSES));
+    this.fundFilter.set(this.headerAll() ? pick('fundId') : '');
+    this.accountId.set(pick('accountId'));
+    this.categoryId.set(pick('categoryId'));
+    this.from.set(pick('from'));
+    this.to.set(pick('to'));
+    this.needsReview.set(f['needsReview'] === 'true');
+    this.needsAction.set(f['needsAction'] === 'true');
+    this.searchText.set(pick('search'));
+    this.search.set(pick('search'));
+    const partyType = pick('partyType', ['Sponsor', 'Family', 'Association']) as PartyType | '';
+    this.partyType.set(partyType || null);
+    this.partyId.set(partyType && partyType !== 'Association' ? pick('partyId') || null : null);
   }
 
   // ─── the register ────────────────────────────────────────────────────────────────────────
@@ -211,6 +295,7 @@ export class TransactionsPage {
         from: this.from(),
         to: this.to(),
         needsReview: this.needsReview() ? true : null,
+        needsAction: this.needsAction() ? true : null,
         search: this.search(),
         partyType: this.partyType(),
         partyId: this.partyId(),
@@ -219,13 +304,6 @@ export class TransactionsPage {
       }),
     };
   });
-  /** «تحتاج مراجعة (N)»: the count in the current fund. */
-  private readonly reviewCount = safeHttpResource<TransactionPage>(() => {
-    if (!this.fundScope.ready()) return undefined;
-    return { url: '/api/finance/transactions', params: TransactionsApiService.params({ fundId: this.fundId(), needsReview: true, size: 1 }) };
-  });
-  protected readonly needsReviewCount = computed(() => safeValue(this.reviewCount)?.totalCount ?? null);
-
   protected readonly rows = computed(() => safeValue(this.register)?.items ?? []);
   protected readonly totalCount = computed(() => safeValue(this.register)?.totalCount ?? 0);
   protected readonly listError = computed(() => {
@@ -237,29 +315,42 @@ export class TransactionsPage {
   protected readonly toFundName = (row: TransactionSummary): string | null =>
     row.toFundId ? (this.financeNames.funds().get(row.toFundId)?.nameAr ?? null) : null;
   protected readonly accountCell = accountCell;
+  protected readonly formatDate = formatDateOnly;
   protected readonly fundCell = fundCell;
+  /** The row's title: its statement («البيان»), else the type and number. */
+  protected readonly rowTitle = (row: TransactionSummary): string => row.notes?.trim() || `${enumLabel('transactionType', row.type)} ${row.number}`;
+  protected readonly rowAmount = (row: TransactionSummary): string => (row.amount > 0 ? signedMoney(row.amount, rowSign(row.type)) : 'لم يُحدَّد');
+  protected readonly rowTone = (row: TransactionSummary): string => {
+    const sign = rowSign(row.type);
+    return sign > 0 ? 'in' : sign < 0 ? 'out' : 'move';
+  };
+  protected readonly nextStep = (row: TransactionSummary): NextStep | null => transactionNextStep(row, (p) => this.permissions.has(p));
   protected readonly cellText = (row: TransactionSummary, key: string): string => {
     switch (key) {
-      case 'number':
-        return row.number;
-      case 'type':
-        return enumLabel('transactionType', row.type);
-      case 'date':
-        return formatDateOnly(row.date);
-      case 'account':
-        return accountCell(row);
-      case 'category':
-        return row.categoryNameAr ?? '—';
+      case 'title':
+        return `${this.rowTitle(row)} · ${row.number} · ${formatDateOnly(row.date)}`;
       case 'party':
-        return row.party?.nameAr ?? '—';
+        return `${row.counterpartyNameAr ?? row.party?.nameAr ?? '—'}${row.party?.nameAr && row.counterpartyNameAr && row.party.nameAr !== row.counterpartyNameAr ? ` (لحساب ${row.party.nameAr})` : ''} · ${accountCell(row)} · ${fundCell(row, this.toFundName(row))}`;
       case 'amount':
-        return row.amount > 0 ? money(row.amount) : 'بلا سعر';
+        return this.rowAmount(row);
       case 'status':
         return enumLabel('transactionStatus', row.status);
+      case 'next':
+        return this.nextStep(row)?.label ?? '';
       default:
         return '';
     }
   };
+
+  // ─── «الخطوة التالية» ────────────────────────────────────────────────────────────────────
+  /** The document whose voucher prints once its window has loaded it. */
+  protected readonly printFor = signal<string | null>(null);
+  protected act(row: TransactionSummary, step: NextStep, event: Event): void {
+    event.stopPropagation();
+    this.createdError.set(null);
+    this.printFor.set(step.action === 'print' ? row.id : null);
+    this.drawer.open(row.id);
+  }
 
   // ─── new document ────────────────────────────────────────────────────────────────────────
   protected readonly newType = signal<EditableTransactionType | null>(null);
@@ -277,14 +368,30 @@ export class TransactionsPage {
     this.newType.set(type);
   }
 
-  protected onCreated(id: string): void {
+  /** A «ترحيل الآن» whose submit failed: its Draft's window opens with the message. */
+  protected readonly createdError = signal<string | null>(null);
+
+  protected onCreated(created: CreatedTransaction): void {
     this.closeNew();
     this.onChanged();
+    this.createdError.set(created.postError);
+    this.drawer.open(created.id);
+  }
+
+  protected closeDrawer(): void {
+    this.createdError.set(null);
+    this.printFor.set(null);
+    this.drawer.close();
+  }
+
+  protected openRow(id: string): void {
+    this.createdError.set(null);
+    this.printFor.set(null);
     this.drawer.open(id);
   }
 
   protected onChanged(): void {
     this.register.reload();
-    this.reviewCount.reload();
+    this.counter.reload();
   }
 }

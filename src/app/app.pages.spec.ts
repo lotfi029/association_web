@@ -26,7 +26,7 @@ describe('detailRoutes (SFW)', () => {
     ['finance/transactions', 'ftx'],
     ['finance/entries', 'ftx'],
     ['finance/accounts', 'facc'],
-    ['finance/funds', 'settings'],
+    ['finance/funds', 'fset'],
     ['finance/reconciliations', 'facc'],
   ])('/%s/<guid> is a detail page of %s', (prefix, pageId) => {
     const route = match(`${prefix}/${ID}`);

@@ -136,3 +136,72 @@
   display: block;
   color: var(--text-3);
 }
+
+// FRD record window: the two-column read-only fields, the footer's far-side «إلغاء المستند».
+
+
+.deflist--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s3) var(--s4);
+
+  > div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.deflist__full {
+  grid-column: 1 / -1;
+}
+
+.tx-links {
+  margin-block: var(--s2);
+}
+
+.tx-history-toggle {
+  margin-block: var(--s3);
+}
+
+
+
+// FRD create window: the type switch at the top (قبض / صرف / تحويل).
+.kind-switch {
+  display: flex;
+  gap: var(--s1);
+  padding: var(--s1);
+  background: var(--th-bg);
+  border-radius: var(--r-btn);
+
+  &__btn {
+    flex: 1;
+    height: 40px;
+    border: 1px solid transparent;
+    border-radius: var(--r-btn);
+    background: none;
+    font: inherit;
+    color: var(--text-2);
+    cursor: pointer;
+
+    &--on {
+      background: var(--surface);
+      border-color: var(--border-card);
+      color: var(--heading);
+      font-weight: 700;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+  }
+}

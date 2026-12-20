@@ -1,4 +1,4 @@
-<ams-drawer sizeKey="loan" [open]="loanId() !== null" [title]="title()" [tabs]="tabs" [(activeTabId)]="activeTabId" [pageLink]="loanId() ? '/finance/loans/' + loanId() : null" (closed)="closed.emit()">
+<ams-drawer sizeKey="loan" [open]="loanId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs" [(activeTabId)]="activeTabId" [pageLink]="loanId() ? '/finance/loans/' + loanId() : null" (closed)="closed.emit()">
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detailError(); as msg) {
@@ -29,6 +29,8 @@
     }
 
     <div class="kpis" data-testid="loan-kpis">
+      <div class="kpi"><span class="kpi__label">التمويل</span><b class="kpi__value num" data-testid="kpi-amount">{{ money(d.loan.amount) }}</b></div>
+      <div class="kpi"><span class="kpi__label">المحصل</span><b class="kpi__value num" data-testid="kpi-collected">{{ money(d.loan.figures.collected) }}</b></div>
       <div class="kpi"><span class="kpi__label">المتبقي</span><b class="kpi__value num" data-testid="kpi-remaining">{{ money(d.loan.figures.remaining) }}</b></div>
       <div class="kpi"><span class="kpi__label">أقساط متأخرة</span><b class="kpi__value num" [class.kpi__value--danger]="d.loan.figures.late > 0" data-testid="kpi-late">{{ d.loan.figures.late }}</b></div>
       <div class="kpi"><span class="kpi__label">أول قسط غير مدفوع</span><b class="kpi__value" data-testid="kpi-first-unpaid">{{ formatDateOnly(d.loan.figures.firstUnpaid) }}</b></div>
@@ -237,20 +239,35 @@
               <tr><th scope="col">القسط</th><th scope="col">تاريخ الاستحقاق</th><th scope="col" class="num">المبلغ</th><th scope="col" class="num">المدفوع</th><th scope="col">الحالة</th></tr>
             </thead>
             <tbody>
-              @for (i of d.schedule; track i.seqNo) {
-                <tr>
-                  <td class="num">{{ i.seqNo }}</td>
-                  <td>{{ formatDateOnly(i.dueDate) }}</td>
-                  <td class="num">{{ money(i.amount) }}</td>
-                  <td class="num">{{ money(i.paidAmount) }}</td>
-                  <td><ams-pill [variant]="installmentPill(i.state).variant">{{ installmentPill(i.state).label }}</ams-pill></td>
-                </tr>
+              @for (r of scheduleRows(); track r.key) {
+                @if (r.kind === 'run') {
+                  <tr class="paid-run" data-testid="schedule-paid-run">
+                    <td class="num" dir="ltr">{{ r.first.seqNo }}–{{ r.last.seqNo }}</td>
+                    <td>{{ formatDateOnly(r.first.dueDate) }} – {{ formatDateOnly(r.last.dueDate) }}</td>
+                    <td class="num">{{ money(r.amount) }}</td>
+                    <td class="num">{{ money(r.paid) }}</td>
+                    <td><ams-pill [variant]="installmentPill('Paid').variant">{{ r.count }} {{ installmentPill('Paid').label }}</ams-pill></td>
+                  </tr>
+                } @else {
+                  <tr>
+                    <td class="num">{{ r.item.seqNo }}</td>
+                    <td>{{ formatDateOnly(r.item.dueDate) }}</td>
+                    <td class="num">{{ money(r.item.amount) }}</td>
+                    <td class="num">{{ money(r.item.paidAmount) }}</td>
+                    <td><ams-pill [variant]="installmentPill(r.item.state).variant">{{ installmentPill(r.item.state).label }}</ams-pill></td>
+                  </tr>
+                }
               } @empty {
                 <tr><td colspan="5" class="empty">جدول الأقساط يُنشأ بعد ترحيل الصرف.</td></tr>
               }
             </tbody>
           </table>
         </div>
+        @if (hasPaidRuns()) {
+          <button type="button" class="chip-link" data-testid="schedule-expand" (click)="scheduleExpanded.set(!scheduleExpanded())">
+            {{ scheduleExpanded() ? 'اجمع الأقساط المدفوعة' : 'عرض كل الأقساط' }}
+          </button>
+        }
       }
       @case ('payments') {
         <div class="table-wrap">

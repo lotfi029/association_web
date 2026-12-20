@@ -291,9 +291,12 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/finance/approvals', to: '/finance/transactions', query: { tab: 'register' } },
   { from: '/finance/reconciliations', to: '/finance/accounts', query: { tab: 'reconciliations' } },
   { from: '/finance/reports', to: '/reports', query: { m: 'finance' } },
-  { from: '/finance/funds', to: '/settings', query: { s: 'funds' } },
-  { from: '/finance/categories', to: '/settings', query: { s: 'categories' } },
-  { from: '/finance/settings', to: '/settings', query: { s: 'finance' } },
+  // FRD W7: the Finance settings are a page again (`fset`, /finance/settings); the old /settings sections land there.
+  { from: '/finance/funds', to: '/finance/settings', query: { tab: 'funds' } },
+  { from: '/finance/categories', to: '/finance/settings', query: { tab: 'categories' } },
+  { from: '/settings', to: '/finance/settings', query: { tab: 'funds' }, when: (q) => q['s'] === 'funds', drop: ['s'] },
+  { from: '/settings', to: '/finance/settings', query: { tab: 'categories' }, when: (q) => q['s'] === 'categories', drop: ['s'] },
+  { from: '/settings', to: '/finance/settings', query: { tab: 'settings' }, when: (q) => q['s'] === 'finance', drop: ['s'] },
   // SPN: the old Finance sponsorships and programs are gone (their records too) - land on the engine's list.
   { from: '/finance/sponsorships', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },
   { from: '/finance/sponsorships/:id', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },

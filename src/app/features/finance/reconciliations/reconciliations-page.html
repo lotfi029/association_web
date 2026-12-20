@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>التسويات والجرد</h1>
-    <p>جرد نقدي للخزينة بالفئات، أو مطابقة كشف البنك. الفرق يحتاج سببًا ويُرحَّل تسوية عند الاعتماد، ثم تُقفل الفترة: لا يُعتمد مستند بتاريخ سابق على الحساب.</p>
+    <p>جرد الخزينة بعدّ النقدية بالفئات، أو مطابقة الحساب البنكي مع كشف البنك. الفرق يحتاج سببًا ويُرحَّل تسوية، ثم تُقفل الفترة.</p>
   </div>
   @if (canPrepare()) {
     <div class="pagehead__actions">
@@ -12,6 +12,8 @@
 </div>
 
 <ams-quick-create
+  placement="side"
+  formKey="recon"
   [(open)]="showCreate"
   [title]="form().kind === 'CashCount' ? 'جرد خزينة جديد' : 'مطابقة كشف بنك جديدة'"
   subtitle="تُنشأ مسودة ثم تُدخل العد أو رصيد الكشف"
@@ -49,6 +51,15 @@
   </div>
 </ams-quick-create>
 
+<ams-saved-views
+  [views]="views"
+  [counts]="viewCountsMap()"
+  [current]="currentQuery()"
+  [storageKey]="viewsStorage()"
+  (picked)="pickView($event)"
+  (viewsChanged)="onViewsChanged($event)"
+/>
+
 <ams-card [flush]="true">
   <div class="filters">
     <ams-field label="الحساب" kind="select" [options]="accountFilterOptions()" [value]="accountFilter()" (valueChange)="setAccountFilter($any($event) ?? '')" />
@@ -56,14 +67,25 @@
   </div>
 </ams-card>
 
-@if (list.isLoading() && !list.hasValue()) {
+@if (listLoading()) {
   <div class="loading">جارٍ التحميل…</div>
 } @else if (listError(); as msg) {
   <ams-empty [message]="msg" />
 } @else {
   <ams-card [flush]="true">
     @if (rows().length > 0) {
-      <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ams-table data-testid="reconciliations-table" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+        <ng-template amsCellTemplate="account" let-row>
+          <div class="frd-title">
+            <b>{{ row.accountNameAr }}</b>
+            <span class="frd-title__sub">{{ enumLabel('reconciliationKind', row.kind) }} · <span dir="ltr">{{ row.number }}</span></span>
+          </div>
+        </ng-template>
+        <ng-template amsCellTemplate="next" let-row>
+          @if (nextStep(row); as step) {
+            <ams-button size="sm" [variant]="row.status === 'Draft' ? 'primary' : 'secondary'" data-next="open" (click)="act(row, $event)">{{ step.label }}</ams-button>
+          }
+        </ng-template>
         <ng-template amsCellTemplate="difference" let-row>
           @if (row.difference === null) {
             <span class="muted">—</span>
@@ -74,7 +96,11 @@
           }
         </ng-template>
         <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+          @if (resultLabel(row); as result) {
+            <ams-pill [variant]="row.difference === 0 ? 'success' : 'warning'">{{ result }}</ams-pill>
+          } @else {
+            <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+          }
         </ng-template>
       </ams-table>
     } @else {

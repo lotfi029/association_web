@@ -18,6 +18,11 @@ export interface AccountSummary {
   readonly accountNumber: string | null;
   readonly balance: number;
   readonly isActive: boolean;
+  /** FRD-A3: the last approved reconciliation's date; null = never reconciled. */
+  readonly lastReconciledOn?: string | null;
+  /** FRD-A3: what the waiting documents (Draft / PendingApproval) would add and take when posted. */
+  readonly pendingIn?: number | null;
+  readonly pendingOut?: number | null;
 }
 
 /** `AccountDetail` — `hasMovements`: a ledger row other than an Opening one exists (the fund and opening are locked). */
@@ -41,6 +46,9 @@ export interface AccountDetail {
   readonly isActive: boolean;
   readonly hasMovements: boolean;
   readonly createdAtUtc: string;
+  readonly lastReconciledOn?: string | null;
+  readonly pendingIn?: number | null;
+  readonly pendingOut?: number | null;
 }
 
 /** `CreateAccountCommand` (`POST /accounts`). */

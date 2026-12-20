@@ -14,22 +14,17 @@ import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsTabs, TabItem } from '@ui/tabs/tabs';
+import { RouterLink } from '@angular/router';
 import { safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { percent } from '../shared/loan-view';
 import { LoanProductDrawer, ProductDrawerMode } from './loan-product-drawer';
 import { safeHttpResource } from '@util/safe-resource';
 
-const SECTIONS: readonly TabItem[] = [
-  { id: 'types', label: 'أنواع التمويل' },
-  { id: 'centers', label: 'المراكز والقرى' },
-  { id: 'projects', label: 'المشروعات' },
-  { id: 'settings', label: 'الإعدادات' },
-];
 
 /**
- * R2W2 (G1-B tab «أنواع التمويل والإعدادات», prototype `lnset`): the loan setup. Reads `Finance.Loans.View`; every write
+ * R2W2 (G1-B tab «أنواع التمويل والإعدادات», prototype `lnset`): the loan setup. FRD W6 (LoanSetupC): the sections are
+ * cards on one page (no inner tabs): types, projects, centers and villages, the settings. Reads `Finance.Loans.View`; every write
  * `Finance.Loans.Setup` (the buttons are hidden without it — never a 403).
  * - «أنواع التمويل»: `GET /loans/products?includeInactive=true` with borrowers / collected / remaining, «🔒 مستخدم» when
  *   locked; new / edit / «نسخ كنوع جديد» in `LoanProductDrawer`; active toggle.
@@ -39,7 +34,7 @@ const SECTIONS: readonly TabItem[] = [
  */
 @Component({
   selector: 'app-loan-setup-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTabs, LoanProductDrawer],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, LoanProductDrawer, RouterLink],
   templateUrl: './loan-setup-page.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
@@ -53,8 +48,6 @@ export class LoanSetupPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly money = money;
   protected readonly percent = percent;
-  protected readonly sections = SECTIONS;
-  protected readonly section = signal('types');
   protected readonly canSetup = computed(() => this.permissions.has(FinancePermissions.Loans.Setup));
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

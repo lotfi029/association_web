@@ -90,11 +90,16 @@ export interface FinanceReportDef {
   readonly noCsv?: boolean;
   readonly label: string;
   readonly description: string;
+  /** FRD: the catalog section the report is listed under (ReportsC's four groups). */
+  readonly group: FinanceReportGroup;
   /** UIA-R [W5]: the params the report does not run without — static, so the catalog reads it with no screen loaded;
    * equals the filters marked `required` (checked in `finance-report-registry.spec.ts`). */
   readonly requires: readonly string[];
   /** UIA-R: «طباعة» is offered (default true). */
   readonly printable?: boolean;
+  /** FRD review R6: the report lists documents in every state (drafts included), so the shell does not say «من الحركات
+   * المعتمدة فقط». Every other report reads approved (or posted) money only. */
+  readonly allStates?: true;
   readonly filters: readonly FinanceReportFilterDef[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
   readonly paged?: boolean;
@@ -111,6 +116,10 @@ export interface FinanceReportPaging {
   readonly base: 0 | 1;
   readonly size: string;
 }
+
+/** FRD: the catalog's four sections, in order. */
+export const FINANCE_REPORT_GROUPS = ['الصناديق والحسابات', 'الإيرادات والمصروفات', 'الكفلاء والمستفيدون', 'القرض الحسن'] as const;
+export type FinanceReportGroup = (typeof FINANCE_REPORT_GROUPS)[number];
 
 export const DEFAULT_PAGING: FinanceReportPaging = { base: 1, size: 'size' };
 
@@ -198,6 +207,7 @@ function movementView(r: MovementReport): FinanceReportView {
 export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   {
     key: 'fund',
+    group: 'الصناديق والحسابات',
     path: 'fund-statement',
     label: 'كشف الصندوق',
     description: 'رصيد أول الفترة والإيرادات والمصروفات والتحويلات والتسويات والعكس حتى رصيد آخر الفترة، مع حركة كل حساب — من الحركات المعتمدة في صناديق نطاقك.',
@@ -245,6 +255,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'account',
+    group: 'الصناديق والحسابات',
     path: 'account-statement',
     label: 'كشف حساب',
     description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة — من الحركات المعتمدة في صناديق نطاقك.',
@@ -292,6 +303,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'balances',
+    group: 'الصناديق والحسابات',
     path: 'balances',
     label: 'الأرصدة في تاريخ',
     description: 'رصيد كل حساب في تاريخ محدد، مجمّعًا حسب الصندوق والنوع — من الحركات المعتمدة في صناديق نطاقك.',
@@ -329,6 +341,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'cash',
+    group: 'الصناديق والحسابات',
     path: 'cash-movement',
     label: 'حركة النقدية',
     description: 'حركة الخزائن النقدية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المعتمدة في صناديق نطاقك.',
@@ -338,6 +351,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'bank',
+    group: 'الصناديق والحسابات',
     path: 'bank-movement',
     label: 'حركة البنوك',
     description: 'حركة الحسابات البنكية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المعتمدة في صناديق نطاقك.',
@@ -347,6 +361,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'ie',
+    group: 'الإيرادات والمصروفات',
     path: 'income-expense',
     label: 'الإيرادات والمصروفات',
     description: 'الإيرادات والمصروفات المعتمدة حسب البند والشهر، وما عُكس منها — من الحركات المعتمدة في صناديق نطاقك.',
@@ -394,9 +409,11 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'kitchen',
+    group: 'الإيرادات والمصروفات',
     path: 'kitchen',
     label: 'تقرير صندوق الإنتاج',
     description: 'تمويل صندوق واحد ومصروفاته حسب البند، والمسودات الآلية المفتوحة — صندوق المطبخ إن لم تختر صندوقًا، من الحركات المعتمدة في صناديق نطاقك.',
+    allStates: true,
     requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => {
@@ -420,9 +437,11 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'register',
+    group: 'الصناديق والحسابات',
     path: 'register',
     label: 'سجل المستندات',
     description: 'كل مستند بأي حالة، ومن أنشأه وأرسله واعتمده أو رفضه أو ألغاه ومتى.',
+    allStates: true,
     requires: [],
     filters: [
       { param: 'from', label: 'من تاريخ', kind: 'date', defaultValue: 'monthStart' },
@@ -487,6 +506,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     // D-15 «ما نملكه وما علينا»: `GET /reports/position?asOf` (Reports.View; CSV with Reports.Export). No `fundId` (C4):
     // the rows are the caller's funds, the header fund's row is marked, the total is the API's.
     key: 'position',
+    group: 'الصناديق والحسابات',
     path: 'position',
     label: 'ما نملكه وما علينا',
     description: 'النقدية والقروض لدى المستفيدين والمستحقات لنا وعلينا، لكل صندوق في تاريخ — من الحركات المعتمدة في صناديق نطاقك.',
@@ -549,6 +569,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     // «صندوق القرض الحسن»: `GET /api/finance/loans/fund-summary?from&to` (Loans.View — listed only with it; no CSV). The
     // same figures as the loan dashboard's «صندوق القرض» tab; «مصروفات أخرى من صندوق القرض» on its own line (R10).
     key: 'loan-fund',
+    group: 'القرض الحسن',
     path: '/api/finance/loans/fund-summary',
     permission: 'Finance.Loans.View',
     noCsv: true,
@@ -614,6 +635,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   // ─── PTY P6: the party reports (`/api/finance/reports/{party-balances,family-received,association-money}`) ───────
   {
     key: 'party-balances',
+    group: 'الكفلاء والمستفيدون',
     path: 'party-balances',
     label: 'أرصدة الكفلاء',
     description: 'رصيد كل جيب لكل كفيل (أو أسرة، أو الجمعية) في تاريخ — من الحركات المرحّلة في صناديق نطاقك.',
@@ -655,6 +677,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'family-received',
+    group: 'الكفلاء والمستفيدون',
     path: 'family-received',
     label: 'ما صُرف للأسر',
     description: 'ما استلمته كل أسرة في الفترة، حسب الكفالة والجهة التي دفعت (كفيل أو الجمعية).',
@@ -695,6 +718,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   },
   {
     key: 'association-money',
+    group: 'الكفلاء والمستفيدون',
     path: 'association-money',
     label: 'أموال الجمعية',
     description: 'أموال الجمعية في كل صندوق من صناديق نطاقك في تاريخ — ما ليس لكفيل بعينه.',

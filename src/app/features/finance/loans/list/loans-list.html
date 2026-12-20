@@ -1,5 +1,6 @@
 <div class="pagehead">
   <div>
+    <a class="frd-crumb" routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }">› الحسابات › القرض الحسن</a>
     <h1>المستفيدون والقروض</h1>
     <p>كل أعمدة شيت «المستفيدين» — مع فلتر المركز والقرية والحالة والبحث. «المحصلة» تُعدّ بالمبلغ لا بعدد سطور التحصيل؛ ✎ = تاريخ تنفيذ معدّل يدويًا.</p>
   </div>
@@ -20,6 +21,15 @@
     </div>
   </ams-card>
 }
+
+<ams-saved-views
+  [views]="views"
+  [counts]="viewCountsMap()"
+  [current]="currentQuery()"
+  [storageKey]="viewsStorage()"
+  (picked)="pickView($event)"
+  (viewsChanged)="onViewsChanged($event)"
+/>
 
 <ams-card [flush]="true">
   <div class="filters">
@@ -80,8 +90,15 @@
         }
       </ng-template>
       <ng-template amsCellTemplate="act" let-row>
-        @if (row.status === 'Active') {
-          <ams-button size="sm" variant="secondary" data-testid="row-collect" (click)="openCollect(row, $event)">تحصيل</ams-button>
+        @if (nextStep(row); as step) {
+          <ams-button
+            size="sm"
+            [variant]="step.action === 'collect' ? 'primary' : 'secondary'"
+            [attr.data-testid]="step.action === 'collect' ? 'row-collect' : 'row-next'"
+            [attr.data-next]="step.action"
+            (click)="act(row, step, $event)"
+            >{{ step.label }}</ams-button
+          >
         }
       </ng-template>
       <ng-template amsCellTemplate="lifecycle" let-row>

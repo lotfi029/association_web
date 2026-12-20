@@ -29,27 +29,32 @@
         {{ s.label }}
         <span class="rcat__count num">{{ s.cards.length }}</span>
       </h2>
-      <div class="rcat__grid">
-        @for (c of s.cards; track c.id) {
-          <a class="rcat__card" [routerLink]="c.path" [queryParams]="c.query" [attr.data-report]="c.id" [attr.data-tab-id]="s.id">
-            <span class="rcat__card-icon" aria-hidden="true"><ams-icon [name]="s.icon" [size]="18" /></span>
-            <span class="rcat__card-body">
-              <b>{{ c.label }}</b>
-              <span class="rcat__desc">{{ c.description }}</span>
-              @if (c.needsChoice || c.external) {
-                <span class="rcat__badges">
-                  @if (c.needsChoice) {
-                    <span class="rcat__badge">يحتاج اختيار</span>
-                  }
-                  @if (c.external) {
-                    <span class="rcat__badge rcat__badge--link">يُفتح من سجله</span>
-                  }
-                </span>
-              }
-            </span>
-          </a>
+      @for (g of groupsOf(s.cards); track g.label) {
+        @if (g.label) {
+          <h3 class="rcat__group" [attr.data-group]="g.label">{{ g.label }}</h3>
         }
-      </div>
+        <div class="rcat__grid">
+          @for (c of g.cards; track c.id) {
+            <a class="rcat__card" [routerLink]="c.path" [queryParams]="c.query" [attr.data-report]="c.id" [attr.data-tab-id]="s.id">
+              <span class="rcat__card-icon" aria-hidden="true"><ams-icon [name]="s.icon" [size]="18" /></span>
+              <span class="rcat__card-body">
+                <b>{{ c.label }}</b>
+                <span class="rcat__desc">{{ c.description }}</span>
+                @if (c.needsChoice || c.external) {
+                  <span class="rcat__badges">
+                    @if (c.needsChoice) {
+                      <span class="rcat__badge">يحتاج اختيار</span>
+                    }
+                    @if (c.external) {
+                      <span class="rcat__badge rcat__badge--link">يُفتح من سجله</span>
+                    }
+                  </span>
+                }
+              </span>
+            </a>
+          }
+        </div>
+      }
     </section>
   }
   @if (empty()) {

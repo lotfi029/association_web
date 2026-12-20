@@ -63,6 +63,10 @@ export class PartyAccountWindow {
     const e = this.data.error();
     return e ? financeErrorMessage(e, this.errorDisplay) : null;
   });
+  /** The band's kind line: «حساب كفيل» / «حساب أسرة» / «أموال الجمعية». */
+  protected kindLabel(type: string): string {
+    return type === 'Sponsor' ? 'حساب كفيل' : type === 'Family' ? 'حساب أسرة' : 'أموال الجمعية';
+  }
   protected readonly isSponsor = computed(() => this.head()?.partyType === 'Sponsor');
   protected readonly canMoveHere = computed(() => this.canMove() && this.isSponsor() && this.head()?.status === 'Active' && this.pockets().length > 0);
 

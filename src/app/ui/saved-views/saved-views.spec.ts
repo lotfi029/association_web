@@ -31,6 +31,20 @@ describe('ams-saved-views (FRD)', () => {
     document.body.querySelectorAll('[role="dialog"]').forEach((e) => e.remove());
   });
 
+  it('emits the views only when they differ from the fixed ones the page starts with (FRD review R7)', async () => {
+    let emits = 0;
+    const f = TestBed.createComponent(Host);
+    f.componentInstance.changed = [];
+    f.debugElement.children[0].componentInstance.viewsChanged.subscribe(() => emits++);
+    await settle(f);
+    expect(emits).toBe(0);
+    localStorage.setItem('ams.views.emp-2.ftx.register', JSON.stringify([{ id: 'own-1', label: 'خاصتي', query: 'status=Draft' }]));
+    f.componentInstance.key.set('ams.views.emp-2.ftx.register');
+    await settle(f);
+    expect(emits).toBe(1);
+    expect(f.componentInstance.changed.map((v) => v.id)).toEqual(['act', 'all', 'own-1']);
+  });
+
   it('normalizes a query string: keys sorted, empty values dropped', () => {
     expect(normalizeViewQuery('?type=Income&from=&status=Draft')).toBe('status=Draft&type=Income');
   });

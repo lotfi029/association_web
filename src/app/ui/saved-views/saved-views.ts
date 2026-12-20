@@ -36,8 +36,8 @@ export function viewFilters(query: string): Record<string, string> {
  *   `ams.views.<employeeId>.<page>.<tab>`), as `{ id, label, query }` only: filter query strings, never a token, a
  *   name or an amount. Without a key (no user yet) nothing is saved and the button is hidden.
  * - A user's own view has a menu: rename, delete.
- * - `picked` gives the chosen view's query; `viewsChanged` gives every view (fixed and own) once loaded and after each
- *   change, so the page can count the own views too.
+ * - `picked` gives the chosen view's query; `viewsChanged` gives every view (fixed and own) when that list differs
+ *   from what the page already has (it starts from `views`), so the page can count the own views too.
  */
 @Component({
   selector: 'ams-saved-views',
@@ -228,9 +228,21 @@ export class AmsSavedViews {
       this.views();
       untracked(() => {
         this.own.set(key ? readOwn(key) : []);
-        this.viewsChanged.emit(this.all());
+        this.emitViews();
       });
     });
+  }
+
+  /** The views last given to the page. A page starts its list from the fixed `views` (every caller does), so a load
+   * that finds no own views emits nothing and the page's counts are not asked twice (FRD review R7). */
+  private emitted: string | null = null;
+  private emitViews(): void {
+    this.emitted ??= JSON.stringify(this.views());
+    const all = this.all();
+    const key = JSON.stringify(all);
+    if (key === this.emitted) return;
+    this.emitted = key;
+    this.viewsChanged.emit(all);
   }
 
   protected toggleMenu(id: string): void {
@@ -288,7 +300,7 @@ export class AmsSavedViews {
       key,
       own.map((v) => ({ id: v.id, label: v.label, query: v.query })),
     );
-    this.viewsChanged.emit(this.all());
+    this.emitViews();
   }
 }
 

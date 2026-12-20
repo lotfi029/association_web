@@ -1,3 +1,4 @@
+import { PrintOnce } from '../shared/print-once';
 import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -245,7 +246,7 @@ export class TransactionDrawer {
         this.showHistory.set(false);
         this.error.set(this.initialError());
         this.formFor = null;
-        this.printedFor = null;
+        this.printOnce.reset();
       });
     });
     effect(() => {
@@ -257,15 +258,29 @@ export class TransactionDrawer {
           this.formFor = d.id;
           this.resetForm = false;
         }
-        if (this.print() && this.printedFor !== d.id) {
-          this.printedFor = d.id;
+      });
+    });
+    // «طباعة الإيصال» (FRD correction 6): tracked, so a request for the record already open prints too; the guard
+    // resets when the request ends, so each request prints once and a reload never prints by itself.
+    effect(() => {
+      const wanted = this.print();
+      const id = this.d()?.id ?? null;
+      untracked(() => {
+        if (this.printOnce.next(wanted, id)) {
           this.printVoucher();
           this.printed.emit();
         }
       });
     });
+    // A failed action on the page that opened this window (home «ترحيل») shows here even when the window was open.
+    effect(() => {
+      const message = this.initialError();
+      untracked(() => {
+        if (message) this.error.set(message);
+      });
+    });
   }
-  private printedFor: string | null = null;
+  private readonly printOnce = new PrintOnce();
 
   private fillForm(d: TransactionDetail): void {
     const value: TransactionFormValue = {

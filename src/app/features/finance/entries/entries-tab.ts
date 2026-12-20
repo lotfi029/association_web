@@ -315,7 +315,8 @@ export class EntriesTab {
   protected async exportCsv(): Promise<void> {
     this.exporting.set(true);
     try {
-      await this.api.exportCsv({ template: this.template(), status: this.status(), fundId: this.fundScope.fundIdParam(), from: this.from() || null, to: this.to() || null });
+      // The file carries the list's own filters, «مفتوحة» (`open`) included, so it matches the screen (FRD review R4).
+      await this.api.exportCsv({ template: this.template(), status: this.status(), fundId: this.fundScope.fundIdParam(), from: this.from() || null, to: this.to() || null, open: this.openOnly() || null });
     } catch (error: unknown) {
       this.toast.show(entryErrorMessage(error, this.errorDisplay), 'danger');
     } finally {

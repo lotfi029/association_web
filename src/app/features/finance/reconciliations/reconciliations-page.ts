@@ -24,6 +24,7 @@ import { openOnNewParam } from '@core/router/new-param';
 import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
 import { reconciliationNextStep, reconciliationResult, type NextStep } from '../shared/next-step';
 import { viewCounts } from '../shared/view-counts';
+import { matchesReconciliation, pageOf } from '../shared/reconciliation-filter';
 import { viewsKey } from '../shared/views-key';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
@@ -34,6 +35,9 @@ import { safeHttpResource } from '@util/safe-resource';
 
 /** «بفرق» / «مطابقة» read the approved reconciliations in one page this long; past it their counts show nothing. */
 const DERIVED_MAX = 200;
+/** FRD review R3: a header fund's reconciliations, read in one page (GetReconciliationsValidator's maximum, 200). Past it
+ * the fund's counts show nothing rather than a wrong number, like the derived views'. */
+const FUND_MAX = 200;
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'account', label: 'الحساب' },
@@ -134,7 +138,7 @@ export class ReconciliationsPage {
 
   // ─── list ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly list = safeHttpResource<ReconciliationPage>(() => {
-    if (this.resultFilter()) return undefined;
+    if (this.resultFilter() || this.fundClient()) return undefined;
     const params: Record<string, string | number> = { page: this.paging.page(), size: this.paging.pageSize() };
     if (this.accountFilter()) params['accountId'] = this.accountFilter();
     if (this.statusFilter()) params['status'] = this.statusFilter();
@@ -146,6 +150,23 @@ export class ReconciliationsPage {
     if (this.accountFilter()) params['accountId'] = this.accountFilter();
     return { url: '/api/finance/reconciliations', params };
   });
+  /** FRD review R3: with a header fund picked the API (no `fundId`) can neither page nor count that fund, so its rows
+   * load once (`FUND_MAX`) and the list, its pager and the views' counts are worked out here from them. */
+  private readonly fundRows = safeHttpResource<ReconciliationPage>(() =>
+    this.fundScope.fundIdParam() ? { url: '/api/finance/reconciliations', params: { page: 1, size: FUND_MAX } } : undefined,
+  );
+  /** More rows than one read: the list falls back to the server's pages (filtered by fund per page, as before R3). */
+  private readonly fundCapped = computed(() => (safeValue(this.fundRows)?.totalCount ?? 0) > FUND_MAX);
+  /** The list, its pager and the counts come from the fund's rows read here. */
+  private readonly fundClient = computed(() => !!this.fundScope.fundIdParam() && !this.fundCapped());
+  private readonly fundScoped = computed(() => {
+    const fundId = this.fundScope.fundIdParam();
+    return (safeValue(this.fundRows)?.items ?? []).filter((r) => matchesReconciliation(r, { fundId }));
+  });
+  private readonly fundPage = computed(() => {
+    const rows = this.fundScoped().filter((r) => matchesReconciliation(r, { accountId: this.accountFilter(), status: this.statusFilter() }));
+    return pageOf(rows, this.paging.page(), this.paging.pageSize());
+  });
   private readonly derivedRows = computed(() => {
     const fundId = this.fundScope.fundIdParam();
     return (safeValue(this.approved)?.items ?? []).filter((r) => !fundId || r.fundId === fundId);
@@ -156,17 +177,24 @@ export class ReconciliationsPage {
   });
   private readonly derivedPage = computed(() => {
     const result = this.resultFilter();
-    const all = this.derivedRows().filter((r) => reconciliationResult(r) === result);
-    const start = (this.paging.page() - 1) * this.paging.pageSize();
-    return { items: all.slice(start, start + this.paging.pageSize()), total: all.length };
+    return pageOf(this.derivedRows().filter((r) => reconciliationResult(r) === result), this.paging.page(), this.paging.pageSize());
   });
   protected readonly rows = computed<readonly ReconciliationSummary[]>(() => {
     if (this.resultFilter()) return this.derivedPage().items;
+    if (this.fundClient()) return this.fundPage().items;
     const fundId = this.fundScope.fundIdParam();
-    return (safeValue(this.list)?.items ?? []).filter((r) => !fundId || r.fundId === fundId);
+    return (safeValue(this.list)?.items ?? []).filter((r) => matchesReconciliation(r, { fundId }));
   });
-  protected readonly totalCount = computed(() => (this.resultFilter() ? this.derivedPage().total : (safeValue(this.list)?.totalCount ?? 0)));
-  protected readonly listLoading = computed(() => (this.resultFilter() ? this.approved.isLoading() && !this.approved.hasValue() : this.list.isLoading() && !this.list.hasValue()));
+  protected readonly totalCount = computed(() => {
+    if (this.resultFilter()) return this.derivedPage().total;
+    if (this.fundClient()) return this.fundPage().total;
+    return safeValue(this.list)?.totalCount ?? 0;
+  });
+  protected readonly listLoading = computed(() => {
+    if (this.resultFilter()) return this.approved.isLoading() && !this.approved.hasValue();
+    const source = this.fundClient() ? this.fundRows : this.list;
+    return source.isLoading() && !source.hasValue();
+  });
 
   // ─── saved views (FRD ReconC) ───────────────────────────────────────────────────────────────
   protected readonly views: readonly SavedView[] = [
@@ -183,15 +211,25 @@ export class ReconciliationsPage {
   protected onViewsChanged(views: readonly SavedView[]): void {
     this.allViews.set(views);
   }
-  /** Server views count with `totalCount` (like the list); derived ones on the approved rows, like their list. */
+  /** Server views count with `totalCount` (like the list) when no header fund is picked; with one, on that fund's rows,
+   * like the list (R3). Derived ones count on the approved rows, like their list. */
   private readonly counter = viewCounts(() => ({
     url: '/api/finance/reconciliations',
     base: {},
     onePage: { page: 1, size: 1 },
-    views: this.allViews().filter((v) => !viewFilters(v.query)['result']),
+    views: this.fundScope.fundIdParam() ? [] : this.allViews().filter((v) => !viewFilters(v.query)['result']),
   }));
   protected readonly viewCountsMap = computed<Record<string, number | null>>(() => {
     const counts: Record<string, number | null> = { ...this.counter.counts() };
+    if (this.fundScope.fundIdParam()) {
+      const loaded = this.fundRows.hasValue();
+      for (const v of this.allViews()) {
+        const f = viewFilters(v.query);
+        if (f['result']) continue;
+        // capped: the server can't count one fund, so the chip shows nothing rather than the whole scope's number
+        counts[v.id] = !loaded || this.fundCapped() ? null : this.fundScoped().filter((r) => matchesReconciliation(r, { accountId: f['accountId'], status: f['status'] })).length;
+      }
+    }
     const capped = (safeValue(this.approved)?.totalCount ?? 0) > DERIVED_MAX;
     for (const v of this.allViews()) {
       const f = viewFilters(v.query);
@@ -341,6 +379,7 @@ export class ReconciliationsPage {
   protected onChanged(): void {
     this.list.reload();
     this.approved.reload();
+    this.fundRows.reload();
     this.counter.reload();
   }
 }

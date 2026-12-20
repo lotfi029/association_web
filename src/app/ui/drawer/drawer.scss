@@ -214,6 +214,29 @@
     align-items: flex-start;
   }
 
+  // FRD-W8: on the phone sheet the band stacks - the window's buttons, then the titles across the whole width, then the
+  // figure under them (side by side, the title wrapped one word to a line).
+  &--sheet &__head--band {
+    flex-wrap: wrap;
+    row-gap: var(--s2);
+
+    // the first of «فتح كصفحة» / «إغلاق» (a window may have no page link) takes the row's slack.
+    > button:first-of-type {
+      margin-inline-start: auto;
+    }
+
+    .ams-drawer__titles {
+      order: 1;
+      flex-basis: 100%;
+    }
+
+    .ams-drawer__figure {
+      order: 2;
+      flex-basis: 100%;
+      justify-items: start;
+    }
+  }
+
   &__titles {
     flex: 1;
     min-width: 0;

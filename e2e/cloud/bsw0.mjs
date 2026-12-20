@@ -59,6 +59,13 @@ const PAGES = [
   ['report «الأرصدة»', '/reports?m=finance&r=balances'],
   ['report «الإيرادات والمصروفات»', '/reports?m=finance&r=ie'],
 ];
+// FRD (W1 / W3): the register's and the entries' filters sit behind «الفلاتر»; open them when the page has the toggle.
+async function openFilters(page) {
+  const toggle = page.locator('[data-testid="filters-toggle"]').first();
+  if (!(await toggle.count()) || (await page.locator('input[data-date]:visible').count())) return;
+  await toggle.click();
+  await page.locator('input[data-date]:visible').first().waitFor({ timeout: 5000 }).catch(() => {});
+}
 const browser = await launch();
 try {
   const s = await login(browser, 'Admin');
@@ -74,6 +81,7 @@ try {
       await s.page.locator('[data-chip="asOf"] .rchip__main, [data-chip="from"] .rchip__main').first().click();
       await s.page.locator('[data-editor] input[data-date]').first().waitFor();
     }
+    await openFilters(s.page);
     const field = s.page.locator('input[data-date]:visible').first();
     if (!(await field.count())) {
       proof.fail(`${name}: no date field on ${path}`);
@@ -97,6 +105,7 @@ try {
   // INV3-W (not inventory): the register's من/إلى is one `ams-date-range` (DF-W1) - one range calendar for both boxes,
   // opened by a box's button; the first day click sets «من», the second «إلى» and commits both.
   await visit(s.page, PAGES[1][1]);
+  await openFilters(s.page);
   const range = s.page.locator('.ams-range').first();
   const fromIn = range.locator('input[data-date]').nth(0);
   const toIn = range.locator('input[data-date]').nth(1);

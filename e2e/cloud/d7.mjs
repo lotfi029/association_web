@@ -1,3 +1,8 @@
+// RETIRED (FRD, 2026-12-20): this proof drove the old Finance overview (stat cards, «تحتاج انتباهك», «تسجيل حركة»),
+// which the FRD home «ابدأ بالمهمة» replaced. frd.mjs (part home) proves the new page: task tiles, the action queue,
+// the KPI row against /api/finance/dashboard and the per-role gating. Kept as history; it exits without running.
+console.log('d7.mjs is retired (FRD) - the Finance overview it drove was replaced by the FRD home; run frd.mjs.');
+process.exit(0);
 // D7 live proof (design v2: Finance — docs/DESIGN-V2-PLAN.md §2 D7, R3), through the real /login; KPROOF data through the
 // API (Node fetch, UTF-8).
 //   1. FinOverview — «الحسابات»: the cash / bank stat cards = the dashboard read, the fund cards, «تحتاج انتباهك» (each

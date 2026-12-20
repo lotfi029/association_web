@@ -104,7 +104,8 @@ export interface ActionTile {
       .ams-tiles__tile {
         grid-template-columns: 1fr;
         grid-template-areas: 'icon' 'title' 'line';
-        justify-items: start;
+        justify-items: center;
+        text-align: center;
       }
       .ams-tiles__line {
         display: none;

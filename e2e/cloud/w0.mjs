@@ -49,21 +49,25 @@ try {
     summary.push({ role, landing: s.landing, groups: nav.modules.length, items: Object.values(nav.items).flat().length, opened, permissions: claims.permissions.length });
 
     if (role === 'Admin') {
-      // Catalog 184 in the per-employee permission matrix
+      // The per-employee permission matrix lists the whole catalog
       await visit(s.page, '/permissions');
       const select = s.page.getByLabel('الموظف');
       const values = await select.locator('option').evaluateAll((opts) => opts.map((o) => o.value).filter(Boolean));
       await select.selectOption(values[values.length - 1]);
       await s.page.waitForLoadState('networkidle');
-      await s.page.waitForSelector('.ams-pm__row');
+      // The matrix opens with every module collapsed (`[hidden]` bodies): the rows are rendered, not visible.
+      await s.page.waitForSelector('.ams-pm__row', { state: 'attached' });
       const rows = await s.page.locator('.ams-pm__row').count();
-      const heads = await s.page.locator('.ams-pm__module h3').allInnerTexts();
-      proof.check('Admin: /permissions matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows; modules ${heads.join(' / ')}`);
-      proof.check('Admin: permission matrix module headings are Arabic', heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));
-      await proof.step(s, 'permissions matrix (195)');
+      const heads = await s.page.locator('.ams-pm__module-name').allInnerTexts();
+      const catalog = await api('Admin', 'GET', '/api/permissions/catalog');
+      const total = catalog.data?.length;
+      proof.check('Admin: /permissions matrix rows = the live catalog', !!total && rows === total, `${rows} rows, catalog ${total}; modules ${heads.join(' / ')}`);
+      proof.check('Admin: permission matrix module headings are Arabic', heads.length > 0 && heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));
+      await proof.step(s, `permissions matrix (${total})`);
 
-      // HR regression + N5 sweep on the three HR pages and a finance placeholder
-      for (const [path, table] of [['/employees', true], ['/departments', null], ['/roles', null], ['/finance/dashboard', null]]) {
+      // HR regression + N5 sweep on the three HR pages and a finance placeholder. /employees is a card grid since
+      // HR-REDESIGN, so its sweep checks the grid instead of a table.
+      for (const [path, table] of [['/employees', '[data-testid="employees-grid"]'], ['/departments', null], ['/roles', null], ['/finance/dashboard', null]]) {
         await visit(s.page, path);
         await proof.step(s, `HR regression / sweep ${path}`, { expectUrl: path });
         await proof.sweep(s, `w0-admin${path.replaceAll('/', '-')}`, table ? { table } : {});

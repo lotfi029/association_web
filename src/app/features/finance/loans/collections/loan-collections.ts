@@ -197,7 +197,8 @@ export class LoanCollectionsPage {
   private readonly dashboard = safeHttpResource<LoanDashboard>(() => ({ url: '/api/finance/loans/dashboard' }));
   protected readonly tiles = computed<readonly KpiItem[]>(() => {
     const t = safeValue(this.today);
-    const todaySum = t && t.totalCount <= t.items.length ? t.items.reduce((sum, r) => sum + r.amount, 0) : null;
+    // A reversed collection stays Approved; it is no money collected today (FRD review R5, as the loans dashboard counts).
+    const todaySum = t && t.totalCount <= t.items.length ? t.items.filter((r) => !r.reversed).reduce((sum, r) => sum + r.amount, 0) : null;
     const m = safeValue(this.dashboard)?.month ?? null;
     const drafts = this.viewCountsMap()['drafts'];
     return [

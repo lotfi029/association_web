@@ -97,6 +97,9 @@ export interface FinanceReportDef {
   readonly requires: readonly string[];
   /** UIA-R: «طباعة» is offered (default true). */
   readonly printable?: boolean;
+  /** FRD review R6: the report lists documents in every state (drafts included), so the shell does not say «من الحركات
+   * المعتمدة فقط». Every other report reads approved (or posted) money only. */
+  readonly allStates?: true;
   readonly filters: readonly FinanceReportFilterDef[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
   readonly paged?: boolean;
@@ -410,6 +413,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'kitchen',
     label: 'تقرير صندوق الإنتاج',
     description: 'تمويل صندوق واحد ومصروفاته حسب البند، والمسودات الآلية المفتوحة — صندوق المطبخ إن لم تختر صندوقًا، من الحركات المعتمدة في صناديق نطاقك.',
+    allStates: true,
     requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => {
@@ -437,6 +441,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     path: 'register',
     label: 'سجل المستندات',
     description: 'كل مستند بأي حالة، ومن أنشأه وأرسله واعتمده أو رفضه أو ألغاه ومتى.',
+    allStates: true,
     requires: [],
     filters: [
       { param: 'from', label: 'من تاريخ', kind: 'date', defaultValue: 'monthStart' },

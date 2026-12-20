@@ -84,7 +84,7 @@
 />
 
 <div class="frd-tools">
-  <ams-button variant="secondary" data-testid="filters-toggle" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())">الفلاتر</ams-button>
+  <ams-button variant="secondary" data-testid="filters-toggle" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())"><span class="frd-tools__filters">الفلاتر</span></ams-button>
 </div>
 
 @if (showFilters()) {

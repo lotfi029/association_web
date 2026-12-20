@@ -194,6 +194,13 @@ ams-card + ams-empty {
     flex: 1 1 280px;
     min-width: 0;
   }
+
+  // Optical centring (e2e/cloud/wt-ink.mjs): the final «ر» of «الفلاتر» swashes out to the left of its advance box, so
+  // the label's ink sat 1.25 px left of the button's middle at 14 px. A physical nudge to the right puts it back.
+  &__filters {
+    position: relative;
+    left: 0.09em;
+  }
 }
 
 .frd-title {

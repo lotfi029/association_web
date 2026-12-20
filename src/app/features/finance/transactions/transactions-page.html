@@ -23,7 +23,7 @@
 
 <div class="frd-tools">
   <ams-field class="frd-tools__search" aria-label="بحث" placeholder="ابحث برقم المستند أو البيان أو المرجع" [value]="searchText()" (valueChange)="onSearch($any($event))" />
-  <ams-button variant="secondary" data-testid="filters-toggle" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())">الفلاتر</ams-button>
+  <ams-button variant="secondary" data-testid="filters-toggle" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())"><span class="frd-tools__filters">الفلاتر</span></ams-button>
 </div>
 
 @if (showFilters()) {

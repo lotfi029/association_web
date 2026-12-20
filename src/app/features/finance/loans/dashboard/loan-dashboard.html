@@ -37,7 +37,7 @@
 
   <ams-card [flush]="true" heading="متأخرون يحتاجون تواصلًا">
     <div class="table-wrap" tabindex="0" role="region" aria-label="المتأخرون">
-      <table class="lines" data-testid="dash-top-late">
+      <table class="lines ams-cards-phone" data-testid="dash-top-late">
         <thead>
           <tr>
             <th scope="col">المستفيد</th>
@@ -57,10 +57,10 @@
                   <span class="frd-title__sub" dir="ltr">{{ r.number }}</span>
                 </div>
               </td>
-              <td>{{ r.centerNameAr ?? '—' }} — {{ r.villageNameAr ?? '—' }}</td>
-              <td class="num bad">{{ r.late }}</td>
-              <td class="num">{{ money(r.remaining) }}</td>
-              <td>{{ formatDateOnly(r.firstUnpaid) }}</td>
+              <td data-label="المركز — القرية">{{ r.centerNameAr ?? '—' }} — {{ r.villageNameAr ?? '—' }}</td>
+              <td class="num bad" data-label="أقساط متأخرة">{{ r.late }}</td>
+              <td class="num" data-label="الرصيد المتبقي">{{ money(r.remaining) }}</td>
+              <td data-label="أول قسط غير مدفوع">{{ formatDateOnly(r.firstUnpaid) }}</td>
               <td>
                 @if (canCollect()) {
                   <ams-button size="sm" variant="primary" data-testid="late-collect" (click)="collectLate(r.loanId)">تحصيل قسط</ams-button>
@@ -80,7 +80,7 @@
 
   <ams-card [flush]="true" heading="التحصيل حسب المركز">
     <div class="table-wrap" tabindex="0" role="region" aria-label="التحصيل حسب المركز">
-      <table class="lines" data-testid="dash-centers">
+      <table class="lines ams-cards-phone" data-testid="dash-centers">
         <thead>
           <tr>
             <th scope="col">المركز</th>
@@ -95,11 +95,11 @@
           @for (g of d.byCenter; track g.id) {
             <tr>
               <td>{{ g.nameAr }}</td>
-              <td class="num">{{ g.count }}</td>
-              <td class="num">{{ money(g.netDue) }}</td>
-              <td class="num">{{ money(g.collected) }}</td>
-              <td class="num">{{ money(g.requiredThisMonth) }}</td>
-              <td class="num" dir="ltr">{{ percent(g.collectionRate) }}</td>
+              <td class="num" data-label="القروض">{{ g.count }}</td>
+              <td class="num" data-label="المستحق">{{ money(g.netDue) }}</td>
+              <td class="num" data-label="المحصل">{{ money(g.collected) }}</td>
+              <td class="num" data-label="مطلوب الشهر">{{ money(g.requiredThisMonth) }}</td>
+              <td class="num" data-label="الإنجاز"><span dir="ltr">{{ percent(g.collectionRate) }}</span></td>
             </tr>
           } @empty {
             <tr><td colspan="6" class="empty">لا بيانات.</td></tr>
@@ -109,11 +109,11 @@
           <tfoot>
             <tr data-testid="dash-centers-total">
               <th scope="row">الإجمالي</th>
-              <td class="num">{{ centerTotal().count }}</td>
-              <td class="num">{{ money(centerTotal().netDue) }}</td>
-              <td class="num">{{ money(centerTotal().collected) }}</td>
-              <td class="num">{{ money(d.month.amountRequired) }}</td>
-              <td class="num" dir="ltr">{{ percent(centerTotal().rate) }}</td>
+              <td class="num" data-label="القروض">{{ centerTotal().count }}</td>
+              <td class="num" data-label="المستحق">{{ money(centerTotal().netDue) }}</td>
+              <td class="num" data-label="المحصل">{{ money(centerTotal().collected) }}</td>
+              <td class="num" data-label="مطلوب الشهر">{{ money(d.month.amountRequired) }}</td>
+              <td class="num" data-label="الإنجاز"><span dir="ltr">{{ percent(centerTotal().rate) }}</span></td>
             </tr>
           </tfoot>
         }
@@ -126,7 +126,7 @@
       <ams-empty message="لا أحد." />
     } @else {
       <div class="table-wrap" tabindex="0" role="region" aria-label="جدول">
-        <table class="lines" data-testid="worklist">
+        <table class="lines ams-cards-phone" data-testid="worklist">
           <thead>
             <tr>
               <th scope="col">الاسم</th>
@@ -145,14 +145,14 @@
             @for (r of pageRows(); track r.loanId) {
               <tr [attr.data-loan]="r.number">
                 <td><a [routerLink]="['/finance/loans', r.loanId]">{{ r.borrowerName }}</a></td>
-                <td dir="ltr" class="ltr-cell">{{ r.nationalId }}</td>
-                <td>{{ r.villageNameAr }}</td>
-                <td>{{ r.productNameAr }}</td>
-                <td class="num">{{ r.requiredThisMonth }}</td>
-                <td class="num" [class.bad]="r.late > 0">{{ r.late }}</td>
-                <td class="num"><b>{{ money(r.amountThisMonth) }}</b></td>
-                <td class="num">{{ money(r.paidThisMonth) }}</td>
-                <td>{{ formatDateOnly(r.firstUnpaid) }}</td>
+                <td data-label="الرقم القومي"><span dir="ltr">{{ r.nationalId }}</span></td>
+                <td data-label="القرية">{{ r.villageNameAr }}</td>
+                <td data-label="نوع التمويل">{{ r.productNameAr }}</td>
+                <td class="num" data-label="أقساط مطلوبة">{{ r.requiredThisMonth }}</td>
+                <td class="num" data-label="منها متأخرة" [class.bad]="r.late > 0">{{ r.late }}</td>
+                <td class="num" data-label="المبلغ المطلوب"><b>{{ money(r.amountThisMonth) }}</b></td>
+                <td class="num" data-label="مدفوع الشهر">{{ money(r.paidThisMonth) }}</td>
+                <td data-label="أول قسط غير مدفوع">{{ formatDateOnly(r.firstUnpaid) }}</td>
                 <td class="row-actions">
                   @if (telHref(r.phone); as tel) {
                     <a class="chip-link" [href]="tel" data-testid="tel-link">اتصال</a>
@@ -195,7 +195,7 @@
     }
   </ams-card>
 
-  <ams-card heading="التحليل">
+  <ams-card heading="التحليل" data-testid="loan-analytics">
     <ams-tabs label="تبويبات التحليل" idPrefix="lndash-" [tabs]="analyticsTabs" [(active)]="analytics" />
     @switch (analytics()) {
       @case ('fund') {

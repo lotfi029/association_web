@@ -37,6 +37,18 @@ const QUEUE_ROWS = 6;
 /** The waiting documents read for the queue (the register's «تحتاج إجراء» view, newest first). */
 const QUEUE_DOCS = 5;
 
+/**
+ * «قائمة عملك»: each kind that has work keeps a row (the first stale account, the late-loans row), documents fill the
+ * rest, and any rows left go to more accounts. Shown in the order documents → accounts → loans.
+ */
+export function fairQueue<T>(docs: readonly T[], accounts: readonly T[], loans: readonly T[], max: number): T[] {
+  const reserved = (accounts.length ? 1 : 0) + (loans.length ? 1 : 0);
+  const shownDocs = docs.slice(0, Math.max(0, max - reserved));
+  const shownLoans = loans.slice(0, Math.max(0, max - shownDocs.length));
+  const shownAccounts = accounts.slice(0, Math.max(0, max - shownDocs.length - shownLoans.length));
+  return [...shownDocs, ...shownAccounts, ...shownLoans];
+}
+
 interface GoLink {
   readonly id: string;
   readonly label: string;
@@ -152,12 +164,12 @@ export class FinanceDashboardPage {
   private readonly late = computed(() => safeValue(this.loans)?.topLate ?? []);
 
   protected readonly queue = computed<readonly AttentionItem[]>(() => {
-    const rows: AttentionItem[] = [];
+    const docs: AttentionItem[] = [];
     for (const t of this.docs()) {
       const step = transactionNextStep(t, this.has);
       const missing = step?.action === 'open';
       const sign = rowSign(t.type);
-      rows.push({
+      docs.push({
         id: `tx:${t.id}`,
         icon: t.type === 'Income' ? 'arrowDown' : t.type === 'Transfer' ? 'repeat' : 'arrowUp',
         title: `${t.status === 'Draft' ? 'مسودة' : enumLabel('transactionStatus', t.status)} ${enumLabel('transactionType', t.type)}: ${t.notes?.trim() || t.number}`,
@@ -172,8 +184,9 @@ export class FinanceDashboardPage {
           : [{ id: 'open', label: 'فتح', variant: 'secondary' as const }],
       });
     }
+    const accounts: AttentionItem[] = [];
     for (const a of this.stale()) {
-      rows.push({
+      accounts.push({
         id: `acc:${a.accountId}`,
         icon: 'landmark',
         title: a.lastReconciled ? `${a.nameAr} لم يُسوَّ منذ ${formatDateOnly(a.lastReconciled)}` : `${a.nameAr} لم يُسوَّ أبدًا`,
@@ -181,12 +194,13 @@ export class FinanceDashboardPage {
         actions: [{ id: 'recon', label: a.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ التسوية', variant: 'primary' }],
       });
     }
+    const loans: AttentionItem[] = [];
     const late = this.late();
     if (late.length) {
       const oldest = late.map((l) => l.firstUnpaid).filter((d): d is string => !!d).sort()[0] ?? null;
       const days = oldest ? daysSince(oldest) : 0;
       const canCollect = this.tabOpen('floan', 'loans') && this.has(FinancePermissions.Loans.Collect);
-      rows.push({
+      loans.push({
         id: 'loans',
         icon: 'handCoins',
         title: `${number(late.reduce((n, l) => n + l.late, 0))} أقساط قرض حسن متأخرة`,
@@ -196,7 +210,7 @@ export class FinanceDashboardPage {
         linkQuery: { tab: 'dashboard' },
       });
     }
-    return rows.slice(0, QUEUE_ROWS);
+    return fairQueue(docs, accounts, loans, QUEUE_ROWS);
   });
   protected readonly queueCount = computed(() => (safeValue(this.waiting)?.totalCount ?? 0) + this.stale().length + (this.late().length ? 1 : 0));
 

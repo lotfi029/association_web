@@ -18,7 +18,7 @@
       <ams-empty message="لا مستحقات علينا مفتوحة." />
     } @else {
       <div class="table-wrap" tabindex="0" role="region" aria-label="مستحقات علينا">
-        <table class="lines open-table" data-testid="open-weowe">
+        <table class="lines open-table ams-cards-phone" data-testid="open-weowe">
           <thead>
             <tr><th scope="col">الطرف</th><th scope="col">منذ</th><th scope="col" class="num">المبلغ الأصلي</th><th scope="col" class="num">المتبقي</th><th scope="col"><span class="sr-only">الخطوة التالية</span></th></tr>
           </thead>
@@ -31,9 +31,9 @@
                     <span class="frd-title__sub">{{ r.description }} · <span dir="ltr">{{ r.number }}</span> · {{ r.fundNameAr }}</span>
                   </div>
                 </td>
-                <td>{{ formatDateOnly(r.date) }}</td>
-                <td class="num" dir="ltr">{{ money(r.amount) }}</td>
-                <td class="num" dir="ltr" data-testid="open-amount">{{ money(r.openAmount) }}</td>
+                <td data-label="منذ">{{ formatDateOnly(r.date) }}</td>
+                <td class="num" data-label="المبلغ الأصلي"><span dir="ltr">{{ money(r.amount) }}</span></td>
+                <td class="num" data-label="المتبقي" data-testid="open-amount"><span dir="ltr">{{ money(r.openAmount) }}</span></td>
                 <td>
                   @if (canSettle()) {
                     <button type="button" class="open-btn" data-testid="open-pay" (click)="settle(r, 'Expense')">سجّل الدفع</button>
@@ -43,7 +43,7 @@
             }
           </tbody>
           <tfoot>
-            <tr><td>الإجمالي</td><td></td><td></td><td class="num" dir="ltr" data-testid="open-weowe-total">{{ money(weOweTotal()) }}</td><td></td></tr>
+            <tr><td>الإجمالي</td><td></td><td></td><td class="num" data-testid="open-weowe-total"><span dir="ltr">{{ money(weOweTotal()) }}</span></td><td></td></tr>
           </tfoot>
         </table>
       </div>
@@ -55,7 +55,7 @@
       <ams-empty message="لا مستحقات لنا مفتوحة." />
     } @else {
       <div class="table-wrap" tabindex="0" role="region" aria-label="مستحقات لنا">
-        <table class="lines open-table" data-testid="open-owed">
+        <table class="lines open-table ams-cards-phone" data-testid="open-owed">
           <thead>
             <tr><th scope="col">الطرف</th><th scope="col">منذ</th><th scope="col" class="num">المبلغ الأصلي</th><th scope="col" class="num">المتبقي</th><th scope="col"><span class="sr-only">الخطوة التالية</span></th></tr>
           </thead>
@@ -68,9 +68,9 @@
                     <span class="frd-title__sub">{{ r.description }} · <span dir="ltr">{{ r.number }}</span> · {{ r.fundNameAr }}</span>
                   </div>
                 </td>
-                <td>{{ formatDateOnly(r.date) }}</td>
-                <td class="num" dir="ltr">{{ money(r.amount) }}</td>
-                <td class="num" dir="ltr" data-testid="open-amount">{{ money(r.openAmount) }}</td>
+                <td data-label="منذ">{{ formatDateOnly(r.date) }}</td>
+                <td class="num" data-label="المبلغ الأصلي"><span dir="ltr">{{ money(r.amount) }}</span></td>
+                <td class="num" data-label="المتبقي" data-testid="open-amount"><span dir="ltr">{{ money(r.openAmount) }}</span></td>
                 <td class="open-actions">
                   @if (canSettle() && !r.loanId) {
                     <button type="button" class="open-btn" data-testid="open-collect" (click)="settle(r, 'Income')">سجّل التحصيل</button>
@@ -83,7 +83,7 @@
             }
           </tbody>
           <tfoot>
-            <tr><td>الإجمالي</td><td></td><td></td><td class="num" dir="ltr" data-testid="open-owed-total">{{ money(owedTotal()) }}</td><td></td></tr>
+            <tr><td>الإجمالي</td><td></td><td></td><td class="num" data-testid="open-owed-total"><span dir="ltr">{{ money(owedTotal()) }}</span></td><td></td></tr>
           </tfoot>
         </table>
       </div>

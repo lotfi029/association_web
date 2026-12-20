@@ -19,6 +19,11 @@
 //     accounts - tiles = the accounts list; each view's count = its rows; «بعد ترحيل المسودات» = balance + pendingIn −
 //                pendingOut after a KPROOF draft; «ابدأ الجرد» on a safe opens the cash-count create for it (side window);
 //                reconciliations: «مسودات» = the API's totalCount, «بفرق» / «مطابقة» = the approved rows by difference.
+//     settings - the moved settings tabs redirect to /finance/settings; the fund page opens; the report catalog's four
+//                groups in order; a report says «من الحركات المعتمدة فقط».
+//     phone    - every Finance page at 1440, 820 and 390: no failed call, Arabic only, nothing scrolls sideways; at 390 a list
+//                is cards (no visible table header outside the analytics), the tiles two to a row, and the record window
+//                and the create window open as the bottom sheet.
 //   Every step: no failed call (≥ 400), no GUID, no Latin outside dir="ltr", no foreign date.
 //
 //   AMS_TEST_PASSWORD=… AMS_KPROOF_DB=ams_modular AMS_KPROOF_CONFIRM=ams_modular [AMS_CHROMIUM_PATH=…] node e2e/cloud/frd.mjs
@@ -94,6 +99,7 @@ try {
   if (want('parties')) await parties();
   if (want('loans')) await loans();
   if (want('settings')) await settingsAndReports();
+  if (want('phone')) await phone();
 } catch (e) {
   proof.fail(`threw: ${e.stack ?? e}`);
 } finally {
@@ -324,8 +330,15 @@ async function home() {
   proof.check('queue: the posted Draft left the queue', (await page.locator(`[data-attention-id="tx:${draft}"]`).count()) === 0, '');
   await clean(s, 'queue posts', mark);
 
-  // «ابدأ التسوية / الجرد» on an account never reconciled → the reconciliation create for that account.
-  const acc = page.locator('[data-attention-id^="acc:"]', { hasText: staleName }).first();
+  // The queue keeps a row for each kind that has work: an unreconciled account (ours is one) and, with late loans, the
+  // late-loans row, however many documents wait.
+  const dash = await must('Admin', 'GET', '/api/finance/loans/dashboard');
+  if ((dash.topLate ?? []).length) {
+    proof.check('queue: the late-loans row is listed', (await page.locator('[data-attention-id="loans"]').count()) === 1, '');
+  } else log('queue: no late loan on this database - the late-loans row is not checked');
+  // «ابدأ التسوية / الجرد» on the first account listed (the queue keeps one; ours may be behind older ones) → the
+  // reconciliation create for that account.
+  const acc = page.locator('[data-attention-id^="acc:"]').first();
   if (await acc.count()) {
     const name = (await acc.locator('b').first().innerText()).replace(/ لم يُسوَّ.*$/, '');
     mark = s.net.length;
@@ -507,11 +520,16 @@ async function accounts() {
   await tid(page, 'dialog-cancel').click();
   await clean(s, 'start cash count', mark);
 
-  // reconciliations views: one matched KPROOF bank statement, so «مطابقة» counts at least one.
-  const bankNow = (await must('Admin', 'GET', `/api/finance/accounts/${bank}`)).balance;
-  const recon = await must('Admin', 'POST', '/api/finance/reconciliations', { accountId: bank, kind: 'BankStatement', asOfDate: today, notes: `KPROOF-FRD مطابقة ${TAG}` }, [201]);
+  // reconciliations views: one matched KPROOF bank statement, so «مطابقة» counts at least one. It is dated on a bank
+  // opened 60 days ago, at its opening: an approved reconciliation locks its fund's entries up to its date
+  // (EntryRules.DateRuleAsync), so one dated today would refuse every later proof's entry in the general fund today.
+  const asOf = new Date(`${today}T00:00:00Z`);
+  asOf.setUTCDate(asOf.getUTCDate() - 60);
+  const asOfDate = asOf.toISOString().slice(0, 10);
+  const reconBank = await fin.createAccount(admin, { nameAr: `KPROOF-FRD بنك مطابق ${TAG}`, type: 'Bank', fundId: GEN, opening: 0, date: asOfDate, bankName: 'KPROOF', accountNumber: `${TAG}-REC` });
+  const recon = await must('Admin', 'POST', '/api/finance/reconciliations', { accountId: reconBank, kind: 'BankStatement', asOfDate, notes: `KPROOF-FRD مطابقة ${TAG}` }, [201]);
   const reconId = recon.id ?? recon;
-  await must('Admin', 'PUT', `/api/finance/reconciliations/${reconId}/statement-balance`, { statementBalance: bankNow }, [204]);
+  await must('Admin', 'PUT', `/api/finance/reconciliations/${reconId}/statement-balance`, { statementBalance: 0 }, [204]);
   await must('Admin', 'POST', `/api/finance/reconciliations/${reconId}/submit`, { reason: null }, [200, 204]);
   await visit(page, '/finance/accounts?tab=reconciliations');
   await settle(page);
@@ -755,4 +773,65 @@ async function settingsAndReports() {
   await clean(s, 'reports', mark);
   await page.screenshot({ path: join(OUT, 'frd-report.png') });
   await s.context.close();
+}
+
+async function phone() {
+  const PAGES = [
+    '/finance', '/finance/transactions?tab=register', '/finance/transactions?tab=entries', '/finance/transactions?tab=open',
+    '/finance/transactions?tab=parties', '/finance/accounts?tab=accounts', '/finance/accounts?tab=reconciliations',
+    '/finance/loans?tab=dashboard', '/finance/loans?tab=loans', '/finance/loans?tab=collections', '/finance/loans?tab=setup',
+    '/finance/settings?tab=funds', '/finance/settings?tab=categories', '/finance/settings?tab=settings', '/reports?m=finance',
+  ];
+  for (const width of [1440, 820, 390]) {
+    const s = await login(browser, 'Admin', { viewport: { width, height: width === 390 ? 844 : 900 } });
+    const { page } = s;
+    for (const path of PAGES) {
+      const mark = s.net.length;
+      await visit(page, path);
+      await settle(page);
+      await page.waitForTimeout(400);
+      const m = await page.evaluate(() => {
+        const visible = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+        // a header row of a table that is not the analytics' small table (fits at 390) and not the card mode.
+        const heads = [...document.querySelectorAll('main table thead')].filter(visible)
+          .filter((h) => !h.closest('table').matches('.ams-cards-phone') && !h.closest('[data-testid="loan-analytics"], .analytics'));
+        const tiles = [...document.querySelectorAll('main .ams-kpi, main ams-stat-card, main .tile, main [data-kpi], main .ams-tiles__tile')].filter(visible)
+          .map((e) => Math.round(e.getBoundingClientRect().width));
+        return { sw: document.documentElement.scrollWidth, iw: window.innerWidth, heads: heads.length, tiles };
+      });
+      proof.check(`${path} @${width}: nothing scrolls sideways`, m.sw <= m.iw, `${m.sw}/${m.iw}`);
+      if (width === 390) {
+        proof.check(`${path} @390: lists are cards`, m.heads === 0, `${m.heads} table header(s)`);
+        proof.check(`${path} @390: tiles two to a row at most`, m.tiles.every((w) => w <= m.iw / 2 + 4 || m.tiles.length === 1) || m.tiles.length === 0, m.tiles.join(','));
+      }
+      await clean(s, `${path} @${width}`, mark);
+    }
+    if (width === 390) {
+      const vp = page.viewportSize();
+      const sheet = async (label) => {
+        const w = page.locator('[data-testid="drawer-window"]');
+        await w.waitFor({ timeout: 15000 });
+        await page.waitForTimeout(400);
+        const b = await w.boundingBox();
+        proof.check(`${label} @390: a bottom sheet`, !!b && Math.abs(b.x) <= 1 && Math.abs(b.width - vp.width) <= 1 && Math.abs(b.y + b.height - vp.height) <= 1, JSON.stringify(b));
+      };
+      let mark = s.net.length;
+      await visit(page, `/finance/transactions?tab=register&open=${seed}`);
+      await settle(page);
+      await sheet('the record window');
+      await clean(s, 'record sheet', mark);
+      await page.screenshot({ path: join(OUT, 'frd-phone-record.png') });
+      mark = s.net.length;
+      await visit(page, '/finance/transactions?tab=register');
+      await settle(page);
+      await page.getByRole('button', { name: 'قبض', exact: true }).first().click();
+      await sheet('the create window');
+      await clean(s, 'create sheet', mark);
+      await page.screenshot({ path: join(OUT, 'frd-phone-create.png') });
+      await visit(page, '/finance');
+      await settle(page);
+      await page.screenshot({ path: join(OUT, 'frd-phone-home.png') });
+    }
+    await s.context.close();
+  }
 }

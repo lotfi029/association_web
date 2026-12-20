@@ -24,7 +24,7 @@
         <ams-empty message="لا أنواع تمويل بعد." />
       } @else {
         <div class="table-wrap">
-          <table class="lines" data-testid="products-table">
+          <table class="lines ams-cards-phone" data-testid="products-table">
             <thead>
               <tr>
                 <th scope="col">اسم التمويل</th>
@@ -46,14 +46,14 @@
               @for (p of productRows(); track p.id) {
                 <tr [attr.data-product]="p.nameAr">
                   <td>{{ p.nameAr }}</td>
-                  <td class="num">{{ money(p.amount) }}</td>
-                  <td class="num">{{ percent(p.discountRate) }}</td>
-                  <td class="num">{{ p.months }}</td>
-                  <td class="num">{{ money(p.netDue) }}</td>
-                  <td class="num">{{ money(p.installment) }}</td>
-                  <td class="num">{{ p.borrowerCount }}</td>
-                  <td class="num">{{ money(p.collected) }}</td>
-                  <td class="num">{{ money(p.remaining) }}</td>
+                  <td class="num" data-label="القيمة">{{ money(p.amount) }}</td>
+                  <td class="num" data-label="الخصم">{{ percent(p.discountRate) }}</td>
+                  <td class="num" data-label="الشهور">{{ p.months }}</td>
+                  <td class="num" data-label="صافي المستحق">{{ money(p.netDue) }}</td>
+                  <td class="num" data-label="القسط المقرر">{{ money(p.installment) }}</td>
+                  <td class="num" data-label="المستفيدون">{{ p.borrowerCount }}</td>
+                  <td class="num" data-label="المحصل">{{ money(p.collected) }}</td>
+                  <td class="num" data-label="المتبقي">{{ money(p.remaining) }}</td>
                   <td>
                     @if (p.isLocked) {
                       <ams-pill variant="neutral">🔒 مستخدم</ams-pill>

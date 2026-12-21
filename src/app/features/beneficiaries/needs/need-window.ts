@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, qty } from '@core/format/format';
@@ -21,11 +22,15 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { AmsStockLevels, type StockLevelRow } from '@ui/stock-levels/stock-levels';
 import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { attachmentErrorText } from '../beneficiary-errors';
+import { canBuy, canExecute, docTypeAr, documentLink, executeBlocked, executeKind, mayPress } from './need-actions';
+import { NeedPressRunner } from './need-press';
 import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need-rules';
 
 /**
@@ -35,28 +40,49 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
  * window), «المستند» (the document made from it), the attachments, and the buttons of 01-product, each shown only with
  * its route's permission: «تعديل» (Update; a final need edits its notes only), «إلغاء» (`ui/reason-dialog`), «حذف»
  * (`Needs.Delete`, `ui/confirm-dialog`; a `Need.InUse` refusal shows the server's sentence as is). A hidden need (health)
- * answers 404 and the window says it can't be shown. Slice B adds the stock card, the one-press buttons, «فتح المستند»
- * and the full-page link.
+ * answers 404 and the window says it can't be shown. Slice B: the 08 header (the family name as a link to the family,
+ * the number chip «لـ <person>», then the pills), the stock card (free per warehouse, open orders), «المستندات» (every
+ * document made from it, each with «فتح المستند» when the caller may read it), «تنفيذ» / «شراء» gated like their routes
+ * («تنفيذ» disabled with its reason, e.g. the `missing[]` fields), and «فتح كصفحة كاملة» (`/beneficiaries/needs/<id>`).
  */
 @Component({
   selector: 'app-need-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsReasonDialog],
+  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, RouterLink],
   template: `
     <ams-drawer
       sizeKey="need"
       [open]="!!needId()"
       [title]="title()"
-      [chips]="chips()"
-      [meta]="meta()"
-      [pageLink]="null"
+      [titleLink]="familyLink()"
+      [band]="true"
+      [pageLink]="pageLink()"
       (closed)="closed.emit()"
     >
+      @if (need(); as n) {
+        <div amsDrawerSub class="need-head" data-testid="need-head">
+          <span class="need-head__num" data-testid="need-head-number"><span dir="ltr">{{ n.number }}</span> · {{ forWhom(n) }}</span>
+          @for (c of chips(); track $index) {
+            <ams-pill [variant]="c.tone ?? 'neutral'">{{ c.label }}</ams-pill>
+          }
+        </div>
+      }
       <div class="need-win" data-testid="need-window">
         @if (detail.isLoading() && !detail.hasValue()) {
           <div class="drawer-loading">جارٍ التحميل…</div>
         } @else if (loadError(); as msg) {
           <p class="note note--danger" role="alert" data-testid="need-window-error">{{ msg }}</p>
         } @else if (need(); as n) {
+          @if (inPage()) {
+            <header class="need-pagehead" data-testid="need-pagehead">
+              <h1><a class="need-pagehead__family" [routerLink]="familyLink()">{{ n.familyNameAr }}</a></h1>
+              <div class="need-head">
+                <span class="need-head__num"><span dir="ltr">{{ n.number }}</span> · {{ forWhom(n) }}</span>
+                @for (c of chips(); track $index) {
+                  <ams-pill [variant]="c.tone ?? 'neutral'">{{ c.label }}</ams-pill>
+                }
+              </div>
+            </header>
+          }
           <section class="need-card" aria-label="بيانات الاحتياج">
             <dl class="deflist" data-testid="need-facts">
               <dt>التصنيف</dt>
@@ -110,12 +136,31 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
             </p>
           }
 
-          <section aria-label="المستند">
-            <h3 class="need-h">المستند</h3>
-            @if (n.completedByDocNumber) {
-              <p data-testid="need-document"><span dir="ltr">{{ n.completedByDocNumber }}</span> · {{ docTypeLabel(n.completedByDocType) }}</p>
-            } @else {
-              <p class="muted">لم يُنفَّذ بعد.</p>
+          @if (stockRows(); as rows) {
+            <section aria-label="المخزون" data-testid="need-stock">
+              <h3 class="need-h">المتاح في المخازن</h3>
+              <ams-stock-levels [rows]="rows" [format]="fmtNumber" />
+              @if (openOrders().length) {
+                <p class="muted" data-testid="need-open-orders">أوامر شراء مفتوحة: <span dir="ltr">{{ openOrders().join('، ') }}</span></p>
+              }
+            </section>
+          }
+
+          <section aria-label="المستندات">
+            <h3 class="need-h">المستندات</h3>
+            @for (d of madeDocuments(); track d.id) {
+              <div class="doc-row" [attr.data-testid]="'need-made-' + d.number">
+                <span><span dir="ltr">{{ d.number }}</span> · {{ docTypeLabel(d.docType) }} · {{ docStatus(d.status) }}</span>
+                @if (docLink(d.docType, d.id); as link) {
+                  <a class="linklike" [routerLink]="link.path" [queryParams]="link.query" data-testid="need-open-doc">فتح المستند</a>
+                }
+              </div>
+            } @empty {
+              @if (n.completedByDocNumber) {
+                <p data-testid="need-document"><span dir="ltr">{{ n.completedByDocNumber }}</span> · {{ docTypeLabel(n.completedByDocType) }}</p>
+              } @else {
+                <p class="muted">لم يُنفَّذ بعد.</p>
+              }
             }
           </section>
 
@@ -144,6 +189,26 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
       </div>
       @if (need(); as n) {
         <div amsDrawerFoot class="need-foot">
+          @if (pressExecute(n)) {
+            <ams-button
+              variant="primary"
+              size="sm"
+              [disabled]="!!blocked(n) || press.busy()"
+              [attr.title]="blocked(n)"
+              (click)="runPress(n, 'execute')"
+              data-testid="need-execute"
+              >تنفيذ</ams-button
+            >
+            @if (blocked(n); as why) {
+              <small class="need-why" data-testid="need-execute-why">{{ why }}</small>
+            }
+          }
+          @if (pressBuy(n)) {
+            <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
+          }
+          @if (refusal(); as r) {
+            <small class="need-why need-why--danger" role="alert" data-testid="need-press-refused">{{ r }}</small>
+          }
           @if (canUpdate()) {
             <ams-button variant="secondary" size="sm" (click)="editRequested.emit(n)" data-testid="need-edit">{{ editAll(n) ? 'تعديل' : 'تعديل الملاحظات' }}</ams-button>
             @if (cancellable(n)) {
@@ -187,10 +252,10 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
     >
       <div class="dlg-form">
         <ams-file-drop [allowedExtensions]="extensions" [maxMb]="maxMb" (fileSelected)="file.set($event)" (cleared)="file.set(null)" data-testid="need-doc-file" />
-        <ams-field label="نوع المستند" kind="select" [options]="documentTypeOptions()" [value]="documentTypeId()" (valueChange)="documentTypeId.set($any($event) ?? '')" data-testid="need-doc-type" />
-        <ams-field label="العنوان" [optional]="true" [value]="docTitle()" (valueChange)="docTitle.set($any($event) ?? '')" />
-        <ams-field label="تاريخ المستند" kind="date" [optional]="true" [value]="docDate()" (valueChange)="docDate.set($any($event) ?? '')" />
-        <ams-field label="ملاحظة" [optional]="true" [value]="docNote()" (valueChange)="docNote.set($any($event) ?? '')" />
+        <ams-field label="نوع المستند" kind="select" [options]="documentTypeOptions()" [value]="documentTypeId()" (valueChange)="documentTypeId.set($event ?? '')" data-testid="need-doc-type" />
+        <ams-field label="العنوان" [optional]="true" [value]="docTitle()" (valueChange)="docTitle.set($event ?? '')" />
+        <ams-field label="تاريخ المستند" kind="date" [optional]="true" [value]="docDate()" (valueChange)="docDate.set($event ?? '')" />
+        <ams-field label="ملاحظة" [optional]="true" [value]="docNote()" (valueChange)="docNote.set($event ?? '')" />
         @if (uploadError(); as e) {
           <p class="inline-error" role="alert" data-testid="need-doc-error">{{ e }}</p>
         }
@@ -218,6 +283,11 @@ export class NeedWindow {
   readonly deleted = output<void>();
   readonly editRequested = output<NeedDto>();
   readonly expenseRequested = output<string>();
+  /** The window is shown inside the need's full page (no «فتح كصفحة كاملة»). */
+  readonly inPage = input(false);
+
+  protected readonly press = inject(NeedPressRunner);
+  protected readonly refusal = signal<string | null>(null);
 
   protected readonly detail = safeHttpResource<NeedDetail>(() => {
     const id = this.needId();
@@ -225,6 +295,19 @@ export class NeedWindow {
   });
   protected readonly need = computed(() => (this.detail.hasValue() ? this.detail.value().need : null));
   protected readonly documents = computed(() => (this.detail.hasValue() ? this.detail.value().documents : []));
+  protected readonly madeDocuments = computed(() => (this.detail.hasValue() ? (this.detail.value().madeDocuments ?? []) : []));
+  protected readonly openOrders = computed(() => (this.detail.hasValue() ? (this.detail.value().stock?.openOrderNumbers ?? []) : []));
+  /** The stock card (a Draft inventory need with an item): free stock per warehouse, in the need's unit. */
+  protected readonly stockRows = computed<readonly StockLevelRow[] | null>(() => {
+    const stock = this.detail.hasValue() ? this.detail.value().stock : null;
+    const n = this.need();
+    if (!stock || !n) return null;
+    return stock.warehouses.map((w) => {
+      const free = n.kind === 'Lending' ? w.freeUnits : w.freeQty;
+      return { warehouseNameAr: w.warehouseNameAr, onHand: free, reserved: 0, inTransit: 0, onOrder: 0, minimum: null, projected: free, belowMinimum: free < (n.quantity ?? 0) };
+    });
+  });
+  protected readonly fmtNumber = (v: number): string => qty(v, null);
   protected readonly loadError = computed(() => {
     const e = this.detail.error();
     if (!e) return null;
@@ -233,11 +316,18 @@ export class NeedWindow {
   });
 
   protected readonly title = computed(() => this.need()?.familyNameAr ?? 'احتياج');
-  protected readonly meta = computed(() => {
+  /** The shown need's family (the full page opens «من المصروف» on it). */
+  readonly familyId = computed(() => this.need()?.familyId ?? null);
+  /** 08: the family name opens the family's needs tab. */
+  protected readonly familyLink = computed(() => {
     const n = this.need();
-    if (!n) return null;
-    return `احتياج · ${n.kindAr} · ${n.number}${n.beneficiaryNameAr ? ` · لـ ${n.beneficiaryNameAr}` : ' · للأسرة كلها'}`;
+    return n ? `/beneficiaries/${n.familyId}/needs` : null;
   });
+  /** «فتح كصفحة كاملة»: the need's own page (off on that page itself). */
+  protected readonly pageLink = computed(() => (this.inPage() || !this.needId() ? null : `/beneficiaries/needs/${this.needId()}`));
+  protected forWhom(n: NeedDto): string {
+    return `${n.kindAr} · ${n.beneficiaryNameAr ? `لـ ${n.beneficiaryNameAr}` : 'للأسرة كلها'}`;
+  }
   protected readonly chips = computed<readonly DrawerChip[]>(() => {
     const n = this.need();
     if (!n) return [];
@@ -274,16 +364,32 @@ export class NeedWindow {
     return p ? enumLabel('lendingPeriodType', p) : '—';
   }
   protected docTypeLabel(t: string | null): string {
-    switch (t) {
-      case 'StockIssue':
-        return 'إذن صرف';
-      case 'Lending':
-        return 'إعارة';
-      case 'Expense':
-        return 'مصروف مالي';
-      default:
-        return 'مستند';
-    }
+    return docTypeAr(t);
+  }
+  protected docStatus(s: string): string {
+    return enumLabel('needDocStatus', s);
+  }
+  protected docLink(docType: string, id: string | null) {
+    return documentLink(docType, id, (p) => this.permissions.has(p));
+  }
+
+  // ─── «تنفيذ» / «شراء» (gated like their routes; the reason when «تنفيذ» can't run) ─────────────────────────────
+  private readonly has = (p: string): boolean => this.permissions.has(p);
+  protected pressExecute(n: NeedDto): boolean {
+    return !this.readOnly() && n.status === 'Draft' && mayPress(executeKind(n), this.has);
+  }
+  protected pressBuy(n: NeedDto): boolean {
+    return !this.readOnly() && canBuy(n) && mayPress('buy', this.has);
+  }
+  protected blocked(n: NeedDto): string | null {
+    return canExecute(n, this.has) ? null : executeBlocked(n);
+  }
+  protected async runPress(n: NeedDto, mode: 'execute' | 'buy'): Promise<void> {
+    this.refusal.set(null);
+    const r = await this.press.run(mode, [n]);
+    this.refusal.set(r.refused[n.id] ?? null);
+    this.detail.reload();
+    this.changed.emit();
   }
 
   // ─── cancel / delete ──────────────────────────────────────────────────────────────────────────────

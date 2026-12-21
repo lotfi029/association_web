@@ -41,7 +41,7 @@ import { canEditAll } from './need-rules';
       @if (notesOnly()) {
         <div class="need-details">
           <p class="muted" data-testid="need-notes-only">الاحتياج {{ editing()!.statusAr }}: تُعدَّل الملاحظات فقط.</p>
-          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch({ notes: $any($event) ?? '' })" data-testid="need-notes" />
+          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch({ notes: $event ?? '' })" data-testid="need-notes" />
         </div>
       } @else {
         <app-need-fields
@@ -59,10 +59,10 @@ import { canEditAll } from './need-rules';
       }
       @if (!notesOnly()) {
         <div qcDetails class="need-details">
-          <ams-field label="الأولوية" kind="select" [options]="priorityOptions" [value]="draft().priority" (valueChange)="patch({ priority: $any($event) ?? 'Normal' })" data-testid="need-priority" />
-          <ams-field label="مطلوب قبل" kind="date" [optional]="true" [value]="draft().neededBy" (valueChange)="patch({ neededBy: $any($event) ?? '' })" data-testid="need-needed-by" />
-          <ams-field label="الوصف" [optional]="true" [value]="draft().description" (valueChange)="patch({ description: $any($event) ?? '' })" data-testid="need-description" />
-          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch({ notes: $any($event) ?? '' })" data-testid="need-notes" />
+          <ams-field label="الأولوية" kind="select" [options]="priorityOptions" [value]="draft().priority" (valueChange)="patch({ priority: $event ?? 'Normal' })" data-testid="need-priority" />
+          <ams-field label="مطلوب قبل" kind="date" [optional]="true" [value]="draft().neededBy" (valueChange)="patch({ neededBy: $event ?? '' })" data-testid="need-needed-by" />
+          <ams-field label="الوصف" [optional]="true" [value]="draft().description" (valueChange)="patch({ description: $event ?? '' })" data-testid="need-description" />
+          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch({ notes: $event ?? '' })" data-testid="need-notes" />
         </div>
       }
       @if (error(); as e) {

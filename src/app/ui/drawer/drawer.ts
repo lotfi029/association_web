@@ -1,7 +1,7 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, effect, ElementRef, inject, input, model, output, signal, untracked, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { useFocusReturn } from '@ui/overlay/focus-return';
@@ -44,13 +44,14 @@ export interface DrawerChip {
  */
 @Component({
   selector: 'ams-drawer',
-  imports: [CdkTrapFocus, NgTemplateOutlet, AmsIcon, AmsPill, AmsSegmented, AmsTabs],
+  imports: [CdkTrapFocus, NgTemplateOutlet, RouterLink, AmsIcon, AmsPill, AmsSegmented, AmsTabs],
   // A drawer opened from inside an inline one is an overlay again.
   providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
     <ng-template #body><ng-content /></ng-template>
     <ng-template #figure><ng-content select="[amsDrawerFigure]" /></ng-template>
     <ng-template #foot><ng-content select="[amsDrawerFoot]" /></ng-template>
+    <ng-template #sub><ng-content select="[amsDrawerSub]" /></ng-template>
     @if (page) {
       @if (open()) {
         <section class="ams-drawer ams-drawer--page" [attr.aria-label]="title()">
@@ -132,7 +133,8 @@ export interface DrawerChip {
                     }
                   </div>
                 }
-                <h2 [id]="titleId">{{ title() }}</h2>
+                <h2 [id]="titleId">@if (titleLink(); as link) {<a class="ams-drawer__title-link" [routerLink]="link" data-testid="drawer-title-link">{{ title() }}</a>} @else {{{ title() }}}</h2>
+                <ng-container [ngTemplateOutlet]="sub" />
                 @if (meta()) {
                   <p class="ams-drawer__meta" data-testid="drawer-meta">{{ meta() }}</p>
                 }
@@ -202,6 +204,8 @@ export class AmsDrawer {
   readonly meta = input<string | null>(null);
   /** FRD: the band without chips or meta (a caller that projects only `[amsDrawerFigure]`). */
   readonly band = input(false);
+  /** NWF (08 header): the title as a link (the need window's family name opens the family). */
+  readonly titleLink = input<string | null>(null);
   protected readonly banded = computed(() => this.band() || this.chips().length > 0 || !!this.meta());
   readonly closed = output<void>();
 

@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { drawerParam } from '@core/router/drawer-param';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
@@ -10,32 +10,59 @@ import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { safeRxResource } from '@util/safe-resource';
+import { bulkActions, documentLink } from './need-actions';
 import { NeedCreate } from './need-create';
+import { NeedPressRunner } from './need-press';
 import { NeedWindow } from './need-window';
 import { NeedsTable } from './needs-table';
 
 /**
  * NWF (05, family profile «الاحتياجات»): the family's needs on the shared `needs-table`, «إضافة احتياج» (the family
  * fixed) and the need window (`?open=<needId>`). Writes need `Inventory.Beneficiaries.Update`; a merged family is read
- * only. A medical need never reaches a caller without Health (the server drops it). Slice B adds the one-press actions,
- * the bulk bar and «عرض في صفحة الاحتياجات».
+ * only. A medical need never reaches a caller without Health (the server drops it). Slice B: the row's one-press button
+ * (gated like its route), the bulk bar «تنفيذ» / «شراء» (only when every selected need allows it), the per-need refusal
+ * sentence, and «عرض في صفحة الاحتياجات» (the needs page filtered to this family, `?family=<id>`).
  */
 @Component({
   selector: 'app-family-needs-tab',
-  imports: [AmsButton, AmsEmpty, NeedCreate, NeedWindow, NeedsTable],
+  imports: [AmsButton, AmsEmpty, NeedCreate, NeedWindow, NeedsTable, RouterLink],
   template: `
-    @if (canEdit()) {
-      <div class="needs-actions">
+    <div class="needs-actions">
+      @if (canEdit()) {
         <ams-button variant="primary" size="sm" (click)="openCreate(null)" data-testid="need-add">+ إضافة احتياج</ams-button>
-      </div>
-    }
+      }
+      <a class="linklike" routerLink="/beneficiaries/needs" [queryParams]="{ family: family().id }" data-testid="need-board-link">عرض في صفحة الاحتياجات</a>
+    </div>
     @if (needs.error()) {
       <p class="muted" role="alert">
         تعذّر تحميل الاحتياجات.
         <button type="button" class="linklike" (click)="needs.reload()">إعادة المحاولة</button>
       </p>
     } @else if (needs.hasValue()) {
-      <app-needs-table [needs]="needs.value()" scope="family" (opened)="drawer.open($event.id)" (completeRequested)="openCreate($event)">
+      <app-needs-table
+        [needs]="needs.value()"
+        scope="family"
+        [selectable]="canPress()"
+        [(selectedIds)]="selected"
+        [refusals]="refusals()"
+        [busy]="press.busy()"
+        [canUpdate]="canEdit()"
+        (opened)="drawer.open($event.id)"
+        (completeRequested)="openCreate($event)"
+        (pressRequested)="runPress($event.mode, [$event.need])"
+        (documentRequested)="openDocument($event)"
+      >
+        <div amsTableBulkActions class="needs-actions">
+          @if (bulk().execute) {
+            <ams-button variant="primary" size="sm" [disabled]="press.busy()" (click)="runPress('execute', selectedRows())" data-testid="needs-bulk-execute">تنفيذ</ams-button>
+          }
+          @if (bulk().buy) {
+            <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress('buy', selectedRows())" data-testid="needs-bulk-buy">شراء</ams-button>
+          }
+          @if (!bulk().execute && !bulk().buy) {
+            <small class="muted">لا إجراء واحد يصلح لكل المحدد.</small>
+          }
+        </div>
         <div amsTableEmpty>
           <ams-empty message="لا توجد احتياجات مسجَّلة لهذا المستفيد." />
         </div>
@@ -83,6 +110,30 @@ export class FamilyNeedsTab {
   protected readonly needs = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.api.familyNeeds(params) });
   protected readonly people = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
   protected readonly tree = safeRxResource({ params: () => (this.canEdit() ? true : undefined), stream: () => this.api.pickerTree() });
+
+  // ─── slice B: presses ─────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly press = inject(NeedPressRunner);
+  private readonly has = (p: string): boolean => this.permissions.has(p);
+  protected readonly canPress = computed(
+    () => !this.readOnly() && ['Inventory.StockEntries.Create', 'Inventory.Lending.Manage', 'Inventory.PurchaseOrders.Manage', 'Finance.Transactions.Create'].some((p) => this.has(p)),
+  );
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly selectedRows = computed(() => (this.needs.hasValue() ? this.needs.value() : []).filter((n) => this.selected().has(n.id)));
+  protected readonly bulk = computed(() => bulkActions(this.selectedRows(), this.has));
+  protected readonly refusals = signal<Readonly<Record<string, string>>>({});
+
+  protected async runPress(mode: 'execute' | 'buy', rows: readonly NeedDto[]): Promise<void> {
+    if (!rows.length || this.readOnly()) return;
+    const r = await this.press.run(mode, rows);
+    this.refusals.set(r.refused);
+    this.selected.set(new Set(Object.keys(r.refused)));
+    this.onChanged();
+  }
+
+  protected openDocument(n: NeedDto): void {
+    const link = documentLink(n.completedByDocType, n.completedByDocId, this.has);
+    if (link) void this.router.navigate([link.path], { queryParams: link.query ?? {} });
+  }
 
   protected readonly createOpen = signal(false);
   protected readonly editing = signal<NeedDto | null>(null);

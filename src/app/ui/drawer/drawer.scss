@@ -257,6 +257,12 @@
     gap: var(--s1);
   }
 
+  &__title-link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
   &__meta {
     margin: 0;
     font-size: var(--fs-sm);

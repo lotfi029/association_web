@@ -1,22 +1,23 @@
-import { Component, computed, input, model, output } from '@angular/core';
+import { Component, computed, inject, input, model, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { money, qty } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
 import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { enumLabel } from '@util/enum-labels';
+import { type NeedRowAction, ROW_ACTION_LABELS, executeBlocked, rowAction } from './need-actions';
 import { byNeedOrder, needStatusVariant, needTagVariant } from './need-rules';
-
-/** What the row's one button does (slice A: complete the data, or view). */
-export type NeedRowAction = 'complete' | 'view';
 
 /**
  * NWF (05 `needs-table`, D20 / D22): the one needs table, the same on the family tab and (slice B) the needs page.
  * Rows are sorted by priority (عاجل first), then the creation time. **A click anywhere on a row opens the need window
  * (D25)**; the checkbox, the number link and the action button keep their own job (they stop the click). Text columns
  * align to the start, figures and buttons to the centre; below the phone width each row is a card with the same fields
- * (`ams-table` stack mode). The «المتاح» column and the one-press «تنفيذ» / «شراء» buttons come with slice B.
+ * (`ams-table` stack mode). Slice B: the «المتاح» column (free stock in the caller-independent count, D7, with «منتظرون على
+ * الصنف» as its tooltip), the one button chosen by `rowAction` and gated like its route, and the server's refusal
+ * sentence under a row that a press refused.
  */
 @Component({
   selector: 'app-needs-table',
@@ -68,15 +69,39 @@ export type NeedRowAction = 'complete' | 'view';
             <ams-pill class="need-pill" [variant]="tagVariant(t)">{{ tagLabel(t) }}</ams-pill>
           }
         </span>
+        @if (refusals()[n.id]; as why) {
+          <small class="need-refused" role="alert" [attr.data-testid]="'need-refused-' + n.number">{{ why }}</small>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="free" let-n>
+        @if (n.freeQty !== null && n.freeQty !== undefined) {
+          <span
+            class="need-free"
+            [class.is-short]="n.kind !== 'Finance' && n.freeQty < n.quantity"
+            [attr.title]="waitingText(n)"
+            dir="ltr"
+            [attr.data-testid]="'need-free-' + n.number"
+            >{{ freeText(n) }}</span
+          >
+          @if (waitingText(n); as w) {
+            <small class="need-sub">{{ w }}</small>
+          }
+        } @else {
+          <span class="need-sub">—</span>
+        }
       </ng-template>
       <ng-template amsCellTemplate="action" let-n>
+        @let a = actionOf(n);
         <ams-button
           class="need-action"
-          variant="secondary"
+          [variant]="a === 'execute' || a === 'buy' ? 'primary' : 'secondary'"
           size="sm"
+          [disabled]="busy() && (a === 'execute' || a === 'buy')"
+          [attr.title]="a === 'view' ? blockedText(n) : null"
           (click)="$event.stopPropagation(); act(n)"
           [attr.data-testid]="'need-action-' + n.number"
-          >{{ actionOf(n) === 'complete' ? 'إكمال البيانات' : 'عرض' }}</ams-button
+          [attr.data-action]="a"
+          >{{ labels[a] }}</ams-button
         >
       </ng-template>
     </ams-table>
@@ -117,6 +142,18 @@ export type NeedRowAction = 'complete' | 'view';
     .need-action {
       min-width: 7.5rem;
     }
+    .need-free {
+      font-variant-numeric: tabular-nums;
+    }
+    .need-free.is-short {
+      color: var(--danger);
+    }
+    .need-refused {
+      display: block;
+      flex-basis: 100%;
+      color: var(--danger);
+      font-size: var(--fs-sm);
+    }
   `,
 })
 export class NeedsTable {
@@ -128,6 +165,19 @@ export class NeedsTable {
   readonly opened = output<NeedDto>();
   /** «إكمال البيانات»: the edit window. */
   readonly completeRequested = output<NeedDto>();
+  /** «تنفيذ» / «شراء» on one row (the host runs the press). */
+  readonly pressRequested = output<{ need: NeedDto; mode: 'execute' | 'buy' }>();
+  /** «فتح المستند»: the document that completed the need. */
+  readonly documentRequested = output<NeedDto>();
+  /** Per-need refusal sentences from the last press (need id → the server's Arabic text). */
+  readonly refusals = input<Readonly<Record<string, string>>>({});
+  /** A press is running: the press buttons wait. */
+  readonly busy = input(false);
+  /** The host may edit (not merged, `Inventory.Beneficiaries.Update`). */
+  readonly canUpdate = input(false);
+
+  private readonly permissions = inject(PermissionService);
+  protected readonly labels = ROW_ACTION_LABELS;
 
   protected readonly sorted = computed(() => [...this.needs()].sort(byNeedOrder));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
@@ -136,6 +186,7 @@ export class NeedsTable {
     { key: 'who', label: this.scope() === 'family' ? 'لمن' : 'الأسرة / الفرد' },
     { key: 'what', label: 'البيان والنوع', stackRole: 'wide' },
     { key: 'required', label: 'المطلوب', numeric: true },
+    { key: 'free', label: 'المتاح', numeric: true, hideAt: 'drawer' },
     { key: 'status', label: 'الحالة', stackRole: 'wide' },
     { key: 'action', label: 'إجراء', stackRole: 'action' },
   ]);
@@ -162,11 +213,27 @@ export class NeedsTable {
   }
 
   protected actionOf(n: NeedDto): NeedRowAction {
-    return n.status === 'Draft' && n.missing.length > 0 && !n.tags.includes('AwaitingCompletion') ? 'complete' : 'view';
+    return rowAction(n, (p) => this.permissions.has(p), this.canUpdate());
+  }
+
+  /** Why a Draft row only offers «عرض» (the button's tooltip). */
+  protected blockedText(n: NeedDto): string | null {
+    return n.status === 'Draft' ? executeBlocked(n) : null;
+  }
+
+  protected freeText(n: NeedDto): string {
+    return qty(n.freeQty ?? 0, n.unitNameAr);
+  }
+
+  protected waitingText(n: NeedDto): string | null {
+    return n.waitingOnItem && n.waitingOnItem > 1 ? `منتظرون على الصنف: ${n.waitingOnItem}` : null;
   }
 
   protected act(n: NeedDto): void {
-    if (this.actionOf(n) === 'complete') this.completeRequested.emit(n);
+    const a = this.actionOf(n);
+    if (a === 'complete') this.completeRequested.emit(n);
+    else if (a === 'execute' || a === 'buy') this.pressRequested.emit({ need: n, mode: a });
+    else if (a === 'openDoc') this.documentRequested.emit(n);
     else this.opened.emit(n);
   }
 }

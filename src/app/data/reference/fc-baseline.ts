@@ -27,8 +27,9 @@ export const FC_BASELINE = {
     'GET /api/need-categories/tree',
     'GET /api/families/lookups/need-tree',
     'GET /api/families/{id}/needs',
-    'POST /api/families/{id}/need-lines',
-    'POST /api/need-lines/{id}/status',
+    // NWF N1: the need lines are gone (410); a need is one item with a type.
+    'POST /api/families/{id}/needs',
+    'PUT /api/needs/{id}',
     'POST /api/needs/{id}/documents',
     'GET /api/waiting-list',
     'GET /api/waiting-list/counts',

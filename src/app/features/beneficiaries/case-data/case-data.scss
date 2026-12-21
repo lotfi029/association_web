@@ -121,3 +121,74 @@ tr.excluded .excluded-note {
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
+
+// NWF (D26-D28): the expense lines - a clickable row, status, needs sub-rows, the bulk bar.
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+
+  // A header's `.sr-only` label is absolute: without a positioned cell its containing block is outside the scroller, so at
+  // 390px it stuck out of the page (the nwf sweep found it). The cell holds it inside the scroll area.
+  th {
+    position: relative;
+  }
+}
+
+tr.money-line,
+tr.money-need {
+  cursor: pointer;
+
+  &:hover td {
+    background: var(--hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+tr.money-line.completed td {
+  color: var(--text-3);
+}
+
+tr.money-need td {
+  background: var(--subsurface);
+  font-size: var(--fs-sm);
+}
+
+.money-need__num {
+  text-align: end;
+}
+
+.money-tick {
+  width: 2.25rem;
+  text-align: center;
+}
+
+.money-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.money-menu {
+  white-space: nowrap;
+}
+
+.money-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-btn);
+  background: var(--info-bg);
+}

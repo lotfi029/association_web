@@ -92,7 +92,7 @@ try {
     sponsorship: { nameAr: `KPROOF-PTY-W كفالة ${TAG}`, fundId: GEN, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
     sponsor: { supplierId: sponsor, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null } }, [201])).id;
   const need = (await must('Admin', 'POST', `/api/spn/families/${family}/needs`, {
-    need: { beneficiaryId: null, needLineId: null, titleAr: `KPROOF-PTY-W مصروف ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
+    need: { beneficiaryId: null, titleAr: `KPROOF-PTY-W مصروف ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
       dueDate: today, endDate: null, itemId: null, warehouseId: null, priceSource: 'Manual', notes: null },
     cost: { quantity: null, unitPrice: null, amount: 300 }, cashAlternative: null }, [201])).id;
   await must('Admin', 'POST', `/api/spn/needs/${need}/submit`, undefined, [200]);
@@ -142,7 +142,7 @@ try {
       sponsorship: { nameAr: `KPROOF-PTY-W كفالة موقوف ${TAG}`, fundId: GEN, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
       sponsor: { supplierId: off, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null } }, [201])).id;
     const needOff = (await must('Admin', 'POST', `/api/spn/families/${family}/needs`, {
-      need: { beneficiaryId: null, needLineId: null, titleAr: `KPROOF-PTY-W مصروف موقوف ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
+      need: { beneficiaryId: null, titleAr: `KPROOF-PTY-W مصروف موقوف ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
         dueDate: today, endDate: null, itemId: null, warehouseId: null, priceSource: 'Manual', notes: null },
       cost: { quantity: null, unitPrice: null, amount: 40 }, cashAlternative: null }, [201])).id;
     await must('Admin', 'POST', `/api/spn/needs/${needOff}/submit`, undefined, [200]);
@@ -297,7 +297,7 @@ try {
       sponsorship: { nameAr: `KPROOF-PTY-W كفالة مغطاة ${TAG}`, fundId: GEN, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
       sponsor: { supplierId: sponsor, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null } }, [201])).id;
     const need2 = (await must('Admin', 'POST', `/api/spn/families/${family}/needs`, {
-      need: { beneficiaryId: null, needLineId: null, titleAr: `KPROOF-PTY-W مصروف مغطى ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
+      need: { beneficiaryId: null, titleAr: `KPROOF-PTY-W مصروف مغطى ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
         dueDate: today, endDate: null, itemId: null, warehouseId: null, priceSource: 'Manual', notes: null },
       cost: { quantity: null, unitPrice: null, amount: 80 }, cashAlternative: null }, [201])).id;
     await must('Admin', 'POST', `/api/spn/needs/${need2}/submit`, undefined, [200]);

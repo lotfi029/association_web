@@ -1,8 +1,7 @@
-/** FC W3 (association_api PROGRESS ## A3): the needs tree, needs, lines, documents and the waiting list. */
+/** NWF (association_docs needs-workflow 04-api): the needs tree, one need = one item with a type, its documents, expense
+ *  lines → needs and the waiting list. The old need lines are gone (the API answers 410). */
 import type { PriorityRef } from '@data/reference/models/master-data.model';
 
-export type NeedLineStatus = 'Open' | 'Waiting' | 'InProgress' | 'Fulfilled' | 'Cancelled';
-export type NeedFrequency = 'OneTime' | 'Monthly' | 'Yearly';
 export type NeedPriority = 'Urgent' | 'Normal';
 export type NeedTarget = 'Family' | 'Beneficiary' | 'Either';
 
@@ -42,33 +41,67 @@ export interface NeedCategoryRequest {
   readonly isSponsorable: boolean;
 }
 
-export interface NeedLine {
+/** The kind fixed at create (04): an inventory need is Issue, or Lending when its item is lendable. */
+export type NeedKind = 'Issue' | 'Lending' | 'Finance';
+/** The create window's two choices (`NeedInput.kind`); the server picks Issue / Lending from the item. */
+export type NeedType = 'Inventory' | 'Finance';
+export type NeedStatus = 'Draft' | 'Completed' | 'Cancelled' | 'Reversed' | 'Returned';
+/** Live tags, computed by the server on read (01-product "Tags"). */
+export type NeedTag = 'Available' | 'Unavailable' | 'Buying' | 'Incomplete' | 'AwaitingCompletion' | 'PartlyReturned';
+/** A lending need's period (`NeedLendingPeriod`): open-ended or a fixed term set when the lending is made. */
+export type LendingPeriod = 'Open' | 'Fixed';
+
+/** `NeedDto`. `amount` is null for a caller without Finance.Transactions.View (show «—», never 0). */
+export interface NeedDto {
   readonly id: string;
+  readonly number: string;
+  readonly familyId: string;
+  readonly familyNumber: string;
+  readonly familyNameAr: string;
+  readonly beneficiaryId: string | null;
+  readonly beneficiaryNameAr: string | null;
   readonly categoryId: string;
   readonly categoryAr: string;
   readonly categoryPathAr: string;
+  readonly rootId: string;
+  readonly isSensitive: boolean;
+  readonly kind: NeedKind;
+  readonly kindAr: string;
+  readonly itemId: string | null;
+  readonly itemNameAr: string | null;
+  readonly unitNameAr: string | null;
+  readonly quantity: number | null;
+  readonly warehouseId: string | null;
+  readonly receiverName: string | null;
+  readonly receiverNationalId: string | null;
+  readonly receiverPhone: string | null;
+  readonly periodType: string | null;
+  readonly amount: number | null;
+  readonly accountId: string | null;
+  readonly fundId: string | null;
+  readonly expenseCategoryId: string | null;
   readonly description: string | null;
-  readonly quantity: number;
-  readonly unit: string | null;
-  readonly unitCost: number;
-  readonly totalCost: number;
-  readonly frequency: NeedFrequency;
-  readonly frequencyAr: string;
-  readonly startDate: string | null;
-  readonly neededBy: string | null;
-  readonly providerOrPlace: string | null;
   readonly priority: NeedPriority;
   readonly priorityAr: string;
-  readonly status: NeedLineStatus;
+  readonly neededBy: string | null;
+  readonly status: NeedStatus;
   readonly statusAr: string;
   readonly statusDate: string;
-  readonly statusNote: string | null;
+  readonly statusReason: string | null;
+  readonly completedByDocType: string | null;
+  readonly completedByDocId: string | null;
+  readonly completedByDocNumber: string | null;
   readonly notes: string | null;
+  readonly createdAtUtc: string;
+  readonly tags: readonly NeedTag[];
+  /** The Arabic names of the fields still missing («بيانات ناقصة»); empty when complete. */
+  readonly missing: readonly string[];
+  /** D27: the expense line the need was converted from (null when made directly or when the line was deleted). */
+  readonly sourceExpenseLine: { readonly id: string; readonly typeNameAr: string } | null;
 }
 
 export interface NeedDocument {
   readonly id: string;
-  readonly needLineId: string | null;
   readonly attachmentId: string;
   readonly title: string;
   readonly originalName: string;
@@ -81,66 +114,53 @@ export interface NeedDocument {
   readonly note: string | null;
 }
 
-export interface Need {
-  readonly id: string;
-  readonly needNumber: string;
-  readonly familyId: string;
-  readonly beneficiaryId: string | null;
-  readonly beneficiaryNameAr: string | null;
-  readonly rootId: string;
-  readonly rootAr: string;
-  readonly isSensitive: boolean;
-  readonly status: NeedLineStatus;
-  readonly statusAr: string;
-  readonly priority: NeedPriority;
-  readonly priorityAr: string;
-  readonly requestedOn: string;
-  readonly oneTimeCost: number;
-  readonly monthlyCost: number;
-  readonly linesCount: number;
-  readonly openLinesCount: number;
-  readonly notes: string | null;
-  readonly lines: readonly NeedLine[];
+export interface NeedDetail {
+  readonly need: NeedDto;
   readonly documents: readonly NeedDocument[];
 }
 
-export interface NeedLineInput {
-  readonly rootId: string;
+/** `NeedInput` (create and edit). A final need may change only `notes` (D15). The source expense line is never input. */
+export interface NeedInput {
   readonly beneficiaryId: string | null;
   readonly categoryId: string;
-  readonly description: string | null;
+  readonly kind: NeedType;
+  readonly itemId: string | null;
   readonly quantity: number | null;
-  readonly unit: string | null;
-  readonly unitCost: number | null;
-  readonly frequency: NeedFrequency;
-  readonly startDate: string | null;
+  readonly warehouseId: string | null;
+  readonly receiverName: string | null;
+  readonly receiverNationalId: string | null;
+  readonly receiverPhone: string | null;
+  readonly periodType: string | null;
+  readonly amount: number | null;
+  readonly accountId: string | null;
+  readonly expenseCategoryId: string | null;
+  readonly description: string | null;
+  readonly priority: NeedPriority | null;
   readonly neededBy: string | null;
-  readonly providerOrPlace: string | null;
-  readonly priority: NeedPriority;
-  readonly status: NeedLineStatus | null;
   readonly notes: string | null;
-  /** FC-FIX-2 (R-M1, the prototype): an add as Waiting carries the waiting prompt's two marks. */
-  readonly markBeneficiaryWaiting?: boolean;
-  readonly markFamilyWaiting?: boolean;
 }
 
-export type NeedLineEdit = Omit<NeedLineInput, 'rootId' | 'beneficiaryId' | 'status' | 'markBeneficiaryWaiting' | 'markFamilyWaiting'>;
-
-export interface AddNeedLineResult {
-  readonly needId: string;
-  readonly needNumber: string;
-  readonly created: boolean;
-  readonly lineId: string;
+export interface NeedCreated {
+  readonly id: string;
+  readonly number: string;
 }
 
-export interface NeedLineStatusRequest {
-  readonly status: NeedLineStatus;
-  readonly note: string | null;
-  readonly markBeneficiaryWaiting?: boolean;
-  readonly markFamilyWaiting?: boolean;
+/** D28: what happens to the expense line when it becomes a need. */
+export type AfterConvert = 'Keep' | 'CompleteNow' | 'CompleteWithNeed';
+
+export interface ExpenseToNeedLine {
+  readonly expenseLineId: string;
+  readonly need: NeedInput;
+  readonly afterConvert: AfterConvert;
 }
 
-export type WaitingKind = 'family' | 'beneficiary' | 'line';
+/** A refused conversion: the problem's `extensions.rows` (every refused row, by its index in the request). */
+export interface ConvertRefusedRow {
+  readonly index: number;
+  readonly code: string;
+}
+
+export type WaitingKind = 'family' | 'beneficiary' | 'need';
 
 export interface WaitingItem {
   readonly kind: WaitingKind;
@@ -150,33 +170,23 @@ export interface WaitingItem {
   readonly beneficiaryId: string | null;
   readonly beneficiaryNameAr: string | null;
   readonly needId?: string | null;
-  readonly needLineId?: string | null;
   readonly needNumber?: string | null;
   readonly categoryAr?: string | null;
   readonly since: string | null;
   readonly reason: string | null;
   readonly daysWaiting: number;
-  /** FC-FIX-2: the family's priority (absent when it has none). */
+  /** The family's priority (absent when it has none). */
   readonly priority?: PriorityRef | null;
-  /** FC-FIX-2: a line's own priority (lines only) - the line list's first order. */
-  readonly linePriority?: NeedPriority | null;
+  /** NWF: a need's own priority (needs only). */
+  readonly needPriority?: NeedPriority | null;
 }
 
 export interface WaitingCounts {
   readonly families: number;
   readonly beneficiaries: number;
-  readonly lines: number;
+  /** NWF (Q1): Draft inventory needs tagged «غير متاح». */
+  readonly needs: number;
   readonly total: number;
 }
 
-/** The Arabic words of a line's status, frequency and priority (the API's `*Ar`, schema v5 §6) — for the selects. */
-export const NEED_LINE_STATUS_LABELS: Readonly<Record<NeedLineStatus, string>> = {
-  Open: 'مفتوح',
-  Waiting: 'انتظار',
-  InProgress: 'قيد التنفيذ',
-  Fulfilled: 'تم',
-  Cancelled: 'ملغى',
-};
-export const NEED_FREQUENCY_LABELS: Readonly<Record<NeedFrequency, string>> = { OneTime: 'مرة واحدة', Monthly: 'شهري', Yearly: 'سنوي' };
-export const NEED_PRIORITY_LABELS: Readonly<Record<NeedPriority, string>> = { Urgent: 'عاجل', Normal: 'عادي' };
 export const NEED_TARGET_LABELS: Readonly<Record<NeedTarget, string>> = { Family: 'المستفيد', Beneficiary: 'فرد', Either: 'أيٌّ منهما' };

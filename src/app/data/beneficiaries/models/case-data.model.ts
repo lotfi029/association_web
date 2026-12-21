@@ -2,6 +2,7 @@
  * FC W2 (association_api PROGRESS ## A2): the case-study data — the lookup lists (governorates, centres, villages, income /
  * expense / document types), the family's income and expense lines, housing and research.
  */
+import type { NeedKind, NeedStatus } from './need.model';
 
 export type CaseLookupKind = 'governorates' | 'centers' | 'villages' | 'income-types' | 'expense-types' | 'document-types';
 
@@ -25,19 +26,34 @@ export interface CaseLookupRequest {
 
 export type MoneyKind = 'incomes' | 'expenses';
 
-/** One income or expense line. `isRestricted`: tied to a sensitive (medical) need line and the caller has no
- * `Members.Health` — its note and need line are hidden, and a save keeps it as stored. */
+/** D28: an expense line's state; a completed line no longer counts in the family's expenses. */
+export type ExpenseLineStatus = 'Open' | 'Completed';
+
+/** D27: a need made from an expense line. A health-hidden need is absent for a reader without Members.Health; a finance
+ * need's `amount` is null without Finance.Transactions.View. */
+export interface ExpenseLineNeed {
+  readonly id: string;
+  readonly number: string;
+  readonly kind: NeedKind;
+  readonly status: NeedStatus;
+  readonly amount: number | null;
+}
+
+/** One income or expense line. `isRestricted`: a pre-NWF line tied to a medical need line and the caller has no
+ * `Members.Health` — its note is hidden, and a save keeps it as stored. Expense lines also carry `status`, `statusDate`
+ * and `needs` (D26-D28); income lines never do. */
 export interface MoneyLine {
   readonly id: string;
   readonly beneficiaryId: string | null;
   readonly beneficiaryNameAr: string | null;
   readonly typeId: string;
   readonly typeAr: string;
-  readonly needLineId: string | null;
-  readonly needLineAr?: string | null;
   readonly amount: number;
   readonly note: string | null;
   readonly isRestricted: boolean;
+  readonly status?: ExpenseLineStatus;
+  readonly statusDate?: string | null;
+  readonly needs?: readonly ExpenseLineNeed[];
 }
 
 export interface FamilyMoney {
@@ -49,7 +65,6 @@ export interface MoneyLineInput {
   readonly id: string | null;
   readonly beneficiaryId: string | null;
   readonly typeId: string;
-  readonly needLineId: string | null;
   readonly amount: number;
   readonly note: string | null;
 }

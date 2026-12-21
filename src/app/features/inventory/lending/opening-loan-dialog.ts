@@ -357,7 +357,6 @@ export class OpeningLoanDialog {
         this.api.createOpeningLending({
           familyId: this.family()!.id,
           beneficiaryId: this.memberId() || null,
-          needLineId: null,
           warehouseId: this.warehouseId(),
           productId: this.productId(),
           supplierId: this.supplierId(),

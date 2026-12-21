@@ -1,6 +1,6 @@
 @use '../../../../styles/breakpoints' as bp;
 
-// FC W3: the needs tab and its drawer. Tokens only.
+// NWF (05): the family needs tab and the need window. Tokens only.
 :host {
   min-width: 0;
   display: flex;
@@ -8,64 +8,62 @@
   gap: var(--s4);
 }
 
-.needs-title {
-  margin: 0;
-  font-size: var(--fs-card);
-  color: var(--heading);
-}
-
 .needs-actions {
-  margin-top: 0;
-}
-
-.need-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2) var(--s3);
-  margin-bottom: var(--s3);
+  gap: var(--s2);
 }
 
-.muted-inline {
-  font-size: var(--fs-sm);
-  color: var(--text-3);
+.need-win {
+  display: grid;
+  gap: var(--s4);
+}
+
+.need-card {
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+}
+
+.deflist {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--s2) var(--s4);
+  margin: 0;
+
+  dt {
+    color: var(--text-3);
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.need-h {
+  margin: 0 0 var(--s2);
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+
+.need-source {
+  margin: 0;
+}
+
+.need-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  width: 100%;
 }
 
 .num {
   font-family: var(--font-num);
   direction: ltr;
   unicode-bidi: isolate;
-}
-
-.need-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-sm);
-
-  th {
-    text-align: start;
-    background: var(--th-bg);
-    color: var(--th-fg);
-    border-bottom: 1px solid var(--th-bd);
-    padding: var(--s2);
-    font-weight: 600;
-  }
-
-  td {
-    padding: var(--s2);
-    border-bottom: 1px solid var(--border);
-    vertical-align: top;
-  }
-}
-
-.line-actions {
-  white-space: nowrap;
-}
-
-.docs-title {
-  margin: var(--s4) 0 var(--s2);
-  font-size: var(--fs-label);
-  color: var(--text-2);
 }
 
 .doc-row {
@@ -82,47 +80,43 @@
   }
 }
 
-.need-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-
-.need-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--s3);
-}
-
-.waiting-prompt {
-  padding: var(--s3);
-  border: 1px solid var(--warning-bd);
-  background: var(--warning-bg);
-  border-radius: var(--r-sm);
-
-  p {
-    margin: 0 0 var(--s2);
-  }
-}
-
-.table-scroll {
-  position: relative;
-  max-width: 100%;
-  overflow-x: auto;
-}
-
 @include bp.bp-phone {
   .doc-row {
     flex-wrap: wrap;
   }
+
+  .deflist {
+    grid-template-columns: 1fr;
+    gap: var(--s1);
+
+    dd {
+      margin-bottom: var(--s2);
+    }
+  }
 }
 
-ams-card {
-  min-width: 0;
+.drawer-loading {
+  padding: var(--s5);
+  text-align: center;
+  color: var(--text-3);
 }
 
-// LR W4: «إعارة» on an open need line.
-.lend-link {
-  font-size: 13px;
-  margin-inline-end: var(--s2);
+.note {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-btn);
+  font-size: var(--fs-sm);
+}
+
+.note--danger {
+  border-color: var(--danger-bd);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.note--warning {
+  color: var(--text);
+  background: var(--warning-bg);
+  border-inline-start: 3px solid var(--warning);
 }

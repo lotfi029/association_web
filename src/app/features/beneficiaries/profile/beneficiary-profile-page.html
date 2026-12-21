@@ -79,7 +79,14 @@
 
   <ams-kpi-row [items]="kpis()" label="مؤشرات المستفيد" data-testid="profile-kpis" />
 
-  <ams-tabs label="أقسام ملف المستفيد" [tabs]="tabs()" [active]="active()" (activeChange)="selectTab($event)" [phoneSelect]="true" selectLabel="القسم" />
+  <nav class="ptab-bars" aria-label="أقسام ملف المستفيد" data-testid="profile-tabs">
+    @for (g of tabGroups(); track g.label) {
+      <div class="ptab-bar">
+        <span class="ptab-bar__label">{{ g.label }}</span>
+        <ams-segmented [label]="g.label" [options]="g.options" [value]="g.ids.includes(active()) ? active() : ''" (valueChange)="selectTab($event)" />
+      </div>
+    }
+  </nav>
 
   <section class="ptab" [attr.data-tab]="active()">
     @switch (active()) {

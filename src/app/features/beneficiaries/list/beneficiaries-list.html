@@ -23,7 +23,7 @@
       (input)="typed($any($event.target).value)"
       data-testid="family-search"
     />
-    <ams-field class="toolbar__sort" aria-label="الترتيب" kind="select" [options]="sortOptions" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" />
+    <ams-field class="toolbar__sort" aria-label="الترتيب" kind="select" [options]="sortOptions()" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" />
     <button type="button" class="toolbar__filters" [class.is-on]="filtersCount() > 0" (click)="filtersOpen.set(true)" data-testid="filters-open">
       <ams-icon name="sliders" [size]="16" />
       <span>الفلاتر</span>

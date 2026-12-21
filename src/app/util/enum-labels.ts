@@ -37,6 +37,8 @@ export const ENUM_LABELS = {
     'Inventory.BeneficiaryAttachments': 'مرفقات المستفيدين',
     // FAM-W1: the API's FAM-A2 entity of `Inventory.Beneficiaries.Members.Health`.
     'Inventory.FamilyMembers': 'أفراد الأسرة',
+    // NWF N1: the API's entity of `Inventory.Beneficiaries.Needs.Delete`.
+    'Inventory.BeneficiaryNeeds': 'احتياجات الأسر',
     'Inventory.ItemAttributes': 'سمات الأصناف',
     'Inventory.OpeningBalances': 'أرصدة أول المدة',
     'Inventory.Receipts': 'الاستلام',
@@ -318,6 +320,22 @@ export const ENUM_LABELS = {
   },
   spnCostKind: { Cost: 'التكلفة', CashAlternative: 'البديل النقدي' },
   spnCostStatus: { Proposed: 'مقترح', Approved: 'معتمد', Rejected: 'مرفوض' },
+  // ─── NWF: a family's needs (association_docs needs-workflow 05-web "Labels"; no CSV twin in the API yet) ───
+  needKind: { Issue: 'صرف مخزني', Lending: 'إعارة', Finance: 'مالي' },
+  /** The create window's two choices (`NeedInput.kind`). */
+  needType: { Inventory: 'مخزني', Finance: 'مالي' },
+  needStatus: { Draft: 'مسودة', Completed: 'مكتمل', Cancelled: 'ملغى', Reversed: 'معكوس', Returned: 'مُسترد' },
+  needTag: {
+    Available: 'متاح',
+    Unavailable: 'غير متاح',
+    Buying: 'قيد الشراء',
+    Incomplete: 'بيانات ناقصة',
+    AwaitingCompletion: 'بانتظار الإكمال',
+    PartlyReturned: 'أُعيد جزئيًا',
+  },
+  needPriority: { Urgent: 'عاجل', Normal: 'عادي' },
+  /** D28: an expense line's state. */
+  expenseStatus: { Open: 'قائم', Completed: 'مكتمل' },
   spnIssueStatus: { Draft: 'مسودة', Submitted: 'صُرف', Cancelled: 'ملغى' },
   spnSponsorshipType: { Direct: 'مباشرة', Batch: 'دفعة' },
   spnSponsorshipStatus: { Draft: 'مسودة', Active: 'نشطة', Suspended: 'موقوفة', Closed: 'مغلقة' },

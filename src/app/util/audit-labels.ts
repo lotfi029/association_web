@@ -31,6 +31,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
   FamilyCaseType: 'نوع حالة الأسرة',
   Attachment: 'مرفق',
   Need: 'احتياج',
+  // NWF: need lines are gone; the label stays for their pre-NWF audit rows.
   NeedLine: 'بند احتياج',
   NeedDocument: 'مستند احتياج',
   NeedCategory: 'تصنيف احتياج',

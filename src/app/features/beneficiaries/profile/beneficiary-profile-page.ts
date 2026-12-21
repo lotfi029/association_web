@@ -22,7 +22,8 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
-import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
+import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
+import type { TabItem } from '@ui/tabs/tabs';
 import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
 import { beneficiaryUsages, usageText } from '../beneficiary-errors';
 import { FamilyHousingTab } from '../case-data/housing-tab';
@@ -32,13 +33,13 @@ import { FamilyExport } from '../export/family-export';
 import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
 import { FamilyHistory } from '../history/family-history';
 import { FamilyMembersTab } from '../members/members-tab';
-import { FamilyNeedsTab } from '../needs/needs-tab';
+import { FamilyNeedsTab } from '../needs/family-needs-tab';
 import { FamilyDistributionsTab } from './distributions-tab';
 import { FamilyGeneralTab } from './general-tab';
 import { FamilyLendingsTab } from './lendings-tab';
 import { FamilyInfoWizard } from './family-info-wizard';
 import { FamilyStatusDialog } from './family-status-dialog';
-import { PROFILE_TABS, addressText, profileTabOf, type ProfileTabId } from './profile-text';
+import { PROFILE_TAB_GROUPS, PROFILE_TABS, addressText, profileTabOf, type ProfileTabId } from './profile-text';
 import { FamilySponsorshipsTab } from './sponsorships-tab';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -61,7 +62,7 @@ import { safeHttpResource } from '@util/safe-resource';
     AmsKpiRow,
     AmsMenuButton,
     AmsPill,
-    AmsTabs,
+    AmsSegmented,
     BeneficiaryAttachments,
     FamilyDistributionsTab,
     FamilyExport,
@@ -161,6 +162,16 @@ export class BeneficiaryProfilePage {
       count: null,
     })),
   );
+  /** NWF (D21): the three labelled bars; «الاحتياجات» carries the open needs count. */
+  protected readonly tabGroups = computed(() =>
+    PROFILE_TAB_GROUPS.map((g) => ({
+      label: g.label,
+      ids: g.ids as readonly string[],
+      options: this.tabs()
+        .filter((t) => (g.ids as readonly string[]).includes(t.id))
+        .map((t): SegmentOption => ({ value: t.id, label: t.label, count: t.id === 'needs' ? (this.beneficiary()?.totals?.openNeedsCount ?? null) : null })),
+    })).filter((g) => g.options.length > 0),
+  );
   protected readonly active = computed<ProfileTabId>(() => {
     const wanted = profileTabOf(this.tabParam()) ?? profileTabOf(this.query().get('section')) ?? 'general';
     return this.tabs().some((t) => t.id === wanted) ? wanted : 'general';
@@ -179,9 +190,9 @@ export class BeneficiaryProfilePage {
       { key: 'members', label: 'الأفراد', value: String(b.membersCount), detail: `المعلن ${b.declaredHouseholdSize ?? '—'}` },
       { key: 'net', label: 'صافي الدخل الشهري', value: money(t?.netIncome ?? 0), tone: (t?.netIncome ?? 0) < 0 ? 'danger' : null },
       { key: 'perCapita', label: 'نصيب الفرد', value: t?.incomePerCapita === null || t?.incomePerCapita === undefined ? '—' : money(t.incomePerCapita) },
-      { key: 'openNeeds', label: 'احتياجات مفتوحة', value: String(t?.openNeedsCount ?? 0) },
-      { key: 'waitingLines', label: 'بنود في الانتظار', value: String(t?.waitingLinesCount ?? 0), tone: (t?.waitingLinesCount ?? 0) > 0 ? 'warn' : null },
-      { key: 'needsCost', label: 'تكلفة الاحتياجات (مرة واحدة)', value: money(t?.openNeedsOneTimeCost ?? 0), detail: `شهريًا ${money(t?.openNeedsMonthlyCost ?? 0)}` },
+      { key: 'openNeeds', label: 'احتياجات مفتوحة', value: t ? String(t.openNeedsCount) : '—' },
+      // NWF (Q3): «—», never 0, without Finance.Transactions.View (the server sends null).
+      { key: 'openFinance', label: 'مبالغ مالية مفتوحة', value: money(t?.openFinanceAmount ?? null) },
       { key: 'sponsorships', label: 'كفالات نشطة', value: String(b.activeSponsorships ?? 0), tone: 'accent' },
     ];
   });

@@ -111,7 +111,6 @@ export class SpnNeedForm {
   protected readonly familyId = signal<string | null>(null);
   protected readonly familyLabel = signal<string | null>(null);
   protected readonly beneficiaryId = signal<string | null>('');
-  protected readonly needLineId = signal<string | null>(null);
   protected readonly title = signal<string | null>('');
   protected readonly kind = signal<string>('OneTime');
   protected readonly nature = signal<string>('Cash');
@@ -193,7 +192,6 @@ export class SpnNeedForm {
     this.familyId.set(family);
     this.familyLabel.set(family ? await this.searches.familyLabel(family) : null);
     this.beneficiaryId.set('');
-    this.needLineId.set(null);
     this.title.set('');
     this.kind.set('OneTime');
     this.nature.set('Cash');
@@ -222,7 +220,6 @@ export class SpnNeedForm {
     this.familyId.set(n.familyId);
     this.familyLabel.set(n.familyId ? `${n.familyNumber} — ${n.familyNameAr}` : null);
     this.beneficiaryId.set(n.beneficiaryId ?? '');
-    this.needLineId.set(d.needLineId);
     this.title.set(n.titleAr);
     this.kind.set(n.kind);
     this.nature.set(n.nature);
@@ -268,7 +265,6 @@ export class SpnNeedForm {
     const body: SpnNeedRequest = {
       need: {
         beneficiaryId: forSponsor ? null : this.beneficiaryId() || null,
-        needLineId: forSponsor ? null : this.needLineId(),
         titleAr: (this.title() ?? '').trim(),
         kind: this.kind() === 'Repeating' ? 'Repeating' : 'OneTime',
         nature,

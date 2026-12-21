@@ -89,7 +89,6 @@ export interface SpnInventoryRate {
 
 export interface SpnNeedInput {
   readonly beneficiaryId: string | null;
-  readonly needLineId: string | null;
   readonly titleAr: string;
   readonly kind: SpnNeedKind;
   readonly nature: SpnNature;
@@ -204,7 +203,6 @@ export interface SpnAssignmentItem {
 
 export interface SpnNeedDetail {
   readonly need: SpnNeedSummary;
-  readonly needLineId: string | null;
   readonly priceSource: SpnPriceSource;
   readonly notes: string | null;
   readonly createdBy: string;

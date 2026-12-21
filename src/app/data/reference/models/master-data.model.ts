@@ -281,8 +281,8 @@ export interface FamilyTotals {
   readonly netIncome: number;
   readonly incomePerCapita: number | null;
   readonly totalNeedsCount: number;
+  /** NWF (Q3): Draft needs. */
   readonly openNeedsCount: number;
-  readonly waitingLinesCount: number;
-  readonly openNeedsOneTimeCost: number;
-  readonly openNeedsMonthlyCost: number;
+  /** NWF (Q3): the Draft finance needs' amounts; null without Finance.Transactions.View (show «—», never 0). */
+  readonly openFinanceAmount: number | null;
 }

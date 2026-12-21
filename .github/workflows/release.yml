@@ -63,6 +63,9 @@ jobs:
       - name: Kitchen V2 removed-route gate (KW0)
         run: node scripts/kv2-route-gate.mjs
 
+      - name: NWF need-line gate (N5)
+        run: node scripts/nwf-route-gate.mjs
+
       - name: secret gate (patterns; value checks are local-only)
         run: bash scripts/secret-grep.sh --ci
 

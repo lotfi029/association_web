@@ -3,7 +3,8 @@ import { keepListState } from '@util/list-state';
 import { Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
-import { NEED_PRIORITY_LABELS, type NeedPriority, type WaitingItem, type WaitingKind } from '@data/beneficiaries/models/need.model';
+import type { NeedPriority, WaitingItem, WaitingKind } from '@data/beneficiaries/models/need.model';
+import { enumLabel } from '@util/enum-labels';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
@@ -18,7 +19,7 @@ import { formatDateOnly } from '@util/date';
 import { totalCount } from '@util/server-paging';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
-const KIND_LABELS: Readonly<Record<WaitingKind, string>> = { family: 'المستفيدون', beneficiary: 'الأفراد', line: 'بنود احتياج' };
+const KIND_LABELS: Readonly<Record<WaitingKind, string>> = { family: 'المستفيدون', beneficiary: 'الأفراد', need: 'احتياجات غير متاحة' };
 
 const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
   family: [
@@ -37,10 +38,10 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     { key: 'days', label: 'أيام الانتظار', numeric: true },
     { key: 'reason', label: 'السبب' },
   ],
-  line: [
-    { key: 'linePriority', label: 'الأولوية' },
+  need: [
+    { key: 'needPriority', label: 'الأولوية' },
     { key: 'need', label: 'الاحتياج' },
-    { key: 'category', label: 'البند' },
+    { key: 'category', label: 'التصنيف' },
     { key: 'family', label: 'المستفيد' },
     { key: 'person', label: 'الفرد' },
     { key: 'since', label: 'منذ' },
@@ -50,9 +51,9 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
 };
 
 /**
- * FC W3 (plan §5 «قائمة الانتظار»): one list, three kinds — families (status «قائمة انتظار»), persons (waiting on) and
- * need lines (status «انتظار») — oldest first, server-paged (`page` 0-based, `X-Total-Count`), searchable by name or
- * number. A row opens the family. A sensitive (medical) line never reaches a caller without Health (the server drops it).
+ * FC W3 (plan §5 «قائمة الانتظار»): one list, three kinds — families (status «قائمة انتظار»), persons (waiting on) and,
+ * NWF (Q1), «احتياجات غير متاحة» (Draft inventory needs whose item is out of stock) — oldest first, server-paged (`page` 0-based, `X-Total-Count`), searchable by name or
+ * number. A row opens the family (a need: its window on the family's needs tab). A sensitive (medical) need never reaches a caller without Health (the server drops it).
  */
 @Component({
   selector: 'app-waiting-list-page',
@@ -61,7 +62,7 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
     <div class="pagehead">
       <div>
         <h1>قائمة الانتظار</h1>
-        <p>المستفيدون والأفراد وبنود الاحتياج المؤجلة، حسب الأولوية ثم الأقدم.</p>
+        <p>المستفيدون والأفراد والاحتياجات غير المتاحة، حسب الأولوية ثم الأقدم.</p>
       </div>
     </div>
     <ams-card [flush]="true">
@@ -108,9 +109,9 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
               —
             }
           </ng-template>
-          <ng-template amsCellTemplate="linePriority" let-row>
-            @if (row.linePriority; as lp) {
-              <ams-pill [variant]="lp === 'Urgent' ? 'danger' : 'neutral'">{{ linePriorityLabel(lp) }}</ams-pill>
+          <ng-template amsCellTemplate="needPriority" let-row>
+            @if (row.needPriority; as lp) {
+              <ams-pill [variant]="lp === 'Urgent' ? 'danger' : 'neutral'">{{ needPriorityLabel(lp) }}</ams-pill>
             } @else {
               —
             }
@@ -221,7 +222,7 @@ export class WaitingListPage {
   protected readonly fitSize = signal<number | null>(null);
   protected readonly kindTabs = computed<readonly TabItem[]>(() => {
     const c = (this.counts.hasValue() ? this.counts.value() : undefined);
-    const n = (k: WaitingKind): number | null => (c ? ((k === 'family' ? c.families : k === 'beneficiary' ? c.beneficiaries : c.lines) ?? null) : null);
+    const n = (k: WaitingKind): number | null => (c ? ((k === 'family' ? c.families : k === 'beneficiary' ? c.beneficiaries : c.needs) ?? null) : null);
     return (Object.keys(KIND_LABELS) as WaitingKind[]).map((k) => ({ id: k, label: KIND_LABELS[k], count: n(k) }));
   });
 
@@ -249,14 +250,14 @@ export class WaitingListPage {
   protected readonly columns = computed(() => COLUMNS[this.kind()]);
 
   protected readonly priorityVariant = priorityVariant;
-  protected readonly linePriorityLabel = (p: NeedPriority): string => NEED_PRIORITY_LABELS[p];
-  protected readonly rowId = (row: WaitingItem): string => `${row.kind}:${row.needLineId ?? row.beneficiaryId ?? row.familyId}`;
+  protected readonly needPriorityLabel = (p: NeedPriority): string => enumLabel('needPriority', p);
+  protected readonly rowId = (row: WaitingItem): string => `${row.kind}:${row.needId ?? row.beneficiaryId ?? row.familyId}`;
   protected readonly cellText = (row: WaitingItem, key: string): string => {
     switch (key) {
       case 'priority':
         return row.priority?.nameAr ?? '—';
-      case 'linePriority':
-        return row.linePriority ? NEED_PRIORITY_LABELS[row.linePriority] : '—';
+      case 'needPriority':
+        return row.needPriority ? enumLabel('needPriority', row.needPriority) : '—';
       case 'familyNumber':
         return row.familyNumber;
       case 'family':
@@ -279,9 +280,11 @@ export class WaitingListPage {
   };
 
   protected open(row: WaitingItem): void {
-    // FC-FIX-2: a line opens «الاحتياجات», a person «أفراد الأسرة», a family its page.
-    const section = row.kind === 'line' ? 'needs' : row.kind === 'beneficiary' ? 'members' : null;
+    // FC-FIX-2 / NWF: a need opens its window on «الاحتياجات», a person «أفراد الأسرة», a family its page.
+    const section = row.kind === 'need' ? 'needs' : row.kind === 'beneficiary' ? 'members' : null;
     // RD2 (P10, S3): the household page's own tab, with this list to come back to.
-    void this.router.navigate(section ? ['/beneficiaries', row.familyId, section] : ['/beneficiaries', row.familyId], { queryParams: { returnUrl: this.router.url } });
+    const queryParams: Record<string, string> = { returnUrl: this.router.url };
+    if (row.kind === 'need' && row.needId) queryParams['open'] = row.needId;
+    void this.router.navigate(section ? ['/beneficiaries', row.familyId, section] : ['/beneficiaries', row.familyId], { queryParams });
   }
 }

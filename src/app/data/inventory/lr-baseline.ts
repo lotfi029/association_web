@@ -54,7 +54,6 @@ export const LR_BASELINE = {
     'GET /api/families/{id}/lendings/events',
     'GET /api/families/{id}/lendings/attachments',
     'GET /api/families/{id}/lendings/attachments/{attachmentId}',
-    'GET /api/families/{id}/lendings/need-links',
     'GET /api/families/{id}/lendings/member-counts',
     'GET /api/families/{id}/lendings/export.csv',
     'GET /api/families/{id}/lendings/statement',

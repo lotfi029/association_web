@@ -18,9 +18,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.service';
-import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
-import type { NeedLine } from '@data/beneficiaries/models/need.model';
 import { LendingApiService } from '@data/inventory/lending-api.service';
 import type {
   FamilyLendingSummary,
@@ -57,8 +55,6 @@ const ERROR_MAP: Readonly<Record<string, WizardErrorTarget>> = {
   'Lending.FamilyInactive': { step: 'target', field: 'family' },
   'Lending.MemberNotInFamily': { step: 'target', field: 'member' },
   'Lending.MemberInactive': { step: 'target', field: 'member' },
-  'Lending.NeedLineNotFound': { step: 'target', field: 'needLine' },
-  'Lending.NeedLineClosed': { step: 'target', field: 'needLine' },
   'Lending.Empty': { step: 'units', field: 'units' },
   'Lending.UnitNotAvailable': { step: 'units', field: 'units' },
   'Lending.UnitDamaged': { step: 'units', field: 'units' },
@@ -88,7 +84,8 @@ function problemOf(error: unknown): WizardProblem | null {
 
 /**
  * LR W2 «إعارة جديدة» (plan §11, M6): المستفيد › الأجهزة › الغرض والمدة › الإقرار › مراجعة وتسليم. Presets from the URL
- * (`?familyId&memberId&needLineId`, the beneficiary pages' «إعارة» action). The household's «سجل الالتزام» strip comes from
+ * (`?familyId&memberId`, the beneficiary pages' «إعارة» action; NWF: a need's lending is made from the need, so the
+ * old need-line link is gone). The household's «سجل الالتزام» strip comes from
  * `/api/families/{id}/lendings/summary`. A suspended household is allowed with a warning (R3); an inactive one is refused.
  * «حفظ» creates the lending; with «التسليم الآن» it also uploads the signed pledge and hands the units over - if the handover
  * is refused, the draft stays and opens on its page.
@@ -103,7 +100,6 @@ export class LendingWizard {
   private readonly api = inject(LendingApiService);
   private readonly families = inject(BeneficiariesApiService);
   private readonly members = inject(FamilyMembersApiService);
-  private readonly needs = inject(NeedsApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly route = inject(ActivatedRoute);
@@ -124,16 +120,12 @@ export class LendingWizard {
   // NOAPP: an opening (historical) loan needs Lending.Manage alone.
   protected readonly canHistorical = this.permissions.has(InventoryPermissions.Lending.Manage);
 
-  // ─── step 1: the household, member, need line ───
+  // ─── step 1: the household and member ───
   protected readonly familySearch = signal('');
   protected readonly familyResults = signal<readonly BeneficiarySummary[]>([]);
   protected readonly family = signal<BeneficiarySummary | null>(null);
   protected readonly memberList = signal<readonly FamilyMemberDto[]>([]);
   protected readonly memberId = signal('');
-  protected readonly lineList = signal<
-    readonly (NeedLine & { readonly beneficiaryId: string | null; readonly rootAr: string })[]
-  >([]);
-  protected readonly needLineId = signal('');
   protected readonly summary = signal<FamilyLendingSummary | null>(null);
 
   protected readonly memberOptions = computed<readonly FieldOption[]>(() =>
@@ -141,12 +133,6 @@ export class LendingWizard {
       .filter((m) => m.status === 'Active')
       .map((m) => ({ value: m.id, label: `${m.fullNameAr} — ${m.relationAr}` })),
   );
-  protected readonly lineOptions = computed<readonly FieldOption[]>(() =>
-    this.lineList()
-      .filter((l) => !this.memberId() || !l.beneficiaryId || l.beneficiaryId === this.memberId())
-      .map((l) => ({ value: l.id, label: `${l.rootAr} › ${l.categoryAr} (${l.statusAr})` })),
-  );
-
   // ─── step 2: the warehouse and units ───
   protected readonly warehouseId = signal('');
   protected readonly unitSearch = signal('');
@@ -219,8 +205,6 @@ export class LendingWizard {
     this.family.set(null);
     this.memberList.set([]);
     this.memberId.set('');
-    this.lineList.set([]);
-    this.needLineId.set('');
     this.summary.set(null);
     this.picked.set([]);
     this.unitSearch.set('');
@@ -245,27 +229,22 @@ export class LendingWizard {
     const q = this.route.snapshot.queryParamMap;
     const familyId = q.get('familyId');
     if (familyId) {
-      void this.presetFamily(familyId, q.get('memberId'), q.get('needLineId'));
+      void this.presetFamily(familyId, q.get('memberId'));
       // RVF-LOW (W7): the household preset is used once - dropped from the URL, so a reload starts an empty wizard.
       void this.router.navigate([], {
         relativeTo: this.route,
-        queryParams: { familyId: null, memberId: null, needLineId: null },
+        queryParams: { familyId: null, memberId: null },
         queryParamsHandling: 'merge',
         replaceUrl: true,
       });
     }
   }
 
-  private async presetFamily(
-    familyId: string,
-    memberId: string | null,
-    needLineId: string | null,
-  ): Promise<void> {
+  private async presetFamily(familyId: string, memberId: string | null): Promise<void> {
     try {
       const f = await firstValueFrom(this.families.get(familyId));
       await this.pickFamily(f);
       if (memberId && this.memberList().some((m) => m.id === memberId)) this.memberId.set(memberId);
-      if (needLineId && this.lineList().some((l) => l.id === needLineId)) this.pickLine(needLineId);
     } catch (e) {
       this.errors.toastFor(e as HttpErrorResponse);
     }
@@ -291,30 +270,14 @@ export class LendingWizard {
     this.family.set(f);
     this.familyResults.set([]);
     this.memberId.set('');
-    this.needLineId.set('');
     if (!this.receiverName()) this.receiverName.set(f.head?.fullNameAr ?? f.nameAr);
     if (!this.receiverPhone() && f.phone) this.receiverPhone.set(f.phone);
-    const [members, needs, summary] = await Promise.all([
+    const [members, summary] = await Promise.all([
       firstValueFrom(this.members.list(f.id)).catch(() => [] as readonly FamilyMemberDto[]),
-      firstValueFrom(this.needs.familyNeeds(f.id)).catch(() => []),
       firstValueFrom(this.api.familySummary(f.id)).catch(() => null),
     ]);
     this.memberList.set(members);
-    this.lineList.set(
-      needs.flatMap((n) =>
-        n.lines
-          .filter((l) => l.status === 'Open' || l.status === 'Waiting' || l.status === 'InProgress')
-          .map((l) => ({ ...l, beneficiaryId: n.beneficiaryId, rootAr: n.rootAr })),
-      ),
-    );
     this.summary.set(summary);
-  }
-
-  protected pickLine(id: string): void {
-    this.needLineId.set(id);
-    const line = this.lineList().find((l) => l.id === id);
-    if (line?.beneficiaryId && !this.memberId()) this.memberId.set(line.beneficiaryId);
-    // LR-FIX-1 (D15): the purpose is never prefilled from the need line - a medical category must not reach a free-text field.
   }
 
   private async searchUnits(warehouseId: string, text: string): Promise<void> {
@@ -421,7 +384,6 @@ export class LendingWizard {
         this.api.create({
           familyId: f.id,
           beneficiaryId: this.memberId() || null,
-          needLineId: this.needLineId() || null,
           warehouseId: this.warehouseId(),
           purpose: this.purpose().trim(),
           periodType: this.periodType(),

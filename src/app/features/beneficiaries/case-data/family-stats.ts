@@ -16,8 +16,8 @@ import { AmsStatCard } from '@ui/stat-card/stat-card';
         <ams-stat-card label="صافي الدخل" [value]="money(t.netIncome)" [tone]="t.netIncome < 0 ? 'danger' : 'neutral'" data-testid="stat-net" />
         <ams-stat-card label="نصيب الفرد" [value]="t.incomePerCapita === null ? null : money(t.incomePerCapita)" data-testid="stat-per-capita" />
         <ams-stat-card label="الاحتياجات المفتوحة" [value]="t.openNeedsCount" [caption]="'من ' + t.totalNeedsCount" tone="info" data-testid="stat-open-needs" />
-        <ams-stat-card label="بنود في الانتظار" [value]="t.waitingLinesCount" [tone]="t.waitingLinesCount ? 'warning' : 'neutral'" data-testid="stat-waiting" />
-        <ams-stat-card label="تكلفة الاحتياجات المفتوحة" [value]="money(t.openNeedsOneTimeCost)" [caption]="'شهريًا ' + money(t.openNeedsMonthlyCost)" data-testid="stat-needs-cost" />
+        <!-- NWF (Q3): «—», never 0, without Finance.Transactions.View (the server sends null). -->
+        <ams-stat-card label="مبالغ مالية مفتوحة" [value]="money(t.openFinanceAmount)" data-testid="stat-open-finance" />
       </div>
     }
   `,

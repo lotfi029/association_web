@@ -39,8 +39,10 @@ import { canEditAll } from './need-rules';
       (saved)="save()"
     >
       @if (notesOnly()) {
-        <p class="muted" data-testid="need-notes-only">الاحتياج {{ editing()!.statusAr }}: تُعدَّل الملاحظات فقط.</p>
-        <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch({ notes: $any($event) ?? '' })" data-testid="need-notes" />
+        <div class="need-details">
+          <p class="muted" data-testid="need-notes-only">الاحتياج {{ editing()!.statusAr }}: تُعدَّل الملاحظات فقط.</p>
+          <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch({ notes: $any($event) ?? '' })" data-testid="need-notes" />
+        </div>
       } @else {
         <app-need-fields
           #fields
@@ -54,6 +56,8 @@ import { canEditAll } from './need-rules';
           [knownUnitName]="editing()?.unitNameAr ?? null"
           [knownLendable]="editing() ? editing()!.kind === 'Lending' : null"
         />
+      }
+      @if (!notesOnly()) {
         <div qcDetails class="need-details">
           <ams-field label="الأولوية" kind="select" [options]="priorityOptions" [value]="draft().priority" (valueChange)="patch({ priority: $any($event) ?? 'Normal' })" data-testid="need-priority" />
           <ams-field label="مطلوب قبل" kind="date" [optional]="true" [value]="draft().neededBy" (valueChange)="patch({ neededBy: $any($event) ?? '' })" data-testid="need-needed-by" />

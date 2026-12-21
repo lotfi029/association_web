@@ -75,7 +75,6 @@ export interface LendingSummary {
   readonly number: string;
   readonly familyId: string;
   readonly beneficiaryId: string | null;
-  readonly needLineId: string | null;
   readonly warehouseId: string;
   readonly purpose: string;
   readonly periodType: PeriodType;
@@ -180,7 +179,6 @@ export interface LendingTimelineItem {
 export interface CreateLendingCommand {
   readonly familyId: string;
   readonly beneficiaryId: string | null;
-  readonly needLineId: string | null;
   readonly warehouseId: string;
   readonly purpose: string;
   readonly periodType: PeriodType;
@@ -337,7 +335,6 @@ export interface FamilyLendingItem {
   readonly productNameAr: string;
   readonly serialNumber: string | null;
   readonly beneficiaryId: string | null;
-  readonly needLineId: string | null;
   readonly purpose: string;
   readonly warehouseId: string;
   readonly lentOn: string;
@@ -383,16 +380,6 @@ export interface FamilyPledge {
   readonly lendingNumber: string;
   readonly originalName: string;
   readonly uploadedAtUtc: string;
-}
-
-export interface NeedLineLendingLink {
-  readonly needLineId: string;
-  readonly lendingId: string;
-  readonly number: string;
-  readonly lentOn: string;
-  readonly status: LendingStatus;
-  readonly statusAr: string;
-  readonly actualEndDate: string | null;
 }
 
 /** «سجل إعارات الصنف» (`GET /api/inventory/items/{id}/lending/history`, the item page's «العُهدة»). */

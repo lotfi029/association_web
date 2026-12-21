@@ -49,16 +49,6 @@
           [error]="wizard()?.error('member') ?? null"
           (valueChange)="memberId.set($any($event) ?? '')"
         />
-        <ams-field
-          label="بند الاحتياج (اختياري)"
-          kind="select"
-          emptyLabel="بلا بند"
-          [optional]="true"
-          [options]="lineOptions()"
-          [value]="needLineId()"
-          [error]="wizard()?.error('needLine') ?? null"
-          (valueChange)="pickLine($any($event) ?? '')"
-        />
       } @else {
         <ams-field label="ابحث عن المستفيد" placeholder="الاسم أو رقم المستفيد" [value]="familySearch()" [error]="wizard()?.error('family') ?? null" (valueChange)="familySearch.set($any($event) ?? '')" />
         <div class="pickable" role="list" data-testid="lnd-family-results">

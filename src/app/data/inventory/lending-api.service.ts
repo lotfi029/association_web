@@ -20,7 +20,6 @@ import type {
   LendingReturnCreated,
   LendingSummary,
   LendingTimelineItem,
-  NeedLineLendingLink,
   ProductLendingHistoryRow,
   RetirementDetail,
   RetirementSummary,
@@ -183,7 +182,6 @@ export class LendingApiService {
   createOpeningLending(body: {
     familyId: string;
     beneficiaryId: string | null;
-    needLineId: string | null;
     warehouseId: string;
     productId: string;
     supplierId: string | null;
@@ -285,11 +283,6 @@ export class LendingApiService {
   }
   familyPledges(familyId: string): Observable<readonly FamilyPledge[]> {
     return this.http.get<readonly FamilyPledge[]>(`/api/families/${familyId}/lendings/attachments`);
-  }
-  familyNeedLinks(familyId: string): Observable<readonly NeedLineLendingLink[]> {
-    return this.http.get<readonly NeedLineLendingLink[]>(
-      `/api/families/${familyId}/lendings/need-links`,
-    );
   }
   familyMemberCounts(familyId: string): Observable<Readonly<Record<string, number>>> {
     return this.http.get<Readonly<Record<string, number>>>(

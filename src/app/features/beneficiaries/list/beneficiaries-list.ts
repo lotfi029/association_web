@@ -7,7 +7,7 @@ import { catchError, debounceTime, filter, forkJoin, map, of, switchMap, tap } f
 import { money } from '@core/format/format';
 import { FacetQuery, PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, FinancePermissions } from '@core/permissions/permissions';
 import { openOnNewParam } from '@core/router/new-param';
 import { BeneficiariesApiService, beneficiaryListParams, type FamilyFacets } from '@data/beneficiaries/beneficiaries-api.service';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
@@ -333,7 +333,8 @@ export class BeneficiariesListPage {
     groups.push(
       { key: 'caseType', label: 'نوع الحالة', options: BeneficiariesListPage.active(this.caseTypes.hasValue() ? this.caseTypes.value() : []), collapsed: true },
       { key: 'sponsored', label: 'الكفالة', options: [{ value: 'yes', label: 'مكفول' }, { value: 'no', label: 'غير مكفول' }] },
-      { key: 'needs', label: 'الاحتياجات', options: [{ value: 'open', label: 'مفتوحة' }, { value: 'waiting', label: 'بها انتظار' }] },
+      // NWF: «بها انتظار» went with the need lines; the waiting needs are the waiting list's «احتياجات غير متاحة».
+      { key: 'needs', label: 'الاحتياجات', options: [{ value: 'open', label: 'مفتوحة' }] },
       { key: 'income', label: 'الدخل', options: [{ value: 'negativeNet', label: 'صافي سالب' }, { value: 'noIncome', label: 'بلا دخل' }], collapsed: true },
       {
         key: 'lending',
@@ -386,13 +387,15 @@ export class BeneficiariesListPage {
     { value: '', label: 'كل آراء الباحث' },
     ...RESEARCHER_OPINIONS.map(([value, label]) => ({ value, label })),
   ];
-  protected readonly sortOptions: readonly FieldOption[] = [
+  /** NWF (Q3): the open finance amount is a money figure - its sort only for `Finance.Transactions.View` (the API
+   *  ignores it otherwise). */
+  protected readonly sortOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'الترتيب: الرقم' },
     { value: 'priorityRank', label: 'الترتيب: الأولوية' },
     { value: 'membersCount', label: 'الترتيب: عدد الأفراد' },
     { value: 'netIncome', label: 'الترتيب: صافي الدخل' },
-    { value: 'openNeedsCost', label: 'الترتيب: تكلفة الاحتياجات المفتوحة' },
-  ];
+    ...(this.permissions.has(FinancePermissions.Transactions.View) ? [{ value: 'openNeedsCost', label: 'الترتيب: مبالغ مالية مفتوحة' }] : []),
+  ]);
   protected setNeedRoot(id: string): void {
     this.needRootFilter.set(id);
     this.needCategoryFilter.set('');

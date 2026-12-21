@@ -66,6 +66,8 @@ export interface PurchaseOrderDetail {
   readonly sentByEmployeeId: string | null;
   /** Raised from a production line (or delivered to a kitchen warehouse). */
   readonly kitchenRaised?: boolean;
+  /** NWF N3: the needs a «شراء» order was made for (a hidden one has no id or number). */
+  readonly needs?: readonly { readonly id: string | null; readonly number: string | null; readonly hidden: boolean }[] | null;
 }
 
 /** KD-3: the kitchen's approval - the vendor (required on the order before or with it) and optional line estimates. */

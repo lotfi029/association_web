@@ -48,3 +48,21 @@
     }
   }
 }
+
+// NWF N5: a toast with one action («فتح» the document a press made) and a close button.
+.ams-toast__action,
+.ams-toast__close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 var(--s1);
+  text-decoration: underline;
+}
+
+.ams-toast__close {
+  text-decoration: none;
+  opacity: 0.75;
+}

@@ -61,7 +61,7 @@ const STATUS_MAP: Record<string, DocStatusInfo> = {
   Depleted: { variant: 'archived', label: 'نفدت' },
   // NWF (05-web "Labels"): a need undone by its document's reversal, and a lent need brought back.
   Reversed: { variant: 'neutral', label: 'معكوس' },
-  Returned: { variant: 'info', label: 'مُسترد' },
+  Returned: { variant: 'info', label: 'مُعاد' },
 };
 
 export function docStatusPill(status: string): DocStatusInfo {

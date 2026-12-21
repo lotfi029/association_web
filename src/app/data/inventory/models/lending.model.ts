@@ -164,6 +164,8 @@ export interface LendingDetail {
   readonly periodChanges: readonly PeriodChangeItem[];
   readonly returns: readonly LendingReturnSummary[];
   readonly attachments: readonly LendingAttachmentItem[];
+  /** NWF N3: the need a lending was made for (a hidden one has no id or number). */
+  readonly needs?: readonly { readonly id: string | null; readonly number: string | null; readonly hidden: boolean }[] | null;
 }
 
 export interface LendingTimelineItem {

@@ -140,6 +140,8 @@ export interface DocumentDetail {
   readonly allowedActions: readonly DocAction[];
   /** INV3-W AF-8: the row's version - sent back as `If-Match` on the next write. */
   readonly version: string | null;
+  /** NWF N3: the needs an issue was made for (a hidden one has no id or number). */
+  readonly needs?: readonly { readonly id: string | null; readonly number: string | null; readonly hidden: boolean }[] | null;
 }
 
 /** The prototype's «الأثر على المخزون»: per (item, warehouse) quantity and value before and after. */

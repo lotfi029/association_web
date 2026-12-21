@@ -218,8 +218,6 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/families', to: '/beneficiaries' },
   { from: '/families/list', to: '/beneficiaries' },
   { from: '/beneficiaries/list', to: '/beneficiaries' },
-  // BS-W1: Needs are gone (API BS-A1); the old URL lands on the list.
-  { from: '/beneficiaries/needs', to: '/beneficiaries', query: {} },
   // RD2 (A4): the beneficiaries' settings moved out of the main Settings hub into the module («إعدادات الوحدة»).
   { from: '/beneficiaries/lookups', to: '/beneficiaries/settings/gov' },
   {

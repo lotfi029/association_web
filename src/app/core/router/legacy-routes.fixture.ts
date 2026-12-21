@@ -9,7 +9,8 @@ export interface OldRoute {
 export const OLD_ROUTES: readonly OldRoute[] = [
   {"path": "/beneficiaries/list", "anyOf": ["Inventory.Beneficiaries.View"]},
   {"path": "/beneficiaries/lookups", "anyOf": ["Settings.View"]},
-  // BS-W1 (hand edit): was Inventory.Needs.View — a permission the BS API removed; the redirect now lands on the list.
+  // BS-W1 (hand edit): was Inventory.Needs.View — a permission the BS API removed. NWF N5: the URL is a page again
+  // («الاحتياجات»), so it resolves with no redirect.
   {"path": "/beneficiaries/needs", "anyOf": ["Inventory.Beneficiaries.View"]},
   {"path": "/change-password"},
   {"path": "/departments", "anyOf": ["HR.Departments.View"]},

@@ -77,6 +77,9 @@
           </div>
         } @else {
           <div><dt>المرجع</dt><dd>{{ d.reference || '—' }}</dd></div>
+          @if (d.needs?.length) {
+            <div><dt>الاحتياجات</dt><dd><ams-need-chips [needs]="d.needs ?? []" /></dd></div>
+          }
         }
         <div class="deflist__full"><dt>البيان</dt><dd>{{ d.notes || '—' }}</dd></div>
         <div><dt>الحالة</dt><dd><ams-pill [variant]="statusPill(d.status).variant" data-testid="transaction-status">{{ statusPill(d.status).label }}</ams-pill></dd></div>

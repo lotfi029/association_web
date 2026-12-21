@@ -14,6 +14,13 @@
 //   5  waiting list: the kind «احتياجات غير متاحة»
 //   6  NwfBen (phone): creates a finance need («يكمله المالي»), sees «—» for amounts, no delete button, no medical need
 //   7  Storekeeper (desktop + phone): read only (no add, no edit, no delete), «—» for amounts, no medical need
+// N5 slice B (the presses, on the N2-N4 routes):
+//   8  Admin, the needs page «الاحتياجات» (?family=<id>): the tiles, the row's «تنفيذ» on a stocked issue need makes the
+//      issue (a toast with «فتح»), the need window lists it under «المستندات» with «فتح المستند», and the stock document
+//      shows the chip «احتياج NED-…»; axe and the width sweep on the page
+//   9  Admin, the bulk bar: two money needs selected → one «تنفيذ» → one expense; its window shows «احتياجات: 2»
+//  10  NwfBen (no press permission): no checkboxes, no «تنفيذ» / «شراء», no 403; the medical need absent
+//  11  Storekeeper (issue / lend / buy, no Finance): no «تنفيذ» on a money need; the medical need absent; no 403
 //   Every step: no 403 / 5xx, no unexpected 4xx, no GUID, no foreign date, no Latin UI text; axe 0 serious on the needs
 //   tab, the need window, the money tab, the conversion window and the waiting list; the 390/768/1100/1440 sweep.
 import { client, must, tokenFor } from './api.mjs';
@@ -388,6 +395,104 @@ try {
       await clean(sk, `Storekeeper ${where}`);
       await sk.context.close();
     }
+
+    // ─── 8. the needs page: «تنفيذ» on one row (Admin) ───────────────────────────────────────────────────────────
+    const NEED_AID = sql1(`select "Id" from fin."TransactionCategories" where "Code" = 'NEED-AID'`);
+    proof.check('NEED-AID is seeded', Boolean(NEED_AID));
+    const stockWh = sql1(`select "WarehouseId" from inv."StockBalances" where "ItemId" = '${stocked[0]}' order by "ActualQty" desc limit 1`);
+    // The presses post at once (Admin holds Submit): a money need draws on an account that holds enough.
+    const rich = sql1(`select "Id" from fin."FinancialAccounts" where "IsActive" and "Balance" >= 1000 order by "Balance" desc, "Id" limit 1`);
+    proof.check('an account with money for the presses', Boolean(rich));
+    const mk = (body) => must('Admin', 'POST', `/api/families/${fam}/needs`, {
+      beneficiaryId: null, categoryId: leaf.appliances, itemId: null, quantity: null, warehouseId: null, receiverName: null,
+      receiverNationalId: null, receiverPhone: null, periodType: null, amount: null, accountId: null, expenseCategoryId: null,
+      description: `KPROOF-NWF5 ${TAG}`, priority: null, neededBy: null, notes: null, ...body,
+    }, [201]);
+    const issueNeed = await mk({ kind: 'Inventory', itemId: stocked[0], quantity: 1, warehouseId: stockWh });
+    const money1 = await mk({ kind: 'Finance', amount: 40, accountId: rich, expenseCategoryId: NEED_AID });
+    const money2 = await mk({ kind: 'Finance', amount: 60, accountId: rich, expenseCategoryId: NEED_AID });
+    const boardUrl = `/beneficiaries/needs?family=${fam}`;
+    const ad = await login(browser, 'Admin');
+    await visit(ad.page, boardUrl);
+    await ad.page.getByTestId('needs-kpis').waitFor({ timeout: 15000 });
+    await ad.page.getByTestId(`need-row-${issueNeed.number}`).waitFor({ timeout: 15000 });
+    await settle(ad.page);
+    await proof.step(ad, 'needs page');
+    await proof.axe(ad, 'needs page');
+    const act = (page, number) => page.getByTestId(`need-action-${number}`).first();
+    proof.check('Admin: the stocked issue need offers «تنفيذ»', (await act(ad.page, issueNeed.number).getAttribute('data-action')) === 'execute');
+    const pressFrom = ad.net.length;
+    await act(ad.page, issueNeed.number).locator('button').first().click();
+    const toast = ad.page.locator('.ams-toast__action', { hasText: 'فتح' }).first();
+    proof.check('Admin: the press toasts the document with «فتح»', await toast.waitFor({ timeout: 15000 }).then(() => true, () => false));
+    await settle(ad.page);
+    const afterIssue = await must('Admin', 'GET', `/api/needs/${issueNeed.id}`);
+    const made = afterIssue.madeDocuments ?? [];
+    proof.check('Admin: one stock issue made for the need', made.length === 1 && made[0].docType === 'StockIssue', JSON.stringify(made));
+    await rowOf(ad.page, issueNeed.number).click();
+    await ad.page.getByTestId('need-facts').waitFor({ timeout: 10000 });
+    proof.check('the window lists it under «المستندات»', (await ad.page.getByTestId(`need-made-${made[0]?.number}`).count()) === 1);
+    proof.check('the window header: the family title is a link', (await ad.page.getByTestId('drawer-title-link').count()) === 1);
+    await proof.axe(ad, 'need window (press)');
+    await ad.page.getByTestId('need-open-doc').first().click();
+    await ad.page.getByTestId('document-page').waitFor({ timeout: 15000 });
+    await settle(ad.page);
+    const chipText = plainText(await ad.page.getByTestId('need-chip').first().innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+    proof.check('the stock document shows «احتياج NED-…»', chipText === `احتياج ${issueNeed.number}`, chipText);
+    await proof.step(ad, 'stock issue from a need');
+
+    // ─── 9. the bulk bar: two money needs → one expense ────────────────────────────────────────────────────────
+    await visit(ad.page, `${boardUrl}&kind=Finance&status=Draft`);
+    await ad.page.getByTestId(`need-row-${money2.number}`).waitFor({ timeout: 15000 });
+    await settle(ad.page);
+    for (const n of [money1, money2]) {
+      await ad.page.locator(`tr[data-row-id="${n.id}"] .ams-checkbox, [data-row-id="${n.id}"] .ams-checkbox`).first().click();
+    }
+    await ad.page.getByTestId('needs-bulk-execute').locator('button').first().click();
+    await ad.page.locator('.ams-toast__action', { hasText: 'فتح' }).first().waitFor({ timeout: 15000 }).catch(() => {});
+    await settle(ad.page);
+    const m1 = await must('Admin', 'GET', `/api/needs/${money1.id}`);
+    const m2 = await must('Admin', 'GET', `/api/needs/${money2.id}`);
+    const e1 = m1.madeDocuments?.[0];
+    const e2 = m2.madeDocuments?.[0];
+    proof.check('the bulk press makes one expense for both', Boolean(e1 && e2 && e1.id === e2.id && e1.docType === 'Expense'), JSON.stringify([e1, e2]));
+    if (e1) {
+      await visit(ad.page, `/finance/transactions/${e1.id}`);
+      const count = ad.page.getByTestId('need-chip-count').first();
+      await count.waitFor({ timeout: 15000 }).catch(() => {});
+      const countText = plainText(await count.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+      proof.check('the expense window shows «احتياجات: 2»', countText === 'احتياجات: 2', countText);
+      await proof.step(ad, 'expense from needs');
+    }
+    await proof.sweep(ad, 'nwf-board');
+    await clean(ad, 'needs page (Admin)', { from: pressFrom });
+    await ad.context.close();
+
+    // ─── 10. NwfBen on the needs page: nothing to press ─────────────────────────────────────────────────────────
+    const nb = await login(browser, 'NwfBen');
+    await visit(nb.page, boardUrl);
+    await nb.page.getByTestId('needs-kpis').waitFor({ timeout: 15000 });
+    await settle(nb.page);
+    proof.check('NwfBen: no checkbox on the needs page', (await nb.page.locator('app-needs-table .ams-checkbox').count()) === 0);
+    proof.check('NwfBen: no «تنفيذ» / «شراء»', (await nb.page.locator('[data-action="execute"], [data-action="buy"]').count()) === 0);
+    proof.check('NwfBen: no medical need', (await nb.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
+    await proof.step(nb, 'needs page (NwfBen)');
+    await clean(nb, 'needs page (NwfBen)');
+    await nb.context.close();
+
+    // ─── 11. Storekeeper: no money press ───────────────────────────────────────────────────────────────────────
+    const money3 = await mk({ kind: 'Finance', amount: 25, accountId: rich, expenseCategoryId: NEED_AID });
+    const sk2 = await login(browser, 'Storekeeper', { viewport: PHONE });
+    await visit(sk2.page, boardUrl);
+    await sk2.page.getByTestId('needs-kpis').waitFor({ timeout: 15000 });
+    await sk2.page.getByTestId(`need-row-${money3.number}`).waitFor({ timeout: 15000 });
+    await settle(sk2.page);
+    proof.check('Storekeeper: no «تنفيذ» on a money need', (await act(sk2.page, money3.number).getAttribute('data-action')) !== 'execute');
+    proof.check('Storekeeper: no medical need', (await sk2.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
+    await proof.step(sk2, 'needs page (Storekeeper, phone)');
+    await proof.axe(sk2, 'needs page (phone)');
+    await clean(sk2, 'needs page (Storekeeper)');
+    await sk2.context.close();
   } finally {
     await browser.close();
   }

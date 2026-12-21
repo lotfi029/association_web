@@ -114,6 +114,8 @@ export interface TransactionDetail extends TransactionLinks {
   readonly lockedBy?: 'Sponsorship' | 'KitchenCost' | null;
   /** PTY: the posted party rows, else the planned lines of a Draft. */
   readonly partyLines?: readonly TransactionPartyLine[] | null;
+  /** NWF N3: the needs an expense was made for (a hidden one has no id or number). */
+  readonly needs?: readonly { readonly id: string | null; readonly number: string | null; readonly hidden: boolean }[] | null;
   readonly hasAttachment: boolean;
   readonly attachmentFileName: string | null;
   readonly createdBy: string | null;

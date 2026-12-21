@@ -8,7 +8,11 @@ import type {
   NeedCreated,
   NeedDetail,
   NeedDto,
+  NeedFacets,
+  NeedBoardFilter,
   NeedInput,
+  NeedPressKind,
+  NeedPressResult,
   NeedStatus,
   WaitingCounts,
 } from './models/need.model';
@@ -96,7 +100,42 @@ export class NeedsApiService {
     return this.http.post<FamilyTotals>(`/api/families/${familyId}/expenses/${lineId}/reopen`, {});
   }
 
+  /** N4 `Inventory.Beneficiaries.View`: the needs page (Priority → created → id), `X-Total-Count`; page 0-based. */
+  board(filter: NeedBoardFilter, page: number, pageSize: number) {
+    return this.http.get<readonly NeedDto[]>('/api/needs', { params: { ...boardParams(filter), page, pageSize }, observe: 'response' });
+  }
+
+  /** N4 `Inventory.Beneficiaries.View`: the board's tiles (the list's own filters, less status and tag). */
+  facets(filter: NeedBoardFilter) {
+    return this.http.get<NeedFacets>('/api/needs/facets', { params: boardParams(filter) });
+  }
+
+  /** N4: the «أصبح متاحًا» band / badge (`X-Total-Count`). */
+  becameAvailable(page = 0, pageSize = 1) {
+    return this.http.get<readonly NeedDto[]>('/api/needs/became-available', { params: { page, pageSize }, observe: 'response' });
+  }
+
+  /** N2/N3 one-press documents (1-200 ids): «تنفيذ» issue (`StockEntries.Create`), lending (`Lending.Manage`), «شراء»
+   *  (`PurchaseOrders.Manage`), «تنفيذ» money (`Finance.Transactions.Create`) - each also needs `Inventory.Beneficiaries.View`. */
+  press(kind: NeedPressKind, needIds: readonly string[]) {
+    return this.http.post<NeedPressResult>(PRESS_ROUTES[kind], { needIds });
+  }
+
   waitingCounts() {
     return this.http.get<WaitingCounts>('/api/waiting-list/counts');
   }
+}
+
+export const PRESS_ROUTES: Readonly<Record<NeedPressKind, string>> = {
+  issue: '/api/inventory/stock-issues/from-needs',
+  lend: '/api/inventory/lendings/from-needs',
+  buy: '/api/inventory/purchase-orders/from-needs',
+  spend: '/api/finance/expenses/from-needs',
+};
+
+/** The board's query string (empty values left out). */
+export function boardParams(filter: NeedBoardFilter): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(filter)) if (v !== null && v !== undefined && v !== '') out[k] = String(v);
+  return out;
 }

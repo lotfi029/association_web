@@ -27,7 +27,7 @@ with the matching API change.
 
 - **Names, never ids (R1).** Every id on screen resolves through `ReferenceStore`, the `resolve*` lookups (chunked
   ≤ 150) or the endpoint's own `*NameAr`. While a name is loading, show «—». A visible GUID fails the proofs.
-- **One permission catalog (R2).** `core/permissions/permissions.ts` mirrors the API catalog, currently **165**. Add a
+- **One permission catalog (R2).** `core/permissions/permissions.ts` mirrors the API catalog, currently **166**. Add a
   new permission there before any screen gates on it. Every call is gated like its button, so no screen ever gets a 403.
 - **Arabic labels have twins in the API.**
   - Web side: `util/enum-labels.ts` and `ui/status-flow/status-flow.ts` (`STATUS_MAP`).
@@ -50,6 +50,10 @@ with the matching API change.
 - **Owner UI preference:** records open in the floating side window (`ams-drawer`, SFW): it floats with a gap, sits left
   of the sidebar, resizes and becomes the bottom sheet on a phone. Only confirm and reason dialogs are centred
   (`ams-dialog`). Every design must be responsive at every width. Dashboards have no charts.
+  - NWF windows are the SFW side window too: the need window, from the board and the family tab, keeps `?open=<id>`,
+    resizes only by its edge or the arrow keys, and has a full page at `/beneficiaries/needs/<id>`.
+  - A window that shows a document made for needs shows the need chip (`ui/need-chips`); a hidden need reads
+    «احتياج محجوب» and is never a link.
 - **Every create opens a window** (`ui/quick-create`). It shows the required fields first, and «المزيد من التفاصيل»
   shows the rest. Finance creates (FRD) use `placement="side"` with a `formKey`, so they open in the side window;
   elsewhere the centred placement stays the default.

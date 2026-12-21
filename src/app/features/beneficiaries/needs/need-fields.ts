@@ -15,6 +15,9 @@ import { arabicIncludes } from '@util/arabic-normalize';
 import { enumOptions } from '@util/enum-labels';
 import { NeedCategoryPicker } from './need-category-picker';
 
+/** API N3 (S2): the seeded expense category for needs (`FinanceSeeder`). */
+export const NEED_AID_CODE = 'NEED-AID';
+
 /** The form's state for one need (create, edit, one block of the expense conversion). '' is "none". */
 export interface NeedDraft {
   readonly beneficiaryId: string;
@@ -115,11 +118,11 @@ const TAKE = 30;
         [disabled]="disabled()"
         [options]="personOptions()"
         [value]="d.beneficiaryId"
-        (valueChange)="patch({ beneficiaryId: $any($event) ?? '' })"
+        (valueChange)="patch({ beneficiaryId: $event ?? '' })"
         data-testid="need-person"
       />
     }
-    <ams-segmented label="النوع" [options]="typeOptions" [value]="d.type" [disabled]="disabled() || typeLocked()" (valueChange)="setType($any($event))" data-testid="need-type" />
+    <ams-segmented label="النوع" [options]="typeOptions" [value]="d.type" [disabled]="disabled() || typeLocked()" (valueChange)="setType($event)" data-testid="need-type" />
     <app-need-category-picker
       [tree]="tree()"
       [person]="person()"
@@ -156,7 +159,7 @@ const TAKE = 30;
           [disabled]="disabled()"
           [value]="d.quantity"
           [error]="errors()['quantity'] ?? null"
-          (valueChange)="patch({ quantity: $any($event) })"
+          (valueChange)="patch({ quantity: $event })"
           data-testid="need-quantity"
         />
         @if (canPickWarehouse()) {
@@ -168,7 +171,7 @@ const TAKE = 30;
             [disabled]="disabled()"
             [options]="warehouseOptions()"
             [value]="d.warehouseId"
-            (valueChange)="patch({ warehouseId: $any($event) ?? '' })"
+            (valueChange)="patch({ warehouseId: $event ?? '' })"
             data-testid="need-warehouse"
           />
         }
@@ -176,10 +179,10 @@ const TAKE = 30;
       @if (lendable()) {
         <p class="muted need-hint" data-testid="need-lending-hint">الصنف قابل للإعارة: يُنفَّذ الاحتياج إعارةً للمستلم.</p>
         <div class="need-grid">
-          <ams-field label="المستلم" [optional]="true" [disabled]="disabled()" [value]="d.receiverName" (valueChange)="patch({ receiverName: $any($event) ?? '' })" data-testid="need-receiver" />
-          <ams-field label="الرقم القومي للمستلم" [optional]="true" [disabled]="disabled()" [value]="d.receiverNationalId" (valueChange)="patch({ receiverNationalId: $any($event) ?? '' })" />
-          <ams-field label="هاتف المستلم" [optional]="true" [disabled]="disabled()" [value]="d.receiverPhone" (valueChange)="patch({ receiverPhone: $any($event) ?? '' })" />
-          <ams-field label="المدة" kind="select" [disabled]="disabled()" [options]="periodOptions" [value]="d.periodType" (valueChange)="patch({ periodType: $any($event) ?? 'Open' })" data-testid="need-period" />
+          <ams-field label="المستلم" [optional]="true" [disabled]="disabled()" [value]="d.receiverName" (valueChange)="patch({ receiverName: $event ?? '' })" data-testid="need-receiver" />
+          <ams-field label="الرقم القومي للمستلم" [optional]="true" [disabled]="disabled()" [value]="d.receiverNationalId" (valueChange)="patch({ receiverNationalId: $event ?? '' })" />
+          <ams-field label="هاتف المستلم" [optional]="true" [disabled]="disabled()" [value]="d.receiverPhone" (valueChange)="patch({ receiverPhone: $event ?? '' })" />
+          <ams-field label="المدة" kind="select" [disabled]="disabled()" [options]="periodOptions" [value]="d.periodType" (valueChange)="patch({ periodType: $event ?? 'Open' })" data-testid="need-period" />
         </div>
       }
     } @else {
@@ -194,7 +197,7 @@ const TAKE = 30;
           [disabled]="disabled()"
           [value]="d.amount"
           [error]="errors()['amount'] ?? null"
-          (valueChange)="patch({ amount: $any($event) })"
+          (valueChange)="patch({ amount: $event })"
           data-testid="need-amount"
         />
       }
@@ -218,7 +221,7 @@ const TAKE = 30;
           [disabled]="disabled()"
           [options]="expenseCategoryOptions()"
           [value]="d.expenseCategoryId"
-          (valueChange)="patch({ expenseCategoryId: $any($event) ?? '' })"
+          (valueChange)="patch({ expenseCategoryId: $event ?? '' })"
           data-testid="need-expense-category"
         />
       } @else {
@@ -226,7 +229,7 @@ const TAKE = 30;
       }
     }
     @if (showPriority()) {
-      <ams-field label="الأولوية" kind="select" [disabled]="disabled()" [options]="priorityOptions" [value]="d.priority" (valueChange)="patch({ priority: $any($event) ?? 'Normal' })" data-testid="need-priority" />
+      <ams-field label="الأولوية" kind="select" [disabled]="disabled()" [options]="priorityOptions" [value]="d.priority" (valueChange)="patch({ priority: $event ?? 'Normal' })" data-testid="need-priority" />
     }
   `,
   styles: `
@@ -347,12 +350,23 @@ export class NeedFields {
     return out;
   });
 
+  /** N5 (S2): a new money need starts on «مساعدات احتياجات الأسر» (`NEED-AID`) once the categories arrive; the user may
+   * change it, and an edit (type locked) is never filled. */
+  private readonly needAidDefault = effect(() => {
+    const aid = this.expenseCategories().find((c) => c.code === NEED_AID_CODE);
+    if (!aid || this.typeLocked()) return;
+    untracked(() => {
+      const d = this.draft();
+      if (d.type === 'Finance' && !d.expenseCategoryId) this.patch({ expenseCategoryId: aid.id });
+    });
+  });
+
   protected patch(p: Partial<NeedDraft>): void {
     this.draft.update((d) => ({ ...d, ...p }));
   }
 
-  protected setType(type: NeedType): void {
-    if (type === 'Inventory' || type === 'Finance') this.patch({ type });
+  protected setType(type: string): void {
+    if (type === 'Inventory' || type === 'Finance') this.patch({ type: type satisfies NeedType });
   }
 
   /** A lendable item fills the receiver with the family head when it is still empty (the server does the same on create). */

@@ -66,6 +66,9 @@ jobs:
       - name: NWF need-line gate (N5)
         run: node scripts/nwf-route-gate.mjs
 
+      - name: NWF design-system gate (N5, 08 §3.4)
+        run: bash scripts/ds-gate.sh
+
       - name: secret gate (patterns; value checks are local-only)
         run: bash scripts/secret-grep.sh --ci
 

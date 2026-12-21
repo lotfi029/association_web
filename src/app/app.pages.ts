@@ -99,6 +99,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
         (m) => m.BeneficiariesListPage,
       ),
   },
+  bneeds: {
+    board: () => import('@features/beneficiaries/needs/needs-board').then((m) => m.NeedsBoardPage),
+  },
   bwait: {
     waiting: () =>
       import('@features/beneficiaries/waiting/waiting-list-page').then((m) => m.WaitingListPage),
@@ -422,6 +425,12 @@ export function detailRoutes(): Route[] {
     // RD2 (redesign v2, P10): the household's page is /beneficiaries/<guid>[/<tab>]; an old /families/<guid> link lands
     // there (the query - `section`, `returnUrl` - is kept).
     { path: 'families/:id', redirectTo: 'beneficiaries/:id', pathMatch: 'full' },
+    // NWF N5: a need's full page (the window's «فتح كصفحة كاملة»), /beneficiaries/needs/<guid>.
+    {
+      matcher: idMatcher('beneficiaries/needs'),
+      canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
+      loadComponent: () => import('@features/beneficiaries/needs/need-page').then((m) => m.NeedPage),
+    },
     {
       matcher: idMatcher('beneficiaries', true),
       canMatch: [permissionGuard('Inventory.Beneficiaries.View')],

@@ -98,6 +98,11 @@ export interface NeedDto {
   readonly missing: readonly string[];
   /** D27: the expense line the need was converted from (null when made directly or when the line was deleted). */
   readonly sourceExpenseLine: { readonly id: string; readonly typeNameAr: string } | null;
+  /** N4 «المتاح»: free stock of a Draft inventory need's item across every family warehouse (units for a lending); null
+   *  otherwise. */
+  readonly freeQty?: number | null;
+  /** N4 «منتظرون على الصنف»: the Draft inventory needs on the same item (the caller's visible ones). */
+  readonly waitingOnItem?: number | null;
 }
 
 export interface NeedDocument {
@@ -114,9 +119,88 @@ export interface NeedDocument {
   readonly note: string | null;
 }
 
+/** N4: the need window's stock card (Draft inventory needs only). */
+export interface NeedStockCard {
+  readonly freeQty: number;
+  readonly freeUnits: number;
+  readonly warehouses: readonly { readonly warehouseId: string; readonly warehouseNameAr: string; readonly freeQty: number; readonly freeUnits: number }[];
+  readonly openOrderNumbers: readonly string[];
+}
+
+export type NeedDocType = 'StockIssue' | 'Lending' | 'PurchaseOrder' | 'Expense';
+
+/** N4: a document made from the need (Finance status: Draft | Posted | Reversed | Cancelled | Rejected). */
+export interface NeedMadeDocument {
+  readonly module: 'Inventory' | 'Finance';
+  readonly docType: NeedDocType;
+  readonly id: string;
+  readonly number: string;
+  readonly status: string;
+}
+
 export interface NeedDetail {
   readonly need: NeedDto;
   readonly documents: readonly NeedDocument[];
+  readonly stock?: NeedStockCard | null;
+  readonly madeDocuments?: readonly NeedMadeDocument[] | null;
+}
+
+/** N4 `GET /api/needs` filters (the facets take the same). */
+export interface NeedBoardFilter {
+  readonly familyId?: string | null;
+  readonly beneficiaryId?: string | null;
+  readonly kind?: NeedKind | 'Inventory' | null;
+  readonly status?: NeedStatus | null;
+  readonly tag?: NeedTag | null;
+  readonly itemId?: string | null;
+  readonly priority?: NeedPriority | null;
+  readonly from?: string | null;
+  readonly to?: string | null;
+  readonly search?: string | null;
+}
+
+/** N4 `GET /api/needs/facets`: status and tag ignore their own filter. */
+export interface NeedFacets {
+  readonly byStatus: Readonly<Record<NeedStatus, number>>;
+  readonly total: number;
+  readonly available: number;
+  readonly unavailable: number;
+  readonly buying: number;
+  readonly incomplete: number;
+  readonly awaitingCompletion: number;
+  readonly completedThisMonth: number;
+}
+
+/** N2/N3 presses (`…/from-needs`). */
+export type NeedPressKind = 'issue' | 'lend' | 'buy' | 'spend';
+
+export interface NeedPressDocument {
+  readonly docType: NeedDocType;
+  readonly id: string;
+  readonly number: string;
+  readonly status: string;
+  readonly needIds: readonly string[];
+}
+
+/** A need the press did not act on; `number` is null for a need the caller can't read. */
+export interface NeedPressRefusal {
+  readonly needId: string;
+  readonly number: string | null;
+  readonly code: string;
+  readonly detail: string;
+  readonly extensions?: Readonly<Record<string, unknown>> | null;
+}
+
+export interface NeedPressResult {
+  readonly made: readonly NeedPressDocument[];
+  readonly refused: readonly NeedPressRefusal[];
+}
+
+/** N3/N5 chips on another module's document window: a hidden need has no id and no number («احتياج محجوب»). */
+export interface DocumentNeedChip {
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly hidden: boolean;
 }
 
 /** `NeedInput` (create and edit). A final need may change only `notes` (D15). The source expense line is never input. */

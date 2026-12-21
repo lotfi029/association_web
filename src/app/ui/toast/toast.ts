@@ -12,6 +12,13 @@ import { ToastBus } from '@util/toast-bus';
   template: `
     <div class="ams-toast-stack">
       @for (message of bus.messages(); track message.id) {
+        @if (message.action; as a) {
+          <div class="ams-toast" [class]="'ams-toast--' + message.kind" role="status">
+            <span>{{ message.text }}</span>
+            <button type="button" class="ams-toast__action" (click)="a.run(); bus.dismiss(message.id)">{{ a.label }}</button>
+            <button type="button" class="ams-toast__close" aria-label="إغلاق" (click)="bus.dismiss(message.id)">×</button>
+          </div>
+        } @else {
         <button
           type="button"
           class="ams-toast"
@@ -20,6 +27,7 @@ import { ToastBus } from '@util/toast-bus';
         >
           {{ message.text }}
         </button>
+        }
       }
     </div>
   `,

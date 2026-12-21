@@ -120,3 +120,47 @@
   background: var(--warning-bg);
   border-inline-start: 3px solid var(--warning);
 }
+
+// N5 slice B: the 08 header row (number chip «لـ …», then the pills) and the press reasons.
+.need-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+
+  &__num {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s1);
+    padding: 0 var(--s2);
+    border: 1px solid var(--border);
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
+
+.need-why {
+  flex-basis: 100%;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+
+  &--danger {
+    color: var(--danger);
+  }
+}
+
+.need-pagehead {
+  display: grid;
+  gap: var(--s2);
+
+  h1 {
+    margin: 0;
+    font-size: var(--fs-page);
+  }
+
+  &__family {
+    color: inherit;
+  }
+}

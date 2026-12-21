@@ -46,6 +46,7 @@ import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-ap
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
@@ -83,6 +84,7 @@ export interface PoStoreOption {
     AmsDrawer,
     AmsEntityPicker,
     AmsField,
+    AmsNeedChips,
     AmsPrintPage,
     AmsReasonDialog,
     AmsStatusFlow,

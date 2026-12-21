@@ -21,7 +21,7 @@ import { rootRefusal, selectableUnder } from './need-rules';
       [options]="options()"
       [value]="value()"
       [error]="error()"
-      (valueChange)="value.set($any($event) ?? '')"
+      (valueChange)="value.set($event ?? '')"
       data-testid="need-category"
     />
     @if (excluded().length) {

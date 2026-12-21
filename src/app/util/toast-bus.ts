@@ -2,10 +2,17 @@ import { Injectable, signal } from '@angular/core';
 
 export type ToastKind = 'info' | 'success' | 'danger';
 
+/** NWF N5: a toast's one button (e.g. «فتح» on the document a press made). */
+export interface ToastAction {
+  readonly label: string;
+  readonly run: () => void;
+}
+
 export interface ToastMessage {
   readonly id: number;
   readonly text: string;
   readonly kind: ToastKind;
+  readonly action?: ToastAction;
 }
 
 /**
@@ -21,10 +28,11 @@ export class ToastBus {
   private readonly _messages = signal<readonly ToastMessage[]>([]);
   readonly messages = this._messages.asReadonly();
 
-  show(text: string, kind: ToastKind = 'info'): void {
+  /** A toast with an `action` stays 6 s (time to press it); a plain one 2.4 s. */
+  show(text: string, kind: ToastKind = 'info', action?: ToastAction): void {
     const id = this.nextId++;
-    this._messages.update((list) => [...list, { id, text, kind }]);
-    setTimeout(() => this.dismiss(id), 2400);
+    this._messages.update((list) => [...list, action ? { id, text, kind, action } : { id, text, kind }]);
+    setTimeout(() => this.dismiss(id), action ? 6000 : 2400);
   }
 
   dismiss(id: number): void {

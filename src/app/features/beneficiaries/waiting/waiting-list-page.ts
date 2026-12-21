@@ -192,7 +192,6 @@ const COLUMNS: Readonly<Record<WaitingKind, readonly TableColumn[]>> = {
       }
     }
     .chip__n {
-      opacity: 0.75;
       font-family: var(--font-num);
     }
     .loading {

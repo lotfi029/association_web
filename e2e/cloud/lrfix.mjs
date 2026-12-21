@@ -37,7 +37,7 @@ await w.receipt(ids.w1, ids.d2, [[ids.blanket, 3, 60]]);
 const crutches = (await w.units(ids.crutch, ids.w1)).filter((u) => u.status === 'Available');
 const lend = async (familyId, unitIds, body = {}) => {
   const d = await lr.api('POST', '/api/inventory/lendings', t.sk, {
-    familyId, beneficiaryId: null, needLineId: null, warehouseId: ids.w1, purpose: 'KPROOF-LR-FIX', periodType: 'Fixed', lentOn: null,
+    familyId, beneficiaryId: null, warehouseId: ids.w1, purpose: 'KPROOF-LR-FIX', periodType: 'Fixed', lentOn: null,
     expectedReturnDate: lr.dayOffset(30), receiverName: 'KPROOF مستلم', receiverNationalId: null, receiverPhone: null, isHistorical: false,
     notes: null, unitIds, ...body,
   }, [201]);

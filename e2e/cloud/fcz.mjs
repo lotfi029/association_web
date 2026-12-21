@@ -5,9 +5,8 @@
 //   §9.1 the family is listed with its head; its five people are shown.
 //   §9.2 registration in one step is fcw0's (quoted in PROGRESS ## Z).
 //   §9.3 address chain, housing, research, net −500 / per person −100 on screen.
-//   §9.4 needs: the medical need gets a second line (joins, created=false) and a report document; «زواج» names the
-//        married son and the 12-year-old as ineligible; the fridge line → «انتظار» with «نقل الأسرة» → the family waits;
-//        a second appliance line joins the fridge's need.
+//   §9.4 needs: the medical need gets a report document; «زواج» is excluded for the married son and the 12-year-old.
+//        NWF N5 retired the need-line steps (a second line joining a need, a line → «انتظار» moving the family).
 //   §9.5 a user without Health (Storekeeper) sees no medical card, document or history text — and, with a temporary
 //        Export grant, the exported PDF has none either.
 //   §9.6 PDF and Word export of the sample family: Arabic names, the logo image on every PDF page, the export number in
@@ -19,7 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { API_DIR, must, tokenFor } from './api.mjs';
 import { sql1 } from './crlib.mjs';
-import { clickTid, closeOverlay, openTab, wizardNext, wizardSave } from './famlib.mjs';
+import { clickTid, closeOverlay, openTab } from './famlib.mjs';
 import { latinWords, launch, log, login, Proof, visibleGuids, visit } from './login.mjs';
 
 const proof = new Proof('fcz');
@@ -70,33 +69,21 @@ try {
   proof.check('§9.3 research «تستحق»', ((await im.page.getByTestId('research-opinion').textContent()) ?? '').includes('تستحق'));
 
   // ─── §9.4 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // NWF N5 (one need = one item with a type): the need-line steps are retired - «a second line joins the need
+  // (created=false)» twice, «the fridge line → انتظار with نقل الأسرة» and «the family is on قائمة الانتظار» (a line
+  // status and its family prompt no longer exist; «غير متاح» is a tag the stock decides, N2). Ported: the medical report
+  // document (the need window's «المرفقات») and the «زواج» eligibility (the category picker's hint per person).
   await openTab(im.page, visit, familyId, 'needs');
   const needs = await must('Admin', 'GET', `/api/families/${familyId}/needs`);
-  const medical = needs.find((n) => n.rootId === ROOT.medical);
-  const fridge = needs.find((n) => n.rootId === ROOT.appliances);
-  const drawer = im.page.getByTestId('need-drawer');
-  const medCard = im.page.getByTestId(`need-card-${medical.needNumber}`);
-  await medCard.waitFor({ timeout: 15000 });
-  // RD2: «+ بند» opens the wizard `need-drawer` (category · item · qty · review).
-  await clickTid(medCard, `need-add-line-${medical.needNumber}`);
-  await wizardNext(drawer);
-  const cat = drawer.getByTestId('need-category').locator('select');
-  await cat.locator('option').nth(1).waitFor({ state: 'attached', timeout: 15000 });
-  await cat.selectOption({ index: Math.min(2, (await cat.locator('option').count()) - 1) });
-  await drawer.getByTestId('need-description').locator('input').fill('KPROOF صورة إيكو');
-  await wizardNext(drawer);
-  await drawer.getByTestId('need-quantity').locator('input').fill('1');
-  await drawer.getByTestId('need-unit-cost').locator('input').fill('400');
-  const [medRes] = await Promise.all([
-    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${familyId}/need-lines`)),
-    wizardSave(drawer),
-  ]);
-  const medAdd = await medRes.json();
-  proof.check('§9.4 the medical need\'s second line joins it (created=false)', medAdd.created === false && medAdd.needNumber === medical.needNumber, `${medAdd.created} ${medAdd.needNumber}`);
+  const medical = needs.find((n) => n.rootId === ROOT.medical && n.description === 'KPROOF متابعة قلب');
+  const fridge = needs.find((n) => n.rootId === ROOT.appliances && n.status !== 'Cancelled');
+  await im.page.getByTestId(`need-row-${medical.number}`).waitFor({ timeout: 15000 });
   const docTypes = await must('Admin', 'GET', '/api/families/lookups/case/document-types');
   const report = docTypes.find((d) => d.nameAr.includes('تقرير طبي')) ?? docTypes[0];
-  // RD2: a need document is the dialog `need-document-dialog` («رفع»).
-  await clickTid(medCard, `need-doc-add-${medical.needNumber}`);
+  // The need window opens from the row; a document is the dialog `need-document-dialog` («رفع»).
+  await im.page.getByTestId(`need-status-${medical.number}`).click();
+  await im.page.getByTestId('need-doc-add').waitFor({ timeout: 10000 });
+  await clickTid(im.page, 'need-doc-add');
   const docDlg = im.page.getByTestId('need-document-dialog');
   const png = join(API_DIR, 'docs', 'proof-shots', 'Z-1-list.png');
   await docDlg.locator('input[type="file"]').setInputFiles(png);
@@ -106,50 +93,28 @@ try {
     clickTid(docDlg, 'dialog-save'),
   ]);
   proof.check('§9.4 a medical report document', docRes.status() === 200, String(docRes.status()));
-  await medCard.locator('.doc-row').first().waitFor({ timeout: 10000 });
+  await im.page.locator('app-need-window .doc-row').first().waitFor({ timeout: 10000 });
+  await shot(im.page, '4-medical-window');
+  await im.page.getByTestId('drawer-close').first().click();
 
-  // RD2: a fresh page so «+ بند احتياج» opens on its first step (see fcw2's wizard-reopen product finding).
-  await openTab(im.page, visit, familyId, 'needs');
+  // «زواج» per person: the married son and the 12-year-old get it excluded with the reason; the daughter does not.
   await clickTid(im.page, 'need-add');
-  await drawer.getByTestId('need-root').locator('select').selectOption(ROOT.marriage);
-  const excluded = (await drawer.getByTestId('need-excluded').textContent()) ?? '';
-  const offered = await drawer.getByTestId('need-person').locator('option').allTextContents();
-  proof.check('§9.4 «زواج»: the married son and the 12-year-old are not offered, with the reason', excluded.includes('الابن المتزوج') && excluded.includes('الطفل') && !offered.some((o) => o.includes('الابن المتزوج') || o.includes('الطفل')) && offered.some((o) => o.includes('الابنة')), excluded);
+  const create = im.page.getByTestId('need-create');
+  await create.waitFor({ timeout: 10000 });
+  const person = create.getByTestId('need-person').locator('select');
+  const hintFor = async (name) => {
+    const value = await person.locator('option', { hasText: name }).first().getAttribute('value');
+    await person.selectOption(value);
+    await im.page.waitForTimeout(300);
+    return (await create.getByTestId('need-category-excluded').count()) ? ((await create.getByTestId('need-category-excluded').textContent()) ?? '') : '';
+  };
+  const son = await hintFor('KPROOF-FC الابن المتزوج');
+  const child = await hintFor('KPROOF-FC الطفل');
+  const daughter = await hintFor('KPROOF-FC الابنة');
+  proof.check('§9.4 «زواج»: excluded for the married son and the 12-year-old with the reason, offered for the daughter',
+    son.includes('زواج') && child.includes('زواج') && !daughter.includes('زواج'), `${son} | ${child} | ${daughter}`);
   await shot(im.page, '4-marriage-eligibility');
-  await closeOverlay(im.page, drawer);
-
-  const fridgeLine = fridge.lines.find((l) => l.status !== 'Cancelled');
-  const fCard = im.page.getByTestId(`need-card-${fridge.needNumber}`);
-  if (fridgeLine.status !== 'Waiting') {
-    // RD2: the line status is the dialog `need-status-dialog`.
-    await clickTid(fCard, `need-line-status-${fridgeLine.id}`);
-    const stDlg = im.page.getByTestId('need-status-dialog');
-    await stDlg.getByTestId('need-status-select').locator('select').selectOption('Waiting');
-    await stDlg.getByTestId('need-status-note').locator('textarea').fill('KPROOF لا يتوفر جهاز حاليًا');
-    await stDlg.getByTestId('need-mark-family').check().catch(() => null);
-    await shot(im.page, '4-waiting-prompt');
-    await clickTid(stDlg, 'dialog-save');
-    await fCard.getByTestId(`need-line-${fridgeLine.id}`).filter({ hasText: 'انتظار' }).waitFor({ timeout: 10000 });
-  }
-  const famAfter = await must('Admin', 'GET', `/api/families/${familyId}`);
-  proof.check('§9.4 the fridge waits and the family is on the waiting list', famAfter.status === 'Waiting', famAfter.status);
-  await clickTid(fCard, `need-add-line-${fridge.needNumber}`);
-  await wizardNext(drawer);
-  const c2 = drawer.getByTestId('need-category').locator('select');
-  await c2.locator('option').nth(1).waitFor({ state: 'attached', timeout: 15000 });
-  if (!(await c2.inputValue())) await c2.selectOption({ index: 1 });
-  const [fRes] = await Promise.all([
-    im.page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/families/${familyId}/need-lines`)),
-    wizardSave(drawer),
-  ]);
-  const fAdd = await fRes.json();
-  proof.check('§9.4 a second appliance line joins the fridge\'s need', fAdd.created === false && fAdd.needNumber === fridge.needNumber, `${fAdd.created} ${fAdd.needNumber}`);
-  await shot(im.page, '4-needs');
-  await visit(im.page, '/families?tab=waiting');
-  await im.page.getByTestId('waiting-search').fill(SAMPLE);
-  await im.page.getByTestId('waiting-table').getByText(family.familyNumber).first().waitFor({ timeout: 15000 });
-  proof.check('§9.4 the family is on «قائمة الانتظار»', true);
-  await shot(im.page, '4-waiting-list');
+  await closeOverlay(im.page, create);
 
   // ─── §9.6 export ──────────────────────────────────────────────────────────────────────────────────────────────────
   const exportAs = async (page, actionId) => {
@@ -190,13 +155,13 @@ try {
       if (r.url().includes(medical.id)) medicalCalls.push(r.url());
     });
     await openTab(sk.page, visit, familyId, 'needs');
-    await sk.page.getByTestId(`need-card-${fridge.needNumber}`).waitFor({ timeout: 15000 });
+    await sk.page.getByTestId(`need-row-${fridge.number}`).waitFor({ timeout: 15000 });
     const needsText = (await sk.page.locator('main').textContent()) ?? '';
-    proof.check('§9.5 no medical card, no medical text', (await sk.page.getByTestId(`need-card-${medical.needNumber}`).count()) === 0 && !needsText.includes('متابعة قلب') && !needsText.includes('KPROOF صورة إيكو'));
+    proof.check('§9.5 no medical row, no medical text', (await sk.page.getByTestId(`need-row-${medical.number}`).count()) === 0 && !needsText.includes('متابعة قلب') && !needsText.includes('KPROOF صورة إيكو'));
     await shot(sk.page, '5-no-health-needs');
     await openTab(sk.page, visit, familyId, 'attachments');
     await sk.page.waitForLoadState('networkidle');
-    proof.check('§9.5 no medical document in «المرفقات»', !((await sk.page.locator('main').textContent()) ?? '').includes(medical.needNumber));
+    proof.check('§9.5 no medical document in «المرفقات»', !((await sk.page.locator('main').textContent()) ?? '').includes(medical.number));
     await openTab(sk.page, visit, familyId, 'history');
     await sk.page.getByTestId('audit-redacted').first().waitFor({ timeout: 15000 });
     proof.check('§9.5 the history shows «بيانات صحية مخفية», never the text', !((await sk.page.locator('main').textContent()) ?? '').includes('متابعة قلب'));

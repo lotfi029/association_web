@@ -1,0 +1,399 @@
+// Linux cloud container only. NWF N5 slice A (the needs web on the N1 routes): association_docs
+// modules/beneficiaries/needs-workflow/05-web.md and the N5 plan, step 8.
+//
+// Users: Admin (every permission), the beneficiaries-only user NwfBen (no role; Inventory.Beneficiaries.View + Update,
+// no Products.View, no Finance.Transactions.View, no Members.Health, no Needs.Delete) and the Storekeeper (Beneficiaries
+// View only, no Health, no money view). Desktop and phone.
+//
+//   1  Admin creates each kind from the family's needs tab: Issue (an item with stock), Lending (a lendable item; the
+//      receiver is filled from the head), Finance (amount, account, expense item)
+//   2  a click on a row opens the need's window; the action button «إكمال البيانات» opens the edit, not the window
+//   3  edit (amount), cancel (reason), delete (Admin; then 404)
+//   4  money tab: the checkbox does not open the expense window; convert 2 expense lines in one press (one «يُعلَّم
+//      مكتملًا الآن», one «يبقى قائمًا»); sub-rows open the need; complete / reopen from the row menu
+//   5  waiting list: the kind «احتياجات غير متاحة»
+//   6  NwfBen (phone): creates a finance need («يكمله المالي»), sees «—» for amounts, no delete button, no medical need
+//   7  Storekeeper (desktop + phone): read only (no add, no edit, no delete), «—» for amounts, no medical need
+//   Every step: no 403 / 5xx, no unexpected 4xx, no GUID, no foreign date, no Latin UI text; axe 0 serious on the needs
+//   tab, the need window, the money tab, the conversion window and the waiting list; the 390/768/1100/1440 sweep.
+import { client, must, tokenFor } from './api.mjs';
+import { lib } from './chain.mjs';
+import { closeOverlay, createFamily, familyHead, member } from './famlib.mjs';
+import { latinWords, launch, log, login, plainText, Proof, visit } from './login.mjs';
+
+const proof = new Proof('nwf');
+const TAG = `NWF5${Date.now().toString(36).toUpperCase()}`;
+const PHONE = { width: 390, height: 844 };
+const ROOT = { medical: '0f1c0205-0000-7000-8000-000001000000', appliances: '0f1c0205-0000-7000-8000-000003000000' };
+const sql1 = lib.sql1;
+
+async function settle(page) {
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForTimeout(400);
+}
+const inner = (scope, id) => scope.getByTestId(id).locator('button').first();
+const select = (scope, id) => scope.locator(`[data-testid="${id}"] select`).first();
+const field = (scope, id) => scope.locator(`[data-testid="${id}"] input, [data-testid="${id}"] textarea`).first();
+/** The save button of the side quick-create whose body carries `id` (the button sits in the drawer's footer). */
+const saveOf = (page, id) => page.locator('[data-testid="drawer-window"]').filter({ has: page.getByTestId(id) }).getByTestId('dialog-save').locator('button').first();
+const needs = (fam, role = 'Admin') => must(role, 'GET', `/api/families/${fam}/needs`);
+
+/** Every 4xx of the session since `from`, less the ones a step expects. */
+function failedCalls(session, from, allow = []) {
+  return session.net.slice(from).filter((c) => c.status >= 400 && c.status !== 401 && !allow.some((a) => a.test(`${c.status} ${c.method} ${c.path}`)));
+}
+async function clean(session, label, { from = 0, allow = [] } = {}) {
+  const bad = failedCalls(session, from, allow);
+  proof.check(`${label}: no failed call (${session.role})`, bad.length === 0, bad.map((c) => `${c.status} ${c.method} ${c.path}`).join(', '));
+  const latin = await latinWords(session.page);
+  proof.check(`${label}: no Latin (${session.role})`, latin.length === 0, latin.join(', '));
+}
+
+/** Picks an option in the `ams-entity-picker` inside the test id by typing its name. */
+async function pick(scope, id, name) {
+  const input = scope.locator(`[data-testid="${id}"] .ams-entity-picker__input`).first();
+  await input.fill(name.slice(0, 24));
+  await scope.page().waitForTimeout(500);
+  await scope.page().locator('.ams-entity-picker__option', { hasText: name }).first().dispatchEvent('mousedown');
+  await scope.page().waitForTimeout(200);
+}
+
+/** The row's status pill: a click on it reaches the row (a plain text cell). */
+const rowOf = (page, number) => page.getByTestId(`need-status-${number}`).first();
+const windowOpen = (page) => page.locator('app-need-window [data-testid="drawer-window"]').count();
+
+async function openNeedsTab(session, fam) {
+  await visit(session.page, `/beneficiaries/${fam}/needs`);
+  await session.page.locator('app-family-needs-tab').waitFor({ timeout: 15000 });
+  await settle(session.page);
+}
+
+async function closeWindow(page) {
+  if (await page.getByTestId('drawer-close').count()) await page.getByTestId('drawer-close').first().click();
+  else await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+}
+
+// ─── the beneficiaries-only user (no role, two grants; never a shared role user) ────────────────────────────────────
+async function ensureBenUser() {
+  const admin = await tokenFor('Admin');
+  const user = { email: 'kproof.nwfben@local', nationalId: '29001010199921' };
+  let emp = await client.findEmployee(admin, user);
+  if (!emp) {
+    const departments = await must('Admin', 'GET', '/api/departments');
+    const department = departments.find((d) => d.isActive);
+    await must('Admin', 'POST', '/api/employees', {
+      firstNameAr: 'KPROOF-NWF', lastNameAr: 'باحث الاحتياجات', nationalId: user.nationalId, departmentId: department.id,
+      hireDate: '2026-01-01', notes: 'KPROOF nwf: Beneficiaries View + Update only, no role', email: user.email,
+    }, [201]);
+    emp = await client.findEmployee(admin, user);
+  }
+  await client.ensureUserLogin(admin, emp.id, emp.userName ?? 'kproof.nwfben', { grant: !emp.hasSystemAccess });
+  for (const permission of ['Inventory.Beneficiaries.View', 'Inventory.Beneficiaries.Update']) {
+    const granted = sql1(`select count(*) from hr.user_permission_overrides where "UserId" = '${emp.id}' and "Permission" = '${permission}' and "IsGranted" and "IsActive"`);
+    if (granted === '0') {
+      await must('Admin', 'POST', `/api/employees/${emp.id}/permissions/grant`, { permission, reason: 'KPROOF nwf: the beneficiaries-only user', expiresAt: null }, [200, 204]);
+    }
+  }
+  const roles = await must('Admin', 'GET', `/api/employees/${emp.id}/roles`);
+  proof.check('NwfBen has no role', roles.length === 0, roles.map((r) => r.name).join(', '));
+}
+
+// ─── data (Admin through the API) ─────────────────────────────────────────────────────────────────────────────────
+const selectable = (root) => sql1(`select c."Id" from ben."NeedCategories" c join ben."NeedCategories" p on p."Id" = c."ParentId"
+  where c."IsSelectable" and c."IsActive" and (p."Id" = '${root}' or p."ParentId" = '${root}') order by c."Id" limit 1`);
+const leaf = { appliances: selectable(ROOT.appliances), medical: selectable(ROOT.medical) };
+const account = sql1(`select "Id" || '|' || "NameAr" from fin."FinancialAccounts" where "IsActive" order by "Number" limit 1`).split('|');
+const expenseCategory = sql1(`select "Id" from fin."TransactionCategories" where "IsActive" and "Direction" = 2 and "Kind" = 0 and "Code" not like 'SPONSOR%' order by "Code" limit 1`);
+const expType = sql1(`select "Id" from ben."ExpenseTypes" where "IsActive" order by "SortOrder", "Id" limit 1`);
+const stocked = sql1(`select i."Id" || '|' || i."NameAr" from inv."Items" i join inv."StockBalances" b on b."ItemId" = i."Id"
+  where b."ActualQty" > 0 and i."IsActive" and not i."IsLendable" and not i."IsTemplate" order by b."ActualQty" desc, i."Id" limit 1`).split('|');
+
+try {
+  proof.check('master data', Boolean(leaf.appliances && leaf.medical && account[0] && expenseCategory && expType && stocked[0]),
+    `appliances ${Boolean(leaf.appliances)} medical ${Boolean(leaf.medical)} account ${Boolean(account[0])} item ${Boolean(stocked[0])}`);
+  await ensureBenUser();
+
+  // A lendable item of this run (no stock: the server leaves the warehouse empty → «بيانات ناقصة»).
+  const piece = sql1(`select "Id" from inv."UnitsOfMeasure" where not "AllowsFractions" and "IsActive" order by "Code" limit 1`);
+  const group = sql1(`select "Id" from inv."ItemGroups" where "IsActive" order by "CreatedAtUtc" limit 1`);
+  const lendName = `KPROOF-NWF5 كرسي متحرك ${TAG}`;
+  const lendable = (await must('Admin', 'POST', '/api/inventory/items', { code: null, nameAr: lendName, itemGroupId: group, stockUomId: piece,
+    isTemplate: false, attributeIds: null, description: null })).id;
+  await must('Admin', 'PUT', `/api/inventory/items/${lendable}/lendable`, { isLendable: true, defaultLoanDays: 30 }, [204]);
+
+  const headName = `KPROOF-NWF5 رب الأسرة ${TAG}`;
+  const fam = (await createFamily((m, p, b) => must('Admin', m, p, b), {
+    fullNameAr: `KPROOF-NWF5 أسرة ${TAG}`, caseTypeIds: [sql1(`select "Id" from ben."CaseTypes" where "IsActive" order by "Id" limit 1`)], head: familyHead(headName), members: [member(`KPROOF-NWF5 ابن ${TAG}`, 'Son')],
+  })).id;
+  const people = await must('Admin', 'GET', `/api/families/${fam}/beneficiaries`);
+  const head = people.find((m) => m.isHead);
+  // A medical need (Admin holds Members.Health): absent for every user without it.
+  const medical = await must('Admin', 'POST', `/api/families/${fam}/needs`, {
+    beneficiaryId: head.id, kind: 'Finance', categoryId: leaf.medical, itemId: null, quantity: null, warehouseId: null, receiverName: null,
+    receiverNationalId: null, receiverPhone: null, periodType: null, amount: 350, accountId: account[0], expenseCategoryId: expenseCategory,
+    description: 'KPROOF علاج', priority: null, neededBy: null, notes: null,
+  }, [201]);
+
+  const browser = await launch();
+  try {
+    // ─── 1. Admin creates each kind ─────────────────────────────────────────────────────────────────────────────
+    const admin = await login(browser, 'Admin');
+    const { page } = admin;
+    await openNeedsTab(admin, fam);
+    proof.check('Admin sees the medical need', (await page.getByTestId(`need-row-${medical.number}`).count()) === 1, medical.number);
+
+    const create = async (label, fill) => {
+      await inner(page, 'need-add').click();
+      const box = page.getByTestId('need-create');
+      await box.waitFor({ timeout: 10000 });
+      await select(box, 'need-category').selectOption(leaf.appliances);
+      await fill(box);
+      const before = (await needs(fam)).length;
+      await saveOf(page, 'need-create').click();
+      await box.waitFor({ state: 'detached', timeout: 15000 });
+      await settle(page);
+      const list = await needs(fam);
+      proof.check(`create ${label}`, list.length === before + 1, `${before} → ${list.length}`);
+      await page.locator('app-need-window [data-testid="need-facts"]').waitFor({ timeout: 10000 }).catch(() => {});
+      proof.check(`create ${label}: the new need's window opens`, (await windowOpen(page)) > 0);
+      await closeWindow(page);
+      return list.sort((a, b) => (a.number < b.number ? 1 : -1))[0];
+    };
+
+    const issue = await create('Issue', async (box) => {
+      await pick(box, 'need-item', stocked[1]);
+      await field(box, 'need-quantity').fill('2');
+    });
+    proof.check('Issue kind and default warehouse', issue.kind === 'Issue' && Boolean(issue.warehouseId), `${issue.kind} ${issue.warehouseNameAr ?? '∅'}`);
+
+    const lending = await create('Lending', async (box) => {
+      await pick(box, 'need-item', lendName);
+      await field(box, 'need-quantity').fill('1');
+      const receiver = await field(box, 'need-receiver').inputValue();
+      proof.check('the lending receiver is filled from the head', receiver === headName, receiver);
+      await select(box, 'need-period').selectOption('Open');
+    });
+    proof.check('Lending kind, receiver = head', lending.kind === 'Lending' && lending.receiverName === headName, `${lending.kind} ${lending.receiverName}`);
+
+    const finance = await create('Finance', async (box) => {
+      await box.getByTestId('need-type').getByRole('radio', { name: 'مالي' }).click();
+      await field(box, 'need-amount').fill('500');
+      await pick(box, 'need-account', account[1]);
+      const opts = await select(box, 'need-expense-category').locator('option').evaluateAll((os) => os.map((o) => o.value));
+      await select(box, 'need-expense-category').selectOption(opts.includes(expenseCategory) ? expenseCategory : opts.find((v) => v));
+    });
+    proof.check('Finance kind, amount, account', finance.kind === 'Finance' && finance.amount === 500 && finance.accountId === account[0], `${finance.kind} ${finance.amount}`);
+    await proof.step(admin, 'needs tab after three creates');
+    await proof.axe(admin, 'needs tab');
+    await proof.sweep(admin, 'nwf-needs', { table: true });
+    await clean(admin, 'create');
+
+    // ─── 2. row click opens the window; «إكمال البيانات» opens the edit ──────────────────────────────────────────
+    await rowOf(page, issue.number).click();
+    await page.locator('app-need-window [data-testid="need-facts"]').waitFor({ timeout: 10000 });
+    proof.check('a row click opens the need window', (await windowOpen(page)) > 0);
+    const facts = plainText(await page.getByTestId('need-facts').innerText());
+    proof.check('the window names the item, never an id', facts.includes(stocked[1]), facts.slice(0, 120));
+    await proof.step(admin, 'need window (Issue)');
+    await proof.axe(admin, 'need window');
+    await closeWindow(page);
+
+    const action = page.getByTestId(`need-action-${lending.number}`).locator('button').first();
+    const actionText = plainText(await action.innerText()).trim();
+    proof.check('an incomplete Draft offers «إكمال البيانات»', actionText === 'إكمال البيانات', actionText);
+    await action.click();
+    await page.getByTestId('need-create').waitFor({ timeout: 10000 });
+    proof.check('the action button opens the edit, not the window', (await windowOpen(page)) === 0);
+    await closeOverlay(page, page.getByTestId('need-create'));
+
+    // ─── 3. edit, cancel, delete ─────────────────────────────────────────────────────────────────────────────────
+    await rowOf(page, finance.number).click();
+    await page.getByTestId('need-edit').waitFor({ timeout: 10000 });
+    await inner(page, 'need-edit').click();
+    const editBox = page.getByTestId('need-create');
+    await editBox.waitFor({ timeout: 10000 });
+    await field(editBox, 'need-amount').fill('650');
+    await saveOf(page, 'need-create').click();
+    await editBox.waitFor({ state: 'detached', timeout: 15000 });
+    await settle(page);
+    let read = await must('Admin', 'GET', `/api/needs/${finance.id}`);
+    proof.check('edit saved the amount', read.need.amount === 650, String(read.need.amount));
+    await closeWindow(page);
+
+    await rowOf(page, issue.number).click();
+    await page.getByTestId('need-cancel').waitFor({ timeout: 10000 });
+    await inner(page, 'need-cancel').click();
+    const reason = page.locator('ams-reason-dialog textarea, ams-reason-dialog input').first();
+    await reason.waitFor({ timeout: 5000 });
+    await reason.fill('KPROOF لم يعد مطلوبًا');
+    await page.locator('ams-reason-dialog').getByRole('button', { name: 'إلغاء الاحتياج' }).click();
+    await settle(page);
+    read = await must('Admin', 'GET', `/api/needs/${issue.id}`);
+    proof.check('cancel', read.need.status === 'Cancelled', read.need.status);
+    proof.check('a cancelled need has no cancel / edit-all', (await page.getByTestId('need-cancel').count()) === 0);
+    await closeWindow(page);
+
+    await rowOf(page, finance.number).click();
+    await page.getByTestId('need-delete').waitFor({ timeout: 10000 });
+    const deleteFrom = admin.net.length;
+    await inner(page, 'need-delete').click();
+    await page.locator('ams-confirm-dialog').getByRole('button', { name: 'حذف' }).click();
+    await settle(page);
+    const gone = await client.request('GET', `/api/needs/${finance.id}`, { token: await tokenFor('Admin') });
+    proof.check('delete (Admin)', gone.status === 404, String(gone.status));
+    proof.check('the deleted row leaves the table', (await page.getByTestId(`need-row-${finance.number}`).count()) === 0);
+    await proof.step(admin, 'after edit, cancel, delete');
+    await clean(admin, 'edit / cancel / delete', { from: deleteFrom });
+
+    // ─── 4. money tab: expense lines → needs, complete / reopen ──────────────────────────────────────────────────
+    await must('Admin', 'PUT', `/api/families/${fam}/expenses`, { lines: [
+      { id: null, beneficiaryId: null, typeId: expType, amount: 120, note: 'KPROOF إيجار' },
+      { id: null, beneficiaryId: null, typeId: expType, amount: 80, note: 'KPROOF كهرباء' },
+    ] });
+    const lines = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines;
+    const [l1, l2] = [lines.find((l) => l.amount === 120), lines.find((l) => l.amount === 80)];
+    await visit(page, `/beneficiaries/${fam}/money`);
+    await page.getByTestId(`money-select-${l1.id}`).waitFor({ timeout: 15000 });
+    const moneyFrom = admin.net.length;
+    await page.getByTestId(`money-select-${l1.id}`).click();
+    await page.waitForTimeout(300);
+    proof.check('the checkbox does not open the expense window', (await page.locator('app-expense-window [data-testid="drawer-window"]').count()) === 0);
+    await page.getByTestId(`money-select-${l2.id}`).click();
+    await inner(page, 'money-bulk-convert').click();
+    const conv = page.getByTestId('expense-to-needs');
+    await conv.waitFor({ timeout: 10000 });
+    await proof.axe(admin, 'expense-to-needs window');
+    for (const i of [0, 1]) {
+      const block = conv.getByTestId(`convert-block-${i}`);
+      await select(block, 'need-category').selectOption(leaf.appliances);
+      await pick(block, 'need-account', account[1]);
+      const opts = await select(block, 'need-expense-category').locator('option').evaluateAll((os) => os.map((o) => o.value));
+      await select(block, 'need-expense-category').selectOption(opts.includes(expenseCategory) ? expenseCategory : opts.find((v) => v));
+    }
+    // l2 (note «KPROOF كهرباء») → «يبقى قائمًا», l1 → «يُعلَّم مكتملًا الآن». Blocks follow the table's order.
+    for (const i of [0, 1]) {
+      const facts = plainText(await conv.getByTestId(`convert-block-${i}`).locator('.conv-facts').innerText());
+      const choice = facts.includes('KPROOF كهرباء') ? 'يبقى قائمًا' : 'يُعلَّم مكتملًا الآن';
+      await conv.getByTestId(`convert-after-${i}`).getByRole('radio', { name: choice }).click();
+    }
+    await page.locator('[data-testid="drawer-window"]').filter({ has: conv }).getByTestId('convert-save').locator('button').first().click();
+    await conv.waitFor({ state: 'detached', timeout: 15000 });
+    await settle(page);
+    let after = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines;
+    const a1 = after.find((l) => l.id === l1.id);
+    const a2 = after.find((l) => l.id === l2.id);
+    proof.check('convert: CompleteNow completes its line', a1.status === 'Completed' && a1.needs.length === 1, `${a1.status} ${a1.needs.length}`);
+    proof.check('convert: Keep leaves its line open', a2.status === 'Open' && a2.needs.length === 1, `${a2.status} ${a2.needs.length}`);
+    await proof.step(admin, 'money tab after converting 2 lines');
+    await proof.axe(admin, 'money tab');
+    await proof.sweep(admin, 'nwf-money');
+
+    await page.getByTestId(`money-toggle-${l2.id}`).first().click();
+    const sub = page.getByTestId(`money-need-${a2.needs[0].number}`);
+    await sub.waitFor({ timeout: 5000 });
+    await sub.click();
+    await page.locator('app-need-window [data-testid="need-facts"]').waitFor({ timeout: 10000 });
+    proof.check('a need sub-row opens the need window', (await windowOpen(page)) > 0);
+    proof.check('the need names its expense line', (await page.getByTestId('need-source-expense').count()) === 1);
+    await closeWindow(page);
+
+    const menu = async (lineId, label) => {
+      await page.getByTestId(`money-menu-${lineId}`).click();
+      await page.locator('ams-menu-button').filter({ has: page.getByTestId(`money-menu-${lineId}`) }).locator('.ams-menu-button__item', { hasText: label }).click();
+      await settle(page);
+    };
+    await menu(l1.id, 'إعادة فتح');
+    after = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines;
+    proof.check('reopen', after.find((l) => l.id === l1.id).status === 'Open');
+    await menu(l1.id, 'تعليم كمكتمل');
+    after = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines;
+    proof.check('complete', after.find((l) => l.id === l1.id).status === 'Completed');
+    await page.getByTestId(`money-status-${l1.id}`).first().click();
+    await page.locator('app-expense-window [data-testid="drawer-window"]').waitFor({ timeout: 10000 });
+    proof.check('a row click opens the expense window', true);
+    await proof.step(admin, 'expense window');
+    await closeWindow(page);
+    await clean(admin, 'money tab', { from: moneyFrom });
+
+    // ─── 5. waiting list: the need kind ──────────────────────────────────────────────────────────────────────────
+    const waitFrom = admin.net.length;
+    await visit(page, '/beneficiaries/waiting');
+    const kindChip = page.getByTestId('waiting-kind-need');
+    proof.check('the need kind is «احتياجات غير متاحة»', plainText(await kindChip.innerText()).includes('احتياجات غير متاحة'));
+    await kindChip.click();
+    await settle(page);
+    proof.check('the waiting list asks for the need kind', admin.net.slice(waitFrom).some((c) => /\/waiting-list/.test(c.path) && /kind=need/i.test(c.path) && c.status === 200),
+      admin.net.slice(waitFrom).map((c) => `${c.status} ${c.path}`).join(', '));
+    await proof.step(admin, 'waiting list «احتياجات غير متاحة»');
+    await proof.axe(admin, 'waiting list (need kind)');
+    await proof.sweep(admin, 'nwf-waiting');
+    await clean(admin, 'waiting list', { from: waitFrom });
+    await admin.context.close();
+
+    // ─── 6. NwfBen on a phone ────────────────────────────────────────────────────────────────────────────────────
+    const ben = await login(browser, 'NwfBen', { viewport: PHONE });
+    await openNeedsTab(ben, fam);
+    proof.check('NwfBen: no medical need', (await ben.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
+    await inner(ben.page, 'need-add').click();
+    let box = ben.page.getByTestId('need-create');
+    await box.waitFor({ timeout: 10000 });
+    proof.check('NwfBen: no item list without Products.View', (await box.getByTestId('need-item-locked').count()) === 1);
+    await box.getByTestId('need-type').getByRole('radio', { name: 'مالي' }).click();
+    const later = await box.getByTestId('need-finance-later').waitFor({ timeout: 5000 }).then(() => true, () => false);
+    proof.check('NwfBen: «يكمله المالي» in place of the account', later && (await box.getByTestId('need-account').count()) === 0);
+    await select(box, 'need-category').selectOption(leaf.appliances);
+    await field(box, 'need-amount').fill('90');
+    const before = (await needs(fam)).length;
+    await saveOf(ben.page, 'need-create').click();
+    await box.waitFor({ state: 'detached', timeout: 15000 });
+    await settle(ben.page);
+    const benList = await needs(fam);
+    proof.check('NwfBen creates a finance need', benList.length === before + 1);
+    const benNeed = benList.sort((a, b) => (a.number < b.number ? 1 : -1))[0];
+    // The new need's window opens by itself after the save.
+    await ben.page.getByTestId('need-facts').waitFor({ timeout: 10000 });
+    const amountText = plainText(await ben.page.getByTestId('need-amount').innerText()).trim();
+    proof.check('NwfBen: the amount shows «—»', amountText === '—', amountText);
+    proof.check('NwfBen: no delete button without Needs.Delete', (await ben.page.getByTestId('need-delete').count()) === 0);
+    proof.check('NwfBen: edit is offered', (await ben.page.getByTestId('need-edit').count()) === 1);
+    await proof.step(ben, 'need window (phone)');
+    await closeWindow(ben.page);
+    await visit(ben.page, `/beneficiaries/${fam}/money`);
+    await ben.page.getByTestId(`money-toggle-${l2.id}`).first().click();
+    await ben.page.getByTestId(`money-need-${a2.needs[0].number}`).waitFor({ timeout: 5000 });
+    const subText = plainText(await ben.page.getByTestId(`money-need-${a2.needs[0].number}`).innerText());
+    proof.check('NwfBen: a sub-row amount shows «—»', subText.includes('—') && !/\b0\b/.test(subText), subText.replace(/\s+/g, ' '));
+    await proof.step(ben, 'money tab (phone)');
+    await clean(ben, 'NwfBen');
+    await ben.context.close();
+
+    // ─── 7. Storekeeper, desktop and phone ───────────────────────────────────────────────────────────────────────
+    for (const viewport of [undefined, PHONE]) {
+      const sk = await login(browser, 'Storekeeper', viewport ? { viewport } : {});
+      const where = viewport ? 'phone' : 'desktop';
+      await openNeedsTab(sk, fam);
+      proof.check(`Storekeeper (${where}): no medical need`, (await sk.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
+      proof.check(`Storekeeper (${where}): no add`, (await sk.page.getByTestId('need-add').count()) === 0);
+      await rowOf(sk.page, benNeed.number).click();
+      await sk.page.getByTestId('need-facts').waitFor({ timeout: 10000 });
+      const amt = plainText(await sk.page.getByTestId('need-amount').innerText()).trim();
+      proof.check(`Storekeeper (${where}): the amount shows «—»`, amt === '—', amt);
+      proof.check(`Storekeeper (${where}): no edit, cancel or delete`,
+        (await sk.page.locator('[data-testid="need-edit"], [data-testid="need-cancel"], [data-testid="need-delete"]').count()) === 0);
+      await proof.step(sk, `need window (${where})`);
+      await closeWindow(sk.page);
+      const medDirect = await client.request('GET', `/api/needs/${medical.id}`, { token: await tokenFor('Storekeeper') });
+      proof.check('Storekeeper: the medical need by id is 404', medDirect.status === 404, String(medDirect.status));
+      await clean(sk, `Storekeeper ${where}`);
+      await sk.context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+} catch (e) {
+  proof.fail(`crashed: ${e.stack ?? e}`);
+} finally {
+  log(`nwf: tag ${TAG}`);
+  proof.finish();
+}

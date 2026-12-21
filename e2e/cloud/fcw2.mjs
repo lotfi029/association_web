@@ -1,3 +1,10 @@
+// RETIRED (NWF N5, 2026-12-21): this proof drove need LINES - «+ بند احتياج» (the need-drawer wizard), POST
+// /api/families/{id}/need-lines, a line → «انتظار» moving the family, the list's «لها بنود في الانتظار» facet - all gone in
+// NWF N1 (the routes answer 410; one need = one item with a type). Its flows live on in e2e/cloud/nwf.mjs (the needs tab,
+// the need window, documents, the waiting list's need kind, the health rule for Storekeeper and NwfBen, axe and the sweep)
+// and fcz.mjs §9.4-§9.5. Kept as history; it exits without running.
+console.log('fcw2.mjs is retired (NWF N5) - the need-line screens it drove were replaced; see nwf.mjs.');
+process.exit(0);
 // FC W3 (families run) — live proofs of the needs screens, the waiting list and the health rule (F4), against the A3+ API.
 //
 //   1. InventoryManager, a KPROOF family, «الاحتياجات»: «+ بند احتياج» under «أجهزة» (a family root) — the item's path,

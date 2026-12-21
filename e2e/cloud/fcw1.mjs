@@ -173,8 +173,8 @@ try {
   const son = (await must('Admin', 'POST', `/api/families/${familyId}/beneficiaries`, member(`${TAG} ابن`, 'Son'))).id;
   const fam1 = await must('Admin', 'GET', `/api/families/${familyId}/incomes`);
   await must('Admin', 'PUT', `/api/families/${familyId}/incomes`, {
-    lines: [...fam1.lines.map((l) => ({ id: l.id, beneficiaryId: l.beneficiaryId, typeId: l.typeId, needLineId: l.needLineId, amount: l.amount, note: l.note })),
-      { id: null, beneficiaryId: son, typeId: incomeTypes[1].id, needLineId: null, amount: 300, note: null }],
+    lines: [...fam1.lines.map((l) => ({ id: l.id, beneficiaryId: l.beneficiaryId, typeId: l.typeId, amount: l.amount, note: l.note })),
+      { id: null, beneficiaryId: son, typeId: incomeTypes[1].id, amount: 300, note: null }],
   });
   await must('Admin', 'POST', `/api/families/${familyId}/beneficiaries/${son}/status`, { status: 'Left', date: null, reason: 'KPROOF غادر', reasonKind: 'Other' });
   await openTab(im.page, visit, familyId, 'money');

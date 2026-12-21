@@ -1,9 +1,9 @@
 // Linux cloud container only. LR W4 (lending on the beneficiary pages, docs/LENDING-RETIREMENT-PLAN.md §7.3): a fresh
 // KPROOF-LR world from the API repo's `tools/proofs/lending/lrlib.mjs`, one wheelchair lent to household A's son against a
-// monthly need line, then the real screens as Admin:
+// (NWF N5: no need line any more), then the real screens as Admin:
 //   1. the profile header chip «لديه 1 جهاز معار» → «العهد المعارة»: KPIs, the «لديه الآن» card, «طباعة كشف العهد» (a PDF);
 //   2. «الأفراد»: the son's «عهدة 1» badge; the death dialog warns and the save toasts the API's warning (R1, never refused);
-//   3. «الاحتياجات»: the line shows «إعارة LND_…» and its «إعارة» action opens the wizard preset to the household;
+//   3. RETIRED (NWF N5): the need line's lending link and «إعارة» action (need lines are gone);
 //   4. «السجل»: the «الإعارة» filter lists only lending events;
 //   5. the households list: facet «عهد معارة» = «لديه عهدة» keeps household A and drops C; the column shows 1;
 //   6. the status dialog warns before suspending A;
@@ -16,8 +16,6 @@ import { WEB_URL, launch, latinWords, log, login, plainText, responsiveSweep, vi
 const API_DIR = process.env.AMS_API_DIR ?? join(process.cwd(), '..', 'association_api');
 const lr = await import(pathToFileURL(join(API_DIR, 'tools/proofs/lending/lrlib.mjs')).href);
 const { uploadPledge } = await import(pathToFileURL(join(API_DIR, 'tools/proofs/lending/upload.mjs')).href);
-const ROOT = '0f1c0205-0000-7000-8000-000003000000'; // «أجهزة»
-const CATEGORY = '0f1c0205-0000-7000-8000-000003010000';
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -30,12 +28,8 @@ const t = w.tokens;
 await w.lendable(w.ids.wheelchair);
 await w.receipt(w.ids.w1, w.ids.d1, [[w.ids.wheelchair, 2, 1500]]);
 const [unit] = await w.units(w.ids.wheelchair, w.ids.w1);
-const line = await lr.api('POST', `/api/families/${w.ids.famA}/need-lines`, t.admin, {
-  rootId: ROOT, beneficiaryId: null, categoryId: CATEGORY, description: 'KPROOF كرسي متحرك', quantity: 1, unit: null, unitCost: 1500,
-  frequency: 'Monthly', startDate: lr.today(), neededBy: null, providerOrPlace: null, priority: 'Normal', status: 'Open', notes: null,
-}, [200, 201]);
 const draft = await lr.api('POST', '/api/inventory/lendings', t.admin, {
-  familyId: w.ids.famA, beneficiaryId: w.ids.memberA, needLineId: line.lineId, warehouseId: w.ids.w1, purpose: 'KPROOF-LR تنقل',
+  familyId: w.ids.famA, beneficiaryId: w.ids.memberA, warehouseId: w.ids.w1, purpose: 'KPROOF-LR تنقل',
   periodType: 'Fixed', lentOn: null, expectedReturnDate: lr.dayOffset(30), receiverName: 'KPROOF مستلم', receiverNationalId: null,
   receiverPhone: '01000000001', isHistorical: false, notes: null, unitIds: [unit.id],
 }, [201]);
@@ -88,18 +82,9 @@ try {
   const toasts = plainText(await page.locator('body').innerText());
   check('2.4 the warning is shown', (body?.warnings ?? []).every((x) => toasts.includes(plainText(x))));
 
-  // 3. needs: the link and the action
-  await visit(page, `/beneficiaries/${w.ids.famA}/needs`);
-  await page.getByTestId(`need-line-lending-${line.lineId}`).waitFor({ timeout: 15000 });
-  check('3.1 the need line shows its lending', plainText(await page.getByTestId(`need-line-lending-${line.lineId}`).innerText()).includes(draft.number));
-  const lend = page.getByTestId(`need-line-lend-${line.lineId}`);
-  check('3.2 «إعارة» on the open line', (await lend.count()) === 1);
-  if (await lend.count()) {
-    await lend.click();
-    await page.getByTestId('lnd-wizard').waitFor({ timeout: 15000 });
-    await page.getByTestId('lnd-commitment-strip').waitFor({ timeout: 15000 });
-    check('3.3 the wizard opens preset to household A', plainText(await page.getByTestId('lnd-wizard').innerText()).includes(`أسرة أ ${w.tag}`));
-  }
+  // 3. RETIRED (NWF N5): «الاحتياجات» showed the need LINE's lending («إعارة LND_…») and its «إعارة» action. Need lines are
+  // gone (NWF N1, the lending body has no needLineId); a lending is made from a need by N2's from-needs, proven in slice B.
+  log('3 retired (NWF N5): the need-line lending link and action');
 
   // 4. history filter
   await visit(page, `/beneficiaries/${w.ids.famA}/history`);

@@ -7,8 +7,19 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { FamilyMembersApiService } from '@data/beneficiaries/family-members-api.service';
-import type { MoneyKind, MoneyLine, MoneyLineInput } from '@data/beneficiaries/models/case-data.model';
+import type { ExpenseLineNeed, MoneyKind, MoneyLine, MoneyLineInput } from '@data/beneficiaries/models/case-data.model';
+import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { drawerParam } from '@core/router/drawer-param';
+import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsIcon } from '@ui/icon/icon';
+import { enumLabel } from '@util/enum-labels';
+import { NeedCreate } from '../needs/need-create';
+import { NeedWindow } from '../needs/need-window';
+import { needStatusVariant } from '../needs/need-rules';
+import { ExpenseToNeeds } from './expense-to-needs';
+import { ExpenseWindow } from './expense-window';
 import type { BeneficiarySummary } from '@data/reference/models/master-data.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -18,13 +29,12 @@ import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 
-/** One editable row. `restricted` rows (a medical link the caller can't see) are kept as stored and not editable. */
+/** One editable row. `restricted` rows (a pre-NWF medical link the caller can't see) are kept as stored, not editable. */
 interface Row {
   readonly key: number;
   readonly id: string | null;
   readonly beneficiaryId: string;
   readonly typeId: string;
-  readonly needLineId: string;
   readonly amount: number | null;
   readonly note: string;
   readonly restricted: boolean;
@@ -34,42 +44,138 @@ interface Row {
 const FAMILY = 'المستفيد';
 
 /**
- * FC W2 (plan §5 «الدخل والمصروفات»): the family's income and expense lists, grouped by person and «الأسرة», each line
- * optionally «مرتبط ببند احتياج» (a need line of the family; it sets the person — the server's rule). Edit replaces the
- * list (`PUT …/incomes|expenses`) and the server returns the recomputed totals; the totals shown while editing are live.
- * A line tied to a medical need line without `Members.Health` is shown as «مرتبط ببند طبي مخفي» and kept as stored.
+ * FC W2 / NWF (05, D26-D28 «الدخل والمصروفات»): the family's income and expense lists, grouped by person and «الأسرة».
+ * Income has no need column. An expense line carries a status pill («قائم» / «مكتمل»; a completed line is greyed
+ * «لا يُحتسب»), «احتياجات: n» with a chevron (`aria-expanded`) that shows its need sub-rows (a click opens the need
+ * window), a checkbox on an open line (the bulk bar «تحويل إلى احتياج (n)») and a row menu «تحويل إلى احتياج» /
+ * «تعليم كمكتمل» / «إعادة فتح». A click anywhere else on the line opens the expense window (`?expense=`); the checkbox,
+ * the toggle and the menu keep their own job. «تعديل» replaces a kind's list (`PUT`), lines updated by id so a kept line
+ * keeps its status; the server returns the recomputed totals.
  */
 @Component({
   selector: 'app-family-money-tab',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsField],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsField, AmsIcon, AmsMenuButton, AmsPill, ExpenseToNeeds, ExpenseWindow, NeedCreate, NeedWindow],
   template: `
     <div class="money-summary" data-testid="money-summary">
       <span>صافي الدخل: <b class="num" [class.negative]="family().totals.netIncome < 0" data-testid="money-net">{{ fmt(family().totals.netIncome) }}</b></span>
       <span>نصيب الفرد: <b class="num" [class.negative]="(family().totals.incomePerCapita ?? 0) < 0" data-testid="money-per-capita">{{ family().totals.incomePerCapita === null ? '—' : fmt(family().totals.incomePerCapita) }}</b></span>
-      <span class="muted">(الأفراد النشطون {{ family().totals.membersCount }} — بنود المتوفَّين والمغادرين لا تُحتسب)</span>
+      <span class="muted">(الأفراد النشطون {{ family().totals.membersCount }} — بنود المتوفَّين والمغادرين والمصروفات المكتملة لا تُحتسب)</span>
     </div>
     @for (kind of kinds; track kind) {
       <ams-card [heading]="kind === 'incomes' ? 'الدخل الشهري' : 'المصروفات الشهرية'" [attr.data-testid]="'money-' + kind">
+        @if (kind === 'expenses' && selected().size > 0) {
+          <div class="money-bulk" role="region" aria-label="المصروفات المحددة" data-testid="money-bulk">
+            <span>{{ selected().size }} محدد</span>
+            <ams-button variant="primary" size="sm" (click)="openConvert(selectedLines())" data-testid="money-bulk-convert">تحويل إلى احتياج ({{ selected().size }})</ams-button>
+            <ams-button variant="ghost" size="sm" (click)="selected.set(emptySet)">إلغاء التحديد</ams-button>
+          </div>
+        }
         @for (group of groups(kind); track group.who) {
           <h4 class="money-group">{{ group.who }}</h4>
+          <div class="table-scroll">
           <table class="money-table">
-            <thead><tr><th>النوع</th><th>مرتبط ببند احتياج</th><th>المبلغ</th><th>ملاحظة</th></tr></thead>
+            <thead>
+              <tr>
+                @if (kind === 'expenses') {
+                  <th class="money-tick"><span class="sr-only">تحديد</span></th>
+                  <th class="money-tick"><span class="sr-only">الاحتياجات</span></th>
+                }
+                <th>النوع</th><th>المبلغ</th><th>ملاحظة</th>
+                @if (kind === 'expenses') {
+                  <th>الحالة</th><th>الاحتياجات</th><th><span class="sr-only">إجراءات</span></th>
+                }
+              </tr>
+            </thead>
             <tbody>
               @for (l of group.lines; track l.id) {
-                <tr [attr.data-testid]="'money-line-' + l.id" [class.excluded]="excluded(l)">
-                  <td>{{ l.typeAr }}</td>
-                  <td>{{ l.isRestricted ? 'مرتبط ببند طبي مخفي' : (l.needLineAr ?? '—') }}</td>
-                  <td class="num">{{ fmt(l.amount) }}</td>
-                  <td>
-                    {{ l.isRestricted ? '—' : (l.note ?? '—') }}
-                    @if (excluded(l)) {
-                      <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
+                @if (kind === 'expenses') {
+                  <tr
+                    class="money-line"
+                    tabindex="0"
+                    [attr.data-testid]="'money-line-' + l.id"
+                    [class.excluded]="excluded(l)"
+                    [class.completed]="l.status === 'Completed'"
+                    (click)="expense.open(l.id)"
+                    (keydown.enter)="expense.open(l.id)"
+                  >
+                    <td class="money-tick">
+                      @if (canEdit() && l.status !== 'Completed' && !l.isRestricted) {
+                        <input
+                          type="checkbox"
+                          [checked]="selected().has(l.id)"
+                          [attr.aria-label]="'تحديد ' + l.typeAr"
+                          (click)="$event.stopPropagation()"
+                          (keydown.enter)="$event.stopPropagation()"
+                          (change)="toggleSelected(l.id)"
+                          [attr.data-testid]="'money-select-' + l.id"
+                        />
+                      }
+                    </td>
+                    <td class="money-tick">
+                      @if (l.needs?.length) {
+                        <button
+                          type="button"
+                          class="money-toggle"
+                          [attr.aria-expanded]="expanded().has(l.id)"
+                          [attr.aria-label]="'احتياجات ' + l.typeAr"
+                          (click)="$event.stopPropagation(); toggleExpanded(l.id)"
+                          (keydown.enter)="$event.stopPropagation()"
+                          [attr.data-testid]="'money-toggle-' + l.id"
+                        >
+                          <ams-icon [name]="expanded().has(l.id) ? 'chevronD' : 'chevronL'" [size]="14" />
+                        </button>
+                      }
+                    </td>
+                    <td>{{ l.typeAr }}</td>
+                    <td class="num">{{ fmt(l.amount) }}</td>
+                    <td>
+                      {{ l.isRestricted ? '—' : (l.note ?? '—') }}
+                      @if (excluded(l)) {
+                        <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
+                      }
+                    </td>
+                    <td>
+                      <ams-pill [variant]="l.status === 'Completed' ? 'archived' : 'info'" [attr.data-testid]="'money-status-' + l.id">{{ expenseStatus(l) }}</ams-pill>
+                      @if (l.status === 'Completed') {
+                        <span class="excluded-note">لا يُحتسب</span>
+                      }
+                    </td>
+                    <td>احتياجات: {{ l.needs?.length ?? 0 }}</td>
+                    <td class="money-menu" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+                      @if (canEdit() && !l.isRestricted) {
+                        <ams-menu-button label="إجراءات" icon="menu" variant="secondary" [items]="lineMenu(l)" (selected)="onLineMenu(l, $event)" [testId]="'money-menu-' + l.id" />
+                      }
+                    </td>
+                  </tr>
+                  @if (expanded().has(l.id)) {
+                    @for (n of l.needs ?? []; track n.id) {
+                      <tr class="money-need" tabindex="0" (click)="needs.open(n.id)" (keydown.enter)="needs.open(n.id)" [attr.data-testid]="'money-need-' + n.number">
+                        <td></td>
+                        <td></td>
+                        <td dir="ltr" class="money-need__num">{{ n.number }}</td>
+                        <td>{{ needKind(n) }}</td>
+                        <td>@if (n.kind === 'Finance') { <span class="num">{{ fmt(n.amount) }}</span> }</td>
+                        <td><ams-pill [variant]="needVariant(n)">{{ needStatus(n) }}</ams-pill></td>
+                        <td colspan="2"></td>
+                      </tr>
                     }
-                  </td>
-                </tr>
+                  }
+                } @else {
+                  <tr [attr.data-testid]="'money-line-' + l.id" [class.excluded]="excluded(l)">
+                    <td>{{ l.typeAr }}</td>
+                    <td class="num">{{ fmt(l.amount) }}</td>
+                    <td>
+                      {{ l.isRestricted ? '—' : (l.note ?? '—') }}
+                      @if (excluded(l)) {
+                        <span class="excluded-note" [attr.data-testid]="'money-excluded-' + l.id">لا تُحتسب ({{ statusOf(l) }})</span>
+                      }
+                    </td>
+                  </tr>
+                }
               }
             </tbody>
           </table>
+          </div>
         } @empty {
           <p class="muted">لا توجد بنود.</p>
         }
@@ -80,7 +186,7 @@ const FAMILY = 'المستفيد';
       </ams-card>
     }
 
-    <!-- RD2 (§5b.2, M1 md): the lines of one kind, edited in a centred dialog; one PUT replaces them, as before. -->
+    <!-- RD2 (§5b.2, M1 md): the lines of one kind, edited in a centred dialog; one PUT replaces them, by id. -->
     @if (editing(); as kind) {
       <ams-dialog [open]="true" (openChange)="$event || editing.set(null)" [title]="kind === 'incomes' ? 'بنود الدخل الشهري' : 'بنود المصروفات الشهرية'" [subtitle]="family().nameAr" size="md" [busy]="busy()" [dirty]="moneyDirty()" [testId]="'money-dialog-' + kind" (saved)="save(kind)">
           <div class="money-editor">
@@ -89,9 +195,8 @@ const FAMILY = 'المستفيد';
             @if (r.restricted) {
               <p class="muted">{{ r.typeAr }} — {{ fmt(r.amount) }} (مرتبط ببند طبي مخفي — يبقى كما هو)</p>
             } @else {
-              <ams-field label="لمن" kind="select" [optional]="true" [options]="peopleOptions()" [value]="r.beneficiaryId" (valueChange)="set(i, 'beneficiaryId', $any($event) ?? '')" />
+              <ams-field label="لمن" kind="select" [optional]="true" emptyLabel="الأسرة كلها" [options]="peopleOptions()" [value]="r.beneficiaryId" (valueChange)="set(i, 'beneficiaryId', $any($event) ?? '')" />
               <ams-field label="النوع" kind="select" [options]="typeOptions(kind)" [value]="r.typeId" (valueChange)="set(i, 'typeId', $any($event) ?? '')" />
-              <ams-field label="مرتبط ببند احتياج" kind="select" [optional]="true" [options]="lineOptions()" [value]="r.needLineId" (valueChange)="set(i, 'needLineId', $any($event) ?? '')" />
               <ams-field label="المبلغ (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="r.amount" (valueChange)="set(i, 'amount', $any($event))" />
               <ams-field label="ملاحظة" [optional]="true" [value]="r.note" (valueChange)="set(i, 'note', $any($event) ?? '')" />
               <ams-button variant="ghost" size="sm" (click)="remove(i)">حذف البند</ams-button>
@@ -106,6 +211,46 @@ const FAMILY = 'المستفيد';
           </div>
       </ams-dialog>
     }
+
+    <app-expense-window
+      [open]="!!expense.id()"
+      [line]="openLine()"
+      [canEdit]="canEdit()"
+      [busy]="busy()"
+      (closed)="expense.close()"
+      (convert)="openConvert([$event])"
+      (complete)="setStatus($event, true)"
+      (reopen)="setStatus($event, false)"
+      (edit)="expense.close(); startEdit('expenses')"
+      (needOpened)="needs.open($event)"
+    />
+    <app-expense-to-needs
+      [(open)]="convertOpen"
+      [familyId]="family().id"
+      [lines]="convertLines()"
+      [people]="people.value() ?? []"
+      [tree]="tree.value() ?? []"
+      (converted)="onConverted()"
+    />
+    <app-need-window
+      #win
+      [needId]="needs.id()"
+      [readOnly]="readOnly()"
+      (closed)="needs.close()"
+      (changed)="reloadExpenses()"
+      (deleted)="needs.close()"
+      (editRequested)="editNeed($event)"
+      (expenseRequested)="needs.close(); expense.open($event)"
+    />
+    <app-need-create
+      [(open)]="needEditOpen"
+      [familyId]="family().id"
+      [familyNameAr]="family().nameAr"
+      [people]="people.value() ?? []"
+      [tree]="tree.value() ?? []"
+      [editing]="needEditing()"
+      (saved)="win.reload(); reloadExpenses()"
+    />
   `,
   styleUrls: ['../family-shared.scss', './case-data.scss'],
 })
@@ -125,9 +270,9 @@ export class FamilyMoneyTab {
   protected readonly canEdit = computed(() => !this.readOnly() && this.permissions.has(BeneficiariesPermissions.Beneficiaries.Update));
 
   private readonly incomes = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.api.money(params, 'incomes') });
-  private readonly expenses = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.api.money(params, 'expenses') });
-  private readonly people = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
-  private readonly needs = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.needsApi.familyNeeds(params) });
+  protected readonly expenses = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.api.money(params, 'expenses') });
+  protected readonly people = safeRxResource({ params: () => this.family().id, stream: ({ params }) => this.membersApi.list(params) });
+  protected readonly tree = safeRxResource({ params: () => (this.canEdit() ? true : undefined), stream: () => this.needsApi.pickerTree() });
   private readonly incomeTypes = safeRxResource({ stream: () => this.api.picker('income-types') });
   private readonly expenseTypes = safeRxResource({ stream: () => this.api.picker('expense-types') });
 
@@ -140,9 +285,108 @@ export class FamilyMoneyTab {
   protected readonly peopleOptions = computed<readonly FieldOption[]>(() =>
     (this.people.value() ?? []).filter((p) => p.status === 'Active').map((p) => ({ value: p.id, label: `${p.fullNameAr} (${p.relationAr})` })),
   );
-  protected readonly lineOptions = computed<readonly FieldOption[]>(() =>
-    (this.needs.value() ?? []).flatMap((n) => n.lines.filter((l) => l.status !== 'Cancelled').map((l) => ({ value: l.id, label: `${n.needNumber} — ${l.categoryPathAr}` }))),
-  );
+
+  // ─── NWF (D26-D28): expense status, needs under a line, selection, the windows ──────────────────────────────────
+  protected readonly expense = drawerParam('expense');
+  protected readonly needs = drawerParam('open');
+  protected readonly emptySet: ReadonlySet<string> = new Set();
+  protected readonly selected = signal<ReadonlySet<string>>(new Set());
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+  protected readonly convertOpen = signal(false);
+  protected readonly convertLines = signal<readonly MoneyLine[]>([]);
+  protected readonly needEditOpen = signal(false);
+  protected readonly needEditing = signal<NeedDto | null>(null);
+
+  protected readonly openLine = computed(() => {
+    const id = this.expense.id();
+    return id ? (this.lines('expenses').find((l) => l.id === id) ?? null) : null;
+  });
+  protected readonly selectedLines = computed(() => this.lines('expenses').filter((l) => this.selected().has(l.id)));
+
+  protected toggleSelected(id: string): void {
+    const next = new Set(this.selected());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.selected.set(next);
+  }
+
+  protected toggleExpanded(id: string): void {
+    const next = new Set(this.expanded());
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.expanded.set(next);
+  }
+
+  protected lineMenu(l: MoneyLine): readonly MenuItem[] {
+    return l.status === 'Completed'
+      ? [{ id: 'reopen', label: 'إعادة فتح', path: null, query: null }]
+      : [
+          { id: 'convert', label: 'تحويل إلى احتياج', path: null, query: null },
+          { id: 'complete', label: 'تعليم كمكتمل', detail: 'لا يُحتسب في مصروفات الأسرة', path: null, query: null },
+        ];
+  }
+
+  protected onLineMenu(l: MoneyLine, id: string): void {
+    if (id === 'convert') this.openConvert([l]);
+    else if (id === 'complete') void this.setStatus(l, true);
+    else if (id === 'reopen') void this.setStatus(l, false);
+  }
+
+  protected openConvert(lines: readonly MoneyLine[]): void {
+    const open = lines.filter((l) => l.status !== 'Completed' && !l.isRestricted);
+    if (!open.length) return;
+    if (open.length > 50) {
+      this.toast.show('يمكن تحويل 50 مصروفًا على الأكثر في المرة الواحدة.', 'danger');
+      return;
+    }
+    this.expense.close();
+    this.convertLines.set(open);
+    this.convertOpen.set(true);
+  }
+
+  protected onConverted(): void {
+    this.selected.set(new Set());
+    this.reloadExpenses();
+  }
+
+  protected async setStatus(l: MoneyLine, complete: boolean): Promise<void> {
+    this.busy.set(true);
+    try {
+      await firstValueFrom(complete ? this.needsApi.completeExpense(this.family().id, l.id) : this.needsApi.reopenExpense(this.family().id, l.id));
+      this.toast.show(complete ? `«${l.typeAr}» مكتمل ولا يُحتسب.` : `أُعيد فتح «${l.typeAr}».`, 'success');
+      const next = new Set(this.selected());
+      next.delete(l.id);
+      this.selected.set(next);
+      this.reloadExpenses();
+    } catch (error: unknown) {
+      this.toast.show(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.', 'danger');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected editNeed(n: NeedDto): void {
+    this.needEditing.set(n);
+    this.needEditOpen.set(true);
+  }
+
+  protected reloadExpenses(): void {
+    this.expenses.reload();
+    this.changed.emit();
+  }
+
+  protected expenseStatus(l: MoneyLine): string {
+    return enumLabel('expenseStatus', l.status ?? 'Open');
+  }
+  protected needKind(n: ExpenseLineNeed): string {
+    return enumLabel('needKind', n.kind);
+  }
+  protected needStatus(n: ExpenseLineNeed): string {
+    return enumLabel('needStatus', n.status);
+  }
+  protected needVariant(n: ExpenseLineNeed) {
+    return needStatusVariant(n.status);
+  }
   protected typeOptions(kind: MoneyKind): readonly FieldOption[] {
     return ((kind === 'incomes' ? this.incomeTypes.value() : this.expenseTypes.value()) ?? []).map((t) => ({ value: t.id, label: t.nameAr }));
   }
@@ -151,10 +395,10 @@ export class FamilyMoneyTab {
     return (kind === 'incomes' ? this.incomes.value() : this.expenses.value())?.lines ?? [];
   }
 
-  /** FC-FIX-1 (M6): the counted lines only - a Deceased / Left person's line («لا تُحتسب») is left out, so the total
-   *  matches the family's stored net income. */
+  /** FC-FIX-1 (M6) / D28: the counted lines only - a Deceased / Left person's line and a completed expense («لا يُحتسب»)
+   *  are left out, so the total matches the family's stored figures. */
   protected total(kind: MoneyKind): number {
-    return this.lines(kind).filter((l) => !this.excluded(l)).reduce((sum, l) => sum + l.amount, 0);
+    return this.lines(kind).filter((l) => !this.excluded(l) && l.status !== 'Completed').reduce((sum, l) => sum + l.amount, 0);
   }
 
   /** «الأسرة» first, then each person in name order. */
@@ -182,6 +426,8 @@ export class FamilyMoneyTab {
       this.editing.set(null);
       this.rows.set([]);
       this.error.set(null);
+      this.selected.set(new Set());
+      this.expanded.set(new Set());
     });
   });
 
@@ -203,7 +449,7 @@ export class FamilyMoneyTab {
   protected startEdit(kind: MoneyKind): void {
     this.rows.set(
       this.lines(kind).map((l) => ({
-        key: this.nextKey++, id: l.id, beneficiaryId: l.beneficiaryId ?? '', typeId: l.typeId, needLineId: l.needLineId ?? '',
+        key: this.nextKey++, id: l.id, beneficiaryId: l.beneficiaryId ?? '', typeId: l.typeId,
         amount: l.amount, note: l.note ?? '', restricted: l.isRestricted, typeAr: l.typeAr,
       })),
     );
@@ -216,7 +462,7 @@ export class FamilyMoneyTab {
   protected readonly moneyDirty = computed(() => JSON.stringify(this.rows().map((r) => ({ ...r, key: 0 }))) !== this.moneyInitial);
 
   protected add(): void {
-    this.rows.set([...this.rows(), { key: this.nextKey++, id: null, beneficiaryId: '', typeId: '', needLineId: '', amount: null, note: '', restricted: false, typeAr: '' }]);
+    this.rows.set([...this.rows(), { key: this.nextKey++, id: null, beneficiaryId: '', typeId: '', amount: null, note: '', restricted: false, typeAr: '' }]);
   }
 
   protected remove(i: number): void {
@@ -240,7 +486,7 @@ export class FamilyMoneyTab {
     }
 
     const lines: MoneyLineInput[] = this.rows().map((r) => ({
-      id: r.id, beneficiaryId: r.beneficiaryId || null, typeId: r.typeId, needLineId: r.needLineId || null, amount: r.amount ?? 0,
+      id: r.id, beneficiaryId: r.beneficiaryId || null, typeId: r.typeId, amount: r.amount ?? 0,
       note: r.note.trim() || null,
     }));
     this.busy.set(true);
@@ -248,6 +494,7 @@ export class FamilyMoneyTab {
     try {
       await firstValueFrom(this.api.saveMoney(this.family().id, kind, lines));
       this.editing.set(null);
+      this.selected.set(new Set());
       (kind === 'incomes' ? this.incomes : this.expenses).reload();
       this.toast.show('تم الحفظ.', 'success');
       this.changed.emit();

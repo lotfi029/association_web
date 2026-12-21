@@ -1,5 +1,5 @@
 /**
- * The 165 permission strings the API checks (RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 166 permission strings the API checks (NWF N1: + Inventory.Beneficiaries.Needs.Delete; RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -201,7 +201,7 @@ export const SuppliersPermissions = {
 /**
  * M0. Mirrored verbatim from
  * `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs` — 10 constants (BS-W1: Needs out, attachments
- * and delete in; FAM-W1: Restructure and Members.Health in). Same
+ * and delete in; FAM-W1: Restructure and Members.Health in) + NWF's Needs.Delete. Same
  * split-sup-ben carry-over as `SuppliersPermissions`: moved out of `InventoryPermissions` in
  * Phase 4, strings unchanged, still prefixed `Inventory.`.
  */
@@ -222,6 +222,10 @@ export const BeneficiariesPermissions = {
    * without it every health field is hidden and never sent. */
   Members: {
     Health: 'Inventory.Beneficiaries.Members.Health',
+  },
+  /** NWF (D13): delete a need nothing in another module points at. Dangerous; Admin only. */
+  Needs: {
+    Delete: 'Inventory.Beneficiaries.Needs.Delete',
   },
   /** BS-A3: a beneficiary's documents and photos (still the `Inventory.` prefix). */
   Attachments: {

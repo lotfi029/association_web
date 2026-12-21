@@ -25,6 +25,7 @@ export const AUDIT_ENTITY_LABELS: Readonly<Record<string, string>> = {
   FamilyIncome: 'دخل',
   FamilyExpense: 'مصروف',
   Need: 'احتياج',
+  // NWF: need lines are gone; the label stays for their pre-NWF audit rows.
   NeedLine: 'بند احتياج',
   NeedDocument: 'مستند احتياج',
 };

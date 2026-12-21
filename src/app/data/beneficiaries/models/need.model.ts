@@ -48,7 +48,8 @@ export type NeedType = 'Inventory' | 'Finance';
 export type NeedStatus = 'Draft' | 'Completed' | 'Cancelled' | 'Reversed' | 'Returned';
 /** Live tags, computed by the server on read (01-product "Tags"). */
 export type NeedTag = 'Available' | 'Unavailable' | 'Buying' | 'Incomplete' | 'AwaitingCompletion' | 'PartlyReturned';
-export type LendingPeriod = 'Week' | 'Month' | 'ThreeMonths' | 'SixMonths' | 'Year' | 'Open';
+/** A lending need's period (`NeedLendingPeriod`): open-ended or a fixed term set when the lending is made. */
+export type LendingPeriod = 'Open' | 'Fixed';
 
 /** `NeedDto`. `amount` is null for a caller without Finance.Transactions.View (show «—», never 0). */
 export interface NeedDto {

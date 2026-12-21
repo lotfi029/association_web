@@ -31,6 +31,13 @@ export const PROFILE_TABS = [
 
 export type ProfileTabId = (typeof PROFILE_TABS)[number]['id'];
 
+/** NWF (D21): the profile tabs as three labelled, wrapping segmented bars instead of one scrolling row. */
+export const PROFILE_TAB_GROUPS: readonly { readonly label: string; readonly ids: readonly ProfileTabId[] }[] = [
+  { label: 'ملف الأسرة', ids: ['general', 'members', 'money', 'housing', 'research'] },
+  { label: 'ما تتلقاه الأسرة', ids: ['needs', 'sponsorships', 'distributions', 'lendings'] },
+  { label: 'المستندات', ids: ['attachments', 'history'] },
+];
+
 /** A URL tab or an old `section` → a tab id (unknown → null). */
 export function profileTabOf(value: string | null | undefined): ProfileTabId | null {
   if (!value) return null;

@@ -33,7 +33,7 @@ import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
-import { selectableUnder } from '../needs/need-view';
+import { selectableUnder } from '../needs/need-rules';
 import { FamilyCreate } from '../create/family-create';
 import { FamilyExport } from '../export/family-export';
 import { caseTypeNames } from '../family/case-type-names';

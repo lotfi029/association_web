@@ -93,6 +93,29 @@
   min-width: 0;
 }
 
+// NWF (D21): three labelled, wrapping bars; on a phone they stack.
+.ptab-bars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+  align-items: flex-end;
+}
+
+.ptab-bar {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+
+  &__label {
+    font-size: var(--fs-label);
+    color: var(--text-3);
+  }
+
+  @include bp.bp-phone {
+    width: 100%;
+  }
+}
+
 .profile-missing,
 .profile-loading {
   padding: var(--s6);

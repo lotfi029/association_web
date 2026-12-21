@@ -14,6 +14,7 @@ import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
+import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsEffectBox } from '@ui/effect-box/effect-box';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPill } from '@ui/pill/pill';
@@ -48,7 +49,8 @@ type ReasonAction = 'cancel' | 'reverse';
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsPill, AmsReasonDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
+  imports: [
+    AmsNeedChips,AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsPill, AmsReasonDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })

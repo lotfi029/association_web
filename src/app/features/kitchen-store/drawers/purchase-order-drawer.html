@@ -68,6 +68,10 @@
           <dd>{{ d.supplierNameAr ?? supplierLabel(d.supplierId) ?? 'لم يُحدد' }}</dd>
           <dt>المصدر</dt>
           <dd>{{ sourceText() }}</dd>
+          @if (d.needs?.length) {
+            <dt>الاحتياجات</dt>
+            <dd><ams-need-chips [needs]="d.needs ?? []" label="لاحتياجات" /></dd>
+          }
           @if (kitchenLine(); as kl) {
             <dt>بند الإنتاج</dt>
             <dd>

@@ -59,6 +59,9 @@
     <ams-card [heading]="'الإعارة ' + d.lending.number" [subheading]="d.lending.purpose">
       <dl class="kv">
         <div><dt>الحالة</dt><dd><ams-pill [variant]="variant(d.lending.status)">{{ d.lending.statusAr }}</ams-pill></dd></div>
+        @if (d.needs?.length) {
+          <div><dt>الاحتياج</dt><dd><ams-need-chips [needs]="d.needs ?? []" /></dd></div>
+        }
         <div>
           <dt>المستفيد</dt>
           <dd><a [routerLink]="['/beneficiaries', d.lending.familyId]" [queryParams]="{ tab: 'lendings' }" data-testid="lnd-family-link">{{ familyName(d.lending.familyId) }}</a></dd>

@@ -28,6 +28,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import {
@@ -81,6 +82,7 @@ interface ReturnRow {
   imports: [
     AmsButton,
     AmsCard,
+    AmsNeedChips,
     AmsDialog,
     AmsEmpty,
     AmsField,

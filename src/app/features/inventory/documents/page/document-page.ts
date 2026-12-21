@@ -28,6 +28,7 @@ import type { ResolvableUom } from '@data/inventory/models/item.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
+import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsCard } from '@ui/card/card';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
@@ -108,6 +109,7 @@ const CONFLICT_TITLES = ['Conflict', 'Concurrency.Conflict', 'Doc.Stale'];
   imports: [
     RouterLink,
     AmsButton,
+    AmsNeedChips,
     AmsCard,
     AmsCheckList,
     AmsConfirmDialog,

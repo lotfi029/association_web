@@ -17,6 +17,7 @@
         @if (doc(); as d) {
           <span class="head__number" dir="ltr">{{ d.header.number }}</span>
           <ams-pill [variant]="statusPill().variant">{{ statusPill().label }}</ams-pill>
+          <ams-need-chips [needs]="d.needs ?? []" />
         } @else {
           <ams-pill variant="neutral">جديد</ams-pill>
         }

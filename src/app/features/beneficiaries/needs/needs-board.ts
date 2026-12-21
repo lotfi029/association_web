@@ -202,7 +202,7 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       padding: 0 var(--s2);
       border-radius: var(--r-pill);
       background: var(--accent-bg);
-      color: var(--accent);
+      color: var(--accent-fg);
       font-size: var(--fs-sm);
     }
     .toolbar {
@@ -248,12 +248,12 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       cursor: pointer;
     }
     .chip.is-on {
-      border-color: var(--accent);
+      border-color: var(--accent-bd);
       background: var(--accent-bg);
-      color: var(--accent);
+      color: var(--accent-fg);
     }
     .chip__n {
-      color: var(--text-3);
+      font-family: var(--font-num);
     }
     .loading {
       padding: var(--s6);

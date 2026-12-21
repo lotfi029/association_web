@@ -51,15 +51,17 @@ export function canExecute(n: NeedDto, has: Has): boolean {
 /** The document a final need was completed by, as a link the caller may open (else null). */
 export function documentLink(docType: string | null, id: string | null, has: Has): { path: string; query: Record<string, string> | null } | null {
   if (!id || !docType) return null;
+  // The id is the server's; it is encoded as one path segment all the same (security review, low).
+  const seg = encodeURIComponent(id);
   switch (docType as NeedDocType) {
     case 'StockIssue':
-      return has(InventoryPermissions.StockEntries.View) ? { path: `/inventory/documents/${id}`, query: null } : null;
+      return has(InventoryPermissions.StockEntries.View) ? { path: `/inventory/documents/${seg}`, query: null } : null;
     case 'Lending':
       return has(InventoryPermissions.Lending.View) ? { path: '/inventory/lending', query: { tab: 'lendings', open: id } } : null;
     case 'PurchaseOrder':
-      return has(InventoryPermissions.PurchaseOrders.View) ? { path: `/inventory/purchase-orders/${id}`, query: null } : null;
+      return has(InventoryPermissions.PurchaseOrders.View) ? { path: `/inventory/purchase-orders/${seg}`, query: null } : null;
     case 'Expense':
-      return has(FinancePermissions.Transactions.View) ? { path: `/finance/transactions/${id}`, query: null } : null;
+      return has(FinancePermissions.Transactions.View) ? { path: `/finance/transactions/${seg}`, query: null } : null;
     default:
       return null;
   }

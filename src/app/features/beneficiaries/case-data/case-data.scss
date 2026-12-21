@@ -126,6 +126,12 @@ tr.excluded .excluded-note {
 .table-scroll {
   max-width: 100%;
   overflow-x: auto;
+
+  // A header's `.sr-only` label is absolute: without a positioned cell its containing block is outside the scroller, so at
+  // 390px it stuck out of the page (the nwf sweep found it). The cell holds it inside the scroll area.
+  th {
+    position: relative;
+  }
 }
 
 tr.money-line,

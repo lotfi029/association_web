@@ -103,7 +103,14 @@ export interface NeedDto {
   readonly freeQty?: number | null;
   /** N4 «منتظرون على الصنف»: the Draft inventory needs on the same item (the caller's visible ones). */
   readonly waitingOnItem?: number | null;
+  /** Whose turn the need is for the signed-in user (the work list's tabs). */
+  readonly turn: NeedTurn;
+  /** Whom it waits for when the turn is `Other`. */
+  readonly waitsFor: 'Stock' | 'Finance' | 'Data' | null;
 }
+
+/** «ما يمكنني تنفيذه الآن» / «يحتاج خطوة مني» / «بانتظار غيري» / «منتهية». */
+export type NeedTurn = 'Now' | 'Step' | 'Other' | 'Done';
 
 export interface NeedDocument {
   readonly id: string;
@@ -157,9 +164,10 @@ export interface NeedBoardFilter {
   readonly from?: string | null;
   readonly to?: string | null;
   readonly search?: string | null;
+  readonly turn?: NeedTurn | null;
 }
 
-/** N4 `GET /api/needs/facets`: status and tag ignore their own filter. */
+/** N4 `GET /api/needs/facets`: status, tag and turn ignore their own filter. */
 export interface NeedFacets {
   readonly byStatus: Readonly<Record<NeedStatus, number>>;
   readonly total: number;
@@ -169,6 +177,7 @@ export interface NeedFacets {
   readonly incomplete: number;
   readonly awaitingCompletion: number;
   readonly completedThisMonth: number;
+  readonly byTurn: Readonly<Record<NeedTurn, number>>;
 }
 
 /** N2/N3 presses (`…/from-needs`). */

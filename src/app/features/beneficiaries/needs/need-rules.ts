@@ -18,6 +18,21 @@ export function needStatusVariant(status: NeedStatus): PillVariant {
   }
 }
 
+/** The need's one state in a list, for the signed-in user: ready, what it lacks, or whom it waits for. */
+export function needState(n: Pick<NeedDto, 'status' | 'statusAr' | 'kind' | 'tags' | 'missing' | 'turn' | 'waitsFor'>): { readonly label: string; readonly tone: PillVariant } {
+  if (n.status !== 'Draft') return { label: n.statusAr, tone: needStatusVariant(n.status) };
+  if (n.turn === 'Now') return { label: n.kind === 'Finance' ? 'جاهز للصرف' : 'متاح الآن', tone: 'success' };
+  if (n.turn === 'Other') {
+    const label = n.waitsFor === 'Finance' ? 'بانتظار المالية' : n.waitsFor === 'Stock' ? 'بانتظار المخزن' : 'بانتظار إكمال البيانات';
+    return { label, tone: 'info' };
+  }
+  if (n.tags.includes('AwaitingCompletion')) return { label: 'المستند ينتظر الإكمال', tone: 'info' };
+  const missing = n.missing.filter((m) => m !== 'المخزن' && m !== 'الحساب');
+  if (missing.length) return { label: `ينقصه: ${missing.join('، ')}`, tone: 'danger' };
+  if (n.tags.includes('Buying')) return { label: 'قيد الشراء', tone: 'info' };
+  return { label: 'غير متاح', tone: 'danger' };
+}
+
 /** NWF (01-product "Tags"): a live tag → the pill under the status. */
 export function needTagVariant(tag: NeedTag): PillVariant {
   switch (tag) {

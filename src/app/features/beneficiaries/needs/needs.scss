@@ -62,7 +62,6 @@
 
 .num {
   font-family: var(--font-num);
-  direction: ltr;
   unicode-bidi: isolate;
 }
 
@@ -162,5 +161,53 @@
 
   &__family {
     color: inherit;
+  }
+}
+
+// The window is one column; the need's page has the data and documents beside the stock or balances and the other needs.
+.need-main,
+.need-side {
+  display: contents;
+}
+
+.need-win--page {
+  gap: var(--s5);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+
+  > :not(.need-main, .need-side) {
+    grid-column: 1 / -1;
+  }
+
+  .need-main,
+  .need-side {
+    display: grid;
+    gap: var(--s5);
+    min-width: 0;
+  }
+
+  @include bp.bp-tablet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.need-steps {
+  display: flex;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+
+  li {
+    padding-top: var(--s1);
+    border-top: 3px solid var(--border);
+    flex: 0 1 9rem;
+  }
+
+  .is-done {
+    border-top-color: var(--accent);
+    color: var(--text);
   }
 }

@@ -1,14 +1,4 @@
-<ams-dialog
-  [open]="open()"
-  (openChange)="openChanged($event)"
-  size="lg"
-  testId="need-press-window"
-  [title]="title()"
-  [saveLabel]="saveLabel()"
-  [showSave]="stage() === 'running' || (stage() === 'confirm' && rows().length > 0)"
-  [busy]="stage() === 'running' || refreshing()"
-  (saved)="confirm()"
->
+<ng-template #content>
   @switch (stage()) {
     @case ('loading') {
       <p class="muted">جارٍ حساب الأثر…</p>
@@ -167,4 +157,21 @@
       }
     }
   }
-</ams-dialog>
+</ng-template>
+@if (need()) {
+  <ng-container [ngTemplateOutlet]="content" />
+} @else {
+  <ams-dialog
+    [open]="open()"
+    (openChange)="openChanged($event)"
+    size="lg"
+    testId="need-press-window"
+    [title]="title()"
+    [saveLabel]="saveLabel()"
+    [showSave]="stage() === 'running' || (stage() === 'confirm' && rows().length > 0)"
+    [busy]="stage() === 'running' || refreshing()"
+    (saved)="confirm()"
+  >
+    <ng-container [ngTemplateOutlet]="content" />
+  </ams-dialog>
+}

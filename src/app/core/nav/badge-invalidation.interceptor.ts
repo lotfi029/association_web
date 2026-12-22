@@ -17,15 +17,17 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/api\/kitchen\/(production-runs|meal-distributions|meal-waste|meal-batches)(\/|$)/, ['draftKmd', 'expMeals']],
   [/^\/api\/kitchen\/extras(\/|$)/, ['readyLn']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyLn']],
-  // FC W3 / NWF: a family / person status, waiting on or off, or a need's create, edit, cancel or delete move «قائمة الانتظار».
-  [/^\/api\/(families|needs)(\/|$)/, ['waiting']],
+  // FC W3 / NWF: a family / person status, waiting on or off, or a need's create, edit, cancel or delete move «قائمة الانتظار» and «الاحتياجات».
+  [/^\/api\/(families|needs)(\/|$)/, ['waiting', 'needsNow']],
+  // A document made, finished or reversed changes what can be executed now (not a preview: it writes nothing).
+  [/^\/api\/(inventory\/(stock-issues|lendings|purchase-orders|purchase-receipts)|finance\/(expenses|transactions))\/(?!.*\/preview$)/, ['needsNow']],
   // NOAPP: no approval badges; a loan's payout or collection is an ordinary document (it may carry `needsReview`).
   [/^\/api\/finance\/(transactions|incomes|expenses|transfers|loans)(\/|$)/, ['fRev']],
 ];
 
 /** KW0: a kitchen PO's receipt reaches the line through the outbox (`PurchaseOrderReceived`), a moment after the write
- * answers — the lines badge is invalidated once more a little later. */
-const LATE_KEYS = new Set(['readyLn']);
+ * answers — the lines badge is invalidated once more a little later; a need closes the same way after its document. */
+const LATE_KEYS = new Set(['readyLn', 'needsNow']);
 const LATE_MS = 2500;
 
 export const badgeInvalidationInterceptor: HttpInterceptorFn = (req, next) => {

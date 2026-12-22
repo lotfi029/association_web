@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { drawerParam } from '@core/router/drawer-param';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -31,7 +31,10 @@ import { NeedsTable } from './needs-table';
       @if (canEdit()) {
         <ams-button variant="primary" size="sm" (click)="openCreate(null)" data-testid="need-add">+ إضافة احتياج</ams-button>
       }
-      <a class="linklike" routerLink="/beneficiaries/needs" [queryParams]="{ family: family().id }" data-testid="need-board-link">عرض في صفحة الاحتياجات</a>
+      @if (ready().length) {
+        <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="need-execute-ready">تنفيذ الجاهز ({{ ready().length }})</ams-button>
+      }
+      <a class="linklike" routerLink="/beneficiaries/needs" [queryParams]="{ family: family().id, turn: 'All' }" data-testid="need-board-link">عرض في صفحة الاحتياجات</a>
     </div>
     @if (needs.error()) {
       <p class="muted" role="alert">
@@ -119,8 +122,13 @@ export class FamilyNeedsTab {
   );
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly selectedRows = computed(() => (this.needs.hasValue() ? this.needs.value() : []).filter((n) => this.selected().has(n.id)));
+  /** «تنفيذ الجاهز»: every need of the family the user can execute now. */
+  protected readonly ready = computed(() => (this.canPress() && this.needs.hasValue() ? this.needs.value().filter((n) => n.turn === 'Now') : []));
   protected readonly bulk = computed(() => bulkActions(this.selectedRows(), this.has));
   protected readonly refusals = signal<Readonly<Record<string, string>>>({});
+
+  private late: ReturnType<typeof setTimeout> | undefined;
+  private readonly stop = inject(DestroyRef).onDestroy(() => clearTimeout(this.late));
 
   protected async runPress(mode: 'execute' | 'buy', rows: readonly NeedDto[]): Promise<void> {
     if (!rows.length || this.readOnly()) return;
@@ -129,6 +137,9 @@ export class FamilyNeedsTab {
     this.refusals.set(r.refused);
     this.selected.set(new Set(Object.keys(r.refused)));
     this.onChanged();
+    // A need closes a moment after its document (the outbox), so the list is read once more.
+    clearTimeout(this.late);
+    this.late = setTimeout(() => this.onChanged(), 2000);
   }
 
   protected openDocument(n: NeedDto): void {

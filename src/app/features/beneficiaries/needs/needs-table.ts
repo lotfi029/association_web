@@ -6,18 +6,17 @@ import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
-import { enumLabel } from '@util/enum-labels';
 import { type NeedRowAction, ROW_ACTION_LABELS, executeBlocked, rowAction } from './need-actions';
-import { byNeedOrder, needStatusVariant, needTagVariant } from './need-rules';
+import { byNeedOrder, needState } from './need-rules';
 
 /**
  * NWF (05 `needs-table`, D20 / D22): the one needs table, the same on the family tab and (slice B) the needs page.
- * Rows are sorted by priority (عاجل first), then the creation time. **A click anywhere on a row opens the need window
- * (D25)**; the checkbox, the number link and the action button keep their own job (they stop the click). Text columns
- * align to the start, figures and buttons to the centre; below the phone width each row is a card with the same fields
- * (`ams-table` stack mode). Slice B: the «المتاح» column (free stock in the caller-independent count, D7, with «منتظرون على
- * الصنف» as its tooltip), the one button chosen by `rowAction` and gated like its route, and the server's refusal
- * sentence under a row that a press refused.
+ * A family's rows are sorted by priority (عاجل first), then the creation time; each row shows one state (`needState`). **A click anywhere on a row opens the need window
+ * (D25)**; the number link and the action button keep their own job (they stop the click). Four columns, so the state and
+ * the button are always in sight: who (with the number and kind, «عاجل» when it is), what (the quantity or amount, and
+ * «المتاح» in every warehouse, D7), the one state, and the one button chosen by `rowAction` and gated like its route. Below
+ * the phone width each row is a card with the same fields (`ams-table` stack mode). A press's refusal sentence stays under
+ * the row it refused.
  */
 @Component({
   selector: 'app-needs-table',
@@ -37,57 +36,49 @@ import { byNeedOrder, needStatusVariant, needTagVariant } from './need-rules';
     >
       <ng-content select="[amsTableBulkActions]" ngProjectAs="[amsTableBulkActions]" />
       <ng-content select="[amsTableEmpty]" ngProjectAs="[amsTableEmpty]" />
-      <ng-template amsCellTemplate="priority" let-n>
-        <ams-pill class="need-pill" [variant]="n.priority === 'Urgent' ? 'danger' : 'neutral'">{{ n.priorityAr }}</ams-pill>
-      </ng-template>
-      <ng-template amsCellTemplate="number" let-n>
-        <a
-          class="need-num"
-          dir="ltr"
-          [routerLink]="[]"
-          [queryParams]="{ open: n.id }"
-          queryParamsHandling="merge"
-          [replaceUrl]="true"
-          (click)="$event.stopPropagation()"
-          [attr.data-testid]="'need-row-' + n.number"
-          >{{ n.number }}</a
-        >
-      </ng-template>
       <ng-template amsCellTemplate="who" let-n>
-        <span class="need-ellipsis">{{ whoText(n) }}</span>
+        <span class="need-cell">
+          <span class="need-main">{{ whoText(n) }}</span>
+          <span class="need-sub">
+            <a
+              class="need-num"
+              dir="ltr"
+              [routerLink]="[]"
+              [queryParams]="{ open: n.id }"
+              queryParamsHandling="merge"
+              [replaceUrl]="true"
+              (click)="$event.stopPropagation()"
+              [attr.data-testid]="'need-row-' + n.number"
+              >{{ n.number }}</a
+            >
+            · {{ n.kindAr }}
+            @if (n.priority === 'Urgent') {
+              <ams-pill variant="danger">{{ n.priorityAr }}</ams-pill>
+            }
+          </span>
+        </span>
       </ng-template>
       <ng-template amsCellTemplate="what" let-n>
-        <span class="need-what">
-          <span class="need-ellipsis">{{ n.kind === 'Finance' ? 'مساعدة مالية' : (n.itemNameAr ?? '—') }} · {{ n.categoryAr }}</span>
-          <small class="need-sub">{{ n.kindAr }}</small>
+        <span class="need-cell">
+          <span class="need-main">{{ n.kind === 'Finance' ? n.categoryAr : (n.itemNameAr ?? n.categoryAr) }}</span>
+          <span class="need-sub">
+            {{ requiredText(n) }}
+            @if (freeText(n); as free) {
+              · <span [class.is-short]="n.freeQty < n.quantity" [attr.title]="waitingText(n)" [attr.data-testid]="'need-free-' + n.number">المتاح {{ free }}</span>
+            }
+          </span>
         </span>
       </ng-template>
       <ng-template amsCellTemplate="status" let-n>
         <span class="need-status" [attr.data-testid]="'need-status-' + n.number">
-          <ams-pill class="need-pill" [variant]="statusVariant(n.status)">{{ n.statusAr }}</ams-pill>
-          @for (t of n.tags; track t) {
-            <ams-pill class="need-pill" [variant]="tagVariant(t)">{{ tagLabel(t) }}</ams-pill>
+          @let state = stateOf(n);
+          <ams-pill class="need-pill" [variant]="state.tone">{{ state.label }}</ams-pill>
+          @if (n.tags.includes('PartlyReturned')) {
+            <ams-pill class="need-pill" variant="neutral">مرتجع جزئيًا</ams-pill>
           }
         </span>
         @if (refusals()[n.id]; as why) {
           <small class="need-refused" role="alert" [attr.data-testid]="'need-refused-' + n.number">{{ why }}</small>
-        }
-      </ng-template>
-      <ng-template amsCellTemplate="free" let-n>
-        @if (n.freeQty !== null && n.freeQty !== undefined) {
-          <span
-            class="need-free"
-            [class.is-short]="n.kind !== 'Finance' && n.freeQty < n.quantity"
-            [attr.title]="waitingText(n)"
-            dir="ltr"
-            [attr.data-testid]="'need-free-' + n.number"
-            >{{ freeText(n) }}</span
-          >
-          @if (waitingText(n); as w) {
-            <small class="need-sub">{{ w }}</small>
-          }
-        } @else {
-          <span class="need-sub">—</span>
         }
       </ng-template>
       <ng-template amsCellTemplate="action" let-n>
@@ -111,23 +102,23 @@ import { byNeedOrder, needStatusVariant, needTagVariant } from './need-rules';
       display: block;
     }
     .need-num {
+      white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
-    .need-ellipsis {
-      display: inline-block;
-      max-width: 18rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      vertical-align: bottom;
+    .need-cell {
+      display: grid;
+      gap: var(--s1);
+      min-width: 0;
     }
-    .need-what {
-      display: inline-flex;
-      flex-direction: column;
+    .need-main {
+      overflow-wrap: anywhere;
     }
     .need-sub {
       color: var(--text-3);
       font-size: var(--fs-sm);
+    }
+    .is-short {
+      color: var(--danger);
     }
     .need-status {
       display: inline-flex;
@@ -141,12 +132,6 @@ import { byNeedOrder, needStatusVariant, needTagVariant } from './need-rules';
     }
     .need-action {
       min-width: 7.5rem;
-    }
-    .need-free {
-      font-variant-numeric: tabular-nums;
-    }
-    .need-free.is-short {
-      color: var(--danger);
     }
     .need-refused {
       display: block;
@@ -175,44 +160,32 @@ export class NeedsTable {
   readonly busy = input(false);
   /** The host may edit (not merged, `Inventory.Beneficiaries.Update`). */
   readonly canUpdate = input(false);
-  /** «المتاح» (stock): off for a list of money needs alone. */
-  readonly showFree = input(true);
 
   private readonly permissions = inject(PermissionService);
   protected readonly labels = ROW_ACTION_LABELS;
 
-  protected readonly sorted = computed(() => [...this.needs()].sort(byNeedOrder));
+  /** The page keeps the server's order (a tab of finished needs lists the newest first). */
+  protected readonly sorted = computed(() => (this.scope() === 'page' ? this.needs() : [...this.needs()].sort(byNeedOrder)));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { key: 'priority', label: 'الأولوية', stackRole: 'end' },
-    { key: 'number', label: 'الرقم', stackRole: 'main' },
-    { key: 'who', label: this.scope() === 'family' ? 'لمن' : 'الأسرة / الفرد' },
-    { key: 'what', label: 'البيان والنوع', stackRole: 'wide' },
-    { key: 'required', label: 'المطلوب', numeric: true },
-    ...(this.showFree() ? [{ key: 'free', label: 'المتاح', numeric: true, hideAt: 'drawer' } satisfies TableColumn] : []),
+    { key: 'who', label: this.scope() === 'family' ? 'لمن' : 'الأسرة / الفرد', stackRole: 'main' },
+    { key: 'what', label: 'الاحتياج', stackRole: 'wide' },
     { key: 'status', label: 'الحالة', stackRole: 'wide' },
     { key: 'action', label: 'إجراء', stackRole: 'action' },
   ]);
 
   protected readonly rowId = (n: NeedDto): string => n.id;
-  protected readonly cellText = (n: NeedDto, key: string): string => {
-    switch (key) {
-      case 'required':
-        return n.kind === 'Finance' ? money(n.amount) : qty(n.quantity, n.unitNameAr);
-      default:
-        return '';
-    }
-  };
+  protected readonly cellText = (): string => '';
+
+  protected requiredText(n: NeedDto): string {
+    return n.kind === 'Finance' ? money(n.amount) : qty(n.quantity, n.unitNameAr);
+  }
 
   protected whoText(n: NeedDto): string {
     const person = n.beneficiaryNameAr ?? 'الأسرة كلها';
     return this.scope() === 'family' ? person : `${n.familyNameAr} · ${person}`;
   }
 
-  protected statusVariant = needStatusVariant;
-  protected tagVariant = needTagVariant;
-  protected tagLabel(t: string): string {
-    return enumLabel('needTag', t);
-  }
+  protected stateOf = needState;
 
   protected actionOf(n: NeedDto): NeedRowAction {
     return rowAction(n, (p) => this.permissions.has(p), this.canUpdate());
@@ -223,8 +196,9 @@ export class NeedsTable {
     return n.status === 'Draft' ? executeBlocked(n, (p) => this.permissions.has(p)) : null;
   }
 
-  protected freeText(n: NeedDto): string {
-    return qty(n.freeQty ?? 0, n.unitNameAr);
+  /** «المتاح» of a Draft stock need (free in every warehouse, D7), else nothing. */
+  protected freeText(n: NeedDto): string | null {
+    return n.kind !== 'Finance' && typeof n.freeQty === 'number' ? qty(n.freeQty, n.unitNameAr) : null;
   }
 
   protected waitingText(n: NeedDto): string | null {

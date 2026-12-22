@@ -44,6 +44,7 @@ import { canEditAll } from './need-rules';
           <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="patch({ notes: $event ?? '' })" data-testid="need-notes" />
         </div>
       } @else {
+        <ng-content select="[needFamily]" />
         <app-need-fields
           #fields
           [(draft)]="draft"
@@ -134,6 +135,11 @@ export class NeedCreate {
     this.draft.update((d) => ({ ...d, ...p }));
   }
 
+  /** The family changed under a new need: its person belongs to the former one. */
+  clearPerson(): void {
+    this.patch({ beneficiaryId: '' });
+  }
+
   protected close(): void {
     this.open.set(false);
     this.closed.emit();
@@ -141,6 +147,10 @@ export class NeedCreate {
 
   protected async save(): Promise<void> {
     this.tried.set(true);
+    if (!this.familyId()) {
+      this.error.set('اختر الأسرة.');
+      return;
+    }
     if (Object.keys(this.errors()).length) {
       this.error.set('أكمل الحقول المطلوبة.');
       return;

@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -32,7 +33,7 @@ interface LeftOut {
   readonly detail: string;
   readonly cure: 'account' | 'warehouse' | null;
 }
-interface MadeRow {
+export interface MadeRow {
   readonly doc: NeedPressDocument;
   /** Why the chosen file did not finish it (the Draft is kept). */
   readonly problem: string | null;
@@ -44,11 +45,12 @@ interface MadeRow {
  * the result. Only the warehouse or the account changes here; each change asks the server for the plan again, and the press
  * sends the same choices, so what is shown is what is made. A file a setting requires is chosen here: the press leaves a
  * Draft, the window uploads the file and finishes the document; without a file the Draft waits.
- * Mounted once, by the need window; opened through `NeedPressRunner.run`.
+ * Mounted once, by the need window; opened through `NeedPressRunner.run`. With `need` set it is no window: the same plan of
+ * «تنفيذ» for that one need, in place on the need's page, whose button calls `confirm()`; `finished` hands over the result.
  */
 @Component({
   selector: 'app-need-press-window',
-  imports: [AmsButton, AmsDialog, AmsEntityPicker, AmsFileDrop, AmsPill],
+  imports: [NgTemplateOutlet, AmsButton, AmsDialog, AmsEntityPicker, AmsFileDrop, AmsPill],
   templateUrl: './need-press-window.html',
   styleUrl: './need-press-window.scss',
 })
@@ -62,6 +64,12 @@ export class NeedPressWindow {
   private readonly router = inject(Router);
   private readonly runner = inject(NeedPressRunner);
   private readonly has = (p: string): boolean => this.permissions.has(p);
+
+  /** The need of the page this is shown in place on (else it is the window). */
+  readonly need = input<NeedDto | null>(null);
+  readonly finished = output<{ readonly made: readonly MadeRow[]; readonly failed: readonly string[] }>();
+  /** There is something to execute and its figures are up to date. */
+  readonly ready = computed(() => this.stage() === 'confirm' && !this.refreshing() && this.rows().length > 0);
 
   protected readonly open = signal(false);
   protected readonly stage = signal<Stage>('loading');
@@ -93,7 +101,8 @@ export class NeedPressWindow {
 
   constructor() {
     effect(() => {
-      const asked = this.runner.request();
+      const need = this.need();
+      const asked: NeedPressRequest | null = need ? { mode: 'execute', needs: [need], answer: () => undefined } : this.runner.request();
       untracked(() => (asked ? this.start(asked) : null));
     });
   }
@@ -207,7 +216,7 @@ export class NeedPressWindow {
   }
 
   // ─── the press ────────────────────────────────────────────────────────────────────────────────────────────────
-  protected async confirm(): Promise<void> {
+  async confirm(): Promise<void> {
     const asked = this.request();
     if (!asked || this.stage() !== 'confirm' || this.refreshing() || !this.rows().length) return;
     this.stage.set('running');
@@ -242,6 +251,7 @@ export class NeedPressWindow {
     this.failed.set(left);
     this.stage.set('result');
     asked.answer({ made: made.length, refused: Object.fromEntries(left.map((l) => [l.needId, l.detail])) });
+    if (this.need()) this.finished.emit({ made, failed: left.map((l) => l.detail) });
   }
 
   /** Uploads the required file and finishes the Draft; on any failure the Draft is kept and the reason shown. */

@@ -417,14 +417,14 @@ export const IA_GROUPS: readonly IaGroup[] = [
       {
         // NWF N5 (05 `needs-board`): every family's needs on one page - tiles, «أصبح متاحًا», filters, one-press actions.
         // Finance staff (`Beneficiaries.Needs.ViewMoney`) see money needs only.
-        // The badge counts Draft inventory needs that became available (`GET /api/needs/became-available`).
+        // The badge counts what the user can execute now (`GET /api/needs/facets`, `byTurn.Now`).
         id: 'bneeds',
         label: 'الاحتياجات',
         title: 'الاحتياجات',
         icon: 'package',
         path: '/beneficiaries/needs',
         tabParam: 'tab',
-        tabs: [tab('board', 'الاحتياجات', ['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'], null, { badgeKeys: ['needsAvailable'] })],
+        tabs: [tab('board', 'الاحتياجات', ['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'], null, { badgeKeys: ['needsNow'] })],
       },
       {
         id: 'bwait',

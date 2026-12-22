@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
@@ -8,17 +8,17 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
-import type { NeedBoardFilter, NeedDto, NeedFacets, NeedKind, NeedPriority, NeedStatus, NeedTag } from '@data/beneficiaries/models/need.model';
+import type { NeedBoardFilter, NeedDto, NeedFacets, NeedKind, NeedPriority, NeedStatus, NeedTag, NeedTurn } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
-import { AmsAttentionList, type AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPager } from '@ui/pager/pager';
+import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { enumLabel } from '@util/enum-labels';
 import { totalCount } from '@util/server-paging';
-import { bulkActions, documentLink, moneyNeedsOnly } from './need-actions';
+import { bulkActions, documentLink, mayPress, moneyNeedsOnly } from './need-actions';
+import { NeedEditor } from './need-editor';
 import { NeedPressRunner } from './need-press';
 import { NeedWindow } from './need-window';
 import { NeedsTable } from './needs-table';
@@ -27,12 +27,10 @@ interface BoardPage {
   readonly rows: readonly NeedDto[];
   readonly total: number;
   readonly facets: NeedFacets | null;
-  readonly band: readonly NeedDto[];
-  readonly bandTotal: number;
   readonly failed: boolean;
 }
 
-const EMPTY: BoardPage = { rows: [], total: 0, facets: null, band: [], bandTotal: 0, failed: false };
+const EMPTY: BoardPage = { rows: [], total: 0, facets: null, failed: false };
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,55 +39,52 @@ const TAGS: readonly NeedTag[] = ['Available', 'Unavailable', 'Buying', 'Incompl
 const KINDS: readonly (NeedKind | 'Inventory')[] = ['Inventory', 'Issue', 'Lending', 'Finance'];
 const PRIORITIES: readonly NeedPriority[] = ['Urgent', 'Normal'];
 
+type Tab = NeedTurn | 'All';
+const TABS: readonly { readonly id: Tab; readonly label: string; readonly empty: string }[] = [
+  { id: 'Now', label: 'ما يمكنني تنفيذه الآن', empty: 'لا شيء جاهز للتنفيذ الآن. راجع «يحتاج خطوة مني» أو «بانتظار غيري».' },
+  { id: 'Step', label: 'يحتاج خطوة مني', empty: 'لا شيء ينتظر خطوة منك.' },
+  { id: 'Other', label: 'بانتظار غيري', empty: 'لا شيء ينتظر غيرك.' },
+  { id: 'Done', label: 'منتهية', empty: 'لا توجد احتياجات منتهية.' },
+  { id: 'All', label: 'الكل', empty: 'لا توجد احتياجات.' },
+];
+
 /** One query parameter per filter (the API takes one value each); unknown values are dropped. */
 function pick<T extends string>(value: string | null, allowed: readonly T[]): T | null {
   return value && (allowed as readonly string[]).includes(value) ? (value as T) : null;
 }
 
 /**
- * NWF N5 slice B (05 `needs-board`, 01-product «صفحة الاحتياجات»): every family's needs on one page.
- * - The tiles (`GET /api/needs/facets`: مسودة · متاح الآن · غير متاح · قيد الشراء · مكتمل هذا الشهر) and the
- *   «أصبح متاحًا» band (`GET /api/needs/became-available`, the sidebar badge `needsAvailable` reads its count).
- * - The filters - status and tag chips, kind, priority, search - live in the URL (`status`, `tag`, `kind`, `priority`,
- *   `q`), one value each as the API takes them; a change goes back to page 1. The list and the facets are asked together
- *   (forkJoin), 250 ms after the last change, a stale pair cancelled.
- * - The table is the shared `needs-table` with the «المتاح» column and the row's one button (gated like its route);
- *   the bulk bar offers «تنفيذ» / «شراء» when one selected row allows it. A press opens the confirmation window and
- *   keeps each refused need's server sentence under its row; the page shows «جارٍ التحديث» while it re-reads.
- * - A row opens the need window (`?open=<id>`).
- * A medical need never reaches a caller without `Members.Health`: the server leaves it out of the list, the counts and
- * the band.
+ * The needs page (association_docs #18, layout A of #20): a work list of every family's needs, opening on what the user can
+ * finish now.
+ * - The tabs are whose turn a need is (`?turn=`): «ما يمكنني تنفيذه الآن», «يحتاج خطوة مني», «بانتظار غيري», «منتهية» and
+ *   «الكل»; the server decides it per user (`NeedDto.turn`) and counts them (`GET /api/needs/facets`, `byTurn`; the
+ *   sidebar badge `needsNow` is the first tab's count). Who executes nothing has no first tab.
+ * - The filters - kind, priority, search, and under «الكل» one state - live in the URL (`kind`, `priority`, `q`,
+ *   `status`, `tag`), one value each as the API takes them; a change goes back to page 1. The list and the counts are
+ *   asked together (forkJoin), 250 ms after the last change, a stale pair cancelled.
+ * - The table is the shared `needs-table`: one state and one button a row, gated like its route; the bulk bar offers
+ *   «تنفيذ» / «شراء» when one selected row allows it. A press opens the confirmation window and keeps each refused need's
+ *   server sentence under its row; the page shows «جارٍ التحديث» while it re-reads.
+ * - «احتياج جديد» and «إكمال البيانات» open the create window here; a row opens the need window (`?open=<id>`).
+ * A medical need never reaches a caller without `Members.Health`: the server leaves it out of the list and the counts.
  */
 @Component({
   selector: 'app-needs-board-page',
-  imports: [AmsAttentionList, AmsButton, AmsCard, AmsEmpty, AmsKpiRow, AmsPager, NeedWindow, NeedsTable],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsPager, AmsTabs, NeedEditor, NeedWindow, NeedsTable],
   template: `
     <div class="pagehead">
       <div>
         <h1>الاحتياجات</h1>
-        <p>
-          @if (moneyOnly()) {
-            الاحتياجات المالية لكل الأسر: ما يمكن صرفه الآن، وما ينتظر إكمال البيانات.
-          } @else {
-            احتياجات كل الأسر في مكان واحد: ما يمكن تنفيذه الآن، وما ينتظر الشراء أو إكمال البيانات.
-          }
-        </p>
+        <p>{{ mayExecute() ? 'ابدأ بما يمكنك إنهاؤه الآن.' : 'احتياجات كل الأسر، ومن ينتظره كل احتياج.' }}</p>
       </div>
+      @if (canUpdate()) {
+        <div class="pagehead__actions">
+          <ams-button variant="primary" (click)="editor.add()" data-testid="needs-add">احتياج جديد</ams-button>
+        </div>
+      }
     </div>
 
-    <ams-kpi-row [items]="kpis()" label="مؤشرات الاحتياجات" data-testid="needs-kpis" />
-
-    @if (data().band.length) {
-      <ams-card class="band" data-testid="needs-band">
-        <h2 class="band__title">
-          أصبح متاحًا <span class="band__n" dir="ltr">{{ data().bandTotal }}</span>
-        </h2>
-        <ams-attention-list [items]="bandItems()" />
-        @if (data().bandTotal > data().band.length) {
-          <button type="button" class="linklike" (click)="pickTag('Available')" data-testid="needs-band-all">عرض الكل</button>
-        }
-      </ams-card>
-    }
+    <ams-tabs label="قائمة العمل" idPrefix="turn-" [tabs]="tabs()" [active]="turn()" (activeChange)="pickTurn($event)" data-testid="needs-turns" />
 
     <ams-card class="board" [flush]="true">
       <div class="toolbar">
@@ -116,26 +111,24 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
             <option [value]="p">{{ priorityLabel(p) }}</option>
           }
         </select>
+        @if (turn() === 'All') {
+          <select class="ams-field toolbar__select" aria-label="الحالة" (change)="pickState(inputValue($event))" data-testid="needs-state">
+            <option value="" [selected]="!status() && !tag()">كل الحالات</option>
+            @for (s of statuses; track s) {
+              <option [value]="s" [selected]="!tag() && status() === s">{{ statusLabel(s) }}</option>
+            }
+            <optgroup label="المسودات">
+              @for (t of tags(); track t) {
+                <option [value]="t" [selected]="tag() === t">{{ tagLabel(t) }}</option>
+              }
+            </optgroup>
+          </select>
+        }
       </div>
 
-      <div class="chips" role="group" aria-label="الحالة">
-        <button type="button" class="chip" [class.is-on]="!status()" [attr.aria-pressed]="!status()" (click)="setParam('status', '')" data-testid="needs-status-all">
-          الكل <span class="chip__n" dir="ltr">{{ facets()?.total ?? '—' }}</span>
-        </button>
-        @for (s of statuses; track s) {
-          <button type="button" class="chip" [class.is-on]="status() === s" [attr.aria-pressed]="status() === s" (click)="setParam('status', s)" [attr.data-testid]="'needs-status-' + s">
-            {{ statusLabel(s) }} <span class="chip__n" dir="ltr">{{ facets()?.byStatus?.[s] ?? '—' }}</span>
-          </button>
-        }
-      </div>
-      <div class="chips" role="group" aria-label="متابعة المسودات">
-        @for (t of tags(); track t) {
-          <button type="button" class="chip" [class.is-on]="tag() === t" [attr.aria-pressed]="tag() === t" (click)="pickTag(tag() === t ? null : t)" [attr.data-testid]="'needs-tag-' + t">
-            {{ tagLabel(t) }} <span class="chip__n" dir="ltr">{{ tagCount(t) }}</span>
-          </button>
-        }
+      <div class="chips">
         @if (familyId()) {
-          <button type="button" class="chip is-on" (click)="setParam('family', null)" data-testid="needs-family-chip">
+          <button type="button" class="chip" (click)="setParam('family', null)" data-testid="needs-family-chip">
             {{ data().rows[0]?.familyNameAr ?? 'أسرة واحدة' }} ×
           </button>
         }
@@ -165,8 +158,7 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
           [busy]="press.busy()"
           (opened)="drawer.open($event.id)"
           [canUpdate]="canUpdate()"
-          [showFree]="!moneyOnly()"
-          (completeRequested)="openFamily($event)"
+          (completeRequested)="editor.edit($event)"
           (pressRequested)="runPress($event.mode, [$event.need])"
           (documentRequested)="openDocument($event)"
         >
@@ -182,7 +174,7 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
             }
           </div>
           <div amsTableEmpty>
-            <ams-empty message="لا توجد احتياجات بهذه الفلاتر." />
+            <ams-empty [message]="emptyText()" />
           </div>
         </app-needs-table>
         @if (data().total > paging.pageSize()) {
@@ -191,7 +183,8 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       }
     </ams-card>
 
-    <app-need-window #win [needId]="drawer.id()" (closed)="drawer.close()" (changed)="reload()" (deleted)="onDeleted()" (editRequested)="openFamily($event)" (expenseRequested)="openExpense(win.familyId(), $event)" />
+    <app-need-window #win [needId]="drawer.id()" (closed)="drawer.close()" (changed)="reload()" (deleted)="onDeleted()" (editRequested)="editor.edit($event)" (expenseRequested)="openExpense(win.familyId(), $event)" />
+    <app-need-editor #editor (saved)="onSaved($event?.id ?? null, win)" />
   `,
   styles: `
     :host {
@@ -199,20 +192,6 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       flex-direction: column;
       gap: var(--s4);
       min-width: 0;
-    }
-    .band__title {
-      display: flex;
-      align-items: center;
-      gap: var(--s2);
-      margin: 0 0 var(--s2);
-      font-size: var(--fs-card);
-    }
-    .band__n {
-      padding: 0 var(--s2);
-      border-radius: var(--r-pill);
-      background: var(--accent-bg);
-      color: var(--accent-fg);
-      font-size: var(--fs-sm);
     }
     .toolbar {
       display: flex;
@@ -232,8 +211,6 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       align-items: center;
       gap: var(--s2);
       padding: 0 var(--s4) var(--s3);
-      overflow-x: auto;
-      scrollbar-width: none;
     }
     .chips__count {
       margin-inline-start: auto;
@@ -245,24 +222,15 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       flex: none;
       display: inline-flex;
       align-items: center;
-      gap: var(--s1);
       height: 32px;
       padding: 0 var(--s3);
-      border: 1px solid var(--border);
+      border: 1px solid var(--accent-bd);
       border-radius: var(--r-pill);
-      background: var(--surface);
-      color: var(--text-2);
+      background: var(--accent-bg);
+      color: var(--accent-fg);
       font: inherit;
       font-size: var(--fs-sm);
       cursor: pointer;
-    }
-    .chip.is-on {
-      border-color: var(--accent-bd);
-      background: var(--accent-bg);
-      color: var(--accent-fg);
-    }
-    .chip__n {
-      font-family: var(--font-num);
     }
     .loading {
       padding: var(--s6);
@@ -286,8 +254,8 @@ export class NeedsBoardPage {
   protected readonly drawer = drawerParam();
 
   protected readonly statuses = STATUSES;
-  /** Finance staff (`Beneficiaries.Needs.ViewMoney` alone): the server sends money needs only, so the stock tiles, tags,
-   * column and band have nothing to show and are not asked for. */
+  /** Finance staff (`Beneficiaries.Needs.ViewMoney` alone): the server sends money needs only, so the stock
+   * filters have nothing to show. */
   protected readonly moneyOnly = computed(() => moneyNeedsOnly((p) => this.permissions.has(p)));
   protected readonly tags = computed(() => (this.moneyOnly() ? TAGS.filter((t) => t === 'Incomplete' || t === 'AwaitingCompletion') : TAGS));
   protected readonly kinds = KINDS;
@@ -308,11 +276,44 @@ export class NeedsBoardPage {
   protected readonly searchText = signal(this.route.snapshot.queryParamMap.get('q') ?? '');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** The list's filters (the facets drop status and tag on the server). A tag implies Draft. */
+  // ─── the work list's tabs (`?turn=`) ────────────────────────────────────────────────────────────────────────────
+  private readonly has = (p: string): boolean => this.permissions.has(p);
+  protected readonly mayExecute = computed(() => (['issue', 'lend', 'spend'] as const).some((k) => mayPress(k, this.has)));
+  protected readonly canUpdate = computed(() => this.has(BeneficiariesPermissions.Beneficiaries.Update));
+  /** The page opens on what the user can finish now; who executes nothing starts at the next tab that concerns them. */
+  protected readonly turn = computed<Tab>(() => {
+    const asked = pick(this.query().get('turn'), TABS.map((t) => t.id));
+    if (asked) return asked;
+    if (this.status() || this.tag()) return 'All';
+    if (this.mayExecute()) return 'Now';
+    return this.canUpdate() ? 'Step' : 'Other';
+  });
+  protected readonly tabs = computed<readonly TabItem[]>(() => {
+    const f = this.facets();
+    return TABS.filter((t) => t.id !== 'Now' || this.mayExecute()).map((t) => ({ id: t.id, label: t.label, count: !f ? null : t.id === 'All' ? f.total : f.byTurn[t.id] }));
+  });
+  protected readonly emptyText = computed(() =>
+    this.search() || this.kind() || this.priority() || this.status() || this.tag() ? 'لا توجد احتياجات بهذه الفلاتر.' : (TABS.find((t) => t.id === this.turn())?.empty ?? ''),
+  );
+
+  protected pickTurn(id: string): void {
+    this.selected.set(new Set());
+    this.refusals.set({});
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { turn: id, status: null, tag: null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** One choice of state under «الكل»: a status, or a Draft's tag. */
+  protected pickState(value: string): void {
+    const tag = pick(value, TAGS);
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { turn: 'All', status: tag ? null : pick(value, STATUSES), tag, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  /** The list's filters (the facets drop status, tag and turn on the server). A tag implies Draft. */
   private readonly filter = computed<NeedBoardFilter>(() => ({
     familyId: this.familyId(),
-    status: this.tag() ? 'Draft' : this.status(),
-    tag: this.tag(),
+    turn: this.turn() === 'All' ? null : (this.turn() as NeedTurn),
+    status: this.turn() !== 'All' ? null : this.tag() ? 'Draft' : this.status(),
+    tag: this.turn() === 'All' ? this.tag() : null,
     kind: this.kind(),
     priority: this.priority(),
     search: this.search(),
@@ -322,10 +323,8 @@ export class NeedsBoardPage {
   private readonly lastTotal = signal(0);
   protected readonly paging = new PagingQuery(() => this.filter(), { total: () => this.lastTotal() });
 
-  protected setParam(name: 'status' | 'tag' | 'kind' | 'priority' | 'q' | 'family', value: string | null): void {
-    const queryParams: Record<string, string | null> = { [name]: value || null, page: null };
-    if (name === 'status' && value && value !== 'Draft') queryParams['tag'] = null;
-    void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  protected setParam(name: 'kind' | 'priority' | 'q' | 'family', value: string | null): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { [name]: value || null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   /** The text of an `<input>` / `<select>` event (no `$any` in NWF templates, ds-gate). */
@@ -334,17 +333,13 @@ export class NeedsBoardPage {
     return t instanceof HTMLInputElement || t instanceof HTMLSelectElement ? t.value : '';
   }
 
-  protected pickTag(t: NeedTag | null): void {
-    this.setParam('tag', t);
-  }
-
   protected typed(value: string): void {
     this.searchText.set(value);
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => this.setParam('q', value.trim()), 300);
   }
 
-  // ─── the list + facets + band, asked together ───────────────────────────────────────────────────────────────────
+  // ─── the list + facets, asked together ───────────────────────────────────────────────────────────────────
   private readonly tick = signal(0);
   protected readonly loading = signal(true);
   /** A re-read after a press or a write (the rows stay while it runs). */
@@ -359,12 +354,10 @@ export class NeedsBoardPage {
         forkJoin({
           list: this.api.board(filter, page, size),
           facets: this.api.facets({ familyId: filter.familyId, kind: filter.kind, priority: filter.priority, search: filter.search }).pipe(catchError(() => of(null))),
-          band: this.moneyOnly() ? of(null) : this.api.becameAvailable(0, 5).pipe(catchError(() => of(null))),
         }).pipe(
-          map(({ list, facets, band }): BoardPage => {
+          map(({ list, facets }): BoardPage => {
             const rows = list.body ?? [];
-            const bandRows = band?.body ?? [];
-            return { rows, total: totalCount(list.headers, rows.length), facets, band: bandRows, bandTotal: band ? totalCount(band.headers, bandRows.length) : 0, failed: false };
+            return { rows, total: totalCount(list.headers, rows.length), facets, failed: false };
           }),
           catchError(() => of<BoardPage>({ ...EMPTY, failed: true })),
         ),
@@ -389,66 +382,6 @@ export class NeedsBoardPage {
     this.reload();
   }
 
-  // ─── tiles and band ─────────────────────────────────────────────────────────────────────────────────────────────
-  protected readonly kpis = computed<readonly KpiItem[]>(() => {
-    const f = this.facets();
-    const n = (v: number | undefined): string => (v === undefined ? '—' : String(v));
-    if (this.moneyOnly()) {
-      return [
-        { key: 'draft', label: 'مسودة', value: n(f?.byStatus.Draft) },
-        { key: 'incomplete', label: 'بيانات ناقصة', value: n(f?.incomplete), tone: f && f.incomplete > 0 ? 'warn' : null },
-        { key: 'completed', label: 'مكتمل هذا الشهر', value: n(f?.completedThisMonth) },
-      ];
-    }
-    return [
-      { key: 'draft', label: 'مسودة', value: n(f?.byStatus.Draft) },
-      { key: 'available', label: 'متاح الآن', value: n(f?.available), tone: f && f.available > 0 ? 'accent' : null },
-      { key: 'unavailable', label: 'غير متاح', value: n(f?.unavailable), tone: f && f.unavailable > 0 ? 'warn' : null },
-      { key: 'buying', label: 'قيد الشراء', value: n(f?.buying) },
-      { key: 'completed', label: 'مكتمل هذا الشهر', value: n(f?.completedThisMonth) },
-    ];
-  });
-
-  protected readonly bandItems = computed<readonly AttentionItem[]>(() =>
-    this.data().band.map((n) => ({
-      id: n.id,
-      icon: 'package',
-      title: `${n.familyNameAr} · ${n.itemNameAr ?? '—'}`,
-      meta: `${n.number} · ${n.beneficiaryNameAr ? `لـ ${n.beneficiaryNameAr}` : 'للأسرة كلها'}`,
-      tag: 'متاح',
-      tagTone: 'success',
-      link: '/beneficiaries/needs',
-      linkQuery: { ...this.keptQuery(), open: n.id },
-      linkLabel: 'عرض',
-    })),
-  );
-
-  private keptQuery(): Record<string, string> {
-    const q = this.query();
-    const out: Record<string, string> = {};
-    for (const k of q.keys) if (k !== 'open') out[k] = q.get(k) ?? '';
-    return out;
-  }
-
-  protected tagCount(t: NeedTag): number | string {
-    const f = this.facets();
-    if (!f) return '—';
-    switch (t) {
-      case 'Available':
-        return f.available;
-      case 'Unavailable':
-        return f.unavailable;
-      case 'Buying':
-        return f.buying;
-      case 'Incomplete':
-        return f.incomplete;
-      case 'AwaitingCompletion':
-        return f.awaitingCompletion;
-      default:
-        return '—';
-    }
-  }
-
   protected statusLabel(s: string): string {
     return enumLabel('needStatus', s);
   }
@@ -463,7 +396,6 @@ export class NeedsBoardPage {
   }
 
   // ─── selection and presses ──────────────────────────────────────────────────────────────────────────────────────
-  private readonly has = (p: string): boolean => this.permissions.has(p);
   protected readonly selected = signal<ReadonlySet<string>>(new Set());
   protected readonly selectedRows = computed(() => this.data().rows.filter((n) => this.selected().has(n.id)));
   protected readonly bulk = computed(() => bulkActions(this.selectedRows(), this.has));
@@ -473,6 +405,9 @@ export class NeedsBoardPage {
   );
   protected readonly refusals = signal<Readonly<Record<string, string>>>({});
 
+  private late: ReturnType<typeof setTimeout> | undefined;
+  private readonly stop = inject(DestroyRef).onDestroy(() => clearTimeout(this.late));
+
   protected async runPress(mode: 'execute' | 'buy', needs: readonly NeedDto[]): Promise<void> {
     if (!needs.length) return;
     try {
@@ -480,6 +415,9 @@ export class NeedsBoardPage {
       if (!r) return;
       this.refusals.set(r.refused);
       this.selected.set(new Set(Object.keys(r.refused)));
+      // A need closes a moment after its document (the outbox), so the list is read once more.
+      clearTimeout(this.late);
+      this.late = setTimeout(() => this.reload(), 2000);
     } catch (e: unknown) {
       this.refusals.set(Object.fromEntries(needs.map((n) => [n.id, e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'حدث خطأ.'])));
     }
@@ -491,15 +429,15 @@ export class NeedsBoardPage {
     if (link) void this.router.navigate([link.path], { queryParams: link.query ?? {} });
   }
 
-  /** «تعديل» from the window: needs are edited on their family's tab (the create window needs the family's people). */
-  protected openFamily(n: NeedDto): void {
-    void this.router.navigate(['/beneficiaries', n.familyId, 'needs'], { queryParams: { open: n.id } });
+  /** After a new need or an edit made here: the list, and the need's window when one is shown or just made. */
+  protected onSaved(createdId: string | null, win: NeedWindow): void {
+    this.reload();
+    win.reload();
+    if (createdId) this.drawer.open(createdId);
   }
 
   /** «من المصروف»: the family's money tab with the expense window. */
   protected openExpense(familyId: string | null, lineId: string): void {
     if (familyId) void this.router.navigate(['/beneficiaries', familyId, 'money'], { queryParams: { expense: lineId } });
   }
-
-  protected readonly canUpdate = computed(() => this.has(BeneficiariesPermissions.Beneficiaries.Update));
 }

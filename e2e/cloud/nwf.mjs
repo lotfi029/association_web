@@ -214,7 +214,16 @@ try {
     await proof.axe(admin, 'need window');
     await closeWindow(page);
 
-    const action = page.getByTestId(`need-action-${lending.number}`).locator('button').first();
+    // A lending with no receiver: the one thing here only an edit can fill (a new lending gets the family's head).
+    const lend = {
+      beneficiaryId: null, categoryId: leaf.appliances, kind: 'Inventory', itemId: lending.itemId, quantity: 1, warehouseId: null, receiverName: null,
+      receiverNationalId: null, receiverPhone: null, periodType: 'Open', amount: null, accountId: null, expenseCategoryId: null,
+      description: `KPROOF-NWF5 ${TAG}`, priority: null, neededBy: null, notes: null,
+    };
+    const noReceiver = await must('Admin', 'POST', `/api/families/${fam}/needs`, lend, [201]);
+    await must('Admin', 'PUT', `/api/needs/${noReceiver.id}`, lend, [204]);
+    await openNeedsTab(admin, fam);
+    const action = page.getByTestId(`need-action-${noReceiver.number}`).locator('button').first();
     const actionText = plainText(await action.innerText()).trim();
     proof.check('an incomplete Draft offers «إكمال البيانات»', actionText === 'إكمال البيانات', actionText);
     await action.click();
@@ -454,10 +463,10 @@ try {
     const issueNeed = await mk({ kind: 'Inventory', itemId: stocked[0], quantity: 1, warehouseId: stockWh });
     const money1 = await mk({ kind: 'Finance', amount: 40, accountId: rich, expenseCategoryId: NEED_AID });
     const money2 = await mk({ kind: 'Finance', amount: 60, accountId: rich, expenseCategoryId: NEED_AID });
-    const boardUrl = `/beneficiaries/needs?family=${fam}`;
+    const boardUrl = `/beneficiaries/needs?family=${fam}&turn=All`;
     const ad = await login(browser, 'Admin');
     await visit(ad.page, boardUrl);
-    await ad.page.getByTestId('needs-kpis').waitFor({ timeout: 15000 });
+    await ad.page.getByTestId('needs-turns').waitFor({ timeout: 15000 });
     await ad.page.getByTestId(`need-row-${issueNeed.number}`).waitFor({ timeout: 15000 });
     await settle(ad.page);
     await proof.step(ad, 'needs page');
@@ -554,7 +563,7 @@ try {
     // ─── 10. NwfBen on the needs page: nothing to press ─────────────────────────────────────────────────────────
     const nb = await login(browser, 'NwfBen');
     await visit(nb.page, boardUrl);
-    await nb.page.getByTestId('needs-kpis').waitFor({ timeout: 15000 });
+    await nb.page.getByTestId('needs-turns').waitFor({ timeout: 15000 });
     await settle(nb.page);
     proof.check('NwfBen: no checkbox on the needs page', (await nb.page.locator('app-needs-table .ams-checkbox').count()) === 0);
     proof.check('NwfBen: no «تنفيذ» / «شراء»', (await nb.page.locator('[data-action="execute"], [data-action="buy"]').count()) === 0);
@@ -567,7 +576,7 @@ try {
     const money3 = await mk({ kind: 'Finance', amount: 25, accountId: rich, expenseCategoryId: NEED_AID });
     const sk2 = await login(browser, 'Storekeeper', { viewport: PHONE });
     await visit(sk2.page, boardUrl);
-    await sk2.page.getByTestId('needs-kpis').waitFor({ timeout: 15000 });
+    await sk2.page.getByTestId('needs-turns').waitFor({ timeout: 15000 });
     await sk2.page.getByTestId(`need-row-${money3.number}`).waitFor({ timeout: 15000 });
     await settle(sk2.page);
     proof.check('Storekeeper: no «تنفيذ» on a money need', (await act(sk2.page, money3.number).getAttribute('data-action')) !== 'execute');
@@ -587,8 +596,8 @@ try {
       await settle(ac.page);
       proof.check(`Accountant (${where}): no stock need, no medical need`,
         (await ac.page.getByTestId(`need-row-${issueNeed.number}`).count()) + (await ac.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
-      proof.check(`Accountant (${where}): no stock filter, tag or band`,
-        (await ac.page.locator('[data-testid="needs-kind"], [data-testid="needs-tag-Available"], [data-testid="needs-band"]').count()) === 0);
+      proof.check(`Accountant (${where}): no stock filter`,
+        (await ac.page.locator('[data-testid="needs-kind"], [data-testid="needs-state"] option[value="Available"]').count()) === 0);
       if (!viewport) {
         const nav = await ac.page.locator('a[href="/beneficiaries"], a[href="/beneficiaries/waiting"]').count();
         proof.check('Accountant: «الاحتياجات» in the menu, not the families or the waiting list', nav === 0 && (await ac.page.locator('a[href="/beneficiaries/needs"]').count()) > 0, String(nav));
@@ -616,6 +625,102 @@ try {
       proof.check(`Accountant (${where}): the need's page, the family name is no link`, (await ac.page.locator('.need-pagehead__family').count()) === 0);
       await clean(ac, `Accountant ${where}`);
       await ac.context.close();
+    }
+
+    // ─── the work list, a need from the page, and the details page (association_docs #25) ─────────────────────────
+    for (const viewport of [undefined, PHONE]) {
+      const where = viewport ? 'phone' : 'desktop';
+      const [ready, second] = [await mk({ kind: 'Finance', amount: 5, accountId: rich, expenseCategoryId: NEED_AID }), await mk({ kind: 'Inventory', itemId: stocked[0], quantity: 1, warehouseId: stockWh })];
+      const wl = await login(browser, 'Admin', viewport ? { viewport } : {});
+      await visit(wl.page, `/beneficiaries/needs?family=${fam}`);
+      const row = (n) => wl.page.getByTestId(`need-row-${n.number}`);
+      const tab = (id) => wl.page.locator(`[data-inner-tab-id="${id}"]`);
+      await row(ready).waitFor({ timeout: 15000 });
+      await settle(wl.page);
+      proof.check(`work list (${where}): opens on what can be done now, every row offers «تنفيذ»`, (await tab('Now').getAttribute('aria-selected')) === 'true'
+        && (await wl.page.locator('app-needs-table [data-action]').count()) > 0 && (await wl.page.locator('app-needs-table [data-action]:not([data-action="execute"])').count()) === 0);
+      const counts = await must('Admin', 'GET', `/api/needs/facets?familyId=${fam}`);
+      proof.check(`work list (${where}): the tab's count is the server's`, plainText(await tab('Now').innerText()).includes(String(counts.byTurn.Now)), await tab('Now').innerText());
+      if (!viewport) {
+        const whole = (await must('Admin', 'GET', '/api/needs/facets')).byTurn.Now;
+        const nav = plainText(await wl.page.locator('a[href="/beneficiaries/needs"]').first().innerText());
+        proof.check('work list: the sidebar counts the same thing for every family', nav.includes(String(whole)) || whole > 99, `${nav} / ${whole}`);
+      }
+      await proof.step(wl, `work list (${where})`);
+      await proof.axe(wl, `work list (${where})`);
+      await tab('Done').click();
+      await wl.page.waitForURL(/turn=Done/);
+      await settle(wl.page);
+      proof.check(`work list (${where}): «منتهية» lists no open need`, (await row(ready).count()) === 0 && (await wl.page.locator('[data-action="execute"]').count()) === 0);
+
+      // «إكمال البيانات» in place: the form opens here, and the page stays.
+      const lacking = (await must('Admin', 'GET', `/api/needs?familyId=${fam}&turn=Step`)).find((n) => n.missing.includes('اسم المستلم'));
+      await tab('Step').click();
+      await row(lacking).waitFor({ timeout: 15000 });
+      proof.check(`work list (${where}): the row says what is missing`, plainText(await rowOf(wl.page, lacking.number).innerText()).includes('ينقصه: اسم المستلم'));
+      await act(wl.page, lacking.number).locator('button').first().click();
+      await wl.page.getByTestId('need-create').waitFor({ timeout: 15000 });
+      proof.check(`work list (${where}): «إكمال البيانات» opens here`, new URL(wl.page.url()).pathname === '/beneficiaries/needs');
+      await closeOverlay(wl.page, wl.page.getByTestId('need-create'));
+
+      // A need from the page itself, its family chosen in the form.
+      if (!viewport) {
+        await inner(wl.page, 'needs-add').click();
+        const box = wl.page.getByTestId('need-create');
+        await box.waitFor({ timeout: 15000 });
+        await saveOf(wl.page, 'need-create').click();
+        await wl.page.getByTestId('need-create-error').waitFor({ timeout: 5000 });
+        proof.check('new need: the family is asked for', plainText(await wl.page.getByTestId('need-create-error').innerText()).includes('اختر الأسرة'));
+        await pick(box, 'need-family', sql1(`select "NameAr" from ben."Families" where "Id" = '${fam}'`));
+        await proof.step(wl, 'new need from the page');
+        await proof.axe(wl, 'new need from the page');
+        await select(box, 'need-category').selectOption(leaf.appliances);
+        await pick(box, 'need-item', stocked[1]);
+        await box.locator('[data-testid="need-quantity"] input').fill('1');
+        await saveOf(wl.page, 'need-create').click();
+        await wl.page.getByTestId('need-facts').waitFor({ timeout: 15000 });
+        proof.check('new need: saved for the chosen family and shown', (await wl.page.getByTestId('need-head-number').count()) === 1);
+        await closeWindow(wl.page);
+      }
+
+      // The details page: the effect in place, «تنفيذ» at the top, no second window.
+      await visit(wl.page, `/beneficiaries/needs/${ready.id}`);
+      await wl.page.getByTestId('press-balance').waitFor({ timeout: 15000 });
+      await wl.page.getByTestId('need-siblings').locator('a').first().waitFor({ timeout: 15000 });
+      await settle(wl.page);
+      proof.check(`details page (${where}): steps, effect, balances and the family's other needs`,
+        (await wl.page.locator('[data-testid="need-steps"] .is-done').count()) === 2 && (await wl.page.getByTestId('need-balances').count()) === 1
+          && (await wl.page.locator('[data-testid="need-siblings"] a[href*="/beneficiaries/needs/"]').count()) >= 1);
+      if (!viewport) {
+        await visit(wl.page, '/beneficiaries/needs?turn=Now');
+        const button = wl.page.locator('app-needs-table [data-action="execute"] button').first();
+        await button.waitFor({ timeout: 15000 });
+        const at = await button.boundingBox();
+        proof.check('work list: the row\'s button is in sight at 1440', Boolean(at) && at.x >= 0 && at.x + at.width <= wl.page.viewportSize().width, JSON.stringify(at));
+        await visit(wl.page, `/beneficiaries/needs/${ready.id}`);
+        await wl.page.getByTestId('press-balance').waitFor({ timeout: 15000 });
+      }
+      await proof.step(wl, `details page (${where})`);
+      await proof.axe(wl, `details page (${where})`);
+      await inner(wl.page, 'need-execute').click();
+      await wl.page.locator('[data-testid^="need-made-"]').first().waitFor({ timeout: 20000 });
+      await wl.page.locator('[data-testid="need-steps"] .is-done').nth(2).waitFor({ timeout: 15000 });
+      proof.check(`details page (${where}): done in place, no window`, (await win(wl.page).count()) === 0 && (await wl.page.getByTestId('need-plan').count()) === 0
+        && ((await must('Admin', 'GET', `/api/needs/${ready.id}`)).madeDocuments ?? []).length === 1);
+      await proof.step(wl, `details page, finished (${where})`);
+
+      // «تنفيذ الجاهز» in the family's file: every ready need, one confirmation.
+      if (!viewport) {
+        await openNeedsTab(wl, fam);
+        await inner(wl.page, 'need-execute-ready').click();
+        await planned(wl.page);
+        await proof.step(wl, 'execute what is ready (family)');
+        await accept(wl.page);
+        await dismiss(wl.page);
+        proof.check('family: «تنفيذ الجاهز» executed the ready need', ((await must('Admin', 'GET', `/api/needs/${second.id}`)).madeDocuments ?? []).length >= 1);
+      }
+      await clean(wl, `work list (${where})`);
+      await wl.context.close();
     }
 
     // ─── 13. a Draft made from a need: who receives what is locked, the rest is not ──────────────────────────────

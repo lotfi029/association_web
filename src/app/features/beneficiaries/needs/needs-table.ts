@@ -175,6 +175,8 @@ export class NeedsTable {
   readonly busy = input(false);
   /** The host may edit (not merged, `Inventory.Beneficiaries.Update`). */
   readonly canUpdate = input(false);
+  /** «المتاح» (stock): off for a list of money needs alone. */
+  readonly showFree = input(true);
 
   private readonly permissions = inject(PermissionService);
   protected readonly labels = ROW_ACTION_LABELS;
@@ -186,7 +188,7 @@ export class NeedsTable {
     { key: 'who', label: this.scope() === 'family' ? 'لمن' : 'الأسرة / الفرد' },
     { key: 'what', label: 'البيان والنوع', stackRole: 'wide' },
     { key: 'required', label: 'المطلوب', numeric: true },
-    { key: 'free', label: 'المتاح', numeric: true, hideAt: 'drawer' },
+    ...(this.showFree() ? [{ key: 'free', label: 'المتاح', numeric: true, hideAt: 'drawer' } satisfies TableColumn] : []),
     { key: 'status', label: 'الحالة', stackRole: 'wide' },
     { key: 'action', label: 'إجراء', stackRole: 'action' },
   ]);

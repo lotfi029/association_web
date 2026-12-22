@@ -90,6 +90,8 @@ export const ENUM_LABELS = {
     // SPN: the sponsorship engine (`Beneficiaries.*`).
     'Beneficiaries.Sponsorships': 'الكفالات',
     'Beneficiaries.SponsorNeeds': 'احتياجات الكفالة',
+    // The API's entity of `Beneficiaries.Needs.ViewMoney`.
+    'Beneficiaries.Needs': 'الاحتياجات المالية',
     'Beneficiaries.SponsorPayments': 'دفعات الكفلاء',
     'Beneficiaries.SponsorOrders': 'أوامر صرف الكفالات',
   },

@@ -29,7 +29,7 @@ import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { attachmentErrorText } from '../beneficiary-errors';
-import { canBuy, canExecute, docTypeAr, documentLink, executeBlocked, executeKind, mayPress } from './need-actions';
+import { canBuy, canExecute, docTypeAr, documentLink, executeBlocked, executeKind, mayPress, moneyNeedsOnly } from './need-actions';
 import { NeedPressRunner } from './need-press';
 import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need-rules';
 
@@ -74,7 +74,13 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
         } @else if (need(); as n) {
           @if (inPage()) {
             <header class="need-pagehead" data-testid="need-pagehead">
-              <h1><a class="need-pagehead__family" [routerLink]="familyLink()">{{ n.familyNameAr }}</a></h1>
+              <h1>
+                @if (familyLink(); as link) {
+                  <a class="need-pagehead__family" [routerLink]="link">{{ n.familyNameAr }}</a>
+                } @else {
+                  {{ n.familyNameAr }}
+                }
+              </h1>
               <div class="need-head">
                 <span class="need-head__num"><span dir="ltr">{{ n.number }}</span> · {{ forWhom(n) }}</span>
                 @for (c of chips(); track $index) {
@@ -132,7 +138,11 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
           @if (n.sourceExpenseLine; as src) {
             <p class="need-source">
               من المصروف:
-              <button type="button" class="linklike" (click)="expenseRequested.emit(src.id)" data-testid="need-source-expense">{{ src.typeNameAr }}</button>
+              @if (seesFamily()) {
+                <button type="button" class="linklike" (click)="expenseRequested.emit(src.id)" data-testid="need-source-expense">{{ src.typeNameAr }}</button>
+              } @else {
+                {{ src.typeNameAr }}
+              }
             </p>
           }
 
@@ -318,10 +328,12 @@ export class NeedWindow {
   protected readonly title = computed(() => this.need()?.familyNameAr ?? 'احتياج');
   /** The shown need's family (the full page opens «من المصروف» on it). */
   readonly familyId = computed(() => this.need()?.familyId ?? null);
+  /** Finance staff read the money need, never the family behind it. */
+  protected readonly seesFamily = computed(() => !moneyNeedsOnly((p) => this.permissions.has(p)));
   /** 08: the family name opens the family's needs tab. */
   protected readonly familyLink = computed(() => {
     const n = this.need();
-    return n ? `/beneficiaries/${n.familyId}/needs` : null;
+    return n && this.seesFamily() ? `/beneficiaries/${n.familyId}/needs` : null;
   });
   /** «فتح كصفحة كاملة»: the need's own page (off on that page itself). */
   protected readonly pageLink = computed(() => (this.inPage() || !this.needId() ? null : `/beneficiaries/needs/${this.needId()}`));

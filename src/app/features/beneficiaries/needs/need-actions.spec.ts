@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NeedDto } from '@data/beneficiaries/models/need.model';
-import { bulkActions, canBuy, documentLink, executeBlocked, executeKind, rowAction } from './need-actions';
+import { bulkActions, canBuy, documentLink, executeBlocked, executeKind, mayPress, moneyNeedsOnly, rowAction } from './need-actions';
 
 const need = (o: Partial<NeedDto>): NeedDto =>
   ({ id: 'n', kind: 'Issue', status: 'Draft', tags: [], missing: [], completedByDocType: null, completedByDocId: null, ...o }) as NeedDto;
@@ -34,6 +34,15 @@ describe('NWF N5: the one-press rules', () => {
     expect(rowAction(need({ missing: ['الحساب'], kind: 'Finance' }), all, false)).toBe('view');
     expect(rowAction(need({ status: 'Completed', completedByDocType: 'Expense', completedByDocId: 'x' }), all, true)).toBe('openDoc');
     expect(rowAction(need({ status: 'Completed', completedByDocType: 'Expense', completedByDocId: 'x' }), only(VIEW), true)).toBe('view');
+  });
+
+  it('lets Finance staff press money needs only', () => {
+    const accountant = only('Beneficiaries.Needs.ViewMoney', 'Finance.Transactions.Create', 'Inventory.StockEntries.Create');
+    expect(moneyNeedsOnly(accountant)).toBe(true);
+    expect(moneyNeedsOnly(only(VIEW))).toBe(false);
+    expect(rowAction(need({ kind: 'Finance' }), accountant, false)).toBe('execute');
+    expect(mayPress('issue', accountant)).toBe(false);
+    expect(mayPress('spend', only('Finance.Transactions.Create'))).toBe(false);
   });
 
   it('shows a bulk button only when every row allows it', () => {

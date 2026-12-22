@@ -1,0 +1,173 @@
+<ams-dialog
+  [open]="open()"
+  (openChange)="openChanged($event)"
+  size="lg"
+  testId="need-press-window"
+  [title]="title()"
+  [saveLabel]="saveLabel()"
+  [showSave]="stage() === 'running' || (stage() === 'confirm' && rows().length > 0)"
+  [busy]="stage() === 'running' || refreshing()"
+  (saved)="confirm()"
+>
+  @switch (stage()) {
+    @case ('loading') {
+      <p class="muted">جارٍ حساب الأثر…</p>
+    }
+    @case ('result') {
+      @if (made().length) {
+        <ul class="press-list" data-testid="press-made">
+          @for (m of made(); track m.doc.id) {
+            <li class="press-done">
+              <span class="press-done__name">{{ docName(m.doc.docType) }} <bdi dir="ltr">{{ m.doc.number }}</bdi> · {{ families(m.doc.needIds) }}</span>
+              <ams-pill [variant]="m.doc.status === 'Draft' ? 'warning' : 'success'">{{ madeState(m) }}</ams-pill>
+              @if (mayOpen(m.doc)) {
+                <ams-button variant="ghost" size="sm" (click)="openDocument(m.doc)" data-testid="press-open">فتح</ams-button>
+              }
+              @if (m.problem) {
+                <small class="press-why" role="alert">بقي المستند مسودة: {{ m.problem }}</small>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p role="alert">لم يُنشأ أي مستند.</p>
+      }
+      @if (failed().length) {
+        <h3 class="press-h">لم يُنفَّذ ({{ failed().length }})</h3>
+        <ul class="press-list" data-testid="press-failed">
+          @for (l of failed(); track l.needId) {
+            <li class="press-out">
+              @if (l.need; as n) {
+                <span><bdi dir="ltr">{{ n.number }}</bdi> · {{ n.familyNameAr }} · {{ what(n) }}</span>
+              }
+              <small class="press-why">{{ l.detail }}</small>
+            </li>
+          }
+        </ul>
+      }
+    }
+    @default {
+      <div class="press-docs" [attr.aria-busy]="refreshing()" data-testid="press-planned">
+        @for (r of rows(); track key(r.plan)) {
+          <section class="press-doc" data-testid="press-doc">
+            <header class="press-doc__head">
+              <h3 class="press-doc__title">{{ docName(r.plan.docType) }} · {{ families(needIds(r.plan)) }}</h3>
+              <ams-pill [variant]="state(r.plan) === 'يُنهى الآن' ? 'success' : 'warning'" data-testid="press-state">{{ state(r.plan) }}</ams-pill>
+            </header>
+            @if (r.plan.docType === 'Expense') {
+              @for (n of needsOf(needIds(r.plan)); track n.id) {
+                <p class="press-line"><span>{{ what(n) }} · <bdi dir="ltr">{{ n.number }}</bdi></span> <bdi dir="ltr" class="press-num">{{ amount(n.amount) }}</bdi></p>
+              }
+              <dl class="press-effect">
+                <div><dt>المبلغ</dt><dd dir="ltr">{{ amount(r.plan.amount) }}</dd></div>
+                <div><dt>بند المصروف</dt><dd>{{ r.plan.categoryNameAr }}</dd></div>
+                @if (r.plan.before !== null && r.plan.before !== undefined) {
+                  <div data-testid="press-balance"><dt>رصيد الحساب قبل</dt><dd dir="ltr">{{ amount(r.plan.before) }}</dd></div>
+                  <div><dt>بعد</dt><dd dir="ltr">{{ amount(r.plan.after) }}</dd></div>
+                }
+              </dl>
+              @if (canChooseAccount()) {
+                <ams-entity-picker
+                  label="الحساب"
+                  placeholder="ابحث باسم الحساب أو رقمه…"
+                  [options]="accountOptions()"
+                  [selectedLabel]="r.plan.accountNameAr ?? null"
+                  [value]="r.plan.accountId ?? null"
+                  [disabled]="stage() === 'running'"
+                  (valueChange)="chooseAccount(needIds(r.plan), $event)"
+                  (searchChanged)="searchAccounts($event)"
+                  data-testid="press-account"
+                />
+              } @else {
+                <p class="press-line" data-testid="press-account-fixed"><span>الحساب</span> <span>{{ r.plan.accountNameAr }}</span></p>
+              }
+            } @else {
+              <table class="press-table">
+                <thead>
+                  <tr>
+                    <th scope="col">الصنف</th>
+                    <th scope="col">{{ buying() ? 'الناقص' : 'الكمية' }}</th>
+                    @if (!buying()) {
+                      <th scope="col">المتاح قبل</th>
+                      <th scope="col">بعد</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of r.plan.lines; track $index) {
+                    <tr>
+                      <td>
+                        {{ needOf(l.needId)?.itemNameAr }}
+                        <small class="muted"><bdi dir="ltr">{{ needOf(l.needId)?.number }}</bdi></small>
+                      </td>
+                      <td>{{ quantity(l.qty, needOf(l.needId)) }}</td>
+                      @if (!buying()) {
+                        <td>{{ quantity(l.before, needOf(l.needId)) }}</td>
+                        <td>{{ quantity(l.after, needOf(l.needId)) }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+              <label class="press-field">
+                <span>المخزن</span>
+                <select class="ams-field" [disabled]="stage() === 'running' || refreshing()" (change)="chooseWarehouse(needIds(r.plan), $event)" data-testid="press-warehouse">
+                  @for (w of warehouses(); track w.id) {
+                    <option [value]="w.id" [selected]="w.id === r.plan.warehouseId">{{ w.nameAr }}</option>
+                  }
+                </select>
+              </label>
+            }
+            @if (asksFile(r.plan)) {
+              <div data-testid="press-file">
+                <ams-file-drop
+                  [label]="r.plan.requiredFile === 'Pledge' ? 'ارفع الإقرار الموقّع لتسليم الإعارة الآن' : 'ارفع إثبات التسليم لإنهاء الصرف الآن'"
+                  [disabled]="stage() === 'running'"
+                  (fileSelected)="setFile(r.plan, $event)"
+                  (cleared)="setFile(r.plan, null)"
+                />
+              </div>
+            }
+          </section>
+        } @empty {
+          <p role="status">لا يوجد ما يمكن تنفيذه الآن.</p>
+        }
+      </div>
+      @if (leftOut().length) {
+        <h3 class="press-h">خارج التنفيذ ({{ leftOut().length }})</h3>
+        <ul class="press-list" data-testid="press-left-out">
+          @for (l of leftOut(); track l.needId) {
+            <li class="press-out">
+              @if (l.need; as n) {
+                <span><bdi dir="ltr">{{ n.number }}</bdi> · {{ n.familyNameAr }} · {{ what(n) }}</span>
+              }
+              <small class="press-why">{{ l.detail }}</small>
+              @if (l.cure === 'account') {
+                <ams-entity-picker
+                  label="اختر حسابًا لتنفيذه"
+                  placeholder="ابحث باسم الحساب أو رقمه…"
+                  [options]="accountOptions()"
+                  [value]="null"
+                  [disabled]="stage() === 'running'"
+                  (valueChange)="chooseAccount([l.needId], $event)"
+                  (searchChanged)="searchAccounts($event)"
+                  data-testid="press-cure-account"
+                />
+              } @else if (l.cure === 'warehouse') {
+                <label class="press-field">
+                  <span>اختر مخزنًا لتنفيذه</span>
+                  <select class="ams-field" [disabled]="stage() === 'running' || refreshing()" (change)="chooseWarehouse([l.needId], $event)" data-testid="press-cure-warehouse">
+                    <option value="">—</option>
+                    @for (w of warehouses(); track w.id) {
+                      <option [value]="w.id">{{ w.nameAr }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</ams-dialog>

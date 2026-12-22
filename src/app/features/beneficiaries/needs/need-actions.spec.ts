@@ -16,12 +16,16 @@ describe('NWF N5: the one-press rules', () => {
   });
 
   it('blocks «تنفيذ» with the reason: missing data names the fields, a waiting document, no stock', () => {
-    expect(executeBlocked(need({ missing: ['المخزن'] }))).toBe('بيانات ناقصة: المخزن');
-    expect(executeBlocked(need({ tags: ['AwaitingCompletion', 'Available'] }))).toBe('بانتظار إكمال المستند');
-    expect(executeBlocked(need({ tags: ['Unavailable'] }))).toBe('الكمية غير متاحة في المخازن');
-    expect(executeBlocked(need({ tags: ['Available'] }))).toBeNull();
-    expect(executeBlocked(need({ kind: 'Finance' }))).toBeNull();
-    expect(executeBlocked(need({ status: 'Completed', tags: ['Available'] }))).not.toBeNull();
+    expect(executeBlocked(need({ missing: ['اسم المستلم'] }), all)).toBe('بيانات ناقصة: اسم المستلم');
+    // The confirmation window fills these two; the account only for who sees accounts.
+    expect(executeBlocked(need({ missing: ['المخزن'], tags: ['Available'] }), all)).toBeNull();
+    expect(executeBlocked(need({ kind: 'Finance', missing: ['الحساب'] }), all)).toBeNull();
+    expect(executeBlocked(need({ kind: 'Finance', missing: ['الحساب'] }), only(VIEW))).toBe('بيانات ناقصة: الحساب');
+    expect(executeBlocked(need({ tags: ['AwaitingCompletion', 'Available'] }), all)).toBe('بانتظار إكمال المستند');
+    expect(executeBlocked(need({ tags: ['Unavailable'] }), all)).toBe('الكمية غير متاحة في المخازن');
+    expect(executeBlocked(need({ tags: ['Available'] }), all)).toBeNull();
+    expect(executeBlocked(need({ kind: 'Finance' }), all)).toBeNull();
+    expect(executeBlocked(need({ status: 'Completed', tags: ['Available'] }), all)).not.toBeNull();
   });
 
   it('chooses the row button and gates it like its route', () => {
@@ -30,8 +34,9 @@ describe('NWF N5: the one-press rules', () => {
     expect(rowAction(need({ tags: ['Available'] }), only(VIEW, 'Inventory.StockEntries.Create'), false)).toBe('execute');
     expect(rowAction(need({ tags: ['Unavailable'] }), all, true)).toBe('buy');
     expect(rowAction(need({ tags: ['Unavailable', 'Buying'] }), all, true)).toBe('view');
-    expect(rowAction(need({ missing: ['الحساب'], kind: 'Finance' }), all, true)).toBe('complete');
-    expect(rowAction(need({ missing: ['الحساب'], kind: 'Finance' }), all, false)).toBe('view');
+    expect(rowAction(need({ missing: ['الحساب'], kind: 'Finance' }), all, true)).toBe('execute');
+    expect(rowAction(need({ missing: ['الحساب'], kind: 'Finance' }), only(VIEW), true)).toBe('complete');
+    expect(rowAction(need({ missing: ['بند المصروف'], kind: 'Finance' }), all, false)).toBe('view');
     expect(rowAction(need({ status: 'Completed', completedByDocType: 'Expense', completedByDocId: 'x' }), all, true)).toBe('openDoc');
     expect(rowAction(need({ status: 'Completed', completedByDocType: 'Expense', completedByDocId: 'x' }), only(VIEW), true)).toBe('view');
   });
@@ -45,11 +50,12 @@ describe('NWF N5: the one-press rules', () => {
     expect(mayPress('spend', only('Finance.Transactions.Create'))).toBe(false);
   });
 
-  it('shows a bulk button only when every row allows it', () => {
+  it('shows a bulk button when one row allows it', () => {
     const a = need({ id: 'a', tags: ['Available'] });
     const b = need({ id: 'b', tags: ['Unavailable'] });
     expect(bulkActions([a], all)).toEqual({ execute: true, buy: false });
-    expect(bulkActions([a, b], all)).toEqual({ execute: false, buy: false });
+    expect(bulkActions([a, b], all)).toEqual({ execute: true, buy: true });
+    expect(bulkActions([a, b], only(VIEW))).toEqual({ execute: false, buy: false });
     expect(bulkActions([b], all)).toEqual({ execute: false, buy: true });
     expect(canBuy(need({ kind: 'Finance', tags: ['Unavailable'] }))).toBe(false);
   });

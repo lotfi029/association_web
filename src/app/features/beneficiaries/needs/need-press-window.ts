@@ -1,0 +1,335 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money, qty } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
+import { FinancePermissions } from '@core/permissions/permissions';
+import type { NeedDto, NeedPressChoices, NeedPressDocument, NeedPressKind, NeedPressPlan, NeedPressRefusal } from '@data/beneficiaries/models/need.model';
+import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
+import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
+import { DocumentsApiService } from '@data/inventory/documents-api.service';
+import { LendingApiService } from '@data/inventory/lending-api.service';
+import { AmsButton } from '@ui/button/button';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
+import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { AmsPill } from '@ui/pill/pill';
+import { docTypeAr, documentLink } from './need-actions';
+import { NeedPressRunner, type NeedPressRequest } from './need-press';
+import { curedBy, mayAttach, planKey, planNeedIds, pressGroups, takeFile } from './need-press-plan';
+
+type Stage = 'loading' | 'confirm' | 'running' | 'result';
+
+interface PlanRow {
+  readonly kind: NeedPressKind;
+  readonly plan: NeedPressPlan;
+}
+interface LeftOut {
+  readonly need: NeedDto | undefined;
+  readonly needId: string;
+  readonly detail: string;
+  readonly cure: 'account' | 'warehouse' | null;
+}
+interface MadeRow {
+  readonly doc: NeedPressDocument;
+  /** Why the chosen file did not finish it (the Draft is kept). */
+  readonly problem: string | null;
+}
+
+/**
+ * The one confirmation of «تنفيذ» and «شراء», for one need or many (association_docs #17): the documents to be made with
+ * their effect (free stock or balance, before → after), then the needs left out with the reason, then - in the same window -
+ * the result. Only the warehouse or the account changes here; each change asks the server for the plan again, and the press
+ * sends the same choices, so what is shown is what is made. A file a setting requires is chosen here: the press leaves a
+ * Draft, the window uploads the file and finishes the document; without a file the Draft waits.
+ * Mounted once, by the need window; opened through `NeedPressRunner.run`.
+ */
+@Component({
+  selector: 'app-need-press-window',
+  imports: [AmsButton, AmsDialog, AmsEntityPicker, AmsFileDrop, AmsPill],
+  templateUrl: './need-press-window.html',
+  styleUrl: './need-press-window.scss',
+})
+export class NeedPressWindow {
+  private readonly api = inject(NeedsApiService);
+  private readonly lookups = inject(FinanceLookupsApiService);
+  private readonly documents = inject(DocumentsApiService);
+  private readonly lendings = inject(LendingApiService);
+  private readonly errors = inject(ErrorDisplayService);
+  private readonly permissions = inject(PermissionService);
+  private readonly router = inject(Router);
+  private readonly runner = inject(NeedPressRunner);
+  private readonly has = (p: string): boolean => this.permissions.has(p);
+
+  protected readonly open = signal(false);
+  protected readonly stage = signal<Stage>('loading');
+  protected readonly refreshing = signal(false);
+  private readonly request = signal<NeedPressRequest | null>(null);
+  protected readonly rows = signal<readonly PlanRow[]>([]);
+  private readonly refusals = signal<Readonly<Partial<Record<NeedPressKind | 'skipped', readonly NeedPressRefusal[]>>>>({});
+  protected readonly warehouses = signal<readonly { readonly id: string; readonly nameAr: string }[]>([]);
+  private readonly warehouseOf = signal<Readonly<Record<string, string>>>({});
+  private readonly accountOf = signal<Readonly<Record<string, string>>>({});
+  protected readonly files = signal<ReadonlyMap<string, File>>(new Map());
+  protected readonly made = signal<readonly MadeRow[]>([]);
+  protected readonly failed = signal<readonly LeftOut[]>([]);
+  private planNo = 0;
+
+  protected readonly buying = computed(() => this.request()?.mode === 'buy');
+  protected readonly title = computed(() => {
+    if (this.stage() === 'result') return 'النتيجة';
+    return this.buying() ? 'تأكيد الشراء' : 'تأكيد التنفيذ';
+  });
+  protected readonly saveLabel = computed(() => {
+    if (this.stage() === 'running') return 'جارٍ التنفيذ…';
+    const n = this.rows().length;
+    return `${this.buying() ? 'إنشاء أمر الشراء' : 'تنفيذ'}${n > 1 ? ` (${n} مستندات)` : ''}`;
+  });
+  protected readonly canChooseAccount = computed(() => this.has(FinancePermissions.Transactions.View));
+  protected readonly leftOut = computed<readonly LeftOut[]>(() => this.describe(Object.values(this.refusals()).flatMap((r) => r ?? [])));
+
+  constructor() {
+    effect(() => {
+      const asked = this.runner.request();
+      untracked(() => (asked ? this.start(asked) : null));
+    });
+  }
+
+  private start(asked: NeedPressRequest): void {
+    this.request.set(asked);
+    this.rows.set([]);
+    this.warehouses.set([]);
+    this.warehouseOf.set({});
+    this.accountOf.set({});
+    this.files.set(new Map());
+    this.made.set([]);
+    this.failed.set([]);
+    const { groups, skipped } = pressGroups(asked.mode, asked.needs, this.has);
+    this.refusals.set({ skipped: Object.entries(skipped).map(([needId, detail]) => ({ needId, number: null, code: 'Skipped', detail })) });
+    this.stage.set('loading');
+    this.open.set(true);
+    if (groups.has('spend') && this.canChooseAccount()) void this.searchAccounts('');
+    void this.plan([...groups.keys()]);
+  }
+
+  // ─── the plan ─────────────────────────────────────────────────────────────────────────────────────────────────
+  private ids(kind: NeedPressKind): readonly string[] {
+    const asked = this.request();
+    return asked ? (pressGroups(asked.mode, asked.needs, this.has).groups.get(kind) ?? []) : [];
+  }
+
+  private choices(kind: NeedPressKind): NeedPressChoices {
+    const ids = this.ids(kind);
+    const pick = (from: Readonly<Record<string, string>>): [string, string][] => Object.entries(from).filter(([needId]) => ids.includes(needId));
+    if (kind === 'spend') {
+      const accounts = pick(this.accountOf()).map(([needId, accountId]) => ({ needId, accountId }));
+      return accounts.length ? { accounts } : {};
+    }
+    const warehouses = pick(this.warehouseOf()).map(([needId, warehouseId]) => ({ needId, warehouseId }));
+    return warehouses.length ? { warehouses } : {};
+  }
+
+  private async plan(kinds: readonly NeedPressKind[]): Promise<void> {
+    const mine = ++this.planNo;
+    this.refreshing.set(true);
+    const answers = await Promise.all(
+      kinds.map(async (kind) => {
+        try {
+          return { kind, preview: await firstValueFrom(this.api.preview(kind, this.ids(kind), this.choices(kind))) };
+        } catch (e: unknown) {
+          const detail = this.message(e);
+          return { kind, preview: { planned: [], refused: this.ids(kind).map((needId) => ({ needId, number: null, code: 'Failed', detail })), warehouses: null } };
+        }
+      }),
+    );
+    if (mine !== this.planNo) return;
+    this.rows.update((rows) => [...rows.filter((r) => !kinds.includes(r.kind)), ...answers.flatMap((a) => a.preview.planned.map((plan) => ({ kind: a.kind, plan })))]);
+    this.refusals.update((r) => ({ ...r, ...Object.fromEntries(answers.map((a) => [a.kind, a.preview.refused])) }));
+    const warehouses = answers.find((a) => a.preview.warehouses?.length)?.preview.warehouses;
+    if (warehouses) this.warehouses.set(warehouses);
+    // A file stays with its document only while that document is still planned.
+    const keys = new Set(this.rows().map((r) => planKey(r.plan)));
+    this.files.update((m) => new Map([...m].filter(([k]) => keys.has(k))));
+    this.refreshing.set(false);
+    this.stage.set('confirm');
+  }
+
+  protected chooseWarehouse(needIds: readonly string[], event: Event): void {
+    const id = event.target instanceof HTMLSelectElement ? event.target.value : '';
+    if (!id) return;
+    this.warehouseOf.update((m) => ({ ...m, ...Object.fromEntries(needIds.map((n) => [n, id])) }));
+    void this.replan(needIds);
+  }
+
+  protected chooseAccount(needIds: readonly string[], id: string | null): void {
+    if (!id) return;
+    this.accountOf.update((m) => ({ ...m, ...Object.fromEntries(needIds.map((n) => [n, id])) }));
+    void this.replan(needIds);
+  }
+
+  private replan(needIds: readonly string[]): Promise<void> {
+    const kinds = (['issue', 'lend', 'buy', 'spend'] as const).filter((k) => this.ids(k).some((id) => needIds.includes(id)));
+    return this.plan(kinds);
+  }
+
+  // ─── accounts ─────────────────────────────────────────────────────────────────────────────────────────────────
+  private readonly accounts = signal<readonly AccountLookupItem[]>([]);
+  private accountsNo = 0;
+  protected readonly accountOptions = computed<readonly EntityPickerOption[]>(() => this.accounts().map((a) => ({ id: a.id, label: `${a.nameAr} — ${a.fundNameAr}` })));
+
+  protected async searchAccounts(text: string): Promise<void> {
+    const mine = ++this.accountsNo;
+    try {
+      const rows = await firstValueFrom(this.lookups.accounts({ search: text.trim() || null }));
+      if (mine === this.accountsNo) this.accounts.set(rows);
+    } catch {
+      if (mine === this.accountsNo) this.accounts.set([]);
+    }
+  }
+
+  // ─── files ────────────────────────────────────────────────────────────────────────────────────────────────────
+  protected asksFile(p: NeedPressPlan): boolean {
+    return mayAttach(p, this.has);
+  }
+
+  protected setFile(p: NeedPressPlan, file: File | null): void {
+    this.files.update((m) => {
+      const next = new Map(m);
+      if (file) next.set(planKey(p), file);
+      else next.delete(planKey(p));
+      return next;
+    });
+  }
+
+  // ─── the press ────────────────────────────────────────────────────────────────────────────────────────────────
+  protected async confirm(): Promise<void> {
+    const asked = this.request();
+    if (!asked || this.stage() !== 'confirm' || this.refreshing() || !this.rows().length) return;
+    this.stage.set('running');
+    this.runner.busy.set(true);
+    const plans = this.rows();
+    const files = new Map(this.files());
+    const made: MadeRow[] = [];
+    const refused: NeedPressRefusal[] = [];
+    try {
+      for (const kind of new Set(plans.map((r) => r.kind))) {
+        const own = plans.filter((r) => r.kind === kind).map((r) => r.plan);
+        const ids = [...new Set(own.flatMap((p) => planNeedIds(p)))];
+        const { warehouses, accounts } = this.choices(kind);
+        const choices: NeedPressChoices = {
+          ...(warehouses ? { warehouses: warehouses.filter((w) => ids.includes(w.needId)) } : {}),
+          ...(accounts ? { accounts: accounts.filter((a) => ids.includes(a.needId)) } : {}),
+        };
+        try {
+          const r = await firstValueFrom(this.api.press(kind, ids, choices));
+          refused.push(...r.refused);
+          for (const doc of r.made) made.push(await this.finish(doc, doc.status === 'Draft' ? takeFile(doc, own, files) : null));
+        } catch (e: unknown) {
+          const detail = this.message(e);
+          refused.push(...ids.map((needId) => ({ needId, number: null, code: 'Failed', detail })));
+        }
+      }
+    } finally {
+      this.runner.busy.set(false);
+    }
+    const left = [...this.leftOut(), ...this.describe(refused)];
+    this.made.set(made);
+    this.failed.set(left);
+    this.stage.set('result');
+    asked.answer({ made: made.length, refused: Object.fromEntries(left.map((l) => [l.needId, l.detail])) });
+  }
+
+  /** Uploads the required file and finishes the Draft; on any failure the Draft is kept and the reason shown. */
+  private async finish(doc: NeedPressDocument, file: File | null): Promise<MadeRow> {
+    if (!file) return { doc, problem: null };
+    try {
+      if (doc.docType === 'Lending') {
+        await firstValueFrom(this.lendings.uploadPledge(doc.id, file));
+        await firstValueFrom(this.lendings.handOver(doc.id, null));
+        return { doc: { ...doc, status: 'Active' }, problem: null };
+      }
+      const draft = await firstValueFrom(this.documents.getById(doc.id));
+      await firstValueFrom(this.documents.uploadAttachment('StockIssue', doc.id, file, 'Proof', draft.version));
+      const withFile = await firstValueFrom(this.documents.getById(doc.id));
+      await firstValueFrom(this.documents.submit('StockIssue', doc.id, withFile.version));
+      return { doc: { ...doc, status: 'Submitted' }, problem: null };
+    } catch (e: unknown) {
+      return { doc, problem: this.message(e) };
+    }
+  }
+
+  protected openChanged(open: boolean): void {
+    this.open.set(open);
+    if (open) return;
+    this.planNo++;
+    this.request()?.answer(null); // no effect after the result was answered
+    this.request.set(null);
+    this.runner.request.set(null);
+  }
+
+  protected openDocument(doc: NeedPressDocument): void {
+    const link = documentLink(doc.docType, doc.id, this.has);
+    if (!link) return;
+    this.openChanged(false);
+    void this.router.navigate([link.path], { queryParams: link.query ?? {} });
+  }
+
+  // ─── text ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  private describe(refused: readonly NeedPressRefusal[]): readonly LeftOut[] {
+    return refused.map((r) => {
+      const need = this.needOf(r.needId);
+      return { need, needId: r.needId, detail: r.detail, cure: curedBy(need, r, this.canChooseAccount()) };
+    });
+  }
+
+  private message(e: unknown): string {
+    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'حدث خطأ.';
+  }
+
+  protected needOf(id: string): NeedDto | undefined {
+    return this.request()?.needs.find((n) => n.id === id);
+  }
+  protected needIds(p: NeedPressPlan): readonly string[] {
+    return planNeedIds(p);
+  }
+  protected needsOf(ids: readonly string[]): readonly NeedDto[] {
+    return ids.map((id) => this.needOf(id)).filter((n): n is NeedDto => !!n);
+  }
+  /** The recipients: one family on every document but a purchase order. */
+  protected families(ids: readonly string[]): string {
+    return [...new Set(this.needsOf(ids).map((n) => n.familyNameAr))].join('، ');
+  }
+  protected what(n: NeedDto): string {
+    return n.itemNameAr ?? n.description ?? n.categoryAr;
+  }
+  protected key(p: NeedPressPlan): string {
+    return planKey(p);
+  }
+  protected docName(t: string): string {
+    return docTypeAr(t);
+  }
+  protected quantity(value: number | null | undefined, n: NeedDto | undefined): string {
+    return qty(value, n?.unitNameAr);
+  }
+  protected amount(value: number | null | undefined): string {
+    return money(value);
+  }
+  /** What becomes of the document, in the words of who it waits for. */
+  protected state(p: NeedPressPlan): string {
+    if (p.docType === 'PurchaseOrder') return 'مسودة أمر شراء';
+    if (p.finishes || this.files().has(planKey(p))) return 'يُنهى الآن';
+    if (p.requiredFile) return 'يبقى مسودة بلا الملف';
+    return p.docType === 'Expense' ? 'مسودة بانتظار المالية' : 'مسودة بانتظار المخزن';
+  }
+  protected madeState(m: MadeRow): string {
+    if (m.doc.docType === 'PurchaseOrder') return 'مسودة أمر شراء';
+    if (m.doc.status !== 'Draft') return 'تم';
+    return m.doc.docType === 'Expense' ? 'مسودة بانتظار المالية' : 'مسودة بانتظار المخزن';
+  }
+  protected mayOpen(doc: NeedPressDocument): boolean {
+    return documentLink(doc.docType, doc.id, this.has) !== null;
+  }
+}

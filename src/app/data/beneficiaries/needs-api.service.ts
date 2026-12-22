@@ -12,7 +12,9 @@ import type {
   NeedFacets,
   NeedBoardFilter,
   NeedInput,
+  NeedPressChoices,
   NeedPressKind,
+  NeedPressPreview,
   NeedPressResult,
   NeedStatus,
   WaitingCounts,
@@ -123,8 +125,13 @@ export class NeedsApiService {
 
   /** N2/N3 one-press documents (1-200 ids): «تنفيذ» issue (`StockEntries.Create`), lending (`Lending.Manage`), «شراء»
    *  (`PurchaseOrders.Manage`), «تنفيذ» money (`Finance.Transactions.Create`) - each also needs `Inventory.Beneficiaries.View`. */
-  press(kind: NeedPressKind, needIds: readonly string[]) {
-    return this.http.post<NeedPressResult>(PRESS_ROUTES[kind], { needIds });
+  press(kind: NeedPressKind, needIds: readonly string[], choices: NeedPressChoices = {}) {
+    return this.http.post<NeedPressResult>(PRESS_ROUTES[kind], { needIds, ...choices });
+  }
+
+  /** What `press` would make with the same ids and choices; writes nothing. */
+  preview(kind: NeedPressKind, needIds: readonly string[], choices: NeedPressChoices = {}) {
+    return this.http.post<NeedPressPreview>(`${PRESS_ROUTES[kind]}/preview`, { needIds, ...choices });
   }
 
   waitingCounts() {

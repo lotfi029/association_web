@@ -462,12 +462,36 @@ try {
     await settle(ad.page);
     await proof.step(ad, 'needs page');
     await proof.axe(ad, 'needs page');
+    // «تنفيذ» opens the one confirmation; it plans, the primary button makes, the same window shows the result.
+    const win = (page) => page.getByTestId('need-press-window');
+    const planned = (page) => win(page).getByTestId('press-doc').first().waitFor({ timeout: 15000 });
+    const accept = async (page) => {
+      await win(page).getByTestId('dialog-save').locator('button').click();
+      await win(page).getByTestId('press-made').waitFor({ timeout: 20000 });
+    };
+    const dismiss = async (page) => {
+      await win(page).getByTestId('dialog-cancel').locator('button').click();
+      await win(page).waitFor({ state: 'detached', timeout: 10000 });
+    };
     const act = (page, number) => page.getByTestId(`need-action-${number}`).first();
     proof.check('Admin: the stocked issue need offers «تنفيذ»', (await act(ad.page, issueNeed.number).getAttribute('data-action')) === 'execute');
     const pressFrom = ad.net.length;
     await act(ad.page, issueNeed.number).locator('button').first().click();
-    const toast = ad.page.locator('.ams-toast__action', { hasText: 'فتح' }).first();
-    proof.check('Admin: the press toasts the document with «فتح»', await toast.waitFor({ timeout: 15000 }).then(() => true, () => false));
+    await planned(ad.page);
+    proof.check('the confirmation: one document, finished now, its warehouse to choose',
+      (await win(ad.page).getByTestId('press-doc').count()) === 1 && plainText(await win(ad.page).getByTestId('press-state').innerText()).includes('يُنهى الآن')
+        && (await win(ad.page).getByTestId('press-warehouse').locator('option').count()) >= 1);
+    await proof.step(ad, 'press confirmation (issue)');
+    await proof.axe(ad, 'press confirmation (issue)');
+    proof.check('nothing is made before the confirmation', ((await must('Admin', 'GET', `/api/needs/${issueNeed.id}`)).madeDocuments ?? []).length === 0);
+    await dismiss(ad.page);
+    proof.check('«إلغاء» makes nothing', ((await must('Admin', 'GET', `/api/needs/${issueNeed.id}`)).madeDocuments ?? []).length === 0);
+    await act(ad.page, issueNeed.number).locator('button').first().click();
+    await planned(ad.page);
+    await accept(ad.page);
+    proof.check('the result names the document with «فتح»', (await win(ad.page).getByTestId('press-open').count()) === 1);
+    await proof.axe(ad, 'press result');
+    await dismiss(ad.page);
     await settle(ad.page);
     const afterIssue = await must('Admin', 'GET', `/api/needs/${issueNeed.id}`);
     const made = afterIssue.madeDocuments ?? [];
@@ -488,11 +512,25 @@ try {
     await visit(ad.page, `${boardUrl}&kind=Finance&status=Draft`);
     await ad.page.getByTestId(`need-row-${money2.number}`).waitFor({ timeout: 15000 });
     await settle(ad.page);
-    for (const n of [money1, money2]) {
+    // A third need asks for more than any account holds: it is left out with its reason, the button still shows.
+    const huge = await mk({ kind: 'Finance', amount: 900000000, accountId: rich, expenseCategoryId: NEED_AID });
+    await ad.page.reload();
+    await ad.page.getByTestId(`need-row-${huge.number}`).waitFor({ timeout: 15000 });
+    await settle(ad.page);
+    for (const n of [money1, money2, huge]) {
       await ad.page.locator(`tr[data-row-id="${n.id}"] .ams-checkbox, [data-row-id="${n.id}"] .ams-checkbox`).first().click();
     }
     await ad.page.getByTestId('needs-bulk-execute').locator('button').first().click();
-    await ad.page.locator('.ams-toast__action', { hasText: 'فتح' }).first().waitFor({ timeout: 15000 }).catch(() => {});
+    await planned(ad.page);
+    proof.check('bulk: the balance before and after', (await win(ad.page).getByTestId('press-balance').count()) >= 1);
+    proof.check('bulk: the need that can\'t be paid is left out with an account picker',
+      plainText(await win(ad.page).getByTestId('press-left-out').innerText()).includes(huge.number) && (await win(ad.page).getByTestId('press-cure-account').count()) === 1);
+    await proof.step(ad, 'press confirmation (bulk)');
+    await proof.axe(ad, 'press confirmation (bulk)');
+    await proof.sweep?.(ad, 'press confirmation (bulk)');
+    await accept(ad.page);
+    proof.check('bulk: the result lists what was not made', plainText(await win(ad.page).getByTestId('press-failed').innerText()).includes(huge.number));
+    await dismiss(ad.page);
     await settle(ad.page);
     const m1 = await must('Admin', 'GET', `/api/needs/${money1.id}`);
     const m2 = await must('Admin', 'GET', `/api/needs/${money2.id}`);
@@ -562,7 +600,12 @@ try {
         (await ac.page.locator('[data-testid="drawer-title-link"], [data-testid="need-edit"], [data-testid="need-cancel"], [data-testid="need-delete"]').count()) === 0);
       await proof.step(ac, `need window (Accountant, ${where})`);
       await ac.page.getByTestId('need-execute').locator('button').first().click();
-      await ac.page.locator('.ams-toast__action', { hasText: 'فتح' }).first().waitFor({ timeout: 15000 }).catch(() => {});
+      await planned(ac.page);
+      proof.check(`Accountant (${where}): the confirmation offers the account`, (await win(ac.page).getByTestId('press-account').count()) === 1);
+      await proof.step(ac, `press confirmation (Accountant, ${where})`);
+      await proof.axe(ac, `press confirmation (Accountant, ${where})`);
+      await accept(ac.page);
+      await dismiss(ac.page);
       await settle(ac.page);
       const paid = (await must('Admin', 'GET', `/api/needs/${own.id}`)).madeDocuments ?? [];
       proof.check(`Accountant (${where}): «تنفيذ» makes one posted expense`, paid.length === 1 && paid[0].docType === 'Expense' && paid[0].status !== 'Draft', JSON.stringify(paid));
@@ -596,6 +639,28 @@ try {
     await proof.axe(dr, 'locked stock issue');
     await clean(dr, 'locked stock issue');
     await dr.context.close();
+
+    // ─── 14. a required proof is asked for in the confirmation, and finishes the issue in one go ─────────────────
+    const px = await login(browser, 'Admin');
+    try {
+      await must('Admin', 'PUT', PROOF_KEY, { value: 'true' });
+      const proofNeed = await mk({ kind: 'Inventory', itemId: stocked[0], quantity: 1, warehouseId: stockWh });
+      await visit(px.page, `/beneficiaries/needs?family=${fam}&open=${proofNeed.id}`);
+      await px.page.getByTestId('need-execute').locator('button').first().click();
+      await planned(px.page);
+      await win(px.page).getByTestId('press-file').locator('input[type=file]').setInputFiles({ name: 'proof.png', mimeType: 'image/png',
+        buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+      proof.check('with the file the document will be finished', plainText(await win(px.page).getByTestId('press-state').innerText()).includes('يُنهى الآن'));
+      await proof.step(px, 'press confirmation (proof)');
+      await proof.axe(px, 'press confirmation (proof)');
+      await accept(px.page);
+      const done = (await must('Admin', 'GET', `/api/needs/${proofNeed.id}`)).madeDocuments ?? [];
+      proof.check('the issue is finished with its proof', done.length === 1 && done[0].status === 'Submitted', JSON.stringify(done));
+      await clean(px, 'press with proof');
+    } finally {
+      await must('Admin', 'PUT', PROOF_KEY, { value: wasProof });
+    }
+    await px.context.close();
 
     await ensureUser('nwfclerk', 'كاتب الحسابات', '29001010199931', ['Beneficiaries.Needs.ViewMoney', 'Finance.Transactions.View', 'Finance.Transactions.Create', 'Finance.Funds.AllFunds']);
     const slow = await mk({ kind: 'Finance', amount: 12, accountId: rich, expenseCategoryId: NEED_AID });

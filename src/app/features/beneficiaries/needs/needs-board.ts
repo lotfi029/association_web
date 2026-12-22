@@ -54,8 +54,8 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
  *   `q`), one value each as the API takes them; a change goes back to page 1. The list and the facets are asked together
  *   (forkJoin), 250 ms after the last change, a stale pair cancelled.
  * - The table is the shared `needs-table` with the «المتاح» column and the row's one button (gated like its route);
- *   the bulk bar offers «تنفيذ» / «شراء» only when every selected row allows it. A press toasts every document made
- *   («فتح») and keeps each refused need's server sentence under its row; the page shows «جارٍ التحديث» while it re-reads.
+ *   the bulk bar offers «تنفيذ» / «شراء» when one selected row allows it. A press opens the confirmation window and
+ *   keeps each refused need's server sentence under its row; the page shows «جارٍ التحديث» while it re-reads.
  * - A row opens the need window (`?open=<id>`).
  * A medical need never reaches a caller without `Members.Health`: the server leaves it out of the list, the counts and
  * the band.
@@ -477,6 +477,7 @@ export class NeedsBoardPage {
     if (!needs.length) return;
     try {
       const r = await this.press.run(mode, needs);
+      if (!r) return;
       this.refusals.set(r.refused);
       this.selected.set(new Set(Object.keys(r.refused)));
     } catch (e: unknown) {

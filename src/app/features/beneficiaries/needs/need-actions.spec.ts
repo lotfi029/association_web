@@ -35,9 +35,10 @@ describe('NWF N5: the one-press rules', () => {
     expect(rowAction(need({ tags: ['Unavailable'] }), all, true)).toBe('buy');
     expect(rowAction(need({ tags: ['Unavailable', 'Buying'] }), all, true)).toBe('view');
     expect(rowAction(need({ missing: ['الحساب'], kind: 'Finance' }), all, true)).toBe('execute');
-    expect(rowAction(need({ missing: ['الحساب'], kind: 'Finance' }), only(VIEW), true)).toBe('complete');
+    expect(rowAction(need({ missing: ['الحساب'], kind: 'Finance' }), only(VIEW), true)).toBe('view');
     expect(rowAction(need({ missing: ['بند المصروف'], kind: 'Finance' }), all, false)).toBe('view');
-    expect(rowAction(need({ missing: ['المخزن'], tags: ['Unavailable'] }), all, true)).toBe('complete');
+    expect(rowAction(need({ missing: ['المخزن'], tags: ['Unavailable'] }), all, true)).toBe('buy');
+    expect(rowAction(need({ missing: ['اسم المستلم'], tags: ['Available'] }), all, true)).toBe('complete');
     expect(rowAction(need({ status: 'Completed', completedByDocType: 'Expense', completedByDocId: 'x' }), all, true)).toBe('openDoc');
     expect(rowAction(need({ status: 'Completed', completedByDocType: 'Expense', completedByDocId: 'x' }), only(VIEW), true)).toBe('view');
   });

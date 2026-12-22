@@ -6,13 +6,12 @@ import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
-import { enumLabel } from '@util/enum-labels';
 import { type NeedRowAction, ROW_ACTION_LABELS, executeBlocked, rowAction } from './need-actions';
-import { byNeedOrder, needStatusVariant, needTagVariant } from './need-rules';
+import { byNeedOrder, needState } from './need-rules';
 
 /**
  * NWF (05 `needs-table`, D20 / D22): the one needs table, the same on the family tab and (slice B) the needs page.
- * Rows are sorted by priority (عاجل first), then the creation time. **A click anywhere on a row opens the need window
+ * A family's rows are sorted by priority (عاجل first), then the creation time; each row shows one state (`needState`). **A click anywhere on a row opens the need window
  * (D25)**; the checkbox, the number link and the action button keep their own job (they stop the click). Text columns
  * align to the start, figures and buttons to the centre; below the phone width each row is a card with the same fields
  * (`ams-table` stack mode). Slice B: the «المتاح» column (free stock in the caller-independent count, D7, with «منتظرون على
@@ -64,9 +63,10 @@ import { byNeedOrder, needStatusVariant, needTagVariant } from './need-rules';
       </ng-template>
       <ng-template amsCellTemplate="status" let-n>
         <span class="need-status" [attr.data-testid]="'need-status-' + n.number">
-          <ams-pill class="need-pill" [variant]="statusVariant(n.status)">{{ n.statusAr }}</ams-pill>
-          @for (t of n.tags; track t) {
-            <ams-pill class="need-pill" [variant]="tagVariant(t)">{{ tagLabel(t) }}</ams-pill>
+          @let state = stateOf(n);
+          <ams-pill class="need-pill" [variant]="state.tone">{{ state.label }}</ams-pill>
+          @if (n.tags.includes('PartlyReturned')) {
+            <ams-pill class="need-pill" variant="neutral">مرتجع جزئيًا</ams-pill>
           }
         </span>
         @if (refusals()[n.id]; as why) {
@@ -181,7 +181,8 @@ export class NeedsTable {
   private readonly permissions = inject(PermissionService);
   protected readonly labels = ROW_ACTION_LABELS;
 
-  protected readonly sorted = computed(() => [...this.needs()].sort(byNeedOrder));
+  /** The page keeps the server's order (a tab of finished needs lists the newest first). */
+  protected readonly sorted = computed(() => (this.scope() === 'page' ? this.needs() : [...this.needs()].sort(byNeedOrder)));
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { key: 'priority', label: 'الأولوية', stackRole: 'end' },
     { key: 'number', label: 'الرقم', stackRole: 'main' },
@@ -208,11 +209,7 @@ export class NeedsTable {
     return this.scope() === 'family' ? person : `${n.familyNameAr} · ${person}`;
   }
 
-  protected statusVariant = needStatusVariant;
-  protected tagVariant = needTagVariant;
-  protected tagLabel(t: string): string {
-    return enumLabel('needTag', t);
-  }
+  protected stateOf = needState;
 
   protected actionOf(n: NeedDto): NeedRowAction {
     return rowAction(n, (p) => this.permissions.has(p), this.canUpdate());

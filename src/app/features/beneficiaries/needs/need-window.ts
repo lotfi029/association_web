@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, DestroyRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -31,8 +32,9 @@ import { ToastBus } from '@util/toast-bus';
 import { attachmentErrorText } from '../beneficiary-errors';
 import { canBuy, canExecute, docTypeAr, documentLink, executeBlocked, executeKind, mayPress, moneyNeedsOnly } from './need-actions';
 import { NeedPressRunner } from './need-press';
-import { NeedPressWindow } from './need-press-window';
-import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need-rules';
+import { type MadeRow, NeedPressWindow } from './need-press-window';
+import { NeedRelated } from './need-related';
+import { canCancel, canEditAll, needState } from './need-rules';
 
 /**
  * NWF (05 `need-window`): the need's side window (SFW drawer, `?open=<needId>`). The header band: the status, priority and
@@ -45,11 +47,44 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
  * the number chip «لـ <person>», then the pills), the stock card (free per warehouse, open orders), «المستندات» (every
  * document made from it, each with «فتح المستند» when the caller may read it), «تنفيذ» / «شراء» gated like their routes
  * («تنفيذ» disabled with its reason, e.g. the `missing[]` fields), and «فتح كصفحة كاملة» (`/beneficiaries/needs/<id>`).
+ * On that page (`inPage`) it is the need's details page: the buttons and the steps at the top, then the effect of «تنفيذ» in
+ * place (no second window), the data and documents, and beside them the stock or balances and the family's other needs.
  */
 @Component({
   selector: 'app-need-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, RouterLink, NeedPressWindow],
+  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, NeedPressWindow, NeedRelated, NgTemplateOutlet, RouterLink],
   template: `
+    <ng-template #actions let-n>
+      @if (pressExecute(n)) {
+        <ams-button
+          variant="primary"
+          size="sm"
+          [disabled]="!!blocked(n) || press.busy() || (showsPlan(n) && !plan()?.ready())"
+          [attr.title]="blocked(n)"
+          (click)="execute(n)"
+          data-testid="need-execute"
+          >تنفيذ</ams-button
+        >
+        @if (blocked(n); as why) {
+          <small class="need-why" data-testid="need-execute-why">{{ why }}</small>
+        }
+      }
+      @if (pressBuy(n)) {
+        <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
+      }
+      @if (refusal(); as r) {
+        <small class="need-why need-why--danger" role="alert" data-testid="need-press-refused">{{ r }}</small>
+      }
+      @if (canUpdate()) {
+        <ams-button variant="secondary" size="sm" (click)="editRequested.emit(n)" data-testid="need-edit">{{ editAll(n) ? 'تعديل' : 'تعديل الملاحظات' }}</ams-button>
+        @if (cancellable(n)) {
+          <ams-button variant="secondary" size="sm" (click)="cancelOpen.set(true)" data-testid="need-cancel">إلغاء الاحتياج</ams-button>
+        }
+      }
+      @if (canDelete()) {
+        <ams-button variant="danger" size="sm" (click)="askDelete(n)" data-testid="need-delete">حذف</ams-button>
+      }
+    </ng-template>
     <ams-drawer
       sizeKey="need"
       [open]="!!needId()"
@@ -67,7 +102,7 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
           }
         </div>
       }
-      <div class="need-win" data-testid="need-window">
+      <div class="need-win" [class.need-win--page]="inPage()" data-testid="need-window">
         @if (detail.isLoading() && !detail.hasValue()) {
           <div class="drawer-loading">جارٍ التحميل…</div>
         } @else if (loadError(); as msg) {
@@ -88,7 +123,22 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
                   <ams-pill [variant]="c.tone ?? 'neutral'">{{ c.label }}</ams-pill>
                 }
               </div>
+              @if (step(n); as at) {
+                <ol class="need-steps" aria-label="مراحل الاحتياج" data-testid="need-steps">
+                  @for (label of steps(n); track label; let i = $index) {
+                    <li [class.is-done]="i < at" [attr.aria-current]="i === at - 1 ? 'step' : null">{{ label }}</li>
+                  }
+                </ol>
+              }
+              <div class="need-foot" data-testid="need-page-actions"><ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: n }" /></div>
             </header>
+          }
+          <div class="need-main">
+          @if (showsPlan(n)) {
+            <section aria-label="ماذا سيحدث عند التنفيذ؟" data-testid="need-plan">
+              <h2 class="need-h">ماذا سيحدث عند التنفيذ؟</h2>
+              <app-need-press-window #plan [need]="n" (finished)="onFinished($event.made, $event.failed)" />
+            </section>
           }
           <section class="need-card" aria-label="بيانات الاحتياج">
             <dl class="deflist" data-testid="need-facts">
@@ -147,16 +197,6 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
             </p>
           }
 
-          @if (stockRows(); as rows) {
-            <section aria-label="المخزون" data-testid="need-stock">
-              <h3 class="need-h">المتاح في المخازن</h3>
-              <ams-stock-levels [rows]="rows" [format]="fmtNumber" />
-              @if (openOrders().length) {
-                <p class="muted" data-testid="need-open-orders">أوامر شراء مفتوحة: <span dir="ltr">{{ openOrders().join('، ') }}</span></p>
-              }
-            </section>
-          }
-
           <section aria-label="المستندات">
             <h3 class="need-h">المستندات</h3>
             @for (d of madeDocuments(); track d.id) {
@@ -196,40 +236,25 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
               }
             </section>
           }
+          </div>
+          <div class="need-side">
+          @if (stockRows(); as rows) {
+            <section aria-label="المخزون" data-testid="need-stock">
+              <h3 class="need-h">المتاح في المخازن</h3>
+              <ams-stock-levels [rows]="rows" [format]="fmtNumber" />
+              @if (openOrders().length) {
+                <p class="muted" data-testid="need-open-orders">أوامر شراء مفتوحة: <span dir="ltr">{{ openOrders().join('، ') }}</span></p>
+              }
+            </section>
+          }
+          @if (inPage()) {
+            <app-need-related [need]="n" [showsFamily]="seesFamily()" />
+          }
+          </div>
         }
       </div>
-      @if (need(); as n) {
-        <div amsDrawerFoot class="need-foot">
-          @if (pressExecute(n)) {
-            <ams-button
-              variant="primary"
-              size="sm"
-              [disabled]="!!blocked(n) || press.busy()"
-              [attr.title]="blocked(n)"
-              (click)="runPress(n, 'execute')"
-              data-testid="need-execute"
-              >تنفيذ</ams-button
-            >
-            @if (blocked(n); as why) {
-              <small class="need-why" data-testid="need-execute-why">{{ why }}</small>
-            }
-          }
-          @if (pressBuy(n)) {
-            <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
-          }
-          @if (refusal(); as r) {
-            <small class="need-why need-why--danger" role="alert" data-testid="need-press-refused">{{ r }}</small>
-          }
-          @if (canUpdate()) {
-            <ams-button variant="secondary" size="sm" (click)="editRequested.emit(n)" data-testid="need-edit">{{ editAll(n) ? 'تعديل' : 'تعديل الملاحظات' }}</ams-button>
-            @if (cancellable(n)) {
-              <ams-button variant="secondary" size="sm" (click)="cancelOpen.set(true)" data-testid="need-cancel">إلغاء الاحتياج</ams-button>
-            }
-          }
-          @if (canDelete()) {
-            <ams-button variant="danger" size="sm" (click)="askDelete(n)" data-testid="need-delete">حذف</ams-button>
-          }
-        </div>
+      @if (!inPage() && need(); as n) {
+        <div amsDrawerFoot class="need-foot"><ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: n }" /></div>
       }
     </ams-drawer>
 
@@ -347,9 +372,9 @@ export class NeedWindow {
     const n = this.need();
     if (!n) return [];
     return [
-      { label: n.statusAr, tone: needStatusVariant(n.status) },
+      needState(n),
       { label: n.priorityAr, tone: n.priority === 'Urgent' ? 'danger' : 'neutral' },
-      ...n.tags.map((t) => ({ label: enumLabel('needTag', t), tone: needTagVariant(t) })),
+      ...(n.tags.includes('PartlyReturned') ? [{ label: enumLabel('needTag', 'PartlyReturned'), tone: 'neutral' as const }] : []),
     ];
   });
 
@@ -399,13 +424,53 @@ export class NeedWindow {
   protected blocked(n: NeedDto): string | null {
     return canExecute(n, this.has) ? null : executeBlocked(n, this.has);
   }
+  // ─── the need's page: the effect in place, and how far the need went ───────────────────────────────────────────
+  protected readonly plan = viewChild<NeedPressWindow>('plan');
+  protected showsPlan(n: NeedDto): boolean {
+    return this.inPage() && !this.readOnly() && n.turn === 'Now';
+  }
+  protected steps(n: NeedDto): readonly string[] {
+    return ['سُجِّل', n.kind === 'Finance' ? 'جاهز للصرف' : 'متاح', 'اكتمل المستند'];
+  }
+  /** How many steps are behind the need; 0 for a cancelled or reversed one (no steps shown). */
+  protected step(n: NeedDto): number {
+    if (n.status === 'Completed' || n.status === 'Returned') return 3;
+    if (n.status !== 'Draft') return 0;
+    const ready = n.kind === 'Finance' ? !n.missing.some((m) => m !== 'الحساب') : n.tags.includes('Available');
+    return ready || n.tags.includes('AwaitingCompletion') ? 2 : 1;
+  }
+
+  /** On the page the effect is already shown, so «تنفيذ» runs it; the window asks for the one confirmation. */
+  protected execute(n: NeedDto): void {
+    if (this.showsPlan(n)) void this.plan()?.confirm();
+    else void this.runPress(n, 'execute');
+  }
+  protected onFinished(made: readonly MadeRow[], failed: readonly string[]): void {
+    this.refusal.set(made.find((m) => m.problem)?.problem ?? failed[0] ?? null);
+    const names = made.map((m) => `${docTypeAr(m.doc.docType)} ${m.doc.number}`).join('، ');
+    const waits = made.some((m) => m.doc.status === 'Draft');
+    if (made.length) this.toast.show(waits ? `أُنشئ ${names} مسودة، وينتظر الإكمال.` : `تم التنفيذ: ${names}.`, waits ? 'info' : 'success');
+    this.reread();
+  }
+  /** The need closes a moment after its document (the outbox), so it is read twice. */
+  private reread(): void {
+    this.detail.reload();
+    this.changed.emit();
+    clearTimeout(this.late);
+    this.late = setTimeout(() => {
+      this.detail.reload();
+      this.changed.emit();
+    }, 2000);
+  }
+  private late: ReturnType<typeof setTimeout> | undefined;
+  private readonly stop = inject(DestroyRef).onDestroy(() => clearTimeout(this.late));
+
   protected async runPress(n: NeedDto, mode: 'execute' | 'buy'): Promise<void> {
     this.refusal.set(null);
     const r = await this.press.run(mode, [n]);
     if (!r) return;
     this.refusal.set(r.refused[n.id] ?? null);
-    this.detail.reload();
-    this.changed.emit();
+    this.reread();
   }
 
   // ─── cancel / delete ──────────────────────────────────────────────────────────────────────────────

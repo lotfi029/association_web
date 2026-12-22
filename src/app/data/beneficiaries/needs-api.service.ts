@@ -118,11 +118,6 @@ export class NeedsApiService {
     return this.http.get<NeedFacets>('/api/needs/facets', { params: boardParams(filter) });
   }
 
-  /** N4: the «أصبح متاحًا» band / badge (`X-Total-Count`). */
-  becameAvailable(page = 0, pageSize = 1) {
-    return this.http.get<readonly NeedDto[]>('/api/needs/became-available', { params: { page, pageSize }, observe: 'response' });
-  }
-
   /** N2/N3 one-press documents (1-200 ids): «تنفيذ» issue (`StockEntries.Create`), lending (`Lending.Manage`), «شراء»
    *  (`PurchaseOrders.Manage`), «تنفيذ» money (`Finance.Transactions.Create`) - each also needs `Inventory.Beneficiaries.View`. */
   press(kind: NeedPressKind, needIds: readonly string[], choices: NeedPressChoices = {}) {

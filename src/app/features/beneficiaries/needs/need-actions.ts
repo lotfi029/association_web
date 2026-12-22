@@ -85,7 +85,8 @@ export function rowAction(n: NeedDto, has: Has, canUpdate: boolean): NeedRowActi
   if (n.status === 'Draft') {
     if (n.tags.includes('AwaitingCompletion')) return 'view';
     if (canExecute(n, has)) return 'execute';
-    if (n.missing.length > 0) return canUpdate ? 'complete' : 'view';
+    // The warehouse is chosen in the confirmation and the account by Finance, so neither calls for an edit.
+    if (n.missing.some((m) => m !== 'المخزن' && m !== 'الحساب')) return canUpdate ? 'complete' : 'view';
     if (canBuy(n) && mayPress('buy', has)) return 'buy';
     return 'view';
   }

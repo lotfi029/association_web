@@ -1,10 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { NeedCategoryNode, NeedDto } from '@data/beneficiaries/models/need.model';
-import { byNeedOrder, canEditAll, ineligibleReason, needStatusVariant, needTagVariant, rootRefusal, selectableUnder } from './need-rules';
+import { byNeedOrder, canEditAll, ineligibleReason, needState, needStatusVariant, needTagVariant, rootRefusal, selectableUnder } from './need-rules';
 
 const node = (id: string, nameAr: string, extra: Partial<NeedCategoryNode> = {}, children: NeedCategoryNode[] = []): NeedCategoryNode => ({
   id, parentId: null, nameAr, level: 1, target: 'Either', targetAr: null, isSensitive: false, minAge: null, socialStatusIds: [],
   isSelectable: true, defaultUnit: null, defaultUnitCost: null, sortOrder: 0, isActive: true, children, ...extra,
+});
+
+describe('the one state of a need in a list', () => {
+  const n = (o: Partial<NeedDto>): NeedDto => ({ status: 'Draft', statusAr: 'مسودة', kind: 'Issue', tags: [], missing: [], turn: 'Step', waitsFor: null, ...o }) as NeedDto;
+
+  it('says what is ready, whom it waits for, or what it lacks', () => {
+    expect(needState(n({ turn: 'Now' })).label).toBe('متاح الآن');
+    expect(needState(n({ turn: 'Now', kind: 'Finance', missing: ['الحساب'] })).label).toBe('جاهز للصرف');
+    expect(needState(n({ turn: 'Other', waitsFor: 'Finance', missing: ['الحساب'] })).label).toBe('بانتظار المالية');
+    expect(needState(n({ turn: 'Other', waitsFor: 'Stock', tags: ['Unavailable'] })).label).toBe('بانتظار المخزن');
+    expect(needState(n({ turn: 'Other', waitsFor: 'Data' })).label).toBe('بانتظار إكمال البيانات');
+    expect(needState(n({ missing: ['اسم المستلم'], tags: ['Incomplete'] })).label).toBe('ينقصه: اسم المستلم');
+    expect(needState(n({ tags: ['AwaitingCompletion', 'Incomplete'], missing: ['المخزن'] })).label).toBe('المستند ينتظر الإكمال');
+    expect(needState(n({ tags: ['Unavailable', 'Buying'] })).label).toBe('قيد الشراء');
+    expect(needState(n({ tags: ['Unavailable'], missing: ['المخزن'] })).label).toBe('غير متاح');
+    expect(needState(n({ status: 'Completed', statusAr: 'مكتمل', turn: 'Done' }))).toEqual({ label: 'مكتمل', tone: 'success' });
+  });
 });
 
 describe('NWF: need pills', () => {

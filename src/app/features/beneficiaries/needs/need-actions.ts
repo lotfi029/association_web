@@ -85,7 +85,7 @@ export function rowAction(n: NeedDto, has: Has, canUpdate: boolean): NeedRowActi
   if (n.status === 'Draft') {
     if (n.tags.includes('AwaitingCompletion')) return 'view';
     if (canExecute(n, has)) return 'execute';
-    if (missingForPress(n, has).length > 0) return canUpdate ? 'complete' : 'view';
+    if (n.missing.length > 0) return canUpdate ? 'complete' : 'view';
     if (canBuy(n) && mayPress('buy', has)) return 'buy';
     return 'view';
   }

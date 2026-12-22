@@ -8,6 +8,7 @@ import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lo
 import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
 import type { CaseLookupItem } from '@data/beneficiaries/models/case-data.model';
+import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsEmpty } from '@ui/empty/empty';
@@ -16,6 +17,7 @@ import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/
 import { AmsPill, PRIORITY_TONE_OPTIONS, priorityVariant } from '@ui/pill/pill';
 import { arabicIncludes } from '@util/arabic-normalize';
 import { ToastBus } from '@util/toast-bus';
+import { categoryOptions } from '../case-data/expense-plan';
 import type { SettingsSection } from './settings-sections';
 import { safeRxResource } from '@util/safe-resource';
 
@@ -29,6 +31,7 @@ interface Row {
   readonly colorToken?: string;
   readonly parentId?: string | null;
   readonly sortOrder?: number;
+  readonly needCategoryId?: string | null;
 }
 
 interface Draft {
@@ -36,9 +39,10 @@ interface Draft {
   code: string;
   rank: number | null;
   colorToken: string;
+  needCategoryId: string;
 }
 
-const EMPTY: Draft = { nameAr: '', code: '', rank: null, colorToken: 'warning' };
+const EMPTY: Draft = { nameAr: '', code: '', rank: null, colorToken: 'warning', needCategoryId: '' };
 
 /**
  * RD2 (redesign v2, A4/A6, plan §3.1): one lookup section of «إعدادات المستفيدين والكفلاء» - search, a parent filter
@@ -57,6 +61,7 @@ export class LookupSection {
   private readonly caseApi = inject(CaseDataApiService);
   private readonly familyApi = inject(FamilyLookupsApiService);
   private readonly benApi = inject(BeneficiaryLookupsApiService);
+  private readonly needsApi = inject(NeedsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
@@ -74,7 +79,19 @@ export class LookupSection {
   });
   protected readonly parentKind = computed(() => (this.caseKind() === 'centers' ? 'governorates' : this.caseKind() === 'villages' ? 'centers' : null));
   protected readonly parentLabel = computed(() => (this.caseKind() === 'centers' ? 'المحافظة' : 'المركز'));
-  protected readonly extraLabel = computed(() => (this.hasCode() ? 'كود الرقم القومي' : this.isPriority() ? 'الترتيب واللون' : this.parentKind() ? this.parentLabel() : null));
+  protected readonly extraLabel = computed(() => (this.hasCode() ? 'كود الرقم القومي' : this.hasCategory() ? 'تصنيف الاحتياج المعتاد' : this.isPriority() ? 'الترتيب واللون' : this.parentKind() ? this.parentLabel() : null));
+
+  /** An expense type suggests the need category it usually becomes (association_docs #19). */
+  protected readonly hasCategory = computed(() => this.caseKind() === 'expense-types');
+  private readonly tree = safeRxResource({ params: () => (this.hasCategory() ? true : undefined), stream: () => this.needsApi.tree() });
+  private readonly categoryPaths = computed(() => new Map(categoryOptions(this.tree.hasValue() ? this.tree.value() : []).map((o) => [o.id, o.path])));
+  protected readonly categoryChoices = computed<readonly FieldOption[]>(() => {
+    const out = [...this.categoryPaths()].map(([value, label]) => ({ value, label }));
+    const current = this.draft().needCategoryId;
+    // One that is no longer offered stays shown, so saving another field does not lose it.
+    if (current && !this.categoryPaths().has(current)) out.unshift({ value: current, label: 'التصنيف الحالي (غير مفعّل)' });
+    return out;
+  });
 
   protected readonly search = signal('');
   protected readonly parentId = signal('');
@@ -129,6 +146,7 @@ export class LookupSection {
 
   protected extra(r: Row): string {
     if (this.hasCode()) return r.code ?? '—';
+    if (this.hasCategory()) return r.needCategoryId ? (this.categoryPaths().get(r.needCategoryId) ?? 'غير مفعّل') : '—';
     if (this.parentKind()) return (r.parentId && this.parentNames().get(r.parentId)) || '—';
     return '';
   }
@@ -152,7 +170,7 @@ export class LookupSection {
 
   protected openEdit(r: Row): void {
     this.editing.set(r);
-    this.draft.set({ nameAr: r.nameAr, code: r.code ?? '', rank: r.rank ?? null, colorToken: r.colorToken ?? 'warning' });
+    this.draft.set({ nameAr: r.nameAr, code: r.code ?? '', rank: r.rank ?? null, colorToken: r.colorToken ?? 'warning', needCategoryId: r.needCategoryId ?? '' });
     this.openDialog();
   }
 
@@ -202,7 +220,7 @@ export class LookupSection {
     const d = this.draft();
     switch (s.kind) {
       case 'case':
-        return this.caseApi.create(s.lookup, { nameAr: name, parentId: this.parentId() || null, code: d.code.trim() || null });
+        return this.caseApi.create(s.lookup, { nameAr: name, parentId: this.parentId() || null, code: d.code.trim() || null, needCategoryId: d.needCategoryId || null });
       case 'family':
         return this.familyApi.create(s.lookup, { nameAr: name });
       case 'social':
@@ -222,7 +240,7 @@ export class LookupSection {
     const editing = this.editing()?.id === r.id;
     switch (s.kind) {
       case 'case':
-        return this.caseApi.update(s.lookup, r.id, { nameAr: name, sortOrder: r.sortOrder ?? null, code: editing ? d.code.trim() || null : (r.code ?? null), isActive });
+        return this.caseApi.update(s.lookup, r.id, { nameAr: name, sortOrder: r.sortOrder ?? null, code: editing ? d.code.trim() || null : (r.code ?? null), needCategoryId: editing ? d.needCategoryId || null : (r.needCategoryId ?? null), isActive });
       case 'family':
         return this.familyApi.update(s.lookup, r.id, { nameAr: name, isActive });
       case 'social':

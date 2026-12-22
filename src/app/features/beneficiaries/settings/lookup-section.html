@@ -89,6 +89,19 @@
       <ams-field label="اللون" kind="select" [options]="toneOptions" [value]="draft().colorToken" (valueChange)="patch('colorToken', $any($event) ?? 'warning')" />
       <p class="lookup__preview">معاينة: <ams-pill [variant]="priorityVariant(draft().colorToken)">{{ draft().nameAr || 'الأولوية' }}</ams-pill></p>
     }
+    @if (hasCategory()) {
+      <ams-field
+        label="تصنيف الاحتياج المعتاد"
+        kind="select"
+        [optional]="true"
+        emptyLabel="بلا اقتراح"
+        hint="يُقترح عند تحويل مصروف من هذا النوع إلى احتياج"
+        [options]="categoryChoices()"
+        [value]="draft().needCategoryId"
+        (valueChange)="patch('needCategoryId', $any($event) ?? '')"
+        data-testid="ben-settings-need-category"
+      />
+    }
     @if (parentKind() && !editing()) {
       <p class="lookup__note">{{ parentLabel() }}: {{ parentName() ?? 'اختر من الفلتر أعلى القائمة' }}</p>
     }

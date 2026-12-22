@@ -159,7 +159,7 @@ export class TransactionDrawer {
     const d = this.d();
     if (!d) return '';
     if (d.type === 'Income') return d.sourceSupplierNameAr ?? d.sourceText ?? '';
-    return d.payeeSupplierNameAr ?? d.payeeBeneficiaryNameAr ?? d.payeeText ?? '';
+    return d.payeeSupplierNameAr ?? d.payeeFamilyNameAr ?? d.payeeText ?? '';
   });
 
   // ─── header band ─────────────────────────────────────────────────────────────────────────
@@ -294,7 +294,7 @@ export class TransactionDrawer {
       supplierId: d.type === 'Income' ? d.sourceSupplierId : d.payeeSupplierId,
       supplierLabel: d.type === 'Income' ? d.sourceSupplierNameAr : d.payeeSupplierNameAr,
       familyId: d.payeeFamilyId,
-      beneficiaryLabel: d.payeeBeneficiaryNameAr,
+      beneficiaryLabel: d.payeeFamilyNameAr,
       partyText: (d.type === 'Income' ? d.sourceText : d.payeeText) ?? '',
       reference: d.reference ?? '',
       notes: d.notes ?? '',

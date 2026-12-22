@@ -62,9 +62,9 @@ export class NeedsApiService {
     return this.http.get<NeedDefaults>('/api/needs/defaults');
   }
 
-  /** `Inventory.Beneficiaries.View`: the free stock of 1-50 items, before any need asks for them. */
+  /** `Inventory.Beneficiaries.View` or `Inventory.Stock.View`: the free stock of items, per warehouse. */
   stock(itemIds: readonly string[]) {
-    return this.http.get<readonly NeedItemStock[]>('/api/needs/stock', { params: { itemIds: [...itemIds] } });
+    return this.http.get<readonly NeedItemStock[]>('/api/inventory/needs/supply', { params: { itemIds: [...itemIds] } });
   }
 
   /** `Inventory.Beneficiaries.View`: one need and its documents (404 for a hidden one). */

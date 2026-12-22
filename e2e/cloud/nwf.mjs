@@ -366,13 +366,13 @@ try {
     await must('Admin', 'PUT', `/api/families/${fam}/expenses`, { lines: [...kept4,
       { id: null, beneficiaryId: null, typeId: expType, amount: 33, note: 'KPROOF دفع' },
       { id: null, beneficiaryId: null, typeId: expType, amount: 44, note: 'KPROOF صنف' },
-      { id: null, beneficiaryId: null, typeId: expType, amount: 900000000, note: 'KPROOF كبير' },
+      { id: null, beneficiaryId: null, typeId: expType, amount: 45, note: 'KPROOF كبير' },
     ] });
     const now4 = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines;
     const by = (amount) => now4.find((l) => l.amount === amount && l.status === 'Open');
     await visit(page, `/beneficiaries/${fam}/money`);
     await page.getByTestId(`money-select-${by(33).id}`).waitFor({ timeout: 15000 });
-    for (const id of [by(33).id, by(44).id, by(900000000).id, l2.id]) await page.getByTestId(`money-select-${id}`).click();
+    for (const id of [by(33).id, by(44).id, by(45).id, l2.id]) await page.getByTestId(`money-select-${id}`).click();
     await inner(page, 'money-bulk-convert').click();
     await conv.waitFor({ timeout: 10000 });
     proof.check('execute: an expense with an open need is left out, by number', plainText(await conv.getByTestId('convert-skipped').innerText()).includes(a2.needs[0].number));
@@ -381,6 +381,9 @@ try {
       for (const i of [0, 1, 2]) if (plainText(await conv.getByTestId(`convert-block-${i}`).innerText()).includes(text)) return i;
       return -1;
     };
+    const bigAt = await blockOf('KPROOF كبير');
+    await inner(conv, `convert-edit-${bigAt}`).click();
+    await field(conv.getByTestId(`convert-block-${bigAt}`), 'need-amount').fill('900000000');
     const itemAt = await blockOf('KPROOF صنف');
     await inner(conv, `convert-edit-${itemAt}`).click();
     const itemBlock = conv.getByTestId(`convert-block-${itemAt}`);
@@ -406,7 +409,7 @@ try {
     await page.waitForTimeout(3000);
     const end4 = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines;
     const need4 = (amount) => end4.find((l) => l.amount === amount && l.status === 'Open')?.needs?.[0]?.status;
-    proof.check('execute: the paid and issued needs are completed, the big one waits, the expenses stay active', need4(33) === 'Completed' && need4(44) === 'Completed' && need4(900000000) === 'Draft', [33, 44, 900000000].map(need4).join());
+    proof.check('execute: the paid and issued needs are completed, the big one waits, the expenses stay active', need4(33) === 'Completed' && need4(44) === 'Completed' && need4(45) === 'Draft', [33, 44, 45].map(need4).join());
     await clean(admin, 'save and execute', { from: payFrom });
 
     // ─── 5. waiting list: the need kind ──────────────────────────────────────────────────────────────────────────

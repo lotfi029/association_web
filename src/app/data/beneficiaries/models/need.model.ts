@@ -276,7 +276,7 @@ export interface NeedDefaults {
   readonly expenseCategoryNameAr: string | null;
 }
 
-/** `GET /api/needs/stock`: what each warehouse can give of an item now (`freeUnits` for a lendable one). */
+/** `GET /api/inventory/needs/supply`: what each warehouse can give of an item now (`freeUnits` for a lendable one). */
 export interface NeedItemStock {
   readonly itemId: string;
   readonly warehouses: readonly { readonly warehouseId: string; readonly freeQty: number; readonly freeUnits: number }[];

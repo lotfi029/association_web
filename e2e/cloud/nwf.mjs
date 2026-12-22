@@ -512,7 +512,7 @@ try {
     await visit(ad.page, `${boardUrl}&kind=Finance&status=Draft`);
     await ad.page.getByTestId(`need-row-${money2.number}`).waitFor({ timeout: 15000 });
     await settle(ad.page);
-    // A third need asks for more than any account holds: it is left out with its reason, the button still shows.
+    // A third need on the same account asks for more than it holds: only that one is left out, with its reason.
     const huge = await mk({ kind: 'Finance', amount: 900000000, accountId: rich, expenseCategoryId: NEED_AID });
     await ad.page.reload();
     await ad.page.getByTestId(`need-row-${huge.number}`).waitFor({ timeout: 15000 });

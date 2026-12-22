@@ -224,6 +224,16 @@ export interface NeedInput {
   readonly notes: string | null;
 }
 
+/** `GET /api/needs/defaults`: what a need starts with when the form sends none; names only, null = none set. */
+export interface NeedDefaults {
+  readonly warehouseId: string | null;
+  readonly warehouseNameAr: string | null;
+  readonly accountId: string | null;
+  readonly accountNameAr: string | null;
+  readonly expenseCategoryId: string | null;
+  readonly expenseCategoryNameAr: string | null;
+}
+
 export interface NeedCreated {
   readonly id: string;
   readonly number: string;

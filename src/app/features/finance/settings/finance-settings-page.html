@@ -77,6 +77,16 @@
                   }
                 </div>
               }
+              @case ('account') {
+                <ams-field
+                  [aria-label]="textFor(item.key).label"
+                  kind="select"
+                  [options]="accountOptions(item.value)"
+                  [disabled]="!canPickAccount()"
+                  [value]="valueFor(item)"
+                  (valueChange)="setValue(item.key, $any($event) || noDate)"
+                />
+              }
               @case ('extensions') {
                 <fieldset class="checks" [disabled]="!canUpdate()">
                   <legend class="sr-only">{{ textFor(item.key).label }}</legend>

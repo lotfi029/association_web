@@ -5,6 +5,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
+import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import type { NeedCategoryNode, NeedDto, NeedInput, NeedPriority, NeedType } from '@data/beneficiaries/models/need.model';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -103,8 +104,9 @@ const TAKE = 30;
  * expense conversion (`expense-to-needs`). Required first: الفرد أو الأسرة, النوع (مخزني / مالي), التصنيف, then the
  * inventory fields (الصنف + الكمية + المخزن; a lendable item is a «إعارة» and also asks المستلم and المدة) or the finance
  * ones (المبلغ + الحساب + بند المصروف). Each picker shows only to whom its source admits: the items list needs
- * `Products.View`, the warehouses `Warehouses.View`, the account and the expense item `Finance.Transactions.View` (else
- * «يكمله المالي» and the need is saved «بيانات ناقصة»). An empty warehouse is the server's default (the most free stock).
+ * `Products.View`, the warehouses `Warehouses.View`, the account and the expense item `Finance.Transactions.View`.
+ * An empty warehouse, account or expense item is filled by the server with the default (`GET /api/needs/defaults`), so the
+ * form shows the default without writing it into the draft; without the permission it shows by name, read-only.
  */
 @Component({
   selector: 'app-need-fields',
@@ -166,16 +168,19 @@ const TAKE = 30;
           <ams-field
             label="المخزن"
             kind="select"
-            [optional]="true"
+            [optional]="!defaults()?.warehouseId"
             emptyLabel="تلقائي (الأكثر رصيدًا)"
             [disabled]="disabled()"
             [options]="warehouseOptions()"
-            [value]="d.warehouseId"
+            [value]="warehouseId()"
             (valueChange)="patch({ warehouseId: $event ?? '' })"
             data-testid="need-warehouse"
           />
         }
       </div>
+      @if (!canPickWarehouse() && !d.warehouseId && defaults()?.warehouseNameAr; as name) {
+        <p class="muted need-hint" data-testid="need-warehouse-default">المخزن: {{ name }} (الافتراضي).</p>
+      }
       @if (lendable()) {
         <p class="muted need-hint" data-testid="need-lending-hint">الصنف قابل للإعارة: يُنفَّذ الاحتياج إعارةً للمستلم.</p>
         <div class="need-grid">
@@ -209,7 +214,7 @@ const TAKE = 30;
           [loading]="accountsLoading()"
           [options]="accountOptions()"
           [selectedLabel]="accountLabel()"
-          [value]="d.accountId || null"
+          [value]="accountId() || null"
           (valueChange)="patch({ accountId: $event ?? '' })"
           (searchChanged)="accountQuery.set($event)"
           data-testid="need-account"
@@ -225,7 +230,10 @@ const TAKE = 30;
           data-testid="need-expense-category"
         />
       } @else {
-        <p class="muted need-hint" data-testid="need-finance-later">الحساب وبند المصروف: يكمله المالي.</p>
+        <p class="muted need-hint" data-testid="need-account-fixed">الحساب: {{ accountLabel() ?? 'لم يُحدَّد حساب افتراضي؛ يبقى الاحتياج بانتظار المالية' }}</p>
+        @if (!d.expenseCategoryId && defaults()?.expenseCategoryNameAr; as name) {
+          <p class="muted need-hint" data-testid="need-expense-category-fixed">بند المصروف: {{ name }}</p>
+        }
       }
     }
     @if (showPriority()) {
@@ -253,6 +261,11 @@ export class NeedFields {
   private readonly reference = inject(ReferenceStore);
   private readonly financeNames = inject(FinanceNamesStore);
   private readonly lookups = inject(FinanceLookupsApiService);
+
+  /** The defaults the server fills an empty field with; unreadable = the form just shows none. */
+  protected readonly defaults = toSignal(inject(NeedsApiService).defaults().pipe(catchError(() => of(null))), { initialValue: null });
+  protected readonly warehouseId = computed(() => this.draft().warehouseId || (this.defaults()?.warehouseId ?? ''));
+  protected readonly accountId = computed(() => this.draft().accountId || (this.defaults()?.accountId ?? ''));
 
   readonly draft = model.required<NeedDraft>();
   readonly people = input<readonly FamilyMemberDto[]>([]);
@@ -306,8 +319,9 @@ export class NeedFields {
 
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => {
     const out: FieldOption[] = [...this.reference.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr }));
-    const current = this.draft().warehouseId;
-    if (current && !out.some((o) => o.value === current)) out.unshift({ value: current, label: this.reference.warehouses().get(current)?.nameAr ?? '—' });
+    const current = this.warehouseId();
+    const known = current === this.defaults()?.warehouseId ? this.defaults()?.warehouseNameAr : null;
+    if (current && !out.some((o) => o.value === current)) out.unshift({ value: current, label: this.reference.warehouses().get(current)?.nameAr ?? known ?? '—' });
     return out;
   });
 
@@ -331,8 +345,9 @@ export class NeedFields {
     this.accountRows().map((a) => ({ id: a.id, label: `${a.nameAr} — ${a.fundNameAr}` })),
   );
   protected readonly accountLabel = computed(() => {
-    const id = this.draft().accountId;
+    const id = this.accountId();
     if (!id) return null;
+    if (id === this.defaults()?.accountId) return this.defaults()?.accountNameAr ?? '—';
     const row = this.accountRows().find((a) => a.id === id) ?? this.financeNames.accounts().get(id);
     return row ? row.nameAr : '—';
   });

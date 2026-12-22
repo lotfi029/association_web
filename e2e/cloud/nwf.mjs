@@ -12,7 +12,8 @@
 //   4  money tab: the checkbox does not open the expense window; convert 2 expense lines in one press (one «يُعلَّم
 //      مكتملًا الآن», one «يبقى قائمًا»); sub-rows open the need; complete / reopen from the row menu
 //   5  waiting list: the kind «احتياجات غير متاحة»
-//   6  NwfBen (phone): creates a finance need («يكمله المالي»), sees «—» for amounts, no delete button, no medical need
+//   6a Admin sets the default warehouse and account on the two settings pages; the need form starts on both
+//   6  NwfBen (phone): creates a finance need (the account shows by name or as not set, never as a picker), sees «—» for amounts, no delete button, no medical need
 //   7  Storekeeper (desktop + phone): read only (no add, no edit, no delete), «—» for amounts, no medical need
 // N5 slice B (the presses, on the N2-N4 routes):
 //   8  Admin, the needs page «الاحتياجات» (?family=<id>): the tiles, the row's «تنفيذ» on a stocked issue need makes the
@@ -110,6 +111,13 @@ async function ensureBenUser() {
 const selectable = (root) => sql1(`select c."Id" from ben."NeedCategories" c join ben."NeedCategories" p on p."Id" = c."ParentId"
   where c."IsSelectable" and c."IsActive" and (p."Id" = '${root}' or p."ParentId" = '${root}') order by c."Id" limit 1`);
 const leaf = { appliances: selectable(ROOT.appliances), medical: selectable(ROOT.medical) };
+const [WH_KEY, ACC_KEY] = ['Inventory.DefaultWarehouseId', 'Finance.Needs.DefaultAccountId'];
+const defaultWh = sql1(`select "Id" || '|' || "NameAr" from inv."Warehouses" where "IsActive" and not "IsKitchenStore" order by "Code" limit 1`).split('|');
+/** The two settings as they were, put back at the end. */
+const beforeDefaults = [];
+for (const [path, key] of [['/api/inventory/settings', WH_KEY], ['/api/finance/settings', ACC_KEY]]) {
+  beforeDefaults.push([`${path}/${key}`, (await must('Admin', 'GET', path)).find((x) => x.key === key).value]);
+}
 const account = sql1(`select "Id" || '|' || "NameAr" from fin."FinancialAccounts" where "IsActive" order by "Number" limit 1`).split('|');
 const expenseCategory = sql1(`select "Id" from fin."TransactionCategories" where "IsActive" and "Direction" = 2 and "Kind" = 0 and "Code" not like 'SPONSOR%' order by "Code" limit 1`);
 const expType = sql1(`select "Id" from ben."ExpenseTypes" where "IsActive" order by "SortOrder", "Id" limit 1`);
@@ -338,6 +346,38 @@ try {
     await clean(admin, 'waiting list', { from: waitFrom });
     await admin.context.close();
 
+    // ─── 6a. the default warehouse and account (settings → the need form) ──────────────────────────────────────────
+    const set = await login(browser, 'Admin');
+    for (const [path, key, id] of [
+      ['/inventory/setup?tab=settings', WH_KEY, defaultWh[0]],
+      ['/finance/settings?tab=settings', ACC_KEY, account[0]],
+    ]) {
+      await visit(set.page, path);
+      const row = set.page.locator(`[data-setting="${key}"]`);
+      await row.locator('select').waitFor({ timeout: 15000 });
+      await settle(set.page);
+      await row.locator('select').selectOption(id);
+      await row.getByRole('button', { name: 'حفظ' }).click();
+      await settle(set.page);
+      await visit(set.page, path);
+      await row.locator('select').waitFor({ timeout: 15000 });
+      await settle(set.page);
+      proof.check(`the settings page keeps the default (${key})`, (await row.locator('select').inputValue()) === id);
+      await proof.step(set, `settings ${key}`);
+    }
+    await openNeedsTab(set, fam);
+    await inner(set.page, 'need-add').click();
+    const form = set.page.getByTestId('need-create');
+    await form.waitFor({ timeout: 10000 });
+    await settle(set.page);
+    proof.check('Admin: the form starts on the default warehouse', (await select(form, 'need-warehouse').inputValue()) === defaultWh[0]);
+    await form.getByTestId('need-type').getByRole('radio', { name: 'مالي' }).click();
+    await settle(set.page);
+    proof.check('Admin: the form starts on the default account and may change it', (await form.getByTestId('need-account').innerText()).includes(account[1]) && (await form.getByTestId('need-account').locator('button').count()) === 1);
+    await proof.step(set, 'need form with the defaults');
+    await clean(set, 'the defaults');
+    await set.context.close();
+
     // ─── 6. NwfBen on a phone ────────────────────────────────────────────────────────────────────────────────────
     const ben = await login(browser, 'NwfBen', { viewport: PHONE });
     await openNeedsTab(ben, fam);
@@ -347,8 +387,10 @@ try {
     await box.waitFor({ timeout: 10000 });
     proof.check('NwfBen: no item list without Products.View', (await box.getByTestId('need-item-locked').count()) === 1);
     await box.getByTestId('need-type').getByRole('radio', { name: 'مالي' }).click();
-    const later = await box.getByTestId('need-finance-later').waitFor({ timeout: 5000 }).then(() => true, () => false);
-    proof.check('NwfBen: «يكمله المالي» in place of the account', later && (await box.getByTestId('need-account').count()) === 0);
+    const later = await box.getByTestId('need-account-fixed').waitFor({ timeout: 5000 }).then(() => true, () => false);
+    const fixed = plainText(await box.getByTestId('need-account-fixed').innerText());
+    proof.check('NwfBen: the default account shows by name', fixed.includes(account[1]), fixed);
+    proof.check('NwfBen: the account is text, not a picker', later && (await box.getByTestId('need-account').count()) === 0);
     await select(box, 'need-category').selectOption(leaf.appliances);
     await field(box, 'need-amount').fill('90');
     const before = (await needs(fam)).length;
@@ -358,6 +400,7 @@ try {
     const benList = await needs(fam);
     proof.check('NwfBen creates a finance need', benList.length === before + 1);
     const benNeed = benList.sort((a, b) => (a.number < b.number ? 1 : -1))[0];
+    proof.check('NwfBen: the need takes the default account and misses nothing', benNeed.accountId === account[0] && benNeed.missing.length === 0, benNeed.missing.join());
     // The new need's window opens by itself after the save.
     await ben.page.getByTestId('need-facts').waitFor({ timeout: 10000 });
     const amountText = plainText(await ben.page.getByTestId('need-amount').innerText()).trim();
@@ -494,6 +537,7 @@ try {
     await clean(sk2, 'needs page (Storekeeper)');
     await sk2.context.close();
   } finally {
+    for (const [path, value] of beforeDefaults) await must('Admin', 'PUT', path, { value });
     await browser.close();
   }
 } catch (e) {

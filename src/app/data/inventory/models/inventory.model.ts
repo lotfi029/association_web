@@ -60,6 +60,8 @@ export interface InventorySettingItem {
  * `DefaultWarehouseId` and `TransactionRetentionYears` are read by nothing - the API no longer lists them; INV3-W3:
  * `ExpiryWarningDays` - V3 has no expiry, `SettingKeys.Unused`). */
 export const INVENTORY_SETTING_KEYS = {
+  /** The warehouse every need starts with (a warehouse id or `(none)`). */
+  DefaultWarehouseId: 'Inventory.DefaultWarehouseId',
   RequireDistributionProof: 'Inventory.RequireDistributionProof',
   AdjustmentApprovalThreshold: 'Inventory.AdjustmentApprovalThreshold',
   LowStockCheckIntervalMinutes: 'Inventory.LowStockCheckIntervalMinutes',

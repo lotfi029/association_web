@@ -6,6 +6,7 @@ import type {
   NeedCategoryNode,
   NeedCategoryRequest,
   NeedCreated,
+  NeedDefaults,
   NeedDetail,
   NeedDto,
   NeedFacets,
@@ -51,6 +52,11 @@ export class NeedsApiService {
   familyNeeds(familyId: string, status?: NeedStatus) {
     const params: Record<string, string> = status ? { status } : {};
     return this.http.get<readonly NeedDto[]>(`/api/families/${familyId}/needs`, { params });
+  }
+
+  /** `Inventory.Beneficiaries.View`: the default warehouse, account and expense category of a new need. */
+  defaults() {
+    return this.http.get<NeedDefaults>('/api/needs/defaults');
   }
 
   /** `Inventory.Beneficiaries.View`: one need and its documents (404 for a hidden one). */

@@ -13,9 +13,10 @@ import { AmsCard } from '@ui/card/card';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { safeHttpResource } from '@util/safe-resource';
 
-type SettingEditorKind = 'bool' | 'number';
+type SettingEditorKind = 'bool' | 'number' | 'warehouse';
 
 const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
+  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: 'warehouse',
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: 'bool',
   [INVENTORY_SETTING_KEYS.AdjustmentApprovalThreshold]: 'number',
   [INVENTORY_SETTING_KEYS.LowStockCheckIntervalMinutes]: 'number',
@@ -29,6 +30,11 @@ const EDITOR_KIND_BY_KEY: Record<string, SettingEditorKind> = {
  * «إعداد آخر» and no description, never to its Latin text.
  */
 const SETTING_TEXT: Record<string, { readonly label: string; readonly group: string; readonly description: string }> = {
+  [INVENTORY_SETTING_KEYS.DefaultWarehouseId]: {
+    label: 'المخزن الافتراضي للاحتياجات',
+    group: 'الاحتياجات',
+    description: 'يبدأ به كل احتياج جديد، ويمكن تغييره في الاحتياج. عند التنفيذ يُكمَّل الناقص من المخازن الأخرى.',
+  },
   [INVENTORY_SETTING_KEYS.RequireDistributionProof]: {
     label: 'إلزام إثبات الاستلام',
     group: 'الصرف',
@@ -118,6 +124,9 @@ export class InventorySettingsPage {
   protected optionsFor(key: string): readonly FieldOption[] {
     const kind = this.editorKindFor(key);
     if (kind === 'bool') return BOOL_OPTIONS;
+    if (kind === 'warehouse') {
+      return [{ value: '(none)', label: 'بدون (الأكثر رصيدًا)' }, ...[...this.referenceStore.activeWarehouses().values()].map((w) => ({ value: w.id, label: w.nameAr }))];
+    }
     return [];
   }
 

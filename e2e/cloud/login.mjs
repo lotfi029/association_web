@@ -45,6 +45,8 @@ export const ROLES = {
   FrdClerk: 'kproof.frdclerk@local',
   // NWF N5: the beneficiaries-only user (no role; Inventory.Beneficiaries.View + Update) - created by e2e/cloud/nwf.mjs.
   NwfBen: 'kproof.nwfben@local',
+  // The Finance clerk whose money presses wait as Drafts (no role; money needs, Transactions.View + Create, no Submit) - by e2e/cloud/nwf.mjs.
+  NwfClerk: 'kproof.nwfclerk@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

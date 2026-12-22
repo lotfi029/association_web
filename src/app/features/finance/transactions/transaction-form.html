@@ -63,7 +63,9 @@
       />
       <ams-field label="أو مصدر غير مسجل" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
     }
-    @if (type() === 'Expense' && !settling()) {
+    @if (payeeLocked()) {
+      <ams-field label="المستفيد" data-testid="tx-payee-locked" [disabled]="true" [value]="value().beneficiaryLabel ?? '—'" />
+    } @else if (type() === 'Expense' && !settling()) {
       <ams-supplier-lookup-picker
         label="المستفيد من الصرف (مورد، اختياري)"
         [search]="searchSuppliers"

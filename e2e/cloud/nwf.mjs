@@ -693,7 +693,7 @@ try {
           && (await wl.page.locator('[data-testid="need-siblings"] a[href*="/beneficiaries/needs/"]').count()) >= 1);
       if (!viewport) {
         await visit(wl.page, '/beneficiaries/needs?turn=Now');
-        const button = wl.page.locator('app-needs-table [data-action="execute"]').first();
+        const button = wl.page.locator('app-needs-table [data-action="execute"] button').first();
         await button.waitFor({ timeout: 15000 });
         const at = await button.boundingBox();
         proof.check('work list: the row\'s button is in sight at 1440', Boolean(at) && at.x >= 0 && at.x + at.width <= wl.page.viewportSize().width, JSON.stringify(at));

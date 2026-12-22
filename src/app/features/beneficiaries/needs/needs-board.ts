@@ -18,7 +18,7 @@ import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPager } from '@ui/pager/pager';
 import { enumLabel } from '@util/enum-labels';
 import { totalCount } from '@util/server-paging';
-import { bulkActions, documentLink } from './need-actions';
+import { bulkActions, documentLink, moneyNeedsOnly } from './need-actions';
 import { NeedPressRunner } from './need-press';
 import { NeedWindow } from './need-window';
 import { NeedsTable } from './needs-table';
@@ -67,7 +67,13 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
     <div class="pagehead">
       <div>
         <h1>الاحتياجات</h1>
-        <p>احتياجات كل الأسر في مكان واحد: ما يمكن تنفيذه الآن، وما ينتظر الشراء أو إكمال البيانات.</p>
+        <p>
+          @if (moneyOnly()) {
+            الاحتياجات المالية لكل الأسر: ما يمكن صرفه الآن، وما ينتظر إكمال البيانات.
+          } @else {
+            احتياجات كل الأسر في مكان واحد: ما يمكن تنفيذه الآن، وما ينتظر الشراء أو إكمال البيانات.
+          }
+        </p>
       </div>
     </div>
 
@@ -96,12 +102,14 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
           (input)="typed(inputValue($event))"
           data-testid="needs-search"
         />
-        <select class="ams-field toolbar__select" aria-label="النوع" [value]="kind() ?? ''" (change)="setParam('kind', inputValue($event))" data-testid="needs-kind">
-          <option value="">كل الأنواع</option>
-          @for (k of kinds; track k) {
-            <option [value]="k">{{ kindLabel(k) }}</option>
-          }
-        </select>
+        @if (!moneyOnly()) {
+          <select class="ams-field toolbar__select" aria-label="النوع" [value]="kind() ?? ''" (change)="setParam('kind', inputValue($event))" data-testid="needs-kind">
+            <option value="">كل الأنواع</option>
+            @for (k of kinds; track k) {
+              <option [value]="k">{{ kindLabel(k) }}</option>
+            }
+          </select>
+        }
         <select class="ams-field toolbar__select" aria-label="الأولوية" [value]="priority() ?? ''" (change)="setParam('priority', inputValue($event))" data-testid="needs-priority">
           <option value="">كل الأولويات</option>
           @for (p of priorities; track p) {
@@ -121,7 +129,7 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
         }
       </div>
       <div class="chips" role="group" aria-label="متابعة المسودات">
-        @for (t of tags; track t) {
+        @for (t of tags(); track t) {
           <button type="button" class="chip" [class.is-on]="tag() === t" [attr.aria-pressed]="tag() === t" (click)="pickTag(tag() === t ? null : t)" [attr.data-testid]="'needs-tag-' + t">
             {{ tagLabel(t) }} <span class="chip__n" dir="ltr">{{ tagCount(t) }}</span>
           </button>
@@ -157,6 +165,7 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
           [busy]="press.busy()"
           (opened)="drawer.open($event.id)"
           [canUpdate]="canUpdate()"
+          [showFree]="!moneyOnly()"
           (completeRequested)="openFamily($event)"
           (pressRequested)="runPress($event.mode, [$event.need])"
           (documentRequested)="openDocument($event)"
@@ -277,7 +286,10 @@ export class NeedsBoardPage {
   protected readonly drawer = drawerParam();
 
   protected readonly statuses = STATUSES;
-  protected readonly tags = TAGS;
+  /** Finance staff (`Beneficiaries.Needs.ViewMoney` alone): the server sends money needs only, so the stock tiles, tags,
+   * column and band have nothing to show and are not asked for. */
+  protected readonly moneyOnly = computed(() => moneyNeedsOnly((p) => this.permissions.has(p)));
+  protected readonly tags = computed(() => (this.moneyOnly() ? TAGS.filter((t) => t === 'Incomplete' || t === 'AwaitingCompletion') : TAGS));
   protected readonly kinds = KINDS;
   protected readonly priorities = PRIORITIES;
 
@@ -347,7 +359,7 @@ export class NeedsBoardPage {
         forkJoin({
           list: this.api.board(filter, page, size),
           facets: this.api.facets({ familyId: filter.familyId, kind: filter.kind, priority: filter.priority, search: filter.search }).pipe(catchError(() => of(null))),
-          band: this.api.becameAvailable(0, 5).pipe(catchError(() => of(null))),
+          band: this.moneyOnly() ? of(null) : this.api.becameAvailable(0, 5).pipe(catchError(() => of(null))),
         }).pipe(
           map(({ list, facets, band }): BoardPage => {
             const rows = list.body ?? [];
@@ -381,6 +393,13 @@ export class NeedsBoardPage {
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const f = this.facets();
     const n = (v: number | undefined): string => (v === undefined ? '—' : String(v));
+    if (this.moneyOnly()) {
+      return [
+        { key: 'draft', label: 'مسودة', value: n(f?.byStatus.Draft) },
+        { key: 'incomplete', label: 'بيانات ناقصة', value: n(f?.incomplete), tone: f && f.incomplete > 0 ? 'warn' : null },
+        { key: 'completed', label: 'مكتمل هذا الشهر', value: n(f?.completedThisMonth) },
+      ];
+    }
     return [
       { key: 'draft', label: 'مسودة', value: n(f?.byStatus.Draft) },
       { key: 'available', label: 'متاح الآن', value: n(f?.available), tone: f && f.available > 0 ? 'accent' : null },

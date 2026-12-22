@@ -428,7 +428,7 @@ export function detailRoutes(): Route[] {
     // NWF N5: a need's full page (the window's «فتح كصفحة كاملة»), /beneficiaries/needs/<guid>.
     {
       matcher: idMatcher('beneficiaries/needs'),
-      canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
+      canMatch: [permissionGuard(['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'])],
       loadComponent: () => import('@features/beneficiaries/needs/need-page').then((m) => m.NeedPage),
     },
     {

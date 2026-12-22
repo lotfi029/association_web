@@ -5,7 +5,8 @@ import { BeneficiariesPermissions, FinancePermissions, InventoryPermissions } fr
  * NWF N5 slice B (05 `needs-table`, 01-product "One press"): what a need's row and window may do, pure so the table, the
  * bulk bar and the window agree, and each button is gated like its route (no 403 anywhere):
  * - «تنفيذ» issue → `Inventory.StockEntries.Create`, lending → `Inventory.Lending.Manage`, money → `Finance.Transactions.Create`;
- * - «شراء» → `Inventory.PurchaseOrders.Manage`; every press also needs `Inventory.Beneficiaries.View`;
+ * - «شراء» → `Inventory.PurchaseOrders.Manage`; every press also needs `Inventory.Beneficiaries.View`
+ *   (money: `Beneficiaries.Needs.ViewMoney` is enough);
  * - «إكمال البيانات» → `Inventory.Beneficiaries.Update`;
  * - «فتح المستند» → the document's own read permission.
  */
@@ -25,9 +26,15 @@ const PRESS_PERMISSION: Readonly<Record<NeedPressKind, string>> = {
   spend: FinancePermissions.Transactions.Create,
 };
 
+/** Finance staff: money needs only - no stock need, no family link, no attachment (the API sends none). */
+export function moneyNeedsOnly(has: Has): boolean {
+  return !has(BeneficiariesPermissions.Beneficiaries.View);
+}
+
 /** The caller may call this press route at all. */
 export function mayPress(kind: NeedPressKind, has: Has): boolean {
-  return has(BeneficiariesPermissions.Beneficiaries.View) && has(PRESS_PERMISSION[kind]);
+  const reads = has(BeneficiariesPermissions.Beneficiaries.View) || (kind === 'spend' && has(BeneficiariesPermissions.Needs.ViewMoney));
+  return reads && has(PRESS_PERMISSION[kind]);
 }
 
 /** Why «تنفيذ» can't run now (shown as the disabled button's reason), or null when it can. Permission is separate. */

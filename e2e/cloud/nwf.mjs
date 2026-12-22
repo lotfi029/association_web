@@ -536,6 +536,42 @@ try {
     await proof.axe(sk2, 'needs page (phone)');
     await clean(sk2, 'needs page (Storekeeper)');
     await sk2.context.close();
+
+    // ─── 12. The Accountant: money needs only (Beneficiaries.Needs.ViewMoney), and executes them ─────────────────
+    for (const viewport of [undefined, PHONE]) {
+      const where = viewport ? 'phone' : 'desktop';
+      const own = await mk({ kind: 'Finance', amount: 15, accountId: rich, expenseCategoryId: NEED_AID });
+      const ac = await login(browser, 'Accountant', viewport ? { viewport } : {});
+      await visit(ac.page, boardUrl);
+      await ac.page.getByTestId(`need-row-${own.number}`).waitFor({ timeout: 15000 });
+      await settle(ac.page);
+      proof.check(`Accountant (${where}): no stock need, no medical need`,
+        (await ac.page.getByTestId(`need-row-${issueNeed.number}`).count()) + (await ac.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
+      proof.check(`Accountant (${where}): no stock filter, tag or band`,
+        (await ac.page.locator('[data-testid="needs-kind"], [data-testid="needs-tag-Available"], [data-testid="needs-band"]').count()) === 0);
+      if (!viewport) {
+        const nav = await ac.page.locator('a[href="/beneficiaries"], a[href="/beneficiaries/waiting"]').count();
+        proof.check('Accountant: «الاحتياجات» in the menu, not the families or the waiting list', nav === 0 && (await ac.page.locator('a[href="/beneficiaries/needs"]').count()) > 0, String(nav));
+      }
+      await proof.step(ac, `needs page (Accountant, ${where})`);
+      await proof.axe(ac, `needs page (Accountant, ${where})`);
+      await rowOf(ac.page, own.number).click();
+      await ac.page.getByTestId('need-facts').waitFor({ timeout: 10000 });
+      proof.check(`Accountant (${where}): the window shows the amount`, plainText(await ac.page.getByTestId('need-amount').innerText()).includes('15'));
+      proof.check(`Accountant (${where}): no family link, edit, cancel or delete`,
+        (await ac.page.locator('[data-testid="drawer-title-link"], [data-testid="need-edit"], [data-testid="need-cancel"], [data-testid="need-delete"]').count()) === 0);
+      await proof.step(ac, `need window (Accountant, ${where})`);
+      await ac.page.getByTestId('need-execute').locator('button').first().click();
+      await ac.page.locator('.ams-toast__action', { hasText: 'فتح' }).first().waitFor({ timeout: 15000 }).catch(() => {});
+      await settle(ac.page);
+      const paid = (await must('Admin', 'GET', `/api/needs/${own.id}`)).madeDocuments ?? [];
+      proof.check(`Accountant (${where}): «تنفيذ» makes one posted expense`, paid.length === 1 && paid[0].docType === 'Expense' && paid[0].status !== 'Draft', JSON.stringify(paid));
+      await visit(ac.page, `/beneficiaries/needs/${own.id}`);
+      await ac.page.getByTestId('need-pagehead').waitFor({ timeout: 15000 });
+      proof.check(`Accountant (${where}): the need's page, the family name is no link`, (await ac.page.locator('.need-pagehead__family').count()) === 0);
+      await clean(ac, `Accountant ${where}`);
+      await ac.context.close();
+    }
   } finally {
     for (const [path, value] of beforeDefaults) await must('Admin', 'PUT', path, { value });
     await browser.close();

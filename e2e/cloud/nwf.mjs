@@ -290,7 +290,7 @@ try {
     await select(page, 'ben-settings-need-category').selectOption(leaf.appliances);
     await proof.step(admin, 'expense type: usual need category');
     await proof.axe(admin, 'expense type: usual need category');
-    await saveOf(page, 'ben-settings-need-category').click();
+    await page.locator('[data-testid="dialog-save"] button:visible').first().click();
     await settle(page);
     const typeNow = (await must('Admin', 'GET', '/api/families/lookups/case/expense-types')).find((t) => t.id === expType);
     proof.check('settings: the expense type keeps its usual need category', typeNow.needCategoryId === leaf.appliances, String(typeNow.needCategoryId));
@@ -391,7 +391,7 @@ try {
     await pick(itemBlock, 'need-item', stocked[1]);
     await field(itemBlock, 'need-quantity').fill('1');
     const stockWh4 = sql1(`select w."Id" || '|' || w."NameAr" from inv."StockBalances" b join inv."Warehouses" w on w."Id" = b."WarehouseId" where b."ItemId" = '${stocked[0]}' and w."IsActive" order by b."ActualQty" desc limit 1`).split('|');
-    if (await itemBlock.getByTestId('need-warehouse').count()) await pick(itemBlock, 'need-warehouse', stockWh4[1]);
+    if (await itemBlock.getByTestId('need-warehouse').count()) await select(itemBlock, 'need-warehouse').selectOption(stockWh4[0]);
     await settle(page);
     const effect4 = plainText(await conv.getByTestId('convert-effect').innerText());
     proof.check('execute: the form shows the balance and the stock, before and after', effect4.includes(payer[1]) && effect4.includes('المتاح قبل'), effect4.replace(/\s+/g, ' '));

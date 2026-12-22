@@ -78,7 +78,9 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
         <p>{{ mayExecute() ? 'ابدأ بما يمكنك إنهاؤه الآن.' : 'احتياجات كل الأسر، ومن ينتظره كل احتياج.' }}</p>
       </div>
       @if (canUpdate()) {
-        <ams-button variant="primary" (click)="editor.add()" data-testid="needs-add">احتياج جديد</ams-button>
+        <div class="pagehead__actions">
+          <ams-button variant="primary" (click)="editor.add()" data-testid="needs-add">احتياج جديد</ams-button>
+        </div>
       }
     </div>
 
@@ -156,7 +158,6 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
           [busy]="press.busy()"
           (opened)="drawer.open($event.id)"
           [canUpdate]="canUpdate()"
-          [showFree]="!moneyOnly()"
           (completeRequested)="editor.edit($event)"
           (pressRequested)="runPress($event.mode, [$event.need])"
           (documentRequested)="openDocument($event)"
@@ -254,7 +255,7 @@ export class NeedsBoardPage {
 
   protected readonly statuses = STATUSES;
   /** Finance staff (`Beneficiaries.Needs.ViewMoney` alone): the server sends money needs only, so the stock
-   * filters and column have nothing to show. */
+   * filters have nothing to show. */
   protected readonly moneyOnly = computed(() => moneyNeedsOnly((p) => this.permissions.has(p)));
   protected readonly tags = computed(() => (this.moneyOnly() ? TAGS.filter((t) => t === 'Incomplete' || t === 'AwaitingCompletion') : TAGS));
   protected readonly kinds = KINDS;

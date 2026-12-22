@@ -62,7 +62,6 @@
 
 .num {
   font-family: var(--font-num);
-  direction: ltr;
   unicode-bidi: isolate;
 }
 
@@ -194,8 +193,7 @@
 
 .need-steps {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2) var(--s4);
+  gap: var(--s2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -205,7 +203,7 @@
   li {
     padding-top: var(--s1);
     border-top: 3px solid var(--border);
-    min-width: 7rem;
+    flex: 0 1 9rem;
   }
 
   .is-done {

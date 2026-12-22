@@ -214,7 +214,16 @@ try {
     await proof.axe(admin, 'need window');
     await closeWindow(page);
 
-    const action = page.getByTestId(`need-action-${lending.number}`).locator('button').first();
+    // A lending with no receiver: the one thing here only an edit can fill (a new lending gets the family's head).
+    const lend = {
+      beneficiaryId: null, categoryId: leaf.appliances, kind: 'Inventory', itemId: lending.itemId, quantity: 1, warehouseId: null, receiverName: null,
+      receiverNationalId: null, receiverPhone: null, periodType: 'Open', amount: null, accountId: null, expenseCategoryId: null,
+      description: `KPROOF-NWF5 ${TAG}`, priority: null, neededBy: null, notes: null,
+    };
+    const noReceiver = await must('Admin', 'POST', `/api/families/${fam}/needs`, lend, [201]);
+    await must('Admin', 'PUT', `/api/needs/${noReceiver.id}`, lend, [204]);
+    await openNeedsTab(admin, fam);
+    const action = page.getByTestId(`need-action-${noReceiver.number}`).locator('button').first();
     const actionText = plainText(await action.innerText()).trim();
     proof.check('an incomplete Draft offers «إكمال البيانات»', actionText === 'إكمال البيانات', actionText);
     await action.click();
@@ -681,7 +690,16 @@ try {
       await settle(wl.page);
       proof.check(`details page (${where}): steps, effect, balances and the family's other needs`,
         (await wl.page.locator('[data-testid="need-steps"] .is-done').count()) === 2 && (await wl.page.getByTestId('need-balances').count()) === 1
-          && plainText(await wl.page.getByTestId('need-siblings').innerText()).includes(sql1(`select "NameAr" from inv."Items" where "Id" = '${stocked[0]}'`)));
+          && (await wl.page.locator('[data-testid="need-siblings"] a[href*="/beneficiaries/needs/"]').count()) >= 1);
+      if (!viewport) {
+        await visit(wl.page, '/beneficiaries/needs?turn=Now');
+        const button = wl.page.locator('app-needs-table [data-action="execute"]').first();
+        await button.waitFor({ timeout: 15000 });
+        const at = await button.boundingBox();
+        proof.check('work list: the row\'s button is in sight at 1440', Boolean(at) && at.x >= 0 && at.x + at.width <= wl.page.viewportSize().width, JSON.stringify(at));
+        await visit(wl.page, `/beneficiaries/needs/${ready.id}`);
+        await wl.page.getByTestId('press-balance').waitFor({ timeout: 15000 });
+      }
       await proof.step(wl, `details page (${where})`);
       await proof.axe(wl, `details page (${where})`);
       await inner(wl.page, 'need-execute').click();

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, output, signal, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, qty } from '@core/format/format';
@@ -55,7 +55,9 @@ import { canCancel, canEditAll, needState } from './need-rules';
   imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, NeedPressWindow, NeedRelated, NgTemplateOutlet, RouterLink],
   template: `
     <ng-template #actions let-n>
-      @if (pressExecute(n)) {
+      @if (waitingDocument(n); as doc) {
+        <ams-button variant="primary" size="sm" (click)="openWaiting(doc)" data-testid="need-finish-doc">إكمال المستند</ams-button>
+      } @else if (pressExecute(n)) {
         <ams-button
           variant="primary"
           size="sm"
@@ -307,6 +309,7 @@ export class NeedWindow {
   private readonly caseApi = inject(CaseDataApiService);
   private readonly attachmentsApi = inject(BeneficiaryAttachmentsApiService);
   private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
   private readonly reference = inject(ReferenceStore);
   private readonly financeNames = inject(FinanceNamesStore);
@@ -420,6 +423,15 @@ export class NeedWindow {
   }
   protected pressBuy(n: NeedDto): boolean {
     return !this.readOnly() && canBuy(n) && mayPress('buy', this.has);
+  }
+  /** The Draft document the need waits for, when the caller may open it. */
+  protected waitingDocument(n: NeedDto): { readonly path: string; readonly query: Record<string, string> | null } | null {
+    if (n.status !== 'Draft' || n.turn !== 'Step' || !n.tags.includes('AwaitingCompletion')) return null;
+    const doc = this.madeDocuments().find((d) => d.docType !== 'PurchaseOrder' && (d.status === 'Draft' || d.status === 'PendingApproval'));
+    return doc ? documentLink(doc.docType, doc.id, this.has) : null;
+  }
+  protected openWaiting(link: { readonly path: string; readonly query: Record<string, string> | null }): void {
+    void this.router.navigate([link.path], { queryParams: link.query ?? {} });
   }
   protected blocked(n: NeedDto): string | null {
     return canExecute(n, this.has) ? null : executeBlocked(n, this.has);

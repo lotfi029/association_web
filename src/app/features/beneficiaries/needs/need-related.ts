@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { money, qty } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
-import type { NeedDto } from '@data/beneficiaries/models/need.model';
+import type { NeedDto, NeedTurn } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AccountsApiService } from '@data/finance/accounts-api.service';
 import { AmsPill } from '@ui/pill/pill';
@@ -11,10 +11,11 @@ import { safeRxResource } from '@util/safe-resource';
 import { needState } from './need-rules';
 
 const SHOWN = 6;
+const ORDER: readonly NeedTurn[] = ['Now', 'Step', 'Other', 'Done'];
 
 /**
  * The side of a need's page: the account balances of a money need still to be paid (`Finance.Accounts.View`), and the
- * family's other needs, the open ones first, each a link to its own page.
+ * family's other needs, what can be done now first, each a link to its own page.
  */
 @Component({
   selector: 'app-need-related',
@@ -25,7 +26,7 @@ const SHOWN = 6;
         <h2 class="need-h">الأرصدة</h2>
         @for (a of balances(); track a.id) {
           <p class="line">
-            <span>{{ a.nameAr }}</span> <bdi class="num">{{ amount(a.balance) }}</bdi>
+            <span>{{ a.nameAr }}</span> <bdi>{{ amount(a.balance) }}</bdi>
           </p>
         }
       </section>
@@ -78,7 +79,7 @@ export class NeedRelated {
   protected readonly others = computed(() =>
     (this.family.hasValue() ? this.family.value() : [])
       .filter((n) => n.id !== this.need().id)
-      .sort((a, b) => Number(a.status !== 'Draft') - Number(b.status !== 'Draft'))
+      .sort((a, b) => ORDER.indexOf(a.turn) - ORDER.indexOf(b.turn))
       .slice(0, SHOWN),
   );
 

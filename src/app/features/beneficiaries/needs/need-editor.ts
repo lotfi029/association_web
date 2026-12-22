@@ -18,6 +18,7 @@ import { NeedCreate } from './need-create';
   selector: 'app-need-editor',
   imports: [AmsEntityPicker, NeedCreate],
   template: `
+    @if (used()) {
     <app-need-create
       #form
       [(open)]="open"
@@ -42,6 +43,7 @@ import { NeedCreate } from './need-create';
         />
       }
     </app-need-create>
+    }
   `,
   host: { style: 'display: contents' },
 })
@@ -50,11 +52,13 @@ export class NeedEditor {
   private readonly members = inject(FamilyMembersApiService);
   private readonly api = inject(NeedsApiService);
   private readonly toast = inject(ToastBus);
-  private readonly form = viewChild.required<NeedCreate>('form');
+  private readonly form = viewChild<NeedCreate>('form');
 
   /** The created need, or null after an edit. */
   readonly saved = output<NeedCreated | null>();
 
+  /** The form (and what it reads) is there from the first opening: a page may be shown to someone who can't use it. */
+  protected readonly used = signal(false);
   protected readonly open = signal(false);
   protected readonly editing = signal<NeedDto | null>(null);
   protected readonly family = signal<{ readonly id: string; readonly nameAr: string } | null>(null);
@@ -83,6 +87,7 @@ export class NeedEditor {
       this.people.set(people);
       this.family.set(family);
       this.editing.set(need);
+      this.used.set(true);
       this.open.set(true);
     } catch {
       this.toast.show('تعذّر فتح نموذج الاحتياج. حاول مرة أخرى.', 'danger');
@@ -103,7 +108,7 @@ export class NeedEditor {
     const f = this.found().find((x) => x.id === id);
     this.family.set(f ? { id: f.id, nameAr: f.nameAr } : null);
     this.people.set([]);
-    this.form().clearPerson();
+    this.form()?.clearPerson();
     if (!f) return;
     const people = await firstValueFrom(this.members.list(f.id)).catch(() => []);
     if (mine === this.peopleNo) this.people.set(people);

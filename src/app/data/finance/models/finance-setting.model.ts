@@ -14,6 +14,8 @@ export interface FinanceSettingItem {
 
 /** The keys seeded by the API (read live, W8). */
 export const FINANCE_SETTING_KEYS = {
+  /** The account every money need starts with (an account id or `(none)`). */
+  NeedsDefaultAccountId: 'Finance.Needs.DefaultAccountId',
   RequireDifferentApprover: 'Finance.RequireDifferentApprover',
   SponsorshipGraceDays: 'Finance.SponsorshipGraceDays',
   AttachmentMaxMb: 'Finance.AttachmentMaxMb',

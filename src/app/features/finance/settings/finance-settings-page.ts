@@ -2,8 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { SettingsPermissions } from '@core/permissions/permissions';
+import { FinancePermissions, SettingsPermissions } from '@core/permissions/permissions';
 import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
+import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
 import { FINANCE_SETTING_KEYS, FINANCE_SETTING_NO_DATE, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -13,7 +14,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
-type EditorKind = 'bool' | 'number' | 'money' | 'date' | 'extensions' | 'text';
+type EditorKind = 'bool' | 'number' | 'money' | 'date' | 'extensions' | 'account' | 'text';
 
 interface SettingText {
   readonly label: string;
@@ -29,6 +30,13 @@ interface SettingText {
  * validates and normalizes each value (`UpdateFinanceSettingHandler`): the bool is stored lower-case `true`/`false`.
  */
 const SETTING_TEXT: Record<string, SettingText> = {
+  [FINANCE_SETTING_KEYS.NeedsDefaultAccountId]: {
+    label: 'الحساب الافتراضي للاحتياجات',
+    group: 'الاحتياجات',
+    description: 'يبدأ به كل احتياج مالي جديد، ويغيّره من لديه صلاحية الحركات المالية. بدونه يبقى الاحتياج بانتظار المالية.',
+    editor: 'account',
+    order: 0,
+  },
   [FINANCE_SETTING_KEYS.RequireDifferentApprover]: {
     label: 'منع اعتماد المنشئ لمستنده',
     group: 'الاعتماد',
@@ -127,6 +135,15 @@ export class FinanceSettingsPage {
   protected readonly boolOptions = BOOL_OPTIONS;
   protected readonly extensions = EXTENSIONS;
   protected readonly noDate = FINANCE_SETTING_NO_DATE;
+
+  /** The accounts list needs its own permission; without it the row shows read-only. */
+  protected readonly canPickAccount = computed(() => this.canUpdate() && this.permissions.has(FinancePermissions.Transactions.View));
+  private readonly accounts = safeHttpResource<readonly AccountLookupItem[]>(() => (this.permissions.has(FinancePermissions.Transactions.View) ? '/api/finance/lookups/accounts' : undefined));
+  protected accountOptions(current: string): readonly FieldOption[] {
+    const out: FieldOption[] = [{ value: FINANCE_SETTING_NO_DATE, label: 'غير محدد' }, ...(safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} — ${a.fundNameAr}` }))];
+    if (!out.some((o) => o.value === current)) out.push({ value: current, label: 'حساب محدد' });
+    return out;
+  }
 
   protected readonly settings = safeHttpResource<readonly FinanceSettingItem[]>(() => '/api/finance/settings');
   protected readonly items = computed(() =>

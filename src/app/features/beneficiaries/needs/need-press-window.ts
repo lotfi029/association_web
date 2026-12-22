@@ -71,6 +71,8 @@ export class NeedPressWindow {
   private readonly refusals = signal<Readonly<Partial<Record<NeedPressKind | 'skipped', readonly NeedPressRefusal[]>>>>({});
   protected readonly warehouses = signal<readonly { readonly id: string; readonly nameAr: string }[]>([]);
   private readonly warehouseOf = signal<Readonly<Record<string, string>>>({});
+  /** The planned expense whose account field was emptied: its account still stands until another is chosen. */
+  protected readonly cleared = signal<string | null>(null);
   private readonly accountOf = signal<Readonly<Record<string, string>>>({});
   protected readonly files = signal<ReadonlyMap<string, File>>(new Map());
   protected readonly made = signal<readonly MadeRow[]>([]);
@@ -102,6 +104,7 @@ export class NeedPressWindow {
     this.warehouses.set([]);
     this.warehouseOf.set({});
     this.accountOf.set({});
+    this.cleared.set(null);
     this.files.set(new Map());
     this.made.set([]);
     this.failed.set([]);
@@ -164,6 +167,7 @@ export class NeedPressWindow {
 
   protected chooseAccount(needIds: readonly string[], id: string | null): void {
     if (!id) return;
+    this.cleared.set(null);
     this.accountOf.update((m) => ({ ...m, ...Object.fromEntries(needIds.map((n) => [n, id])) }));
     void this.replan(needIds);
   }

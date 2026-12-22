@@ -56,13 +56,13 @@
             </header>
             @if (r.plan.docType === 'Expense') {
               @for (n of needsOf(needIds(r.plan)); track n.id) {
-                <p class="press-line"><span>{{ what(n) }} · <bdi dir="ltr">{{ n.number }}</bdi></span> <bdi dir="ltr" class="press-num">{{ amount(n.amount) }}</bdi></p>
+                <p class="press-line"><span>{{ what(n) }} · <bdi dir="ltr">{{ n.number }}</bdi></span> <bdi class="press-num">{{ amount(n.amount) }}</bdi></p>
               }
               <dl class="press-effect">
-                <div><dt>المبلغ</dt><dd dir="ltr">{{ amount(r.plan.amount) }}</dd></div>
+                <div><dt>المبلغ</dt><dd>{{ amount(r.plan.amount) }}</dd></div>
                 <div><dt>بند المصروف</dt><dd>{{ r.plan.categoryNameAr }}</dd></div>
-                <div data-testid="press-balance"><dt>رصيد الحساب قبل</dt><dd dir="ltr">{{ amount(r.plan.before) }}</dd></div>
-                <div><dt>بعد</dt><dd dir="ltr">{{ amount(r.plan.after) }}</dd></div>
+                <div data-testid="press-balance"><dt>رصيد الحساب قبل</dt><dd>{{ amount(r.plan.before) }}</dd></div>
+                <div><dt>بعد</dt><dd>{{ amount(r.plan.after) }}</dd></div>
               </dl>
               <ams-entity-picker
                 label="الحساب"
@@ -71,10 +71,13 @@
                 [selectedLabel]="r.plan.accountNameAr ?? null"
                 [value]="r.plan.accountId ?? null"
                 [disabled]="stage() === 'running'"
-                (valueChange)="chooseAccount(needIds(r.plan), $event)"
+                (valueChange)="$event ? chooseAccount(needIds(r.plan), $event) : cleared.set(key(r.plan))"
                 (searchChanged)="searchAccounts($event)"
                 data-testid="press-account"
               />
+              @if (cleared() === key(r.plan)) {
+                <small class="press-why" role="status" data-testid="press-account-kept">يُصرف من {{ r.plan.accountNameAr }} حتى تختار حسابًا غيره.</small>
+              }
             } @else {
               <table class="press-table">
                 <thead>

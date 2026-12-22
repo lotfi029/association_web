@@ -526,7 +526,7 @@ try {
     proof.check('bulk: the need that can\'t be paid is left out with an account picker',
       plainText(await win(ad.page).getByTestId('press-left-out').innerText()).includes(huge.number) && (await win(ad.page).getByTestId('press-cure-account').count()) === 1);
     await win(ad.page).getByTestId('press-account').locator('button').first().click();
-    proof.check('bulk: an emptied account field says which account still pays', (await win(ad.page).getByTestId('press-account-kept').count()) === 1);
+    proof.check('bulk: an emptied account field says which account still pays', await win(ad.page).getByTestId('press-account-kept').waitFor({ timeout: 5000 }).then(() => true, () => false));
     await proof.step(ad, 'press confirmation (bulk)');
     await proof.axe(ad, 'press confirmation (bulk)');
     await proof.sweep?.(ad, 'press confirmation (bulk)');

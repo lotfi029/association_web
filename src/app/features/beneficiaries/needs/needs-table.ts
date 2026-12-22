@@ -220,7 +220,7 @@ export class NeedsTable {
 
   /** Why a Draft row only offers «عرض» (the button's tooltip). */
   protected blockedText(n: NeedDto): string | null {
-    return n.status === 'Draft' ? executeBlocked(n) : null;
+    return n.status === 'Draft' ? executeBlocked(n, (p) => this.permissions.has(p)) : null;
   }
 
   protected freeText(n: NeedDto): string {

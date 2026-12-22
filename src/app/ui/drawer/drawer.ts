@@ -174,7 +174,8 @@ export interface DrawerChip {
             </div>
           }
 
-          <div class="ams-drawer__body">
+          <!-- Focusable so the keyboard can scroll a body with no control in it (axe scrollable-region-focusable). -->
+          <div class="ams-drawer__body" tabindex="0">
             <ng-container [ngTemplateOutlet]="body" />
           </div>
           <div class="ams-drawer__foot"><ng-container [ngTemplateOutlet]="foot" /></div>

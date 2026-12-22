@@ -37,11 +37,17 @@ export function mayPress(kind: NeedPressKind, has: Has): boolean {
   return reads && has(PRESS_PERMISSION[kind]);
 }
 
+/** The missing fields the confirmation window can't fill: the warehouse is chosen there, and the account by who sees accounts. */
+export function missingForPress(n: Pick<NeedDto, 'missing'>, has: Has): readonly string[] {
+  return n.missing.filter((m) => m !== 'المخزن' && !(m === 'الحساب' && has(FinancePermissions.Transactions.View)));
+}
+
 /** Why «تنفيذ» can't run now (shown as the disabled button's reason), or null when it can. Permission is separate. */
-export function executeBlocked(n: Pick<NeedDto, 'status' | 'kind' | 'tags' | 'missing'>): string | null {
+export function executeBlocked(n: Pick<NeedDto, 'status' | 'kind' | 'tags' | 'missing'>, has: Has): string | null {
   if (n.status !== 'Draft') return 'الاحتياج ليس مسودة';
   if (n.tags.includes('AwaitingCompletion')) return 'بانتظار إكمال المستند';
-  if (n.missing.length > 0) return `بيانات ناقصة: ${n.missing.join('، ')}`;
+  const missing = missingForPress(n, has);
+  if (missing.length > 0) return `بيانات ناقصة: ${missing.join('، ')}`;
   if (n.kind !== 'Finance' && !n.tags.includes('Available')) return 'الكمية غير متاحة في المخازن';
   return null;
 }
@@ -52,7 +58,7 @@ export function canBuy(n: Pick<NeedDto, 'status' | 'kind' | 'tags'>): boolean {
 }
 
 export function canExecute(n: NeedDto, has: Has): boolean {
-  return executeBlocked(n) === null && mayPress(executeKind(n), has);
+  return executeBlocked(n, has) === null && mayPress(executeKind(n), has);
 }
 
 /** The document a final need was completed by, as a link the caller may open (else null). */
@@ -78,8 +84,8 @@ export function documentLink(docType: string | null, id: string | null, has: Has
 export function rowAction(n: NeedDto, has: Has, canUpdate: boolean): NeedRowAction {
   if (n.status === 'Draft') {
     if (n.tags.includes('AwaitingCompletion')) return 'view';
-    if (n.missing.length > 0) return canUpdate ? 'complete' : 'view';
     if (canExecute(n, has)) return 'execute';
+    if (n.missing.length > 0) return canUpdate ? 'complete' : 'view';
     if (canBuy(n) && mayPress('buy', has)) return 'buy';
     return 'view';
   }
@@ -94,11 +100,11 @@ export const ROW_ACTION_LABELS: Readonly<Record<NeedRowAction, string>> = {
   view: 'عرض',
 };
 
-/** The bulk bar: «تنفيذ» only when every selected row allows it, «شراء» likewise (05 `needs-board`). */
+/** The bulk bar: a button shows when one selected row allows it; the confirmation lists the others with their reasons. */
 export function bulkActions(rows: readonly NeedDto[], has: Has): { execute: boolean; buy: boolean } {
   return {
-    execute: rows.length > 0 && rows.every((n) => canExecute(n, has)),
-    buy: rows.length > 0 && rows.every((n) => canBuy(n)) && mayPress('buy', has),
+    execute: rows.some((n) => canExecute(n, has)),
+    buy: rows.some((n) => canBuy(n)) && mayPress('buy', has),
   };
 }
 

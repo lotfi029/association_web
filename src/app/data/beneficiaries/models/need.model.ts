@@ -196,6 +196,39 @@ export interface NeedPressResult {
   readonly refused: readonly NeedPressRefusal[];
 }
 
+/** One document a press would make (`…/from-needs/preview`). Stock documents carry the warehouse and `lines`; an expense
+ *  carries the account, the amount and `needIds`. */
+export interface NeedPressPlan {
+  readonly docType: NeedDocType;
+  /** Finished in the press; false = it stays a Draft. */
+  readonly finishes: boolean;
+  /** The only thing that keeps the caller from finishing it (null for none). */
+  readonly requiredFile?: 'DistributionProof' | 'Pledge' | null;
+  readonly warehouseId?: string;
+  readonly warehouseNameAr?: string;
+  readonly lines?: readonly { readonly needId: string; readonly qty: number; readonly before: number | null; readonly after: number | null }[];
+  readonly accountId?: string;
+  readonly accountNameAr?: string;
+  readonly categoryNameAr?: string;
+  readonly amount?: number;
+  readonly before?: number;
+  readonly after?: number;
+  readonly needIds?: readonly string[];
+}
+
+export interface NeedPressPreview {
+  readonly planned: readonly NeedPressPlan[];
+  readonly refused: readonly NeedPressRefusal[];
+  /** Stock presses: the warehouses the caller may choose. */
+  readonly warehouses?: readonly { readonly id: string; readonly nameAr: string }[] | null;
+}
+
+/** The confirmation's choice per need, in place of the need's own warehouse or account. */
+export interface NeedPressChoices {
+  readonly warehouses?: readonly { readonly needId: string; readonly warehouseId: string }[];
+  readonly accounts?: readonly { readonly needId: string; readonly accountId: string }[];
+}
+
 /** N3/N5 chips on another module's document window: a hidden need has no id and no number («احتياج محجوب»). */
 export interface DocumentNeedChip {
   readonly id: string | null;

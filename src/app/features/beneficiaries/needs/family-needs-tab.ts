@@ -20,7 +20,7 @@ import { NeedsTable } from './needs-table';
  * NWF (05, family profile «الاحتياجات»): the family's needs on the shared `needs-table`, «إضافة احتياج» (the family
  * fixed) and the need window (`?open=<needId>`). Writes need `Inventory.Beneficiaries.Update`; a merged family is read
  * only. A medical need never reaches a caller without Health (the server drops it). Slice B: the row's one-press button
- * (gated like its route), the bulk bar «تنفيذ» / «شراء» (only when every selected need allows it), the per-need refusal
+ * (gated like its route), the bulk bar «تنفيذ» / «شراء» (when one selected need allows it), the per-need refusal
  * sentence, and «عرض في صفحة الاحتياجات» (the needs page filtered to this family, `?family=<id>`).
  */
 @Component({
@@ -125,6 +125,7 @@ export class FamilyNeedsTab {
   protected async runPress(mode: 'execute' | 'buy', rows: readonly NeedDto[]): Promise<void> {
     if (!rows.length || this.readOnly()) return;
     const r = await this.press.run(mode, rows);
+    if (!r) return;
     this.refusals.set(r.refused);
     this.selected.set(new Set(Object.keys(r.refused)));
     this.onChanged();

@@ -31,6 +31,7 @@ import { ToastBus } from '@util/toast-bus';
 import { attachmentErrorText } from '../beneficiary-errors';
 import { canBuy, canExecute, docTypeAr, documentLink, executeBlocked, executeKind, mayPress, moneyNeedsOnly } from './need-actions';
 import { NeedPressRunner } from './need-press';
+import { NeedPressWindow } from './need-press-window';
 import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need-rules';
 
 /**
@@ -47,7 +48,7 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
  */
 @Component({
   selector: 'app-need-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, RouterLink],
+  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, RouterLink, NeedPressWindow],
   template: `
     <ams-drawer
       sizeKey="need"
@@ -232,6 +233,8 @@ import { canCancel, canEditAll, needStatusVariant, needTagVariant } from './need
       }
     </ams-drawer>
 
+    <app-need-press-window />
+
     <ams-reason-dialog
       [(open)]="cancelOpen"
       title="إلغاء الاحتياج"
@@ -394,11 +397,12 @@ export class NeedWindow {
     return !this.readOnly() && canBuy(n) && mayPress('buy', this.has);
   }
   protected blocked(n: NeedDto): string | null {
-    return canExecute(n, this.has) ? null : executeBlocked(n);
+    return canExecute(n, this.has) ? null : executeBlocked(n, this.has);
   }
   protected async runPress(n: NeedDto, mode: 'execute' | 'buy'): Promise<void> {
     this.refusal.set(null);
     const r = await this.press.run(mode, [n]);
+    if (!r) return;
     this.refusal.set(r.refused[n.id] ?? null);
     this.detail.reload();
     this.changed.emit();

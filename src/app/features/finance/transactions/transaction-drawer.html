@@ -28,6 +28,11 @@
         {{ d.lockedBy === 'Sponsorship' ? 'مستند من الكفالات.' : 'مستند من تكاليف بند الإنتاج.' }}
         المبلغ والصندوق يُعدَّلان من مصدره؛ اختر الحساب ثم رحّله.
       </p>
+    } @else if (canEdit() && d.needs?.length) {
+      <p class="note note--warning banner" data-testid="tx-need-locked">
+        صدر من احتياج: الأسرة والمبلغ لا يتغيّران هنا. يمكنك تغيير الحساب والتاريخ والبيان، أو إلغاء المسودة وتعديل الاحتياج ثم تنفيذه من جديد.
+        <ams-need-chips [needs]="d.needs ?? []" />
+      </p>
     } @else if (d.isSystemGenerated && d.status === 'Draft') {
       <p class="note note--warning banner" data-testid="system-draft-note">
         مسودة آلية من استلام مورد في المخزون. اختر الحساب الذي دُفع منه{{ d.amount > 0 ? '' : ' وأدخل المبلغ (لم يُحدَّد بعد)' }} ثم رحّلها.
@@ -43,7 +48,8 @@
         [type]="editableType() ?? 'Expense'"
         [fundId]="d.fundId"
         [accountLabels]="accountLabels()"
-        [amountLocked]="!!d.lockedBy"
+        [amountLocked]="!!d.lockedBy || !!d.needs?.length"
+        [payeeLocked]="!!d.needs?.length"
         [(value)]="form"
       />
     } @else {

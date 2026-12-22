@@ -109,6 +109,6 @@ export class TransactionPrint {
     const d = this.doc();
     if (!d) return '';
     if (d.type === 'Income') return d.sourceSupplierNameAr ?? d.sourceText ?? '';
-    return d.payeeSupplierNameAr ?? d.payeeBeneficiaryNameAr ?? d.payeeText ?? '';
+    return d.payeeSupplierNameAr ?? d.payeeFamilyNameAr ?? d.payeeText ?? '';
   });
 }

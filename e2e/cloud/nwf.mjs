@@ -83,28 +83,28 @@ async function closeWindow(page) {
 }
 
 // ─── the beneficiaries-only user (no role, two grants; never a shared role user) ────────────────────────────────────
-async function ensureBenUser() {
+async function ensureUser(name, lastNameAr, nationalId, permissions) {
   const admin = await tokenFor('Admin');
-  const user = { email: 'kproof.nwfben@local', nationalId: '29001010199921' };
+  const user = { email: `kproof.${name}@local`, nationalId };
   let emp = await client.findEmployee(admin, user);
   if (!emp) {
     const departments = await must('Admin', 'GET', '/api/departments');
     const department = departments.find((d) => d.isActive);
     await must('Admin', 'POST', '/api/employees', {
-      firstNameAr: 'KPROOF-NWF', lastNameAr: 'باحث الاحتياجات', nationalId: user.nationalId, departmentId: department.id,
-      hireDate: '2026-01-01', notes: 'KPROOF nwf: Beneficiaries View + Update only, no role', email: user.email,
+      firstNameAr: 'KPROOF-NWF', lastNameAr, nationalId: user.nationalId, departmentId: department.id,
+      hireDate: '2026-01-01', notes: `KPROOF nwf: ${permissions.join(', ')}, no role`, email: user.email,
     }, [201]);
     emp = await client.findEmployee(admin, user);
   }
-  await client.ensureUserLogin(admin, emp.id, emp.userName ?? 'kproof.nwfben', { grant: !emp.hasSystemAccess });
-  for (const permission of ['Inventory.Beneficiaries.View', 'Inventory.Beneficiaries.Update']) {
+  await client.ensureUserLogin(admin, emp.id, emp.userName ?? `kproof.${name}`, { grant: !emp.hasSystemAccess });
+  for (const permission of permissions) {
     const granted = sql1(`select count(*) from hr.user_permission_overrides where "UserId" = '${emp.id}' and "Permission" = '${permission}' and "IsGranted" and "IsActive"`);
     if (granted === '0') {
-      await must('Admin', 'POST', `/api/employees/${emp.id}/permissions/grant`, { permission, reason: 'KPROOF nwf: the beneficiaries-only user', expiresAt: null }, [200, 204]);
+      await must('Admin', 'POST', `/api/employees/${emp.id}/permissions/grant`, { permission, reason: 'KPROOF nwf', expiresAt: null }, [200, 204]);
     }
   }
   const roles = await must('Admin', 'GET', `/api/employees/${emp.id}/roles`);
-  proof.check('NwfBen has no role', roles.length === 0, roles.map((r) => r.name).join(', '));
+  proof.check(`${name} has no role`, roles.length === 0, roles.map((r) => r.name).join(', '));
 }
 
 // ─── data (Admin through the API) ─────────────────────────────────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ const stocked = sql1(`select i."Id" || '|' || i."NameAr" from inv."Items" i join
 try {
   proof.check('master data', Boolean(leaf.appliances && leaf.medical && account[0] && expenseCategory && expType && stocked[0]),
     `appliances ${Boolean(leaf.appliances)} medical ${Boolean(leaf.medical)} account ${Boolean(account[0])} item ${Boolean(stocked[0])}`);
-  await ensureBenUser();
+  await ensureUser('nwfben', 'باحث الاحتياجات', '29001010199921', ['Inventory.Beneficiaries.View', 'Inventory.Beneficiaries.Update']);
 
   // A lendable item of this run (no stock: the server leaves the warehouse empty → «بيانات ناقصة»).
   const piece = sql1(`select "Id" from inv."UnitsOfMeasure" where not "AllowsFractions" and "IsActive" order by "Code" limit 1`);
@@ -572,6 +572,47 @@ try {
       await clean(ac, `Accountant ${where}`);
       await ac.context.close();
     }
+
+    // ─── 13. a Draft made from a need: who receives what is locked, the rest is not ──────────────────────────────
+    const PROOF_KEY = '/api/inventory/settings/Inventory.RequireDistributionProof';
+    const wasProof = (await must('Admin', 'GET', '/api/inventory/settings')).find((x) => x.key === 'Inventory.RequireDistributionProof').value;
+    let draftId;
+    try {
+      await must('Admin', 'PUT', PROOF_KEY, { value: 'true' });
+      const waiting = await mk({ kind: 'Inventory', itemId: stocked[0], quantity: 1, warehouseId: stockWh });
+      draftId = (await must('Admin', 'POST', '/api/inventory/stock-issues/from-needs', { needIds: [waiting.id] })).made[0].id;
+    } finally {
+      await must('Admin', 'PUT', PROOF_KEY, { value: wasProof });
+    }
+    const dr = await login(browser, 'Admin');
+    await visit(dr.page, `/inventory/documents/${draftId}`);
+    await dr.page.getByTestId('doc-need-locked').waitFor({ timeout: 15000 });
+    await settle(dr.page);
+    proof.check('Draft issue from a need: no add, remove, item or unit choice',
+      (await dr.page.locator('[data-testid="doc-add-line"], .lines__remove, .lines app-item-picker, [data-testid="doc-line-unit"]').count()) === 0);
+    proof.check('Draft issue from a need: the quantity is disabled, the warehouse is not',
+      (await dr.page.locator('.lines input').first().isDisabled()) && (await dr.page.getByTestId('doc-source').locator('select, button, input').first().isEnabled()));
+    await proof.step(dr, 'locked stock issue');
+    await proof.axe(dr, 'locked stock issue');
+    await clean(dr, 'locked stock issue');
+    await dr.context.close();
+
+    await ensureUser('nwfclerk', 'كاتب الحسابات', '29001010199931', ['Beneficiaries.Needs.ViewMoney', 'Finance.Transactions.View', 'Finance.Transactions.Create', 'Finance.Funds.AllFunds']);
+    const slow = await mk({ kind: 'Finance', amount: 12, accountId: rich, expenseCategoryId: NEED_AID });
+    const wait = (await must('NwfClerk', 'POST', '/api/finance/expenses/from-needs', { needIds: [slow.id] })).made[0];
+    proof.check('the clerk without Submit makes a Draft', wait?.status === 'Draft', JSON.stringify(wait));
+    const ck = await login(browser, 'NwfClerk', { viewport: PHONE });
+    await visit(ck.page, `/finance/transactions/${wait.id}`);
+    await ck.page.getByTestId('tx-need-locked').waitFor({ timeout: 15000 });
+    await settle(ck.page);
+    const locked = ck.page.getByTestId('transaction-form');
+    const payee = await ck.page.getByTestId('tx-payee-locked').locator('input').inputValue();
+    proof.check('Draft expense from a need: the amount is disabled and the family is named, read-only', (await locked.locator('input:disabled').count()) === 2 && payee.includes('KPROOF'), payee);
+    proof.check('Draft expense from a need: the date and the text are open', (await locked.locator('input:enabled').count()) >= 2);
+    await proof.step(ck, 'locked expense (phone)');
+    await proof.axe(ck, 'locked expense (phone)');
+    await clean(ck, 'locked expense');
+    await ck.context.close();
   } finally {
     for (const [path, value] of beforeDefaults) await must('Admin', 'PUT', path, { value });
     await browser.close();

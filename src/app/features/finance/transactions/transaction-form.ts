@@ -99,6 +99,8 @@ export class TransactionForm {
   readonly compact = input(false);
   /** INT: the amount belongs to the document's source (a sponsorship or a production line). */
   readonly amountLocked = input(false);
+  /** Made from needs: the payee is the need's family. */
+  readonly payeeLocked = input(false);
 
   protected readonly today = todayCairo();
   protected readonly money = money;

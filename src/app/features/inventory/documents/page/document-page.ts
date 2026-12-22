@@ -201,6 +201,10 @@ export class DocumentPage {
   protected readonly status = computed(() => this.doc()?.header.status ?? 'Draft');
   protected readonly actions = computed<ReadonlySet<DocAction>>(() => new Set(this.doc()?.allowedActions ?? []));
   protected readonly editable = computed(() => (this.isNew() ? canCreateDoc(this.type(), this.has) : this.actions().has('edit')));
+  /** Made from a need: who receives what is the need's (the API answers 409 `Need.DocumentLocked`); the warehouse, the
+   * date and the notes stay open. */
+  protected readonly needLocked = computed(() => this.status() === 'Draft' && !!this.doc()?.needs?.length);
+  protected readonly linesEditable = computed(() => this.editable() && !this.needLocked());
   protected readonly fields = computed(() => warehouseFields(this.type()));
   protected readonly meta = computed(() => DOC_META[this.type()]);
   protected readonly statusPill = computed(() => docStatusPill(this.status()));

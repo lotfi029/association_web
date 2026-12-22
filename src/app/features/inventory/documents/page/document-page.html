@@ -68,6 +68,12 @@
     }
   }
 
+  @if (needLocked() && editable()) {
+    <div class="note note--warn" data-testid="doc-need-locked">
+      صدر من احتياج: الأسرة والأصناف والكميات لا تتغيّر هنا. يمكنك تغيير المخزن والتاريخ والملاحظات، أو حذف المسودة وتعديل الاحتياج ثم تنفيذه من جديد.
+    </div>
+  }
+
   @if (formError(); as msg) {
     <div class="form-error" role="alert" data-testid="doc-error">
       <p>{{ msg }}</p>
@@ -144,7 +150,7 @@
           label="صرف إلى"
           kind="select"
           hint="المطبخ يأخذ مواده بطلبات المواد من «التوريد والشراء»، لا بإذن صرف"
-          [disabled]="!editable() || isReturn() || header().issueTo === 'Sponsor'"
+          [disabled]="!editable() || isReturn() || needLocked() || header().issueTo === 'Sponsor'"
           [options]="issueToOptions()"
           [value]="header().issueTo ?? ''"
           (valueChange)="patchHeader({ issueTo: $any($event) })"
@@ -152,7 +158,7 @@
         @if (header().issueTo === 'Sponsor') {
           <ams-field label="الكفيل" [disabled]="true" [value]="sponsorName()" />
         } @else if (header().issueTo === 'Family') {
-          <app-family-picker [disabled]="!editable() || isReturn()" [value]="header().familyId" (valueChange)="patchHeader({ familyId: $event })" />
+          <app-family-picker [disabled]="!editable() || isReturn() || needLocked()" [value]="header().familyId" (valueChange)="patchHeader({ familyId: $event })" />
         } @else {
           <ams-field
             label="السبب"
@@ -189,7 +195,7 @@
         @if (canLoadLines()) {
           <ams-button size="sm" variant="secondary" data-testid="doc-load-lines" [disabled]="busy()" (click)="openLoadLines()">تحميل البنود</ams-button>
         }
-        @if (editable()) {
+        @if (linesEditable()) {
           <ams-button size="sm" data-testid="doc-add-line" (click)="addLine()"><ams-icon name="plus" [size]="14" /> سطر</ams-button>
         }
       </span>
@@ -212,7 +218,7 @@
                 <th class="num">القيمة</th>
               }
             }
-            @if (editable()) {
+            @if (linesEditable()) {
               <th class="lines__remove"><span class="sr-only">حذف</span></th>
             }
           </tr>
@@ -222,7 +228,7 @@
             <tr>
               <td class="num muted">{{ i + 1 }}</td>
               <td>
-                @if (editable() && !line.returnAgainstLineId && !line.purchaseOrderLineId) {
+                @if (linesEditable() && !line.returnAgainstLineId && !line.purchaseOrderLineId) {
                   <app-item-picker [lendable]="lendableAllowed()" [value]="line.itemId" (valueChange)="setItem(line.key, $event)" />
                 } @else {
                   <span>{{ line.itemId ? itemName(line.itemId) : '—' }}</span>
@@ -280,7 +286,7 @@
                 <td class="num">{{ difference(line) === null ? '—' : formatNumber(difference(line)) }}</td>
               } @else {
                 <td class="lines__unit">
-                  @if (editable() && line.itemId && !line.purchaseOrderLineId) {
+                  @if (linesEditable() && line.itemId && !line.purchaseOrderLineId) {
                     <ams-field
                       kind="select"
                       aria-label="الوحدة"
@@ -297,7 +303,7 @@
                   <ams-field
                     kind="number"
                     aria-label="الكمية"
-                    [disabled]="!editable() || (isLendable(line) && type() === 'StockTransfer')"
+                    [disabled]="!linesEditable() || (isLendable(line) && type() === 'StockTransfer')"
                     [step]="stepOf(line)"
                     [minValue]="0"
                     [error]="lineError(line)"
@@ -323,7 +329,7 @@
                   <td class="num">{{ lineAmount(line) === null ? '—' : money(lineAmount(line)) }}</td>
                 }
               }
-              @if (editable()) {
+              @if (linesEditable()) {
                 <td>
                   <ams-button variant="ghost" size="sm" [icon]="true" aria-label="حذف السطر" (click)="removeLine(line.key)">
                     <ams-icon name="x" [size]="14" />

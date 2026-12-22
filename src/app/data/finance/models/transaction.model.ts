@@ -95,7 +95,7 @@ export interface TransactionDetail extends TransactionLinks {
   readonly payeeSupplierId: string | null;
   readonly payeeSupplierNameAr: string | null;
   readonly payeeFamilyId: string | null;
-  readonly payeeBeneficiaryNameAr: string | null;
+  readonly payeeFamilyNameAr: string | null;
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;

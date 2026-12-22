@@ -20,13 +20,12 @@ describe('the confirmation of a press', () => {
 
   it('offers a picker only where it can cure the refusal', () => {
     const bare = need({ kind: 'Finance', missing: ['الحساب'] });
-    expect(curedBy(bare, { code: 'Need.Incomplete' }, true)).toBe('account');
-    expect(curedBy(bare, { code: 'Need.Incomplete' }, false)).toBeNull();
-    expect(curedBy(need({ kind: 'Finance', missing: ['الحساب', 'بند المصروف'] }), { code: 'Need.Incomplete' }, true)).toBeNull();
-    expect(curedBy(need({ kind: 'Finance' }), { code: 'Finance.InsufficientBalance' }, true)).toBe('account');
-    expect(curedBy(need({ kind: 'Finance' }), { code: 'Need.HasLiveDocument' }, true)).toBeNull();
-    expect(curedBy(need({ missing: ['المخزن'] }), { code: 'Need.Incomplete' }, false)).toBe('warehouse');
-    expect(curedBy(need({}), { code: 'Need.NotAvailable' }, true)).toBeNull();
+    expect(curedBy(bare, { code: 'Need.Incomplete' })).toBe('account');
+    expect(curedBy(need({ kind: 'Finance', missing: ['الحساب', 'بند المصروف'] }), { code: 'Need.Incomplete' })).toBeNull();
+    expect(curedBy(need({ kind: 'Finance' }), { code: 'Finance.InsufficientBalance' })).toBe('account');
+    expect(curedBy(need({ kind: 'Finance' }), { code: 'Need.HasLiveDocument' })).toBeNull();
+    expect(curedBy(need({ missing: ['المخزن'] }), { code: 'Need.Incomplete' })).toBe('warehouse');
+    expect(curedBy(need({}), { code: 'Need.NotAvailable' })).toBeNull();
   });
 
   it('gives each made document its own file, once, a split need in the plan order', () => {

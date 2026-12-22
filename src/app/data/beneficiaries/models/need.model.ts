@@ -197,7 +197,7 @@ export interface NeedPressResult {
 }
 
 /** One document a press would make (`…/from-needs/preview`). Stock documents carry the warehouse and `lines`; an expense
- *  carries the account, the amount and `needIds` (the balance is null without Finance.Transactions.View). */
+ *  carries the account, the amount and `needIds`. */
 export interface NeedPressPlan {
   readonly docType: NeedDocType;
   /** Finished in the press; false = it stays a Draft. */
@@ -211,8 +211,8 @@ export interface NeedPressPlan {
   readonly accountNameAr?: string;
   readonly categoryNameAr?: string;
   readonly amount?: number;
-  readonly before?: number | null;
-  readonly after?: number | null;
+  readonly before?: number;
+  readonly after?: number;
   readonly needIds?: readonly string[];
 }
 

@@ -5,7 +5,6 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, qty } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions } from '@core/permissions/permissions';
 import type { NeedDto, NeedPressChoices, NeedPressDocument, NeedPressKind, NeedPressPlan, NeedPressRefusal } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
@@ -88,7 +87,6 @@ export class NeedPressWindow {
     const n = this.rows().length;
     return `${this.buying() ? 'إنشاء أمر الشراء' : 'تنفيذ'}${n > 1 ? ` (${n} مستندات)` : ''}`;
   });
-  protected readonly canChooseAccount = computed(() => this.has(FinancePermissions.Transactions.View));
   protected readonly leftOut = computed<readonly LeftOut[]>(() => this.describe(Object.values(this.refusals()).flatMap((r) => r ?? [])));
 
   constructor() {
@@ -111,7 +109,7 @@ export class NeedPressWindow {
     this.refusals.set({ skipped: Object.entries(skipped).map(([needId, detail]) => ({ needId, number: null, code: 'Skipped', detail })) });
     this.stage.set('loading');
     this.open.set(true);
-    if (groups.has('spend') && this.canChooseAccount()) void this.searchAccounts('');
+    if (groups.has('spend')) void this.searchAccounts('');
     void this.plan([...groups.keys()]);
   }
 
@@ -281,7 +279,7 @@ export class NeedPressWindow {
   private describe(refused: readonly NeedPressRefusal[]): readonly LeftOut[] {
     return refused.map((r) => {
       const need = this.needOf(r.needId);
-      return { need, needId: r.needId, detail: r.detail, cure: curedBy(need, r, this.canChooseAccount()) };
+      return { need, needId: r.needId, detail: r.detail, cure: curedBy(need, r) };
     });
   }
 

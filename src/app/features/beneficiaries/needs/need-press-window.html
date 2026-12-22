@@ -61,26 +61,20 @@
               <dl class="press-effect">
                 <div><dt>المبلغ</dt><dd dir="ltr">{{ amount(r.plan.amount) }}</dd></div>
                 <div><dt>بند المصروف</dt><dd>{{ r.plan.categoryNameAr }}</dd></div>
-                @if (r.plan.before !== null && r.plan.before !== undefined) {
-                  <div data-testid="press-balance"><dt>رصيد الحساب قبل</dt><dd dir="ltr">{{ amount(r.plan.before) }}</dd></div>
-                  <div><dt>بعد</dt><dd dir="ltr">{{ amount(r.plan.after) }}</dd></div>
-                }
+                <div data-testid="press-balance"><dt>رصيد الحساب قبل</dt><dd dir="ltr">{{ amount(r.plan.before) }}</dd></div>
+                <div><dt>بعد</dt><dd dir="ltr">{{ amount(r.plan.after) }}</dd></div>
               </dl>
-              @if (canChooseAccount()) {
-                <ams-entity-picker
-                  label="الحساب"
-                  placeholder="ابحث باسم الحساب أو رقمه…"
-                  [options]="accountOptions()"
-                  [selectedLabel]="r.plan.accountNameAr ?? null"
-                  [value]="r.plan.accountId ?? null"
-                  [disabled]="stage() === 'running'"
-                  (valueChange)="chooseAccount(needIds(r.plan), $event)"
-                  (searchChanged)="searchAccounts($event)"
-                  data-testid="press-account"
-                />
-              } @else {
-                <p class="press-line" data-testid="press-account-fixed"><span>الحساب</span> <span>{{ r.plan.accountNameAr }}</span></p>
-              }
+              <ams-entity-picker
+                label="الحساب"
+                placeholder="ابحث باسم الحساب أو رقمه…"
+                [options]="accountOptions()"
+                [selectedLabel]="r.plan.accountNameAr ?? null"
+                [value]="r.plan.accountId ?? null"
+                [disabled]="stage() === 'running'"
+                (valueChange)="chooseAccount(needIds(r.plan), $event)"
+                (searchChanged)="searchAccounts($event)"
+                data-testid="press-account"
+              />
             } @else {
               <table class="press-table">
                 <thead>

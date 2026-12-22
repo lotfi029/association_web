@@ -32,11 +32,11 @@ export function pressGroups(mode: NeedPressMode, needs: readonly NeedDto[], has:
 }
 
 /** What the picker beside a left-out need chooses, or null when no choice here can cure it. */
-export function curedBy(n: NeedDto | undefined, refusal: Pick<NeedPressRefusal, 'code'>, canChooseAccount: boolean): 'account' | 'warehouse' | null {
+export function curedBy(n: NeedDto | undefined, refusal: Pick<NeedPressRefusal, 'code'>): 'account' | 'warehouse' | null {
   if (!n) return null;
   if (n.kind === 'Finance') {
     const only = n.missing.every((m) => m === 'الحساب');
-    return canChooseAccount && only && ACCOUNT_CODES.includes(refusal.code) ? 'account' : null;
+    return only && ACCOUNT_CODES.includes(refusal.code) ? 'account' : null;
   }
   return (refusal.code === 'Need.Incomplete' && n.missing.every((m) => m === 'المخزن')) || refusal.code === 'Warehouse.NotFound' ? 'warehouse' : null;
 }

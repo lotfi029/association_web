@@ -9,9 +9,10 @@ const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 /** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
   it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32; KW0: − الإنتاج − المواد − الوجبات والوصفات + تخطيط الموسم + طلبات الإنتاج + بنود الإنتاج + التوريد والشراء + الوجبات والوصفات + سجل الحذف = 35; J5: + إعداد المخزون = 36; K-R1: kitchen 10 → 6 pages)', () => {
-    expect(IA_PAGES.length).toBe(30); // NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
+    expect(IA_PAGES.length).toBe(28); // BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(30);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
+    expect(IA_GROUPS.find((g) => g.id === 'bensup')!.pages.map((p) => p.label)).toEqual(['الأسر', 'الاحتياجات', 'الكفالات', 'الإعدادات']);
     expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'stock', 'items', 'invsetup', 'sups']);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'facc', 'fset']);
     // K-R1 (navigation B): six kitchen pages by flow.
@@ -52,7 +53,7 @@ describe('IA (D1)', () => {
     expect(canOpen('/sponsorships?tab=sponsorships&open=x', holder('Beneficiaries.Sponsorships.View'), 'sponsorships')).toBe(true);
     expect(canOpen('/no-such-page', storekeeper)).toBe(false);
     const accountant = holder('Beneficiaries.Needs.ViewMoney');
-    expect(['bens', 'bneeds', 'bwait'].filter((id) => pageAllowed(page(id), accountant))).toEqual(['bneeds']);
+    expect(['bens', 'bneeds', 'spn'].filter((id) => pageAllowed(page(id), accountant))).toEqual(['bneeds']);
     expect(canOpen('/beneficiaries/abc', accountant)).toBe(false);
   });
 
@@ -86,6 +87,9 @@ describe('IA (D1)', () => {
     expect(resolveTab(page('spn'), null, viewer)?.id).toBe('now');
     expect(resolveTab(page('spn'), null, viewer, true)?.id).toBe('sponsorships');
     expect(resolveTab(page('spn'), 'dashboard', viewer, true)?.id).toBe('dashboard');
+    // BRD: who only sees suppliers keeps the sponsors, now a tab.
+    expect(resolveTab(page('spn'), null, holder('Inventory.Suppliers.View'))?.id).toBe('people');
+    expect(pageForPath('/sponsors/abc')?.id).toBe('spn');
     expect(page('spn').tabs.filter((t) => tabAllowed(t, viewer)).map((t) => t.id)).not.toContain('settings');
   });
 

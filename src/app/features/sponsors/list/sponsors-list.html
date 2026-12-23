@@ -99,7 +99,7 @@
   </div>
 </ams-card>
 
-<ams-dialog [(open)]="filtersOpen" title="الفلاتر" [subtitle]="total() + ' نتيجة'" size="md" testId="sponsors-filters">
+<ams-dialog [(open)]="filtersOpen" title="الفلاتر" size="md" [showSave]="false" [closeLabel]="'عرض النتائج (' + total() + ')'" testId="sponsors-filters">
   <ams-facet-panel class="filters__facets" [groups]="groups()" [selected]="selection()" [counts]="counts()" (selectedChange)="setSelection($event)" />
   <span amsDialogFooter>
     @if (chosenCount() > 0) {

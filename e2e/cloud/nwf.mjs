@@ -24,7 +24,7 @@
 //   8  Admin, the needs page «الاحتياجات» (?family=<id>): the tiles, the row's «تنفيذ» on a stocked issue need makes the
 //      issue (a toast with «فتح»), the need window lists it under «المستندات» with «فتح المستند», and the stock document
 //      shows the chip «احتياج NED-…»; axe and the width sweep on the page
-//   9  Admin, the bulk bar: two money needs selected → one «تنفيذ» → one expense; its window shows «احتياجات: 2»
+//   9  Admin, the bulk bar: two money needs selected → one «تنفيذ» → one expense; its window counts them
 //  10  NwfBen (no press permission): no checkboxes, no «تنفيذ» / «شراء», no 403; the medical need absent
 //  11  Storekeeper (issue / lend / buy, no Finance): no «تنفيذ» on a money need; the medical need absent; no 403
 //   Every step: no 403 / 5xx, no unexpected 4xx, no GUID, no foreign date, no Latin UI text; axe 0 serious on the needs
@@ -460,17 +460,14 @@ try {
     proof.check('return: the need is «مُعاد»', (await must('Admin', 'GET', `/api/needs/${loan.id}`)).need.status === 'Returned');
     await clean(admin, 'undo and return', { from: undoFrom });
 
-    // ─── 5. waiting list: the need kind ──────────────────────────────────────────────────────────────────────────
+    // ─── 5. the waiting list: a ready list of the families (BRD) ──────────────
     const waitFrom = admin.net.length;
     await visit(page, '/beneficiaries/waiting');
-    const kindChip = page.getByTestId('waiting-kind-need');
-    proof.check('the need kind is «احتياجات غير متاحة»', plainText(await kindChip.innerText()).includes('احتياجات غير متاحة'));
-    await kindChip.click();
+    await page.getByTestId('ready-waiting').waitFor();
     await settle(page);
-    proof.check('the waiting list asks for the need kind', admin.net.slice(waitFrom).some((c) => /\/waiting-list/.test(c.path) && /kind=need/i.test(c.path) && c.status === 200),
-      admin.net.slice(waitFrom).map((c) => `${c.status} ${c.path}`).join(', '));
-    await proof.step(admin, 'waiting list «احتياجات غير متاحة»');
-    await proof.axe(admin, 'waiting list (need kind)');
+    proof.check('the old waiting-list address lands on the families waiting', (await page.getByTestId('ready-waiting').getAttribute('aria-pressed')) === 'true', page.url());
+    await proof.step(admin, 'families «قائمة الانتظار»');
+    await proof.axe(admin, 'families «قائمة الانتظار»');
     await proof.sweep(admin, 'nwf-waiting');
     await clean(admin, 'waiting list', { from: waitFrom });
     await admin.context.close();
@@ -662,8 +659,9 @@ try {
     await planned(ad.page);
     proof.check('bulk: a side window that can open as its page', (await win(ad.page).getByTestId('drawer-page-link').count()) === 1 && (await ad.page.locator('.ams-dialog').count()) === 0);
     proof.check('bulk: the balance before and after', (await win(ad.page).getByTestId('press-balance').count()) >= 1);
-    proof.check('bulk: the need that can\'t be paid is left out with an account picker',
-      plainText(await win(ad.page).getByTestId('press-left-out').innerText()).includes(huge.number) && (await win(ad.page).getByTestId('press-cure-account').count()) === 1);
+    // The button takes every ready need of the family, those the earlier steps left included.
+    const out = win(ad.page).locator('[data-testid="press-left-out"] > li').filter({ hasText: huge.number });
+    proof.check('bulk: the need that can\'t be paid is left out with an account picker', (await out.count()) === 1 && (await out.getByTestId('press-cure-account').count()) === 1);
     await win(ad.page).getByTestId('press-account').locator('button').first().click();
     proof.check('bulk: an emptied account field says which account still pays', await win(ad.page).getByTestId('press-account-kept').waitFor({ timeout: 5000 }).then(() => true, () => false));
     await proof.step(ad, 'press confirmation (bulk)');
@@ -683,7 +681,7 @@ try {
       const count = ad.page.getByTestId('need-chip-count').first();
       await count.waitFor({ timeout: 15000 }).catch(() => {});
       const countText = plainText(await count.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
-      proof.check('the expense window shows «احتياجات: 2»', countText === 'احتياجات: 2', countText);
+      proof.check('the expense window counts its needs, both among them', Number(/^احتياجات: (\d+)$/.exec(countText)?.[1]) >= 2, countText);
       await proof.step(ad, 'expense from needs');
     }
     await proof.sweep(ad, 'nwf-board');

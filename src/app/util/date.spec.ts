@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   addMonths,
+  countAr,
   dateInputText,
   datePresetRange,
+  daysAgo,
   formatDateOnly,
   formatDateRange,
   formatInstantCairo,
@@ -18,6 +20,17 @@ import {
 
 /** BS-W0: the one formatter (dd/mm/yyyy, dd/mm/yyyy HH:mm, Latin digits, bidi-isolated) and the date field's parser. */
 describe('core/date (BS-W0)', () => {
+  it('says how long ago a day was', () => {
+    const ago = (date: string) => daysAgo(date, '2026-12-23');
+    expect(['2026-12-23', '2026-12-22', '2026-12-21', '2026-12-18', '2026-12-11', '2026-11-24'].map(ago)).toEqual(['اليوم', 'أمس', 'منذ يومين', 'منذ 5 أيام', 'منذ 12 يومًا', 'منذ 29 يومًا']);
+    expect(['2026-11-22', '2026-10-20', '2026-07-20', '2026-01-10', '2025-12-23', '2024-12-01', '2021-01-01'].map(ago)).toEqual(['منذ شهر', 'منذ شهرين', 'منذ 5 أشهر', 'منذ 11 شهرًا', 'منذ سنة', 'منذ سنتين', 'منذ 5 سنوات']);
+    expect(ago('2026-12-25')).toContain('25/12/2026');
+  });
+
+  it('counts people', () => {
+    expect([1, 2, 3, 10, 11, 100, 103].map((n) => countAr(n, 'فرد', 'فردان', 'أفراد', 'فردًا'))).toEqual(['فرد', 'فردان', '3 أفراد', '10 أفراد', '11 فردًا', '100 فرد', '103 أفراد']);
+  });
+
   it('formats a DateOnly as dd/mm/yyyy, isolated, «—» when empty', () => {
     expect(formatDateOnly('2026-10-17')).toBe('⁦17/10/2026⁩');
     expect(plainText(formatDateOnly('2026-10-17'))).toBe('17/10/2026');

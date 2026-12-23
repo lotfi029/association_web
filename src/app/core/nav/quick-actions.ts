@@ -18,7 +18,7 @@ export const QUICK_ACTIONS: readonly QuickAction[] = [
   { id: 'employee', label: 'إضافة موظف', icon: 'users', path: '/employees', query: null, permission: 'HR.Employees.Create' },
   // INV3-W2: a purchase receipt (PR) - the documents' receipt tab opens its create window.
   { id: 'receipt', label: 'استلام جديد', icon: 'download', path: '/inventory/documents', query: { tab: 'pr', new: '1', type: 'PurchaseReceipt' }, permission: 'Inventory.StockEntries.Create' },
-  { id: 'beneficiary', label: 'تسجيل مستفيد', icon: 'heart', path: '/beneficiaries', query: { new: '1' }, permission: 'Inventory.Beneficiaries.Create' },
+  { id: 'beneficiary', label: 'أسرة جديدة', icon: 'heart', path: '/beneficiaries', query: { new: '1' }, permission: 'Inventory.Beneficiaries.Create' },
   { id: 'production-request', label: 'طلب إنتاج للمطبخ', icon: 'clipboard', path: '/kitchen/production', query: { tab: 'requests', new: '1' }, permission: 'Kitchen.Production.Create' },
   { id: 'transaction', label: 'تسجيل حركة مالية', icon: 'wallet', path: '/finance/transactions', query: null, permission: 'Finance.Transactions.Create' },
 ];

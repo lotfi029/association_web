@@ -212,9 +212,11 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // Suppliers & beneficiaries
   { from: '/suppliers/list', to: '/suppliers' },
   { from: '/suppliers/catalogue', to: '/suppliers', query: { tab: 'catalogue' } },
-  // RD2 (redesign v2, A5/P10): the household list is /beneficiaries again («المستفيدون»), the waiting list its own page;
-  // the FC-era /families URLs land there (the `tab=waiting` one on the waiting page). Query parameters are kept.
-  { from: '/families', to: '/beneficiaries/waiting', when: (q) => q['tab'] === 'waiting' },
+  // RD2 (P10): the FC-era /families URLs land on the families list. BRD: the waiting list is one of its ready lists, the
+  // sponsors a tab of «الكفالات». Query parameters are kept.
+  { from: '/families', to: '/beneficiaries', query: { 'f.onWaitingList': 'yes' }, when: (q) => q['tab'] === 'waiting', drop: ['tab'] },
+  { from: '/beneficiaries/waiting', to: '/beneficiaries', query: { 'f.onWaitingList': 'yes' }, drop: ['tab'] },
+  { from: '/sponsors', to: '/sponsorships', query: { tab: 'people' }, drop: ['tab'] },
   { from: '/families', to: '/beneficiaries' },
   { from: '/families/list', to: '/beneficiaries' },
   { from: '/beneficiaries/list', to: '/beneficiaries' },

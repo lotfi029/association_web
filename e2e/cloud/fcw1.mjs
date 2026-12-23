@@ -118,9 +118,9 @@ try {
   await im.page.getByTestId('profile-kpis').waitFor({ timeout: 15000 });
   proof.check('stat cards on «البيانات العامة»', (await im.page.locator('[data-kpi="members"]').textContent())?.includes('1') ?? false);
 
-  // RD2: «تعديل بيانات المستفيد» (the header's «المزيد» menu) opens a wizard; the address is its «address» step.
+  // RD2: «تعديل بيانات الأسرة» (the header's «المزيد» menu) opens a wizard; the address is its «address» step.
   await im.page.getByTestId('profile-more').click();
-  await im.page.getByRole('button', { name: 'تعديل بيانات المستفيد' }).click();
+  await im.page.getByRole('button', { name: 'تعديل بيانات الأسرة' }).click();
   const info = im.page.getByTestId('family-info-wizard');
   await info.locator('[data-step-key="address"]').click();
   await info.getByTestId('address-governorate').locator('select').selectOption(governorates[0].id);

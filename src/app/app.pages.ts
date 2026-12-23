@@ -109,13 +109,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   bneeds: {
     board: () => import('@features/beneficiaries/needs/needs-board').then((m) => m.NeedsBoardPage),
   },
-  bwait: {
-    waiting: () =>
-      import('@features/beneficiaries/waiting/waiting-list-page').then((m) => m.WaitingListPage),
-  },
-  spons: {
-    list: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
-  },
   // SPN: the sponsorship engine - one body per tab, every record in a floating window.
   // BRD: four tabs («المطلوب الآن», «كل الكفالات», «الكفلاء», «التقارير»); the rest are their sub-screens (`IaTab.under`).
   spn: {
@@ -311,7 +304,7 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
 /** BRD: the pages whose forms, confirmations and reasons open in the side window, never centred. */
-const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'bwait', 'spons', 'spn', 'bset']);
+const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'spn', 'bset']);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 
 export function hubRoutes(): Route[] {

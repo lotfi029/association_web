@@ -134,7 +134,7 @@
             <ams-empty message="لا أشهر في هذه الفترة." />
           }
 
-          <h2 class="sec">{{ T.households }} المكفولون</h2>
+          <h2 class="sec">{{ T.households }} المكفولة</h2>
           @if (r.families.length) {
             <ams-table data-testid="sponsor-report-families" [label]="T.households" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="familyColumns" [rows]="r.families" [rowId]="familyId" [cellText]="familyText">
               <ng-template amsCellTemplate="family" let-row>

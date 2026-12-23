@@ -1,5 +1,5 @@
 <nav class="crumbs" aria-label="مسار التنقل">
-  <a [attr.href]="returnUrl()" (click)="goBack($event)" data-testid="profile-back">{{ backLabel() }}</a>
+  <a [attr.href]="returnUrl()" (click)="goBack($event)" data-testid="profile-back">{{ backLabel }}</a>
   <ams-icon name="chevronL" [size]="14" />
   <span>{{ beneficiary()?.nameAr ?? '…' }}</span>
 </nav>

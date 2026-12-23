@@ -18,7 +18,7 @@ const WRITE_BADGES: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^\/api\/kitchen\/extras(\/|$)/, ['readyLn']],
   [/^\/api\/(inventory\/)?purchase-orders(\/|$)/, ['openPo', 'readyLn']],
   // FC W3 / NWF: a family / person status, waiting on or off, or a need's create, edit, cancel or delete move «قائمة الانتظار» and «الاحتياجات».
-  [/^\/api\/(families|needs)(\/|$)/, ['waiting', 'needsNow']],
+  [/^\/api\/(families|needs)(\/|$)/, ['needsNow']],
   // A document made, finished or reversed changes what can be executed now (not a preview: it writes nothing).
   [/^\/api\/(inventory\/(stock-issues|lendings|purchase-orders|purchase-receipts)|finance\/(expenses|transactions))\/(?!.*\/preview$)/, ['needsNow']],
   // NOAPP: no approval badges; a loan's payout or collection is an ordinary document (it may carry `needsReview`).

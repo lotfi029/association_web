@@ -6,6 +6,7 @@ import type {
   CaseLookupKind,
   CaseLookupRequest,
   FamilyMoney,
+  AddressPlace,
   Housing,
   HousingRequest,
   MoneyKind,
@@ -51,6 +52,11 @@ export class CaseDataApiService {
   /** The picker: active rows only (`Inventory.Beneficiaries.View`). */
   picker(kind: CaseLookupKind, parentId: string | null = null) {
     return this.http.get<readonly CaseLookupItem[]>(`/api/families/lookups/case/${kind}`, { params: parentId ? { parentId } : {} });
+  }
+
+  /** BRD: a village, a centre or a governorate by part of its name, with the levels above it (at most 20, active only). */
+  places(search: string) {
+    return this.http.get<readonly AddressPlace[]>('/api/families/lookups/places', { params: { search } });
   }
 
   money(familyId: string, kind: MoneyKind) {

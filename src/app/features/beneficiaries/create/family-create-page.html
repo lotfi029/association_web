@@ -1,0 +1,150 @@
+<nav class="crumb" aria-label="مسار الصفحة">
+  <a [routerLink]="list" (click)="leave($event)" data-testid="new-family-back">الأسر</a>
+  <span aria-hidden="true">/</span>
+  <span aria-current="page">أسرة جديدة</span>
+</nav>
+<div class="pagehead" data-testid="new-family-page">
+  <div>
+    <h1>أسرة جديدة</h1>
+    <p>الاسم والرقم القومي والمكان ونوع الحالة تكفي للحفظ. الباقي يُكمل لاحقًا.</p>
+  </div>
+  <div class="pagehead__actions">
+    @if (asking()) {
+      <span role="alert">تجاهل ما كتبته؟</span>
+      <ams-button variant="danger" (click)="drop()" data-testid="new-family-drop">تجاهل</ams-button>
+      <ams-button variant="secondary" (click)="asking.set(false)">متابعة الكتابة</ams-button>
+    } @else {
+      <ams-button variant="primary" [disabled]="store.busy()" (click)="save()" data-testid="new-family-save">{{ store.busy() ? 'جارٍ الحفظ…' : 'حفظ الأسرة' }}</ams-button>
+      <ams-button variant="ghost" [disabled]="store.busy()" (click)="leave()" data-testid="new-family-cancel">إلغاء</ams-button>
+    }
+  </div>
+</div>
+@if (store.error(); as e) {
+  <p class="inline-error" role="alert" data-testid="new-family-error">{{ e }}</p>
+}
+
+<div class="layout">
+  <div class="col">
+    <ams-card heading="رب الأسرة">
+      <div class="stack">
+        <app-member-form
+          testId="member-form-head"
+          part="basic"
+          [draft]="store.head()"
+          (draftChange)="store.setPerson(-1, $event)"
+          [rules]="headRules"
+          [showErrors]="store.tried()"
+          [serverErrors]="store.serverFor(-1)"
+        />
+        <app-member-form
+          testId="member-form-head-id"
+          part="identity"
+          [showPhone]="false"
+          [draft]="store.head()"
+          (draftChange)="store.setPerson(-1, $event)"
+          [rules]="headRules"
+          [showErrors]="store.tried()"
+          [serverErrors]="store.serverFor(-1)"
+          [conflict]="store.conflictFor(-1)"
+        />
+        <ams-field label="الهاتف" [optional]="true" [value]="store.family().phone" (valueChange)="setPhone($any($event))" data-testid="new-family-phone" />
+      </div>
+    </ams-card>
+
+    <ams-card heading="العنوان">
+      <div class="two">
+        <app-place-picker [chosen]="store.placeLabel()" [error]="store.familyErrors().governorateId ?? null" (picked)="place($event)" />
+        <ams-field label="وصف المكان" [optional]="true" [value]="store.family().address" (valueChange)="setAddress($any($event))" data-testid="new-family-address" />
+      </div>
+    </ams-card>
+
+    <ams-card heading="الحالة والدخل">
+      <app-family-info-form part="more" [draft]="store.family()" (draftChange)="store.setFamily($event)" [showErrors]="store.tried()" />
+      @if (caseTypeRefused(); as e) {
+        <p class="inline-error" role="alert">{{ e }}</p>
+      }
+    </ams-card>
+
+    <ams-card heading="الأفراد" data-testid="new-family-members">
+      <div class="stack">
+        @for (m of store.members(); track $index; let i = $index) {
+          <section class="member" [attr.data-testid]="'create-member-' + i" [attr.aria-label]="'فرد ' + (i + 1)">
+            <div class="member__head">
+              <h3>{{ m.fullNameAr.trim() || 'فرد ' + (i + 1) }}</h3>
+              <ams-button variant="ghost" size="sm" (click)="store.removeMember(i)">إزالة</ams-button>
+            </div>
+            <app-member-form
+              [testId]="'member-form-' + i"
+              [draft]="m"
+              (draftChange)="store.setPerson(i, $event)"
+              [rules]="memberRules"
+              [canHealth]="memberLookups.canHealth()"
+              [lookups]="memberLookups.lookups()"
+              [showErrors]="store.tried()"
+              [serverErrors]="store.serverFor(i)"
+              [conflict]="store.conflictFor(i)"
+            />
+          </section>
+        } @empty {
+          <p class="muted">لا يوجد أفراد بعد غير رب الأسرة.</p>
+        }
+        <div>
+          <ams-button variant="secondary" [disabled]="store.members().length >= maxMembers" (click)="store.addMember()" data-testid="create-add-member">إضافة فرد</ams-button>
+        </div>
+      </div>
+    </ams-card>
+
+    @if (store.canHousing()) {
+      <ams-card heading="السكن" data-testid="new-family-housing">
+        <div class="two">
+          @for (f of housingFields; track f.key) {
+            <ams-field [label]="f.label" kind="select" [optional]="true" [options]="f.options" [value]="store.housing()[f.key] ?? ''" (valueChange)="patchHousing(f.key, $any($event) || null)" />
+          }
+          <ams-field label="عدد الطوابق" kind="number" [optional]="true" [step]="1" [minValue]="0" [maxValue]="50" [value]="store.housing().floorsCount" (valueChange)="patchHousing('floorsCount', $any($event))" />
+          <ams-field label="عدد الحجرات" kind="number" [optional]="true" [step]="1" [minValue]="0" [maxValue]="50" [value]="store.housing().roomsCount" (valueChange)="patchHousing('roomsCount', $any($event))" data-testid="new-family-rooms" />
+        </div>
+        @if (store.housingError(); as e) {
+          <p class="inline-error" role="alert">{{ e }}</p>
+        }
+      </ams-card>
+    }
+
+    <ams-card heading="تعليم رب الأسرة وعمله وصحته">
+      <div class="stack">
+        <app-member-form testId="member-form-head-edu" part="eduwork" [draft]="store.head()" (draftChange)="store.setPerson(-1, $event)" [rules]="headRules" [lookups]="memberLookups.lookups()" />
+        @if (memberLookups.canHealth()) {
+          <app-member-form testId="member-form-head-health" part="health" [draft]="store.head()" (draftChange)="store.setPerson(-1, $event)" [rules]="headRules" [canHealth]="true" [lookups]="memberLookups.lookups()" />
+        }
+      </div>
+    </ams-card>
+
+    <!-- The page is long: the same save at its end. -->
+    <div>
+      <ams-button variant="primary" [disabled]="store.busy()" (click)="save()" data-testid="new-family-save-end">{{ store.busy() ? 'جارٍ الحفظ…' : 'حفظ الأسرة' }}</ams-button>
+    </div>
+  </div>
+
+  @if (store.canFiles()) {
+    <aside class="col" aria-label="المستندات">
+      <ams-card heading="المستندات" data-testid="new-family-files">
+        <div class="stack">
+          <p class="muted">بطاقة رب الأسرة، عقد الإيجار، أو غيرهما. تُرفع بعد حفظ الأسرة.</p>
+          @for (f of store.files(); track f.file; let i = $index) {
+            <div class="file" [attr.data-testid]="'new-family-file-' + i">
+              <ams-field label="عنوان الملف" [value]="f.title" (valueChange)="retitle(i, $any($event))" />
+              <div class="file__row">
+                <bdi class="muted">{{ f.file.name }}</bdi>
+                <ams-button variant="ghost" size="sm" (click)="removeFile(i)">إزالة</ams-button>
+              </div>
+            </div>
+          }
+          @if (store.files().length < maxFiles) {
+            @for (n of [store.files().length]; track n) {
+              <ams-file-drop label="اسحب ملفًا هنا أو اضغط للاختيار" [allowedExtensions]="extensions" [maxMb]="maxMb" (fileSelected)="addFile($event)" />
+            }
+          }
+        </div>
+      </ams-card>
+    </aside>
+  }
+</div>

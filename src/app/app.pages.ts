@@ -445,6 +445,13 @@ export function detailRoutes(): Route[] {
       canMatch: [permissionGuard(['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'])],
       loadComponent: () => import('@features/beneficiaries/needs/need-press-page').then((m) => m.NeedPressPage),
     },
+    // BRD: a new family as a page (its short window's «فتح كصفحة»), /beneficiaries/new, guarded like the button.
+    {
+      path: 'beneficiaries/new',
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard('Inventory.Beneficiaries.Create')],
+      loadComponent: () => import('@features/beneficiaries/create/family-create-page').then((m) => m.FamilyCreatePage),
+    },
     // NWF N5: a need's full page (the window's «فتح كصفحة كاملة»), /beneficiaries/needs/<guid>.
     {
       matcher: idMatcher('beneficiaries/needs'),

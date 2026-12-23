@@ -14,6 +14,8 @@ export interface CaseLookupItem {
   readonly isActive: boolean;
   readonly parentId: string | null;
   readonly code: string | null;
+  /** The need category an expense type suggests (null for the other lists, or when none is set). */
+  readonly needCategoryId: string | null;
 }
 
 export interface CaseLookupRequest {
@@ -21,6 +23,7 @@ export interface CaseLookupRequest {
   readonly sortOrder?: number | null;
   readonly parentId?: string | null;
   readonly code?: string | null;
+  readonly needCategoryId?: string | null;
   readonly isActive?: boolean | null;
 }
 

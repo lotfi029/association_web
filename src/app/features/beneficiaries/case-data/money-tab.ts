@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -230,7 +230,10 @@ const FAMILY = 'المستفيد';
       [lines]="convertLines()"
       [people]="people.value() ?? []"
       [tree]="tree.value() ?? []"
+      [suggested]="usualCategories()"
+      [skipped]="convertSkipped()"
       (converted)="onConverted()"
+      (needOpened)="needs.open($event)"
     />
     <app-need-window
       #win
@@ -294,6 +297,14 @@ export class FamilyMoneyTab {
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly convertOpen = signal(false);
   protected readonly convertLines = signal<readonly MoneyLine[]>([]);
+  /** The selected expenses left out because a Draft need of theirs is still open. */
+  protected readonly convertSkipped = signal<readonly string[]>([]);
+  /** Expense type → the need category it suggests. */
+  protected readonly usualCategories = computed<ReadonlyMap<string, string>>(
+    () => new Map((this.expenseTypes.value() ?? []).flatMap((t) => (t.needCategoryId ? [[t.id, t.needCategoryId] as const] : []))),
+  );
+  private late: ReturnType<typeof setTimeout> | undefined;
+  private readonly stopLate = inject(DestroyRef).onDestroy(() => clearTimeout(this.late));
   protected readonly needEditOpen = signal(false);
   protected readonly needEditing = signal<NeedDto | null>(null);
 
@@ -333,13 +344,20 @@ export class FamilyMoneyTab {
   }
 
   protected openConvert(lines: readonly MoneyLine[]): void {
-    const open = lines.filter((l) => l.status !== 'Completed' && !l.isRestricted);
-    if (!open.length) return;
+    const usable = lines.filter((l) => l.status !== 'Completed' && !l.isRestricted);
+    const waiting = (l: MoneyLine): string | undefined => l.needs?.find((n) => n.status === 'Draft')?.number;
+    const open = usable.filter((l) => !waiting(l));
+    const skipped = usable.filter((l) => waiting(l)).map((l) => `${l.typeAr} (${waiting(l)})`);
+    if (!open.length) {
+      if (skipped.length) this.toast.show(`يوجد احتياج مفتوح بالفعل: ${skipped.join('، ')}. نفّذه أو ألغِه أولًا.`, 'danger');
+      return;
+    }
     if (open.length > 50) {
       this.toast.show('يمكن تحويل 50 مصروفًا على الأكثر في المرة الواحدة.', 'danger');
       return;
     }
     this.expense.close();
+    this.convertSkipped.set(skipped);
     this.convertLines.set(open);
     this.convertOpen.set(true);
   }
@@ -347,6 +365,9 @@ export class FamilyMoneyTab {
   protected onConverted(): void {
     this.selected.set(new Set());
     this.reloadExpenses();
+    // A need closes a moment after its document (the outbox), so the lines are read once more.
+    clearTimeout(this.late);
+    this.late = setTimeout(() => this.reloadExpenses(), 2000);
   }
 
   protected async setStatus(l: MoneyLine, complete: boolean): Promise<void> {

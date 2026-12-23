@@ -9,8 +9,11 @@
 //      receiver is filled from the head), Finance (amount, account, expense item)
 //   2  a click on a row opens the need's window; the action button «إكمال البيانات» opens the edit, not the window
 //   3  edit (amount), cancel (reason), delete (Admin; then 404)
-//   4  money tab: the checkbox does not open the expense window; convert 2 expense lines in one press (one «يُعلَّم
-//      مكتملًا الآن», one «يبقى قائمًا»); sub-rows open the need; complete / reopen from the row menu
+//   4  money tab: the checkbox does not open the expense window; the expense type suggests its need category (set on the
+//      settings page); 2 expenses → «حفظ كاحتياج» with the shared fields (one changed to «يُعلَّم مكتملًا الآن», the other
+//      stays active by default); sub-rows open the need; complete / reopen from the row menu
+//   4b «حفظ وتنفيذ» in the same window: the effect is shown, a paid expense, an item in place of money, and one the balance
+//      can't cover, which stays saved with its reason; an expense with an open need is left out
 //   5  waiting list: the kind «احتياجات غير متاحة»
 //   6a Admin sets the default warehouse and account on the two settings pages; the need form starts on both
 //   6  NwfBen (phone): creates a finance need (the account shows by name or as not set, never as a picker), sees «—» for amounts, no delete button, no medical need
@@ -280,6 +283,20 @@ try {
     await visit(page, `/beneficiaries/${fam}/money`);
     await page.getByTestId(`money-select-${l1.id}`).waitFor({ timeout: 15000 });
     const moneyFrom = admin.net.length;
+    const typeRow = page.getByTestId(`money-select-${l1.id}`);
+    await visit(page, '/beneficiaries/settings/exp');
+    await page.locator('tr', { hasText: sql1(`select "NameAr" from ben."ExpenseTypes" where "Id" = '${expType}'`) }).first().locator('button', { hasText: 'تعديل' }).first().click();
+    await select(page, 'ben-settings-need-category').waitFor({ timeout: 10000 });
+    await select(page, 'ben-settings-need-category').selectOption(leaf.appliances);
+    await proof.step(admin, 'expense type: usual need category');
+    await proof.axe(admin, 'expense type: usual need category');
+    await page.locator('[data-testid="dialog-save"] button:visible').first().click();
+    await settle(page);
+    const typeNow = (await must('Admin', 'GET', '/api/families/lookups/case/expense-types')).find((t) => t.id === expType);
+    proof.check('settings: the expense type keeps its usual need category', typeNow.needCategoryId === leaf.appliances, String(typeNow.needCategoryId));
+    await visit(page, `/beneficiaries/${fam}/money`);
+    await typeRow.waitFor({ timeout: 15000 });
+    await settle(page);
     await page.getByTestId(`money-select-${l1.id}`).click();
     await page.waitForTimeout(300);
     proof.check('the checkbox does not open the expense window', (await page.locator('app-expense-window [data-testid="drawer-window"]').count()) === 0);
@@ -288,19 +305,21 @@ try {
     const conv = page.getByTestId('expense-to-needs');
     await conv.waitFor({ timeout: 10000 });
     await proof.axe(admin, 'expense-to-needs window');
+    proof.check('convert: the expense stays active unless changed', (await conv.getByTestId('convert-after').getByRole('radio', { name: 'يبقى قائمًا' }).getAttribute('aria-checked')) === 'true');
+    proof.check('convert: the account starts on the default', Boolean(await conv.locator('[data-testid="convert-account"]').count()));
+    await pick(conv, 'convert-account', account[1]);
+    const spendOpts = await select(conv, 'convert-spending').locator('option').evaluateAll((os) => os.map((o) => o.value));
+    await select(conv, 'convert-spending').selectOption(spendOpts.includes(expenseCategory) ? expenseCategory : spendOpts.find((v) => v));
     for (const i of [0, 1]) {
-      const block = conv.getByTestId(`convert-block-${i}`);
-      await select(block, 'need-category').selectOption(leaf.appliances);
-      await pick(block, 'need-account', account[1]);
-      const opts = await select(block, 'need-expense-category').locator('option').evaluateAll((os) => os.map((o) => o.value));
-      await select(block, 'need-expense-category').selectOption(opts.includes(expenseCategory) ? expenseCategory : opts.find((v) => v));
+      const text = plainText(await conv.getByTestId(`convert-category-${i}`).innerText());
+      proof.check(`convert: the type's usual category is suggested (${i})`, text.length > 0 && !text.includes('بلا تصنيف'), text);
     }
-    // l2 (note «KPROOF كهرباء») → «يبقى قائمًا», l1 → «يُعلَّم مكتملًا الآن». Blocks follow the table's order.
-    for (const i of [0, 1]) {
-      const facts = plainText(await conv.getByTestId(`convert-block-${i}`).locator('.conv-facts').innerText());
-      const choice = facts.includes('KPROOF كهرباء') ? 'يبقى قائمًا' : 'يُعلَّم مكتملًا الآن';
-      await conv.getByTestId(`convert-after-${i}`).getByRole('radio', { name: choice }).click();
-    }
+    // l1 (note «KPROOF إيجار») alone → «يُعلَّم مكتملًا الآن». Blocks follow the table's order.
+    const own = plainText(await conv.getByTestId('convert-block-0').innerText()).includes('KPROOF إيجار') ? 0 : 1;
+    await inner(conv, `convert-edit-${own}`).click();
+    await conv.getByTestId(`convert-after-${own}`).getByRole('radio', { name: 'يُعلَّم مكتملًا الآن' }).click();
+    await proof.step(admin, 'expenses window (one opened)');
+    await proof.sweep(admin, 'nwf-expenses');
     await page.locator('[data-testid="drawer-window"]').filter({ has: conv }).getByTestId('convert-save').locator('button').first().click();
     await conv.waitFor({ state: 'detached', timeout: 15000 });
     await settle(page);
@@ -339,6 +358,59 @@ try {
     await proof.step(admin, 'expense window');
     await closeWindow(page);
     await clean(admin, 'money tab', { from: moneyFrom });
+
+    // ─── 4b. «حفظ وتنفيذ»: needs and finished documents in one window ─────────────────────────────────────────────
+    const payFrom = admin.net.length;
+    const payer = sql1(`select "Id" || '|' || "NameAr" from fin."FinancialAccounts" where "IsActive" and "Balance" >= 1000 order by "Balance" desc, "Id" limit 1`).split('|');
+    const kept4 = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines.filter((l) => l.status === 'Open').map((l) => ({ id: l.id, beneficiaryId: l.beneficiaryId, typeId: l.typeId, amount: l.amount, note: l.note }));
+    await must('Admin', 'PUT', `/api/families/${fam}/expenses`, { lines: [...kept4,
+      { id: null, beneficiaryId: null, typeId: expType, amount: 33, note: 'KPROOF دفع' },
+      { id: null, beneficiaryId: null, typeId: expType, amount: 44, note: 'KPROOF صنف' },
+      { id: null, beneficiaryId: null, typeId: expType, amount: 45, note: 'KPROOF كبير' },
+    ] });
+    const now4 = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines;
+    const by = (amount) => now4.find((l) => l.amount === amount && l.status === 'Open');
+    await visit(page, `/beneficiaries/${fam}/money`);
+    await page.getByTestId(`money-select-${by(33).id}`).waitFor({ timeout: 15000 });
+    for (const id of [by(33).id, by(44).id, by(45).id, l2.id]) await page.getByTestId(`money-select-${id}`).click();
+    await inner(page, 'money-bulk-convert').click();
+    await conv.waitFor({ timeout: 10000 });
+    proof.check('execute: an expense with an open need is left out, by number', plainText(await conv.getByTestId('convert-skipped').innerText()).includes(a2.needs[0].number));
+    await pick(conv, 'convert-account', payer[1]);
+    const blockOf = async (text) => {
+      for (const i of [0, 1, 2]) if (plainText(await conv.getByTestId(`convert-block-${i}`).innerText()).includes(text)) return i;
+      return -1;
+    };
+    const bigAt = await blockOf('KPROOF كبير');
+    await inner(conv, `convert-edit-${bigAt}`).click();
+    await field(conv.getByTestId(`convert-block-${bigAt}`), 'need-amount').fill('900000000');
+    const itemAt = await blockOf('KPROOF صنف');
+    await inner(conv, `convert-edit-${itemAt}`).click();
+    const itemBlock = conv.getByTestId(`convert-block-${itemAt}`);
+    await itemBlock.getByTestId('need-type').getByRole('radio', { name: 'مخزني' }).click();
+    await pick(itemBlock, 'need-item', stocked[1]);
+    await field(itemBlock, 'need-quantity').fill('1');
+    const stockWh4 = sql1(`select w."Id" || '|' || w."NameAr" from inv."StockBalances" b join inv."Warehouses" w on w."Id" = b."WarehouseId" where b."ItemId" = '${stocked[0]}' and w."IsActive" order by b."ActualQty" desc limit 1`).split('|');
+    if (await itemBlock.getByTestId('need-warehouse').count()) await select(itemBlock, 'need-warehouse').selectOption(stockWh4[0]);
+    await settle(page);
+    const effect4 = plainText(await conv.getByTestId('convert-effect').innerText());
+    proof.check('execute: the form shows the balance and the stock, before and after', effect4.includes(payer[1]) && effect4.includes('المتاح قبل'), effect4.replace(/\s+/g, ' '));
+    proof.check('execute: the one the balance can\'t cover is said to stay saved', plainText(await conv.getByTestId('convert-will-keep').innerText()).includes('الرصيد لا يكفي'));
+    await proof.step(admin, 'expenses window (effect)');
+    await proof.axe(admin, 'expenses window (effect)');
+    const foot = page.locator('[data-testid="drawer-window"]').filter({ has: conv });
+    await foot.getByTestId('convert-execute').locator('button').first().click();
+    await foot.getByTestId('convert-done').waitFor({ timeout: 30000 });
+    proof.check('execute: two finished documents', (await conv.getByTestId('convert-open-doc').count()) === 2 && !plainText(await conv.getByTestId('convert-made').innerText()).includes('مسودة'), plainText(await conv.getByTestId('convert-made').innerText().catch(() => '')).replace(/\s+/g, ' '));
+    proof.check('execute: one need stays saved with its reason', (await conv.getByTestId('convert-kept').locator('li').count()) === 1, plainText(await conv.getByTestId('convert-kept').innerText()).replace(/\s+/g, ' '));
+    await proof.step(admin, 'expenses window (result)');
+    await proof.axe(admin, 'expenses window (result)');
+    await foot.getByTestId('convert-done').locator('button').first().click();
+    await page.waitForTimeout(3000);
+    const end4 = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines;
+    const need4 = (amount) => end4.find((l) => l.amount === amount && l.status === 'Open')?.needs?.[0]?.status;
+    proof.check('execute: the paid and issued needs are completed, the big one waits, the expenses stay active', need4(33) === 'Completed' && need4(44) === 'Completed' && need4(45) === 'Draft', [33, 44, 45].map(need4).join());
+    await clean(admin, 'save and execute', { from: payFrom });
 
     // ─── 5. waiting list: the need kind ──────────────────────────────────────────────────────────────────────────
     const waitFrom = admin.net.length;
@@ -424,6 +496,17 @@ try {
     const subText = plainText(await ben.page.getByTestId(`money-need-${a2.needs[0].number}`).innerText());
     proof.check('NwfBen: a sub-row amount shows «—»', subText.includes('—') && !/\b0\b/.test(subText), subText.replace(/\s+/g, ' '));
     await proof.step(ben, 'money tab (phone)');
+    const plain = (await must('Admin', 'GET', `/api/families/${fam}/expenses`)).lines.find((l) => l.amount === 33);
+    await ben.page.getByTestId(`money-select-${plain.id}`).first().click();
+    await inner(ben.page, 'money-bulk-convert').click();
+    const benConv = ben.page.getByTestId('expense-to-needs');
+    await benConv.waitFor({ timeout: 10000 });
+    await settle(ben.page);
+    proof.check('NwfBen: expenses can be saved as needs, not executed', (await ben.page.getByTestId('convert-save').count()) === 1 && (await ben.page.getByTestId('convert-execute').count()) === 0);
+    proof.check('NwfBen: the account of the expenses window is text', (await benConv.getByTestId('convert-account-fixed').count()) === 1 && (await benConv.getByTestId('convert-account').count()) === 0);
+    await proof.step(ben, 'expenses window (phone)');
+    await proof.axe(ben, 'expenses window (phone)');
+    await closeWindow(ben.page);
     await clean(ben, 'NwfBen');
     await ben.context.close();
 

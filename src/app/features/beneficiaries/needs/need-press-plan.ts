@@ -76,6 +76,11 @@ export function takeFile(doc: NeedPressDocument, plans: readonly NeedPressPlan[]
   return null;
 }
 
+/** What the file field of a planned document asks for. */
+export function fileAsk(p: Pick<NeedPressPlan, 'requiredFile'>): string {
+  return p.requiredFile === 'Pledge' ? 'ارفع الإقرار الموقّع لتسليم الإعارة الآن' : 'ارفع إثبات التسليم لإنهاء الصرف الآن';
+}
+
 /** The window may ask for the file only of someone who can upload it and finish the document right after. */
 export function mayAttach(p: NeedPressPlan, has: Has): boolean {
   if (p.requiredFile === 'Pledge') return has(InventoryPermissions.Lending.Manage);

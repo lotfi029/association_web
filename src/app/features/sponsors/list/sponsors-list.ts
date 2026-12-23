@@ -1,7 +1,7 @@
 import { keepListState } from '@util/list-state';
 import { Component, DestroyRef, computed, inject, signal, WritableSignal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, debounceTime, filter, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { money } from '@core/format/format';
 import { FacetQuery, PagingQuery } from '@core/paging/paging-query';
@@ -68,6 +68,8 @@ export class SponsorsListPage {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
 
+  /** BRD: hosted as the «الكفلاء» tab of «الكفالات» - the page's own header names it, so this title is for screen readers only. */
+  protected readonly inTab = inject(ActivatedRoute).snapshot.data['pageId'] === 'spn';
   protected readonly narrow = mediaSignal(NARROW_QUERY);
   protected readonly filtersOpen = signal(false);
   /** Design A: how many rows fit the screen (`amsFitRows`) - the default page size. */

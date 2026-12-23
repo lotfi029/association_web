@@ -27,10 +27,11 @@ const WINDOWS = [
   ['need-category', '/beneficiaries/settings/tree', id('need-add-root')],
   ['sponsor-create', '/sponsors', id('sponsor-create-open')],
   ['sponsors-filters', '/sponsors', id('filters-open')],
+  ['sponsor-create-tab', '/sponsorships?tab=people', id('sponsor-create-open')],
   ['spn-need', '/sponsorships?tab=needs', id('spn-need-new')],
   ['spn-sponsorship', '/sponsorships?tab=sponsorships', id('spn-sponsorship-new')],
   ['spn-payment', '/sponsorships?tab=payments', id('spn-payment-new')],
-  ['spn-duration', '/sponsorships?tab=settings', id('spn-duration-new')],
+  ['spn-duration', '/beneficiaries/settings/periods', id('spn-duration-new')],
 ];
 const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wizard';
 

@@ -8,7 +8,7 @@
 .ams-order-cell__n {
   min-width: 24px;
   text-align: center;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: var(--text-strong);

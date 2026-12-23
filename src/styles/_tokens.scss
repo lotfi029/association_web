@@ -145,8 +145,9 @@
   --r-sm: 6px;
 
   // Type
-  --font-text: 'Tajawal', 'Inter', system-ui, -apple-system, sans-serif;
-  --font-num: 'Inter', 'Tajawal', system-ui, sans-serif;
+  // DS: one font for both; --font-num stays as the name for figures and codes.
+  --font-text: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+  --font-num: var(--font-text);
   --fs-page: 26px;
   --fs-card: 18px;
   --fs-desc: 15px;

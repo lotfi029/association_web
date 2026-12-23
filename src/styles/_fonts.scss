@@ -1,176 +1,152 @@
-// D0 (design v2, D-7): the two app fonts, self-hosted (no Google Fonts request at build or run time).
-// Tajawal (text) 400/500/700/800, arabic + latin subsets, copied verbatim from the npm package @fontsource/tajawal 5.3.0;
-// Inter (numbers, codes, money) latin + latin-ext 400–700 from @fontsource/inter 5.3.0 (FU-1). The SIL OFL 1.1 licence
-// sits beside each family's files (OFL.txt). Each @font-face keeps the package's unicode-range, so a browser fetches only
-// the subsets a page uses. The URLs are root-relative: the app must be served at the site root (README, Deployment).
-// WT: Tajawal's own metrics (ascent 64 %, descent 36 %) leave Arabic ink ~0.13 em above the line box's middle, so every
-// label in a button, pill or tab looked high (measured 1.4–2.3 px at 14 px by e2e/cloud/wt-ink.mjs). The overrides below
-// keep the same 1 em box and move the baseline down so the ink sits in the middle. Inter (numbers) is already centred.
+// DS (central design system, association_docs#44): one self-hosted font for text, digits and codes (no Google Fonts request
+// at build or run time). IBM Plex Sans Arabic 400/500/600/700, arabic + latin + latin-ext subsets, copied verbatim from the npm
+// package @fontsource/ibm-plex-sans-arabic 5.3.1; the SIL OFL 1.1 licence sits beside the files (OFL.txt). It replaces
+// Tajawal (text) and Inter (numbers). Each @font-face keeps the package's unicode-range, so a browser fetches only the
+// subsets a page uses. The font's own metrics (ascent 108.5 %, descent 41.5 %) leave Arabic ink a little low, so a button's
+// label sat 0.64 px under the middle on average (e2e/cloud/wt-ink.mjs). The overrides keep the same 1.5 em box and move the
+// baseline up. Browsers round the metrics to whole pixels, so the step has to be this large to move 12-16 px text by 1 px.
+// The URLs are root-relative: the app must be served at the site root (README, Deployment).
 
 @font-face {
-  font-family: 'Tajawal';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
-  ascent-override: 77%;
-  descent-override: 23%;
+  ascent-override: 102%;
+  descent-override: 48%;
   line-gap-override: 0%;
   font-weight: 400;
-  src: url('/fonts/tajawal/tajawal-arabic-400-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-arabic-400-normal.woff2') format('woff2');
   unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1;
 }
 
 @font-face {
-  font-family: 'Tajawal';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
-  ascent-override: 77%;
-  descent-override: 23%;
+  ascent-override: 102%;
+  descent-override: 48%;
   line-gap-override: 0%;
   font-weight: 400;
-  src: url('/fonts/tajawal/tajawal-latin-400-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-
-@font-face {
-  font-family: 'Tajawal';
-  font-style: normal;
-  font-display: swap;
-  ascent-override: 77%;
-  descent-override: 23%;
-  line-gap-override: 0%;
-  font-weight: 500;
-  src: url('/fonts/tajawal/tajawal-arabic-500-normal.woff2') format('woff2');
-  unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1;
-}
-
-@font-face {
-  font-family: 'Tajawal';
-  font-style: normal;
-  font-display: swap;
-  ascent-override: 77%;
-  descent-override: 23%;
-  line-gap-override: 0%;
-  font-weight: 500;
-  src: url('/fonts/tajawal/tajawal-latin-500-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-
-@font-face {
-  font-family: 'Tajawal';
-  font-style: normal;
-  font-display: swap;
-  ascent-override: 77%;
-  descent-override: 23%;
-  line-gap-override: 0%;
-  font-weight: 700;
-  src: url('/fonts/tajawal/tajawal-arabic-700-normal.woff2') format('woff2');
-  unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1;
-}
-
-@font-face {
-  font-family: 'Tajawal';
-  font-style: normal;
-  font-display: swap;
-  ascent-override: 77%;
-  descent-override: 23%;
-  line-gap-override: 0%;
-  font-weight: 700;
-  src: url('/fonts/tajawal/tajawal-latin-700-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-
-@font-face {
-  font-family: 'Tajawal';
-  font-style: normal;
-  font-display: swap;
-  ascent-override: 77%;
-  descent-override: 23%;
-  line-gap-override: 0%;
-  font-weight: 800;
-  src: url('/fonts/tajawal/tajawal-arabic-800-normal.woff2') format('woff2');
-  unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1;
-}
-
-@font-face {
-  font-family: 'Tajawal';
-  font-style: normal;
-  font-display: swap;
-  ascent-override: 77%;
-  descent-override: 23%;
-  line-gap-override: 0%;
-  font-weight: 800;
-  src: url('/fonts/tajawal/tajawal-latin-800-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 400;
-  src: url('/fonts/inter/inter-latin-ext-400-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-ext-400-normal.woff2') format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
   font-weight: 400;
-  src: url('/fonts/inter/inter-latin-400-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-400-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
   font-weight: 500;
-  src: url('/fonts/inter/inter-latin-ext-500-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-arabic-500-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
+  font-weight: 500;
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-ext-500-normal.woff2') format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
   font-weight: 500;
-  src: url('/fonts/inter/inter-latin-500-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-500-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
   font-weight: 600;
-  src: url('/fonts/inter/inter-latin-ext-600-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-arabic-600-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
+  font-weight: 600;
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-ext-600-normal.woff2') format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
   font-weight: 600;
-  src: url('/fonts/inter/inter-latin-600-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-600-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
   font-weight: 700;
-  src: url('/fonts/inter/inter-latin-ext-700-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-arabic-700-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC,U+102E0-102FB,U+10E60-10E7E,U+10EC2-10EC4,U+10EFC-10EFF,U+1EE00-1EE03,U+1EE05-1EE1F,U+1EE21-1EE22,U+1EE24,U+1EE27,U+1EE29-1EE32,U+1EE34-1EE37,U+1EE39,U+1EE3B,U+1EE42,U+1EE47,U+1EE49,U+1EE4B,U+1EE4D-1EE4F,U+1EE51-1EE52,U+1EE54,U+1EE57,U+1EE59,U+1EE5B,U+1EE5D,U+1EE5F,U+1EE61-1EE62,U+1EE64,U+1EE67-1EE6A,U+1EE6C-1EE72,U+1EE74-1EE77,U+1EE79-1EE7C,U+1EE7E,U+1EE80-1EE89,U+1EE8B-1EE9B,U+1EEA1-1EEA3,U+1EEA5-1EEA9,U+1EEAB-1EEBB,U+1EEF0-1EEF1;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
+  font-weight: 700;
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-ext-700-normal.woff2') format('woff2');
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
 }
 
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans Arabic';
   font-style: normal;
   font-display: swap;
+  ascent-override: 102%;
+  descent-override: 48%;
+  line-gap-override: 0%;
   font-weight: 700;
-  src: url('/fonts/inter/inter-latin-700-normal.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans-arabic/ibm-plex-sans-arabic-latin-700-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }

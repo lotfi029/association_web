@@ -429,7 +429,7 @@ try {
   let moreTexts = [];
   if (await im.page.getByTestId('profile-more').count()) {
     await im.page.getByTestId('profile-more').click();
-    moreTexts = await im.page.locator('.ams-menu-button__pop button, .ams-menu-button__pop a').allInnerTexts();
+    moreTexts = await im.page.locator('[data-testid="family-actions"] [data-action-id]').allInnerTexts();
     await im.page.keyboard.press('Escape');
   }
   proof.check(

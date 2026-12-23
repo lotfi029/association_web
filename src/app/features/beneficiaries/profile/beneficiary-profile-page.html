@@ -47,8 +47,8 @@
         <ams-button variant="secondary" (click)="statusOpen.set(true)" data-testid="family-status-open">تغيير الحالة</ams-button>
       }
       <app-family-export [familyId]="b.id" />
-      @if (moreItems().length) {
-        <ams-menu-button label="المزيد" icon="menu" variant="secondary" [items]="moreItems()" testId="profile-more" (selected)="onMore($event)" />
+      @if (moreActions().length) {
+        <ams-button variant="secondary" (click)="moreOpen.set(true)" data-testid="profile-more">المزيد</ams-button>
       }
     </div>
   </header>
@@ -106,20 +106,22 @@
         <app-family-members-tab [family]="b" (changed)="onSaved()" />
       }
       @case ('living') {
-        <div class="stack">
+        <div class="living">
           <section id="family-money" class="part" aria-label="الدخل والمصروفات">
             <app-family-money-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
             <!-- PTY P6: the family's party account (received this year, last movement, «كشف الحساب»); the card gates itself. -->
             <app-family-finance-card [familyId]="b.id" />
           </section>
-          <section id="family-housing" class="part" aria-labelledby="family-housing-title">
-            <h2 id="family-housing-title" class="part__title">السكن</h2>
-            <app-family-housing-tab [familyId]="b.id" [readOnly]="!!merged()" />
-          </section>
-          <section id="family-research" class="part" aria-labelledby="family-research-title">
-            <h2 id="family-research-title" class="part__title">رأي الباحث</h2>
-            <app-family-research-tab [familyId]="b.id" [readOnly]="!!merged()" (changed)="onSaved()" />
-          </section>
+          <div class="living__side">
+            <section id="family-housing" class="part" aria-labelledby="family-housing-title">
+              <h2 id="family-housing-title" class="part__title">السكن</h2>
+              <app-family-housing-tab [familyId]="b.id" [readOnly]="!!merged()" />
+            </section>
+            <section id="family-research" class="part" aria-labelledby="family-research-title">
+              <h2 id="family-research-title" class="part__title">رأي الباحث</h2>
+              <app-family-research-tab [familyId]="b.id" [readOnly]="!!merged()" (changed)="onSaved()" />
+            </section>
+          </div>
         </div>
       }
       @case ('aid') {
@@ -158,6 +160,7 @@
     }
   </section>
 
+  <app-family-actions-window [(open)]="moreOpen" [familyName]="b.nameAr" [actions]="moreActions()" (picked)="onMore($event)" />
   <app-family-status-dialog [(open)]="statusOpen" [family]="b" (saved)="onSaved()" />
   <app-family-info-wizard [(open)]="editOpen" [family]="b" (saved)="onSaved()" />
 } @else {

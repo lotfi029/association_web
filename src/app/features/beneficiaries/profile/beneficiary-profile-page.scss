@@ -154,6 +154,27 @@
   min-width: 0;
 }
 
+// BRD «المعيشة»: income and expenses beside housing and the researcher's opinion. The columns wrap by the room the page
+// has, not by the screen, because the sidebar resizes.
+.living {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s5);
+  min-width: 0;
+
+  > .part {
+    flex: 3 1 min(560px, 100%);
+  }
+  &__side {
+    flex: 2 1 min(320px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s5);
+    min-width: 0;
+  }
+}
+
 .part {
   display: flex;
   flex-direction: column;

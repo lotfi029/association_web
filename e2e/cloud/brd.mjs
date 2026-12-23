@@ -16,6 +16,7 @@ const WINDOWS = [
   ['family-create', '/beneficiaries', id('family-create-open')],
   ['families-filters', '/beneficiaries', id('filters-open')],
   ['family-status', f, id('family-status-open')],
+  ['family-more', f, id('profile-more')],
   ['family-need-add', f, id('profile-need-add')],
   ['member-add', `${f}/members`, id('member-add')],
   ['family-head', `${f}/members`, id('restructure-head')],

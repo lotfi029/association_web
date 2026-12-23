@@ -190,3 +190,50 @@
     color: var(--tone-out);
   }
 }
+
+// DS: one warning box for each task; the texts wrap instead of being cut, and the buttons have the normal size.
+.ams-attention--boxed {
+  display: grid;
+  gap: var(--s3);
+
+  .ams-attention__row {
+    flex-wrap: wrap;
+    gap: var(--s3) var(--s4);
+    padding: var(--s3) var(--s4);
+    border: 1px solid var(--warning-bd);
+    border-radius: var(--r-btn);
+    background: var(--warning-bg);
+  }
+
+  .ams-attention__text {
+    flex: 1 1 220px;
+  }
+
+  .ams-attention__title {
+    flex-wrap: wrap;
+
+    b {
+      font-size: var(--fs-search);
+      white-space: normal;
+    }
+  }
+
+  .ams-attention__meta {
+    font-size: var(--fs-body);
+    white-space: normal;
+  }
+
+  .ams-attention__actions {
+    margin-inline-start: 0;
+  }
+
+  .ams-attention__btn {
+    height: 38px;
+    padding: 0 var(--s4);
+    font-size: var(--fs-body);
+
+    @include bp.bp-narrow {
+      height: 44px;
+    }
+  }
+}

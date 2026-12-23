@@ -1,0 +1,35 @@
+@use '../../../styles/breakpoints' as bp;
+
+:host {
+  display: block;
+}
+
+.ams-set__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  align-items: start;
+  gap: var(--s4) var(--s5);
+}
+
+.ams-set__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--border-card);
+
+  p {
+    margin: 0;
+    color: var(--text-2);
+  }
+
+  .ams-set__error {
+    color: var(--danger);
+  }
+
+  @include bp.bp-phone {
+    display: grid;
+  }
+}

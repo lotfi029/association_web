@@ -1,0 +1,53 @@
+@use '../../../styles/main-action';
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s5);
+}
+
+.ams-home__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+
+  h1 {
+    font-size: var(--fs-page);
+    line-height: 1.4;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-2);
+  }
+}
+
+.ams-home__none {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.ams-home__figures {
+  display: grid;
+  gap: var(--s3);
+
+  h2 {
+    color: var(--heading);
+    font-size: var(--fs-card);
+  }
+
+  // A home whose reader may see no figure shows no empty title.
+  &:has(.ams-home__tiles:empty) {
+    display: none;
+  }
+}
+
+.ams-home__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--s4);
+}
+
+@include main-action.fixed-on-phone('.ams-home__create');

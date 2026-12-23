@@ -33,6 +33,9 @@
 
 .ams-entity-picker__input {
   flex: 1;
+  // An input asks for its own width, which follows the font, and widens the form around it on a phone. A percentage does not.
+  width: 100%;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;

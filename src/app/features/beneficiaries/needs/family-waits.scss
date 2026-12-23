@@ -1,5 +1,7 @@
 :host {
   display: grid;
+  // One column that may shrink: the table of «آخر ما وصلها» scrolls inside its card, not the page.
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s4);
   min-width: 0;
 }

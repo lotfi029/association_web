@@ -34,6 +34,8 @@ import { AmsPill } from '@ui/pill/pill';
 import { familyPlace, familyWaits } from '../family/family-now';
 import { selectableUnder } from '../needs/need-rules';
 import { FamilyCreate } from '../create/family-create';
+import type { CreatedFamily } from '../create/family-create-store';
+import { createdText } from '../create/family-create-text';
 import { FamilyExport } from '../export/family-export';
 import { FamilyQuickView } from './family-quick-view';
 import { countAr, daysAgo } from '@util/date';
@@ -419,11 +421,12 @@ export class BeneficiariesListPage {
   }
 
   /** After register: the new household's page, «البيانات العامة», and the toast (owner revision). */
-  protected onCreated(id: string): void {
+  protected onCreated(made: CreatedFamily): void {
     this.createOpen.set(false);
-    this.toast.show('سُجلت الأسرة', 'success');
+    const said = createdText(made);
+    this.toast.show(said.text, said.tone);
     this.reloadTick.update((n) => n + 1);
     this.referenceStore.invalidateAll();
-    void this.router.navigate(['/beneficiaries', id, 'general']);
+    void this.router.navigate(['/beneficiaries', made.id, 'general']);
   }
 }

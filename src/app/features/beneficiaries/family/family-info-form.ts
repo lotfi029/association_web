@@ -26,11 +26,13 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
       <p class="muted">جارٍ التحميل…</p>
     } @else {
     <div class="formgrid" [attr.data-testid]="testId()">
-      @if (part() !== 'address') {
+      @if (part() === 'all' || part() === 'data') {
       <div>
         <ams-field label="اسم المستفيد" hint="يُكتب عادة باسم العائل" [value]="draft().nameAr" [error]="error('nameAr')" (valueChange)="set('nameAr', $any($event))" />
       </div>
       <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
+      }
+      @if (part() !== 'address') {
       <ams-field label="الأولوية" kind="select" [optional]="true" [options]="priorityOptions()" [value]="draft().priorityId" (valueChange)="set('priorityId', $any($event) ?? '')" />
       <div class="span-all">
         <ams-check-list
@@ -47,7 +49,7 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
         <ams-field label="عدد أفراد الأسرة المعلن" kind="number" [step]="1" [minValue]="0" [value]="draft().declaredHouseholdSize" [error]="error('declaredHouseholdSize')" (valueChange)="set('declaredHouseholdSize', $any($event))" />
       </div>
       }
-      @if (part() !== 'data') {
+      @if (part() === 'all' || part() === 'address') {
       <div class="span-all">
         <app-address-block [value]="address()" (valueChange)="setAddress($event)" [required]="requireGovernorate()" [showErrors]="showErrors()" [held]="heldAddress()" [heldNames]="heldAddressNames()" />
       </div>
@@ -86,8 +88,9 @@ export class FamilyInfoForm {
   readonly testId = input('family-info-form');
   /** FC W2 (D6): registration requires the governorate; an edit does not. */
   readonly requireGovernorate = input(false);
-  /** RD2 (A6 / M6): which part a wizard step shows - the address alone, everything but the address, or all of it. */
-  readonly part = input<'all' | 'address' | 'data'>('all');
+  /** RD2 (A6 / M6): which part a wizard step shows - the address alone, everything but the address, or all of it. BRD: `more` = the
+   * rest, where the name, the phone and the place have their own fields (the new family's page). */
+  readonly part = input<'all' | 'address' | 'data' | 'more'>('all');
   /** FC W2: the address the family holds, and its names (an inactive held value stays shown). */
   readonly heldAddress = input<AddressDraft | null>(null);
   readonly heldAddressNames = input<{ readonly governorate?: string | null; readonly center?: string | null; readonly village?: string | null } | null>(null);

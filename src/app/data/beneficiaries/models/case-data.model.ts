@@ -72,6 +72,16 @@ export interface MoneyLineInput {
   readonly note: string | null;
 }
 
+/** A place a family's address can name; the levels below the one found are null. */
+export interface AddressPlace {
+  readonly governorateId: string;
+  readonly governorateAr: string;
+  readonly centerId: string | null;
+  readonly centerAr: string | null;
+  readonly villageId: string | null;
+  readonly villageAr: string | null;
+}
+
 export interface Housing {
   readonly dwellingType: string | null;
   readonly dwellingTypeAr: string | null;

@@ -1,0 +1,77 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  font-size: var(--fs-sm);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.layout:not(:has(> aside)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.col,
+.stack {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--s4);
+  align-items: start;
+}
+
+.member,
+.file {
+  display: grid;
+  gap: var(--s3);
+  padding-bottom: var(--s4);
+  border-bottom: 1px solid var(--border);
+}
+
+.member__head,
+.file__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+
+  h3 {
+    margin: 0;
+  }
+
+  bdi {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

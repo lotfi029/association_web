@@ -18,10 +18,11 @@ export interface NationalIdConflict {
 }
 
 /** RD2: the steps of the person wizard - البيانات الأساسية · الهوية · التعليم والعمل · الصحة. */
-export type MemberFormPart = 'all' | 'basic' | 'identity' | 'eduwork' | 'health';
+/** BRD: `short` = the name and the national id alone (the short new-family window). */
+export type MemberFormPart = 'all' | 'short' | 'basic' | 'identity' | 'eduwork' | 'health';
 
 /** Which part each client-side error belongs to (the wizard marks that step «ناقص»). */
-export const MEMBER_FIELD_PART: Readonly<Partial<Record<MemberField, Exclude<MemberFormPart, 'all'>>>> = {
+export const MEMBER_FIELD_PART: Readonly<Partial<Record<MemberField, Exclude<MemberFormPart, 'all' | 'short'>>>> = {
   fullNameAr: 'basic',
   relation: 'basic',
   relationOther: 'basic',
@@ -48,12 +49,14 @@ export interface MemberLookups {
   selector: 'app-member-form',
   imports: [AmsField, RouterLink],
   template: `
-    <div class="formgrid" [attr.data-testid]="testId()">
+    <div class="formgrid" [class.formgrid--one]="part() === 'short'" [attr.data-testid]="testId()">
+      @if (shows('basic') || part() === 'short') {
+      <ams-field [label]="nameLabel()" hint="الاسم رباعي كما في البطاقة" [value]="draft().fullNameAr" [error]="error('fullNameAr')" (valueChange)="set('fullNameAr', $any($event))" />
+      }
       @if (shows('basic')) {
-      <ams-field label="الاسم" hint="الاسم رباعي كما في البطاقة" [value]="draft().fullNameAr" [error]="error('fullNameAr')" (valueChange)="set('fullNameAr', $any($event))" />
-      @if (rules().head) {
+      @if (rules().head && rules().mode === 'edit') {
         <ams-field label="صلة القرابة" kind="select" [options]="headRelation" [value]="'Head'" [disabled]="true" />
-      } @else {
+      } @else if (!rules().head) {
         <ams-field [label]="T.relationToHead" kind="select" [options]="relationOptions" [value]="draft().relation" [error]="error('relation')" (valueChange)="set('relation', $any($event) ?? '')" />
       }
       @if (!rules().head && draft().relation === 'Other') {
@@ -63,6 +66,8 @@ export interface MemberLookups {
       }
       @if (shows('identity')) {
       <ams-field label="نوع الهوية" kind="select" [options]="idTypeOptions" [value]="draft().idType" (valueChange)="set('idType', $any($event) ?? 'NationalId')" data-testid="member-id-type" />
+      }
+      @if (shows('identity') || part() === 'short') {
       <div>
         <ams-field
           [label]="draft().idType === 'NationalId' ? 'الرقم القومي' : 'رقم الهوية'"
@@ -88,11 +93,15 @@ export interface MemberLookups {
           }
         }
       </div>
+      }
+      @if (shows('identity')) {
       @if (draft().idType !== 'NationalId') {
         <ams-field label="تاريخ الميلاد" kind="date" startView="year" [value]="draft().dateOfBirth" [error]="error('dateOfBirth')" (valueChange)="set('dateOfBirth', $any($event) ?? '')" />
         <ams-field label="النوع" kind="select" [options]="genderOptions" [value]="draft().gender" [error]="error('gender')" (valueChange)="set('gender', $any($event) ?? '')" />
       }
-      <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
+      @if (showPhone()) {
+        <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
+      }
       }
       @if (shows('eduwork')) {
       <ams-field label="الحالة الاجتماعية" kind="select" [optional]="true" [options]="options(lookups().social ?? [], draft().socialStatusId)" [value]="draft().socialStatusId" (valueChange)="set('socialStatusId', $any($event) ?? '')" />
@@ -129,6 +138,11 @@ export interface MemberLookups {
       }
     </div>
   `,
+  styles: `
+    .formgrid--one {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  `,
   styleUrl: '../../family-shared.scss',
 })
 export class MemberForm {
@@ -145,7 +159,11 @@ export class MemberForm {
   /** RD2 (A6 / M6): the part a wizard step shows (`all` = the whole form, as before). */
   readonly part = input<MemberFormPart>('all');
 
-  protected shows(part: Exclude<MemberFormPart, 'all'>): boolean {
+  readonly nameLabel = input('الاسم');
+  /** Off where the family's own phone is asked beside the head. */
+  readonly showPhone = input(true);
+
+  protected shows(part: Exclude<MemberFormPart, 'all' | 'short'>): boolean {
     return this.part() === 'all' || this.part() === part;
   }
 

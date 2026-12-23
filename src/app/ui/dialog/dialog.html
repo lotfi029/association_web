@@ -28,7 +28,7 @@
 </ng-template>
 @if (side) {
   <div class="ams-side-window" [attr.data-testid]="open() ? testId() : null">
-    <ams-drawer [open]="open()" [title]="title()" [sizeKey]="'dialog-' + size()" [initialSize]="initialSize()" [tallOnPhone]="true" (closed)="onSideClose()">
+    <ams-drawer [open]="open()" [title]="title()" [sizeKey]="'dialog-' + size()" [initialSize]="initialSize()" [tallOnPhone]="true" [pageLink]="pageLink()" (closed)="onSideClose()">
       <div class="ams-side-window__body">
         @if (subtitle()) {
           <p class="ams-dialog__subtitle">{{ subtitle() }}</p>

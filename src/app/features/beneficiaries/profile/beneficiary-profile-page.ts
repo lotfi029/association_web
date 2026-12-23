@@ -105,7 +105,7 @@ export class BeneficiaryProfilePage {
     void this.router.navigateByUrl(this.returnUrl());
   }
 
-  protected readonly backLabel = computed(() => (this.returnUrl().startsWith('/beneficiaries/waiting') ? TERMS.waitingList : TERMS.households));
+  protected readonly backLabel = TERMS.households;
 
   protected readonly detail = safeHttpResource<BeneficiarySummary>(() => {
     const id = this.id();

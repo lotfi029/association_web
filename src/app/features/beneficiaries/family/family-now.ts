@@ -1,0 +1,45 @@
+import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
+import { daysAgo } from '@util/date';
+
+/** One thing a family waits for: what, and where it stands. `mine` = the signed-in user can move it on. */
+export interface FamilyWait {
+  readonly text: string;
+  readonly detail: string | null;
+  readonly mine: boolean;
+  /** The open need, when that is what it waits for. */
+  readonly needId: string | null;
+}
+
+/**
+ * BRD «ما تنتظره الآن»: everything a family waits for, the first being the one its row shows. A stopped family says only
+ * that; else what the user can move on (a need, then an unfinished research), then its place on the waiting list, then
+ * what others are working on.
+ */
+export function familyWaits(f: BeneficiarySummary): readonly FamilyWait[] {
+  const wait = (text: string, detail: string | null = null, mine = false, needId: string | null = null): FamilyWait => ({ text, detail, mine, needId });
+  if (f.mergedInto) return [wait('ضُمّت إلى أسرة أخرى')];
+  if (f.status === 'Suspended') return [wait('موقوفة', f.statusReason)];
+  if (f.status === 'Inactive') return [wait('غير نشطة', f.statusReason)];
+
+  const n = f.nextNeed;
+  const need = n ? wait(n.titleAr, needPlace(n.kind, n.turn, n.waitsFor), n.turn !== 'Other', n.id) : null;
+  return [
+    ...(need?.mine ? [need] : []),
+    ...(f.researcherOpinion === 'NeedsCompletion' ? [wait('البحث الاجتماعي غير مكتمل', null, true)] : []),
+    ...(f.status === 'Waiting' ? [wait('دورها في قائمة الانتظار', f.statusSince ? daysAgo(f.statusSince) : null)] : []),
+    ...(need && !need.mine ? [need] : []),
+    ...(f.status !== 'Waiting' && f.waitingBeneficiariesCount > 0 ? [wait('فرد منها في قائمة الانتظار')] : []),
+  ];
+}
+
+function needPlace(kind: string, turn: string, waitsFor: string | null): string {
+  if (turn === 'Now') return kind === 'Finance' ? 'جاهز للصرف' : 'جاهز للتسليم';
+  if (turn === 'Step') return 'ينقصه شيء منك';
+  return waitsFor === 'Finance' ? 'عند المالية' : waitsFor === 'Stock' ? 'عند المخزن' : 'ينتظر إكمال البيانات';
+}
+
+/** Where the family lives, the nearest name first («إبشواي، الفيوم»). */
+export function familyPlace(f: BeneficiarySummary): string {
+  const a = f.standardAddress;
+  return [a?.villageAr, a?.centerAr].filter(Boolean).join('، ') || a?.governorateAr || f.address || '—';
+}

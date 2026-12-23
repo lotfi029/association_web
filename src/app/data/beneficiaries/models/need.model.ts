@@ -1,6 +1,5 @@
 /** NWF (association_docs needs-workflow 04-api): the needs tree, one need = one item with a type, its documents, expense
  *  lines → needs and the waiting list. The old need lines are gone (the API answers 410). */
-import type { PriorityRef } from '@data/reference/models/master-data.model';
 
 export type NeedPriority = 'Urgent' | 'Normal';
 export type NeedTarget = 'Family' | 'Beneficiary' | 'Either';
@@ -319,35 +318,6 @@ export interface ExpenseToNeedLine {
 export interface ConvertRefusedRow {
   readonly index: number;
   readonly code: string;
-}
-
-export type WaitingKind = 'family' | 'beneficiary' | 'need';
-
-export interface WaitingItem {
-  readonly kind: WaitingKind;
-  readonly familyId: string;
-  readonly familyNumber: string;
-  readonly familyNameAr: string;
-  readonly beneficiaryId: string | null;
-  readonly beneficiaryNameAr: string | null;
-  readonly needId?: string | null;
-  readonly needNumber?: string | null;
-  readonly categoryAr?: string | null;
-  readonly since: string | null;
-  readonly reason: string | null;
-  readonly daysWaiting: number;
-  /** The family's priority (absent when it has none). */
-  readonly priority?: PriorityRef | null;
-  /** NWF: a need's own priority (needs only). */
-  readonly needPriority?: NeedPriority | null;
-}
-
-export interface WaitingCounts {
-  readonly families: number;
-  readonly beneficiaries: number;
-  /** NWF (Q1): Draft inventory needs tagged «غير متاح». */
-  readonly needs: number;
-  readonly total: number;
 }
 
 export const NEED_TARGET_LABELS: Readonly<Record<NeedTarget, string>> = { Family: 'المستفيد', Beneficiary: 'فرد', Either: 'أيٌّ منهما' };

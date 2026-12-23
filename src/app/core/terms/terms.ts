@@ -1,39 +1,39 @@
 /**
  * RD2 (redesign v2, A5; plan §2.1): the module's wording in ONE place, so a future change of a term is one file.
- * The household (API `Family`) is «المستفيد», a person in it (API `Beneficiary`) is «الفرد», the head is «العائل».
+ * The household (API `Family`) is «الأسرة», a person in it (API `Beneficiary`) is «الفرد», the head is «رب الأسرة» (BRD).
  * The data layer keeps the API names (`family`, `beneficiary`); only what the user reads goes through here. Stored record
  * names («أسرة محمد أحمد») are data and stay as typed. `scripts/rd2/check-terms.mjs` fails on a key nothing uses.
  */
 export const TERMS = {
   // the household
-  household: 'المستفيد',
-  households: 'المستفيدون',
-  householdNumber: 'رقم المستفيد',
-  householdName: 'اسم المستفيد',
-  householdData: 'بيانات المستفيد',
-  householdStatus: 'حالة المستفيد',
-  householdFile: 'ملف المستفيد',
-  registerHousehold: 'تسجيل مستفيد جديد',
-  editHousehold: 'تعديل بيانات المستفيد',
-  deleteHousehold: 'حذف المستفيد',
+  household: 'الأسرة',
+  households: 'الأسر',
+  householdNumber: 'رقم الأسرة',
+  householdName: 'اسم الأسرة',
+  householdData: 'بيانات الأسرة',
+  householdStatus: 'حالة الأسرة',
+  householdFile: 'ملف الأسرة',
+  registerHousehold: 'أسرة جديدة',
+  editHousehold: 'تعديل بيانات الأسرة',
+  deleteHousehold: 'حذف الأسرة',
   // the person
   persons: 'الأفراد',
   members: 'أفراد الأسرة',
   addPerson: 'إضافة فرد',
   personSpecific: 'فرد محدد (اختياري)',
   // the head
-  head: 'العائل',
-  headData: 'بيانات العائل',
-  setHead: 'تعيين عائلًا',
-  changeHead: 'تغيير العائل',
-  newHead: 'العائل الجديد',
-  currentHead: 'العائل الحالي',
-  relationToHead: 'الصلة بالعائل',
+  head: 'رب الأسرة',
+  headData: 'بيانات رب الأسرة',
+  setHead: 'تعيين ربًا للأسرة',
+  changeHead: 'تغيير رب الأسرة',
+  newHead: 'رب الأسرة الجديد',
+  currentHead: 'رب الأسرة الحالي',
+  relationToHead: 'الصلة برب الأسرة',
   // statuses (the household)
-  statusActive: 'نشط',
+  statusActive: 'نشطة',
   statusWaiting: 'قائمة انتظار',
-  statusSuspended: 'موقوف',
-  statusInactive: 'غير نشط',
+  statusSuspended: 'موقوفة',
+  statusInactive: 'غير نشطة',
   // module (the nav labels themselves stay in `core/nav/ia.ts`, which the e2e scripts read with Node's type stripping and so
   // may not import values)
   sponsors: 'الكفلاء والمتبرعون',

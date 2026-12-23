@@ -398,21 +398,19 @@ export const IA_GROUPS: readonly IaGroup[] = [
     ],
   },
   {
-    // RD2 (redesign v2, A1/A5): the module group «المستفيدون والكفلاء» - المستفيدون · قائمة الانتظار · الكفلاء والمتبرعون ·
-    // إعدادات الوحدة (the last two land in R6 / R4). The group id stays `bensup` (pins, proofs). The vendor Suppliers page
-    // moved to «المخزون»; Finance keeps «الكفالات» and «لوحة الكفالات».
+    // BRD (the owner's design): four pages - الأسر · الاحتياجات · الكفالات · الإعدادات. The waiting list is one of the families
+    // list's ready lists, the sponsors a tab of «الكفالات». The group id stays `bensup` (pins, proofs).
     id: 'bensup',
-    label: 'المستفيدون والكفلاء',
+    label: 'الأسر والكفالات',
     icon: 'handHeart',
     pages: [
       {
         id: 'bens',
-        label: 'المستفيدون',
-        title: 'المستفيدون',
+        label: 'الأسر',
         icon: 'handHeart',
         path: '/beneficiaries',
         tabParam: 'tab',
-        tabs: [tab('list', 'المستفيدون', ['Inventory.Beneficiaries.View'], null)],
+        tabs: [tab('list', 'الأسر', ['Inventory.Beneficiaries.View'], null)],
       },
       {
         // NWF N5 (05 `needs-board`): every family's needs on one page - tiles, «أصبح متاحًا», filters, one-press actions.
@@ -427,48 +425,21 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [tab('board', 'الاحتياجات', ['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'], null, { badgeKeys: ['needsNow'] })],
       },
       {
-        id: 'bwait',
-        label: 'قائمة الانتظار',
-        icon: 'clock',
-        path: '/beneficiaries/waiting',
-        tabParam: 'tab',
-        // FC W3: persons, households and need lines waiting (one list, three kinds).
-        tabs: [
-          tab('waiting', 'قائمة الانتظار', ['Inventory.Beneficiaries.View'], null, {
-            badgeKeys: ['waiting'],
-          }),
-        ],
-      },
-      {
-        // RD2 (R6, v2 §1): sponsors and donors - every non-vendor supplier with its sponsorship money (Finance's read, M2).
-        id: 'spons',
-        label: 'الكفلاء والمتبرعون',
-        icon: 'handCoins',
-        path: '/sponsors',
-        tabParam: 'tab',
-        // SPN: the list's API gate is Suppliers.View OR Beneficiaries.Sponsorships.View.
-        tabs: [
-          tab(
-            'list',
-            'الكفلاء والمتبرعون',
-            ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'],
-            null,
-          ),
-        ],
-      },
-      {
         // SPN: the sponsorship engine (needs, sponsorships, due list, orders, payments, reports, settings).
         // Every record opens in a floating window (`?open=`), never a side panel.
         id: 'spn',
         label: 'الكفالات',
         icon: 'heart',
         path: '/sponsorships',
+        ownsPaths: ['/sponsors'],
         tabParam: 'tab',
         drawerTab: 'sponsorships',
         tabs: [
           tab('dashboard', 'لوحة الكفالات', ['Beneficiaries.Sponsorships.View'], null),
           tab('needs', 'الاحتياجات', ['Beneficiaries.Sponsorships.View'], null),
           tab('sponsorships', 'الكفالات', ['Beneficiaries.Sponsorships.View'], null),
+          // The list's API gate is Suppliers.View OR Beneficiaries.Sponsorships.View.
+          tab('sponsors', 'الكفلاء والمتبرعون', ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'], null),
           tab('due', 'المستحقات', ['Beneficiaries.Sponsorships.View'], null),
           tab('orders', 'أوامر الصرف', ['Beneficiaries.Sponsorships.View'], null),
           tab('payments', 'الدفعات', ['Beneficiaries.Sponsorships.View'], null),
@@ -480,9 +451,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // RD2 (A4, plan §3): the module's own settings - moved from Settings → «البيانات الأساسية للمستفيدين» (that tab
         // is gone; its URLs redirect here). Each section is a path segment (`/beneficiaries/settings/<id>`).
         id: 'bset',
-        label: 'إعدادات الوحدة',
-        title: 'إعدادات المستفيدين والكفلاء',
-        subtitle: 'القوائم التي تُختار منها بيانات المستفيدين. التعطيل لا يحذف شيئًا.',
+        label: 'الإعدادات',
+        title: 'إعدادات الأسر والكفالات',
+        subtitle: 'القوائم التي تُختار منها بيانات الأسر. التعطيل لا يحذف شيئًا.',
         icon: 'settings',
         path: '/beneficiaries/settings',
         tabParam: 's',
@@ -814,7 +785,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         layout: 'side',
         // J5: the inventory tabs moved to «إعداد المخزون» (legacy-map.ts redirects s=warehouses / inventory / contribution-kinds).
         notice: {
-          text: 'إعدادات المستفيدين والكفلاء انتقلت إلى وحدتها، وإعدادات المخزون إلى «إعداد المخزون».',
+          text: 'إعدادات الأسر والكفالات انتقلت إلى وحدتها، وإعدادات المخزون إلى «إعداد المخزون».',
           linkLabel: 'فتح إعدادات الوحدة',
           link: '/beneficiaries/settings/gov',
           anyOf: ['Settings.View'],

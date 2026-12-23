@@ -43,7 +43,7 @@ const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'
 // (the sidebar and the drawer keep the full one).
 const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
   hr: 'الموظفون',
-  bensup: 'المستفيدون',
+  bensup: 'الأسر',
   fin: 'الحسابات',
   inv: 'المخزون',
   kit: 'المطبخ',

@@ -43,6 +43,8 @@ export class AmsDialog {
   readonly danger = input(false);
   readonly saveLabel = input<string | null>(null);
   readonly cancelLabel = input('إلغاء');
+  /** The one button of a window with nothing to save (`showSave` off). */
+  readonly closeLabel = input('إغلاق');
   readonly showSave = input(true);
   readonly busy = input(false);
   readonly dirty = input(false);

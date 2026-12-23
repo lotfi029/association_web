@@ -1,146 +1,124 @@
 <div class="pagehead pagehead--spaced">
-  <div>
-    <h1>{{ T.households }}</h1>
-    <p>المستفيد هو الأسرة المسجّلة: رقمه يُولَّد تلقائيًا، وله عائل وأفراد.</p>
-  </div>
+  <h1>{{ T.households }}</h1>
   <div class="pagehead__actions">
     <app-family-export />
     @if (canCreate()) {
-      <ams-button variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">تسجيل مستفيد</ams-button>
+      <ams-button variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">أسرة جديدة</ams-button>
     }
   </div>
 </div>
 
-<ams-kpi-row [items]="kpis()" label="مؤشرات المستفيدين" data-testid="families-kpis" />
+<div class="search">
+  <ams-icon name="search" [size]="20" />
+  <input
+    type="search"
+    aria-label="ابحث عن أسرة"
+    placeholder="اكتب اسمًا أو رقمًا قوميًا أو هاتفًا"
+    [value]="searchText()"
+    (input)="typed($any($event.target).value)"
+    data-testid="family-search"
+  />
+</div>
 
-<ams-card class="board" [flush]="true">
-  <div class="toolbar">
-    <input
-      class="ams-field toolbar__search"
-      aria-label="بحث"
-      placeholder="ابحث بالاسم أو رقم المستفيد أو اسم/رقم أي فرد أو رقمه القومي"
-      [value]="searchText()"
-      (input)="typed($any($event.target).value)"
-      data-testid="family-search"
-    />
-    <ams-field class="toolbar__sort" aria-label="الترتيب" kind="select" [options]="sortOptions()" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" />
-    <button type="button" class="toolbar__filters" [class.is-on]="filtersCount() > 0" (click)="filtersOpen.set(true)" data-testid="filters-open">
-      <ams-icon name="sliders" [size]="16" />
-      <span>الفلاتر</span>
-      @if (filtersCount() > 0) {
-        <span class="toolbar__badge" dir="ltr">{{ filtersCount() }}</span>
-      }
-    </button>
-  </div>
-
-  <div class="chips" role="group" aria-label="الحالة">
-    <button type="button" class="chip" [class.is-on]="statusIs(null)" [attr.aria-pressed]="statusIs(null)" (click)="pickStatus(null)" data-testid="status-chip-all">
-      الكل <span class="chip__n" dir="ltr">{{ statusTotal() }}</span>
-    </button>
-    @for (s of statuses; track s.value) {
-      <button type="button" class="chip" [class.is-on]="statusIs(s.value)" [attr.aria-pressed]="statusIs(s.value)" (click)="pickStatus(s.value)" [attr.data-testid]="'status-chip-' + s.value">
-        {{ s.label }} <span class="chip__n" dir="ltr">{{ statusCount(s.value) }}</span>
+<div class="ready">
+  <div class="ready__lists" role="group" aria-label="قوائم جاهزة">
+    @for (l of readyLists(); track l.key) {
+      <button type="button" class="ready__list" [class.is-on]="l.on" [attr.aria-pressed]="l.on" (click)="pickReady(l.key)" [attr.data-testid]="'ready-' + l.key">
+        {{ l.label }} <span class="ready__n" dir="ltr">{{ l.count ?? '—' }}</span>
       </button>
     }
-    <span class="chips__count" data-testid="families-count"><span dir="ltr">{{ total() }}</span> مستفيد</span>
   </div>
+  <button type="button" class="ready__more" [class.is-on]="filtersCount() > 0" (click)="filtersOpen.set(true)" data-testid="filters-open">
+    <ams-icon name="sliders" [size]="16" />
+    تصفية
+    @if (filtersCount() > 0) {
+      <span class="ready__n" dir="ltr">{{ filtersCount() }}</span>
+    }
+  </button>
+</div>
 
-  @if (otherChosen() > 0) {
-    <div class="chosen">
-      <ams-facet-chips [groups]="chipGroups()" [selected]="selection()" (selectedChange)="setSelection($event)" />
-      @if (moreCount() > 0) {
-        <button type="button" class="chosen__more" (click)="filtersOpen.set(true)">+ <span dir="ltr">{{ moreCount() }}</span> فلاتر إضافية</button>
-      }
-    </div>
-  }
+@if (filtersCount() > 0) {
+  <div class="chosen">
+    <ams-facet-chips [groups]="groups()" [selected]="chipSelection()" (selectedChange)="setOwn($event)" />
+    @if (moreCount() > 0) {
+      <button type="button" class="chosen__more" (click)="filtersOpen.set(true)">+ <span dir="ltr">{{ moreCount() }}</span> فلاتر أخرى</button>
+    }
+  </div>
+}
 
-  <div class="rows" amsFitRows [rowHeight]="narrow() ? 72 : 58" [reserve]="narrow() ? 88 : 130" (fitRows)="fitSize.set($event)">
+<ams-card class="board" [flush]="true">
+  <div class="rows" [class.is-loading]="loading()" amsFitRows [rowHeight]="narrow() ? 116 : 76" [reserve]="narrow() ? 88 : 130" (fitRows)="fitSize.set($event)">
     @if (loading() && !items().length) {
-      <div class="loading">جارٍ التحميل…</div>
+      <div class="none">جارٍ التحميل…</div>
     } @else if (failed()) {
-      <ams-empty message="تعذّر تحميل المستفيدين." data-testid="families-error" />
+      <ams-empty message="تعذّر تحميل الأسر." data-testid="families-error" />
     } @else if (items().length === 0) {
-      <ams-empty [message]="filtersCount() || searchText() ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد مستفيدون بعد.'" />
+      <p class="none" data-testid="families-none">
+        @if (searchText().trim()) {
+          لا توجد أسرة بهذا الاسم. جرّب جزءًا أقصر منه، أو أضفها كأسرة جديدة.
+        } @else if (filtersCount() > 0) {
+          لا توجد أسرة بهذه التصفية.
+        } @else if (ready() === 'all') {
+          لا توجد أسر بعد.
+        } @else {
+          لا توجد أسر في هذه القائمة.
+        }
+      </p>
     } @else if (narrow()) {
-      <ul class="cards" data-testid="families-table" aria-label="المستفيدون">
-        @for (row of items(); track row.id) {
-          <li class="card ams-table-row" tabindex="0" (click)="openProfile(row.id)" (keydown.enter)="openProfile(row.id)">
-            <span class="avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
-            <span class="who">
-              <b class="who__name">{{ row.nameAr }}</b>
-              <span class="who__sub"><span dir="ltr">{{ row.familyNumber }}</span> · {{ row.membersCount }} أفراد · {{ cellText(row, 'net') }}</span>
-            </span>
-            <ams-pill [variant]="statusVariant(row.status)" [attr.data-testid]="'family-status-' + row.familyNumber">{{ statusLabel(row.status) }}</ams-pill>
-            <ams-icon class="chev" name="chevronL" [size]="16" />
+      <ul class="cards" data-testid="families-table" [attr.aria-label]="T.households">
+        @for (r of rows(); track r.f.id) {
+          <li>
+            <button type="button" class="card" (click)="drawer.open(r.f.id)" [attr.data-testid]="'family-open-' + r.f.familyNumber">
+              <b class="name">{{ r.f.nameAr }}</b>
+              <span class="sub">{{ r.people }}، {{ r.place }}</span>
+              <span class="card__now">
+                <span class="wait" [class.is-mine]="r.wait?.mine" [class.is-none]="!r.wait">{{ r.wait?.text ?? 'لا تنتظر شيئًا' }}</span>
+                <span class="sub">{{ r.last ?? 'لا مساعدة بعد' }}</span>
+              </span>
+            </button>
           </li>
         }
       </ul>
     } @else {
-      <table class="grid" data-testid="families-table" aria-label="المستفيدون">
+      <table class="grid" data-testid="families-table" [attr.aria-label]="T.households">
         <colgroup>
           <col class="c-who" />
-          <col class="c-status" />
-          <col class="c-priority" />
-          <col class="c-members" />
-          <col class="c-net" />
-          <col class="c-area" />
-          <col class="c-chev" />
+          <col class="c-place" />
+          <col class="c-wait" />
+          <col class="c-last" />
         </colgroup>
         <thead>
           <tr>
             <th scope="col">{{ T.household }}</th>
-            <th scope="col">الحالة</th>
-            <th scope="col">الأولوية</th>
-            <th scope="col" class="num">الأفراد</th>
-            <th scope="col" class="num">صافي الدخل</th>
-            <th scope="col">المنطقة</th>
-            <th scope="col"><span class="sr-only">فتح</span></th>
+            <th scope="col">المكان</th>
+            <th scope="col">ما تنتظره الآن</th>
+            <th scope="col">آخر مساعدة</th>
           </tr>
         </thead>
         <tbody>
-          @for (row of items(); track row.id) {
-            <tr class="ams-table-row" tabindex="0" (click)="openProfile(row.id)" (keydown.enter)="openProfile(row.id)">
-              <td>
-                <span class="who">
-                  <span class="avatar" aria-hidden="true">{{ initials(row.nameAr) }}</span>
-                  <span class="who__text">
-                    <span class="who__line">
-                      <b class="who__name" [title]="row.nameAr">{{ row.nameAr }}</b>
-                      @if (row.hasOrphans) {
-                        <ams-pill variant="info">أيتام</ams-pill>
-                      }
-                      @if (canHealth() && row.hasDisabledMember) {
-                        <ams-pill variant="warning">إعاقة</ams-pill>
-                      }
-                      @if (row.mergedInto) {
-                        <ams-pill variant="archived">مدمج</ams-pill>
-                      }
-                      @if ((row.overdueLendingUnits ?? 0) > 0) {
-                        <ams-pill variant="danger" [attr.data-testid]="'list-lending-overdue-' + row.familyNumber">عهدة متأخرة</ams-pill>
-                      }
-                    </span>
-                    @if (row.matchedBeneficiary; as m) {
-                      <span class="who__sub" data-testid="family-matched">تطابق: {{ m.fullNameAr }} (<span dir="ltr">{{ m.number }}</span>)</span>
-                    } @else {
-                      <span class="who__sub"><span dir="ltr">{{ row.familyNumber }}</span> · {{ row.head?.fullNameAr ?? '—' }}</span>
+          @for (r of rows(); track r.f.id) {
+            <tr class="ams-table-row" [class.is-open]="drawer.id() === r.f.id" (click)="drawer.open(r.f.id)">
+              <th scope="row">
+                <button type="button" class="name" [title]="r.f.nameAr" (click)="$event.stopPropagation(); drawer.open(r.f.id)" [attr.data-testid]="'family-open-' + r.f.familyNumber">{{ r.f.nameAr }}</button>
+                @if (r.f.matchedBeneficiary; as m) {
+                  <span class="sub" data-testid="family-matched">{{ r.people }}، منها {{ m.fullNameAr }}</span>
+                } @else {
+                  <span class="sub">
+                    {{ r.people }}
+                    @if ((r.f.overdueLendingUnits ?? 0) > 0) {
+                      <ams-pill variant="danger" [attr.data-testid]="'list-lending-overdue-' + r.f.familyNumber">عهدة متأخرة</ams-pill>
                     }
                   </span>
-                </span>
-              </td>
-              <td>
-                <ams-pill [variant]="statusVariant(row.status)" [attr.data-testid]="'family-status-' + row.familyNumber">{{ statusLabel(row.status) }}</ams-pill>
-              </td>
-              <td>
-                @if (row.priority; as p) {
-                  <ams-pill [variant]="priorityVariant(p.colorToken)">{{ p.nameAr }}</ams-pill>
-                } @else {
-                  <span class="muted">—</span>
+                }
+              </th>
+              <td [title]="r.place">{{ r.place }}</td>
+              <td data-testid="family-now">
+                <span class="wait" [class.is-mine]="r.wait?.mine" [class.is-none]="!r.wait" [title]="r.wait?.text ?? ''">{{ r.wait?.text ?? 'لا شيء' }}</span>
+                @if (r.wait?.detail || r.more) {
+                  <span class="sub">{{ r.wait?.detail }}@if (r.wait?.detail && r.more) {، }@if (r.more) {و<span dir="ltr">{{ r.more }}</span> غيره}</span>
                 }
               </td>
-              <td class="num" dir="ltr">{{ cellText(row, 'members') }}</td>
-              <td class="num" [class.neg]="row.totals && row.totals.netIncome < 0">{{ cellText(row, 'net') }}</td>
-              <td class="area" [title]="addressText(row)">{{ addressText(row) }}</td>
-              <td class="chev"><ams-icon name="chevronL" [size]="16" /></td>
+              <td class="last" data-testid="family-last-aid">{{ r.last ?? 'لا توجد بعد' }}</td>
             </tr>
           }
         </tbody>
@@ -155,15 +133,18 @@
     [fitSize]="paging.fitSize()"
     [fitting]="paging.fitting()"
     (pageChanged)="paging.changed($event)"
-    label="صفحات المستفيدين"
+    label="صفحات الأسر"
   />
 </ams-card>
 
-<ams-dialog [(open)]="filtersOpen" title="الفلاتر" [subtitle]="total() + ' نتيجة'" size="lg" testId="families-filters">
+<app-family-quick-view [familyId]="drawer.id()" [row]="openRow()" (closed)="drawer.close()" />
+
+<ams-dialog [(open)]="filtersOpen" title="تصفية الأسر" size="lg" [showSave]="false" [closeLabel]="'عرض النتائج (' + total() + ')'" testId="families-filters">
   <div class="filters">
-    <ams-facet-panel class="filters__facets" [groups]="groups()" [selected]="selection()" [counts]="counts()" (selectedChange)="setSelection($event)" />
-    <section class="filters__more" aria-label="فلاتر إضافية" data-testid="more-filters">
-      <h3>فلاتر إضافية</h3>
+    <ams-field label="الترتيب" kind="select" [options]="sortOptions()" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" data-testid="family-sort" />
+    <ams-facet-panel class="filters__facets" [groups]="groups()" [selected]="chipSelection()" [counts]="counts()" (selectedChange)="setOwn($event)" />
+    <section class="filters__more" aria-label="فلاتر أخرى" data-testid="more-filters">
+      <h3>فلاتر أخرى</h3>
       <div class="filters__grid">
         <ams-field label="حالة الدخل" kind="select" [options]="incomeFilterOptions()" [value]="incomeFilter()" (valueChange)="incomeFilter.set($any($event) ?? '')" />
         <ams-field label="الحالة التعليمية" kind="select" [options]="educationFilterOptions()" [value]="educationFilter()" (valueChange)="educationFilter.set($any($event) ?? '')" />

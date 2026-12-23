@@ -260,6 +260,19 @@ export interface BeneficiarySummary {
   /** LR (plan §7.2): open lent units of the household, and how many of them are overdue. */
   readonly openLendingUnits?: number;
   readonly overdueLendingUnits?: number;
+  /** «ما تنتظره الآن» and «آخر مساعدة»: the family read always, the list with `withNow=true` (a null is left out). */
+  readonly nextNeed?: FamilyNextNeed | null;
+  readonly lastAidOn?: string | null;
+}
+
+/** The open need to look at first: the caller's turn, then the urgent, then the oldest (never a hidden medical one). */
+export interface FamilyNextNeed {
+  readonly id: string;
+  readonly number: string;
+  readonly titleAr: string;
+  readonly kind: 'Issue' | 'Lending' | 'Finance' | string;
+  readonly turn: 'Now' | 'Step' | 'Other' | string;
+  readonly waitsFor: 'Stock' | 'Finance' | 'Data' | null;
 }
 
 /** FC A2: a family's standard address. */

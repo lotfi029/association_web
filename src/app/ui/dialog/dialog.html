@@ -21,7 +21,7 @@
     </span>
   } @else {
     <span data-dialog-cancel>
-      <ams-button variant="secondary" (click)="close(true)" data-testid="dialog-cancel">إغلاق</ams-button>
+      <ams-button variant="secondary" (click)="close(true)" data-testid="dialog-cancel">{{ closeLabel() }}</ams-button>
     </span>
   }
   <ng-container [ngTemplateOutlet]="extra" />

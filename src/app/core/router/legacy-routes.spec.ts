@@ -129,6 +129,13 @@ describe('legacy routes (D1)', () => {
     });
   }
 
+  it('BRD: the waiting list is a ready list of the families, the sponsors a tab of «الكفالات»', () => {
+    expect(legacyUrl('/beneficiaries/waiting')).toBe('/beneficiaries?f.onWaitingList=yes');
+    expect(legacyUrl('/families?tab=waiting')).toBe('/beneficiaries?f.onWaitingList=yes');
+    expect(legacyUrl('/families')).toBe('/beneficiaries');
+    expect(legacyUrl('/sponsors?new=1')).toBe('/sponsorships?new=1&tab=sponsors');
+  });
+
   it('RD2 (A4): the old beneficiaries settings land on «إعدادات الوحدة», the old section param dropped', () => {
     expect(legacyUrl('/settings?s=ben-lookups')).toBe('/beneficiaries/settings/gov');
     expect(legacyUrl('/settings?s=ben-lookups&x=1')).toBe('/beneficiaries/settings/gov?x=1');

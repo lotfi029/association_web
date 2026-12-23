@@ -216,6 +216,27 @@ export function inclusiveDayCount(startDate: string, endDate: string): number {
   return Math.round((end - start) / 86_400_000) + 1;
 }
 
+/** How long ago a day was, as said: «اليوم», «أمس», «منذ 12 يومًا», «منذ شهرين», «منذ 5 أشهر». A day still to come is its date. */
+export function daysAgo(date: string, today = todayCairo()): string {
+  const days = inclusiveDayCount(date, today) - 1;
+  if (days < 0) return formatDateOnly(date);
+  if (days < 2) return days === 0 ? 'اليوم' : 'أمس';
+  if (days < 30) return `منذ ${countAr(days, 'يوم', 'يومين', 'أيام', 'يومًا')}`;
+  const [y0, m0, d0] = parseDateParts(date);
+  const [y1, m1, d1] = parseDateParts(today);
+  const months = Math.max(1, (y1 - y0) * 12 + m1 - m0 - (d1 < d0 ? 1 : 0));
+  if (months < 12) return `منذ ${countAr(months, 'شهر', 'شهرين', 'أشهر', 'شهرًا')}`;
+  return `منذ ${countAr(Math.floor(months / 12), 'سنة', 'سنتين', 'سنوات', 'سنة')}`;
+}
+
+/** A count with its noun: the one, the two, 3-10 and 11 and over («فرد»، «فردان»، «5 أفراد»، «12 فردًا»). */
+export function countAr(n: number, one: string, two: string, few: string, many: string): string {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  const rest = n % 100;
+  return `${n} ${rest >= 3 && rest <= 10 ? few : rest >= 11 ? many : one}`;
+}
+
 function parseDateParts(value: string): [number, number, number] {
   const [year, month, day] = value.split('-').map(Number);
   return [year, month - 1, day];

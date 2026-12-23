@@ -103,19 +103,13 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   bneeds: {
     board: () => import('@features/beneficiaries/needs/needs-board').then((m) => m.NeedsBoardPage),
   },
-  bwait: {
-    waiting: () =>
-      import('@features/beneficiaries/waiting/waiting-list-page').then((m) => m.WaitingListPage),
-  },
-  spons: {
-    list: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
-  },
   // SPN: the sponsorship engine - one body per tab, every record in a floating window.
   spn: {
     dashboard: () => import('@features/sponsors/engine/spn-dashboard').then((m) => m.SpnDashboardTab),
     needs: () => import('@features/sponsors/engine/needs/spn-needs-tab').then((m) => m.SpnNeedsTab),
     sponsorships: () =>
       import('@features/sponsors/engine/sponsorships/spn-sponsorships-tab').then((m) => m.SpnSponsorshipsTab),
+    sponsors: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
     due: () => import('@features/sponsors/engine/orders/spn-due-tab').then((m) => m.SpnDueTab),
     orders: () => import('@features/sponsors/engine/orders/spn-orders-tab').then((m) => m.SpnOrdersTab),
     payments: () => import('@features/sponsors/engine/payments/spn-payments-tab').then((m) => m.SpnPaymentsTab),
@@ -299,7 +293,7 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
 /** BRD: the pages whose forms, confirmations and reasons open in the side window, never centred. */
-const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'bwait', 'spons', 'spn', 'bset']);
+const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'spn', 'bset']);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 
 export function hubRoutes(): Route[] {

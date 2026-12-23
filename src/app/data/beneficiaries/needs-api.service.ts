@@ -20,7 +20,6 @@ import type {
   NeedPressPreview,
   NeedPressResult,
   NeedStatus,
-  WaitingCounts,
 } from './models/need.model';
 
 /**
@@ -150,9 +149,6 @@ export class NeedsApiService {
     return this.http.post<NeedUndoResult>(`${undoRoute(kind)}/preview`, { needId });
   }
 
-  waitingCounts() {
-    return this.http.get<WaitingCounts>('/api/waiting-list/counts');
-  }
 }
 
 export const PRESS_ROUTES: Readonly<Record<NeedPressKind, string>> = {

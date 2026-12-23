@@ -460,17 +460,18 @@ try {
     proof.check('return: the need is «مُعاد»', (await must('Admin', 'GET', `/api/needs/${loan.id}`)).need.status === 'Returned');
     await clean(admin, 'undo and return', { from: undoFrom });
 
-    // ─── 5. waiting list: the need kind ──────────────────────────────────────────────────────────────────────────
+    // ─── 5. what is out of stock: a state of the needs page (BRD: the waiting list is families only) ──────────────
     const waitFrom = admin.net.length;
-    await visit(page, '/beneficiaries/waiting');
-    const kindChip = page.getByTestId('waiting-kind-need');
-    proof.check('the need kind is «احتياجات غير متاحة»', plainText(await kindChip.innerText()).includes('احتياجات غير متاحة'));
-    await kindChip.click();
+    await visit(page, '/beneficiaries/needs?turn=All&tag=Unavailable');
     await settle(page);
-    proof.check('the waiting list asks for the need kind', admin.net.slice(waitFrom).some((c) => /\/waiting-list/.test(c.path) && /kind=need/i.test(c.path) && c.status === 200),
+    proof.check('the needs page asks for the unavailable', admin.net.slice(waitFrom).some((c) => /\/api\/needs/.test(c.path) && /tag=Unavailable/.test(c.path) && c.status === 200),
       admin.net.slice(waitFrom).map((c) => `${c.status} ${c.path}`).join(', '));
-    await proof.step(admin, 'waiting list «احتياجات غير متاحة»');
-    await proof.axe(admin, 'waiting list (need kind)');
+    await visit(page, '/beneficiaries/waiting');
+    await page.getByTestId('ready-waiting').waitFor();
+    await settle(page);
+    proof.check('the old waiting-list address lands on the families waiting', (await page.getByTestId('ready-waiting').getAttribute('aria-pressed')) === 'true', page.url());
+    await proof.step(admin, 'families «قائمة الانتظار»');
+    await proof.axe(admin, 'families «قائمة الانتظار»');
     await proof.sweep(admin, 'nwf-waiting');
     await clean(admin, 'waiting list', { from: waitFrom });
     await admin.context.close();

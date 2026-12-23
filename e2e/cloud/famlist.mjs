@@ -52,7 +52,7 @@ async function walk(device, viewport) {
     await step(at(`«${key}» asks for its own list, and its count is the total`), async () => {
       const r = await answer(() => page.locator(id(`ready-${key}`)).click());
       const total = Number(r.headers()['x-total-count']);
-      const count = Number(await page.locator(`${id(`ready-${key}`)} .ready__n`).innerText());
+      const count = Number(await page.locator(`${id(`ready-${key}`)} .ams-list__n`).innerText());
       const pressed = await page.locator(id(`ready-${key}`)).getAttribute('aria-pressed');
       const shown = await names();
       const mine = key === 'waiting' ? shown.includes(waiting.number) || total > shown.length : key === 'suspended' ? shown.includes(stopped.number) || total > shown.length : true;
@@ -61,16 +61,16 @@ async function walk(device, viewport) {
     await shot(`ready-${key}`);
   }
   await step(at('a filter narrows the ready lists too, and clears'), async () => {
-    const all = Number(await page.locator(`${id('ready-all')} .ready__n`).innerText());
+    const all = Number(await page.locator(`${id('ready-all')} .ams-list__n`).innerText());
     await page.locator(id('filters-open')).click();
     await answer(() => page.locator(id('filter-no-address')).check());
     const win = page.locator(id('drawer-window'));
     const spill = await win.evaluate((x) => [...x.querySelectorAll('.ams-drawer__body')].some((b) => b.scrollWidth > b.clientWidth + 1));
     await shot('filters');
-    const some = Number(await page.locator(`${id('ready-all')} .ready__n`).innerText());
-    const badge = await page.locator(`${id('filters-open')} .ready__n`).innerText();
+    const some = Number(await page.locator(`${id('ready-all')} .ams-list__n`).innerText());
+    const badge = await page.locator(`${id('filters-open')} .ams-list__n`).innerText();
     await answer(() => page.locator(id('filters-clear')).click());
-    const back = Number(await page.locator(`${id('ready-all')} .ready__n`).innerText());
+    const back = Number(await page.locator(`${id('ready-all')} .ams-list__n`).innerText());
     const button = await page.locator(id('dialog-cancel')).innerText();
     await page.locator(id('dialog-cancel')).locator('button').click();
     await win.waitFor({ state: 'detached', timeout: 5000 });
@@ -78,7 +78,7 @@ async function walk(device, viewport) {
     return (some <= all && badge === '1' && back === all && !spill) || { all, some, badge, back, spill };
   });
   await step(at('a phone finds its family'), async () => {
-    await answer(() => page.locator(id('family-search')).fill(PHONE));
+    await answer(() => page.locator(id('families-search')).fill(PHONE));
     const got = await names();
     return got.join() === called.number || got;
   });
@@ -98,16 +98,16 @@ async function walk(device, viewport) {
     await page.waitForURL(`**/beneficiaries/${called.key}**`);
     await page.locator(id('profile-back')).click();
     await table.waitFor();
-    const typed = await page.locator(id('family-search')).inputValue();
+    const typed = await page.locator(id('families-search')).inputValue();
     return (typed === PHONE && !(await page.locator(id('drawer-window')).count())) || { typed, url: page.url() };
   });
   await step(at('no such family: the page says what to do'), async () => {
-    await answer(() => page.locator(id('family-search')).fill('لا يوجد هذا الاسم أبدا'));
+    await answer(() => page.locator(id('families-search')).fill('لا يوجد هذا الاسم أبدا'));
     const text = await page.locator(id('families-none')).innerText();
     await shot('none');
     return text.includes('أضفها كأسرة جديدة') || text;
   });
-  await answer(() => page.locator(id('family-search')).fill(''));
+  await answer(() => page.locator(id('families-search')).fill(''));
   await step(at('a link to one family opens it beside the list, on any page of it'), async () => {
     await visit(page, `/beneficiaries?open=${stopped.key}`);
     await page.locator(id('family-quick-view')).locator('dl').waitFor();

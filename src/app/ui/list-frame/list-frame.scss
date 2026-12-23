@@ -1,0 +1,170 @@
+@use '../../../styles/breakpoints' as bp;
+
+.ams-list__head,
+.ams-list__actions,
+.ams-list__find,
+.ams-list__ready {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ams-list__head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+
+  h1 {
+    font-size: var(--fs-page);
+    line-height: 1.4;
+  }
+}
+
+.ams-list__find {
+  margin-bottom: var(--s3);
+}
+
+.ams-list__search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+
+  ams-icon {
+    position: absolute;
+    inset-inline-start: var(--s4);
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-3);
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    height: 50px;
+    padding: 0 var(--s8);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-search);
+  }
+}
+
+.ams-list__filter,
+.ams-list__pick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+.ams-list__filter {
+  height: 50px;
+  padding: 0 var(--s4);
+  border-radius: var(--r-card);
+
+  &.is-on {
+    border-color: var(--accent-bd);
+    background: var(--accent-bg);
+    color: var(--accent-fg);
+  }
+}
+
+.ams-list__ready {
+  margin-bottom: var(--s3);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ams-list__pick {
+  height: 38px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-btn);
+
+  &.is-on {
+    border-color: var(--heading);
+    background: var(--heading);
+    color: var(--on-dark);
+  }
+}
+
+.ams-list__search input,
+.ams-list__filter,
+.ams-list__pick {
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+// The rows' own corners follow the card's (its border is 1px).
+.ams-list__rows {
+  overflow: clip;
+  border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0;
+
+  &:last-child {
+    border-radius: calc(var(--r-card) - 1px);
+  }
+}
+
+.ams-list__none {
+  padding: var(--s7) var(--s5);
+  text-align: center;
+  font-size: var(--fs-desc);
+
+  p {
+    margin: var(--s1) 0 0;
+    color: var(--text-2);
+    font-size: var(--fs-body);
+  }
+}
+
+@include bp.bp-phone {
+  .ams-list__filter {
+    width: 50px;
+    padding: 0;
+  }
+
+  // The icon is enough beside the search; the word stays the button's name.
+  .ams-list__filter-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ams-list__pick {
+    height: 44px;
+  }
+
+  // The main button stays at the bottom, on top of the module bar (56px).
+  .ams-list__create:not(:empty) {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(57px + env(safe-area-inset-bottom));
+    z-index: 30;
+    display: grid;
+    padding: var(--s2) var(--s4);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  :host:has(.ams-list__create:not(:empty)) {
+    padding-bottom: 72px;
+  }
+}

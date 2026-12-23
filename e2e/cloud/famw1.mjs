@@ -98,7 +98,7 @@ try {
   proof.check('1. the head\'s national id on «البيانات العامة»', plainText(await im.page.getByTestId('ben-head').innerText()).includes(headNid));
   await proof.step(im, 'profile after create');
   await visit(im.page, `/families?q=x`);
-  await im.page.getByTestId('family-search').fill(`${TAG} أسرة أ`);
+  await im.page.getByTestId('families-search').fill(`${TAG} أسرة أ`);
   await im.page.waitForResponse((r) => r.url().includes('/api/families?') && r.url().includes('searchText'));
   await im.page.waitForTimeout(400);
   const rowA = plainText(await im.page.locator('tr.ams-table-row').first().innerText());
@@ -159,7 +159,7 @@ try {
   await visit(im.page, '/families');
   await Promise.all([
     im.page.waitForResponse((r) => r.url().includes('/api/families?') && r.url().includes(`searchText=${sonNid}`)),
-    im.page.getByTestId('family-search').fill(sonNid),
+    im.page.getByTestId('families-search').fill(sonNid),
   ]);
   await im.page.getByTestId('family-matched').first().waitFor({ timeout: 10000 });
   const matched = plainText(await im.page.getByTestId('family-matched').first().innerText());

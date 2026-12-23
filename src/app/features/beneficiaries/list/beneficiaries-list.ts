@@ -20,15 +20,12 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { NARROW_QUERY, mediaSignal } from '@util/media';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
-import { AmsFitRows } from '@ui/fit-rows/fit-rows';
-import { AmsIcon } from '@ui/icon/icon';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { familyPlace, familyWaits } from '../family/family-now';
@@ -77,12 +74,9 @@ type ReadyKey = (typeof READY)[number]['key'];
   selector: 'app-beneficiaries-list-page',
   imports: [
     AmsButton,
-    AmsCard,
     AmsDialog,
-    AmsEmpty,
     AmsField,
-    AmsFitRows,
-    AmsIcon,
+    AmsListFrame,
     AmsPager,
     AmsPill,
     AmsFacetChips,
@@ -110,6 +104,8 @@ export class BeneficiariesListPage {
   protected readonly canCreate = computed(() => this.permissions.has(BeneficiariesPermissions.Beneficiaries.Create));
 
   protected readonly narrow = mediaSignal(NARROW_QUERY);
+  /** On a phone the create button is fixed under the rows, so fewer fit. */
+  protected readonly phone = mediaSignal('(max-width: 560px)');
   /** The «تصفية» side window. */
   protected readonly filtersOpen = signal(false);
   /** BEN-A: how many rows fit the screen (`amsFitRows`); the page size until the user picks 20 / 50 / 100. */
@@ -300,6 +296,15 @@ export class BeneficiariesListPage {
   protected readonly items = computed(() => this.result()?.list?.items ?? []);
   protected readonly total = computed(() => this.result()?.list?.totalCount ?? 0);
   protected readonly failed = computed(() => this.result()?.error === true);
+  protected reload(): void {
+    this.reloadTick.update((n) => n + 1);
+  }
+  /** What an empty list says: why it is empty, and what to do about it. */
+  protected readonly empty = computed(() => {
+    if (this.searchText().trim()) return { title: 'لا توجد أسرة بهذا الاسم.', hint: 'جرّب جزءًا أقصر منه، أو أضفها كأسرة جديدة.' };
+    if (this.filtersCount() > 0) return { title: 'لا توجد أسرة بهذه التصفية.', hint: 'غيّر التصفية أو امسحها.' };
+    return { title: this.ready() === 'all' ? 'لا توجد أسر بعد.' : 'لا توجد أسر في هذه القائمة.', hint: '' };
+  });
   /** Each ready list's count: the other filters applied, no ready list. */
   private readonly readyCounts = computed<FamilyFacets | null>(() => this.result()?.counts ?? null);
   private readonly facets = safeRxResource({
@@ -425,7 +430,7 @@ export class BeneficiariesListPage {
     this.createOpen.set(false);
     const said = createdText(made);
     this.toast.show(said.text, said.tone);
-    this.reloadTick.update((n) => n + 1);
+    this.reload();
     this.referenceStore.invalidateAll();
     void this.router.navigate(['/beneficiaries', made.id, 'general']);
   }

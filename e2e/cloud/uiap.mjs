@@ -94,7 +94,7 @@ try {
     //     to uia-seed.mjs's 45 «KPROOF-UIA مستفيد NN» rows) ─────────────────────────────────────────────────────────────
     const fam = (r) => new URL(r.url()).pathname === '/api/families' && r.request().method() === 'GET' && r.status() === 200;
     await visit(s.page, '/beneficiaries');
-    const search = s.page.getByTestId('family-search');
+    const search = s.page.getByTestId('families-search');
     await search.waitFor({ timeout: 15000 });
     const [b0] = await Promise.all([s.page.waitForResponse((r) => fam(r) && q(r.url()).get('searchText') === 'KPROOF-UIA'), search.fill('KPROOF-UIA')]);
     await s.page.waitForTimeout(600);

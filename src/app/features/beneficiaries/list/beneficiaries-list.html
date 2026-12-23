@@ -1,132 +1,103 @@
-<div class="pagehead pagehead--spaced">
-  <h1>{{ T.households }}</h1>
-  <div class="pagehead__actions">
-    <app-family-export />
-    @if (canCreate()) {
-      <ams-button variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">أسرة جديدة</ams-button>
-    }
-  </div>
-</div>
+<ams-list-frame
+  [heading]="T.households"
+  testId="families"
+  searchLabel="ابحث عن أسرة"
+  searchPlaceholder="اكتب اسمًا أو رقمًا قوميًا أو هاتفًا"
+  [search]="searchText()"
+  [hasFilters]="true"
+  [filtersChosen]="filtersCount()"
+  [lists]="readyLists()"
+  [loading]="loading()"
+  [failed]="failed()"
+  [rowCount]="items().length"
+  errorMessage="تعذّر تحميل الأسر."
+  [emptyTitle]="empty().title"
+  [emptyHint]="empty().hint"
+  [rowHeight]="narrow() ? 116 : 76"
+  [reserve]="phone() ? 168 : narrow() ? 96 : 130"
+  (searchTyped)="typed($event)"
+  (filtersOpened)="filtersOpen.set(true)"
+  (listPicked)="pickReady($any($event))"
+  (retried)="reload()"
+  (fitRows)="fitSize.set($event)"
+>
+  <app-family-export listActions />
+  @if (canCreate()) {
+    <ams-button listCreate variant="primary" (click)="createOpen.set(true)" data-testid="family-create-open">أسرة جديدة</ams-button>
+  }
 
-<div class="search">
-  <ams-icon name="search" [size]="20" />
-  <input
-    type="search"
-    aria-label="ابحث عن أسرة"
-    placeholder="اكتب اسمًا أو رقمًا قوميًا أو هاتفًا"
-    [value]="searchText()"
-    (input)="typed($any($event.target).value)"
-    data-testid="family-search"
-  />
-</div>
+  @if (filtersCount() > 0) {
+    <div class="chosen" listChosen>
+      <ams-facet-chips [groups]="groups()" [selected]="chipSelection()" (selectedChange)="setOwn($event)" />
+      @if (moreCount() > 0) {
+        <button type="button" class="chosen__more" (click)="filtersOpen.set(true)">+ <span dir="ltr">{{ moreCount() }}</span> فلاتر أخرى</button>
+      }
+    </div>
+  }
 
-<div class="ready">
-  <div class="ready__lists" role="group" aria-label="قوائم جاهزة">
-    @for (l of readyLists(); track l.key) {
-      <button type="button" class="ready__list" [class.is-on]="l.on" [attr.aria-pressed]="l.on" (click)="pickReady(l.key)" [attr.data-testid]="'ready-' + l.key">
-        {{ l.label }} <span class="ready__n" dir="ltr">{{ l.count ?? '—' }}</span>
-      </button>
-    }
-  </div>
-  <button type="button" class="ready__more" [class.is-on]="filtersCount() > 0" (click)="filtersOpen.set(true)" data-testid="filters-open">
-    <ams-icon name="sliders" [size]="16" />
-    تصفية
-    @if (filtersCount() > 0) {
-      <span class="ready__n" dir="ltr">{{ filtersCount() }}</span>
-    }
-  </button>
-</div>
-
-@if (filtersCount() > 0) {
-  <div class="chosen">
-    <ams-facet-chips [groups]="groups()" [selected]="chipSelection()" (selectedChange)="setOwn($event)" />
-    @if (moreCount() > 0) {
-      <button type="button" class="chosen__more" (click)="filtersOpen.set(true)">+ <span dir="ltr">{{ moreCount() }}</span> فلاتر أخرى</button>
-    }
-  </div>
-}
-
-<ams-card class="board" [flush]="true">
-  <div class="rows" [class.is-loading]="loading()" amsFitRows [rowHeight]="narrow() ? 116 : 76" [reserve]="narrow() ? 88 : 130" (fitRows)="fitSize.set($event)">
-    @if (loading() && !items().length) {
-      <div class="none">جارٍ التحميل…</div>
-    } @else if (failed()) {
-      <ams-empty message="تعذّر تحميل الأسر." data-testid="families-error" />
-    } @else if (items().length === 0) {
-      <p class="none" data-testid="families-none">
-        @if (searchText().trim()) {
-          لا توجد أسرة بهذا الاسم. جرّب جزءًا أقصر منه، أو أضفها كأسرة جديدة.
-        } @else if (filtersCount() > 0) {
-          لا توجد أسرة بهذه التصفية.
-        } @else if (ready() === 'all') {
-          لا توجد أسر بعد.
-        } @else {
-          لا توجد أسر في هذه القائمة.
-        }
-      </p>
-    } @else if (narrow()) {
-      <ul class="cards" data-testid="families-table" [attr.aria-label]="T.households">
+  @if (narrow()) {
+    <ul class="ams-row-cards" data-testid="families-table" [attr.aria-label]="T.households">
+      @for (r of rows(); track r.f.id) {
+        <li>
+          <button type="button" (click)="drawer.open(r.f.id)" [attr.data-testid]="'family-open-' + r.f.familyNumber">
+            <b class="ams-row__name">{{ r.f.nameAr }}</b>
+            <span class="ams-row__sub">{{ r.people }}، {{ r.place }}</span>
+            <span class="ams-row__foot">
+              <span class="ams-row__now" [class.is-mine]="r.wait?.mine" [class.is-none]="!r.wait">{{ r.wait?.text ?? 'لا تنتظر شيئًا' }}</span>
+              <span class="ams-row__sub">{{ r.last ?? 'لا مساعدة بعد' }}</span>
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <table class="ams-rows" data-testid="families-table" [attr.aria-label]="T.households">
+      <colgroup>
+        <col class="c-who" />
+        <col class="c-place" />
+        <col class="c-wait" />
+        <col class="c-last" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col">{{ T.household }}</th>
+          <th scope="col">المكان</th>
+          <th scope="col">ما تنتظره الآن</th>
+          <th scope="col">آخر مساعدة</th>
+        </tr>
+      </thead>
+      <tbody>
         @for (r of rows(); track r.f.id) {
-          <li>
-            <button type="button" class="card" (click)="drawer.open(r.f.id)" [attr.data-testid]="'family-open-' + r.f.familyNumber">
-              <b class="name">{{ r.f.nameAr }}</b>
-              <span class="sub">{{ r.people }}، {{ r.place }}</span>
-              <span class="card__now">
-                <span class="wait" [class.is-mine]="r.wait?.mine" [class.is-none]="!r.wait">{{ r.wait?.text ?? 'لا تنتظر شيئًا' }}</span>
-                <span class="sub">{{ r.last ?? 'لا مساعدة بعد' }}</span>
-              </span>
-            </button>
-          </li>
-        }
-      </ul>
-    } @else {
-      <table class="grid" data-testid="families-table" [attr.aria-label]="T.households">
-        <colgroup>
-          <col class="c-who" />
-          <col class="c-place" />
-          <col class="c-wait" />
-          <col class="c-last" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th scope="col">{{ T.household }}</th>
-            <th scope="col">المكان</th>
-            <th scope="col">ما تنتظره الآن</th>
-            <th scope="col">آخر مساعدة</th>
+          <tr [class.is-open]="drawer.id() === r.f.id" (click)="drawer.open(r.f.id)">
+            <th scope="row">
+              <button type="button" class="ams-row__name" [title]="r.f.nameAr" (click)="$event.stopPropagation(); drawer.open(r.f.id)" [attr.data-testid]="'family-open-' + r.f.familyNumber">{{ r.f.nameAr }}</button>
+              @if (r.f.matchedBeneficiary; as m) {
+                <span class="ams-row__sub" data-testid="family-matched">{{ r.people }}، منها {{ m.fullNameAr }}</span>
+              } @else {
+                <span class="ams-row__sub">
+                  {{ r.people }}
+                  @if ((r.f.overdueLendingUnits ?? 0) > 0) {
+                    <ams-pill variant="danger" [attr.data-testid]="'list-lending-overdue-' + r.f.familyNumber">عهدة متأخرة</ams-pill>
+                  }
+                </span>
+              }
+            </th>
+            <td [title]="r.place">{{ r.place }}</td>
+            <td data-testid="family-now">
+              <span class="ams-row__now" [class.is-mine]="r.wait?.mine" [class.is-none]="!r.wait" [title]="r.wait?.text ?? ''">{{ r.wait?.text ?? 'لا شيء' }}</span>
+              @if (r.wait?.detail || r.more) {
+                <span class="ams-row__sub">{{ r.wait?.detail }}@if (r.wait?.detail && r.more) {، }@if (r.more) {و<span dir="ltr">{{ r.more }}</span> غيره}</span>
+              }
+            </td>
+            <td class="last" data-testid="family-last-aid">{{ r.last ?? 'لا توجد بعد' }}</td>
           </tr>
-        </thead>
-        <tbody>
-          @for (r of rows(); track r.f.id) {
-            <tr class="ams-table-row" [class.is-open]="drawer.id() === r.f.id" (click)="drawer.open(r.f.id)">
-              <th scope="row">
-                <button type="button" class="name" [title]="r.f.nameAr" (click)="$event.stopPropagation(); drawer.open(r.f.id)" [attr.data-testid]="'family-open-' + r.f.familyNumber">{{ r.f.nameAr }}</button>
-                @if (r.f.matchedBeneficiary; as m) {
-                  <span class="sub" data-testid="family-matched">{{ r.people }}، منها {{ m.fullNameAr }}</span>
-                } @else {
-                  <span class="sub">
-                    {{ r.people }}
-                    @if ((r.f.overdueLendingUnits ?? 0) > 0) {
-                      <ams-pill variant="danger" [attr.data-testid]="'list-lending-overdue-' + r.f.familyNumber">عهدة متأخرة</ams-pill>
-                    }
-                  </span>
-                }
-              </th>
-              <td [title]="r.place">{{ r.place }}</td>
-              <td data-testid="family-now">
-                <span class="wait" [class.is-mine]="r.wait?.mine" [class.is-none]="!r.wait" [title]="r.wait?.text ?? ''">{{ r.wait?.text ?? 'لا شيء' }}</span>
-                @if (r.wait?.detail || r.more) {
-                  <span class="sub">{{ r.wait?.detail }}@if (r.wait?.detail && r.more) {، }@if (r.more) {و<span dir="ltr">{{ r.more }}</span> غيره}</span>
-                }
-              </td>
-              <td class="last" data-testid="family-last-aid">{{ r.last ?? 'لا توجد بعد' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
-  </div>
+        }
+      </tbody>
+    </table>
+  }
 
   <ams-pager
+    listPager
     [page]="paging.page()"
     [pageSize]="paging.pageSize()"
     [totalCount]="total()"
@@ -135,7 +106,7 @@
     (pageChanged)="paging.changed($event)"
     label="صفحات الأسر"
   />
-</ams-card>
+</ams-list-frame>
 
 <app-family-quick-view [familyId]="drawer.id()" [row]="openRow()" (closed)="drawer.close()" />
 

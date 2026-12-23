@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
@@ -15,7 +15,7 @@ const place = { governorateId: 'g', governorateAr: 'المنيا', centerId: 'c'
 const refused = (title: string) => throwError(() => new HttpErrorResponse({ status: 400, error: { title, detail: 'رسالة الخادم' } }));
 
 function setup(allowed: (p: string) => boolean = () => true) {
-  const api = { create: vi.fn((_c: unknown) => of({ id: 'new' })) };
+  const api = { create: vi.fn<(command: unknown) => Observable<{ id: string }>>(() => of({ id: 'new' })) };
   const caseApi = { saveHousing: vi.fn(() => of(undefined)) };
   const files = { upload: vi.fn(() => of(new HttpResponse({ body: { id: 'f' } }))) };
   TestBed.configureTestingModule({
@@ -43,7 +43,7 @@ describe('FamilyCreateStore (BRD: a new family)', () => {
     expect(store.familyErrors()).toEqual({});
     expect(await store.save()).toBeNull();
     expect(api.create).not.toHaveBeenCalled();
-    expect(Object.keys(store.familyErrors()).sort()).toEqual(['caseTypeIds', 'governorateId']);
+    expect(Object.keys(store.familyErrors()).sort()).toEqual(['caseTypeIds', 'governorateId', 'nameAr']);
   });
 
   it('the short window is enough: the family is named after its head, the place gives its levels', async () => {

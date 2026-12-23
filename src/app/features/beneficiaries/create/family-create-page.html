@@ -117,11 +117,6 @@
         }
       </div>
     </ams-card>
-
-    <!-- The page is long: the same save at its end. -->
-    <div>
-      <ams-button variant="primary" [disabled]="store.busy()" (click)="save()" data-testid="new-family-save-end">{{ store.busy() ? 'جارٍ الحفظ…' : 'حفظ الأسرة' }}</ams-button>
-    </div>
   </div>
 
   @if (store.canFiles()) {
@@ -147,4 +142,8 @@
       </ams-card>
     </aside>
   }
+</div>
+<!-- The page is long: the same save at its end. -->
+<div>
+  <ams-button variant="primary" [disabled]="store.busy()" (click)="save()" data-testid="new-family-save-end">{{ store.busy() ? 'جارٍ الحفظ…' : 'حفظ الأسرة' }}</ams-button>
 </div>

@@ -13,7 +13,7 @@ import type { HousingRequest } from '@data/beneficiaries/models/case-data.model'
 import { existingMember, familyErrorCode, validationMessages } from '../family-errors';
 import { emptyFamilyInfo, familyInfoErrors, toFamilyRequest, type FamilyInfoDraft, type FamilyInfoField } from '../family/family-info-model';
 import type { NationalIdConflict } from '../members/member-form/member-form';
-import { emptyMember, hasMemberErrors, memberErrors, repeatedNationalIdIndexes, toMemberInput, type MemberDraft, type MemberField, type MemberRules } from '../members/member-form/member-form-model';
+import { emptyMember, hasMemberErrors, repeatedNationalIdIndexes, toMemberInput, type MemberDraft, type MemberField, type MemberRules } from '../members/member-form/member-form-model';
 import { locateNationalIdConflict } from '../members/nid-conflict';
 
 /** The head plus up to 29 others: 30 persons in one request (the API accepts 30 others; the screen keeps the family to 30). */
@@ -96,8 +96,8 @@ export class FamilyCreateStore {
 
   readonly familyErrors = computed<Partial<Record<FamilyInfoField, string>>>(() => {
     if (!this.tried()) return this.familyServerErrors();
-    const { nameAr: _name, governorateId, ...rest } = familyInfoErrors(this.named(), true);
-    return { ...this.familyServerErrors(), ...rest, ...(governorateId ? { governorateId: 'اختر القرية، أو المركز، أو المحافظة.' } : {}) };
+    const errors = familyInfoErrors(this.named(), true);
+    return { ...this.familyServerErrors(), ...errors, ...(errors.governorateId ? { governorateId: 'اختر القرية، أو المركز، أو المحافظة.' } : {}) };
   });
 
   readonly housingError = computed(() =>

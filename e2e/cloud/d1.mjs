@@ -160,14 +160,15 @@ try {
   numbers.oldRoutes = OLD_ROUTES.length;
   numbers.oldUrlsChecked = covered;
   await proof.step(adm, 'N1 old router sweep', { allow403: false });
-  // anonymous: the auth pages and /design-system keep their URLs
+  // anonymous: the auth pages keep their URLs; /design-system goes to /login
   const anon = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-EG' });
   const ap = await anon.newPage();
   for (const path of ANON) {
     await ap.goto(`${WEB_URL}${path}`);
     await ap.waitForLoadState('networkidle');
     const landed = new URL(ap.url()).pathname;
-    const expectPath = path; // outside the Shell, as before: each renders at its own URL
+    // Outside the Shell, each renders at its own URL; DS: /design-system needs sign-in.
+    const expectPath = path === '/design-system' ? '/login' : path;
     const body = (await ap.locator('body').innerText()).trim();
     proof.check(`N1 anonymous ${path} → ${expectPath}`, landed === expectPath && body.length > 0, landed);
     if (landed === expectPath) numbers.oldUrlsChecked++;
@@ -230,12 +231,8 @@ try {
     await proof.step(holder, `N4 ${label}`);
   }
   await im.context.close();
-  const ds = await browser.newContext();
-  const dsp = await ds.newPage();
-  await dsp.goto(`${WEB_URL}/design-system`);
-  await dsp.waitForLoadState('networkidle');
-  reach.push(['/design-system', 'anonymous', '/design-system', (await dsp.locator('ams-tabs').count()) > 0]);
-  await ds.close();
+  await visit(adm.page, '/design-system');
+  reach.push(['/design-system', 'Admin', '/design-system', (await adm.page.locator('ams-tabs').count()) > 0]);
   for (const [feature, role, url, ok] of reach) proof.check(`N4 ${feature} reachable (${role})`, ok, url);
   numbers.reach = reach.map(([feature, role, url, ok]) => ({ feature, role, url, ok }));
 

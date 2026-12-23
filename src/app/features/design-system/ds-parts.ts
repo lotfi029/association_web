@@ -1,0 +1,226 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { AmsActionTiles, ActionTile } from '@ui/action-tiles/action-tiles';
+import { AmsButton } from '@ui/button/button';
+import { AmsTrend } from '@ui/chart/trend';
+import { AmsCheckList } from '@ui/check-list/check-list';
+import { AmsContactLinks } from '@ui/contact-links/contact-links';
+import { AmsDate } from '@ui/date/date';
+import { AmsEffectBox } from '@ui/effect-box/effect-box';
+import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
+import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
+import { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
+import { AmsDateRange } from '@ui/field/date-range';
+import { AmsField } from '@ui/field/field';
+import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
+import { AmsNeedChips } from '@ui/need-chips/need-chips';
+import { AmsPager } from '@ui/pager/pager';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
+import { AmsPill } from '@ui/pill/pill';
+import { AmsPrintPage } from '@ui/print-page/print-page';
+import { AmsReportShell } from '@ui/report-shell/report-shell';
+import { ReportQueryState, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { AmsSavedViews, SavedView } from '@ui/saved-views/saved-views';
+import { AmsSegmented } from '@ui/segmented/segmented';
+import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsToast } from '@ui/toast/toast';
+import { ToastBus } from '@util/toast-bus';
+
+interface Row {
+  readonly id: string;
+  readonly name: string;
+  readonly qty: string;
+  readonly low: boolean;
+}
+
+const SUPPLIERS: readonly SupplierLookupOption[] = [
+  { id: 's1', nameAr: 'مورد الحبوب', supplierType: 'Vendor', isActive: true },
+  { id: 's2', nameAr: 'مورد الجملة', supplierType: 'Vendor', isActive: true },
+];
+
+/** DS: the shared parts that are not a window - choices, filters, figures, tables and the report frame - with sample data. */
+@Component({
+  selector: 'app-ds-parts',
+  imports: [
+    AmsActionTiles,
+    AmsButton,
+    AmsCellTemplateDirective,
+    AmsCheckList,
+    AmsContactLinks,
+    AmsDate,
+    AmsDateRange,
+    AmsEffectBox,
+    AmsFacetChips,
+    AmsFacetPanel,
+    AmsField,
+    AmsKpiRow,
+    AmsMenuButton,
+    AmsNeedChips,
+    AmsPager,
+    AmsPhoneFilters,
+    AmsPill,
+    AmsPrintPage,
+    AmsReportShell,
+    AmsSavedViews,
+    AmsSegmented,
+    AmsSupplierLookupPicker,
+    AmsTable,
+    AmsToast,
+    AmsTrend,
+  ],
+  host: { style: 'display: contents' },
+  styleUrl: './ds-demos.scss',
+  template: `
+    <section class="panel" data-testid="ds-choices">
+      <h2>الاختيار والتاريخ</h2>
+      <ams-segmented label="العرض" [options]="segments" [(value)]="segment" />
+      <ams-check-list label="أيام التوزيع" [options]="days" [(value)]="chosenDays" />
+      <ams-field label="تاريخ الاستلام" kind="date" [value]="day()" (valueChange)="day.set('' + ($event ?? ''))" />
+      <div class="ds-demo__row"><ams-date-range [(from)]="from" [(to)]="to" /></div>
+      <ams-supplier-lookup-picker label="المورد" [search]="findSupplier" [(value)]="supplier" />
+    </section>
+
+    <section class="panel" data-testid="ds-filters">
+      <h2>التصفية والقوائم الجاهزة</h2>
+      <ams-saved-views [views]="views" [counts]="{ all: 8, low: 3 }" current="" />
+      <ams-facet-chips [groups]="facets" [selected]="chosen()" (selectedChange)="chosen.set($event)" />
+      <ams-facet-panel [groups]="facets" [selected]="chosen()" [counts]="facetCounts" (selectedChange)="chosen.set($event)" />
+      <ams-phone-filters><ams-field label="القسم" kind="select" [options]="groups" value="" /></ams-phone-filters>
+    </section>
+
+    <section class="panel panel--wide" data-testid="ds-table">
+      <h2>الجدول والترقيم</h2>
+      <ams-table label="أصناف للتجربة" [interactiveRows]="false" [columns]="columns" [rows]="rows" [rowId]="rowId" [cellText]="cellText">
+        <ng-template amsCellTemplate="state" let-row>
+          <ams-pill [variant]="row.low ? 'warning' : 'success'">{{ row.low ? 'تحت الحد' : 'متوفر' }}</ams-pill>
+        </ng-template>
+      </ams-table>
+      <ams-pager [page]="page()" [pageSize]="20" [totalCount]="47" (pageChanged)="page.set($event.page)" />
+    </section>
+
+    <section class="panel panel--wide" data-testid="ds-figures">
+      <h2>الأفعال والأثر</h2>
+      <ams-action-tiles [tiles]="tiles" (picked)="toast.show('اخترت: ' + $event)" />
+      <ams-kpi-row [items]="kpis" />
+      <div class="ds-demo__row">
+        <ams-trend [change]="12" goodWhen="down" against="عن الأسبوع الماضي" />
+        <ams-trend [change]="-8" goodWhen="down" against="عن الأسبوع الماضي" />
+      </div>
+      <ams-effect-box sentence="سيُصرف المبلغ من الخزينة." [figures]="effect" />
+    </section>
+
+    <section class="panel" data-testid="ds-small">
+      <h2>أجزاء صغيرة</h2>
+      <div class="ds-demo__row">
+        <ams-menu-button label="مستند جديد" [items]="menu" (selected)="toast.show('اخترت: ' + $event)" />
+        <ams-button (click)="toast.show('تم الحفظ.', 'success')">إظهار رسالة</ams-button>
+      </div>
+      <div class="ds-demo__row"><ams-contact-links phone="01000000000" name="اسم للتجربة" /></div>
+      <div class="ds-demo__row"><ams-need-chips [needs]="needs" /></div>
+      <p>تاريخ: <ams-date value="2026-12-23" /></p>
+      <ams-toast />
+    </section>
+
+    <section class="panel" data-testid="ds-print">
+      <h2>صفحة الطباعة</h2>
+      <ams-print-page title="إذن صرف" subtitle="للتجربة" [signatures]="['المستلم']">
+        <p>يظهر المحتوى هنا كما هو. الترويسة والتوقيعات تظهر على الورق فقط.</p>
+      </ams-print-page>
+    </section>
+
+    <section class="panel panel--wide" data-testid="ds-report">
+      <h2>إطار التقرير</h2>
+      <ams-report-shell [vm]="report" [query]="reportQuery" status="ready" moduleId="inventory" moduleLabel="المخزون" icon="box" [embedded]="true" />
+    </section>
+  `,
+})
+export class DsParts {
+  protected readonly toast = inject(ToastBus);
+
+  protected readonly segments = [
+    { value: 'all', label: 'الكل', count: 8 },
+    { value: 'low', label: 'تحت الحد', count: 3 },
+  ];
+  protected readonly segment = signal('all');
+  protected readonly days = [
+    { value: 'sat', label: 'السبت' },
+    { value: 'tue', label: 'الثلاثاء' },
+    { value: 'thu', label: 'الخميس' },
+  ];
+  protected readonly chosenDays = signal<readonly string[]>(['tue']);
+  protected readonly day = signal('2026-12-23');
+  protected readonly from = signal('2026-12-01');
+  protected readonly to = signal('2026-12-23');
+  protected readonly supplier = signal<string | null>(null);
+  protected readonly findSupplier = (q: SupplierLookupQuery): Promise<readonly SupplierLookupOption[]> =>
+    Promise.resolve(SUPPLIERS.filter((s) => s.nameAr.includes(q.search.trim())));
+
+  protected readonly views: readonly SavedView[] = [
+    { id: 'all', label: 'كل الأصناف', query: '' },
+    { id: 'low', label: 'تحت الحد', query: 'low=1' },
+  ];
+  protected readonly facets: readonly FacetGroup[] = [
+    { key: 'group', label: 'القسم', options: [{ value: 'grain', label: 'بقوليات وحبوب' }, { value: 'oil', label: 'زيوت وسكر' }] },
+  ];
+  protected readonly facetCounts = { group: { grain: 5, oil: 3 } };
+  protected readonly chosen = signal<FacetSelection>({ group: ['grain'] });
+  protected readonly groups = [
+    { value: '', label: 'كل الأقسام' },
+    { value: 'grain', label: 'بقوليات وحبوب' },
+  ];
+
+  protected readonly columns: readonly TableColumn[] = [
+    { key: 'name', label: 'الصنف' },
+    { key: 'qty', label: 'الرصيد', numeric: true },
+    { key: 'state', label: 'الحالة' },
+  ];
+  protected readonly rows: readonly Row[] = [
+    { id: '1', name: 'عدس أصفر', qty: '18', low: true },
+    { id: '2', name: 'سكر', qty: '120', low: false },
+  ];
+  protected readonly rowId = (r: Row): string => r.id;
+  protected readonly cellText = (r: Row, key: string): string => (key === 'qty' ? r.qty : r.name);
+  protected readonly page = signal(1);
+
+  protected readonly tiles: readonly ActionTile[] = [
+    { id: 'قبض', icon: 'download', title: 'قبض', line: 'مال يدخل', tone: 'in' },
+    { id: 'صرف', icon: 'wallet', title: 'صرف', line: 'مال يخرج', tone: 'out' },
+  ];
+  protected readonly kpis: readonly KpiItem[] = [
+    { key: 'items', label: 'الأصناف', value: '8' },
+    { key: 'low', label: 'تحت الحد', value: '3', tone: 'warn' },
+  ];
+  protected readonly effect = [
+    { label: 'الرصيد الآن', value: '12,450.00' },
+    { label: 'بعد الصرف', value: '9,950.00', tone: 'out' as const },
+  ];
+  protected readonly menu: readonly MenuItem[] = [
+    { id: 'استلام', label: 'استلام', path: null, query: null },
+    { id: 'صرف', label: 'صرف', path: null, query: null },
+  ];
+  protected readonly needs = [
+    { id: null, number: null, hidden: true },
+  ];
+
+  protected readonly report: ReportViewModel = {
+    key: 'ds-demo',
+    title: 'أرصدة الأصناف',
+    description: 'تقرير للتجربة.',
+    filters: [{ param: 'group', label: 'القسم', required: false, kind: 'select', options: this.groups, display: (v) => this.groups.find((g) => g.value === v)?.label ?? '—' }],
+    metrics: [{ label: 'عدد الأصناف', value: '2' }],
+    tables: [{ columns: [{ key: 'name', label: 'الصنف' }, { key: 'qty', label: 'الرصيد', numeric: true }], rows: this.rows }],
+  };
+  private readonly reportFilters = signal<Readonly<Record<string, string>>>({});
+  protected readonly reportQuery: ReportQueryState = {
+    applied: this.reportFilters,
+    values: this.reportFilters,
+    dirty: computed(() => false),
+    page: signal(1),
+    pageSize: signal(20),
+    set: (param, value) => this.reportFilters.update((f) => ({ ...f, [param]: value ?? '' })),
+    apply: () => undefined,
+    clear: (param) => this.reportFilters.update((f) => ({ ...f, [param]: '' })),
+    changePage: () => undefined,
+  };
+}

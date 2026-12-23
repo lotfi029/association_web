@@ -11,7 +11,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { latinWords, launch, log, login, Proof, visit, WEB_URL } from './login.mjs';
+import { latinWords, launch, log, login, Proof, signInOnPage, visit, WEB_URL } from './login.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, 'out');
@@ -21,13 +21,13 @@ const browser = await launch();
 
 const COMPONENTS = [
   'ams-button', 'ams-card', 'ams-pill', 'ams-icon', 'ams-field', 'ams-metric', 'ams-meter', 'ams-empty',
-  'ams-permission-matrix', 'ams-paged-table', 'ams-entity-picker', 'ams-lines-editor', 'ams-reason-dialog',
-  'ams-status-flow', 'ams-file-drop', 'ams-use-by', 'ams-expiry',
+  'ams-permission-matrix', 'ams-paged-table', 'ams-entity-picker', 'ams-reason-dialog',
+  'ams-status-flow', 'ams-file-drop', 'ams-use-by',
   // v2 additions
   'ams-tabs', 'ams-page-header', 'ams-stat-card', 'ams-attention-list', 'ams-stepper',
 ];
 
-/** A fresh, signed-out context whose Google font hosts are aborted; records every request host. */
+/** A fresh context, signed in as Admin (DS: /design-system needs sign-in), whose Google font hosts are aborted; records every request host. */
 async function offlineContext() {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-EG' });
   const google = [];
@@ -41,12 +41,15 @@ async function offlineContext() {
     const u = new URL(res.url());
     if (u.pathname.startsWith('/fonts/')) fontFiles.push({ path: u.pathname, status: res.status() });
   });
-  return { context, page, google, fontFiles, net: [], role: 'anonymous' };
+  return { context, page, google, fontFiles, net: [], role: 'Admin' };
 }
 
 try {
-  // ─── 1–4: /design-system, signed out, Google aborted ──────────────────────────────────────────────────────────────
+  // ─── 1–4: /design-system, signed in, Google aborted ──────────────────────────────────────────────────────────────
   const s = await offlineContext();
+  await s.page.goto(`${WEB_URL}/login`);
+  await signInOnPage(s.page, 'Admin');
+  await s.page.waitForLoadState('networkidle');
   await s.page.goto(`${WEB_URL}/design-system`);
   await s.page.waitForLoadState('networkidle');
   await s.page.waitForTimeout(500);

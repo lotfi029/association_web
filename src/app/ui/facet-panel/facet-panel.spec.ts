@@ -1,7 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { AmsFilterBar } from '@ui/filter-bar/filter-bar';
 import { AmsFacetChips } from './facet-chips';
 import { AmsFacetPanel } from './facet-panel';
 import { type FacetGroup, type FacetSelection, facetCount, setFacet, toggleFacet } from './facet.model';
@@ -12,10 +11,9 @@ const GROUPS: readonly FacetGroup[] = [
 ];
 
 @Component({
-  imports: [AmsFacetPanel, AmsFacetChips, AmsFilterBar],
+  imports: [AmsFacetPanel, AmsFacetChips],
   template: `<ams-facet-panel [groups]="groups" [selected]="sel()" [counts]="counts" (selectedChange)="sel.set($event)" />
-    <ams-facet-chips [groups]="groups" [selected]="sel()" (selectedChange)="sel.set($event)" />
-    <ams-filter-bar [groups]="groups" [selected]="sel()" [counts]="counts" [total]="12" [inline]="true" (selectedChange)="sel.set($event)" />`,
+    <ams-facet-chips [groups]="groups" [selected]="sel()" (selectedChange)="sel.set($event)" />`,
 })
 class Host {
   readonly groups = GROUPS;
@@ -36,7 +34,7 @@ describe('facet model (RD2 A2)', () => {
   });
 });
 
-describe('ams-facet-panel / chips / filter bar (RD2 A2)', () => {
+describe('ams-facet-panel / chips (RD2 A2)', () => {
   function setup() {
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges();
@@ -64,18 +62,6 @@ describe('ams-facet-panel / chips / filter bar (RD2 A2)', () => {
     (el.querySelector('[data-testid="facet-chips"] .ams-chip button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(host.sel()).toEqual({ status: ['Waiting'] });
-  });
-
-  it('the bar shows «n قيم» for a group holding several desktop values, and counts in its options', () => {
-    const { el, fixture, host } = setup();
-    host.sel.set({ status: ['Active', 'Waiting'] });
-    fixture.detectChanges();
-    const select = el.querySelector('[data-testid="filter-bar"] select[data-filter-group="status"]') as HTMLSelectElement;
-    const many = [...select.options].find((o) => o.value === '__many')!;
-    expect(many.selected).toBe(true);
-    expect(many.disabled).toBe(true);
-    expect(many.textContent).toContain('2 قيم');
-    expect([...select.options].find((o) => o.value === 'Waiting')?.textContent).toContain('(2)');
   });
 
   it('«مسح الكل» clears the selection', () => {

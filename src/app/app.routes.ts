@@ -28,7 +28,9 @@ export const routes: Routes = [
     loadChildren: () => import('@features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },
   {
+    // DS: for signed-in people only; outside the Shell, so it shows the parts and not the app's frame.
     path: 'design-system',
+    canMatch: [authGuard],
     loadChildren: () => import('@features/design-system/design-system.routes').then((m) => m.DESIGN_SYSTEM_ROUTES),
   },
   {

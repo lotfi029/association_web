@@ -18,7 +18,8 @@ import { AmsPill } from '@ui/pill/pill';
 import { docTypeAr, documentLink } from './need-actions';
 import { NeedPressRunner, type NeedPressRequest } from './need-press';
 import { type MadeRow, NeedPressFinish } from './need-press-finish';
-import { curedBy, fileAsk, mayAttach, planKey, planNeedIds, pressGroups, takeFile } from './need-press-plan';
+import { curedBy, executePageLink, fileAsk, mayAttach, planKey, planNeedIds, pressGroups, takeFile } from './need-press-plan';
+import { executeManyTitle } from './need-words';
 
 type Stage = 'loading' | 'confirm' | 'running' | 'result';
 
@@ -41,12 +42,15 @@ interface LeftOut {
  * Draft, the window uploads the file and finishes the document; without a file the Draft waits.
  * Mounted once, by the need window; opened through `NeedPressRunner.run`. With `need` set it is no window: the same plan of
  * «تنفيذ» for that one need, in place on the need's page, whose button calls `confirm()`; `finished` hands over the result.
+ * `needs` does the same for many, on the confirmation's own page (`/beneficiaries/needs/execute?ids=`), which the window of
+ * many needs opens with «فتح كصفحة».
  */
 @Component({
   selector: 'app-need-press-window',
   imports: [NgTemplateOutlet, AmsButton, AmsDialog, AmsEntityPicker, AmsFileDrop, AmsPill],
   templateUrl: './need-press-window.html',
   styleUrl: './need-press-window.scss',
+  host: { '[class.press--page]': '!!needs()' },
 })
 export class NeedPressWindow {
   private readonly api = inject(NeedsApiService);
@@ -60,6 +64,12 @@ export class NeedPressWindow {
 
   /** The need of the page this is shown in place on (else it is the window). */
   readonly need = input<NeedDto | null>(null);
+  /** The needs of the confirmation's own page (else it is the window). */
+  readonly needs = input<readonly NeedDto[] | null>(null);
+  protected readonly inline = computed<readonly NeedDto[] | null>(() => {
+    const one = this.need();
+    return this.needs() ?? (one ? [one] : null);
+  });
   readonly finished = output<{ readonly made: readonly MadeRow[]; readonly failed: readonly string[] }>();
   /** There is something to execute and its figures are up to date. */
   readonly ready = computed(() => this.stage() === 'confirm' && !this.refreshing() && this.rows().length > 0);
@@ -81,21 +91,30 @@ export class NeedPressWindow {
   private planNo = 0;
 
   protected readonly buying = computed(() => this.request()?.mode === 'buy');
+  private readonly many = computed(() => (this.buying() ? 0 : (this.request()?.needs.length ?? 0)));
   protected readonly title = computed(() => {
     if (this.stage() === 'result') return 'النتيجة';
-    return this.buying() ? 'تأكيد الشراء' : 'تأكيد التنفيذ';
+    if (this.buying()) return 'تأكيد الشراء';
+    return this.many() > 1 ? executeManyTitle(this.many()) : 'تأكيد التنفيذ';
+  });
+  protected readonly subtitle = computed(() => (this.many() > 1 && this.stage() !== 'result' ? 'راجع ما سيحدث، ثم أكّد مرة واحدة.' : null));
+  /** The confirmation of many needs has its own page; a window that is running or done stays a window. */
+  protected readonly pageLink = computed(() => {
+    const asked = this.request();
+    if (!asked || this.many() < 2 || (this.stage() !== 'loading' && this.stage() !== 'confirm')) return null;
+    return executePageLink(asked.needs.map((n) => n.id));
   });
   protected readonly saveLabel = computed(() => {
     if (this.stage() === 'running') return 'جارٍ التنفيذ…';
     const n = this.rows().length;
-    return `${this.buying() ? 'إنشاء أمر الشراء' : 'تنفيذ'}${n > 1 ? ` (${n} مستندات)` : ''}`;
+    return `${this.buying() ? 'إنشاء أمر الشراء' : 'تأكيد التنفيذ'}${n > 1 ? ` (${n} مستندات)` : ''}`;
   });
   protected readonly leftOut = computed<readonly LeftOut[]>(() => this.describe(Object.values(this.refusals()).flatMap((r) => r ?? [])));
 
   constructor() {
     effect(() => {
-      const need = this.need();
-      const asked: NeedPressRequest | null = need ? { mode: 'execute', needs: [need], answer: () => undefined } : this.runner.request();
+      const inline = this.inline();
+      const asked: NeedPressRequest | null = inline ? { mode: 'execute', needs: inline, answer: () => undefined } : this.runner.request();
       untracked(() => (asked ? this.start(asked) : null));
     });
   }
@@ -248,7 +267,7 @@ export class NeedPressWindow {
     this.failed.set(left);
     this.stage.set('result');
     asked.answer({ made: made.length, refused: Object.fromEntries(left.map((l) => [l.needId, l.detail])) });
-    if (this.need()) this.finished.emit({ made, failed: left.map((l) => l.detail) });
+    if (this.inline()) this.finished.emit({ made, failed: left.map((l) => l.detail) });
   }
 
   protected openChanged(open: boolean): void {

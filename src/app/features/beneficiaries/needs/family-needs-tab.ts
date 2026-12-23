@@ -34,7 +34,7 @@ import { NeedsTable } from './needs-table';
       @if (ready().length) {
         <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="need-execute-ready">تنفيذ الجاهز ({{ ready().length }})</ams-button>
       }
-      <a class="linklike" routerLink="/beneficiaries/needs" [queryParams]="{ family: family().id, turn: 'All' }" data-testid="need-board-link">عرض في صفحة الاحتياجات</a>
+      <a class="linklike" routerLink="/beneficiaries/needs" [queryParams]="{ family: family().id, done: 1 }" data-testid="need-board-link">عرض في صفحة الاحتياجات</a>
     </div>
     @if (needs.error()) {
       <p class="muted" role="alert">

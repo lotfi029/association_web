@@ -200,6 +200,25 @@ export interface NeedPressRefusal {
   readonly extensions?: Readonly<Record<string, unknown>> | null;
 }
 
+/** A need «عكس» reverses; one the caller can't read is `hidden` with nothing else. */
+export interface NeedUndoNeed {
+  readonly id: string | null;
+  readonly number: string | null;
+  readonly hidden: boolean;
+  readonly itemId: string | null;
+  readonly quantity: number | null;
+  readonly amount: number | null;
+}
+
+/** `…/undo-need` and its preview: every document and need reversed together. `finishes` false: the reversal stays a Draft. */
+export interface NeedUndoResult {
+  readonly documents: readonly { readonly docType: NeedDocType; readonly id: string; readonly number: string }[];
+  readonly needs: readonly NeedUndoNeed[];
+  readonly finishes: boolean;
+  /** The Draft reversal already there, or the one just made. */
+  readonly waitingNumber: string | null;
+}
+
 export interface NeedPressResult {
   readonly made: readonly NeedPressDocument[];
   readonly refused: readonly NeedPressRefusal[];

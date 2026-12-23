@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NeedDto } from '@data/beneficiaries/models/need.model';
-import { bulkActions, canBuy, documentLink, executeBlocked, executeKind, mayPress, moneyNeedsOnly, rowAction } from './need-actions';
+import { bulkActions, canBuy, documentLink, executeBlocked, executeKind, mayPress, moneyNeedsOnly, rowAction, finishedAction } from './need-actions';
 
 const need = (o: Partial<NeedDto>): NeedDto =>
   ({ id: 'n', kind: 'Issue', status: 'Draft', tags: [], missing: [], completedByDocType: null, completedByDocId: null, ...o }) as NeedDto;
@@ -68,5 +68,24 @@ describe('NWF N5: the one-press rules', () => {
     expect(documentLink('PurchaseOrder', 'p', all)?.path).toBe('/inventory/purchase-orders/p');
     expect(documentLink('Expense', 'e', all)?.path).toBe('/finance/transactions/e');
     expect(documentLink('Expense', 'e', only(VIEW))).toBeNull();
+  });
+});
+
+describe('finishedAction', () => {
+  const all = (): boolean => true;
+  const cancelsStock = (p: string): boolean => p === 'Inventory.StockEntries.Cancel';
+  it('offers what the finished document still allows', () => {
+    expect(finishedAction({ status: 'Completed', kind: 'Finance' }, all)).toBe('undo');
+    expect(finishedAction({ status: 'Completed', kind: 'Issue' }, all)).toBe('undo');
+    expect(finishedAction({ status: 'Completed', kind: 'Lending' }, all)).toBe('return');
+    expect(finishedAction({ status: 'Reversed', kind: 'Issue' }, all)).toBe('again');
+    expect(finishedAction({ status: 'Draft', kind: 'Issue' }, all)).toBeNull();
+    expect(finishedAction({ status: 'Returned', kind: 'Lending' }, all)).toBeNull();
+  });
+  it("asks for that document's own permission", () => {
+    expect(finishedAction({ status: 'Completed', kind: 'Issue' }, cancelsStock)).toBe('undo');
+    expect(finishedAction({ status: 'Completed', kind: 'Finance' }, cancelsStock)).toBeNull();
+    expect(finishedAction({ status: 'Completed', kind: 'Lending' }, cancelsStock)).toBeNull();
+    expect(finishedAction({ status: 'Reversed', kind: 'Issue' }, cancelsStock)).toBeNull();
   });
 });

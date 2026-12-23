@@ -10,8 +10,9 @@ import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsField } from '@ui/field/field';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { enumOptions } from '@util/enum-labels';
+import { todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
-import { draftErrors, draftOf, EMPTY_NEED_DRAFT, inputOf, NeedFields, type NeedDraft } from './need-fields';
+import { draftErrors, copyDraftOf, draftOf, EMPTY_NEED_DRAFT, inputOf, NeedFields, type NeedDraft } from './need-fields';
 import { canEditAll } from './need-rules';
 
 /**
@@ -53,9 +54,9 @@ import { canEditAll } from './need-rules';
           [errors]="shownErrors()"
           [typeLocked]="!!editing()"
           [amountUnreadable]="!!editing() && editing()!.amount === null"
-          [knownItemName]="editing()?.itemNameAr ?? null"
-          [knownUnitName]="editing()?.unitNameAr ?? null"
-          [knownLendable]="editing() ? editing()!.kind === 'Lending' : null"
+          [knownItemName]="known()?.itemNameAr ?? null"
+          [knownUnitName]="known()?.unitNameAr ?? null"
+          [knownLendable]="known() ? known()!.kind === 'Lending' : null"
         />
       }
       @if (!notesOnly()) {
@@ -91,6 +92,8 @@ export class NeedCreate {
   readonly tree = input<readonly NeedCategoryNode[]>([]);
   /** null = a new need; else the need being edited. */
   readonly editing = input<NeedDto | null>(null);
+  /** A new need starting from this one's data (a reversed need stays closed). */
+  readonly copyOf = input<NeedDto | null>(null);
   /** A new need for this person ('' = the family). */
   readonly presetPersonId = input('');
   readonly saved = output<NeedCreated | null>();
@@ -105,6 +108,8 @@ export class NeedCreate {
   protected readonly error = signal<string | null>(null);
   private readonly tried = signal(false);
 
+  /** The need the form was filled from: its item may be one the user can't look up. */
+  protected readonly known = computed(() => this.editing() ?? this.copyOf());
   protected readonly notesOnly = computed(() => {
     const n = this.editing();
     return n !== null && !canEditAll(n);
@@ -122,8 +127,9 @@ export class NeedCreate {
     if (!this.open()) return;
     const n = this.editing();
     const preset = this.presetPersonId();
+    const copy = this.copyOf();
     untracked(() => {
-      this.initial = n ? draftOf(n) : { ...EMPTY_NEED_DRAFT, beneficiaryId: preset };
+      this.initial = n ? draftOf(n) : copy ? copyDraftOf(copy, todayCairo()) : { ...EMPTY_NEED_DRAFT, beneficiaryId: preset };
       this.draft.set(this.initial);
       this.detailed.set(false);
       this.tried.set(false);
@@ -156,7 +162,7 @@ export class NeedCreate {
       return;
     }
     const n = this.editing();
-    const lendable = this.fields()?.lendable() ?? n?.kind === 'Lending';
+    const lendable = this.fields()?.lendable() ?? this.known()?.kind === 'Lending';
     const body = n && this.notesOnly() ? { ...inputOf(draftOf(n), n.kind === 'Lending'), notes: this.draft().notes.trim() || null } : inputOf(this.draft(), lendable);
     this.busy.set(true);
     this.error.set(null);

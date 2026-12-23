@@ -27,9 +27,10 @@ import { NeedCreate } from './need-create';
       [people]="people()"
       [tree]="tree()"
       [editing]="editing()"
+      [copyOf]="copyOf()"
       (saved)="saved.emit($event)"
     >
-      @if (!editing()) {
+      @if (!editing() && !copyOf()) {
         <ams-entity-picker
           needFamily
           label="الأسرة"
@@ -61,6 +62,7 @@ export class NeedEditor {
   protected readonly used = signal(false);
   protected readonly open = signal(false);
   protected readonly editing = signal<NeedDto | null>(null);
+  protected readonly copyOf = signal<NeedDto | null>(null);
   protected readonly family = signal<{ readonly id: string; readonly nameAr: string } | null>(null);
   protected readonly people = signal<readonly FamilyMemberDto[]>([]);
   protected readonly tree = signal<readonly NeedCategoryNode[]>([]);
@@ -78,7 +80,12 @@ export class NeedEditor {
     await this.show(need, { id: need.familyId, nameAr: need.familyNameAr });
   }
 
-  private async show(need: NeedDto | null, family: { readonly id: string; readonly nameAr: string } | null): Promise<void> {
+  /** A new need for the same family, filled from this one. */
+  async copy(need: NeedDto): Promise<void> {
+    await this.show(null, { id: need.familyId, nameAr: need.familyNameAr }, need);
+  }
+
+  private async show(need: NeedDto | null, family: { readonly id: string; readonly nameAr: string } | null, copyOf: NeedDto | null = null): Promise<void> {
     const mine = ++this.peopleNo;
     try {
       const [tree, people] = await Promise.all([firstValueFrom(this.api.pickerTree()), family ? firstValueFrom(this.members.list(family.id)) : []]);
@@ -87,6 +94,7 @@ export class NeedEditor {
       this.people.set(people);
       this.family.set(family);
       this.editing.set(need);
+      this.copyOf.set(copyOf);
       this.used.set(true);
       this.open.set(true);
     } catch {

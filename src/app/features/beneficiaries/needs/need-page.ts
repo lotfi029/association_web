@@ -17,9 +17,9 @@ import { NeedWindow } from './need-window';
   template: `
     <nav class="need-back"><a routerLink="/beneficiaries/needs" data-testid="need-page-back">الاحتياجات</a></nav>
     <div amsDrawerPage>
-      <app-need-window #win [needId]="id()" [inPage]="true" (deleted)="back()" (editRequested)="editor.edit($event)" (expenseRequested)="expense(win.familyId(), $event)" />
+      <app-need-window #win [needId]="id()" [inPage]="true" (deleted)="back()" (editRequested)="editor.edit($event)" (copyRequested)="editor.copy($event)" (expenseRequested)="expense(win.familyId(), $event)" />
     </div>
-    <app-need-editor #editor (saved)="win.reload()" />
+    <app-need-editor #editor (saved)="saved($event?.id ?? null, win)" />
   `,
   styles: `
     :host {
@@ -36,6 +36,12 @@ export class NeedPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
+
+  /** A new need (made from a reversed one) opens on its own page. */
+  protected saved(createdId: string | null, win: NeedWindow): void {
+    if (createdId) void this.router.navigate(['/beneficiaries/needs', createdId]);
+    else win.reload();
+  }
 
   protected back(): void {
     void this.router.navigate(['/beneficiaries/needs']);

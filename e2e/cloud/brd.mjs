@@ -1,0 +1,71 @@
+// BRD live proof (Beneficiaries redesign): no window of «المستفيدون والكفلاء» is centred. As Admin through the real /login,
+// each form, step form, quick form and confirmation is opened on desktop and phone: it is the side window (a bottom sheet
+// on a phone), inside the screen, resizable, and closes on Escape with nothing left behind. Nothing is saved.
+//   node e2e/cloud/brd.mjs [shots dir]
+import { mkdirSync } from 'node:fs';
+import { lib } from './chain.mjs';
+import { launch, log, login, Proof, visit } from './login.mjs';
+
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+const proof = new Proof('brd');
+const family = lib.sql1(`select "FamilyId" from ben."Beneficiaries" where "FamilyId" is not null group by 1 order by count(*) desc limit 1`);
+const id = (t) => `[data-testid="${t}"]`;
+const f = `/beneficiaries/${family}`;
+const WINDOWS = [
+  ['family-create', '/beneficiaries', id('family-create-open')],
+  ['families-filters', '/beneficiaries', id('filters-open')],
+  ['family-status', f, id('family-status-open')],
+  ['member-add', `${f}/members`, id('member-add')],
+  ['family-head', `${f}/members`, id('restructure-head')],
+  ['family-move', `${f}/members`, id('restructure-move')],
+  ['family-merge', `${f}/members`, id('restructure-merge')],
+  ['housing', `${f}/housing`, id('housing-edit')],
+  ['research', `${f}/research`, id('research-edit')],
+  ['need-add', '/beneficiaries/needs', id('needs-add')],
+  ['setting', '/beneficiaries/settings/edu', 'main ams-button:has-text("إضافة")'],
+  ['need-category', '/beneficiaries/settings/tree', id('need-add-root')],
+  ['sponsor-create', '/sponsors', id('sponsor-create-open')],
+  ['sponsors-filters', '/sponsors', id('filters-open')],
+  ['spn-need', '/sponsorships?tab=needs', id('spn-need-new')],
+  ['spn-sponsorship', '/sponsorships?tab=sponsorships', id('spn-sponsorship-new')],
+  ['spn-payment', '/sponsorships?tab=payments', id('spn-payment-new')],
+  ['spn-duration', '/sponsorships?tab=settings', id('spn-duration-new')],
+];
+const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wizard';
+
+const browser = await launch();
+async function walk(device, viewport) {
+  const { page } = await login(browser, 'Admin', { viewport });
+  for (const [name, url, opener] of WINDOWS) {
+    try {
+      await visit(page, url);
+      const button = page.locator(opener).first();
+      await button.waitFor({ timeout: 10000 });
+      await ((await button.evaluate((e) => e.tagName)) === 'AMS-BUTTON' ? button.locator('button') : button).click();
+      const win = page.locator(id('drawer-window')).last();
+      await win.waitFor({ timeout: 8000 });
+      await page.waitForTimeout(500);
+      const box = await win.boundingBox();
+      const seen = await page.evaluate((sel) => ({ centred: document.querySelectorAll(sel).length, wide: document.documentElement.scrollWidth - innerWidth }), CENTRED);
+      if (shots) await page.screenshot({ path: `${shots}/${name}-${device}.png` });
+      const inside = box.x >= 0 && box.x + box.width <= viewport.width + 1 && box.y >= 0 && box.y + box.height <= viewport.height + 1;
+      const place = device === 'phone' ? box.width >= viewport.width - 24 && box.y + box.height >= viewport.height - 16 : box.x <= 24;
+      const spill = await win.evaluate((w) => [...w.querySelectorAll('.ams-drawer__body')].some((b) => b.scrollWidth > b.clientWidth + 1));
+      proof.check(`${name} (${device}): a side window inside the screen`, !seen.centred && inside && place && seen.wide <= 0 && !spill, JSON.stringify({ ...seen, box, spill }));
+      // the first Escape may close an open search list, or ask «تجاهل التغييرات؟» when a field is already filled in
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+      const discard = win.getByRole('button', { name: 'تجاهل', exact: true });
+      if (await discard.count()) await discard.click();
+      else if (await win.count()) await page.keyboard.press('Escape');
+      await win.waitFor({ state: 'detached', timeout: 5000 });
+    } catch (e) {
+      proof.check(`${name} (${device}): opens and closes`, false, String(e).split('\n')[0]);
+    }
+  }
+}
+await Promise.all([walk('desk', { width: 1440, height: 900 }), walk('phone', { width: 390, height: 844 })]);
+await browser.close();
+log(proof.failures.length ? `FAILED (${proof.failures.length})\n${proof.failures.join('\n')}` : `brd: all checks passed (${proof.rows.length} rows)`);
+process.exit(proof.failures.length ? 1 : 0);

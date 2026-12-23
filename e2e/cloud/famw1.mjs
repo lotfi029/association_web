@@ -78,7 +78,7 @@ try {
     if (p.orphan) await f.getByLabel('يتيم').check();
   }
   await proof.step(im, 'create form filled');
-  const words = await latinWords(im.page, '.ams-wizard', { allow: ['KPROOF', 'FAMW', tag] });
+  const words = await latinWords(im.page, '[data-testid="drawer-window"]', { allow: ['KPROOF', 'FAMW', tag] });
   proof.check('create stepper: Arabic only', words.length === 0, words.join(', ') || 'none');
   await wizardToEnd(wz);
   const [res] = await Promise.all([
@@ -367,7 +367,7 @@ try {
   await proof.axe(lay, 'family list');
   await lay.page.setViewportSize({ width: 1440, height: 900 });
   await clickTid(lay.page, 'family-create-open');
-  await proof.sweep(lay, 'famw1-create', { drawer: '.ams-wizard' });
+  await proof.sweep(lay, 'famw1-create', { drawer: '[data-testid="drawer-window"]' });
   await proof.axe(lay, 'create stepper');
   await lay.page.keyboard.press('Escape');
   await openTab(lay.page, visit, familyA, 'members');
@@ -376,7 +376,7 @@ try {
   await proof.axe(lay, 'members tab');
   await lay.page.setViewportSize({ width: 1440, height: 900 });
   await lay.page.locator('[data-testid^="member-edit-"]').first().locator('button').first().click();
-  await proof.sweep(lay, 'famw1-member-drawer', { drawer: '.ams-wizard' });
+  await proof.sweep(lay, 'famw1-member-drawer', { drawer: '[data-testid="drawer-window"]' });
   await proof.axe(lay, 'member drawer');
   await lay.page.keyboard.press('Escape');
   await visit(lay.page, '/beneficiaries/settings/edu');

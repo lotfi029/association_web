@@ -50,6 +50,10 @@ with the matching API change.
 - **Owner UI preference:** records open in the floating side window (`ams-drawer`, SFW): it floats with a gap, sits left
   of the sidebar, resizes and becomes the bottom sheet on a phone. Only confirm and reason dialogs are centred
   (`ams-dialog`). Every design must be responsive at every width. Dashboards have no charts.
+  - BRD (Beneficiaries redesign, owner 2026-12-23): in «المستفيدون والكفلاء» nothing is centred. Its routes provide
+    `AMS_WINDOW_PLACEMENT` = `'side'` (`app.pages.ts`), so every dialog, quick form, step form, confirmation and reason
+    there opens in the side window with no change at its use. The other modules follow later with the same switch.
+    Proof: `e2e/cloud/brd.mjs`.
   - NWF windows are the SFW side window too: the need window, from the board and the family tab, keeps `?open=<id>`,
     resizes only by its edge or the arrow keys, and has a full page at `/beneficiaries/needs/<id>`.
   - A window that shows a document made for needs shows the need chip (`ui/need-chips`); a hidden need reads

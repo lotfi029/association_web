@@ -1,9 +1,11 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { Component, input, model, output, signal } from '@angular/core';
+import { Component, inject, input, model, output, signal } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
+import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 let reasonDialogIds = 0;
 
@@ -17,9 +19,32 @@ let reasonDialogIds = 0;
  */
 @Component({
   selector: 'ams-reason-dialog',
-  imports: [CdkTrapFocus, AmsButton, AmsField],
+  imports: [CdkTrapFocus, AmsButton, AmsDrawer, AmsField],
+  // Inside a detail page its side window is still an overlay, never the page's inline drawer.
+  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
-    @if (open()) {
+    @if (side) {
+      <!-- BRD: the reason in the side window; the reason field takes the first focus. -->
+      <div class="ams-side-window" [attr.data-testid]="open() ? 'reason-window' : null">
+        <ams-drawer [open]="open()" [title]="title()" sizeKey="reason" initialSize="s" [describedBy]="description() ? descId : null" (closed)="onDismiss()">
+          <div class="ams-side-window__body">
+            @if (description()) {
+              <p class="ams-reason-dialog__desc" [id]="descId">{{ description() }}</p>
+            }
+            <div cdkFocusInitial>
+              <ams-field kind="textarea" [label]="fieldLabel()" [value]="text()" (valueChange)="text.set($any($event) ?? '')" />
+            </div>
+            @if (touched() && !text().trim()) {
+              <span class="ams-reason-dialog__error" role="alert">هذا الحقل مطلوب.</span>
+            }
+          </div>
+          <div amsDrawerFoot class="ams-side-window__foot">
+            <ams-button variant="danger" (click)="onConfirm()">{{ confirmLabel() }}</ams-button>
+            <ams-button variant="secondary" (click)="onDismiss()">إلغاء</ams-button>
+          </div>
+        </ams-drawer>
+      </div>
+    } @else if (open()) {
       <!-- A11Y-2: named by its title, focus trapped and returned on close, Escape = «إلغاء» (WEB-7: it never reaches a
            drawer underneath). -->
       <div class="ams-scrim" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" (keydown.escape)="onEscape($event)">
@@ -53,11 +78,13 @@ export class AmsReasonDialog {
   readonly confirmed = output<string>();
   readonly dismissed = output<void>();
 
+  protected readonly side = inject(AMS_WINDOW_PLACEMENT) === 'side';
   protected readonly titleId = `ams-reason-dialog-title-${++reasonDialogIds}`;
-  private readonly overlay = useOverlay(() => this.open(), 'reason-dialog');
+  protected readonly descId = `ams-reason-dialog-desc-${reasonDialogIds}`;
+  private readonly overlay = useOverlay(() => this.open() && !this.side, 'reason-dialog');
 
   constructor() {
-    useFocusReturn(() => this.open()); // CW-6 / C-3
+    useFocusReturn(() => this.open() && !this.side); // CW-6 / C-3
   }
 
   protected readonly text = signal('');

@@ -16,9 +16,11 @@ import {
   untracked,
 } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
+import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 /** One step of the wizard. `review` = the read-only summary step (shown last, «قبل الحفظ»); `optional` = «اختياري». */
 export interface WizardStep {
@@ -88,7 +90,9 @@ let wizardIds = 0;
  */
 @Component({
   selector: 'ams-form-wizard',
-  imports: [CdkTrapFocus, NgTemplateOutlet, AmsButton, AmsIcon],
+  imports: [CdkTrapFocus, NgTemplateOutlet, AmsButton, AmsDrawer, AmsIcon],
+  // Inside a detail page its side window is still an overlay, never the page's inline drawer.
+  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   templateUrl: './form-wizard.html',
   styleUrl: './form-wizard.scss',
   host: { style: 'display: contents' },
@@ -113,6 +117,8 @@ export class AmsFormWizard {
   readonly saved = output<void>();
   readonly closed = output<void>();
 
+  /** BRD: the steps in the side window (`AMS_WINDOW_PLACEMENT`). */
+  protected readonly side = inject(AMS_WINDOW_PLACEMENT) === 'side';
   protected readonly titleId = `ams-wizard-title-${++wizardIds}`;
   protected readonly stepTemplates = contentChildren(AmsWizardStep);
   protected readonly stepErrors = signal<Readonly<Record<string, WizardErrors>>>({});
@@ -125,14 +131,14 @@ export class AmsFormWizard {
   protected readonly progress = computed(() => Math.round(((this.step() + 1) / Math.max(1, this.steps().length)) * 100));
   protected readonly currentTemplate = computed(() => this.stepTemplates().find((t) => t.key() === this.current()?.key)?.templateRef ?? null);
 
-  private readonly overlay = useOverlay(() => this.open(), 'form-wizard');
+  private readonly overlay = useOverlay(() => this.open() && !this.side, 'form-wizard');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private wasOpen = false;
   private readonly renderTick = signal(0);
   private focusPending: 'first' | 'error' | null = null;
 
   constructor() {
-    useFocusReturn(() => this.open());
+    useFocusReturn(() => this.open() && !this.side);
     // A fresh state per opening; focus after every step change (the first field, or the first error).
     afterRenderEffect(() => {
       const isOpen = this.open();
@@ -271,6 +277,11 @@ export class AmsFormWizard {
       return;
     }
     this.close();
+  }
+
+  /** The side window's ✕, Escape or scrim: waits while «تجاهل التغييرات؟» is asked. */
+  protected onSideClose(): void {
+    if (!this.confirmingDiscard()) this.requestClose();
   }
 
   protected onEscape(event: Event): void {

@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { drawerParam } from '@core/router/drawer-param';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -11,6 +11,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { safeRxResource } from '@util/safe-resource';
 import { bulkActions, documentLink } from './need-actions';
+import { FamilyWaits } from './family-waits';
 import { NeedCreate } from './need-create';
 import { NeedPressRunner } from './need-press';
 import { NeedWindow } from './need-window';
@@ -22,11 +23,34 @@ import { NeedsTable } from './needs-table';
  * only. A medical need never reaches a caller without Health (the server drops it). Slice B: the row's one-press button
  * (gated like its route), the bulk bar «تنفيذ» / «شراء» (when one selected need allows it), the per-need refusal
  * sentence, and «عرض في صفحة الاحتياجات» (the needs page filtered to this family, `?family=<id>`).
+ * BRD: the same needs, presses and windows serve the file's «الآن» tab (`view="waiting"`).
  */
 @Component({
   selector: 'app-family-needs-tab',
-  imports: [AmsButton, AmsEmpty, NeedCreate, NeedWindow, NeedsTable, RouterLink],
+  imports: [AmsButton, AmsEmpty, FamilyWaits, NeedCreate, NeedWindow, NeedsTable, RouterLink],
   template: `
+    @if (view() === 'waiting') {
+      @if (needs.error()) {
+        <p class="muted" role="alert">
+          تعذّر تحميل الاحتياجات.
+          <button type="button" class="linklike" (click)="needs.reload()">إعادة المحاولة</button>
+        </p>
+      } @else if (needs.hasValue()) {
+        <app-family-waits
+          [family]="family()"
+          [needs]="needs.value()"
+          [busy]="press.busy()"
+          [canUpdate]="canEdit()"
+          [canPress]="canPress()"
+          [refusals]="refusals()"
+          (opened)="drawer.open($event.id)"
+          (completeRequested)="openCreate($event)"
+          (pressRequested)="runPress($event.mode, [$event.need])"
+        />
+      } @else {
+        <p class="muted">جارٍ التحميل…</p>
+      }
+    } @else {
     <div class="needs-actions">
       @if (canEdit()) {
         <ams-button variant="primary" size="sm" (click)="openCreate(null)" data-testid="need-add">+ إضافة احتياج</ams-button>
@@ -73,6 +97,7 @@ import { NeedsTable } from './needs-table';
     } @else {
       <p class="muted">جارٍ التحميل…</p>
     }
+    }
 
     <app-need-window
       #win
@@ -106,6 +131,8 @@ export class FamilyNeedsTab {
 
   readonly family = input.required<BeneficiarySummary>();
   readonly readOnly = input(false);
+  /** BRD: «الآن» shows what the family waits for and what reached it (`family-waits`); «المساعدات» the whole table. */
+  readonly view = input<'table' | 'waiting'>('table');
   readonly changed = output<void>();
 
   protected readonly drawer = drawerParam();
@@ -128,6 +155,14 @@ export class FamilyNeedsTab {
   protected readonly ready = computed(() => (this.canPress() && this.needs.hasValue() ? this.needs.value().filter((n) => n.turn === 'Now') : []));
   protected readonly bulk = computed(() => bulkActions(this.selectedRows(), this.has));
   protected readonly refusals = signal<Readonly<Record<string, string>>>({});
+
+  /** The file's «إضافة احتياج» (the page header) asks with `?new=need`; the window opens and the address is cleaned. */
+  private readonly asked = drawerParam('new');
+  private readonly openAsked = effect(() => {
+    if (this.asked.id() !== 'need') return;
+    this.asked.close();
+    if (this.canEdit()) untracked(() => this.openCreate(null));
+  });
 
   private late: ReturnType<typeof setTimeout> | undefined;
   private readonly stop = inject(DestroyRef).onDestroy(() => clearTimeout(this.late));

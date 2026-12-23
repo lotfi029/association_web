@@ -32,19 +32,21 @@
       </div>
       <p class="phead__meta">
         <span dir="ltr">{{ b.familyNumber }}</span>
-        <span data-testid="profile-head-member">العائل: {{ b.head?.fullNameAr ?? '—' }}</span>
-        <span>{{ address(b) }}</span>
+        <span data-testid="profile-headline">{{ headline() }}</span>
         <span>منذ <span dir="ltr">{{ dateOf(b.registeredOn) }}</span></span>
+        @if (b.phone) {
+          <span class="phead__phone">الهاتف <bdi dir="ltr">{{ b.phone }}</bdi> <ams-contact-links [phone]="b.phone" [name]="b.nameAr" [compact]="true" /></span>
+        }
       </p>
     </div>
     <div class="phead__actions">
+      @if (canEdit()) {
+        <ams-button variant="primary" (click)="addNeed()" data-testid="profile-need-add">إضافة احتياج</ams-button>
+      }
       @if (canChangeStatus()) {
         <ams-button variant="secondary" (click)="statusOpen.set(true)" data-testid="family-status-open">تغيير الحالة</ams-button>
       }
       <app-family-export [familyId]="b.id" />
-      @if (canSponsor()) {
-        <ams-button variant="primary" (click)="openSponsor()" data-testid="profile-new-sponsorship">احتياج كفالة</ams-button>
-      }
       @if (moreItems().length) {
         <ams-menu-button label="المزيد" icon="menu" variant="secondary" [items]="moreItems()" testId="profile-more" (selected)="onMore($event)" />
       }
@@ -77,53 +79,81 @@
     </div>
   }
 
-  <ams-kpi-row [items]="kpis()" label="مؤشرات المستفيد" data-testid="profile-kpis" />
+  <ams-tabs [tabs]="tabs" [active]="active()" (activeChange)="selectTab($event)" label="أقسام ملف الأسرة" data-testid="profile-tabs" />
 
-  <nav class="ptab-bars" aria-label="أقسام ملف المستفيد" data-testid="profile-tabs">
-    @for (g of tabGroups(); track g.label) {
-      <div class="ptab-bar">
-        <span class="ptab-bar__label">{{ g.label }}</span>
-        <ams-segmented [label]="g.label" [options]="g.options" [value]="g.ids.includes(active()) ? active() : ''" (valueChange)="selectTab($event)" />
-      </div>
-    }
-  </nav>
-
-  <section class="ptab" [attr.data-tab]="active()">
+  <section class="ptab" [attr.data-tab]="active()" [attr.data-section]="section()">
     @switch (active()) {
-      @case ('general') {
-        <app-family-general-tab [family]="b" />
+      @case ('now') {
+        <div class="now">
+          <app-family-needs-tab view="waiting" [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
+          <ams-card heading="الأسرة باختصار" data-testid="family-brief">
+            <dl class="brief">
+              @for (row of brief(); track row.key) {
+                <dt>{{ row.label }}</dt>
+                <dd [class.is-danger]="row.tone === 'danger'" [attr.data-testid]="'brief-' + row.key">{{ row.value }}</dd>
+              }
+            </dl>
+            <button type="button" class="brief__all" [attr.aria-expanded]="allData()" (click)="selectTab(allData() ? 'now' : 'general')" data-testid="family-all-data">
+              {{ allData() ? 'إخفاء كل البيانات' : 'كل البيانات' }}
+            </button>
+          </ams-card>
+        </div>
+        @if (allData()) {
+          <app-family-general-tab [family]="b" />
+        }
       }
       @case ('members') {
         <app-family-members-tab [family]="b" (changed)="onSaved()" />
       }
-      @case ('money') {
-        <app-family-money-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
-        <!-- PTY P6: the family's party account (received this year, last movement, «كشف الحساب»); the card gates itself. -->
-        <app-family-finance-card [familyId]="b.id" />
+      @case ('living') {
+        <div class="stack">
+          <section id="family-money" class="part" aria-label="الدخل والمصروفات">
+            <app-family-money-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
+            <!-- PTY P6: the family's party account (received this year, last movement, «كشف الحساب»); the card gates itself. -->
+            <app-family-finance-card [familyId]="b.id" />
+          </section>
+          <section id="family-housing" class="part" aria-labelledby="family-housing-title">
+            <h2 id="family-housing-title" class="part__title">السكن</h2>
+            <app-family-housing-tab [familyId]="b.id" [readOnly]="!!merged()" />
+          </section>
+          <section id="family-research" class="part" aria-labelledby="family-research-title">
+            <h2 id="family-research-title" class="part__title">رأي الباحث</h2>
+            <app-family-research-tab [familyId]="b.id" [readOnly]="!!merged()" (changed)="onSaved()" />
+          </section>
+        </div>
       }
-      @case ('needs') {
-        <app-family-needs-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
+      @case ('aid') {
+        <div class="stack">
+          <ams-segmented label="نوع المساعدة" [options]="aidKinds()" [value]="aidKind()" (valueChange)="selectTab($event)" data-testid="aid-kinds" />
+          @switch (aidKind()) {
+            @case ('sponsorships') {
+              <app-beneficiary-sponsorships [familyId]="b.id" [readOnly]="!!merged()" />
+            }
+            @case ('distributions') {
+              <app-family-distributions-tab [familyId]="b.id" />
+            }
+            @case ('lendings') {
+              <app-family-lendings-tab [familyId]="b.id" [familyNumber]="b.familyNumber" [readOnly]="!!merged()" />
+            }
+            @default {
+              <app-family-needs-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
+            }
+          }
+        </div>
       }
-      @case ('housing') {
-        <app-family-housing-tab [familyId]="b.id" [readOnly]="!!merged()" />
-      }
-      @case ('research') {
-        <app-family-research-tab [familyId]="b.id" [readOnly]="!!merged()" (changed)="onSaved()" />
-      }
-      @case ('sponsorships') {
-        <app-beneficiary-sponsorships [familyId]="b.id" [readOnly]="!!merged()" />
-      }
-      @case ('distributions') {
-        <app-family-distributions-tab [familyId]="b.id" />
-      }
-      @case ('lendings') {
-        <app-family-lendings-tab [familyId]="b.id" [familyNumber]="b.familyNumber" [readOnly]="!!merged()" />
-      }
-      @case ('attachments') {
-        <app-beneficiary-attachments [familyId]="b.id" [readOnly]="!!merged()" />
-      }
-      @case ('history') {
-        <app-family-history [familyId]="b.id" />
+      @case ('records') {
+        <div class="stack">
+          @if (canSeeAttachments()) {
+            <section id="family-attachments" class="part" aria-labelledby="family-attachments-title">
+              <h2 id="family-attachments-title" class="part__title">المستندات</h2>
+              <app-beneficiary-attachments [familyId]="b.id" [readOnly]="!!merged()" />
+            </section>
+          }
+          <section id="family-history" class="part" aria-labelledby="family-history-title">
+            <h2 id="family-history-title" class="part__title">السجل</h2>
+            <app-family-history [familyId]="b.id" />
+          </section>
+        </div>
       }
     }
   </section>

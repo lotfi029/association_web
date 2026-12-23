@@ -1,3 +1,6 @@
+import type { NeedDto } from '@data/beneficiaries/models/need.model';
+import type { NeedRowAction } from '../needs/need-actions';
+import { byNeedOrder } from '../needs/need-rules';
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
 import { daysAgo } from '@util/date';
 
@@ -42,4 +45,29 @@ function needPlace(kind: string, turn: string, waitsFor: string | null): string 
 export function familyPlace(f: BeneficiarySummary): string {
   const a = f.standardAddress;
   return [a?.villageAr, a?.centerAr].filter(Boolean).join('، ') || a?.governorateAr || f.address || '—';
+}
+
+/** The needs the family still waits for, the urgent first (`byNeedOrder`). */
+export function waitingNeeds(needs: readonly NeedDto[]): readonly NeedDto[] {
+  return needs.filter((n) => n.status === 'Draft').sort(byNeedOrder);
+}
+
+/** «آخر ما وصلها»: the needs that reached the family, the latest first. */
+export function lastReceived(needs: readonly NeedDto[], take = 5): readonly NeedDto[] {
+  return needs
+    .filter((n) => n.status === 'Completed')
+    .sort((a, b) => b.statusDate.localeCompare(a.statusDate))
+    .slice(0, take);
+}
+
+/** What a need is called in a list: the item, or the purpose of a sum. */
+export function needTitle(n: Pick<NeedDto, 'kind' | 'categoryAr' | 'itemNameAr'>): string {
+  return n.kind === 'Finance' ? n.categoryAr : (n.itemNameAr ?? n.categoryAr);
+}
+
+/** The word on a waiting need's one button, as the design says it: «تسليم», «صرف», «شراء». */
+export function waitActionLabel(action: NeedRowAction, kind: string): string | null {
+  if (action === 'execute') return kind === 'Finance' ? 'صرف' : kind === 'Lending' ? 'إعارة' : 'تسليم';
+  if (action === 'buy') return 'شراء';
+  return action === 'complete' ? 'إكمال البيانات' : null;
 }

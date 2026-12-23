@@ -93,27 +93,85 @@
   min-width: 0;
 }
 
-// NWF (D21): three labelled, wrapping bars; on a phone they stack.
-.ptab-bars {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s3) var(--s5);
-  align-items: flex-end;
+// BRD «الآن»: what the family waits for beside the family in short; one column below the tablet width.
+.now {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--s4);
+  margin-bottom: var(--s4);
+
+  @include bp.bp-tablet {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.ptab-bar {
+.brief {
   display: grid;
-  gap: var(--s1);
-  min-width: 0;
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+  font-size: var(--fs-desc);
 
-  &__label {
-    font-size: var(--fs-label);
+  dt,
+  dd {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  dt {
+    padding-inline-end: var(--s6);
     color: var(--text-3);
   }
-
-  @include bp.bp-phone {
-    width: 100%;
+  dd {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    &.is-danger {
+      color: var(--danger);
+    }
   }
+
+  &__all {
+    margin-top: var(--s3);
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: var(--fs-sm);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+// The parts of a tab, one under the other; an old address scrolls to its part, clear of the sticky header.
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+  scroll-margin-top: var(--s8, 64px);
+
+  &__title {
+    margin: 0;
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+}
+
+.phead__phone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
 }
 
 .profile-missing,

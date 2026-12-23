@@ -41,7 +41,6 @@
   --print-zebra: #f3f6f8;
   --print-muted: #5b6b77;
   --print-watermark: rgba(11, 63, 82, 0.07);
-  --on-gold: #3b2b00;
 
   // Status tones (bg · fg · border). --<tone> is the text colour.
   --success: #15803d;
@@ -73,15 +72,6 @@
   --tone-none: var(--warning);
   --tone-none-bg: var(--warning-bg);
   --band-bg: var(--accent-bg);
-
-  // KH: chart series (the kitchen home). planned = a quiet slate, produced = the accent, distributed = gold-brown,
-  // grid / target lines decoration only.
-  --chart-planned: #7f8b98;
-  --chart-produced: #0e7c86;
-  --chart-distributed: #a8740e;
-  --chart-grid: #ece8df;
-  --chart-target: #b91c1c;
-  --chart-track: #f1f3f3;
 
   // Table
   --th-bg: #f7f8f8;
@@ -160,67 +150,10 @@
   // Layout
   --sidebar: 256px;
   --sidebar-rail: 72px;
-  --content-max: 1120px;
   // SFW: the record window's sizes (`ui/drawer/window-size.ts` holds the same numbers) and its gap to the screen edge.
-  --win-min: 360px;
-  --win-s: 420px;
   --win-m: 640px;
-  --win-l: 880px;
   --win-gap: 12px;
   --modal-w: 480px;
 
   color-scheme: light;
-}
-
-// D-6: v2 is light only. The dark layer stays (a manual [data-theme='dark'] only — no prefers-color-scheme follow)
-// so dark can return later; the toggle is hidden and index.html pins data-theme="light".
-:root[data-theme='dark'] {
-  --bg: #0f1115;
-  --subsurface: #1d2026;
-  --surface: #16181d;
-  --border: #2a2e35;
-  --border-card: #2a2e35;
-  --hover: #1d2026;
-  --muted: #1d2026;
-  --border-2: #3a4049;
-  --text: #f3f4f6;
-  --text-2: #9ca3af;
-  --text-strong: #d1d5db;
-  --text-3: #9ca3af;
-  --text-4: #6b7280;
-  --accent: #2bb3bf;
-  --accent-h: #5cc8d1;
-  --accent-bg: #0f2e31;
-  --accent-bd: #1d4f54;
-  --accent-fg: #5cc8d1;
-  --heading: #e5f1f3;
-  --success: #4ade80;
-  --success-bg: #12281c;
-  --success-bd: #1e4632;
-  --warning: #fbbf24;
-  --warning-bg: #2a1f0b;
-  --warning-bd: #4a3714;
-  --danger: #f87171;
-  --danger-bg: #2b1315;
-  --danger-bd: #4c2225;
-  --info: #22d3ee;
-  --info-bg: #0b2429;
-  --info-bd: #154049;
-  --archived: #9ca3af;
-  --archived-bg: #1d2026;
-  --archived-bd: #2a2e35;
-  --th-bg: #1d2026;
-  --th-fg: #5cc8d1;
-  --th-bd: #2a2e35;
-  --row-hover: #1d2026;
-  --chart-planned: #5b6573;
-  --chart-produced: #2bb3bf;
-  --chart-distributed: #e0a93a;
-  --chart-grid: #2a2e35;
-  --chart-target: #f87171;
-  --chart-track: #1d2026;
-  --shadow-card: none;
-  --shadow-pop: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-  --shadow-modal: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
-  color-scheme: dark;
 }

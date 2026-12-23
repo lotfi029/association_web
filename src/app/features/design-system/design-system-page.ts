@@ -1,6 +1,5 @@
 import { AmsCardHeader } from '@ui/card-header/card-header';
 import { AmsConnectionsGrid } from '@ui/connections-grid/connections-grid';
-import { AmsFlowStrip } from '@ui/flow-strip/flow-strip';
 import { AmsOrderCell } from '@ui/order-cell/order-cell';
 import { AmsStockLevels } from '@ui/stock-levels/stock-levels';
 import { AmsConversionPair } from '@ui/conversion-pair/conversion-pair';
@@ -10,12 +9,12 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
-import { AmsExpiry } from '@ui/expiry/expiry';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsIcon, ICON_PATHS, IconName } from '@ui/icon/icon';
+import { DsParts } from './ds-parts';
 import { DsTokens } from './ds-tokens';
-import { AmsLinesEditor, LinesEditorColumn, LinesEditorRow } from '@ui/lines-editor/lines-editor';
+import { DsWindows } from './ds-windows';
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsListFrame, ReadyList } from '@ui/list-frame/list-frame';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
@@ -46,22 +45,22 @@ interface PagedTableDemoRow {
 
 /**
  * D0 (design v2): the DesignSystem artboard rebuilt from the live tokens and components, followed by every ui/ component
- * demo (G2/M0). Light only (D-6). Not routed behind a permission guard: it's a developer
- * tool, not part of the HR product surface.
+ * demo (G2/M0). Light only. It needs sign-in and no permission. `scripts/ds-page-gate.mjs` fails when a
+ * shared part is not shown here.
  */
 @Component({
   selector: 'app-design-system-page',
-  imports: [AmsRovingRadio, AmsOrderCell, AmsCardHeader, AmsFlowStrip, AmsConnectionsGrid, AmsStockLevels, AmsConversionPair, 
+  imports: [AmsRovingRadio, AmsOrderCell, AmsCardHeader, AmsConnectionsGrid, AmsStockLevels, AmsConversionPair, 
+    DsParts,
     DsTokens,
+    DsWindows,
     AmsButton,
     AmsCard,
     AmsEmpty,
     AmsEntityPicker,
-    AmsExpiry,
     AmsField,
     AmsFileDrop,
     AmsIcon,
-    AmsLinesEditor,
     AmsListFrame,
     AmsLoadError,
     AmsLoading,
@@ -175,11 +174,13 @@ interface PagedTableDemoRow {
           <ams-load-error message="تعذّر تحميل الأصناف." />
         </section>
 
+        <app-ds-parts />
+        <app-ds-windows />
+
         <section class="panel panel--wide" data-testid="ds-j">
           <h2>تصميم J — المخزون والمطبخ</h2>
           <div data-density="compact" class="j-demo">
             <ams-card-header heading="الارتباطات" [count]="12"><a href="#">عرض الكل</a></ams-card-header>
-            <ams-flow-strip [stages]="jStages" />
             <ams-connections-grid [columns]="jColumns" />
             <ams-stock-levels [rows]="jLevels" />
             <ams-conversion-pair data-testid="ds-conversion" fromName="شوال - 50" [toQty]="50" toName="كيلو" [reverse]="true" />
@@ -268,15 +269,15 @@ interface PagedTableDemoRow {
         </div>
       </ams-card>
 
-      <ams-card heading="مصفوفة الصلاحيات (R3 minor — mounted here for both modes/themes/widths without a real employee)">
-        <p style="font-size:13px; color:var(--text-2); margin:0 0 var(--s4)">وضع ثلاثي الحالة (H5):</p>
+      <ams-card heading="مصفوفة الصلاحيات">
+        <p class="ds__note">وضع ثلاثي الحالة (H5):</p>
         <ams-permission-matrix
           [catalog]="permissionMatrixDemoCatalog"
           [rows]="permissionMatrixDemoRows"
           mode="tri"
           [explainable]="true"
         />
-        <p style="font-size:13px; color:var(--text-2); margin:var(--s5) 0 var(--s4)">وضع منطقي (H4):</p>
+        <p class="ds__note">وضع منطقي (H4):</p>
         <ams-permission-matrix
           [catalog]="permissionMatrixDemoCatalog"
           [rows]="permissionMatrixDemoRows"
@@ -285,7 +286,7 @@ interface PagedTableDemoRow {
       </ams-card>
 
       <ams-card heading="الأيقونات">
-        <div style="display:flex; gap: var(--s4); flex-wrap: wrap">
+        <div class="ds__row">
           @for (icon of icons; track icon) {
             <span class="ds__icon" [title]="icon"><ams-icon [name]="icon" [size]="24" /></span>
           }
@@ -295,10 +296,6 @@ interface PagedTableDemoRow {
       <ams-card heading="حالة فارغة">
         <ams-empty message="لا توجد بيانات لعرضها" />
       </ams-card>
-
-      <!-- M0 — the 9 new shared components, plan §3.5. None of these has a real data-backed
-           consumer yet (no module screens exist), so every demo below uses static in-memory data,
-           the same way the permission-matrix demo above already does for R3. -->
 
       <ams-card heading="جدول مقسم إلى صفحات (ams-paged-table)">
         <ams-paged-table [interactiveRows]="false"
@@ -314,7 +311,7 @@ interface PagedTableDemoRow {
       </ams-card>
 
       <ams-card heading="منتقي كيان (ams-entity-picker)">
-        <div style="max-width: 360px">
+        <div class="ds__narrow">
           <ams-entity-picker
             label="الصنف"
             placeholder="ابحث باسم الصنف…"
@@ -327,41 +324,23 @@ interface PagedTableDemoRow {
         </div>
       </ams-card>
 
-      <ams-card heading="محرر أسطر مستند (ams-lines-editor)">
-        <ams-lines-editor
-          [columns]="linesEditorColumns"
-          [rows]="linesEditorRows()"
-          [status]="linesEditorStatus()"
-          (rowAdded)="onLinesEditorRowAdded()"
-          (rowRemoved)="onLinesEditorRowRemoved($event)"
-          (quantityChanged)="onLinesEditorQuantityChanged($event)"
-        >
-          <ng-template amsCellTemplate="product" let-row>{{ row.productName }}</ng-template>
-        </ams-lines-editor>
-        <div style="margin-top: var(--s3)">
-          <ams-button variant="ghost" size="sm" (click)="linesEditorStatus.set(linesEditorStatus() === 'Draft' ? 'Confirmed' : 'Draft')">
-            {{ linesEditorStatus() === 'Draft' ? 'تجربة وضع القراءة فقط (Confirmed)' : 'العودة إلى Draft' }}
-          </ams-button>
-        </div>
-      </ams-card>
-
       <ams-card heading="مربع حوار السبب (ams-reason-dialog)">
         <ams-button (click)="openReasonDialog()">إلغاء بسبب…</ams-button>
         @if (lastReason() !== null) {
-          <p style="font-size:13px; color:var(--text-2); margin-top: var(--s3)">آخر نتيجة: {{ lastReason() || 'تم الإلغاء (null)' }}</p>
+          <p class="ds__note">آخر نتيجة: {{ lastReason() || 'تم الإلغاء (null)' }}</p>
         }
         <ams-reason-dialog #reasonDialog title="سبب الإلغاء" description="اذكر سبب إلغاء هذا المستند." confirmLabel="إلغاء المستند" />
       </ams-card>
 
       <ams-card heading="مسار الحالة (ams-status-flow) — و16 حالة مستند">
-        <p style="font-size:13px; color:var(--text-2); margin:0 0 var(--s3)">مسار مستند عادي (إيصال استلام):</p>
+        <p class="ds__note">مسار مستند عادي (إيصال استلام):</p>
         <ams-status-flow [steps]="['Draft', 'Confirmed']" current="Confirmed" />
-        <p style="font-size:13px; color:var(--text-2); margin:var(--s5) 0 var(--s3)">مسار طلب مواد للمطبخ:</p>
+        <p class="ds__note">مسار طلب مواد للمطبخ:</p>
         <ams-status-flow [steps]="['Draft', 'Submitted', 'PartiallyIssued', 'Issued']" current="Submitted" />
-        <p style="font-size:13px; color:var(--text-2); margin:var(--s5) 0 var(--s3)">حالة خارج المسار (فرع جانبي):</p>
+        <p class="ds__note">حالة خارج المسار (فرع جانبي):</p>
         <ams-status-flow [steps]="['Draft', 'Confirmed']" current="Cancelled" />
-        <p style="font-size:13px; color:var(--text-2); margin:var(--s5) 0 var(--s3)">كل الحالات الـ16 (docStatusPill):</p>
-        <div style="display:flex; gap: var(--s3); flex-wrap: wrap">
+        <p class="ds__note">كل الحالات الـ16 (docStatusPill):</p>
+        <div class="ds__row">
           @for (status of allDocStatuses; track status) {
             <ams-pill [variant]="statusPillFor(status).variant">{{ statusPillFor(status).label }}</ams-pill>
           }
@@ -369,34 +348,31 @@ interface PagedTableDemoRow {
       </ams-card>
 
       <ams-card heading="رفع ملف إثبات (ams-file-drop)">
-        <div style="max-width: 360px">
+        <div class="ds__narrow">
           <ams-file-drop (fileSelected)="onFileSelected($event)" (cleared)="fileDropResult.set(null)" />
         </div>
         @if (fileDropResult(); as result) {
-          <p style="font-size:13px; color:var(--text-2); margin-top: var(--s3)">تم اختيار: {{ result }}</p>
+          <p class="ds__note">تم اختيار: {{ result }}</p>
         }
       </ams-card>
 
-      <ams-card heading="العد التنازلي لصلاحية الوجبة (ams-use-by) وانتهاء الصلاحية (ams-expiry)">
-        <div style="display:flex; gap: var(--s4); flex-wrap: wrap; align-items: center">
+      <ams-card heading="العد التنازلي لصلاحية الوجبة (ams-use-by)">
+        <div class="ds__row">
           <ams-use-by [useBy]="useBySoon" />
           <ams-use-by [useBy]="useByWarning" />
           <ams-use-by [useBy]="useByExpired" />
-          <ams-expiry [expiryDate]="expiryFar" [expiryWarningDays]="7" />
-          <ams-expiry [expiryDate]="expirySoon" [expiryWarningDays]="7" />
-          <ams-expiry [expiryDate]="expiryPast" [expiryWarningDays]="7" />
         </div>
       </ams-card>
 
       <ams-card heading="تنسيقات core/format وتصدير CSV (core/csv)">
-        <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap: var(--s4); font-size: 14px">
+        <div class="ds__kpis">
           <div><b>qty</b><br />{{ formatQtyDemo }}</div>
           <div><b>money</b><br />{{ formatMoneyDemo }}</div>
           <div><b>money (—)</b><br />{{ formatMoneyNullDemo }}</div>
           <div><b>number</b><br />{{ formatNumberDemo }}</div>
           <div><b>code</b><br />{{ formatCodeDemo }}</div>
         </div>
-        <div style="margin-top: var(--s4)">
+        <div class="ds__row">
           <ams-button (click)="downloadCsvDemo()">تنزيل CSV تجريبي (UTF-8 BOM)</ams-button>
         </div>
       </ams-card>
@@ -527,31 +503,6 @@ export class DesignSystemPage {
     );
   }
 
-  // ─── M0 demo state — ams-lines-editor ───────────────────────────────────────────────────────
-
-  protected readonly linesEditorColumns: readonly LinesEditorColumn[] = [{ key: 'product', label: 'الصنف' }];
-  protected readonly linesEditorStatus = signal('Draft');
-  protected readonly linesEditorRows = signal<readonly (LinesEditorRow & { productName: string })[]>([
-    { id: 'l1', productName: 'أرز أبيض', quantity: 10, allowsFractions: false },
-    { id: 'l2', productName: 'زيت عباد الشمس', quantity: 4.5, allowsFractions: true },
-  ]);
-  private nextLineId = 3;
-
-  protected onLinesEditorRowAdded(): void {
-    this.linesEditorRows.update((rows) => [
-      ...rows,
-      { id: `l${this.nextLineId++}`, productName: 'صنف جديد', quantity: null, allowsFractions: true },
-    ]);
-  }
-
-  protected onLinesEditorRowRemoved(id: string): void {
-    this.linesEditorRows.update((rows) => rows.filter((row) => row.id !== id));
-  }
-
-  protected onLinesEditorQuantityChanged(change: { id: string; quantity: number | null }): void {
-    this.linesEditorRows.update((rows) => rows.map((row) => (row.id === change.id ? { ...row, quantity: change.quantity } : row)));
-  }
-
   // ─── M0 demo state — ams-reason-dialog ──────────────────────────────────────────────────────
 
   private readonly reasonDialog = viewChild.required<AmsReasonDialog>('reasonDialog');
@@ -592,14 +543,11 @@ export class DesignSystemPage {
     this.fileDropResult.set(`${file.name} (${Math.round(file.size / 1024)} KB)`);
   }
 
-  // ─── M0 demo state — ams-use-by / ams-expiry ────────────────────────────────────────────────
+  // ─── M0 demo state — ams-use-by ────────────────────────────────────────────────
 
   protected readonly useBySoon = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
   protected readonly useByWarning = new Date(Date.now() + 45 * 60 * 1000).toISOString();
   protected readonly useByExpired = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-  protected readonly expiryFar = addDaysToToday(30);
-  protected readonly expirySoon = addDaysToToday(3);
-  protected readonly expiryPast = addDaysToToday(-2);
 
   // ─── M0 demo state — core/format + core/csv ─────────────────────────────────────────────────
 
@@ -610,14 +558,6 @@ export class DesignSystemPage {
   protected readonly formatCodeDemo = code('RCV_000087');
 
   // ─── J (W2) demo data ───
-  protected readonly jStages = [
-    { label: 'خطط', count: 3 },
-    { label: 'بانتظار المواد', count: 5 },
-    { label: 'جاهز', count: 2 },
-    { label: 'أُنتج اليوم', count: 140 },
-    { label: 'وجبات جاهزة', count: 220 },
-    { label: 'صُرف', count: null },
-  ];
   protected readonly jColumns = [
     { heading: 'الحركة', rows: [{ label: 'الاستلام', count: 4 }, { label: 'الصرف', count: 9 }, { label: 'التحويل', count: 1 }] },
     { heading: 'المطبخ', rows: [{ label: 'طلبات المواد', count: 2 }] },
@@ -636,10 +576,4 @@ export class DesignSystemPage {
     ]);
     downloadCsv('design-system-demo.csv', csv);
   }
-}
-
-function addDaysToToday(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }

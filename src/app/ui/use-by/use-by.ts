@@ -10,8 +10,8 @@ const TICK_MS = 30_000;
  * M0. A meal-batch countdown-to-use-by indicator — plan §3.5/M7's own "on hand, use-by countdown."
  * `useBy` is a real instant (`DateTimeOffset`, UTC ISO string — a meal batch's use-by is
  * `ProducedAt + ShelfLifeHours`, a point in time, not a `DateOnly`), so this compares it against
- * `Date.now()` directly; no Cairo-local calendar-day logic is needed here the way `ams-expiry`
- * needs it; comparing two real instants is timezone-agnostic by construction.
+ * `Date.now()` directly;
+ * comparing two real instants is timezone-agnostic by construction.
  *
  * Warning at 2 hours or less remaining, danger once past the use-by instant — the plan's own
  * thresholds verbatim.

@@ -192,3 +192,12 @@
     }
   }
 }
+
+.ds__narrow {
+  max-width: 360px;
+}
+
+.ds__note + *,
+* + .ds__note {
+  margin-top: var(--s3);
+}

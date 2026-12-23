@@ -460,12 +460,8 @@ try {
     proof.check('return: the need is «مُعاد»', (await must('Admin', 'GET', `/api/needs/${loan.id}`)).need.status === 'Returned');
     await clean(admin, 'undo and return', { from: undoFrom });
 
-    // ─── 5. what is out of stock: a state of the needs page (BRD: the waiting list is families only) ──────────────
+    // ─── 5. the waiting list: a ready list of the families (BRD) ──────────────
     const waitFrom = admin.net.length;
-    await visit(page, '/beneficiaries/needs?turn=All&tag=Unavailable');
-    await settle(page);
-    proof.check('the needs page asks for the unavailable', admin.net.slice(waitFrom).some((c) => /\/api\/needs/.test(c.path) && /tag=Unavailable/.test(c.path) && c.status === 200),
-      admin.net.slice(waitFrom).map((c) => `${c.status} ${c.path}`).join(', '));
     await visit(page, '/beneficiaries/waiting');
     await page.getByTestId('ready-waiting').waitFor();
     await settle(page);
@@ -595,10 +591,10 @@ try {
     const issueNeed = await mk({ kind: 'Inventory', itemId: stocked[0], quantity: 1, warehouseId: stockWh });
     const money1 = await mk({ kind: 'Finance', amount: 40, accountId: rich, expenseCategoryId: NEED_AID });
     const money2 = await mk({ kind: 'Finance', amount: 60, accountId: rich, expenseCategoryId: NEED_AID });
-    const boardUrl = `/beneficiaries/needs?family=${fam}&turn=All`;
+    const boardUrl = `/beneficiaries/needs?family=${fam}&done=1`;
     const ad = await login(browser, 'Admin');
     await visit(ad.page, boardUrl);
-    await ad.page.getByTestId('needs-turns').waitFor({ timeout: 15000 });
+    await ad.page.getByTestId('needs-group-Step').waitFor({ timeout: 15000 });
     await ad.page.getByTestId(`need-row-${issueNeed.number}`).waitFor({ timeout: 15000 });
     await settle(ad.page);
     await proof.step(ad, 'needs page');
@@ -649,8 +645,8 @@ try {
     proof.check('the stock document shows «احتياج NED-…»', chipText === `احتياج ${issueNeed.number}`, chipText);
     await proof.step(ad, 'stock issue from a need');
 
-    // ─── 9. the bulk bar: two money needs → one expense ────────────────────────────────────────────────────────
-    await visit(ad.page, `${boardUrl}&kind=Finance&status=Draft`);
+    // ─── 9. «تنفيذ … معًا»: two money needs → one expense ───────────────────────────────────────────────────────
+    await visit(ad.page, boardUrl);
     await ad.page.getByTestId(`need-row-${money2.number}`).waitFor({ timeout: 15000 });
     await settle(ad.page);
     // A third need on the same account asks for more than it holds: only that one is left out, with its reason.
@@ -658,11 +654,10 @@ try {
     await ad.page.reload();
     await ad.page.getByTestId(`need-row-${huge.number}`).waitFor({ timeout: 15000 });
     await settle(ad.page);
-    for (const n of [money1, money2, huge]) {
-      await ad.page.locator(`tr[data-row-id="${n.id}"] .ams-checkbox, [data-row-id="${n.id}"] .ams-checkbox`).first().click();
-    }
-    await ad.page.getByTestId('needs-bulk-execute').locator('button').first().click();
+    proof.check('the needs page has no checkbox: the ready group has one button for all', (await ad.page.locator('app-needs-table .ams-checkbox').count()) === 0);
+    await ad.page.getByTestId('needs-execute-all').locator('button').first().click();
     await planned(ad.page);
+    proof.check('bulk: a side window that can open as its page', (await win(ad.page).getByTestId('drawer-page-link').count()) === 1 && (await ad.page.locator('.ams-dialog').count()) === 0);
     proof.check('bulk: the balance before and after', (await win(ad.page).getByTestId('press-balance').count()) >= 1);
     proof.check('bulk: the need that can\'t be paid is left out with an account picker',
       plainText(await win(ad.page).getByTestId('press-left-out').innerText()).includes(huge.number) && (await win(ad.page).getByTestId('press-cure-account').count()) === 1);
@@ -695,7 +690,7 @@ try {
     // ─── 10. NwfBen on the needs page: nothing to press ─────────────────────────────────────────────────────────
     const nb = await login(browser, 'NwfBen');
     await visit(nb.page, boardUrl);
-    await nb.page.getByTestId('needs-turns').waitFor({ timeout: 15000 });
+    await nb.page.getByTestId('needs-group-Step').waitFor({ timeout: 15000 });
     await settle(nb.page);
     proof.check('NwfBen: no checkbox on the needs page', (await nb.page.locator('app-needs-table .ams-checkbox').count()) === 0);
     proof.check('NwfBen: no «تنفيذ» / «شراء»', (await nb.page.locator('[data-action="execute"], [data-action="buy"]').count()) === 0);
@@ -708,7 +703,7 @@ try {
     const money3 = await mk({ kind: 'Finance', amount: 25, accountId: rich, expenseCategoryId: NEED_AID });
     const sk2 = await login(browser, 'Storekeeper', { viewport: PHONE });
     await visit(sk2.page, boardUrl);
-    await sk2.page.getByTestId('needs-turns').waitFor({ timeout: 15000 });
+    await sk2.page.getByTestId('needs-group-Step').waitFor({ timeout: 15000 });
     await sk2.page.getByTestId(`need-row-${money3.number}`).waitFor({ timeout: 15000 });
     await settle(sk2.page);
     proof.check('Storekeeper: no «تنفيذ» on a money need', (await act(sk2.page, money3.number).getAttribute('data-action')) !== 'execute');
@@ -728,8 +723,6 @@ try {
       await settle(ac.page);
       proof.check(`Accountant (${where}): no stock need, no medical need`,
         (await ac.page.getByTestId(`need-row-${issueNeed.number}`).count()) + (await ac.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
-      proof.check(`Accountant (${where}): no stock filter`,
-        (await ac.page.locator('[data-testid="needs-kind"], [data-testid="needs-state"] option[value="Available"]').count()) === 0);
       if (!viewport) {
         const nav = await ac.page.locator('a[href="/beneficiaries"], a[href="/beneficiaries/waiting"]').count();
         proof.check('Accountant: «الاحتياجات» in the menu, not the families or the waiting list', nav === 0 && (await ac.page.locator('a[href="/beneficiaries/needs"]').count()) > 0, String(nav));
@@ -766,13 +759,15 @@ try {
       const wl = await login(browser, 'Admin', viewport ? { viewport } : {});
       await visit(wl.page, `/beneficiaries/needs?family=${fam}`);
       const row = (n) => wl.page.getByTestId(`need-row-${n.number}`);
-      const tab = (id) => wl.page.locator(`[data-inner-tab-id="${id}"]`);
+      const group = (id) => wl.page.getByTestId(`needs-group-${id}`);
       await row(ready).waitFor({ timeout: 15000 });
       await settle(wl.page);
-      proof.check(`work list (${where}): opens on what can be done now, every row offers «تنفيذ»`, (await tab('Now').getAttribute('aria-selected')) === 'true'
-        && (await wl.page.locator('app-needs-table [data-action]').count()) > 0 && (await wl.page.locator('app-needs-table [data-action]:not([data-action="execute"])').count()) === 0);
+      const groups = await wl.page.locator('[data-testid^="needs-group-"]').evaluateAll((all) => all.map((g) => g.getAttribute('data-testid')));
+      proof.check(`work list (${where}): three groups, the ready one first, every row of it offers «تنفيذ»`, groups.join() === 'needs-group-Now,needs-group-Step,needs-group-Other'
+        && (await group('Now').locator('[data-action]').count()) > 0 && (await group('Now').locator('[data-action]:not([data-action="execute"])').count()) === 0, groups.join());
       const counts = await must('Admin', 'GET', `/api/needs/facets?familyId=${fam}`);
-      proof.check(`work list (${where}): the tab's count is the server's`, plainText(await tab('Now').innerText()).includes(String(counts.byTurn.Now)), await tab('Now').innerText());
+      const shownNow = await group('Now').locator('[data-testid^="need-row-"]').count();
+      proof.check(`work list (${where}): the ready group holds what the server counts`, shownNow === Math.min(counts.byTurn.Now, 20), `${shownNow} / ${counts.byTurn.Now}`);
       if (!viewport) {
         const whole = (await must('Admin', 'GET', '/api/needs/facets')).byTurn.Now;
         const nav = plainText(await wl.page.locator('a[href="/beneficiaries/needs"]').first().innerText());
@@ -780,14 +775,33 @@ try {
       }
       await proof.step(wl, `work list (${where})`);
       await proof.axe(wl, `work list (${where})`);
-      await tab('Done').click();
-      await wl.page.waitForURL(/turn=Done/);
+      await wl.page.getByTestId('needs-done-toggle').click();
+      await wl.page.waitForURL(/done=1/);
+      await group('Done').waitFor({ timeout: 15000 });
       await settle(wl.page);
-      proof.check(`work list (${where}): «منتهية» lists no open need`, (await row(ready).count()) === 0 && (await wl.page.locator('[data-action="execute"]').count()) === 0);
+      proof.check(`work list (${where}): «ما انتهى» lists no open need`, (await group('Done').getByTestId(`need-row-${ready.number}`).count()) === 0 && (await group('Done').locator('[data-action="execute"]').count()) === 0);
+
+      // «تنفيذ … معًا» as a page: the window's «فتح كصفحة» opens the same plan at its own address; «إلغاء» makes nothing.
+      if (!viewport) {
+        await wl.page.getByTestId('needs-execute-all').locator('button').first().click();
+        await planned(wl.page);
+        await win(wl.page).getByTestId('drawer-page-link').click();
+        await wl.page.waitForURL(/\/beneficiaries\/needs\/execute\?ids=/);
+        await wl.page.getByTestId('press-doc').first().waitFor({ timeout: 15000 });
+        await settle(wl.page);
+        proof.check('batch page: its own address, the plan in place, no window', (await win(wl.page).count()) === 0 && (await wl.page.getByTestId('press-page-confirm').locator('button:not([disabled])').count()) === 1
+          && (await wl.page.getByTestId('press-balance').count()) >= 1);
+        await proof.step(wl, 'batch confirmation page');
+        await proof.axe(wl, 'batch confirmation page');
+        await inner(wl.page, 'press-page-cancel').click();
+        await wl.page.waitForURL((u) => u.pathname === '/beneficiaries/needs');
+        proof.check('batch page: «إلغاء» makes nothing', ((await must('Admin', 'GET', `/api/needs/${ready.id}`)).madeDocuments ?? []).length === 0);
+        await visit(wl.page, `/beneficiaries/needs?family=${fam}`);
+        await row(ready).waitFor({ timeout: 15000 });
+      }
 
       // «إكمال البيانات» in place: the form opens here, and the page stays.
       const lacking = (await must('Admin', 'GET', `/api/needs?familyId=${fam}&turn=Step`)).find((n) => n.missing.includes('اسم المستلم'));
-      await tab('Step').click();
       await row(lacking).waitFor({ timeout: 15000 });
       proof.check(`work list (${where}): the row says what is missing`, plainText(await rowOf(wl.page, lacking.number).innerText()).includes('ينقصه: اسم المستلم'));
       await act(wl.page, lacking.number).locator('button').first().click();
@@ -824,8 +838,8 @@ try {
         (await wl.page.locator('[data-testid="need-steps"] .is-done').count()) === 2 && (await wl.page.getByTestId('need-balances').count()) === 1
           && (await wl.page.locator('[data-testid="need-siblings"] a[href*="/beneficiaries/needs/"]').count()) >= 1);
       if (!viewport) {
-        await visit(wl.page, '/beneficiaries/needs?turn=Now');
-        const button = wl.page.locator('app-needs-table [data-action="execute"] button').first();
+        await visit(wl.page, '/beneficiaries/needs');
+        const button = wl.page.locator('[data-testid="needs-group-Now"] [data-action="execute"] button').first();
         await button.waitFor({ timeout: 15000 });
         const at = await button.boundingBox();
         proof.check('work list: the row\'s button is in sight at 1440', Boolean(at) && at.x >= 0 && at.x + at.width <= wl.page.viewportSize().width, JSON.stringify(at));

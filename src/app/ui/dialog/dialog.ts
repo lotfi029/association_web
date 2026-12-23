@@ -49,6 +49,8 @@ export class AmsDialog {
   readonly busy = input(false);
   readonly dirty = input(false);
   readonly testId = input<string | null>(null);
+  /** BRD: the record's own page - the side window's «فتح كصفحة» opens it (a centred dialog has no such button). */
+  readonly pageLink = input<string | null>(null);
 
   readonly saved = output<void>();
   readonly closed = output<void>();

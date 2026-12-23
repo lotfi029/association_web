@@ -53,3 +53,49 @@
 .loading { padding: var(--s8) var(--s5); text-align: center; color: var(--text-3); font-size: 14px; }
 .rows ::ng-deep { td.num, th.num { white-space: nowrap; } }
 .late-value { color: var(--danger); font-weight: 700; }
+
+// BRD: one sponsorship - in its window the blocks follow each other; on its page (`sp-body--page`) they are cards in
+// two columns (the money and the tables | the data and the history), stacked below the tablet width.
+.sp-body { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.sp-col { display: contents; }
+.sp-sec { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; > .sec:first-child { margin-top: 0; } }
+.sp-head { order: 0; margin: 0; }
+.sp-sec--summary { order: 1; }
+.sp-sec--money { order: 2; }
+.sp-sec--members { order: 3; }
+.sp-sec--needs { order: 4; }
+.sp-sec--payments { order: 5; }
+.sp-sec--events { order: 6; }
+.sp-phead {
+  display: flex; flex-direction: column; gap: var(--s1);
+  h1 { margin: 0; font-size: var(--fs-page); font-weight: 700; color: var(--heading); overflow-wrap: anywhere; }
+}
+.sp-body--page {
+  display: grid; grid-template-columns: minmax(0, 3fr) minmax(260px, 1fr); gap: var(--s5); align-items: start;
+  > .sp-phead, > .sp-head { grid-column: 1 / -1; }
+  > .sp-col { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
+  > .sp-col--main { grid-column: 1; grid-row: 3; }
+  > .sp-col--side { grid-column: 2; grid-row: 3; }
+  .sp-sec { padding: var(--s5); background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--r-card); }
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+    > .sp-col--main, > .sp-col--side { grid-column: 1; grid-row: auto; }
+  }
+}
+
+// BRD «المطلوب الآن»: the work cards (what is due, what waits for a confirmation, the open orders).
+.now-card { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s5); background: var(--surface); border: 1px solid var(--border-card); border-radius: var(--r-card); min-width: 0; }
+.now-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3);
+  h2 { margin: 0; font-size: var(--fs-card); color: var(--heading); }
+}
+.now-table {
+  width: 100%; border-collapse: collapse;
+  th { text-align: start; padding: var(--s2) var(--s3); color: var(--text-3); font-size: var(--fs-sm); font-weight: 500; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: var(--s3); border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .num { white-space: nowrap; }
+  .actions { text-align: end; white-space: nowrap; }
+}
+.now-name { min-height: 44px; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--heading); cursor: pointer; text-align: start;
+  &:hover { color: var(--accent-fg); text-decoration: underline; }
+}

@@ -91,7 +91,7 @@ export class SponsorProfilePage {
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   protected readonly returnUrl = computed(() => {
     const r = this.query().get('returnUrl');
-    return r && r.startsWith('/sponsors') ? r : '/sponsorships?tab=sponsors';
+    return r && r.startsWith('/sponsors') ? r : '/sponsorships?tab=people';
   });
   protected goBack(event: Event): void {
     event.preventDefault();

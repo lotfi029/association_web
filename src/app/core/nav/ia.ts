@@ -65,6 +65,9 @@ export interface IaTab {
   readonly context?: 'inventory' | 'kitchen' | 'hr';
   /** D2: the side-list group a section sits under (a `layout: 'side'` page — Settings). */
   readonly group?: string;
+  /** BRD: a sub-screen of another tab of the page (that tab's id). It keeps its own address and guard, but the tab strip
+   * does not list it: the strip shows its parent as active, and the parent tab links to it. */
+  readonly under?: string;
 }
 
 /** D4: a page header action — opens a tab's create form (`?<tabParam>=<tab>&new=1`), shown with its permission. */
@@ -425,8 +428,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabs: [tab('board', 'الاحتياجات', ['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'], null, { badgeKeys: ['needsNow'] })],
       },
       {
-        // SPN: the sponsorship engine (needs, sponsorships, due list, orders, payments, reports, settings).
-        // Every record opens in a floating window (`?open=`), never a side panel.
+        // SPN: the sponsorship engine. BRD: four tabs - what to do now, every sponsorship, the sponsors, the reports.
+        // The engine's other screens keep their addresses as sub-screens (`under`) of the tab they belong to.
+        // A record opens in its window (`?open=`); a sponsorship also has a page (`/sponsorships/<id>`).
         id: 'spn',
         label: 'الكفالات',
         icon: 'heart',
@@ -434,46 +438,56 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ownsPaths: ['/sponsors'],
         tabParam: 'tab',
         drawerTab: 'sponsorships',
+        // The header's «جديد»: each opens the create window of the screen that owns it (`?new=1`).
+        actions: [
+          { id: 'sponsorship', label: 'كفالة جديدة', tab: 'sponsorships', permission: 'Beneficiaries.Sponsorships.Manage' },
+          { id: 'sponsor', label: 'كفيل جديد', tab: 'people', permission: 'Inventory.Suppliers.Create' },
+          { id: 'payment', label: 'تسجيل دفعة', detail: 'مبلغ دفعه كفيل', tab: 'payments', permission: 'Beneficiaries.SponsorPayments.Record' },
+        ],
         tabs: [
-          tab('dashboard', 'لوحة الكفالات', ['Beneficiaries.Sponsorships.View'], null),
-          tab('needs', 'الاحتياجات', ['Beneficiaries.Sponsorships.View'], null),
-          tab('sponsorships', 'الكفالات', ['Beneficiaries.Sponsorships.View'], null),
-          // The list's API gate is Suppliers.View OR Beneficiaries.Sponsorships.View.
-          tab('sponsors', 'الكفلاء والمتبرعون', ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'], null),
-          tab('due', 'المستحقات', ['Beneficiaries.Sponsorships.View'], null),
-          tab('orders', 'أوامر الصرف', ['Beneficiaries.Sponsorships.View'], null),
-          tab('payments', 'الدفعات', ['Beneficiaries.Sponsorships.View'], null),
+          tab('now', 'المطلوب الآن', ['Beneficiaries.Sponsorships.View'], null),
+          tab('sponsorships', 'كل الكفالات', ['Beneficiaries.Sponsorships.View'], null),
+          // The sponsors list's own gate (`GET /api/spn/sponsors`): Suppliers.View OR Beneficiaries.Sponsorships.View.
+          tab('people', 'الكفلاء', ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'], null),
           tab('reports', 'التقارير', ['Beneficiaries.Sponsorships.View'], null),
-          tab('settings', 'الإعدادات', ['Beneficiaries.Sponsorships.Settings'], null),
+          tab('due', 'المستحقات القادمة', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
+          tab('orders', 'أوامر الصرف', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
+          tab('payments', 'الدفعات', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
+          tab('dashboard', 'لوحة الكفالات', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
+          tab('needs', 'احتياجات الكفالات', ['Beneficiaries.Sponsorships.View'], null, { under: 'sponsorships' }),
+          tab('settings', 'إعدادات الكفالات', ['Beneficiaries.Sponsorships.Settings'], null, { under: 'sponsorships' }),
         ],
       },
       {
         // RD2 (A4, plan §3): the module's own settings - moved from Settings → «البيانات الأساسية للمستفيدين» (that tab
         // is gone; its URLs redirect here). Each section is a path segment (`/beneficiaries/settings/<id>`).
+        // BRD (owner 2026-12-23): one flat list with a search - the fourteen lists and the sponsorship period types.
         id: 'bset',
         label: 'الإعدادات',
-        title: 'إعدادات الأسر والكفالات',
-        subtitle: 'القوائم التي تُختار منها بيانات الأسر. التعطيل لا يحذف شيئًا.',
+        title: 'الإعدادات',
+        subtitle: 'القوائم التي تظهر عند تسجيل الأسر والاحتياجات. التعطيل لا يحذف شيئًا.',
         icon: 'settings',
         path: '/beneficiaries/settings',
         tabParam: 's',
         layout: 'side',
         tabFromPath: true,
         tabs: [
-          tab('gov', 'المحافظات', ['Settings.View'], null, { group: 'العنوان الموحّد' }),
-          tab('centers', 'المراكز والأقسام', ['Settings.View'], null, { group: 'العنوان الموحّد' }),
-          tab('villages', 'القرى والشياخات', ['Settings.View'], null, { group: 'العنوان الموحّد' }),
-          tab('ct', 'أنواع الحالة', ['Settings.View'], null, { group: 'بيانات المستفيد' }),
-          tab('prio', 'الأولويات', ['Settings.View'], null, { group: 'بيانات المستفيد' }),
-          tab('is', 'حالات الدخل', ['Settings.View'], null, { group: 'بيانات المستفيد' }),
-          tab('social', 'الحالة الاجتماعية', ['Settings.View'], null, { group: 'بيانات الأفراد' }),
-          tab('edu', 'التعليم', ['Settings.View'], null, { group: 'بيانات الأفراد' }),
-          tab('work', 'العمل', ['Settings.View'], null, { group: 'بيانات الأفراد' }),
-          tab('health', 'الحالة الصحية', ['Settings.View'], null, { group: 'بيانات الأفراد' }),
-          tab('inc', 'أنواع الدخل', ['Settings.View'], null, { group: 'الدخل والمصروفات' }),
-          tab('exp', 'أنواع المصروفات', ['Settings.View'], null, { group: 'الدخل والمصروفات' }),
-          tab('tree', 'شجرة الاحتياجات', ['Settings.View'], null, { group: 'الاحتياجات' }),
-          tab('doc', 'أنواع المستندات', ['Settings.View'], null, { group: 'الاحتياجات' }),
+          tab('gov', 'المحافظات', ['Settings.View'], null),
+          tab('centers', 'المراكز والأقسام', ['Settings.View'], null),
+          tab('villages', 'القرى والشياخات', ['Settings.View'], null),
+          tab('ct', 'أنواع الحالة', ['Settings.View'], null),
+          tab('prio', 'الأولويات', ['Settings.View'], null),
+          tab('is', 'حالات الدخل', ['Settings.View'], null),
+          tab('social', 'الحالة الاجتماعية', ['Settings.View'], null),
+          tab('edu', 'التعليم', ['Settings.View'], null),
+          tab('work', 'العمل', ['Settings.View'], null),
+          tab('health', 'الحالة الصحية', ['Settings.View'], null),
+          tab('inc', 'أنواع الدخل', ['Settings.View'], null),
+          tab('exp', 'أنواع المصروفات', ['Settings.View'], null),
+          tab('tree', 'شجرة الاحتياجات', ['Settings.View'], null),
+          tab('doc', 'أنواع المستندات', ['Settings.View'], null),
+          // The sponsorship period types: the engine's own list and gate, moved here from the sponsorships settings tab.
+          tab('periods', 'فترات الكفالة', ['Beneficiaries.Sponsorships.Settings'], null),
         ],
       },
     ],

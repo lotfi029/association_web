@@ -2,186 +2,144 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, debounceTime, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { catchError, debounceTime, forkJoin, map, type Observable, of, switchMap, tap } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
-import type { NeedBoardFilter, NeedDto, NeedFacets, NeedKind, NeedPriority, NeedStatus, NeedTag, NeedTurn } from '@data/beneficiaries/models/need.model';
+import type { NeedDto, NeedFacets, NeedTurn } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsPager } from '@ui/pager/pager';
-import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
-import { enumLabel } from '@util/enum-labels';
 import { totalCount } from '@util/server-paging';
-import { bulkActions, documentLink, mayPress, moneyNeedsOnly } from './need-actions';
+import { canExecute, documentLink, mayPress } from './need-actions';
 import { NeedEditor } from './need-editor';
 import { NeedPressRunner } from './need-press';
 import { NeedWindow } from './need-window';
+import { executeAllLabel, needsSummary } from './need-words';
 import { NeedsTable } from './needs-table';
 
-interface BoardPage {
+/** One group's rows as far as they were asked for, and how many the server has. */
+interface GroupRows {
   readonly rows: readonly NeedDto[];
   readonly total: number;
-  readonly facets: NeedFacets | null;
   readonly failed: boolean;
 }
 
-const EMPTY: BoardPage = { rows: [], total: 0, facets: null, failed: false };
+interface BoardData {
+  readonly groups: Readonly<Partial<Record<NeedTurn, GroupRows>>>;
+  readonly facets: NeedFacets | null;
+}
+
+const EMPTY: BoardData = { groups: {}, facets: null };
+const NO_ROWS: GroupRows = { rows: [], total: 0, failed: false };
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const STATUSES: readonly NeedStatus[] = ['Draft', 'Completed', 'Cancelled', 'Reversed', 'Returned'];
-const TAGS: readonly NeedTag[] = ['Available', 'Unavailable', 'Buying', 'Incomplete', 'AwaitingCompletion'];
-const KINDS: readonly (NeedKind | 'Inventory')[] = ['Inventory', 'Issue', 'Lending', 'Finance'];
-const PRIORITIES: readonly NeedPriority[] = ['Urgent', 'Normal'];
+/** Rows a group shows first, and how many «عرض المزيد» adds. */
+const STEP = 20;
 
-type Tab = NeedTurn | 'All';
-const TABS: readonly { readonly id: Tab; readonly label: string; readonly empty: string }[] = [
-  { id: 'Now', label: 'ما يمكنني تنفيذه الآن', empty: 'لا شيء جاهز للتنفيذ الآن. راجع «يحتاج خطوة مني» أو «بانتظار غيري».' },
-  { id: 'Step', label: 'يحتاج خطوة مني', empty: 'لا شيء ينتظر خطوة منك.' },
-  { id: 'Other', label: 'بانتظار غيري', empty: 'لا شيء ينتظر غيرك.' },
-  { id: 'Done', label: 'منتهية', empty: 'لا توجد احتياجات منتهية.' },
-  { id: 'All', label: 'الكل', empty: 'لا توجد احتياجات.' },
+const GROUPS: readonly { readonly id: NeedTurn; readonly title: string; readonly empty: string }[] = [
+  { id: 'Now', title: 'جاهزة للتنفيذ', empty: 'لا شيء جاهز للتنفيذ الآن.' },
+  { id: 'Step', title: 'ينقصها شيء منك', empty: 'لا شيء ينقصه شيء منك.' },
+  { id: 'Other', title: 'عند غيرك', empty: 'لا شيء ينتظر غيرك.' },
+  { id: 'Done', title: 'ما انتهى', empty: 'لا توجد احتياجات منتهية.' },
 ];
 
-/** One query parameter per filter (the API takes one value each); unknown values are dropped. */
-function pick<T extends string>(value: string | null, allowed: readonly T[]): T | null {
-  return value && (allowed as readonly string[]).includes(value) ? (value as T) : null;
-}
+const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1, Done: 1 };
 
 /**
- * The needs page (association_docs #18, layout A of #20): a work list of every family's needs, opening on what the user can
- * finish now.
- * - The tabs are whose turn a need is (`?turn=`): «ما يمكنني تنفيذه الآن», «يحتاج خطوة مني», «بانتظار غيري», «منتهية» and
- *   «الكل»; the server decides it per user (`NeedDto.turn`) and counts them (`GET /api/needs/facets`, `byTurn`; the
- *   sidebar badge `needsNow` is the first tab's count). Who executes nothing has no first tab.
- * - The filters - kind, priority, search, and under «الكل» one state - live in the URL (`kind`, `priority`, `q`,
- *   `status`, `tag`), one value each as the API takes them; a change goes back to page 1. The list and the counts are
- *   asked together (forkJoin), 250 ms after the last change, a stale pair cancelled.
- * - The table is the shared `needs-table`: one state and one button a row, gated like its route; the bulk bar offers
- *   «تنفيذ» / «شراء» when one selected row allows it. A press opens the confirmation window and keeps each refused need's
- *   server sentence under its row; the page shows «جارٍ التحديث» while it re-reads.
- * - «احتياج جديد» and «إكمال البيانات» open the create window here; a row opens the need window (`?open=<id>`).
+ * The needs page (BRD, association_docs #35): every family's needs in three groups by whose turn each is for the signed-in
+ * user - «جاهزة للتنفيذ», «ينقصها شيء منك», «عند غيرك» - and «عرض ما انتهى» for the finished ones (`?done=1`).
+ * - The server decides the turn per user (`NeedDto.turn`) and counts the groups (`GET /api/needs/facets`, `byTurn`; the
+ *   sidebar badge `needsNow` is the first group's count). Who executes nothing has no first group.
+ * - Each group shows its first 20 rows and «عرض المزيد» asks for 20 more. The groups and the counts are asked together,
+ *   250 ms after the last change, a stale answer cancelled. The search (`?q=`) and one family (`?family=`) narrow them all.
+ * - The table is the shared `needs-table`: one state and one button a row, gated like its route. «تنفيذ … معًا» sends every
+ *   ready row of the first group to the one confirmation, which keeps each refused need's server sentence under its row.
+ * - «احتياج جديد» and «إكمال البيانات» open the form here; a row opens the need window (`?open=<id>`).
  * A medical need never reaches a caller without `Members.Health`: the server leaves it out of the list and the counts.
  */
 @Component({
   selector: 'app-needs-board-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsPager, AmsTabs, NeedEditor, NeedWindow, NeedsTable],
+  imports: [AmsButton, AmsCard, NeedEditor, NeedWindow, NeedsTable],
   template: `
     <div class="pagehead">
       <div>
         <h1>الاحتياجات</h1>
-        <p>{{ mayExecute() ? 'ابدأ بما يمكنك إنهاؤه الآن.' : 'احتياجات كل الأسر، ومن ينتظره كل احتياج.' }}</p>
+        <p data-testid="needs-summary">
+          @if (refreshing()) {
+            <span data-testid="needs-refreshing">جارٍ التحديث…</span>
+          } @else {
+            {{ summary() }}
+          }
+        </p>
       </div>
       @if (canUpdate()) {
         <div class="pagehead__actions">
-          <ams-button variant="primary" (click)="editor.add()" data-testid="needs-add">احتياج جديد</ams-button>
+          <ams-button variant="secondary" (click)="editor.add()" data-testid="needs-add">احتياج جديد</ams-button>
         </div>
       }
     </div>
 
-    <ams-tabs label="قائمة العمل" idPrefix="turn-" [tabs]="tabs()" [active]="turn()" (activeChange)="pickTurn($event)" data-testid="needs-turns" />
-
-    <ams-card class="board" [flush]="true">
-      <div class="toolbar">
-        <input
-          class="ams-field toolbar__search"
-          aria-label="بحث"
-          placeholder="ابحث برقم الاحتياج أو اسم الأسرة أو رقمها أو اسم الفرد"
-          maxlength="100"
-          [value]="searchText()"
-          (input)="typed(inputValue($event))"
-          data-testid="needs-search"
-        />
-        @if (!moneyOnly()) {
-          <select class="ams-field toolbar__select" aria-label="النوع" [value]="kind() ?? ''" (change)="setParam('kind', inputValue($event))" data-testid="needs-kind">
-            <option value="">كل الأنواع</option>
-            @for (k of kinds; track k) {
-              <option [value]="k">{{ kindLabel(k) }}</option>
-            }
-          </select>
-        }
-        <select class="ams-field toolbar__select" aria-label="الأولوية" [value]="priority() ?? ''" (change)="setParam('priority', inputValue($event))" data-testid="needs-priority">
-          <option value="">كل الأولويات</option>
-          @for (p of priorities; track p) {
-            <option [value]="p">{{ priorityLabel(p) }}</option>
-          }
-        </select>
-        @if (turn() === 'All') {
-          <select class="ams-field toolbar__select" aria-label="الحالة" (change)="pickState(inputValue($event))" data-testid="needs-state">
-            <option value="" [selected]="!status() && !tag()">كل الحالات</option>
-            @for (s of statuses; track s) {
-              <option [value]="s" [selected]="!tag() && status() === s">{{ statusLabel(s) }}</option>
-            }
-            <optgroup label="المسودات">
-              @for (t of tags(); track t) {
-                <option [value]="t" [selected]="tag() === t">{{ tagLabel(t) }}</option>
-              }
-            </optgroup>
-          </select>
-        }
-      </div>
-
-      <div class="chips">
-        @if (familyId()) {
-          <button type="button" class="chip" (click)="setParam('family', null)" data-testid="needs-family-chip">
-            {{ data().rows[0]?.familyNameAr ?? 'أسرة واحدة' }} ×
-          </button>
-        }
-        <span class="chips__count" data-testid="needs-count">
-          @if (refreshing()) {
-            <span class="muted" data-testid="needs-refreshing">جارٍ التحديث…</span>
-          } @else {
-            <span dir="ltr">{{ data().total }}</span> احتياج
-          }
-        </span>
-      </div>
-
-      @if (loading() && !data().rows.length) {
-        <div class="loading">جارٍ التحميل…</div>
-      } @else if (data().failed) {
-        <p class="muted" role="alert">
-          تعذّر تحميل الاحتياجات.
-          <button type="button" class="linklike" (click)="reload()">إعادة المحاولة</button>
-        </p>
-      } @else {
-        <app-needs-table
-          [needs]="data().rows"
-          scope="page"
-          [selectable]="selectable()"
-          [(selectedIds)]="selected"
-          [refusals]="refusals()"
-          [busy]="press.busy()"
-          (opened)="drawer.open($event.id)"
-          [canUpdate]="canUpdate()"
-          (completeRequested)="editor.edit($event)"
-          (pressRequested)="runPress($event.mode, [$event.need])"
-          (documentRequested)="openDocument($event)"
-        >
-          <div amsTableBulkActions class="bulk">
-            @if (bulk().execute) {
-              <ams-button variant="primary" size="sm" [disabled]="press.busy()" (click)="runPress('execute', selectedRows())" data-testid="needs-bulk-execute">تنفيذ</ams-button>
-            }
-            @if (bulk().buy) {
-              <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress('buy', selectedRows())" data-testid="needs-bulk-buy">شراء</ams-button>
-            }
-            @if (!bulk().execute && !bulk().buy) {
-              <small class="muted">لا إجراء واحد يصلح لكل المحدد.</small>
-            }
-          </div>
-          <div amsTableEmpty>
-            <ams-empty [message]="emptyText()" />
-          </div>
-        </app-needs-table>
-        @if (data().total > paging.pageSize()) {
-          <ams-pager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="data().total" (pageChanged)="paging.changed($event)" />
-        }
+    <div class="filters">
+      <input
+        class="ams-field filters__search"
+        aria-label="بحث"
+        placeholder="ابحث برقم الاحتياج أو اسم الأسرة أو رقمها أو اسم الفرد"
+        maxlength="100"
+        [value]="searchText()"
+        (input)="typed(inputValue($event))"
+        data-testid="needs-search"
+      />
+      @if (familyId()) {
+        <button type="button" class="chip" (click)="setParam('family', null)" data-testid="needs-family-chip">{{ familyName() }} ×</button>
       }
-    </ams-card>
+    </div>
+
+    @if (!shown().length) {
+      <div class="loading">جارٍ التحميل…</div>
+    }
+    @for (g of shown(); track g.id) {
+      <ams-card [heading]="g.title" [subheading]="g.partial" [flush]="true" [attr.data-testid]="'needs-group-' + g.id">
+        @if (g.id === 'Now' && ready().length > 1) {
+          <div amsCardActions>
+            <ams-button variant="primary" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="needs-execute-all">{{ executeAllLabel() }}</ams-button>
+          </div>
+        }
+        @if (g.failed) {
+          <p class="group__note" role="alert">
+            تعذّر تحميل الاحتياجات.
+            <button type="button" class="linklike" (click)="reload()">إعادة المحاولة</button>
+          </p>
+        } @else if (!g.rows.length) {
+          <p class="group__note">{{ searching() ? 'لا توجد احتياجات بهذا البحث.' : g.empty }}</p>
+        } @else {
+          <app-needs-table
+            [needs]="g.rows"
+            scope="page"
+            [refusals]="refusals()"
+            [busy]="press.busy()"
+            (opened)="drawer.open($event.id)"
+            [canUpdate]="canUpdate()"
+            (completeRequested)="editor.edit($event)"
+            (pressRequested)="runPress($event.mode, [$event.need])"
+            (documentRequested)="openDocument($event)"
+          />
+          @if (g.total > g.rows.length) {
+            <p class="group__more">
+              <button type="button" class="linklike" [disabled]="loading()" (click)="more(g.id)" [attr.data-testid]="'needs-more-' + g.id">عرض المزيد</button>
+            </p>
+          }
+        }
+      </ams-card>
+    }
+
+    <p class="done-toggle">
+      <button type="button" class="linklike" (click)="setParam('done', done() ? null : '1')" [attr.aria-expanded]="done()" data-testid="needs-done-toggle">
+        {{ done() ? 'إخفاء ما انتهى' : 'عرض ما انتهى' }}
+      </button>
+    </p>
 
     <app-need-window #win [needId]="drawer.id()" (closed)="drawer.close()" (changed)="reload()" (deleted)="onDeleted()" (editRequested)="editor.edit($event)" (copyRequested)="editor.copy($event)" (expenseRequested)="openExpense(win.familyId(), $event)" />
     <app-need-editor #editor (saved)="onSaved($event?.id ?? null, win)" />
@@ -193,36 +151,22 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       gap: var(--s4);
       min-width: 0;
     }
-    .toolbar {
+    .filters {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--s2);
-      padding: var(--s3) var(--s4);
-    }
-    .toolbar__search {
-      flex: 1 1 18rem;
-      min-width: 0;
-    }
-    .toolbar__select {
-      flex: 0 1 12rem;
-    }
-    .chips {
-      display: flex;
       align-items: center;
       gap: var(--s2);
-      padding: 0 var(--s4) var(--s3);
     }
-    .chips__count {
-      margin-inline-start: auto;
-      flex: none;
-      color: var(--text-3);
-      font-size: var(--fs-sm);
+    .filters__search {
+      flex: 1 1 18rem;
+      min-width: 0;
+      max-width: 32rem;
     }
     .chip {
       flex: none;
       display: inline-flex;
       align-items: center;
-      height: 32px;
+      min-height: 44px;
       padding: 0 var(--s3);
       border: 1px solid var(--accent-bd);
       border-radius: var(--r-pill);
@@ -237,10 +181,20 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       text-align: center;
       color: var(--text-3);
     }
-    .bulk {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s2);
+    .group__note {
+      margin: 0;
+      padding: var(--s3) var(--s4) var(--s4);
+      color: var(--text-3);
+    }
+    .group__more {
+      margin: 0;
+      padding: var(--s2) var(--s4) var(--s3);
+    }
+    .done-toggle {
+      margin: 0;
+    }
+    .linklike {
+      min-height: 44px;
     }
   `,
 })
@@ -253,84 +207,43 @@ export class NeedsBoardPage {
   protected readonly press = inject(NeedPressRunner);
   protected readonly drawer = drawerParam();
 
-  protected readonly statuses = STATUSES;
-  /** Finance staff (`Beneficiaries.Needs.ViewMoney` alone): the server sends money needs only, so the stock
-   * filters have nothing to show. */
-  protected readonly moneyOnly = computed(() => moneyNeedsOnly((p) => this.permissions.has(p)));
-  protected readonly tags = computed(() => (this.moneyOnly() ? TAGS.filter((t) => t === 'Incomplete' || t === 'AwaitingCompletion') : TAGS));
-  protected readonly kinds = KINDS;
-  protected readonly priorities = PRIORITIES;
-
   // ─── the filters (URL) ──────────────────────────────────────────────────────────────────────────────────────────
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
-  protected readonly status = computed(() => pick(this.query().get('status'), STATUSES));
-  protected readonly tag = computed(() => pick(this.query().get('tag'), TAGS));
-  protected readonly kind = computed(() => pick(this.query().get('kind'), KINDS));
-  protected readonly priority = computed(() => pick(this.query().get('priority'), PRIORITIES));
   /** `?family=<id>` («عرض في صفحة الاحتياجات» from a family's tab). */
   protected readonly familyId = computed(() => {
     const v = this.query().get('family');
     return v && GUID.test(v) ? v : null;
   });
   private readonly search = computed(() => (this.query().get('q') ?? '').trim().slice(0, 100) || null);
+  protected readonly searching = computed(() => this.search() !== null);
   protected readonly searchText = signal(this.route.snapshot.queryParamMap.get('q') ?? '');
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  /** «عرض ما انتهى» (`?done=1`). An old link to the finished or the whole list (`?turn=Done`, `?turn=All`, `?status=`)
+   * shows it too. */
+  protected readonly done = computed(() => {
+    const q = this.query();
+    return q.get('done') === '1' || q.get('turn') === 'Done' || q.get('turn') === 'All' || q.has('status');
+  });
 
-  // ─── the work list's tabs (`?turn=`) ────────────────────────────────────────────────────────────────────────────
   private readonly has = (p: string): boolean => this.permissions.has(p);
   protected readonly mayExecute = computed(() => (['issue', 'lend', 'spend'] as const).some((k) => mayPress(k, this.has)));
   protected readonly canUpdate = computed(() => this.has(BeneficiariesPermissions.Beneficiaries.Update));
-  /** The page opens on what the user can finish now; who executes nothing starts at the next tab that concerns them. */
-  protected readonly turn = computed<Tab>(() => {
-    const asked = pick(this.query().get('turn'), TABS.map((t) => t.id));
-    if (asked) return asked;
-    if (this.status() || this.tag()) return 'All';
-    if (this.mayExecute()) return 'Now';
-    return this.canUpdate() ? 'Step' : 'Other';
-  });
-  protected readonly tabs = computed<readonly TabItem[]>(() => {
-    const f = this.facets();
-    return TABS.filter((t) => t.id !== 'Now' || this.mayExecute()).map((t) => ({ id: t.id, label: t.label, count: !f ? null : t.id === 'All' ? f.total : f.byTurn[t.id] }));
-  });
-  protected readonly emptyText = computed(() =>
-    this.search() || this.kind() || this.priority() || this.status() || this.tag() ? 'لا توجد احتياجات بهذه الفلاتر.' : (TABS.find((t) => t.id === this.turn())?.empty ?? ''),
-  );
+  private readonly turns = computed<readonly NeedTurn[]>(() => GROUPS.map((g) => g.id).filter((id) => (id !== 'Now' || this.mayExecute()) && (id !== 'Done' || this.done())));
 
-  protected pickTurn(id: string): void {
-    this.selected.set(new Set());
-    this.refusals.set({});
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { turn: id, status: null, tag: null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  protected setParam(name: 'q' | 'family' | 'done', value: string | null): void {
+    this.pages.set(ONE_PAGE);
+    // The old list's parameters leave the address with the first change made here.
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { turn: null, status: null, tag: null, kind: null, priority: null, page: null, [name]: value || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
-  /** One choice of state under «الكل»: a status, or a Draft's tag. */
-  protected pickState(value: string): void {
-    const tag = pick(value, TAGS);
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { turn: 'All', status: tag ? null : pick(value, STATUSES), tag, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
-  }
-
-  /** The list's filters (the facets drop status, tag and turn on the server). A tag implies Draft. */
-  private readonly filter = computed<NeedBoardFilter>(() => ({
-    familyId: this.familyId(),
-    turn: this.turn() === 'All' ? null : (this.turn() as NeedTurn),
-    status: this.turn() !== 'All' ? null : this.tag() ? 'Draft' : this.status(),
-    tag: this.turn() === 'All' ? this.tag() : null,
-    kind: this.kind(),
-    priority: this.priority(),
-    search: this.search(),
-  }));
-
-  /** The list's last whole count (the pager brings a URL page past the end back). */
-  private readonly lastTotal = signal(0);
-  protected readonly paging = new PagingQuery(() => this.filter(), { total: () => this.lastTotal() });
-
-  protected setParam(name: 'kind' | 'priority' | 'q' | 'family', value: string | null): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams: { [name]: value || null, page: null }, queryParamsHandling: 'merge', replaceUrl: true });
-  }
-
-  /** The text of an `<input>` / `<select>` event (no `$any` in NWF templates, ds-gate). */
+  /** The text of an `<input>` event (no `$any` in NWF templates, ds-gate). */
   protected inputValue(e: Event): string {
-    const t = e.target;
-    return t instanceof HTMLInputElement || t instanceof HTMLSelectElement ? t.value : '';
+    return e.target instanceof HTMLInputElement ? e.target.value : '';
   }
 
   protected typed(value: string): void {
@@ -339,38 +252,65 @@ export class NeedsBoardPage {
     this.searchTimer = setTimeout(() => this.setParam('q', value.trim()), 300);
   }
 
-  // ─── the list + facets, asked together ───────────────────────────────────────────────────────────────────
+  // ─── the groups + the counts, asked together ────────────────────────────────────────────────────────────────────
+  /** How many steps of rows each group has asked for. */
+  private readonly pages = signal<Readonly<Record<NeedTurn, number>>>(ONE_PAGE);
   private readonly tick = signal(0);
   protected readonly loading = signal(true);
   /** A re-read after a press or a write (the rows stay while it runs). */
   protected readonly refreshing = signal(false);
-  private readonly ask = computed((): { filter: NeedBoardFilter; page: number; size: number; tick: number } => ({ filter: this.filter(), page: this.paging.page() - 1, size: this.paging.pageSize(), tick: this.tick() }));
+  private readonly ask = computed(() => ({ familyId: this.familyId(), search: this.search(), turns: this.turns(), pages: this.pages(), tick: this.tick() }));
 
-  protected readonly data = toSignal<BoardPage, BoardPage>(
+  protected readonly data = toSignal<BoardData, BoardData>(
     toObservable(this.ask).pipe(
       debounceTime(250),
       tap(() => this.loading.set(true)),
-      switchMap(({ filter, page, size }) =>
+      switchMap(({ familyId, search, turns, pages }) =>
         forkJoin({
-          list: this.api.board(filter, page, size),
-          facets: this.api.facets({ familyId: filter.familyId, kind: filter.kind, priority: filter.priority, search: filter.search }).pipe(catchError(() => of(null))),
-        }).pipe(
-          map(({ list, facets }): BoardPage => {
-            const rows = list.body ?? [];
-            return { rows, total: totalCount(list.headers, rows.length), facets, failed: false };
-          }),
-          catchError(() => of<BoardPage>({ ...EMPTY, failed: true })),
-        ),
+          facets: this.api.facets({ familyId, search }).pipe(catchError(() => of(null))),
+          groups: forkJoin(turns.map((turn) => this.group(turn, familyId, search, pages[turn]))),
+        }).pipe(map(({ facets, groups }): BoardData => ({ facets, groups: Object.fromEntries(turns.map((turn, i) => [turn, groups[i]])) }))),
       ),
-      tap((d) => {
-        this.lastTotal.set(d.total);
+      tap(() => {
         this.loading.set(false);
         this.refreshing.set(false);
       }),
     ),
     { initialValue: EMPTY },
   );
-  protected readonly facets = computed(() => this.data().facets);
+
+  /** One group's rows: its first `steps` pages of 20, in the server's order. */
+  private group(turn: NeedTurn, familyId: string | null, search: string | null, steps: number): Observable<GroupRows> {
+    const pages = Array.from({ length: steps }, (_, page) => this.api.board({ familyId, search, turn }, page, STEP));
+    return forkJoin(pages).pipe(
+      map((answers): GroupRows => {
+        const rows = answers.flatMap((a) => a.body ?? []);
+        return { rows, total: totalCount(answers[0].headers, rows.length), failed: false };
+      }),
+      catchError(() => of<GroupRows>({ ...NO_ROWS, failed: true })),
+    );
+  }
+
+  /** The groups on screen, each with what it shows. Before the first answer there is none. */
+  protected readonly shown = computed(() => {
+    const groups = this.data().groups;
+    return GROUPS.flatMap((g) => {
+      const d = groups[g.id];
+      return d ? [{ ...g, ...d, partial: d.total > d.rows.length ? `يظهر ${d.rows.length} من ${d.total}` : '' }] : [];
+    });
+  });
+  protected readonly summary = computed(() => {
+    const f = this.data().facets;
+    return f ? needsSummary(this.mayExecute() ? f.byTurn.Now : 0, f.byTurn.Step) : '';
+  });
+  protected readonly familyName = computed(() => {
+    const groups = this.data().groups;
+    return GROUPS.map((g) => groups[g.id]?.rows[0]?.familyNameAr).find((name) => !!name) ?? 'أسرة واحدة';
+  });
+
+  protected more(turn: NeedTurn): void {
+    this.pages.update((p) => ({ ...p, [turn]: p[turn] + 1 }));
+  }
 
   protected reload(): void {
     this.refreshing.set(true);
@@ -382,27 +322,10 @@ export class NeedsBoardPage {
     this.reload();
   }
 
-  protected statusLabel(s: string): string {
-    return enumLabel('needStatus', s);
-  }
-  protected tagLabel(t: string): string {
-    return enumLabel('needTag', t);
-  }
-  protected kindLabel(k: string): string {
-    return k === 'Inventory' ? 'مخزني (صرف أو إعارة)' : enumLabel('needKind', k);
-  }
-  protected priorityLabel(p: string): string {
-    return enumLabel('needPriority', p);
-  }
-
-  // ─── selection and presses ──────────────────────────────────────────────────────────────────────────────────────
-  protected readonly selected = signal<ReadonlySet<string>>(new Set());
-  protected readonly selectedRows = computed(() => this.data().rows.filter((n) => this.selected().has(n.id)));
-  protected readonly bulk = computed(() => bulkActions(this.selectedRows(), this.has));
-  /** The bulk bar only when the caller may press anything at all. */
-  protected readonly selectable = computed(() =>
-    ['Inventory.StockEntries.Create', 'Inventory.Lending.Manage', 'Inventory.PurchaseOrders.Manage', 'Finance.Transactions.Create'].some((p) => this.has(p)),
-  );
+  // ─── presses ────────────────────────────────────────────────────────────────────────────────────────────────────
+  /** The first group's rows the caller can execute now: what «تنفيذ … معًا» sends to the confirmation. */
+  protected readonly ready = computed(() => (this.data().groups.Now?.rows ?? []).filter((n) => canExecute(n, this.has)));
+  protected readonly executeAllLabel = computed(() => executeAllLabel(this.ready().length));
   protected readonly refusals = signal<Readonly<Record<string, string>>>({});
 
   private late: ReturnType<typeof setTimeout> | undefined;
@@ -414,7 +337,6 @@ export class NeedsBoardPage {
       const r = await this.press.run(mode, needs);
       if (!r) return;
       this.refusals.set(r.refused);
-      this.selected.set(new Set(Object.keys(r.refused)));
       // A need closes a moment after its document (the outbox), so the list is read once more.
       clearTimeout(this.late);
       this.late = setTimeout(() => this.reload(), 2000);

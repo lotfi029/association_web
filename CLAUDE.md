@@ -54,8 +54,13 @@ with the matching API change.
     `AMS_WINDOW_PLACEMENT` = `'side'` (`app.pages.ts`), so every dialog, quick form, step form, confirmation and reason
     there opens in the side window with no change at its use. The other modules follow later with the same switch.
     Proof: `e2e/cloud/brd.mjs`.
-  - BRD menu: four pages - «الأسر», «الاحتياجات», «الكفالات» (the sponsors are its tab), «الإعدادات». The waiting list is a ready list
+  - BRD menu: four pages - «الأسر», «الاحتياجات», «الكفالات» (the sponsors are its tab `people`), «الإعدادات». The waiting list is a ready list
     of «الأسر» (`?f.onWaitingList=yes`). What a family waits for is said in one place: `familyWaits` (`family/family-now.ts`).
+  - BRD: the needs page (`/beneficiaries/needs`) is three groups by whose turn a need is («جاهزة للتنفيذ», «ينقصها شيء
+    منك», «عند غيرك»), 20 rows each with «عرض المزيد», and «عرض ما انتهى» (`?done=1`). It has a search and no other
+    filter, no tabs and no checkboxes: «تنفيذ … معًا» sends every ready row to the one confirmation. A confirmation of
+    many needs has its own page, `/beneficiaries/needs/execute?ids=`, opened by its window's «فتح كصفحة»
+    (`ams-dialog` `pageLink`). Proof: `e2e/cloud/nwf.mjs`.
   - NWF windows are the SFW side window too: the need window, from the board and the family tab, keeps `?open=<id>`,
     resizes only by its edge or the arrow keys, and has a full page at `/beneficiaries/needs/<id>`.
   - A window that shows a document made for needs shows the need chip (`ui/need-chips`); a hidden need reads

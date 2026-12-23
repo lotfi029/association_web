@@ -23,6 +23,12 @@ const BEN_SETTINGS = () =>
     (m) => m.BeneficiarySettingsPage,
   );
 
+/** BRD: the settings page's search - by a list's name, or by a value inside it (read when the box is first used). */
+const BEN_SETTINGS_SEARCH: HubRouteData['sideSearch'] = {
+  placeholder: 'ابحث في الإعدادات',
+  keywords: () => import('@features/beneficiaries/settings/settings-keywords').then((m) => m.settingsKeywords),
+};
+
 /** INV3-W2: the five documents' tabs share one list (it reads the tab). */
 const DOCUMENTS_LIST: Loader = () =>
   import('@features/inventory/documents/list/documents-list').then((m) => m.DocumentsListPage);
@@ -104,20 +110,24 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     board: () => import('@features/beneficiaries/needs/needs-board').then((m) => m.NeedsBoardPage),
   },
   // SPN: the sponsorship engine - one body per tab, every record in a floating window.
+  // BRD: four tabs («المطلوب الآن», «كل الكفالات», «الكفلاء», «التقارير»); the rest are their sub-screens (`IaTab.under`).
   spn: {
+    now: () => import('@features/sponsors/engine/spn-now-tab').then((m) => m.SpnNowTab),
+    people: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
     dashboard: () => import('@features/sponsors/engine/spn-dashboard').then((m) => m.SpnDashboardTab),
     needs: () => import('@features/sponsors/engine/needs/spn-needs-tab').then((m) => m.SpnNeedsTab),
     sponsorships: () =>
       import('@features/sponsors/engine/sponsorships/spn-sponsorships-tab').then((m) => m.SpnSponsorshipsTab),
-    sponsors: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
     due: () => import('@features/sponsors/engine/orders/spn-due-tab').then((m) => m.SpnDueTab),
     orders: () => import('@features/sponsors/engine/orders/spn-orders-tab').then((m) => m.SpnOrdersTab),
     payments: () => import('@features/sponsors/engine/payments/spn-payments-tab').then((m) => m.SpnPaymentsTab),
     reports: () => import('@features/sponsors/engine/reports/spn-reports-tab').then((m) => m.SpnReportsTab),
     settings: () => import('@features/sponsors/engine/settings/spn-settings-tab').then((m) => m.SpnSettingsTab),
   },
-  // RD2 (A4): one body for every section - it reads the section from the path.
-  bset: Object.fromEntries(
+  // RD2 (A4): one body for every list section - it reads the section from the path. «فترات الكفالة» is the engine's.
+  bset: {
+    periods: () => import('@features/sponsors/engine/settings/spn-duration-types').then((m) => m.SpnDurationTypes),
+    ...Object.fromEntries(
     [
       'gov',
       'centers',
@@ -134,7 +144,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       'tree',
       'doc',
     ].map((id) => [id, BEN_SETTINGS]),
-  ),
+    ),
+  },
   sups: {
     list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),
     catalogue: () =>
@@ -319,7 +330,9 @@ function hubRouteAt(page: IaPage, path: string): Route {
   const side =
     page.id === 'reports'
       ? { sideEntries: REPORT_ENTRIES, sideParam: 'r', sideLinks: REPORT_LINKS }
-      : {};
+      : page.id === 'bset'
+        ? { sideSearch: BEN_SETTINGS_SEARCH }
+        : {};
   const data: HubRouteData & { context?: string } = {
     pageId: page.id,
     loaders,
@@ -425,6 +438,13 @@ export function detailRoutes(): Route[] {
     // RD2 (redesign v2, P10): the household's page is /beneficiaries/<guid>[/<tab>]; an old /families/<guid> link lands
     // there (the query - `section`, `returnUrl` - is kept).
     { path: 'families/:id', redirectTo: 'beneficiaries/:id', pathMatch: 'full' },
+    // BRD: the confirmation of many needs as a page (its window's «فتح كصفحة»), /beneficiaries/needs/execute?ids=….
+    {
+      path: 'beneficiaries/needs/execute',
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard(['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'])],
+      loadComponent: () => import('@features/beneficiaries/needs/need-press-page').then((m) => m.NeedPressPage),
+    },
     // NWF N5: a need's full page (the window's «فتح كصفحة كاملة»), /beneficiaries/needs/<guid>.
     {
       matcher: idMatcher('beneficiaries/needs'),
@@ -449,6 +469,14 @@ export function detailRoutes(): Route[] {
       canMatch: [permissionGuard(['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'])],
       loadComponent: () =>
         import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
+    },
+    // BRD: a sponsorship's page (its window's «فتح كصفحة»), /sponsorships/<guid>, guarded like the sponsorships list.
+    {
+      matcher: idMatcher('sponsorships'),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard(['Beneficiaries.Sponsorships.View'])],
+      loadComponent: () =>
+        import('@features/sponsors/engine/sponsorships/spn-sponsorship-page').then((m) => m.SpnSponsorshipPage),
     },
     // KW0 (KITCHEN-V2-WEB-PLAN §1): the kitchen detail pages - each a page component reading `paramMap 'id'`.
     {

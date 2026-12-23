@@ -216,7 +216,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // sponsors a tab of «الكفالات». Query parameters are kept.
   { from: '/families', to: '/beneficiaries', query: { 'f.onWaitingList': 'yes' }, when: (q) => q['tab'] === 'waiting', drop: ['tab'] },
   { from: '/beneficiaries/waiting', to: '/beneficiaries', query: { 'f.onWaitingList': 'yes' }, drop: ['tab'] },
-  { from: '/sponsors', to: '/sponsorships', query: { tab: 'sponsors' }, drop: ['tab'] },
+  { from: '/sponsors', to: '/sponsorships', query: { tab: 'people' }, drop: ['tab'] },
   { from: '/families', to: '/beneficiaries' },
   { from: '/families/list', to: '/beneficiaries' },
   { from: '/beneficiaries/list', to: '/beneficiaries' },

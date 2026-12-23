@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom, type Observable } from 'rxjs';
@@ -36,10 +37,13 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
 /**
  * SPN: one sponsorship in a floating window - its state actions, money (per member: required, paid, late, advance), members,
  * assignments (which need each member carries, or the pool), payments and history. Every write is one call to `/api/spn`.
+ * BRD: with `inPage` it is the sponsorship's own page (`/sponsorships/<id>`) - the same blocks as cards in two columns,
+ * under the page's own header; the window's «فتح كصفحة» opens that page.
  */
 @Component({
   selector: 'app-spn-sponsorship-window',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     AmsButton,
     AmsDate,
@@ -55,9 +59,24 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
     SpnPaymentForm,
   ],
   template: `
-    <ams-dialog [(open)]="open" [title]="heading()" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="spn-sponsorship-window">
+    @if (inPage()) {
+      <ng-container [ngTemplateOutlet]="body" />
+    } @else {
+      <ams-dialog [(open)]="open" [title]="heading()" size="lg" [showSave]="false" cancelLabel="إغلاق" [pageLink]="pageLink()" testId="spn-sponsorship-window">
+        <ng-container [ngTemplateOutlet]="body" />
+      </ams-dialog>
+    }
+
+    <ng-template #body>
       @if (detail(); as d) {
-        <div class="sec">
+       <div class="sp-body" [class.sp-body--page]="inPage()" data-testid="spn-sponsorship-body">
+        @if (inPage()) {
+          <header class="sp-phead">
+            <h1>{{ d.sponsorship.nameAr }}</h1>
+            <p class="muted">كفالة رقم <span dir="ltr">{{ d.sponsorship.number }}</span>@if (d.sponsorship.sponsorsAr) { ، {{ d.sponsorship.sponsorsAr }} }</p>
+          </header>
+        }
+        <div class="sec sp-head">
           <ams-pill [variant]="statusVariant(d.sponsorship.status)">{{ label('spnSponsorshipStatus', d.sponsorship.status) }}</ams-pill>
           <ams-pill variant="neutral">{{ label('spnSponsorshipType', d.sponsorship.type) }}</ams-pill>
           <span class="spacer"></span>
@@ -80,6 +99,9 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
           </div>
         </div>
 
+        <div class="sp-col sp-col--side">
+        <section class="sp-sec sp-sec--summary">
+        @if (inPage()) { <h2 class="sec">البيانات</h2> }
         <dl class="review">
           <dt>الصندوق</dt><dd>{{ d.sponsorship.fundNameAr ?? '—' }}</dd>
           <dt>المدة</dt><dd><ams-date [value]="d.sponsorship.startDate" />@if (d.sponsorship.endDate) { حتى <ams-date [value]="d.sponsorship.endDate" /> } @else { — مفتوحة }</dd>
@@ -92,8 +114,16 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
             <dt>سبب الإغلاق</dt><dd>{{ d.closeReason }}@if (d.closedOn) { (<ams-date [value]="d.closedOn" />) }</dd>
           }
         </dl>
+        </section>
+        <section class="sp-sec sp-sec--events">
+          <h3 class="sec">السجل</h3>
+          <app-spn-events [events]="d.events" />
+        </section>
+        </div>
 
+        <div class="sp-col sp-col--main">
         @if (moneyView(); as m) {
+          <section class="sp-sec sp-sec--money">
           <ams-kpi-row [items]="kpis()" label="أرقام الكفالة" />
           @if (canExport()) {
             <div class="btnrow">
@@ -104,8 +134,10 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
             </div>
           }
           <p class="muted">حتى <ams-date [value]="m.asOf" /> — رصيد الصندوق {{ money(m.fund.balance) }}</p>
+          </section>
         }
 
+        <section class="sp-sec sp-sec--members">
         <h3 class="sec">
           الأعضاء
           <span class="spacer"></span>
@@ -158,7 +190,9 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
             <p class="muted">مستحق على رصيد الكفالة (الاحتياجات غير المسندة لمسؤول): {{ money(m.poolDue) }}</p>
           }
         }
+        </section>
 
+        <section class="sp-sec sp-sec--needs">
         <h3 class="sec">
           الاحتياجات المكفولة
           <span class="spacer"></span>
@@ -195,7 +229,9 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
             </tbody>
           </table>
         </div>
+        </section>
 
+        <section class="sp-sec sp-sec--payments">
         <h3 class="sec">
           الدفعات
           <span class="spacer"></span>
@@ -230,15 +266,15 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
             </tbody>
           </table>
         </div>
-
-        <h3 class="sec">السجل</h3>
-        <app-spn-events [events]="d.events" />
+        </section>
+        </div>
+       </div>
       } @else if (loadError()) {
         <p class="error" role="alert">{{ loadError() }} <button class="linkbtn" (click)="load()">إعادة المحاولة</button></p>
       } @else {
         <p class="muted">جارٍ التحميل…</p>
       }
-    </ams-dialog>
+    </ng-template>
 
     @if (detail(); as d) {
       <app-spn-member-form [(open)]="memberOpen" [sponsorshipId]="d.sponsorship.id" [member]="memberEdit()" (saved)="afterChange()" />
@@ -346,6 +382,8 @@ export class SpnSponsorshipWindow {
 
   readonly open = model(false);
   readonly sponsorshipId = input<string | null>(null);
+  /** BRD: rendered inline as the sponsorship's page (no window around it). */
+  readonly inPage = input(false);
   readonly changed = output<void>();
   readonly edit = output<string>();
 
@@ -366,6 +404,9 @@ export class SpnSponsorshipWindow {
   protected readonly busy = signal(false);
   protected readonly exporting = signal(false);
   protected readonly dialogError = signal('');
+
+  /** The sponsorship's page, for the window's «فتح كصفحة» (the page has the same guard as this window's list). */
+  protected readonly pageLink = computed(() => (this.inPage() || !this.sponsorshipId() ? null : `/sponsorships/${this.sponsorshipId()}`));
 
   protected readonly heading = computed(() => {
     const d = this.detail();
@@ -450,7 +491,7 @@ export class SpnSponsorshipWindow {
   constructor() {
     effect(() => {
       const id = this.sponsorshipId();
-      if (this.open() && id) untracked(() => void this.load());
+      if ((this.open() || this.inPage()) && id) untracked(() => void this.load());
     });
   }
 

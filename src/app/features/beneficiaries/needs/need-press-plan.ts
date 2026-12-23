@@ -41,6 +41,17 @@ export function curedBy(n: NeedDto | undefined, refusal: Pick<NeedPressRefusal, 
   return (refusal.code === 'Need.Incomplete' && n.missing.every((m) => m === 'المخزن')) || refusal.code === 'Warehouse.NotFound' ? 'warehouse' : null;
 }
 
+/** The address of the confirmation's own page for these needs (`need-press-page`). */
+export function executePageLink(needIds: readonly string[]): string {
+  return `/beneficiaries/needs/execute?ids=${needIds.join(',')}`;
+}
+
+/** The need ids of that address: well-formed, each once, at most the 200 a press takes. */
+export function executePageIds(value: string | null): readonly string[] {
+  const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return [...new Set((value ?? '').split(',').filter((id) => guid.test(id)))].slice(0, 200);
+}
+
 export function planNeedIds(p: NeedPressPlan): readonly string[] {
   return p.needIds ?? [...new Set((p.lines ?? []).map((l) => l.needId))];
 }
@@ -63,6 +74,11 @@ export function takeFile(doc: NeedPressDocument, plans: readonly NeedPressPlan[]
     }
   }
   return null;
+}
+
+/** What the file field of a planned document asks for. */
+export function fileAsk(p: Pick<NeedPressPlan, 'requiredFile'>): string {
+  return p.requiredFile === 'Pledge' ? 'ارفع الإقرار الموقّع لتسليم الإعارة الآن' : 'ارفع إثبات التسليم لإنهاء الصرف الآن';
 }
 
 /** The window may ask for the file only of someone who can upload it and finish the document right after. */

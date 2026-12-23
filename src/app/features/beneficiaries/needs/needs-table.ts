@@ -166,12 +166,22 @@ export class NeedsTable {
 
   /** The page keeps the server's order (a tab of finished needs lists the newest first). */
   protected readonly sorted = computed(() => (this.scope() === 'page' ? this.needs() : [...this.needs()].sort(byNeedOrder)));
-  protected readonly columns = computed<readonly TableColumn[]>(() => [
-    { key: 'who', label: this.scope() === 'family' ? 'لمن' : 'الأسرة / الفرد', stackRole: 'main' },
-    { key: 'what', label: 'الاحتياج', stackRole: 'wide' },
-    { key: 'status', label: 'الحالة', stackRole: 'wide' },
-    { key: 'action', label: 'إجراء', stackRole: 'action' },
-  ]);
+  /** The needs page (BRD) reads the need first, then its family: «الاحتياج», «الأسرة», «الوضع», «الإجراء». */
+  protected readonly columns = computed<readonly TableColumn[]>(() =>
+    this.scope() === 'page'
+      ? [
+          { key: 'what', label: 'الاحتياج', stackRole: 'main' },
+          { key: 'who', label: 'الأسرة', stackRole: 'wide' },
+          { key: 'status', label: 'الوضع', stackRole: 'wide' },
+          { key: 'action', label: 'الإجراء', stackRole: 'action' },
+        ]
+      : [
+          { key: 'who', label: 'لمن', stackRole: 'main' },
+          { key: 'what', label: 'الاحتياج', stackRole: 'wide' },
+          { key: 'status', label: 'الحالة', stackRole: 'wide' },
+          { key: 'action', label: 'إجراء', stackRole: 'action' },
+        ],
+  );
 
   protected readonly rowId = (n: NeedDto): string => n.id;
   protected readonly cellText = (): string => '';

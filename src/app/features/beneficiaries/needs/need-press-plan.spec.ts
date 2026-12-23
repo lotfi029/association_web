@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NeedDto, NeedPressDocument, NeedPressPlan } from '@data/beneficiaries/models/need.model';
-import { curedBy, mayAttach, planKey, pressGroups, takeFile } from './need-press-plan';
+import { curedBy, executePageIds, executePageLink, mayAttach, planKey, pressGroups, takeFile } from './need-press-plan';
 
 const need = (o: Partial<NeedDto>): NeedDto => ({ id: 'n', kind: 'Issue', status: 'Draft', tags: [], missing: [], ...o }) as NeedDto;
 const all = (): boolean => true;
@@ -9,6 +9,14 @@ const issue = (warehouseId: string, ...needIds: string[]): NeedPressPlan => ({
 });
 
 describe('the confirmation of a press', () => {
+  it('gives the confirmation of many needs an address, and reads only well-formed ids from it, each once', () => {
+    const a = '11111111-1111-4111-8111-111111111111';
+    const b = '22222222-2222-4222-8222-222222222222';
+    expect(executePageLink([a, b])).toBe(`/beneficiaries/needs/execute?ids=${a},${b}`);
+    expect(executePageIds(`${a},oops,${b},${a}`)).toEqual([a, b]);
+    expect(executePageIds(null)).toEqual([]);
+  });
+
   it('asks each route for its own needs and names the reason of the ones left out', () => {
     const rows = [need({ id: 'a' }), need({ id: 'b', kind: 'Finance' }), need({ id: 'c', kind: 'Lending' })];
     expect([...pressGroups('execute', rows, all).groups]).toEqual([['issue', ['a']], ['spend', ['b']], ['lend', ['c']]]);

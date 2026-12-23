@@ -431,6 +431,13 @@ export function detailRoutes(): Route[] {
     // RD2 (redesign v2, P10): the household's page is /beneficiaries/<guid>[/<tab>]; an old /families/<guid> link lands
     // there (the query - `section`, `returnUrl` - is kept).
     { path: 'families/:id', redirectTo: 'beneficiaries/:id', pathMatch: 'full' },
+    // BRD: the confirmation of many needs as a page (its window's «فتح كصفحة»), /beneficiaries/needs/execute?ids=….
+    {
+      path: 'beneficiaries/needs/execute',
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard(['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'])],
+      loadComponent: () => import('@features/beneficiaries/needs/need-press-page').then((m) => m.NeedPressPage),
+    },
     // NWF N5: a need's full page (the window's «فتح كصفحة كاملة»), /beneficiaries/needs/<guid>.
     {
       matcher: idMatcher('beneficiaries/needs'),

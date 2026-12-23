@@ -47,6 +47,9 @@ export class AmsDialog {
   readonly busy = input(false);
   readonly dirty = input(false);
   readonly testId = input<string | null>(null);
+  /** BRD: the page this window's content also has. As a side window it shows «فتح كصفحة», which opens it and closes the
+   * window; a centred dialog has no such button. */
+  readonly pageLink = input<string | null>(null);
 
   readonly saved = output<void>();
   readonly closed = output<void>();

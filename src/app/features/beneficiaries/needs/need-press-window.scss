@@ -11,6 +11,20 @@
   list-style: none;
 }
 
+:host(.press--page) {
+  display: block;
+
+  .press-docs {
+    grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+    align-items: start;
+    gap: var(--s4);
+  }
+
+  .press-doc {
+    background: var(--surface);
+  }
+}
+
 .press-doc {
   display: grid;
   gap: var(--s3);

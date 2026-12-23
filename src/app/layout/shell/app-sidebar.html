@@ -18,6 +18,29 @@
     <span class="sr-only">{{ rail() ? 'توسيع القائمة' : 'طي القائمة' }}</span>
   </button>
 
+  <!-- DS: the inner edge is dragged to resize the sidebar (not in the rail or the drawer). No grip mark: the edge is
+       highlighted under the pointer. -->
+  @if (resizable()) {
+    <div
+      class="sb__resize"
+      [class.sb__resize--on]="dragging()"
+      role="separator"
+      tabindex="0"
+      aria-orientation="vertical"
+      aria-label="عرض القائمة"
+      title="اسحب لتغيير العرض"
+      data-testid="sb-resize"
+      [attr.aria-valuenow]="shownWidth()"
+      [attr.aria-valuemin]="minWidth"
+      [attr.aria-valuemax]="maxWidth"
+      (pointerdown)="onResizeStart($event)"
+      (pointermove)="onResizeMove($event)"
+      (pointerup)="onResizeEnd()"
+      (pointercancel)="onResizeEnd()"
+      (keydown)="onResizeKey($event)"
+    ></div>
+  }
+
   <div class="sb__scroll" (scroll)="closeFlyout(false); hideTooltip()">
     <a
       class="sb__item"

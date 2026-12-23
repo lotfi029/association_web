@@ -19,7 +19,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 import { readJson, writeJson } from '@util/safe-storage';
-import { AppSidebar, MAX_PINS, mediaSignal, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
+import { AppSidebar, clampSidebarWidth, MAX_PINS, mediaSignal, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
 import { AppTopbar, BellItem } from './app-topbar';
 
 /**
@@ -33,6 +33,8 @@ import { AppTopbar, BellItem } from './app-topbar';
  * `layout` may reach `data/reference` for the scope stores (the ESLint carve-out); nothing else here touches data.
  */
 const COLLAPSED_KEY = 'ams.sidebar.collapsed';
+/** DS: the expanded sidebar's width, set by dragging its edge. */
+const WIDTH_KEY = 'ams.sidebar.width';
 const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
 /** HR-REDESIGN (D4): at this width and below the bottom bar holds the modules and the menu lists one module's pages. */
 const NARROW_QUERY = '(max-width: 900px)';
@@ -63,6 +65,8 @@ const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
         [open]="drawerOpen()"
         [rail]="collapsed()"
         [pinnedIds]="pinnedIds()"
+        [width]="sidebarChosen()"
+        (widthChanged)="setSidebarWidth($event)"
         (signedOut)="signOut()"
         (navigated)="drawerOpen.set(false)"
         (collapseToggled)="toggleCollapsed()"
@@ -139,6 +143,8 @@ export class Shell {
 
   /** UIA-S: the user's own sidebar collapse (the 901–1199px rail is forced by CSS whatever this says). */
   protected readonly collapsed = signal(readJson<unknown>(COLLAPSED_KEY, false) === true);
+  /** DS: the width the user dragged the sidebar to (the default until then). */
+  protected readonly sidebarChosen = signal(clampSidebarWidth(readJson<unknown>(WIDTH_KEY, null)));
 
   /** UIA-S: pinned page ids, per signed-in employee; no employee id → nothing is read or written. */
   private readonly pinsKey = computed(() => {
@@ -314,6 +320,11 @@ export class Shell {
       const kept = this.pinnedIds();
       if (key && this.groups().length > 0 && kept.length !== this.storedPins().length) writeJson(key, kept);
     });
+  }
+
+  protected setSidebarWidth(width: number): void {
+    this.sidebarChosen.set(clampSidebarWidth(width));
+    writeJson(WIDTH_KEY, this.sidebarChosen());
   }
 
   protected toggleCollapsed(): void {

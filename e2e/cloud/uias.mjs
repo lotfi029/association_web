@@ -72,7 +72,7 @@ try {
     // expand, pin two pages, reload
     await s.page.click('[data-testid="sb-collapse"]');
     await s.page.waitForTimeout(300);
-    for (const [mod, id] of [['kit', 'kprod'], ['fin', 'fspn']]) {
+    for (const [mod, id] of [['kit', 'kprod'], ['fin', 'floan']]) {
       if ((await s.page.getAttribute(`[data-mod-id="${mod}"]`, 'aria-expanded')) !== 'true') await s.page.click(`[data-mod-id="${mod}"]`);
       const row = s.page.locator(`[data-nav-id="${id}"]`).locator('xpath=..');
       await row.hover();
@@ -82,10 +82,10 @@ try {
     await s.page.reload();
     await s.page.waitForLoadState('networkidle');
     const pins = await s.page.$$eval('[data-pin-nav-id]', (els) => els.map((e) => e.getAttribute('data-pin-nav-id')));
-    proof.check('pins: two pages pinned survive a reload under «المثبّتة»', JSON.stringify(pins) === '["kprod","fspn"]' && (await s.page.locator('[data-testid="sb-pins"]').isVisible()), `${pins.join(', ')}; stored ${await stored(s.page, key)}`);
-    await Promise.all([s.page.waitForURL(/\/finance\/sponsorships/), s.page.click('[data-pin-nav-id="fspn"]')]);
+    proof.check('pins: two pages pinned survive a reload under «المثبّتة»', JSON.stringify(pins) === '["kprod","floan"]' && (await s.page.locator('[data-testid="sb-pins"]').isVisible()), `${pins.join(', ')}; stored ${await stored(s.page, key)}`);
+    await Promise.all([s.page.waitForURL(/\/finance\/loans/), s.page.click('[data-pin-nav-id="floan"]')]);
     await s.page.waitForLoadState('networkidle');
-    await proof.step(s, 'pins: «الكفالات» opened from «المثبّتة»', { expectUrl: '/finance/sponsorships' });
+    await proof.step(s, 'pins: «القرض الحسن» opened from «المثبّتة»', { expectUrl: '/finance/loans' });
     await s.page.click('[data-testid="sb-collapse"]');
     await s.page.waitForTimeout(300);
     proof.check('pins: «المثبّتة» is hidden in the rail', !(await s.page.locator('[data-testid="sb-pins"]').isVisible()), '');
@@ -174,10 +174,12 @@ try {
     const s = await login(browser, 'Admin', { viewport: { width: 390, height: 844 } });
     await visit(s.page, '/home');
     proof.check('390: no collapse button, the drawer closed', !(await s.page.locator('[data-testid="sb-collapse"]').isVisible()) && (await s.page.locator('app-sidebar.app-sidebar--open').count()) === 0, '');
+    // Up to 900px the menu lists one module: the one chosen in the bottom bar (HR-REDESIGN D4).
+    await s.page.click('[data-mod-tab="kit"]');
+    await s.page.waitForLoadState('networkidle');
     await s.page.click('button.tb__menu');
     await s.page.waitForTimeout(300);
     proof.check('390: «القائمة» opens the drawer at full width (256px)', (await s.page.locator('app-sidebar.app-sidebar--open').count()) === 1 && (await sidebarWidth(s.page)) === 256, String(await sidebarWidth(s.page)));
-    await s.page.click('[data-mod-id="kit"]');
     await Promise.all([s.page.waitForURL(/\/kitchen\/production/), s.page.click('[data-nav-id="kprod"]')]);
     await s.page.waitForTimeout(400);
     proof.check('390: a drawer link navigates and closes the drawer', (await s.page.locator('app-sidebar.app-sidebar--open').count()) === 0, s.page.url());

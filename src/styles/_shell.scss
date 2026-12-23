@@ -15,8 +15,8 @@
   align-items: center;
   gap: var(--s3);
   padding: 0 var(--s6);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--topbar-bd);
 
   @include bp.bp-narrow {
     padding: 0 var(--s4);
@@ -44,7 +44,7 @@
   place-items: center;
 
   &:hover {
-    background: var(--muted);
+    background: var(--side-hover);
   }
 }
 
@@ -65,7 +65,7 @@
   height: 34px;
   padding: 0 14px;
   border-radius: var(--r-pill);
-  background: var(--accent-bg);
+  background: var(--surface);
   color: var(--accent-fg);
   font-size: var(--fs-sm);
   font-weight: 700;
@@ -131,7 +131,7 @@
 .tb__divider {
   width: 1px;
   height: 24px;
-  background: var(--border);
+  background: var(--topbar-bd);
 
   @include bp.bp-phone {
     display: none;
@@ -146,7 +146,7 @@
   height: 8px;
   border-radius: var(--r-pill);
   background: var(--danger-solid);
-  border: 2px solid var(--surface);
+  border: 2px solid var(--topbar-bg);
 }
 
 .tb__bellwrap {
@@ -215,6 +215,28 @@
   padding: var(--s3);
   font-size: var(--fs-sm);
   color: var(--text-2);
+}
+
+// DS: the sidebar's resize edge (`app-sidebar`) - an 8px strip over the sidebar's inner edge, no grip mark; it is tinted under the pointer, while it
+// is dragged and when it has keyboard focus.
+.sb__resize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: -4px;
+  z-index: 1;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+
+  &:hover,
+  &--on {
+    background: var(--side-grip);
+  }
+
+  &:focus-visible {
+    outline: none;
+    background: var(--accent);
+  }
 }
 
 // The shell grid: sidebar | (topbar / content).

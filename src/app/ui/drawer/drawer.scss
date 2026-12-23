@@ -56,12 +56,13 @@
     border-radius: var(--r-modal) var(--r-modal) 0 0;
   }
 
-  // SFW: the grip on the inner edge (the side facing the page) — a 16 px hit area with a 6 × 72 px pill.
+  // SFW: the resize edge (the side facing the page). DS: it shows no mark; the edge is tinted under the pointer, while it
+  // is dragged and on keyboard focus. A phone's sheet keeps its handle, the only sign there that it can be pulled.
   &__grip {
     position: absolute;
     inset-block: 0;
     inset-inline-start: 0;
-    width: 16px;
+    width: 8px;
     z-index: 2;
     display: grid;
     place-items: center;
@@ -69,12 +70,17 @@
     touch-action: none;
     outline: none;
 
-    &:focus-visible .ams-drawer__grip-bar {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    &:hover {
+      background: var(--side-grip);
+    }
+
+    &:focus-visible {
+      background: var(--accent);
     }
 
     &--top {
+      // Last in the DOM (the focus order), first on the sheet.
+      order: -1;
       position: relative;
       inset: auto;
       width: 100%;
@@ -82,18 +88,27 @@
       flex: none;
       cursor: row-resize;
 
-      .ams-drawer__grip-bar {
-        width: 44px;
-        height: 5px;
+      &:hover,
+      &:focus-visible {
+        background: none;
+      }
+
+      &:focus-visible .ams-drawer__grip-bar {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
       }
     }
   }
 
   &__grip-bar {
-    width: 6px;
-    height: 72px;
-    border-radius: 999px;
+    width: 44px;
+    height: 5px;
+    border-radius: var(--r-pill);
     background: var(--text-4);
+  }
+
+  &.is-dragging &__grip:not(&__grip--top) {
+    background: var(--side-grip);
   }
 
   &.is-dragging &__grip-bar,

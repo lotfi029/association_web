@@ -204,7 +204,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--r-pill);
-  background: var(--accent-bg);
+  background: var(--surface);
   color: var(--accent-fg);
   display: grid;
   place-items: center;
@@ -351,6 +351,8 @@
     display: none;
   }
 }
+
+// DS: the resize edge (`.sb__resize`) is styled in `styles/_shell.scss`: this file is at its size budget.
 
 // A module with pending work, in the rail.
 .sb__dot {

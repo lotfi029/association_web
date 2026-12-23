@@ -109,6 +109,15 @@ export function bulkActions(rows: readonly NeedDto[], has: Has): { execute: bool
   };
 }
 
+/** What a finished need still offers, by its document's own permission: «عكس», «استلام» of a lending, or a new need like a
+ *  reversed one. */
+export function finishedAction(n: Pick<NeedDto, 'status' | 'kind'>, has: Has): 'undo' | 'return' | 'again' | null {
+  if (n.status === 'Reversed') return has(BeneficiariesPermissions.Beneficiaries.Update) ? 'again' : null;
+  if (n.status !== 'Completed') return null;
+  if (n.kind === 'Lending') return has(InventoryPermissions.Lending.Manage) && has(InventoryPermissions.Lending.View) ? 'return' : null;
+  return has(n.kind === 'Finance' ? FinancePermissions.Transactions.Reverse : InventoryPermissions.StockEntries.Cancel) ? 'undo' : null;
+}
+
 /** The Arabic name of a document type (toasts, the window's «المستندات»). */
 export function docTypeAr(t: string | null): string {
   switch (t) {

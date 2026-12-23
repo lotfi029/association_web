@@ -14,6 +14,8 @@
 //      stays active by default); sub-rows open the need; complete / reopen from the row menu
 //   4b «حفظ وتنفيذ» in the same window: the effect is shown, a paid expense, an item in place of money, and one the balance
 //      can't cover, which stays saved with its reason; an expense with an open need is left out
+//   4c the need window of a finished need: «عكس» names every need reversed with it, asks for a reason, and closes it as
+//      «معكوس»; «احتياج جديد بنفس البيانات» opens the form filled; «استلام» of a lending takes the device back
 //   5  waiting list: the kind «احتياجات غير متاحة»
 //   6a Admin sets the default warehouse and account on the two settings pages; the need form starts on both
 //   6  NwfBen (phone): creates a finance need (the account shows by name or as not set, never as a picker), sees «—» for amounts, no delete button, no medical need
@@ -411,6 +413,52 @@ try {
     const need4 = (amount) => end4.find((l) => l.amount === amount && l.status === 'Open')?.needs?.[0]?.status;
     proof.check('execute: the paid and issued needs are completed, the big one waits, the expenses stay active', need4(33) === 'Completed' && need4(44) === 'Completed' && need4(45) === 'Draft', [33, 44, 45].map(need4).join());
     await clean(admin, 'save and execute', { from: payFrom });
+
+    // ─── 4c. «عكس», a new need from a reversed one, and «استلام» ─────────────────────────────────────────────────
+    const undoFrom = admin.net.length;
+    const paid4 = end4.find((l) => l.amount === 33 && l.status === 'Open').needs[0];
+    const dialogSave = () => page.locator('[data-testid="dialog-save"] button:visible').first();
+    await visit(page, `/beneficiaries/${fam}/needs?open=${paid4.id}`);
+    await inner(page, 'need-undo-open').click();
+    await page.getByTestId('undo-needs').waitFor({ timeout: 10000 });
+    proof.check('undo: the document and the need are named first', plainText(await page.getByTestId('undo-needs').innerText()).includes(paid4.number) && plainText(await page.getByTestId('undo-documents').innerText()).includes('مصروف مالي'));
+    await proof.step(admin, 'undo dialog');
+    await proof.axe(admin, 'undo dialog');
+    await dialogSave().click();
+    proof.check('undo: a reason is required', plainText(await page.getByTestId('undo-error').innerText()).includes('سبب العكس'));
+    await field(page, 'undo-reason').fill('KPROOF عكس');
+    await dialogSave().click();
+    await inner(page, 'need-again').waitFor({ timeout: 15000 });
+    proof.check('undo: the need is «معكوس»', (await must('Admin', 'GET', `/api/needs/${paid4.id}`)).need.status === 'Reversed');
+    await inner(page, 'need-again').click();
+    const again = page.getByTestId('need-create');
+    await again.waitFor({ timeout: 10000 });
+    proof.check('again: the form starts from the same data', (await field(again, 'need-amount').inputValue()) === '33' && (await select(again, 'need-category').inputValue()) === leaf.appliances);
+    await proof.step(admin, 'a new need from a reversed one');
+    await saveOf(page, 'need-create').click();
+    await again.waitFor({ state: 'detached', timeout: 15000 });
+    await settle(page);
+    const copies = (await needs(fam)).filter((n) => n.amount === 33);
+    proof.check('again: a new Draft need, the reversed one stays closed', copies.length === 2 && copies.some((n) => n.status === 'Draft') && copies.some((n) => n.status === 'Reversed'), copies.map((n) => n.status).join());
+
+    const [whLend] = sql1(`select "Id" from inv."Warehouses" where "IsActive" and not "IsKitchenStore" order by "Code" limit 1`).split('|');
+    await must('Admin', 'POST', '/api/inventory/lendable-units/register', { productId: lendable, warehouseId: whLend, count: 1, condition: 'Good', serialNumbers: null, notes: 'KPROOF', acquiredOn: null, unitValue: null }, [200, 201]);
+    const loan = await must('Admin', 'POST', `/api/families/${fam}/needs`, { beneficiaryId: null, categoryId: leaf.appliances, kind: 'Inventory', itemId: lendable, quantity: 1, warehouseId: whLend,
+      receiverName: 'KPROOF مستلم', receiverNationalId: null, receiverPhone: null, periodType: 'Open', amount: null, accountId: null, expenseCategoryId: null, description: 'KPROOF إعارة', priority: null, neededBy: null, notes: null }, [201]);
+    const lent = await must('Admin', 'POST', '/api/inventory/lendings/from-needs', { needIds: [loan.id] });
+    proof.check('return: the lending is with the family', lent.made[0]?.status === 'Active', JSON.stringify(lent));
+    await page.waitForTimeout(2500);
+    await visit(page, `/beneficiaries/${fam}/needs?open=${loan.id}`);
+    await inner(page, 'need-return-open').click();
+    await page.getByTestId('return-device-0').waitFor({ timeout: 10000 });
+    proof.check('return: the receiver and the warehouse are filled', (await field(page, 'return-by').inputValue()) === 'KPROOF مستلم' && (await select(page, 'return-warehouse').inputValue()) === whLend, `${await field(page, 'return-by').inputValue()} ${await select(page, 'return-warehouse').inputValue()}`);
+    await proof.step(admin, 'return dialog');
+    await proof.axe(admin, 'return dialog');
+    await dialogSave().click();
+    await page.getByTestId('return-device-0').waitFor({ state: 'detached', timeout: 15000 });
+    await page.waitForTimeout(2500);
+    proof.check('return: the need is «مُعاد»', (await must('Admin', 'GET', `/api/needs/${loan.id}`)).need.status === 'Returned');
+    await clean(admin, 'undo and return', { from: undoFrom });
 
     // ─── 5. waiting list: the need kind ──────────────────────────────────────────────────────────────────────────
     const waitFrom = admin.net.length;

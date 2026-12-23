@@ -57,6 +57,12 @@ export function draftOf(n: NeedDto): NeedDraft {
   };
 }
 
+/** A new need like this one. A needed-by date already past is left out: the new need would start overdue. */
+export function copyDraftOf(n: NeedDto, today: string): NeedDraft {
+  const d = draftOf(n);
+  return d.neededBy && d.neededBy < today ? { ...d, neededBy: '' } : d;
+}
+
 const text = (v: string): string | null => (v.trim() ? v.trim() : null);
 
 /** The form → `NeedInput`. Only the chosen type's fields go out; the server picks Issue or Lending from the item. */

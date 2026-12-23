@@ -243,6 +243,7 @@ const FAMILY = 'المستفيد';
       (changed)="reloadExpenses()"
       (deleted)="needs.close()"
       (editRequested)="editNeed($event)"
+      (copyRequested)="editNeed(null, $event)"
       (expenseRequested)="needs.close(); expense.open($event)"
     />
     <app-need-create
@@ -252,7 +253,8 @@ const FAMILY = 'المستفيد';
       [people]="people.value() ?? []"
       [tree]="tree.value() ?? []"
       [editing]="needEditing()"
-      (saved)="win.reload(); reloadExpenses()"
+      [copyOf]="needCopied()"
+      (saved)="win.reload(); reloadExpenses(); $event && needs.open($event.id)"
     />
   `,
   styleUrls: ['../family-shared.scss', './case-data.scss'],
@@ -386,8 +388,10 @@ export class FamilyMoneyTab {
     }
   }
 
-  protected editNeed(n: NeedDto): void {
+  protected readonly needCopied = signal<NeedDto | null>(null);
+  protected editNeed(n: NeedDto | null, copyOf: NeedDto | null = null): void {
     this.needEditing.set(n);
+    this.needCopied.set(copyOf);
     this.needEditOpen.set(true);
   }
 

@@ -183,7 +183,7 @@ function pick<T extends string>(value: string | null, allowed: readonly T[]): T 
       }
     </ams-card>
 
-    <app-need-window #win [needId]="drawer.id()" (closed)="drawer.close()" (changed)="reload()" (deleted)="onDeleted()" (editRequested)="editor.edit($event)" (expenseRequested)="openExpense(win.familyId(), $event)" />
+    <app-need-window #win [needId]="drawer.id()" (closed)="drawer.close()" (changed)="reload()" (deleted)="onDeleted()" (editRequested)="editor.edit($event)" (copyRequested)="editor.copy($event)" (expenseRequested)="openExpense(win.familyId(), $event)" />
     <app-need-editor #editor (saved)="onSaved($event?.id ?? null, win)" />
   `,
   styles: `

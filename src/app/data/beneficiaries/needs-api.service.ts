@@ -12,6 +12,8 @@ import type {
   NeedFacets,
   NeedBoardFilter,
   NeedInput,
+  NeedKind,
+  NeedUndoResult,
   NeedItemStock,
   NeedPressChoices,
   NeedPressKind,
@@ -25,6 +27,8 @@ import type {
  * NWF (association_api `Endpoints/NeedEndpoints.cs`, `CaseDataEndpoints.cs`; association_docs needs-workflow 04-api). Health is
  * decided by the server: without `Members.Health` a medical need is simply absent (lists, by-id 404, under an expense line).
  */
+const undoRoute = (kind: NeedKind): string => (kind === 'Finance' ? '/api/finance/expenses/undo-need' : '/api/inventory/stock-issues/undo-need');
+
 @Injectable({ providedIn: 'root' })
 export class NeedsApiService {
   private readonly http = inject(HttpClient);
@@ -133,6 +137,17 @@ export class NeedsApiService {
   /** What `press` would make with the same ids and choices; writes nothing. */
   preview(kind: NeedPressKind, needIds: readonly string[], choices: NeedPressChoices = {}) {
     return this.http.post<NeedPressPreview>(`${PRESS_ROUTES[kind]}/preview`, { needIds, ...choices });
+  }
+
+  /** «عكس»: reverses the need's finished documents and every need they serve, all or nothing (`StockEntries.Cancel`, or
+   *  `Transactions.Reverse` for a money need). */
+  undo(kind: NeedKind, needId: string, reason: string) {
+    return this.http.post<NeedUndoResult>(undoRoute(kind), { needId, reason });
+  }
+
+  /** What `undo` would reverse; writes nothing. */
+  undoPreview(kind: NeedKind, needId: string) {
+    return this.http.post<NeedUndoResult>(`${undoRoute(kind)}/preview`, { needId });
   }
 
   waitingCounts() {

@@ -30,11 +30,13 @@ import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { attachmentErrorText } from '../beneficiary-errors';
-import { canBuy, canExecute, docTypeAr, documentLink, executeBlocked, executeKind, mayPress, moneyNeedsOnly } from './need-actions';
+import { canBuy, canExecute, docTypeAr, documentLink, executeBlocked, executeKind, finishedAction, mayPress, moneyNeedsOnly } from './need-actions';
 import { NeedPressRunner } from './need-press';
 import { type MadeRow, NeedPressWindow } from './need-press-window';
 import { NeedRelated } from './need-related';
+import { NeedReturn } from './need-return';
 import { canCancel, canEditAll, needState } from './need-rules';
+import { NeedUndo } from './need-undo';
 
 /**
  * NWF (05 `need-window`): the need's side window (SFW drawer, `?open=<needId>`). The header band: the status, priority and
@@ -52,7 +54,7 @@ import { canCancel, canEditAll, needState } from './need-rules';
  */
 @Component({
   selector: 'app-need-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, NeedPressWindow, NeedRelated, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
   template: `
     <ng-template #actions let-n>
       @if (waitingDocument(n); as doc) {
@@ -73,6 +75,19 @@ import { canCancel, canEditAll, needState } from './need-rules';
       }
       @if (pressBuy(n)) {
         <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
+      }
+      @switch (finished(n)) {
+        @case ('undo') {
+          <ams-button variant="secondary" size="sm" (click)="undo.open(n)" data-testid="need-undo-open">عكس</ams-button>
+        }
+        @case ('return') {
+          @if (openLending(); as id) {
+            <ams-button variant="primary" size="sm" (click)="taking.open(id)" data-testid="need-return-open">استلام</ams-button>
+          }
+        }
+        @case ('again') {
+          <ams-button variant="primary" size="sm" (click)="copyRequested.emit(n)" data-testid="need-again">احتياج جديد بنفس البيانات</ams-button>
+        }
       }
       @if (refusal(); as r) {
         <small class="need-why need-why--danger" role="alert" data-testid="need-press-refused">{{ r }}</small>
@@ -261,6 +276,8 @@ import { canCancel, canEditAll, needState } from './need-rules';
     </ams-drawer>
 
     <app-need-press-window />
+    <app-need-undo #undo (done)="reread()" />
+    <app-need-return #taking (done)="reread()" />
 
     <ams-reason-dialog
       [(open)]="cancelOpen"
@@ -323,6 +340,8 @@ export class NeedWindow {
   readonly changed = output<void>();
   readonly deleted = output<void>();
   readonly editRequested = output<NeedDto>();
+  /** «احتياج جديد بنفس البيانات» of a reversed need: the host opens the form filled from it. */
+  readonly copyRequested = output<NeedDto>();
   readonly expenseRequested = output<string>();
   /** The window is shown inside the need's full page (no «فتح كصفحة كاملة»). */
   readonly inPage = input(false);
@@ -433,6 +452,11 @@ export class NeedWindow {
   protected openWaiting(link: { readonly path: string; readonly query: Record<string, string> | null }): void {
     void this.router.navigate([link.path], { queryParams: link.query ?? {} });
   }
+  protected finished(n: NeedDto) {
+    return this.readOnly() ? null : finishedAction(n, this.has);
+  }
+  /** The need's lending while devices of it are still with the family. */
+  protected readonly openLending = computed(() => this.madeDocuments().find((d) => d.docType === 'Lending' && (d.status === 'Active' || d.status === 'PartiallyReturned'))?.id ?? null);
   protected blocked(n: NeedDto): string | null {
     return canExecute(n, this.has) ? null : executeBlocked(n, this.has);
   }
@@ -465,7 +489,7 @@ export class NeedWindow {
     this.reread();
   }
   /** The need closes a moment after its document (the outbox), so it is read twice. */
-  private reread(): void {
+  protected reread(): void {
     this.detail.reload();
     this.changed.emit();
     clearTimeout(this.late);

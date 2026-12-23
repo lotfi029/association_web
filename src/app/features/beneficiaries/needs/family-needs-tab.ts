@@ -82,6 +82,7 @@ import { NeedsTable } from './needs-table';
       (changed)="onChanged()"
       (deleted)="drawer.close()"
       (editRequested)="openCreate($event)"
+      (copyRequested)="openCreate(null, $event)"
       (expenseRequested)="openExpense($event)"
     />
     <app-need-create
@@ -91,6 +92,7 @@ import { NeedsTable } from './needs-table';
       [people]="people.value() ?? []"
       [tree]="tree.value() ?? []"
       [editing]="editing()"
+      [copyOf]="copyOf()"
       (saved)="onSaved($event?.id ?? null)"
     />
   `,
@@ -150,8 +152,11 @@ export class FamilyNeedsTab {
   protected readonly createOpen = signal(false);
   protected readonly editing = signal<NeedDto | null>(null);
 
-  protected openCreate(n: NeedDto | null): void {
+  protected readonly copyOf = signal<NeedDto | null>(null);
+
+  protected openCreate(n: NeedDto | null, copyOf: NeedDto | null = null): void {
     this.editing.set(n);
+    this.copyOf.set(copyOf);
     this.createOpen.set(true);
   }
 

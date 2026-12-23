@@ -22,7 +22,6 @@ import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsCard } from '@ui/card/card';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
-import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
@@ -38,6 +37,7 @@ import { FamilyHistory } from '../history/family-history';
 import { FamilyMembersTab } from '../members/members-tab';
 import { FamilyNeedsTab } from '../needs/family-needs-tab';
 import { FamilyDistributionsTab } from './distributions-tab';
+import { type FamilyAction, FamilyActionsWindow } from './family-actions-window';
 import { FamilyGeneralTab } from './general-tab';
 import { FamilyLendingsTab } from './lendings-tab';
 import { FamilyInfoWizard } from './family-info-wizard';
@@ -52,7 +52,7 @@ import { safeHttpResource } from '@util/safe-resource';
  * housing, the researcher's opinion); «المساعدات» (needs, sponsorships, distributions, lent devices, one kind at a time);
  * «المستندات والسجل». The eleven old tabs are the sections of these five and each old address still opens its section
  * (`profile-text`), as does an old `?section=`. Header: name, status, priority, where and since when, the phone;
- * «إضافة احتياج», «تغيير الحالة», «تصدير ▾» and «المزيد» (edit, the three restructure windows, a sponsorship need,
+ * «إضافة احتياج», «تغيير الحالة», «تصدير ▾» and «المزيد», a side window (edit, the three restructures, a sponsorship need,
  * delete - inactive and unlinked only). The crumb goes back to `returnUrl` (the list with its filters, S3). A family
  * the API refuses reads «غير موجود أو خارج نطاقك».
  */
@@ -66,11 +66,11 @@ import { safeHttpResource } from '@util/safe-resource';
     AmsCard,
     AmsContactLinks,
     AmsIcon,
-    AmsMenuButton,
     AmsPill,
     AmsSegmented,
     AmsTabs,
     BeneficiaryAttachments,
+    FamilyActionsWindow,
     FamilyDistributionsTab,
     FamilyExport,
     FamilyGeneralTab,
@@ -239,19 +239,23 @@ export class BeneficiaryProfilePage {
     void this.router.navigate(['/beneficiaries', this.id(), here ? (this.tabParam() ?? 'now') : 'now'], { queryParams, replaceUrl: true });
   }
   private readonly canRestructure = computed(() => this.has(BeneficiariesPermissions.Beneficiaries.Restructure) && !this.merged());
-  private restructure(what: 'head' | 'move' | 'merge', label: string): MenuItem {
-    return { id: what, label, path: `/beneficiaries/${this.id()}/members`, query: { restructure: what } };
-  }
-  protected readonly moreItems = computed<readonly MenuItem[]>(() => [
-    ...(this.canEdit() ? [{ id: 'edit', label: TERMS.editHousehold, detail: 'الاسم والعنوان والهاتف', path: null, query: null }] : []),
-    ...(this.canRestructure() ? [this.restructure('head', 'تغيير رب الأسرة'), this.restructure('move', 'نقل فرد إلى أسرة أخرى'), this.restructure('merge', 'دمج مع أسرة أخرى')] : []),
-    ...(this.canSponsor() ? [{ id: 'sponsor', label: 'احتياج كفالة', path: null, query: null }] : []),
-    ...(this.canDelete() ? [{ id: 'delete', label: TERMS.deleteHousehold, detail: 'غير النشط وغير المرتبط بأي سجل فقط', path: null, query: null }] : []),
+  protected readonly moreOpen = signal(false);
+  protected readonly moreActions = computed<readonly FamilyAction[]>(() => [
+    ...(this.canEdit() ? [{ id: 'edit', label: TERMS.editHousehold, detail: 'الاسم والعنوان والهاتف' }] : []),
+    ...(this.canRestructure() ? [{ id: 'head', label: 'تغيير رب الأسرة' }, { id: 'move', label: 'نقل فرد إلى أسرة أخرى' }, { id: 'merge', label: 'دمج مع أسرة أخرى' }] : []),
+    ...(this.canSponsor() ? [{ id: 'sponsor', label: 'احتياج كفالة' }] : []),
+    ...(this.canDelete() ? [{ id: 'delete', label: TERMS.deleteHousehold, detail: 'غير النشط وغير المرتبط بأي سجل فقط', danger: true }] : []),
   ]);
   protected onMore(id: string): void {
     if (id === 'edit') this.editOpen.set(true);
     else if (id === 'sponsor') this.openSponsor();
     else if (id === 'delete') void this.deleteBeneficiary();
+    else this.restructure(id);
+  }
+  /** The three restructure windows belong to «الأفراد», which opens the one `?restructure=` names. */
+  private restructure(what: string): void {
+    const queryParams = { returnUrl: this.query().get('returnUrl') ?? null, restructure: what };
+    void this.router.navigate(['/beneficiaries', this.id(), 'members'], { queryParams });
   }
   /** SPN: opens «احتياج كفالة» on «الكفالات» with this household preset (`?new=1&familyId=`). */
   protected openSponsor(): void {

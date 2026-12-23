@@ -1,8 +1,8 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, effect, inject, signal, Type, untracked } from '@angular/core';
+import { Component, computed, effect, inject, Injector, runInInjectionContext, signal, Type, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { map, type Observable } from 'rxjs';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { IA_PAGES, IaPage, REPORT_CATEGORY_ICON, resolveTab, tabAllowed } from '@core/nav/ia';
@@ -42,6 +42,10 @@ export interface HubSideLink {
   readonly allOf?: readonly string[];
 }
 
+/** Per tab id, the words its side-list item is also found by. Called in an injection context with the tabs the caller
+ * may open, so it reads nothing they could not open themselves. */
+export type HubKeywordLoader = (tabIds: readonly string[]) => Observable<Readonly<Record<string, readonly string[]>>>;
+
 /** Route data of a hub page: the IA page id and, per tab id, the lazy loader of the screen that tab hosts. */
 export interface HubRouteData {
   readonly pageId: string;
@@ -50,6 +54,8 @@ export interface HubRouteData {
   readonly sideEntries?: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>>;
   readonly sideParam?: string;
   readonly sideLinks?: Readonly<Record<string, readonly HubSideLink[]>>;
+  /** A search over a side list of sections; `keywords` (lazy) lets it find a section by a value inside it. */
+  readonly sideSearch?: { readonly placeholder: string; readonly keywords?: () => Promise<HubKeywordLoader> };
 }
 
 /**
@@ -109,10 +115,11 @@ export interface HubRouteData {
               [active]="sideActive()"
               [label]="p.label"
               [testId]="data.sideEntries ? 'report-list' : 'section-list'"
-              [searchable]="!!data.sideEntries"
-              searchPlaceholder="ابحث عن تقرير"
-              [emptyText]="data.sideEntries ? 'لا يوجد تقرير بهذا الاسم.' : 'لا يوجد قسم بهذا الاسم.'"
+              [searchable]="!!data.sideEntries || !!data.sideSearch"
+              [searchPlaceholder]="data.sideSearch?.placeholder ?? 'ابحث عن تقرير'"
+              [emptyText]="data.sideEntries ? 'لا يوجد تقرير بهذا الاسم.' : data.sideSearch ? 'لا توجد قائمة بهذا الاسم.' : 'لا يوجد قسم بهذا الاسم.'"
               [pickLabel]="data.sideEntries ? 'التقرير' : 'القسم'"
+              (searchFocused)="loadKeywords()"
               (picked)="pick($event)"
             />
             <div class="hub__panel hub__panel--side">
@@ -154,6 +161,7 @@ export class HubPage {
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
   private readonly badges = inject(NavBadgeService);
+  private readonly injector = inject(Injector);
 
   protected readonly data = this.route.snapshot.data as HubRouteData;
   protected readonly page = signal<IaPage | null>(IA_PAGES.find((p) => p.id === this.data.pageId) ?? null);
@@ -235,6 +243,7 @@ export class HubPage {
         return { label: t.label, items };
       });
     }
+    const keywords = this.keywords();
     const groups: { label: string; items: HubSideItem[] }[] = [];
     for (const t of allowed) {
       const label = t.group ?? '';
@@ -242,12 +251,25 @@ export class HubPage {
       if (!g) groups.push((g = { label, items: [] }));
       g.items.push(
         page.tabFromPath
-          ? { id: t.id, label: t.label, tabId: t.id, query: {}, link: { path: `${page.path}/${t.id}`, query: null } }
-          : { id: t.id, label: t.label, tabId: t.id, query: { [page.tabParam]: t.id } },
+          ? { id: t.id, label: t.label, tabId: t.id, query: {}, link: { path: `${page.path}/${t.id}`, query: null }, keywords: keywords[t.id] }
+          : { id: t.id, label: t.label, tabId: t.id, query: { [page.tabParam]: t.id }, keywords: keywords[t.id] },
       );
     }
     return groups;
   });
+
+  /** The values inside each section, read once when the search box is first used. */
+  private readonly keywords = signal<Readonly<Record<string, readonly string[]>>>({});
+  private keywordsAsked = false;
+
+  protected loadKeywords(): void {
+    const load = this.data.sideSearch?.keywords;
+    const page = this.page();
+    if (!load || !page || this.keywordsAsked) return;
+    this.keywordsAsked = true;
+    const ids = page.tabs.filter((t) => tabAllowed(t, this.has)).map((t) => t.id);
+    void load().then((read) => runInInjectionContext(this.injector, () => read(ids)).subscribe((k) => this.keywords.set(k)));
+  }
 
   /** UIA-R: the catalog component, loaded on first need (kept out of the initial bundle). */
   protected readonly catalogComponent = signal<Type<unknown> | null>(null);

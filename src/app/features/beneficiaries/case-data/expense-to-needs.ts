@@ -9,7 +9,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import type { MoneyLine } from '@data/beneficiaries/models/case-data.model';
 import type { FamilyMemberDto } from '@data/beneficiaries/models/family-member.model';
-import type { AfterConvert, ConvertRefusedRow, NeedCategoryNode, NeedCreated, NeedItemStock, NeedPressDocument, NeedPressKind } from '@data/beneficiaries/models/need.model';
+import type { AfterConvert, ConvertRefusedRow, NeedCategoryNode, NeedCreated, NeedItemStock, NeedPressDocument, NeedPressKind, NeedPressPlan } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import type { AccountLookupItem, CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
@@ -18,6 +18,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { arabicIncludes } from '@util/arabic-normalize';
@@ -26,9 +27,23 @@ import { ToastBus } from '@util/toast-bus';
 import { docTypeAr, documentLink, mayPress } from '../needs/need-actions';
 import { draftErrors, inputOf, NeedFields, type NeedDraft } from '../needs/need-fields';
 import { NeedPressRunner } from '../needs/need-press';
+import { type MadeRow, NeedPressFinish } from '../needs/need-press-finish';
+import { fileAsk, mayAttach, planKey, planNeedIds, takeFile } from '../needs/need-press-plan';
 import { categoryOptions, changedFields, type ExpenseRow, planEffect, rowDraft, type RowEffect, type SharedFields } from './expense-plan';
 
-type Stage = 'form' | 'running' | 'result';
+type Stage = 'form' | 'running' | 'files' | 'result';
+
+/** The needs «حفظ وتنفيذ» has saved and is about to execute. */
+interface Saved {
+  readonly needs: readonly NeedCreated[];
+  readonly views: readonly RowView[];
+  /** The needs the caller may execute, per route. */
+  readonly kinds: ReadonlyMap<NeedPressKind, readonly string[]>;
+  /** Why a need stays saved only. */
+  readonly why: ReadonlyMap<string, string>;
+  /** The stock documents the server plans for them (their required file is read from here). */
+  readonly plans: ReadonlyMap<NeedPressKind, readonly NeedPressPlan[]>;
+}
 
 /** One expense as the window shows it. */
 interface RowView {
@@ -80,22 +95,28 @@ const ROW_TEXT: Readonly<Record<string, string>> = {
  *   server decides again at the press).
  * - The needs are saved first, all or nothing; a refusal shows under its expense (`extensions.rows`). Then they are executed:
  *   one that can't be stays saved, with the reason, in the result shown here.
+ * - A stock document that only a file keeps from being finished (the proof of an issue, the pledge of a lending) asks for
+ *   it here, between the save and the execution (association_docs #36): with the file the document is finished, without it
+ *   the Draft waits. The server's plan says which documents ask; a money need asks for none.
  */
 @Component({
   selector: 'app-expense-to-needs',
-  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsPill, AmsSegmented, NeedFields],
+  imports: [AmsButton, AmsDrawer, AmsEntityPicker, AmsField, AmsFileDrop, AmsPill, AmsSegmented, NeedFields],
   template: `
     <ams-drawer sizeKey="expense-to-needs" [open]="open()" [title]="title()" [pageLink]="null" (closed)="close()">
       <div class="conv" data-testid="expense-to-needs">
         @if (stage() === 'result') {
           @if (made().length) {
             <ul class="conv-list" data-testid="convert-made">
-              @for (doc of made(); track doc.id) {
+              @for (m of made(); track m.doc.id) {
                 <li class="conv-done">
-                  <span class="conv-done__name">{{ docName(doc) }} <bdi dir="ltr">{{ doc.number }}</bdi></span>
-                  <ams-pill [variant]="doc.status === 'Draft' ? 'warning' : 'success'">{{ doc.status === 'Draft' ? 'مسودة تنتظر الإكمال' : 'تم' }}</ams-pill>
-                  @if (mayOpen(doc)) {
-                    <ams-button variant="ghost" size="sm" (click)="openDocument(doc)" data-testid="convert-open-doc">فتح</ams-button>
+                  <span class="conv-done__name">{{ docName(m.doc.docType) }} <bdi dir="ltr">{{ m.doc.number }}</bdi></span>
+                  <ams-pill [variant]="m.doc.status === 'Draft' ? 'warning' : 'success'">{{ m.doc.status === 'Draft' ? 'مسودة تنتظر الإكمال' : 'تم' }}</ams-pill>
+                  @if (mayOpen(m.doc)) {
+                    <ams-button variant="ghost" size="sm" (click)="openDocument(m.doc)" data-testid="convert-open-doc">فتح</ams-button>
+                  }
+                  @if (m.problem) {
+                    <small class="muted conv-wide" role="alert" data-testid="convert-file-problem">بقي المستند مسودة: {{ m.problem }}</small>
                   }
                 </li>
               }
@@ -116,6 +137,17 @@ const ROW_TEXT: Readonly<Record<string, string>> = {
                 </li>
               }
             </ul>
+          }
+        } @else if (asks().length) {
+          <p class="conv-hint" role="status" data-testid="convert-saved">حُفظت الاحتياجات ({{ savedNumbers() }}). أرفق الملف المطلوب لإنهاء المستند الآن؛ بلا الملف يبقى المستند مسودة.</p>
+          @for (p of asks(); track key(p)) {
+            <section class="conv-block" data-testid="convert-file" [attr.aria-label]="docName(p.docType)">
+              <header class="conv-done">
+                <span class="conv-done__name"><b>{{ docName(p.docType) }}</b> · {{ planWhat(p) }}</span>
+                <ams-pill [variant]="files().has(key(p)) ? 'success' : 'warning'" data-testid="convert-file-state">{{ files().has(key(p)) ? 'يُنهى الآن' : 'يبقى مسودة بلا الملف' }}</ams-pill>
+              </header>
+              <ams-file-drop [label]="fileLabel(p)" [disabled]="busy()" (fileSelected)="setFile(p, $event)" (cleared)="setFile(p, null)" />
+            </section>
           }
         } @else {
           @if (skipped().length) {
@@ -176,7 +208,7 @@ const ROW_TEXT: Readonly<Record<string, string>> = {
                     <span class="muted">· {{ v.row.line.note }}</span>
                   }
                 </span>
-                <bdi class="conv-num">{{ asks(v.draft) }}</bdi>
+                <bdi class="conv-num">{{ asksOf(v.draft) }}</bdi>
                 <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(v.row.line.id)" [attr.data-testid]="'convert-edit-' + i">{{ expanded().has(v.row.line.id) ? 'إخفاء' : 'تغيير' }}</ams-button>
               </header>
               @if (!expanded().has(v.row.line.id)) {
@@ -226,7 +258,7 @@ const ROW_TEXT: Readonly<Record<string, string>> = {
               @if (keptRows().length) {
                 <ul class="conv-list" data-testid="convert-will-keep">
                   @for (v of keptRows(); track v.row.line.id) {
-                    <li class="muted">{{ v.row.line.typeAr }} · {{ asks(v.draft) }}: يُحفظ دون تنفيذ — {{ v.effect?.kept }}.</li>
+                    <li class="muted">{{ v.row.line.typeAr }} · {{ asksOf(v.draft) }}: يُحفظ دون تنفيذ — {{ v.effect?.kept }}.</li>
                   }
                 </ul>
               }
@@ -240,6 +272,9 @@ const ROW_TEXT: Readonly<Record<string, string>> = {
       <div amsDrawerFoot class="conv-foot">
         @if (stage() === 'result') {
           <ams-button variant="primary" (click)="close()" data-testid="convert-done">تم</ams-button>
+        } @else if (asks().length) {
+          <ams-button variant="primary" [disabled]="busy()" (click)="pressSaved()" data-testid="convert-press">{{ busy() ? 'جارٍ التنفيذ…' : 'تنفيذ' }}</ams-button>
+          <ams-button variant="ghost" [disabled]="busy()" (click)="close()" data-testid="convert-leave">إغلاق دون تنفيذ</ams-button>
         } @else {
           @if (canExecute()) {
             <ams-button variant="primary" [disabled]="busy() || !rows().length" (click)="save(true)" data-testid="convert-execute">{{ busy() ? 'جارٍ التنفيذ…' : 'حفظ وتنفيذ' }}</ams-button>
@@ -291,6 +326,9 @@ const ROW_TEXT: Readonly<Record<string, string>> = {
       min-width: 0;
       overflow-wrap: anywhere;
     }
+    .conv-wide {
+      flex: 1 1 100%;
+    }
     .conv-effect {
       display: flex;
       flex-wrap: wrap;
@@ -331,6 +369,7 @@ export class ExpenseToNeeds {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly router = inject(Router);
   private readonly runner = inject(NeedPressRunner);
+  private readonly finisher = inject(NeedPressFinish);
   private readonly toast = inject(ToastBus);
   private readonly has = (p: string): boolean => this.permissions.has(p);
 
@@ -361,10 +400,18 @@ export class ExpenseToNeeds {
   protected readonly tried = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly rowErrors = signal<Readonly<Record<number, string>>>({});
-  protected readonly made = signal<readonly NeedPressDocument[]>([]);
+  protected readonly made = signal<readonly MadeRow[]>([]);
   protected readonly kept = signal<readonly KeptNeed[]>([]);
+  private readonly saved = signal<Saved | null>(null);
+  protected readonly files = signal<ReadonlyMap<string, File>>(new Map());
+  /** The planned documents that wait for a file the caller may upload; while there are any, the window asks for them. */
+  protected readonly asks = computed<readonly NeedPressPlan[]>(() => {
+    const saved = this.saved();
+    return saved && this.stage() !== 'result' ? [...saved.plans.values()].flatMap((plans) => plans.filter((p) => mayAttach(p, this.has))) : [];
+  });
+  protected readonly savedNumbers = computed(() => (this.saved()?.needs ?? []).map((n) => n.number).join('، '));
 
-  protected readonly title = computed(() => (this.stage() === 'result' ? 'النتيجة' : `تحويل إلى احتياج (${this.rows().length})`));
+  protected readonly title = computed(() => (this.stage() === 'result' ? 'النتيجة' : this.asks().length ? 'الملفات المطلوبة' : `تحويل إلى احتياج (${this.rows().length})`));
 
   /** Each opening starts clean: every expense a money need of its own person and amount, the expense staying active. */
   private readonly reset = effect(() => {
@@ -380,6 +427,8 @@ export class ExpenseToNeeds {
       this.rowErrors.set({});
       this.made.set([]);
       this.kept.set([]);
+      this.saved.set(null);
+      this.files.set(new Map());
     });
   });
 
@@ -511,13 +560,22 @@ export class ExpenseToNeeds {
       this.converted.emit();
       return;
     }
-    await this.execute(needs, views);
-    this.stage.set('result');
-    this.converted.emit();
+    const saved = await this.plan(needs, views);
+    this.saved.set(saved);
+    if (this.asks().length) this.stage.set('files');
+    else await this.execute(saved);
   }
 
-  /** The saved needs are pressed kind by kind; whatever is refused stays saved, with the server's reason. */
-  private async execute(needs: readonly NeedCreated[], views: readonly RowView[]): Promise<void> {
+  /** «تنفيذ» of the file step: the saved needs are executed with whatever files were chosen. */
+  protected async pressSaved(): Promise<void> {
+    const saved = this.saved();
+    if (!saved || this.stage() !== 'files') return;
+    this.stage.set('running');
+    await this.execute(saved);
+  }
+
+  /** The saved needs by route, and what the server plans for the stock ones: a plan tells which document asks for a file. */
+  private async plan(needs: readonly NeedCreated[], views: readonly RowView[]): Promise<Saved> {
     const kinds = new Map<NeedPressKind, string[]>();
     const why = new Map<string, string>();
     needs.forEach((n, i) => {
@@ -525,13 +583,31 @@ export class ExpenseToNeeds {
       if (this.may(kind)) kinds.set(kind, [...(kinds.get(kind) ?? []), n.id]);
       else why.set(n.id, kind === 'spend' ? 'ينفّذه من يملك صلاحية المصروفات.' : 'ينفّذه من يملك صلاحية المخزن.');
     });
-    const made: NeedPressDocument[] = [];
+    const plans = new Map<NeedPressKind, readonly NeedPressPlan[]>();
+    for (const [kind, ids] of kinds) {
+      if (kind === 'spend') continue;
+      try {
+        plans.set(kind, (await firstValueFrom(this.api.preview(kind, ids))).planned);
+      } catch {
+        // No plan, no file asked: the press itself reports what is wrong.
+      }
+    }
+    return { needs, views, kinds, why, plans };
+  }
+
+  /** The saved needs are pressed kind by kind; whatever is refused stays saved, with the server's reason. A Draft left
+   *  waiting for the file chosen here is finished with it. */
+  private async execute(saved: Saved): Promise<void> {
+    const { needs, views } = saved;
+    const why = new Map(saved.why);
+    const files = new Map(this.files());
+    const made: MadeRow[] = [];
     this.runner.busy.set(true);
     try {
-      for (const [kind, ids] of kinds) {
+      for (const [kind, ids] of saved.kinds) {
         try {
           const r = await firstValueFrom(this.api.press(kind, ids));
-          made.push(...r.made);
+          for (const doc of r.made) made.push(await this.finisher.finish(doc, doc.status === 'Draft' ? takeFile(doc, saved.plans.get(kind) ?? [], files) : null));
           for (const x of r.refused) why.set(x.needId, x.detail);
         } catch (e: unknown) {
           const detail = this.message(e);
@@ -542,7 +618,18 @@ export class ExpenseToNeeds {
       this.runner.busy.set(false);
     }
     this.made.set(made);
-    this.kept.set(needs.flatMap((need, i) => (why.has(need.id) ? [{ need, what: `${views[i].row.line.typeAr} · ${this.asks(views[i].draft)}`, why: why.get(need.id) ?? '' }] : [])));
+    this.kept.set(needs.flatMap((need, i) => (why.has(need.id) ? [{ need, what: `${views[i].row.line.typeAr} · ${this.asksOf(views[i].draft)}`, why: why.get(need.id) ?? '' }] : [])));
+    this.stage.set('result');
+    this.converted.emit();
+  }
+
+  protected setFile(p: NeedPressPlan, file: File | null): void {
+    this.files.update((m) => {
+      const next = new Map(m);
+      if (file) next.set(planKey(p), file);
+      else next.delete(planKey(p));
+      return next;
+    });
   }
 
   private refused(e: unknown): void {
@@ -560,8 +647,14 @@ export class ExpenseToNeeds {
     return e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.';
   }
 
+  /** Leaving the file step keeps the needs: they are saved, only not executed. */
   protected close(): void {
-    if (!this.busy()) this.open.set(false);
+    if (this.busy()) return;
+    if (this.stage() === 'files') {
+      this.toast.show(`تم حفظ ${this.saved()?.needs.length ?? 0} احتياج دون تنفيذ: ${this.savedNumbers()}`, 'success');
+      this.converted.emit();
+    }
+    this.open.set(false);
   }
   protected openNeed(id: string): void {
     this.open.set(false);
@@ -581,8 +674,21 @@ export class ExpenseToNeeds {
   protected fmt(v: number): string {
     return money(v);
   }
-  protected docName(doc: NeedPressDocument): string {
-    return docTypeAr(doc.docType);
+  protected docName(docType: string): string {
+    return docTypeAr(docType);
+  }
+  protected key(p: NeedPressPlan): string {
+    return planKey(p);
+  }
+  protected fileLabel(p: NeedPressPlan): string {
+    return fileAsk(p);
+  }
+  /** The expenses a planned document is made for. */
+  protected planWhat(p: NeedPressPlan): string {
+    const saved = this.saved();
+    if (!saved) return '';
+    const ids = planNeedIds(p);
+    return saved.needs.flatMap((n, i) => (ids.includes(n.id) ? [`${saved.views[i].row.line.typeAr} · ${this.asksOf(saved.views[i].draft)}`] : [])).join('، ');
   }
   protected itemName(id: string): string {
     return this.reference.items().get(id)?.nameAr ?? '—';
@@ -590,7 +696,7 @@ export class ExpenseToNeeds {
   protected amountOf(itemId: string, v: number): string {
     return qty(v, this.reference.items().get(itemId)?.unitNameAr);
   }
-  protected asks(d: NeedDraft): string {
+  protected asksOf(d: NeedDraft): string {
     if (d.type === 'Finance') return money(d.amount);
     return d.itemId ? `${this.itemName(d.itemId)} · ${this.amountOf(d.itemId, d.quantity ?? 0)}` : 'صنف من المخزن';
   }

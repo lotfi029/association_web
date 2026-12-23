@@ -23,6 +23,12 @@ const BEN_SETTINGS = () =>
     (m) => m.BeneficiarySettingsPage,
   );
 
+/** BRD: the settings page's search - by a list's name, or by a value inside it (read when the box is first used). */
+const BEN_SETTINGS_SEARCH: HubRouteData['sideSearch'] = {
+  placeholder: 'ابحث في الإعدادات',
+  keywords: () => import('@features/beneficiaries/settings/settings-keywords').then((m) => m.settingsKeywords),
+};
+
 /** INV3-W2: the five documents' tabs share one list (it reads the tab). */
 const DOCUMENTS_LIST: Loader = () =>
   import('@features/inventory/documents/list/documents-list').then((m) => m.DocumentsListPage);
@@ -122,8 +128,10 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     reports: () => import('@features/sponsors/engine/reports/spn-reports-tab').then((m) => m.SpnReportsTab),
     settings: () => import('@features/sponsors/engine/settings/spn-settings-tab').then((m) => m.SpnSettingsTab),
   },
-  // RD2 (A4): one body for every section - it reads the section from the path.
-  bset: Object.fromEntries(
+  // RD2 (A4): one body for every list section - it reads the section from the path. «فترات الكفالة» is the engine's.
+  bset: {
+    periods: () => import('@features/sponsors/engine/settings/spn-duration-types').then((m) => m.SpnDurationTypes),
+    ...Object.fromEntries(
     [
       'gov',
       'centers',
@@ -140,7 +148,8 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       'tree',
       'doc',
     ].map((id) => [id, BEN_SETTINGS]),
-  ),
+    ),
+  },
   sups: {
     list: () => import('@features/suppliers/list/suppliers-list').then((m) => m.SuppliersListPage),
     catalogue: () =>
@@ -325,7 +334,9 @@ function hubRouteAt(page: IaPage, path: string): Route {
   const side =
     page.id === 'reports'
       ? { sideEntries: REPORT_ENTRIES, sideParam: 'r', sideLinks: REPORT_LINKS }
-      : {};
+      : page.id === 'bset'
+        ? { sideSearch: BEN_SETTINGS_SEARCH }
+        : {};
   const data: HubRouteData & { context?: string } = {
     pageId: page.id,
     loaders,

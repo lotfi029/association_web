@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
+import { arabicIncludes } from '@util/arabic-normalize';
 
 export interface HubSideItem {
   /** Unique in the list (`<tab>` for a section, `<tab>:<report key>` for a report). */
@@ -15,6 +16,8 @@ export interface HubSideItem {
   /** An item that opens another page instead (R1 / plan / R2 → the list their report is launched from). */
   readonly link?: { readonly path: string; readonly query: Record<string, string> | null };
   readonly hint?: string;
+  /** Words the search also matches (the values inside a settings list); the one that matched shows under the label. */
+  readonly keywords?: readonly string[];
 }
 
 export interface HubSideGroup {
@@ -56,6 +59,7 @@ export interface HubSideGroup {
             [attr.aria-label]="searchPlaceholder()"
             [value]="q()"
             (input)="q.set($any($event.target).value)"
+            (focus)="searchFocused.emit()"
           />
         </div>
       }
@@ -96,6 +100,9 @@ export interface HubSideGroup {
                 (click)="picked.emit(item)"
               >
                 <span>{{ item.label }}</span>
+                @if (item.hint) {
+                  <small>{{ item.hint }}</small>
+                }
               </button>
             }
           }
@@ -117,6 +124,8 @@ export class HubSide {
   readonly searchPlaceholder = input('بحث');
   readonly emptyText = input('لا يوجد عنصر بهذا الاسم.');
   readonly picked = output<HubSideItem>();
+  /** The search box took focus: the page reads the items' `keywords` then, not before. */
+  readonly searchFocused = output<void>();
   readonly pickLabel = input('القسم');
 
   private readonly router = inject(Router);
@@ -134,7 +143,14 @@ export class HubSide {
   protected readonly filtered = computed(() => {
     const q = this.q().trim();
     return this.groups()
-      .map((g) => ({ ...g, items: q ? g.items.filter((i) => i.label.includes(q)) : g.items }))
+      .map((g) => ({ ...g, items: q ? g.items.flatMap((i) => matchItem(i, q)) : g.items }))
       .filter((g) => g.items.length > 0);
   });
+}
+
+/** The item when its label matches; when only a keyword does, the item with that keyword under its label. */
+function matchItem(item: HubSideItem, q: string): readonly HubSideItem[] {
+  if (arabicIncludes(item.label, q)) return [item];
+  const word = item.keywords?.find((k) => arabicIncludes(k, q));
+  return word ? [{ ...item, hint: word }] : [];
 }

@@ -117,7 +117,11 @@ describe('IA (D2)', () => {
     expect(page('settings').tabs.some((t) => t.id === 'ben-lookups')).toBe(false);
     expect(page('settings').notice?.link).toBe('/beneficiaries/settings/gov');
     expect(page('bset').tabFromPath).toBe(true);
-    expect(page('bset').tabs.every((t) => !!t.group && t.anyOf.join() === 'Settings.View')).toBe(true);
+    // BRD: one flat list - the fourteen lists under Settings.View, then the period types under the engine's own gate.
+    const bset = page('bset').tabs;
+    expect(bset.some((t) => !!t.group)).toBe(false);
+    expect(bset.slice(0, 14).every((t) => t.anyOf.join() === 'Settings.View')).toBe(true);
+    expect(bset.slice(14).map((t) => [t.id, t.anyOf.join()])).toEqual([['periods', 'Beneficiaries.Sponsorships.Settings']]);
     expect(IA_PAGES.filter((p) => p.layout === 'catalog').map((p) => p.id)).toEqual(['reports']);
     // UIA-R: each report category's icon is the sidebar icon of its module.
     expect(page('reports').tabs.map((t) => REPORT_CATEGORY_ICON[t.id])).toEqual(['package', 'chef', 'wallet']);

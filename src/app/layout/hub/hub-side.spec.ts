@@ -37,4 +37,50 @@ describe('app-hub-side', () => {
     expect(report.hasAttribute('data-tab-id')).toBe(false);
     expect(report.hasAttribute('data-side-tab')).toBe(false);
   });
+
+  it('the search finds a section by its name or by a value inside it, and shows that value under the name', () => {
+    @Component({ imports: [HubSide], template: `<app-hub-side [groups]="groups" [searchable]="true" (searchFocused)="asked = asked + 1" />` })
+    class Searchable {
+      asked = 0;
+      readonly groups: readonly HubSideGroup[] = [
+        {
+          label: '',
+          items: [
+            { id: 'exp', label: 'أنواع المصروفات', tabId: 'exp', query: { s: 'exp' }, keywords: ['إيجار', 'علاج'] },
+            { id: 'doc', label: 'أنواع المستندات', tabId: 'doc', query: { s: 'doc' }, keywords: ['عقد إيجار'] },
+            { id: 'edu', label: 'التعليم', tabId: 'edu', query: { s: 'edu' } },
+          ],
+        },
+      ];
+    }
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(Searchable);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const input = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const shown = () => [...el.querySelectorAll('[data-section]')].map((e) => [e.getAttribute('data-section'), e.querySelector('small')?.textContent ?? null]);
+    const type = (q: string) => {
+      input.value = q;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    input.dispatchEvent(new Event('focus'));
+    expect(fixture.componentInstance.asked).toBe(1);
+
+    type('ايجار'); // folded: finds «إيجار» inside two lists
+    expect(shown()).toEqual([
+      ['exp', 'إيجار'],
+      ['doc', 'عقد إيجار'],
+    ]);
+    type('انواع'); // by name: no value shown
+    expect(shown()).toEqual([
+      ['exp', null],
+      ['doc', null],
+    ]);
+    type('لا شيء');
+    expect(shown()).toEqual([]);
+    type('');
+    expect(shown().map(([id]) => id)).toEqual(['exp', 'doc', 'edu']);
+  });
 });

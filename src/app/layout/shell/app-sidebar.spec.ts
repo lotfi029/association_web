@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppSidebar, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
+import { AppSidebar, clampSidebarWidth, SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
 
 const link = (id: string, label: string, badge: number | null = null): SidebarPageLink => ({
   id,
@@ -28,6 +28,8 @@ const GROUPS: readonly SidebarGroupLinks[] = [
       [activePageId]="active()"
       [rail]="rail()"
       [pinnedIds]="pins()"
+      [width]="width()"
+      (widthChanged)="widths.push($event)"
       (collapseToggled)="collapses = collapses + 1"
       (pinToggled)="pinned.push($event)"
     />
@@ -41,6 +43,8 @@ class Host {
   readonly pins = signal<readonly string[]>([]);
   collapses = 0;
   readonly pinned: string[] = [];
+  readonly width = signal<number | null>(null);
+  readonly widths: number[] = [];
 }
 
 function setup(init?: (h: Host) => void) {
@@ -204,5 +208,67 @@ describe('app-sidebar (UIA-S)', () => {
     expect(toggle('stock').disabled).toBe(true);
     expect(toggle('stock').textContent!.trim()).toBe('تثبيت الأرصدة (الحد 5 صفحات)');
     expect(toggle('kprod').disabled).toBe(false);
+  });
+
+  it('resize: a width is kept inside the limits; anything else gives the default', () => {
+    expect(clampSidebarWidth(300)).toBe(300);
+    expect(clampSidebarWidth(50)).toBe(SIDEBAR_MIN);
+    expect(clampSidebarWidth(9000)).toBe(SIDEBAR_MAX);
+    expect(clampSidebarWidth('300')).toBe(SIDEBAR_DEFAULT);
+    expect(clampSidebarWidth(null)).toBe(SIDEBAR_DEFAULT);
+    expect(clampSidebarWidth(Number.NaN)).toBe(SIDEBAR_DEFAULT);
+  });
+
+  it('resize: the rail has no edge to drag and keeps its own width', () => {
+    const { el } = setup((h) => h.width.set(320));
+    expect(el.querySelector('[data-testid="sb-resize"]')).toBeNull();
+    expect(el.querySelector<HTMLElement>('app-sidebar')!.style.width).toBe('');
+  });
+
+  it('resize: expanded, the sidebar takes the chosen width and the arrow keys move its edge', () => {
+    const { el, host, render } = setup((h) => {
+      h.rail.set(false);
+      h.width.set(300);
+    });
+    const sidebar = el.querySelector<HTMLElement>('app-sidebar')!;
+    sidebar.style.direction = 'rtl';
+    const edge = el.querySelector<HTMLElement>('[data-testid="sb-resize"]')!;
+    expect(sidebar.style.width).toBe('300px');
+    expect(edge.getAttribute('aria-valuenow')).toBe('300');
+    const key = (k: string) => edge.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    key('ArrowLeft');
+    key('ArrowRight');
+    key('End');
+    key('Home');
+    key('Enter');
+    expect(host.widths).toEqual([316, 284, SIDEBAR_MAX, SIDEBAR_MIN]);
+    host.width.set(SIDEBAR_MAX);
+    render();
+    key('ArrowLeft');
+    expect(host.widths.length).toBe(4);
+  });
+
+  it('resize: dragging the edge follows the pointer and emits once, when the drag ends', () => {
+    const { el, host, render } = setup((h) => h.rail.set(false));
+    const sidebar = el.querySelector<HTMLElement>('app-sidebar')!;
+    sidebar.style.direction = 'rtl';
+    const edge = el.querySelector<HTMLElement>('[data-testid="sb-resize"]')!;
+    const pointer = (type: string, clientX: number) => edge.dispatchEvent(new MouseEvent(type, { clientX, button: 0, bubbles: true, cancelable: true }));
+    pointer('pointermove', 600);
+    render();
+    expect(sidebar.style.width).toBe(SIDEBAR_DEFAULT + 'px');
+    pointer('pointerdown', 746);
+    pointer('pointermove', 702);
+    render();
+    expect(sidebar.style.width).toBe('300px');
+    expect(edge.classList.contains('sb__resize--on')).toBe(true);
+    pointer('pointermove', 100);
+    render();
+    expect(sidebar.style.width).toBe(SIDEBAR_MAX + 'px');
+    expect(host.widths).toEqual([]);
+    pointer('pointerup', 100);
+    render();
+    expect(host.widths).toEqual([SIDEBAR_MAX]);
+    expect(edge.classList.contains('sb__resize--on')).toBe(false);
   });
 });

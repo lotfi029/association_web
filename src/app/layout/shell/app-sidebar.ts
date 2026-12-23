@@ -30,6 +30,18 @@ const VIEWPORT_GAP = 8;
 const FORCED_RAIL_QUERY = '(max-width: 1199px) and (min-width: 901px)';
 const DRAWER_QUERY = '(max-width: 900px)';
 
+/** DS: the sidebar's width limits when its edge is dragged; the default is `--sidebar`. */
+export const SIDEBAR_MIN = 200;
+export const SIDEBAR_MAX = 360;
+export const SIDEBAR_DEFAULT = 256;
+const RESIZE_STEP = 16;
+
+/** A stored or dragged width, inside the limits; anything that is not a number gives the default. */
+export function clampSidebarWidth(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return SIDEBAR_DEFAULT;
+  return Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, value)));
+}
+
 /**
  * D1 (design v2): the one dark sidebar, ported from `design/v2/Sidebar.dc.html` — 256px on `--side-bg`, the 84px brand
  * header, «الرئيسية» with its badge, «الوحدات» and the five collapsible module groups (the active one opens on its own,
@@ -41,6 +53,9 @@ const DRAWER_QUERY = '(max-width: 900px)';
  * 1199px the rail is forced. In the rail a module icon opens a flyout (menu-button pattern) listing its pages by name and
  * badge; home / reports / settings show a styled tooltip. «المثبّتة» lists up to five pinned pages, expanded only; pins are
  * toggled from the expanded list. `open` = the < 900px drawer, unchanged.
+ *
+ * DS (central design system): expanded, the inner edge is dragged (or moved with the arrow keys) to set the width between
+ * `SIDEBAR_MIN` and `SIDEBAR_MAX`; the shell keeps it in `ams.sidebar.width`. The rail and the drawer keep their own widths.
  */
 @Component({
   selector: 'app-sidebar',
@@ -51,6 +66,7 @@ const DRAWER_QUERY = '(max-width: 900px)';
     class: 'app-sidebar',
     '[class.app-sidebar--open]': 'open()',
     '[class.app-sidebar--rail]': 'rail()',
+    '[style.width.px]': 'resizable() ? shownWidth() : null',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'onEscape()',
   },
@@ -65,12 +81,17 @@ export class AppSidebar {
   /** The user's own collapse choice (the 901–1199px rail is forced regardless). */
   readonly rail = input(false);
   readonly pinnedIds = input<readonly string[]>([]);
+  /** DS: the expanded width the user chose; `null` = the default. */
+  readonly width = input<number | null>(null);
+  /** DS: the width after a drag ends or an arrow key moves the edge. */
+  readonly widthChanged = output<number>();
   readonly signedOut = output<void>();
   readonly navigated = output<void>();
   readonly collapseToggled = output<void>();
   readonly pinToggled = output<string>();
 
   private readonly injector = inject(Injector);
+  private readonly hostEl = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Groups the user opened or closed by hand; the active page's group is open unless closed by hand. */
   private readonly toggled = signal<Record<string, boolean>>({});
@@ -99,6 +120,18 @@ export class AppSidebar {
   protected readonly railActive = computed(() => !this.drawer() && (this.rail() || this.forcedRail()));
 
   // ─── pins ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // DS: resize.
+  protected readonly minWidth = SIDEBAR_MIN;
+  protected readonly maxWidth = SIDEBAR_MAX;
+  /** The width while the edge is being dragged; `null` otherwise. */
+  private readonly dragWidth = signal<number | null>(null);
+  /** Where the drag began, so the edge moves with the pointer instead of jumping to it. */
+  private dragFrom = { x: 0, width: SIDEBAR_DEFAULT };
+  protected readonly dragging = computed(() => this.dragWidth() !== null);
+  /** The edge can be dragged: expanded, on a wide screen. */
+  protected readonly resizable = computed(() => !this.drawer() && !this.railActive());
+  protected readonly shownWidth = computed(() => this.dragWidth() ?? clampSidebarWidth(this.width()));
+
   protected readonly pinned = computed(() => {
     const pages = new Map(this.modules().flatMap((g) => g.pages).map((p) => [p.id, p] as const));
     return this.pinnedIds().flatMap((id) => pages.get(id) ?? []);
@@ -239,6 +272,49 @@ export class AppSidebar {
   }
 
   // ─── tooltip ──────────────────────────────────────────────────────────────────────────────────────────────────────
+  // DS: resize.
+  protected onResizeStart(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const edge = event.currentTarget as HTMLElement;
+    if (typeof edge.setPointerCapture === 'function') edge.setPointerCapture(event.pointerId);
+    this.dragFrom = { x: event.clientX, width: this.shownWidth() };
+    this.dragWidth.set(this.dragFrom.width);
+  }
+
+  protected onResizeMove(event: PointerEvent): void {
+    if (this.dragWidth() === null) return;
+    // The sidebar sits at the inline start: its inner edge is the left one in RTL, the right one in LTR.
+    const moved = event.clientX - this.dragFrom.x;
+    this.dragWidth.set(clampSidebarWidth(this.dragFrom.width + (this.isRtl() ? -moved : moved)));
+  }
+
+  protected onResizeEnd(): void {
+    const width = this.dragWidth();
+    if (width === null) return;
+    this.dragWidth.set(null);
+    if (width !== clampSidebarWidth(this.width())) this.widthChanged.emit(width);
+  }
+
+  protected onResizeKey(event: KeyboardEvent): void {
+    const rtl = this.isRtl();
+    const now = this.shownWidth();
+    const next: Record<string, number> = {
+      [rtl ? 'ArrowLeft' : 'ArrowRight']: now + RESIZE_STEP,
+      [rtl ? 'ArrowRight' : 'ArrowLeft']: now - RESIZE_STEP,
+      Home: SIDEBAR_MIN,
+      End: SIDEBAR_MAX,
+    };
+    if (!(event.key in next)) return;
+    event.preventDefault();
+    const width = clampSidebarWidth(next[event.key]);
+    if (width !== now) this.widthChanged.emit(width);
+  }
+
+  private isRtl(): boolean {
+    return getComputedStyle(this.hostEl.nativeElement).direction === 'rtl';
+  }
+
   protected showTooltip(label: string, event: Event): void {
     if (!this.railActive()) return;
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();

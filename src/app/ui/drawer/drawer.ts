@@ -90,29 +90,6 @@ export interface DrawerChip {
           [cdkTrapFocusAutoCapture]="true"
           data-testid="drawer-window"
         >
-          <!-- SFW: the grip on the inner edge (a sheet's top edge on a phone). Its keys are handled here only. -->
-          <div
-            class="ams-drawer__grip"
-            [class.ams-drawer__grip--top]="win.mode() === 'phone'"
-            role="separator"
-            tabindex="0"
-            [attr.aria-orientation]="win.mode() === 'phone' ? 'horizontal' : 'vertical'"
-            [attr.aria-label]="win.mode() === 'phone' ? 'تغيير ارتفاع النافذة' : 'تغيير عرض النافذة'"
-            [attr.aria-valuemin]="win.min()"
-            [attr.aria-valuemax]="win.max()"
-            [attr.aria-valuenow]="win.size()"
-            [attr.aria-valuetext]="win.sizeName()"
-            data-testid="drawer-grip"
-            (pointerdown)="onGripDown($event)"
-            (pointermove)="onGripMove($event)"
-            (pointerup)="onGripUp($event)"
-            (pointercancel)="onGripUp($event)"
-            (keydown)="onGripKey($event)"
-            (dblclick)="win.reset()"
-            (click)="onGripClick()"
-          >
-            <span class="ams-drawer__grip-bar" aria-hidden="true"></span>
-          </div>
           @if (win.dragging()) {
             <div class="ams-drawer__chip" aria-hidden="true" data-testid="drawer-size-chip">
               @if (win.overshoot()) {
@@ -180,6 +157,32 @@ export interface DrawerChip {
             <ng-container [ngTemplateOutlet]="body" />
           </div>
           <div class="ams-drawer__foot"><ng-container [ngTemplateOutlet]="foot" /></div>
+          <!-- SFW: the grip on the inner edge (a sheet's top edge on a phone). Its keys are handled here only.
+               DS: last in the DOM, so opening a window puts the focus on its header, not on the edge. -->
+          <div
+            class="ams-drawer__grip"
+            [class.ams-drawer__grip--top]="win.mode() === 'phone'"
+            role="separator"
+            tabindex="0"
+            [attr.aria-orientation]="win.mode() === 'phone' ? 'horizontal' : 'vertical'"
+            [attr.aria-label]="win.mode() === 'phone' ? 'تغيير ارتفاع النافذة' : 'تغيير عرض النافذة'"
+            [attr.aria-valuemin]="win.min()"
+            [attr.aria-valuemax]="win.max()"
+            [attr.aria-valuenow]="win.size()"
+            [attr.aria-valuetext]="win.sizeName()"
+            data-testid="drawer-grip"
+            (pointerdown)="onGripDown($event)"
+            (pointermove)="onGripMove($event)"
+            (pointerup)="onGripUp($event)"
+            (pointercancel)="onGripUp($event)"
+            (keydown)="onGripKey($event)"
+            (dblclick)="win.reset()"
+            (click)="onGripClick()"
+          >
+            @if (win.mode() === 'phone') {
+              <span class="ams-drawer__grip-bar" aria-hidden="true"></span>
+            }
+          </div>
         </div>
       </div>
     }

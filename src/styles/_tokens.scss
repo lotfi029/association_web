@@ -90,19 +90,23 @@
   --row-hover: #f5f8f8;
 
   // Shell
-  // WT (white ERP theme): a white sidebar with a grey edge line; the active page is light teal with teal text.
-  --side-bg: #ffffff;
+  // DS (central design system, approved prototype): the frame is one light teal - the sidebar, the top bar and the
+  // window header band (--band-bg) share it; the page stays white. The active page is white with teal text.
+  --side-bg: #e6f4f3;
   --side-fg: #45514e;
   --side-muted: #5e6966;
-  --side-chev: #9aa39f;
-  --side-hover: #f3f5f5;
-  --side-line: #ece8df;
-  --side-head: #ffffff;
-  --side-ring: #c9e4e1;
-  --side-active-bg: #e6f4f3;
+  --side-chev: #6f7a77;
+  --side-hover: #d5ecea;
+  --side-line: #c9e4e1;
+  --side-head: #e6f4f3;
+  --side-ring: #b5deda;
+  --side-active-bg: #ffffff;
   --side-active-fg: #0b626b;
-  --side-edge: #e7e3da;
+  --side-edge: #b5deda;
+  --side-grip: rgba(14, 124, 134, 0.22);
   --topbar-h: 64px;
+  --topbar-bg: #e6f4f3;
+  --topbar-bd: #b5deda;
   // WT: the home hero is a white card too (was the dark sidebar colour).
   --hero-bg: #ffffff;
   --hero-fg: #0b3f52;

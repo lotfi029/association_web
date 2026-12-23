@@ -131,6 +131,13 @@ describe('AmsDrawer window (SFW)', () => {
     expect(panel.style.getPropertyValue('--win-w')).toBe('640px');
   });
 
+  it('DS: the resize edge shows no mark and comes after the header, so it is not the first focus', () => {
+    const { el, grip } = setup();
+    expect(el.querySelector('.ams-drawer__grip-bar')).toBeNull();
+    const close = el.querySelector('[data-testid="drawer-close"]')!;
+    expect(close.compareDocumentPosition(grip()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('the grip is a labelled separator with its range', () => {
     const { grip, width } = setup();
     expect(grip().getAttribute('role')).toBe('separator');

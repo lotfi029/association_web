@@ -108,7 +108,7 @@
             @if (asksFile(r.plan)) {
               <div data-testid="press-file">
                 <ams-file-drop
-                  [label]="r.plan.requiredFile === 'Pledge' ? 'ارفع الإقرار الموقّع لتسليم الإعارة الآن' : 'ارفع إثبات التسليم لإنهاء الصرف الآن'"
+                  [label]="fileLabel(r.plan)"
                   [disabled]="stage() === 'running'"
                   (fileSelected)="setFile(r.plan, $event)"
                   (cleared)="setFile(r.plan, null)"

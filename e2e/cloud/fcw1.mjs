@@ -132,6 +132,8 @@ try {
   ]);
   const putBody = JSON.parse(putRes.request().postData() ?? '{}');
   proof.check('address saved (PUT → 204, governorate + centre)', putRes.status() === 204 && putBody.governorateId === governorates[0].id && putBody.centerId === centerId, String(putRes.status()));
+  // BRD: the address is in «كل البيانات», a section of «الآن».
+  await openTab(im.page, visit, familyId, 'general');
   const addr = im.page.getByTestId('ben-address');
   // INV3-W: the family is created with a governorate now (`createFamily`), so wait for the new centre, not the governorate.
   await addr.filter({ hasText: `${centerName} 2` }).waitFor({ timeout: 10000 });
@@ -166,7 +168,7 @@ try {
   const stored = await must('Admin', 'GET', `/api/families/${familyId}`);
   proof.check('stored totals = the API (F8)', stored.totals.totalIncome === 1500 && stored.totals.totalExpenses === 400.5 && stored.totals.netIncome === 1099.5, JSON.stringify(stored.totals));
   await openTab(im.page, visit, familyId, 'general');
-  await im.page.locator('[data-kpi="net"]').filter({ hasText: '1,099.50' }).waitFor({ timeout: 10000 });
+  await im.page.getByTestId('brief-net').filter({ hasText: '1,099.50' }).waitFor({ timeout: 10000 });
   proof.check('the stat card shows the stored net', true);
 
   // ERD rule 6: a Left person's line is kept, greyed «لا تُحتسب», and out of the totals.

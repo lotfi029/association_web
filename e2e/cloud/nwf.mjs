@@ -65,7 +65,7 @@ async function clean(session, label, { from = 0, allow = [] } = {}) {
 /** Picks an option in the `ams-entity-picker` inside the test id by typing its name. */
 async function pick(scope, id, name) {
   const input = scope.locator(`[data-testid="${id}"] .ams-entity-picker__input`).first();
-  await input.fill(name.slice(0, 24));
+  await input.fill(name); // whole: the families of earlier runs share its start
   await scope.page().waitForTimeout(500);
   await scope.page().locator('.ams-entity-picker__option', { hasText: name }).first().dispatchEvent('mousedown');
   await scope.page().waitForTimeout(200);

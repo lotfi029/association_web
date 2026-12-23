@@ -36,7 +36,9 @@ export function freshNationalId(seed = Date.now() * 100 + (calls++ % 100), gende
   const day = String(1 + (Number(s.slice(-6, -4)) % 28)).padStart(2, '0');
   // FC A1: digit 13 is the gender (odd = male) - the API derives it, so a female needs an even one.
   const g = (Number(s.slice(-1)) * 2 + (gender === 'Female' ? 0 : 1)) % 10;
-  return `305${month}${day}01${s.slice(-4).padStart(4, '0')}`.slice(0, 12) + String(g) + s.slice(-1);
+  // The birth year varies too (1960-1999, an adult), or runs on one database soon repeat a number (409 NationalIdTaken).
+  const year = 60 + Math.floor(Math.random() * 40);
+  return `2${year}${month}${day}01${s.slice(-4).padStart(4, '0')}`.slice(0, 12) + String(g) + s.slice(-1);
 }
 
 /** FC A1: a fresh national id for a female (the gender is derived from it). */
@@ -80,7 +82,8 @@ export const wizardStep = (wz) => wz.locator('.ams-wizard__pane').getAttribute('
 /** Opens a household page tab directly. */
 export async function openTab(page, visitFn, familyId, tab) {
   await visitFn(page, `/beneficiaries/${familyId}/${tab}`);
-  await page.locator(`section.ptab[data-tab="${tab}"]`).waitFor({ timeout: 10000 });
+  // BRD: an old tab is now a section of one of the five tabs; its address still opens it.
+  await page.locator(`section.ptab[data-tab="${tab}"], section.ptab[data-section="${tab}"]`).waitFor({ timeout: 10000 });
 }
 /** Closes a wizard / dialog with Escape, confirming «تجاهل» when it asks. */
 export async function closeOverlay(page, box) {

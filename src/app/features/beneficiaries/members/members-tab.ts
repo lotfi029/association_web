@@ -8,12 +8,14 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { canOpen } from '@core/nav/ia';
+import { drawerParam } from '@core/router/drawer-param';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
@@ -205,7 +207,16 @@ export class FamilyMembersTab {
       this.moveOpen.set(false);
       this.mergeOpen.set(false);
     });
+    // BRD: the file's «المزيد» asks for one of the three with `?restructure=`; it opens here and the address is cleaned.
+    effect(() => {
+      const what = this.asked.id();
+      if (!what) return;
+      this.asked.close();
+      if (!this.canRestructure()) return;
+      untracked(() => (what === 'head' ? this.openHead() : what === 'move' ? this.openMove() : what === 'merge' ? this.openMerge() : undefined));
+    });
   }
+  private readonly asked = drawerParam('restructure');
 
   // ─── restructure (FAM-W2) ───────────────────────────────────────────────────────────────────
   private readonly router = inject(Router);

@@ -1,5 +1,6 @@
 import type { BeneficiarySummary } from '@data/beneficiaries/models/beneficiary.model';
-import { familyPlace, familyWaits } from './family-now';
+import type { NeedDto } from '@data/beneficiaries/models/need.model';
+import { familyPlace, familyWaits, lastReceived, needTitle, waitActionLabel, waitingNeeds } from './family-now';
 
 const family = (over: Partial<BeneficiarySummary>) => ({ status: 'Active', waitingBeneficiariesCount: 0, ...over }) as BeneficiarySummary;
 const need = (turn: string, kind = 'Issue', waitsFor: 'Stock' | 'Finance' | 'Data' | null = null) => ({ id: 'n', number: 'N', titleAr: 'سرير طبي', kind, turn, waitsFor });
@@ -29,5 +30,32 @@ describe('what a family waits for', () => {
   it('says where it lives, the nearest name first', () => {
     const at = (villageAr: string | null, centerAr: string | null, governorateAr: string | null) => familyPlace(family({ standardAddress: { villageAr, centerAr, governorateAr } as never, address: null }));
     expect([at('منشأة', 'إبشواي', 'الفيوم'), at(null, null, 'الفيوم'), at(null, null, null)]).toEqual(['منشأة، إبشواي', 'الفيوم', '—']);
+  });
+});
+
+describe('the «الآن» tab', () => {
+  const n = (over: Partial<NeedDto>) => ({ status: 'Draft', priority: 'Normal', createdAtUtc: '2026-12-01T00:00:00Z', statusDate: '2026-12-01', kind: 'Issue', ...over }) as NeedDto;
+
+  it('waits only for the needs still open', () => {
+    const rows = waitingNeeds([n({ id: 'a' }), n({ id: 'b', status: 'Completed' }), n({ id: 'c', status: 'Cancelled' })]);
+    expect(rows.map((r) => r.id)).toEqual(['a']);
+  });
+
+  it('lists what reached the family, the latest first', () => {
+    const rows = lastReceived([n({ id: 'a', status: 'Completed', statusDate: '2026-11-20' }), n({ id: 'b' }), n({ id: 'c', status: 'Completed', statusDate: '2026-12-11' })]);
+    expect(rows.map((r) => r.id)).toEqual(['c', 'a']);
+  });
+
+  it('names a need by its item, or by the purpose of a sum', () => {
+    expect(needTitle({ kind: 'Issue', categoryAr: 'أثاث', itemNameAr: 'سرير طبي' })).toBe('سرير طبي');
+    expect(needTitle({ kind: 'Finance', categoryAr: 'إيجار', itemNameAr: null })).toBe('إيجار');
+  });
+
+  it('says the one button in the design\'s words', () => {
+    expect(waitActionLabel('execute', 'Issue')).toBe('تسليم');
+    expect(waitActionLabel('execute', 'Finance')).toBe('صرف');
+    expect(waitActionLabel('execute', 'Lending')).toBe('إعارة');
+    expect(waitActionLabel('buy', 'Issue')).toBe('شراء');
+    expect(waitActionLabel('view', 'Issue')).toBeNull();
   });
 });

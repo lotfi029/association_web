@@ -114,9 +114,9 @@ try {
   ).id;
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, `/families/${familyId}`);
-  // RD2: the drawer's stat cards are the page's KPI row.
-  await im.page.getByTestId('profile-kpis').waitFor({ timeout: 15000 });
-  proof.check('stat cards on «البيانات العامة»', (await im.page.locator('[data-kpi="members"]').textContent())?.includes('1') ?? false);
+  // BRD: the stored totals are the «الأسرة باختصار» card on «الآن».
+  await im.page.getByTestId('family-brief').waitFor({ timeout: 15000 });
+  proof.check('the totals on «الأسرة باختصار»', (await im.page.getByTestId('brief-members').textContent())?.includes('1') ?? false);
 
   // RD2: «تعديل بيانات الأسرة» (the header's «المزيد» menu) opens a wizard; the address is its «address» step.
   await im.page.getByTestId('profile-more').click();

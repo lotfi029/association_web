@@ -1,7 +1,8 @@
 import { FamilyFinanceCard } from './family-finance-card';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TERMS } from '@core/terms/terms';
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { afterRenderEffect, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
@@ -14,22 +15,24 @@ import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
 import type { BeneficiarySummary, BeneficiaryUsage } from '@data/beneficiaries/models/beneficiary.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { formatDateOnly } from '@util/date';
+import { countAr, formatDateOnly } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsIcon } from '@ui/icon/icon';
-import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsCard } from '@ui/card/card';
+import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
-import type { TabItem } from '@ui/tabs/tabs';
+import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
 import { beneficiaryUsages, usageText } from '../beneficiary-errors';
 import { FamilyHousingTab } from '../case-data/housing-tab';
 import { FamilyMoneyTab } from '../case-data/money-tab';
 import { FamilyResearchTab } from '../case-data/research-tab';
 import { FamilyExport } from '../export/family-export';
+import { familyPlace } from '../family/family-now';
 import { familyStatusLabel, familyStatusVariant } from '../family/family-status';
 import { FamilyHistory } from '../history/family-history';
 import { FamilyMembersTab } from '../members/members-tab';
@@ -39,17 +42,19 @@ import { FamilyGeneralTab } from './general-tab';
 import { FamilyLendingsTab } from './lendings-tab';
 import { FamilyInfoWizard } from './family-info-wizard';
 import { FamilyStatusDialog } from './family-status-dialog';
-import { PROFILE_TAB_GROUPS, PROFILE_TABS, addressText, profileTabOf, type ProfileTabId } from './profile-text';
+import { AID_KINDS, PROFILE_TABS, type ProfilePlace, type ProfileSectionId, type ProfileTabId, profilePlaceOf, sectionLabel } from './profile-text';
 import { FamilySponsorshipsTab } from './sponsorships-tab';
 import { safeHttpResource } from '@util/safe-resource';
 
 /**
- * RD2 (redesign v2, R5.2, P10): the household's page - `/beneficiaries/<id>/<tab>`, a real page (no drawer). Header:
- * initials, name, status, priority, `BEN_`, address, «منذ»; actions «تغيير الحالة» (M1 dialog), «تصدير ▾», «كفالة
- * جديدة» (opens the sponsorship engine's need form on this household), «⋯» (تعديل بيانات المستفيد - the M6 wizard; حذف المستفيد - inactive and
- * unlinked only, Admin). 7 KPIs from the stored totals. Tabs (a bar, a select on phones), each a URL segment; an old
- * `?section=` (the drawer's tab ids) still opens its tab. The crumb goes back to `returnUrl` (the list with its filters,
- * S3) when one is given. A household the API refuses reads «غير موجود أو خارج نطاقك».
+ * The family's file - `/beneficiaries/<id>/<tab>`, a real page. BRD (the owner's design): five tabs, «الآن» first -
+ * what the family waits for, the family in short and what last reached it; «الأفراد»; «المعيشة» (income and expenses,
+ * housing, the researcher's opinion); «المساعدات» (needs, sponsorships, distributions, lent devices, one kind at a time);
+ * «المستندات والسجل». The eleven old tabs are the sections of these five and each old address still opens its section
+ * (`profile-text`), as does an old `?section=`. Header: name, status, priority, where and since when, the phone;
+ * «إضافة احتياج», «تغيير الحالة», «تصدير ▾» and «المزيد» (edit, the three restructure windows, a sponsorship need,
+ * delete - inactive and unlinked only). The crumb goes back to `returnUrl` (the list with its filters, S3). A family
+ * the API refuses reads «غير موجود أو خارج نطاقك».
  */
 @Component({
   selector: 'app-beneficiary-profile-page',
@@ -58,11 +63,13 @@ import { safeHttpResource } from '@util/safe-resource';
     RouterLink,
     AmsButton,
     AmsConfirmDialog,
+    AmsCard,
+    AmsContactLinks,
     AmsIcon,
-    AmsKpiRow,
     AmsMenuButton,
     AmsPill,
     AmsSegmented,
+    AmsTabs,
     BeneficiaryAttachments,
     FamilyDistributionsTab,
     FamilyExport,
@@ -88,6 +95,7 @@ export class BeneficiaryProfilePage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly referenceStore = inject(ReferenceStore);
+  private readonly document = inject(DOCUMENT);
   protected readonly permissions = inject(PermissionService);
 
   protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
@@ -127,7 +135,8 @@ export class BeneficiaryProfilePage {
   protected readonly priorityVariant = priorityVariant;
   protected readonly statusVariant = familyStatusVariant;
   protected readonly statusLabel = familyStatusLabel;
-  protected readonly address = addressText;
+  protected readonly place = familyPlace;
+  protected readonly money = money;
   protected readonly dateOf = formatDateOnly;
   protected readonly initials = computed(() =>
     (this.beneficiary()?.nameAr ?? '')
@@ -155,57 +164,93 @@ export class BeneficiaryProfilePage {
   protected readonly canOpenFamily = computed(() => canOpen('/beneficiaries', (p) => this.has(p)));
 
   // ─── tabs ────────────────────────────────────────────────────────────────────────────────────────────────────────
-  protected readonly tabs = computed<readonly TabItem[]>(() =>
-    PROFILE_TABS.filter((t) => (t.id !== 'sponsorships' || this.canSeeSponsorships()) && (t.id !== 'attachments' || this.canSeeAttachments())).map((t) => ({
-      id: t.id,
-      label: t.label,
-      count: null,
-    })),
-  );
-  /** NWF (D21): the three labelled bars; «الاحتياجات» carries the open needs count. */
-  protected readonly tabGroups = computed(() =>
-    PROFILE_TAB_GROUPS.map((g) => ({
-      label: g.label,
-      ids: g.ids as readonly string[],
-      options: this.tabs()
-        .filter((t) => (g.ids as readonly string[]).includes(t.id))
-        .map((t): SegmentOption => ({ value: t.id, label: t.label, count: t.id === 'needs' ? (this.beneficiary()?.totals?.openNeedsCount ?? null) : null })),
-    })).filter((g) => g.options.length > 0),
-  );
-  protected readonly active = computed<ProfileTabId>(() => {
-    const wanted = profileTabOf(this.tabParam()) ?? profileTabOf(this.query().get('section')) ?? 'general';
-    return this.tabs().some((t) => t.id === wanted) ? wanted : 'general';
+  protected readonly tabs: readonly TabItem[] = PROFILE_TABS.map((t) => ({ id: t.id, label: t.label, count: null }));
+  /** A section the caller may not read is not offered, and its address opens the tab without it. */
+  private allowed(id: ProfileSectionId): boolean {
+    return (id !== 'sponsorships' || this.canSeeSponsorships()) && (id !== 'attachments' || this.canSeeAttachments());
+  }
+  /** Where the address points: a tab, and the section inside it when it names one (an old tab's address). */
+  private readonly where = computed<ProfilePlace>(() => {
+    const found = profilePlaceOf(this.tabParam()) ?? profilePlaceOf(this.query().get('section')) ?? { tab: 'now', section: null };
+    return found.section && !this.allowed(found.section) ? { tab: found.tab, section: null } : found;
   });
-  protected selectTab(id: string): void {
+  protected readonly active = computed<ProfileTabId>(() => this.where().tab);
+  protected readonly section = computed(() => this.where().section);
+  protected selectTab(segment: string): void {
     const queryParams = { returnUrl: this.query().get('returnUrl') ?? null };
-    void this.router.navigate(['/beneficiaries', this.id(), id], { queryParams, replaceUrl: true });
+    void this.router.navigate(['/beneficiaries', this.id(), segment], { queryParams, replaceUrl: true });
   }
 
-  // ─── KPIs (the stored totals) ────────────────────────────────────────────────────────────────────────────────────
-  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+  /** «الآن»: «كل البيانات» is the old «البيانات العامة», shown under the short card at `/general`. */
+  protected readonly allData = computed(() => this.section() === 'general');
+
+  /** «المساعدات»: one kind at a time (each its old address); «الاحتياجات» carries the open needs count. */
+  protected readonly aidKind = computed<ProfileSectionId>(() => {
+    const s = this.section();
+    return s && AID_KINDS.includes(s) ? s : 'needs';
+  });
+  protected readonly aidKinds = computed(() =>
+    AID_KINDS.filter((k) => this.allowed(k)).map(
+      (k): SegmentOption => ({ value: k, label: sectionLabel(k), count: k === 'needs' ? (this.beneficiary()?.totals?.openNeedsCount ?? null) : null }),
+    ),
+  );
+
+  /** An old address of a part lower on its tab («السكن», «رأي الباحث», «السجل») brings that part into view. */
+  private readonly toSection = afterRenderEffect(() => {
+    const s = this.section();
+    if (!this.beneficiary() || (s !== 'housing' && s !== 'research' && s !== 'history')) return;
+    this.document.getElementById(`family-${s}`)?.scrollIntoView({ block: 'start' });
+  });
+
+  // ─── the family in short (the stored totals) ─────────────────────────────────────────────────────────────────────
+  protected readonly headline = computed(() => {
+    const b = this.beneficiary();
+    return b ? `${countAr(b.membersCount, 'فرد واحد', 'فردان', 'أفراد', 'فردًا')}، ${familyPlace(b)}` : '';
+  });
+  protected readonly brief = computed<readonly { readonly key: string; readonly label: string; readonly value: string; readonly tone?: 'danger' }[]>(() => {
     const b = this.beneficiary();
     if (!b) return [];
     const t = b.totals;
+    const net = t?.netIncome ?? 0;
+    const sponsorships = b.activeSponsorships ?? 0;
+    const lent = b.openLendingUnits ?? 0;
     return [
-      { key: 'members', label: 'الأفراد', value: String(b.membersCount), detail: `المعلن ${b.declaredHouseholdSize ?? '—'}` },
-      { key: 'net', label: 'صافي الدخل الشهري', value: money(t?.netIncome ?? 0), tone: (t?.netIncome ?? 0) < 0 ? 'danger' : null },
+      { key: 'head', label: TERMS.head, value: b.head?.fullNameAr ?? '—' },
+      { key: 'members', label: 'الأفراد', value: `${b.membersCount} مسجَّلون، المعلن ${b.declaredHouseholdSize ?? '—'}` },
+      { key: 'income', label: 'الدخل', value: `${money(t?.totalIncome ?? 0)} شهريًا` },
+      { key: 'expenses', label: 'المصروفات', value: `${money(t?.totalExpenses ?? 0)} شهريًا` },
+      net < 0 ? { key: 'net', label: 'العجز', value: `${money(-net)} شهريًا`, tone: 'danger' as const } : { key: 'net', label: 'الفائض', value: `${money(net)} شهريًا` },
       { key: 'perCapita', label: 'نصيب الفرد', value: t?.incomePerCapita === null || t?.incomePerCapita === undefined ? '—' : money(t.incomePerCapita) },
       { key: 'openNeeds', label: 'احتياجات مفتوحة', value: t ? String(t.openNeedsCount) : '—' },
       // NWF (Q3): «—», never 0, without Finance.Transactions.View (the server sends null).
       { key: 'openFinance', label: 'مبالغ مالية مفتوحة', value: money(t?.openFinanceAmount ?? null) },
-      { key: 'sponsorships', label: 'كفالات نشطة', value: String(b.activeSponsorships ?? 0), tone: 'accent' },
+      { key: 'sponsorships', label: 'الكفالة', value: sponsorships ? countAr(sponsorships, 'كفالة نشطة واحدة', 'كفالتان نشطتان', 'كفالات نشطة', 'كفالة نشطة') : 'لا توجد كفالة نشطة' },
+      ...(lent ? [{ key: 'lent', label: 'أجهزة معارة', value: countAr(lent, 'جهاز واحد لديها', 'جهازان لديها', 'أجهزة لديها', 'جهازًا لديها') }] : []),
     ];
   });
 
   // ─── actions ─────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly statusOpen = signal(false);
   protected readonly editOpen = signal(false);
+  /** «إضافة احتياج»: the need window opens where the needs are - here on «الآن» or «المساعدات», else on «الآن». */
+  protected addNeed(): void {
+    const here = this.active() === 'now' || (this.active() === 'aid' && this.aidKind() === 'needs');
+    const queryParams = { returnUrl: this.query().get('returnUrl') ?? null, new: 'need' };
+    void this.router.navigate(['/beneficiaries', this.id(), here ? (this.tabParam() ?? 'now') : 'now'], { queryParams, replaceUrl: true });
+  }
+  private readonly canRestructure = computed(() => this.has(BeneficiariesPermissions.Beneficiaries.Restructure) && !this.merged());
+  private restructure(what: 'head' | 'move' | 'merge', label: string): MenuItem {
+    return { id: what, label, path: `/beneficiaries/${this.id()}/members`, query: { restructure: what } };
+  }
   protected readonly moreItems = computed<readonly MenuItem[]>(() => [
-    ...(this.canEdit() ? [{ id: 'edit', label: TERMS.editHousehold, path: null, query: null }] : []),
+    ...(this.canEdit() ? [{ id: 'edit', label: TERMS.editHousehold, detail: 'الاسم والعنوان والهاتف', path: null, query: null }] : []),
+    ...(this.canRestructure() ? [this.restructure('head', 'تغيير رب الأسرة'), this.restructure('move', 'نقل فرد إلى أسرة أخرى'), this.restructure('merge', 'دمج مع أسرة أخرى')] : []),
+    ...(this.canSponsor() ? [{ id: 'sponsor', label: 'احتياج كفالة', path: null, query: null }] : []),
     ...(this.canDelete() ? [{ id: 'delete', label: TERMS.deleteHousehold, detail: 'غير النشط وغير المرتبط بأي سجل فقط', path: null, query: null }] : []),
   ]);
   protected onMore(id: string): void {
     if (id === 'edit') this.editOpen.set(true);
+    else if (id === 'sponsor') this.openSponsor();
     else if (id === 'delete') void this.deleteBeneficiary();
   }
   /** SPN: opens «احتياج كفالة» on «الكفالات» with this household preset (`?new=1&familyId=`). */

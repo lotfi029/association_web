@@ -68,7 +68,7 @@ import { AmsPill } from '@ui/pill/pill';
           <div class="ds__type"><span dir="ltr">15 / 400</span><span class="ds__t-desc">وصف الصفحة والنصوص المساعدة</span></div>
           <div class="ds__type"><span dir="ltr">14 / 400</span><span>نص الجداول والنماذج</span></div>
           <div class="ds__type"><span dir="ltr">12 / 700</span><span class="ds__t-label">رؤوس الأعمدة والتسميات</span></div>
-          <div class="ds__type"><span dir="ltr">Inter 28 / 700</span><span class="ds__t-kpi num">{{ kpiDemo }}</span></div>
+          <div class="ds__type"><span dir="ltr">28 / 700</span><span class="ds__t-kpi num">{{ kpiDemo }}</span></div>
         </section>
 
         <section class="panel">

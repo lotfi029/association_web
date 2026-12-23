@@ -1,0 +1,40 @@
+:host {
+  display: block;
+  padding: var(--s5);
+}
+
+:host(.ams-load--center) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s7) var(--s5);
+  text-align: center;
+  font-size: var(--fs-desc);
+}
+
+p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-body);
+}
+
+ams-button {
+  margin-top: var(--s2);
+}
+
+.ams-load__icon {
+  color: var(--danger);
+}
+
+.ams-load__row {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s4) 0;
+
+  span {
+    height: 12px;
+    border-radius: var(--r-pill);
+    background: var(--muted);
+  }
+}

@@ -1,92 +1,20 @@
 @use '../../../../styles/breakpoints' as bp;
 
-// BRD «الأسر»: one search, the ready lists, a calm table of two lines per family.
-
-.search {
-  position: relative;
-  margin-bottom: var(--s3);
-
-  ams-icon {
-    position: absolute;
-    inset-inline-start: var(--s4);
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--text-3);
-    pointer-events: none;
-  }
-  input {
-    width: 100%;
-    height: 52px;
-    padding: 0 var(--s8);
-    border: 1px solid var(--border-2);
-    border-radius: var(--r-card);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-size: var(--fs-card);
-    &:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
-  }
+// «الأسر»: the frame is `ams-list-frame` and the rows are `styles/_list.scss`; here only the columns and the «تصفية» window.
+.c-who {
+  width: 34%;
 }
-
-.ready {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s3);
-  margin-bottom: var(--s3);
-
-  &__lists {
-    display: flex;
-    gap: var(--s2);
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  &__list,
-  &__more {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s2);
-    min-height: 44px;
-    padding: 0 var(--s4);
-    border: 1px solid var(--border-2);
-    border-radius: var(--r-btn);
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-size: var(--fs-desc);
-    font-weight: 700;
-    white-space: nowrap;
-    cursor: pointer;
-    &:hover {
-      background: var(--hover);
-    }
-    &:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: -2px;
-    }
-  }
-  &__list.is-on {
-    background: var(--heading);
-    border-color: var(--heading);
-    color: var(--on-dark);
-  }
-  &__more {
-    border-color: transparent;
-    background: none;
-    color: var(--text-2);
-    &.is-on {
-      color: var(--accent-fg);
-    }
-  }
-  &__n {
-    font-family: var(--font-num);
-    font-weight: 500;
-  }
+.c-place {
+  width: 20%;
+}
+.c-wait {
+  width: 30%;
+}
+.c-last {
+  width: 16%;
+}
+.last {
+  color: var(--text-2);
 }
 
 .chosen {
@@ -104,159 +32,6 @@
     font-size: var(--fs-sm);
     font-weight: 700;
     cursor: pointer;
-  }
-}
-
-.none {
-  margin: 0;
-  padding: var(--s7) var(--s5);
-  text-align: center;
-  color: var(--text-2);
-  font-size: var(--fs-desc);
-}
-
-// ─── the table ─────────────────────────────────────────────────────────────────────────────────────────────────────
-.grid {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-
-  .c-who {
-    width: 34%;
-  }
-  .c-place {
-    width: 20%;
-  }
-  .c-wait {
-    width: 30%;
-  }
-  .c-last {
-    width: 16%;
-  }
-
-  thead th {
-    height: 44px;
-    padding: 0 var(--s5);
-    border-bottom: 1px solid var(--border);
-    color: var(--text-3);
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    text-align: start;
-  }
-  tbody th,
-  td {
-    height: 76px;
-    padding: 0 var(--s5);
-    border-bottom: 1px solid var(--border);
-    font-size: var(--fs-desc);
-    font-weight: 400;
-    text-align: start;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: middle;
-  }
-  .last {
-    color: var(--text-2);
-  }
-  tr.ams-table-row {
-    cursor: pointer;
-    &:hover > *,
-    &.is-open > * {
-      background: var(--row-hover);
-    }
-  }
-}
-
-.name {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text);
-  font-size: var(--fs-card);
-  font-weight: 700;
-}
-button.name {
-  padding: 0;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  text-align: start;
-  cursor: pointer;
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-}
-
-.sub {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-3);
-  font-size: var(--fs-body);
-}
-
-.wait {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 700;
-  &.is-mine {
-    color: var(--warning);
-  }
-  &.is-none {
-    color: var(--text-3);
-    font-weight: 400;
-  }
-}
-
-// ─── narrow: one card per family ───────────────────────────────────────────────────────────────────────────────────
-.cards {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--s1);
-  width: 100%;
-  height: 116px;
-  padding: 0 var(--s4);
-  border: 0;
-  border-bottom: 1px solid var(--border);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--fs-desc);
-  text-align: start;
-  cursor: pointer;
-  &:hover {
-    background: var(--row-hover);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-
-  &__now {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--s3);
-    .wait {
-      min-width: 0;
-    }
-    .sub {
-      flex: none;
-    }
   }
 }
 
@@ -295,19 +70,6 @@ button.name {
 }
 
 @include bp.bp-phone {
-  .ready {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    &__lists {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      width: 100%;
-    }
-    &__list {
-      justify-content: center;
-      padding: 0 var(--s2);
-    }
-  }
   .filters__grid,
   .filters__checks {
     grid-template-columns: minmax(0, 1fr);

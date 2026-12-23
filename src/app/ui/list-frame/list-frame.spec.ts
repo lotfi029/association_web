@@ -1,0 +1,128 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import { AmsListFrame, ReadyList } from './list-frame';
+
+@Component({
+  imports: [AmsListFrame],
+  template: `
+    <ams-list-frame
+      heading="الأصناف"
+      testId="items"
+      [searchLabel]="searchLabel()"
+      [search]="'عدس'"
+      [hasFilters]="true"
+      [filtersChosen]="chosen()"
+      [lists]="lists()"
+      [loading]="loading()"
+      [failed]="failed()"
+      [rowCount]="rows()"
+      errorMessage="تعذّر تحميل الأصناف."
+      emptyTitle="لا يوجد صنف بهذا الاسم."
+      emptyHint="جرّب جزءًا أقصر منه."
+      (searchTyped)="said.push('search ' + $event)"
+      (filtersOpened)="said.push('filters')"
+      (listPicked)="said.push('list ' + $event)"
+      (retried)="said.push('retry')"
+    >
+      @if (canCreate()) {
+        <button listCreate type="button" id="create">صنف جديد</button>
+      }
+      <p id="rows">الصفوف</p>
+      <p id="pager" listPager>الصفحات</p>
+    </ams-list-frame>
+  `,
+})
+class Host {
+  readonly searchLabel = signal('ابحث عن صنف');
+  readonly chosen = signal(0);
+  readonly lists = signal<readonly ReadyList[]>([
+    { key: 'all', label: 'كل الأصناف', count: 8, on: true },
+    { key: 'low', label: 'تحتاج شراء', count: null, on: false },
+  ]);
+  readonly loading = signal(false);
+  readonly failed = signal(false);
+  readonly rows = signal(3);
+  readonly canCreate = signal(true);
+  readonly said: string[] = [];
+}
+
+function setup(init?: (h: Host) => void) {
+  const fixture = TestBed.createComponent(Host);
+  init?.(fixture.componentInstance);
+  fixture.detectChanges();
+  const el: HTMLElement = fixture.nativeElement;
+  return { el, host: fixture.componentInstance, by: (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`) };
+}
+
+describe('AmsListFrame', () => {
+  it('shows the title, the rows and the pager, and says what the user does', () => {
+    const { el, host, by } = setup();
+    expect(el.querySelector('h1')!.textContent).toBe('الأصناف');
+    expect(el.querySelector('#rows')).not.toBeNull();
+    expect(el.querySelector('#pager')).not.toBeNull();
+    const search = by('items-search') as HTMLInputElement;
+    expect(search.getAttribute('aria-label')).toBe('ابحث عن صنف');
+    expect(search.value).toBe('عدس');
+    search.value = 'أرز';
+    search.dispatchEvent(new Event('input'));
+    by('filters-open')!.click();
+    by('ready-low')!.click();
+    expect(host.said).toEqual(['search أرز', 'filters', 'list low']);
+  });
+
+  it('ready lists: the chosen one is pressed; a count not known yet is «—»', () => {
+    const { by } = setup();
+    expect(by('ready-all')!.getAttribute('aria-pressed')).toBe('true');
+    expect(by('ready-all')!.querySelector('.ams-list__n')!.textContent).toBe('8');
+    expect(by('ready-low')!.getAttribute('aria-pressed')).toBe('false');
+    expect(by('ready-low')!.querySelector('.ams-list__n')!.textContent).toBe('—');
+  });
+
+  it('«تصفية» shows how many filters are set, and nothing when none is', () => {
+    expect(setup().by('filters-open')!.querySelector('.ams-list__n')).toBeNull();
+    expect(setup((h) => h.chosen.set(2)).by('filters-open')!.querySelector('.ams-list__n')!.textContent).toBe('2');
+  });
+
+  it('loading: the one loading look with no rows yet; a reload keeps the rows', () => {
+    const first = setup((h) => {
+      h.loading.set(true);
+      h.rows.set(0);
+    });
+    expect(first.by('loading')!.textContent).toContain('جارٍ التحميل');
+    expect(first.el.querySelector('#rows')).toBeNull();
+    const again = setup((h) => h.loading.set(true));
+    expect(again.by('loading')).toBeNull();
+    expect(again.el.querySelector('#rows')).not.toBeNull();
+  });
+
+  it('failure: says what failed and always offers a retry', () => {
+    const { host, by, el } = setup((h) => {
+      h.failed.set(true);
+      h.rows.set(0);
+    });
+    expect(by('items-error')!.textContent).toContain('تعذّر تحميل الأصناف.');
+    expect(by('items-error')!.getAttribute('role')).toBe('alert');
+    expect(el.querySelector('#rows')).toBeNull();
+    by('load-retry')!.click();
+    expect(host.said).toEqual(['retry']);
+  });
+
+  it('empty: says why and what to do', () => {
+    const { by } = setup((h) => h.rows.set(0));
+    expect(by('items-none')!.querySelector('strong')!.textContent).toBe('لا يوجد صنف بهذا الاسم.');
+    expect(by('items-none')!.querySelector('p')!.textContent).toBe('جرّب جزءًا أقصر منه.');
+  });
+
+  it('the parts a list does not use are not there', () => {
+    const { el, by } = setup((h) => {
+      h.searchLabel.set('');
+      h.lists.set([]);
+      h.canCreate.set(false);
+    });
+    expect(by('items-search')).toBeNull();
+    expect(el.querySelector('.ams-list__ready')).toBeNull();
+    // Nothing in it, not even a space: on a phone `:empty` keeps the bottom bar away.
+    expect(el.querySelector('.ams-list__create')!.matches(':empty')).toBe(true);
+  });
+});

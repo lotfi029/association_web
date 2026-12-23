@@ -241,7 +241,7 @@ try {
   // RD2: «لها بنود في الانتظار» is the facet «الاحتياجات › بها انتظار» (`needs=waiting`, the API's comma-list form of
   // the old hasWaitingLines=true); the waiting counts are the list KPI row.
   await visit(im.page, '/families');
-  await im.page.getByTestId('family-search').fill(TAG);
+  await im.page.getByTestId('families-search').fill(TAG);
   await im.page.waitForTimeout(800);
   const [listRes] = await Promise.all([
     im.page.waitForResponse((r) => new URL(r.url()).pathname === '/api/families' && new URL(r.url()).searchParams.get('needs') === 'waiting'),

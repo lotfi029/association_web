@@ -41,7 +41,7 @@ try {
   // ─── §9.1 ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   const im = await login(browser, 'InventoryManager');
   await visit(im.page, '/families');
-  await im.page.getByTestId('family-search').fill(SAMPLE);
+  await im.page.getByTestId('families-search').fill(SAMPLE);
   const row = im.page.locator('tr', { hasText: family.familyNumber }).first();
   await row.waitFor({ timeout: 15000 });
   proof.check('§9.1 listed with its head', ((await row.textContent()) ?? '').includes('KPROOF-FC الأب'));

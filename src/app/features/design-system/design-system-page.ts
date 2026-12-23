@@ -17,6 +17,8 @@ import { AmsIcon, ICON_PATHS, IconName } from '@ui/icon/icon';
 import { DsTokens } from './ds-tokens';
 import { AmsLinesEditor, LinesEditorColumn, LinesEditorRow } from '@ui/lines-editor/lines-editor';
 import { AmsMetric } from '@ui/metric/metric';
+import { AmsListFrame, ReadyList } from '@ui/list-frame/list-frame';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsMeter } from '@ui/meter/meter';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
@@ -57,6 +59,9 @@ interface PagedTableDemoRow {
     AmsFileDrop,
     AmsIcon,
     AmsLinesEditor,
+    AmsListFrame,
+    AmsLoadError,
+    AmsLoading,
     AmsMetric,
     AmsMeter,
     AmsPageHeader,
@@ -88,6 +93,44 @@ interface PagedTableDemoRow {
 
       <div class="ds__grid">
         <app-ds-tokens />
+
+        <section class="panel panel--wide" data-testid="ds-list">
+          <h2>القائمة</h2>
+          <ams-list-frame
+            heading="الأصناف"
+            testId="ds-items"
+            searchLabel="ابحث عن صنف"
+            searchPlaceholder="اكتب اسم الصنف أو رمزه"
+            [hasFilters]="true"
+            [lists]="readyLists"
+            [rowCount]="listRows.length"
+          >
+            <ams-button listActions variant="secondary">تصدير</ams-button>
+            <table class="ams-rows" aria-label="الأصناف">
+              <thead>
+                <tr><th scope="col">الصنف</th><th scope="col">القسم</th><th scope="col">ما يحتاجه الآن</th></tr>
+              </thead>
+              <tbody>
+                @for (r of listRows; track r.code) {
+                  <tr>
+                    <th scope="row"><button type="button" class="ams-row__name">{{ r.name }}</button><span class="ams-row__sub"><bdi dir="ltr">{{ r.code }}</bdi></span></th>
+                    <td>{{ r.group }}</td>
+                    <td><span class="ams-row__now" [class.is-mine]="!!r.now" [class.is-none]="!r.now">{{ r.now || 'لا شيء' }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </ams-list-frame>
+        </section>
+
+        <section class="panel" data-testid="ds-loading">
+          <h2>أثناء التحميل</h2>
+          <ams-loading />
+        </section>
+        <section class="panel" data-testid="ds-load-error">
+          <h2>عند الفشل</h2>
+          <ams-load-error message="تعذّر تحميل الأصناف." />
+        </section>
 
         <section class="panel panel--wide" data-testid="ds-j">
           <h2>تصميم J — المخزون والمطبخ</h2>
@@ -318,6 +361,14 @@ interface PagedTableDemoRow {
   `,
 })
 export class DesignSystemPage {
+  protected readonly readyLists: readonly ReadyList[] = [
+    { key: 'all', label: 'كل الأصناف', count: 2, on: true },
+    { key: 'low', label: 'تحتاج شراء', count: 1, on: false },
+  ];
+  protected readonly listRows = [
+    { code: 'ITM-0012', name: 'عدس أصفر', group: 'بقوليات وحبوب', now: 'شراء 22 كجم' },
+    { code: 'ITM-0005', name: 'سكر', group: 'زيوت وسكر', now: '' },
+  ];
   protected readonly segOptions = [
     { id: 'd', label: 'يومي' },
     { id: 'w', label: 'أسبوعي' },

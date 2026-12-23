@@ -83,7 +83,7 @@
 // J (D-6): the server code, read-only, in Inter.
 .code {
   min-width: 72px;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-num);
   font-size: 12px;
   color: var(--text-3);
 }

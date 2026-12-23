@@ -4,7 +4,7 @@
 // Component styles are encapsulated (an attribute selector each), so the rules below double their class to win.
 
 [data-density='compact'] {
-  // Type (§1: Tajawal 13 body / 12 small / 14 section / 20 page title; Inter for numbers).
+  // Type (§1: 13 body / 12 small / 14 section / 20 page title).
   --fs-page: 20px;
   --fs-card: 14px;
   --fs-desc: 13px;

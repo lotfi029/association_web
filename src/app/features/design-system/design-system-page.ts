@@ -81,7 +81,7 @@ interface PagedTableDemoRow {
           <p>الرموز والمكوّنات المستخدمة في كل شاشات نظام رواد، من <code dir="ltr">_tokens.scss</code> — لا لون داخل المكوّنات إلا عبر هذه الرموز.</p>
         </div>
         <div class="ds__facts">
-          <span>الخط: <span dir="ltr">Tajawal</span> · الأرقام: <span dir="ltr">Inter</span></span>
+          <span>الخط والأرقام: <span dir="ltr">IBM Plex Sans Arabic</span></span>
           <span>الشبكة: 8 بكسل · من اليمين لليسار</span>
         </div>
       </header>

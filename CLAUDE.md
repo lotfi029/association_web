@@ -38,7 +38,7 @@ with the matching API change.
 - **Show the server's text.** Show the server's Arabic `detail` for an error; never parse it. Never add `Domain.*`
   codes to `ar.json`.
 - **Tokens only.** Colours come from `src/styles/_tokens.scss`, and `scripts/hex-gate.sh` must report 0. Fonts are the
-  self-hosted Tajawal + Inter.
+  self-hosted IBM Plex Sans Arabic (text and figures).
 - **Dates:** use `util/date.ts` only (`formatDateOnly`, `formatInstantCairo`, `<ams-date>`), with Latin digits.
   `scripts/date-gate.sh` fails on `| date`, native date inputs, `toLocale*`, or `Intl` outside `util/date`.
 - **Money** inputs use `isMoney()` (`util/money.ts`). Show a figure only when the API sends it; a null means the caller

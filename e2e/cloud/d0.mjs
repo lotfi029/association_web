@@ -4,8 +4,8 @@
 //   2. axe (WCAG 2.x A/AA): 0 serious/critical on /design-system and on the signed-in HR pages.
 //   3. Tokens live: the page canvas is --bg #F5F3EE, the primary button #0E7C86 with white text, the table head
 //      #F1F7F6, and <html> is pinned light (D-6) — no theme toggle anywhere.
-//   4. Offline fonts (D-7): with fonts.googleapis.com / fonts.gstatic.com aborted, «Tajawal» and «Inter» load from
-//      /fonts/…woff2 (document.fonts.check true), IBM Plex is gone, and nothing asked Google.
+//   4. Offline fonts (D-7): with fonts.googleapis.com / fonts.gstatic.com aborted, IBM Plex Sans Arabic loads from
+//      /fonts/…woff2 (document.fonts.check true), Tajawal and Inter are gone (DS), and nothing asked Google.
 //   5. The responsive sweep (390/768/1440, no horizontal page scroll) and the HR regression as Admin.
 // A screenshot of /design-system at 1440 goes to e2e/cloud/out/d0-design-system-1440.png (compared with the artboard).
 import { mkdirSync } from 'node:fs';
@@ -98,26 +98,26 @@ try {
   proof.check('token: --accent #0e7c86', tokens.accentVar === '#0e7c86', tokens.accentVar);
   proof.check('primary button #0E7C86 with white text', tokens.primaryBg === 'rgb(14, 124, 134)' && tokens.primaryFg === 'rgb(255, 255, 255)', `${tokens.primaryBg} / ${tokens.primaryFg}`);
   proof.check('table head --th-bg #F1F7F6', tokens.thBg === 'rgb(241, 247, 246)', tokens.thBg);
-  proof.check('body font stack starts with Tajawal', /^"?Tajawal/.test(tokens.body), tokens.body);
+  proof.check('body font stack starts with IBM Plex Sans Arabic', /^"?IBM Plex Sans Arabic/.test(tokens.body), tokens.body);
   proof.check('no theme toggle on the page', (await s.page.locator('button', { hasText: /^(داكن|فاتح)$/ }).count()) === 0);
 
   // Fonts.
   await s.page.evaluate(() => document.fonts.ready);
   const fonts = await s.page.evaluate(async () => {
-    await Promise.all([document.fonts.load('400 16px "Tajawal"', 'نص'), document.fonts.load('700 16px "Tajawal"', 'نص'), document.fonts.load('400 16px "Inter"', '123')]);
+    await Promise.all([document.fonts.load('400 16px "IBM Plex Sans Arabic"', 'نص'), document.fonts.load('700 16px "IBM Plex Sans Arabic"', 'نص'), document.fonts.load('400 16px "IBM Plex Sans Arabic"', '123')]);
     const loaded = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family.replace(/"/g, '')} ${f.weight}`);
     return {
-      tajawal: document.fonts.check('16px "Tajawal"', 'نص'),
-      inter: document.fonts.check('16px "Inter"', '123'),
+      text: document.fonts.check('16px "IBM Plex Sans Arabic"', 'نص'),
+      digits: document.fonts.check('16px "IBM Plex Sans Arabic"', '123'),
       loaded: [...new Set(loaded)],
-      plex: [...document.fonts].some((f) => f.family.includes('Plex')),
+      old: [...document.fonts].some((f) => /Tajawal|Inter/.test(f.family)),
     };
   });
-  proof.check('D-7: Tajawal loaded (document.fonts.check)', fonts.tajawal, fonts.loaded.join(', '));
-  proof.check('D-7: Inter loaded', fonts.inter);
-  proof.check('D-7: no IBM Plex @font-face left', !fonts.plex);
-  const tajFiles = s.fontFiles.filter((f) => f.path.startsWith('/fonts/tajawal/'));
-  proof.check('D-7: Tajawal woff2 served from /fonts/tajawal (all 200)', tajFiles.length > 0 && tajFiles.every((f) => f.status === 200), `${tajFiles.length} files`);
+  proof.check('DS: Plex loaded for Arabic (document.fonts.check)', fonts.text, fonts.loaded.join(', '));
+  proof.check('DS: Plex loaded for digits', fonts.digits);
+  proof.check('DS: no Tajawal or Inter @font-face left', !fonts.old);
+  const plexFiles = s.fontFiles.filter((f) => f.path.startsWith('/fonts/ibm-plex-sans-arabic/'));
+  proof.check('DS: Plex woff2 served from /fonts/ibm-plex-sans-arabic (all 200)', plexFiles.length > 0 && plexFiles.every((f) => f.status === 200), `${plexFiles.length} files`);
   proof.check('D-7: 0 requests to Google fonts', s.google.length === 0, `${s.google.length}`);
 
   // axe + sweep + screenshot.

@@ -119,7 +119,7 @@ import { AMS_PRINT_LETTERHEAD } from './print-letterhead';
       left: 50%;
       transform: translate(-50%, -50%) rotate(-35deg);
       font-size: 56px;
-      font-weight: 800;
+      font-weight: 700;
       white-space: nowrap;
       color: var(--print-watermark);
       pointer-events: none;

@@ -53,7 +53,7 @@ a {
   color: var(--accent);
 }
 
-// v2: Latin (codes, units, money) inside dir="ltr" reads in Inter.
+// v2: Latin (codes, units, money) inside dir="ltr" reads in the figures' font.
 [dir='ltr'] {
   font-family: var(--font-num);
 }

@@ -83,10 +83,24 @@ describe('IA (D1)', () => {
 
   it('BS-W6: a record link with no tab lands on the page drawerTab, a bare link on the first tab', () => {
     const viewer = holder('Beneficiaries.Sponsorships.View');
-    expect(resolveTab(page('spn'), null, viewer)?.id).toBe('dashboard');
+    expect(resolveTab(page('spn'), null, viewer)?.id).toBe('now');
     expect(resolveTab(page('spn'), null, viewer, true)?.id).toBe('sponsorships');
     expect(resolveTab(page('spn'), 'dashboard', viewer, true)?.id).toBe('dashboard');
     expect(page('spn').tabs.filter((t) => tabAllowed(t, viewer)).map((t) => t.id)).not.toContain('settings');
+  });
+
+  it('BRD: «الكفالات» lists four tabs; the engine\'s other screens are sub-screens that keep their address', () => {
+    const spn = page('spn');
+    expect(spn.tabs.filter((t) => !t.under).map((t) => t.id)).toEqual(['now', 'sponsorships', 'people', 'reports']);
+    const strip = new Set(spn.tabs.filter((t) => !t.under).map((t) => t.id));
+    for (const t of spn.tabs.filter((x) => x.under)) expect(strip.has(t.under as string), t.id).toBe(true);
+    const viewer = holder('Beneficiaries.Sponsorships.View');
+    for (const id of ['due', 'orders', 'payments', 'dashboard', 'needs']) expect(resolveTab(spn, id, viewer)?.id).toBe(id);
+    expect(canOpen('/sponsorships', viewer, 'orders')).toBe(true);
+    expect(canOpen('/sponsorships', viewer, 'settings')).toBe(false);
+    // The sponsors tab keeps the sponsors list's own gate.
+    expect(resolveTab(spn, null, holder('Inventory.Suppliers.View'))?.id).toBe('people');
+    expect(pageForPath('/sponsorships/0f8fad5b-d9cb-469f-a165-70867728950e')?.id).toBe('spn');
   });
 
   it('links /kitchen/meals with its tab (the bare path is the old recipes URL)', () => {
@@ -144,7 +158,7 @@ describe('IA (D4)', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     const withActions = IA_PAGES.filter((p) => p.actions?.length);
-    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'kprod', 'kmeals', 'ksetup', 'ftx', 'floan']);
+    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'spn', 'kprod', 'kmeals', 'ksetup', 'ftx', 'floan']);
     for (const p of withActions) {
       for (const a of p.actions!) {
         expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);

@@ -111,7 +111,10 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     list: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
   },
   // SPN: the sponsorship engine - one body per tab, every record in a floating window.
+  // BRD: four tabs («المطلوب الآن», «كل الكفالات», «الكفلاء», «التقارير»); the rest are their sub-screens (`IaTab.under`).
   spn: {
+    now: () => import('@features/sponsors/engine/spn-now-tab').then((m) => m.SpnNowTab),
+    people: () => import('@features/sponsors/list/sponsors-list').then((m) => m.SponsorsListPage),
     dashboard: () => import('@features/sponsors/engine/spn-dashboard').then((m) => m.SpnDashboardTab),
     needs: () => import('@features/sponsors/engine/needs/spn-needs-tab').then((m) => m.SpnNeedsTab),
     sponsorships: () =>
@@ -455,6 +458,14 @@ export function detailRoutes(): Route[] {
       canMatch: [permissionGuard(['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'])],
       loadComponent: () =>
         import('@features/sponsors/profile/sponsor-profile-page').then((m) => m.SponsorProfilePage),
+    },
+    // BRD: a sponsorship's page (its window's «فتح كصفحة»), /sponsorships/<guid>, guarded like the sponsorships list.
+    {
+      matcher: idMatcher('sponsorships'),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard(['Beneficiaries.Sponsorships.View'])],
+      loadComponent: () =>
+        import('@features/sponsors/engine/sponsorships/spn-sponsorship-page').then((m) => m.SpnSponsorshipPage),
     },
     // KW0 (KITCHEN-V2-WEB-PLAN §1): the kitchen detail pages - each a page component reading `paramMap 'id'`.
     {

@@ -35,3 +35,33 @@
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
+
+// BRD: the sub-screens of a tab (`IaTab.under`) - a quiet row of links under the tab strip.
+.hub__subs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s4);
+  margin-top: calc(-1 * var(--s3));
+  font-size: var(--fs-sm);
+}
+
+.hub__sub {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent-fg);
+  font-weight: 600;
+
+  &.is-on {
+    color: var(--heading);
+    text-decoration: none;
+  }
+}
+
+.hub__sub--back::after {
+  content: '/';
+  margin-inline-start: var(--s4);
+  color: var(--text-3);
+  font-weight: 400;
+}

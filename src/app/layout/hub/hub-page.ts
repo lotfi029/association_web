@@ -130,14 +130,25 @@ export interface HubRouteData {
               <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" />
             }
           </ams-page-header>
-          <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="activeTab()?.id ?? ''" [panels]="true" (activeChange)="select($event)" />
+          <ams-tabs label="تبويبات الصفحة" [tabs]="tabItems()" [active]="stripId()" [panels]="true" (activeChange)="select($event)" />
+          <!-- BRD: the sub-screens of the tab on screen (IaTab.under); on one of them, the way back to its tab. -->
+          @if (subLinks().length) {
+            <nav class="hub__subs" aria-label="صفحات تابعة" data-testid="hub-subs">
+              @if (activeTab()?.under) {
+                <a class="hub__sub hub__sub--back" [routerLink]="p.path" [queryParams]="backQuery()" data-testid="hub-sub-back">{{ parentLabel() }}</a>
+              }
+              @for (s of subLinks(); track s.id) {
+                <a class="hub__sub" [class.is-on]="s.on" [attr.aria-current]="s.on ? 'page' : null" [routerLink]="p.path" [queryParams]="s.query" [attr.data-testid]="'hub-sub-' + s.id">{{ s.label }}</a>
+              }
+            </nav>
+          }
         }
         @if (component(); as c) {
           <div
             class="hub__panel"
             [class.hub__panel--tabbed]="multi()"
             [attr.role]="multi() ? 'tabpanel' : null"
-            [attr.id]="multi() ? 'tabpanel-' + activeTab()?.id : null"
+            [attr.id]="multi() ? 'tabpanel-' + stripId() : null"
           >
             <ng-container *ngComponentOutlet="c" />
           </div>
@@ -184,9 +195,26 @@ export class HubPage {
     return page ? resolveTab(page, this.requested(), this.has, this.opensRecord()) : null;
   });
 
+  /** BRD: the strip's active tab - the tab on screen, or its parent when it is a sub-screen (`under`). */
+  protected readonly stripId = computed(() => {
+    const tab = this.activeTab();
+    return tab?.under ?? tab?.id ?? '';
+  });
+  protected readonly parentLabel = computed(() => this.page()?.tabs.find((t) => t.id === this.stripId())?.label ?? '');
+  protected readonly backQuery = computed(() => ({ [this.page()?.tabParam ?? 'tab']: this.stripId() }));
+  /** BRD: the allowed sub-screens of the strip's active tab. */
+  protected readonly subLinks = computed(() => {
+    const page = this.page();
+    const active = this.activeTab();
+    if (!page || !active) return [];
+    return page.tabs
+      .filter((t) => t.under === this.stripId() && tabAllowed(t, this.has))
+      .map((t) => ({ id: t.id, label: t.label, on: t.id === active.id, query: { [page.tabParam]: t.id } }));
+  });
+
   protected readonly tabItems = computed<readonly TabItem[]>(() =>
     (this.page()?.tabs ?? [])
-      .filter((t) => tabAllowed(t, this.has))
+      .filter((t) => !t.under && tabAllowed(t, this.has))
       .map((t) => {
         const counts = (t.badgeKeys ?? []).map((k) => this.badges.count(k)).filter((n): n is number => n !== null);
         const total = counts.reduce((a, b) => a + b, 0);
@@ -361,6 +389,7 @@ export class HubPage {
 
   protected select(id: string): void {
     const page = this.page();
+    // On a sub-screen the strip's active tab is its parent: picking it goes back to the parent itself.
     if (!page || id === this.activeTab()?.id) return;
     this.router.navigate([], { relativeTo: this.route, queryParams: { [page.tabParam]: id } });
   }

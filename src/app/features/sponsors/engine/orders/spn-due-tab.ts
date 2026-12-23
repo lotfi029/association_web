@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -20,7 +20,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
-import { addDays, formatDateOnly, todayCairo } from '@util/date';
+import { addDays, formatDateOnly, inclusiveDayCount, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
@@ -28,24 +28,36 @@ import { fundingVariant, httpError, options, recipientText, spnLabel } from '../
 
 const keyOf = (r: SpnDueRow): string => `${r.assignmentId}|${r.day}`;
 
+/** «متأخرة 3 أيام»: how many days a due row is past its day (0 = today). */
+export function lateDaysText(days: number): string {
+  if (days <= 0) return 'اليوم';
+  if (days === 1) return 'متأخرة يومًا واحدًا';
+  if (days === 2) return 'متأخرة يومين';
+  return days <= 10 ? `متأخرة ${days} أيام` : `متأخرة ${days} يومًا`;
+}
+
 /**
  * SPN «المستحق» (`GET /api/spn/due`): what the sponsorships owe their beneficiaries in a date range, with who funds each row.
  * Picking rows of ONE sponsorship and ONE kind prepares a disbursement order (`POST /api/spn/orders`). A held row can't be picked.
+ * BRD: with `now` it is the «كفالات حان صرفها» card of «المطلوب الآن» - everything due up to today, no filters, the
+ * sponsorship's name opening its window (`sponsorshipPicked`); the order is prepared the same way.
  */
 @Component({
   selector: 'app-spn-due-tab',
   imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsEmpty, AmsField, AmsFitRows, AmsKpiRow, AmsPagedTable, AmsPill, SpnLookupPicker],
   template: `
-    @if (due.value(); as d) {
+    @if (!now() && due.value()) {
       <ams-kpi-row [items]="kpis()" label="ملخص المستحق" />
     }
-    <ams-card class="board" [flush]="true">
+    <ams-card class="board" [flush]="true" [heading]="now() ? 'كفالات حان صرفها' : ''" [attr.data-testid]="now() ? 'spn-now-due' : null">
+      @if (!now()) {
       <div class="toolbar">
         <app-spn-lookup-picker label="الكفالة" [search]="sponsorshipSearch" [(value)]="sponsorshipId" [(selectedLabel)]="sponsorshipLabel" />
         <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
         <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
         <ams-field kind="select" label="النوع" [options]="kindOptions" [(value)]="kind" />
       </div>
+      }
       @if (canPrepare() && (due.value()?.rows?.length ?? 0) > 0) {
         <div class="toolbar">
           <span class="muted" data-testid="spn-due-selected">المحدد: {{ selected().size }} — {{ money(selectedTotal()) }}</span>
@@ -80,12 +92,18 @@ const keyOf = (r: SpnDueRow): string => `${r.assignmentId}|${r.day}`;
                 }
               </ng-template>
               <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span></ng-template>
+              <ng-template amsCellTemplate="name" let-row>
+                <button type="button" class="now-name" (click)="sponsorshipPicked.emit(row.sponsorshipId)" data-testid="spn-now-open">{{ row.sponsorshipNameAr }}</button>
+              </ng-template>
+              <ng-template amsCellTemplate="when" let-row>
+                <span [class.late-value]="lateDays(row) > 0">{{ whenText(row) }}</span>
+              </ng-template>
               <ng-template amsCellTemplate="need" let-row><span dir="ltr">{{ row.needNumber }}</span> {{ row.titleAr }}</ng-template>
               <ng-template amsCellTemplate="kind" let-row>{{ label('spnNature', row.kind) }}@if (row.isCashAlternative) { <span class="muted"> (بديل نقدي)</span> }</ng-template>
               <ng-template amsCellTemplate="funding" let-row><ams-pill [variant]="fundingVariant(row.funding)">{{ label('spnFunding', row.funding) }}</ams-pill></ng-template>
             </ams-paged-table>
           } @else {
-            <ams-empty message="لا مستحقات في هذه الفترة." />
+            <ams-empty [message]="now() ? 'لا كفالات حان صرفها.' : 'لا مستحقات في هذه الفترة.'" />
           }
         } @else if (due.error()) {
           <p class="error" role="alert">تعذّر تحميل المستحق. <button class="linkbtn" (click)="due.reload()">إعادة المحاولة</button></p>
@@ -115,6 +133,11 @@ const keyOf = (r: SpnDueRow): string => `${r.assignmentId}|${r.day}`;
   styleUrl: '../spn.scss',
 })
 export class SpnDueTab {
+  /** BRD: the «المطلوب الآن» card - due up to today, no filters. */
+  readonly now = input(false);
+  /** BRD (`now`): the sponsorship whose name was pressed. */
+  readonly sponsorshipPicked = output<string>();
+  private readonly today = todayCairo();
   private readonly api = inject(SpnApiService);
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
@@ -146,7 +169,10 @@ export class SpnDueTab {
   };
 
   protected readonly due = safeRxResource({
-    params: () => ({ sponsorshipId: this.sponsorshipId(), fundId: this.fundId() || null, from: this.from() || null, to: this.to() || null, kind: this.kind() || null }),
+    params: () =>
+      this.now()
+        ? { sponsorshipId: null, fundId: null, from: null, to: this.today, kind: null }
+        : { sponsorshipId: this.sponsorshipId(), fundId: this.fundId() || null, from: this.from() || null, to: this.to() || null, kind: this.kind() || null },
     stream: ({ params }) => {
       this.selected.set(new Map());
       return this.api.due(params);
@@ -163,11 +189,21 @@ export class SpnDueTab {
   private readonly rows = computed(() => this.due.value()?.rows ?? []);
   protected readonly paging: PagingQuery = new PagingQuery(
     () => [this.sponsorshipId(), this.fundId(), this.from(), this.to(), this.kind()],
-    { total: (): number => this.rows().length, fit: () => this.fitSize() },
+    // The card of «المطلوب الآن» shares its page with other cards: a fixed 10 rows, not what fits the screen.
+    { total: (): number => this.rows().length, fit: () => (this.now() ? 10 : this.fitSize()) },
   );
   protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
 
-  protected readonly columns = computed<readonly TableColumn[]>(() => [
+  protected readonly columns = computed<readonly TableColumn[]>(() => this.now() ? this.nowColumns() : this.fullColumns());
+  private readonly nowColumns = computed<readonly TableColumn[]>(() => [
+    ...(this.canPrepare() ? [{ key: 'pick', label: 'اختيار', stackRole: 'action' } as TableColumn] : []),
+    { key: 'name', label: 'الكفالة', stackRole: 'main' },
+    { key: 'family', label: 'لمن' },
+    { key: 'amount', label: 'المستحق', numeric: true, stackRole: 'end' },
+    { key: 'when', label: 'الموعد' },
+    { key: 'funding', label: 'التمويل', hideAt: 'tablet' },
+  ]);
+  private readonly fullColumns = computed<readonly TableColumn[]>(() => [
     ...(this.canPrepare() ? [{ key: 'pick', label: 'اختيار', stackRole: 'action' } as TableColumn] : []),
     { key: 'sponsorship', label: 'الكفالة', hideAt: 'phone' },
     { key: 'need', label: 'الاحتياج', stackRole: 'main' },
@@ -183,6 +219,8 @@ export class SpnDueTab {
   protected readonly cellText = (row: SpnDueRow, key: string): string => {
     switch (key) {
       case 'sponsorship': return row.sponsorshipNumber;
+      case 'name': return row.sponsorshipNameAr;
+      case 'when': return this.whenText(row);
       case 'need': return `${row.needNumber ?? ''} ${row.titleAr}`.trim();
       case 'family': return recipientText(row.recipient);
       case 'person': return row.beneficiaryNameAr ?? '—';
@@ -194,6 +232,19 @@ export class SpnDueTab {
       default: return '';
     }
   };
+
+  /** Re-reads the due list (the host calls it after a change made elsewhere on its page). */
+  reload(): void {
+    this.due.reload();
+  }
+
+  protected lateDays(row: SpnDueRow): number {
+    return row.day < this.today ? inclusiveDayCount(row.day, this.today) - 1 : 0;
+  }
+
+  protected whenText(row: SpnDueRow): string {
+    return row.day > this.today ? formatDateOnly(row.day) : lateDaysText(this.lateDays(row));
+  }
 
   /** «رصيد الصندوق»: the chosen fund's balance now (`GET /api/spn/funds/{id}/money`). */
   private readonly fundMoney = safeRxResource({

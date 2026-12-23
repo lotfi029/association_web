@@ -65,6 +65,9 @@ export interface IaTab {
   readonly context?: 'inventory' | 'kitchen' | 'hr';
   /** D2: the side-list group a section sits under (a `layout: 'side'` page — Settings). */
   readonly group?: string;
+  /** BRD: a sub-screen of another tab of the page (that tab's id). It keeps its own address and guard, but the tab strip
+   * does not list it: the strip shows its parent as active, and the parent tab links to it. */
+  readonly under?: string;
 }
 
 /** D4: a page header action — opens a tab's create form (`?<tabParam>=<tab>&new=1`), shown with its permission. */
@@ -457,23 +460,33 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        // SPN: the sponsorship engine (needs, sponsorships, due list, orders, payments, reports, settings).
-        // Every record opens in a floating window (`?open=`), never a side panel.
+        // SPN: the sponsorship engine. BRD: four tabs - what to do now, every sponsorship, the sponsors, the reports.
+        // The engine's other screens keep their addresses as sub-screens (`under`) of the tab they belong to.
+        // A record opens in its window (`?open=`); a sponsorship also has a page (`/sponsorships/<id>`).
         id: 'spn',
         label: 'الكفالات',
         icon: 'heart',
         path: '/sponsorships',
         tabParam: 'tab',
         drawerTab: 'sponsorships',
+        // The header's «جديد»: each opens the create window of the screen that owns it (`?new=1`).
+        actions: [
+          { id: 'sponsorship', label: 'كفالة جديدة', tab: 'sponsorships', permission: 'Beneficiaries.Sponsorships.Manage' },
+          { id: 'sponsor', label: 'كفيل جديد', tab: 'people', permission: 'Inventory.Suppliers.Create' },
+          { id: 'payment', label: 'تسجيل دفعة', detail: 'مبلغ دفعه كفيل', tab: 'payments', permission: 'Beneficiaries.SponsorPayments.Record' },
+        ],
         tabs: [
-          tab('dashboard', 'لوحة الكفالات', ['Beneficiaries.Sponsorships.View'], null),
-          tab('needs', 'الاحتياجات', ['Beneficiaries.Sponsorships.View'], null),
-          tab('sponsorships', 'الكفالات', ['Beneficiaries.Sponsorships.View'], null),
-          tab('due', 'المستحقات', ['Beneficiaries.Sponsorships.View'], null),
-          tab('orders', 'أوامر الصرف', ['Beneficiaries.Sponsorships.View'], null),
-          tab('payments', 'الدفعات', ['Beneficiaries.Sponsorships.View'], null),
+          tab('now', 'المطلوب الآن', ['Beneficiaries.Sponsorships.View'], null),
+          tab('sponsorships', 'كل الكفالات', ['Beneficiaries.Sponsorships.View'], null),
+          // The sponsors list's own gate (`GET /api/spn/sponsors`): Suppliers.View OR Beneficiaries.Sponsorships.View.
+          tab('people', 'الكفلاء', ['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'], null),
           tab('reports', 'التقارير', ['Beneficiaries.Sponsorships.View'], null),
-          tab('settings', 'الإعدادات', ['Beneficiaries.Sponsorships.Settings'], null),
+          tab('due', 'المستحقات القادمة', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
+          tab('orders', 'أوامر الصرف', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
+          tab('payments', 'الدفعات', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
+          tab('dashboard', 'لوحة الكفالات', ['Beneficiaries.Sponsorships.View'], null, { under: 'now' }),
+          tab('needs', 'احتياجات الكفالات', ['Beneficiaries.Sponsorships.View'], null, { under: 'sponsorships' }),
+          tab('settings', 'إعدادات الكفالات', ['Beneficiaries.Sponsorships.Settings'], null, { under: 'sponsorships' }),
         ],
       },
       {

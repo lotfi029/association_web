@@ -394,3 +394,69 @@
   background: transparent;
   cursor: default;
 }
+
+// BRD: the steps in the side window (`ams-drawer` owns the frame, the title and the scrolling).
+.ams-side-window {
+  display: contents;
+  --drawer-z: 71;
+}
+
+.ams-wizard-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+
+  .ams-wizard__body {
+    gap: var(--s4);
+  }
+
+  .ams-wizard__steps {
+    border: 0;
+    border-radius: var(--r-input);
+    padding: var(--s1);
+  }
+
+  .ams-wizard__pane {
+    overflow: visible;
+    padding: 0;
+  }
+}
+
+.ams-wizard-side__foot {
+  display: grid;
+  gap: var(--s2);
+  width: 100%;
+
+  .ams-wizard__foot {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .ams-wizard__general-error,
+  .ams-wizard__discard {
+    border: 1px solid;
+    border-radius: var(--r-btn);
+    padding: var(--s2) var(--s3);
+  }
+
+  .ams-wizard__general-error {
+    border-color: var(--danger-bd);
+  }
+
+  .ams-wizard__discard {
+    border-color: var(--warning-bd);
+  }
+}
+
+// Five steps or more do not fit with their names: only the current one is named, the others are numbers (named for a
+// screen reader).
+@media (min-width: 561px) {
+  .ams-wizard-side .ams-wizard__steps:has(> :nth-child(5)) .ams-wizard__step:not(.is-current) .ams-wizard__step-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

@@ -1,8 +1,11 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { Component, input, model, output } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, inject, input, model, output } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
+import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 let confirmDialogIds = 0;
 
@@ -15,9 +18,28 @@ let confirmDialogIds = 0;
  */
 @Component({
   selector: 'ams-confirm-dialog',
-  imports: [CdkTrapFocus, AmsButton],
+  imports: [CdkTrapFocus, NgTemplateOutlet, AmsButton, AmsDrawer],
+  // Inside a detail page its side window is still an overlay, never the page's inline drawer.
+  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
-    @if (open()) {
+    <ng-template #content><ng-content /></ng-template>
+    @if (side) {
+      <!-- BRD: the confirmation in the side window; the safe «رجوع» takes the first focus. -->
+      <div class="ams-side-window" [attr.data-testid]="open() ? 'confirm-window' : null">
+        <ams-drawer [open]="open()" [title]="title()" sizeKey="confirm" initialSize="s" [describedBy]="description() ? descId : null" (closed)="onSideClose()">
+          <div class="ams-side-window__body">
+            @if (description()) {
+              <p class="ams-confirm-dialog__desc" [id]="descId">{{ description() }}</p>
+            }
+            <ng-container [ngTemplateOutlet]="content" />
+          </div>
+          <div amsDrawerFoot class="ams-side-window__foot">
+            <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onConfirm()">{{ confirmLabel() }}</ams-button>
+            <span cdkFocusInitial><ams-button variant="secondary" [disabled]="busy()" (click)="onDismiss()">{{ cancelLabel() }}</ams-button></span>
+          </div>
+        </ams-drawer>
+      </div>
+    } @else if (open()) {
       <div
         class="ams-scrim"
         role="dialog"
@@ -31,7 +53,7 @@ let confirmDialogIds = 0;
           @if (description()) {
             <p class="ams-confirm-dialog__desc" [id]="descId">{{ description() }}</p>
           }
-          <ng-content />
+          <ng-container [ngTemplateOutlet]="content" />
           <div class="ams-confirm-dialog__actions">
             <ams-button variant="secondary" [disabled]="busy()" (click)="onDismiss()">{{ cancelLabel() }}</ams-button>
             <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onConfirm()">{{ confirmLabel() }}</ams-button>
@@ -55,13 +77,14 @@ export class AmsConfirmDialog {
   readonly confirmed = output<void>();
   readonly dismissed = output<void>();
 
+  protected readonly side = inject(AMS_WINDOW_PLACEMENT) === 'side';
   protected readonly titleId = `ams-confirm-dialog-title-${++confirmDialogIds}`;
   protected readonly descId = `ams-confirm-dialog-desc-${confirmDialogIds}`;
-  private readonly overlay = useOverlay(() => this.open(), 'confirm-dialog');
+  private readonly overlay = useOverlay(() => this.open() && !this.side, 'confirm-dialog');
   private resolver: ((value: boolean) => void) | null = null;
 
   constructor() {
-    useFocusReturn(() => this.open());
+    useFocusReturn(() => this.open() && !this.side);
   }
 
   /** Opens the dialog; resolves `true` on confirm, `false` on «رجوع» / Escape. */
@@ -87,6 +110,10 @@ export class AmsConfirmDialog {
     event.stopPropagation();
     event.preventDefault();
     if (this.overlay.isTop() && !this.busy()) this.onDismiss();
+  }
+
+  protected onSideClose(): void {
+    if (!this.busy()) this.onDismiss();
   }
 
   protected onDismiss(): void {

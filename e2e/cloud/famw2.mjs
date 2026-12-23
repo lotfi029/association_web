@@ -579,13 +579,13 @@ try {
   ]) {
     await lay.page.setViewportSize({ width: 1440, height: 900 });
     await clickTid(lay.page, btn);
-    await lay.page.locator('.ams-wizard').last().waitFor();
+    await lay.page.locator('[data-testid="drawer-window"]').last().waitFor();
     await lay.page.waitForTimeout(400);
-    await proof.sweep(lay, `famw2-${name}`, { drawer: '.ams-wizard' });
+    await proof.sweep(lay, `famw2-${name}`, { drawer: '[data-testid="drawer-window"]' });
     await proof.axe(lay, `${name} dialog`);
-    const latin = await latinWords(lay.page, '.ams-wizard', { allow: ['KPROOF', 'FAMW2', tag] });
+    const latin = await latinWords(lay.page, '[data-testid="drawer-window"]', { allow: ['KPROOF', 'FAMW2', tag] });
     proof.check(`${name} dialog: Arabic only`, latin.length === 0, latin.join(', ') || 'none');
-    await closeOverlay(lay.page, lay.page.locator('.ams-wizard'));
+    await closeOverlay(lay.page, lay.page.locator('[data-testid="drawer-window"]'));
   }
   await lay.page.setViewportSize({ width: 1440, height: 900 });
   await openTab(lay.page, visit, ids.h, 'history');

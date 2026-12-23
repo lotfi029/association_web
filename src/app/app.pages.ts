@@ -6,6 +6,7 @@ import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
 import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
 import { RECORD_PAGES, RecordPageKind } from '@core/nav/record-pages';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 
 type Loader = () => Promise<Type<unknown>>;
@@ -297,6 +298,10 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 };
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
+/** BRD: the pages whose forms, confirmations and reasons open in the side window, never centred. */
+const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'bwait', 'spons', 'spn', 'bset']);
+const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
+
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];
   for (const group of IA_GROUPS) {
@@ -332,6 +337,7 @@ function hubRouteAt(page: IaPage, path: string): Route {
     pathMatch: 'full',
     canMatch: [permissionGuard(union)],
     component: HubPage,
+    ...(SIDE_WINDOW_PAGES.has(page.id) ? { providers: SIDE_WINDOWS } : {}),
     data,
   };
 }
@@ -428,11 +434,13 @@ export function detailRoutes(): Route[] {
     // NWF N5: a need's full page (the window's «فتح كصفحة كاملة»), /beneficiaries/needs/<guid>.
     {
       matcher: idMatcher('beneficiaries/needs'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard(['Inventory.Beneficiaries.View', 'Beneficiaries.Needs.ViewMoney'])],
       loadComponent: () => import('@features/beneficiaries/needs/need-page').then((m) => m.NeedPage),
     },
     {
       matcher: idMatcher('beneficiaries', true),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard('Inventory.Beneficiaries.View')],
       loadComponent: () =>
         import('@features/beneficiaries/profile/beneficiary-profile-page').then(
@@ -442,6 +450,7 @@ export function detailRoutes(): Route[] {
     // RD2 (R6.2): a sponsor's page, /sponsors/<guid>[/<tab>].
     {
       matcher: idMatcher('sponsors', true),
+      providers: SIDE_WINDOWS,
       // SPN: the API's own gate - Suppliers.View OR Beneficiaries.Sponsorships.View.
       canMatch: [permissionGuard(['Inventory.Suppliers.View', 'Beneficiaries.Sponsorships.View'])],
       loadComponent: () =>

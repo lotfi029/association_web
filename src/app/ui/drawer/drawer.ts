@@ -85,6 +85,7 @@ export interface DrawerChip {
           role="dialog"
           aria-modal="true"
           [attr.aria-labelledby]="titleId"
+          [attr.aria-describedby]="describedBy()"
           cdkTrapFocus
           [cdkTrapFocusAutoCapture]="true"
           data-testid="drawer-window"
@@ -145,7 +146,7 @@ export interface DrawerChip {
             }
             @if (pageLink()) {
               <button class="ams-drawer__open" type="button" (click)="openAsPage()" aria-label="فتح كصفحة" title="فتح كصفحة" data-testid="drawer-page-link">
-                <ams-icon name="external" [size]="16" />
+                <ams-icon name="fullPage" [size]="18" />
               </button>
             }
             <!-- SFW: the close icon is the window's own (no caller ever projected one, so the button used to be blank). -->
@@ -208,6 +209,10 @@ export class AmsDrawer {
   /** NWF (08 header): the title as a link (the need window's family name opens the family). */
   readonly titleLink = input<string | null>(null);
   protected readonly banded = computed(() => this.band() || this.chips().length > 0 || !!this.meta());
+  /** BRD: a form's first height on a phone is three quarters, so more than one field shows. */
+  readonly tallOnPhone = input(false);
+  /** BRD: the id of the text that describes the window (a confirmation's sentence). */
+  readonly describedBy = input<string | null>(null);
   readonly closed = output<void>();
 
   protected readonly page = inject(AMS_DRAWER_PAGE, { optional: true, skipSelf: true });
@@ -229,6 +234,7 @@ export class AmsDrawer {
     sizeKey: () => this.sizeKey(),
     initialSize: () => this.initialSize(),
     canOpenPage: () => !!this.pageLink(),
+    tallOnPhone: () => this.tallOnPhone(),
   });
   protected readonly heightValue = computed(() => String(this.win.size() >= (WIN.phoneHalf + WIN.phoneThreeQuarters) / 2 ? WIN.phoneThreeQuarters : WIN.phoneHalf));
 

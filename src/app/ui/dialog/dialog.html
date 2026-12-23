@@ -1,4 +1,47 @@
-@if (open()) {
+<ng-template #content><ng-content /></ng-template>
+<ng-template #extra><ng-content select="[amsDialogFooter]" /></ng-template>
+<ng-template #discard>
+  @if (confirmingDiscard()) {
+    <div class="ams-dialog__discard" role="alert" data-testid="dialog-discard">
+      <span>تجاهل التغييرات؟</span>
+      <ams-button variant="danger" size="sm" (click)="close(true)">تجاهل</ams-button>
+      <ams-button variant="secondary" size="sm" (click)="keepEditing()">متابعة التعديل</ams-button>
+    </div>
+  }
+</ng-template>
+<ng-template #buttons>
+  @if (showSave()) {
+    <span class="ams-dialog__primary">
+      <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onSave()" data-testid="dialog-save">
+        {{ primaryLabel() }}
+      </ams-button>
+    </span>
+    <span data-dialog-cancel>
+      <ams-button variant="secondary" [disabled]="busy()" (click)="requestClose()" data-testid="dialog-cancel">{{ cancelLabel() }}</ams-button>
+    </span>
+  } @else {
+    <span data-dialog-cancel>
+      <ams-button variant="secondary" (click)="close(true)" data-testid="dialog-cancel">إغلاق</ams-button>
+    </span>
+  }
+  <ng-container [ngTemplateOutlet]="extra" />
+</ng-template>
+@if (side) {
+  <div class="ams-side-window" [attr.data-testid]="open() ? testId() : null">
+    <ams-drawer [open]="open()" [title]="title()" [sizeKey]="'dialog-' + size()" [initialSize]="initialSize()" [tallOnPhone]="true" (closed)="onSideClose()">
+      <div class="ams-side-window__body">
+        @if (subtitle()) {
+          <p class="ams-dialog__subtitle">{{ subtitle() }}</p>
+        }
+        <ng-container [ngTemplateOutlet]="content" />
+      </div>
+      <div amsDrawerFoot class="ams-side-window__foot">
+        <ng-container [ngTemplateOutlet]="discard" />
+        <ng-container [ngTemplateOutlet]="buttons" />
+      </div>
+    </ams-drawer>
+  </div>
+} @else if (open()) {
   <div class="ams-dialog-scrim">
     <button type="button" class="ams-backdrop" tabindex="-1" aria-label="إغلاق" (click)="requestClose()"></button>
     <div
@@ -25,31 +68,11 @@
         </button>
       </header>
       <div class="ams-dialog__body">
-        <ng-content />
+        <ng-container [ngTemplateOutlet]="content" />
       </div>
-      @if (confirmingDiscard()) {
-        <div class="ams-dialog__discard" role="alert" data-testid="dialog-discard">
-          <span>تجاهل التغييرات؟</span>
-          <ams-button variant="danger" size="sm" (click)="close(true)">تجاهل</ams-button>
-          <ams-button variant="secondary" size="sm" (click)="keepEditing()">متابعة التعديل</ams-button>
-        </div>
-      }
+      <ng-container [ngTemplateOutlet]="discard" />
       <footer class="ams-dialog__foot">
-        @if (showSave()) {
-          <span class="ams-dialog__primary">
-            <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onSave()" data-testid="dialog-save">
-              {{ primaryLabel() }}
-            </ams-button>
-          </span>
-          <span data-dialog-cancel>
-            <ams-button variant="secondary" [disabled]="busy()" (click)="requestClose()" data-testid="dialog-cancel">{{ cancelLabel() }}</ams-button>
-          </span>
-        } @else {
-          <span data-dialog-cancel>
-            <ams-button variant="secondary" (click)="close(true)" data-testid="dialog-cancel">إغلاق</ams-button>
-          </span>
-        }
-        <ng-content select="[amsDialogFooter]" />
+        <ng-container [ngTemplateOutlet]="buttons" />
       </footer>
     </div>
   </div>

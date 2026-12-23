@@ -2,7 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, model, output, signal, untracked } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
+import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-placement';
 
 /**
  * FW (owner 2026-11-11): the floating window every «… جديد» opens - the REQUIRED fields only, then «المزيد من التفاصيل».
@@ -25,6 +26,8 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 @Component({
   selector: 'ams-quick-create',
   imports: [AmsDialog, AmsButton, AmsDrawer, NgTemplateOutlet],
+  // Inside a detail page its side window is still an overlay, never the page's inline drawer.
+  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
     <ng-template #fields>
       <div class="qc" [attr.data-view]="detailed() ? 'detailed' : 'quick'">
@@ -36,34 +39,37 @@ import { AmsDrawer } from '@ui/drawer/drawer';
         }
       </div>
     </ng-template>
-    @if (placement() === 'side') {
-      <ams-drawer [open]="open()" [title]="title()" [sizeKey]="sizeKey()" initialSize="m" [pageLink]="null" (closed)="requestClose()">
-        <div class="qc-side" [attr.data-testid]="testId()">
-          @if (subtitle()) {
-            <p class="qc-side__sub">{{ subtitle() }}</p>
-          }
-          <ng-container [ngTemplateOutlet]="fields" />
-        </div>
-        <div amsDrawerFoot class="qc-side__foot">
-          @if (confirmingDiscard()) {
-            <div class="qc-side__discard" role="alert" data-testid="dialog-discard">
-              <span>تجاهل التغييرات؟</span>
-              <ams-button variant="danger" size="sm" (click)="close()">تجاهل</ams-button>
-              <ams-button variant="secondary" size="sm" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
-            </div>
-          }
-          @if (secondLabel()) {
-            <ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
-          }
-          <ams-button [variant]="secondLabel() ? 'secondary' : 'primary'" [disabled]="busy()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button>
-          <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إلغاء</ams-button>
-          @if (showMore() && !detailed()) {
-            <span class="qc__more">
-              <ams-button variant="ghost" [disabled]="busy()" data-testid="quick-more" (click)="goMore()">{{ moreLabel() }}</ams-button>
-            </span>
-          }
-        </div>
-      </ams-drawer>
+    @if (effectivePlacement() === 'side') {
+      <!-- The test id covers the footer too, as in the dialog; a form that names its own placement keeps it on the body. -->
+      <div class="qc-window" [attr.data-testid]="open() && !placement() ? testId() : null">
+        <ams-drawer [tallOnPhone]="routePlacement === 'side'" [open]="open()" [title]="title()" [sizeKey]="sizeKey()" initialSize="m" [pageLink]="null" (closed)="requestClose()">
+          <div class="qc-side" [attr.data-testid]="placement() ? testId() : null">
+            @if (subtitle()) {
+              <p class="qc-side__sub">{{ subtitle() }}</p>
+            }
+            <ng-container [ngTemplateOutlet]="fields" />
+          </div>
+          <div amsDrawerFoot class="qc-side__foot">
+            @if (confirmingDiscard()) {
+              <div class="qc-side__discard" role="alert" data-testid="dialog-discard">
+                <span>تجاهل التغييرات؟</span>
+                <ams-button variant="danger" size="sm" (click)="close()">تجاهل</ams-button>
+                <ams-button variant="secondary" size="sm" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
+              </div>
+            }
+            @if (secondLabel()) {
+              <ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
+            }
+            <ams-button [variant]="secondLabel() ? 'secondary' : 'primary'" [disabled]="busy()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button>
+            <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إلغاء</ams-button>
+            @if (showMore() && !detailed()) {
+              <span class="qc__more">
+                <ams-button variant="ghost" [disabled]="busy()" data-testid="quick-more" (click)="goMore()">{{ moreLabel() }}</ams-button>
+              </span>
+            }
+          </div>
+        </ams-drawer>
+      </div>
     } @else {
     <ams-dialog
       [(open)]="open"
@@ -112,6 +118,10 @@ import { AmsDrawer } from '@ui/drawer/drawer';
     .qc__more {
       margin-inline-start: auto;
     }
+    .qc-window {
+      display: contents;
+      --drawer-z: 72;
+    }
     .qc-side {
       display: grid;
       gap: var(--s3);
@@ -157,8 +167,9 @@ export class AmsQuickCreate {
   readonly showMore = input(true);
   /** False: the full form lives elsewhere - `more` is emitted and the window closes. */
   readonly detailsInline = input(true);
-  /** FRD: `'side'` opens the form in the side window (Finance creates); `'centre'` is the dialog. */
-  readonly placement = input<'centre' | 'side'>('centre');
+  /** FRD: `'side'` opens the form in the side window (Finance creates); `'centre'` is the dialog. BRD: unset follows the
+   * route (`AMS_WINDOW_PLACEMENT`). */
+  readonly placement = input<WindowPlacement | null>(null);
   /** FRD: the form's name for the side window's remembered size (`ams.win.<formKey>-create`). */
   readonly formKey = input('form');
   /** FRD: a second primary action next to save («ترحيل الآن»); none = absent. */
@@ -169,6 +180,8 @@ export class AmsQuickCreate {
   readonly closed = output<void>();
   readonly second = output<void>();
 
+  protected readonly routePlacement = inject(AMS_WINDOW_PLACEMENT);
+  protected readonly effectivePlacement = computed(() => this.placement() ?? this.routePlacement);
   protected readonly sizeKey = computed(() => `${this.formKey()}-create`);
   protected readonly confirmingDiscard = signal(false);
 

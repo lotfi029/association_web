@@ -1,9 +1,12 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, afterRenderEffect, computed, inject, input, model, output, signal, untracked } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
+import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
 let dialogIds = 0;
 
@@ -19,11 +22,14 @@ let dialogIds = 0;
  * Keyboard: Escape closes only when it is the top overlay (`useOverlay`); focus starts on the first field - on «إلغاء» for
  * a `danger` dialog (owner revision) - and returns to the opener (`useFocusReturn`). `dirty` makes every close (✕, «إلغاء»,
  * Escape, the scrim) ask «تجاهل التغييرات؟» inline first. `busy` disables both buttons while the caller's request runs.
+ * BRD: under a route that provides `AMS_WINDOW_PLACEMENT` = `'side'` it is the side window (`ams-drawer`) instead.
  * The caller saves on `(saved)` and closes with `open.set(false)` (or `[(open)]`), so a failed save keeps it open.
  */
 @Component({
   selector: 'ams-dialog',
-  imports: [CdkTrapFocus, AmsButton, AmsIcon],
+  imports: [CdkTrapFocus, NgTemplateOutlet, AmsButton, AmsDrawer, AmsIcon],
+  // Inside a detail page a dialog's side window is still an overlay, never the page's inline drawer.
+  providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   templateUrl: './dialog.html',
   styleUrl: './dialog.scss',
   host: { style: 'display: contents' },
@@ -45,15 +51,20 @@ export class AmsDialog {
   readonly saved = output<void>();
   readonly closed = output<void>();
 
+  protected readonly side = inject(AMS_WINDOW_PLACEMENT) === 'side';
+  protected readonly initialSize = computed(() => (({ sm: 's', md: 'm', lg: 'l' }) as const)[this.size()]);
   protected readonly titleId = `ams-dialog-title-${++dialogIds}`;
   protected readonly confirmingDiscard = signal(false);
   protected readonly primaryLabel = computed(() => this.saveLabel() ?? (this.danger() ? 'حذف نهائي' : 'حفظ'));
-  private readonly overlay = useOverlay(() => this.open(), 'dialog');
+  private readonly overlay = useOverlay(() => this.open() && !this.side, 'dialog');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly fieldSelector = ['input:not([type=hidden]):not([disabled])', 'select', 'textarea', 'button']
+    .map((s) => `${this.side ? '.ams-side-window__body' : '.ams-dialog__body'} ${s}`)
+    .join(', ');
   private focusedFor = false;
 
   constructor() {
-    useFocusReturn(() => this.open());
+    useFocusReturn(() => this.open() && !this.side); // the side window returns focus itself
     // First focus once per opening: the first field, or «إلغاء» on a danger dialog.
     afterRenderEffect(() => {
       const isOpen = this.open();
@@ -64,18 +75,24 @@ export class AmsDialog {
           return;
         }
         if (this.focusedFor) return;
-        const panel = this.host.querySelector<HTMLElement>('.ams-dialog');
+        const panel = this.host.querySelector<HTMLElement>(this.side ? '[data-testid="drawer-window"]' : '.ams-dialog');
         if (!panel) return;
         this.focusedFor = true;
         const target = this.danger()
           ? panel.querySelector<HTMLElement>('[data-dialog-cancel] button')
-          : panel.querySelector<HTMLElement>('.ams-dialog__body input:not([type=hidden]):not([disabled]), .ams-dialog__body select, .ams-dialog__body textarea, .ams-dialog__body button');
+          : panel.querySelector<HTMLElement>(this.fieldSelector);
         const first = target ?? panel.querySelector<HTMLElement>('[data-dialog-cancel] button');
         // `cdkTrapFocusAutoCapture` (focus back to the opener on close) also focuses on open: point it at the same element.
         first?.setAttribute('cdkFocusInitial', '');
         first?.focus();
       });
     });
+  }
+
+  /** The side window's ✕, Escape or scrim. While «تجاهل التغييرات؟» is asked it waits for an answer, so a second Escape
+   * never throws the edits away. */
+  protected onSideClose(): void {
+    if (!this.confirmingDiscard()) this.requestClose();
   }
 
   protected onSave(): void {

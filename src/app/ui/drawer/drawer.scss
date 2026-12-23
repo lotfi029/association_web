@@ -6,7 +6,8 @@
   position: fixed;
   inset: 0;
   background: var(--overlay);
-  z-index: 60;
+  // BRD: a confirmation or a form in a side window sits above the record's window (`--drawer-z`).
+  z-index: var(--drawer-z, 60);
   display: flex;
   justify-content: flex-end;
 

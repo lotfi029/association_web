@@ -43,3 +43,23 @@
   gap: var(--s2);
   margin-top: var(--s2);
 }
+
+// BRD: the same window as a side window (`ams-drawer`), above the record's own window.
+.ams-side-window {
+  display: contents;
+  --drawer-z: 74;
+}
+
+.ams-side-window__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.ams-side-window__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  width: 100%;
+}

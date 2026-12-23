@@ -151,6 +151,8 @@ export interface WindowSizeOptions {
   readonly sizeKey: () => string;
   readonly initialSize: () => WindowInitialSize;
   readonly canOpenPage: () => boolean;
+  /** BRD: a form opens three quarters high on a phone when nothing is remembered; a record opens at half. */
+  readonly tallOnPhone?: () => boolean;
 }
 
 export interface WindowSize {
@@ -213,7 +215,7 @@ export function createWindowSize(options: WindowSizeOptions): WindowSize {
   const firstSize = (): number => {
     const m = mode();
     const vw = viewport().w;
-    if (m === 'phone') return WIN.phoneHalf;
+    if (m === 'phone') return options.tallOnPhone?.() ? WIN.phoneThreeQuarters : WIN.phoneHalf;
     if (m === 'narrow') return Math.round(vw * 0.6);
     return WIN[options.initialSize()];
   };

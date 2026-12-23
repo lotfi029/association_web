@@ -1,4 +1,5 @@
 @use '../../../styles/breakpoints' as bp;
+@use '../../../styles/main-action';
 
 .ams-list__head,
 .ams-list__actions,
@@ -151,20 +152,6 @@
   .ams-list__pick {
     height: 44px;
   }
-
-  // The main button stays at the bottom, on top of the module bar (56px).
-  .ams-list__create:not(:empty) {
-    position: fixed;
-    inset-inline: 0;
-    bottom: calc(57px + env(safe-area-inset-bottom));
-    z-index: 30;
-    display: grid;
-    padding: var(--s2) var(--s4);
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-  }
-
-  :host:has(.ams-list__create:not(:empty)) {
-    padding-bottom: 72px;
-  }
 }
+
+@include main-action.fixed-on-phone('.ams-list__create');

@@ -1,0 +1,22 @@
+@use 'breakpoints' as bp;
+
+// DS: on a phone the page's one main button stays at the bottom, on top of the module bar (56px). `$slot` is the wrapper the
+// button is projected into; an empty one (the user may not do it) takes no room.
+@mixin fixed-on-phone($slot) {
+  @include bp.bp-phone {
+    #{$slot}:not(:empty) {
+      position: fixed;
+      inset-inline: 0;
+      bottom: calc(57px + env(safe-area-inset-bottom));
+      z-index: 30;
+      display: grid;
+      padding: var(--s2) var(--s4);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    :host:has(#{$slot}:not(:empty)) {
+      padding-bottom: 72px;
+    }
+  }
+}

@@ -11,7 +11,8 @@ export interface AttentionAction {
 
 export interface AttentionItem {
   readonly id: string;
-  readonly icon: IconName;
+  /** Not shown in the boxed look. */
+  readonly icon?: IconName;
   readonly title: string;
   readonly meta: string;
   readonly tag?: string;
@@ -31,15 +32,20 @@ export interface AttentionItem {
  * Design v2 «بحاجة إلى إجراء» row list (Main / InvOverview / KitToday / FinOverview): a 40px accent icon tile, a bold
  * title with an optional status pill, a --text-2 meta line, then either inline actions (approve / reject) or an
  * «فتح» link. Rows are separated by a 1px --border rule, 16/24 padding. The list itself is data-free.
+ *
+ * DS: `[boxed]` is the approved look of the tasks on a module home and on a record's «الآن»: a warning box for each task,
+ * no icon, full-size buttons. The row look goes when the last page that uses it moves over.
  */
 @Component({
   selector: 'ams-attention-list',
   imports: [RouterLink, AmsIcon],
   template: `
-    <ul class="ams-attention">
+    <ul class="ams-attention" [class.ams-attention--boxed]="boxed()">
       @for (item of items(); track item.id) {
         <li class="ams-attention__row" [attr.data-attention-id]="item.id">
-          <span class="ams-attention__tile"><ams-icon [name]="item.icon" [size]="18" /></span>
+          @if (item.icon && !boxed()) {
+            <span class="ams-attention__tile"><ams-icon [name]="item.icon" [size]="18" /></span>
+          }
           <div class="ams-attention__text">
             <div class="ams-attention__title">
               <b>{{ item.title }}</b>
@@ -80,6 +86,7 @@ export interface AttentionItem {
 })
 export class AmsAttentionList {
   readonly items = input.required<readonly AttentionItem[]>();
+  readonly boxed = input(false);
   /** The id of an item whose action is in flight — its buttons disable. */
   readonly busy = input<string | null>(null);
   readonly acted = output<{ item: AttentionItem; action: string }>();

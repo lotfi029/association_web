@@ -179,3 +179,16 @@
   flex-direction: column;
   gap: 12px;
 }
+
+// On a phone a layout's main button is fixed to the screen; here it stays inside its own panel.
+.ds__grid > .panel {
+  contain: layout;
+
+  // The room the app's own bottom bar takes under that button.
+  @include bp.bp-phone {
+    &[data-testid='ds-record'],
+    &[data-testid='ds-home'] {
+      padding-bottom: 80px;
+    }
+  }
+}

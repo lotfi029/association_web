@@ -19,6 +19,9 @@ import { AmsLinesEditor, LinesEditorColumn, LinesEditorRow } from '@ui/lines-edi
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsListFrame, ReadyList } from '@ui/list-frame/list-frame';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsModuleHome } from '@ui/module-home/module-home';
+import { AmsRecordTop } from '@ui/record-top/record-top';
+import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 import { AmsMeter } from '@ui/meter/meter';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
@@ -62,6 +65,9 @@ interface PagedTableDemoRow {
     AmsListFrame,
     AmsLoadError,
     AmsLoading,
+    AmsModuleHome,
+    AmsRecordTop,
+    AmsSettingsCard,
     AmsMetric,
     AmsMeter,
     AmsPageHeader,
@@ -121,6 +127,43 @@ interface PagedTableDemoRow {
               </tbody>
             </table>
           </ams-list-frame>
+        </section>
+
+        <section class="panel panel--wide" data-testid="ds-record">
+          <h2>أعلى صفحة السجل</h2>
+          <ams-record-top heading="عدس أصفر" backLabel="الأصناف" backLink="/design-system">
+            <ams-pill recordStatus variant="success">نشط</ams-pill>
+            <bdi recordMeta dir="ltr">ITM-0012</bdi>
+            <span recordMeta>بقوليات وحبوب</span>
+            <ams-button recordMain variant="primary">شراء</ams-button>
+            <ams-button recordActions variant="secondary">تعديل</ams-button>
+            <ams-button recordActions variant="danger">إيقاف</ams-button>
+          </ams-record-top>
+        </section>
+
+        <section class="panel panel--wide" data-testid="ds-home">
+          <h2>الصفحة الأولى للوحدة</h2>
+          <ams-module-home heading="المخزون" subheading="الأربعاء، 23 ديسمبر" [tasks]="homeTasks" (acted)="lastAction.set($event.item.title)">
+            <ams-button homeCreate variant="primary">مستند جديد</ams-button>
+            <ams-stat-card label="قيمة المخزون" value="184,320" unit="ج.م" caption="بمتوسط التكلفة" />
+            <ams-stat-card label="قيمة مخازن المطابخ" value="22,750" unit="ج.م" caption="خارج المخزون الرئيسي" />
+            <ams-stat-card label="تبرعات هذا الشهر" value="14" caption="بقيمة 31,400 ج.م" />
+            <ams-stat-card label="أجهزة معارة" value="27" caption="منها واحد متأخر" />
+          </ams-module-home>
+        </section>
+
+        <section class="panel panel--wide" data-testid="ds-settings">
+          <h2>بطاقة الإعدادات</h2>
+          <ams-settings-card
+            heading="بيانات الجمعية"
+            hint="تظهر في رأس كل ملف يُصدَّر."
+            saveLabel="حفظ بيانات الجمعية"
+            [changed]="settingName() !== savedName()"
+            (saved)="savedName.set(settingName())"
+          >
+            <ams-field label="اسم الجمعية" [value]="settingName()" (valueChange)="settingName.set('' + ($event ?? ''))" />
+            <ams-field label="الهاتف" [optional]="true" />
+          </ams-settings-card>
         </section>
 
         <section class="panel" data-testid="ds-loading">
@@ -369,6 +412,13 @@ export class DesignSystemPage {
     { code: 'ITM-0012', name: 'عدس أصفر', group: 'بقوليات وحبوب', now: 'شراء 22 كجم' },
     { code: 'ITM-0005', name: 'سكر', group: 'زيوت وسكر', now: '' },
   ];
+  protected readonly homeTasks: readonly AttentionItem[] = [
+    { id: 'low', title: '3 أصناف تحت حد الطلب', meta: 'عدس أصفر، زيت عباد الشمس، بطانية شتوية', actions: [{ id: 'buy', label: 'شراء', variant: 'primary' }] },
+    { id: 'in', title: 'تحويلان ينتظران الاستلام', meta: 'إلى مخزن سنورس، أقدمهما منذ يومين', actions: [{ id: 'receive', label: 'استلام', variant: 'secondary' }] },
+    { id: 'late', title: 'إعارة متأخرة', meta: 'سرير طبي، كان موعده منذ 6 أيام', link: '/design-system', linkLabel: 'متابعة' },
+  ];
+  protected readonly savedName = signal('رواد للأعمال الخيرية');
+  protected readonly settingName = signal('رواد للأعمال الخيرية');
   protected readonly segOptions = [
     { id: 'd', label: 'يومي' },
     { id: 'w', label: 'أسبوعي' },

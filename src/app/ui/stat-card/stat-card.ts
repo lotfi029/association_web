@@ -6,9 +6,9 @@ import { AmsIcon, IconName } from '@ui/icon/icon';
 export type StatTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'accent';
 
 /**
- * Design v2 KPI card (InvOverview / KitToday / FinOverview): label 13/500, value Inter 28/700 with an optional small
- * unit («ج.م»), a caption line tinted by `tone`, an optional icon tile and an optional link over the whole card.
- * Values are always real (bound by the page) — `null` renders «—», never a placeholder number.
+ * DS: the one tile for a figure - its name, the value with an optional small unit («ج.م»), and a caption tinted by `tone`;
+ * an optional icon, and an optional link over the whole tile. `ams-kpi-row` and `ams-metric` go when their pages move here.
+ * Values are always real (bound by the page) - `null` renders «—», never a placeholder number.
  */
 @Component({
   selector: 'ams-stat-card',

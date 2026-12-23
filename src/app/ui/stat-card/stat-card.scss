@@ -25,8 +25,7 @@ a.ams-stat:hover {
 
 .ams-stat__label {
   flex: 1;
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  font-size: var(--fs-body);
   color: var(--text-2);
 }
 
@@ -78,8 +77,9 @@ a.ams-stat:hover {
     // figure shrinks with its card (container width), so a narrow card keeps «634,400.00» whole.
     min-width: 0;
     overflow-wrap: break-word;
-    font-size: var(--fs-kpi);
-    font-size: clamp(var(--fs-card), 6cqi, var(--fs-kpi));
+    color: var(--heading);
+    font-size: var(--fs-page);
+    font-size: clamp(var(--fs-card), 10cqi, var(--fs-page));
     font-weight: 700;
     letter-spacing: -0.025em;
     line-height: 1.2;

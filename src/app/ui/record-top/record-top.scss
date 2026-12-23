@@ -1,0 +1,83 @@
+@use '../../../styles/breakpoints' as bp;
+@use '../../../styles/main-action';
+
+:host {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.ams-top__crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  color: var(--text-2);
+
+  a {
+    flex: none;
+    color: var(--accent);
+
+    &:hover {
+      color: var(--accent-h);
+    }
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.ams-top__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+.ams-top__text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.ams-top__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+
+  h1 {
+    min-width: 0;
+    font-size: var(--fs-page);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+}
+
+.ams-top__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  color: var(--text-2);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.ams-top__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ams-top__main:empty {
+  display: none;
+}
+
+@include main-action.fixed-on-phone('.ams-top__main');

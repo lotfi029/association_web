@@ -356,7 +356,9 @@ describe('the kitchen\'s «الإعدادات»', () => {
         await start(MANAGER, { [LEFTOVERS]: [LEFT] });
         expect(words(page.byId('kw-leftovers'))).toContain('عدس الجمعة');
         await page.press('إرجاع للمخزن');
-        expect(page.byId('kitchen-return-leftover')).not.toBeNull();
+        // The line's own window; what happens in it is `closed-line-leftovers.spec.ts`.
+        expect(asked('/api/kitchen/production-lines/l1')).toBe(true);
+        expect(page.byId('drawer-close')).not.toBeNull();
       });
 
       it('leftovers are not asked for without the lines\' permission', async () => {

@@ -6,7 +6,7 @@
   <div class="cell-actions">
     @if (canUpdate() && !merged()) {
       <ams-button variant="primary" size="sm" (click)="openAdd()" data-testid="member-add"
-        >إضافة فرد</ams-button
+        >فرد جديد</ams-button
       >
     }
     @if (canRestructure()) {
@@ -34,12 +34,9 @@
 }
 
 @if (members.isLoading() && !members.hasValue()) {
-  <div class="muted">جارٍ التحميل…</div>
+  <ams-loading />
 } @else if (members.error()) {
-  <p class="muted" role="alert">
-    تعذّر تحميل الأفراد.
-    <button type="button" class="linklike" (click)="members.reload()">إعادة المحاولة</button>
-  </p>
+  <ams-load-error message="تعذّر تحميل الأفراد." (retried)="members.reload()" />
 } @else if (rows().length === 0) {
   <ams-empty message="لا أفراد مسجَّلون." />
 } @else {

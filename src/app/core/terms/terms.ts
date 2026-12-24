@@ -19,7 +19,7 @@ export const TERMS = {
   // the person
   persons: 'الأفراد',
   members: 'أفراد الأسرة',
-  addPerson: 'إضافة فرد',
+  addPerson: 'فرد جديد',
   personSpecific: 'فرد محدد (اختياري)',
   // the head
   head: 'رب الأسرة',

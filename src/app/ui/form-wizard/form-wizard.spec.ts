@@ -7,7 +7,7 @@ import { AmsFormWizard, AmsWizardStep, type WizardErrors, type WizardStep } from
 
 @Component({
   imports: [AmsFormWizard, AmsWizardStep, AmsField],
-  template: `<ams-form-wizard #wiz [(open)]="open" title="إضافة فرد" subtitle="أسرة محمد أحمد" [mode]="mode()" [steps]="steps"
+  template: `<ams-form-wizard #wiz [(open)]="open" title="فرد جديد" subtitle="أسرة محمد أحمد" [mode]="mode()" [steps]="steps"
       [validate]="validate" [errorMap]="errorMap" (saved)="saves = saves + 1">
       <ng-template amsWizardStep="basic"><ams-field label="الاسم الكامل" [(value)]="name" [error]="wiz.error('name')" /></ng-template>
       <ng-template amsWizardStep="id"><ams-field label="الرقم القومي" [(value)]="nid" [error]="wiz.error('nid')" /></ng-template>

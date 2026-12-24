@@ -15,6 +15,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
@@ -54,7 +55,7 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
  */
 @Component({
   selector: 'app-family-lendings-tab',
-  imports: [AmsButton, AmsDateRange, AmsField, AmsKpiRow, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
+  imports: [AmsButton, AmsDateRange, AmsField, AmsKpiRow, AmsLoadError, AmsLoading, AmsPagedTable, AmsPill, AmsCellTemplateDirective, RouterLink],
   template: `
     <div class="tab-lnd" data-testid="family-lendings">
       <div class="lnd-actions">
@@ -73,12 +74,9 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
 
       <h3 class="lnd-h">لديه الآن</h3>
       @if (open.isLoading() && !open.hasValue()) {
-        <p class="empty-note">جارٍ التحميل…</p>
+        <ams-loading />
       } @else if (open.error()) {
-        <p class="empty-note" role="alert">
-          تعذّر تحميل العهد.
-          <button type="button" class="linklike" (click)="open.reload()">إعادة المحاولة</button>
-        </p>
+        <ams-load-error message="تعذّر تحميل العهد." (retried)="open.reload()" />
       } @else {
         <div class="lnd-cards" data-testid="family-lending-open">
           @for (i of openItems(); track i.lendingItemId) {
@@ -129,7 +127,9 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
         <ams-field label="الفرد" kind="select" emptyLabel="كل الأفراد" [optional]="true" [options]="memberOptions()" [value]="memberId()" (valueChange)="setFilter(() => memberId.set($event ?? ''))" />
         <ams-date-range fromLabel="أُعيرت من" toLabel="إلى" [(from)]="from" [(to)]="to" (fromChange)="page.set(1)" (toChange)="page.set(1)" />
       </div>
-      @if (history.hasValue() && historyRows().length === 0) {
+      @if (history.error()) {
+        <ams-load-error message="تعذّر تحميل سجل العهد." (retried)="history.reload()" />
+      } @else if (history.hasValue() && historyRows().length === 0) {
         <p class="empty-note">لا بنود بهذه التصفية.</p>
       } @else {
         <ams-paged-table
@@ -151,31 +151,43 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
       }
 
       <h3 class="lnd-h">الأحداث</h3>
-      <ol class="lnd-events" data-testid="family-lending-events">
-        @for (e of events(); track e.id) {
-          <li>
-            <b>{{ e.eventTypeAr }}</b> · {{ e.productNameAr }} <span dir="ltr">{{ e.unitNumber }}</span>
-            @if (e.documentNumber) {
-              · <span dir="ltr">{{ e.documentNumber }}</span>
-            }
-            <span class="empty-note"> — {{ instant(e.atUtc) }}</span>
-          </li>
-        } @empty {
-          <li class="empty-note">لا أحداث.</li>
-        }
-      </ol>
+      @if (eventsRes.error()) {
+        <ams-load-error message="تعذّر تحميل أحداث العهد." (retried)="eventsRes.reload()" />
+      } @else if (!eventsRes.hasValue()) {
+        <ams-loading />
+      } @else {
+        <ol class="lnd-events" data-testid="family-lending-events">
+          @for (e of events(); track e.id) {
+            <li>
+              <b>{{ e.eventTypeAr }}</b> · {{ e.productNameAr }} <span dir="ltr">{{ e.unitNumber }}</span>
+              @if (e.documentNumber) {
+                · <span dir="ltr">{{ e.documentNumber }}</span>
+              }
+              <span class="empty-note"> — {{ instant(e.atUtc) }}</span>
+            </li>
+          } @empty {
+            <li class="empty-note">لا أحداث.</li>
+          }
+        </ol>
+      }
 
       <h3 class="lnd-h">الإقرارات</h3>
-      <ul class="lnd-events">
-        @for (p of pledges.value() ?? []; track p.attachmentId) {
-          <li>
-            <button type="button" class="linklike" dir="ltr" (click)="download(p)">{{ p.originalName }}</button>
-            <span class="empty-note"> · <span dir="ltr">{{ p.lendingNumber }}</span> · {{ instant(p.uploadedAtUtc) }}</span>
-          </li>
-        } @empty {
-          <li class="empty-note">لا إقرارات مرفوعة.</li>
-        }
-      </ul>
+      @if (pledges.error()) {
+        <ams-load-error message="تعذّر تحميل الإقرارات." (retried)="pledges.reload()" />
+      } @else if (!pledges.hasValue()) {
+        <ams-loading />
+      } @else {
+        <ul class="lnd-events">
+          @for (p of pledges.value(); track p.attachmentId) {
+            <li>
+              <button type="button" class="linklike" dir="ltr" (click)="download(p)">{{ p.originalName }}</button>
+              <span class="empty-note"> · <span dir="ltr">{{ p.lendingNumber }}</span> · {{ instant(p.uploadedAtUtc) }}</span>
+            </li>
+          } @empty {
+            <li class="empty-note">لا إقرارات مرفوعة.</li>
+          }
+        </ul>
+      }
     </div>
   `,
   styleUrl: './profile-tabs.scss',

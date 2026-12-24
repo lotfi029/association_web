@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-FILES=(src/app/features/beneficiaries src/app/ui/need-chips src/app/ui/record-top src/app/ui/module-home src/app/ui/settings-card)
+FILES=(src/app/features/beneficiaries src/app/ui/need-chips src/app/ui/record-top src/app/ui/module-home src/app/ui/settings-card src/app/ui/list-frame src/app/ui/load-state)
 INCLUDE=(--include=*.ts --include=*.html --include=*.scss)
 COMMENT='^[^:]+:[0-9]+:\s*(//|\*|/\*|<!--)'
 

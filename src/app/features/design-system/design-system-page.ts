@@ -126,6 +126,21 @@ interface PagedTableDemoRow {
               </tbody>
             </table>
           </ams-list-frame>
+          <p class="ds__note">قائمة في مجموعات: سطر تحت العنوان، وبطاقة لكل مجموعة.</p>
+          <ams-list-frame
+            heading="الأصناف الناقصة"
+            testId="ds-groups"
+            searchLabel="ابحث في الأصناف الناقصة"
+            searchPlaceholder="اكتب اسم الصنف أو رمزه"
+            [searchMax]="100"
+            [ownCards]="true"
+            [rowCount]="listRows.length"
+          >
+            <span listSummary>صنف واحد يحتاج شراء.</span>
+            <ams-button listActions variant="secondary">تصدير</ams-button>
+            <ams-card heading="تحتاج شراء"><p class="ds__note">أرز مصري</p></ams-card>
+            <ams-card heading="تكفي هذا الشهر"><ams-empty message="لا شيء هنا الآن." /></ams-card>
+          </ams-list-frame>
         </section>
 
         <section class="panel panel--wide" data-testid="ds-record">

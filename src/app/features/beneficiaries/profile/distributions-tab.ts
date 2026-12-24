@@ -10,6 +10,7 @@ import type { FamilyIssueItem } from '@data/inventory/models/document.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsDate } from '@ui/date/date';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { safeRxResource } from '@util/safe-resource';
 
@@ -34,7 +35,7 @@ const STATUS_PILL: Readonly<
  */
 @Component({
   selector: 'app-family-distributions-tab',
-  imports: [AmsDate, AmsPill, RouterLink],
+  imports: [AmsDate, AmsLoadError, AmsLoading, AmsPill, RouterLink],
   template: `
     <div class="tab-dst">
       @if (canIssue()) {
@@ -49,14 +50,9 @@ const STATUS_PILL: Readonly<
       }
       @if (canView()) {
         @if (history.isLoading()) {
-          <div class="drawer-loading">جارٍ التحميل…</div>
+          <ams-loading class="state" />
         } @else if (history.error()) {
-          <p class="empty-note" role="alert" data-testid="ben-issue-history-error">
-            تعذّر تحميل سجل الصرف.
-            <button type="button" class="linklike" (click)="history.reload()">
-              إعادة المحاولة
-            </button>
-          </p>
+          <ams-load-error class="state" message="تعذّر تحميل سجل الصرف." (retried)="history.reload()" data-testid="ben-issue-history-error" />
         } @else {
           <div class="rows" data-testid="ben-issue-rows">
             @for (dst of rows(); track dst.id) {

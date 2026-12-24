@@ -1,8 +1,10 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { AmsCard } from '@ui/card/card';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { inputValue } from '@util/dom';
 
 /** One ready list: a button with its count (`null` = not known yet, shown as «—»). */
 export interface ReadyList<TKey extends string = string> {
@@ -17,15 +19,20 @@ export interface ReadyList<TKey extends string = string> {
  * lists, then one card with the rows and the pager. The frame also shows the one look for loading, failure (always with
  * «إعادة المحاولة») and an empty list. Every part is optional except the title; the page keeps its data, rows and windows.
  *
- * Slots: `[listCreate]` the one create button (fixed at the bottom on a phone), `[listActions]` other buttons,
- * `[listChosen]` the chosen filters, the default slot the rows (`styles/_list.scss`), `[listPager]` the pager.
+ * Slots: `[listSummary]` one line under the title, `[listCreate]` the one create button (fixed at the bottom on a phone),
+ * `[listActions]` other buttons, `[listChosen]` the chosen filters, the default slot the rows (`styles/_list.scss`),
+ * `[listPager]` the pager, or what else stays under the rows.
+ * A page whose rows are in groups sets `ownCards`: it brings a card for each group, and the frame only spaces them.
  */
 @Component({
   selector: 'ams-list-frame',
-  imports: [AmsCard, AmsFitRows, AmsIcon, AmsLoadError, AmsLoading],
+  imports: [AmsCard, AmsFitRows, AmsIcon, AmsLoadError, AmsLoading, NgTemplateOutlet],
   template: `
     <header class="ams-list__head">
-      <h1>{{ heading() }}</h1>
+      <div>
+        <h1>{{ heading() }}</h1>
+        <div class="ams-list__summary"><ng-content select="[listSummary]" /></div>
+      </div>
       <div class="ams-list__actions">
         <ng-content select="[listActions]" />
         <div class="ams-list__create"><ng-content select="[listCreate]" /></div>
@@ -41,8 +48,9 @@ export interface ReadyList<TKey extends string = string> {
               type="search"
               [attr.aria-label]="label"
               [placeholder]="searchPlaceholder()"
+              [attr.maxlength]="searchMax()"
               [value]="search()"
-              (input)="searchTyped.emit($any($event.target).value)"
+              (input)="searchTyped.emit(inputValue($event))"
               [attr.data-testid]="testId() + '-search'"
             />
           </div>
@@ -70,30 +78,43 @@ export interface ReadyList<TKey extends string = string> {
     }
     <ng-content select="[listChosen]" />
 
-    <ams-card class="ams-list__card" [flush]="true">
-      <div class="ams-list__rows" amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="fitRows.emit($event)" [attr.aria-busy]="loading()">
-        @switch (state()) {
-          @case ('loading') {
-            <ams-loading />
+    <!-- The slots are written once here: a slot may be in the template only one time. -->
+    <ng-template #rows><ng-content /></ng-template>
+    <ng-template #pager><ng-content select="[listPager]" /></ng-template>
+
+    @if (ownCards() && state() === 'rows') {
+      <div class="ams-list__cards" [attr.aria-busy]="loading()"><ng-container [ngTemplateOutlet]="rows" /></div>
+    } @else {
+      <ams-card class="ams-list__card" [flush]="true">
+        <div class="ams-list__rows" amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="fitRows.emit($event)" [attr.aria-busy]="loading()">
+          @switch (state()) {
+            @case ('loading') {
+              <ams-loading />
+            }
+            @case ('failed') {
+              <ams-load-error [message]="errorMessage()" (retried)="retried.emit()" [attr.data-testid]="testId() + '-error'" />
+            }
+            @case ('empty') {
+              <div class="ams-list__none" [attr.data-testid]="testId() + '-none'">
+                <strong>{{ emptyTitle() }}</strong>
+                @if (emptyHint()) {
+                  <p>{{ emptyHint() }}</p>
+                }
+              </div>
+            }
+            @default {
+              <ng-container [ngTemplateOutlet]="rows" />
+            }
           }
-          @case ('failed') {
-            <ams-load-error [message]="errorMessage()" (retried)="retried.emit()" [attr.data-testid]="testId() + '-error'" />
-          }
-          @case ('empty') {
-            <div class="ams-list__none" [attr.data-testid]="testId() + '-none'">
-              <strong>{{ emptyTitle() }}</strong>
-              @if (emptyHint()) {
-                <p>{{ emptyHint() }}</p>
-              }
-            </div>
-          }
-          @default {
-            <ng-content />
-          }
+        </div>
+        @if (!ownCards()) {
+          <ng-container [ngTemplateOutlet]="pager" />
         }
-      </div>
-      <ng-content select="[listPager]" />
-    </ams-card>
+      </ams-card>
+    }
+    @if (ownCards()) {
+      <ng-container [ngTemplateOutlet]="pager" />
+    }
   `,
   styleUrl: './list-frame.scss',
   host: { style: 'display: block' },
@@ -106,11 +127,15 @@ export class AmsListFrame<TKey extends string = string> {
   readonly searchLabel = input('');
   readonly searchPlaceholder = input('');
   readonly search = input('');
+  /** The most characters the search takes; `null` = no limit. */
+  readonly searchMax = input<number | null>(null);
   readonly hasFilters = input(false);
   /** How many filters are set (the number on «تصفية»). */
   readonly filtersChosen = input(0);
   readonly lists = input<readonly ReadyList<TKey>[]>([]);
 
+  /** The page brings its own cards: the frame draws none around the rows and doesn't measure how many fit. */
+  readonly ownCards = input(false);
   readonly loading = input(false);
   readonly failed = input(false);
   /** The rows on screen: 0 shows the loading or the empty look. */
@@ -127,6 +152,8 @@ export class AmsListFrame<TKey extends string = string> {
   readonly listPicked = output<TKey>();
   readonly retried = output<void>();
   readonly fitRows = output<number>();
+
+  protected readonly inputValue = inputValue;
 
   /** A reload keeps the rows on screen; only a list with nothing to show says it is loading. */
   protected readonly state = computed(() => {

@@ -36,9 +36,9 @@
   }
 
   @if (list.isLoading() && !list.hasValue()) {
-    <div class="att__loading">جارٍ التحميل…</div>
+    <ams-loading />
   } @else if (loadError(); as msg) {
-    <p class="att__error" role="alert">{{ msg }}</p>
+    <ams-load-error [message]="msg" (retried)="list.reload()" />
   } @else if (items().length === 0) {
     <p class="att__empty">لا توجد مرفقات.</p>
   } @else {

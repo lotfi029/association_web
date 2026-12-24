@@ -88,9 +88,11 @@
       flex: none;
       cursor: row-resize;
 
+      // One teal strip with the header under it.
+      &,
       &:hover,
       &:focus-visible {
-        background: none;
+        background: var(--band-bg);
       }
 
       &:focus-visible .ams-drawer__grip-bar {
@@ -150,8 +152,9 @@
 
   &__head {
     flex: none;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    // DS: every window's header is the frame's light teal.
+    background: var(--band-bg);
+    border-bottom: 1px solid var(--band-bd);
     display: flex;
     align-items: center;
     gap: var(--s3);
@@ -224,9 +227,8 @@
     padding-top: 0;
   }
 
-  // FRD: the tinted header band (chips, title, meta line, the figure on the far side).
+  // FRD: the header with chips, title, meta line, and the figure on the far side.
   &__head--band {
-    background: var(--band-bg);
     align-items: flex-start;
   }
 

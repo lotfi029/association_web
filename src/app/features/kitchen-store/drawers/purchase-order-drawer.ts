@@ -143,15 +143,16 @@ export class PurchaseOrderDrawer {
   });
 
   /** PO-6S: the Inventory side writes with `PurchaseOrders.Manage` on an operable warehouse; the Kitchen side writes with
-   * `Kitchen.Purchases.Manage` on a kitchen warehouse («مخازن المطبخ» - the page's `storeOptions` there). The API checks the
-   * same rule (403 `PurchaseOrder.KitchenWarehouseOnly`). Before PO-6S the Kitchen side was read-only (history). */
+   * `Kitchen.Purchases.Manage` on a kitchen warehouse («مخازن المطبخ»): the order says so itself (`toKitchen`), because the
+   * home and the order's own page pass no `storeOptions`; a new order picks from them. The API checks
+   * the same rule (403 `PurchaseOrder.KitchenWarehouseOnly`). Before PO-6S the Kitchen side was read-only (history). */
   protected readonly canManage = computed(() => {
     const warehouseId = this.detail.value()?.warehouseId ?? this.newStoreId();
     if (!warehouseId) return false;
     if (this.side() === 'kitchen')
       return (
         this.permissions.has(KitchenPermissions.Purchases.Manage) &&
-        this.storeOptions().some((o) => o.id === warehouseId)
+        (this.detail.value()?.toKitchen === true || this.storeOptions().some((o) => o.id === warehouseId))
       );
     return (
       this.permissions.has(InventoryPermissions.PurchaseOrders.Manage) &&
@@ -456,8 +457,16 @@ export class PurchaseOrderDrawer {
   /** PO-6S: the BRD's statuses only - Draft → InProgress → PartiallyReceived → Received (+ Cancelled, ClosedShort). */
   protected readonly flowSteps = computed(() => ['Draft', 'InProgress', 'PartiallyReceived', 'Received']);
   protected readonly isDraft = computed(() => this.detail.value()?.status === 'Draft');
-  /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step, by whoever may manage this order (`canManage`). */
-  protected readonly canStart = computed(() => this.isDraft() && this.canManage());
+  /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step, by whoever may manage this order (`canManage`), and by the
+   * kitchen (`Kitchen.MaterialRequests.Submit`) for a Draft it raised, wherever it is delivered (API `KitchenMayEdit`). */
+  protected readonly canStart = computed(
+    () =>
+      this.isDraft() &&
+      (this.canManage() ||
+        (this.side() === 'kitchen' &&
+          this.kitchenRaised() &&
+          this.permissions.has(KitchenPermissions.MaterialRequests.Submit))),
+  );
 
   // ─── PO-6S (G2/G3): the order's money, for Finance readers ───────────────────────────────────
   protected readonly canSeeMoney = computed(() => this.permissions.has(FinancePermissions.Transactions.View));

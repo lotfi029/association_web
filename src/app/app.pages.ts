@@ -170,7 +170,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     store: () => import('@features/kitchen/store/kitchen-store-tab').then((m) => m.KitchenStoreTab),
     'material-requests': () => import('@features/kitchen/supply/requests-and-transfers-tab').then((m) => m.RequestsAndTransfersTab),
     'purchase-orders': () => import('@features/kitchen-store/kitchen-orders-page').then((m) => m.KitchenOrdersPage),
-    returns: () => import('@features/kitchen/store/returns-and-write-offs-tab').then((m) => m.ReturnsAndWriteOffsTab),
+    returns: () => import('@features/kitchen/store/material-out-list').then((m) => m.MaterialOutList),
   },
   kmeals: {
     batches: () => import('@features/kitchen/meals-out/meal-batches-list').then((m) => m.MealBatchesList),

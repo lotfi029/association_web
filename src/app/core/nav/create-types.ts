@@ -65,8 +65,8 @@ const TYPES = [
   { id: 'production-line', group: 'kitchen', short: 'بند إنتاج', label: 'بند إنتاج', detail: 'وجبة بعدد حصص وتاريخ', icon: 'chef', permission: 'Kitchen.Production.Create', path: '/kitchen/production', query: { tab: 'lines', new: '1' } },
   { id: 'meal-distribution', group: 'kitchen', short: 'صرف وجبات', label: 'صرف وجبات', detail: 'لمستفيدين أو كفلاء أو عام', icon: 'chef', permission: 'Kitchen.MealDistributions.Create', path: '/kitchen/meals', query: { tab: 'distributions', new: '1' } },
   { id: 'meal-waste', group: 'kitchen', short: 'هدر وجبات', label: 'هدر وجبات', detail: 'من دفعة جاهزة', icon: 'chef', permission: 'Kitchen.MealWaste.Create', path: '/kitchen/meals', query: { tab: 'waste', new: '1' } },
-  // Two lists behind one switch (`part`): without its own list's View the tab would show the other list and open that one's
-  // window. Both windows read the kitchen store.
+  // One window for both, on the kind `part` names. Without that kind's View its new record could not be shown. Both kinds
+  // read the kitchen store.
   { id: 'material-return', group: 'kitchen', short: 'مرتجع للمخزن', label: 'مرتجع للمخزن', detail: 'مواد تعود إلى المخزن', icon: 'chef', permission: 'Kitchen.MaterialReturns.Confirm', also: ['Kitchen.Stock.View', 'Kitchen.MaterialReturns.View'], path: SUPPLY, query: { tab: 'returns', part: 'returns', new: '1' } },
   { id: 'material-write-off', group: 'kitchen', short: 'إتلاف مواد', label: 'إتلاف مواد', detail: 'مواد تالفة في مخزن المطبخ', icon: 'chef', permission: 'Kitchen.MaterialWriteOffs.Create', also: ['Kitchen.Stock.View', 'Kitchen.MaterialWriteOffs.View'], path: SUPPLY, query: { tab: 'returns', part: 'write-offs', new: '1' } },
   // الأشخاص

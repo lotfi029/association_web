@@ -126,7 +126,8 @@ export async function signInOnPage(page, role) {
   const email = ROLES[role];
   if (!email) throw new Error(`unknown role ${role}`);
   await page.getByLabel('اسم المستخدم أو البريد الإلكتروني').fill(email);
-  await page.getByLabel('كلمة المرور').fill(password());
+  // Exact: the eye button's «إظهار كلمة المرور» holds the same words.
+  await page.getByLabel('كلمة المرور', { exact: true }).fill(password());
   for (let attempt = 1; ; attempt++) {
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/auth/login') && r.request().method() === 'POST'),

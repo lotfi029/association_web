@@ -1,66 +1,35 @@
-.login-shell {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  background: var(--subsurface);
-  padding: var(--s5);
+.login__notice,
+.login__answer {
+  margin: 0;
+  padding: var(--s3);
+  border: 1px solid var(--info-bd);
+  border-radius: var(--r-input);
+  background: var(--info-bg);
 }
 
-.login-card {
-  width: 100%;
-  max-width: 380px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-card);
-  padding: var(--s6);
+// A deliberate, explained sign-out: neutral, so that it does not read as something having gone wrong.
+.login__notice {
+  color: var(--info);
+  font-size: var(--fs-sm);
+}
+
+.login__help {
   display: flex;
-  flex-direction: column;
-  gap: var(--s4);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--border);
+  color: var(--text-2);
+}
 
-  &__brand {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--s3);
+.login__answer {
+  width: 100%;
+  border-color: var(--accent-bd);
+  background: var(--accent-bg);
 
-    span {
-      font-size: 13px;
-      color: var(--text-3);
-    }
-  }
-
-  &__logo {
-    width: 120px;
-    height: 170px;
-    border-radius: var(--r-card);
+  strong {
     display: block;
-    object-fit: cover;
-  }
-
-  h1 {
-    font-size: 20px;
-  }
-
-  &__error {
-    margin: 0;
-    font-size: 13px;
-    color: var(--danger);
-    background: var(--danger-bg);
-    border: 1px solid var(--danger-bd);
-    border-radius: var(--r-input);
-    padding: var(--s3);
-  }
-
-  // A deliberate, explained sign-out (e.g. the department-manager stamp trap, H2) — neutral, not
-  // an error, so it doesn't read as something having gone wrong.
-  &__notice {
-    margin: 0;
-    font-size: 13px;
-    color: var(--info);
-    background: var(--info-bg);
-    border: 1px solid var(--info-bd);
-    border-radius: var(--r-input);
-    padding: var(--s3);
-    line-height: 1.6;
+    color: var(--text);
   }
 }

@@ -1,0 +1,32 @@
+<div class="sif">
+  <header class="sif__panel" data-testid="sign-in-panel">
+    <svg class="sif__stars" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id="sif-stars" width="96" height="96" patternUnits="userSpaceOnUse">
+          <path d="M96 48 81.9 62.1V81.9H62.1L48 96 33.9 81.9H14.1V62.1L0 48 14.1 33.9V14.1H33.9L48 0 62.1 14.1H81.9V33.9Z" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#sif-stars)" />
+    </svg>
+    <div class="sif__brand">
+      <ams-brand-mark [height]="80" />
+      <div>
+        <strong class="sif__name">{{ panel.name }}</strong>&ngsp;
+        <span class="sif__system">{{ panel.system }}</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="sif__main">
+    <form class="sif__form" novalidate (submit)="$event.preventDefault(); submitted.emit()">
+      <div>
+        <h1 class="sif__heading">{{ heading() }}</h1>
+        <p class="sif__sub">{{ subheading() }}</p>
+      </div>
+      @if (error(); as msg) {
+        <p class="sif__error" role="alert" [id]="errorId"><ams-icon name="alert" /><span>{{ msg }}</span></p>
+      }
+      <ng-content />
+    </form>
+  </main>
+</div>

@@ -37,7 +37,7 @@
 .ds__swatch {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
   min-width: 0;
 
   b {
@@ -115,12 +115,15 @@
 }
 
 .ds__mark {
-  width: 40px;
-  height: 40px;
+  color: var(--heading);
+}
+
+.ds__mark-dark {
+  display: inline-flex;
+  padding: var(--s3) var(--s4);
   border-radius: var(--r-btn);
-  display: block;
-  object-fit: cover;
-  flex: none;
+  background: var(--heading);
+  color: var(--on-dark);
 }
 
 .ds__brand-note {
@@ -132,7 +135,7 @@
 .ds__tone {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s3);
   padding: var(--s4);
   border-radius: var(--r-btn);
   border: 1px solid;
@@ -227,7 +230,7 @@
 .ds__radius {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
   font-size: var(--fs-label);
   color: var(--text-2);
 
@@ -241,7 +244,7 @@
 .ds__spacing {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
 
   div {
     display: flex;

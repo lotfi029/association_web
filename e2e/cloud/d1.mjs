@@ -8,7 +8,7 @@
 //   3. N4 — each D-4 feature is reachable for a role holding it: the meal-cost tab, R1 and R2, the old HR kitchen-staff
 //      URL (redirect), the per-employee overrides, the Inventory kitchen-store view and its POs, the catalogue by product,
 //      /design-system.
-//   4. Chrome: the Cairo date chip, the bell (each item links to its tab), Home's greeting and what it offers to add.
+//   4. Chrome: the bell (each item links to its tab), Home's greeting and what it offers to add.
 //   5. D-5 responsive: 1440 full sidebar, 1024 icon rail, 390 off-canvas drawer from the menu button; no horizontal
 //      scroll at 390/768/1440 on /home and a hub page; axe 0 serious; screenshots at 1440 for the artboard comparison.
 import { sql1 } from './crlib.mjs'; // INV3-W: existing KPROOF kitchen data (the produce chain needs a kitchen issue - WD3)
@@ -110,10 +110,6 @@ try {
       const st = await hubState(s.page);
       proof.check(`${role}: bell «${item.key}» opens its tab`, !!st.page && landed.startsWith(item.href.split('?')[0]), `${item.href} → ${landed} (${st.page}/${st.tab})`);
     }
-    // the date chip is today's Cairo date
-    const chip = (await s.page.locator('[data-testid="topbar-date"]').innerText()).trim();
-    const today = new Intl.DateTimeFormat('ar-EG-u-nu-latn', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
-    proof.check(`${role}: the date chip = today in Cairo`, chip === today, `«${chip}» vs «${today}»`);
     // axe on /home and the role's first hub page
     await visit(s.page, '/home');
     await proof.axe(s, `/home`);

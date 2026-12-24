@@ -8,6 +8,7 @@ import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hu
 import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
 import { RECORD_PAGES, RecordPageKind } from '@core/nav/record-pages';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { runInItsLine } from '@features/kitchen/lines/run-address';
 import type { KitchenReportGroup } from '@features/kitchen/reports/report-registry';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 
@@ -498,12 +499,7 @@ export function detailRoutes(): Route[] {
       canMatch: [permissionGuard(['Kitchen.Production.View'])],
       loadComponent: () => import('@features/kitchen/lines/production-line-page').then((m) => m.ProductionLinePage),
     },
-    {
-      matcher: idMatcher('kitchen/runs'),
-      providers: SIDE_WINDOWS,
-      canMatch: [permissionGuard(['Kitchen.Production.View'])],
-      loadComponent: () => import('@features/kitchen/lines/production-run-page').then((m) => m.ProductionRunPage),
-    },
+    { matcher: idMatcher('kitchen/runs'), canMatch: [permissionGuard(['Kitchen.Production.View'])], canActivate: [runInItsLine], children: [] },
     {
       matcher: idMatcher('kitchen/masters/meals'),
       providers: SIDE_WINDOWS,

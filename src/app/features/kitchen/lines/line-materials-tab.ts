@@ -87,10 +87,12 @@ export class LineMaterialsTab {
   protected readonly money = money;
 
   readonly lineId = input.required<string>();
+  /** Grows when the line changed: the table reads again. */
+  readonly version = input(0);
 
   private readonly tick = signal(0);
   protected readonly res = safeRxResource({
-    params: () => ({ id: this.lineId(), t: this.tick() }),
+    params: () => ({ id: this.lineId(), v: this.version(), t: this.tick() }),
     stream: ({ params }) => this.api.lineMaterials(params.id),
   });
   protected readonly data = computed<LineMaterialsView | null>(() => (this.res.hasValue() ? (this.res.value() ?? null) : null));

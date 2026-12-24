@@ -10,8 +10,8 @@ import { formatDateOnly, formatInstantCairo } from '@util/date';
 import { safeHttpResource } from '@util/safe-resource';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import { KitchenListShell, matchesSearch } from '../shared/kitchen-list-shell';
-import { KitchenRecordWindow } from '../shared/kitchen-record-window';
-import { ProductionRunPage } from './production-run-page';
+import { lineAddress } from './line-address';
+import { KitchenLineWindow } from './line-window';
 import { LineNamesStore } from '@data/kitchen/line-names.store';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -26,10 +26,10 @@ const COLUMNS: readonly TableColumn[] = [
 ];
 
 /** KW4 (BRD §11): the confirmed runs  (`GET /api/kitchen/production-runs`); money «—» without
- * `Kitchen.Costing.View`. A row opens `/kitchen/runs/:id`. */
+ * `Kitchen.Costing.View`. A run has no page: its row opens its line's window on it. */
 @Component({
   selector: 'app-kitchen-production-runs-list',
-  imports: [KitchenRecordWindow, ProductionRunPage, KitchenListShell, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective],
+  imports: [KitchenLineWindow, KitchenListShell, AmsEmpty, AmsPagedTable, AmsCellTemplateDirective],
   template: `
     <div class="pagehead">
       <div>
@@ -57,29 +57,24 @@ const COLUMNS: readonly TableColumn[] = [
           (pageChanged)="paging.changed($event)"
           [rowId]="rowId"
           [cellText]="cellText"
-          (rowClicked)="openRecord($event.id)"
+          (rowClicked)="openRecord($event)"
         >
           <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
           <ng-template amsCellTemplate="line" let-row><bdi>{{ lineNames.label(row.lineId, row.lineNumber) }}</bdi></ng-template>
         </ams-paged-table>
       }
     </app-kitchen-list-shell>
-    <app-kitchen-record-window [recordId]="openId()" title="التشغيلة" route="/kitchen/runs" (closed)="closeRecord()">
-      @if (openId(); as rid) {
-        <app-kitchen-production-run-page [recordId]="rid" (left)="closeRecord()" />
-      }
-    </app-kitchen-record-window>
+    <app-kitchen-line-window [lineId]="line.id()" [tab]="line.tab()" [run]="line.run()" (tabChange)="line.moveTo($event)" (closed)="closeRecord()" />
   `,
   styleUrl: './kitchen-page.scss',
 })
 export class ProductionRunsList {
-  /** K-R3 (record A): the row opened in its floating window. */
-  protected readonly openId = signal<string | null>(null);
-  protected openRecord(id: string): void {
-    this.openId.set(id);
+  protected readonly line = lineAddress();
+  protected openRecord(run: ProductionRunSummary): void {
+    this.line.show(run.lineId, { tab: 'log', run: run.id });
   }
   protected closeRecord(): void {
-    this.openId.set(null);
+    this.line.close();
     this.runs.reload();
   }
 

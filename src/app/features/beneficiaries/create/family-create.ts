@@ -50,7 +50,7 @@ export function choosePlace(store: FamilyCreateStore, place: AddressPlace | null
           [serverErrors]="store.serverFor(-1)"
           [conflict]="store.conflictFor(-1)"
         />
-        <ams-field label="الهاتف" [optional]="true" [value]="store.family().phone" (valueChange)="setPhone($any($event))" data-testid="family-create-phone" />
+        <ams-field label="الهاتف" [optional]="true" [value]="store.family().phone" (valueChange)="setPhone($event)" data-testid="family-create-phone" />
         <app-place-picker [chosen]="store.placeLabel()" [error]="store.familyErrors().governorateId ?? null" (picked)="place($event)" />
         <ams-field
           label="نوع الحالة"
@@ -59,7 +59,7 @@ export function choosePlace(store: FamilyCreateStore, place: AddressPlace | null
           emptyLabel="اختر"
           [value]="store.family().caseTypeIds[0] ?? ''"
           [error]="store.familyErrors().caseTypeIds ?? null"
-          (valueChange)="setCaseType($any($event))"
+          (valueChange)="setCaseType($event)"
           data-testid="family-create-case-type"
         />
         @if (store.error(); as e) {

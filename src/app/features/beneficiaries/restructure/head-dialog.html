@@ -21,15 +21,15 @@
         [options]="candidateOptions()"
         [value]="newHeadId()"
         [error]="wz.error('newHeadId')"
-        (valueChange)="pickNewHead($any($event) ?? '')"
+        (valueChange)="pickNewHead($event ?? '')"
         data-testid="head-new"
       />
       @if (minor()) {
         <p class="field-warning" data-testid="head-minor">عمره أقل من 18 سنة — تأكيد؟</p>
       }
-      <ams-field label="ماذا يحدث للعائل الحالي" kind="select" [options]="outcomeOptions" [value]="outcome()" (valueChange)="outcome.set($any($event))" />
+      <ams-field label="ماذا يحدث للعائل الحالي" kind="select" [options]="outcomeOptions" [value]="outcome()" (valueChange)="outcome.set($event)" />
       @if (outcome() !== 'StaysMember') {
-        <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="statusDate()" (valueChange)="statusDate.set($any($event) ?? '')" />
+        <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="statusDate()" (valueChange)="statusDate.set($event ?? '')" />
       }
     </div>
   </ng-template>
@@ -52,7 +52,7 @@
       <p class="muted">اختر العائل الجديد أولًا.</p>
     }
     <label class="checkbox-row">
-      <input type="checkbox" [checked]="updateName()" (change)="updateName.set($any($event.target).checked)" />
+      <input type="checkbox" [checked]="updateName()" (change)="updateName.set(checkedOf($event))" />
       تحديث اسم المستفيد إلى اسم العائل الجديد
     </label>
   </ng-template>

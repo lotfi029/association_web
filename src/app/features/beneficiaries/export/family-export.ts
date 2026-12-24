@@ -52,7 +52,7 @@ export function sectionsParam(chosen: readonly number[], visible: readonly numbe
       @if (sectionsOpen()) {
         <div class="export-form" data-testid="export-sections">
           <ams-check-list label="الأقسام" [min]="1" [options]="sectionOptions()" [value]="chosen()" (valueChange)="chosen.set($event)" [showErrors]="tried()" />
-          <ams-field label="الصيغة" kind="select" [options]="formatOptions" [value]="format()" (valueChange)="format.set($any($event) ?? 'pdf')" data-testid="export-format" />
+          <ams-field label="الصيغة" kind="select" [options]="formatOptions" [value]="format()" (valueChange)="format.set($event ?? 'pdf')" data-testid="export-format" />
           @if (error(); as e) {
             <p class="inline-error" role="alert" data-testid="export-error">{{ e }}</p>
           }

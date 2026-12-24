@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# NWF N5 (association_docs needs-workflow 08 §3.4): the design-system gate for the NWF screens - the needs feature
-# folder and the ui/ components NWF added. It fails on:
+# NWF N5 (association_docs needs-workflow 08 §3.4): the design-system gate for the whole Beneficiaries module
+# and the ui/ components NWF added. It fails on:
 #   1. a colour that is not a token: hex, rgb()/rgba()/hsl(), or a named colour on a colour property;
 #   2. a raw px font size (only the --fs-* scale);
 #   3. spacing off the 4px scale (margin / padding / gap / inset in px: 0 4 8 12 16 20 24 32 40 only);
@@ -11,7 +11,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-FILES=(src/app/features/beneficiaries/needs src/app/ui/need-chips src/app/ui/record-top src/app/ui/module-home src/app/ui/settings-card)
+FILES=(src/app/features/beneficiaries src/app/ui/need-chips src/app/ui/record-top src/app/ui/module-home src/app/ui/settings-card)
 INCLUDE=(--include=*.ts --include=*.html --include=*.scss)
 COMMENT='^[^:]+:[0-9]+:\s*(//|\*|/\*|<!--)'
 

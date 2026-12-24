@@ -5,6 +5,7 @@ import { GENDER_LABELS, ID_TYPE_LABELS, NON_HEAD_RELATIONS, RELATION_LABELS, typ
 import type { FamilyLookupItem } from '@data/beneficiaries/models/beneficiary.model';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { formatDateOnly, todayCairo } from '@util/date';
+import { checkedOf } from '@util/dom';
 import { parseNationalId } from '@util/national-id';
 import { type MemberDraft, type MemberField, type MemberRules, memberErrors } from './member-form-model';
 
@@ -51,21 +52,21 @@ export interface MemberLookups {
   template: `
     <div class="formgrid" [class.formgrid--one]="part() === 'short'" [attr.data-testid]="testId()">
       @if (shows('basic') || part() === 'short') {
-      <ams-field [label]="nameLabel()" hint="الاسم رباعي كما في البطاقة" [value]="draft().fullNameAr" [error]="error('fullNameAr')" (valueChange)="set('fullNameAr', $any($event))" />
+      <ams-field [label]="nameLabel()" hint="الاسم رباعي كما في البطاقة" [value]="draft().fullNameAr" [error]="error('fullNameAr')" (valueChange)="set('fullNameAr', $event)" />
       }
       @if (shows('basic')) {
       @if (rules().head && rules().mode === 'edit') {
         <ams-field label="صلة القرابة" kind="select" [options]="headRelation" [value]="'Head'" [disabled]="true" />
       } @else if (!rules().head) {
-        <ams-field [label]="T.relationToHead" kind="select" [options]="relationOptions" [value]="draft().relation" [error]="error('relation')" (valueChange)="set('relation', $any($event) ?? '')" />
+        <ams-field [label]="T.relationToHead" kind="select" [options]="relationOptions" [value]="draft().relation" [error]="error('relation')" (valueChange)="set('relation', $event ?? '')" />
       }
       @if (!rules().head && draft().relation === 'Other') {
-        <ams-field label="صلة القرابة (أخرى)" [value]="draft().relationOther" [error]="error('relationOther')" (valueChange)="set('relationOther', $any($event))" />
+        <ams-field label="صلة القرابة (أخرى)" [value]="draft().relationOther" [error]="error('relationOther')" (valueChange)="set('relationOther', $event)" />
       }
-      <ams-field label="اسم الشهرة" [optional]="true" [value]="draft().nickname" (valueChange)="set('nickname', $any($event))" />
+      <ams-field label="اسم الشهرة" [optional]="true" [value]="draft().nickname" (valueChange)="set('nickname', $event)" />
       }
       @if (shows('identity')) {
-      <ams-field label="نوع الهوية" kind="select" [options]="idTypeOptions" [value]="draft().idType" (valueChange)="set('idType', $any($event) ?? 'NationalId')" data-testid="member-id-type" />
+      <ams-field label="نوع الهوية" kind="select" [options]="idTypeOptions" [value]="draft().idType" (valueChange)="set('idType', $event ?? 'NationalId')" data-testid="member-id-type" />
       }
       @if (shows('identity') || part() === 'short') {
       <div>
@@ -73,7 +74,7 @@ export interface MemberLookups {
           [label]="draft().idType === 'NationalId' ? 'الرقم القومي' : 'رقم الهوية'"
           [hint]="draft().idType === 'NationalId' ? '14 رقمًا — تُقبل الأرقام العربية' : ''"
           [value]="draft().nationalId"
-          (valueChange)="set('nationalId', $any($event))"
+          (valueChange)="set('nationalId', $event)"
           data-testid="member-nid"
         />
         @if (conflict(); as c) {
@@ -96,23 +97,23 @@ export interface MemberLookups {
       }
       @if (shows('identity')) {
       @if (draft().idType !== 'NationalId') {
-        <ams-field label="تاريخ الميلاد" kind="date" startView="year" [value]="draft().dateOfBirth" [error]="error('dateOfBirth')" (valueChange)="set('dateOfBirth', $any($event) ?? '')" />
-        <ams-field label="النوع" kind="select" [options]="genderOptions" [value]="draft().gender" [error]="error('gender')" (valueChange)="set('gender', $any($event) ?? '')" />
+        <ams-field label="تاريخ الميلاد" kind="date" startView="year" [value]="draft().dateOfBirth" [error]="error('dateOfBirth')" (valueChange)="set('dateOfBirth', $event ?? '')" />
+        <ams-field label="النوع" kind="select" [options]="genderOptions" [value]="draft().gender" [error]="error('gender')" (valueChange)="set('gender', $event ?? '')" />
       }
       @if (showPhone()) {
-        <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
+        <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $event)" />
       }
       }
       @if (shows('eduwork')) {
-      <ams-field label="الحالة الاجتماعية" kind="select" [optional]="true" [options]="options(lookups().social ?? [], draft().socialStatusId)" [value]="draft().socialStatusId" (valueChange)="set('socialStatusId', $any($event) ?? '')" />
+      <ams-field label="الحالة الاجتماعية" kind="select" [optional]="true" [options]="options(lookups().social ?? [], draft().socialStatusId)" [value]="draft().socialStatusId" (valueChange)="set('socialStatusId', $event ?? '')" />
       <label class="checkbox-row">
-        <input type="checkbox" [checked]="draft().isOrphan" (change)="set('isOrphan', $any($event.target).checked)" />
+        <input type="checkbox" [checked]="draft().isOrphan" (change)="set('isOrphan', checkedOf($event))" />
         يتيم
       </label>
-      <ams-field label="الحالة التعليمية" kind="select" [optional]="true" [options]="options(lookups().education, draft().educationStatusId)" [value]="draft().educationStatusId" (valueChange)="set('educationStatusId', $any($event) ?? '')" />
-      <ams-field label="تفاصيل التعليم" [optional]="true" [value]="draft().educationDetail" (valueChange)="set('educationDetail', $any($event))" />
-      <ams-field label="حالة العمل" kind="select" [optional]="true" [options]="options(lookups().work, draft().workStatusId)" [value]="draft().workStatusId" (valueChange)="set('workStatusId', $any($event) ?? '')" />
-      <ams-field label="المهنة" [optional]="true" [value]="draft().occupation" (valueChange)="set('occupation', $any($event))" />
+      <ams-field label="الحالة التعليمية" kind="select" [optional]="true" [options]="options(lookups().education, draft().educationStatusId)" [value]="draft().educationStatusId" (valueChange)="set('educationStatusId', $event ?? '')" />
+      <ams-field label="تفاصيل التعليم" [optional]="true" [value]="draft().educationDetail" (valueChange)="set('educationDetail', $event)" />
+      <ams-field label="حالة العمل" kind="select" [optional]="true" [options]="options(lookups().work, draft().workStatusId)" [value]="draft().workStatusId" (valueChange)="set('workStatusId', $event ?? '')" />
+      <ams-field label="المهنة" [optional]="true" [value]="draft().occupation" (valueChange)="set('occupation', $event)" />
       }
       @if (shows('health') && canHealth()) {
         <ams-field
@@ -121,20 +122,20 @@ export interface MemberLookups {
           [optional]="true"
           [options]="options(lookups().health, draft().healthStatusId)"
           [value]="draft().healthStatusId"
-          (valueChange)="set('healthStatusId', $any($event) ?? '')"
+          (valueChange)="set('healthStatusId', $event ?? '')"
           data-testid="member-health"
         />
         <label class="checkbox-row">
-          <input type="checkbox" [checked]="draft().hasDisability" (change)="set('hasDisability', $any($event.target).checked)" />
+          <input type="checkbox" [checked]="draft().hasDisability" (change)="set('hasDisability', checkedOf($event))" />
           إعاقة
         </label>
-        <ams-field class="span-all" label="ملاحظات صحية" kind="textarea" [optional]="true" [value]="draft().healthNotes" (valueChange)="set('healthNotes', $any($event))" />
+        <ams-field class="span-all" label="ملاحظات صحية" kind="textarea" [optional]="true" [value]="draft().healthNotes" (valueChange)="set('healthNotes', $event)" />
       }
       @if (part() === 'health' && !canHealth()) {
         <p class="muted span-all" data-testid="member-health-hidden">البيانات الصحية مخفية — يمكنك تخطي هذه الخطوة.</p>
       }
       @if (shows('eduwork')) {
-      <ams-field class="span-all" label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="set('notes', $any($event))" />
+      <ams-field class="span-all" label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="set('notes', $event)" />
       }
     </div>
   `,
@@ -185,6 +186,8 @@ export class MemberForm {
   protected set<K extends MemberField>(key: K, value: MemberDraft[K]): void {
     this.draft.set({ ...this.draft(), [key]: value });
   }
+
+  protected readonly checkedOf = checkedOf;
 
   /** Active lookups, plus the inactive one the member already holds (marked) — the BS-A2 rule. */
   protected options(items: readonly FamilyLookupItem[], current: string): readonly FieldOption[] {

@@ -24,7 +24,7 @@ export function reasonTextValid(text: string): boolean {
         kind="select"
         [options]="options"
         [value]="kind()"
-        (valueChange)="kind.set($any($event))"
+        (valueChange)="kind.set($event)"
       />
       <div class="span-all">
         <ams-field
@@ -32,7 +32,7 @@ export function reasonTextValid(text: string): boolean {
           kind="textarea"
           [hint]="'من ' + min + ' إلى ' + max + ' حرف'"
           [value]="text()"
-          (valueChange)="text.set($any($event))"
+          (valueChange)="text.set($event)"
         />
         @if (error()) {
           <p class="inline-error">السبب من {{ min }} إلى {{ max }} حرف.</p>

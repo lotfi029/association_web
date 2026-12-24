@@ -13,6 +13,7 @@ import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
+import { checkedOf } from '@util/dom';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
@@ -102,9 +103,9 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
     @if (editing(); as e) {
       <ams-quick-create [open]="true" (openChange)="$event || editing.set(null)" [startDetailed]="e.mode === 'edit'" [title]="formTitle(e)" [busy]="busy()" [dirty]="dirty()" testId="need-tree-form" saveLabel="حفظ" (saved)="save(e)">
           <div class="priority-fields">
-            <ams-field label="الاسم بالعربية" [value]="draft().nameAr" (valueChange)="patch('nameAr', $any($event) ?? '')" data-testid="need-tree-name" />
+            <ams-field label="الاسم بالعربية" [value]="draft().nameAr" (valueChange)="patch('nameAr', $event ?? '')" data-testid="need-tree-name" />
             @if (isRootForm(e)) {
-              <ams-field label="لمن" kind="select" [options]="targetOptions" [value]="draft().target" (valueChange)="patch('target', $any($event) ?? '')" data-testid="need-tree-target" />
+              <ams-field label="لمن" kind="select" [options]="targetOptions" [value]="draft().target" (valueChange)="patch('target', $event ?? '')" data-testid="need-tree-target" />
             }
           </div>
           @if (error(); as msg) {
@@ -113,25 +114,25 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
           <div qcDetails>
             <div class="priority-fields">
               @if (isRootForm(e)) {
-                <ams-field label="الحد الأدنى للعمر" kind="number" [step]="1" [minValue]="0" [maxValue]="120" [value]="draft().minAge" (valueChange)="patch('minAge', $any($event))" />
+                <ams-field label="الحد الأدنى للعمر" kind="number" [step]="1" [minValue]="0" [maxValue]="120" [value]="draft().minAge" (valueChange)="patch('minAge', $event)" />
               }
-              <ams-field label="الوحدة الافتراضية" [optional]="true" [value]="draft().defaultUnit" (valueChange)="patch('defaultUnit', $any($event) ?? '')" />
-              <ams-field label="تكلفة الوحدة الافتراضية (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().defaultUnitCost" (valueChange)="patch('defaultUnitCost', $any($event))" />
-              <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="draft().sortOrder" (valueChange)="patch('sortOrder', $any($event))" />
+              <ams-field label="الوحدة الافتراضية" [optional]="true" [value]="draft().defaultUnit" (valueChange)="patch('defaultUnit', $event ?? '')" />
+              <ams-field label="تكلفة الوحدة الافتراضية (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().defaultUnitCost" (valueChange)="patch('defaultUnitCost', $event)" />
+              <ams-field label="الترتيب" kind="number" [step]="1" [minValue]="0" [value]="draft().sortOrder" (valueChange)="patch('sortOrder', $event)" />
             </div>
             <label class="checkbox-row">
-              <input type="checkbox" [checked]="draft().isSelectable" (change)="patch('isSelectable', $any($event.target).checked)" />
+              <input type="checkbox" [checked]="draft().isSelectable" (change)="patch('isSelectable', checkedOf($event))" />
               يُختار في بند احتياج (لا لعنوان مجموعة)
             </label>
             @if (isRootForm(e)) {
               @if (canHealth()) {
                 <label class="checkbox-row">
-                  <input type="checkbox" [checked]="draft().isSensitive" (change)="patch('isSensitive', $any($event.target).checked)" data-testid="need-tree-sensitive" />
+                  <input type="checkbox" [checked]="draft().isSensitive" (change)="patch('isSensitive', checkedOf($event))" data-testid="need-tree-sensitive" />
                   احتياج صحي (لا يراه إلا صاحب صلاحية البيانات الصحية)
                 </label>
               }
               <label class="checkbox-row">
-                <input type="checkbox" [checked]="draft().isSponsorable" (change)="patch('isSponsorable', $any($event.target).checked)" data-testid="need-tree-sponsorable" />
+                <input type="checkbox" [checked]="draft().isSponsorable" (change)="patch('isSponsorable', checkedOf($event))" data-testid="need-tree-sponsorable" />
                 قابل للكفالة
               </label>
               <ams-check-list label="الحالات الاجتماعية المستحقة (فارغ = الكل)" [options]="statusOptions()" [value]="draft().socialStatusIds" (valueChange)="patch('socialStatusIds', $event)" />
@@ -217,6 +218,8 @@ export class NeedTreeCard {
     this.dirty.set(true);
     this.draft.set({ ...this.draft(), [key]: value });
   }
+
+  protected readonly checkedOf = checkedOf;
 
   /** RD2: unsaved edits in the node dialog («تجاهل التغييرات؟» on close). */
   protected readonly dirty = signal(false);

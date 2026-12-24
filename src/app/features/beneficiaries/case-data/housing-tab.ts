@@ -76,10 +76,10 @@ const EMPTY: HousingRequest = {
       <ng-template amsWizardStep="dwelling">
         <div class="case-grid">
           @for (f of dwellingFields; track f.key) {
-            <ams-field [label]="f.label" kind="select" [optional]="true" [options]="options(f.key)" [value]="draft()[f.key] ?? ''" (valueChange)="patch(f.key, $any($event) || null)" [attr.data-testid]="'housing-' + f.key" />
+            <ams-field [label]="f.label" kind="select" [optional]="true" [options]="options(f.key)" [value]="draft()[f.key] ?? ''" (valueChange)="patch(f.key, $event || null)" [attr.data-testid]="'housing-' + f.key" />
           }
-          <ams-field label="عدد الطوابق" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().floorsCount" (valueChange)="patch('floorsCount', $any($event))" />
-          <ams-field label="عدد الحجرات" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().roomsCount" (valueChange)="patch('roomsCount', $any($event))" data-testid="housing-rooms" />
+          <ams-field label="عدد الطوابق" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().floorsCount" (valueChange)="patch('floorsCount', $event)" />
+          <ams-field label="عدد الحجرات" kind="number" [step]="1" [minValue]="0" [maxValue]="50" [value]="draft().roomsCount" (valueChange)="patch('roomsCount', $event)" data-testid="housing-rooms" />
         </div>
         @if (error(); as e) {
           <p class="inline-error" role="alert" data-testid="housing-error">{{ e }}</p>
@@ -88,10 +88,10 @@ const EMPTY: HousingRequest = {
       <ng-template amsWizardStep="condition">
         <div class="case-grid">
           @for (f of conditionFields; track f.key) {
-            <ams-field [label]="f.label" kind="select" [optional]="true" [options]="options(f.key)" [value]="draft()[f.key] ?? ''" (valueChange)="patch(f.key, $any($event) || null)" [attr.data-testid]="'housing-' + f.key" />
+            <ams-field [label]="f.label" kind="select" [optional]="true" [options]="options(f.key)" [value]="draft()[f.key] ?? ''" (valueChange)="patch(f.key, $event || null)" [attr.data-testid]="'housing-' + f.key" />
           }
         </div>
-        <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes ?? ''" (valueChange)="patch('notes', $any($event) || null)" />
+        <ams-field label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes ?? ''" (valueChange)="patch('notes', $event || null)" />
       </ng-template>
     </ams-form-wizard>
   `,

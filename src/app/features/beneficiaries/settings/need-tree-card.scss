@@ -28,19 +28,19 @@
 .empty-note {
   margin: 0;
   padding: var(--s4) 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
 .inline-error {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
 .card-note {
   margin: 0 0 var(--s3);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 

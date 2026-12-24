@@ -10,7 +10,7 @@
   </header>
 
   <div class="lookup__toolbar">
-    <ams-field class="lookup__search" label="بحث" placeholder="ابحث بالاسم" [value]="search()" (valueChange)="search.set($any($event) ?? '')" />
+    <ams-field class="lookup__search" label="بحث" placeholder="ابحث بالاسم" [value]="search()" (valueChange)="search.set($event ?? '')" />
     @if (parentKind()) {
       <ams-field
         class="lookup__parent"
@@ -20,7 +20,7 @@
         [emptyLabel]="'كل ' + (parentKind() === 'governorates' ? 'المحافظات' : 'المراكز')"
         [options]="parentOptions()"
         [value]="parentId()"
-        (valueChange)="parentId.set($any($event) ?? '')"
+        (valueChange)="parentId.set($event ?? '')"
         [attr.data-testid]="'ben-settings-parent-' + section().id"
       />
     }
@@ -83,10 +83,10 @@
   (saved)="save()"
 >
   <div class="lookup__form">
-    <ams-field label="الاسم بالعربية" [value]="draft().nameAr" [error]="nameError()" (valueChange)="patch('nameAr', $any($event) ?? '')" />
+    <ams-field label="الاسم بالعربية" [value]="draft().nameAr" [error]="nameError()" (valueChange)="patch('nameAr', $event ?? '')" />
     @if (isPriority()) {
-      <ams-field label="الترتيب" kind="number" [minValue]="1" [maxValue]="1000" [value]="draft().rank" (valueChange)="patch('rank', $any($event))" />
-      <ams-field label="اللون" kind="select" [options]="toneOptions" [value]="draft().colorToken" (valueChange)="patch('colorToken', $any($event) ?? 'warning')" />
+      <ams-field label="الترتيب" kind="number" [minValue]="1" [maxValue]="1000" [value]="draft().rank" (valueChange)="patch('rank', $event)" />
+      <ams-field label="اللون" kind="select" [options]="toneOptions" [value]="draft().colorToken" (valueChange)="patch('colorToken', $event ?? 'warning')" />
       <p class="lookup__preview">معاينة: <ams-pill [variant]="priorityVariant(draft().colorToken)">{{ draft().nameAr || 'الأولوية' }}</ams-pill></p>
     }
     @if (hasCategory()) {
@@ -98,7 +98,7 @@
         hint="يُقترح عند تحويل مصروف من هذا النوع إلى احتياج"
         [options]="categoryChoices()"
         [value]="draft().needCategoryId"
-        (valueChange)="patch('needCategoryId', $any($event) ?? '')"
+        (valueChange)="patch('needCategoryId', $event ?? '')"
         data-testid="ben-settings-need-category"
       />
     }
@@ -111,7 +111,7 @@
   </div>
   <div qcDetails class="lookup__form">
     @if (hasCode()) {
-      <ams-field label="كود المحافظة في الرقم القومي" [optional]="true" hint="رقمان" [value]="draft().code" (valueChange)="patch('code', $any($event) ?? '')" />
+      <ams-field label="كود المحافظة في الرقم القومي" [optional]="true" hint="رقمان" [value]="draft().code" (valueChange)="patch('code', $event ?? '')" />
     }
   </div>
 </ams-quick-create>

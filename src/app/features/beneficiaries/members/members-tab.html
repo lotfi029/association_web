@@ -260,10 +260,10 @@
       </p>
     }
     <div class="dlg-form" data-testid="member-status-form">
-      <ams-field label="الحالة الجديدة" kind="select" [options]="statusOptions()" [value]="statusTarget()" (valueChange)="setStatusTarget($any($event))" />
-      <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="statusDate()" (valueChange)="statusDate.set($any($event) ?? '')" />
-      <ams-field label="نوع السبب" kind="select" [options]="reasonOptions" [value]="statusReasonKind()" (valueChange)="statusReasonKind.set($any($event))" />
-      <ams-field label="السبب" kind="textarea" [hint]="'من ' + reasonMin + ' إلى ' + reasonMax + ' حرف'" [value]="statusReason()" [error]="reasonError()" (valueChange)="statusReason.set($any($event))" />
+      <ams-field label="الحالة الجديدة" kind="select" [options]="statusOptions()" [value]="statusTarget()" (valueChange)="setStatusTarget($event)" />
+      <ams-field label="التاريخ" kind="date" [maxDate]="today" [value]="statusDate()" (valueChange)="statusDate.set($event ?? '')" />
+      <ams-field label="نوع السبب" kind="select" [options]="reasonOptions" [value]="statusReasonKind()" (valueChange)="statusReasonKind.set($event)" />
+      <ams-field label="السبب" kind="textarea" [hint]="'من ' + reasonMin + ' إلى ' + reasonMax + ' حرف'" [value]="statusReason()" [error]="reasonError()" (valueChange)="statusReason.set($event)" />
     </div>
     @if (statusError(); as e) {
       <div class="note" role="alert" data-testid="member-status-error">

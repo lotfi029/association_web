@@ -12,6 +12,7 @@ import { AmsDate } from '@ui/date/date';
 import { AmsFormWizard, AmsWizardStep, type WizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { todayCairo } from '@util/date';
+import { checkedOf } from '@util/dom';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 
@@ -69,28 +70,28 @@ const EMPTY: ResearchRequest = {
     >
       <ng-template amsWizardStep="researcher">
         <div class="case-grid">
-          <ams-field label="اسم الباحث" [optional]="true" [value]="draft().researcherName ?? ''" (valueChange)="patch('researcherName', $any($event) || null)" />
-          <ams-field label="تاريخ البحث" kind="date" [optional]="true" [maxDate]="today" [value]="draft().researchDate ?? ''" (valueChange)="patch('researchDate', $any($event) || null)" />
-          <ams-field label="رأي الباحث في استحقاق الحالة" kind="select" [optional]="true" [options]="opinions" [value]="draft().researcherOpinion ?? ''" (valueChange)="patch('researcherOpinion', $any($event) || null)" data-testid="research-opinion-select" />
+          <ams-field label="اسم الباحث" [optional]="true" [value]="draft().researcherName ?? ''" (valueChange)="patch('researcherName', $event || null)" />
+          <ams-field label="تاريخ البحث" kind="date" [optional]="true" [maxDate]="today" [value]="draft().researchDate ?? ''" (valueChange)="patch('researchDate', $event || null)" />
+          <ams-field label="رأي الباحث في استحقاق الحالة" kind="select" [optional]="true" [options]="opinions" [value]="draft().researcherOpinion ?? ''" (valueChange)="patch('researcherOpinion', $event || null)" data-testid="research-opinion-select" />
         </div>
         <div class="case-grid">
           <label class="checkbox-row">
-            <input type="checkbox" [checked]="draft().aidInKind" (change)="patch('aidInKind', $any($event.target).checked)" data-testid="research-aid-kind" />
+            <input type="checkbox" [checked]="draft().aidInKind" (change)="patch('aidInKind', checkedOf($event))" data-testid="research-aid-kind" />
             مساعدة عينية
           </label>
           <label class="checkbox-row">
-            <input type="checkbox" [checked]="draft().aidCash" (change)="patch('aidCash', $any($event.target).checked)" data-testid="research-aid-cash" />
+            <input type="checkbox" [checked]="draft().aidCash" (change)="patch('aidCash', checkedOf($event))" data-testid="research-aid-cash" />
             قيمة مالية / نقدي
           </label>
         </div>
-        <ams-field label="ملاحظات الباحث" kind="textarea" [optional]="true" [value]="draft().researcherNotes ?? ''" (valueChange)="patch('researcherNotes', $any($event) || null)" />
+        <ams-field label="ملاحظات الباحث" kind="textarea" [optional]="true" [value]="draft().researcherNotes ?? ''" (valueChange)="patch('researcherNotes', $event || null)" />
       </ng-template>
       <ng-template amsWizardStep="reviewer">
         <div class="case-grid">
-          <ams-field label="اسم المراجع" [optional]="true" [value]="draft().reviewerName ?? ''" (valueChange)="patch('reviewerName', $any($event) || null)" />
-          <ams-field label="تاريخ المراجعة" kind="date" [optional]="true" [maxDate]="today" [value]="draft().reviewDate ?? ''" (valueChange)="patch('reviewDate', $any($event) || null)" />
+          <ams-field label="اسم المراجع" [optional]="true" [value]="draft().reviewerName ?? ''" (valueChange)="patch('reviewerName', $event || null)" />
+          <ams-field label="تاريخ المراجعة" kind="date" [optional]="true" [maxDate]="today" [value]="draft().reviewDate ?? ''" (valueChange)="patch('reviewDate', $event || null)" />
         </div>
-        <ams-field label="ملاحظات المراجع / اللجنة" kind="textarea" [optional]="true" [value]="draft().reviewerNotes ?? ''" (valueChange)="patch('reviewerNotes', $any($event) || null)" />
+        <ams-field label="ملاحظات المراجع / اللجنة" kind="textarea" [optional]="true" [value]="draft().reviewerNotes ?? ''" (valueChange)="patch('reviewerNotes', $event || null)" />
         @if (error(); as e) {
           <p class="inline-error" role="alert" data-testid="research-error">{{ e }}</p>
         }
@@ -132,6 +133,8 @@ export class FamilyResearchTab {
   protected patch<K extends keyof ResearchRequest>(key: K, value: ResearchRequest[K]): void {
     this.draft.set({ ...this.draft(), [key]: value });
   }
+
+  protected readonly checkedOf = checkedOf;
 
   protected startEdit(): void {
     const r = this.research.value();

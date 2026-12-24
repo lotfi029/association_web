@@ -5,8 +5,8 @@ import { AmsIcon } from '@ui/icon/icon';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 
 /** One ready list: a button with its count (`null` = not known yet, shown as «—»). */
-export interface ReadyList {
-  readonly key: string;
+export interface ReadyList<TKey extends string = string> {
+  readonly key: TKey;
   readonly label: string;
   readonly count: number | null;
   readonly on: boolean;
@@ -98,7 +98,7 @@ export interface ReadyList {
   styleUrl: './list-frame.scss',
   host: { style: 'display: block' },
 })
-export class AmsListFrame {
+export class AmsListFrame<TKey extends string = string> {
   readonly heading = input.required<string>();
   /** The prefix of the test ids: `<testId>-search`, `-error`, `-none`. */
   readonly testId = input.required<string>();
@@ -109,7 +109,7 @@ export class AmsListFrame {
   readonly hasFilters = input(false);
   /** How many filters are set (the number on «تصفية»). */
   readonly filtersChosen = input(0);
-  readonly lists = input<readonly ReadyList[]>([]);
+  readonly lists = input<readonly ReadyList<TKey>[]>([]);
 
   readonly loading = input(false);
   readonly failed = input(false);
@@ -124,7 +124,7 @@ export class AmsListFrame {
 
   readonly searchTyped = output<string>();
   readonly filtersOpened = output<void>();
-  readonly listPicked = output<string>();
+  readonly listPicked = output<TKey>();
   readonly retried = output<void>();
   readonly fitRows = output<number>();
 

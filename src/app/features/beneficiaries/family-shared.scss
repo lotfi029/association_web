@@ -4,20 +4,20 @@
 // component lists this file in its styleUrl). Tokens only.
 .inline-error {
   margin: var(--s1) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
 .field-warning {
   margin: var(--s1) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--warning);
 }
 
 .field-hint,
 .muted {
   margin: var(--s1) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
@@ -25,7 +25,7 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -47,7 +47,7 @@
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
   background: var(--subsurface);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .summary {
@@ -55,7 +55,7 @@
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--s2) var(--s5);
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
 
   dt {
     color: var(--text-3);
@@ -73,7 +73,7 @@
 .rel-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--fs-body);
 
   th,
   td {
@@ -135,7 +135,7 @@ section {
   border: 1px solid var(--warning-bd);
   border-radius: var(--r-sm);
   background: var(--warning-bg);
-  font-size: 14px;
+  font-size: var(--fs-body);
 
   a {
     color: var(--accent);
@@ -145,7 +145,7 @@ section {
 
 .step-title {
   margin: var(--s5) 0 var(--s2);
-  font-size: 15px;
+  font-size: var(--fs-desc);
   font-weight: 600;
 }
 
@@ -157,7 +157,7 @@ section {
 .blockers {
   margin: var(--s2) 0;
   padding-inline-start: var(--s5);
-  font-size: 14px;
+  font-size: var(--fs-body);
 
   li + li {
     margin-top: var(--s1);

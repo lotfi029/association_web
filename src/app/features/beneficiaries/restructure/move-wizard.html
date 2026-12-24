@@ -20,7 +20,7 @@
             <input
               type="checkbox"
               [checked]="isSelected(m.id)"
-              (change)="toggle(m.id, $any($event.target).checked)"
+              (change)="toggle(m.id, checkedOf($event))"
               [attr.aria-label]="m.fullNameAr"
             />
             {{ m.fullNameAr }} — {{ m.relationAr }}
@@ -47,7 +47,7 @@
           kind="select"
           [options]="targetOptions"
           [value]="targetKind()"
-          (valueChange)="setTargetKind($any($event))"
+          (valueChange)="setTargetKind($event)"
         />
       </div>
       @if (targetKind() === 'existing') {
@@ -62,7 +62,7 @@
             kind="select"
             [options]="newHeadOptions()"
             [value]="newHeadId()"
-            (valueChange)="pickNewHead($any($event) ?? '')"
+            (valueChange)="pickNewHead($event ?? '')"
           />
         </div>
         @if (tried() && !newHeadId()) {
@@ -124,7 +124,7 @@
             kind="select"
             [options]="sourceHeadOptions()"
             [value]="sourceNewHeadId()"
-            (valueChange)="pickSourceHead($any($event) ?? '')"
+            (valueChange)="pickSourceHead($event ?? '')"
           />
         </div>
         @if (tried() && !sourceNewHeadId()) {

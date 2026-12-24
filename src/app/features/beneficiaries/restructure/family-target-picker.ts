@@ -21,7 +21,7 @@ import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/enti
       [options]="options()"
       [selectedLabel]="selected() ? label(selected()!) : null"
       [value]="selected()?.id ?? null"
-      (valueChange)="pick($any($event))"
+      (valueChange)="pick($event)"
       (cleared)="pick(null)"
       (searchChanged)="search($event)"
       data-testid="family-target-picker"

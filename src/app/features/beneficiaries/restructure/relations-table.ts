@@ -55,7 +55,7 @@ export interface RelationRowLabel {
                   kind="select"
                   [options]="options"
                   [value]="row.relation"
-                  (valueChange)="setRelation(i, $any($event))"
+                  (valueChange)="setRelation(i, $event)"
                 />
                 @if (choose()) {
                   <div class="muted">
@@ -68,7 +68,7 @@ export interface RelationRowLabel {
                     [aria-label]="'صلة أخرى: ' + (labels()[row.beneficiaryId]?.name ?? '')"
                     placeholder="اكتب صلة القرابة"
                     [value]="row.relationOther ?? ''"
-                    (valueChange)="setOther(i, $any($event))"
+                    (valueChange)="setOther(i, $event)"
                   />
                 }
                 @if (showErrors() && !complete(row)) {

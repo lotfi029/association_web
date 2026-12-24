@@ -41,7 +41,7 @@ export interface FamilyAction {
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: 2px;
+      gap: var(--s1);
       min-height: 44px;
       padding: var(--s2) var(--s4);
       border: 1px solid var(--border);

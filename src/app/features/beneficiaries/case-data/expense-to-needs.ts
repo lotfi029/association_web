@@ -223,7 +223,7 @@ const ROW_TEXT: Readonly<Record<string, string>> = {
                   [disabled]="busy()"
                   [showPriority]="true"
                 />
-                <ams-field label="ملاحظة" [optional]="true" [disabled]="busy()" [value]="v.draft.description" (valueChange)="setDraft(i, v.draft, { description: $any($event) ?? '' })" [attr.data-testid]="'convert-note-' + i" />
+                <ams-field label="ملاحظة" [optional]="true" [disabled]="busy()" [value]="v.draft.description" (valueChange)="setDraft(i, v.draft, { description: $event ?? '' })" [attr.data-testid]="'convert-note-' + i" />
                 @if (rows().length > 1) {
                   <div class="conv-after">
                     <span class="conv-after__label">هذا المصروف بعد التحويل</span>

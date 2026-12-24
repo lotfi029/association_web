@@ -131,12 +131,12 @@ const SPONSORSHIP_VARIANT: Record<SpnSponsorshipStatus, PillVariant> = {
     .bs-hint { margin: 0; color: var(--text-3); font-size: var(--fs-sm); }
     .bs-title { margin: var(--s2) 0 0; font-size: var(--fs-md); font-weight: 600; }
     .bs-wrap { overflow-x: auto; max-width: 100%; }
-    .bs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .bs-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
     .bs-table th, .bs-table td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); text-align: start; }
     .bs-table th { color: var(--text-2); font-weight: 600; }
     .bs-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .bs-empty, .bs-loading { text-align: center; color: var(--text-3); padding: var(--s4) 0; }
-    .bs-error { color: var(--danger); font-size: 13px; }
+    .bs-error { color: var(--danger); font-size: var(--fs-sm); }
     .bs-link { color: var(--accent); text-decoration: underline; }
   `,
 })

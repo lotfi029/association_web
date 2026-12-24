@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
-import { lineNow, lineOrders, lineStatus, type LineNowFacts } from './line-now';
+import type { LineMovementItem, MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import { heldNow, lineNow, lineOrders, lineStatus, type LineNowFacts } from './line-now';
 
 const facts = (over: Partial<LineNowFacts>): LineNowFacts => ({ status: 'AwaitingMaterials', orders: [], leftovers: false, mealsLeft: 0, ...over });
 const draft = { id: 'po1', number: 'PO_1', state: 'draft' } as const;
@@ -58,6 +58,27 @@ describe('lineStatus: five statuses plus «ملغى»', () => {
   it('a stored status steps like the one it is shown as', () => {
     expect(lineNow(facts({ status: 'ToClose' })).step).toBe('finish');
     expect(lineNow(facts({ status: 'ClosedShort', leftovers: true })).step).toBe('return');
+  });
+});
+
+describe('heldNow: what a line still holds of each item', () => {
+  const movement = (itemId: string, kind: string, qty: number) => ({ itemId, kind, qty }) as LineMovementItem;
+
+  it('adds what came in and takes off everything that left, to the gram', () => {
+    const held = heldNow([
+      movement('rice', 'Received', 5.1),
+      movement('rice', 'FromShared', 0.2),
+      movement('rice', 'Consumed', 4),
+      movement('rice', 'Wasted', 0.3),
+      movement('rice', 'Returned', 0.5),
+      movement('rice', 'Released', 0.4),
+      movement('oil', 'Received', 2),
+      movement('oil', 'ReceiptCancelled', 2),
+    ]);
+    expect([...held]).toEqual([
+      ['rice', 0.1],
+      ['oil', 0],
+    ]);
   });
 });
 

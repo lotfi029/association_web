@@ -24,40 +24,31 @@ export function validQty(q: number | null | undefined): q is number {
   selector: 'app-store-item-lines',
   imports: [AmsButton, AmsField],
   template: `
-    @for (l of lines(); track $index; let i = $index) {
-      <div class="line-row">
-        <ams-field
-          [label]="i === 0 ? 'الصنف' : ''"
-          [aria-label]="'الصنف ' + (i + 1)"
-          kind="select"
-          [options]="itemOptions()"
-          [value]="l.itemId"
-          (valueChange)="setItem(i, $any($event) ?? '')"
-        />
-        <ams-field
-          [label]="i === 0 ? 'الكمية' : ''"
-          [aria-label]="'الكمية ' + (i + 1)"
-          kind="number"
-          [minValue]="0"
-          [step]="0.001"
-          [value]="l.qty"
-          (valueChange)="setQty(i, $event)"
-        />
-        <ams-button variant="ghost" size="sm" [disabled]="lines().length === 1" (click)="remove(i)">حذف السطر</ams-button>
-      </div>
-    }
-    <ams-button variant="secondary" size="sm" (click)="add()">+ صنف</ams-button>
+    <ul class="rows">
+      @for (l of lines(); track $index; let i = $index) {
+        <li class="row">
+          <ams-field class="row__meal" label="الصنف" kind="select" [options]="itemOptions()" [value]="l.itemId" (valueChange)="setItem(i, $event ?? '')" />
+          <ams-field class="row__qty" label="الكمية" kind="number" [minValue]="0" [step]="0.001" [value]="l.qty" (valueChange)="setQty(i, $event)" />
+          @if (lines().length > 1) {
+            <ams-button variant="ghost" size="sm" (click)="remove(i)">حذف السطر</ams-button>
+          }
+        </li>
+      }
+    </ul>
+    <ams-button variant="secondary" (click)="add()">إضافة صنف</ams-button>
   `,
-  styleUrl: './kw-tabs.scss',
+  styleUrl: '../meals-out/hand-out.scss',
 })
 export class StoreItemLines {
   readonly storeItems = input<readonly KitchenStoreItem[]>([]);
+  /** No production line is named: only what is reserved for no line can leave. */
+  readonly sharedOnly = input(false);
   readonly lines = model<readonly StoreItemLine[]>([{ itemId: '', qty: null }]);
 
   protected readonly itemOptions = computed<readonly FieldOption[]>(() =>
     this.storeItems()
       .filter((i) => i.qty > 0)
-      .map((i) => ({ value: i.itemId, label: `${i.itemNameAr ?? '—'} (الرصيد ${number(i.qty)})` })),
+      .map((i) => ({ value: i.itemId, label: `${i.itemNameAr ?? '—'} (${this.sharedOnly() ? `المشترك ${number(i.shared)}` : `الرصيد ${number(i.qty)}`})` })),
   );
 
   protected setItem(i: number, itemId: string): void {

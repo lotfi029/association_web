@@ -249,7 +249,13 @@ describe('legacy routes (D1)', () => {
     ['/kitchen/supply?tab=returns&part=write-offs', 'ksupply.returns/write-offs'],
     ['/kitchen/supply?tab=write-offs', 'ksupply.returns/write-offs'],
     ['/kitchen/store?tab=write-offs', 'ksupply.returns/write-offs'],
-    ['/kitchen/returns', 'ksupply.returns'],
+    // #98: one list, «الصادر». The addresses of the two old lists open it on their kind (`part`).
+    ['/kitchen/supply?tab=returns', 'ksupply.returns'],
+    ['/kitchen/write-offs', 'ksupply.returns/write-offs'],
+    ['/kitchen/materials?tab=write-offs', 'ksupply.returns/write-offs'],
+    ['/kitchen/returns', 'ksupply.returns/returns'],
+    ['/kitchen/store?tab=returns', 'ksupply.returns/returns'],
+    ['/kitchen/materials?tab=returns', 'ksupply.returns/returns'],
     // «الوجبات»
     ['/kitchen/meals?tab=batches', 'kmeals.batches'],
     ['/kitchen/meals?tab=distributions', 'kmeals.distributions'],

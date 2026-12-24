@@ -49,8 +49,8 @@ const TITLES = {
   'production-line': 'بند إنتاج جديد',
   'meal-distribution': 'صرف وجبات',
   'meal-waste': 'هدر وجبات',
-  'material-return': 'مرتجع جديد للمخزن',
-  'material-write-off': 'إتلاف مواد',
+  'material-return': 'صادر جديد',
+  'material-write-off': 'صادر جديد',
   family: 'أسرة جديدة',
   employee: 'إضافة موظف',
 };

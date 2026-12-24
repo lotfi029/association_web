@@ -1,15 +1,58 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { lineProviders, newWorld, type LineWorld } from './line.fixture';
 import { ProductionLinesList } from './production-lines-list';
 
 const SETTINGS = '/api/kitchen/settings';
 const NO_DEFAULT = 'لا يوجد صندوق أو مخزن افتراضي';
+
+describe('ProductionLinesList: a line\'s window and the address', () => {
+  let harness: RouterTestingHarness;
+  let w: LineWorld;
+  const q = (selector: string) => harness.routeNativeElement!.querySelector<HTMLElement>(selector);
+  const url = () => TestBed.inject(Router).url;
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      harness.detectChanges();
+      await new Promise((r) => setTimeout(r));
+    }
+    harness.detectChanges();
+  };
+  const click = async (selector: string) => {
+    q(selector)!.click();
+    await settle();
+  };
+  async function open(at: string): Promise<void> {
+    window.matchMedia ??= ((m: string) => ({ matches: false, media: m, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+    w = newWorld();
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'lines', component: ProductionLinesList }]), ...lineProviders(w)] });
+    harness = await RouterTestingHarness.create(at);
+    await settle();
+  }
+
+  it('a row opens its line, and the address follows the line, its tab and its closing', async () => {
+    await open('/lines?tab=lines');
+    expect(q('[role="dialog"]')).toBeNull();
+    await click('app-kitchen-list-shell tbody tr');
+    expect(q('.ams-drawer h2')!.textContent).toBe('غداء الجمعة');
+    expect(url()).toBe('/lines?tab=lines&open=l1');
+    await click('[data-inner-tab-id="materials"]');
+    expect(url()).toBe('/lines?tab=lines&open=l1&at=materials');
+    await click('[data-testid="drawer-close"]');
+    expect([url(), q('[role="dialog"]')]).toEqual(['/lines?tab=lines', null]);
+  });
+
+  it('an address opens the line on its tab', async () => {
+    await open('/lines?open=l1&at=log');
+    expect(q('[role="tabpanel"]:not([hidden])')!.id).toBe('tabpanel-line-log');
+  });
+});
 
 describe('ProductionLinesList: `?new=1` and the production settings', () => {
   let harness: RouterTestingHarness;

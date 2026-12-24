@@ -25,9 +25,9 @@ import { ToastBus } from '@util/toast-bus';
 import { totalCount } from '@util/server-paging';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { KitchenListShell, statusChips } from '../shared/kitchen-list-shell';
-import { KitchenRecordWindow } from '../shared/kitchen-record-window';
+import { lineAddress } from './line-address';
 import { LineInput, lineDraftError, lineDraftName, type LineDraft } from './line-input';
-import { ProductionLinePage } from './production-line-page';
+import { KitchenLineWindow } from './line-window';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'name', label: 'البند', stackRole: 'main' },
@@ -55,13 +55,12 @@ const STATUS_ORDER = [
 
 /** KW4 (BRD §9) → K-R2 (lists A): the header kitchen's production lines - search (number, line or request name, meal), status chips with the
  * server's counts (`/production-lines/facets`), the other filters in «الفلاتر», server paging (K-R0: no 500 cap). A row
- * opens the line's record `/kitchen/lines/:id`. PNK: «بند إنتاج جديد» (`?new=1`) opens the floating create window - the
+ * opens the line's window (`?open=<id>`). PNK: «بند إنتاج جديد» (`?new=1`) opens the floating create window - the
  * line's fields, its fund and warehouse, each with a «الافتراضي» box that fills the production settings' default. */
 @Component({
   selector: 'app-kitchen-production-lines-list',
   imports: [
-    KitchenRecordWindow,
-    ProductionLinePage,
+    KitchenLineWindow,
     KitchenListShell,
     LineInput,
     AmsButton,
@@ -157,16 +156,13 @@ const STATUS_ORDER = [
         </ams-paged-table>
       }
     </app-kitchen-list-shell>
-    <app-kitchen-record-window
-      [recordId]="openId()"
-      title="بند الإنتاج"
-      route="/kitchen/lines"
+    <app-kitchen-line-window
+      [lineId]="line.id()"
+      [tab]="line.tab()"
+      [run]="line.run()"
+      (tabChange)="line.moveTo($event)"
       (closed)="closeRecord()"
-    >
-      @if (openId(); as rid) {
-        <app-kitchen-production-line-page [recordId]="rid" (left)="closeRecord()" />
-      }
-    </app-kitchen-record-window>
+    />
     <ams-quick-create
       [(open)]="createOpen"
       title="بند إنتاج جديد"
@@ -288,13 +284,13 @@ const STATUS_ORDER = [
   styleUrl: './kitchen-page.scss',
 })
 export class ProductionLinesList {
-  /** K-R3 (record A): the row opened in its floating window. */
-  protected readonly openId = signal<string | null>(null);
+  /** The line open in its window, kept in the address with its tab. */
+  protected readonly line = lineAddress();
   protected openRecord(id: string): void {
-    this.openId.set(id);
+    this.line.show(id);
   }
   protected closeRecord(): void {
-    this.openId.set(null);
+    this.line.close();
     this.lines.reload();
   }
   private readonly lookups = inject(KitchenLookupsApiService);

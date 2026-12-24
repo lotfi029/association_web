@@ -37,8 +37,8 @@ import {
 import { safeRxResource } from '@util/safe-resource';
 import { readJson, writeJson } from '@util/safe-storage';
 import { ToastBus } from '@util/toast-bus';
-import { ProductionLinePage } from '../lines/production-line-page';
-import { KitchenRecordWindow } from '../shared/kitchen-record-window';
+import { lineAddress } from '../lines/line-address';
+import { KitchenLineWindow } from '../lines/line-window';
 
 /** A link the page can follow: a route and its query, or null when the caller can't open it. */
 interface Target {
@@ -133,8 +133,7 @@ export function presetRange(preset: Exclude<PeriodPreset, 'custom'>, today: stri
     AmsPill,
     AmsSegmented,
     AmsTrend,
-    KitchenRecordWindow,
-    ProductionLinePage,
+    KitchenLineWindow,
   ],
   templateUrl: './kitchen-home-page.html',
   styleUrl: './kitchen-home-page.scss',
@@ -522,16 +521,16 @@ export class KitchenHomePage {
   }
 
   // ─── the line's record window ────────────────────────────────────────────────────────────
-  protected readonly openId = signal<string | null>(null);
+  protected readonly line = lineAddress();
   protected readonly openAction = signal<string | null>(null);
 
   private openLine(id: string | null, action: string | null): void {
     if (!id) return;
     this.openAction.set(action);
-    this.openId.set(id);
+    this.line.show(id);
   }
   protected close(): void {
-    this.openId.set(null);
+    this.line.close();
     this.openAction.set(null);
     this.reloadAll();
   }

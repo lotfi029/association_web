@@ -1,0 +1,153 @@
+// The live proof of a production line's one window (association_docs#89), through the real /login.
+//   1. As Admin, KitchenManager and Cook, on desktop and phone: a line of each status opens in one side window with the
+//      role's tabs, the address keeps the open tab, and its full-page icon opens the same tabs as a page; no failed call,
+//      no visible id, no Latin word. On a phone the window fills the screen and the main button stays at its bottom.
+//   2. A run's old address opens its line on that run.
+//   3. «بدء الإنتاج» is one click with no window, on a KPROOF line made for it by the API's own kv2 proof library.
+//   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kline.mjs [shots dir]
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { API_DIR, must } from './api.mjs';
+import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+const proof = new Proof('kline');
+const id = (t) => `[data-testid="${t}"]`;
+/** The button itself: its `ams-button` host has no box of its own. */
+const MAIN = `${id('line-main')} button`;
+const STATUSES = { Draft: 'مسودة', AwaitingMaterials: 'بانتظار المواد', Ready: 'جاهز للإنتاج', InProduction: 'قيد الإنتاج', Produced: 'مكتمل الإنتاج', Cancelled: 'ملغى' };
+const DEVICES = { desk: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
+
+const failedSince = (net, from) => net.slice(from).filter((c) => c.status >= 400).map((c) => `${c.method} ${c.path} → ${c.status}`);
+const tabIds = (page, root) => page.locator(`${root} [data-inner-tab-id]`).evaluateAll((els) => els.map((e) => e.getAttribute('data-inner-tab-id')));
+
+/** The newest line of each status, and one that has a run. */
+async function pick() {
+  const lines = await must('Admin', 'GET', '/api/kitchen/production-lines?page=1&pageSize=200');
+  const byStatus = Object.keys(STATUSES).map((status) => [status, lines.find((l) => l.status === status)]);
+  for (const [status, line] of byStatus) if (!line) log(`no line is ${status}: that status is not walked`);
+  const [run] = await must('Admin', 'GET', '/api/kitchen/production-runs');
+  return { lines: byStatus.filter(([, line]) => line), run };
+}
+
+async function walk(browser, role, device, { lines, run }) {
+  const viewport = DEVICES[device];
+  const s = await login(browser, role, { viewport });
+  const { page, net } = s;
+  const { permissions } = await tokenClaims(page);
+  const tabs = ['now', 'materials', ...(permissions.includes('Kitchen.Costing.View') ? ['cost'] : []), 'log'];
+  const who = `${role} (${device})`;
+
+  for (const [status, line] of lines) {
+    const from = net.length;
+    await visit(page, `/kitchen/production?tab=lines&open=${line.id}`);
+    const win = page.locator(id('drawer-window'));
+    await win.waitFor({ timeout: 10000 });
+    await page.locator(id('line-step')).waitFor({ timeout: 10000 });
+    const pill = await page.locator(id('drawer-chips')).innerText();
+    proof.check(`${who}: a ${status} line says «${STATUSES[status]}»`, pill.includes(STATUSES[status]), pill);
+    const shown = await tabIds(page, id('drawer-window'));
+    proof.check(`${who}: ${status}: the role's tabs`, JSON.stringify(shown) === JSON.stringify(tabs), shown.join(' '));
+    if (device === 'phone') {
+      await page.waitForTimeout(500); // the opening motion
+      const box = await win.boundingBox();
+      proof.check(`${who}: ${status}: the window fills the screen`, box.x <= 0 && box.y <= 0 && box.width >= viewport.width && box.height >= viewport.height, JSON.stringify(box));
+      const main = page.locator(MAIN);
+      if (await main.count()) {
+        const b = await main.boundingBox();
+        const bottom = b.y + b.height;
+        proof.check(`${who}: ${status}: the main button is at the bottom`, bottom <= viewport.height && bottom >= viewport.height - 60, JSON.stringify(b));
+      }
+    }
+    if (shots) await page.screenshot({ path: `${shots}/kline-${role}-${device}-${status}.png` });
+    for (const tab of tabs) {
+      await page.locator(`${id('drawer-window')} [data-inner-tab-id="${tab}"]`).click();
+      await page.waitForLoadState('networkidle');
+      proof.check(`${who}: ${status}: the address keeps «${tab}»`, (new URL(page.url()).searchParams.get('at') ?? 'now') === tab, page.url());
+      const latin = await latinWords(page, id('drawer-window'));
+      proof.check(`${who}: ${status} / ${tab}: no Latin word`, !latin.length, latin.join(', '));
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      proof.check(`${who}: ${status} / ${tab}: nothing wider than the screen`, wide <= 0, String(wide));
+      await proof.step(s, `${status} / ${tab}`);
+    }
+    // The last tab is open: its full page opens on it.
+    await page.locator(id('drawer-page-link')).click();
+    await page.waitForURL((u) => u.pathname === `/kitchen/lines/${line.id}`, { timeout: 10000 });
+    await page.locator('app-kitchen-line-body [data-inner-tab-id]').first().waitFor({ timeout: 10000 });
+    const paged = await tabIds(page, 'app-kitchen-line-body');
+    const selected = await page.locator('app-kitchen-line-body [data-inner-tab-id][aria-selected="true"]').getAttribute('data-inner-tab-id');
+    proof.check(`${who}: ${status}: the page has the same tabs, on the same one`, JSON.stringify(paged) === JSON.stringify(tabs) && selected === 'log', `${paged.join(' ')} / ${selected}`);
+    await page.waitForLoadState('networkidle');
+    await proof.step(s, `${status} as a page`);
+    const bad = failedSince(net, from);
+    proof.check(`${who}: ${status}: no failed call`, !bad.length, bad.join(', '));
+  }
+
+  if (run) {
+    await visit(page, `/kitchen/runs/${run.id}`);
+    const u = new URL(page.url());
+    proof.check(`${who}: a run's old address opens its line on it`, u.pathname === `/kitchen/lines/${run.lineId}` && u.searchParams.get('at') === 'log' && u.searchParams.get('run') === run.id, u.pathname + u.search);
+    await page.locator(id('line-run')).waitFor({ timeout: 10000 });
+    await proof.step(s, 'a run inside its line');
+  }
+  await s.context.close();
+}
+
+/** A KPROOF line with its materials in, the way `kw2-flow.mjs` makes one. */
+async function readyLine() {
+  const kv2 = await import(pathToFileURL(join(API_DIR, 'scripts', 'kproof', 'kv2', 'kv2lib.mjs')).href);
+  const { api, addDays } = kv2;
+  const admin = await kv2.adminToken();
+  const w = await kv2.world(admin);
+  const m = await kv2.acceptanceMeals(admin, w);
+  const request = await api('POST', '/api/kitchen/production-requests', admin, {
+    kitchenId: w.kitchenId, seasonId: null, sponsorSupplierId: null, requestedOn: null, periodFrom: null, periodTo: null, responsibleEmployeeId: null, notes: 'KPROOF-kline',
+    lines: [{ mealId: m.lentilSoup.id, servings: 10, plannedDate: addDays(0), sponsorSupplierId: null, operationalPlanId: null, recipeVersionId: null }],
+  });
+  await api('POST', `/api/kitchen/production-requests/${request.id}/approve`, admin, {});
+  const lineId = (await api('GET', `/api/kitchen/production-requests/${request.id}`, admin)).lines[0].id;
+  const mr = await api('POST', `/api/kitchen/production-lines/${lineId}/request-materials`, admin, { sourceWarehouseId: w.main, purchase: false, requestedDeliveryDate: null, notes: null });
+  await api('POST', `/api/inventory/stock-transfers/${mr.transferDocumentId}/dispatch`, admin, {});
+  await api('POST', `/api/kitchen/transfers/${mr.transferDocumentId}/receive`, admin, { lines: null, shortfallReason: null });
+  return lineId;
+}
+
+async function start(browser) {
+  const lineId = await readyLine();
+  const s = await login(browser, 'Cook');
+  const { page } = s;
+  await visit(page, `/kitchen/production?tab=lines&open=${lineId}`);
+  const main = page.locator(MAIN);
+  await main.waitFor({ timeout: 10000 });
+  const label = (await main.innerText()).trim();
+  const [answer] = await Promise.all([
+    page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/production-lines/${lineId}/`), { timeout: 15000 }),
+    main.click(),
+  ]);
+  await page.locator(`${id('line-step')}[data-step="finish"]`).waitFor({ timeout: 10000 });
+  const windows = await page.locator('[role="dialog"]:visible').count();
+  proof.check('Cook: «بدء الإنتاج» is one click with no window', label === 'بدء الإنتاج' && answer.ok() && windows === 1, `«${label}» → ${answer.status()}, windows open: ${windows}`);
+  await proof.step(s, 'start production');
+  await s.context.close();
+}
+
+const browser = await launch();
+try {
+  const found = await pick();
+  // Independent sessions, each in its own context.
+  const done = await Promise.allSettled([
+    ...['Admin', 'KitchenManager', 'Cook'].flatMap((role) => Object.keys(DEVICES).map((device) => walk(browser, role, device, found))),
+    start(browser),
+  ]);
+  for (const r of done) {
+    if (r.status === 'rejected') {
+      proof.fail(`aborted: ${r.reason.message.split('\n')[0]}`);
+      log(r.reason.stack);
+    }
+  }
+} finally {
+  await browser.close();
+  proof.finish();
+}

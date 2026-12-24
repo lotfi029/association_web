@@ -1,423 +1,288 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, EMPTY, firstValueFrom, mergeMap, Subject } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { number as formatNumber } from '@core/format/format';
+import { money, number } from '@core/format/format';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
-import type { MealSummary } from '@data/kitchen/models/kv2.model';
+import type { MealSummary, RecipeVersionDetail } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
-import { enumLabel, enumOptions } from '@util/enum-labels';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { enumLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
-import type { KpiItem } from '@ui/kpi-row/kpi-row';
-import { KitchenListShell, matchesSearch, type ListChip } from '../shared/kitchen-list-shell';
+import { matchesSearch } from '../shared/kitchen-list-shell';
+import { MealFields, type MealForm, mealRequest, NEW_MEAL } from './meal-fields';
+import { MealWindow } from './meal-window';
 
-const COLUMNS: readonly TableColumn[] = [
-  { key: 'code', label: 'الكود' },
-  { key: 'name', label: 'الوجبة' },
-  { key: 'category', label: 'التصنيف' },
-  { key: 'unit', label: 'الوحدة' },
-  { key: 'shelfLife', label: 'الصلاحية' },
-  { key: 'version', label: 'الوصفة الحالية' },
-  { key: 'status', label: 'الحالة' },
-  { key: 'actions', label: '' },
+type ListKey = 'on' | 'off' | 'all';
+const LISTS: readonly { readonly key: ListKey; readonly label: string; readonly empty: string; readonly holds: (m: MealSummary) => boolean }[] = [
+  { key: 'on', label: 'نشطة', empty: 'لا توجد وجبة نشطة.', holds: (m) => m.isActive },
+  { key: 'off', label: 'موقوفة', empty: 'لا توجد وجبة موقوفة.', holds: (m) => !m.isActive },
+  { key: 'all', label: 'الكل', empty: 'لا توجد وجبات بعد.', holds: () => true },
 ];
 
-interface MealForm {
-  readonly nameAr: string;
-  readonly unitLabel: string;
-  readonly shelfLife: number | null;
-  readonly shelfLifeUnit: string;
-  readonly categoryId: string;
-  readonly description: string;
-}
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'name', label: 'الوجبة', stackRole: 'main' },
+  { key: 'category', label: 'التصنيف' },
+  { key: 'version', label: 'الوصفة الحالية' },
+  { key: 'cost', label: 'تكلفة الحصة' },
+  { key: 'shelfLife', label: 'تصلح' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
 
-const EMPTY: MealForm = {
-  nameAr: '',
-  unitLabel: 'حصة',
-  shelfLife: null,
-  shelfLifeUnit: 'Hours',
-  categoryId: '',
-  description: '',
-};
+const RECIPES: readonly FieldOption[] = [
+  { value: 'with', label: 'لها وصفة حالية' },
+  { value: 'without', label: 'بلا وصفة حالية' },
+];
+
+/** The reads of costs that run at the same time. */
+const COST_READS = 4;
 
 /**
- * KW1 (BRD §4.2 ME-1..ME-4, prototype `masters`): «الوجبات والوصفات» — `GET /api/kitchen/meals` (search, category, include
- * inactive), paged on the client. A row opens the meal page (`/kitchen/masters/meals/:id`, its recipe versions). «جديد»
- * (`?new=1`, `Kitchen.Meals.Create`) asks the name, unit and shelf life; category and description under «المزيد». Activate /
- * deactivate is `Kitchen.Meals.ChangeStatus` (an inactive meal can't be planned or requested; its batches still move, ME-4).
+ * «الوجبات والوصفات» (association_docs#95): the meals, opening on the active ones. A row opens the meal's window
+ * (`?open=<id>`), where its data and its recipe versions are; a new meal opens it too, for its recipe.
+ * The list's read has no cost, so the cost of a serving is read with the current version of each meal on screen, and only for
+ * who may see costs.
  */
 @Component({
   selector: 'app-kitchen-meals-list',
-  imports: [
-    AmsButton,
-    AmsEmpty,
-    AmsField,
-    AmsPager,
-    AmsPill,
-    AmsQuickCreate,
-    AmsTable,
-    AmsCellTemplateDirective,
-    KitchenListShell,
-  ],
-  styleUrl: './kw-page.scss',
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPager, AmsPill, AmsQuickCreate, AmsTable, MealFields, MealWindow],
   template: `
-    <div class="pagehead">
-      <div>
-        <h1>الوجبات والوصفات</h1>
-        <p>
-          لكل وجبة وصفات بنسخ؛ نسخة واحدة حالية تُستخدم في البنود الجديدة. النسخة المستخدمة في بند
-          تُجمَّد ولا تتغير.
-        </p>
-      </div>
-      @if (canCreate()) {
-        <div class="pagehead__actions">
-          <ams-button variant="primary" data-testid="kmeal-new" (click)="openCreate()"
-            >وجبة جديدة</ams-button
-          >
-        </div>
-      }
-    </div>
-
-    <app-kitchen-list-shell
+    <ams-list-frame
+      heading="الوجبات والوصفات"
       testId="kmeal"
+      searchLabel="بحث"
       searchPlaceholder="ابحث باسم الوجبة أو كودها"
-      [(search)]="search"
-      [kpis]="kpis()"
-      [chips]="chips()"
-      chipsLabel="الوصفة"
-      [(chip)]="chip"
+      [search]="search()"
       [hasFilters]="true"
-      [filtersChosen]="(categoryId() ? 1 : 0) + (includeInactive() ? 1 : 0)"
-      [total]="rows().length"
-      unit="وجبة"
-      (cleared)="categoryId.set(''); includeInactive.set(false)"
+      [filtersChosen]="(category() ? 1 : 0) + (recipe() ? 1 : 0)"
+      [lists]="lists()"
+      [loading]="meals.isLoading()"
+      [failed]="!!meals.error()"
+      [rowCount]="page().rows.length"
+      errorMessage="تعذّر تحميل الوجبات."
+      [emptyTitle]="empty()"
+      (searchTyped)="search.set($event.trim())"
+      (filtersOpened)="filtersOpen.set(true)"
+      (listPicked)="list.set($event)"
+      (retried)="meals.reload()"
     >
-      <div shellFilters class="shell-filters">
-        <ams-field
-          label="التصنيف"
-          kind="select"
-          [options]="categoryFilterOptions()"
-          [value]="categoryId()"
-          (valueChange)="categoryId.set($any($event) ?? '')"
-        />
-        <label class="check">
-          <input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" />
-          إظهار غير النشطة
-        </label>
-      </div>
-      @if (mealsRes.isLoading() && !mealsRes.hasValue()) {
-        <div class="loading">جارٍ التحميل…</div>
-      } @else if (mealsRes.error()) {
-        <div class="missing" role="alert">
-          تعذّر تحميل الوجبات.
-          <ams-button size="sm" (click)="mealsRes.reload()">إعادة المحاولة</ams-button>
-        </div>
-      } @else if (rows().length === 0) {
-        <ams-empty [message]="all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد وجبات.'" />
-      } @else {
-        <ams-table
-          label="الوجبات"
-          [stack]="true"
-          [columns]="columns"
-          [rows]="page().rows"
-          [rowId]="rowId"
-          [cellText]="cellText"
-          (rowClicked)="openMeal($event.id)"
-        >
-          <ng-template amsCellTemplate="code" let-row
-            ><span dir="ltr">{{ row.code }}</span></ng-template
-          >
-          <ng-template amsCellTemplate="version" let-row>
-            @if (row.currentVersionCode) {
-              <span dir="ltr">{{ row.currentVersionCode }}</span>
-            } @else {
-              <span class="muted">لا توجد وصفة حالية</span>
-            }
-          </ng-template>
-          <ng-template amsCellTemplate="status" let-row>
-            <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{
-              row.isActive ? 'نشطة' : 'غير نشطة'
-            }}</ams-pill>
-          </ng-template>
-          <ng-template amsCellTemplate="actions" let-row>
-            @if (canChangeStatus()) {
-              <ams-button
-                variant="ghost"
-                size="sm"
-                [disabled]="busyId() === row.id"
-                (click)="$event.stopPropagation(); toggle(row)"
-              >
-                {{ row.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
-              </ams-button>
-            }
-          </ng-template>
-        </ams-table>
-        <ams-pager
-          [page]="paging.page()"
-          [pageSize]="paging.pageSize()"
-          [totalCount]="page().totalCount"
-          (pageChanged)="paging.changed($event)"
-        />
+      @if (canCreate()) {
+        <ams-button listCreate variant="primary" (click)="startCreate()" data-testid="kmeal-new">وجبة جديدة</ams-button>
       }
-    </app-kitchen-list-shell>
+      <ams-table label="الوجبات" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+        <ng-template amsCellTemplate="name" let-row>
+          <div class="cell">
+            <strong>{{ row.nameAr }}</strong>
+            <span><bdi dir="ltr">{{ row.code }}</bdi></span>
+          </div>
+        </ng-template>
+        <ng-template amsCellTemplate="version" let-row>
+          @if (row.currentVersionCode; as code) {
+            <bdi dir="ltr">{{ code }}</bdi>
+          } @else {
+            <span class="muted">بلا وصفة</span>
+          }
+        </ng-template>
+        <ng-template amsCellTemplate="cost" let-row>
+          <div class="cell">
+            <bdi>{{ cellText(row, 'cost') }}</bdi>
+            @if (costOf(row)?.unpricedCount; as n) {
+              <span>بلا سعر: {{ number(n) }}</span>
+            }
+          </div>
+        </ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ cellText(row, 'status') }}</ams-pill>
+        </ng-template>
+      </ams-table>
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" (pageChanged)="paging.changed($event)" />
+    </ams-list-frame>
+
+    <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="kmeal-filters">
+      <div class="filters">
+        <ams-field label="التصنيف" kind="select" [optional]="true" emptyLabel="كل التصنيفات" [options]="categoryOptions()" [value]="category()" (valueChange)="category.set($event ?? '')" />
+        <ams-field label="الوصفة" kind="select" [optional]="true" emptyLabel="الكل" [options]="recipes" [value]="recipe()" (valueChange)="recipe.set($event ?? '')" />
+      </div>
+    </ams-dialog>
 
     <ams-quick-create
       title="وجبة جديدة"
+      subtitle="بعدها تضيف الوصفة في نافذة الوجبة."
       saveLabel="إنشاء الوجبة"
+      formKey="meal"
+      testId="kmeal-create"
       [(open)]="createOpen"
       [busy]="creating()"
-      testId="kmeal-create"
+      [dirty]="form() !== blank"
       (saved)="create()"
     >
-      <div class="formgrid">
-        <ams-field
-          label="اسم الوجبة"
-          [value]="form().nameAr"
-          (valueChange)="patch({ nameAr: $any($event) ?? '' })"
-        />
-        <ams-field
-          label="الوحدة"
-          hint="حصة، علبة، وجبة…"
-          [value]="form().unitLabel"
-          (valueChange)="patch({ unitLabel: $any($event) ?? '' })"
-        />
-        <ams-field
-          label="مدة الصلاحية"
-          kind="number"
-          [step]="1"
-          [minValue]="1"
-          [value]="$any(form().shelfLife)"
-          (valueChange)="patch({ shelfLife: $any($event) })"
-        />
-        <ams-field
-          label="وحدة الصلاحية"
-          kind="select"
-          [options]="shelfLifeUnits"
-          [value]="form().shelfLifeUnit"
-          (valueChange)="patch({ shelfLifeUnit: $any($event) ?? 'Hours' })"
-        />
-      </div>
-      <div qcDetails class="formgrid">
-        <ams-field
-          label="التصنيف"
-          kind="select"
-          [optional]="true"
-          emptyLabel="بلا تصنيف"
-          [options]="activeCategoryOptions()"
-          [value]="form().categoryId"
-          (valueChange)="patch({ categoryId: $any($event) ?? '' })"
-        />
-        <ams-field
-          class="span-all"
-          label="الوصف"
-          kind="textarea"
-          [value]="form().description"
-          (valueChange)="patch({ description: $any($event) ?? '' })"
-        />
-      </div>
+      <app-meal-fields part="main" [(form)]="form" />
+      <app-meal-fields qcDetails part="more" [(form)]="form" [categories]="activeCategories()" />
       @if (createError(); as e) {
-        <p class="inline-error" role="alert">{{ e }}</p>
+        <p class="refusal" role="alert">{{ e }}</p>
       }
     </ams-quick-create>
+
+    <app-meal-window [mealId]="drawer.id()" (closed)="closeWindow()" (changed)="reread()" (deleted)="closeWindow(); reread()" />
   `,
+  styleUrl: './meal.scss',
 })
 export class MealsList {
   private readonly api = inject(KitchenMastersApiService);
-  private readonly router = inject(Router);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  protected readonly permissions = inject(PermissionService);
+  private readonly permissions = inject(PermissionService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly drawer = drawerParam();
+
   protected readonly columns = COLUMNS;
-  protected readonly shelfLifeUnits = enumOptions('shelfLifeUnit');
+  protected readonly recipes = RECIPES;
+  protected readonly number = number;
+  protected readonly canCreate = computed(() => this.permissions.has(KitchenPermissions.Meals.Create));
+  private readonly canSeeCost = computed(() => this.permissions.has(KitchenPermissions.Costing.View));
 
-  protected readonly canCreate = computed(() =>
-    this.permissions.has(KitchenPermissions.Meals.Create),
-  );
-  protected readonly canChangeStatus = computed(() =>
-    this.permissions.has(KitchenPermissions.Meals.ChangeStatus),
-  );
-
-  // ─── filters ───
+  protected readonly list = signal<ListKey>('on');
   protected readonly search = signal('');
-  protected readonly chip = signal('all');
-  protected readonly categoryId = signal('');
-  protected readonly includeInactive = signal(false);
+  protected readonly category = signal('');
+  protected readonly recipe = signal('');
+  protected readonly filtersOpen = signal(false);
 
-  protected readonly categoriesRes = safeRxResource({ stream: () => this.api.categories(true) });
-  protected readonly categoryFilterOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل التصنيفات' },
-    ...(this.categoriesRes.value() ?? []).map((c) => ({
-      value: c.id,
-      label: c.isActive ? c.nameAr : `${c.nameAr} (غير نشط)`,
-    })),
-  ]);
-  protected readonly activeCategoryOptions = computed<readonly FieldOption[]>(() =>
-    (this.categoriesRes.value() ?? [])
-      .filter((c) => c.isActive)
-      .map((c) => ({ value: c.id, label: c.nameAr })),
+  private readonly categories = safeRxResource({ stream: () => this.api.categories(true) });
+  protected readonly categoryOptions = computed<readonly FieldOption[]>(() =>
+    (this.categories.value() ?? []).map((c) => ({ value: c.id, label: c.isActive ? c.nameAr : `${c.nameAr} (غير نشط)` })),
+  );
+  protected readonly activeCategories = computed<readonly FieldOption[]>(() =>
+    (this.categories.value() ?? []).filter((c) => c.isActive).map((c) => ({ value: c.id, label: c.nameAr })),
   );
 
-  protected readonly mealsRes = safeRxResource({
-    params: () => ({
-      categoryId: this.categoryId(),
-      includeInactive: this.includeInactive(),
-    }),
-    stream: ({ params }) =>
-      this.api.meals({
-        search: null,
-        categoryId: params.categoryId || null,
-        includeInactive: params.includeInactive,
-      }),
-  });
-  protected readonly all = computed<readonly MealSummary[]>(() => this.mealsRes.value() ?? []);
-  protected readonly rows = computed(() =>
-    this.all().filter(
-      (m) =>
-        (this.chip() === 'all' || (this.chip() === 'recipe') === !!m.currentVersionCode) &&
-        matchesSearch(this.search(), m.nameAr, m.code, m.categoryNameAr),
+  protected readonly meals = safeRxResource({ stream: () => this.api.meals({ includeInactive: true }) });
+  private readonly filtered = computed(() =>
+    (this.meals.value() ?? []).filter(
+      (m) => (!this.category() || m.categoryId === this.category()) && (!this.recipe() || (this.recipe() === 'with') === !!m.currentVersionId),
     ),
   );
-  protected readonly chips = computed<readonly ListChip[]>(() => {
-    const known = this.mealsRes.hasValue();
-    const all = this.all();
-    const withRecipe = all.filter((m) => !!m.currentVersionCode).length;
-    return [
-      { key: 'all', label: 'الكل', count: known ? all.length : null },
-      { key: 'recipe', label: 'لها وصفة حالية', count: known ? withRecipe : null },
-      { key: 'noRecipe', label: 'بلا وصفة', count: known ? all.length - withRecipe : null },
-    ];
-  });
-  protected readonly kpis = computed<readonly KpiItem[]>(() => {
-    const all = this.all();
-    return [
-      { key: 'meals', label: 'الوجبات', value: formatNumber(all.filter((m) => m.isActive).length) },
-      { key: 'noRecipe', label: 'بلا وصفة حالية', value: formatNumber(all.filter((m) => !m.currentVersionCode).length) },
-      { key: 'categories', label: 'التصنيفات', value: formatNumber((this.categoriesRes.value() ?? []).filter((c) => c.isActive).length) },
-    ];
-  });
-  protected readonly paging = new PagingQuery(
-    () => [this.search(), this.chip(), this.categoryId(), this.includeInactive()],
-    {
-      total: () => this.rows().length,
-    },
+  protected readonly lists = computed<readonly ReadyList<ListKey>[]>(() =>
+    LISTS.map(({ key, label, holds }) => ({ key, label, on: key === this.list(), count: this.meals.hasValue() ? this.filtered().filter(holds).length : null })),
   );
-  protected readonly page = computed(() =>
-    clientPage(this.rows(), this.paging.page(), this.paging.pageSize()),
-  );
+  private readonly picked = computed(() => LISTS.find((l) => l.key === this.list()) ?? LISTS[0]);
+  private readonly shown = computed(() => this.filtered().filter((m) => this.picked().holds(m) && matchesSearch(this.search(), m.nameAr, m.code, m.categoryNameAr)));
+  protected readonly empty = computed(() => (this.search() || this.category() || this.recipe() ? 'لا توجد وجبة بهذا البحث.' : this.picked().empty));
+  protected readonly paging = new PagingQuery(() => [this.list(), this.category(), this.recipe(), this.search()], { total: () => this.shown().length });
+  protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
 
-  protected readonly rowId = (row: MealSummary) => row.id;
-  protected readonly cellText = (row: MealSummary, key: string): string => {
+  // ─── the cost of a serving ───────────────────────────────────────────────────────────────────────────────────────────
+  private readonly costs = signal<ReadonlyMap<string, RecipeVersionDetail>>(new Map());
+  private readonly wanted = new Subject<string>();
+  /** The versions already asked for since the list was last read; one that failed may be asked for again. */
+  private readonly asked = new Set<string>();
+
+  constructor() {
+    this.wanted
+      .pipe(
+        mergeMap(
+          (id) =>
+            this.api.version(id).pipe(
+              catchError(() => {
+                this.asked.delete(id);
+                return EMPTY;
+              }),
+            ),
+          COST_READS,
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((v) => this.costs.update((all) => new Map(all).set(v.version.id, v)));
+    effect(() => {
+      if (!this.canSeeCost()) return;
+      for (const { currentVersionId: id } of this.page().rows) {
+        if (!id || this.asked.has(id)) continue;
+        this.asked.add(id);
+        this.wanted.next(id);
+      }
+    });
+    openOnNewParam(
+      () => this.canCreate(),
+      () => true,
+      () => this.startCreate(),
+    );
+  }
+
+  protected costOf(m: MealSummary): RecipeVersionDetail | null {
+    return (this.canSeeCost() && m.currentVersionId && this.costs().get(m.currentVersionId)) || null;
+  }
+
+  protected readonly rowId = (m: MealSummary): string => m.id;
+  protected readonly cellText = (m: MealSummary, key: string): string => {
     switch (key) {
-      case 'code':
-        return row.code;
-      case 'name':
-        return row.nameAr;
       case 'category':
-        return row.categoryNameAr ?? '—';
-      case 'unit':
-        return row.unitLabel || '—';
+        return m.categoryNameAr ?? '—';
+      case 'cost':
+        return money(this.costOf(m)?.costPerServing);
       case 'shelfLife':
-        return `${formatNumber(row.shelfLife)} ${enumLabel('shelfLifeUnit', row.shelfLifeUnit)}`;
-      case 'version':
-        return row.currentVersionCode ?? '—';
+        return `${number(m.shelfLife)} ${enumLabel('shelfLifeUnit', m.shelfLifeUnit)}`;
       case 'status':
-        return row.isActive ? 'نشطة' : 'غير نشطة';
+        return m.isActive ? 'نشطة' : 'موقوفة';
       default:
         return '';
     }
   };
 
-  constructor() {
-    openOnNewParam(
-      () => this.canCreate(),
-      () => this.categoriesRes.hasValue() || !!this.categoriesRes.error(),
-      () => this.openCreate(),
-    );
+  /** Something was done in the window: the rows and their costs may have changed. */
+  protected reread(): void {
+    this.asked.clear();
+    this.meals.reload();
   }
 
-  protected openMeal(id: string): void {
-    void this.router.navigate(['/kitchen/masters/meals', id]);
+  /** The window's address holds the version too: both leave it at once. */
+  protected closeWindow(): void {
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { open: null, version: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
-  // ─── activate / deactivate ───
-  protected readonly busyId = signal<string | null>(null);
-
-  protected async toggle(row: MealSummary): Promise<void> {
-    this.busyId.set(row.id);
-    try {
-      await firstValueFrom(this.api.setMealActive(row.id, !row.isActive));
-      this.toast.show(row.isActive ? 'أُلغي تفعيل الوجبة.' : 'فُعّلت الوجبة.', 'success');
-      this.mealsRes.reload();
-    } catch (e) {
-      this.toast.show(this.text(e), 'danger');
-    } finally {
-      this.busyId.set(null);
-    }
-  }
-
-  // ─── create ───
+  // ─── «وجبة جديدة» ────────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly blank = NEW_MEAL;
   protected readonly createOpen = signal(false);
-  protected readonly form = signal<MealForm>(EMPTY);
+  protected readonly form = signal<MealForm>(NEW_MEAL);
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
 
-  protected patch(p: Partial<MealForm>): void {
-    this.form.update((f) => ({ ...f, ...p }));
-  }
-
-  protected openCreate(): void {
-    this.form.set(EMPTY);
+  protected startCreate(): void {
+    this.form.set(NEW_MEAL);
     this.createError.set(null);
     this.createOpen.set(true);
   }
 
   protected async create(): Promise<void> {
-    const f = this.form();
-    if (!f.nameAr.trim() || !f.unitLabel.trim() || !f.shelfLife || !f.shelfLifeUnit) {
-      this.createError.set('الاسم والوحدة ومدة الصلاحية ووحدتها حقول مطلوبة.');
-      return;
-    }
-    if (!Number.isInteger(f.shelfLife) || f.shelfLife <= 0) {
-      this.createError.set('مدة الصلاحية عدد صحيح أكبر من صفر.');
-      return;
-    }
+    const request = mealRequest(this.form());
+    if (typeof request === 'string') return this.createError.set(request);
     this.creating.set(true);
     this.createError.set(null);
     try {
-      const { id } = await firstValueFrom(
-        this.api.createMeal({
-          nameAr: f.nameAr.trim(),
-          unitLabel: f.unitLabel.trim(),
-          shelfLife: f.shelfLife,
-          shelfLifeUnit: f.shelfLifeUnit,
-          categoryId: f.categoryId || null,
-          description: f.description.trim() || null,
-        }),
-      );
-      this.toast.show('أُنشئت الوجبة — أضف لها وصفة.', 'success');
+      const { id } = await firstValueFrom(this.api.createMeal(request));
+      this.toast.show('حُفظت الوجبة. أضف وصفتها.', 'success');
       this.createOpen.set(false);
-      this.openMeal(id);
+      this.list.set('on');
+      this.meals.reload();
+      this.drawer.open(id);
     } catch (e) {
-      this.createError.set(this.text(e));
+      this.createError.set(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر حفظ الوجبة.');
     } finally {
       this.creating.set(false);
     }
-  }
-
-  private text(e: unknown): string {
-    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'حدث خطأ.';
   }
 }

@@ -16,9 +16,9 @@ import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { safeRxResource } from '@util/safe-resource';
-import { ProductionLinePage } from '../lines/production-line-page';
+import { lineAddress } from '../lines/line-address';
+import { KitchenLineWindow } from '../lines/line-window';
 import { kitchenPill } from '../shared/kitchen-pill';
-import { KitchenRecordWindow } from '../shared/kitchen-record-window';
 
 /** The board's four lanes, in the order a line moves through them. */
 const LANES: readonly { key: string; label: string; empty: string }[] = [
@@ -52,8 +52,7 @@ interface CardAction {
     AmsKpiRow,
     AmsPill,
     AmsSegmented,
-    KitchenRecordWindow,
-    ProductionLinePage,
+    KitchenLineWindow,
   ],
   templateUrl: './production-board-page.html',
   styleUrl: './production-board-page.scss',
@@ -165,14 +164,14 @@ export class ProductionBoardPage {
   }
 
   // ─── the record window ───────────────────────────────────────────────────────────────────
-  protected readonly openId = signal<string | null>(null);
+  protected readonly line = lineAddress();
   protected readonly openAction = signal<string | null>(null);
   protected open(c: KitchenBoardCard, action: string | null = null): void {
     this.openAction.set(action);
-    this.openId.set(c.line.id);
+    this.line.show(c.line.id);
   }
   protected close(): void {
-    this.openId.set(null);
+    this.line.close();
     this.openAction.set(null);
     this.board.reload();
   }

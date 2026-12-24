@@ -109,8 +109,4 @@
   <ams-empty message="لا تملك صلاحية عرض اللوحة التشغيلية." />
 }
 
-<app-kitchen-record-window [recordId]="openId()" title="بند الإنتاج" route="/kitchen/lines" (closed)="close()">
-  @if (openId(); as rid) {
-    <app-kitchen-production-line-page [recordId]="rid" [startAction]="openAction()" (left)="close()" />
-  }
-</app-kitchen-record-window>
+<app-kitchen-line-window [lineId]="line.id()" [tab]="line.tab()" [run]="line.run()" [startAction]="openAction()" (tabChange)="line.moveTo($event)" (closed)="close()" />

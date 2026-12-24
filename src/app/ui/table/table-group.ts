@@ -1,8 +1,9 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { AmsEmpty } from '@ui/empty/empty';
-import type { ReportTableVm } from '@ui/report-shell/report-view-model';
-import { AmsTable, TableColumn } from './table';
-
+import { AmsPill } from '@ui/pill/pill';
+import type { ReportCellVm, ReportSortVm, ReportTableVm } from '@ui/report-shell/report-view-model';
+import { sortRows } from '@util/sort-rows';
+import { AmsCellTemplateDirective, AmsTable, TableColumn } from './table';
 /** One row of a group table, wrapped with its position so two identical rows still get distinct ids. */
 interface IndexedRow {
   readonly i: number;
@@ -13,24 +14,26 @@ interface GroupTable {
   readonly title: string | null;
   readonly columns: readonly TableColumn[];
   readonly rows: readonly IndexedRow[];
+  readonly cell: (row: IndexedRow, key: string) => ReportCellVm;
   readonly cellText: (row: IndexedRow, key: string) => string;
+  readonly sort: ReportSortVm | null;
   readonly footer: Readonly<Record<string, string>> | null;
   readonly empty: string;
 }
 
-const textOf = (row: unknown, key: string): string => {
+const textCell = (row: unknown, key: string): ReportCellVm => {
   const value = (row as Record<string, unknown> | null)?.[key];
-  return value === null || value === undefined ? '' : String(value);
+  return { text: value === null || value === undefined ? '' : String(value) };
 };
 
 /**
  * UIA-R: one or several titled `ams-table`s, each with its own totals row and empty text — a report's body (finance's
  * statements show up to four). Replaces the finance screen's own `table.lines`, so every report table has the same
- * density, numeric alignment and card mode on a phone.
+ * density, numeric alignment and card mode on a phone. It holds every row of a `sortable` report, so it orders them itself.
  */
 @Component({
   selector: 'ams-table-group',
-  imports: [AmsEmpty, AmsTable],
+  imports: [AmsCellTemplateDirective, AmsEmpty, AmsPill, AmsTable],
   template: `
     @for (t of groups(); track $index) {
       <div class="ams-table-group__item">
@@ -46,7 +49,30 @@ const textOf = (row: unknown, key: string): string => {
           [cellText]="t.cellText"
           [footer]="t.footer"
           [label]="t.title ?? 'جدول التقرير'"
+          [sort]="t.sort"
+          (sortChanged)="sortChanged.emit({ table: $index, key: $event })"
         >
+          @for (c of t.columns; track c.key) {
+            <ng-template [amsCellTemplate]="c.key" let-row>
+              @let cell = t.cell(row, c.key);
+              @if (cell.tone) {
+                <ams-pill [variant]="cell.tone">{{ cell.text }}</ams-pill>
+              } @else if (cell.code || cell.open) {
+                <span class="ams-name">
+                  @if (cell.open; as open) {
+                    <button type="button" class="ams-name__open" (click)="open()">{{ cell.text }}</button>
+                  } @else {
+                    <span class="ams-name__text">{{ cell.text }}</span>
+                  }
+                  @if (cell.code) {
+                    <bdi class="ams-name__code" dir="ltr">{{ cell.code }}</bdi>
+                  }
+                </span>
+              } @else {
+                {{ cell.text }}
+              }
+            </ng-template>
+          }
           <ams-empty amsTableEmpty [message]="t.empty" />
         </ams-table>
       </div>
@@ -71,21 +97,71 @@ const textOf = (row: unknown, key: string): string => {
       font-weight: 700;
       color: var(--heading);
     }
+    .ams-name {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.25;
+    }
+    .ams-name__text,
+    .ams-name__open {
+      font-weight: 700;
+      color: var(--heading);
+    }
+    .ams-name__open {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-weight: 700;
+      text-align: start;
+      color: var(--accent-fg);
+      cursor: pointer;
+    }
+    .ams-name__open:hover {
+      text-decoration: underline;
+    }
+    .ams-name__code {
+      font-size: var(--fs-label);
+      color: var(--text-2);
+    }
+    @media screen and (max-width: 560px) {
+      .ams-name__open {
+        min-height: 44px;
+      }
+    }
+    @media print {
+      .ams-name__open {
+        color: inherit;
+      }
+    }
   `,
 })
 export class AmsTableGroup {
   readonly tables = input.required<readonly ReportTableVm[]>();
 
+  /** The tables hold the whole report, so their titles sort it. */
+  readonly sortable = input(false);
+  readonly sort = input<ReportSortVm | null>(null);
+  readonly sortChanged = output<{ readonly table: number; readonly key: string }>();
+
   protected readonly rowId = (row: IndexedRow) => String(row.i);
 
   protected readonly groups = computed<readonly GroupTable[]>(() =>
-    this.tables().map((t) => {
-      const text = t.cellText ?? textOf;
+    this.tables().map((t, table) => {
+      const cellOf = t.cell ?? textCell;
+      const cell = (r: IndexedRow, key: string) => cellOf(r.row, key);
+      const valueOf = this.sortable() ? t.sortValue : undefined;
+      const asked = this.sort();
+      const sort = valueOf && asked?.table === table && t.columns.some((c) => c.key === asked.key) ? asked : null;
+      const rows = t.rows.map((row, i) => ({ i, row }));
       return {
         title: t.title || null,
-        columns: t.columns,
-        rows: t.rows.map((row, i) => ({ i, row })),
-        cellText: (r: IndexedRow, key: string) => text(r.row, key),
+        columns: valueOf ? t.columns.map((c) => ({ ...c, sortable: true })) : t.columns,
+        rows: valueOf && sort ? sortRows(rows, (r) => valueOf(r.row, sort.key), sort.descending) : rows,
+        cell,
+        cellText: (r: IndexedRow, key: string) => cell(r, key).text,
+        sort,
         footer: t.footer ?? null,
         empty: t.empty ?? 'لا توجد بيانات مطابقة.',
       };

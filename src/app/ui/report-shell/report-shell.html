@@ -145,7 +145,12 @@
           </ams-empty>
         </div>
       } @else {
-        <ams-table-group [tables]="wholeTables() ?? v.tables" />
+        <ams-table-group
+          [tables]="wholeTables() ?? v.tables"
+          [sortable]="v.totalCount === undefined"
+          [sort]="inCards() ? null : query().sort()"
+          (sortChanged)="query().sortBy($event.table, $event.key)"
+        />
       }
       @for (n of v.notes ?? []; track $index) {
         <p class="rshell__note" data-testid="report-summary">{{ n }}</p>

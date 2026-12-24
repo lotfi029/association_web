@@ -8,6 +8,7 @@ import { type XlsxExportInfo, downloadXlsxFromCsv, fileNameFrom, saveBlob } from
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { reportCategory } from '@core/nav/ia';
+import { injectRecordOpener } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
@@ -19,7 +20,7 @@ import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
 import type { ReportFilterVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { safeRxResource } from '@util/safe-resource';
-import { KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
+import { KitchenReportColumnDef, KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
 
 interface KitchenReportResult {
   readonly body: unknown;
@@ -216,26 +217,42 @@ export class KitchenReportsPage {
     return 'loading';
   });
 
+  private readonly openerOf = injectRecordOpener();
+  /** The columns with what each cell shows and sorts by. */
+  private columnsVm(columns: readonly KitchenReportColumnDef<unknown>[]): Pick<ReportTableVm, 'columns' | 'cell' | 'sortValue'> {
+    const ctx = this.ctx();
+    const col = (key: string) => columns.find((c) => c.key === key);
+    return {
+      columns: columns.map((c) => ({ key: c.key, label: c.label })),
+      cell: (row, key) => {
+        const c = col(key);
+        if (!c) return { text: '' };
+        const open = this.openerOf(c.record?.(row), () => void this.result.reload());
+        return { text: c.value(row, ctx), code: c.code?.(row), tone: c.tone?.(row), open };
+      },
+      sortValue: (row, key) => {
+        const c = col(key);
+        return c?.sort ? c.sort(row) : c?.value(row, ctx);
+      },
+    };
+  }
+
   private readonly tables = computed<readonly ReportTableVm[]>(() => {
     const def = this.report();
     if (!def) return [];
-    const ctx = this.ctx();
     const body = this.body();
     if (def.tables) {
       return def.tables.map((t) => ({
         title: t.title,
-        columns: t.columns.map((c) => ({ key: c.key, label: c.label })),
+        ...this.columnsVm(t.columns),
         rows: body ? t.rows(body) : [],
-        cellText: (row: unknown, key: string) => t.columns.find((c) => c.key === key)?.value(row, ctx) ?? '',
         empty: 'لا توجد بيانات مطابقة.',
       }));
     }
-    const columns = def.columns ?? [];
     return [
       {
-        columns: columns.map((c) => ({ key: c.key, label: c.label })),
+        ...this.columnsVm(def.columns ?? []),
         rows: Array.isArray(body) ? body : [],
-        cellText: (row: unknown, key: string) => columns.find((c) => c.key === key)?.value(row, ctx) ?? '',
         empty: 'لا توجد بيانات مطابقة.',
       },
     ];

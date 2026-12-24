@@ -78,7 +78,7 @@ async function loginUser(browser, userName, label, { viewport = { width: 1440, h
   });
   await page.goto(`${WEB_URL}/login`);
   await page.getByLabel('اسم المستخدم أو البريد الإلكتروني').fill(userName);
-  await page.getByLabel('كلمة المرور').fill(process.env.AMS_TEST_PASSWORD);
+  await page.getByLabel('كلمة المرور', { exact: true }).fill(process.env.AMS_TEST_PASSWORD);
   for (let attempt = 1; ; attempt++) {
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/auth/login') && r.request().method() === 'POST'),

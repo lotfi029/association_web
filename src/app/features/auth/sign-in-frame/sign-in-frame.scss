@@ -1,0 +1,116 @@
+@use '../../../../styles/breakpoints' as bp;
+
+.sif {
+  min-height: 100dvh;
+  padding: var(--s4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--s4);
+  background: var(--surface);
+
+  @include bp.bp-narrow {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+.sif__panel {
+  grid-area: 1 / 2;
+  position: relative;
+  overflow: hidden;
+  padding: var(--s8);
+  border-radius: var(--r-modal);
+  background: var(--heading);
+  color: var(--on-dark);
+
+  // The form's rounded top covers the band's last 24px.
+  @include bp.bp-narrow {
+    padding: var(--s5) var(--s5) var(--s8);
+    border-radius: 0;
+  }
+}
+
+// Eight-point stars that touch at their tips, fading towards the bottom.
+.sif__stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.26;
+  mask-image: linear-gradient(200deg, var(--heading), transparent 58%);
+
+  path {
+    fill: none;
+    stroke: var(--accent-bd);
+    stroke-width: 1.2;
+  }
+}
+
+.sif__brand {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+
+.sif__name {
+  display: block;
+  font-size: var(--fs-card);
+  line-height: 1.4;
+}
+
+.sif__system {
+  font-size: var(--fs-desc);
+  color: var(--accent-bg);
+}
+
+.sif__main {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  padding: var(--s6) var(--s4);
+
+  @include bp.bp-narrow {
+    position: relative;
+    flex: 1;
+    place-items: start center;
+    margin-block-start: calc(-1 * var(--s5));
+    padding: var(--s5);
+    border-start-start-radius: var(--r-modal);
+    border-start-end-radius: var(--r-modal);
+    background: var(--surface);
+  }
+}
+
+.sif__form {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.sif__heading {
+  font-size: var(--fs-page);
+  line-height: 1.4;
+}
+
+.sif__sub {
+  margin: 0;
+  font-size: var(--fs-search);
+  color: var(--text-2);
+}
+
+.sif__error {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--danger-bd);
+  border-radius: var(--r-input);
+  background: var(--danger-bg);
+  color: var(--danger);
+}

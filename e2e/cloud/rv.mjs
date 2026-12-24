@@ -41,7 +41,7 @@ async function signIn() {
   });
   await page.goto(`${WEB_URL}/login`);
   await page.getByLabel('اسم المستخدم أو البريد الإلكتروني').fill(user);
-  await page.getByLabel('كلمة المرور').fill(password);
+  await page.getByLabel('كلمة المرور', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'دخول' }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 30000 });
   await page.waitForLoadState('networkidle');

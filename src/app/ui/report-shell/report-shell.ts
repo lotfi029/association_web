@@ -163,7 +163,7 @@ export class AmsReportShell {
   private readonly fitter = viewChild.required(AmsFitRows);
   /** The tables turn into cards at the width `ams-table` does, whatever else is on the page. */
   private readonly cards = window.matchMedia(`screen and (max-width: ${CARD_BREAKPOINT_PX}px)`);
-  private readonly inCards = signal(this.cards.matches);
+  protected readonly inCards = signal(this.cards.matches);
   protected readonly rowHeight = computed(() => {
     if (this.inCards()) return CARD_HEIGHT;
     // Inventory and Kitchen pages draw their tables closer (`styles/_j.scss`).

@@ -25,7 +25,7 @@
   padding: var(--s3) var(--s5);
   background: var(--accent-bg);
   border-bottom: 1px solid var(--accent-bd);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--accent-fg);
   font-weight: 500;
 
@@ -60,7 +60,7 @@
     gap: var(--s3);
     padding: var(--s2) var(--s3);
     border-radius: 6px;
-    font-size: 13px;
+    font-size: var(--fs-sm);
     cursor: pointer;
 
     &:hover {
@@ -113,6 +113,46 @@ th {
   white-space: nowrap;
 }
 
+// A sortable title: the whole title is the button. The mark of a title not in use is still text to read (--text-2 is
+// 5.35:1 on the head); --text-4 is not.
+.ams-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover,
+  &--on {
+    color: var(--accent-fg);
+  }
+}
+
+.ams-sort__mark {
+  color: var(--text-2);
+
+  .ams-sort--on & {
+    color: var(--accent-fg);
+  }
+}
+
+// Paper has nothing to press.
+@media print {
+  .ams-sort {
+    min-height: 0;
+    color: inherit;
+  }
+
+  .ams-sort__mark {
+    display: none;
+  }
+}
+
 td.num,
 th.num {
   text-align: end;
@@ -162,7 +202,7 @@ tfoot td {
   &--card {
     width: 44px;
     height: 44px;
-    margin: -14px;
+    margin: calc(var(--s1) * -3.5);
   }
 }
 
@@ -178,19 +218,17 @@ tfoot td {
   &.is-on {
     background: var(--accent);
     border-color: var(--accent);
-    position: relative;
+    display: inline-grid;
+    place-items: center;
 
     &::after {
       content: '';
-      position: absolute;
-      inset-inline-start: 3px;
-      top: 3px;
       width: 8px;
       height: 5px;
       border: 1.8px solid var(--on-accent);
       border-top: 0;
       border-inline-end: 0;
-      transform: rotate(-45deg);
+      transform: translateY(-1px) rotate(-45deg);
     }
   }
 }
@@ -252,7 +290,7 @@ tbody tr:last-child td {
     display: flex;
     justify-content: space-between;
     gap: var(--s3);
-    font-size: 13px;
+    font-size: var(--fs-sm);
   }
 
   &__label {

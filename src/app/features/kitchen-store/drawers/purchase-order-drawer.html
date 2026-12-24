@@ -1,6 +1,9 @@
 <ams-drawer sizeKey="po" [pageLink]="pageLink()"
   [open]="open()"
-  [title]="detail.value() ? detail.value()!.number + ' · أمر شراء' : currentId() ? 'أمر شراء' : 'أمر شراء يدوي'"
+  [title]="title()"
+  [chips]="chips()"
+  [meta]="meta()"
+  [tallOnPhone]="inKitchen()"
   [tabs]="[]"
   (closed)="closed.emit()"
 >
@@ -43,6 +46,19 @@
   } @else if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detail.value(); as d) {
+    @if (notice(); as said) {
+      <p class="note note--danger no-print" role="status" data-testid="po-notice">{{ said }}</p>
+    }
+    @if (inKitchen() && isDraft()) {
+      <p class="note no-print">لم يبدأ التنفيذ بعد. {{ canStart() ? 'ابدأه ليمكن الاستلام.' : '' }}</p>
+    }
+    @if (inKitchen() && canKitchenReceive()) {
+      <section class="receive no-print" data-testid="po-receive-rows">
+        <h3 class="sechead">الاستلام في مخزن المطبخ</h3>
+        <p class="hint">اكتب ما وصل فعلًا وسعره في الفاتورة. ما لم يصل يبقى مفتوحًا في الأمر.</p>
+        <ams-receive-rows [rows]="rowsToReceive()" [number]="number" [money]="money" [disabled]="settling()" />
+      </section>
+    }
     <ams-print-page
       [title]="'أمر شراء ' + d.number"
       [subtitle]="storeName() + ' · ' + formatInstantCairo(d.createdAtUtc)"
@@ -288,7 +304,7 @@
     @if (readOnlyNote(); as note) {
       <p class="note">{{ note }}</p>
     }
-    @if (error(); as msg) {
+    @if (!inKitchen() && error(); as msg) {
       <p class="inline-error">{{ msg }}</p>
     }
     @if (draftReceipts().length) {
@@ -303,34 +319,59 @@
         }
       </div>
     }
-    <div class="doc-actions no-print">
+    @if (!inKitchen()) {
+      <div class="doc-actions no-print">
+        @if (canStart()) {
+          <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
+            >بدء التنفيذ</ams-button
+          >
+        }
+        @if (canKitchenReceive()) {
+          <ams-button variant="primary" data-testid="po-kitchen-receive" [disabled]="busy()" (click)="startKitchenReceive()"
+            >استلام في المطبخ</ams-button
+          >
+        }
+        @if (canReceive()) {
+          <ams-button
+            [variant]="canKitchenReceive() ? 'secondary' : 'primary'"
+            data-testid="po-receive"
+            [disabled]="busy()"
+            (click)="receive()"
+            >استلام في المخزن</ams-button
+          >
+        }
+        @if (d.status === 'PartiallyReceived' && canManage()) {
+          <ams-button variant="secondary" [disabled]="busy()" (click)="closeShort()"
+            >إغلاق بما استُلم</ams-button
+          >
+        }
+        <ams-button variant="secondary" (click)="print()">طباعة التقرير</ams-button>
+        @if ((d.status === 'Draft' || d.status === 'InProgress') && canManage()) {
+          <ams-button variant="danger" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
+        }
+      </div>
+    }
+  }
+  @if (inKitchen() && detail.value(); as d) {
+    <div amsDrawerFoot class="po-foot no-print">
+      @if (error(); as msg) {
+        <p class="inline-error" role="alert">{{ msg }}</p>
+      }
       @if (canStart()) {
-        <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
-          >بدء التنفيذ</ams-button
-        >
+        <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="settling() || d.lines.length === 0" (click)="financeApprove()">بدء التنفيذ</ams-button>
       }
       @if (canKitchenReceive()) {
-        <ams-button variant="primary" data-testid="po-kitchen-receive" [disabled]="busy()" (click)="startKitchenReceive()"
-          >استلام في المطبخ</ams-button
-        >
+        <ams-button variant="primary" data-testid="po-kitchen-receive" [disabled]="settling()" (click)="receiveInRows()">استلام</ams-button>
       }
       @if (canReceive()) {
-        <ams-button
-          [variant]="canKitchenReceive() ? 'secondary' : 'primary'"
-          data-testid="po-receive"
-          [disabled]="busy()"
-          (click)="receive()"
-          >استلام في المخزن</ams-button
-        >
-      }
-      @if (d.status === 'PartiallyReceived' && canManage()) {
-        <ams-button variant="secondary" [disabled]="busy()" (click)="closeShort()"
-          >إغلاق بما استُلم</ams-button
-        >
+        <ams-button [variant]="canKitchenReceive() ? 'secondary' : 'primary'" data-testid="po-receive" [disabled]="settling()" (click)="receive()">استلام في المخزن</ams-button>
       }
       <ams-button variant="secondary" (click)="print()">طباعة التقرير</ams-button>
+      @if (d.status === 'PartiallyReceived' && canManage()) {
+        <ams-button variant="secondary" [disabled]="settling()" (click)="closeShort()">إغلاق بما استُلم</ams-button>
+      }
       @if ((d.status === 'Draft' || d.status === 'InProgress') && canManage()) {
-        <ams-button variant="danger" [disabled]="busy()" (click)="cancel()">إلغاء</ams-button>
+        <ams-button variant="danger" [disabled]="settling()" (click)="cancel()">إلغاء الأمر</ams-button>
       }
     </div>
   }
@@ -351,7 +392,7 @@
   confirmLabel="إغلاق"
 />
 
-@if (detail.value(); as d) {
+@if (!inKitchen() && detail.value(); as d) {
   <ams-dialog
     [(open)]="financeOpen"
     title="بدء التنفيذ"

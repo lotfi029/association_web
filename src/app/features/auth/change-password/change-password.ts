@@ -1,10 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { FormField, form, required, submit } from '@angular/forms/signals';
 import { AuthService } from '@core/auth/auth.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
+import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
@@ -12,6 +13,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
+import { SignInFrame } from '../sign-in-frame/sign-in-frame';
 
 interface ChangePasswordModel {
   currentPassword: string;
@@ -20,17 +22,14 @@ interface ChangePasswordModel {
 
 /**
  * Reached either from `mustChangePassword: true` on login, or from the 401 backstop
- * (`detail === "must_change_password"`, G3's interceptor). Password-policy failures
- * (`Auth.PasswordTooShort` and its four siblings, `Auth.PasswordRejected`) are parameterised or
- * dynamic and have no Arabic entry anywhere (G3's note) — this screen renders whatever `detail`
- * the server sends for those rather than pretending to translate it (HR-REDESIGN: the policy page and
- * `/api/policy/password` are gone; the values are still enforced server-side).
+ * (`detail === "must_change_password"`, G3's interceptor). A refused password shows the server's own
+ * sentence with the field it is about. The API has no Arabic text for `Auth.PasswordTooShort` and
+ * `Auth.PasswordRejected`: those two read in English until it has.
  */
 @Component({
   selector: 'app-change-password-page',
-  imports: [FormField, AmsButton, AmsField],
+  imports: [FormField, AmsButton, AmsField, SignInFrame],
   templateUrl: './change-password.html',
-  styleUrl: './change-password.scss',
 })
 export class ChangePasswordPage {
   private readonly authService = inject(AuthService);
@@ -41,7 +40,11 @@ export class ChangePasswordPage {
   private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadges = inject(NavBadgeService);
 
-  protected readonly t = (key: string) => this.i18n.t(key);
+  /** The saved password rules in words. Empty: no call can read them while the change is forced (it needs `Settings.View`,
+   * and every other route is refused), so the screen states none and shows what the server refuses. */
+  readonly rules = input('');
+
+  protected readonly t =(key: string) => this.i18n.t(key);
 
   private readonly model = signal<ChangePasswordModel>({ currentPassword: '', newPassword: '' });
   protected readonly changeForm = form(this.model, (path) => {
@@ -50,10 +53,17 @@ export class ChangePasswordPage {
   });
 
   protected readonly submitting = signal(false);
+  /** A failure that is about neither field. */
   protected readonly errorMessage = signal<string | null>(null);
+  /** What is wrong with each field, until it is edited. */
+  protected readonly currentError = linkedSignal<string, string | null>({ source: () => this.model().currentPassword, computation: () => null });
+  protected readonly newError = linkedSignal<string, string | null>({ source: () => this.model().newPassword, computation: () => null });
 
   protected async onSubmit(): Promise<void> {
+    if (this.submitting()) return;
     this.errorMessage.set(null);
+    this.currentError.set(this.changeForm.currentPassword().errors()[0]?.message ?? null);
+    this.newError.set(this.changeForm.newPassword().errors()[0]?.message ?? null);
     await submit(this.changeForm, async () => {
       this.submitting.set(true);
       const { currentPassword, newPassword } = this.model();
@@ -88,7 +98,8 @@ export class ChangePasswordPage {
         return;
       } catch (error: unknown) {
         if (error instanceof HttpErrorResponse) {
-          this.errorMessage.set(this.errorDisplay.messageFor(error));
+          const about = hasCode(error, 'Auth.CurrentPasswordIncorrect') ? this.currentError : error.status === 400 ? this.newError : this.errorMessage;
+          about.set(this.errorDisplay.refusalFor(error));
         } else {
           this.errorMessage.set(this.i18n.t('common.unexpectedError'));
         }

@@ -81,6 +81,14 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <ams-supplier-lookup-picker label="المورد" [search]="findSupplier" [(value)]="supplier" />
     </section>
 
+    <section class="panel" data-testid="ds-sign-in-fields">
+      <h2>حقول الدخول</h2>
+      <ams-field label="اسم المستخدم" icon="user" autocomplete="off" />
+      <ams-field label="الرقم السري" kind="password" icon="lock" autocomplete="off" hint="زر العين يُظهر المكتوب، وتظهر ملاحظة إذا كان زر الحروف الكبيرة مفعّلًا." />
+      <p id="ds-refusal">رسالة واحدة عن أكثر من حقل: يُعلَّم الحقل وتُقرأ الرسالة معه.</p>
+      <ams-field label="حقل مرفوض" icon="user" invalidBy="ds-refusal" />
+    </section>
+
     <section class="panel" data-testid="ds-filters">
       <h2>التصفية والقوائم الجاهزة</h2>
       <ams-saved-views [views]="views" [counts]="{ all: 8, low: 3 }" current="" />

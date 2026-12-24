@@ -19,8 +19,9 @@ import { NeedWindow } from './need-window';
 import { NeedsTable } from './needs-table';
 
 /**
- * NWF (05, family profile «الاحتياجات»): the family's needs on the shared `needs-table`, «احتياج جديد» (the family
- * fixed) and the need window (`?open=<needId>`). Writes need `Inventory.Beneficiaries.Update`; a merged family is read
+ * NWF (05, family profile «الاحتياجات»): the family's needs on the shared `needs-table`, the create window (the family fixed;
+ * the file's top opens it with `?new=need`) and the need window (`?open=<needId>`). Writes need
+ * `Inventory.Beneficiaries.Update`; a merged family is read
  * only. A medical need never reaches a caller without Health (the server drops it). Slice B: the row's one-press button
  * (gated like its route), the bulk bar «تنفيذ» / «شراء» (when one selected need allows it), the per-need refusal
  * sentence, and «عرض في صفحة الاحتياجات» (the needs page filtered to this family, `?family=<id>`).
@@ -50,9 +51,6 @@ import { NeedsTable } from './needs-table';
       }
     } @else {
     <div class="needs-actions">
-      @if (canEdit()) {
-        <ams-button variant="primary" size="sm" (click)="openCreate(null)" data-testid="need-add">احتياج جديد</ams-button>
-      }
       @if (ready().length) {
         <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="need-execute-ready">تنفيذ الجاهز ({{ ready().length }})</ams-button>
       }

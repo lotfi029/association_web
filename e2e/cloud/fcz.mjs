@@ -98,7 +98,7 @@ try {
   await im.page.getByTestId('drawer-close').first().click();
 
   // «زواج» per person: the married son and the 12-year-old get it excluded with the reason; the daughter does not.
-  await clickTid(im.page, 'need-add');
+  await clickTid(im.page, 'profile-need-add');
   const create = im.page.getByTestId('need-create');
   await create.waitFor({ timeout: 10000 });
   const person = create.getByTestId('need-person').locator('select');

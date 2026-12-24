@@ -18,12 +18,12 @@
     font-size: var(--fs-card);
     color: var(--heading);
   }
+}
 
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .add__head {
@@ -115,7 +115,16 @@
   }
 }
 
+// A type and its pin.
+.add__rows li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
 .add__row {
+  flex: 1;
+  min-width: 0;
   min-height: 48px;
   padding: var(--s1) var(--s2);
   border-radius: var(--r-btn);
@@ -171,6 +180,31 @@
   background: var(--surface);
 }
 
+// It stays in sight over a long list, so a refusal shows wherever the pin was pressed. On white: the warning colour is under
+// 4.5:1 on the tint around the panel.
+.add__count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--text-strong);
+
+  .add__panel & {
+    position: sticky;
+    top: var(--topbar-h);
+    z-index: 1;
+    padding: var(--s2);
+    border-radius: var(--r-btn);
+    background: var(--surface);
+  }
+}
+
+.add__note {
+  color: var(--warning);
+  font-weight: 500;
+}
+
 .add__groups {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(208px, 100%), 1fr));
@@ -219,14 +253,10 @@
 }
 
 ams-drawer .add__rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
   // A row that takes the focus scrolls clear of the search and the tabs above it (padding, search, gap, tabs, gap).
   .add__row {
     min-height: 56px;
-    scroll-margin-top: calc(var(--s5) + 48px + var(--s2) + 44px + var(--s2));
+    scroll-margin-top: calc(var(--s5) + 2 * var(--s8) + 2 * var(--s2) - var(--s1));
   }
 }
 

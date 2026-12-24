@@ -14,7 +14,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
-import { AmsPager } from '@ui/pager/pager';
+import { AmsPager, PageChange } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsPrintPage } from '@ui/print-page/print-page';
@@ -97,6 +97,16 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
         </ng-template>
       </ams-table>
       <ams-pager [page]="page()" [pageSize]="20" [totalCount]="47" (pageChanged)="page.set($event.page)" />
+      <ams-pager
+        label="ترقيم صفحات تقرير"
+        [page]="rowsPage().page"
+        [pageSize]="rowsPage().pageSize || 12"
+        [totalCount]="248"
+        [maxSize]="500"
+        [fitSize]="12"
+        [fitting]="rowsPage().pageSize === 0"
+        (pageChanged)="rowsPage.set($event)"
+      />
     </section>
 
     <section class="panel panel--wide" data-testid="ds-figures">
@@ -182,6 +192,8 @@ export class DsParts {
   protected readonly rowId = (r: Row): string => r.id;
   protected readonly cellText = (r: Row, key: string): string => (key === 'qty' ? r.qty : r.name);
   protected readonly page = signal(1);
+  /** The rows-per-page footer of a report; size 0 is «حسب الشاشة». */
+  protected readonly rowsPage = signal<PageChange>({ page: 1, pageSize: 0 });
 
   protected readonly tiles: readonly ActionTile[] = [
     { id: 'قبض', icon: 'download', title: 'قبض', line: 'مال يدخل', tone: 'in' },
@@ -225,6 +237,10 @@ export class DsParts {
     setParams: computed(() => Object.entries(this.reportFilters()).filter(([, v]) => !!v).map(([p]) => p)),
     page: signal(1),
     pageSize: signal(20),
+    fitting: signal(true),
+    fitSize: signal(20),
+    maxPageSize: signal(500),
+    fit: () => undefined,
     set: this.setReportFilter,
     type: this.setReportFilter,
     flush: () => undefined,

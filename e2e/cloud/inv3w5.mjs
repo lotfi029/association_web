@@ -86,7 +86,7 @@ try {
   log(`setup: PR ${pr.number}, SI ${si.number}, oil minimum 100000 in main`);
 
   // 1 — the V3 reports in the hub
-  await visit(admin.page, `/reports?m=inventory&r=stock-balance&f.warehouseId=${seed.warehouses.main}`);
+  await visit(admin.page, `/reports?m=inventory&r=stock-balance&f.warehouseId=${seed.warehouses.main}&pageSize=100`);
   await settle(admin.page);
   const bal = await text(admin.page.locator('main'));
   const apiBal = await api(admin.page, 'GET', `/api/inventory/reports/stock-balance?warehouseId=${seed.warehouses.main}&page=0&pageSize=1`);
@@ -96,7 +96,7 @@ try {
   // The ledger pages oldest first; earlier runs today fill the first page, so ask for the last one.
   const ledgerApi = await api(admin.page, 'GET', `/api/inventory/reports/stock-ledger?itemId=${seed.items.oil}&warehouseId=${seed.warehouses.main}&from=${today}&page=0&pageSize=1`);
   const lastPage = Math.max(1, Math.ceil(ledgerApi.data.totalCount / 20));
-  await visit(admin.page, `/reports?m=inventory&r=stock-ledger&f.itemId=${seed.items.oil}&f.warehouseId=${seed.warehouses.main}&f.from=${today}&page=${lastPage}`);
+  await visit(admin.page, `/reports?m=inventory&r=stock-ledger&f.itemId=${seed.items.oil}&f.warehouseId=${seed.warehouses.main}&f.from=${today}&page=${lastPage}&pageSize=20`);
   await settle(admin.page);
   const led = await text(admin.page.locator('main'));
   proof.check('stock-ledger: the opening tiles and the voucher words (استلام / صرف) with the numbers', led.includes('الرصيد الافتتاحي') && led.includes(`استلام ${pr.number}`) && led.includes(`صرف ${si.number}`), `page ${lastPage}`);

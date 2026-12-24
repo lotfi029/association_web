@@ -194,6 +194,22 @@ describe('PagingQuery fit mode (BEN-A)', () => {
     expect(p.pageSize()).toBe(50);
   });
 
+  it('with `maxSize`, any whole number up to it is a size from the URL; a larger one becomes it, anything else fits', () => {
+    fit.set(11);
+    const max = signal(500);
+    const p = TestBed.runInInjectionContext(() => new PagingQuery(undefined, { fit: () => fit(), maxSize: () => max() }));
+    const read = (pageSize: string) => {
+      query.next(convertToParamMap({ pageSize }));
+      return [p.pageSize(), p.fitting()];
+    };
+    expect(read('35')).toEqual([35, false]);
+    expect(read('500')).toEqual([500, false]);
+    expect(read('900')).toEqual([500, false]);
+    for (const text of ['0', '-3', '2.5', 'x', '']) expect(read(text), text).toEqual([11, true]);
+    max.set(200);
+    expect(read('500')).toEqual([200, false]);
+  });
+
   it('«ملء الشاشة» drops the size from the URL', () => {
     query.next(convertToParamMap({ pageSize: '50' }));
     const p = create();

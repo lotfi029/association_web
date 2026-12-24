@@ -243,6 +243,47 @@ describe('ReportQuery', () => {
     });
   });
 
+  describe('rows per page', () => {
+    it('follows the window until a size is chosen: not ready before the measure, and never named in the address', async () => {
+      const { query } = await create('/');
+      expect([query.sizeReady(), query.fitting(), query.fitSize()]).toEqual([false, true, null]);
+      query.fit(11);
+      expect([query.sizeReady(), query.pageSize()]).toEqual([true, 11]);
+      query.fit(7);
+      expect(query.pageSize()).toBe(7);
+      query.changePage({ page: 2, pageSize: 0 });
+      await settle();
+      expect(address()).toEqual({ page: '2' });
+    });
+
+    it('a chosen size is in the address, needs no measure and outlives a filter change, which goes back to page 1', async () => {
+      const { query } = await create('/?page=3&pageSize=35');
+      expect([query.sizeReady(), query.fitting(), query.pageSize()]).toEqual([true, false, 35]);
+      query.set('accountId', 'a1');
+      await settle();
+      expect(address()).toEqual({ pageSize: '35', 'f.accountId': 'a1' });
+      query.changePage({ page: 1, pageSize: 0 });
+      await settle();
+      expect(address()).toEqual({ 'f.accountId': 'a1' });
+    });
+
+    it('is at most 500, or the report\'s own maximum', async () => {
+      const { query } = await create('/?pageSize=900', { maxPageSize: () => (report() === 'r2' ? 200 : undefined) });
+      expect([query.maxPageSize(), query.pageSize()]).toEqual([500, 500]);
+      report.set('r2');
+      expect([query.maxPageSize(), query.pageSize()]).toEqual([200, 200]);
+    });
+
+    it('the copied link of a later page names the size, since another window would hold other rows', async () => {
+      const { query } = await create('/?page=3');
+      query.fit(11);
+      expect(new URL(query.link()).searchParams.get('pageSize')).toBe('11');
+      query.changePage({ page: 1, pageSize: 0 });
+      await settle();
+      expect(new URL(query.link()).searchParams.has('pageSize')).toBe(false);
+    });
+  });
+
   it('sends the wire page in the endpoint base', async () => {
     const { query } = await create('/?page=2&pageSize=20');
     expect(query.wirePage()).toEqual({ page: '1', pageSize: '20' });

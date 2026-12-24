@@ -103,6 +103,8 @@ export interface FinanceReportDef {
   readonly filters: readonly FinanceReportFilterDef[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
   readonly paged?: boolean;
+  /** The most rows the endpoint gives in one page when it is not the usual 500; it refuses more. */
+  readonly maxPageSize?: number;
   /** BS-W5b (K2): how a paged report pages — `{ base: 1, size: 'size' }` by default (register); the BS-A9 sponsorship
    * reports are 0-based with `pageSize` and give the total in `X-Total-Count` (their CSV ignores the page). */
   readonly pageParam?: FinanceReportPaging;
@@ -262,6 +264,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     requires: ['accountId', 'from', 'to'],
     filters: [{ param: 'accountId', label: 'الحساب', kind: 'account', required: true }, FROM, TO],
     paged: true,
+    maxPageSize: 200,
     totalCount: (data) => (data as AccountStatement).totalCount,
     view: (data) => {
       const r = data as AccountStatement;
@@ -453,6 +456,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       { param: 'categoryId', label: 'البند', kind: 'category' },
     ],
     paged: true,
+    maxPageSize: 200,
     totalCount: (data) => (data as RegisterPage).totalCount,
     view: (data) => {
       const r = data as RegisterPage;

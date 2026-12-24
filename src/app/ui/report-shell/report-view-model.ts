@@ -58,6 +58,8 @@ export interface ReportViewModel {
   readonly filters: readonly ReportFilterVm[];
   /** Only from the API's own totals / summary — never a sum of the rows on screen. */
   readonly metrics?: readonly ReportMetricVm[];
+  /** The report has metrics, also while they load: the rows that fit the window leave room for them. */
+  readonly hasMetrics?: boolean;
   readonly tables: readonly ReportTableVm[];
   readonly notes?: readonly string[];
   /** A paged report's whole row count (shows `ams-pager`); absent for a report that is not paged. */
@@ -89,6 +91,14 @@ export interface ReportQueryState {
   readonly setParams: Signal<readonly string[]>;
   readonly page: Signal<number>;
   readonly pageSize: Signal<number>;
+  /** True while the page holds as many rows as the window. */
+  readonly fitting: Signal<boolean>;
+  /** The rows the window holds, as `fit()` last said; null before that. */
+  readonly fitSize: Signal<number | null>;
+  /** The most rows the report's endpoint gives in one page. */
+  readonly maxPageSize: Signal<number>;
+  /** The shell's measure of the window. */
+  fit(rows: number): void;
   /** A choice, applied at once. */
   set(param: string, value: string | null): void;
   /** A typed value, applied once the typing stops or on `flush()`. */

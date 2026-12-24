@@ -7,8 +7,75 @@
   gap: var(--s3) var(--s4);
   padding: var(--s3) var(--s4);
   border-top: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-2);
+}
+
+// The rows-per-page footer (`maxSize`).
+.ams-pager__rows,
+.ams-pager__steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+.ams-pager__picks {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-input);
+  background: var(--surface);
+
+  button {
+    min-width: 48px;
+    min-height: 36px;
+    padding: 0 var(--s3);
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+
+    + button {
+      border-inline-start: 1px solid var(--border-2);
+    }
+
+    &:hover {
+      background: var(--hover);
+    }
+
+    &[aria-pressed='true'] {
+      background: var(--accent-bg);
+      color: var(--accent-fg);
+      font-weight: 700;
+    }
+
+    // Inside: the group clips what is outside it.
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+}
+
+.ams-pager__rows input {
+  box-sizing: border-box;
+  width: 128px;
+  height: 38px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-input);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+
+  &::placeholder {
+    color: var(--text-3);
+  }
 }
 
 .ams-pager__size,
@@ -85,6 +152,23 @@
   }
 }
 
+.ams-pager__step {
+  min-width: 72px;
+  height: 36px;
+  border-color: var(--border-2);
+  background: var(--surface);
+
+  &:disabled {
+    border-color: var(--border);
+    background: var(--muted);
+    cursor: not-allowed;
+  }
+}
+
+.ams-pager__of {
+  font-variant-numeric: tabular-nums;
+}
+
 .ams-pager__num {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
@@ -141,5 +225,27 @@
 
   .ams-pager__gap {
     min-width: 12px;
+  }
+
+  .ams-pager__rows,
+  .ams-pager__steps {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+
+  .ams-pager__picks button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  // 16px: a smaller field makes iPhone Safari zoom in.
+  .ams-pager__rows input {
+    height: 44px;
+    font-size: var(--fs-search);
+  }
+
+  .ams-pager__step {
+    height: 44px;
+    padding: 0 var(--s5);
   }
 }

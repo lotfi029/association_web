@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { money, number } from '@core/format/format';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -9,8 +9,8 @@ import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { enumLabel } from '@util/enum-labels';
 import { kitchenPill } from '../../shared/kitchen-pill';
-import { LineExtras } from '../line-extras';
-import { LineMaterialsTab } from '../line-materials-tab';
+import { LineExtraRows } from './line-extra-rows';
+import { LineNeeds } from './line-needs';
 import { LineStore } from './line-store';
 
 const MATERIAL: Readonly<Record<string, { readonly label: string; readonly variant: PillVariant }>> = {
@@ -20,44 +20,42 @@ const MATERIAL: Readonly<Record<string, { readonly label: string; readonly varia
 };
 const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purchase: 'أمر شراء', Return: 'مرتجع' };
 
-/** «المواد»: what the line needs, its balance, the extra materials and the supply. */
+/** «المواد»: what the line needs, its extra materials in rows, then its balance and its supply. */
 @Component({
   selector: 'app-kitchen-line-materials-pane',
-  imports: [AmsCard, AmsDate, AmsPill, LineExtras, LineMaterialsTab, RouterLink],
+  imports: [AmsCard, AmsDate, AmsPill, LineExtraRows, LineNeeds, RouterLink],
   template: `
     @let c = store.card()!;
     @let d = store.detail()!;
-    @if (store.tab() === 'materials') {
-      <app-kitchen-line-materials-tab [lineId]="store.id()!" [version]="store.version()" />
-      @if (seesExtras()) {
-        <app-kitchen-line-extras [lineId]="store.id()!" [open]="store.isOpen()" [version]="store.version()" (changed)="store.reload()" />
-      }
+    <app-kitchen-line-needs [on]="opened()" />
+    @if (seesExtras()) {
+      <app-kitchen-line-extra-rows [on]="opened()" />
     }
-    <ams-card heading="استهلاك المواد الإضافية">
-      <div class="scroll">
-        <table class="mini" data-testid="line-extras">
-          <thead><tr><th>الصنف</th><th>الوحدة</th><th>الحالة</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">مستهلك</th><th class="n">محتفظ به</th><th class="n">قيمة الاستهلاك</th></tr></thead>
-          <tbody>
-            @for (m of extras(); track m.itemId) {
-              <tr>
-                <td>{{ m.itemNameAr ?? '—' }}</td>
-                <td>{{ m.unitNameAr ?? '—' }}</td>
-                <td>
-                  @if (material(m.status); as s) { <ams-pill [variant]="s.variant">{{ s.label }}</ams-pill> } @else { — }
-                </td>
-                <td class="n" dir="ltr">{{ number(m.plannedTotal) }}</td>
-                <td class="n" dir="ltr">{{ number(m.received) }}</td>
-                <td class="n" dir="ltr">{{ number(m.consumed) }}</td>
-                <td class="n" dir="ltr">{{ number(m.retained) }}</td>
-                <td class="n">{{ money(m.consumedValue) }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="8" class="muted">لا مواد إضافية على هذا البند.</td></tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </ams-card>
+    @if (extras().length) {
+      <ams-card heading="استهلاك المواد الإضافية">
+        <div class="scroll">
+          <table class="mini" data-testid="line-extras">
+            <thead><tr><th>الصنف</th><th>الوحدة</th><th>الحالة</th><th class="n">المطلوب</th><th class="n">مستلم</th><th class="n">مستهلك</th><th class="n">محتفظ به</th><th class="n">قيمة الاستهلاك</th></tr></thead>
+            <tbody>
+              @for (m of extras(); track m.itemId) {
+                <tr>
+                  <td>{{ m.itemNameAr ?? '—' }}</td>
+                  <td>{{ m.unitNameAr ?? '—' }}</td>
+                  <td>
+                    @if (material(m.status); as s) { <ams-pill [variant]="s.variant">{{ s.label }}</ams-pill> } @else { — }
+                  </td>
+                  <td class="n" dir="ltr">{{ number(m.plannedTotal) }}</td>
+                  <td class="n" dir="ltr">{{ number(m.received) }}</td>
+                  <td class="n" dir="ltr">{{ number(m.consumed) }}</td>
+                  <td class="n" dir="ltr">{{ number(m.retained) }}</td>
+                  <td class="n">{{ money(m.consumedValue) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </ams-card>
+    }
 
     <ams-card heading="رصيد المواد">
       <p class="muted">المستلم − المُرجَع − المستهلك − الهدر = المحتفظ به. صافي المنصرف = المستلم − المُرجَع.</p>
@@ -96,24 +94,6 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
           </tbody>
         </table>
       </div>
-      @if (d.ingredients.length) {
-        <h3 class="sechead">المتابعة الحالية</h3>
-        <div class="scroll">
-          <table class="mini">
-            <thead><tr><th>الصنف</th><th class="n">المطلوب</th><th class="n">محتفظ به</th><th class="n">في الطريق</th></tr></thead>
-            <tbody>
-              @for (i of d.ingredients; track i.itemId) {
-                <tr>
-                  <td>{{ i.itemNameAr ?? '—' }}</td>
-                  <td class="n" dir="ltr">{{ number(i.plannedTotal) }}</td>
-                  <td class="n" dir="ltr">{{ number(i.retained) }}</td>
-                  <td class="n" dir="ltr">{{ number(i.pending) }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
     </ams-card>
 
     @if (c.oneServing.length) {
@@ -207,8 +187,10 @@ export class MaterialsTab {
   protected readonly money = money;
   protected readonly enumLabel = enumLabel;
 
-  /** The extras have a read of their own, which the seeded cook may not make; their use is on the card for everyone. */
-  protected readonly seesExtras = computed(() => this.store.has(KitchenPermissions.Extras.View));
+  /** The tab was shown once: its own reads start then, and what is typed in its rows stays while another tab is open. */
+  protected readonly opened = linkedSignal<boolean, boolean>({ source: () => this.store.tab() === 'materials', computation: (on, last) => on || (last?.value ?? false) });
+  /** Who may neither read extras nor add one still sees their use, which is on the card. */
+  protected readonly seesExtras = computed(() => this.store.has(KitchenPermissions.Extras.View) || this.store.canAddExtra());
   protected readonly extras = computed(() => (this.store.card()?.materials ?? []).filter((m) => m.isExtra));
 
   private readonly itemNames = computed(() => new Map((this.store.detail()?.ingredients ?? []).map((i) => [i.itemId, i.itemNameAr])));

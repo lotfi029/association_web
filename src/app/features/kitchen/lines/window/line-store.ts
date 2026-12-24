@@ -77,6 +77,11 @@ export class LineStore {
   readonly isOpen = computed(() => !!this.line() && !['Produced', 'Cancelled'].includes(this.status()));
 
   // ─── what it waits for ──────────────────────────────────────────────────────────────────────
+  /** The cost of one meal: until something is produced, the estimate that counts the extras too. */
+  readonly mealCost = computed(() => {
+    const cost = this.card()?.cost;
+    return cost?.perServingEstimated ? cost.estTotalPerServing : cost?.totalPerServing;
+  });
   readonly leftovers = computed(() => (this.card()?.materials ?? []).filter((m) => m.retained > 0));
   readonly readyInKitchen = computed(() => (this.card()?.batches ?? []).reduce((t, b) => t + b.remaining, 0));
   readonly inWarehouse = computed(() => (this.card()?.batches ?? []).reduce((t, b) => t + (b.inWarehouse ?? 0), 0));
@@ -99,6 +104,8 @@ export class LineStore {
   }
   readonly seesCost = computed(() => this.has(P.Costing.View));
   readonly canEdit = computed(() => this.has(P.Production.Create));
+  /** The API's rule for an extra (`CreateProductionExtraHandler`): an active line that has no run yet. */
+  readonly canAddExtra = computed(() => this.isOpen() && !this.isDraft() && this.line()!.runCount === 0 && this.has(P.Extras.Create));
   readonly canBuy = computed(() => BUYABLE.includes(this.status()) && this.has(P.MaterialRequests.Submit));
   /** The step's button, for a caller who may make its call. */
   readonly action = computed(() => {
@@ -114,7 +121,7 @@ export class LineStore {
     const items: readonly { id: LineMenuId; label: string; on: boolean }[] = [
       { id: 'purchase', label: 'شراء المواد', on: this.canBuy() && this.main()?.id !== 'purchase' },
       { id: 'edit', label: 'تعديل البيانات', on: this.canEdit() },
-      { id: 'extra', label: 'مادة إضافية', on: this.isOpen() && !this.isDraft() && this.has(P.Extras.View) && this.has(P.Extras.Create) },
+      { id: 'extra', label: 'مادة إضافية', on: this.canAddExtra() },
       { id: 'other-cost', label: 'تكلفة أخرى', on: this.status() !== 'Cancelled' && this.seesCost() && this.has(P.Costing.Manage) },
       { id: 'meals-out', label: 'نقل وجبات إلى مخزن', on: movesMeals && this.readyInKitchen() > 0 },
       { id: 'meals-back', label: 'إرجاع وجبات للمطبخ', on: movesMeals && this.inWarehouse() > 0 },

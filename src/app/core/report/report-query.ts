@@ -2,13 +2,16 @@ import { Location } from '@angular/common';
 import { DestroyRef, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { PagingQuery } from '@core/paging/paging-query';
+import { PAGE_SIZE_PARAM, PagingQuery } from '@core/paging/paging-query';
 
 /** A report filter's query parameter: `f.<param>` (so it never meets the hub's `m` / `r` or the pager's `page`). */
 export const FILTER_PREFIX = 'f.';
 
 /** How long a typed filter waits after the last key. */
 export const TYPING_DELAY_MS = 400;
+
+/** The most rows a report shows on one page: the API's own limit for most reports. */
+export const REPORT_MAX_PAGE_SIZE = 500;
 
 export interface ReportQueryOptions {
   /** The current report's key: a value still being typed belongs to it, and is dropped when it changes. */
@@ -29,6 +32,8 @@ export interface ReportQueryOptions {
   readonly firstPage?: 0 | 1;
   /** The report's whole count once known: a URL page past the end is brought back to the last page. */
   readonly total?: () => number;
+  /** The most rows the current report's endpoint gives in one page, when it is not `REPORT_MAX_PAGE_SIZE`. */
+  readonly maxPageSize?: () => number | undefined;
 }
 
 /** Changes the URL does not hold yet; null = back to the default. */
@@ -80,12 +85,28 @@ export class ReportQuery {
 
   readonly page: Signal<number>;
   readonly pageSize: Signal<number>;
+  /** True while the page holds as many rows as the window («حسب الشاشة»): the address names no size. */
+  readonly fitting: Signal<boolean>;
+  /** The rows the window holds; null until the shell has measured it. */
+  readonly fitSize: Signal<number | null>;
+  /** False until the page size is known: a paged report is not asked for before that. */
+  readonly sizeReady: Signal<boolean>;
+  readonly maxPageSize = computed(() => this.options.maxPageSize?.() ?? REPORT_MAX_PAGE_SIZE);
+  private readonly measured = signal<number | null>(null);
 
   constructor(options: ReportQueryOptions) {
     this.options = options;
-    this.paging = new PagingQuery(() => null, { firstPage: options.firstPage ?? 0, total: options.total });
+    this.paging = new PagingQuery(() => null, {
+      firstPage: options.firstPage ?? 0,
+      total: options.total,
+      fit: () => this.measured(),
+      maxSize: () => this.maxPageSize(),
+    });
     this.page = this.paging.page;
     this.pageSize = this.paging.pageSize;
+    this.fitting = this.paging.fitting;
+    this.fitSize = this.paging.fitSize;
+    this.sizeReady = this.paging.sizeReady;
 
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.timer);
@@ -162,9 +183,16 @@ export class ReportQuery {
     else this.paging.changed(event);
   }
 
-  /** «نسخ الرابط»: this view's address with every filter named, since a default may differ for whoever opens it. */
+  /** The shell's measure: how many rows the window holds. */
+  fit(rows: number): void {
+    this.measured.set(rows);
+  }
+
+  /** «نسخ الرابط»: this view's address with every filter named, since a default may differ for whoever opens it. A later
+   * page names its size too: the rows on it depend on the window. */
   link(): string {
-    const queryParams: Record<string, string | null> = Object.keys(this.edits()).length > 0 ? { page: null } : {};
+    const queryParams: Record<string, string | number | null> = Object.keys(this.edits()).length > 0 ? { page: null } : {};
+    if (!('page' in queryParams) && this.page() > 1 && this.fitting()) queryParams[PAGE_SIZE_PARAM] = this.fitSize();
     for (const p of this.options.params()) queryParams[FILTER_PREFIX + p] = this.known(p) ? this.values()[p] : null;
     const tree = this.router.createUrlTree([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', preserveFragment: true });
     return new URL(this.location.prepareExternalUrl(this.router.serializeUrl(tree)), location.origin).href;

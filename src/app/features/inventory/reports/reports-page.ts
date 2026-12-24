@@ -170,6 +170,7 @@ export class InventoryReportsPage {
     report: () => this.reportKey(),
     params: () => this.report()?.filters.map((f) => f.param) ?? [],
     total: () => this.totalCount(),
+    maxPageSize: () => this.report()?.maxPageSize,
     // CAT: a `defaultOn` checkbox is on until the user turns it off.
     defaultFor: (param) =>
       this.report()?.filters.find((f) => f.param === param)?.defaultOn ? 'true' : '',
@@ -231,7 +232,7 @@ export class InventoryReportsPage {
   >({
     params: () => {
       const def = this.report();
-      if (!def || !this.canRun()) return undefined;
+      if (!def || !this.canRun() || (!def.notPaged && !this.query.sizeReady())) return undefined;
       return { def, params: this.buildRequestParams(def, true) };
     },
     stream: ({ params }) => params.def.fetch(this.api, params.params),
@@ -313,6 +314,7 @@ export class InventoryReportsPage {
       description: def?.description ?? '',
       filters: this.filterVms(),
       metrics: this.metrics(),
+      hasMetrics: !!def?.metrics,
       tables: [
         {
           columns: (def?.columns ?? []).map((c) => ({ key: c.key, label: c.label })),

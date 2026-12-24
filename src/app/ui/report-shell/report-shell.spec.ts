@@ -19,6 +19,15 @@ function fakeQuery(initial: Record<string, string>) {
     setParams: computed(() => Object.entries(applied()).filter(([, v]) => !!v).map(([p]) => p)),
     page: signal(1),
     pageSize: signal(50),
+    fitting: signal(false),
+    fitSize: signal<number | null>(null),
+    maxPageSize: signal(500),
+    fits: [] as number[],
+    fit: (rows: number) => {
+      query.fits.push(rows);
+      query.fitSize.set(rows);
+      if (query.fitting()) query.pageSize.set(rows);
+    },
     set: (p: string, v: string | null) => applied.update((a) => ({ ...a, [p]: v ?? '' })),
     type: (p: string, v: string | null) => typed.update((e) => ({ ...e, [p]: v ?? '' })),
     flush: () => {
@@ -346,6 +355,80 @@ describe('ams-report-shell (UIA-R)', () => {
     expect(el.textContent).toContain('حدث خطأ أثناء تحميل التقرير.');
   });
 
+  describe('the footer', () => {
+    const footer = (el: HTMLElement) => el.querySelector<HTMLElement>('[data-testid="list-pager"]');
+    const fitting = (h: Host) => h.query.fitting.set(true);
+    const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+    let height: number;
+    beforeEach(() => (height = window.innerHeight));
+    afterEach(() => (window.innerHeight = height));
+
+    it('a paged report shows the rows on screen, «حسب الشاشة» with the number the window holds, and the picks up to its maximum', async () => {
+      const { el, host, render } = setup((h) => {
+        fitting(h);
+        h.query.maxPageSize.set(200);
+      });
+      await render();
+      const rowsHeld = host.query.fits[0];
+      expect(rowsHeld).toBeGreaterThanOrEqual(5);
+      expect(footer(el)!.querySelector('[role="status"]')!.textContent).toBe(`يظهر 1 إلى ${rowsHeld} من 120`);
+      expect([...footer(el)!.querySelectorAll('[role="group"] button')].map((b) => b.textContent!.trim())).toEqual([`حسب الشاشة (${rowsHeld})`, '20', '100', '200']);
+    });
+
+    it('another window height changes the number; a message that moves the rows on screen does not', async () => {
+      const { el, host, render } = setup(fitting);
+      await render();
+      const first = host.query.fits.length;
+      const resize = async () => {
+        window.dispatchEvent(new Event('resize'));
+        await frame();
+        await render();
+      };
+      const top = vi.spyOn(el.querySelector('.rshell__body')!, 'getBoundingClientRect').mockReturnValue({ top: 120 } as DOMRect);
+      await resize();
+      expect(host.query.fits.length).toBe(first);
+      top.mockRestore();
+      window.innerHeight = height + 560;
+      await resize();
+      expect(host.query.fits.length).toBe(first + 1);
+      expect(host.query.fits.at(-1)).toBe(host.query.fits[0] + 10);
+      expect(footer(el)!.textContent).toContain(`حسب الشاشة (${host.query.fits.at(-1)})`);
+    });
+
+    it('leaves room for the metrics of a report that has them, before they load', async () => {
+      const measure = async (hasMetrics: boolean) => {
+        const { host, render, fixture } = setup((h) => {
+          h.status.set('loading');
+          h.model.set(vm({ hasMetrics, metrics: [], totalCount: 0 }));
+        });
+        await render();
+        fixture.destroy();
+        return host.query.fits[0];
+      };
+      expect(await measure(true)).toBeLessThan(await measure(false));
+    });
+
+    it('stays, with the focus in it, while another page of the same report loads, and goes with another filter', async () => {
+      const { el, host, render, button } = setup();
+      const next = button('التالي')!;
+      next.focus();
+      host.status.set('loading');
+      host.model.update((m) => ({ ...m, totalCount: 0 }));
+      await render();
+      expect(document.activeElement).toBe(next);
+      expect(footer(el)!.textContent).toContain('من 120');
+      host.query.set('warehouseId', 'w1');
+      await render();
+      expect(footer(el)).toBeNull();
+    });
+
+    it('a report that does not page shows every row and no footer', () => {
+      const { el, bodyRows } = setup((h) => h.model.set(vm({ totalCount: undefined, tables: [{ columns: COLUMNS, rows: rows(130) }] })));
+      expect(bodyRows().length).toBe(130);
+      expect(footer(el)).toBeNull();
+    });
+  });
+
   describe('readAllRows', () => {
     const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'عام');
     const table = { columns: COLUMNS, rows: rows(1), empty: 'لا شيء.' };
@@ -464,7 +547,7 @@ describe('ams-report-shell (UIA-R)', () => {
       await render();
       button('طباعة')!.click();
       await render();
-      el.querySelector<HTMLButtonElement>('[aria-label="الصفحة التالية"]')!.click();
+      button('التالي')!.click();
       expect(host.query.pages.length).toBe(1);
       expect(progress(3)).toBe(false);
       await render();

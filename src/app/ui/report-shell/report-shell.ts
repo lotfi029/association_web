@@ -8,6 +8,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -16,11 +17,13 @@ import { RouterLink } from '@angular/router';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
+import { AmsFitRows } from '@ui/fit-rows/fit-rows';
 import { AmsIcon, IconName } from '@ui/icon/icon';
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPrintPage } from '@ui/print-page/print-page';
+import { CARD_BREAKPOINT_PX } from '@ui/table/table';
 import { AmsTableGroup } from '@ui/table/table-group';
 import { formatInstantCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
@@ -33,6 +36,14 @@ import {
   ReportViewModel,
   missingRequired,
 } from './report-view-model';
+
+// The sizes the fit is worked out from, before there is a row to measure.
+const ROW_HEIGHT = 56;
+const DENSE_ROW_HEIGHT = 36;
+const CARD_HEIGHT = 240;
+/** What a report puts around its rows: the table's toolbar and head, the footer and the page's end. */
+const AROUND_ROWS = 220;
+const METRICS_HEIGHT = 130;
 
 export type ReportStatus = 'idle' | 'loading' | 'error' | 'ready';
 
@@ -67,6 +78,7 @@ interface PrintRun {
     AmsButton,
     AmsEmpty,
     AmsField,
+    AmsFitRows,
     AmsIcon,
     AmsMetric,
     AmsPager,
@@ -81,6 +93,7 @@ interface PrintRun {
 export class AmsReportShell {
   private readonly toast = inject(ToastBus);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
   readonly vm = input.required<ReportViewModel>();
   readonly query = input.required<ReportQueryState>();
@@ -134,7 +147,44 @@ export class AmsReportShell {
       this.vm().tables.every((t) => t.rows.length === 0),
   );
 
-  protected readonly paged = computed(() => this.vm().totalCount !== undefined);
+  /** The last known count of the report and filters on screen: another page or size keeps the footer, and the focus in it,
+   * while its rows load. */
+  private readonly knownTotal = linkedSignal<{ readonly view: string; readonly total: number | null }, { readonly view: string; readonly total: number }>({
+    source: () => ({ view: this.viewKey(), total: this.status() === 'ready' ? (this.vm().totalCount ?? 0) : null }),
+    computation: ({ view, total }, previous) => ({ view, total: total ?? (previous?.value.view === view ? previous.value.total : 0) }),
+  });
+  /** What the footer pages through; 0 (no footer) for a report that is not paged, that has no rows or that did not run. */
+  protected readonly footerTotal = computed(() => {
+    const runs = !this.blocked() && !this.missingMessage() && this.status() !== 'error';
+    return runs && this.vm().totalCount !== undefined ? this.knownTotal().total : 0;
+  });
+
+  // ─── rows that fit the window ────────────────────────────────────────────────────────────────────────────────────
+  private readonly fitter = viewChild.required(AmsFitRows);
+  /** The tables turn into cards at the width `ams-table` does, whatever else is on the page. */
+  private readonly cards = window.matchMedia(`screen and (max-width: ${CARD_BREAKPOINT_PX}px)`);
+  private readonly inCards = signal(this.cards.matches);
+  protected readonly rowHeight = computed(() => {
+    if (this.inCards()) return CARD_HEIGHT;
+    // Inventory and Kitchen pages draw their tables closer (`styles/_j.scss`).
+    return this.host.closest('[data-density="compact"]') ? DENSE_ROW_HEIGHT : ROW_HEIGHT;
+  });
+  protected readonly reserve = computed(() => AROUND_ROWS + (this.vm().hasMetrics ? METRICS_HEIGHT : 0));
+  /** What the measure in use was taken for. */
+  private fittedFor = '';
+
+  /**
+   * Rows already on screen are measured again only for another report, window or row height: a message, or «مسح التصفية»
+   * on a line of its own, also moves the table, and must not ask for the page again (or change it under a print).
+   */
+  protected onFit(rows: number): void {
+    const measuredFor = [this.vm().key, window.innerWidth, window.innerHeight, this.fitter().rowHeight()].join(' ');
+    const run = this.currentRun();
+    if (this.status() === 'ready' && (measuredFor === this.fittedFor || run?.progress || run?.tables)) return;
+    this.fittedFor = measuredFor;
+    this.query().fit(rows);
+  }
+
   private readonly pageCount = computed(() =>
     Math.max(1, Math.ceil((this.vm().totalCount ?? 0) / this.query().pageSize())),
   );
@@ -173,7 +223,12 @@ export class AmsReportShell {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.runs++);
+    const onCards = (event: MediaQueryListEvent) => this.inCards.set(event.matches);
+    this.cards.addEventListener('change', onCards);
+    inject(DestroyRef).onDestroy(() => {
+      this.runs++;
+      this.cards.removeEventListener('change', onCards);
+    });
   }
 
   protected onField(f: ReportFilterVm, value: string | number | null): void {

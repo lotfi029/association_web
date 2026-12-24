@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -141,5 +141,77 @@ describe('app-shell: the waiting work', () => {
     expect(el.querySelector('[data-testid="bell"]')!.textContent!.trim()).toBe('');
     expect(el.querySelector('[data-testid="bell"] button')!.getAttribute('aria-label')).toBe('التنبيهات');
     expect(el.querySelector('.tb__dot, .sb__badge, .sb__dot')).toBeNull();
+  });
+});
+
+describe('app-shell: «المثبّتة»', () => {
+  const PREFERENCES = '/api/employees/me/preferences';
+
+  /** The shell of a person holding `held` (`null`: everything), with `menuPins` saved on the server. */
+  function openPinned(menuPins: readonly string[], held: readonly string[] | null = null) {
+    const has = (p: string) => held === null || held.includes(p);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: PermissionService,
+          useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has), displayName: () => 'سارة', roles: () => [], employeeId: () => 'sara' },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(Shell);
+    const el: HTMLElement = fixture.nativeElement;
+    const render = () => {
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    render();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(PREFERENCES).flush({ menuPins, createPins: [], reportPins: [] });
+    render();
+    const pinned = () => [...el.querySelectorAll('[data-pin-nav-id]')].map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
+    const pinButton = (id: string) => el.querySelector(`[data-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('.sb__pin')!;
+    return { el, http, render, pinned, pinButton };
+  }
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  it('a page pinned from its module shows at once; a refused save takes it back and says so', () => {
+    const { el, http, render, pinned, pinButton } = openPinned(['docs']);
+    expect(pinned()).toEqual(['المستندات']);
+    pinButton('kprod').click();
+    render();
+    expect(pinned()).toEqual(['المستندات', 'الإنتاج']);
+    http.expectOne(`${PREFERENCES}/menuPins`).error(new ProgressEvent('error'));
+    render();
+    expect(pinned()).toEqual(['المستندات']);
+    expect(el.querySelector('ams-toast')!.textContent).toContain('لم يُحفظ تغيير المثبّتة، فعادت كما كانت.');
+  });
+
+  it('two pinned pages with one name each show their module; alone, a page shows only its name', () => {
+    const { http, render, pinned, pinButton } = openPinned(['invov', 'docs', 'fov']);
+    expect(pinned()).toEqual(['نظرة عامة · المخزون', 'المستندات', 'نظرة عامة · الحسابات']);
+    pinButton('fov').click();
+    render();
+    expect(pinned()).toEqual(['نظرة عامة', 'المستندات']);
+    http.expectOne(`${PREFERENCES}/menuPins`);
+  });
+
+  it('a pinned page the person may no longer open is not shown', () => {
+    expect(openPinned(['kprod', 'docs'], ['Inventory.StockEntries.View']).pinned()).toEqual(['المستندات']);
+  });
+
+  it('phone: the menu lists one module, and the pinned pages of every module', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const { el, pinned } = openPinned(['docs', 'kprod']);
+    expect(el.querySelectorAll('[data-mod-id]').length).toBe(1);
+    expect(pinned()).toEqual(['المستندات', 'الإنتاج']);
   });
 });

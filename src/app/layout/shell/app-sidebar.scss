@@ -304,9 +304,8 @@
   }
 }
 
-// An expanded page row: the link, and its pin toggle shown on hover / focus.
+// An expanded page row: the link, and beside it its pin button (styled in `styles/_shell.scss`).
 .sb__row {
-  position: relative;
   display: flex;
   align-items: center;
 
@@ -314,44 +313,6 @@
     flex: 1;
     min-width: 0;
   }
-}
-
-.sb__pin {
-  position: absolute;
-  inset-inline-end: var(--s1);
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: var(--r-btn);
-  background: var(--side-bg);
-  color: var(--side-muted);
-  display: grid;
-  place-items: center;
-  opacity: 0;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    color: var(--accent);
-  }
-
-  &:focus-visible {
-    opacity: 1;
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
-.sb__pin--on {
-  color: var(--accent);
-}
-
-.sb__row:hover .sb__pin,
-.sb__row:focus-within .sb__pin {
-  opacity: 1;
 }
 
 // The rail flyout: fixed beside the rail (content side), outside the scroll area so it is never clipped [V4].

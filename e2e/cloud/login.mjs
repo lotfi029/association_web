@@ -72,12 +72,13 @@ export async function launch() {
 
 /**
  * Opens a fresh context for `role`, logs in through `/login` and waits for the landing route.
+ * `touch`: a touch screen with no mouse (`hover: none`).
  * Returns { context, page, net, role, landing } — `net` is the live list of recorded /api/ calls.
  */
-export async function login(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1 } = {}) {
+export async function login(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false } = {}) {
   const email = ROLES[role];
   if (!email) throw new Error(`unknown role ${role}`);
-  const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG' });
+  const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
   await trackAccessToken(context);
   const page = await context.newPage();
   const net = [];

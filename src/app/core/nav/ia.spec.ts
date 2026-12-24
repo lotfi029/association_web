@@ -29,7 +29,7 @@ describe('IA (D1)', () => {
     expect(listed('kprod')).toEqual(['lines بنود الإنتاج', 'meals الوجبات والوصفات']);
     expect(listed('ksupply')).toEqual(['store المخزن', 'purchase-orders أوامر الشراء', 'returns الصادر']);
     expect(listed('kmeals')).toEqual(['batches الوجبات الجاهزة', 'distributions الصرف', 'waste الهدر']);
-    expect(listed('ksetup')).toEqual(['categories تصنيفات الوجبات', 'production-settings إعدادات الإنتاج', 'kitchen-warehouses مخازن المطبخ', 'log سجل الحذف']);
+    expect(listed('ksetup')).toEqual(['categories تصنيفات الوجبات', 'production-settings المخازن والقيم الافتراضية', 'log سجل الحذف']);
   });
 
   it('#88: the material requests and transfers keep their address and guard, and bring no page to the menu', () => {
@@ -49,7 +49,7 @@ describe('IA (D1)', () => {
     const kitchen = IA_GROUPS.find((g) => g.id === 'kit')!.pages;
     const menu = (...held: string[]) => kitchen.filter((p) => pageAllowed(p, holder(...held))).map((p) => p.id);
     expect(menu('Kitchen.Dashboard.View')).toEqual(['ktoday']);
-    expect(menu('Kitchen.Production.View')).toEqual(['ktoday', 'kprod', 'ksetup']);
+    expect(menu('Kitchen.Production.View')).toEqual(['ktoday', 'kprod']);
     expect(menu('Kitchen.Meals.View')).toEqual(['kprod', 'ksetup']);
     expect(menu('Kitchen.Stock.View')).toEqual(['ksupply', 'kmeals']);
     expect(menu('Kitchen.Purchases.Receive')).toEqual(['ksupply']);
@@ -170,7 +170,7 @@ describe('IA (D1)', () => {
 /** D2 (design v2): the side-list hubs and the permission catalog (what Home can create: `create-types.spec.ts`). */
 describe('IA (D2)', () => {
   it('lays out Settings as a side list and Reports as a catalog (UIA-R); the modules\' own settings are one section of links (#67)', () => {
-    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'settings']);
+    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'ksetup', 'settings']);
     // RD2 (A4): the beneficiaries' settings moved out of the main hub into the module; «إعدادات الوحدات» links to them.
     expect(page('settings').tabs.map((t) => [t.id, t.label])).toEqual([
       ['letterhead', 'بيانات الجمعية'],

@@ -18,6 +18,7 @@ export interface FamilyAidItem {
   readonly outcomeAr: string | null;
   /** The period a sponsorship payment is for. */
   readonly dueDate: string | null;
+  /** A distribution's or a lending's warehouse: its page opens only inside the caller's warehouses. */
   readonly warehouseId: string | null;
   /** The whole need, for its live state. */
   readonly need: NeedDto | null;

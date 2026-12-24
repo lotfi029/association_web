@@ -4,12 +4,11 @@ import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
-import type { LineLeftover } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { safeRxResource } from '@util/safe-resource';
-import { ReturnLeftoverDialog, type LeftoverMaterial } from '../lines/return-leftover-dialog';
+import { KitchenLineWindow } from '../lines/line-window';
 
 /**
  * KLF (H3): the closed lines that still hold materials, until someone returns them. The host shows it with
@@ -18,7 +17,7 @@ import { ReturnLeftoverDialog, type LeftoverMaterial } from '../lines/return-lef
  */
 @Component({
   selector: 'app-kitchen-closed-line-leftovers',
-  imports: [AmsButton, AmsCard, AmsLoadError, AmsLoading, ReturnLeftoverDialog, RouterLink],
+  imports: [AmsButton, AmsCard, AmsLoadError, AmsLoading, KitchenLineWindow, RouterLink],
   template: `
     <ams-card heading="مواد متبقية على بنود مغلقة" subheading="تبقى هذه المواد محجوزة لبندها حتى تُرجعها للمخزن." data-testid="kw-leftovers">
       @if (lines.value(); as rows) {
@@ -35,7 +34,7 @@ import { ReturnLeftoverDialog, type LeftoverMaterial } from '../lines/return-lef
                 </span>
               </div>
               @if (canReturn()) {
-                <ams-button variant="secondary" size="sm" (click)="start(l)">إرجاع للمخزن</ams-button>
+                <ams-button variant="secondary" size="sm" data-testid="kw-return" (click)="returning.set(l.lineId)">إرجاع للمخزن</ams-button>
               }
             </li>
           } @empty {
@@ -49,9 +48,7 @@ import { ReturnLeftoverDialog, type LeftoverMaterial } from '../lines/return-lef
       }
     </ams-card>
 
-    @if (returning(); as l) {
-      <app-kitchen-return-leftover-dialog [(open)]="open" [lineId]="l.lineId" [materials]="materials()" (returned)="lines.reload()" />
-    }
+    <app-kitchen-line-window [lineId]="returning()" (closed)="closeReturn()" />
   `,
   styles: `
     :host { display: block; }
@@ -71,18 +68,15 @@ export class ClosedLineLeftovers {
   protected readonly canReturn = computed(() => this.permissions.has(KitchenPermissions.Production.Produce));
   protected readonly lines = safeRxResource({ stream: () => this.api.lineLeftovers() });
 
-  protected readonly open = signal(false);
-  protected readonly returning = signal<LineLeftover | null>(null);
-  protected readonly materials = computed<readonly LeftoverMaterial[]>(() =>
-    (this.returning()?.items ?? []).map((i) => ({ itemId: i.itemId, itemNameAr: i.itemNameAr, retained: i.qty })),
-  );
+  /** The line open in its window: «الآن» of a closed line returns what is left. */
+  protected readonly returning = signal<string | null>(null);
 
   reload(): void {
     this.lines.reload();
   }
 
-  protected start(line: LineLeftover): void {
-    this.returning.set(line);
-    this.open.set(true);
+  protected closeReturn(): void {
+    this.returning.set(null);
+    this.reload();
   }
 }

@@ -556,7 +556,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/kitchen/supply',
         ownsPaths: ['/kitchen/store'],
         tabParam: 'tab',
-        // K-R5: requests hold the transfers, returns hold the write-offs (each behind a switch, `part=`).
+        // K-R5: requests hold the transfers behind a switch (`part=`); returns and write-offs are one list, and `part` is its ready list.
         tabAliases: { transfers: 'material-requests', 'write-offs': 'returns' },
         tabs: [
           tab('store', 'المخزن', ['Kitchen.Stock.View'], null),

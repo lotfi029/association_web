@@ -1,4 +1,5 @@
 import { Component, computed, input, signal } from '@angular/core';
+import { AmsEntryRow } from '@ui/entry-row/entry-row';
 import { AmsField } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 
@@ -46,7 +47,7 @@ let receiveRowsIds = 0;
  */
 @Component({
   selector: 'ams-receive-rows',
-  imports: [AmsField, AmsFileDrop],
+  imports: [AmsEntryRow, AmsField, AmsFileDrop],
   templateUrl: './receive-rows.html',
   styleUrl: './receive-rows.scss',
   host: { style: 'display: block' },

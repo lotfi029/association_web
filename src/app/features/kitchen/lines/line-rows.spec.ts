@@ -86,15 +86,15 @@ describe('a line\'s materials and costs, edited in their rows', () => {
 
   describe('«المواد الإضافية»: adding', () => {
     const add = () => inside('extra-add');
-    const pickOnion = () => add().choose('الصنف', 0);
+    const pickSalt = () => add().choose('الصنف', 0);
 
     it('asks only for the item and the quantity, and leaves the rest to the API', async () => {
       await open('materials');
       expect(page.all('[data-testid="extra-add"] label').map(words)).toEqual(['الصنف', 'الكمية']);
-      await pickOnion();
+      await pickSalt();
       await add().type(add().field('الكمية (كجم)'), '2');
       await add().press('إضافة');
-      expect(sent()).toEqual([['POST', EXTRAS, { lineId: 'l1', itemId: 'p1', quantity: 2, kind: null, reasonCategory: null, reasonText: null, charge: null }]]);
+      expect(sent()).toEqual([['POST', EXTRAS, { lineId: 'l1', itemId: 'i3', quantity: 2, kind: null, reasonCategory: null, reasonText: null, charge: null }]]);
       expect(dialogs()).toBe(1);
       // The row is empty again, for the next one.
       expect(add().field('الكمية').value).toBe('');
@@ -103,7 +103,7 @@ describe('a line\'s materials and costs, edited in their rows', () => {
 
     it('the kind, the reason and the charge can be changed', async () => {
       await open('materials');
-      await pickOnion();
+      await pickSalt();
       await add().type(add().field('الكمية (كجم)'), '2');
       await add().press('النوع والسبب والتحميل');
       await add().type(add().field('النوع'), 'RecipeIncrease');
@@ -111,7 +111,7 @@ describe('a line\'s materials and costs, edited in their rows', () => {
       await add().type(add().field('على حساب'), 'KitchenOverhead');
       await add().type(add().field('ملاحظة'), 'للتغليف');
       await add().press('إضافة');
-      expect(sent()[0][2]).toEqual({ lineId: 'l1', itemId: 'p1', quantity: 2, kind: 'RecipeIncrease', reasonCategory: 'Packaging', reasonText: 'للتغليف', charge: 'KitchenOverhead' });
+      expect(sent()[0][2]).toEqual({ lineId: 'l1', itemId: 'i3', quantity: 2, kind: 'RecipeIncrease', reasonCategory: 'Packaging', reasonText: 'للتغليف', charge: 'KitchenOverhead' });
     });
 
     it.each([
@@ -126,7 +126,7 @@ describe('a line\'s materials and costs, edited in their rows', () => {
     it('after adding, the window shows the line\'s new status from the API, and its new materials', async () => {
       await open('materials');
       expect(status()).toBe('جاهز للإنتاج');
-      await pickOnion();
+      await pickSalt();
       await add().type(add().field('الكمية (كجم)'), '2');
       Object.assign(w, { status: 'AwaitingMaterials', toBuy: 2, extras: [extra({ id: 'x9', itemNameAr: 'بصل' })] });
       await add().press('إضافة');
@@ -140,7 +140,7 @@ describe('a line\'s materials and costs, edited in their rows', () => {
       await open('materials');
       await add().press('إضافة');
       expect(words(page.byId('extra-add'))).toContain('اختر الصنف.');
-      await pickOnion();
+      await pickSalt();
       await add().press('إضافة');
       expect(words(page.byId('extra-add'))).toContain('الكمية مطلوبة.');
       expect(sent()).toEqual([]);
@@ -148,7 +148,7 @@ describe('a line\'s materials and costs, edited in their rows', () => {
 
     it('a refusal says why in the server\'s words and keeps what was typed, also on another tab', async () => {
       await open('materials', { refuse: { [`POST ${EXTRAS}`]: 'هذه المادة غير مفعّلة ولا يمكن طلبها.' } });
-      await pickOnion();
+      await pickSalt();
       await add().type(add().field('الكمية (كجم)'), '2');
       await add().press('إضافة');
       expect(words(page.byId('extra-add')!.querySelector('[role="alert"]'))).toBe('هذه المادة غير مفعّلة ولا يمكن طلبها.');
@@ -159,12 +159,12 @@ describe('a line\'s materials and costs, edited in their rows', () => {
       await go('now');
       await go('materials');
       expect(add().field('الكمية (كجم)').value).toBe('2');
-      expect(words(page.byId('extra-add'))).toContain('بصل');
+      expect(words(page.byId('extra-add'))).toContain('ملح');
     });
 
     it('its value can be seen before adding, by who may see costs', async () => {
       await open('materials');
-      await pickOnion();
+      await pickSalt();
       await add().type(add().field('الكمية (كجم)'), '2');
       await add().press('النوع والسبب والتحميل');
       await add().press('معاينة القيمة');

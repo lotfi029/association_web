@@ -180,9 +180,7 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
     case '/api/kitchen/other-cost-names':
       return ['عمالة', 'غاز'];
     case '/api/kitchen/extras/preview':
-      return { lineId: 'l1', itemId: 'p1', quantity: 2, unitValue: 15, value: 30, estCost: 900, estPerServing: 18, newPerServing: 18.6 };
-    case '/api/kitchen/lookups/products':
-      return [{ id: 'p1', sku: 'ITM_9', nameAr: 'بصل', unitNameAr: 'كجم', allowsFractions: true, isActive: true, stockUomId: 'kg', isTemplate: false }];
+      return { lineId: 'l1', itemId: 'i3', quantity: 2, unitValue: 15, value: 30, estCost: 900, estPerServing: 18, newPerServing: 18.6 };
     case '/api/kitchen/meals/m1':
       return { versions: [{ id: 'v1', code: 'R1', mode: 'PerServing', isCurrent: true }] };
     default:

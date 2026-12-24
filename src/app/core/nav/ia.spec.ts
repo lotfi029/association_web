@@ -14,11 +14,50 @@ describe('IA (D1)', () => {
     expect(IA_GROUPS.find((g) => g.id === 'bensup')!.pages.map((p) => p.label)).toEqual(['الأسر', 'الاحتياجات', 'الكفالات', 'الإعدادات']);
     expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'stock', 'items', 'invsetup', 'sups']);
     expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'facc', 'fset']);
-    // K-R1 (navigation B): six kitchen pages by flow.
-    expect(IA_GROUPS.find((g) => g.id === 'kit')!.pages.map((p) => p.id)).toEqual(['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup']);
-    expect(page('kprod').tabs.map((t) => t.id)).toEqual(['lines']);
-    expect(page('ksupply').tabs.map((t) => t.id)).toEqual(['store', 'material-requests', 'purchase-orders', 'returns']);
-    expect(page('ksetup').tabs.map((t) => t.id)).toEqual(['meals', 'categories', 'production-settings', 'kitchen-warehouses', 'log']);
+  });
+
+  it('association_docs#88: the five kitchen pages and their tabs; the page ids stay, a pin on the server holds them', () => {
+    const listed = (id: string) => page(id).tabs.filter((t) => !t.unlisted).map((t) => `${t.id} ${t.label}`);
+    expect(IA_GROUPS.find((g) => g.id === 'kit')!.pages.map((p) => [p.id, p.label, p.path])).toEqual([
+      ['ktoday', 'المطبخ', '/kitchen'],
+      ['kprod', 'الإنتاج', '/kitchen/production'],
+      ['ksupply', 'المواد', '/kitchen/supply'],
+      ['kmeals', 'الوجبات', '/kitchen/meals'],
+      ['ksetup', 'الإعدادات', '/kitchen/setup'],
+    ]);
+    expect(listed('ktoday')).toEqual(['home التقارير', 'board اللوحة التشغيلية']);
+    expect(listed('kprod')).toEqual(['lines بنود الإنتاج', 'meals الوجبات والوصفات']);
+    expect(listed('ksupply')).toEqual(['store المخزن', 'purchase-orders أوامر الشراء', 'returns الصادر']);
+    expect(listed('kmeals')).toEqual(['batches الوجبات الجاهزة', 'distributions الصرف', 'waste الهدر']);
+    expect(listed('ksetup')).toEqual(['categories تصنيفات الوجبات', 'production-settings إعدادات الإنتاج', 'kitchen-warehouses مخازن المطبخ', 'log سجل الحذف']);
+  });
+
+  it('#88: the material requests and transfers keep their address and guard, and bring no page to the menu', () => {
+    expect(IA_PAGES.flatMap((p) => p.tabs.filter((t) => t.unlisted).map((t) => `${p.id}.${t.id}`))).toEqual(['ksupply.material-requests']);
+    for (const permission of ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View']) {
+      const has = holder(permission);
+      expect(pageAllowed(page('ksupply'), has), permission).toBe(false);
+      expect(resolveTab(page('ksupply'), 'material-requests', has)?.id, permission).toBe('material-requests');
+      expect(resolveTab(page('ksupply'), 'transfers', has)?.id, permission).toBe('material-requests');
+      expect(canOpen('/kitchen/supply', has, 'material-requests'), permission).toBe(true);
+    }
+    // With a listed tab as well, the bare address opens that one.
+    expect(resolveTab(page('ksupply'), null, holder('Kitchen.MaterialRequests.View', 'Kitchen.MaterialReturns.View'))?.id).toBe('returns');
+  });
+
+  it('#88: each kitchen page is in the menu for who may open one of its tabs, and for nobody else', () => {
+    const kitchen = IA_GROUPS.find((g) => g.id === 'kit')!.pages;
+    const menu = (...held: string[]) => kitchen.filter((p) => pageAllowed(p, holder(...held))).map((p) => p.id);
+    expect(menu('Kitchen.Dashboard.View')).toEqual(['ktoday']);
+    expect(menu('Kitchen.Production.View')).toEqual(['ktoday', 'kprod', 'ksetup']);
+    expect(menu('Kitchen.Meals.View')).toEqual(['kprod', 'ksetup']);
+    expect(menu('Kitchen.Stock.View')).toEqual(['ksupply', 'kmeals']);
+    expect(menu('Kitchen.Purchases.Receive')).toEqual(['ksupply']);
+    expect(menu('Kitchen.MealDistributions.View')).toEqual(['kmeals']);
+    expect(menu('Kitchen.Settings.View')).toEqual(['ksetup']);
+    expect(menu('Inventory.Stock.View')).toEqual([]);
+    // Who may only read the meals starts there: the lines are not theirs.
+    expect(pageLink(page('kprod'), holder('Kitchen.Meals.View'))).toEqual({ path: '/kitchen/production', query: { tab: 'meals' } });
   });
 
   it('UIA-S: no two pages in one module share an icon (the module\'s own icon and «نظرة عامة»\'s dashboard exempt)', () => {
@@ -116,9 +155,11 @@ describe('IA (D1)', () => {
     expect(pageForPath('/kitchen')?.id).toBe('ktoday');
     expect(pageForPath('/kitchen/lines/abc')?.id).toBe('kprod');
     expect(pageForPath('/kitchen/runs/abc')?.id).toBe('kprod');
-    expect(pageForPath('/kitchen/masters/meals/abc')?.id).toBe('ksetup');
+    expect(pageForPath('/kitchen/masters/meals/abc')?.id).toBe('kprod');
     expect(pageForPath('/kitchen/operational-plans/abc')?.id).toBe('kprod');
-    expect(pageForPath('/kitchen/recipe-versions/abc')?.id).toBe('ksetup');
+    expect(pageForPath('/kitchen/recipe-versions/abc')?.id).toBe('kprod');
+    expect(pageForPath('/kitchen/supply/purchase-orders/abc')?.id).toBe('ksupply');
+    expect(pageForPath('/kitchen/setup')?.id).toBe('ksetup');
     expect(pageForPath('/inventory/documents/abc')?.id).toBe('docs');
     expect(pageForPath('/inventory/documents/new')?.id).toBe('docs');
     expect(pageForPath('/finance')?.id).toBe('fov');
@@ -173,7 +214,7 @@ describe('IA (D4)', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     const withActions = IA_PAGES.filter((p) => p.actions?.length);
-    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'spn', 'kprod', 'kmeals', 'ksetup', 'ftx', 'floan']);
+    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'spn', 'kprod', 'kmeals', 'ftx', 'floan']);
     for (const p of withActions) {
       for (const a of p.actions!) {
         expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);

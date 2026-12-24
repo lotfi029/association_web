@@ -65,6 +65,16 @@ describe('the waiting work: the bell, the menu and the cards of «الرئيسي
     expect(line()).toBe('3 أمور تنتظر إجراءً منك');
   });
 
+  it('#88: a kitchen transfer waiting to be received counts on «المواد», though its list left the menu', async () => {
+    const counts = { pendTrf: ['Kitchen.Deliveries.View', 2] } as const;
+    const { el, totals } = await open(['Kitchen.Deliveries.View', 'Kitchen.Stock.View'], counts);
+    expect(totals()).toEqual({ bell: 2, menu: 2, cards: 2 });
+    expect(el.querySelector('[data-nav-id="ksupply"] .sb__badge')!.textContent!.trim()).toBe('2');
+    expect(el.querySelector('[data-bell-key="pendTrf"]')!.getAttribute('href')).toBe('/kitchen/supply?tab=material-requests');
+    TestBed.resetTestingModule();
+    // Without a page of the kitchen in the menu, none of the three says anything.
+    expect((await open(['Kitchen.Deliveries.View'], counts)).totals()).toEqual({ bell: 0, menu: 0, cards: 0 });
+  });
   it('are empty together when nothing waits: the bell and the page say so, and the menu has no count', async () => {
     const { el, totals, line } = await open(all, Object.fromEntries(Object.entries(COUNTS).map(([key, [permission]]) => [key, [permission, 0] as const])));
     expect(totals()).toEqual({ bell: 0, menu: 0, cards: 0 });

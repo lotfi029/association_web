@@ -95,7 +95,7 @@ interface HeaderForm {
   template: `
     @if (!recordId()) {
       <nav class="crumbs" aria-label="مسار التنقل">
-        <a routerLink="/kitchen/masters" [queryParams]="{ tab: 'meals' }">الوجبات والوصفات</a>
+        <a routerLink="/kitchen/production" [queryParams]="{ tab: 'meals' }">الوجبات والوصفات</a>
         <ams-icon name="chevronL" [size]="14" />
         @if (detail(); as d) {
           <a [routerLink]="['/kitchen/masters/meals', d.mealId]">{{ d.mealNameAr }}</a>
@@ -751,7 +751,7 @@ export class RecipeVersionPage {
       return;
     }
     const d = this.detail();
-    void this.router.navigate(d ? ['/kitchen/masters/meals', d.mealId] : ['/kitchen/setup'], {
+    void this.router.navigate(d ? ['/kitchen/masters/meals', d.mealId] : ['/kitchen/production'], {
       queryParams: { tab: 'meals' },
     });
   }

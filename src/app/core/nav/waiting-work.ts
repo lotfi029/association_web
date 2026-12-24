@@ -1,4 +1,4 @@
-import { IA_GROUPS, IaGroup, IaPage, IaTab, tabAllowed } from './ia';
+import { IA_GROUPS, IaGroup, IaPage, IaTab, pageAllowed, tabAllowed } from './ia';
 
 /** A count and the one page that owns it. */
 export interface WaitingPlace {
@@ -39,11 +39,12 @@ export function waitingLabel(key: string): string | null {
 }
 
 /** Every count that can wait for one person, in menu order. A key belongs to one page: the first in the menu with a tab of
- * that key the person may open. */
+ * that key the person may open. A page that is not in their menu has none, so the bell never says more than the menu. */
 export function waitingPlaces(has: (permission: string) => boolean): readonly WaitingPlace[] {
   const places = new Map<string, WaitingPlace>();
   for (const group of IA_GROUPS) {
     for (const page of group.pages) {
+      if (!pageAllowed(page, has)) continue;
       for (const tab of page.tabs) {
         if (!tabAllowed(tab, has)) continue;
         for (const key of tab.badgeKeys ?? []) {

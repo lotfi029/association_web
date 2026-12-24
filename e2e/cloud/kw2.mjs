@@ -45,8 +45,8 @@ const REDIRECTS = [
   ['/kitchen/materials?tab=deliveries', '/kitchen/supply', 'transfers'],
   ['/kitchen/materials?tab=requests', '/kitchen/supply', 'material-requests'],
   ['/kitchen/materials?tab=stock', '/kitchen/supply', 'store'],
-  ['/kitchen/recipes', '/kitchen/setup', 'meals'],
-  ['/kitchen/meals', '/kitchen/setup', 'meals'],
+  ['/kitchen/recipes', '/kitchen/production', 'meals'],
+  ['/kitchen/meals', '/kitchen/production', 'meals'],
   ['/kitchen/store?tab=purchase-orders', '/kitchen/supply', 'purchase-orders'],
 ];
 

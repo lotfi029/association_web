@@ -1,9 +1,10 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpBackend, HttpResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Route, UrlSegment } from '@angular/router';
+import { provideRouter, Route, Router, UrlSegment } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tabAnyOf } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
@@ -11,15 +12,24 @@ import { RECORD_PAGES, RecordPageKind, recordPageAnyOf, recordPageLink } from '@
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, IdentityPermissions, InventoryPermissions, KitchenPermissions, SettingsPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { leaveGuard } from '@core/router/leave-guard';
+import { LEGACY_ROUTES } from '@core/router/legacy-routes';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 // The chunks «التقارير» loads, loaded with this file: a test then times no download, only the page.
 import '@features/finance/reports/finance-report-registry';
 import '@features/inventory/reports/report-registry';
 import '@features/kitchen/reports/report-registry';
+import '@features/kitchen/lines/lines-and-runs-tab';
+import '@features/kitchen/masters/meals-list';
+import '@features/kitchen/meals-out/meal-distributions-list';
+import '@features/kitchen/meals-out/meal-waste-list';
+import '@features/kitchen/store/returns-and-write-offs-tab';
+import '@features/kitchen/supply/requests-and-transfers-tab';
+import '@features/kitchen-store/purchase-orders-page';
 import '@layout/hub/report-catalog';
 import type { DetailRouteData } from '@layout/detail/detail-page';
 import type { HubRouteData } from '@layout/hub/hub-page';
 import { PAGE_RELOAD } from '@layout/session-notice/page-reload';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { detailRoutes, hubRoutes, missingLoaders } from './app.pages';
 
 const ID = '0193a000-0000-7000-8000-000000000042';
@@ -112,6 +122,89 @@ describe('hubRoutes: leaving an unsaved card', () => {
     expect(route('reports').canDeactivate).toBeUndefined();
     expect(missingLoaders()).toEqual([]);
   });
+});
+
+/** association_docs#88, through the real redirects and pages: no window is centred, and an old address opens its screen. */
+describe('the kitchen routes', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+  });
+  afterEach(() => TestBed.resetTestingModule());
+
+  const side = (route: Route | undefined): boolean =>
+    (route?.providers ?? []).some((p) => (p as { provide?: unknown; useValue?: unknown }).provide === AMS_WINDOW_PLACEMENT && (p as { useValue?: unknown }).useValue === 'side');
+  const recordRoute = (prefix: string): Route | undefined => {
+    const segments = `${prefix}/${ID}`.split('/').map((p) => new UrlSegment(p, {}));
+    return detailRoutes().find((r) => r.matcher?.(segments, {} as never, {} as never));
+  };
+
+  it('windows open at the side on the five pages and every kitchen record\'s page, and not on the inventory\'s', () => {
+    const pages = hubRoutes().filter((r) => /^kitchen(\/|$)/.test(r.path!));
+    expect(pages.map((r) => [r.path, side(r)])).toEqual([
+      ['kitchen', true],
+      ['kitchen/production', true],
+      ['kitchen/supply', true],
+      ['kitchen/meals', true],
+      ['kitchen/setup', true],
+    ]);
+    const records = ['kitchen/lines', 'kitchen/runs', 'kitchen/masters/meals', 'kitchen/recipe-versions', 'kitchen/meal-distributions', 'kitchen/supply/purchase-orders'];
+    expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
+    expect(side(recordRoute('inventory/purchase-orders'))).toBe(false);
+    expect(side(hubRoutes().find((r) => r.path === 'inventory/purchase-orders'))).toBe(false);
+  });
+
+  it.each([
+    ['/kitchen/production?tab=lines&new=1', 'بند إنتاج جديد'],
+    ['/kitchen/production?tab=meals&new=1', 'وجبة جديدة'],
+    ['/kitchen/supply?tab=returns&part=write-offs&new=1', 'إتلاف مواد'],
+    ['/kitchen/meals?tab=distributions&new=1', 'صرف وجبات'],
+    ['/kitchen/meals?tab=waste&new=1', 'هدر وجبات'],
+  ])('%s: the create window is the side window', async (url, title) => {
+    const { harness, el } = await start(url);
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(el.querySelector('[role="dialog"]')?.textContent).toContain(title);
+      },
+      { timeout: 4000, interval: 20 },
+    );
+    expect(el.querySelector('[role="dialog"]')!.closest('.ams-drawer, ams-drawer')).not.toBeNull();
+    expect(el.querySelector('.ams-dialog')).toBeNull();
+  });
+
+  it.each([
+    ['/kitchen/setup?tab=meals', '/kitchen/production?tab=meals', 'app-kitchen-meals-list'],
+    ['/kitchen/recipes', '/kitchen/production?tab=meals', 'app-kitchen-meals-list'],
+    ['/kitchen/production?tab=runs', '/kitchen/production?tab=lines&part=runs', 'app-kitchen-production-runs-list'],
+    ['/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=material-requests', 'app-kitchen-material-requests-list'],
+    ['/kitchen/deliveries', '/kitchen/supply?tab=material-requests&part=transfers', 'app-kitchen-kitchen-transfers-list'],
+    ['/kitchen/supply?tab=returns&part=write-offs', '/kitchen/supply?tab=returns&part=write-offs', 'app-kitchen-write-offs-list'],
+  ])('%s opens %s on the screen it named', async (from, to, screen) => {
+    const { harness, el } = await start(from);
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(TestBed.inject(Router).url).toBe(to);
+        expect(el.querySelector(screen)).not.toBeNull();
+      },
+      { timeout: 4000, interval: 20 },
+    );
+  });
+
+  async function start(url: string) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([...LEGACY_ROUTES, ...hubRoutes()]),
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle: (req: { url: string }) => of(new HttpResponse({ body: req.url.endsWith('/facets') ? { facets: { status: {} } } : [] })) } },
+        { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
+        { provide: NavBadgeService, useValue: { count: () => null } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(url);
+    return { harness, el: harness.routeNativeElement!.parentElement! };
+  }
 });
 
 /** «التقارير» through its real route: the hub, the three registries and the catalog together. */

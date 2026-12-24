@@ -1,0 +1,118 @@
+@if (canRead()) {
+  <ams-list-frame
+    heading="أوامر الشراء"
+    testId="kitchen-orders"
+    searchLabel="ابحث عن أمر شراء"
+    searchPlaceholder="اكتب اسم المورد أو رقم الأمر"
+    [search]="search()"
+    [lists]="lists()"
+    [loading]="orders.isLoading()"
+    [failed]="!!orders.error()"
+    [rowCount]="page().rows.length"
+    errorMessage="تعذّر تحميل أوامر الشراء."
+    [emptyTitle]="emptyTitle()"
+    (searchTyped)="search.set($event)"
+    (listPicked)="pick($event)"
+    (retried)="orders.reload()"
+  >
+    @if (stores().length > 0) {
+      <ams-button listCreate variant="primary" data-testid="kitchen-order-create" (click)="creating.set(true)">أمر شراء جديد</ams-button>
+    }
+
+    <ams-table label="أوامر الشراء" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+      <ng-template amsCellTemplate="supplier" let-row>
+        <strong class="cell">{{ supplier(row) }}</strong>
+        <span class="cell sub" dir="ltr">{{ row.number }}</span>
+      </ng-template>
+      <ng-template amsCellTemplate="items" let-row>
+        <span class="cell">{{ cellText(row, 'items') }}</span>
+        @if (row.receivedQuantity > 0) {
+          <span class="cell sub">{{ received(row) }}</span>
+        }
+      </ng-template>
+      <ng-template amsCellTemplate="store" let-row>
+        <span class="cell">{{ cellText(row, 'store') }}</span>
+        <span class="cell sub">{{ source(row) }}</span>
+      </ng-template>
+      <ng-template amsCellTemplate="status" let-row>
+        <ams-pill [variant]="docStatusPill(row.status).variant">{{ docStatusPill(row.status).label }}</ams-pill>
+      </ng-template>
+      <ng-template amsCellTemplate="action" let-row>
+        @if (canStart(row)) {
+          <ams-button variant="primary" size="sm" [disabled]="starting() || orders.isLoading()" [attr.data-testid]="'order-start-' + row.number" (click)="start(row)">بدء التنفيذ</ams-button>
+        } @else if (canReceive(row)) {
+          <ams-button variant="primary" size="sm" [attr.data-testid]="'order-receive-' + row.number" (click)="drawer.open(row.id)">استلام</ams-button>
+        }
+      </ng-template>
+    </ams-table>
+
+    <ams-pager
+      listPager
+      label="صفحات أوامر الشراء"
+      [page]="paging.page()"
+      [pageSize]="paging.pageSize()"
+      [totalCount]="page().totalCount"
+      (pageChanged)="paging.changed($event)"
+    />
+  </ams-list-frame>
+
+  <app-new-kitchen-order [open]="creating()" [stores]="stores()" (closed)="creating.set(false)" (created)="onCreated($event)" />
+  <app-purchase-order-drawer
+    side="kitchen"
+    [open]="drawer.id() !== null"
+    [poId]="drawer.id()"
+    [storeOptions]="stores()"
+    [notice]="noticeShown()"
+    (closed)="drawer.close()"
+    (changed)="onChanged()"
+  />
+} @else {
+  <div class="pagehead"><div><h1>أوامر الشراء</h1></div></div>
+  @if (viaRequests()) {
+    <ams-card heading="أوامر شراء المطبخ (من طلبات المواد)" data-testid="po-kitchen-via-requests">
+      @if (requests.error()) {
+        <p class="deferred" role="alert">تعذّر تحميل طلبات المواد.</p>
+      } @else if (requests.isLoading()) {
+        <p class="deferred">جارٍ التحميل…</p>
+      } @else if (requestRows().length === 0) {
+        <ams-empty message="لا أوامر شراء لطلبات هذا المطبخ" />
+      } @else {
+        <div class="scroll" tabindex="0" role="region" aria-label="أوامر شراء المطبخ">
+          <table class="po-req">
+            <thead>
+              <tr><th>أمر الشراء</th><th>الحالة</th><th>طلب المواد</th><th>بند الإنتاج</th><th>التسليم المطلوب</th></tr>
+            </thead>
+            <tbody>
+              @for (r of requestRows(); track r.id) {
+                <tr>
+                  <td dir="ltr">{{ r.purchaseOrderNumber }}</td>
+                  <td>
+                    @let pill = docStatusPill(r.purchaseOrderStatus ?? '');
+                    <ams-pill [variant]="pill.variant">{{ pill.label }}</ams-pill>
+                  </td>
+                  <td><a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a></td>
+                  <td>
+                    @if (r.lineId && canOpenLine()) {
+                      <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber }}</a>
+                    } @else if (r.lineId) {
+                      <span dir="ltr">{{ r.lineNumber }}</span>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td><ams-date [value]="r.requestedDeliveryDate" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </ams-card>
+  } @else {
+    <ams-card>
+      <ams-empty message="عرض أوامر الشراء يحتاج صلاحية أوامر الشراء في المخزون" data-testid="po-kitchen-no-access">
+        <p class="deferred">رقم أمر الشراء وحالته يظهران مع كل طلب في «طلبات المواد»، وفي ملف بند الإنتاج.</p>
+      </ams-empty>
+    </ams-card>
+  }
+}

@@ -61,16 +61,18 @@ describe('purchaseOrderWindow', () => {
   });
 
   it('#88: from the kitchen its own confirmations open at the side too; the inventory\'s stay centred', async () => {
-    const start = async () => {
+    const ask = async (label: string) => {
       expect(await manageable()).toBe(true);
-      dialogs()[0].querySelector<HTMLElement>('[data-testid="po-finance-approve"] button, button[data-testid="po-finance-approve"]')!.click();
+      [...dialogs()[0].querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!.click();
       await vi.waitFor(() => expect(dialogs()).toHaveLength(2));
       return !!document.body.querySelector('.ams-dialog');
     };
     windows.open('po1', { side: 'inventory' });
-    expect(await start()).toBe(true);
+    expect(await ask('بدء التنفيذ')).toBe(true);
+    // #97: the kitchen starts an order in one click, so the window it asks in is the one for a reason.
     windows.open('po1', { stores: [{ id: 'w1', nameAr: 'المخزن الرئيسي' }] });
-    expect(await start()).toBe(false);
+    expect(await ask('إلغاء الأمر')).toBe(false);
+    expect(document.body.querySelector('.ams-reason-dialog')).toBeNull();
   });
 
   it('closes with its button and says so, and goes when the page is left', async () => {

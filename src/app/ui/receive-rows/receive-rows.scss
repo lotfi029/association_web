@@ -1,0 +1,59 @@
+// The window's width changes under it (it is resized by its edge), so the row wraps by its own room, not the screen's.
+.ams-receive__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-items: end;
+  gap: var(--s2) var(--s4);
+  padding-block: var(--s3);
+  border-block-end: 1px solid var(--border);
+}
+
+.ams-receive__item {
+  display: grid;
+  gap: var(--s1);
+  align-self: center;
+  min-width: 0;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+
+  span {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
+
+.ams-receive__update {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+  }
+}
+
+.ams-receive__problem {
+  margin: var(--s3) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}
+
+.ams-receive__total {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin: var(--s3) 0;
+  font-size: var(--fs-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.ams-receive__more {
+  display: grid;
+  gap: var(--s3);
+}

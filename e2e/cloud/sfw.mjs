@@ -107,7 +107,7 @@ function windows(d) {
     // A loan row opens the loan page (G5-B); the loan window is the list's `?open=` deep link.
     { key: 'loan', list: `/finance/loans?tab=loans&open=${d.loan}`, page: `/finance/loans/${d.loan}` },
     { key: 'po', list: '/inventory/purchase-orders', row: d.po, page: `/inventory/purchase-orders/${d.po}` },
-    { key: 'po-kitchen', sizeKey: 'po', list: '/kitchen/supply?tab=purchase-orders', row: d.kpo, page: `/kitchen/supply/purchase-orders/${d.kpo}` },
+    { key: 'po-kitchen', sizeKey: 'po', firstHeight: 75, list: '/kitchen/supply?tab=purchase-orders', row: d.kpo, page: `/kitchen/supply/purchase-orders/${d.kpo}` },
     { key: 'supplier', list: '/suppliers', row: d.supplier, page: `/suppliers/${d.supplier}` },
     { key: 'warehouse', list: '/inventory/setup?tab=warehouses', row: d.warehouse, page: `/inventory/warehouses/${d.warehouse}` },
     { key: 'tx', list: '/finance/transactions?tab=register', row: d.tx, page: `/finance/transactions/${d.tx}` },
@@ -309,7 +309,7 @@ async function phone(s, w) {
   const heightOf = async () => Math.round(((await box(page)).height / vp.height) * 100);
   let b = await box(page);
   proof.check(`${label}: a bottom sheet`, near(b.x, 0, 1) && near(b.width, vp.width, 1) && near(b.y + b.height, vp.height, 1), JSON.stringify(b));
-  const firstHeight = remembered.get(`${w.sizeKey ?? w.key}@390`) ?? 50;
+  const firstHeight = remembered.get(`${w.sizeKey ?? w.key}@390`) ?? w.firstHeight ?? 50;
   proof.check(`${label}: first height`, near(await heightOf(), firstHeight, 2), `${await heightOf()} vs ${firstHeight}`);
   await page.locator('.ams-drawer__heights [data-segment="50"]').click();
   await settle(page, 300);

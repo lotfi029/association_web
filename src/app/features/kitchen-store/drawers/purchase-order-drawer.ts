@@ -7,7 +7,6 @@ import {
   input,
   output,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -43,17 +42,18 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
-import { AmsDrawer } from '@ui/drawer/drawer';
+import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { AmsReceiveRows, type ReceiveRow } from '@ui/receive-rows/receive-rows';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
 import { purchaseOrderSourceLabel, type StoreSide } from '../store-side';
-import { StoreProductOption, StoreProductSearch } from './store-product-search';
+import { storeProductPicker, uomOptions } from './store-product-search';
 import { safeHttpResource } from '@util/safe-resource';
 
 /** A store the new PO can be for. */
@@ -74,6 +74,9 @@ export interface PoStoreOption {
  * FU-1 (W-4): `.HasDraftReceipts` (close-short while a Draft receipt waits) also lists that PO's Draft receipts — Draft
  * Receipt stock entries (INV2-S8), each linking to its page. The list has no `purchaseOrderId` filter: store + supplier +
  * Draft, then this PO's rows.
+ * association_docs#97: on the kitchen side the window is named by its supplier and every step happens in it: «بدء
+ * التنفيذ» in one click, receiving in the order's rows (`ams-receive-rows`), and the actions in its foot. The inventory
+ * side is as it was (`purchase-order-drawer.inventory.spec.ts`).
  */
 @Component({
   selector: 'app-purchase-order-drawer',
@@ -87,6 +90,7 @@ export interface PoStoreOption {
     AmsNeedChips,
     AmsPrintPage,
     AmsReasonDialog,
+    AmsReceiveRows,
     AmsStatusFlow,
     AmsSupplierLookupPicker,
     RouterLink,
@@ -101,7 +105,6 @@ export class PurchaseOrderDrawer {
   private readonly documentsApi = inject(DocumentsApiService);
   private readonly router = inject(Router);
   private readonly catalogApi = inject(SupplierProductsApiService);
-  private readonly productSearch = inject(StoreProductSearch);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
@@ -130,6 +133,8 @@ export class PurchaseOrderDrawer {
   /** New PO: the stores it may be for, and the preselected one. */
   readonly storeOptions = input<readonly PoStoreOption[]>([]);
   readonly initialStoreId = input<string | null>(null);
+  /** What the page behind has to say about this order: a new one that was made only in part. */
+  readonly notice = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
   /** The new PO's id, once created (the page puts it in `?open=`). */
@@ -320,13 +325,7 @@ export class PurchaseOrderDrawer {
   /** INV3-W5 (AF-9): the line's unit - the item's stock unit, an item unit or a conversion; its factor freezes on the line. */
   protected readonly lineUomId = signal<string | null>(null);
   protected readonly lineUoms = signal<readonly ResolvableUom[]>([]);
-  protected readonly lineUomOptions = computed<readonly FieldOption[]>(() =>
-    this.lineUoms().map((u) => ({
-      value: u.uomId,
-      label:
-        u.source === 'Stock' ? `${u.nameAr} (وحدة المخزون)` : `${u.nameAr} (= ${number(u.factor)})`,
-    })),
-  );
+  protected readonly lineUomOptions = computed(() => uomOptions(this.lineUoms()));
   private uomSeq = 0;
   private readonly loadLineUoms = effect(() => {
     const id = this.lineProductId();
@@ -342,8 +341,10 @@ export class PurchaseOrderDrawer {
       })
       .catch(() => undefined);
   });
-  protected readonly productOptions = signal<readonly StoreProductOption[]>([]);
-  protected readonly productSearching = signal(false);
+  private readonly products = storeProductPicker();
+  protected readonly productOptions = this.products.options;
+  protected readonly productSearching = this.products.searching;
+  protected readonly onProductSearch = this.products.search;
   protected readonly productLabel = computed(() => {
     const id = this.lineProductId();
     return id ? (this.productOptions().find((o) => o.id === id)?.label ?? null) : null;
@@ -357,24 +358,6 @@ export class PurchaseOrderDrawer {
       : (this.productOptions().find((o) => o.id === this.lineProductId())?.allowsFractions ?? true);
   });
   protected readonly lineRules = computed(() => quantityRules(this.lineAllowsFractions()));
-
-  /** INV3-W5: the last search text - re-run once the item list arrives (a search typed while it loads answered nothing). */
-  private readonly lastProductSearch = signal<string | null>(null);
-  private readonly researchOnItems = effect(() => {
-    this.referenceStore.activeItems();
-    const q = untracked(() => this.lastProductSearch());
-    if (q !== null) untracked(() => void this.onProductSearch(q));
-  });
-
-  protected async onProductSearch(text: string): Promise<void> {
-    this.lastProductSearch.set(text);
-    this.productSearching.set(true);
-    try {
-      this.productOptions.set(await this.productSearch.search(text));
-    } finally {
-      this.productSearching.set(false);
-    }
-  }
 
   protected async addLine(): Promise<void> {
     const d = this.detail.value();
@@ -570,6 +553,54 @@ export class PurchaseOrderDrawer {
       this.busy.set(false);
       if (this.canSeeMoney()) this.moneyRes.reload();
     }
+  }
+
+  // ─── association_docs#97: the kitchen's one window ──────────────────────────────────────────
+  protected readonly inKitchen = computed(() => this.side() === 'kitchen');
+  protected readonly title = computed(() => {
+    const d = this.detail.value();
+    if (!this.currentId()) return 'أمر شراء يدوي';
+    if (!d) return 'أمر شراء';
+    // With no supplier the order is recorded under «الجمعية».
+    return this.inKitchen() ? `شراء من ${d.supplierNameAr ?? this.supplierLabel(d.supplierId) ?? 'الجمعية'}` : `${d.number} · أمر شراء`;
+  });
+  protected readonly chips = computed<readonly DrawerChip[]>(() => {
+    const d = this.detail.value();
+    if (!d || !this.inKitchen()) return [];
+    const pill = docStatusPill(d.status);
+    return [{ label: pill.label, tone: pill.variant }];
+  });
+  protected readonly meta = computed(() => {
+    const d = this.detail.value();
+    return d && this.inKitchen() ? `${d.number} · ${this.storeName()}` : null;
+  });
+  protected readonly rowsToReceive = computed<readonly ReceiveRow[]>(() =>
+    this.openLines().map((l) => ({
+      id: l.id,
+      nameAr: l.productNameAr ?? this.referenceStore.items().get(l.productId)?.nameAr ?? '—',
+      unitAr: this.lineUnit(l),
+      remaining: this.remaining(l),
+      price: l.estimatedUnitCost ?? null,
+    })),
+  );
+  /** While the order is read again its rows still show what was just received: nothing may be sent from them. */
+  protected readonly settling = computed(() => this.busy() || this.detail.isLoading());
+  private readonly receiveRowsPart = viewChild(AmsReceiveRows);
+
+  protected async receiveInRows(): Promise<void> {
+    const d = this.detail.value();
+    const rows = this.receiveRowsPart();
+    this.error.set(null);
+    const entry = rows?.read();
+    if (!d || !rows || !entry) return;
+    await this.run(async () => {
+      const receipt = await firstValueFrom(this.kitchenApi.receivePurchase(d.id, entry.request, entry.invoice));
+      this.toast.show(`استُلم في مخزن المطبخ بالإذن ${receipt.number}.`, 'success');
+      rows.reset();
+      this.detail.reload();
+      this.changed.emit();
+    });
+    if (this.canSeeMoney()) this.moneyRes.reload();
   }
 
   // ─── receive against the PO (INV3-W2b: the purchase receipt document) ───────────────────────

@@ -1,0 +1,60 @@
+<ams-quick-create
+  title="أمر شراء جديد"
+  formKey="kitchen-order"
+  testId="kitchen-order-new"
+  secondLabel="إنشاء وبدء التنفيذ"
+  saveLabel="حفظ مسودة"
+  [open]="open()"
+  [busy]="busy()"
+  [dirty]="dirty()"
+  (second)="create(true)"
+  (saved)="create(false)"
+  (closed)="closed.emit()"
+>
+  <ams-supplier-lookup-picker
+    label="المورد (اختياري)"
+    [search]="searchSuppliers"
+    [selectedLabel]="supplierLabel()"
+    [value]="supplierId()"
+    (valueChange)="supplierId.set($event)"
+  />
+  <ams-field label="يُستلم في" kind="select" [options]="storeOptions()" [value]="storeId()" (valueChange)="storeId.set($event)" />
+
+  <section class="items" aria-label="الأصناف">
+    @for (line of lines(); track line.productId) {
+      <div class="item" role="group" [attr.aria-label]="line.nameAr" [attr.data-item-id]="line.productId">
+        <strong class="item__name">{{ line.nameAr }}</strong>
+        <ams-field
+          label="الكمية"
+          kind="number"
+          [step]="rules(line).step"
+          [minValue]="rules(line).minValue"
+          [error]="lineErrors()[line.productId] ?? null"
+          [value]="line.quantity"
+          (valueChange)="edit(line, { quantity: $event })"
+        />
+        @if (line.uoms.length) {
+          <ams-field label="الوحدة" kind="select" [options]="uomOptions(line.uoms)" [value]="line.uomId" (valueChange)="edit(line, { uomId: $event })" />
+        }
+        <ams-button variant="ghost" size="sm" [aria-label]="'حذف ' + line.nameAr" (click)="remove(line)">حذف</ams-button>
+      </div>
+    }
+    @for (n of [picks()]; track n) {
+      <ams-entity-picker
+        data-testid="order-add-item"
+        label="إضافة صنف"
+        hint="ابحث بالاسم"
+        [options]="products.options()"
+        [loading]="products.searching()"
+        (searchChanged)="products.search($event)"
+        (valueChange)="add($event)"
+      />
+    }
+  </section>
+
+  @if (error(); as said) {
+    <p class="inline-error" role="alert">{{ said }}</p>
+  }
+
+  <ams-field qcDetails label="ملاحظات" kind="textarea" [value]="notes()" (valueChange)="notes.set($event)" />
+</ams-quick-create>

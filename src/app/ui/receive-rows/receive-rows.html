@@ -1,0 +1,49 @@
+@for (entry of entries(); track entry.row.id) {
+  <div class="ams-receive__row" role="group" [attr.aria-label]="entry.row.nameAr" [attr.data-row-id]="entry.row.id">
+    <div class="ams-receive__item">
+      <strong>{{ entry.row.nameAr }}</strong>
+      <span>الباقي {{ number()(entry.row.remaining) }} {{ entry.row.unitAr }}</span>
+    </div>
+    <ams-field
+      label="المستلم"
+      kind="number"
+      [minValue]="0"
+      [disabled]="disabled()"
+      [invalidBy]="refusedBy(entry.row.id, 'qty')"
+      [value]="entry.qty"
+      (valueChange)="edit(entry.row.id, { qty: $event })"
+    />
+    <ams-field
+      label="السعر"
+      kind="number"
+      [minValue]="0"
+      [disabled]="disabled()"
+      [invalidBy]="refusedBy(entry.row.id, 'rate')"
+      [value]="entry.rate"
+      (valueChange)="edit(entry.row.id, { rate: $event })"
+    />
+    <label class="ams-receive__update">
+      <input
+        #update
+        type="checkbox"
+        [disabled]="disabled()"
+        [checked]="entry.updatePrice"
+        (change)="edit(entry.row.id, { updatePrice: update.checked })"
+      />
+      <span>تحديث سعر الصنف؟</span>
+    </label>
+  </div>
+}
+@if (problem(); as p) {
+  <p class="ams-receive__problem" role="alert" [id]="problemId">{{ p.text }}</p>
+}
+<p class="ams-receive__total">
+  <span>إجمالي الفاتورة</span>
+  <strong>{{ money()(total()) }}</strong>
+</p>
+<div class="ams-receive__more">
+  <ams-field data-testid="receive-notes" label="ملاحظات الاستلام (اختياري)" [disabled]="disabled()" [value]="notes()" (valueChange)="notes.set($event)" />
+  @for (n of [receipt()]; track n) {
+    <ams-file-drop label="الفاتورة (اختياري)" [disabled]="disabled()" (fileSelected)="setInvoice($event)" (cleared)="setInvoice(null)" />
+  }
+</div>

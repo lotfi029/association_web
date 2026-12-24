@@ -1,0 +1,35 @@
+.cell {
+  display: block;
+}
+
+.sub {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+
+  // The number is written left to right, and still starts where the name above it starts.
+  &[dir='ltr'] {
+    width: fit-content;
+  }
+}
+
+.deferred {
+  margin: var(--s2) 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.po-req {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--s2) var(--s3);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+  }
+}

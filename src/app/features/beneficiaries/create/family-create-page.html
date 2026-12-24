@@ -1,11 +1,11 @@
-<ams-record-top heading="أسرة جديدة" backLabel="الأسر" [backLink]="list" (backPressed)="leave($event)" data-testid="new-family-page">
+<ams-record-top heading="أسرة جديدة" backLabel="الأسر" [backLink]="list" data-testid="new-family-page">
   <span recordMeta>الاسم والرقم القومي والمكان ونوع الحالة تكفي للحفظ. الباقي يُكمل لاحقًا.</span>
   <!-- The question and a refusal stand in the main button's place, so on a phone they are in sight however far the page is scrolled. -->
   @if (asking()) {
     <div recordMain class="ask">
       <span role="alert">تجاهل ما كتبته؟</span>
-      <ams-button variant="danger" (click)="drop()" data-testid="new-family-drop">تجاهل</ams-button>
-      <ams-button variant="secondary" (click)="asking.set(false)">متابعة الكتابة</ams-button>
+      <ams-button variant="danger" (click)="answer(true)" data-testid="new-family-drop">تجاهل</ams-button>
+      <ams-button variant="secondary" (click)="answer(false)" data-testid="new-family-stay">متابعة الكتابة</ams-button>
     </div>
   } @else {
     <ng-container recordMain>
@@ -16,7 +16,7 @@
     </ng-container>
   }
   @if (!asking()) {
-    <ams-button recordActions variant="ghost" [disabled]="store.busy()" (click)="leave()" data-testid="new-family-cancel">إلغاء</ams-button>
+    <ams-button recordActions variant="ghost" [disabled]="store.busy()" (click)="cancel()" data-testid="new-family-cancel">إلغاء</ams-button>
   }
 </ams-record-top>
 

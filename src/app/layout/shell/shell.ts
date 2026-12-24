@@ -1,6 +1,6 @@
 import { Component, computed, effect, ElementRef, inject, signal, viewChild, WritableSignal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationCancel, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, firstValueFrom, map } from 'rxjs';
 import { AuthService } from '@core/auth/auth.service';
 import { IdleEnd, IdleService } from '@core/auth/idle.service';
@@ -300,11 +300,14 @@ export class Shell {
       if (scope === 'fund' && this.fundScope.canRead()) this.fundScope.ensureLoaded();
     });
     // HR-REDESIGN (D4): the narrow menu follows the module of the page on screen.
-    effect(() => {
+    const followPage = (): void => {
       const id = this.activePage()?.id;
       const group = id ? this.groups().find((g) => g.id !== null && g.pages.some((p) => p.id === id)) : undefined;
       if (group?.id) this.narrowModuleId.set(group.id);
-    });
+    };
+    effect(followPage);
+    // A module was pressed and the page on screen kept its user (`leaveGuard`): the bar goes back to that page's module.
+    this.router.events.pipe(filter((event) => event instanceof NavigationCancel), takeUntilDestroyed()).subscribe(followPage);
     // Closing the drawer on every navigation (a link inside it, or the browser's back).
     effect(() => {
       this.currentUrl();

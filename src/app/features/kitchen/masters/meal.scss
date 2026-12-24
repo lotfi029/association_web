@@ -1,0 +1,37 @@
+// The meal's list, window and page (association_docs#95). The record's parts (sections, rows, facts, the rows table) are the
+// hand-out's, as they are; only what a meal adds is here. Tokens only.
+@use '../meals-out/hand-out';
+
+:host(.recipe) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+
+.filters {
+  display: grid;
+  gap: var(--s3);
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.row--removed .row__text strong {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.row__details {
+  flex: 1 0 100%;
+}

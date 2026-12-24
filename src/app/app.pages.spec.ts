@@ -22,7 +22,7 @@ import '@features/kitchen/lines/lines-and-runs-tab';
 import '@features/kitchen/masters/meals-list';
 import '@features/kitchen/meals-out/meal-distributions-list';
 import '@features/kitchen/meals-out/meal-waste-list';
-import '@features/kitchen/store/returns-and-write-offs-tab';
+import '@features/kitchen/store/material-out-list';
 import '@features/kitchen/supply/requests-and-transfers-tab';
 import '@features/kitchen-store/purchase-orders-page';
 import '@layout/hub/report-catalog';
@@ -157,7 +157,7 @@ describe('the kitchen routes', () => {
   it.each([
     ['/kitchen/production?tab=lines&new=1', 'بند إنتاج جديد'],
     ['/kitchen/production?tab=meals&new=1', 'وجبة جديدة'],
-    ['/kitchen/supply?tab=returns&part=write-offs&new=1', 'إتلاف مواد'],
+    ['/kitchen/supply?tab=returns&part=write-offs&new=1', 'صادر جديد'],
     ['/kitchen/meals?tab=distributions&new=1', 'صرف وجبات'],
     ['/kitchen/meals?tab=waste&new=1', 'هدر وجبات'],
   ])('%s: the create window is the side window', async (url, title) => {
@@ -179,7 +179,8 @@ describe('the kitchen routes', () => {
     ['/kitchen/production?tab=runs', '/kitchen/production?tab=lines&part=runs', 'app-kitchen-production-runs-list'],
     ['/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=material-requests', 'app-kitchen-material-requests-list'],
     ['/kitchen/deliveries', '/kitchen/supply?tab=material-requests&part=transfers', 'app-kitchen-kitchen-transfers-list'],
-    ['/kitchen/supply?tab=returns&part=write-offs', '/kitchen/supply?tab=returns&part=write-offs', 'app-kitchen-write-offs-list'],
+    ['/kitchen/supply?tab=returns&part=write-offs', '/kitchen/supply?tab=returns&part=write-offs', 'app-kitchen-material-out-list'],
+    ['/kitchen/returns', '/kitchen/supply?tab=returns&part=returns', 'app-kitchen-material-out-list'],
   ])('%s opens %s on the screen it named', async (from, to, screen) => {
     const { harness, el } = await start(from);
     await vi.waitFor(
@@ -192,12 +193,18 @@ describe('the kitchen routes', () => {
     );
   });
 
+  /** An API with nothing in it: a list, but these two answer with an object. */
+  const emptyAnswer = (url: string): unknown => {
+    if (url.endsWith('/facets')) return { facets: { status: {} } };
+    return url.endsWith('/api/kitchen/store') ? { items: [] } : [];
+  };
+
   async function start(url: string) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([...LEGACY_ROUTES, ...hubRoutes()]),
         provideHttpClient(),
-        { provide: HttpBackend, useValue: { handle: (req: { url: string }) => of(new HttpResponse({ body: req.url.endsWith('/facets') ? { facets: { status: {} } } : [] })) } },
+        { provide: HttpBackend, useValue: { handle: (req: { url: string }) => of(new HttpResponse({ body: emptyAnswer(req.url) })) } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
         { provide: NavBadgeService, useValue: { count: () => null } },
       ],

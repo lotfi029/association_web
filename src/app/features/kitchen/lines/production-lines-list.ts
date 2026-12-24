@@ -277,7 +277,7 @@ const STATUS_ORDER = [
       } @else if (preview.isLoading()) {
         <p class="hint">جارٍ حساب المواد…</p>
       }
-      @if (!defaults()?.defaultFundId || !defaults()?.defaultWarehouseId) {
+      @if (canReadSettings() && (!defaults()?.defaultFundId || !defaults()?.defaultWarehouseId)) {
         <p class="hint">لا يوجد صندوق أو مخزن افتراضي في «إعدادات الإنتاج» - اختر من القائمة.</p>
       }
       @if (createError(); as e) {
@@ -429,8 +429,10 @@ export class ProductionLinesList {
   protected readonly moneyText = (value: number | null) => money(value);
   protected readonly useDefaultFund = signal(false);
   protected readonly useDefaultWarehouse = signal(false);
+  /** The defaults are read with their own permission; without it the window opens with none. */
+  protected readonly canReadSettings = computed(() => this.permissions.has(KitchenPermissions.Settings.View));
   private readonly settings = safeRxResource({
-    params: () => (this.canCreate() ? true : undefined),
+    params: () => (this.canCreate() && this.canReadSettings() ? true : undefined),
     stream: () => this.production.settings(),
   });
   protected readonly defaults = computed(() => this.settings.value() ?? null);

@@ -194,9 +194,11 @@ export class LendingLendingsTab {
       else this.detail.set(null);
     });
     // RVF-LOW (W7): `?new=1` opens the wizard once and is dropped from the URL, so a reload or back never reopens it.
+    // It opens once the caller's warehouses are in: the wizard picks its warehouse as it opens.
+    this.scope.ensureWarehouseScopeLoaded();
     openOnNewParam(
-      () => this.permissions.has(InventoryPermissions.Lending.Manage),
-      () => true,
+      () => this.permissions.has(InventoryPermissions.Lending.Manage) && this.scope.warehouseScopeSettled(),
+      () => this.scope.warehouseScopeSettled(),
       () => this.wizardOpen.set(true),
     );
   }

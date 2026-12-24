@@ -16,6 +16,7 @@ import { ScopeStore } from '@data/reference/scope.store';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AMS_WINDOW_SIDEBAR } from '@ui/drawer/window-size';
 import { AmsIcon } from '@ui/icon/icon';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 import { readJson, writeJson } from '@util/safe-storage';
@@ -282,6 +283,8 @@ export class Shell {
   });
 
   constructor() {
+    // The narrow menu lies over the page: what is open under it does not take Escape.
+    useOverlay(() => this.drawerOpen(), 'menu-drawer');
     // SFW: keep AMS_WINDOW_SIDEBAR in step with the sidebar's real width (collapse, the forced 901-1199px rail).
     effect((onCleanup) => {
       const el = this.sidebarEl()?.nativeElement as HTMLElement | undefined;

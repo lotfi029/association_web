@@ -12,7 +12,8 @@
 import AxeBuilder from '@axe-core/playwright';
 // D1 (design v2): the app's own IA table and old-URL map, read through Node's type stripping — one source for the app
 // and the proofs.
-import { IA_GROUPS, IA_HOME, pageAllowed } from '../../src/app/core/nav/ia.ts';
+import { CREATE_TYPES, USUAL_CREATE_IDS } from '../../src/app/core/nav/create-types.ts';
+import { canOpen, IA_GROUPS, IA_HOME, pageAllowed } from '../../src/app/core/nav/ia.ts';
 import { legacyTarget, legacyUrl } from '../../src/app/core/router/legacy-map.ts';
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -281,6 +282,19 @@ export function expectedNav(permissions) {
     if (ids.length) out[g.id ?? 'root'] = ids;
   }
   return out;
+}
+
+/**
+ * What «ماذا تريد أن تضيف؟» on Home must offer a permission set, from the app's own catalogue: { types: [every type it may
+ * create], usual: [the ids of its large buttons], pages: [its own pages, listed only when `types` is empty] }.
+ */
+export function expectedCreate(permissions) {
+  const held = new Set(permissions);
+  const has = (p) => held.has(p);
+  const types = CREATE_TYPES.filter((t) => [t.permission].flat().some(has) && (t.also ?? []).every(has) && canOpen(t.path, has, t.query.tab));
+  const usual = USUAL_CREATE_IDS.filter((id) => types.some((t) => t.id === id)).slice(0, 6);
+  const pages = types.length ? [] : IA_GROUPS.flatMap((g) => g.pages).filter((p) => pageAllowed(p, has)).map((p) => p.id);
+  return { types, usual, pages };
 }
 
 /**

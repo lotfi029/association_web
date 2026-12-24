@@ -1,26 +1,13 @@
-<section class="home-hero" aria-labelledby="home-greeting">
-  <span class="home-hero__deco home-hero__deco--a" aria-hidden="true"></span>
-  <span class="home-hero__deco home-hero__deco--b" aria-hidden="true"></span>
-  <div class="home-hero__text">
-    <span class="home-hero__date" data-testid="home-date">{{ today }}</span>
+<div class="pagehead">
+  <div>
     <h1 id="home-greeting">مرحبًا، {{ name() }}</h1>
-    @if (tasks().length) {
-      <p>لديك <b class="num">{{ tasks().length }}</b> {{ tasks().length === 1 ? 'مهمة' : 'مهام' }} بحاجة إلى إجراء منك اليوم.</p>
-    } @else {
-      <p>لا توجد مهام بحاجة إلى إجراء منك الآن.</p>
-    }
+    <p><span data-testid="home-date">{{ today }}</span>@if (waiting(); as line) { · <span data-testid="home-waiting">{{ line }}</span>}</p>
   </div>
-  @if (heroTiles().length) {
-    <div class="home-hero__tiles">
-      @for (tile of heroTiles(); track tile.label) {
-        <div class="home-hero__tile">
-          <span>{{ tile.label }}</span>
-          <b class="num">{{ tile.value }}</b>
-        </div>
-      }
-    </div>
-  }
-</section>
+</div>
+
+@if (createTypes().length) {
+  <app-home-create [types]="createTypes()" />
+}
 
 <div class="home-grid">
   <section class="panel panel--flush home-tasks" aria-labelledby="home-tasks-h" data-testid="home-tasks">
@@ -51,24 +38,19 @@
   </section>
 
   <div class="home-side">
-    <section class="panel" aria-labelledby="home-quick-h">
-      <h2 id="home-quick-h">إجراءات سريعة</h2>
-      <div class="home-quick">
-        @for (q of quick(); track q.id) {
-          <a class="home-quick__item" [routerLink]="q.path" [queryParams]="q.query" [attr.data-quick-id]="q.id">
-            <span class="home-quick__icon"><ams-icon [name]="q.icon" [size]="18" /></span>
-            {{ q.label }}
-          </a>
-        } @empty {
+    @if (!createTypes().length) {
+      <section class="panel" aria-labelledby="home-pages-h" data-testid="home-pages">
+        <h2 id="home-pages-h">صفحاتك</h2>
+        <div class="home-pages">
           @for (p of pages(); track p.id) {
-            <a class="home-quick__item" [routerLink]="p.link.path" [queryParams]="p.link.query" [attr.data-quick-id]="p.id">
-              <span class="home-quick__icon"><ams-icon [name]="p.icon" [size]="18" /></span>
+            <a class="home-pages__item" [routerLink]="p.link.path" [queryParams]="p.link.query" [attr.data-home-page-id]="p.id">
+              <span class="home-pages__icon"><ams-icon [name]="p.icon" [size]="18" /></span>
               {{ p.label }}
             </a>
           }
-        }
-      </div>
-    </section>
+        </div>
+      </section>
+    }
 
     <!-- D8 (DA-3): «آخر النشاط». -->
     @if (activity(); as items) {

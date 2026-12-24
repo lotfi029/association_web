@@ -1,0 +1,109 @@
+<ng-template #search let-placeholder>
+  <div class="add__search">
+    <ams-icon name="search" [size]="20" />
+    <input
+      #box
+      type="search"
+      aria-label="ابحث باسم المستند"
+      [placeholder]="placeholder"
+      [value]="query()"
+      (input)="query.set(inputValue($event))"
+      data-testid="home-create-search"
+    />
+  </div>
+</ng-template>
+
+<ng-template #rows let-types>
+  <ul class="add__rows">
+    @for (t of types; track t.id) {
+      <li>
+        <a class="add__row" [routerLink]="t.path" [queryParams]="t.query" [attr.data-create-id]="t.id">
+          <span class="add__icon"><ams-icon [name]="t.icon" [size]="20" /></span>
+          <span class="add__text"><b>{{ t.label }}</b><span>{{ t.detail }}</span></span>
+        </a>
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #results>
+  @if (found().length) {
+    <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: found() }" />
+  } @else {
+    <!-- Announced by the status region. -->
+    <p class="add__none">{{ noMatch }}</p>
+  }
+</ng-template>
+
+<section class="add" aria-labelledby="home-create-h" data-testid="home-create">
+  <div class="add__head">
+    <h2 id="home-create-h">ماذا تريد أن تضيف؟</h2>
+    @if (!phone()) {
+      <ng-container [ngTemplateOutlet]="search" [ngTemplateOutletContext]="{ $implicit: 'اكتب اسم المستند: صرف، إيراد، هدر…' }" />
+      <button #toggle type="button" class="add__all" [attr.aria-expanded]="open()" (click)="setOpen(!open())" data-testid="home-create-all">
+        {{ open() ? 'إغلاق القائمة' : 'كل الأنواع' }}
+      </button>
+    }
+  </div>
+
+  @if (!phone()) {
+    <p class="sr-only" role="status">{{ said() }}</p>
+  }
+  @if (!phone() && searching()) {
+    <div class="add__panel" data-testid="home-create-results"><ng-container [ngTemplateOutlet]="results" /></div>
+  } @else if (!phone() && open()) {
+    <div class="add__panel add__groups" data-testid="home-create-groups">
+      @for (g of groups(); track g.id) {
+        <section [attr.aria-labelledby]="'home-create-' + g.id">
+          <h3 [id]="'home-create-' + g.id"><ams-icon [name]="g.icon" [size]="20" />{{ g.label }}</h3>
+          <ul class="add__rows">
+            @for (t of g.types; track t.id) {
+              <li>
+                <a class="add__row" [routerLink]="t.path" [queryParams]="t.query" [attr.data-create-id]="t.id">
+                  <span class="add__text"><b>{{ t.short }}</b><span>{{ t.detail }}</span></span>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  } @else if (usual().length) {
+    <ul class="add__usual" data-testid="home-create-usual">
+      @for (t of usual(); track t.id) {
+        <li>
+          <a class="add__button" [routerLink]="t.path" [queryParams]="t.query" [attr.data-create-id]="t.id">
+            <span class="add__icon add__icon--solid"><ams-icon [name]="t.icon" [size]="phone() ? 28 : 24" /></span>
+            <span class="add__text"><b>{{ t.label }}</b>@if (!phone()) {<span>{{ t.detail }}</span>}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (phone()) {
+    <button type="button" class="add__all add__all--phone" (click)="setOpen(true)" data-testid="home-create-all">
+      <ams-icon name="search" [size]="20" />ابحث في كل الأنواع
+    </button>
+  }
+</section>
+
+@if (phone()) {
+  <ams-drawer sizeKey="home-create" title="كل الأنواع" [open]="open()" [tallOnPhone]="true" (closed)="setOpen(false)">
+    @if (open()) {
+      <div class="sheet__find">
+        <!-- Inside the window: a screen reader hears nothing from the page behind it. -->
+        <p class="sr-only" role="status">{{ said() }}</p>
+        <ng-container [ngTemplateOutlet]="search" [ngTemplateOutletContext]="{ $implicit: 'صرف، إيراد، هدر…' }" />
+        <ams-tabs label="الوحدة" idPrefix="create-" [panels]="!searching()" [tabs]="groups()" [active]="searching() ? '' : tab().id" (activeChange)="pickTab($event)" />
+      </div>
+      @if (searching()) {
+        <ng-container [ngTemplateOutlet]="results" />
+      } @else {
+        <div role="tabpanel" [id]="'tabpanel-create-' + tab().id" [attr.aria-labelledby]="'tab-create-' + tab().id">
+          <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: tab().types }" />
+        </div>
+      }
+    }
+  </ams-drawer>
+}

@@ -1,0 +1,266 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-modal);
+  background: var(--accent-bg);
+
+  h2 {
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.add__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s4);
+}
+
+.add__search {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+
+  ams-icon {
+    position: absolute;
+    inset-inline-start: var(--s4);
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-2);
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    height: 48px;
+    padding: 0 var(--s8);
+    border: 1px solid var(--accent-bd);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-search);
+  }
+}
+
+.add__all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 48px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--accent-fg);
+  font-size: var(--fs-desc);
+  font-weight: 500;
+
+  &:hover {
+    background: var(--row-hover);
+  }
+
+  &--phone {
+    font-size: var(--fs-search);
+  }
+}
+
+.add__usual {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+
+  @include bp.bp-narrow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.add__button,
+.add__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.add__button {
+  height: 100%;
+  min-height: 72px;
+  padding: var(--s3);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+
+  &:hover {
+    border-color: var(--accent);
+  }
+}
+
+.add__row {
+  min-height: 48px;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r-btn);
+
+  &:hover {
+    background: var(--row-hover);
+  }
+}
+
+.add__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  b {
+    font-size: var(--fs-desc);
+    font-weight: 500;
+  }
+
+  span {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
+
+.add__button b {
+  font-size: var(--fs-search);
+  font-weight: 700;
+}
+
+.add__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-btn);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+
+  &--solid {
+    width: 48px;
+    height: 48px;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+.add__panel {
+  padding: var(--s3);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.add__groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(208px, 100%), 1fr));
+  gap: var(--s4);
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-bottom: var(--s1);
+    padding: var(--s1) var(--s2) var(--s2);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--fs-search);
+    color: var(--heading);
+  }
+
+  ams-icon {
+    color: var(--accent);
+  }
+}
+
+.add__none {
+  margin: 0;
+  padding: var(--s5);
+  text-align: center;
+  color: var(--text-2);
+}
+
+// The sheet: the search and the tabs stay in sight while the types scroll under them. They cover the sheet's own top
+// padding too, or the types would show above them.
+.sheet__find {
+  position: sticky;
+  top: calc(-1 * var(--s5));
+  z-index: 1;
+  margin-top: calc(-1 * var(--s5));
+  padding-top: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+  background: var(--surface);
+
+  .add__search {
+    flex: none;
+  }
+}
+
+ams-drawer .add__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  // A row that takes the focus scrolls clear of the search and the tabs above it (padding, search, gap, tabs, gap).
+  .add__row {
+    min-height: 56px;
+    scroll-margin-top: calc(var(--s5) + 48px + var(--s2) + 44px + var(--s2));
+  }
+}
+
+@include bp.bp-phone {
+  .add {
+    padding: var(--s4) var(--s3);
+  }
+
+  .add__usual {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--s3) var(--s2);
+  }
+
+  // An app-like button: the icon with the name under it.
+  .add__button {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: var(--s2);
+    padding: var(--s1) 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    text-align: center;
+
+    b {
+      font-size: var(--fs-body);
+      font-weight: 500;
+    }
+
+    .add__icon {
+      width: 60px;
+      height: 60px;
+      border-radius: var(--r-card);
+      box-shadow: var(--shadow-btn);
+    }
+  }
+}

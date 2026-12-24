@@ -17,7 +17,7 @@
   [reserve]="phone() ? 168 : narrow() ? 96 : 130"
   (searchTyped)="typed($event)"
   (filtersOpened)="filtersOpen.set(true)"
-  (listPicked)="pickReady($any($event))"
+  (listPicked)="pickReady($event)"
   (retried)="reload()"
   (fitRows)="fitSize.set($event)"
 >
@@ -112,32 +112,32 @@
 
 <ams-dialog [(open)]="filtersOpen" title="تصفية الأسر" size="lg" [showSave]="false" [closeLabel]="'عرض النتائج (' + total() + ')'" testId="families-filters">
   <div class="filters">
-    <ams-field label="الترتيب" kind="select" [options]="sortOptions()" [value]="sort()" (valueChange)="sort.set($any($event) ?? '')" data-testid="family-sort" />
+    <ams-field label="الترتيب" kind="select" [options]="sortOptions()" [value]="sort()" (valueChange)="sort.set($event ?? '')" data-testid="family-sort" />
     <ams-facet-panel class="filters__facets" [groups]="groups()" [selected]="chipSelection()" [counts]="counts()" (selectedChange)="setOwn($event)" />
     <section class="filters__more" aria-label="فلاتر أخرى" data-testid="more-filters">
       <h3>فلاتر أخرى</h3>
       <div class="filters__grid">
-        <ams-field label="حالة الدخل" kind="select" [options]="incomeFilterOptions()" [value]="incomeFilter()" (valueChange)="incomeFilter.set($any($event) ?? '')" />
-        <ams-field label="الحالة التعليمية" kind="select" [options]="educationFilterOptions()" [value]="educationFilter()" (valueChange)="educationFilter.set($any($event) ?? '')" />
-        <ams-field label="الاحتياج" kind="select" [options]="needRootFilterOptions()" [value]="needRootFilter()" (valueChange)="setNeedRoot($any($event) ?? '')" data-testid="filter-need-root" />
+        <ams-field label="حالة الدخل" kind="select" [options]="incomeFilterOptions()" [value]="incomeFilter()" (valueChange)="incomeFilter.set($event ?? '')" />
+        <ams-field label="الحالة التعليمية" kind="select" [options]="educationFilterOptions()" [value]="educationFilter()" (valueChange)="educationFilter.set($event ?? '')" />
+        <ams-field label="الاحتياج" kind="select" [options]="needRootFilterOptions()" [value]="needRootFilter()" (valueChange)="setNeedRoot($event ?? '')" data-testid="filter-need-root" />
         @if (needRootFilter()) {
-          <ams-field label="البند" kind="select" [options]="needCategoryFilterOptions()" [value]="needCategoryFilter()" (valueChange)="needCategoryFilter.set($any($event) ?? '')" data-testid="filter-need-category" />
+          <ams-field label="البند" kind="select" [options]="needCategoryFilterOptions()" [value]="needCategoryFilter()" (valueChange)="needCategoryFilter.set($event ?? '')" data-testid="filter-need-category" />
         }
-        <ams-field label="رأي الباحث" kind="select" [options]="opinionFilterOptions" [value]="opinionFilter()" (valueChange)="opinionFilter.set($any($event) ?? '')" data-testid="filter-opinion" />
+        <ams-field label="رأي الباحث" kind="select" [options]="opinionFilterOptions" [value]="opinionFilter()" (valueChange)="opinionFilter.set($event ?? '')" data-testid="filter-opinion" />
         <ams-field label="صافي الدخل من" kind="number" [optional]="true" [value]="netMin()" (valueChange)="netMin.set(numberOrNull($event))" data-testid="filter-net-min" />
         <ams-field label="صافي الدخل إلى" kind="number" [optional]="true" [value]="netMax()" (valueChange)="netMax.set(numberOrNull($event))" data-testid="filter-net-max" />
         <ams-field label="نصيب الفرد من" kind="number" [optional]="true" [value]="perCapitaMin()" (valueChange)="perCapitaMin.set(numberOrNull($event))" data-testid="filter-percapita-min" />
         <ams-field label="نصيب الفرد إلى" kind="number" [optional]="true" [value]="perCapitaMax()" (valueChange)="perCapitaMax.set(numberOrNull($event))" data-testid="filter-percapita-max" />
       </div>
       <div class="filters__checks">
-        <label class="check"><input type="checkbox" [checked]="missingIdentityOnly()" (change)="missingIdentityOnly.set($any($event.target).checked)" data-testid="filter-missing-identity" /> هوية ناقصة</label>
-        <label class="check"><input type="checkbox" [checked]="noStandardAddressOnly()" (change)="noStandardAddressOnly.set($any($event.target).checked)" data-testid="filter-no-address" /> بدون عنوان موحّد</label>
-        <label class="check"><input type="checkbox" [checked]="openMarriageOnly()" (change)="openMarriageOnly.set($any($event.target).checked)" data-testid="filter-open-marriage" /> لديه احتياج زواج مفتوح</label>
-        <label class="check"><input type="checkbox" [checked]="orphansOnly()" (change)="orphansOnly.set($any($event.target).checked)" data-testid="filter-orphans" /> فيه أيتام</label>
+        <label class="check"><input type="checkbox" [checked]="missingIdentityOnly()" (change)="missingIdentityOnly.set(checkedOf($event))" data-testid="filter-missing-identity" /> هوية ناقصة</label>
+        <label class="check"><input type="checkbox" [checked]="noStandardAddressOnly()" (change)="noStandardAddressOnly.set(checkedOf($event))" data-testid="filter-no-address" /> بدون عنوان موحّد</label>
+        <label class="check"><input type="checkbox" [checked]="openMarriageOnly()" (change)="openMarriageOnly.set(checkedOf($event))" data-testid="filter-open-marriage" /> لديه احتياج زواج مفتوح</label>
+        <label class="check"><input type="checkbox" [checked]="orphansOnly()" (change)="orphansOnly.set(checkedOf($event))" data-testid="filter-orphans" /> فيه أيتام</label>
         @if (canHealth()) {
-          <label class="check"><input type="checkbox" [checked]="disabledOnly()" (change)="disabledOnly.set($any($event.target).checked)" data-testid="filter-disabled" /> فيه فرد ذو إعاقة</label>
+          <label class="check"><input type="checkbox" [checked]="disabledOnly()" (change)="disabledOnly.set(checkedOf($event))" data-testid="filter-disabled" /> فيه فرد ذو إعاقة</label>
         }
-        <label class="check"><input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set($any($event.target).checked)" /> عرض غير النشطين</label>
+        <label class="check"><input type="checkbox" [checked]="includeInactive()" (change)="includeInactive.set(checkedOf($event))" /> عرض غير النشطين</label>
       </div>
     </section>
   </div>

@@ -47,14 +47,14 @@
           [serverErrors]="store.serverFor(-1)"
           [conflict]="store.conflictFor(-1)"
         />
-        <ams-field label="الهاتف" [optional]="true" [value]="store.family().phone" (valueChange)="setPhone($any($event))" data-testid="new-family-phone" />
+        <ams-field label="الهاتف" [optional]="true" [value]="store.family().phone" (valueChange)="setPhone($event)" data-testid="new-family-phone" />
       </div>
     </ams-card>
 
     <ams-card heading="العنوان">
       <div class="two">
         <app-place-picker [chosen]="store.placeLabel()" [error]="store.familyErrors().governorateId ?? null" (picked)="place($event)" />
-        <ams-field label="وصف المكان" [optional]="true" [value]="store.family().address" (valueChange)="setAddress($any($event))" data-testid="new-family-address" />
+        <ams-field label="وصف المكان" [optional]="true" [value]="store.family().address" (valueChange)="setAddress($event)" data-testid="new-family-address" />
       </div>
     </ams-card>
 
@@ -98,10 +98,10 @@
       <ams-card heading="السكن" data-testid="new-family-housing">
         <div class="two">
           @for (f of housingFields; track f.key) {
-            <ams-field [label]="f.label" kind="select" [optional]="true" [options]="f.options" [value]="store.housing()[f.key] ?? ''" (valueChange)="patchHousing(f.key, $any($event) || null)" />
+            <ams-field [label]="f.label" kind="select" [optional]="true" [options]="f.options" [value]="store.housing()[f.key] ?? ''" (valueChange)="patchHousing(f.key, $event || null)" />
           }
-          <ams-field label="عدد الطوابق" kind="number" [optional]="true" [step]="1" [minValue]="0" [maxValue]="50" [value]="store.housing().floorsCount" (valueChange)="patchHousing('floorsCount', $any($event))" />
-          <ams-field label="عدد الحجرات" kind="number" [optional]="true" [step]="1" [minValue]="0" [maxValue]="50" [value]="store.housing().roomsCount" (valueChange)="patchHousing('roomsCount', $any($event))" data-testid="new-family-rooms" />
+          <ams-field label="عدد الطوابق" kind="number" [optional]="true" [step]="1" [minValue]="0" [maxValue]="50" [value]="store.housing().floorsCount" (valueChange)="patchHousing('floorsCount', $event)" />
+          <ams-field label="عدد الحجرات" kind="number" [optional]="true" [step]="1" [minValue]="0" [maxValue]="50" [value]="store.housing().roomsCount" (valueChange)="patchHousing('roomsCount', $event)" data-testid="new-family-rooms" />
         </div>
         @if (store.housingError(); as e) {
           <p class="inline-error" role="alert">{{ e }}</p>
@@ -126,7 +126,7 @@
           <p class="muted">بطاقة رب الأسرة، عقد الإيجار، أو غيرهما. تُرفع بعد حفظ الأسرة.</p>
           @for (f of store.files(); track f.file; let i = $index) {
             <div class="file" [attr.data-testid]="'new-family-file-' + i">
-              <ams-field label="عنوان الملف" [value]="f.title" (valueChange)="retitle(i, $any($event))" />
+              <ams-field label="عنوان الملف" [value]="f.title" (valueChange)="retitle(i, $event)" />
               <div class="file__row">
                 <bdi class="muted">{{ f.file.name }}</bdi>
                 <ams-button variant="ghost" size="sm" (click)="removeFile(i)">إزالة</ams-button>

@@ -36,6 +36,7 @@ import { createdText } from '../create/family-create-text';
 import { FamilyExport } from '../export/family-export';
 import { FamilyQuickView } from './family-quick-view';
 import { countAr, daysAgo } from '@util/date';
+import { checkedOf } from '@util/dom';
 import { safeRxResource } from '@util/safe-resource';
 
 type SortKey = '' | 'priorityRank' | 'membersCount' | 'netIncome' | 'openNeedsCost';
@@ -152,6 +153,7 @@ export class BeneficiariesListPage {
     if (list.group) next[list.group] = [list.value];
     this.setSelection(next);
   }
+  protected readonly checkedOf = checkedOf;
   protected readonly readyLists = computed(() => {
     const f = this.readyCounts();
     return READY.map((x) => ({ key: x.key, label: x.label, on: this.ready() === x.key, count: !f ? null : x.group ? (f.facets[x.group]?.[x.value] ?? 0) : f.total }));

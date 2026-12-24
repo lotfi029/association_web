@@ -33,6 +33,7 @@ import {
   type FamilyInfoDraft,
 } from '../family/family-info-model';
 import { LiveUsageList } from '../members/live-usage-list';
+import { checkedOf } from '@util/dom';
 import { FamilyTargetPicker } from './family-target-picker';
 import { ReasonFields, reasonTextValid } from './reason-fields';
 import {
@@ -271,6 +272,8 @@ export class MoveWizard {
   protected isSelected(id: string): boolean {
     return this.selected().has(id);
   }
+
+  protected readonly checkedOf = checkedOf;
 
   protected toggle(id: string, on: boolean): void {
     const next = new Set(this.selected());

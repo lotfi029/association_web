@@ -23,7 +23,7 @@ import { safeHttpResource } from '@util/safe-resource';
       <div class="dlg-form">
         <ams-segmented label="الحالة الجديدة" [options]="options" [value]="draft()" (valueChange)="pick($event)" />
         @if (draft() !== 'Active') {
-          <ams-field label="السبب" kind="textarea" [value]="reason()" [error]="reasonError()" (valueChange)="setReason($any($event) ?? '')" data-testid="family-status-reason" />
+          <ams-field label="السبب" kind="textarea" [value]="reason()" [error]="reasonError()" (valueChange)="setReason($event ?? '')" data-testid="family-status-reason" />
         }
         @if ((draft() === 'Suspended' || draft() === 'Inactive') && openUnits() > 0) {
           <p class="note" role="note" data-testid="family-status-lending">

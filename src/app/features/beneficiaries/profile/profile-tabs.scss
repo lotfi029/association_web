@@ -4,19 +4,19 @@
   padding: var(--s6) 0;
   text-align: center;
   color: var(--text-3);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .deflist {
   display: grid;
   grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
   gap: var(--s3) var(--s4);
-  font-size: 14px;
+  font-size: var(--fs-body);
   margin: 0 0 var(--s4);
 
   dt {
     color: var(--text-2);
-    font-size: 13px;
+    font-size: var(--fs-sm);
   }
 
   dd {
@@ -47,13 +47,13 @@
 
 .inline-error {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
 .empty-note {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
@@ -83,12 +83,12 @@
 
   b {
     display: block;
-    font-size: 14px;
+    font-size: var(--fs-body);
     font-weight: 500;
   }
 
   .meta {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--text-2);
   }
 
@@ -107,7 +107,7 @@
   border-radius: var(--r-card);
   background: var(--danger-bg);
   color: var(--danger);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 
   p {
     margin: 0;
@@ -138,7 +138,7 @@
 @include bp.bp-phone {
   .deflist {
     grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
+    gap: var(--s1);
     dd {
       margin-bottom: var(--s2);
     }
@@ -170,7 +170,7 @@
 
 .lnd-h {
   margin: var(--s3) 0 0;
-  font-size: 15px;
+  font-size: var(--fs-desc);
 }
 
 .lnd-cards {
@@ -195,7 +195,7 @@
   }
 
   &__meta {
-    font-size: 13px;
+    font-size: var(--fs-sm);
     color: var(--text-2);
     overflow-wrap: anywhere;
   }
@@ -204,7 +204,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s3);
-    font-size: 13px;
+    font-size: var(--fs-sm);
   }
 }
 
@@ -214,7 +214,7 @@
   padding: 0;
   display: grid;
   gap: var(--s2);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .linklike {

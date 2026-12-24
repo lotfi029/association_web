@@ -24,14 +24,14 @@ export interface AddressDraft {
   template: `
     <div class="formgrid" data-testid="address-block">
       <div>
-        <ams-field label="المحافظة" kind="select" [optional]="!required()" [options]="governorateOptions()" [value]="value().governorateId" (valueChange)="setGovernorate($any($event) ?? '')" data-testid="address-governorate" />
+        <ams-field label="المحافظة" kind="select" [optional]="!required()" [options]="governorateOptions()" [value]="value().governorateId" (valueChange)="setGovernorate($event ?? '')" data-testid="address-governorate" />
         @if (governorateError(); as e) {
           <p class="inline-error">{{ e }}</p>
         }
       </div>
-      <ams-field label="المركز / القسم" kind="select" [optional]="true" [disabled]="!value().governorateId" [options]="centerOptions()" [value]="value().centerId" (valueChange)="setCenter($any($event) ?? '')" data-testid="address-center" />
-      <ams-field label="القرية / الشياخة" kind="select" [optional]="true" [disabled]="!value().centerId" [options]="villageOptions()" [value]="value().villageId" (valueChange)="set('villageId', $any($event) ?? '')" data-testid="address-village" />
-      <ams-field label="العنوان التفصيلي" [optional]="true" [value]="value().detail" (valueChange)="set('detail', $any($event) ?? '')" data-testid="address-detail" />
+      <ams-field label="المركز / القسم" kind="select" [optional]="true" [disabled]="!value().governorateId" [options]="centerOptions()" [value]="value().centerId" (valueChange)="setCenter($event ?? '')" data-testid="address-center" />
+      <ams-field label="القرية / الشياخة" kind="select" [optional]="true" [disabled]="!value().centerId" [options]="villageOptions()" [value]="value().villageId" (valueChange)="set('villageId', $event ?? '')" data-testid="address-village" />
+      <ams-field label="العنوان التفصيلي" [optional]="true" [value]="value().detail" (valueChange)="set('detail', $event ?? '')" data-testid="address-detail" />
     </div>
   `,
   styleUrl: '../family-shared.scss',

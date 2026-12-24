@@ -195,10 +195,10 @@ const FAMILY = 'المستفيد';
             @if (r.restricted) {
               <p class="muted">{{ r.typeAr }} — {{ fmt(r.amount) }} (مرتبط ببند طبي مخفي — يبقى كما هو)</p>
             } @else {
-              <ams-field label="لمن" kind="select" [optional]="true" emptyLabel="الأسرة كلها" [options]="peopleOptions()" [value]="r.beneficiaryId" (valueChange)="set(i, 'beneficiaryId', $any($event) ?? '')" />
-              <ams-field label="النوع" kind="select" [options]="typeOptions(kind)" [value]="r.typeId" (valueChange)="set(i, 'typeId', $any($event) ?? '')" />
-              <ams-field label="المبلغ (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="r.amount" (valueChange)="set(i, 'amount', $any($event))" />
-              <ams-field label="ملاحظة" [optional]="true" [value]="r.note" (valueChange)="set(i, 'note', $any($event) ?? '')" />
+              <ams-field label="لمن" kind="select" [optional]="true" emptyLabel="الأسرة كلها" [options]="peopleOptions()" [value]="r.beneficiaryId" (valueChange)="set(i, 'beneficiaryId', $event ?? '')" />
+              <ams-field label="النوع" kind="select" [options]="typeOptions(kind)" [value]="r.typeId" (valueChange)="set(i, 'typeId', $event ?? '')" />
+              <ams-field label="المبلغ (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="r.amount" (valueChange)="set(i, 'amount', $event)" />
+              <ams-field label="ملاحظة" [optional]="true" [value]="r.note" (valueChange)="set(i, 'note', $event ?? '')" />
               <ams-button variant="ghost" size="sm" (click)="remove(i)">حذف البند</ams-button>
             }
           </div>

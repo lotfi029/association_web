@@ -23,7 +23,7 @@
     </div>
     <ams-dialog [(open)]="uploadOpen" title="إضافة مرفق" [subtitle]="chosen()?.name ?? null" size="sm" saveLabel="رفع المرفق" [busy]="uploading()" [dirty]="!!title()" testId="att-upload-dialog" (saved)="upload()" (closed)="cancelUpload()">
       <div class="dlg-form">
-        <ams-field label="عنوان المرفق" [hint]="'حتى ' + titleMax + ' حرفًا'" [disabled]="uploading()" [value]="title()" [error]="titleError()" (valueChange)="title.set($any($event) ?? '')" />
+        <ams-field label="عنوان المرفق" [hint]="'حتى ' + titleMax + ' حرفًا'" [disabled]="uploading()" [value]="title()" [error]="titleError()" (valueChange)="title.set($event ?? '')" />
         <p class="att__note">الملف: <span dir="ltr">{{ chosen()?.name ?? '—' }}</span></p>
         @if (uploading() && progress() !== null) {
           <p class="att__note">جارٍ الرفع… <span class="num" dir="ltr">{{ progress() }}%</span></p>

@@ -38,12 +38,12 @@
 .att__empty,
 .att__loading {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
 .att__error {
-  font-size: 12px;
+  font-size: var(--fs-label);
   color: var(--danger);
 }
 
@@ -119,7 +119,7 @@
   padding: var(--s2);
   background: var(--danger-bg);
   color: var(--danger);
-  font-size: 12px;
+  font-size: var(--fs-label);
   text-align: center;
 }
 
@@ -138,7 +138,7 @@
 .att__cap {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
   min-width: 0;
 
   b {
@@ -171,7 +171,7 @@
 .att__file-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
   min-width: 0;
   flex: 1;
 }
@@ -185,9 +185,9 @@
   flex: none;
   min-width: 52px;
   text-align: center;
-  padding: 2px var(--s2);
+  padding: 0 var(--s2);
   border-radius: var(--r-pill);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 700;
   border: 1px solid var(--archived-bd);
   background: var(--archived-bg);

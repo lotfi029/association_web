@@ -32,6 +32,7 @@ import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { familyErrorCode, liveUsages } from '../family-errors';
 import { LiveUsageList } from '../members/live-usage-list';
+import { checkedOf } from '@util/dom';
 import { ReasonFields, reasonTextValid } from './reason-fields';
 import { prefillRelations, relationDraftText, relationRowComplete, toRelationInputs, type RelationDraft } from './relation-prefill';
 import { RelationsTable, type RelationRowLabel } from './relations-table';
@@ -116,6 +117,7 @@ export class HeadDialog {
   protected readonly reasonText = signal('');
   protected readonly relations = signal<readonly RelationDraft[]>([]);
   protected readonly updateName = signal(true);
+  protected readonly checkedOf = checkedOf;
   protected readonly tried = signal(false);
   protected readonly reviewing = signal(false);
   protected readonly busy = signal(false);

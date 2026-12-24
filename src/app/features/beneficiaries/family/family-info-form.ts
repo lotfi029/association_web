@@ -28,12 +28,12 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
     <div class="formgrid" [attr.data-testid]="testId()">
       @if (part() === 'all' || part() === 'data') {
       <div>
-        <ams-field label="اسم المستفيد" hint="يُكتب عادة باسم العائل" [value]="draft().nameAr" [error]="error('nameAr')" (valueChange)="set('nameAr', $any($event))" />
+        <ams-field label="اسم المستفيد" hint="يُكتب عادة باسم العائل" [value]="draft().nameAr" [error]="error('nameAr')" (valueChange)="set('nameAr', $event)" />
       </div>
-      <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $any($event))" />
+      <ams-field label="الهاتف" [optional]="true" [value]="draft().phone" (valueChange)="set('phone', $event)" />
       }
       @if (part() !== 'address') {
-      <ams-field label="الأولوية" kind="select" [optional]="true" [options]="priorityOptions()" [value]="draft().priorityId" (valueChange)="set('priorityId', $any($event) ?? '')" />
+      <ams-field label="الأولوية" kind="select" [optional]="true" [options]="priorityOptions()" [value]="draft().priorityId" (valueChange)="set('priorityId', $event ?? '')" />
       <div class="span-all">
         <ams-check-list
           label="نوع الحالة (من 1 إلى 10)"
@@ -46,7 +46,7 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
         />
       </div>
       <div>
-        <ams-field label="عدد أفراد الأسرة المعلن" kind="number" [step]="1" [minValue]="0" [value]="draft().declaredHouseholdSize" [error]="error('declaredHouseholdSize')" (valueChange)="set('declaredHouseholdSize', $any($event))" />
+        <ams-field label="عدد أفراد الأسرة المعلن" kind="number" [step]="1" [minValue]="0" [value]="draft().declaredHouseholdSize" [error]="error('declaredHouseholdSize')" (valueChange)="set('declaredHouseholdSize', $event)" />
       </div>
       }
       @if (part() === 'all' || part() === 'address') {
@@ -55,22 +55,22 @@ const NOTHING_HELD: FamilyInfoHeld = { caseTypeIds: [], priorityId: null, income
       </div>
       }
       @if (part() !== 'address') {
-      <ams-field label="بنك الطعام" kind="select" [optional]="true" [options]="yesNoFoodBank" [value]="yesNo(draft().benefitsFromFoodBank)" (valueChange)="set('benefitsFromFoodBank', fromYesNo($any($event)))" data-testid="family-foodbank" />
-      <ams-field label="بطاقة التموين" kind="select" [optional]="true" [options]="yesNoRation" [value]="yesNo(draft().hasRationCard)" (valueChange)="set('hasRationCard', fromYesNo($any($event)))" data-testid="family-rationcard" />
-      <ams-field label="حالة الدخل" kind="select" [optional]="true" [options]="incomeOptions()" [value]="draft().incomeStatusId" (valueChange)="set('incomeStatusId', $any($event) ?? '')" />
+      <ams-field label="بنك الطعام" kind="select" [optional]="true" [options]="yesNoFoodBank" [value]="yesNo(draft().benefitsFromFoodBank)" (valueChange)="set('benefitsFromFoodBank', fromYesNo($event))" data-testid="family-foodbank" />
+      <ams-field label="بطاقة التموين" kind="select" [optional]="true" [options]="yesNoRation" [value]="yesNo(draft().hasRationCard)" (valueChange)="set('hasRationCard', fromYesNo($event))" data-testid="family-rationcard" />
+      <ams-field label="حالة الدخل" kind="select" [optional]="true" [options]="incomeOptions()" [value]="draft().incomeStatusId" (valueChange)="set('incomeStatusId', $event ?? '')" />
       <div>
         @if (incomeFromLines() !== null) {
           <!-- FC-FIX-2 (W-M5, D4): with income lines the monthly income is their total, never typed. -->
           <p class="muted" data-testid="family-monthly-income-lines">الدخل الشهري: {{ incomeFromLines() }} — محسوب من بنود الدخل</p>
         } @else {
-          <ams-field label="الدخل الشهري (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().monthlyIncome" (valueChange)="set('monthlyIncome', $any($event))" />
+          <ams-field label="الدخل الشهري (جنيه)" kind="number" [step]="0.01" [minValue]="0" [value]="draft().monthlyIncome" (valueChange)="set('monthlyIncome', $event)" />
         }
         @if (error('monthlyIncome'); as e) {
           <p class="inline-error">{{ e }}</p>
         }
       </div>
-      <ams-field class="span-all" label="مصادر الدخل" [optional]="true" [value]="draft().incomeSources" (valueChange)="set('incomeSources', $any($event))" />
-      <ams-field class="span-all" label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="set('notes', $any($event))" />
+      <ams-field class="span-all" label="مصادر الدخل" [optional]="true" [value]="draft().incomeSources" (valueChange)="set('incomeSources', $event)" />
+      <ams-field class="span-all" label="ملاحظات" kind="textarea" [optional]="true" [value]="draft().notes" (valueChange)="set('notes', $event)" />
       }
     </div>
     }

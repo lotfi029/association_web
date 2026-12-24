@@ -31,6 +31,7 @@ describe('InventoryReportsPage', () => {
     print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     const handle = (req: HttpRequest<unknown>): Reply => {
       calls.push(req);
+      if (req.url === '/api/inventory/warehouses/mine') return of(new HttpResponse({ body: { hasAll: false, canOperateAll: false, warehouses: [] } }));
       return answer(req) ?? NEVER;
     };
     const has = (p: string) => !denied.includes(p);

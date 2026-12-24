@@ -56,6 +56,13 @@
     border-radius: var(--r-modal) var(--r-modal) 0 0;
   }
 
+  // The whole phone screen: no corners, and the header clears the status bar.
+  &--full {
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top, 0px);
+    background: linear-gradient(var(--band-bg), var(--band-bg)) top / 100% env(safe-area-inset-top, 0px) no-repeat var(--surface);
+  }
+
   // SFW: the resize edge (the side facing the page). DS: it shows no mark; the edge is tinted under the pointer, while it
   // is dragged and on keyboard focus. A phone's sheet keeps its handle, the only sign there that it can be pulled.
   &__grip {
@@ -128,7 +135,7 @@
     display: inline-flex;
     gap: var(--s2);
     align-items: center;
-    padding: 6px var(--s3);
+    padding: calc(var(--s3) / 2) var(--s3);
     border-radius: var(--r-btn);
     background: var(--heading);
     color: var(--surface);
@@ -203,12 +210,12 @@
       background: transparent;
       height: 44px;
       padding: 0;
-      font-size: 14px;
+      font-size: var(--fs-body);
       font-weight: 500;
       color: var(--text-2);
       border-bottom: 2px solid transparent;
       white-space: nowrap;
-      margin-bottom: -1px;
+      margin-bottom: calc(var(--s1) / -4);
 
       &[aria-selected='true'] {
         color: var(--accent);
@@ -227,6 +234,16 @@
   &--sheet &__head {
     border-bottom: 0;
     padding-top: 0;
+  }
+
+  &--full &__head {
+    border-bottom: 1px solid var(--band-bd);
+    padding-block: var(--s3);
+  }
+
+  &--full &__close {
+    width: 44px;
+    height: 44px;
   }
 
   // FRD: the header with chips, title, meta line, and the figure on the far side.
@@ -294,7 +311,7 @@
     flex: none;
     display: grid;
     justify-items: end;
-    gap: 2px;
+    gap: calc(var(--s1) / 2);
 
     &:empty {
       display: none;

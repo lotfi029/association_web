@@ -69,6 +69,7 @@ interface PrintRun {
  * owns the data (its registry, its fetch, its CSV loop); the shell owns the layout and drives `ReportQueryState`
  * (`f.<param>` in the URL). Nothing is fetched while a required filter is missing — the screen reads the same
  * `missingRequired()`.
+ * A button of one report only is projected as `[reportActions]`, between «طباعة» and the exports.
  */
 @Component({
   selector: 'ams-report-shell',

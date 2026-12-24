@@ -23,7 +23,7 @@ interface Flat {
   selector: 'app-search-dialog',
   imports: [CdkTrapFocus, AmsIcon],
   template: `
-    <button #trigger type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog" aria-label="ابحث عن موظف أو مستفيد أو مستند">
+    <button #trigger type="button" class="sd-trigger" data-testid="search-open" (click)="show()" aria-haspopup="dialog" aria-label="ابحث عن موظف أو أسرة أو مستند">
       <ams-icon name="search" [size]="16" />
       <span>ابحث عن موظف أو أسرة أو مستند…</span>
       <kbd dir="ltr">Ctrl K</kbd>
@@ -45,7 +45,7 @@ interface Flat {
               aria-controls="sd-results"
               [attr.aria-activedescendant]="active() >= 0 ? 'sd-hit-' + active() : null"
               [value]="q()"
-              (input)="onInput($any($event.target).value)"
+              (input)="onInput(box.value)"
             />
           </div>
           <div class="sd__body" id="sd-results" [attr.role]="groups().length ? 'listbox' : null" [attr.aria-label]="groups().length ? 'نتائج البحث' : null">

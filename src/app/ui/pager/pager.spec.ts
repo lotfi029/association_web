@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
-import { AmsPager, PageChange, pagerItems } from './pager';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AmsPager, PAGER_FIT, PageChange, SIZE_TYPING_DELAY_MS, pagerItems } from './pager';
 
 @Component({
   imports: [AmsPager],
@@ -124,6 +124,151 @@ describe('ams-pager', () => {
     });
     expect(sixty.el.querySelector('nav')).not.toBeNull();
     expect(sixty.numbers()).toEqual(['1']);
+  });
+
+  describe('with a typed size (a report)', () => {
+    @Component({
+      imports: [AmsPager],
+      template: `
+        <ams-pager [page]="page()" [pageSize]="size()" [totalCount]="total()" [maxSize]="max()" [fitSize]="fit()" [fitting]="fitting()"
+          (pageChanged)="onChange($event)" />
+      `,
+    })
+    class RowsHost {
+      readonly page = signal(1);
+      readonly picked = signal(0);
+      readonly fit = signal(11);
+      readonly max = signal(500);
+      readonly total = signal(248);
+      readonly fitting = () => this.picked() === 0;
+      readonly size = () => this.picked() || this.fit();
+      readonly changes: PageChange[] = [];
+      onChange(e: PageChange): void {
+        this.changes.push(e);
+        this.page.set(e.page);
+        this.picked.set(e.pageSize);
+      }
+    }
+    const open = (init?: (h: RowsHost) => void) => {
+      const fixture = TestBed.createComponent(RowsHost);
+      init?.(fixture.componentInstance);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const line = () => el.querySelector('[role="status"]')!.textContent!.trim();
+      return { fixture, el, host: fixture.componentInstance, line };
+    };
+
+    it('says which rows show out of how many, also when one page holds them all', () => {
+      const { fixture, host, line } = open();
+      expect(line()).toBe('يظهر 1 إلى 11 من 248');
+      host.page.set(23);
+      fixture.detectChanges();
+      expect(line()).toBe('يظهر 243 إلى 248 من 248');
+      host.page.set(1);
+      host.total.set(3);
+      fixture.detectChanges();
+      expect(line()).toBe('يظهر 1 إلى 3 من 3');
+    });
+
+    const picks = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('[role="group"] button')];
+    const pressed = (el: HTMLElement) => picks(el).filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent!.trim());
+
+    it('«حسب الشاشة» is on at first with its number; a quick pick replaces it from page 1, and it can be chosen again', () => {
+      const { fixture, el, host } = open((h) => h.page.set(4));
+      const group = el.querySelector('[role="group"]')!;
+      expect(el.querySelector(`#${group.getAttribute('aria-labelledby')}`)!.textContent).toBe('صفوف الصفحة');
+      expect(picks(el).map((b) => b.textContent!.trim())).toEqual(['حسب الشاشة (11)', '20', '100', '500']);
+      expect(pressed(el)).toEqual(['حسب الشاشة (11)']);
+      picks(el)[2].click();
+      fixture.detectChanges();
+      expect(host.changes.at(-1)).toEqual({ page: 1, pageSize: 100 });
+      expect(pressed(el)).toEqual(['100']);
+      picks(el)[0].click();
+      fixture.detectChanges();
+      expect(host.changes.at(-1)).toEqual({ page: 1, pageSize: PAGER_FIT });
+      host.fit.set(7);
+      fixture.detectChanges();
+      expect(pressed(el)).toEqual(['حسب الشاشة (7)']);
+    });
+
+    describe('the typed number', () => {
+      beforeEach(() => void vi.useFakeTimers());
+      afterEach(() => void vi.useRealTimers());
+      const typing = (init?: (h: RowsHost) => void) => {
+        const view = open(init);
+        const box = view.el.querySelector<HTMLInputElement>('input[aria-label="اكتب عدد صفوف الصفحة"]')!;
+        const type = (text: string) => {
+          box.value = text;
+          box.dispatchEvent(new Event('input'));
+        };
+        const wait = () => {
+          vi.advanceTimersByTime(SIZE_TYPING_DELAY_MS);
+          view.fixture.detectChanges();
+        };
+        return { ...view, box, type, wait };
+      };
+
+      it('sets the page size once the typing stops, from page 1; clearing the box returns to «حسب الشاشة»', () => {
+        const { host, el, box, type, wait } = typing((h) => h.page.set(4));
+        expect(box.value).toBe('');
+        type('3');
+        type('35');
+        expect(host.changes).toEqual([]);
+        wait();
+        expect(host.changes).toEqual([{ page: 1, pageSize: 35 }]);
+        expect(pressed(el)).toEqual([]);
+        expect(box.value).toBe('35');
+        type('');
+        wait();
+        expect(host.changes.at(-1)).toEqual({ page: 1, pageSize: PAGER_FIT });
+        expect(pressed(el)).toEqual(['حسب الشاشة (11)']);
+      });
+
+      it('leaving the box applies it at once; over the most it becomes the most, under 1 it is «حسب الشاشة»', () => {
+        const { host, fixture, box, type } = typing((h) => h.max.set(200));
+        const leave = (text: string) => {
+          type(text);
+          box.dispatchEvent(new Event('change'));
+          fixture.detectChanges();
+          return [host.changes.at(-1)?.pageSize, box.value];
+        };
+        expect(leave('900')).toEqual([200, '200']);
+        expect(leave('201')).toEqual([200, '200']);
+        expect(leave('0')).toEqual([PAGER_FIT, '']);
+        vi.advanceTimersByTime(SIZE_TYPING_DELAY_MS);
+        expect(host.changes.length).toBe(2);
+      });
+
+      it('a quick pick right after typing wins', () => {
+        const { host, el, type, wait } = typing();
+        type('35');
+        picks(el)[1].click();
+        wait();
+        expect(host.changes).toEqual([{ page: 1, pageSize: 20 }]);
+      });
+    });
+
+    it('«السابق» and «التالي» move one page and are disabled at the ends', () => {
+      const { fixture, el, host } = open((h) => h.total.set(25));
+      const step = (text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!;
+      const state = () => {
+        fixture.detectChanges();
+        return [step('السابق').disabled, el.querySelector('.ams-pager__of')!.textContent!.trim(), step('التالي').disabled];
+      };
+      expect(state()).toEqual([true, 'صفحة 1 من 3', false]);
+      step('التالي').click();
+      expect(host.changes.at(-1)).toEqual({ page: 2, pageSize: PAGER_FIT });
+      expect(state()).toEqual([false, 'صفحة 2 من 3', false]);
+      step('التالي').click();
+      expect(state()).toEqual([false, 'صفحة 3 من 3', true]);
+      step('السابق').click();
+      expect(state()).toEqual([false, 'صفحة 2 من 3', false]);
+    });
+
+    it('the largest pick is the most the list accepts', () => {
+      const { el } = open((h) => h.max.set(200));
+      expect(picks(el).map((b) => b.textContent!.trim())).toEqual(['حسب الشاشة (11)', '20', '100', '200']);
+    });
   });
 
   it('brings a page past the end back to the last page', () => {

@@ -158,7 +158,7 @@ try {
       const st = await sideState(s.page);
       const secs = SETTINGS_PAGE.tabs.filter((t) => tabAllowed(t, has));
       proof.check(`${role}: Settings sections = exactly the ones it holds`, eq(st.items.map((i) => i.section), secs.map((t) => t.id)), st.items.map((i) => i.section).join(','));
-      proof.check(`${role}: Settings grouped by module`, eq(st.groups, [...new Set(secs.map((t) => t.group))]), st.groups.join(' | '));
+      proof.check(`${role}: Settings is one list, with no groups (#67)`, st.groups.length === 0, st.groups.join(' | '));
       for (const t of secs) {
         if ((await s.page.locator('.hub').getAttribute('data-tab-id')) !== t.id) {
           await s.page.locator(tabSel(t.id)).first().click();

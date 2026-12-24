@@ -17,6 +17,8 @@ export type ButtonSize = 'md' | 'sm';
       [type]="type()"
       [disabled]="disabled()"
       [attr.aria-label]="ariaLabel()"
+      [attr.aria-haspopup]="popup()"
+      [attr.aria-expanded]="expanded()"
     >
       <ng-content />
     </button>
@@ -34,4 +36,7 @@ export class AmsButton {
   /** D0 (axe button-name): the host is `display: contents`, so an `aria-label` written on `<ams-button>` is forwarded
    * to the real <button> — an icon-only button must carry one. */
   readonly ariaLabel = input<string | null>(null, { alias: 'aria-label' });
+  /** A button that opens a panel: what it opens, and whether that is open now. */
+  readonly popup = input<'dialog' | 'menu' | null>(null);
+  readonly expanded = input<boolean | null>(null);
 }

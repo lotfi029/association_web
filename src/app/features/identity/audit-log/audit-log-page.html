@@ -1,23 +1,23 @@
-<div class="pagehead">
-  <div>
-    <h1>سجل التغييرات</h1>
-    <p>كل تعديل على بيانات النظام: من غيّر أي سجل ومتى. للاطلاع فقط.</p>
+<div class="al-head">
+  <p>من غيّر أي سجل ومتى. للاطلاع فقط.</p>
+  <div class="al-head__actions">
+    @if (filterCount() > 0) {
+      <ams-button variant="ghost" (click)="clearFilters()" data-testid="audit-filters-clear">مسح التصفية</ams-button>
+    }
+    <ams-button (click)="openFilters()" data-testid="audit-filters">
+      تصفية
+      @if (filterCount() > 0) {
+        <span dir="ltr">{{ filterCount() }}</span>
+      }
+    </ams-button>
   </div>
 </div>
 
-<ams-card>
-  <div class="al-filters" data-testid="audit-filters">
-    @if (canPickActor()) {
-      <ams-field label="بواسطة" kind="select" [optional]="true" [options]="actorOptions()" [value]="actorId()" (valueChange)="actorId.set($any($event) ?? '')" />
-    }
-    <ams-field label="السجل" kind="select" [optional]="true" [options]="entityOptions()" [value]="entityName()" (valueChange)="entityName.set($any($event) ?? '')" />
-    <ams-date-range [(from)]="from" [(to)]="to" />
-    <ams-button variant="ghost" size="sm" (click)="clearFilters()">مسح</ams-button>
-  </div>
-
-  @if (page.error() && !page.value()) {
-    <p class="al-error">تعذّر تحميل سجل التغييرات.</p>
-    <ams-button (click)="page.reload()">إعادة المحاولة</ams-button>
+<ams-card [flush]="true">
+  @if (page.error()) {
+    <ams-load-error message="تعذّر تحميل سجل التغييرات." (retried)="page.reload()" />
+  } @else if (!shown()) {
+    <ams-loading />
   } @else {
     <ams-paged-table
       data-testid="audit-table"
@@ -26,50 +26,66 @@
       [rows]="rows()"
       [rowId]="rowId"
       [cellText]="cellText"
+      [stack]="true"
+      [customizable]="false"
       [page]="paging.page()"
       [pageSize]="paging.pageSize()"
       [totalCount]="totalCount()"
       (pageChanged)="paging.changed($event)"
-      (rowClicked)="open($event)"
+      (rowClicked)="selected.set($event)"
     >
       <ng-template amsCellTemplate="entity" let-row>
-        {{ cellText(row, 'entity') }}
-        @if (!entityKnown(row.entityName)) {
-          <bdi class="al-code" dir="ltr">{{ row.entityName }}</bdi>
-        }
+        <strong class="al-record">{{ cellText(row, 'entity') }}</strong>
+        <span class="al-module">{{ cellText(row, 'module') }}</span>
       </ng-template>
       <div amsTableEmpty>
-        <ams-empty message="لا تغييرات بهذه الشروط." />
+        <ams-empty [message]="filterCount() > 0 ? 'لا تغييرات بهذه الشروط.' : 'لا تغييرات بعد.'" />
       </div>
     </ams-paged-table>
   }
 </ams-card>
 
-<ams-dialog [open]="detailOpen()" (openChange)="closeDetail($event)" [title]="selected() ? title(selected()!) : ''" size="md">
+<ams-dialog [(open)]="filtersOpen" title="تصفية السجل" saveLabel="عرض التغييرات" testId="audit-filter-window" (saved)="applyFilters()">
+  <div class="al-filters">
+    @if (canPickActor()) {
+      <ams-field label="بواسطة" kind="select" [options]="actorOptions()" [value]="actorId()" (valueChange)="actorId.set($event ?? '')" />
+    }
+    <ams-field label="نوع السجل" kind="select" [options]="entityOptions()" [value]="entityName()" (valueChange)="entityName.set($event ?? '')" />
+    <ams-date-range [(from)]="from" [(to)]="to" />
+  </div>
+</ams-dialog>
+
+<ams-dialog [open]="selected() !== null" (closed)="selected.set(null)" [title]="selectedTitle()" size="md" [showSave]="false" testId="audit-change">
   @if (selected(); as r) {
     <dl class="al-meta">
-      <dt>الوقت</dt><dd>{{ at(r) }}</dd>
-      <dt>بواسطة</dt><dd>{{ r.actorNameAr ?? (r.actorId ? '—' : 'النظام') }}</dd>
-      <dt>الوحدة</dt><dd>{{ cellText(r, 'module') }}</dd>
-      <dt>المعرّف</dt><dd><bdi dir="ltr">{{ r.entityName }} {{ r.entityId ?? '' }}</bdi></dd>
+      <div><dt>الإجراء</dt><dd>{{ cellText(r, 'action') }}</dd></div>
+      <div><dt>بواسطة</dt><dd>{{ cellText(r, 'actor') }}</dd></div>
+      <div><dt>الوقت</dt><dd>{{ cellText(r, 'at') }}</dd></div>
+      <div><dt>الوحدة</dt><dd>{{ cellText(r, 'module') }}</dd></div>
     </dl>
     @if (r.redacted) {
-      <p class="al-redacted" data-testid="audit-redacted">{{ r.redactedLabel }}</p>
+      <p class="al-note" data-testid="audit-redacted">{{ r.redactedLabel }}</p>
+    } @else if (changes().length) {
+      <table class="al-changes">
+        <thead>
+          <tr>
+            <th scope="col">الحقل</th>
+            <th scope="col">قبل</th>
+            <th scope="col">بعد</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of changes(); track c.column) {
+            <tr>
+              <th scope="row">{{ c.label }}</th>
+              <td><bdi [attr.dir]="c.before.ltr ? 'ltr' : null">{{ c.before.text }}</bdi></td>
+              <td><bdi [attr.dir]="c.after.ltr ? 'ltr' : null">{{ c.after.text }}</bdi></td>
+            </tr>
+          }
+        </tbody>
+      </table>
     } @else {
-      @if (r.changedColumns.length > 0) {
-        <h3 class="al-sub">الحقول المتغيرة</h3>
-        <p dir="ltr" class="al-code">{{ r.changedColumns.join(', ') }}</p>
-      }
-      <div class="al-values">
-        <div>
-          <h3 class="al-sub">القيم السابقة</h3>
-          <pre dir="ltr">{{ json(r.oldValues) }}</pre>
-        </div>
-        <div>
-          <h3 class="al-sub">القيم الجديدة</h3>
-          <pre dir="ltr">{{ json(r.newValues) }}</pre>
-        </div>
-      </div>
+      <p class="al-note">لا تفاصيل تُعرض لهذا التغيير.</p>
     }
   }
 </ams-dialog>

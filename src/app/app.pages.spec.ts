@@ -7,11 +7,12 @@ import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { RECORD_PAGES, RecordPageKind, recordPageAnyOf, recordPageLink } from '@core/nav/record-pages';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, IdentityPermissions, InventoryPermissions, KitchenPermissions, SettingsPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import { leaveGuard } from '@core/router/leave-guard';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 import type { DetailRouteData } from '@layout/detail/detail-page';
 import type { HubRouteData } from '@layout/hub/hub-page';
 import { PAGE_RELOAD } from '@layout/session-notice/page-reload';
-import { detailRoutes, hubRoutes } from './app.pages';
+import { detailRoutes, hubRoutes, missingLoaders } from './app.pages';
 
 const ID = '0193a000-0000-7000-8000-000000000042';
 
@@ -91,6 +92,17 @@ describe('detailRoutes (SFW)', () => {
     expect(tabAnyOf('no-such-page', 'no-such-tab')).toEqual([]);
     expect(tabAnyOf('settings', 'no-such-tab')).toEqual([]);
     expect(recordPageLink('fund', null, () => true)).toBeNull();
+  });
+});
+
+/** #67: only «الإعدادات» asks before an unsaved card is left, also when just the section in the address changes. */
+describe('hubRoutes: leaving an unsaved card', () => {
+  it('is asked on «الإعدادات», and every section has its screen', () => {
+    const route = (path: string): Route => hubRoutes().find((r) => r.path === path)!;
+    expect(route('settings').canDeactivate).toEqual([leaveGuard]);
+    expect(route('settings').runGuardsAndResolvers).toBe('paramsOrQueryParamsChange');
+    expect(route('reports').canDeactivate).toBeUndefined();
+    expect(missingLoaders()).toEqual([]);
   });
 });
 

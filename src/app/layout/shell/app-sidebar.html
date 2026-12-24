@@ -1,22 +1,20 @@
 <nav class="sb" aria-label="القائمة الرئيسية">
   <div class="sb__brand">
-    <img class="sb__logo" src="brand/rowad-mark.png" alt="" width="48" height="48" />
+    <ams-brand-mark class="sb__logo" [height]="50" />
     <div class="sb__brand-text">
       <b>رواد</b>
       <span>للأعمال الخيرية</span>
     </div>
+    <div class="sb__collapse" data-testid="sb-collapse" [title]="rail() ? 'توسيع القائمة' : 'طي القائمة'">
+      <ams-button variant="ghost" [icon]="true" (click)="collapseToggled.emit()">
+        <ams-icon name="panelR" [size]="20" />
+        <span class="sr-only">{{ rail() ? 'توسيع القائمة' : 'طي القائمة' }}</span>
+      </ams-button>
+    </div>
+    @if (drawer()) {
+      <ams-button variant="ghost" [icon]="true" [aria-label]="'إغلاق'" (click)="closed.emit()"><ams-icon name="x" [size]="20" /></ams-button>
+    }
   </div>
-
-  <button
-    type="button"
-    class="sb__collapse"
-    data-testid="sb-collapse"
-    [attr.aria-pressed]="rail()"
-    (click)="collapseToggled.emit()"
-  >
-    <ams-icon [name]="rail() ? 'chevronL' : 'chevronR'" [size]="14" />
-    <span class="sr-only">{{ rail() ? 'توسيع القائمة' : 'طي القائمة' }}</span>
-  </button>
 
   <!-- DS: the inner edge is dragged to resize the sidebar (not in the rail or the drawer). No grip mark: the edge is
        highlighted under the pointer. -->
@@ -54,7 +52,7 @@
       (focus)="showTooltip(home().label, $event)"
       (blur)="hideTooltip()"
     >
-      <ams-icon [name]="home().icon" [size]="18" />
+      <ams-icon [name]="home().icon" [size]="20" />
       <span class="sb__label">{{ home().label }}</span>
       @if (home().badge) {
         <span class="sb__badge num">{{ home().badge }}</span>
@@ -83,7 +81,6 @@
     </div>
 
     @if (modules().length) {
-      <div class="sb__sep" role="presentation"></div>
       <div class="sb__caption">الوحدات</div>
     }
 
@@ -93,7 +90,8 @@
           type="button"
           class="sb__item sb__item--module"
           [class.sb__item--module-open]="isOpen(group.id!)"
-          [class.sb__item--module-active]="activeGroupId() === group.id"
+          [class.sb__item--active]="marksCurrent(group.id!)"
+          [attr.aria-current]="marksCurrent(group.id!) ? 'true' : null"
           [attr.data-mod-id]="group.id"
           [attr.aria-haspopup]="railActive() ? 'menu' : null"
           [attr.aria-expanded]="railActive() ? flyoutGroupId() === group.id : isOpen(group.id!)"
@@ -105,13 +103,15 @@
           (pointerenter)="onModulePointerEnter(group, $event)"
           (pointerleave)="onPointerLeave()"
         >
-          <ams-icon [name]="group.icon" [size]="18" />
+          <ams-icon [name]="group.icon" [size]="20" />
           <span class="sb__label">{{ group.label }}</span>
-          @if (!isOpen(group.id!) && groupBadge(group)) {
-            <span class="sb__badge num">{{ groupBadge(group) }}</span>
-          }
-          @if (groupBadge(group)) {
-            <span class="sb__dot" aria-hidden="true"></span>
+          @if (group.badge) {
+            @if (railActive()) {
+              <span class="sr-only">، {{ group.badge }} بحاجة إلى إجراء</span>
+              <span class="sb__dot" aria-hidden="true"></span>
+            } @else if (!isOpen(group.id!)) {
+              <span class="sb__badge num">{{ group.badge }}</span>
+            }
           }
           <span class="sb__chev" aria-hidden="true"><ams-icon name="chevronL" [size]="16" /></span>
         </button>
@@ -166,7 +166,7 @@
         (focus)="showTooltip(page.label, $event)"
         (blur)="hideTooltip()"
       >
-        <ams-icon [name]="page.icon" [size]="18" />
+        <ams-icon [name]="page.icon" [size]="20" />
         <span class="sb__label">{{ page.label }}</span>
       </a>
     }
@@ -220,8 +220,8 @@
       <b>{{ userName() }}</b>
       <span>{{ userRole() }}</span>
     </div>
-    <button type="button" class="sb__signout" aria-label="تسجيل الخروج" title="تسجيل الخروج" (click)="signedOut.emit()">
-      <ams-icon name="logOut" [size]="18" />
-    </button>
+    <div class="sb__signout" title="تسجيل الخروج">
+      <ams-button variant="ghost" [icon]="true" [aria-label]="'تسجيل الخروج'" (click)="signedOut.emit()"><ams-icon name="logOut" [size]="20" /></ams-button>
+    </div>
   </div>
 </nav>

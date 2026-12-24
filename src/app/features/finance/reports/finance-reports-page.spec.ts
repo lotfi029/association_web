@@ -101,6 +101,20 @@ describe('FinanceReportsPage', () => {
     expect(address()['f.accountId']).toBeUndefined();
   });
 
+  it('a paged report asks once for the rows the window holds, and offers at most the 200 its endpoint gives', async () => {
+    answer = (req) => (/register|account-statement/.test(req.url) ? ok({ rows: [], totalCount: 450 }) : null);
+    const { harness, el, settle } = await open('r=fund');
+    for (const [report, path] of [['register', 'register'], ['account&f.accountId=A1&f.from=2026-12-01&f.to=2026-12-20', 'account-statement']]) {
+      await harness.navigateByUrl(`/reports?m=finance&r=${report}`);
+      await settle();
+      await settle();
+      expect(reportCalls(path).length, path).toBe(1);
+      expect(reportCalls(path)[0].params.get('page')).toBe('1');
+      const buttons = [...el.querySelectorAll('[data-testid="list-pager"] [role="group"] button')].map((b) => b.textContent!.trim());
+      expect(buttons).toEqual([`حسب الشاشة (${reportCalls(path)[0].params.get('size')})`, '20', '100', '200']);
+    }
+  });
+
   describe('retyping a date slowly', () => {
     afterEach(() => vi.useRealTimers());
     const slowly = async (from: string) => {
@@ -163,7 +177,7 @@ describe('FinanceReportsPage', () => {
 
     it('reads all its pages with the applied filters, then puts every row on paper', async () => {
       answer = register;
-      const { el, settle, button } = await open('r=register&page=2&f.type=Receipt');
+      const { el, settle, button } = await open('r=register&page=2&pageSize=20&f.type=Receipt');
       let onPaper: string[] = [];
       print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr td:first-child')].map((c) => c.textContent!.trim())));
       const before = reportCalls('register').length;
@@ -204,7 +218,7 @@ describe('FinanceReportsPage', () => {
         req.params.get('size') === '200' && req.params.get('page') === '2'
           ? throwError(() => new HttpErrorResponse({ status: 503, error: { title: 'Finance.Busy', status: 503, detail: 'الخدمة مشغولة، حاول بعد قليل.' } }))
           : register(req);
-      const { el, settle, button } = await open('r=register');
+      const { el, settle, button } = await open('r=register&pageSize=20');
       button('طباعة').click();
       await vi.waitFor(async () => {
         await settle();

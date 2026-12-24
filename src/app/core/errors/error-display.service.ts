@@ -44,6 +44,13 @@ export class ErrorDisplayService {
     return problem.detail ?? this.i18n.t('common.unexpectedError');
   }
 
+  /** The server's own sentences for a refused save: a validation failure's (its `title` only says that there are some), else
+   * `messageFor`. */
+  refusalFor(error: HttpErrorResponse): string {
+    const said = Object.values(this.problemOf(error)?.errors ?? {}).flat();
+    return said.length ? [...new Set(said)].join(' ') : this.messageFor(error);
+  }
+
   /** Shows the translated message as a toast — the common case for a write that just failed. */
   toastFor(error: HttpErrorResponse, params?: Record<string, string | number>): void {
     this.toast.show(this.messageFor(error, params), 'danger');

@@ -14,12 +14,12 @@
   width: min(100%, 420px);
   height: 38px;
   padding: 0 var(--s3);
-  border: 1px solid var(--border-2);
+  border: 1px solid var(--topbar-bd);
   border-radius: var(--r-input);
   background: var(--surface);
   color: var(--text-2);
   font: inherit;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
   cursor: pointer;
 
   span {
@@ -34,10 +34,6 @@
     font-family: var(--font-num);
     font-size: var(--fs-label);
     color: var(--text-3);
-    border: 1px solid var(--border-2);
-    border-radius: var(--r-sm);
-    padding: 1px var(--s1);
-    background: var(--surface);
   }
 
   @include bp.bp-phone {
@@ -125,7 +121,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 2px;
+    gap: 0;
     padding: var(--s2) var(--s3);
     border: 0;
     border-radius: var(--r-btn);

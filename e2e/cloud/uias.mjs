@@ -177,7 +177,7 @@ try {
     // Up to 900px the menu lists one module: the one chosen in the bottom bar (HR-REDESIGN D4).
     await s.page.click('[data-mod-tab="kit"]');
     await s.page.waitForLoadState('networkidle');
-    await s.page.click('button.tb__menu');
+    await s.page.click('.tb__menu button');
     await s.page.waitForTimeout(300);
     proof.check('390: «القائمة» opens the drawer at full width (256px)', (await s.page.locator('app-sidebar.app-sidebar--open').count()) === 1 && (await sidebarWidth(s.page)) === 256, String(await sidebarWidth(s.page)));
     await Promise.all([s.page.waitForURL(/\/kitchen\/production/), s.page.click('[data-nav-id="kprod"]')]);

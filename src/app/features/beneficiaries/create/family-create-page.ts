@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { TERMS } from '@core/terms/terms';
 import { ATTACHMENT_EXTENSIONS, ATTACHMENT_LIMIT, ATTACHMENT_MAX_MB } from '@data/beneficiaries/models/beneficiary.model';
 import { HOUSING_CHOICES, type AddressPlace, type HousingRequest } from '@data/beneficiaries/models/case-data.model';
 import { AmsButton } from '@ui/button/button';
@@ -44,6 +45,7 @@ export class FamilyCreatePage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly memberLookups = useMemberLookups();
 
+  protected readonly T = TERMS;
   protected readonly list = '/beneficiaries';
   protected readonly headRules = HEAD_RULES;
   protected readonly memberRules = MEMBER_RULES;

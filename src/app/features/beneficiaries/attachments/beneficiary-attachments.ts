@@ -37,6 +37,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { useFocusReturn } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 import { attachmentErrorText } from '../beneficiary-errors';
@@ -104,6 +105,8 @@ export class InView {
     AmsField,
     AmsFileDrop,
     AmsIcon,
+    AmsLoadError,
+    AmsLoading,
     InView,
   ],
   templateUrl: './beneficiary-attachments.html',

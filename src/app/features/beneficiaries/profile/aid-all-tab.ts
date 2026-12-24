@@ -31,10 +31,10 @@ interface AidLink {
   imports: [AmsCard, AmsDate, AmsEmpty, AmsLoadError, AmsLoading, AmsPager, RouterLink],
   template: `
     <ams-card heading="كل ما قُدّم للأسرة" subheading="الاحتياجات والكفالات والتوزيعات والأجهزة المعارة في سجل واحد." data-testid="aid-all">
-      @if (list.error()) {
-        <ams-load-error message="تعذّر تحميل مساعدات الأسرة." (retried)="list.reload()" />
-      } @else if (!list.hasValue()) {
+      @if (list.isLoading() && !list.hasValue()) {
         <ams-loading />
+      } @else if (list.error()) {
+        <ams-load-error message="تعذّر تحميل مساعدات الأسرة." (retried)="list.reload()" />
       } @else if (!total()) {
         <ams-empty message="لم يُقدَّم لهذه الأسرة شيء بعد." />
       } @else {

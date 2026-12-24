@@ -16,7 +16,7 @@ import { draftErrors, copyDraftOf, draftOf, EMPTY_NEED_DRAFT, inputOf, NeedField
 import { canEditAll } from './need-rules';
 
 /**
- * NWF (05 `need-create`): «إضافة احتياج» and «تعديل» in `ui/quick-create`, shown in the side window (D19). The family is
+ * NWF (05 `need-create`): «احتياج جديد» and «تعديل» in `ui/quick-create`, shown in the side window (D19). The family is
  * fixed by the caller. Required first (the shared `app-need-fields`), «المزيد من التفاصيل»: الأولوية, مطلوب قبل, الوصف,
  * ملاحظات. An edit of a Draft changes every field (not the type); a final need, or one waiting on its Draft document
  * (D24), changes its notes only (04 PUT). The server's Arabic `detail` is shown as is.
@@ -31,7 +31,7 @@ import { canEditAll } from './need-rules';
       [open]="open()"
       (openChange)="$event || close()"
       [(detailed)]="detailed"
-      [title]="editing() ? 'تعديل الاحتياج ' + editing()!.number : 'إضافة احتياج'"
+      [title]="editing() ? 'تعديل الاحتياج ' + editing()!.number : 'احتياج جديد'"
       [subtitle]="familyNameAr()"
       [showMore]="!notesOnly()"
       [busy]="busy()"

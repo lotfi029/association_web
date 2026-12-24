@@ -9,6 +9,7 @@ import { SpnApiService } from '@data/sponsors/spn-api.service';
 import type { SpnNeedStatus, SpnSponsorshipStatus } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
@@ -34,22 +35,22 @@ const SPONSORSHIP_VARIANT: Record<SpnSponsorshipStatus, PillVariant> = {
  * SPN: the household's «الكفالات» tab - its sponsorship needs and the sponsorships that carry them, read from the
  * sponsorship engine (`/api/spn/needs?familyId=`, `/api/spn/sponsorships?familyId=`, `Beneficiaries.Sponsorships.View`; the
  * page renders the tab only then). They are managed on «الكفالات» (`/sponsorships`); a number opens the record's window
- * there, and «+ احتياج كفالة» opens the need form already on this household.
+ * there, and «احتياج كفالة جديد» opens the need form already on this household.
  */
 @Component({
   selector: 'app-beneficiary-sponsorships',
-  imports: [AmsButton, AmsDate, AmsPill, RouterLink],
+  imports: [AmsButton, AmsDate, AmsLoadError, AmsLoading, AmsPill, RouterLink],
   template: `
     <div class="bs-head">
       <p class="bs-hint">تُدار من صفحة «الكفالات» · هنا للعرض</p>
       @if (canManage()) {
-        <ams-button variant="primary" size="sm" (click)="newNeed()" data-testid="bs-new-need">+ احتياج كفالة</ams-button>
+        <ams-button variant="primary" size="sm" (click)="newNeed()" data-testid="bs-new-need">احتياج كفالة جديد</ams-button>
       }
     </div>
     @if (data.isLoading() && !data.hasValue()) {
-      <div class="bs-loading">جارٍ التحميل…</div>
+      <ams-loading />
     } @else if (loadError(); as msg) {
-      <p class="bs-error">{{ msg }}</p>
+      <ams-load-error [message]="msg" hint="" (retried)="data.reload()" />
     } @else {
       <h3 class="bs-title">احتياجات الكفالة</h3>
       <div class="bs-wrap">
@@ -135,8 +136,7 @@ const SPONSORSHIP_VARIANT: Record<SpnSponsorshipStatus, PillVariant> = {
     .bs-table th, .bs-table td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--border); text-align: start; }
     .bs-table th { color: var(--text-2); font-weight: 600; }
     .bs-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .bs-empty, .bs-loading { text-align: center; color: var(--text-3); padding: var(--s4) 0; }
-    .bs-error { color: var(--danger); font-size: var(--fs-sm); }
+    .bs-empty { text-align: center; color: var(--text-3); padding: var(--s4) 0; }
     .bs-link { color: var(--accent); text-decoration: underline; }
   `,
 })

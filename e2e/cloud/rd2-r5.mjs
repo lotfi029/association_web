@@ -230,7 +230,7 @@ try {
       expectError: 'اكتب سبب تغيير حالة المستفيد',
       dirty: true,
     });
-    await form('need-add', `${P}/needs`, click('need-add'), 'need-drawer', { emptySave: (b) => b.getByTestId('wizard-next').locator('button').first().click(), expectError: 'اختر الاحتياج' });
+    await form('need-add', `${P}/needs`, click('profile-need-add'), 'need-drawer', { emptySave: (b) => b.getByTestId('wizard-next').locator('button').first().click(), expectError: 'اختر الاحتياج' });
     await form('housing', `${P}/housing`, click('housing-edit'), 'housing-form', {});
     await form('research', `${P}/research`, click('research-edit'), 'research-form', {});
     await form('money', `${P}/money`, click('money-edit-incomes'), 'money-dialog-incomes', {});

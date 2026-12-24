@@ -22,6 +22,18 @@
   }
 }
 
+.ams-list__summary {
+  color: var(--text-2);
+  font-size: var(--fs-desc);
+}
+
+// `minmax(0, …)`: a wide table scrolls in its own card, it never widens the page.
+.ams-list__cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+
 .ams-list__find {
   margin-bottom: var(--s3);
 }

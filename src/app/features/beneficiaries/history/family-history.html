@@ -7,9 +7,9 @@
     </div>
   }
   @if (events.isLoading() && !events.hasValue()) {
-    <p class="muted">جارٍ التحميل…</p>
+    <ams-loading />
   } @else if (events.error()) {
-    <p class="inline-error" role="alert">تعذّر تحميل سجل المستفيد.</p>
+    <ams-load-error message="تعذّر تحميل سجل المستفيد." (retried)="events.reload()" />
   } @else if (rows().length === 0) {
     <ams-empty message="لا تغييرات في تكوين الأسرة بعد." />
   } @else {

@@ -1,12 +1,5 @@
 @use '../../../../styles/breakpoints' as bp;
 
-.drawer-loading {
-  padding: var(--s6) 0;
-  text-align: center;
-  color: var(--text-3);
-  font-size: var(--fs-body);
-}
-
 .deflist {
   display: grid;
   grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
@@ -38,6 +31,11 @@
   align-items: flex-start;
   gap: var(--s3);
   width: 100%;
+}
+
+// The tab's items keep their own width; the loading and failure looks take the whole line.
+.tab-dst > .state {
+  align-self: stretch;
 }
 
 .form-actions {

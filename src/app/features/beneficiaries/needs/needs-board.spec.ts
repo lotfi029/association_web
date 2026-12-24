@@ -2,7 +2,7 @@ import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { Component, input, output } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -71,6 +71,8 @@ const text = (el: Element | null): string => (el?.textContent ?? '').replace(/\s
 
 describe('NeedsBoardPage', () => {
   let rows: Record<NeedTurn, NeedDto[]>;
+  let broken: NeedTurn | null;
+  let waiting: boolean;
   let totals: Partial<Record<NeedTurn, number>>;
   let asked: { turn: NeedTurn; page: number }[];
   let fixture: ComponentFixture<NeedsBoardPage>;
@@ -91,12 +93,16 @@ describe('NeedsBoardPage', () => {
     seq = 0;
     rows = { Now: [need('Now'), need('Now'), need('Now')], Step: [need('Step'), need('Step')], Other: [need('Other')], Done: [need('Done')] };
     totals = {};
+    broken = null;
+    waiting = false;
     asked = [];
     granted = () => true;
     const api: Partial<NeedsApiService> = {
       board: (filter: NeedBoardFilter, page: number, size: number) => {
         const turn = filter.turn as NeedTurn;
         asked.push({ turn, page });
+        if (waiting) return NEVER;
+        if (turn === broken) return throwError(() => new Error('down'));
         const all = rows[turn];
         return of(new HttpResponse({ body: all.slice(page * size, (page + 1) * size), headers: new HttpHeaders({ 'X-Total-Count': String(totals[turn] ?? all.length) }) }));
       },
@@ -173,6 +179,41 @@ describe('NeedsBoardPage', () => {
     await settle();
     expect(group('Other')?.querySelectorAll('[data-testid^="need-row-"]').length).toBe(25);
     expect(el().querySelector('[data-testid="needs-more-Other"]')).toBeNull();
+  });
+
+  it('shows the one loading look until the first answer', async () => {
+    waiting = true;
+    fixture = TestBed.createComponent(NeedsBoardPage);
+    await settle();
+    expect(el().querySelector('[data-testid="loading"]')).not.toBeNull();
+    expect(el().querySelector('[data-testid^="needs-group-"]')).toBeNull();
+  });
+
+  it('says which group failed, and its retry reads again', async () => {
+    broken = 'Step';
+    fixture = TestBed.createComponent(NeedsBoardPage);
+    await settle();
+    expect(text(group('Step')?.querySelector('[role="alert"]') ?? null)).toContain('تعذّر تحميل الاحتياجات.');
+    expect(group('Now')?.querySelectorAll('[data-testid^="need-row-"]').length).toBe(3);
+    broken = null;
+    group('Step')?.querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')?.click();
+    await settle();
+    expect(group('Step')?.querySelector('[role="alert"]')).toBeNull();
+    expect(group('Step')?.querySelectorAll('[data-testid^="need-row-"]').length).toBe(2);
+  });
+
+  it('keeps the search in the address, a moment after the last letter', async () => {
+    fixture = TestBed.createComponent(NeedsBoardPage);
+    await settle();
+    const search = el().querySelector<HTMLInputElement>('input[data-testid="needs-search"]')!;
+    expect(search.getAttribute('aria-label')).toBe('بحث');
+    expect(search.maxLength).toBe(100);
+    search.value = 'محمود';
+    search.dispatchEvent(new Event('input'));
+    expect(TestBed.inject(Router).url).not.toContain('q=');
+    await settle();
+    await settle();
+    expect(TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams['q']).toBe('محمود');
   });
 
   it('says so when a group is empty', async () => {

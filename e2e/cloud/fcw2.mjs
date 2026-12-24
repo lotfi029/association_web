@@ -88,7 +88,7 @@ try {
   // RD2: the needs tab is a URL; «+ بند احتياج» opens the wizard `need-drawer` (category · item · qty · review); the line
   // status and the document are dialogs (`need-status-dialog`, `need-document-dialog`).
   await openTab(im.page, visit, familyId, 'needs');
-  await clickTid(im.page, 'need-add');
+  await clickTid(im.page, 'profile-need-add');
   const drawer = im.page.getByTestId('need-drawer');
   await drawer.getByTestId('need-root').locator('select').selectOption(ROOT_APPLIANCES);
   proof.check('the root rules show («لمن: المستفيد»)', ((await drawer.getByTestId('need-root-rules').textContent()) ?? '').includes('المستفيد'));
@@ -141,7 +141,7 @@ try {
   proof.check('the toast names the joined need', toast);
 
   // FC-FIX-2 (R-M1): a line added as Waiting with «نقل الأسرة» → 201, the family becomes «قائمة انتظار» (W-H1 pill).
-  await clickTid(im.page, 'need-add');
+  await clickTid(im.page, 'profile-need-add');
   await firstStep(drawer, 'a second «+ بند احتياج» on the page');
   await drawer.getByTestId('need-root').locator('select').selectOption(ROOT_APPLIANCES);
   await wizardNext(drawer);
@@ -164,7 +164,7 @@ try {
   await openTab(im.page, visit, familyId, 'needs');
 
   // زواج: only the people the root's rules allow; the others are named with the reason.
-  await clickTid(im.page, 'need-add');
+  await clickTid(im.page, 'profile-need-add');
   await drawer.getByTestId('need-root').locator('select').selectOption(ROOT_MARRIAGE);
   const excluded = (await drawer.getByTestId('need-excluded').textContent().catch(() => '')) ?? '';
   proof.check('«زواج»: ineligible people are named with the reason', /مستبعَد \d+/.test(excluded) && /(أقل من|الحالة الاجتماعية)/.test(excluded), excluded);

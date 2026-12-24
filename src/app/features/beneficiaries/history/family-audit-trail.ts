@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { AmsDate } from '@ui/date/date';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { safeHttpResource } from '@util/safe-resource';
 
 /** `GET /api/families/{id}/history` (FC A1 F2): one audited change. */
@@ -41,14 +42,14 @@ export const HEALTH_REDACTED = 'بيانات صحية مخفية';
  */
 @Component({
   selector: 'app-family-audit-trail',
-  imports: [AmsDate],
+  imports: [AmsDate, AmsLoadError, AmsLoading],
   template: `
     <section class="audit" data-testid="family-audit">
       <h3>سجل التغييرات</h3>
       @if (history.isLoading() && !history.hasValue()) {
-        <p class="muted">جارٍ التحميل…</p>
+        <ams-loading />
       } @else if (history.error()) {
-        <p class="inline-error" role="alert">تعذّر تحميل سجل التغييرات.</p>
+        <ams-load-error message="تعذّر تحميل سجل التغييرات." (retried)="history.reload()" />
       } @else {
         <ol class="audit__list">
           @for (r of rows(); track $index) {

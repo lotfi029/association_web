@@ -6,6 +6,7 @@ import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.s
 import type { FamilyEvent } from '@data/beneficiaries/models/family-restructure.model';
 import { AmsDate } from '@ui/date/date';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { eventSummary } from './event-summary';
 import { FamilyAuditTrail } from './family-audit-trail';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
@@ -21,7 +22,7 @@ export const MERGED_SHOWN = 50;
  */
 @Component({
   selector: 'app-family-history',
-  imports: [AmsDate, AmsEmpty, FamilyAuditTrail, RouterLink],
+  imports: [AmsDate, AmsEmpty, AmsLoadError, AmsLoading, FamilyAuditTrail, RouterLink],
   templateUrl: './family-history.html',
   styleUrls: ['../family-shared.scss', './family-history.scss'],
 })

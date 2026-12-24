@@ -164,7 +164,7 @@ try {
     proof.check('Admin sees the medical need', (await page.getByTestId(`need-row-${medical.number}`).count()) === 1, medical.number);
 
     const create = async (label, fill) => {
-      await inner(page, 'need-add').click();
+      await inner(page, 'profile-need-add').click();
       const box = page.getByTestId('need-create');
       await box.waitFor({ timeout: 10000 });
       await select(box, 'need-category').selectOption(leaf.appliances);
@@ -492,7 +492,7 @@ try {
       await proof.step(set, `settings ${key}`);
     }
     await openNeedsTab(set, fam);
-    await inner(set.page, 'need-add').click();
+    await inner(set.page, 'profile-need-add').click();
     const form = set.page.getByTestId('need-create');
     await form.waitFor({ timeout: 10000 });
     await settle(set.page);
@@ -508,7 +508,7 @@ try {
     const ben = await login(browser, 'NwfBen', { viewport: PHONE });
     await openNeedsTab(ben, fam);
     proof.check('NwfBen: no medical need', (await ben.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
-    await inner(ben.page, 'need-add').click();
+    await inner(ben.page, 'profile-need-add').click();
     let box = ben.page.getByTestId('need-create');
     await box.waitFor({ timeout: 10000 });
     proof.check('NwfBen: no item list without Products.View', (await box.getByTestId('need-item-locked').count()) === 1);
@@ -561,7 +561,7 @@ try {
       const where = viewport ? 'phone' : 'desktop';
       await openNeedsTab(sk, fam);
       proof.check(`Storekeeper (${where}): no medical need`, (await sk.page.getByTestId(`need-row-${medical.number}`).count()) === 0);
-      proof.check(`Storekeeper (${where}): no add`, (await sk.page.getByTestId('need-add').count()) === 0);
+      proof.check(`Storekeeper (${where}): no add`, (await sk.page.getByTestId('profile-need-add').count()) === 0);
       await rowOf(sk.page, benNeed.number).click();
       await sk.page.getByTestId('need-facts').waitFor({ timeout: 10000 });
       const amt = plainText(await sk.page.getByTestId('need-amount').innerText()).trim();

@@ -17,6 +17,7 @@ import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPager, PageChange } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsPinButton } from '@ui/pin-button/pin-button';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReportShell } from '@ui/report-shell/report-shell';
 import { ReportQueryState, ReportSortVm, ReportViewModel } from '@ui/report-shell/report-view-model';
@@ -67,6 +68,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsPager,
     AmsPhoneFilters,
     AmsPill,
+    AmsPinButton,
     AmsPrintPage,
     AmsReportShell,
     AmsSavedViews,
@@ -143,6 +145,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       </div>
       <div class="ds-demo__row"><ams-contact-links phone="01000000000" name="اسم للتجربة" /></div>
       <div class="ds-demo__row"><ams-need-chips [needs]="needs" /></div>
+      <div class="ds-demo__row">دفتر حركة المخزون <ams-pin-button name="دفتر حركة المخزون" [on]="pinned()" (toggled)="pinned.set(!pinned())" /></div>
       <p>تاريخ: <ams-date value="2026-12-23" /></p>
       <ams-toast />
     </section>
@@ -168,6 +171,7 @@ export class DsParts {
     { value: 'low', label: 'تحت الحد', count: 3 },
   ];
   protected readonly segment = signal('all');
+  protected readonly pinned = signal(false);
   protected readonly days = [
     { value: 'sat', label: 'السبت' },
     { value: 'tue', label: 'الثلاثاء' },

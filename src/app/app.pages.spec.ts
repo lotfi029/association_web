@@ -1,7 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Route, UrlSegment } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tabAnyOf } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { RECORD_PAGES, RecordPageKind, recordPageAnyOf, recordPageLink } from '@core/nav/record-pages';
@@ -108,6 +111,7 @@ describe('hubRoutes: leaving an unsaved card', () => {
 
 /** «التقارير» through its real route: the hub, the three registries and the catalog together. */
 describe('/reports', () => {
+  beforeEach(() => localStorage.clear());
   afterEach(() => TestBed.resetTestingModule());
 
   const reportsRoute = (): Route => hubRoutes().find((r) => r.path === 'reports')!;
@@ -119,7 +123,9 @@ describe('/reports', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([route]),
-        { provide: PermissionService, useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has) } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionService, useValue: { employeeId: signal('sara'), has, hasAny: (ps: readonly string[]) => ps.some(has) } },
         { provide: NavBadgeService, useValue: { count: () => null } },
         { provide: PAGE_RELOAD, useValue: reload },
       ],
@@ -169,6 +175,35 @@ describe('/reports', () => {
   it('keeps the finance groups in their own order', async () => {
     const { groups } = await open('/reports?m=finance', ['Finance.Reports.View', 'Finance.Loans.View']);
     expect(groups).toEqual(['الصناديق والحسابات', 'الإيرادات والمصروفات', 'الكفلاء والمستفيدون', 'القرض الحسن']);
+  });
+
+  it('a pinned report shows only to a caller who may run it, by the same check that lists its card', async () => {
+    const pinned = async (held: readonly string[]) => {
+      const { harness, el, shown } = await start('/reports', held);
+      await shown('[data-catalog-ready]');
+      const reportPins = ['finance:loan-fund', 'kitchen:line-card', 'finance:register', 'finance:no-such-report'];
+      TestBed.inject(HttpTestingController).expectOne('/api/employees/me/preferences').flush({ menuPins: [], createPins: [], reportPins });
+      harness.detectChanges();
+      return [...el.querySelectorAll('[data-pinned-report]')].map((c) => c.getAttribute('data-pinned-report'));
+    };
+    expect(await pinned(['Finance.Reports.View'])).toEqual(['finance:register']);
+    TestBed.resetTestingModule();
+    localStorage.clear();
+    expect(await pinned(['Finance.Reports.View', 'Finance.Loans.View', 'Kitchen.Reports.View', 'Kitchen.Production.View'])).toEqual([
+      'finance:loan-fund',
+      'kitchen:line-card',
+      'finance:register',
+    ]);
+  });
+
+  it("every report's pin id is its own, and all of them fit the server's list (50 ids of 64 characters)", async () => {
+    const { sideEntries, sideLinks } = reportsRoute().data as HubRouteData;
+    const ids: string[] = [];
+    for (const [module, load] of Object.entries(sideEntries!)) ids.push(...(await load()).map((e) => `${module}:${e.key}`));
+    for (const [module, links] of Object.entries(sideLinks!)) ids.push(...links.map((l) => `${module}:${l.id}`));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeLessThanOrEqual(50);
+    expect(ids.filter((id) => id.length > 64)).toEqual([]);
   });
 
   it('a registry that fails to load says so, and «إعادة المحاولة» reloads the page', async () => {

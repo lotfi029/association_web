@@ -39,7 +39,7 @@ describe('ProductionLinesList: a line\'s window and the address', () => {
   it('a row opens its line, and the address follows the line, its tab and its closing', async () => {
     await open('/lines?tab=lines');
     expect(q('[role="dialog"]')).toBeNull();
-    await click('app-kitchen-list-shell tbody tr');
+    await click('ams-list-frame tbody tr');
     expect(q('.ams-drawer h2')!.textContent).toBe('غداء الجمعة');
     expect(url()).toBe('/lines?tab=lines&open=l1');
     await click('[data-inner-tab-id="materials"]');

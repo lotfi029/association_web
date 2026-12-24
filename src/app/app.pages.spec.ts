@@ -18,7 +18,7 @@ import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 import '@features/finance/reports/finance-report-registry';
 import '@features/inventory/reports/report-registry';
 import '@features/kitchen/reports/report-registry';
-import '@features/kitchen/lines/lines-and-runs-tab';
+import '@features/kitchen/lines/production-lines-list';
 import '@features/kitchen/masters/meals-list';
 import '@features/kitchen/meals-out/meal-distributions-list';
 import '@features/kitchen/meals-out/meal-waste-list';
@@ -176,7 +176,7 @@ describe('the kitchen routes', () => {
   it.each([
     ['/kitchen/setup?tab=meals', '/kitchen/production?tab=meals', 'app-kitchen-meals-list'],
     ['/kitchen/recipes', '/kitchen/production?tab=meals', 'app-kitchen-meals-list'],
-    ['/kitchen/production?tab=runs', '/kitchen/production?tab=lines&part=runs', 'app-kitchen-production-runs-list'],
+    ['/kitchen/production?tab=runs', '/kitchen/production?tab=lines&part=runs', 'app-kitchen-production-lines-list'],
     ['/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=material-requests', 'app-kitchen-material-requests-list'],
     ['/kitchen/deliveries', '/kitchen/supply?tab=material-requests&part=transfers', 'app-kitchen-kitchen-transfers-list'],
     ['/kitchen/supply?tab=returns&part=write-offs', '/kitchen/supply?tab=returns&part=write-offs', 'app-kitchen-material-out-list'],

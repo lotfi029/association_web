@@ -531,7 +531,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
         tabParam: 'tab',
         requiresTab: true,
-        // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.
+        // The runs have no list any more (association_docs#94), nor have the requests and the extras: their old links open the lines.
         tabAliases: { runs: 'lines', requests: 'lines', extras: 'lines' },
         actionsLabel: 'جديد',
         actions: [

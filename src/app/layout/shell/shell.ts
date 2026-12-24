@@ -6,8 +6,9 @@ import { AuthService } from '@core/auth/auth.service';
 import { IdleEnd, IdleService } from '@core/auth/idle.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
-import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from '@core/nav/ia';
+import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { waitingLink, waitingTotal, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -26,8 +27,9 @@ import { AppTopbar, BellItem } from './app-topbar';
  * The composed app shell: the light teal frame - the sidebar (`app-sidebar`) and the top bar (`app-topbar`) - around
  * the routed page. Everything the chrome shows comes from the one IA table
  * (`core/nav/ia.ts`), filtered by the caller's permissions exactly like the pages themselves:
- * - a nav item shows when any of its tabs does (N3); its badge is the sum of its visible tabs' badge counts;
- * - «الرئيسية» carries the total, and the bell (D-3) lists each non-zero count with a link to its tab;
+ * - a nav item shows when any of its tabs does (N3);
+ * - the waiting work (`core/nav/waiting-work.ts`) gives every count: each page's, each module's, the total on «الرئيسية»
+ *   and the lines of the bell (D-3), each with a link to its page;
  * - the header scope (warehouse / kitchen / fund) is the current tab's, the same stores as before.
  *
  * `layout` may reach `data/reference` for the scope stores (the ESLint carve-out); nothing else here touches data.
@@ -224,26 +226,13 @@ export class Shell {
     return resolveTab(page, this.urlParts().query.get(page.tabParam), this.has, this.urlParts().query.has('open') || this.urlParts().query.has('new'))?.scope ?? null;
   });
 
-  /** The badge counts of a page's visible tabs, one entry per badge key (a key shared by two tabs counts once). */
-  private pageCounts(page: IaPage): { key: string; count: number; tabId: string; label: string }[] {
-    const seen = new Set<string>();
-    const out: { key: string; count: number; tabId: string; label: string }[] = [];
-    for (const t of page.tabs) {
-      if (!tabAllowed(t, this.has)) continue;
-      for (const key of t.badgeKeys ?? []) {
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const count = this.navBadgeService.count(key) ?? 0;
-        if (count > 0) out.push({ key, count, tabId: t.id, label: t.label });
-      }
-    }
-    return out;
-  }
+  /** The work that waits for this person: the one source of every count in the frame. */
+  private readonly waiting = computed(() => waitingWork(this.has, (key) => this.navBadgeService.count(key)));
 
   private link(page: IaPage): SidebarPageLink {
     const { path, query } = pageLink(page, this.has);
-    const total = this.pageCounts(page).reduce((sum, c) => sum + c.count, 0);
-    return { id: page.id, label: page.label, icon: page.icon, path, query, badge: total > 0 ? total : null };
+    const badge = waitingTotal(this.waiting().filter((w) => w.page.id === page.id)) || null;
+    return { id: page.id, label: page.label, icon: page.icon, path, query, badge };
   }
 
   protected readonly groups = computed<readonly SidebarGroupLinks[]>(() =>
@@ -251,27 +240,15 @@ export class Shell {
       id: g.id,
       label: g.label,
       icon: g.icon,
+      badge: waitingTotal(this.waiting().filter((w) => w.group.id === g.id)) || null,
       pages: g.pages.filter((p) => pageAllowed(p, this.has)).map((p) => this.link(p)),
     })).filter((g) => g.pages.length > 0),
   );
 
-  /** D-3: every non-zero count the user can see, each a link to its tab; a key shared by two pages is listed once. */
-  protected readonly bell = computed<readonly BellItem[]>(() => {
-    const seen = new Set<string>();
-    const items: BellItem[] = [];
-    for (const g of IA_GROUPS) {
-      for (const page of g.pages) {
-        if (!pageAllowed(page, this.has)) continue;
-        for (const c of this.pageCounts(page)) {
-          if (seen.has(c.key)) continue;
-          seen.add(c.key);
-          const query = page.tabs.length > 1 || page.requiresTab ? { [page.tabParam]: c.tabId } : null;
-          items.push({ key: c.key, label: c.label, count: c.count, path: page.path, query });
-        }
-      }
-    }
-    return items;
-  });
+  /** D-3: a line for each kind of waiting work, each a link to the page that holds it. */
+  protected readonly bell = computed<readonly BellItem[]>(() =>
+    this.waiting().map((w) => ({ key: w.key, label: w.label, count: w.count, ...waitingLink(w) })),
+  );
 
   /** A pin to a page the user can no longer open is dropped (and the stored list rewritten, in the constructor). */
   protected readonly pinnedIds = computed<readonly string[]>(() => {
@@ -279,10 +256,14 @@ export class Shell {
     return this.storedPins().filter((id) => allowed.has(id)).slice(0, MAX_PINS);
   });
 
-  protected readonly homeLink = computed<SidebarPageLink>(() => {
-    const total = this.bell().reduce((sum, b) => sum + b.count, 0);
-    return { id: IA_HOME.id, label: IA_HOME.label, icon: IA_HOME.icon, path: IA_HOME.path, query: null, badge: total > 0 ? total : null };
-  });
+  protected readonly homeLink = computed<SidebarPageLink>(() => ({
+    id: IA_HOME.id,
+    label: IA_HOME.label,
+    icon: IA_HOME.icon,
+    path: IA_HOME.path,
+    query: null,
+    badge: waitingTotal(this.waiting()) || null,
+  }));
 
   constructor() {
     // SFW: keep AMS_WINDOW_SIDEBAR in step with the sidebar's real width (collapse, the forced 901-1199px rail).

@@ -1,4 +1,5 @@
 import { SearchDialog } from '@layout/search/search-dialog';
+import { focusIsElsewhere } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -18,8 +19,8 @@ export interface BellItem {
 
 /**
  * The top bar: one search, the scope selector of the current tab (warehouse / fund, from `ScopeStore` / `FundScopeStore`)
- * and the bell (D-3): the non-zero nav-badge counts this user can see, each a link. The day's date is on the pages that
- * need it, not here. Up to 900px a menu button opens the sidebar drawer. Styles: `styles/_shell.scss`.
+ * and the bell (D-3): a line for each kind of work that waits for this user, each a link; its number is
+ * their sum. The day's date is on the pages that need it, not here. Up to 900px a menu button opens the sidebar drawer. Styles: `styles/_shell.scss`.
  */
 @Component({
   selector: 'app-topbar',
@@ -41,13 +42,23 @@ export class AppTopbar {
   private readonly overlay = useOverlay(() => this.bellOpen(), 'bell');
 
   protected onEscape(): void {
-    if (this.bellOpen() && this.overlay.isTop()) this.bellOpen.set(false);
+    if (this.bellOpen() && this.overlay.isTop()) this.closeBell();
   }
+
+  /** Closes the list and gives focus back to the bell. */
+  private closeBell(): void {
+    this.bellOpen.set(false);
+    this.host.nativeElement.querySelector('[data-testid="bell"] button')?.focus();
+  }
+
   protected readonly bellTotal = computed(() => this.bell().reduce((a, b) => a + b.count, 0));
   protected readonly bellLabel = computed(() => (this.bellTotal() ? `التنبيهات — ${this.bellTotal()} بحاجة إلى إجراء` : 'التنبيهات'));
 
   protected onDocumentClick(event: Event): void {
-    if (this.bellOpen() && !this.host.nativeElement.querySelector('.tb__bellwrap')?.contains(event.target as Node)) this.bellOpen.set(false);
+    const wrap: HTMLElement | null = this.host.nativeElement.querySelector('.tb__bellwrap');
+    if (!this.bellOpen() || wrap?.contains(event.target as Node)) return;
+    if (focusIsElsewhere(wrap)) this.bellOpen.set(false);
+    else this.closeBell();
   }
 
   /** Gives focus back to the button that opened the phone menu. */

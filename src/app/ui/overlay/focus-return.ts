@@ -105,6 +105,12 @@ export function useFocusReturn(open: () => boolean, skip: () => boolean = () => 
   });
 }
 
+/** After a press outside an overlay: the press put focus on something else (a field, a button), so it is the user's and is
+ * not taken back to the opener. False while focus is nowhere or still in one of `own` (the overlay, its opener). */
+export function focusIsElsewhere(...own: readonly (Node | null | undefined)[]): boolean {
+  return !focusIsLost() && !own.some((node) => node?.contains(document.activeElement));
+}
+
 function rowIdOf(element: Element | null): string | null {
   return element?.closest<HTMLElement>('[data-row-id]')?.dataset['rowId'] ?? null;
 }

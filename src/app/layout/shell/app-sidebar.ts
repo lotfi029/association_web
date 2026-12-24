@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AmsBrandMark } from '@ui/brand-mark/brand-mark';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon, IconName } from '@ui/icon/icon';
+import { focusIsElsewhere } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 
 export interface SidebarPageLink {
@@ -19,6 +20,8 @@ export interface SidebarGroupLinks {
   readonly id: string | null;
   readonly label: string;
   readonly icon: IconName;
+  /** The work that waits in the module. */
+  readonly badge: number | null;
   readonly pages: readonly SidebarPageLink[];
 }
 
@@ -54,8 +57,8 @@ export function clampSidebarWidth(value: unknown): number {
  *
  * UIA-S (plan §S): `rail` = the user collapsed it (the shell keeps that in `ams.sidebar.collapsed`); between 901 and
  * 1199px the rail is forced. In the rail a module icon opens a flyout (menu-button pattern) listing its pages by name and
- * badge; home / reports / settings show a styled tooltip. «المثبّتة» lists up to five pinned pages, expanded only; pins are
- * toggled from the expanded list. `open` = the < 900px drawer, unchanged.
+ * badge, and a module with waiting work says how much in its name (its mark is a dot); home / reports /
+ * settings show a styled tooltip. «المثبّتة» lists up to five pinned pages, expanded only; pins are toggled from the expanded list. `open` = the < 900px drawer, unchanged.
  *
  * DS (central design system): expanded, the inner edge is dragged (or moved with the arrow keys) to set the width between
  * `SIDEBAR_MIN` and `SIDEBAR_MAX`; the shell keeps it in `ams.sidebar.width`. The rail and the drawer keep their own widths.
@@ -70,6 +73,7 @@ export function clampSidebarWidth(value: unknown): number {
     '[class.app-sidebar--open]': 'open()',
     '[class.app-sidebar--rail]': 'rail()',
     '[style.width.px]': 'resizable() ? shownWidth() : null',
+    '(document:pointerdown)': 'onDocumentPress($event)',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'onEscape()',
   },
@@ -149,8 +153,10 @@ export class AppSidebar {
   protected readonly flyoutGroup = computed(() => this.modules().find((g) => g.id === this.flyoutGroupId()) ?? null);
   private readonly flyout = viewChild<ElementRef<HTMLElement>>('flyout');
   private trigger: HTMLElement | null = null;
-  /** Escape gives focus back to the module button; that focus must not open the menu again. */
+  /** Escape and a press outside give focus back to the module button; that focus must not open the menu again. */
   private returningFocus = false;
+  /** The pointer went down outside the open flyout: its click closes it and gives focus back, not the focus loss before. */
+  private pressedOutside = false;
   private openTimer: ReturnType<typeof setTimeout> | null = null;
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly overlay = useOverlay(() => this.flyoutGroupId() !== null, 'sidebar-flyout');
@@ -184,10 +190,6 @@ export class AppSidebar {
 
   protected toggle(id: string): void {
     this.toggled.update((t) => ({ ...t, [id]: !this.isOpen(id) }));
-  }
-
-  protected groupBadge(group: SidebarGroupLinks): number {
-    return group.pages.reduce((sum, p) => sum + (p.badge ?? 0), 0);
   }
 
   protected isPinned(id: string): boolean {
@@ -251,6 +253,7 @@ export class AppSidebar {
   protected onFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget as Node | null;
     if (next && (this.flyout()?.nativeElement.contains(next) || this.trigger?.contains(next))) return;
+    if (!next && this.pressedOutside) return;
     this.closeFlyout(false);
   }
 
@@ -269,11 +272,18 @@ export class AppSidebar {
     this.navigated.emit();
   }
 
-  protected onDocumentClick(event: MouseEvent): void {
-    if (!this.flyoutGroupId()) return;
+  protected onDocumentPress(event: Event): void {
+    this.pressedOutside = this.isOutside(event);
+  }
+
+  protected onDocumentClick(event: Event): void {
+    this.pressedOutside = false;
+    if (this.isOutside(event)) this.closeFlyout(!focusIsElsewhere(this.flyout()?.nativeElement, this.trigger));
+  }
+
+  private isOutside(event: Event): boolean {
     const target = event.target as Node | null;
-    if (target && (this.flyout()?.nativeElement.contains(target) || this.trigger?.contains(target))) return;
-    this.closeFlyout(false);
+    return !!this.flyoutGroupId() && !(target && (this.flyout()?.nativeElement.contains(target) || this.trigger?.contains(target)));
   }
 
   protected onEscape(): void {

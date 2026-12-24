@@ -57,7 +57,7 @@ export interface PurchaseOrderDetail {
   readonly createdAtUtc: string;
   readonly sentAtUtc: string | null;
   readonly lines: readonly PurchaseOrderLineDetail[];
-  /** PNK: true when the order delivers into a warehouse outside the main stock (a kitchen store). */
+  /** True when the order delivers into a kitchen warehouse («مخازن المطبخ») or the retired kitchen store. */
   readonly toKitchen: boolean;
   /** The production line a production purchase serves (the first one), with its number. */
   readonly kitchenLineId: string | null;

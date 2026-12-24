@@ -316,7 +316,7 @@
       }
       @if (canReceive()) {
         <ams-button
-          variant="primary"
+          [variant]="canKitchenReceive() ? 'secondary' : 'primary'"
           data-testid="po-receive"
           [disabled]="busy()"
           (click)="receive()"

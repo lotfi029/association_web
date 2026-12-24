@@ -19,6 +19,8 @@ const SAVED: OrganizationLetterhead = {
   logoId: 'l1',
   isSaved: true,
   updatedAtUtc: null,
+  signInLine1: null,
+  signInLine2: null,
 };
 
 describe('OrganizationLetterheadStore', () => {

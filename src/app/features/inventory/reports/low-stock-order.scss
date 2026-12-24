@@ -1,0 +1,163 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// Focused by the window itself while the pressed button is gone.
+.order__content {
+  outline: none;
+}
+
+.order__lead {
+  margin: 0 0 var(--s3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.order__all,
+.order__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: var(--s1) 0 0;
+    accent-color: var(--accent);
+  }
+}
+
+.order__all {
+  padding-block: var(--s1);
+  font-weight: 500;
+}
+
+.order__store {
+  margin-top: var(--s4);
+
+  h3 {
+    margin: 0;
+    padding-bottom: var(--s2);
+    border-bottom: 1px solid var(--border);
+    font-size: var(--fs-desc);
+    font-weight: 700;
+    color: var(--heading);
+  }
+}
+
+.order__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 200px;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  padding-block: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+
+.order__item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  b {
+    font-weight: 500;
+  }
+}
+
+.order__code,
+.order__facts {
+  display: block;
+  font-size: var(--fs-label);
+  color: var(--text-2);
+}
+
+// The code reads left to right and still stands under the name.
+.order__code {
+  width: fit-content;
+}
+
+.order__qty {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+
+  ams-field {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.order__unit {
+  flex: none;
+  min-width: 48px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.order__error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}
+
+.order__foot {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+
+  p {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--text-strong);
+  }
+}
+
+.order__foot--end {
+  justify-content: flex-start;
+}
+
+// A link to the order, in the row of its store's heading.
+.order__open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+p.order__facts {
+  margin: 0;
+}
+
+@include bp.bp-phone {
+  .order__all,
+  .order__item {
+    min-height: 44px;
+  }
+
+  .order__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .order__note {
+    justify-self: start;
+  }
+
+  .order__qty {
+    grid-column: 1;
+  }
+
+  .order__foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

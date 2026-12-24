@@ -35,6 +35,7 @@
           ><ams-icon name="printer" [size]="16" />طباعة</ams-button
         >
       }
+      <ng-content select="[reportActions]" />
       @if (canExport()) {
         <ams-button
           variant="secondary"

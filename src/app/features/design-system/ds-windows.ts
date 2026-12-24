@@ -7,7 +7,7 @@ import { AmsField } from '@ui/field/field';
 import { AmsFormWizard, AmsWizardStep } from '@ui/form-wizard/form-wizard';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 
-type Demo = 'record' | 'create' | 'wizard' | 'dialog' | 'confirm';
+type Demo = 'record' | 'long' | 'create' | 'wizard' | 'dialog' | 'confirm';
 
 /** DS: every kind of window, each opened from its own button. */
 @Component({
@@ -30,6 +30,11 @@ type Demo = 'record' | 'create' | 'wizard' | 'dialog' | 'confirm';
       <p>الرصيد <bdi dir="ltr">18</bdi> كجم والحد <bdi dir="ltr">40</bdi> كجم.</p>
     </ams-drawer>
 
+    <ams-drawer [open]="open() === 'long'" title="أمر شراء" sizeKey="ds-demo-long" [fullOnPhone]="true" (closed)="close()">
+      <p>نموذج طويل: على الهاتف يملأ الشاشة، وزره الرئيسي ثابت أسفلها.</p>
+      <ams-button amsDrawerFoot variant="primary" (click)="close()">إنشاء أمر الشراء</ams-button>
+    </ams-drawer>
+
     <ams-quick-create [open]="open() === 'create'" title="صنف جديد" saveLabel="حفظ الصنف" placement="side" formKey="ds-demo" (saved)="close()" (closed)="close()">
       <ams-field label="اسم الصنف" />
       <div qcDetails><ams-field label="الوصف" [optional]="true" /></div>
@@ -50,6 +55,7 @@ type Demo = 'record' | 'create' | 'wizard' | 'dialog' | 'confirm';
 export class DsWindows {
   protected readonly demos: readonly { readonly id: Demo; readonly label: string }[] = [
     { id: 'record', label: 'نافذة سجل' },
+    { id: 'long', label: 'نافذة تملأ الهاتف' },
     { id: 'create', label: 'نافذة إنشاء' },
     { id: 'wizard', label: 'نموذج بخطوات' },
     { id: 'dialog', label: 'نموذج صغير' },

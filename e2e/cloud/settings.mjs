@@ -1,12 +1,12 @@
 // «الإعدادات» live proof (#67). As Admin and the storekeeper through the real /login, on a desktop and a phone: the sections
 // are the ones the role holds and each has its address; the printed header follows what is typed and has no logo; an
 // unsaved card asks before it is left; a refused save shows the server's words (the refusal is answered here, nothing is
-// sent); a real save says «تم الحفظ» and the old value is put back in a `finally`; the change log pages, filters, says when
-// it is empty and opens a row in the side window; «إعدادات الوحدات» links only where the role may go.
+// sent); a real save says «تم الحفظ» and the old value is put back in a `finally`; the two lines of «نص صفحة الدخول» (#80)
+// save by their own button, show on /login to a visitor and go back too; the change log pages, filters, says when it is empty and opens a row in the side window; «إعدادات الوحدات» links only where the role may go.
 //   node e2e/cloud/settings.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_PAGES, MODULE_SETTINGS_PAGES, pageAllowed, tabAllowed } from '../../src/app/core/nav/ia.ts';
-import { latinWords, launch, log, login, plainText, Proof, tokenClaims, visit } from './login.mjs';
+import { latinWords, launch, log, login, plainText, Proof, tokenClaims, visit, WEB_URL } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -70,11 +70,11 @@ async function sections(s, name, phone) {
 async function association(s, name) {
   const { page } = s;
   const phone = page.getByLabel('الهاتف', { exact: true });
-  const save = page.locator(`${id('settings-save')} button`);
+  const save = page.locator(id('settings-save')).filter({ hasText: 'حفظ البيانات' }).locator('button');
   await visit(page, '/settings?s=letterhead');
   await phone.waitFor();
   proof.check(`${name}: no logo and no upload`, (await page.locator('.hub__panel img, .hub__panel input[type="file"]').count()) === 0);
-  proof.check(`${name}: one save button`, (await page.locator(id('settings-save')).count()) === 1);
+  proof.check(`${name}: one save button for each card`, (await page.locator(id('settings-save')).count()) === 2);
 
   const old = await phone.inputValue();
   const typed = old === '0860000067' ? '0860000068' : '0860000067';
@@ -101,7 +101,8 @@ async function association(s, name) {
   proof.check(`${name}: and keeps what was typed`, (await phone.inputValue()) === typed);
   await page.unroute(LETTERHEAD);
 
-  const done = page.locator(id('settings-saved'));
+  // The details' card is the first of the two.
+  const done = page.locator(id('settings-saved')).first();
   const saved = async (value) => {
     await phone.fill(value);
     const [res] = await Promise.all([page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/api/organization/letterhead')), save.click()]);
@@ -123,6 +124,60 @@ async function association(s, name) {
     proof.check(`${name}: the old phone is back`, (await phone.inputValue()) === old);
   }
   await proof.step(s, `${name} the association card`);
+}
+
+/** «نص صفحة الدخول»: written here, read on /login by someone who has not signed in. */
+async function signInText(browser, s, name, phone) {
+  const { page } = s;
+  const card = page.locator(id('sign-in-text'));
+  const lines = [card.getByLabel('السطر الأول', { exact: true }), card.getByLabel('السطر الثاني', { exact: true })];
+  const save = card.locator(`${id('settings-save')} button`);
+  const open = async () => {
+    await visit(page, '/settings?s=letterhead');
+    await lines[0].waitFor();
+  };
+  const values = () => Promise.all(lines.map((l) => l.inputValue()));
+  const write = async (texts) => {
+    for (const [i, line] of lines.entries()) await line.fill(texts[i]);
+    const [res] = await Promise.all([page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/api/organization/sign-in-text')), save.click()]);
+    return res.ok();
+  };
+  await open();
+  const old = await values();
+  const typed = [`KPROOF سطر عن الجمعية ${Date.now()}`, ''];
+  try {
+    await lines[0].fill('س'.repeat(151));
+    await save.click();
+    proof.check(`${name}: a line that is too long is said with its field`, (await words(card)).includes('150 حرفًا على الأكثر'));
+    await page.locator('[data-section="audit"]').click();
+    await question(page).waitFor();
+    await page.getByRole('button', { name: 'متابعة التعديل', exact: true }).click();
+    proof.check(`${name}: leaving the unsaved text asks first`, at(page) === '?s=letterhead', at(page));
+
+    const ok = await write(typed);
+    await page.waitForFunction((sel) => document.querySelector(sel)?.textContent.trim() === 'تم الحفظ', `${id('sign-in-text')} ${id('settings-saved')}`, { timeout: 5000 });
+    proof.check(`${name}: the text saves by its own button`, ok);
+
+    const visitor = await browser.newContext({ locale: 'ar-EG', ...(phone ? PHONE : {}) });
+    try {
+      const door = await visitor.newPage();
+      await door.goto(`${WEB_URL}/login`);
+      // In the panel on a desktop, under the form on a phone: one of the two shows.
+      const line = door.getByText(typed[0], { exact: true }).filter({ visible: true });
+      await line.waitFor();
+      proof.check(`${name}: /login shows the saved line without signing in`, (await line.count()) === 1);
+      if (old[1]) proof.check(`${name}: and not the line that was emptied`, (await door.getByText(old[1], { exact: true }).count()) === 0);
+    } finally {
+      await visitor.close();
+    }
+  } finally {
+    // The association's own words go back whatever happened above.
+    await open();
+    if (!eq(await values(), old)) await write(old);
+    await open();
+    proof.check(`${name}: the old text is back`, eq(await values(), old));
+  }
+  await proof.step(s, `${name} the sign-in text`);
 }
 
 async function password(s, name) {
@@ -190,6 +245,7 @@ try {
       await sections(s, name, phone);
       if (role === 'Admin') {
         await association(s, name);
+        await signInText(browser, s, name, phone);
         await password(s, name);
         await changeLog(s, name, phone);
       } else {
@@ -204,6 +260,6 @@ try {
   proof.fail(`aborted: ${error?.stack ?? error}`);
 } finally {
   await browser.close();
-  log("settings: the association's phone was changed and put back; nothing else was saved");
+  log("settings: the association's phone and sign-in text were changed and put back; nothing else was saved");
   proof.finish();
 }

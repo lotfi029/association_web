@@ -19,6 +19,7 @@ import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsPinButton } from '@ui/pin-button/pin-button';
 import { AmsPrintPage } from '@ui/print-page/print-page';
+import { AmsReceiveRows, ReceiveRow } from '@ui/receive-rows/receive-rows';
 import { AmsReportShell } from '@ui/report-shell/report-shell';
 import { ReportQueryState, ReportSortVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { AmsSavedViews, SavedView } from '@ui/saved-views/saved-views';
@@ -70,6 +71,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsPill,
     AmsPinButton,
     AmsPrintPage,
+    AmsReceiveRows,
     AmsReportShell,
     AmsSavedViews,
     AmsSegmented,
@@ -124,6 +126,12 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
         [fitting]="rowsPage().pageSize === 0"
         (pageChanged)="rowsPage.set($event)"
       />
+    </section>
+
+    <section class="panel panel--wide" data-testid="ds-receive-rows">
+      <h2>الاستلام في الصفوف</h2>
+      <ams-receive-rows #receipt [rows]="arriving" [number]="asText" [money]="asMoney" />
+      <div class="ds-demo__row"><ams-button variant="primary" (click)="receipt.read() && toast.show('تم الاستلام.', 'success')">استلام</ams-button></div>
     </section>
 
     <section class="panel panel--wide" data-testid="ds-figures">
@@ -219,6 +227,12 @@ export class DsParts {
   protected sortTable(key: string): void {
     this.sort.update((s) => ({ key, descending: s?.key === key && !s.descending }));
   }
+  protected readonly arriving: readonly ReceiveRow[] = [
+    { id: '1', nameAr: 'عدس أصفر', unitAr: 'كجم', remaining: 20, price: 45 },
+    { id: '2', nameAr: 'سكر', unitAr: 'كجم', remaining: 50, price: null },
+  ];
+  protected readonly asText = (value: number): string => String(value);
+  protected readonly asMoney = (value: number): string => `${value} ج.م.`;
   protected readonly page = signal(1);
   /** The rows-per-page footer of a report; size 0 is «حسب الشاشة». */
   protected readonly rowsPage = signal<PageChange>({ page: 1, pageSize: 0 });

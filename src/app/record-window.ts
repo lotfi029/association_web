@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ApplicationRef, ComponentRef, EnvironmentInjector, Injector, Type, createComponent, inject } from '@angular/core';
-import { NavigationStart, Router } from '@angular/router';
+import { type ComponentRef, EnvironmentInjector, Injector, type OutputRef, type Type, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import type { RecordRef, RecordWindow } from '@core/nav/record-window';
@@ -9,75 +8,51 @@ import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
 import { SuppliersApiService } from '@data/suppliers/suppliers-api.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { ToastBus } from '@util/toast-bus';
+import { windowHost } from './window-host';
+
+/** A record's window that needs its id and nothing else. */
+interface PlainWindow {
+  readonly closed: OutputRef<void>;
+  readonly changed: OutputRef<void>;
+  /** Another record of the same kind is to open in its place. */
+  readonly openOther?: OutputRef<string>;
+}
+
+const PLAIN: Readonly<Record<'transaction' | 'account' | 'fund', { readonly input: string; readonly load: () => Promise<Type<PlainWindow>> }>> = {
+  transaction: { input: 'transactionId', load: () => import('@features/finance/transactions/transaction-drawer').then((m) => m.TransactionDrawer) },
+  account: { input: 'accountId', load: () => import('@features/finance/accounts/account-drawer').then((m) => m.AccountDrawer) },
+  fund: { input: 'fundId', load: () => import('@features/finance/funds/fund-drawer').then((m) => m.FundDrawer) },
+};
 
 /**
  * The app root's `RECORD_WINDOW`: the record's own window, as its list opens it, created on demand over the current page
  * and destroyed when it closes or the page is left. Each is loaded lazily, so it stays in its feature's chunk.
  */
 export function recordWindow(): RecordWindow {
-  const appRef = inject(ApplicationRef);
   const environmentInjector = inject(EnvironmentInjector);
   const errors = inject(ErrorDisplayService);
   const toast = inject(ToastBus);
   // The windows built on `ams-dialog` open at the side here too.
-  const elementInjector = Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: environmentInjector });
-  let current: ComponentRef<unknown> | null = null;
-  /** Counts what was asked for: a window still loading when another is opened, or the page is left, never appears. */
-  let asked = 0;
-
-  const close = () => {
-    asked++;
-    if (!current) return;
-    appRef.detachView(current.hostView);
-    current.destroy();
-    current = null;
-  };
-  inject(Router).events.subscribe((event) => {
-    if (event instanceof NavigationStart) close();
-  });
-
-  const show = <T>(type: Type<T>, inputs: Readonly<Record<string, unknown>>): ComponentRef<T> => {
-    close();
-    const ref = createComponent(type, { environmentInjector, elementInjector });
-    for (const [name, value] of Object.entries(inputs)) ref.setInput(name, value);
-    appRef.attachView(ref.hostView);
-    document.body.appendChild(ref.location.nativeElement as HTMLElement);
-    current = ref;
-    return ref;
-  };
+  const host = windowHost(Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: environmentInjector }));
+  const { show, close } = host;
 
   const fail = (error: unknown) =>
     toast.show(error instanceof HttpErrorResponse ? errors.messageFor(error) : 'تعذّر فتح السجل.', 'danger');
 
   const open = async (ref: RecordRef, changed: () => void): Promise<void> => {
-    close();
-    const mine = asked;
-    const left = () => mine !== asked;
+    const left = host.ask();
     const { id } = ref;
     switch (ref.kind) {
-      case 'transaction': {
-        const { TransactionDrawer } = await import('@features/finance/transactions/transaction-drawer');
-        if (left()) return;
-        const { instance } = show(TransactionDrawer, { transactionId: id });
-        instance.closed.subscribe(close);
-        instance.changed.subscribe(changed);
-        instance.openOther.subscribe((other) => start({ kind: 'transaction', id: other }, changed));
-        return;
-      }
-      case 'account': {
-        const { AccountDrawer } = await import('@features/finance/accounts/account-drawer');
-        if (left()) return;
-        const { instance } = show(AccountDrawer, { accountId: id });
-        instance.closed.subscribe(close);
-        instance.changed.subscribe(changed);
-        return;
-      }
+      case 'transaction':
+      case 'account':
       case 'fund': {
-        const { FundDrawer } = await import('@features/finance/funds/fund-drawer');
+        const { input, load } = PLAIN[ref.kind];
+        const type = await load();
         if (left()) return;
-        const { instance } = show(FundDrawer, { fundId: id });
+        const { instance } = show(type, { [input]: id });
         instance.closed.subscribe(close);
         instance.changed.subscribe(changed);
+        instance.openOther?.subscribe((other) => start({ kind: ref.kind, id: other }, changed));
         return;
       }
       case 'partyAccount': {
@@ -140,7 +115,7 @@ export function recordWindow(): RecordWindow {
   const refresh = (window: ComponentRef<unknown>, input: string, read: () => Promise<unknown>, changed: () => void) => {
     changed();
     read().then((row) => {
-      if (current === window) window.setInput(input, row);
+      if (host.isOpen(window)) window.setInput(input, row);
     }, fail);
   };
   const start = (ref: RecordRef, changed: () => void) => void open(ref, changed).catch(fail);

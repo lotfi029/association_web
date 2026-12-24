@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
+import { type OrganizationLetterhead, OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { AmsField } from '@ui/field/field';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
+import { draftOver } from '@util/draft-over';
 
 /** The API's limit for one line, counted after trimming. */
 const MAX_LINE = 150;
@@ -53,19 +54,19 @@ export class SignInTextCard {
   readonly canEdit = input.required<boolean>();
 
   protected readonly lines = LINES;
-  private readonly draft = signal<Partial<Record<LineKey, string>>>({});
+  private readonly edit = draftOver<Pick<OrganizationLetterhead, LineKey>>(() => this.store.value());
   readonly saving = signal(false);
-  readonly changed = computed(() => LINES.some(({ key }) => this.valueOf(key) !== (this.store.value()?.[key] ?? '')));
+  readonly changed = this.edit.changed;
   protected readonly refusal = signal('');
   /** The lines the last save found too long, until they are edited. */
   protected readonly tooLong = signal<readonly LineKey[]>([]);
 
   protected valueOf(key: LineKey): string {
-    return this.draft()[key] ?? this.store.value()?.[key] ?? '';
+    return this.edit.form()?.[key] ?? '';
   }
 
   protected set(key: LineKey, value: string): void {
-    this.draft.update((d) => ({ ...d, [key]: value }));
+    this.edit.set(key, value);
     this.refusal.set('');
     this.tooLong.update((keys) => keys.filter((k) => k !== key));
   }
@@ -77,7 +78,7 @@ export class SignInTextCard {
     this.saving.set(true);
     try {
       await this.store.saveSignInText(this.valueOf('signInLine1').trim() || null, this.valueOf('signInLine2').trim() || null);
-      this.draft.set({});
+      this.edit.clear();
     } catch (err) {
       this.refusal.set(this.errorDisplay.refusalFor(err as HttpErrorResponse));
     } finally {

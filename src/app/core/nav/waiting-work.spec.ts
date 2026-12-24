@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IA_GROUPS } from './ia';
-import { waitingLabel, waitingPlaces, waitingTotal, waitingWork } from './waiting-work';
+import { waitingLabel, waitingPlaces, waitingTotal, waitingUnknown, waitingWork } from './waiting-work';
 
 const everything = () => true;
 const holder = (...permissions: string[]) => (p: string) => permissions.includes(p);
@@ -47,6 +47,22 @@ describe('waitingWork: what waits for one person, each piece once', () => {
     expect(places(holder('Inventory.PurchaseOrders.View', 'Kitchen.Store.View'))).toEqual(['inv openPo']);
     expect(places(holder('Kitchen.Store.View'))).toEqual(['kit openPo']);
     expect(places(holder('HR.Employees.View'))).toEqual([]);
+  });
+
+  it('says which counts are not in: still loading, or failed, and only those the person has a place for', () => {
+    const service = (loading: readonly string[], failed: readonly string[]) => ({
+      pending: (key: string) => loading.includes(key) || failed.includes(key),
+      failed: (key: string) => failed.includes(key),
+    });
+    const unknown = (has: (p: string) => boolean, loading: readonly string[], failed: readonly string[]) => {
+      const state = waitingUnknown(has, service(loading, failed));
+      return [state.loading, state.failed.map((p) => p.key)];
+    };
+    expect(unknown(everything, [], [])).toEqual([false, []]);
+    expect(unknown(everything, ['fRev'], [])).toEqual([true, []]);
+    expect(unknown(everything, [], ['fRev'])).toEqual([false, ['fRev']]);
+    expect(unknown(everything, ['fRev'], ['dDoc'])).toEqual([true, ['dDoc']]);
+    expect(unknown(holder('Kitchen.Production.View'), ['fRev'], ['dDoc'])).toEqual([false, []]);
   });
 
   it('every count of the navigation table says in words what waits', () => {

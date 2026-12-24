@@ -10,7 +10,10 @@
 //   6. With nothing waiting (the counts answered as zero in the browser) the bell says so and no count or mark is left;
 //      «الرئيسية» says so too, and so does every card. The cards themselves: home-cards.mjs.
 //   7. HR, who may read none of the counts: the three are empty together, with nothing answered in the browser's place.
-//   8. A phone at 360px: the bottom bar says the menu's module names, whole, at 12px or more, with no sideways scroll.
+//   8. A phone at 360px: the bottom bar says the menu's module names, whole, at 12px or more, with no sideways scroll; the
+//      bell's lines and the scope's «إعادة المحاولة» are at least 44px.
+//   9. A count that fails (answered 500 in the browser): neither the bell nor «الرئيسية» says that nothing waits, and the bell's
+//      «إعادة المحاولة» brings the count back.
 // Data: something must wait for the two roles. A role with no draft document gets one KPROOF- internal stock issue, left as a
 // draft (BR-007); otherwise nothing is written.
 //   node e2e/cloud/waiting.mjs [shots dir]
@@ -182,6 +185,43 @@ async function checkNothing(s) {
   await proof.step(s, 'nothing waits', { expectUrl: '/home' });
 }
 
+/** One count that cannot be read, in this browser only: the bell and «الرئيسية» say so, and the retry brings it back. */
+async function checkFailed(browser, role) {
+  const s = await login(browser, role, { viewport: { width: 390, height: 844 }, touch: true });
+  const { page } = s;
+  const drafts = (url) => url.pathname === '/api/inventory/documents' && url.searchParams.get('status') === 'Draft';
+  await page.route(drafts, (route) => route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }));
+  await page.reload();
+  await visit(page, '/home');
+  await page.click('[data-testid="bell"] button');
+  const bell = page.locator('.tb__pop');
+  const said = await bell.innerText();
+  const home = await page.locator('[data-testid="home-waiting"]').count();
+  proof.check(`${role}: a count that failed: the bell says so, and nobody says that nothing waits`, said.includes('تعذّر تحميل بعض الأرقام.') && !said.includes(EMPTY) && home === 0, said.replace(/\s+/g, ' '));
+  const small = await page.$$eval('.tb__pop a, .tb__pop button', (els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
+  proof.check(`${role}: phone: every target of the bell is at least 44px`, small === 0, `${small} lower`);
+  await shot(s, 'bell-failed');
+  await proof.axe(s, 'the bell, a count failed');
+  await page.unroute(drafts);
+  await bell.locator('[data-testid="load-retry"] button').click();
+  await page.locator('[data-bell-key="dDoc"]').waitFor({ timeout: 15000 });
+  proof.check(`${role}: «إعادة المحاولة» brings the count back, the list still open`, (await bellState(page)).open && !(await bell.innerText()).includes('تعذّر'), '');
+  await s.context.close();
+}
+
+/** The scope that cannot be read, on a phone: its «إعادة المحاولة» is a full target. */
+async function checkScopeRetry(browser, role) {
+  const s = await login(browser, role, { viewport: { width: 390, height: 844 }, touch: true });
+  const { page } = s;
+  await page.route((url) => url.pathname === '/api/inventory/warehouses/mine', (route) => route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }));
+  await visit(page, '/inventory/stock');
+  const retry = page.locator('.tb__retry');
+  await retry.waitFor({ timeout: 15000 });
+  const box = await retry.boundingBox();
+  proof.check(`${role}: phone: the scope's «إعادة المحاولة» is at least 44px`, box.height >= 44, `${box.height}px`);
+  await s.context.close();
+}
+
 /** A real person with nothing waiting: the same check as above, with the server's own answers. */
 async function checkNobodyWaits(browser, role) {
   const s = await login(browser, role);
@@ -235,6 +275,8 @@ try {
     await s.context.close();
     await checkPhoneBar(browser, role);
   }
+  await checkFailed(browser, 'Storekeeper');
+  await checkScopeRetry(browser, 'Admin');
   await checkNobodyWaits(browser, 'HR');
 } catch (e) {
   proof.fail(`aborted: ${e.message.split('\n')[0]}`);

@@ -1,6 +1,6 @@
-import { HttpErrorResponse, type HttpResponse } from '@angular/common/http';
+import type { HttpResponse } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, forkJoin, map, type Observable, of, throwError } from 'rxjs';
+import { forkJoin, map, type Observable, of } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, KitchenPermissions } from '@core/permissions/permissions';
@@ -127,15 +127,13 @@ export class ModuleFigures {
     return this.figures[group] ?? [];
   }
 
-  /** One value for each figure of `of(group)`: `null` where the person may not read it, the API refuses it or does not send
-   * it, or the menu has it. Any other failure fails the whole read. */
+  /** One value for each figure of `of(group)`: `null` where the person may not read it, the API does not send it, or the
+   * menu has it. A failure fails the whole read, a refusal too: a call is made only with a permission it accepts. */
   read(group: string): Observable<readonly (number | null)[]> {
     const values = this.of(group).map(({ reads }) => {
       const allowed = reads?.find((r) => r.anyOf.some((p) => this.permissions.has(p)));
-      return allowed ? allowed.read().pipe(map((v) => v ?? null), catchError(refused)) : of(null);
+      return allowed ? allowed.read().pipe(map((v) => v ?? null)) : of(null);
     });
     return values.length ? forkJoin(values) : of([]);
   }
 }
-
-const refused = (error: unknown): Observable<null> => (error instanceof HttpErrorResponse && error.status === 403 ? of(null) : throwError(() => error));

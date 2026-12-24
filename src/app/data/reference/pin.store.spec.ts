@@ -20,7 +20,11 @@ describe('PinStore', () => {
   const open = (options: { limit?: number; canOpen?: (id: string) => boolean; startWith?: () => readonly string[] } = {}) =>
     TestBed.inject(PinStore).list('menuPins', { canOpen: () => true, ...options });
   const read = () => http.expectOne({ method: 'GET', url: URL });
-  const save = () => http.expectOne({ method: 'PUT', url: `${URL}/menuPins` });
+  /** The save on its way; `onServer` answers the read that goes before it. */
+  const save = (onServer?: ReturnType<typeof pins>, kind = 'menuPins') => {
+    if (onServer) read().flush(onServer);
+    return http.expectOne({ method: 'PUT', url: `${URL}/${kind}` });
+  };
 
   beforeEach(() => {
     localStorage.clear();
@@ -37,7 +41,7 @@ describe('PinStore', () => {
     read().flush(pins(['docs']));
     list.toggle('kprod');
     expect(list.ids()).toEqual(['docs', 'kprod']);
-    const put = save();
+    const put = save(pins(['docs']));
     expect(put.request.body).toEqual({ ids: ['docs', 'kprod'] });
     put.flush(pins(['docs', 'kprod']));
     expect(list.ids()).toEqual(['docs', 'kprod']);
@@ -48,10 +52,56 @@ describe('PinStore', () => {
     read().flush(pins(['docs', 'kprod', 'floan']));
     list.toggle('kprod');
     expect(list.ids()).toEqual(['docs', 'floan']);
-    const put = save();
+    const put = save(pins(['docs', 'kprod', 'floan']));
     expect(put.request.body).toEqual({ ids: ['docs', 'floan'] });
     put.flush(pins(['docs', 'floan']));
     expect(list.ids()).toEqual(['docs', 'floan']);
+  });
+
+  for (const kind of ['menuPins', 'createPins', 'reportPins'] as const) {
+    it(`${kind}: a pin made on another device since the read is kept by the next save here`, () => {
+      const list = TestBed.inject(PinStore).list(kind, { canOpen: () => true });
+      const server = (ids: readonly string[]) => ({ ...pins(), [kind]: ids });
+      read().flush(server(['docs', 'kprod']));
+      list.toggle('floan');
+      expect(list.ids()).toEqual(['docs', 'kprod', 'floan']);
+      // The other device unpinned «docs» and pinned «emps».
+      const put = save(server(['kprod', 'emps']), kind);
+      expect(put.request.body).toEqual({ ids: ['kprod', 'emps', 'floan'] });
+      put.flush(server(['kprod', 'emps', 'floan']));
+      expect(list.ids()).toEqual(['kprod', 'emps', 'floan']);
+      list.toggle('kprod');
+      expect(save(server(['kprod', 'emps', 'floan', 'fov']), kind).request.body).toEqual({ ids: ['emps', 'floan', 'fov'] });
+    });
+  }
+
+  it('a list another device filled meanwhile takes no more', () => {
+    const list = open({ limit: 2 });
+    read().flush(pins(['docs']));
+    list.toggle('kprod');
+    const put = save(pins(['docs', 'floan']));
+    expect(put.request.body).toEqual({ ids: ['docs', 'floan'] });
+    put.flush(pins(['docs', 'floan']));
+    expect(list.ids()).toEqual(['docs', 'floan']);
+  });
+
+  it('a save whose read fails is taken back and says so', () => {
+    const list = open();
+    read().flush(pins(['docs']));
+    list.toggle('kprod');
+    read().error(new ProgressEvent('error'));
+    expect(list.ids()).toEqual(['docs']);
+    expect(TestBed.inject(ToastBus).messages().map((m) => m.text)).toEqual(['لم يُحفظ تغيير المثبّتة، فعادت كما كانت.']);
+  });
+
+  it('changes made while the list is read again go in the one save', () => {
+    const list = open();
+    read().flush(pins(['docs']));
+    list.toggle('kprod');
+    list.toggle('floan');
+    const put = save(pins(['docs']));
+    expect(put.request.body).toEqual({ ids: ['docs', 'kprod', 'floan'] });
+    put.flush(pins(['docs', 'kprod', 'floan']));
   });
 
   it('at its limit a list takes no more, and takes one again after an unpin', () => {
@@ -61,11 +111,11 @@ describe('PinStore', () => {
     list.toggle('floan');
     expect(list.ids()).toEqual(['docs', 'kprod']);
     list.toggle('docs');
-    save().flush(pins(['kprod']));
+    save(pins(['docs', 'kprod'])).flush(pins(['kprod']));
     expect(list.full()).toBe(false);
     list.toggle('floan');
     expect(list.ids()).toEqual(['kprod', 'floan']);
-    save().flush(pins(['kprod', 'floan']));
+    save(pins(['kprod'])).flush(pins(['kprod', 'floan']));
   });
 
   it('a pin the person can no longer open is not shown and takes no place, and is there again with the access', () => {
@@ -76,7 +126,7 @@ describe('PinStore', () => {
     expect(list.full()).toBe(false);
     list.toggle('floan');
     expect(list.ids()).toEqual(['docs', 'floan']);
-    save().flush(pins(['kprod', 'docs', 'floan']));
+    save(pins(['kprod', 'docs'])).flush(pins(['kprod', 'docs', 'floan']));
     allowed.set(['kprod', 'docs']);
     expect(list.ids()).toEqual(['kprod', 'docs']);
   });
@@ -88,7 +138,7 @@ describe('PinStore', () => {
     expect(list.full()).toBe(true);
     list.toggle('kprod');
     expect(list.ids()).toEqual(['docs', 'floan']);
-    const put = save();
+    const put = save(pins());
     expect(put.request.body).toEqual({ ids: ['docs', 'floan'] });
     put.flush(pins(['docs', 'floan']));
     expect(list.ids()).toEqual(['docs', 'floan']);
@@ -103,7 +153,7 @@ describe('PinStore', () => {
     const list = open();
     read().flush(pins(['docs']));
     list.toggle('kprod');
-    save().flush({ title: 'Preference.InvalidId', status: 400, detail: 'المعرّف غير صالح.' }, { status: 400, statusText: 'Bad Request' });
+    save(pins(['docs'])).flush({ title: 'Preference.InvalidId', status: 400, detail: 'المعرّف غير صالح.' }, { status: 400, statusText: 'Bad Request' });
     expect(list.ids()).toEqual(['docs']);
     const said = TestBed.inject(ToastBus).messages();
     expect(said.map((m) => [m.kind, m.text])).toEqual([['danger', 'لم يُحفظ تغيير المثبّتة، فعادت كما كانت. المعرّف غير صالح.']]);
@@ -113,13 +163,14 @@ describe('PinStore', () => {
     const list = open();
     read().flush(pins(['docs']));
     list.toggle('kprod');
+    const first = save(pins(['docs']));
     list.toggle('floan');
     expect(list.ids()).toEqual(['docs', 'kprod', 'floan']);
-    const first = save(); // one PUT only
+    http.expectNone(URL); // the second waits
     expect(first.request.body).toEqual({ ids: ['docs', 'kprod'] });
     first.error(new ProgressEvent('error'));
     expect(list.ids()).toEqual(['docs', 'floan']);
-    const second = save();
+    const second = save(pins(['docs']));
     expect(second.request.body).toEqual({ ids: ['docs', 'floan'] });
     second.flush(pins(['docs', 'floan']));
     expect(list.ids()).toEqual(['docs', 'floan']);
@@ -161,7 +212,7 @@ describe('PinStore', () => {
     expect(list.ids()).toEqual(['floan']);
     list.toggle('kprod');
     expect(JSON.parse(localStorage.getItem('ams.pins.sara')!)).toEqual(pins(['floan'])); // only what the server has
-    save().flush(pins(['floan', 'kprod']));
+    save(pins(['floan'])).flush(pins(['floan', 'kprod']));
     expect(JSON.parse(localStorage.getItem('ams.pins.sara')!)).toEqual(pins(['floan', 'kprod']));
   });
 
@@ -177,7 +228,7 @@ describe('PinStore', () => {
     const list = open();
     read().flush(pins(['docs']));
     list.toggle('kprod');
-    const late = save();
+    const late = save(pins(['docs']));
     user.set(null);
     TestBed.inject(SessionResets).resetAll();
     expect(late.cancelled).toBe(true);

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -10,7 +10,7 @@ import { HomePage } from '@features/home/home-page';
 import { Shell } from '@layout/shell/shell';
 
 /** One set of sample counts, each with the permission its read needs. */
-const COUNTS: Readonly<Record<string, readonly [permission: string, count: number]>> = {
+const COUNTS: Readonly<Record<string, readonly [permission: string, count: number | Observable<number>]>> = {
   // Of the 5 draft documents, 2 are adjustments: the work is 5, not 7.
   dDoc: ['Inventory.StockEntries.View', 5],
   dSa: ['Inventory.StockCounts.View', 2],
@@ -27,7 +27,7 @@ async function open(held: readonly string[], counts = COUNTS) {
       provideRouter([{ path: 'home', component: HomePage }]),
       provideHttpClient(),
       provideHttpClientTesting(),
-      { provide: NAV_BADGE_SOURCES, useValue: Object.entries(counts).map(([key, [permission, count]]) => ({ key, permission, load: () => of(count) })) },
+      { provide: NAV_BADGE_SOURCES, useValue: Object.entries(counts).map(([key, [permission, count]]) => ({ key, permission, load: () => (typeof count === 'number' ? of(count) : count) })) },
       {
         provide: PermissionService,
         useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has), displayName: () => 'سارة', roles: () => [], employeeId: () => null },
@@ -44,7 +44,8 @@ async function open(held: readonly string[], counts = COUNTS) {
   return {
     el,
     totals: () => ({ bell: sum('.tb__pop-count'), menu: sum('.sb__sub .sb__badge'), cards: sum('[data-home-card] [data-work] .num') }),
-    line: () => el.querySelector('[data-testid="home-waiting"]')!.textContent!.trim(),
+    line: () => el.querySelector('[data-testid="home-waiting"]')?.textContent!.trim() ?? null,
+    bell: () => el.querySelector('.tb__pop')!.textContent!,
   };
 }
 
@@ -71,4 +72,19 @@ describe('the waiting work: the bell, the menu and the cards of «الرئيسي
     expect(el.querySelector('.sb__badge, .sb__dot, .tb__dot')).toBeNull();
     expect(line()).toBe('لا شيء مطلوب منك الآن');
   });
+
+  for (const [state, read, words] of [
+    ['loading', NEVER, 'جارٍ التحميل'],
+    ['failed', throwError(() => new Error('down')), 'تعذّر تحميل بعض'],
+  ] as const) {
+    it(`agree when a count is ${state}: neither the bell nor the page says that nothing waits`, async () => {
+      const { el, totals, line, bell } = await open(['Inventory.StockEntries.View'], { dDoc: ['Inventory.StockEntries.View', read] });
+      expect(totals()).toEqual({ bell: 0, menu: 0, cards: 0 });
+      expect(line()).toBeNull();
+      expect(bell()).toContain(words);
+      expect(bell()).not.toContain('لا شيء مطلوب');
+      expect(el.querySelector('[data-home-card="inv"]')!.textContent).toContain(words);
+      expect(el.querySelector('[data-home-card="inv"]')!.textContent).not.toContain('لا شيء مطلوب');
+    });
+  }
 });

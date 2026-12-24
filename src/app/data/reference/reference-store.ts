@@ -283,6 +283,18 @@ const SUPPLIER_LOOKUP_PERMISSIONS = [
   BeneficiariesPermissions.Sponsorships.View,
 ] as const;
 
+/** What names a warehouse: the whole list, or `GET /api/kitchen/lookups/warehouses` (`kitchen-lookups-api.service.ts`). */
+const WAREHOUSE_NAME_PERMISSIONS = [
+  InventoryPermissions.Warehouses.View,
+  KitchenPermissions.Production.View,
+  KitchenPermissions.Meals.View,
+  KitchenPermissions.Stock.View,
+  KitchenPermissions.Settings.View,
+] as const;
+
+/** What names a family: the whole list, or `GET /api/kitchen/lookups/beneficiaries`. */
+const BENEFICIARY_NAME_PERMISSIONS = [BeneficiariesPermissions.Beneficiaries.View, KitchenPermissions.MealDistributions.View] as const;
+
 /**
  * M0. Signal caches for the reference data every module screen needs to resolve an id into a
  * display name — items, units, item groups, warehouses, kitchens, meals, suppliers,
@@ -463,6 +475,10 @@ export class ReferenceStore {
   /** W0 (R1): true when the caller may use `GET /api/suppliers/lookup` at all (the picker's gate). */
   readonly canLookupSuppliers = computed(() => SUPPLIER_LOOKUP_PERMISSIONS.some((p) => this.permissions.has(p)));
 
+  /** The caller has a source for a warehouse's name, and for a family's: the whole list or the lookup by id. */
+  readonly canNameWarehouses = computed(() => WAREHOUSE_NAME_PERMISSIONS.some((p) => this.permissions.has(p)));
+  readonly canNameBeneficiaries = computed(() => BENEFICIARY_NAME_PERMISSIONS.some((p) => this.permissions.has(p)));
+
   /** Merges the Inventory whole-list branch (if the caller holds `Inventory.Warehouses.View`)
    * with whatever the Kitchen batch branch has resolved so far — a caller with neither
    * permission simply resolves nothing, which is correct (nobody without one of those two
@@ -566,12 +582,16 @@ export class ReferenceStore {
     this.itemsMissBatch.request(ids.filter((id) => id && !known.has(id)));
   }
 
+  /** A no-op for `Beneficiaries.View` (the whole list has every id) and for a caller the lookup would refuse. */
   resolveBeneficiaries(ids: readonly string[]): void {
-    if (!this.permissions.has(BeneficiariesPermissions.Beneficiaries.View)) this.kitchenBeneficiariesBatch.request(ids);
+    if (this.permissions.has(BeneficiariesPermissions.Beneficiaries.View) || !this.canNameBeneficiaries()) return;
+    this.kitchenBeneficiariesBatch.request(ids);
   }
 
+  /** As `resolveBeneficiaries`, for warehouses. */
   resolveWarehouses(ids: readonly string[]): void {
-    if (!this.permissions.has(InventoryPermissions.Warehouses.View)) this.kitchenWarehousesBatch.request(ids);
+    if (this.permissions.has(InventoryPermissions.Warehouses.View) || !this.canNameWarehouses()) return;
+    this.kitchenWarehousesBatch.request(ids);
   }
 
   /** W0 (R1): resolves supplier names for a caller without `Suppliers.View` (a no-op for one who has it — the

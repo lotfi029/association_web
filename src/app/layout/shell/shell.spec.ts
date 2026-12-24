@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { defer, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -62,7 +62,7 @@ describe('app-shell: the phone menu', () => {
 });
 
 /** The shell for a person holding `held` (`null`: everything), each count of `counts` read with its permission. */
-function openShell(held: readonly string[] | null, counts: Readonly<Record<string, readonly [permission: string, count: number]>>) {
+function openShell(held: readonly string[] | null, counts: Readonly<Record<string, readonly [permission: string, count: number | Observable<number>]>>) {
   const has = (p: string) => held === null || held.includes(p);
   const asked: string[] = [];
   const sources = Object.entries(counts).map(([key, [permission, count]]) => ({
@@ -70,7 +70,7 @@ function openShell(held: readonly string[] | null, counts: Readonly<Record<strin
     permission,
     load: () => {
       asked.push(key);
-      return of(count);
+      return typeof count === 'number' ? of(count) : count;
     },
   }));
   TestBed.configureTestingModule({
@@ -93,6 +93,10 @@ function openShell(held: readonly string[] | null, counts: Readonly<Record<strin
   const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
   return {
     el,
+    render: () => {
+      fixture.detectChanges();
+      TestBed.tick();
+    },
     asked,
     count,
     bell: () => [...el.querySelectorAll<HTMLAnchorElement>('[data-bell-key]')].map((a) => `${a.textContent!.trim()} → ${a.getAttribute('href')}`),
@@ -142,6 +146,36 @@ describe('app-shell: the waiting work', () => {
     expect(el.querySelector('[data-testid="bell"] button')!.getAttribute('aria-label')).toBe('التنبيهات');
     expect(el.querySelector('.tb__dot, .sb__badge, .sb__dot')).toBeNull();
   });
+
+  it('a count still loading: the bell shows what is in, and does not say that nothing waits', () => {
+    const { el, bell } = openShell(null, { fRev: ['Finance.Transactions.View', 0], readyLn: ['Kitchen.Production.View', NEVER] });
+    expect(bell()).toEqual([]);
+    expect(el.querySelector('.tb__pop')!.textContent).toContain('جارٍ التحميل');
+    expect(el.querySelector('.tb__pop')!.textContent).not.toContain('لا شيء مطلوب');
+  });
+
+  it('a count that failed: the bell says so, and «إعادة المحاولة» reads that count only', () => {
+    let down = true;
+    const { el, asked, bell, render } = openShell(null, {
+      fRev: ['Finance.Transactions.View', 0],
+      readyLn: ['Kitchen.Production.View', defer(() => (down ? throwError(() => new Error('down')) : of(4)))],
+    });
+    const list = el.querySelector('.tb__pop')!;
+    expect(list.textContent).toContain('تعذّر تحميل بعض الأرقام.');
+    expect(list.textContent).not.toContain('لا شيء مطلوب');
+    down = false;
+    asked.length = 0;
+    list.querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')!.click();
+    render();
+    expect(asked).toEqual(['readyLn']);
+    expect(bell()).toEqual(['بنود إنتاج جاهزة للتشغيل4 → /kitchen/production?tab=lines']);
+    expect(list.textContent).not.toContain('تعذّر');
+  });
+
+  it('a count the person may not read is not waited for: the bell can say that nothing waits', () => {
+    const { el } = openShell(['Finance.Transactions.View'], { fRev: ['Finance.Transactions.View', 0], readyLn: ['Kitchen.Production.View', NEVER] });
+    expect(el.querySelector('.tb__pop')!.textContent).toContain('لا شيء مطلوب منك الآن.');
+  });
 });
 
 describe('app-shell: «المثبّتة»', () => {
@@ -189,6 +223,7 @@ describe('app-shell: «المثبّتة»', () => {
     pinButton('kprod').click();
     render();
     expect(pinned()).toEqual(['المستندات', 'الإنتاج']);
+    http.expectOne(PREFERENCES).flush({ menuPins: ['docs'], createPins: [], reportPins: [] });
     http.expectOne(`${PREFERENCES}/menuPins`).error(new ProgressEvent('error'));
     render();
     expect(pinned()).toEqual(['المستندات']);
@@ -201,7 +236,7 @@ describe('app-shell: «المثبّتة»', () => {
     pinButton('fov').click();
     render();
     expect(pinned()).toEqual(['نظرة عامة', 'المستندات']);
-    http.expectOne(`${PREFERENCES}/menuPins`);
+    http.expectOne(PREFERENCES);
   });
 
   it('a pinned page the person may no longer open is not shown', () => {

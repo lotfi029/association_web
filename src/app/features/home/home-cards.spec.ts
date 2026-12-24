@@ -162,11 +162,10 @@ describe('HomePage: the module cards', () => {
       expect(figures('hr')).toEqual(['36 موظفون نشطون', '7 الأقسام']);
     });
 
-    it('shows «—», never 0, for a figure that is refused, not sent, or not this person\'s to see', async () => {
-      await show(['Finance.Loans.View', 'Inventory.Beneficiaries.View', 'Beneficiaries.Sponsorships.View', 'HR.Employees.View', 'Inventory.StockEntries.View']);
+    it('shows «—», never 0, for a figure that is not sent, or not this person\'s to see', async () => {
+      await show(['Finance.Loans.View', 'Inventory.Beneficiaries.View', 'HR.Employees.View', 'Inventory.StockEntries.View']);
       asked('/api/finance/loans').flush([{}]);
       asked('/api/families/facets').flush({ total: 0, facets: {} });
-      asked('/api/spn/dashboard').flush(null, { status: 403, statusText: 'x' });
       asked('/api/employees').flush({ items: [], totalCount: null });
       await settle();
       expect(figures('fin')).toEqual(['— حركات اليوم', '— قروض مفتوحة']);
@@ -174,6 +173,14 @@ describe('HomePage: the module cards', () => {
       expect(figures('hr')).toEqual(['— موظفون نشطون', '— الأقسام']);
       expect(figures('inv')).toEqual(['— تحويلات في الطريق', '— أوامر شراء مفتوحة']);
       expect(el().querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('a figure that is refused fails its card like any other failure: the call and its gate disagree', async () => {
+      await show(['Inventory.Beneficiaries.View', 'Beneficiaries.Sponsorships.View']);
+      asked('/api/families/facets').flush({ total: 1, facets: { status: { Active: 1 } } });
+      asked('/api/spn/dashboard').flush(null, { status: 403, statusText: 'x' });
+      await settle();
+      expect(el().querySelector('[data-home-card="bensup"] [data-testid="load-retry"]')).not.toBeNull();
     });
 
     it('does not ask again when the counts are refreshed', async () => {

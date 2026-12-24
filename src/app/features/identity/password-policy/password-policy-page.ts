@@ -8,10 +8,11 @@ import { SettingsPermissions } from '@core/permissions/permissions';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { IdentitySettingsApiService, type PasswordPolicyUpdate } from '@data/identity/identity-settings-api.service';
 import { checkedOf } from '@util/dom';
+import { draftOver } from '@util/draft-over';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsCard } from '@ui/card/card';
-import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsField } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 
@@ -56,7 +57,7 @@ const FLAGS: readonly { readonly key: FlagKey; readonly label: string }[] = [
  */
 @Component({
   selector: 'app-password-policy-page',
-  imports: [AmsCard, AmsConfirmDialog, AmsField, AmsLoadError, AmsLoading, AmsSettingsCard],
+  imports: [AmsCard, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsSettingsCard],
   templateUrl: './password-policy-page.html',
   styleUrl: './password-policy-page.scss',
 })
@@ -67,7 +68,7 @@ export class PasswordPolicyPage implements AsksBeforeLeaving {
 
   protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
   protected readonly policy = safeRxResource({ stream: () => this.api.passwordPolicy() });
-  private readonly saved = computed<PasswordPolicyUpdate | null>(() => {
+  private readonly edit = draftOver<PasswordPolicyUpdate>(() => {
     const p = this.policy.value();
     if (!p) return null;
     return {
@@ -80,16 +81,8 @@ export class PasswordPolicyPage implements AsksBeforeLeaving {
       historyCount: p.historyCount,
     };
   });
-  /** Only what was changed here and not saved yet. */
-  private readonly draft = signal<Partial<PasswordPolicyUpdate>>({});
-  protected readonly form = computed<PasswordPolicyUpdate | null>(() => {
-    const saved = this.saved();
-    return saved && { ...saved, ...this.draft() };
-  });
-  protected readonly changed = computed(() => {
-    const [saved, form] = [this.saved(), this.form()];
-    return !!saved && !!form && (Object.keys(saved) as (keyof PasswordPolicyUpdate)[]).some((k) => saved[k] !== form[k]);
-  });
+  protected readonly form = this.edit.form;
+  protected readonly changed = this.edit.changed;
   protected readonly saving = signal(false);
   protected readonly problem = signal('');
   protected readonly labels = LABELS;
@@ -97,7 +90,7 @@ export class PasswordPolicyPage implements AsksBeforeLeaving {
   protected readonly flags = FLAGS;
   protected readonly checkedOf = checkedOf;
 
-  private readonly leave = viewChild.required(AmsConfirmDialog);
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
 
   protected readonly modified = computed(() => {
     const p = this.policy.value();
@@ -112,14 +105,13 @@ export class PasswordPolicyPage implements AsksBeforeLeaving {
   }
 
   protected set(key: NumberKey | FlagKey, value: number | boolean | null): void {
-    this.draft.update((d) => ({ ...d, [key]: value ?? Number.NaN }));
+    this.edit.set(key, value ?? Number.NaN);
     this.problem.set('');
   }
 
-  /** The route's `leaveGuard` asks here. While a save runs nobody leaves. */
+  /** The route's `leaveGuard` asks here. */
   mayLeave(): boolean | Promise<boolean> {
-    if (this.saving()) return false;
-    return this.changed() ? this.leave().request() : true;
+    return this.leave().mayLeave({ saving: this.saving(), changed: this.changed() });
   }
 
   protected async save(): Promise<void> {
@@ -131,7 +123,7 @@ export class PasswordPolicyPage implements AsksBeforeLeaving {
     try {
       await firstValueFrom(this.api.savePasswordPolicy(body));
       this.policy.update((p) => p && { ...p, ...body });
-      this.draft.set({});
+      this.edit.clear();
       this.policy.reload(); // «آخر تعديل»
     } catch (err) {
       this.problem.set(this.errorDisplay.refusalFor(err as HttpErrorResponse));

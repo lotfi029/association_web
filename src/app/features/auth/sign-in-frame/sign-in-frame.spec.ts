@@ -70,7 +70,7 @@ describe('the sign-in panel', () => {
   });
 
   it('while the answer is late says the name it already has, and the form is there', async () => {
-    expect(said()).toEqual(['رواد للأعمال الخيرية', SYSTEM]);
+    expect(said()).toEqual(['جمعية رواد للأعمال الخيرية', SYSTEM]);
     expect((fixture.nativeElement as HTMLElement).querySelector('form')).not.toBeNull();
     asked();
   });
@@ -85,7 +85,7 @@ describe('the sign-in panel', () => {
     if (status) read.flush({ title: 'x', status, detail: 'must_change_password' }, { status, statusText: 'x' });
     else read.error(new ProgressEvent('error'));
     await settle();
-    expect(said()).toEqual(['رواد للأعمال الخيرية', SYSTEM]);
+    expect(said()).toEqual(['جمعية رواد للأعمال الخيرية', SYSTEM]);
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).toBeNull();
     expect(go).not.toHaveBeenCalled();
   });

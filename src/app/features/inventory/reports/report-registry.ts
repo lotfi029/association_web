@@ -18,7 +18,7 @@ import type {
   RetirementSummary,
 } from '@data/inventory/models/lending.model';
 import type { ReferenceStore } from '@data/reference/reference-store';
-import type { PillVariant } from '@ui/pill/pill';
+import type { ReportColumn } from '@ui/report-shell/report-column';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { enumLabel } from '@util/enum-labels';
 import { DOC_TABS, isDocType } from '../documents/shared/document-rules';
@@ -56,21 +56,11 @@ export interface ReportFilterDef {
   readonly defaultOn?: boolean;
 }
 
-export interface ReportColumnDef<TRow> {
-  readonly key: string;
-  readonly label: string;
-  /** Method-shorthand signature (bivariant), so a `ReportColumnDef<SomeRow>` literal satisfies `ReportColumnDef<unknown>`. */
-  value(row: TRow, ctx: ReportCtx): string;
+export interface ReportColumnDef<TRow> extends ReportColumn<TRow, ReportCtx, RecordRef> {
   /** M9 F11: CSV export's own value when it differs from the on-screen `value()` (the raw number). */
   csvValue?(row: TRow, ctx: ReportCtx): string | number | null;
-  /** The code of what the cell names, shown under the name. */
-  code?(row: TRow): string | null;
   /** The code's heading in a file the browser builds, where it keeps a column of its own before this one. */
   readonly codeLabel?: string;
-  /** The record the name opens. */
-  record?(row: TRow, ctx: ReportCtx): RecordRef | null;
-  /** A status: its words in a pill of this tone. */
-  tone?(row: TRow): PillVariant | null;
 }
 
 /** A metric tile from the API's own totals (never a sum of the rows on screen). */
@@ -116,6 +106,9 @@ export interface ReportDef {
   /** «أمر شراء»: the rows are items short in a warehouse (`LowStockRow`), and a purchase order starts from them. */
   readonly purchaseOrder?: boolean;
 }
+
+/** An item under its minimum, as the balance and the low-stock report both say it. */
+const BELOW_MINIMUM = 'تحت الحد';
 
 function warehouseName(ctx: ReportCtx, id: string | null): string {
   return id ? (ctx.referenceStore.warehouses().get(id)?.nameAr ?? '—') : '—';
@@ -188,7 +181,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'below',
         label: 'تحت الحد',
-        value: (r: StockBalanceRow) => (r.belowMinimum ? 'تحت الحد' : '—'),
+        value: (r: StockBalanceRow) => (r.belowMinimum ? BELOW_MINIMUM : '—'),
         tone: (r: StockBalanceRow) => (r.belowMinimum ? 'warning' : null),
       },
     ],
@@ -296,6 +289,12 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         label: 'العجز',
         value: (r: LowStockRow) => number(r.shortfall),
         csvValue: (r: LowStockRow) => r.shortfall,
+      },
+      {
+        key: 'state',
+        label: 'الحالة',
+        value: (r: LowStockRow) => (r.qty <= 0 ? 'نفد' : BELOW_MINIMUM),
+        tone: (r: LowStockRow) => (r.qty <= 0 ? 'danger' : 'warning'),
       },
     ],
     fetch: (api, p) => api.lowStock(p),

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { HomeDrafts } from './home-drafts';
@@ -51,6 +51,9 @@ describe('HomeDrafts', () => {
     fixture.detectChanges();
   };
 
+  let namesReadable: boolean;
+  beforeEach(() => (namesReadable = true));
+
   async function show(...kinds: Kind[]): Promise<void> {
     asked = [];
     const held = kinds.map((k) => VIEWS[k]);
@@ -66,7 +69,12 @@ describe('HomeDrafts', () => {
             suppliers: () => new Map([['s1', { nameAr: 'شركة النور' }]]),
             beneficiaries: () => new Map([['f1', { fullNameAr: 'أسرة أحمد سيد' }]]),
             warehouses: () => new Map([['w1', { nameAr: 'المخزن الرئيسي' }], ['w2', { nameAr: 'مخزن الفرع' }]]),
+            canLookupSuppliers: () => namesReadable,
+            canNameBeneficiaries: () => namesReadable,
+            canNameWarehouses: () => namesReadable,
             resolveSuppliers: (ids: readonly string[]) => asked.push(...ids),
+            resolveBeneficiaries: (ids: readonly string[]) => asked.push(...ids),
+            resolveWarehouses: (ids: readonly string[]) => asked.push(...ids),
           },
         },
       ],
@@ -109,12 +117,12 @@ describe('HomeDrafts', () => {
     expect(links()[0].getAttribute('href')).toBe('/kitchen/lines/l1');
   });
 
-  it('says who or where a stock document is for, and leaves out a name it cannot read', async () => {
+  it('says who or where a stock document is for, and «—» for a name that is not in yet', async () => {
     await show('documents');
     const at = (minute: number) => ({ id: `d${minute}`, reason: null, createdAtUtc: `2026-12-20T09:${60 - minute}:00Z` });
     const expected: readonly [object, string][] = [
       [{ issueTo: 'Family', familyId: 'f1' }, 'صرف إلى أسرة أحمد سيد'],
-      [{ issueTo: 'Family', familyId: 'unknown' }, 'صرف لأسرة'],
+      [{ issueTo: 'Family', familyId: 'unknown' }, 'صرف إلى —'],
       [{ issueTo: 'Sponsor', supplierId: 's1' }, 'صرف لكفيل: شركة النور'],
       [{ issueTo: 'Kitchen' }, 'صرف للمطبخ'],
       [{ issueTo: 'Family', familyId: 'f1', isReturn: true }, 'مرتجع صرف من أسرة أحمد سيد'],
@@ -129,6 +137,23 @@ describe('HomeDrafts', () => {
     el().querySelector('button')?.click();
     await settle();
     expect(links().map((a) => text(a.querySelector('b')))).toEqual(expected.map(([, title]) => title));
+  });
+
+  it('leaves out a name the person has no way to read', async () => {
+    namesReadable = false;
+    await show('documents');
+    await answer('documents', [
+      doc({ id: 'd3', issueTo: 'Family', familyId: 'x', createdAtUtc: '2026-12-20T09:03:00Z' }),
+      doc({ id: 'd2', docType: 'StockTransfer', targetWarehouseId: 'x', createdAtUtc: '2026-12-20T09:02:00Z' }),
+      doc({ id: 'd1', docType: 'PurchaseReceipt', supplierId: 'x', createdAtUtc: '2026-12-20T09:01:00Z' }),
+    ]);
+    expect(links().map((a) => text(a.querySelector('b')))).toEqual(['صرف لأسرة', 'تحويل أصناف', 'استلام مشتريات']);
+  });
+
+  it('asks by id for the family and the target warehouse of the drafts on screen', async () => {
+    await show('documents');
+    await answer('documents', [doc({ id: 'd2', issueTo: 'Family', familyId: 'f9' }), doc({ docType: 'StockTransfer', targetWarehouseId: 'w9' })]);
+    expect(new Set(asked)).toEqual(new Set(['f9', 'w9']));
   });
 
   it('shows the newest three across the kinds, and opens the rest below them', async () => {

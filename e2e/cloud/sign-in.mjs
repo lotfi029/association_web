@@ -72,7 +72,7 @@ async function signedOut(browser, size) {
   proof.check(name('nothing set: the name and the system only'), bare.band === `جمعية رواد ${SYSTEM}` && !bare.all.includes('مشهرة'), bare.band);
   const failed = await answered({ status: 429, body: '' });
   const quiet = (await page.getByRole('alert').count()) === 0 && new URL(page.url()).pathname === '/login';
-  proof.check(name('a failed read: the name and the system only, no error'), failed.band === `رواد للأعمال الخيرية ${SYSTEM}` && quiet, failed.band);
+  proof.check(name('a failed read: the name and the system only, no error'), failed.band === `جمعية رواد للأعمال الخيرية ${SYSTEM}` && quiet, failed.band);
   const [panel, form] = await Promise.all([page.locator(PANEL).boundingBox(), page.locator('form').boundingBox()]);
   const placed = size === 'desktop' ? panel.x + panel.width <= form.x : panel.y < form.y && panel.height < 220;
   proof.check(name('the panel is beside the form, or a short band above it'), placed, JSON.stringify({ panel, form }));

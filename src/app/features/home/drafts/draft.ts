@@ -6,7 +6,7 @@ import type { ProductionLineSummary } from '@data/kitchen/models/kv2.model';
 import type { IconName } from '@ui/icon/icon';
 import { enumLabel } from '@util/enum-labels';
 
-/** The names a stock document's row carries as ids; undefined while one is loading or when the person may not read it. */
+/** The names a stock document's row carries as ids: «—» while one is loading, undefined when the person has no way to read it. */
 export interface DraftNames {
   readonly supplier: (id: string) => string | undefined;
   readonly family: (id: string) => string | undefined;
@@ -25,8 +25,10 @@ export interface Draft {
   /** When it was created, in ms; 0 for a kind whose row does not say. */
   readonly at: number;
   readonly title: (names: DraftNames) => string;
-  /** Asked for by id, since not everyone has the whole list of suppliers. */
+  /** The names the title needs, asked for by id: not everyone has the whole lists. */
   readonly supplierId?: string | null;
+  readonly familyId?: string | null;
+  readonly targetWarehouseId?: string | null;
   readonly path: string;
   readonly query?: Readonly<Record<string, string>>;
 }
@@ -65,6 +67,8 @@ export const documentDraft = (d: DocumentSummary): Draft => ({
   ...created(d.createdAtUtc),
   title: (names) => documentTitle(d, names),
   supplierId: d.supplierId,
+  familyId: d.familyId,
+  targetWarehouseId: d.targetWarehouseId,
   // Its own page: the list's window shows a draft but cannot edit it.
   path: `/inventory/documents/${d.id}`,
 });

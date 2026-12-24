@@ -87,7 +87,7 @@ describe('«تسجيل الدخول»', () => {
 
   it('stands beside a panel that says whose system this is, and nothing else', () => {
     const panel = root().querySelector('[data-testid="sign-in-panel"]');
-    expect(text(panel)).toBe('رواد للأعمال الخيرية نظام إدارة الجمعية');
+    expect(text(panel)).toBe('جمعية رواد للأعمال الخيرية نظام إدارة الجمعية');
     expect(panel!.querySelector('ams-brand-mark svg')).not.toBeNull();
     expect(root().querySelectorAll('img')).toHaveLength(0);
   });

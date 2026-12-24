@@ -1,0 +1,109 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { PermissionService } from '@core/permissions/permission.service';
+import { AmsButton } from '@ui/button/button';
+import { AmsRecordTop } from '@ui/record-top/record-top';
+import { choosePlace } from './family-create';
+import { FamilyCreatePage } from './family-create-page';
+import { FamilyCreateStore } from './family-create-store';
+
+@Component({ template: '' })
+class Blank {}
+
+describe('FamilyCreatePage: leaving and saving', () => {
+  let fixture: ComponentFixture<FamilyCreatePage>;
+  let store: FamilyCreateStore;
+  const at = (testId: string, inside = ''): HTMLElement | null => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`${inside} [data-testid="${testId}"]`);
+  const url = (): string => TestBed.inject(Router).url;
+  /** Not `whenStable`: the member lookups stay unanswered here. */
+  const settle = async (): Promise<void> => {
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+  };
+  const press = async (target: HTMLElement | null): Promise<void> => {
+    (target!.querySelector('button') ?? target!).click();
+    await settle();
+  };
+  const type = (): void => {
+    store.setPerson(-1, { ...store.head(), fullNameAr: 'سعاد محمد' });
+    fixture.detectChanges();
+  };
+
+  /** The page with the real top; the cards and forms under it stay plain elements. */
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'beneficiaries/new', component: Blank }, { path: 'beneficiaries', component: Blank }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionService, useValue: { has: () => false } },
+        { provide: ErrorDisplayService, useValue: { messageFor: () => 'رسالة الخادم' } },
+      ],
+    });
+    TestBed.overrideComponent(FamilyCreatePage, { set: { imports: [AmsButton, AmsRecordTop], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
+    await TestBed.inject(Router).navigateByUrl('/beneficiaries/new');
+    store = TestBed.inject(FamilyCreateStore);
+    fixture = TestBed.createComponent(FamilyCreatePage);
+    fixture.detectChanges();
+  });
+
+  it('leaves at once when nothing was typed', async () => {
+    await press(at('new-family-cancel'));
+    expect(url()).toBe('/beneficiaries');
+  });
+
+  it('leaves by the way back when nothing was typed', async () => {
+    await press(at('record-back'));
+    expect(url()).toBe('/beneficiaries');
+  });
+
+  for (const way of ['new-family-cancel', 'record-back']) {
+    it(`asks first when something was typed (${way}): the question takes the buttons' place`, async () => {
+      type();
+      await press(at(way));
+      expect(url()).toBe('/beneficiaries/new');
+      expect(at('new-family-drop', '.ams-top__main')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.ams-top__main [role="alert"]').textContent).toBe('تجاهل ما كتبته؟');
+      expect(at('new-family-save')).toBeNull();
+      expect(at('new-family-cancel')).toBeNull();
+    });
+  }
+
+  it('«متابعة الكتابة» brings the buttons back with what was typed', async () => {
+    type();
+    await press(at('new-family-cancel'));
+    await press([...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) => b.textContent!.trim() === 'متابعة الكتابة')!);
+    expect(at('new-family-drop')).toBeNull();
+    expect(at('new-family-save', '.ams-top__main')).not.toBeNull();
+    expect(at('new-family-cancel', '.ams-top__actions')).not.toBeNull();
+    expect(store.head().fullNameAr).toBe('سعاد محمد');
+    expect(url()).toBe('/beneficiaries/new');
+  });
+
+  it('«تجاهل» leaves', async () => {
+    type();
+    await press(at('new-family-cancel'));
+    await press(at('new-family-drop'));
+    expect(url()).toBe('/beneficiaries');
+  });
+
+  it('says a refusal beside the main button, also when saved from the end while asked', async () => {
+    store.setPerson(-1, { ...store.head(), fullNameAr: 'سعاد محمد', nationalId: '29001011234567' });
+    store.setFamily({ ...store.family(), caseTypeIds: ['t'] });
+    choosePlace(store, { governorateId: 'g', governorateAr: 'المنيا', centerId: 'c', centerAr: 'ملوي', villageId: null, villageAr: null });
+    fixture.detectChanges();
+    await press(at('new-family-cancel'));
+    (at('new-family-save-end')!.querySelector('button') as HTMLElement).click();
+    TestBed.inject(HttpTestingController)
+      .expectOne((r) => r.method === 'POST' && r.url === '/api/families')
+      .flush({ title: 'Something.Else', detail: 'رسالة الخادم' }, { status: 409, statusText: 'Conflict' });
+    await settle();
+    expect(at('new-family-drop')).toBeNull();
+    expect(at('new-family-error', '.ams-top__main')!.textContent).toBe('رسالة الخادم');
+  });
+});

@@ -86,6 +86,10 @@ import { NeedUndo } from './need-undo';
           <ams-button variant="primary" size="sm" (click)="copyRequested.emit(n)" data-testid="need-again">احتياج جديد بنفس البيانات</ams-button>
         }
       }
+      <!-- With the main button, so on a phone the reason is beside the fixed button that was pressed. -->
+      @if (refusal(); as r) {
+        <small class="need-why need-why--danger" role="alert" data-testid="need-press-refused">{{ r }}</small>
+      }
     </ng-template>
     <ng-template #otherActions let-n>
       @if (pressBuy(n)) {
@@ -93,9 +97,6 @@ import { NeedUndo } from './need-undo';
       }
       @if (finished(n) === 'undo') {
         <ams-button variant="secondary" size="sm" (click)="undo.open(n)" data-testid="need-undo-open">عكس</ams-button>
-      }
-      @if (refusal(); as r) {
-        <small class="need-why need-why--danger" role="alert" data-testid="need-press-refused">{{ r }}</small>
       }
       @if (canUpdate()) {
         <ams-button variant="secondary" size="sm" (click)="editRequested.emit(n)" data-testid="need-edit">{{ editAll(n) ? 'تعديل' : 'تعديل الملاحظات' }}</ams-button>

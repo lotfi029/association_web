@@ -1,0 +1,225 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// The hand-out's windows and list (association_docs#100). Tokens only.
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.section-h {
+  margin: 0 0 var(--s2);
+  color: var(--heading);
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+.muted {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--s3);
+}
+
+.note {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-btn);
+  overflow-wrap: anywhere;
+}
+
+.note--accent {
+  border-color: var(--accent-bd);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+
+.note--danger {
+  border-color: var(--danger-bd);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.note strong {
+  display: block;
+}
+
+.refusal {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+// ─── the rows a person types in: one receiver (or one meal) each ─────────────────────────────────────────────────────
+.rows {
+  display: grid;
+  gap: var(--s3);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s2) var(--s3);
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--border);
+}
+
+.row__who,
+.row__text {
+  flex: 2 1 200px;
+  min-width: 0;
+}
+
+.row__meal,
+.row__batch {
+  flex: 2 1 160px;
+  min-width: 0;
+}
+
+.row__qty {
+  flex: 1 1 96px;
+  min-width: 0;
+}
+
+.row__end {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.row__text {
+  align-self: center;
+}
+
+.row__text strong,
+.row__text span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+// ─── the record ──────────────────────────────────────────────────────────────────────────────────────────────────────
+.record {
+  display: grid;
+  gap: var(--s5);
+}
+
+.record section {
+  display: grid;
+  gap: var(--s3);
+}
+
+.record .section-h {
+  margin: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  width: 100%;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+  margin: 0;
+
+  dt {
+    color: var(--text-3);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: var(--s2);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    vertical-align: middle;
+  }
+
+  thead th {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
+
+  tbody th {
+    font-weight: 400;
+  }
+
+  .num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.cell {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  strong {
+    color: var(--text);
+  }
+
+  span {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+}
+
+.proof {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  overflow-wrap: anywhere;
+}
+
+.drawer-loading {
+  padding: var(--s5);
+  text-align: center;
+  color: var(--text-3);
+}
+
+// Large fields for one hand on a phone.
+@include bp.bp-phone {
+  .row__who,
+  .row__batch,
+  .row__text {
+    flex-basis: 100%;
+  }
+}

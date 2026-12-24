@@ -92,7 +92,7 @@ export interface FinanceReportDef {
   readonly description: string;
   /** FRD: the catalog section the report is listed under (ReportsC's four groups). */
   readonly group: FinanceReportGroup;
-  /** UIA-R [W5]: the params the report does not run without — static, so the catalog reads it with no screen loaded;
+  /** UIA-R [W5]: the params the report does not run without — static, so the report screen knows which filters are missing;
    * equals the filters marked `required` (checked in `finance-report-registry.spec.ts`). */
   readonly requires: readonly string[];
   /** UIA-R: «طباعة» is offered (default true). */

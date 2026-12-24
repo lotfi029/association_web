@@ -5,6 +5,7 @@
 //   4. no visible tap target (button, link, tab, select, input) is under 44 px tall (--min).
 // Read-only.  node e2e/cloud/phone.mjs [--widths 390,360] [--only <path-prefix>] [--shots <dir>] [--json <file>] [--min 44]
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { pageForPath } from '../../src/app/core/nav/ia.ts';
 import { collectNav, launch, log, login, visit } from './login.mjs';
 
 const arg = (name) => {
@@ -84,7 +85,10 @@ try {
       );
       const withTab = (t) => {
         const u = new URL(path, 'http://x');
-        u.searchParams.set('tab', t);
+        const page = pageForPath(u.pathname);
+        // The page's own way to name a tab: a path segment, or its query param.
+        if (page.tabFromPath) return `${page.path}/${t}`;
+        u.searchParams.set(page.tabParam, t);
         return `${u.pathname}${u.search}`;
       };
       const targets = tabs.length > 1 ? tabs.map(withTab) : [path];

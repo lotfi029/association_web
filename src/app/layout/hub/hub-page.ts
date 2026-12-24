@@ -10,7 +10,7 @@ import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { HubSide, HubSideGroup, HubSideItem } from './hub-side';
-import type { CatalogSection } from './report-catalog';
+import type { CatalogCard, CatalogSection } from './report-catalog';
 
 /** One entry of a side-list hub's tab (a report of a module's registry). */
 export interface HubSideEntry {
@@ -20,9 +20,7 @@ export interface HubSideEntry {
   readonly anyOf?: readonly string[];
   /** UIA-R: the catalog card's line (the registry's description). */
   readonly description?: string;
-  /** UIA-R [W5]: the registry's static `requires` — a card with any reads «يحتاج اختيار». */
-  readonly requires?: readonly string[];
-  /** FRD: the sub-heading the catalog lists the entry under (Finance's four groups). */
+  /** The heading the catalog lists the entry under; the entries come in their groups' order. */
   readonly group?: string;
 }
 
@@ -36,6 +34,8 @@ export interface HubSideLink {
   readonly id: string;
   readonly label: string;
   readonly hint: string;
+  /** The heading the catalog lists the link under, after that group's reports. */
+  readonly group?: string;
   readonly path: string;
   readonly query: Record<string, string> | null;
   readonly anyOf: readonly string[];
@@ -97,7 +97,7 @@ export interface HubRouteData {
           <div class="hub__panel hub__panel--catalog">
             <!-- Its own chunk (the hub page is in the initial bundle), loaded like the report screens. -->
             @if (catalogComponent(); as c) {
-              <ng-container *ngComponentOutlet="c; inputs: { sections: catalog(), module: requested() }" />
+              <ng-container *ngComponentOutlet="c; inputs: { sections: catalog(), module: requested(), ready: sideReady(), failed: entriesFailed() }" />
             }
           </div>
         </div>
@@ -245,6 +245,8 @@ export class HubPage {
   // ─── D2: the side list (Reports / Settings) ────────────────────────────────────────────────────────────────────
 
   private readonly entries = signal<Readonly<Record<string, readonly HubSideEntry[]>>>({});
+  /** A tab's entries failed to load; the catalog says so. */
+  protected readonly entriesFailed = signal(false);
   protected readonly sideKey = toSignal(this.route.queryParamMap.pipe(map((q) => (this.data.sideParam ? q.get(this.data.sideParam) : null))), {
     initialValue: this.data.sideParam ? this.route.snapshot.queryParamMap.get(this.data.sideParam) : null,
   });
@@ -312,13 +314,12 @@ export class HubPage {
     return page.tabs
       .filter((t) => tabAllowed(t, this.has))
       .map((t) => {
-        const cards = (entries[t.id] ?? [])
+        const cards: CatalogCard[] = (entries[t.id] ?? [])
           .filter((e) => sideEntryVisible(e, this.has))
           .map((e) => ({
             id: e.key,
             label: e.label,
             description: e.description ?? '',
-            needsChoice: (e.requires?.length ?? 0) > 0,
             group: e.group ?? null,
             path: page.path,
             query: { [page.tabParam]: t.id, [param]: e.key },
@@ -326,7 +327,7 @@ export class HubPage {
           }));
         for (const l of this.data.sideLinks?.[t.id] ?? []) {
           if (!l.anyOf.some(this.has) || !(l.allOf ?? []).every(this.has)) continue;
-          cards.push({ id: l.id, label: l.label, description: l.hint, group: null, needsChoice: false, path: l.path, query: l.query ?? {}, external: true });
+          cards.push({ id: l.id, label: l.label, description: l.hint, group: l.group ?? null, path: l.path, query: l.query ?? {}, external: true });
         }
         return { id: t.id, label: t.label, icon: REPORT_CATEGORY_ICON[t.id] ?? page.icon, cards };
       });
@@ -358,7 +359,10 @@ export class HubPage {
     for (const t of this.page()?.tabs ?? []) {
       const load = this.data.sideEntries?.[t.id];
       if (!load || !tabAllowed(t, this.has)) continue;
-      void load().then((list) => this.entries.update((e) => ({ ...e, [t.id]: list })));
+      load().then(
+        (list) => this.entries.update((e) => ({ ...e, [t.id]: list })),
+        () => this.entriesFailed.set(true),
+      );
     }
     effect(() => {
       const page = this.page();

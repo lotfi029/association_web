@@ -141,26 +141,14 @@
 }
 
 .need-why {
+  // Its own line under the button, in the window's footer and beside the page's main button.
+  display: block;
   flex-basis: 100%;
   color: var(--text-3);
   font-size: var(--fs-sm);
 
   &--danger {
     color: var(--danger);
-  }
-}
-
-.need-pagehead {
-  display: grid;
-  gap: var(--s2);
-
-  h1 {
-    margin: 0;
-    font-size: var(--fs-page);
-  }
-
-  &__family {
-    color: inherit;
   }
 }
 

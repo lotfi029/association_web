@@ -54,10 +54,25 @@
     font-size: var(--fs-page);
     line-height: 1.4;
     overflow-wrap: anywhere;
+
+    // The name of another record (a need carries its family): a quiet underline, teal under the pointer.
+    a {
+      color: inherit;
+      text-decoration-color: var(--border-2);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 6px;
+
+      &:hover {
+        color: var(--accent-fg);
+        text-decoration-color: currentColor;
+      }
+    }
   }
 }
 
 .ams-top__meta {
+  // Clear of the pills when they wrap under the name on a phone.
+  margin-top: var(--s1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -80,4 +95,5 @@
   display: none;
 }
 
-@include main-action.fixed-on-phone('.ams-top__main');
+// The part is only the top of the page, so the room under the fixed button is the page's (`_phone.scss`), not this host's.
+@include main-action.fixed-on-phone('.ams-top__main', $pad-host: false);

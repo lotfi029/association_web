@@ -180,7 +180,7 @@ try {
   await visit(s.page, `/beneficiaries?f.status=Active`);
   await s.page.locator('tbody tr').first().click();
   await s.page.waitForURL('**/beneficiaries/*', { timeout: 10000 });
-  await s.page.getByTestId('profile-back').click();
+  await s.page.getByTestId('record-back').click();
   await s.page.waitForURL('**/beneficiaries?f.status=Active', { timeout: 10000 });
   proof.check('S3: the crumb goes back to the list with its filters', s.page.url().endsWith('/beneficiaries?f.status=Active'), s.page.url());
   await proof.step(s, 'tabs and links');

@@ -21,7 +21,7 @@ import { AmsIcon } from '@ui/icon/icon';
     <header class="ams-top__head">
       <div class="ams-top__text">
         <div class="ams-top__title">
-          <h1 data-testid="record-name">{{ heading() || '—' }}</h1>
+          <h1 data-testid="record-name">@if (headingLink(); as link) {<a [routerLink]="link" data-testid="record-name-link">{{ heading() || '—' }}</a>} @else {{{ heading() || '—' }}}</h1>
           <ng-content select="[recordStatus]" />
         </div>
         <div class="ams-top__meta"><ng-content select="[recordMeta]" /></div>
@@ -37,6 +37,8 @@ import { AmsIcon } from '@ui/icon/icon';
 export class AmsRecordTop {
   /** The record's name; empty while it loads (shown as «—»). */
   readonly heading = input.required<string>();
+  /** Where the name goes, when it is the name of another record (a need carries its family's name). */
+  readonly headingLink = input<string | null>(null);
   /** The list the record belongs to. */
   readonly backLabel = input.required<string>();
   /** A path, or a `UrlTree` when the page returns to the list with its filters. */

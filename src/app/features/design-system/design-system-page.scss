@@ -186,9 +186,13 @@
 
   // The room the app's own bottom bar takes under that button.
   @include bp.bp-phone {
-    &[data-testid='ds-record'],
     &[data-testid='ds-home'] {
       padding-bottom: 80px;
+    }
+
+    // The record's top adds no room of its own (in the app the page does), so the button's height is counted here too.
+    &[data-testid='ds-record'] {
+      padding-bottom: 144px;
     }
   }
 }

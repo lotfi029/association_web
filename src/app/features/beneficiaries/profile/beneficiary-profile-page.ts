@@ -19,10 +19,10 @@ import { countAr, formatDateOnly } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
-import { AmsIcon } from '@ui/icon/icon';
 import { AmsCard } from '@ui/card/card';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsPill, priorityVariant } from '@ui/pill/pill';
+import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { AmsTabs, type TabItem } from '@ui/tabs/tabs';
 import { BeneficiaryAttachments } from '../attachments/beneficiary-attachments';
@@ -52,7 +52,7 @@ import { safeHttpResource } from '@util/safe-resource';
  * what the family waits for, the family in short and what last reached it; «الأفراد»; «المعيشة» (income and expenses,
  * housing, the researcher's opinion); «المساعدات» («الكل», then needs, sponsorships, distributions, lent devices);
  * «المستندات والسجل». The eleven old tabs are the sections of these five and each old address still opens its section
- * (`profile-text`), as does an old `?section=`. Header: name, status, priority, where and since when, the phone;
+ * (`profile-text`), as does an old `?section=`. Top (`ams-record-top`): name, status, priority, where and since when, the phone;
  * «إضافة احتياج», «تغيير الحالة», «تصدير ▾» and «المزيد», a side window (edit, the three restructures, a sponsorship need,
  * delete - inactive and unlinked only). The crumb goes back to `returnUrl` (the list with its filters, S3). A family
  * the API refuses reads «غير موجود أو خارج نطاقك».
@@ -66,8 +66,8 @@ import { safeHttpResource } from '@util/safe-resource';
     AmsConfirmDialog,
     AmsCard,
     AmsContactLinks,
-    AmsIcon,
     AmsPill,
+    AmsRecordTop,
     AmsSegmented,
     AmsTabs,
     BeneficiaryAttachments,
@@ -104,16 +104,12 @@ export class BeneficiaryProfilePage {
   private readonly tabParam = toSignal(this.route.paramMap.pipe(map((p) => p.get('tab'))), { initialValue: this.route.snapshot.paramMap.get('tab') });
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   /** S3: where the crumb goes back to - the list URL the row was opened from (only an in-app path is followed). */
-  protected readonly returnUrl = computed(() => {
+  private readonly returnUrl = computed(() => {
     const r = this.query().get('returnUrl');
     return r && r.startsWith('/beneficiaries') ? r : '/beneficiaries';
   });
-
   /** The crumb: back to the exact list URL (its filters and page), not just the path. */
-  protected goBack(event: Event): void {
-    event.preventDefault();
-    void this.router.navigateByUrl(this.returnUrl());
-  }
+  protected readonly backLink = computed(() => this.router.parseUrl(this.returnUrl()));
 
   protected readonly backLabel = TERMS.households;
 
@@ -140,14 +136,6 @@ export class BeneficiaryProfilePage {
   protected readonly place = familyPlace;
   protected readonly money = money;
   protected readonly dateOf = formatDateOnly;
-  protected readonly initials = computed(() =>
-    (this.beneficiary()?.nameAr ?? '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w: string) => w.charAt(0))
-      .join(' '),
-  );
 
   // ─── permissions ─────────────────────────────────────────────────────────────────────────────────────────────────
   private has(p: string): boolean {

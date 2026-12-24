@@ -10,9 +10,11 @@ import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.
 import type { CaseLookupItem } from '@data/beneficiaries/models/case-data.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { AmsPill, PRIORITY_TONE_OPTIONS, priorityVariant } from '@ui/pill/pill';
 import { arabicIncludes } from '@util/arabic-normalize';
@@ -47,13 +49,13 @@ const EMPTY: Draft = { nameAr: '', code: '', rank: null, colorToken: 'warning', 
 /**
  * RD2 (redesign v2, A4/A6, plan §3.1): one lookup section of «إعدادات المستفيدين والكفلاء» - search, a parent filter
  * where relevant (centres by governorate, villages by centre), a table (الاسم · الحالة مفعّل/معطّل · an extra column),
- * «إضافة» / «تعديل» in a small centred dialog (M1), «تعطيل / تفعيل». NEVER a delete. Each section saves through the SAME
+ * create and «تعديل» (or a press on the row) in the side window, «تعطيل / تفعيل». NEVER a delete. Each section saves through the SAME
  * API as the old Settings → الأسر cards (`/api/<lookup>`), under `Settings.View` / `Settings.Update`. «مستخدم في» is not
  * shown: no lookup read returns a usage count (S5, an open question).
  */
 @Component({
   selector: 'app-lookup-section',
-  imports: [AmsButton, AmsCellTemplateDirective, AmsQuickCreate, AmsEmpty, AmsField, AmsPill, AmsTable],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsQuickCreate, AmsEmpty, AmsField, AmsLoadError, AmsLoading, AmsPill, AmsTable],
   templateUrl: './lookup-section.html',
   styleUrl: './lookup-section.scss',
 })
@@ -114,7 +116,11 @@ export class LookupSection {
     const all = this.list.value() ?? [];
     return q ? all.filter((r) => arabicIncludes(r.nameAr, q) || (r.code ?? '').includes(q)) : all;
   });
-  protected readonly total = computed(() => (this.list.value() ?? []).length);
+  /** «—» until the list is read: a count that is not known is never 0. */
+  protected readonly countText = computed(() => {
+    const all = this.list.value();
+    return all ? `${all.length} قيمة` : '—';
+  });
 
   private load(section: SettingsSection, parent: string | null): Observable<readonly Row[]> {
     const s = section.source;
@@ -151,7 +157,7 @@ export class LookupSection {
     return '';
   }
 
-  // ─── the dialog ──────────────────────────────────────────────────────────────────────────────────────────────────
+  // ─── the window ──────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly dialogOpen = signal(false);
   protected readonly editing = signal<Row | null>(null);
   protected readonly draft = signal<Draft>(EMPTY);
@@ -159,7 +165,7 @@ export class LookupSection {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly nameError = signal<string | null>(null);
-  protected readonly dialogTitle = computed(() => `${this.editing() ? 'تعديل' : 'إضافة'} ${this.section().item}`);
+  protected readonly dialogTitle = computed(() => (this.editing() ? `تعديل ${this.section().item}` : this.section().create));
 
   protected openAdd(): void {
     this.editing.set(null);

@@ -1,13 +1,9 @@
-<section class="lookup" [attr.data-testid]="'ben-settings-' + section().id">
-  <header class="lookup__head">
-    <div>
-      <h2 class="lookup__title">{{ section().title }}</h2>
-      <p class="lookup__sub">{{ total() }} قيمة</p>
+<ams-card [flush]="true" [heading]="section().title" [subheading]="countText()" [attr.data-testid]="'ben-settings-' + section().id">
+  @if (canUpdate()) {
+    <div amsCardActions class="lookup__create">
+      <ams-button variant="primary" (click)="openAdd()" [attr.data-testid]="'ben-settings-add-' + section().id">{{ section().create }}</ams-button>
     </div>
-    @if (canUpdate()) {
-      <ams-button variant="primary" size="sm" (click)="openAdd()" [attr.data-testid]="'ben-settings-add-' + section().id">+ إضافة</ams-button>
-    }
-  </header>
+  }
 
   <div class="lookup__toolbar">
     <ams-field class="lookup__search" label="بحث" placeholder="ابحث بالاسم" [value]="search()" (valueChange)="search.set($event ?? '')" />
@@ -26,10 +22,12 @@
     }
   </div>
 
-  @if (list.error()) {
-    <p class="inline-error" role="alert">تعذّر تحميل القائمة.</p>
-  } @else if (list.isLoading() && !list.hasValue()) {
-    <p class="lookup__note">جارٍ التحميل…</p>
+  @if (!list.hasValue()) {
+    @if (list.isLoading()) {
+      <ams-loading />
+    } @else {
+      <ams-load-error message="تعذّر تحميل القائمة." (retried)="list.reload()" />
+    }
   } @else if (rows().length === 0) {
     <ams-empty [message]="search() ? 'لا نتائج للبحث.' : 'لا توجد قيم بعد.'" />
   } @else {
@@ -38,10 +36,11 @@
       [rows]="rows()"
       [rowId]="rowId"
       [cellText]="cellText"
-      [interactiveRows]="false"
+      [interactiveRows]="canUpdate()"
       [customizable]="false"
       [stack]="true"
       [label]="section().title"
+      (rowClicked)="openEdit($event)"
     >
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'مفعّل' : 'معطّل' }}</ams-pill>
@@ -67,9 +66,9 @@
   }
 
   @if (error() && !dialogOpen()) {
-    <p class="inline-error" role="alert">{{ error() }}</p>
+    <p class="inline-error lookup__refused" role="alert">{{ error() }}</p>
   }
-</section>
+</ams-card>
 
 <ams-quick-create
   [(open)]="dialogOpen"

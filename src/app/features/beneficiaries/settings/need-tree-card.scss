@@ -1,3 +1,9 @@
+@use '../../../../styles/main-action';
+
+:host {
+  display: block;
+}
+
 .rows {
   display: flex;
   flex-direction: column;
@@ -55,6 +61,15 @@
   align-items: flex-start;
 }
 
+// A child is one step in from its parent (three levels at most).
+.tree-row--2 {
+  padding-inline-start: var(--s5);
+}
+
+.tree-row--3 {
+  padding-inline-start: var(--s8);
+}
+
 .tree-name {
   display: flex;
   flex-wrap: wrap;
@@ -66,3 +81,5 @@
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
+
+@include main-action.fixed-on-phone('.tree-create');

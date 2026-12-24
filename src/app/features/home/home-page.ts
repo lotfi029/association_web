@@ -16,6 +16,7 @@ import { countAr } from '@util/date';
 
 import { HomeActivity } from './activity/home-activity';
 import { HomeCreate } from './create/home-create';
+import { HomeDrafts } from './drafts/home-drafts';
 
 type ModuleId = 'hr' | 'inv' | 'kit' | 'fin';
 interface HomeTask extends AttentionItem {
@@ -66,6 +67,7 @@ const MODULE_LABEL: Readonly<Record<ModuleId, string>> = {
  * D2 (design v2, artboard Main; N2, D-9, D-10): «الرئيسية», where every role lands.
  * - The greeting: the token's own name, today's Cairo date and how many matters wait.
  * - «ماذا تريد أن تضيف؟» (`create/home-create`): only the types the person may create; with none, their own pages.
+ * - «أكمل ما بدأته» (`drafts/home-drafts`): the person's own drafts, under the buttons.
  * - «بحاجة إلى إجراء»: one row per non-zero nav count linking to its tab — each only when the user may see it;
  *   module chips filter the list. NOAPP: there is no approval queue (every document is finished in one step).
  * - «اليوم في الجمعية» is gated per row.
@@ -73,7 +75,7 @@ const MODULE_LABEL: Readonly<Record<ModuleId, string>> = {
  */
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, AmsIcon, AmsAttentionList, HomeActivity, HomeCreate],
+  imports: [RouterLink, AmsIcon, AmsAttentionList, HomeActivity, HomeCreate, HomeDrafts],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
   host: { class: 'home' },

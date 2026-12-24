@@ -14,9 +14,9 @@ const link = (id: string, label: string, badge: number | null = null): SidebarPa
 });
 
 const GROUPS: readonly SidebarGroupLinks[] = [
-  { id: 'inv', label: 'المخزون', icon: 'package', pages: [link('stockentries', 'حركات المخزون', 3), link('stock', 'الأرصدة')] },
-  { id: 'kit', label: 'المطبخ', icon: 'chef', pages: [link('ktoday', 'اليوم'), link('kprod', 'الإنتاج'), link('kmeals', 'الوجبات')] },
-  { id: null, label: '', icon: 'house', pages: [link('reports', 'التقارير')] },
+  { id: 'inv', label: 'المخزون', icon: 'package', badge: 3, pages: [link('stockentries', 'حركات المخزون', 3), link('stock', 'الأرصدة')] },
+  { id: 'kit', label: 'المطبخ', icon: 'chef', badge: null, pages: [link('ktoday', 'اليوم'), link('kprod', 'الإنتاج'), link('kmeals', 'الوجبات')] },
+  { id: null, label: '', icon: 'house', badge: null, pages: [link('reports', 'التقارير')] },
 ];
 
 @Component({
@@ -228,6 +228,40 @@ describe('app-sidebar (UIA-S)', () => {
     render();
     expect(flyout()).toBeNull();
     expect(document.activeElement).toBe(mod('kit'));
+  });
+
+  it('rail: a module with waiting work says how much in its name; one with none says only its name', () => {
+    const { mod } = setup();
+    expect(mod('inv').textContent!.trim()).toBe('المخزون، 3 بحاجة إلى إجراء');
+    expect(mod('kit').textContent!.trim()).toBe('المطبخ');
+  });
+
+  it('rail: a press outside closes the menu and puts focus back on its module button', async () => {
+    const { fixture, mod, render, flyout } = setup();
+    mod('kit').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    render();
+    await fixture.whenStable();
+    // A real press: the pointer goes down, focus leaves the menu for nothing, then the click arrives.
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    (document.activeElement as HTMLElement).blur();
+    document.body.click();
+    render();
+    expect(flyout()).toBeNull();
+    expect(document.activeElement).toBe(mod('kit'));
+  });
+
+  it('rail: a press on a field of the page closes the menu and leaves the focus in the field', () => {
+    const { mod, render, flyout } = setup();
+    const field = document.createElement('input');
+    document.body.append(field);
+    mod('kit').focus();
+    render();
+    field.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    field.focus();
+    field.click();
+    render();
+    expect(flyout()).toBeNull();
+    expect(document.activeElement).toBe(field);
   });
 
   it('rail: a click outside, or a scroll of the list, closes the menu', () => {

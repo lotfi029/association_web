@@ -6,7 +6,9 @@
 </div>
 
 @if (createTypes().length) {
-  <app-home-create [types]="createTypes()" />
+  <app-home-create [types]="createTypes()"><app-home-drafts /></app-home-create>
+} @else {
+  <app-home-drafts />
 }
 
 <div class="home-grid">

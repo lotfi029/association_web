@@ -106,6 +106,7 @@
 }
 
 .rcat__mod:focus-visible,
+.rcat__pinned:focus-visible,
 .rcat__card:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -117,13 +118,15 @@
   gap: var(--s5);
 }
 
+.rcat__pins,
 .rcat__section {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
 }
 
-// A module's name over its results, or a group's name inside the module.
+// «المثبّتة», a module's name over its results, or a group's name inside the module.
+.rcat__title,
 .rcat__head,
 .rcat__group {
   margin: 0;
@@ -147,24 +150,66 @@
   }
 }
 
-.rcat__card {
+.rcat__pins-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+  gap: var(--s3);
+}
+
+// A report's link and, beside it, its pin button: with a mouse the button of one not pinned waits for the hover.
+.rcat__box {
+  --pin-rest: 0;
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: var(--s1);
-  min-height: 68px;
-  padding: var(--s3) var(--s4);
+  padding: var(--s1);
   background: var(--surface);
   border: 1px solid var(--border-card);
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
-  color: var(--text);
-  text-decoration: none;
+
+  &:hover,
+  &:focus-within {
+    --pin-rest: 1;
+  }
 
   &:hover {
     border-color: var(--accent-bd);
     background: var(--hover);
   }
+}
+
+.rcat__box--pinned {
+  align-items: center;
+  border-color: var(--accent-tile-bd);
+}
+
+.rcat__card,
+.rcat__pinned {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-btn);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.rcat__card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  min-height: 60px;
+}
+
+.rcat__pinned {
+  align-items: center;
+  gap: var(--s3);
+}
+
+.rcat__pinned-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .rcat__name {

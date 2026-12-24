@@ -1,8 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AmsButton } from '@ui/button/button';
-import { AmsCellTemplateDirective, AmsTable } from './table';
+import { AmsCellTemplateDirective, AmsTable, TableSort } from './table';
 
 @Component({
   imports: [AmsButton, AmsCellTemplateDirective, AmsTable],
@@ -57,5 +57,53 @@ describe('ams-table: a press on a button in a row is the button\'s own', () => {
     row.querySelector('td')!.click();
     enter(row);
     expect(host.opened).toEqual(['1', '1']);
+  });
+});
+
+@Component({
+  imports: [AmsTable],
+  template: `<ams-table [columns]="columns" [rows]="rows" [rowId]="rowId" [cellText]="cellText" [sort]="sort()" (sortChanged)="asked.push($event)" />`,
+})
+class SortHost {
+  readonly columns = [
+    { key: 'name', label: 'الاسم', sortable: true },
+    { key: 'qty', label: 'الرصيد', sortable: true },
+    { key: 'note', label: 'ملاحظة' },
+  ];
+  readonly rows = [{ id: '1', name: 'أ' }];
+  readonly rowId = (r: { id: string }) => r.id;
+  readonly cellText = (r: { name: string }) => r.name;
+  readonly sort = signal<TableSort | null>(null);
+  readonly asked: string[] = [];
+}
+
+describe('ams-table: sortable titles', () => {
+  beforeEach(() => {
+    window.matchMedia ??= ((query: string) =>
+      ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList);
+  });
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('shows ↕ on every sortable title, ↑ or ↓ on the one in use, and announces it as sorted', () => {
+    const fixture = TestBed.createComponent(SortHost);
+    const titles = () => {
+      fixture.detectChanges();
+      return [...(fixture.nativeElement as HTMLElement).querySelectorAll('th')].map((th) => `${th.textContent!.trim()} ${th.getAttribute('aria-sort')}`);
+    };
+    expect(titles()).toEqual(['الاسم↕ none', 'الرصيد↕ none', 'ملاحظة null']);
+    fixture.componentInstance.sort.set({ key: 'qty', descending: false });
+    expect(titles()).toEqual(['الاسم↕ none', 'الرصيد↑ ascending', 'ملاحظة null']);
+    fixture.componentInstance.sort.set({ key: 'qty', descending: true });
+    expect(titles()).toEqual(['الاسم↕ none', 'الرصيد↓ descending', 'ملاحظة null']);
+  });
+
+  it('a click on a sortable title asks to sort by it; the mark is not read out', () => {
+    const fixture = TestBed.createComponent(SortHost);
+    fixture.detectChanges();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('th button')];
+    expect(buttons.length).toBe(2);
+    buttons[1].click();
+    expect(fixture.componentInstance.asked).toEqual(['qty']);
+    expect(buttons[1].querySelector('[aria-hidden="true"]')!.textContent).toBe('↕');
   });
 });

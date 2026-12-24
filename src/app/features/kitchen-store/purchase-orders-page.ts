@@ -2,7 +2,7 @@ import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import type { KitchenWarehouseItem, MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
 import { AmsDate } from '@ui/date/date';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
@@ -13,6 +13,7 @@ import { InventoryPermissions, KitchenPermissions } from '@core/permissions/perm
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
+import { inventoryOrderStores, kitchenOrderStores } from '@data/kitchen/purchase-order-stores';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { purchaseOrderSourceLabel } from './store-side';
@@ -153,26 +154,12 @@ export class PurchaseOrdersPage {
     clientPage(this.rows(), this.paging.page(), this.paging.pageSize()),
   );
   /** PO-6S: a kitchen-side PO is created for one of «مخازن المطبخ» (`Kitchen.Purchases.Manage`). */
-  protected readonly canManageKitchen = computed(() => this.permissions.has(KitchenPermissions.Purchases.Manage));
-  protected readonly kitchenWarehouses = safeHttpResource<readonly KitchenWarehouseItem[]>(() =>
-    this.side() === 'kitchen' && this.canManageKitchen() ? '/api/kitchen/warehouses' : undefined,
-  );
+  private readonly kitchenStores = kitchenOrderStores(() => this.side() === 'kitchen');
   /** Where a manual PO may go: Inventory side = the operable active main warehouses (`PurchaseOrders.Manage`);
    * Kitchen side = the active kitchen warehouses (`Kitchen.Purchases.Manage`, PO-6S). */
   protected readonly storeOptions = computed<readonly PoStoreOption[]>(() => {
-    if (this.side() === 'kitchen') {
-      if (!this.canManageKitchen()) return [];
-      return (this.kitchenWarehouses.value() ?? [])
-        .filter((w) => w.warehouseIsActive)
-        .map((w) => ({ id: w.warehouseId, nameAr: w.warehouseNameAr ?? '—' }));
-    }
-    if (!this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)) return [];
-    return this.scopeStore
-      .warehouseScope()
-      .warehouses.filter(
-        (w) => w.isActive && !w.isKitchenStore && this.scopeStore.canOperateWarehouse(w.id),
-      )
-      .map((w) => ({ id: w.id, nameAr: w.nameAr }));
+    if (this.side() === 'kitchen') return this.kitchenStores.stores();
+    return inventoryOrderStores(this.permissions, this.scopeStore);
   });
 
   protected readonly creating = signal(false);
@@ -183,7 +170,7 @@ export class PurchaseOrdersPage {
     if (this.side() !== 'kitchen') this.scopeStore.ensureWarehouseScopeLoaded();
     openOnNewParam(
       () => this.storeOptions().length > 0,
-      () => (this.side() === 'kitchen' ? !this.kitchenWarehouses.isLoading() : this.scopeStore.warehouseScopeSettled()),
+      () => (this.side() === 'kitchen' ? !this.kitchenStores.isLoading() : this.scopeStore.warehouseScopeSettled()),
       () => this.openNew(),
       [],
       () => this.sayWhyNot(),

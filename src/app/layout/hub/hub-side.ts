@@ -2,6 +2,7 @@ import { Component, computed, inject, input, output, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 import { arabicIncludes } from '@util/arabic-normalize';
+import { inputValue } from '@util/dom';
 
 export interface HubSideItem {
   /** Unique in the list (`<tab>` for a section, `<tab>:<report key>` for a report). */
@@ -28,28 +29,31 @@ export interface HubSideGroup {
 /**
  * D2 (design v2, artboards Reports / Settings): a hub's side list — module headers with a count, the items under them,
  * the current one in --accent-bg; an optional search («ابحث عن تقرير»). Feature-agnostic: the hub page feeds it.
+ * A list short enough to need no search stays a plain list at every width.
  */
 @Component({
   selector: 'app-hub-side',
   imports: [RouterLink, AmsIcon],
   template: `
     <!-- PHONE: below bp-phone the whole list is one picker «القسم» above the content (the list is hidden by CSS). -->
-    <label class="hside-pick">
-      <span>{{ pickLabel() }}</span>
-      <select class="ams-field" data-testid="side-select" (change)="onSelect($any($event.target).value)">
-        @if (active() === null) {
-          <option value="" selected>اختر…</option>
-        }
-        @for (g of groups(); track g.label) {
-          <optgroup [label]="g.label || pickLabel()">
-            @for (item of g.items; track item.id) {
-              <option [value]="item.id" [selected]="item.id === active()">{{ item.label }}</option>
-            }
-          </optgroup>
-        }
-      </select>
-    </label>
-    <nav class="hside" [attr.aria-label]="label()" [attr.data-testid]="testId()">
+    @if (searchable()) {
+      <label class="hside-pick">
+        <span>{{ pickLabel() }}</span>
+        <select class="ams-field" data-testid="side-select" (change)="onSelect($event)">
+          @if (active() === null) {
+            <option value="" selected>اختر…</option>
+          }
+          @for (g of groups(); track g.label) {
+            <optgroup [label]="g.label || pickLabel()">
+              @for (item of g.items; track item.id) {
+                <option [value]="item.id" [selected]="item.id === active()">{{ item.label }}</option>
+              }
+            </optgroup>
+          }
+        </select>
+      </label>
+    }
+    <nav class="hside" [class.hside--short]="!searchable()" [attr.aria-label]="label()" [attr.data-testid]="testId()">
       @if (searchable()) {
         <div class="hside__search">
           <ams-icon name="search" [size]="16" />
@@ -58,7 +62,7 @@ export interface HubSideGroup {
             [placeholder]="searchPlaceholder()"
             [attr.aria-label]="searchPlaceholder()"
             [value]="q()"
-            (input)="q.set($any($event.target).value)"
+            (input)="q.set(inputValue($event))"
             (focus)="searchFocused.emit()"
           />
         </div>
@@ -130,7 +134,11 @@ export class HubSide {
 
   private readonly router = inject(Router);
 
-  protected onSelect(id: string): void {
+  protected readonly inputValue = inputValue;
+
+  protected onSelect(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const id = event.target.value;
     const item = this.groups()
       .flatMap((g) => g.items)
       .find((i) => i.id === id);

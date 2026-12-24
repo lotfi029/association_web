@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AmsSettingsCard } from './settings-card';
 
 @Component({
@@ -32,7 +32,7 @@ function setup(init?: (h: Host) => void) {
   init?.(fixture.componentInstance);
   fixture.detectChanges();
   const el: HTMLElement = fixture.nativeElement;
-  return { el, host: fixture.componentInstance, button: el.querySelector<HTMLButtonElement>('[data-testid="settings-save"] button') };
+  return { fixture, el, host: fixture.componentInstance, button: el.querySelector<HTMLButtonElement>('[data-testid="settings-save"] button') };
 }
 
 describe('AmsSettingsCard', () => {
@@ -62,5 +62,43 @@ describe('AmsSettingsCard', () => {
     const { el, button } = setup((h) => h.canEdit.set(false));
     expect(button).toBeNull();
     expect(el.querySelector('#fields')).not.toBeNull();
+  });
+
+  describe('«تم الحفظ»', () => {
+    afterEach(() => vi.useRealTimers());
+
+    /** Presses save and answers it: with the server's sentence, or with none. */
+    function saveOnce(refusal = '') {
+      vi.useFakeTimers();
+      const s = setup();
+      s.host.saving.set(true);
+      s.fixture.detectChanges();
+      s.host.error.set(refusal);
+      s.host.changed.set(!!refusal);
+      s.host.saving.set(false);
+      s.fixture.detectChanges();
+      return { ...s, said: () => s.el.querySelector('[role="status"]')!.textContent!.trim() };
+    }
+
+    it('is said after a save, and goes away by itself', () => {
+      const { fixture, said } = saveOnce();
+      expect(said()).toBe('تم الحفظ');
+      vi.advanceTimersByTime(5000);
+      fixture.detectChanges();
+      expect(said()).toBe('');
+    });
+
+    it('is not said before a save, nor after a refused one', () => {
+      expect(setup().el.querySelector('[role="status"]')!.textContent!.trim()).toBe('');
+      expect(saveOnce('الاسم مطلوب.').said()).toBe('');
+    });
+
+    it('makes room as soon as something is changed again', () => {
+      const { fixture, host, el, said } = saveOnce();
+      host.changed.set(true);
+      fixture.detectChanges();
+      expect(said()).toBe('');
+      expect(el.textContent).toContain('لم تُحفظ التغييرات بعد.');
+    });
   });
 });

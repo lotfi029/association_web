@@ -170,6 +170,11 @@ interface PagedTableDemoRow {
             <ams-stat-card label="تبرعات هذا الشهر" value="14" caption="بقيمة 31,400 ج.م" />
             <ams-stat-card label="أجهزة معارة" value="27" caption="منها واحد متأخر" />
           </ams-module-home>
+          <p class="ds__note">بطاقة وحدة في «الرئيسية»: أيقونة ورأس ملوّن، ورابط اختياري في الرأس.</p>
+          <ams-card heading="المطبخ" icon="chef" data-testid="ds-card-band">
+            <a amsCardActions href="#">الكل (2)</a>
+            <p class="ds__note">بنود إنتاج جاهزة للتشغيل</p>
+          </ams-card>
         </section>
 
         <section class="panel panel--wide" data-testid="ds-settings">
@@ -179,22 +184,28 @@ interface PagedTableDemoRow {
             hint="تظهر في رأس كل ملف يُصدَّر."
             saveLabel="حفظ بيانات الجمعية"
             [changed]="settingName() !== savedName()"
-            (saved)="savedName.set(settingName())"
+            [saving]="savingName()"
+            (saved)="saveName()"
           >
             <ams-field label="اسم الجمعية" [value]="settingName()" (valueChange)="settingName.set('' + ($event ?? ''))" />
             <ams-field label="الهاتف" [optional]="true" />
+            <ams-field label="الاسم بالإنجليزية" [optional]="true" [ltr]="true" />
           </ams-settings-card>
         </section>
 
         <section class="panel" data-testid="ds-loading">
           <h2>أثناء التحميل</h2>
           <ams-loading />
+          <p class="ds__note">داخل جزء من بطاقة: الكلمات وحدها.</p>
+          <ams-loading [compact]="true" />
         </section>
         <section class="panel" data-testid="ds-load-error">
           <h2>عند الفشل</h2>
           <ams-load-error message="تعذّر تحميل الأصناف." />
           <p class="ds__note">رسالة الخادم نفسها: تظهر وحدها، بلا سطر تحتها.</p>
           <ams-load-error message="لا تملك صلاحية عرض الأصناف." hint="" />
+          <p class="ds__note">داخل جزء من بطاقة: سطر واحد.</p>
+          <ams-load-error message="تعذّر تحميل الأرقام." [compact]="true" />
         </section>
 
         <app-ds-parts />
@@ -233,7 +244,7 @@ interface PagedTableDemoRow {
           <h2>الحقول والاختيار</h2>
           <div class="ds__fields">
             <ams-field label="الاسم بالعربية" placeholder="اكتب الاسم الكامل" hint="كما في بطاقة الرقم القومي" />
-            <ams-field label="القسم" kind="select" [options]="selectDemoOptions" [value]="selectDemoValue()" (valueChange)="selectDemoValue.set($any($event) ?? '')" />
+            <ams-field label="القسم" kind="select" [options]="selectDemoOptions" [value]="selectDemoValue()" (valueChange)="selectDemoValue.set('' + ($event ?? ''))" />
           </div>
           <div class="ds__seg" role="radiogroup" amsRovingRadio aria-label="الفترة">
             @for (opt of segOptions; track opt.id) {
@@ -342,7 +353,7 @@ interface PagedTableDemoRow {
             [selectedLabel]="entityPickerSelectedLabel()"
             (searchChanged)="onEntityPickerSearch($event)"
             [value]="entityPickerValue()"
-            (valueChange)="entityPickerValue.set($any($event))"
+            (valueChange)="entityPickerValue.set($event)"
           />
         </div>
       </ams-card>
@@ -418,6 +429,15 @@ export class DesignSystemPage {
   ];
   protected readonly savedName = signal('رواد للأعمال الخيرية');
   protected readonly settingName = signal('رواد للأعمال الخيرية');
+  protected readonly savingName = signal(false);
+  /** A save that takes a moment, so the card shows «جارٍ الحفظ…» then «تم الحفظ». */
+  protected saveName(): void {
+    this.savingName.set(true);
+    setTimeout(() => {
+      this.savedName.set(this.settingName());
+      this.savingName.set(false);
+    }, 600);
+  }
   protected readonly segOptions = [
     { id: 'd', label: 'يومي' },
     { id: 'w', label: 'أسبوعي' },

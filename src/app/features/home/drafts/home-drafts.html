@@ -1,0 +1,39 @@
+<ng-template #rows let-drafts>
+  @for (d of drafts; track d.id) {
+    <li>
+      <a class="drafts__item" [routerLink]="d.path" [queryParams]="d.query" [attr.data-draft-id]="d.id">
+        <ams-icon [name]="d.icon" [size]="18" />
+        <span class="drafts__text">
+          <b>{{ d.title(names) }}</b>&ngsp;<span><span dir="ltr">{{ d.number }}</span> · {{ date(d.day) }}</span>
+        </span>
+        @if (phone()) {
+          <ams-icon name="chevronL" [size]="18" />
+        }
+      </a>
+    </li>
+  }
+</ng-template>
+
+@if (shown()) {
+  <section class="drafts" aria-labelledby="home-drafts-h" data-testid="home-drafts">
+    <h2 id="home-drafts-h">أكمل ما بدأته</h2>
+    @if (newest().length) {
+      <ul class="drafts__newest">
+        <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: newest() }" />
+      </ul>
+    }
+    @if (rest().length) {
+      <button type="button" class="drafts__more" [attr.aria-expanded]="open()" (click)="open.set(!open())" data-testid="home-drafts-more">
+        {{ open() ? 'إخفاء الباقي' : 'عرض الباقي (' + rest().length + ')' }}
+      </button>
+      @if (open()) {
+        <ul class="drafts__rest" data-testid="home-drafts-rest">
+          <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: rest() }" />
+        </ul>
+      }
+    }
+    @if (failed()) {
+      <ams-load-error class="drafts__failed" message="تعذّر تحميل بعض مسوداتك." hint="" (retried)="retry()" />
+    }
+  </section>
+}

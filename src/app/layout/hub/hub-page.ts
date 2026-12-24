@@ -1,10 +1,12 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, effect, inject, Injector, runInInjectionContext, signal, Type, untracked } from '@angular/core';
+import { Component, computed, effect, inject, Injector, runInInjectionContext, signal, Type, untracked, viewChildren } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, type Observable } from 'rxjs';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { waitingTotal, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { IA_PAGES, IaPage, REPORT_CATEGORY_ICON, resolveTab, tabAllowed } from '@core/nav/ia';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
@@ -104,18 +106,13 @@ export interface HubRouteData {
       } @else if (p.layout === 'side') {
         <div class="hub hub--side" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null" [attr.data-side-ready]="sideReady() ? '' : null">
           <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
-          @if (notice(); as n) {
-            <p class="hub__notice" role="note" data-testid="hub-notice">
-              {{ n.text }} <a [routerLink]="n.link">{{ n.linkLabel }}</a>
-            </p>
-          }
-          <div class="hub__split">
+          <div class="hub__split" [class.hub__split--short]="!sideSearchable">
             <app-hub-side
               [groups]="sideGroups()"
               [active]="sideActive()"
               [label]="p.label"
               [testId]="data.sideEntries ? 'report-list' : 'section-list'"
-              [searchable]="!!data.sideEntries || !!data.sideSearch"
+              [searchable]="sideSearchable"
               [searchPlaceholder]="data.sideSearch?.placeholder ?? 'ابحث عن تقرير'"
               [emptyText]="data.sideEntries ? 'لا يوجد تقرير بهذا الاسم.' : data.sideSearch ? 'لا توجد قائمة بهذا الاسم.' : 'لا يوجد قسم بهذا الاسم.'"
               [pickLabel]="data.sideEntries ? 'التقرير' : 'القسم'"
@@ -167,7 +164,7 @@ export interface HubRouteData {
   styleUrl: './hub-page.scss',
   host: { style: 'display: contents' },
 })
-export class HubPage {
+export class HubPage implements AsksBeforeLeaving {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionService);
@@ -175,6 +172,8 @@ export class HubPage {
   private readonly injector = inject(Injector);
 
   protected readonly data = this.route.snapshot.data as HubRouteData;
+  /** The side list has a search. One without is a short list, and the page and the list are both laid out for that. */
+  protected readonly sideSearchable = !!this.data.sideEntries || !!this.data.sideSearch;
   protected readonly page = signal<IaPage | null>(IA_PAGES.find((p) => p.id === this.data.pageId) ?? null);
   protected readonly multi = computed(() => (this.page()?.tabs.length ?? 0) > 1);
 
@@ -192,11 +191,6 @@ export class HubPage {
 
   private readonly has = (p: string) => this.permissions.has(p);
 
-  /** RD2 (A4): the page's «moved» line, for a caller who can open where it points. */
-  protected readonly notice = computed(() => {
-    const n = this.page()?.notice;
-    return n && n.anyOf.some(this.has) ? n : null;
-  });
 
   protected readonly activeTab = computed(() => {
     const page = this.page();
@@ -220,14 +214,13 @@ export class HubPage {
       .map((t) => ({ id: t.id, label: t.label, on: t.id === active.id, query: { [page.tabParam]: t.id } }));
   });
 
+  /** The work that waits on this page: the same rows as the menu and the bell. */
+  private readonly waiting = computed(() => waitingWork(this.has, (key) => this.badges.count(key)).filter((w) => w.page.id === this.page()?.id));
+
   protected readonly tabItems = computed<readonly TabItem[]>(() =>
     (this.page()?.tabs ?? [])
       .filter((t) => !t.under && tabAllowed(t, this.has))
-      .map((t) => {
-        const counts = (t.badgeKeys ?? []).map((k) => this.badges.count(k)).filter((n): n is number => n !== null);
-        const total = counts.reduce((a, b) => a + b, 0);
-        return { id: t.id, label: t.label, count: total > 0 ? total : null };
-      }),
+      .map((t) => ({ id: t.id, label: t.label, count: waitingTotal(this.waiting().filter((w) => w.tab.id === t.id)) || null })),
   );
 
   /** D4: the header's «جديد» actions the caller may use (the create permission and the tab itself). */
@@ -240,6 +233,13 @@ export class HubPage {
   });
 
   protected readonly component = signal<Type<unknown> | null>(null);
+  private readonly outlets = viewChildren(NgComponentOutlet);
+
+  /** For a route with `leaveGuard`: the hosted screen answers, when it is one that asks. */
+  mayLeave(): boolean | Promise<boolean> {
+    const screen = this.outlets()[0]?.componentInstance as Partial<AsksBeforeLeaving> | null | undefined;
+    return screen?.mayLeave?.() ?? true;
+  }
   private loadedFor: string | null = null;
 
   // ─── D2: the side list (Reports / Settings) ────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 // Linux cloud container only. RD2-R4 (redesign v2, A4): the beneficiaries' settings moved from Settings →
 // «البيانات الأساسية للمستفيدين» into the module («إعدادات الوحدة», /beneficiaries/settings/<section>). Proves:
-// the redirects, the main hub's notice, every section loads through the SAME API as before (network log), add / edit /
+// the redirects, the main hub's link to it, every section loads through the SAME API as before (network log), add / edit /
 // disable / enable through the small dialog on one section (KPROOF data, never a delete), the permission matrix, the
 // sweep at 4 widths. Writes one KPROOF-RD2 education status per run.
 //   node e2e/cloud/rd2-r4.mjs
@@ -49,16 +49,15 @@ try {
     proof.check(`redirect ${from} → ${to}`, at === to, at);
   }
 
-  // the main hub: no beneficiaries section, a notice that links to the module
-  await visit(s.page, '/settings?s=finance');
-  const notice = s.page.getByTestId('hub-notice');
-  await notice.waitFor();
-  proof.check('Settings hub shows «… انتقلت إلى وحدتها»', (await notice.innerText()).includes('انتقلت إلى وحدتها'));
+  // the main hub: no beneficiaries section; «إعدادات الوحدات» links to the module (#67, before it a notice did)
+  await visit(s.page, '/settings?s=modules');
+  const link = s.page.locator('[data-testid="module-settings"] [data-module="bset"]');
+  await link.waitFor();
   proof.check('Settings hub lists no beneficiaries section', (await s.page.locator('[data-tab-id="ben-lookups"]').count()) === 0);
-  await s.page.screenshot({ path: join(SHOTS, 'settings-hub-notice.png') });
-  await notice.getByRole('link').click();
+  await s.page.screenshot({ path: join(SHOTS, 'settings-hub-modules.png') });
+  await link.click();
   await s.page.waitForURL('**/beneficiaries/settings/gov');
-  proof.check('the notice link opens إعدادات الوحدة', s.page.url().endsWith('/beneficiaries/settings/gov'), s.page.url());
+  proof.check('the «إعدادات الوحدات» link opens إعدادات الوحدة', s.page.url().endsWith('/beneficiaries/settings/gov'), s.page.url());
 
   const nav = await collectNav(s.page);
   proof.check('Admin: the module group holds إعدادات الوحدة', (nav.items.bensup ?? []).includes('bset'), JSON.stringify(nav.items.bensup));

@@ -1,29 +1,37 @@
-<div class="login-shell">
-  <form class="login-card" (submit)="$event.preventDefault(); onSubmit()">
-    <div class="login-card__brand">
-      <img class="login-card__logo" src="brand/rowad-logo.png" alt="شعار رواد للأعمال الخيرية" width="120" height="170" />
-      <span>{{ t('app.system') }}</span>
-    </div>
+<app-sign-in-frame [heading]="t('auth.loginTitle')" [subheading]="t('auth.loginSubtitle')" [error]="errorMessage()" (submitted)="onSubmit()">
+  @if (notice(); as msg) {
+    <p class="login__notice" role="status">{{ msg }}</p>
+  }
 
-    <h1>{{ t('auth.loginTitle') }}</h1>
+  <ams-field
+    [formField]="loginForm.userNameOrEmail"
+    [label]="t('auth.usernameOrEmail')"
+    icon="user"
+    autocomplete="username"
+    [error]="userError()"
+    [invalidBy]="refusedBy()"
+  />
+  <ams-field
+    [formField]="loginForm.password"
+    [label]="t('auth.password')"
+    kind="password"
+    icon="lock"
+    autocomplete="current-password"
+    [error]="passwordError()"
+    [invalidBy]="refusedBy()"
+  />
 
-    @if (notice(); as msg) {
-      <p class="login-card__notice">{{ msg }}</p>
+  <ams-button type="submit" variant="primary" [disabled]="submitting()">
+    {{ submitting() ? t('auth.loggingIn') : t('auth.loginButton') }}
+  </ams-button>
+
+  <div class="login__help">
+    <span>{{ t('auth.forgotPassword') }}</span>
+    <ams-button variant="ghost" size="sm" [expanded]="helpOpen()" (click)="helpOpen.set(!helpOpen())">{{ t('auth.forgotPasswordAction') }}</ams-button>
+    @if (helpOpen()) {
+      <p class="login__answer" role="status">
+        <strong>{{ t('auth.forgotPasswordAnswer') }}</strong>&ngsp;<span>{{ t('auth.forgotPasswordNext') }}</span>
+      </p>
     }
-
-    <ams-field
-      [formField]="loginForm.userNameOrEmail"
-      [label]="t('auth.usernameOrEmail')"
-      kind="text"
-    />
-    <ams-field [formField]="loginForm.password" [label]="t('auth.password')" kind="password" />
-
-    @if (errorMessage(); as msg) {
-      <p class="login-card__error">{{ msg }}</p>
-    }
-
-    <ams-button type="submit" variant="primary" [disabled]="submitting()">
-      {{ submitting() ? t('auth.loggingIn') : t('auth.loginButton') }}
-    </ams-button>
-  </form>
-</div>
+  </div>
+</app-sign-in-frame>

@@ -60,7 +60,7 @@ const SHOTS = {
       path: '/kitchen/production',
       widths: [390],
       prepare: async (page) => {
-        await page.click('button.tb__menu');
+        await page.click('.tb__menu button');
         await page.locator('[data-group-id="kit"]').scrollIntoViewIfNeeded();
       },
     },

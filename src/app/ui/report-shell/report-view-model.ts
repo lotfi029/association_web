@@ -1,6 +1,8 @@
 import type { Signal, TemplateRef } from '@angular/core';
 import type { FieldOption } from '@ui/field/field';
-import type { TableColumn } from '@ui/table/table';
+import type { PillVariant } from '@ui/pill/pill';
+import type { TableColumn, TableSort } from '@ui/table/table';
+import type { SortValue } from '@util/sort-rows';
 
 /**
  * UIA-R [W2]: what a report screen hands to `ams-report-shell` — types only. The shell lives in `ui/`, which may import
@@ -40,12 +42,26 @@ export interface ReportMetricVm {
   readonly detail?: string;
 }
 
+/** One cell. The row's name carries its code under it and opens its record; a status carries its tone. */
+export interface ReportCellVm {
+  readonly text: string;
+  /** The row's number or code, shown small under its name. */
+  readonly code?: string | null;
+  /** Opens the record in the side window; without it the name is plain text. */
+  readonly open?: () => void;
+  /** Shows the words in a pill of this tone. */
+  readonly tone?: PillVariant | null;
+}
+
 export interface ReportTableVm {
   readonly title?: string;
   readonly columns: readonly TableColumn[];
   readonly rows: readonly unknown[];
-  /** A cell's text; by default `row[key]` (the finance views' rows are already text). */
-  readonly cellText?: (row: unknown, key: string) => string;
+  /** A cell; by default the text in `row[key]`. */
+  readonly cell?: (row: unknown, key: string) => ReportCellVm;
+  /** What a column orders its rows by. A table without it keeps plain titles, and so does every table of a paged report: the
+   * browser holds one page of it. */
+  readonly sortValue?: (row: unknown, key: string) => SortValue;
   readonly footer?: Readonly<Record<string, string>>;
   readonly empty?: string;
 }
@@ -58,6 +74,8 @@ export interface ReportViewModel {
   readonly filters: readonly ReportFilterVm[];
   /** Only from the API's own totals / summary — never a sum of the rows on screen. */
   readonly metrics?: readonly ReportMetricVm[];
+  /** The report has metrics, also while they load: the rows that fit the window leave room for them. */
+  readonly hasMetrics?: boolean;
   readonly tables: readonly ReportTableVm[];
   readonly notes?: readonly string[];
   /** A paged report's whole row count (shows `ams-pager`); absent for a report that is not paged. */
@@ -76,6 +94,11 @@ export type ReadAllRows = (progress: (loaded: number, total: number) => boolean)
   | { readonly error: string }
 >;
 
+/** The sorted column, in the report's `table`-th table (from 0). */
+export interface ReportSortVm extends TableSort {
+  readonly table: number;
+}
+
 /**
  * The URL state of a report (`core/report/report-query.ts` `ReportQuery` satisfies it): the filters (`f.<param>` in the
  * query string) and the page. The shell reads and drives it; it never touches the router.
@@ -89,6 +112,14 @@ export interface ReportQueryState {
   readonly setParams: Signal<readonly string[]>;
   readonly page: Signal<number>;
   readonly pageSize: Signal<number>;
+  /** True while the page holds as many rows as the window. */
+  readonly fitting: Signal<boolean>;
+  /** The rows the window holds, as `fit()` last said; null before that. */
+  readonly fitSize: Signal<number | null>;
+  /** The most rows the report's endpoint gives in one page. */
+  readonly maxPageSize: Signal<number>;
+  /** The shell's measure of the window. */
+  fit(rows: number): void;
   /** A choice, applied at once. */
   set(param: string, value: string | null): void;
   /** A typed value, applied once the typing stops or on `flush()`. */
@@ -97,6 +128,9 @@ export interface ReportQueryState {
   /** Every filter back to its default. */
   reset(): void;
   changePage(event: { readonly page: number; readonly pageSize: number }): void;
+  readonly sort: Signal<ReportSortVm | null>;
+  /** A column's title was pressed: upwards first, then the other way; back to page 1. */
+  sortBy(table: number, key: string): void;
   /** The address of this view, naming every filter (a default may differ for whoever opens it). */
   link(): string;
 }

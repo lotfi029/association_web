@@ -1,5 +1,6 @@
-import { Component, computed, effect, input, model, output, signal, untracked } from '@angular/core';
+import { Component, DOCUMENT, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import type { ValidationError } from '@angular/forms/signals';
+import { AmsIcon, IconName } from '../icon/icon';
 import { AmsDateInput } from './date-input';
 
 export type FieldKind = 'text' | 'email' | 'password' | 'number' | 'date' | 'month' | 'time' | 'textarea' | 'select';
@@ -20,24 +21,26 @@ export interface FieldOption {
  * G3's date rule, DateOnly/TimeOnly never round-trip through a JS `Date`. BS-W0: `date` and `month` render the one
  * date field (`ams-date-input`: a `dd/mm/yyyy` mask plus a calendar, Latin digits); never the browser's date input.
  * `minDate`/`maxDate` (ISO) bound it. `time` stays native, in `dir="ltr"`.
+ *
+ * `kind="password"` has an eye button that shows what was typed, and a note while Caps Lock is on.
  */
 @Component({
   selector: 'ams-field',
-  imports: [AmsDateInput],
+  imports: [AmsDateInput, AmsIcon],
   template: `
     <div class="ams-fgroup" [class.ams-fgroup--invalid]="!!shownError()">
       @if (label()) {
         <label [for]="inputId">{{ label() }}</label>
       }
       @if (hint()) {
-        <span class="ams-fgroup__hint">{{ hint() }}</span>
+        <span class="ams-fgroup__hint" [id]="inputId + '-hint'">{{ hint() }}</span>
       }
 
       @if (kind() === 'textarea') {
         <textarea
           class="ams-field"
-          [attr.aria-invalid]="shownError() ? 'true' : null"
-          [attr.aria-describedby]="shownError() ? inputId + '-err' : null"
+          [attr.aria-invalid]="shownError() || invalidBy() ? 'true' : null"
+          [attr.aria-describedby]="describedBy()"
           [id]="inputId"
           [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [placeholder]="placeholder()"
@@ -57,8 +60,8 @@ export interface FieldOption {
         -->
         <select
           class="ams-field"
-          [attr.aria-invalid]="shownError() ? 'true' : null"
-          [attr.aria-describedby]="shownError() ? inputId + '-err' : null"
+          [attr.aria-invalid]="shownError() || invalidBy() ? 'true' : null"
+          [attr.aria-describedby]="describedBy()"
           [id]="inputId"
           [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [disabled]="disabled()"
@@ -83,29 +86,56 @@ export interface FieldOption {
           [minDate]="minDate()"
           [maxDate]="maxDate()"
           [startView]="startView()"
-          [value]="$any(value()) ?? ''"
+          [value]="dateValue()"
           (valueChange)="onDateChange($event)"
           (blurred)="touched.set(true)"
           (textCleared)="textCleared.emit()"
         />
       } @else {
-        <input
-          class="ams-field"
-          [attr.aria-invalid]="shownError() ? 'true' : null"
-          [attr.aria-describedby]="shownError() ? inputId + '-err' : null"
-          [attr.dir]="kind() === 'time' ? 'ltr' : null"
-          [id]="inputId"
-          [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
-          [type]="kind()"
-          [placeholder]="placeholder()"
-          [disabled]="disabled()"
-          [value]="value() ?? ''"
-          [attr.step]="step()"
-          [attr.min]="minValue()"
-          [attr.max]="maxValue()"
-          (input)="onInput($event)"
-          (blur)="touched.set(true)"
-        />
+        <span class="ams-fgroup__box" [class.ams-fgroup__box--start]="icon()" [class.ams-fgroup__box--end]="kind() === 'password'">
+          @if (icon(); as name) {
+            <ams-icon class="ams-fgroup__icon" [name]="name" />
+          }
+          <input
+            class="ams-field"
+            [attr.autocomplete]="autocomplete()"
+            [attr.aria-invalid]="shownError() || invalidBy() ? 'true' : null"
+            [attr.aria-describedby]="describedBy()"
+            [attr.dir]="kind() === 'time' || ltr() ? 'ltr' : null"
+            [id]="inputId"
+            [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
+            [type]="kind() === 'password' && shown() ? 'text' : kind()"
+            [placeholder]="placeholder()"
+            [disabled]="disabled()"
+            [value]="value() ?? ''"
+            [attr.step]="step()"
+            [attr.min]="minValue()"
+            [attr.max]="maxValue()"
+            (input)="onInput($event)"
+            (blur)="touched.set(true)"
+          />
+          @if (kind() === 'password') {
+            <!-- mousedown is held back, so the text keeps the focus and its caret. -->
+            <button
+              type="button"
+              class="ams-fgroup__eye"
+              [disabled]="disabled()"
+              [attr.aria-label]="eyeLabel()"
+              [title]="eyeLabel()"
+              (mousedown)="$event.preventDefault()"
+              (click)="shown.set(!shown())"
+            >
+              <ams-icon [name]="shown() ? 'eye' : 'eyeOff'" />
+            </button>
+          }
+        </span>
+        @if (kind() === 'password') {
+          <span class="ams-fgroup__caps" role="status">
+            @if (capsLock()) {
+              زر الحروف الكبيرة <bdi dir="ltr">Caps Lock</bdi> مفعّل.
+            }
+          </span>
+        }
       }
 
       @if (errorText(); as msg) {
@@ -126,6 +156,12 @@ export class AmsField<TValue extends string | number | null = string> {
   readonly hint = input<string>('');
   readonly kind = input<FieldKind>('text');
   readonly placeholder = input<string>('');
+  /** Text stored in Latin letters (an English name): typed and read left to right, under its Arabic label. */
+  readonly ltr = input(false);
+  /** A one-line text field only: what the browser may fill in (`username`, `current-password`, `new-password`). */
+  readonly autocomplete = input<string | null>(null);
+  /** A one-line text field only: a picture at the start of the box. It says nothing the label does not. */
+  readonly icon = input<IconName | null>(null);
   /** `kind="select"` only. */
   readonly options = input<readonly FieldOption[]>([]);
   /** M9 F14: `kind="number"` only — sets the native `<input>`'s own `step`/`min`/`max` attributes
@@ -159,6 +195,9 @@ export class AmsField<TValue extends string | number | null = string> {
   /** RD2 (redesign v2, plan §5b.1): an error message from the host (a wizard step's check, a server 400/409) - shown at
    * once (no blur needed) with a red border and `aria-invalid`, and hidden again as soon as the user edits the field. */
   readonly error = input<string | null>(null);
+  /** The id of a message elsewhere on the page that refuses this field (one sentence about two fields: a sign-in): the
+   * field is marked wrong and the message is read with it. The host clears it. */
+  readonly invalidBy = input<string | null>(null);
   private readonly editedSinceError = signal(false);
   protected readonly shownError = computed(() => (this.editedSinceError() ? null : this.error()));
 
@@ -169,6 +208,13 @@ export class AmsField<TValue extends string | number | null = string> {
    * before they've had a chance to type anything. */
   protected readonly touched = signal(false);
 
+  /** `kind="password"` only: the typed text is readable. */
+  protected readonly shown = signal(false);
+  protected readonly eyeLabel = computed(() => `${this.shown() ? 'إخفاء' : 'إظهار'} ${this.label() || 'كلمة المرور'}`);
+
+  /** `kind="password"` only: Caps Lock was on at the last key pressed in this field. A key pressed anywhere else clears it. */
+  protected readonly capsLock = signal(false);
+
   /** W1 (G6): the placeholder text, or null when the caller already supplies its own `''` option. */
   protected readonly placeholderOption = computed(() => {
     if (this.kind() !== 'select' || this.options().some((o) => o.value === '')) return null;
@@ -176,7 +222,23 @@ export class AmsField<TValue extends string | number | null = string> {
     return (this.value() ?? '') === '' ? (this.emptyLabel() ?? '— اختر —') : null;
   });
 
+  /** The model as `ams-date-input` takes it. */
+  protected readonly dateValue = computed(() => String(this.value() ?? ''));
+
   constructor() {
+    const document = inject(DOCUMENT);
+    effect((onCleanup) => {
+      if (this.kind() !== 'password') return;
+      const read = (event: Event): void => {
+        const here = (event.target as Element | null)?.id === this.inputId;
+        // A browser filling a saved password sends a plain `Event` here, with no modifiers.
+        this.capsLock.set(here && event instanceof KeyboardEvent && event.getModifierState('CapsLock'));
+      };
+      const listening = new AbortController();
+      document.addEventListener('keydown', read, { signal: listening.signal });
+      document.addEventListener('keyup', read, { signal: listening.signal });
+      onCleanup(() => listening.abort());
+    });
     // W1 (G6): a required select with exactly one option picks it (the model gets the id, not only the view).
     // RD2: a new host error shows again even if the user edited after the previous one.
     effect(() => {
@@ -205,6 +267,12 @@ export class AmsField<TValue extends string | number | null = string> {
       const first = list[0] as unknown as { message?: string };
       return typeof first?.message === 'string' ? first.message : null;
     };
+  }
+
+  /** Everything written about this field, by id, so that it is read with it. */
+  protected describedBy(): string | null {
+    const ids = [this.hint() && `${this.inputId}-hint`, this.invalidBy(), this.errorText() && `${this.inputId}-err`];
+    return ids.filter(Boolean).join(' ') || null;
   }
 
   protected onInput(event: Event): void {

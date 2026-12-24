@@ -6,11 +6,12 @@ import { AuthService } from '@core/auth/auth.service';
 import { IdleEnd, IdleService } from '@core/auth/idle.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
-import { longDateCairo } from '@core/date/date';
-import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from '@core/nav/ia';
+import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { waitingLink, waitingTotal, waitingUnknown, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
+import { PinStore } from '@data/reference/pin.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsDialog } from '@ui/dialog/dialog';
@@ -24,11 +25,12 @@ import { AppSidebar, clampSidebarWidth, MAX_PINS, mediaSignal, SidebarGroupLinks
 import { AppTopbar, BellItem } from './app-topbar';
 
 /**
- * The composed app shell — D1 (design v2): the dark sidebar (`app-sidebar`, design/v2/Sidebar.dc.html) and the topbar
- * (`app-topbar`, Topbar.dc.html) around the routed page. Everything the chrome shows comes from the one IA table
+ * The composed app shell: the light teal frame - the sidebar (`app-sidebar`) and the top bar (`app-topbar`) - around
+ * the routed page. Everything the chrome shows comes from the one IA table
  * (`core/nav/ia.ts`), filtered by the caller's permissions exactly like the pages themselves:
- * - a nav item shows when any of its tabs does (N3); its badge is the sum of its visible tabs' badge counts;
- * - «الرئيسية» carries the total, and the bell (D-3) lists each non-zero count with a link to its tab;
+ * - a nav item shows when any of its tabs does (N3);
+ * - the waiting work (`core/nav/waiting-work.ts`) gives every count: each page's, each module's, the total on «الرئيسية»
+ *   and the lines of the bell (D-3), each with a link to its page;
  * - the header scope (warehouse / kitchen / fund) is the current tab's, the same stores as before.
  *
  * `layout` may reach `data/reference` for the scope stores (the ESLint carve-out); nothing else here touches data.
@@ -36,21 +38,10 @@ import { AppTopbar, BellItem } from './app-topbar';
 const COLLAPSED_KEY = 'ams.sidebar.collapsed';
 /** DS: the expanded sidebar's width, set by dragging its edge. */
 const WIDTH_KEY = 'ams.sidebar.width';
-const PINS_KEY_PREFIX = 'ams.sidebar.pins.';
 /** HR-REDESIGN (D4): at this width and below the bottom bar holds the modules and the menu lists one module's pages. */
 const NARROW_QUERY = '(max-width: 900px)';
 /** HR-REDESIGN: the bottom bar's module order (the owner's order), whatever the order of `IA_GROUPS`. */
 const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'];
-
-// PHONE: the bottom bar's tabs are ~75px wide on a phone, so each module gets a short name there
-// (the sidebar and the drawer keep the full one).
-const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
-  hr: 'الموظفون',
-  bensup: 'الأسر',
-  fin: 'الحسابات',
-  inv: 'المخزون',
-  kit: 'المطبخ',
-};
 
 @Component({
   selector: 'app-shell',
@@ -65,19 +56,27 @@ const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
         [userRole]="primaryRole()"
         [open]="drawerOpen()"
         [rail]="collapsed()"
-        [pinnedIds]="pinnedIds()"
+        [pinned]="pinned()"
         [width]="sidebarChosen()"
         (widthChanged)="setSidebarWidth($event)"
         (signedOut)="signOut()"
         (navigated)="drawerOpen.set(false)"
         (collapseToggled)="toggleCollapsed()"
-        (pinToggled)="togglePin($event)"
+        (closed)="closeMenu()"
+        (pinToggled)="pins.toggle($event)"
       />
       @if (drawerOpen()) {
         <div class="app-shell__scrim" (click)="drawerOpen.set(false)" aria-hidden="true"></div>
       }
       <div class="app-shell__main">
-        <app-topbar [date]="today" [scope]="scope()" [bell]="bell()" (menuToggled)="drawerOpen.set(!drawerOpen())" />
+        <app-topbar
+          [scope]="scope()"
+          [bell]="bell()"
+          [bellLoading]="unknown().loading"
+          [bellFailed]="unknown().failed.length > 0"
+          (bellRetried)="retryCounts()"
+          (menuToggled)="drawerOpen.set(!drawerOpen())"
+        />
         <main class="app-shell__content" id="main" [attr.data-density]="compact() ? 'compact' : null">
           <router-outlet />
         </main>
@@ -114,7 +113,7 @@ const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
       <p>سيتم تسجيل خروجك لعدم النشاط خلال {{ idleWarning() }} — اختر «متابعة العمل» للبقاء مسجلًا.</p>
     </ams-dialog>
   `,
-  host: { '[class.shell--rail]': 'collapsed()' },
+  host: { '[class.shell--rail]': 'collapsed()', '(document:keydown.escape)': 'onEscape()' },
   // SFW: the record windows stop at the sidebar («حتى القائمة») - its width, measured (256, or the 72px rail).
   providers: [{ provide: AMS_WINDOW_SIDEBAR, useFactory: () => signal(0) }],
 })
@@ -130,6 +129,7 @@ export class Shell {
   private readonly router = inject(Router);
   private readonly sidebarWidth = inject(AMS_WINDOW_SIDEBAR) as WritableSignal<number>;
   private readonly sidebarEl = viewChild(AppSidebar, { read: ElementRef });
+  private readonly topbar = viewChild.required(AppTopbar);
 
   /** «m:ss» left before the idle sign-out, or null while no warning is due. */
   protected readonly idleWarning = computed(() => {
@@ -139,20 +139,14 @@ export class Shell {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   });
 
-  protected readonly today = longDateCairo();
   protected readonly drawerOpen = signal(false);
+  /** The narrow menu lies over the page: what is open under it does not take Escape. */
+  private readonly menuOverlay = useOverlay(() => this.drawerOpen(), 'menu-drawer');
 
   /** UIA-S: the user's own sidebar collapse (the 901–1199px rail is forced by CSS whatever this says). */
   protected readonly collapsed = signal(readJson<unknown>(COLLAPSED_KEY, false) === true);
   /** DS: the width the user dragged the sidebar to (the default until then). */
   protected readonly sidebarChosen = signal(clampSidebarWidth(readJson<unknown>(WIDTH_KEY, null)));
-
-  /** UIA-S: pinned page ids, per signed-in employee; no employee id → nothing is read or written. */
-  private readonly pinsKey = computed(() => {
-    const id = this.permissionService.employeeId();
-    return id ? `${PINS_KEY_PREFIX}${id}` : null;
-  });
-  private readonly storedPins = signal<readonly string[]>([]);
 
   private readonly has = (p: string) => this.permissionService.has(p);
 
@@ -199,7 +193,7 @@ export class Shell {
       .sort((a, b) => MODULE_BAR_ORDER.indexOf(a.id) - MODULE_BAR_ORDER.indexOf(b.id))
       .map((g) => ({
         id: g.id,
-        label: MODULE_BAR_SHORT[g.id] ?? g.label,
+        label: g.label,
         icon: g.icon,
         path: g.pages[0].path,
         query: g.pages[0].query,
@@ -222,26 +216,21 @@ export class Shell {
     return resolveTab(page, this.urlParts().query.get(page.tabParam), this.has, this.urlParts().query.has('open') || this.urlParts().query.has('new'))?.scope ?? null;
   });
 
-  /** The badge counts of a page's visible tabs, one entry per badge key (a key shared by two tabs counts once). */
-  private pageCounts(page: IaPage): { key: string; count: number; tabId: string; label: string }[] {
-    const seen = new Set<string>();
-    const out: { key: string; count: number; tabId: string; label: string }[] = [];
-    for (const t of page.tabs) {
-      if (!tabAllowed(t, this.has)) continue;
-      for (const key of t.badgeKeys ?? []) {
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const count = this.navBadgeService.count(key) ?? 0;
-        if (count > 0) out.push({ key, count, tabId: t.id, label: t.label });
-      }
-    }
-    return out;
+  /** The work that waits for this person: the one source of every count in the frame. */
+  private readonly waiting = computed(() => waitingWork(this.has, (key) => this.navBadgeService.count(key)));
+
+  /** The counts that are not in: the bell says so instead of saying that nothing waits. */
+  protected readonly unknown = computed(() => waitingUnknown(this.has, this.navBadgeService));
+
+  /** Reads again the counts that failed. */
+  protected retryCounts(): void {
+    this.navBadgeService.invalidateMany(this.unknown().failed.map((place) => place.key));
   }
 
   private link(page: IaPage): SidebarPageLink {
     const { path, query } = pageLink(page, this.has);
-    const total = this.pageCounts(page).reduce((sum, c) => sum + c.count, 0);
-    return { id: page.id, label: page.label, icon: page.icon, path, query, badge: total > 0 ? total : null };
+    const badge = waitingTotal(this.waiting().filter((w) => w.page.id === page.id)) || null;
+    return { id: page.id, label: page.label, icon: page.icon, path, query, badge };
   }
 
   protected readonly groups = computed<readonly SidebarGroupLinks[]>(() =>
@@ -249,42 +238,40 @@ export class Shell {
       id: g.id,
       label: g.label,
       icon: g.icon,
+      badge: waitingTotal(this.waiting().filter((w) => w.group.id === g.id)) || null,
       pages: g.pages.filter((p) => pageAllowed(p, this.has)).map((p) => this.link(p)),
     })).filter((g) => g.pages.length > 0),
   );
 
-  /** D-3: every non-zero count the user can see, each a link to its tab; a key shared by two pages is listed once. */
-  protected readonly bell = computed<readonly BellItem[]>(() => {
-    const seen = new Set<string>();
-    const items: BellItem[] = [];
-    for (const g of IA_GROUPS) {
-      for (const page of g.pages) {
-        if (!pageAllowed(page, this.has)) continue;
-        for (const c of this.pageCounts(page)) {
-          if (seen.has(c.key)) continue;
-          seen.add(c.key);
-          const query = page.tabs.length > 1 || page.requiresTab ? { [page.tabParam]: c.tabId } : null;
-          items.push({ key: c.key, label: c.label, count: c.count, path: page.path, query });
-        }
-      }
-    }
-    return items;
+  /** D-3: a line for each kind of waiting work, each a link to the page that holds it. */
+  protected readonly bell = computed<readonly BellItem[]>(() =>
+    this.waiting().map((w) => ({ key: w.key, label: w.label, count: w.count, ...waitingLink(w) })),
+  );
+
+  /** Every page inside a module that the person may open, by its id: what can be pinned. */
+  private readonly pinnable = computed(
+    () => new Map(this.groups().flatMap((g) => (g.id === null ? [] : g.pages.map((page) => [page.id, { page, module: g.label }] as const)))),
+  );
+
+  /** OP-71: the person's pinned pages, kept on the server. */
+  protected readonly pins = inject(PinStore).list('menuPins', { canOpen: (id) => this.pinnable().has(id), limit: MAX_PINS });
+
+  /** «المثبّتة»: two pages with one name («نظرة عامة») each say their module. */
+  protected readonly pinned = computed<readonly SidebarPageLink[]>(() => {
+    const pins = this.pins.ids().flatMap((id) => this.pinnable().get(id) ?? []);
+    return pins.map(({ page, module }) => (pins.filter((p) => p.page.label === page.label).length > 1 ? { ...page, module } : page));
   });
 
-  /** A pin to a page the user can no longer open is dropped (and the stored list rewritten, in the constructor). */
-  protected readonly pinnedIds = computed<readonly string[]>(() => {
-    const allowed = new Set(this.groups().flatMap((g) => (g.id === null ? [] : g.pages.map((p) => p.id))));
-    return this.storedPins().filter((id) => allowed.has(id)).slice(0, MAX_PINS);
-  });
-
-  protected readonly homeLink = computed<SidebarPageLink>(() => {
-    const total = this.bell().reduce((sum, b) => sum + b.count, 0);
-    return { id: IA_HOME.id, label: IA_HOME.label, icon: IA_HOME.icon, path: IA_HOME.path, query: null, badge: total > 0 ? total : null };
-  });
+  protected readonly homeLink = computed<SidebarPageLink>(() => ({
+    id: IA_HOME.id,
+    label: IA_HOME.label,
+    icon: IA_HOME.icon,
+    path: IA_HOME.path,
+    query: null,
+    badge: waitingTotal(this.waiting()) || null,
+  }));
 
   constructor() {
-    // The narrow menu lies over the page: what is open under it does not take Escape.
-    useOverlay(() => this.drawerOpen(), 'menu-drawer');
     // SFW: keep AMS_WINDOW_SIDEBAR in step with the sidebar's real width (collapse, the forced 901-1199px rail).
     effect((onCleanup) => {
       const el = this.sidebarEl()?.nativeElement as HTMLElement | undefined;
@@ -316,16 +303,6 @@ export class Shell {
       this.currentUrl();
       this.drawerOpen.set(false);
     });
-    effect(() => {
-      const key = this.pinsKey();
-      const raw = key ? readJson<unknown>(key, []) : [];
-      this.storedPins.set(Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []);
-    });
-    effect(() => {
-      const key = this.pinsKey();
-      const kept = this.pinnedIds();
-      if (key && this.groups().length > 0 && kept.length !== this.storedPins().length) writeJson(key, kept);
-    });
   }
 
   protected setSidebarWidth(width: number): void {
@@ -333,18 +310,19 @@ export class Shell {
     writeJson(WIDTH_KEY, this.sidebarChosen());
   }
 
+  /** «إغلاق» or Escape: closes the phone menu and gives focus back to the button that opened it. */
+  protected closeMenu(): void {
+    this.drawerOpen.set(false);
+    this.topbar().focusMenuButton();
+  }
+
+  protected onEscape(): void {
+    if (this.drawerOpen() && this.menuOverlay.isTop()) this.closeMenu();
+  }
+
   protected toggleCollapsed(): void {
     this.collapsed.update((v) => !v);
     writeJson(COLLAPSED_KEY, this.collapsed());
-  }
-
-  protected togglePin(id: string): void {
-    const key = this.pinsKey();
-    if (!key) return;
-    const current = this.pinnedIds();
-    const next = current.includes(id) ? current.filter((p) => p !== id) : current.length < MAX_PINS ? [...current, id] : current;
-    this.storedPins.set(next);
-    writeJson(key, next);
   }
 
   /** M9 F3/R4: the scope/reference/badge reset happens here, the one `layout` call site that reaches all three, right

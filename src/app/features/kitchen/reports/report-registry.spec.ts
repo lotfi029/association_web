@@ -18,6 +18,10 @@ describe('KITCHEN_REPORTS', () => {
     );
     for (const r of KITCHEN_REPORTS) expect(!!r.columns !== !!r.tables, r.key).toBe(true);
   });
+  it('the stock of the kitchen store leads with the item, its store after it', () => {
+    const report = KITCHEN_REPORTS.find((r) => r.key === 'store-stock')!;
+    expect(report.columns!.map((c) => c.label).slice(0, 3)).toEqual(['الصنف', 'المخزن', 'الرصيد']);
+  });
 });
 
 /** The catalog lists the reports under these headings, in this order. */

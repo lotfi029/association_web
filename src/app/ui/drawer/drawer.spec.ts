@@ -321,3 +321,37 @@ describe('AmsDrawer page mode keeps no window controls (SFW)', () => {
     expect(page.style.getPropertyValue('--win-w')).toBe('');
   });
 });
+
+@Component({
+  imports: [AmsDrawer],
+  template: `<ams-drawer sizeKey="spec-full" [open]="true" title="نموذج طويل" [fullOnPhone]="true"><p>المحتوى</p><div amsDrawerFoot>حفظ</div></ams-drawer>`,
+})
+class FullHost {}
+
+describe('AmsDrawer: a window that fills the phone', () => {
+  const width = window.innerWidth;
+  afterEach(() => setViewport(width));
+
+  function open(at: number) {
+    setViewport(at);
+    const fixture = TestBed.createComponent(FullHost);
+    fixture.detectChanges();
+    const panel = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    return { panel, sizes: panel.querySelector('.ams-drawer__heights, [data-testid="drawer-grip"]') };
+  }
+
+  it('takes the whole screen on a phone, with nothing to pull or pick a height with, and keeps its foot and close button', () => {
+    const { panel, sizes } = open(390);
+    expect(panel.style.getPropertyValue('--win-h')).toBe('100dvh');
+    expect(sizes).toBeNull();
+    expect(panel.querySelector('.ams-drawer__foot')!.textContent).toContain('حفظ');
+    expect(panel.querySelector('[data-testid="drawer-close"]')).not.toBeNull();
+  });
+
+  it('is the usual side window on a wider screen', () => {
+    const { panel, sizes } = open(1440);
+    expect(panel.style.getPropertyValue('--win-h')).toBe('');
+    expect(panel.style.getPropertyValue('--win-w')).toBe('640px');
+    expect(sizes).not.toBeNull();
+  });
+});

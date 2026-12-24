@@ -1,7 +1,6 @@
 @use 'breakpoints' as bp;
 
-// D1 (design v2): the topbar (design/v2/Topbar.dc.html) — global like the rest of the chrome, so the component carries
-// no stylesheet of its own.
+// The top bar (association_docs#66) — global like the rest of the chrome, so the component carries no stylesheet of its own.
 .app-topbar {
   display: block;
   position: sticky;
@@ -24,55 +23,17 @@
   }
 }
 
-.tb__spacer {
-  flex: 1;
-}
-
 .tb__menu {
   display: none;
 }
 
-.tb__menu,
 .tb__icon {
   position: relative;
-  width: 38px;
-  height: 38px;
-  border: 0;
-  border-radius: var(--r-btn);
-  background: transparent;
-  color: var(--text-strong);
-  place-items: center;
-
-  &:hover {
-    background: var(--side-hover);
-  }
-}
-
-.tb__icon {
-  display: grid;
 }
 
 @include bp.bp-narrow {
   .tb__menu {
-    display: grid;
-  }
-}
-
-.tb__date {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-  height: 34px;
-  padding: 0 14px;
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--accent-fg);
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  white-space: nowrap;
-
-  @include bp.bp-phone {
-    display: none;
+    display: block;
   }
 }
 
@@ -80,19 +41,18 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
+  font-size: var(--fs-body);
+  color: var(--side-fg);
   white-space: nowrap;
 
   select {
-    height: 34px;
+    height: 38px;
     max-width: 180px;
-    border: 1px solid var(--border-2);
+    border: 1px solid var(--topbar-bd);
     border-radius: var(--r-btn);
     background: var(--surface);
-    padding: 0 10px;
+    padding: 0 var(--s3);
     font: inherit;
-    font-size: var(--fs-sm);
     color: var(--text);
   }
 
@@ -103,50 +63,30 @@
   }
 }
 
-.tb__season {
-  font-size: var(--fs-label);
-  font-weight: 500;
-  color: var(--success);
-  white-space: nowrap;
-
-  &--none {
-    color: var(--text-2);
-  }
-
-  @include bp.bp-phone {
-    display: none;
-  }
-}
-
 .tb__retry {
   border: 1px solid var(--danger-bd);
   background: var(--danger-bg);
   color: var(--danger);
   border-radius: var(--r-btn);
-  height: 34px;
+  height: 38px;
   padding: 0 var(--s3);
   font-size: var(--fs-label);
-}
-
-.tb__divider {
-  width: 1px;
-  height: 24px;
-  background: var(--topbar-bd);
 
   @include bp.bp-phone {
-    display: none;
+    height: 44px;
   }
 }
 
 .tb__dot {
   position: absolute;
   top: 8px;
-  left: 9px;
-  width: 8px;
-  height: 8px;
+  inset-inline-end: var(--s2);
+  width: 9px;
+  height: 9px;
   border-radius: var(--r-pill);
-  background: var(--danger-solid);
+  background: var(--warning);
   border: 2px solid var(--topbar-bg);
+  pointer-events: none;
 }
 
 .tb__bellwrap {
@@ -159,9 +99,9 @@
 
 .tb__pop {
   position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  width: min(320px, calc(100vw - var(--s6)));
+  top: calc(100% + var(--s2));
+  inset-inline-end: 0;
+  width: min(330px, calc(100vw - var(--s6)));
   background: var(--surface);
   border: 1px solid var(--border-card);
   border-radius: var(--r-card);
@@ -173,7 +113,7 @@
 }
 
 .tb__pop-title {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
   color: var(--heading);
   padding: var(--s2) var(--s3);
 }
@@ -182,6 +122,7 @@
   display: flex;
   align-items: center;
   gap: var(--s3);
+  min-height: 40px;
   padding: var(--s2) var(--s3);
   border-radius: var(--r-btn);
   color: var(--text);
@@ -195,6 +136,10 @@
   &:hover {
     background: var(--row-hover);
   }
+
+  @include bp.bp-phone {
+    min-height: 44px;
+  }
 }
 
 .tb__pop-count {
@@ -202,13 +147,13 @@
   color: var(--warning);
   border: 1px solid var(--warning-bd);
   border-radius: var(--r-pill);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 700;
-  min-width: 22px;
+  min-width: 24px;
   height: 22px;
   display: grid;
   place-items: center;
-  padding: 0 6px;
+  padding: 0 var(--s2);
 }
 
 .tb__pop-empty {
@@ -237,6 +182,29 @@
     outline: none;
     background: var(--accent);
   }
+}
+
+// OP-71: a menu page's pin button (`ams-pin-button`), beside its link so it never covers the page's count. With a mouse the
+// button of a page that is not pinned waits for the hover or the focus.
+.sb__row {
+  --pin-rest: 0;
+
+  &:hover,
+  &:focus-within {
+    --pin-rest: 1;
+  }
+}
+
+// The same row in the collapsed menu's lists.
+.sb__row > .sb__flyout-item {
+  flex: 1;
+  min-width: 0;
+}
+
+// The first pin adds «المثبّتة» to the collapsed menu. Without this the browser would scroll a short menu to make up for
+// it, and a scroll closes the open list.
+.sb__scroll {
+  overflow-anchor: none;
 }
 
 // The shell grid: sidebar | (topbar / content).
@@ -310,10 +278,10 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: var(--s1);
     color: var(--text-2);
     text-decoration: none;
-    font-size: 11px;
+    font-size: var(--fs-label);
     font-weight: 700;
 
     span {
@@ -335,6 +303,6 @@
   }
 
   .app-shell__content {
-    padding-bottom: 72px;
+    padding-bottom: calc(var(--s8) + var(--s5));
   }
 }

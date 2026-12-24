@@ -1,7 +1,12 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AmsBrandMark } from '@ui/brand-mark/brand-mark';
+import { AmsButton } from '@ui/button/button';
 import { AmsIcon, IconName } from '@ui/icon/icon';
+import { focusIsElsewhere } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AmsPinButton } from '@ui/pin-button/pin-button';
 
 export interface SidebarPageLink {
   readonly id: string;
@@ -10,6 +15,8 @@ export interface SidebarPageLink {
   readonly path: string;
   readonly query: Record<string, string> | null;
   readonly badge: number | null;
+  /** On a pinned page whose name another pinned page has too: its module's name. */
+  readonly module?: string;
 }
 
 export interface SidebarGroupLinks {
@@ -17,11 +24,15 @@ export interface SidebarGroupLinks {
   readonly id: string | null;
   readonly label: string;
   readonly icon: IconName;
+  /** The work that waits in the module. */
+  readonly badge: number | null;
   readonly pages: readonly SidebarPageLink[];
 }
 
 /** UIA-S: at most this many pinned pages. */
 export const MAX_PINS = 5;
+/** The flyout of the pinned pages, beside the modules' own. */
+const PINS_FLYOUT = 'pins';
 
 const FLYOUT_OPEN_MS = 120;
 const FLYOUT_CLOSE_MS = 200;
@@ -43,23 +54,25 @@ export function clampSidebarWidth(value: unknown): number {
 }
 
 /**
- * D1 (design v2): the one dark sidebar, ported from `design/v2/Sidebar.dc.html` — 256px on `--side-bg`, the 84px brand
- * header, «الرئيسية» with its badge, «الوحدات» and the five collapsible module groups (the active one opens on its own,
- * gold header, chevron turned), «التقارير» / «الإعدادات» at the root, and the user card with sign-out at the bottom.
- * The active page is white with `aria-current="page"`. Every group's links stay in the DOM (a collapsed group's are
- * `hidden`), so `data-nav-id` lists the user's whole nav, each id on exactly one element.
+ * The one sidebar, on the light teal frame: the drawn logo mark with the name and the collapse button, «الرئيسية» with its
+ * badge, «المثبّتة», «الوحدات» and the collapsible module groups (the active one opens on its own), «التقارير» /
+ * «الإعدادات» at the root, and the user card with sign-out at the bottom. The current page is white with
+ * `aria-current="page"`; while its module's pages are not listed (the rail, or a group closed by hand) the module's button
+ * takes the mark, with `aria-current="true"`. Every group's links stay in the DOM (a collapsed group's are `hidden`), so
+ * `data-nav-id` lists the user's whole nav, each id on exactly one element.
  *
  * UIA-S (plan §S): `rail` = the user collapsed it (the shell keeps that in `ams.sidebar.collapsed`); between 901 and
  * 1199px the rail is forced. In the rail a module icon opens a flyout (menu-button pattern) listing its pages by name and
- * badge; home / reports / settings show a styled tooltip. «المثبّتة» lists up to five pinned pages, expanded only; pins are
- * toggled from the expanded list. `open` = the < 900px drawer, unchanged.
+ * badge, and a module with waiting work says how much in its name (its mark is a dot); home / reports /
+ * settings show a styled tooltip. «المثبّتة» lists up to five pinned pages, and in the rail is one button with a flyout of
+ * its own (OP-71); a page is pinned and unpinned beside its link, in the expanded list and in the flyouts. `open` = the < 900px drawer.
  *
  * DS (central design system): expanded, the inner edge is dragged (or moved with the arrow keys) to set the width between
  * `SIDEBAR_MIN` and `SIDEBAR_MAX`; the shell keeps it in `ams.sidebar.width`. The rail and the drawer keep their own widths.
  */
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, AmsIcon],
+  imports: [NgTemplateOutlet, RouterLink, AmsBrandMark, AmsButton, AmsIcon, AmsPinButton],
   templateUrl: './app-sidebar.html',
   styleUrl: './app-sidebar.scss',
   host: {
@@ -67,6 +80,7 @@ export function clampSidebarWidth(value: unknown): number {
     '[class.app-sidebar--open]': 'open()',
     '[class.app-sidebar--rail]': 'rail()',
     '[style.width.px]': 'resizable() ? shownWidth() : null',
+    '(document:pointerdown)': 'onDocumentPress($event)',
     '(document:click)': 'onDocumentClick($event)',
     '(document:keydown.escape)': 'onEscape()',
   },
@@ -80,7 +94,8 @@ export class AppSidebar {
   readonly open = input(false);
   /** The user's own collapse choice (the 901–1199px rail is forced regardless). */
   readonly rail = input(false);
-  readonly pinnedIds = input<readonly string[]>([]);
+  /** The pinned pages, of every module (the drawer's `groups` hold one). */
+  readonly pinned = input<readonly SidebarPageLink[]>([]);
   /** DS: the expanded width the user chose; `null` = the default. */
   readonly width = input<number | null>(null);
   /** DS: the width after a drag ends or an arrow key moves the edge. */
@@ -88,6 +103,8 @@ export class AppSidebar {
   readonly signedOut = output<void>();
   readonly navigated = output<void>();
   readonly collapseToggled = output<void>();
+  /** «إغلاق» in the phone drawer's header. */
+  readonly closed = output<void>();
   readonly pinToggled = output<string>();
 
   private readonly injector = inject(Injector);
@@ -115,7 +132,7 @@ export class AppSidebar {
 
   // ─── rail ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   private readonly forcedRail = mediaSignal(FORCED_RAIL_QUERY);
-  private readonly drawer = mediaSignal(DRAWER_QUERY);
+  protected readonly drawer = mediaSignal(DRAWER_QUERY);
   /** The icon rail is on screen: the user's choice or the forced range, never in the drawer. */
   protected readonly railActive = computed(() => !this.drawer() && (this.rail() || this.forcedRail()));
 
@@ -132,20 +149,22 @@ export class AppSidebar {
   protected readonly resizable = computed(() => !this.drawer() && !this.railActive());
   protected readonly shownWidth = computed(() => this.dragWidth() ?? clampSidebarWidth(this.width()));
 
-  protected readonly pinned = computed(() => {
-    const pages = new Map(this.modules().flatMap((g) => g.pages).map((p) => [p.id, p] as const));
-    return this.pinnedIds().flatMap((id) => pages.get(id) ?? []);
-  });
-  protected readonly canPinMore = computed(() => this.pinnedIds().length < MAX_PINS);
+  private readonly canPinMore = computed(() => this.pinned().length < MAX_PINS);
+  protected readonly pinLimit = `الحد ${MAX_PINS} صفحات`;
+  /** «المثبّتة» as the rail shows it: one button with a flyout, like a module. */
+  protected readonly pinsGroup = computed<SidebarGroupLinks>(() => ({ id: PINS_FLYOUT, label: 'المثبّتة', icon: 'pin', badge: null, pages: this.pinned() }));
 
   // ─── flyout ───────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly flyoutGroupId = signal<string | null>(null);
   protected readonly flyoutTop = signal(0);
-  protected readonly flyoutGroup = computed(() => this.modules().find((g) => g.id === this.flyoutGroupId()) ?? null);
+  protected readonly flyoutGroup = computed(() => [this.pinsGroup(), ...this.modules()].find((g) => g.id === this.flyoutGroupId()) ?? null);
   private readonly flyout = viewChild<ElementRef<HTMLElement>>('flyout');
+  private readonly homeLink = viewChild<ElementRef<HTMLElement>>('homeLink');
   private trigger: HTMLElement | null = null;
-  /** Escape gives focus back to the module button; that focus must not open the menu again. */
+  /** Escape and a press outside give focus back to the module button; that focus must not open the menu again. */
   private returningFocus = false;
+  /** The pointer went down outside the open flyout: its click closes it and gives focus back, not the focus loss before. */
+  private pressedOutside = false;
   private openTimer: ReturnType<typeof setTimeout> | null = null;
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly overlay = useOverlay(() => this.flyoutGroupId() !== null, 'sidebar-flyout');
@@ -165,6 +184,15 @@ export class AppSidebar {
       if (!this.railActive()) this.tooltip.set(null);
       untracked(() => this.closeFlyout(false));
     });
+    // «المثبّتة» has nothing left to list: its flyout closes, and its rail button is gone, so the focus goes to «الرئيسية».
+    effect(() => {
+      if (this.flyoutGroupId() !== PINS_FLYOUT || this.pinned().length > 0) return;
+      untracked(() => {
+        const held = !!this.flyout()?.nativeElement.contains(document.activeElement);
+        this.closeFlyout(false);
+        if (held) this.homeLink()?.nativeElement.focus({ preventScroll: true });
+      });
+    });
     inject(DestroyRef).onDestroy(() => this.clearTimers());
   }
 
@@ -172,21 +200,36 @@ export class AppSidebar {
     return this.toggled()[id] ?? false;
   }
 
+  /** The current page's module, while its pages are not listed: the button is what says where the person is. */
+  protected marksCurrent(id: string): boolean {
+    return this.activeGroupId() === id && (this.railActive() || !this.isOpen(id));
+  }
+
   protected toggle(id: string): void {
     this.toggled.update((t) => ({ ...t, [id]: !this.isOpen(id) }));
   }
 
-  protected groupBadge(group: SidebarGroupLinks): number {
-    return group.pages.reduce((sum, p) => sum + (p.badge ?? 0), 0);
-  }
-
   protected isPinned(id: string): boolean {
-    return this.pinnedIds().includes(id);
+    return this.pinned().some((p) => p.id === id);
   }
 
-  protected pinLabel(page: SidebarPageLink): string {
-    if (this.isPinned(page.id)) return `إلغاء تثبيت ${page.label}`;
-    return this.canPinMore() ? `تثبيت ${page.label}` : `تثبيت ${page.label} (الحد ${MAX_PINS} صفحات)`;
+  protected pageName(page: SidebarPageLink): string {
+    return page.module ? `${page.label} · ${page.module}` : page.label;
+  }
+
+  /** A page can be pinned until the list is full, and unpinned always. */
+  protected canPin(id: string): boolean {
+    return this.isPinned(id) || this.canPinMore();
+  }
+
+  protected onPin(id: string): void {
+    // Unpinning inside «المثبّتة» takes the pressed button away: the focus moves to the next page's first.
+    if (this.flyoutGroupId() === PINS_FLYOUT) {
+      const at = this.pinned().findIndex((p) => p.id === id);
+      const buttons = this.flyout()?.nativeElement.querySelectorAll<HTMLElement>('ams-pin-button button');
+      (buttons?.[at + 1] ?? buttons?.[at - 1])?.focus();
+    }
+    this.pinToggled.emit(id);
   }
 
   // ─── module button ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -227,10 +270,11 @@ export class AppSidebar {
     }, FLYOUT_OPEN_MS);
   }
 
-  protected onPointerLeave(): void {
+  protected onPointerLeave(event: PointerEvent): void {
     if (this.openTimer) clearTimeout(this.openTimer);
     this.openTimer = null;
-    if (this.flyoutGroupId()) this.scheduleClose();
+    // A finger "leaves" each time it is lifted: on touch a press outside closes the flyout.
+    if (this.flyoutGroupId() && event.pointerType !== 'touch') this.scheduleClose();
   }
 
   protected onFlyoutPointerEnter(): void {
@@ -241,12 +285,14 @@ export class AppSidebar {
   protected onFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget as Node | null;
     if (next && (this.flyout()?.nativeElement.contains(next) || this.trigger?.contains(next))) return;
+    if (!next && this.pressedOutside) return;
     this.closeFlyout(false);
   }
 
   protected onFlyoutKeydown(event: KeyboardEvent): void {
     const items = this.items();
-    const at = items.indexOf(document.activeElement as HTMLElement);
+    // On a page's link or on its pin button, both in the page's row.
+    const at = items.findIndex((item) => item.parentElement?.contains(document.activeElement));
     const move: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };
     if (!(event.key in move)) return;
     event.preventDefault();
@@ -259,11 +305,18 @@ export class AppSidebar {
     this.navigated.emit();
   }
 
-  protected onDocumentClick(event: MouseEvent): void {
-    if (!this.flyoutGroupId()) return;
+  protected onDocumentPress(event: Event): void {
+    this.pressedOutside = this.isOutside(event);
+  }
+
+  protected onDocumentClick(event: Event): void {
+    this.pressedOutside = false;
+    if (this.isOutside(event)) this.closeFlyout(!focusIsElsewhere(this.flyout()?.nativeElement, this.trigger));
+  }
+
+  private isOutside(event: Event): boolean {
     const target = event.target as Node | null;
-    if (target && (this.flyout()?.nativeElement.contains(target) || this.trigger?.contains(target))) return;
-    this.closeFlyout(false);
+    return !!this.flyoutGroupId() && !(target && (this.flyout()?.nativeElement.contains(target) || this.trigger?.contains(target)));
   }
 
   protected onEscape(): void {

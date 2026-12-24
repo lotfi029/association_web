@@ -72,12 +72,13 @@ export async function launch() {
 
 /**
  * Opens a fresh context for `role`, logs in through `/login` and waits for the landing route.
+ * `touch`: a touch screen with no mouse (`hover: none`).
  * Returns { context, page, net, role, landing } — `net` is the live list of recorded /api/ calls.
  */
-export async function login(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1 } = {}) {
+export async function login(browser, role, { viewport = { width: 1440, height: 900 }, deviceScaleFactor = 1, touch = false } = {}) {
   const email = ROLES[role];
   if (!email) throw new Error(`unknown role ${role}`);
-  const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG' });
+  const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
   await trackAccessToken(context);
   const page = await context.newPage();
   const net = [];
@@ -126,7 +127,8 @@ export async function signInOnPage(page, role) {
   const email = ROLES[role];
   if (!email) throw new Error(`unknown role ${role}`);
   await page.getByLabel('اسم المستخدم أو البريد الإلكتروني').fill(email);
-  await page.getByLabel('كلمة المرور').fill(password());
+  // Exact: the eye button's «إظهار كلمة المرور» holds the same words.
+  await page.getByLabel('كلمة المرور', { exact: true }).fill(password());
   for (let attempt = 1; ; attempt++) {
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/api/auth/login') && r.request().method() === 'POST'),
@@ -286,13 +288,15 @@ export function expectedNav(permissions) {
 
 /**
  * What «ماذا تريد أن تضيف؟» on Home must offer a permission set, from the app's own catalogue: { types: [every type it may
- * create], usual: [the ids of its large buttons], pages: [its own pages, listed only when `types` is empty] }.
+ * create], usual: [the ids of its large buttons: the person's saved `createPins`, else the usual ones], pages: [its own pages, listed only when `types` is empty] }.
  */
-export function expectedCreate(permissions) {
+export function expectedCreate(permissions, createPins = []) {
   const held = new Set(permissions);
   const has = (p) => held.has(p);
   const types = CREATE_TYPES.filter((t) => [t.permission].flat().some(has) && (t.also ?? []).every(has) && canOpen(t.path, has, t.query.tab));
-  const usual = USUAL_CREATE_IDS.filter((id) => types.some((t) => t.id === id)).slice(0, 6);
+  const own = (ids) => ids.filter((id) => types.some((t) => t.id === id)).slice(0, 6);
+  const pinned = own(createPins);
+  const usual = pinned.length ? pinned : own(USUAL_CREATE_IDS);
   const pages = types.length ? [] : IA_GROUPS.flatMap((g) => g.pages).filter((p) => pageAllowed(p, has)).map((p) => p.id);
   return { types, usual, pages };
 }

@@ -4,8 +4,10 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { TYPING_DELAY_MS } from '@core/report/report-query';
+import { shown } from '@util/shown.fixture';
 import { FINANCE_REPORTS, findFinanceReport } from './finance-report-registry';
 import { FinanceReportsPage } from './finance-reports-page';
 
@@ -18,10 +20,12 @@ describe('FinanceReportsPage', () => {
   let answer: (req: HttpRequest<unknown>) => Reply | null;
   let calls: HttpRequest<unknown>[];
   let print: ReturnType<typeof vi.spyOn>;
+  let opened: RecordRef[];
 
   beforeEach(() => {
     answer = () => null;
     calls = [];
+    opened = [];
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     const handle = (req: HttpRequest<unknown>): Reply => {
@@ -35,6 +39,7 @@ describe('FinanceReportsPage', () => {
         provideRouter([{ path: 'reports', component: FinanceReportsPage }]),
         provideHttpClient(),
         { provide: HttpBackend, useValue: { handle } },
+        { provide: RECORD_WINDOW, useValue: { open: (ref: RecordRef) => opened.push(ref) } },
         { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, employeeId: () => null } },
       ],
     });
@@ -101,6 +106,68 @@ describe('FinanceReportsPage', () => {
     expect(address()['f.accountId']).toBeUndefined();
   });
 
+  it('a paged report asks once for the rows the window holds, and offers at most the 200 its endpoint gives', async () => {
+    answer = (req) => (/register|account-statement/.test(req.url) ? ok({ rows: [], totalCount: 450 }) : null);
+    const { harness, el, settle } = await open('r=fund');
+    for (const [report, path] of [['register', 'register'], ['account&f.accountId=A1&f.from=2026-12-01&f.to=2026-12-20', 'account-statement']]) {
+      await harness.navigateByUrl(`/reports?m=finance&r=${report}`);
+      await settle();
+      await settle();
+      expect(reportCalls(path).length, path).toBe(1);
+      expect(reportCalls(path)[0].params.get('page')).toBe('1');
+      const buttons = [...el.querySelectorAll('[data-testid="list-pager"] [role="group"] button')].map((b) => b.textContent!.trim());
+      expect(buttons).toEqual([`حسب الشاشة (${reportCalls(path)[0].params.get('size')})`, '20', '100', '200']);
+    }
+  });
+
+  describe('the columns', () => {
+    const names = (el: Element) => [...el.querySelectorAll('tbody td:first-child .ams-name > *')].map((x) => x.textContent);
+    const press = async (el: Element, label: string, settle: () => Promise<void>) => {
+      [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes(label))!.click();
+      await settle();
+    };
+
+    it('the balances have the account first with its number under it; each fund sorts alone, its total last', async () => {
+      const account = (n: number, nameAr: string, balance: number) => ({ accountId: `a${n}`, number: `AC-${n}`, nameAr, type: 'Cash', isActive: n !== 2, balance });
+      const fund = (id: string) => ({ fundId: id, fundNameAr: id, cash: 0, bank: 0, total: 5, accounts: [account(1, 'خزينة', 1000), account(2, 'بنك', -5)] });
+      answer = (req) => (req.url.endsWith('/balances') ? ok({ asOf: '2026-12-20', cashTotal: 0, bankTotal: 0, total: 0, funds: [fund('F1'), fund('F2')] }) : null);
+      const { el, settle } = await open('r=balances');
+      await settle();
+      const tables = () => [...el.querySelectorAll('ams-table')];
+      expect(names(tables()[1])).toEqual(['خزينة', 'AC-1', 'بنك', 'AC-2']);
+      await press(tables()[1], 'الرصيد', settle);
+      expect(names(tables()[0])).toEqual(['خزينة', 'AC-1', 'بنك', 'AC-2']);
+      expect(names(tables()[1])).toEqual(['بنك', 'AC-2', 'خزينة', 'AC-1']);
+      expect(address()['sort']).toBe('2.balance');
+      expect(tables()[1].querySelector('tfoot td')!.textContent!.trim()).toBe('الإجمالي');
+      expect([...tables()[1].querySelectorAll('ams-pill')].map((p) => p.textContent!.trim())).toEqual(['معطّل', 'نشط']);
+      tables()[1].querySelector<HTMLElement>('.ams-name__open')!.click();
+      expect(opened).toEqual([{ kind: 'account', id: 'a2' }]);
+    });
+
+    it('the register has the document first, its state in a pill, and plain titles', async () => {
+      const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', createdAtUtc: '2026-12-01T10:00:00Z' };
+      answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc], totalCount: 1 }) : null);
+      const { el, settle } = await open('r=register');
+      await settle();
+      expect(names(el)[1]).toBe('TX-1');
+      expect(el.querySelector('tbody .ams-pill--success')).not.toBeNull();
+      expect(el.querySelector('th button')).toBeNull();
+      el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+      expect(opened).toEqual([{ kind: 'transaction', id: 't1' }]);
+    });
+
+    it('a table that is a calculation keeps its order: its titles are plain', async () => {
+      const zero = { openingCash: 1, donations: 0, collections: 0, payouts: 0, otherIncome: 0, otherExpenses: 0, transfersAndAdjustments: 0, reversals: 0, closingCash: 1, outstandingWithBorrowers: 0, openingLoans: 0, grants: 0, writeOffs: 0 };
+      answer = (req) => (req.url.endsWith('/fund-summary') ? ok({ ...zero, from: '2026-12-01', to: '2026-12-20', donors: [{ supplierId: 's1', name: 'متبرع', amount: 5, count: 1 }, { supplierId: null, name: 'فاعل خير', amount: 7, count: 1 }] }) : null);
+      const { el, settle } = await open('r=loan-fund');
+      await settle();
+      const tables = [...el.querySelectorAll('ams-table')];
+      expect(tables.map((t) => t.querySelectorAll('th button').length)).toEqual([0, 0, 3]);
+      expect([...tables[2].querySelectorAll('tbody td:first-child')].map((c) => !!c.querySelector('button'))).toEqual([true, false]);
+    });
+  });
+
   describe('retyping a date slowly', () => {
     afterEach(() => vi.useRealTimers());
     const slowly = async (from: string) => {
@@ -161,17 +228,31 @@ describe('FinanceReportsPage', () => {
       return ok({ rows: all.slice((page - 1) * size, page * size), totalCount: 450 });
     };
 
+    /** The report's own view, spied on, with only its first column (the document) drawn: 450 rows of all 14 take seconds. */
+    const documentColumnOnly = () => {
+      const report = findFinanceReport('register');
+      const real = report.view;
+      return vi.spyOn(report, 'view').mockImplementation((data, context) => {
+        const view = real(data, context);
+        return { ...view, tables: view.tables.map((t) => ({ ...t, columns: t.columns.slice(0, 1) })) };
+      });
+    };
+    let view: ReturnType<typeof documentColumnOnly>;
+    beforeEach(() => {
+      view = documentColumnOnly();
+    });
+    afterEach(() => view.mockRestore());
+
     it('reads all its pages with the applied filters, then puts every row on paper', async () => {
       answer = register;
-      const { el, settle, button } = await open('r=register&page=2&f.type=Receipt');
-      let onPaper: string[] = [];
-      print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr td:first-child')].map((c) => c.textContent!.trim())));
+      const { el, settle, button } = await open('r=register&page=2&pageSize=20&f.type=Receipt');
+      await shown(el, () => button('طباعة')?.disabled === false);
+      const printed = new Promise<string[]>((resolve) => {
+        print.mockImplementation(() => resolve([...el.querySelectorAll('tbody tr .ams-name__code')].map((c) => c.textContent!.trim())));
+      });
       const before = reportCalls('register').length;
       button('طباعة').click();
-      await vi.waitFor(async () => {
-        await settle();
-        expect(print).toHaveBeenCalled();
-      });
+      const onPaper = await printed;
       const asked = reportCalls('register').slice(before);
       expect(asked.map((c) => `${c.params.get('page')}/${c.params.get('size')}/${c.params.get('type')}`)).toEqual(['1/200/Receipt', '2/200/Receipt', '3/200/Receipt']);
       expect(asked.some((c) => c.params.has('format'))).toBe(false);
@@ -185,18 +266,15 @@ describe('FinanceReportsPage', () => {
 
     it('shows each reply with the same context as the screen', async () => {
       answer = register;
-      const view = vi.spyOn(findFinanceReport('register'), 'view');
-      const { settle, button } = await open('r=register');
+      const { el, button } = await open('r=register');
+      await shown(el, () => button('طباعة')?.disabled === false);
       const onScreen = view.mock.calls.length;
       expect(view.mock.calls[0][1]).toEqual({ headerFundId: null });
+      const printed = new Promise<void>((resolve) => print.mockImplementation(() => resolve()));
       button('طباعة').click();
-      await vi.waitFor(async () => {
-        await settle();
-        expect(print).toHaveBeenCalled();
-      });
+      await printed;
       expect(view.mock.calls.length).toBeGreaterThanOrEqual(onScreen + 3);
       for (const [, context] of view.mock.calls) expect(context).toEqual({ headerFundId: null });
-      view.mockRestore();
     });
 
     it('a page that fails shows the server\'s own message and prints nothing', async () => {
@@ -204,7 +282,7 @@ describe('FinanceReportsPage', () => {
         req.params.get('size') === '200' && req.params.get('page') === '2'
           ? throwError(() => new HttpErrorResponse({ status: 503, error: { title: 'Finance.Busy', status: 503, detail: 'الخدمة مشغولة، حاول بعد قليل.' } }))
           : register(req);
-      const { el, settle, button } = await open('r=register');
+      const { el, settle, button } = await open('r=register&pageSize=20');
       button('طباعة').click();
       await vi.waitFor(async () => {
         await settle();

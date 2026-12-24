@@ -1,7 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PermissionService } from '@core/permissions/permission.service';
 import { CatalogCard, CatalogSection, ReportCatalog } from './report-catalog';
 
 const report = (m: string, id: string, label: string, description: string, group: string | null): CatalogCard => ({
@@ -46,13 +49,26 @@ class Host {
 @Component({ template: '' })
 class Blank {}
 
+const PREFERENCES = '/api/employees/me/preferences';
+
 describe('app-report-catalog', () => {
+  beforeEach(() => localStorage.clear());
   afterEach(() => TestBed.resetTestingModule());
 
-  const setup = (init?: (host: Host) => void) => {
-    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Blank }])] });
+  const setup = (init?: (host: Host) => void, reportPins: readonly string[] = []) => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', component: Blank }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionService, useValue: { employeeId: signal('sara') } },
+      ],
+    });
     const fixture = TestBed.createComponent(Host);
     init?.(fixture.componentInstance);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(PREFERENCES).flush({ menuPins: [], createPins: [], reportPins });
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const texts = (selector: string) => [...el.querySelectorAll(selector)].map((e) => e.textContent!.trim());
@@ -74,6 +90,25 @@ describe('app-report-catalog', () => {
         box().value = text;
         box().dispatchEvent(new Event('input'));
         fixture.detectChanges();
+      },
+      /** «المثبّتة» as «name · module», or null while it is hidden. */
+      pinned: () => {
+        const box = el.querySelector('[data-testid="report-pins"]');
+        return box && [...box.querySelectorAll('[data-pinned-report]')].map((c) => `${c.querySelector('strong')!.textContent} · ${c.querySelector('.rcat__desc')!.textContent}`);
+      },
+      /** Presses the button a person reads as `label`: the last one, in the list, when «المثبّتة» has it too. */
+      press: (label: string) => {
+        [...el.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.getAttribute('aria-label') === label).at(-1)!.click();
+        fixture.detectChanges();
+      },
+      /** The ids the page sends to be saved, answered as the server does. */
+      saved: () => {
+        http.expectOne({ method: 'GET', url: PREFERENCES }).flush({ menuPins: [], createPins: [], reportPins });
+        const put = http.expectOne({ method: 'PUT', url: `${PREFERENCES}/reportPins` });
+        put.flush({ menuPins: [], createPins: [], reportPins: put.request.body.ids });
+        reportPins = put.request.body.ids;
+        fixture.detectChanges();
+        return put.request.body.ids;
       },
       show: (module: string | null) => {
         fixture.componentInstance.module.set(module);
@@ -217,5 +252,88 @@ describe('app-report-catalog', () => {
     expect(buttons().length).toBe(2);
     // the same live region, so a screen reader hears the first result count
     expect(el.querySelector('.rcat__status')).toBe(live);
+  });
+
+  it('the pin button of a card puts its report in «المثبّتة» with its module, and takes it out again', () => {
+    const { el, pinned, press, saved } = setup();
+    expect(pinned()).toBeNull();
+    press('تثبيت حركة المخزون');
+    expect(pinned()).toEqual(['حركة المخزون · المخزون']);
+    expect(el.querySelector('[data-pinned-report]')!.getAttribute('href')).toBe('/reports?m=inventory&r=movement');
+    expect(saved()).toEqual(['inventory:movement']);
+    press('إلغاء تثبيت حركة المخزون');
+    expect(pinned()).toBeNull();
+    expect(saved()).toEqual([]);
+  });
+
+  it('every card has its pin button, in the module view and in search results; a report pinned from a result shows after the search', () => {
+    const { el, search, cards, pinned, press, saved } = setup();
+    const buttons = () => [...el.querySelectorAll('[data-testid="report-list"] ams-pin-button button')].map((b) => b.getAttribute('aria-label'));
+    expect(buttons()).toEqual(['تثبيت المخزون الحالي', 'تثبيت حركة المخزون', 'تثبيت مساعدات أسرة']);
+    search('الانتاج');
+    expect(cards()).toEqual(['r1-production']);
+    expect(buttons()).toEqual(['تثبيت تقرير الإنتاج']);
+    press('تثبيت تقرير الإنتاج');
+    expect(saved()).toEqual(['kitchen:r1-production']);
+    expect(buttons()).toEqual(['إلغاء تثبيت تقرير الإنتاج']);
+    expect(pinned()).toBeNull();
+    search('');
+    expect(pinned()).toEqual(['تقرير الإنتاج · المطبخ']);
+  });
+
+  it('pins saved from another device are there, above the module buttons and whatever module is chosen, and hide during a search', () => {
+    const { el, show, search, pinned } = setup(undefined, ['kitchen:r1-production', 'inventory:movement']);
+    const both = ['تقرير الإنتاج · المطبخ', 'حركة المخزون · المخزون'];
+    expect(pinned()).toEqual(both);
+    const box = el.querySelector('[data-testid="report-pins"]')!;
+    expect(box.querySelector('h2')!.textContent).toBe('المثبّتة');
+    expect(box.compareDocumentPosition(el.querySelector('.rcat__mods')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    show('kitchen');
+    expect(pinned()).toEqual(both);
+    search('حركة');
+    expect(pinned()).toBeNull();
+    search('   ');
+    expect(pinned()).toEqual(both);
+  });
+
+  it('a pinned report the person may not run is not shown, stays saved, and is back with the access', () => {
+    const { fixture, pinned, press, saved } = setup(undefined, ['finance:register', 'inventory:movement']);
+    expect(pinned()).toEqual(['حركة المخزون · المخزون']);
+    press('تثبيت المخزون الحالي');
+    expect(saved()).toEqual(['finance:register', 'inventory:movement', 'inventory:current-stock']);
+    fixture.componentInstance.sections.set([
+      ...SECTIONS.slice(0, 2),
+      { ...SECTIONS[2], cards: [report('finance', 'register', 'سجل الحركات', 'كل حركة مالية.', null)] },
+    ]);
+    fixture.detectChanges();
+    expect(pinned()).toEqual(['سجل الحركات · الحسابات', 'حركة المخزون · المخزون', 'المخزون الحالي · المخزون']);
+  });
+
+  it('two modules may each pin a report with the same key', () => {
+    const { pinned, press, saved } = setup((h) =>
+      h.sections.set([
+        { ...SECTIONS[0], cards: [report('inventory', 'returns', 'مرتجع المخزن', '', null)] },
+        { ...SECTIONS[1], cards: [report('kitchen', 'returns', 'مرتجع المطبخ', '', null)] },
+      ]),
+    );
+    press('تثبيت مرتجع المخزن');
+    expect(saved()).toEqual(['inventory:returns']);
+    expect(pinned()).toEqual(['مرتجع المخزن · المخزون']);
+  });
+
+  it('unpinning inside «المثبّتة» leaves the focus on the next pin, and after the last one on the search', () => {
+    const { fixture, el, box, saved } = setup(undefined, ['inventory:movement', 'kitchen:r1-production']);
+    document.body.appendChild(fixture.nativeElement);
+    const unpinFirst = () => {
+      const button = el.querySelector<HTMLButtonElement>('[data-testid="report-pins"] button')!;
+      button.focus();
+      button.click();
+      fixture.detectChanges();
+      saved();
+    };
+    unpinFirst();
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('إلغاء تثبيت تقرير الإنتاج');
+    unpinFirst();
+    expect(document.activeElement).toBe(box());
   });
 });

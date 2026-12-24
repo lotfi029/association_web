@@ -1,0 +1,56 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.ms-intro {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.ms-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.ms-link {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 64px;
+  padding: var(--s3) var(--s5);
+  color: var(--text);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--row-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
+
+.ms-link__icon {
+  color: var(--accent);
+}
+
+.ms-link__text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+
+  strong {
+    color: var(--text);
+    font-size: var(--fs-desc);
+  }
+}

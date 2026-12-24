@@ -1,7 +1,7 @@
 @use '../../../styles/breakpoints' as bp;
 
-// design/v2/Sidebar.dc.html — 256px, --side-bg, --side-fg. WT (white ERP theme): white with a grey edge line; the
-// active page is light teal with teal text and a teal edge bar; badges are the warning tone.
+// The frame's menu (association_docs#66): light teal, the current page white with dark teal text. The resize edge
+// (`.sb__resize`) is styled in `styles/_shell.scss`: this file is near its size budget.
 :host {
   display: block;
   position: sticky;
@@ -26,26 +26,20 @@
   display: flex;
   align-items: center;
   gap: var(--s3);
-  height: 84px;
-  padding: 0 var(--s4);
+  padding-block: var(--s4) var(--s3);
+  padding-inline: 20px var(--s3);
   flex: none;
-  border-bottom: 1px solid var(--side-line);
-  background: var(--side-head);
 }
 
+// The mark is drawn in the colour of its text.
 .sb__logo {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--s3);
-  display: block;
-  object-fit: cover;
-  flex: none;
-  box-shadow: 0 0 0 2px var(--side-ring);
+  color: var(--heading);
 }
 
 .sb__brand-text,
 .sb__user-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 
@@ -57,34 +51,34 @@
   }
 
   span {
-    font-size: var(--fs-label);
+    font-size: var(--fs-sm);
     color: var(--side-muted);
     white-space: nowrap;
   }
 }
 
 .sb__brand-text b {
-  font-size: var(--fs-desc);
-  line-height: 1.3;
+  font-size: var(--fs-search);
 }
 
 .sb__scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--s2) var(--s3) var(--s4);
+  padding: var(--s1) var(--s3) var(--s4);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
 }
 
 .sb__item,
 .sb__subitem {
   display: flex;
   align-items: center;
+  flex: none;
   gap: var(--s3);
   height: 40px;
-  padding: 0 10px;
+  padding: 0 var(--s3);
   border: 0;
   border-radius: var(--r-btn);
   background: transparent;
@@ -103,12 +97,19 @@
 .sb__subitem {
   gap: var(--s2);
   height: 36px;
-  padding-inline: 40px 10px;
-  color: var(--side-muted);
+  padding-inline: calc(var(--s7) + var(--s1)) var(--s2);
 }
 
 .sb__subitem--pin {
-  padding-inline: 10px;
+  padding-inline: var(--s3) var(--s2);
+}
+
+.sb__item--module-open {
+  font-weight: 700;
+
+  .sb__chev {
+    transform: rotate(-90deg);
+  }
 }
 
 .sb__item--active,
@@ -118,16 +119,6 @@
   background: var(--side-active-bg);
   color: var(--side-active-fg);
   font-weight: 700;
-  box-shadow: inset -3px 0 0 var(--accent); // the teal edge bar on the inline-start (right, RTL) side
-}
-
-.sb__item--module-open {
-  color: var(--heading);
-  font-weight: 700;
-
-  .sb__chev {
-    transform: rotate(-90deg);
-  }
 }
 
 .sb__label {
@@ -149,20 +140,20 @@
   color: var(--warning);
   border: 1px solid var(--warning-bd);
   border-radius: var(--r-pill);
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 700;
-  min-width: 20px;
-  height: 20px;
+  min-width: 24px;
+  height: 22px;
   display: grid;
   place-items: center;
-  padding: 0 6px;
+  padding: 0 var(--s2);
 }
 
-.sb__sub {
+.sb__sub,
+.sb__pins {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 2px 0 6px;
+  gap: var(--s1);
 
   &[hidden] {
     display: none;
@@ -171,38 +162,29 @@
 
 .sb__sep {
   height: 1px;
-  background: var(--side-line);
-  margin: 10px var(--s1);
+  flex: none;
+  background: var(--side-edge);
+  margin: var(--s2) var(--s3);
 }
 
 .sb__caption {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--fs-sm);
   color: var(--side-muted);
-  letter-spacing: 0.04em;
-  padding: var(--s1) 10px 6px;
+  padding: var(--s2) var(--s3) var(--s1);
 }
 
 .sb__user {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  padding: var(--s3) var(--s4);
-  border-top: 1px solid var(--side-line);
+  padding: var(--s3);
+  border-top: 1px solid var(--side-edge);
   flex: none;
-
-  b {
-    font-size: var(--fs-sm);
-  }
-}
-
-.sb__user-text {
-  flex: 1;
 }
 
 .sb__avatar {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: var(--r-pill);
   background: var(--surface);
   color: var(--accent-fg);
@@ -213,37 +195,44 @@
   flex: none;
 }
 
-.sb__signout {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--r-btn);
-  background: transparent;
-  color: var(--side-muted);
-  display: grid;
-  place-items: center;
+// The collapse button. Below 1200 the rail is forced (901-1199) or the drawer is used (up to 900): nothing to toggle.
+.sb__collapse {
+  flex: none;
 
-  &:hover {
-    background: var(--side-hover);
-    color: var(--side-fg);
+  @media (max-width: 1199px) {
+    display: none;
   }
 }
 
+// A module with pending work, in the rail.
+.sb__dot {
+  display: none;
+  position: absolute;
+  top: 8px;
+  inset-inline-end: var(--s2);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--warning);
+}
+
 // UIA-S (plan §S.2): the rail look, in ONE mixin [W4], used by both of its triggers — the user's collapse choice
-// (`:host(.app-sidebar--rail)`, never in the drawer) and the forced 901–1199px range (D-5). Only modules' icons, home and
-// the root items show; a module's pages live in its flyout.
+// (`:host(.app-sidebar--rail)`, never in the drawer) and the forced 901–1199px range (D-5). Only the mark, the modules'
+// icons, home, the root items and sign-out show; a module's pages live in its flyout.
 @mixin rail-look {
   width: var(--sidebar-rail);
 
   .sb__brand {
-    padding: 0 var(--s3);
-    justify-content: center;
+    flex-direction: column;
+    gap: var(--s1);
+    padding: var(--s4) 0 0;
   }
 
   .sb__brand-text,
   .sb__caption,
   .sb__chev,
   .sb__user-text,
+  .sb__avatar,
   .sb__scroll .sb__badge,
   .sb__sub,
   .sb__pins {
@@ -256,27 +245,19 @@
     position: absolute;
     width: 1px;
     height: 1px;
-    margin: -1px;
     overflow: hidden;
     clip-path: inset(50%);
   }
 
+  .sb__scroll {
+    align-items: center;
+  }
+
   .sb__item {
     justify-content: center;
+    width: 44px;
     padding: 0;
     position: relative;
-  }
-
-  .sb__item--module-open {
-    color: var(--side-fg);
-    font-weight: 500;
-  }
-
-  .sb__item--module-active,
-  .sb__item--module-active:hover {
-    background: var(--side-active-bg);
-    color: var(--side-active-fg);
-    font-weight: 700;
   }
 
   .sb__dot {
@@ -284,8 +265,8 @@
   }
 
   .sb__user {
-    flex-direction: column;
-    padding: var(--s3) var(--s2);
+    justify-content: center;
+    border-top: 0;
   }
 }
 
@@ -299,7 +280,6 @@
   :host {
     @include rail-look;
   }
-
 }
 
 @include bp.bp-narrow {
@@ -316,71 +296,16 @@
   :host(.app-sidebar--open) {
     transform: none;
   }
-}
 
-// ─── UIA-S additions ────────────────────────────────────────────────────────────────────────────────────────────────
-
-// The collapse toggle: a 24px circle on the sidebar's inner edge, under the brand.
-.sb__collapse {
-  position: absolute;
-  top: 72px;
-  inset-inline-end: -12px;
-  z-index: 2;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text-2);
-  display: grid;
-  place-items: center;
-  box-shadow: var(--shadow-pop);
-  cursor: pointer;
-
-  &:hover {
-    color: var(--accent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-
-  // Below 1200 the rail is forced (901–1199) or the drawer is used (≤ 900): there is nothing to toggle.
-  @media (max-width: 1199px) {
-    display: none;
+  // The drawer is used by touch.
+  .sb__item,
+  .sb__subitem {
+    height: 44px;
   }
 }
 
-// DS: the resize edge (`.sb__resize`) is styled in `styles/_shell.scss`: this file is at its size budget.
-
-// A module with pending work, in the rail.
-.sb__dot {
-  display: none;
-  position: absolute;
-  top: 8px;
-  inset-inline-end: 14px;
-  width: 8px;
-  height: 8px;
-  border-radius: var(--r-pill);
-  background: var(--warning);
-  box-shadow: 0 0 0 2px var(--side-bg);
-}
-
-.sb__pins {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: var(--s2);
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-// An expanded page row: the link, and its pin toggle shown on hover / focus.
+// An expanded page row: the link, and beside it its pin button (`ams-pin-button`; its rest state is in `styles/_shell.scss`).
 .sb__row {
-  position: relative;
   display: flex;
   align-items: center;
 
@@ -388,44 +313,6 @@
     flex: 1;
     min-width: 0;
   }
-}
-
-.sb__pin {
-  position: absolute;
-  inset-inline-end: 4px;
-  width: 28px;
-  height: 28px;
-  border: 0;
-  border-radius: var(--r-btn);
-  background: var(--side-bg);
-  color: var(--side-muted);
-  display: grid;
-  place-items: center;
-  opacity: 0;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    color: var(--accent);
-  }
-
-  &:focus-visible {
-    opacity: 1;
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-}
-
-.sb__pin--on {
-  color: var(--accent);
-}
-
-.sb__row:hover .sb__pin,
-.sb__row:focus-within .sb__pin {
-  opacity: 1;
 }
 
 // The rail flyout: fixed beside the rail (content side), outside the scroll area so it is never clipped [V4].
@@ -438,20 +325,20 @@
   overflow-y: auto;
   padding: var(--s2);
   border-radius: var(--r-card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-card);
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-modal);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
 }
 
 .sb__flyout-title {
-  padding: var(--s2) 10px var(--s2);
-  font-size: var(--fs-label);
+  padding: var(--s2);
+  font-size: var(--fs-body);
   font-weight: 700;
-  color: var(--text-3);
+  color: var(--heading);
 }
 
 .sb__flyout-item {
@@ -459,11 +346,12 @@
   align-items: center;
   gap: var(--s2);
   min-height: 38px;
-  padding: 0 10px;
+  padding: 0 var(--s2);
   border-radius: var(--r-btn);
-  color: var(--text);
+  color: var(--side-fg);
   text-decoration: none;
   font-size: var(--fs-body);
+  font-weight: 500;
 
   &:hover,
   &:focus-visible {
@@ -504,4 +392,3 @@
   box-shadow: var(--shadow-pop);
   pointer-events: none;
 }
-

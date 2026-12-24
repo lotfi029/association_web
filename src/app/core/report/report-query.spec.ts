@@ -243,8 +243,107 @@ describe('ReportQuery', () => {
     });
   });
 
+  describe('rows per page', () => {
+    it('follows the window until a size is chosen: not ready before the measure, and never named in the address', async () => {
+      const { query } = await create('/');
+      expect([query.sizeReady(), query.fitting(), query.fitSize()]).toEqual([false, true, null]);
+      query.fit(11);
+      expect([query.sizeReady(), query.pageSize()]).toEqual([true, 11]);
+      query.fit(7);
+      expect(query.pageSize()).toBe(7);
+      query.changePage({ page: 2, pageSize: 0 });
+      await settle();
+      expect(address()).toEqual({ page: '2' });
+    });
+
+    it('a chosen size is in the address, needs no measure and outlives a filter change, which goes back to page 1', async () => {
+      const { query } = await create('/?page=3&pageSize=35');
+      expect([query.sizeReady(), query.fitting(), query.pageSize()]).toEqual([true, false, 35]);
+      query.set('accountId', 'a1');
+      await settle();
+      expect(address()).toEqual({ pageSize: '35', 'f.accountId': 'a1' });
+      query.changePage({ page: 1, pageSize: 0 });
+      await settle();
+      expect(address()).toEqual({ 'f.accountId': 'a1' });
+    });
+
+    it('is at most 500, or the report\'s own maximum', async () => {
+      const { query } = await create('/?pageSize=900', { maxPageSize: () => (report() === 'r2' ? 200 : undefined) });
+      expect([query.maxPageSize(), query.pageSize()]).toEqual([500, 500]);
+      report.set('r2');
+      expect([query.maxPageSize(), query.pageSize()]).toEqual([200, 200]);
+    });
+
+    it('the copied link of a later page names the size, since another window would hold other rows', async () => {
+      const { query } = await create('/?page=3');
+      query.fit(11);
+      expect(new URL(query.link()).searchParams.get('pageSize')).toBe('11');
+      query.changePage({ page: 1, pageSize: 0 });
+      await settle();
+      expect(new URL(query.link()).searchParams.has('pageSize')).toBe(false);
+    });
+  });
+
   it('sends the wire page in the endpoint base', async () => {
     const { query } = await create('/?page=2&pageSize=20');
     expect(query.wirePage()).toEqual({ page: '1', pageSize: '20' });
+  });
+
+  describe('the sort', () => {
+    it('is written to the address and goes back to page 1; the same title again reverses it', async () => {
+      const { query } = await create('/?r=r1&page=3&f.from=2026-01-01');
+      expect(query.sort()).toBeNull();
+      query.sortBy(0, 'amount');
+      expect(query.sort()).toEqual({ table: 0, key: 'amount', descending: false });
+      await settle();
+      expect(address()).toEqual({ r: 'r1', 'f.from': '2026-01-01', sort: 'amount' });
+      query.sortBy(0, 'amount');
+      await settle();
+      expect(address()['sort']).toBe('-amount');
+      expect(query.sort()).toEqual({ table: 0, key: 'amount', descending: true });
+      query.sortBy(0, 'amount');
+      await settle();
+      expect(address()['sort']).toBe('amount');
+    });
+
+    it('names the table when it is not the first, and starts upwards on another one', async () => {
+      const { query } = await create('/?sort=-2.name');
+      expect(query.sort()).toEqual({ table: 1, key: 'name', descending: true });
+      query.sortBy(2, 'name');
+      await settle();
+      expect(address()).toEqual({ sort: '3.name' });
+    });
+
+    it('an address that names no sort it can read has none', async () => {
+      for (const text of ['', '-', '0.name', 'a b', '2.']) {
+        const { query, scope } = await create(`/?sort=${encodeURIComponent(text)}`);
+        expect(query.sort(), text).toBeNull();
+        scope.destroy();
+      }
+    });
+
+    it('does not lose a filter still on its way, nor is lost to one', async () => {
+      const { query } = await create('/?page=2');
+      query.set('accountId', 'a1');
+      query.sortBy(0, 'amount');
+      query.set('from', '2026-01-01');
+      await settle();
+      expect(address()).toEqual({ 'f.accountId': 'a1', 'f.from': '2026-01-01', sort: 'amount' });
+    });
+
+    it('does not ask for the report again: the filters are the same ones', async () => {
+      const { query } = await create('/?f.from=2026-01-01');
+      const before = query.applied();
+      query.sortBy(0, 'amount');
+      await settle();
+      expect(query.applied()).toBe(before);
+    });
+
+    it('stays when the filters are cleared', async () => {
+      const { query } = await create('/?f.from=2026-01-01&sort=-amount');
+      query.reset();
+      await settle();
+      expect(address()).toEqual({ sort: '-amount' });
+    });
   });
 });

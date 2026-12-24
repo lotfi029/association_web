@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as catalogModule from '@core/permissions/permissions';
-import { IA_GROUPS, IA_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
+import { IA_GROUPS, IA_PAGES, MODULE_SETTINGS_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
 
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
 const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
@@ -128,11 +128,21 @@ describe('IA (D1)', () => {
 
 /** D2 (design v2): the side-list hubs and the permission catalog (what Home can create: `create-types.spec.ts`). */
 describe('IA (D2)', () => {
-  it('lays out Settings as a side list and Reports as a catalog (UIA-R); every Settings section sits under a module group (D-11)', () => {
+  it('lays out Settings as a side list and Reports as a catalog (UIA-R); the modules\' own settings are one section of links (#67)', () => {
     expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'settings']);
-    // RD2 (A4): the beneficiaries' settings moved out of the main hub into the module; a notice there points at them.
-    expect(page('settings').tabs.some((t) => t.id === 'ben-lookups')).toBe(false);
-    expect(page('settings').notice?.link).toBe('/beneficiaries/settings/gov');
+    // RD2 (A4): the beneficiaries' settings moved out of the main hub into the module; «إعدادات الوحدات» links to them.
+    expect(page('settings').tabs.map((t) => [t.id, t.label])).toEqual([
+      ['letterhead', 'بيانات الجمعية'],
+      ['password-policy', 'كلمة المرور'],
+      ['audit', 'سجل التغييرات'],
+      ['modules', 'إعدادات الوحدات'],
+    ]);
+    // The owner's rule (2026-12-24): opening one module's settings does not bring «الإعدادات» to the menu.
+    const opened = (...held: string[]) => page('settings').tabs.filter((t) => tabAllowed(t, holder(...held))).map((t) => t.id);
+    const others = MODULE_SETTINGS_PAGES.flatMap((id) => page(id).tabs.flatMap((t) => t.anyOf)).filter((p) => p !== 'Settings.View');
+    expect(opened(...others)).toEqual([]);
+    expect(opened('Settings.View')).toEqual(['letterhead', 'password-policy', 'modules']);
+    expect(opened('Identity.Audit.View')).toEqual(['audit']);
     expect(page('bset').tabFromPath).toBe(true);
     // BRD: one flat list - the fourteen lists under Settings.View, then the period types under the engine's own gate.
     const bset = page('bset').tabs;
@@ -142,10 +152,10 @@ describe('IA (D2)', () => {
     expect(IA_PAGES.filter((p) => p.layout === 'catalog').map((p) => p.id)).toEqual(['reports']);
     // UIA-R: each report category's icon is the sidebar icon of its module.
     expect(page('reports').tabs.map((t) => REPORT_CATEGORY_ICON[t.id])).toEqual(['package', 'chef', 'wallet']);
-    expect(page('settings').tabs.every((t) => !!t.group)).toBe(true);
+    expect(page('settings').tabs.some((t) => !!t.group)).toBe(false);
     const accountant = holder('Finance.Funds.View', 'Finance.Categories.View');
-    // FRD W7: the Finance sections are the `fset` page now; Settings keeps no «الحسابات» group.
-    expect(page('settings').tabs.some((t) => t.group === 'الحسابات')).toBe(false);
+    // FRD W7: the Finance sections are the `fset` page now, reached from the module.
+    expect(pageAllowed(page('settings'), accountant)).toBe(false);
     expect(page('fset').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds', 'categories']);
     expect(pageAllowed(page('settings'), holder('HR.Employees.View'))).toBe(false);
   });

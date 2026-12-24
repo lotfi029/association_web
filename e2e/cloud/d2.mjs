@@ -14,6 +14,7 @@ process.exit(0);
 //      password-policy section (HR-REDESIGN) lands on /home. (HR leaves were removed with HR-REDESIGN.)
 //   5. Responsive 390/768/1440 without horizontal scroll + axe on /home, /reports, /settings; 1440 screenshots.
 import { readFileSync } from 'node:fs';
+import { must } from './api.mjs';
 import { chain, finlib, lib } from './chain.mjs';
 import { expectedCreate, hubTabs, latinWords, launch, log, login, Proof, ROLES, tabSel, tokenClaims, visit } from './login.mjs';
 import { IA_PAGES, pageAllowed, tabAllowed } from '../../src/app/core/nav/ia.ts';
@@ -89,7 +90,7 @@ try {
     const s = await login(browser, role);
     const claims = await tokenClaims(s.page);
     const has = (p) => claims.permissions.includes(p);
-    const row = { role, quick: 0, attention: 0, today: '', reports: '-', settings: '-' };
+    const row = { role, quick: 0, attention: 0, reports: '-', settings: '-' };
 
     // Home
     proof.check(`${role}: lands on /home (N2)`, s.landing === '/home', s.landing);
@@ -98,30 +99,15 @@ try {
     await s.page.waitForTimeout(600);
     const greeting = await s.page.locator('#home-greeting').innerText();
     proof.check(`${role}: Home greets «مرحبًا، {name}»`, greeting.startsWith('مرحبًا،') && greeting.length > 8, greeting);
-    const wantCreate = expectedCreate(claims.permissions);
+    const wantCreate = expectedCreate(claims.permissions, (await must(role, 'GET', '/api/employees/me/preferences')).createPins);
     const quick = await s.page.$$eval('[data-testid="home-create-usual"] [data-create-id], [data-home-page-id]', (els) => els.map((e) => e.getAttribute('data-create-id') ?? e.getAttribute('data-home-page-id')));
-    proof.check(`${role}: its usual create types, else its own pages`, eq(quick, [...wantCreate.usual, ...wantCreate.pages]), quick.join(' '));
+    proof.check(`${role}: its create buttons, else its own pages`, eq(quick, [...wantCreate.usual, ...wantCreate.pages]), quick.join(' '));
     row.quick = quick.length;
-    const today = await s.page.$$eval('[data-today-id]', (els) => els.map((e) => e.getAttribute('data-today-id')));
-    const todayGate = {
-      // INV2-S8: the old per-document drafts are stock-entry drafts and stock-count drafts (two rows).
-      drafts: has('Inventory.StockEntries.View') || has('Kitchen.Store.View'),
-      draftCounts: has('Inventory.StockCounts.View') || has('Kitchen.Store.View'),
-      portions: has('Kitchen.Stock.View'),
-      fin: has('Finance.Transactions.Approve'),
-    };
-    proof.check(`${role}: «اليوم في الجمعية» rows only with their permission`, today.every((id) => todayGate[id]), today.join(',') || 'none');
-    if (todayGate.portions || todayGate.fin) proof.check(`${role}: its permitted «اليوم» rows are shown`, ['portions', 'fin'].every((id) => !todayGate[id] || today.includes(id)), today.join(','));
-    row.today = today.join(',') || '—';
-    const attention = await s.page.$$eval('[data-attention-id]', (els) => els.map((e) => e.getAttribute('data-attention-id')));
+    // association_docs#79: the rows of the module cards.
+    const attention = await s.page.$$eval('[data-work]', (els) => els.map((e) => e.getAttribute('data-work')));
     const allowedKeys = new Set(IA_PAGES.flatMap((p) => p.tabs.filter((t) => tabAllowed(t, has)).flatMap((t) => t.badgeKeys ?? [])));
-    const badRows = attention.filter((id) => {
-      const [kind, rest] = id.split(':');
-      if (kind === 'leave') return true; // HR-REDESIGN: leaves are gone
-      if (kind === 'tx') return !has('Finance.Transactions.Approve');
-      return !allowedKeys.has(rest);
-    });
-    proof.check(`${role}: every attention row is one it may see (${attention.length})`, badRows.length === 0, badRows.join(','));
+    const badRows = attention.filter((key) => !allowedKeys.has(key));
+    proof.check(`${role}: every row of work is one it may see (${attention.length})`, badRows.length === 0, badRows.join(','));
     row.attention = attention.length;
     proof.check(`${role}: «آخر النشاط» (D8, DA-3) on Home`, await s.page.locator('[data-testid="home-activity"]').waitFor({ timeout: 10000 }).then(() => true, () => false));
     await proof.step(s, 'home');
@@ -158,7 +144,7 @@ try {
       const st = await sideState(s.page);
       const secs = SETTINGS_PAGE.tabs.filter((t) => tabAllowed(t, has));
       proof.check(`${role}: Settings sections = exactly the ones it holds`, eq(st.items.map((i) => i.section), secs.map((t) => t.id)), st.items.map((i) => i.section).join(','));
-      proof.check(`${role}: Settings grouped by module`, eq(st.groups, [...new Set(secs.map((t) => t.group))]), st.groups.join(' | '));
+      proof.check(`${role}: Settings is one list, with no groups (#67)`, st.groups.length === 0, st.groups.join(' | '));
       for (const t of secs) {
         if ((await s.page.locator('.hub').getAttribute('data-tab-id')) !== t.id) {
           await s.page.locator(tabSel(t.id)).first().click();

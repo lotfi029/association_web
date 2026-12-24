@@ -23,6 +23,9 @@ export interface OrganizationLetterhead {
   readonly logoId: string | null;
   readonly isSaved: boolean;
   readonly updatedAtUtc: string | null;
+  /** The two lines about the association on the sign-in panel; saved by `saveSignInText` only. */
+  readonly signInLine1: string | null;
+  readonly signInLine2: string | null;
 }
 
 /** The body of `PUT /api/organization/letterhead` (`UpdateOrganizationLetterheadCommand`). */
@@ -37,20 +40,15 @@ export interface OrganizationLetterheadUpdate {
   readonly phone: string | null;
 }
 
-/** The PNG / JPEG rule of the API's logo upload (`Organization.LogoInvalid`). */
-export const LOGO_EXTENSIONS: readonly string[] = ['.png', '.jpg', '.jpeg'];
-export const LOGO_MAX_MB = 1;
-
 /**
  * LH: the saved letterhead (API `## LH`), read once per session by anyone signed in - the print header of every page
- * (`ams-print-page`, through `AMS_PRINT_LETTERHEAD`) and «بيانات الجمعية والترويسة». The uploaded logo is fetched with
- * the token (`GET /letterhead/logo`) and shown as an object URL, revoked on reload and reset. `reload()` after a save.
+ * (`ams-print-page`, through `AMS_PRINT_LETTERHEAD`) and «بيانات الجمعية». The logo is fixed (association_docs#67): the web
+ * always prints the built-in one, whatever `hasCustomLogo` says.
  */
 @Injectable({ providedIn: 'root' })
 export class OrganizationLetterheadStore {
   private readonly http = inject(HttpClient);
   private readonly _value = signal<OrganizationLetterhead | null>(null);
-  private readonly _logoUrl = signal<string | null>(null);
   private readonly _error = signal(false);
   private loading: Promise<void> | null = null;
 
@@ -66,31 +64,38 @@ export class OrganizationLetterheadStore {
 
   readonly error = this._error.asReadonly();
 
-  /** The logo to show: the uploaded one (object URL) or the default asset. */
-  readonly logoUrl = computed(() => {
-    this.ensure();
-    return this._logoUrl() ?? DEFAULT_LETTERHEAD_LOGO;
-  });
-
   /** What the print header prints; the defaults until the read answers. */
   readonly print = computed<PrintLetterhead>(() => {
     const v = this.value();
     if (!v) return DEFAULT_PRINT_LETTERHEAD;
-    return toPrint(v, this.logoUrl());
+    return toPrint(v);
   });
 
-  save(body: OrganizationLetterheadUpdate) {
-    return this.http.put<void>('/api/organization/letterhead', body);
+  /** Saves one card's fields. The PUT replaces the whole record, so the other fields go with their last saved values. */
+  async savePart(part: Partial<OrganizationLetterheadUpdate>): Promise<void> {
+    const saved = this._value();
+    if (!saved) return;
+    const body: OrganizationLetterheadUpdate = {
+      nameAr: saved.nameAr,
+      nameLatin: saved.nameLatin,
+      ministryAr: saved.ministryAr,
+      ministryLatin: saved.ministryLatin,
+      registrationNo: saved.registrationNo,
+      registrationYear: saved.registrationYear,
+      address: saved.address,
+      phone: saved.phone,
+      ...part,
+    };
+    await firstValueFrom(this.http.put<void>('/api/organization/letterhead', body));
+    this._value.update((v) => v && { ...v, ...body });
+    await this.reload();
   }
 
-  uploadLogo(file: File) {
-    const form = new FormData();
-    form.append('file', file, file.name);
-    return this.http.put<string>('/api/organization/letterhead/logo', form);
-  }
-
-  resetLogo() {
-    return this.http.delete<void>('/api/organization/letterhead/logo');
+  /** Saves the sign-in panel's two lines, both at once; a null one is cleared. The other details stay as they are. */
+  async saveSignInText(line1: string | null, line2: string | null): Promise<void> {
+    await firstValueFrom(this.http.put<void>('/api/organization/sign-in-text', { line1, line2 }));
+    this._value.update((v) => v && { ...v, signInLine1: line1, signInLine2: line2 });
+    await this.reload();
   }
 
   reload(): Promise<void> {
@@ -99,7 +104,6 @@ export class OrganizationLetterheadStore {
   }
 
   reset(): void {
-    this.revoke();
     this._value.set(null);
     this._error.set(false);
     this.loading = null;
@@ -116,31 +120,20 @@ export class OrganizationLetterheadStore {
         const v = await firstValueFrom(this.http.get<OrganizationLetterhead>('/api/organization/letterhead'));
         this._value.set(v);
         this._error.set(false);
-        this.revoke();
-        if (v.hasCustomLogo) {
-          const blob = await firstValueFrom(this.http.get('/api/organization/letterhead/logo', { responseType: 'blob' }));
-          this._logoUrl.set(URL.createObjectURL(blob));
-        }
       } catch {
         this._error.set(true);
       }
     })();
     return this.loading;
   }
-
-  private revoke(): void {
-    const url = this._logoUrl();
-    if (url) URL.revokeObjectURL(url);
-    this._logoUrl.set(null);
-  }
 }
 
 /** The values (saved, or being edited) as the print header / preview draws them. */
-export function toPrint(v: OrganizationLetterheadUpdate, logoUrl: string): PrintLetterhead {
+export function toPrint(v: OrganizationLetterheadUpdate): PrintLetterhead {
   return {
     name: v.nameAr.trim() || DEFAULT_PRINT_LETTERHEAD.name,
     ...letterheadLines({ ...v, nameAr: v.nameAr.trim() || DEFAULT_PRINT_LETTERHEAD.name }),
     contact: [v.address, v.phone].map((x) => x?.trim()).filter(Boolean).join(' · '),
-    logoUrl,
+    logoUrl: DEFAULT_LETTERHEAD_LOGO,
   };
 }

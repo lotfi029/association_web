@@ -22,6 +22,7 @@ export class NavBadgeService {
   private readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   private readonly counts = signal<Readonly<Record<string, number>>>({});
+  private readonly failures = signal<ReadonlySet<string>>(new Set());
   private readonly lastRefreshedAt = new Map<string, number>();
 
   constructor() {
@@ -45,11 +46,17 @@ export class NavBadgeService {
     return !!source && this.canRead(source) && this.counts()[key] === undefined;
   }
 
+  /** The caller may read this count, its last read failed and there is no earlier one to show. */
+  failed(key: string): boolean {
+    return this.pending(key) && this.failures().has(key);
+  }
+
   /** W1 (M9.5 G2): forgets every count and refresh time — called with `ScopeStore.reset()` /
    * `ReferenceStore.invalidateAll()` on sign-out, login and the change-password re-login, then reloads what the new
    * user may see. */
   reset(): void {
     this.counts.set({});
+    this.failures.set(new Set());
     this.lastRefreshedAt.clear();
     this.refreshVisible();
   }
@@ -84,13 +91,18 @@ export class NavBadgeService {
 
   private load(source: NavBadgeSource): void {
     this.lastRefreshedAt.set(source.key, Date.now());
+    this.markFailed(source.key, false);
     source.load().subscribe({
       next: (value) => this.counts.update((c) => ({ ...c, [source.key]: value })),
       // A single badge's own fetch failing (403, network) must not disturb any other badge or
       // throw inside the router's own NavigationEnd subscription — it just stays at its last known
-      // value (or unset, on a first-ever failure).
-      // eslint-disable-next-line @typescript-eslint/no-empty-function
-      error: () => {},
+      // value (or unset, on a first-ever failure: `failed`).
+      error: () => this.markFailed(source.key, true),
     });
+  }
+
+  private markFailed(key: string, failed: boolean): void {
+    if (this.failures().has(key) === failed) return;
+    this.failures.update((keys) => new Set(failed ? [...keys, key] : [...keys].filter((k) => k !== key)));
   }
 }

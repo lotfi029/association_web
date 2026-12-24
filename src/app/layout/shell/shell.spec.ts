@@ -1,0 +1,270 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { defer, NEVER, Observable, of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
+import { PermissionService } from '@core/permissions/permission.service';
+import { Shell } from './shell';
+
+/** The shell on a phone, its menu opened from the top bar. */
+function openPhoneMenu() {
+  const fixture = TestBed.createComponent(Shell);
+  document.body.append(fixture.nativeElement);
+  const el: HTMLElement = fixture.nativeElement;
+  const render = () => {
+    fixture.detectChanges();
+    TestBed.tick();
+  };
+  render();
+  const menuButton = el.querySelector<HTMLButtonElement>('header button[aria-label="القائمة"]')!;
+  const isOpen = () => el.querySelector('app-sidebar')!.classList.contains('app-sidebar--open');
+  menuButton.click();
+  render();
+  expect(isOpen()).toBe(true);
+  return { el, render, menuButton, isOpen };
+}
+
+describe('app-shell: the phone menu', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener: () => undefined, removeEventListener: () => undefined }));
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+  });
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  it('«إغلاق» closes it and focus goes back to the top bar\'s menu button', () => {
+    const { el, render, menuButton, isOpen } = openPhoneMenu();
+    const close = el.querySelector<HTMLButtonElement>('app-sidebar button[aria-label="إغلاق"]')!;
+    close.focus();
+    close.click();
+    render();
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(menuButton);
+  });
+
+  it('Escape does the same, and does not take the focus when the menu is closed', () => {
+    const { el, render, menuButton, isOpen } = openPhoneMenu();
+    const escape = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    el.querySelector<HTMLElement>('[data-nav-id="home"]')!.focus();
+    escape();
+    render();
+    expect(isOpen()).toBe(false);
+    expect(document.activeElement).toBe(menuButton);
+    menuButton.blur();
+    escape();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+/** The shell for a person holding `held` (`null`: everything), each count of `counts` read with its permission. */
+function openShell(held: readonly string[] | null, counts: Readonly<Record<string, readonly [permission: string, count: number | Observable<number>]>>) {
+  const has = (p: string) => held === null || held.includes(p);
+  const asked: string[] = [];
+  const sources = Object.entries(counts).map(([key, [permission, count]]) => ({
+    key,
+    permission,
+    load: () => {
+      asked.push(key);
+      return typeof count === 'number' ? of(count) : count;
+    },
+  }));
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: NAV_BADGE_SOURCES, useValue: sources },
+      {
+        provide: PermissionService,
+        useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has), displayName: () => 'سارة', roles: () => [], employeeId: () => null },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(Shell);
+  fixture.detectChanges();
+  TestBed.tick();
+  const el: HTMLElement = fixture.nativeElement;
+  const count = (selector: string) => Number(el.querySelector(`${selector} .sb__badge`)?.textContent ?? 0);
+  const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
+  return {
+    el,
+    render: () => {
+      fixture.detectChanges();
+      TestBed.tick();
+    },
+    asked,
+    count,
+    bell: () => [...el.querySelectorAll<HTMLAnchorElement>('[data-bell-key]')].map((a) => `${a.textContent!.trim()} → ${a.getAttribute('href')}`),
+    bellTotal: () => sum([...el.querySelectorAll('.tb__pop-count')].map((e) => Number(e.textContent))),
+    pagesTotal: () => sum([...el.querySelectorAll('.sb__sub .sb__badge')].map((e) => Number(e.textContent))),
+    modulesTotal: () => sum([...el.querySelectorAll('[data-mod-id] .sb__badge')].map((e) => Number(e.textContent))),
+  };
+}
+
+const COUNTS = {
+  dDoc: ['Inventory.StockEntries.View', 5],
+  dSa: ['Inventory.StockCounts.View', 2],
+  openPo: ['Inventory.PurchaseOrders.View', 4],
+  readyLn: ['Kitchen.Production.View', 3],
+  fRev: ['Finance.Transactions.View', 0],
+} as const;
+
+describe('app-shell: the waiting work', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('the bell, the pages of the menu, the modules and «الرئيسية» all add up to the same number', () => {
+    const { count, bellTotal, pagesTotal, modulesTotal } = openShell(null, COUNTS);
+    expect([bellTotal(), pagesTotal(), modulesTotal(), count('[data-nav-id="home"]')]).toEqual([12, 12, 12, 12]);
+    expect([count('[data-nav-id="docs"]'), count('[data-nav-id="invpo"]'), count('[data-nav-id="ksupply"]')]).toEqual([5, 4, 0]);
+  });
+
+  it('each line of the bell says what waits, how much, and opens the page that holds it', () => {
+    expect(openShell(null, COUNTS).bell()).toEqual([
+      'مستندات مخزون مسودة3 → /inventory/documents?tab=all',
+      'تسويات مسودة2 → /inventory/documents?tab=sa',
+      'أوامر شراء مفتوحة4 → /inventory/purchase-orders',
+      'بنود إنتاج جاهزة للتشغيل3 → /kitchen/production?tab=lines',
+    ]);
+  });
+
+  it('a count the person has no permission for is neither read nor shown', () => {
+    const { asked, bell, pagesTotal } = openShell(['Kitchen.Production.View'], COUNTS);
+    expect(asked).toEqual(['readyLn']);
+    expect(bell()).toEqual(['بنود إنتاج جاهزة للتشغيل3 → /kitchen/production?tab=lines']);
+    expect(pagesTotal()).toBe(3);
+  });
+
+  it('nothing waits: the bell says so, its icon has no mark, and the menu has no count', () => {
+    const { el } = openShell(null, { fRev: ['Finance.Transactions.View', 0] });
+    expect(el.querySelector('.tb__pop')!.textContent).toContain('لا شيء مطلوب منك الآن.');
+    expect(el.querySelector('[data-testid="bell"]')!.textContent!.trim()).toBe('');
+    expect(el.querySelector('[data-testid="bell"] button')!.getAttribute('aria-label')).toBe('التنبيهات');
+    expect(el.querySelector('.tb__dot, .sb__badge, .sb__dot')).toBeNull();
+  });
+
+  it('a count still loading: the bell shows what is in, and does not say that nothing waits', () => {
+    const { el, bell } = openShell(null, { fRev: ['Finance.Transactions.View', 0], readyLn: ['Kitchen.Production.View', NEVER] });
+    expect(bell()).toEqual([]);
+    expect(el.querySelector('.tb__pop')!.textContent).toContain('جارٍ التحميل');
+    expect(el.querySelector('.tb__pop')!.textContent).not.toContain('لا شيء مطلوب');
+  });
+
+  it('a count that failed: the bell says so, and «إعادة المحاولة» reads that count only', () => {
+    let down = true;
+    const { el, asked, bell, render } = openShell(null, {
+      fRev: ['Finance.Transactions.View', 0],
+      readyLn: ['Kitchen.Production.View', defer(() => (down ? throwError(() => new Error('down')) : of(4)))],
+    });
+    const list = el.querySelector('.tb__pop')!;
+    expect(list.textContent).toContain('تعذّر تحميل بعض الأرقام.');
+    expect(list.textContent).not.toContain('لا شيء مطلوب');
+    down = false;
+    asked.length = 0;
+    list.querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')!.click();
+    render();
+    expect(asked).toEqual(['readyLn']);
+    expect(bell()).toEqual(['بنود إنتاج جاهزة للتشغيل4 → /kitchen/production?tab=lines']);
+    expect(list.textContent).not.toContain('تعذّر');
+  });
+
+  it('a count the person may not read is not waited for: the bell can say that nothing waits', () => {
+    const { el } = openShell(['Finance.Transactions.View'], { fRev: ['Finance.Transactions.View', 0], readyLn: ['Kitchen.Production.View', NEVER] });
+    expect(el.querySelector('.tb__pop')!.textContent).toContain('لا شيء مطلوب منك الآن.');
+  });
+});
+
+describe('app-shell: «المثبّتة»', () => {
+  const PREFERENCES = '/api/employees/me/preferences';
+
+  /** The shell of a person holding `held` (`null`: everything), with `menuPins` saved on the server. */
+  function openPinned(menuPins: readonly string[], held: readonly string[] | null = null) {
+    const has = (p: string) => held === null || held.includes(p);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: PermissionService,
+          useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has), displayName: () => 'سارة', roles: () => [], employeeId: () => 'sara' },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(Shell);
+    const el: HTMLElement = fixture.nativeElement;
+    const render = () => {
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+    render();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(PREFERENCES).flush({ menuPins, createPins: [], reportPins: [] });
+    render();
+    const pinned = () => [...el.querySelectorAll('[data-pin-nav-id]')].map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
+    const pinButton = (id: string) => el.querySelector(`[data-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('ams-pin-button button')!;
+    return { el, http, render, pinned, pinButton };
+  }
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  it('a page pinned from its module shows at once; a refused save takes it back and says so', () => {
+    const { el, http, render, pinned, pinButton } = openPinned(['docs']);
+    expect(pinned()).toEqual(['المستندات']);
+    pinButton('kprod').click();
+    render();
+    expect(pinned()).toEqual(['المستندات', 'الإنتاج']);
+    http.expectOne(PREFERENCES).flush({ menuPins: ['docs'], createPins: [], reportPins: [] });
+    http.expectOne(`${PREFERENCES}/menuPins`).error(new ProgressEvent('error'));
+    render();
+    expect(pinned()).toEqual(['المستندات']);
+    expect(el.querySelector('ams-toast')!.textContent).toContain('لم يُحفظ تغيير المثبّتة، فعادت كما كانت.');
+  });
+
+  it('two pinned pages with one name each show their module; alone, a page shows only its name', () => {
+    const { http, render, pinned, pinButton } = openPinned(['invov', 'docs', 'fov']);
+    expect(pinned()).toEqual(['نظرة عامة · المخزون', 'المستندات', 'نظرة عامة · الحسابات']);
+    pinButton('fov').click();
+    render();
+    expect(pinned()).toEqual(['نظرة عامة', 'المستندات']);
+    http.expectOne(PREFERENCES);
+  });
+
+  it('a pinned page the person may no longer open is not shown', () => {
+    expect(openPinned(['kprod', 'docs'], ['Inventory.StockEntries.View']).pinned()).toEqual(['المستندات']);
+  });
+
+  it('phone: the menu lists one module, and the pinned pages of every module', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const { el, pinned } = openPinned(['docs', 'kprod']);
+    expect(el.querySelectorAll('[data-mod-id]').length).toBe(1);
+    expect(pinned()).toEqual(['المستندات', 'الإنتاج']);
+  });
+});
+
+describe('app-shell: the phone\'s bar of modules', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('calls each module what the menu calls it, in the owner\'s order, and opens its first page', () => {
+    const { el } = openShell(null, {});
+    const inMenu = new Map([...el.querySelectorAll('[data-mod-id]')].map((m) => [m.getAttribute('data-mod-id'), m.querySelector('.sb__label')!.textContent!.trim()]));
+    const tabs = [...el.querySelectorAll<HTMLAnchorElement>('[data-mod-tab]')];
+    expect(tabs.map((t) => t.textContent!.trim())).toEqual(tabs.map((t) => inMenu.get(t.getAttribute('data-mod-tab'))));
+    expect(tabs.map((t) => [t.textContent!.trim(), t.getAttribute('href')])).toEqual([
+      ['الموارد البشرية', '/employees'],
+      ['الأسر والكفالات', '/beneficiaries'],
+      ['الحسابات', '/finance'],
+      ['المخزون', '/inventory'],
+      ['المطبخ', '/kitchen'],
+    ]);
+  });
+});

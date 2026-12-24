@@ -25,15 +25,13 @@
   }
 }
 
-// RD2 (A4): «… انتقلت إلى وحدتها» under the header of a hub a section moved out of.
-.hub__notice {
-  margin: 0;
-  padding: var(--s3) var(--s4);
-  border: 1px solid var(--info-bd);
-  border-radius: var(--r-card);
-  background: var(--info-bg);
-  color: var(--text-2);
-  font-size: var(--fs-sm);
+// A short list of sections («الإعدادات») takes less of the page.
+.hub__split--short {
+  grid-template-columns: 216px minmax(0, 1fr);
+
+  @include bp.bp-narrow {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 // BRD: the sub-screens of a tab (`IaTab.under`) - a quiet row of links under the tab strip.

@@ -8,6 +8,7 @@ import { type XlsxExportInfo, downloadXlsxFromCsv, fileNameFrom, saveBlob } from
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { reportCategory } from '@core/nav/ia';
+import { injectRecordOpener } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
@@ -17,9 +18,10 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
+import { reportCell } from '@ui/report-shell/report-column';
 import type { ReportFilterVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { safeRxResource } from '@util/safe-resource';
-import { KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
+import { KitchenReportColumnDef, KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
 
 interface KitchenReportResult {
   readonly body: unknown;
@@ -184,7 +186,7 @@ export class KitchenReportsPage {
   protected readonly result = safeRxResource<KitchenReportResult, { def: KitchenReportDef; params: Record<string, string | number> } | undefined>({
     params: () => {
       const def = this.report();
-      if (!def || !this.canRun()) return undefined;
+      if (!def || !this.canRun() || (def.columns && !this.query.sizeReady())) return undefined;
       return { def, params: this.requestParams(def) };
     },
     stream: ({ params }) =>
@@ -216,26 +218,37 @@ export class KitchenReportsPage {
     return 'loading';
   });
 
+  private readonly openerOf = injectRecordOpener();
+  /** The columns with what each cell shows and sorts by. */
+  private columnsVm(columns: readonly KitchenReportColumnDef<unknown>[]): Pick<ReportTableVm, 'columns' | 'cell' | 'sortValue'> {
+    const ctx = this.ctx();
+    const col = (key: string) => columns.find((c) => c.key === key);
+    return {
+      columns: columns.map((c) => ({ key: c.key, label: c.label })),
+      cell: (row, key) => reportCell(col(key), row, ctx, (record) => this.openerOf(record, () => void this.result.reload())),
+      sortValue: (row, key) => {
+        const c = col(key);
+        return c?.sort ? c.sort(row) : c?.value(row, ctx);
+      },
+    };
+  }
+
   private readonly tables = computed<readonly ReportTableVm[]>(() => {
     const def = this.report();
     if (!def) return [];
-    const ctx = this.ctx();
     const body = this.body();
     if (def.tables) {
       return def.tables.map((t) => ({
         title: t.title,
-        columns: t.columns.map((c) => ({ key: c.key, label: c.label })),
+        ...this.columnsVm(t.columns),
         rows: body ? t.rows(body) : [],
-        cellText: (row: unknown, key: string) => t.columns.find((c) => c.key === key)?.value(row, ctx) ?? '',
         empty: 'لا توجد بيانات مطابقة.',
       }));
     }
-    const columns = def.columns ?? [];
     return [
       {
-        columns: columns.map((c) => ({ key: c.key, label: c.label })),
+        ...this.columnsVm(def.columns ?? []),
         rows: Array.isArray(body) ? body : [],
-        cellText: (row: unknown, key: string) => columns.find((c) => c.key === key)?.value(row, ctx) ?? '',
         empty: 'لا توجد بيانات مطابقة.',
       },
     ];
@@ -269,6 +282,7 @@ export class KitchenReportsPage {
       description: def?.description ?? '',
       filters: this.filterVms(),
       metrics: def?.metrics && body ? def.metrics(body) : undefined,
+      hasMetrics: !!def?.metrics,
       tables: this.tables(),
       totalCount: def?.columns ? this.totalCount() : undefined,
     };

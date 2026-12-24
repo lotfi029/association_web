@@ -15,6 +15,27 @@ const cards = (page) => page.$$eval('.rcat__card', (els) => els.map((e) => e.get
 const h1Count = (page) => page.locator('h1').count();
 const filterText = async (page, id) => (await page.locator(`[data-filter="${id}"] select option:checked`).textContent().catch(() => '') ?? '').trim();
 const params = (page) => Object.fromEntries(new URL(page.url()).searchParams);
+/** A report's footer: the line, the rows-per-page buttons, the typed number and the two steps. */
+const footer = (page) => page.locator('ams-report-shell [data-testid="list-pager"]');
+const rowsLine = async (page) => (await footer(page).locator('[role="status"]').innerText()).trim();
+const pick = (page, text) => footer(page).getByRole('button', { name: text, exact: true });
+const pressed = async (page) => (await footer(page).locator('.ams-pager__picks [aria-pressed="true"]').innerText()).trim();
+const fitted = async (page) => Number((await footer(page).locator('.ams-pager__picks button').first().innerText()).match(/\d+/)?.[0]);
+const typed = (page) => footer(page).locator('[data-testid="pager-typed"]');
+const step = (page, text) => footer(page).getByRole('button', { name: text, exact: true });
+/** The titles that sort, and the title a table is sorted by. */
+const sorters = (page) => page.locator('[data-testid="report-view"] th button');
+const sortedBy = (page) => page.$$eval('[data-testid="report-view"] th[aria-sort="ascending"], [data-testid="report-view"] th[aria-sort="descending"]', (els) => els.map((e) => `${e.getAttribute('aria-sort')} ${e.innerText.replace(/\s+/g, '')}`));
+/** The record's side window: opened by a row's name, closed with Escape. */
+const nameOpens = async (page) => {
+  await page.locator('[data-testid="report-view"] .ams-name__open').first().click();
+  const window = page.locator('.ams-drawer [role="dialog"], .ams-drawer[role="dialog"]').first();
+  const opened = await window.waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await page.waitForLoadState('networkidle');
+  await page.keyboard.press('Escape');
+  const closed = await window.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
+  return { opened, closed };
+};
 
 try {
   // ─── each role sees only its own modules in the catalog ───────────────────────────────────────────────────────────
@@ -46,8 +67,84 @@ try {
     await sk.context.close();
   }
 
+  // the storekeeper reads the ledger on «الأرصدة والحركة»: the same footer, nothing refused, on a desktop and a phone
+  for (const [where, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const sk = await login(browser, 'Storekeeper', { viewport });
+    await visit(sk.page, '/inventory/stock?tab=ledger');
+    await sk.page.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
+    const held = await fitted(sk.page);
+    proof.check(`Storekeeper (${where}): the ledger opens with the rows the window holds`, held >= 5 && (await rowsLine(sk.page)).startsWith('يظهر 1 إلى '), await rowsLine(sk.page));
+    if (where === 'phone') {
+      const low = await footer(sk.page).locator('button, input').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent.trim() || e.tagName));
+      proof.check('Storekeeper (phone): every control of the footer is at least 44px tall', low.length === 0, low.join(', '));
+    }
+    // OP-76: a paged report keeps plain titles (a phone has none), the movement comes first with its number under it, and
+    // its name opens the stock document in the side window for the one narrow role that reads it
+    proof.check(`Storekeeper (${where}): the ledger, a paged report, has nothing to sort by`, (await sorters(sk.page).count()) === 0 && (await sk.page.locator('th[aria-sort]').count()) === 0, '');
+    if (where === 'desktop') {
+      const head = (await sk.page.locator('[data-testid="report-view"] th').first().innerText()).trim();
+      proof.check('Storekeeper: the movement is the first column, its number under its name, left to right', head === 'الحركة' && (await sk.page.locator('tbody tr td:first-child .ams-name bdi[dir="ltr"]').count()) > 0, head);
+    }
+    if (await sk.page.locator('[data-testid="report-view"] .ams-name__open').count()) {
+      const win = await nameOpens(sk.page);
+      proof.check(`Storekeeper (${where}): the name opens the document in the side window, Escape closes it`, win.opened && win.closed, JSON.stringify(win));
+    } else log(`Storekeeper (${where}): no stock document on the first page to open`);
+    await proof.axe(sk, `/inventory/stock?tab=ledger (${where})`);
+    await proof.step(sk, `ledger footer (${where})`, { expectUrl: '/inventory/stock' });
+    await sk.context.close();
+  }
+
   const s = await login(browser, 'Admin');
   const p = s.page;
+
+  // the endpoints that refuse more than 200 rows never offer more, and a report that does not page has no footer
+  for (const [m, r, largest] of [['inventory', 'low-stock', '500'], ['inventory', 'lendings', '200'], ['inventory', 'retirements', '200'], ['finance', 'register', '200']]) {
+    await visit(p, `/reports?m=${m}&r=${r}&pageSize=900`);
+    await p.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
+    const last = (await footer(p).count()) ? (await footer(p).locator('.ams-pager__picks button').last().innerText()).trim() : 'no rows';
+    proof.check(`${r}: the largest pick is ${largest}`, last === largest || last === 'no rows', last);
+  }
+  await visit(p, '/reports?m=inventory&r=lending-utilisation');
+  await p.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
+  proof.check('«استخدام الأجهزة» does not page: no footer', (await footer(p).count()) === 0, '');
+  await proof.step(s, 'reports › largest page', { expectUrl: '/reports' });
+
+  // ─── OP-76: a report that does not page sorts by its titles; the name comes first and opens its record ──────────────
+  await visit(p, '/reports?m=finance&r=balances');
+  await p.locator('[data-testid="report-view"] tbody tr').first().waitFor({ timeout: 20000 });
+  const first = p.locator('[data-testid="report-view"] ams-table').first();
+  const marks = await first.locator('.ams-sort__mark').allInnerTexts();
+  proof.check('every title of the balances shows ↕ and none is announced as sorted', marks.length === (await first.locator('th').count()) && marks.every((m) => m === '↕') && (await sortedBy(p)).length === 0, marks.join(''));
+  const contrast = await first.locator('.ams-sort__mark').first().evaluate((mark) => {
+    const light = (css) => {
+      const [r, g, b] = css.match(/[\d.]+/g).map((n) => Number(n) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const [a, b] = [light(getComputedStyle(mark).color), light(getComputedStyle(mark.closest('th')).backgroundColor)].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  });
+  proof.check('the mark of a title not in use reads at 4.5:1 or more', contrast >= 4.5, contrast.toFixed(2));
+  const figures = async () => (await first.locator('tbody tr td:last-child').allInnerTexts()).map((t) => Number(t.replace(/[^\d.-]/g, '')));
+  const ordered = (list, turn) => list.every((n, i) => i === 0 || turn * (n - list[i - 1]) >= 0);
+  const balance = first.locator('th button', { hasText: 'الرصيد' });
+  await balance.click();
+  await p.waitForURL(/[?&]sort=balance\b/);
+  proof.check('«الرصيد» sorts upwards as numbers, says so (↑) and is in the address; the total stays last', ordered(await figures(), 1) && (await sortedBy(p)).join() === 'ascending الرصيد↑' && (await first.locator('tfoot').innerText()).includes('الإجمالي'), (await sortedBy(p)).join());
+  await balance.click();
+  await p.waitForURL(/[?&]sort=-balance\b/);
+  proof.check('pressed again it sorts downwards (↓)', ordered(await figures(), -1) && (await sortedBy(p)).join() === 'descending الرصيد↓', (await sortedBy(p)).join());
+  await p.reload();
+  await p.locator('[data-testid="report-view"] tbody tr').first().waitFor({ timeout: 20000 });
+  proof.check('a reload keeps the sort', ordered(await figures(), -1) && (await sortedBy(p)).join() === 'descending الرصيد↓', p.url());
+  proof.check('the account is named first with its number under it, and its state is a pill with words', (await first.locator('tbody tr').first().locator('td:first-child .ams-name bdi[dir="ltr"]').count()) === 1 && (await first.locator('tbody ams-pill').first().innerText()).trim().length > 0, '');
+  const account = await nameOpens(p);
+  proof.check('the account\'s name opens it in the side window, Escape closes it', account.opened && account.closed, JSON.stringify(account));
+  await proof.axe(s, 'report › sorted (balances)');
+  await proof.sweep(s, 'uiar-report-sorted', { table: true });
+  await visit(p, '/reports?m=finance&r=register&sort=amount');
+  await p.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
+  proof.check('the register, a paged report, keeps plain titles though the address names a sort', (await sorters(p).count()) === 0 && (await sortedBy(p)).length === 0, '');
+  await proof.step(s, 'reports › sort and name', { expectUrl: '/reports' });
 
   // ─── catalog: search, module buttons, badges, Arabic only, axe ──────────────────────────────────────────────────────
   await visit(p, '/reports');
@@ -90,18 +187,35 @@ try {
   proof.check('report view: Arabic only', reportWords.length === 0, reportWords.join(' '));
   await proof.axe(s, 'report view (stock-ledger)');
 
-  // pager: 1-based on screen, 0-based on the wire, size and page kept in the URL and on reload
-  await p.locator('.ams-pager__size select').selectOption('20');
+  // rows per page (OP-75): «حسب الشاشة» first, a pick and a typed number in the URL, 1-based on screen and 0-based on the wire
+  const held = await fitted(p);
+  proof.check('«حسب الشاشة» is on at first, with its number, and the address names no size', held >= 5 && !params(p).pageSize && (await pressed(p)) === `حسب الشاشة (${held})`, await pressed(p));
+  proof.check('the line says which rows show out of how many, and «السابق» is disabled on the first page', (await rowsLine(p)).startsWith(`يظهر 1 إلى ${held} من `) && (await step(p, 'السابق').isDisabled()), await rowsLine(p));
+  await p.setViewportSize({ width: 1440, height: 1300 });
+  const grew = await p.waitForFunction((n) => Number(document.querySelector('.ams-pager__picks button')?.textContent.match(/\d+/)?.[0]) > n, held, { timeout: 10000 }).then(() => true, () => false);
+  proof.check('a taller window holds more rows', grew, `${held} → ${await fitted(p)}`);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await pick(p, '20').click();
   await p.waitForURL(/pageSize=20/);
   const [req] = await Promise.all([
     p.waitForRequest((r) => r.url().includes('/reports/stock-ledger') && r.url().includes('pageSize=20') && r.url().includes('page=1')),
-    p.click('.ams-pager__num[aria-label="الصفحة 2"]'),
+    step(p, 'التالي').click(),
   ]);
+  await p.waitForURL(/[?&]page=2\b/);
   proof.check('stock-ledger size 20, page 2 → `page=2&pageSize=20` in the URL, `page=1` on the wire (0-based)', params(p).page === '2' && params(p).pageSize === '20', req.url().split('?')[1]);
   await p.reload();
   await p.locator('[data-testid="report-view"]').waitFor();
-  proof.check('a reload keeps page 2 and size 20', (await p.locator('.ams-pager__num[aria-current="page"]').innerText()) === '2' && (await p.locator('.ams-pager__size select').inputValue()) === '20', '');
-
+  proof.check('a reload keeps page 2 and size 20', (await rowsLine(p)).startsWith('يظهر 21 إلى ') && (await pressed(p)) === '20', await rowsLine(p));
+  await typed(p).fill('7');
+  await p.waitForURL(/pageSize=7\b/);
+  await p.locator('[data-testid="report-view"]').waitFor();
+  proof.check('a typed number is the page size, from page 1', !params(p).page && (await rowsLine(p)).startsWith('يظهر 1 إلى 7 من '), await rowsLine(p));
+  await typed(p).fill('');
+  await p.waitForURL((url) => !url.searchParams.has('pageSize'));
+  proof.check('clearing the box returns to «حسب الشاشة»', (await pressed(p)).startsWith('حسب الشاشة ('), await pressed(p));
+  await proof.step(s, 'report › rows per page', { expectUrl: '/reports' });
+  await step(p, 'التالي').click();
+  await p.waitForURL(/[?&]page=2\b/);
   // a filter chosen in the row → the table and the address at once → the link opens with the same filters and page
   proof.check('nothing set yet: no «مسح التصفية», nothing in the URL', (await p.locator('[data-testid="report-clear"]').count()) === 0 && !params(p)['f.voucherType'], '');
   const [applied] = await Promise.all([

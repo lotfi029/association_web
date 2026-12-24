@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { reportCategory } from '@core/nav/ia';
+import { injectRecordOpener } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
@@ -14,17 +15,24 @@ import { XlsxExportInfo, downloadXlsxFromCsv, fileNameFrom, saveBlob } from '@co
 import { InventoryReportsApiService } from '@data/inventory/reports-api.service';
 import type { ReportPage } from '@data/inventory/models/report.model';
 import { NameIds, ReferenceStore } from '@data/reference/reference-store';
+import { AmsButton } from '@ui/button/button';
+import { AmsIcon } from '@ui/icon/icon';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
+import { reportCell } from '@ui/report-shell/report-column';
 import type {
+  ReportCellVm,
   ReportFilterKind,
   ReportFilterVm,
   ReportViewModel,
 } from '@ui/report-shell/report-view-model';
+import { LowStockOrder } from './low-stock-order';
+import { lowStockOrdering } from './low-stock-ordering';
 import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
 import { enumOptions } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
+import type { SortValue } from '@util/sort-rows';
 
 const VOUCHER_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الحركات' },
@@ -60,7 +68,7 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
  * pages through the server's export cap as before. */
 @Component({
   selector: 'app-inventory-reports-page',
-  imports: [AmsReportShell],
+  imports: [AmsButton, AmsIcon, AmsReportShell, LowStockOrder],
   template: `
     <ams-report-shell
       [vm]="vm()"
@@ -78,7 +86,16 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       [embedded]="!!fixedKey()"
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
-    />
+    >
+      @if (ordering.offered()) {
+        <ams-button reportActions size="sm" popup="dialog" [disabled]="status() !== 'ready'" (click)="ordering.open.set(true)" data-testid="report-order">
+          <ams-icon name="package" [size]="16" />أمر شراء
+        </ams-button>
+      }
+    </ams-report-shell>
+    @if (ordering.offered() && ordering.open()) {
+      <app-low-stock-order [stores]="ordering.stores()" [readAll]="readAll" (closed)="ordering.open.set(false)" />
+    }
   `,
 })
 export class InventoryReportsPage {
@@ -106,7 +123,7 @@ export class InventoryReportsPage {
   );
   protected readonly report = computed(() => findInventoryReport(this.reportKey()));
 
-  protected readonly ctx = computed<ReportCtx>(() => ({ referenceStore: this.referenceStore }));
+  protected readonly ctx = computed<ReportCtx>(() => ({ referenceStore: this.referenceStore, applied: this.query.applied() }));
 
   private readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },
@@ -170,6 +187,7 @@ export class InventoryReportsPage {
     report: () => this.reportKey(),
     params: () => this.report()?.filters.map((f) => f.param) ?? [],
     total: () => this.totalCount(),
+    maxPageSize: () => this.report()?.maxPageSize,
     // CAT: a `defaultOn` checkbox is on until the user turns it off.
     defaultFor: (param) =>
       this.report()?.filters.find((f) => f.param === param)?.defaultOn ? 'true' : '',
@@ -231,7 +249,7 @@ export class InventoryReportsPage {
   >({
     params: () => {
       const def = this.report();
-      if (!def || !this.canRun()) return undefined;
+      if (!def || !this.canRun() || (!def.notPaged && !this.query.sizeReady())) return undefined;
       return { def, params: this.buildRequestParams(def, true) };
     },
     stream: ({ params }) => params.def.fetch(this.api, params.params),
@@ -292,9 +310,14 @@ export class InventoryReportsPage {
     return 'loading';
   });
 
-  private readonly cellText = (row: unknown, key: string): string => {
+  private readonly openerOf = injectRecordOpener();
+  private readonly cell = (row: unknown, key: string): ReportCellVm => {
     const col = this.report()?.columns.find((c) => c.key === key);
-    return col ? col.value(row, this.ctx()) : '';
+    return reportCell(col, row, this.ctx(), (record) => this.openerOf(record, () => void this.result.reload()));
+  };
+  private readonly sortValue = (row: unknown, key: string): SortValue => {
+    const col = this.report()?.columns.find((c) => c.key === key);
+    return col?.csvValue ? col.csvValue(row, this.ctx()) : col?.value(row, this.ctx());
   };
 
   /** INV3-W5: metric tiles only from the API's own totals (`ReportPage.meta`: the ledger's opening line, the balance's
@@ -313,11 +336,13 @@ export class InventoryReportsPage {
       description: def?.description ?? '',
       filters: this.filterVms(),
       metrics: this.metrics(),
+      hasMetrics: !!def?.metrics,
       tables: [
         {
           columns: (def?.columns ?? []).map((c) => ({ key: c.key, label: c.label })),
           rows: this.items(),
-          cellText: this.cellText,
+          cell: this.cell,
+          sortValue: this.sortValue,
           empty: 'لا توجد بيانات مطابقة.',
         },
       ],
@@ -342,8 +367,17 @@ export class InventoryReportsPage {
     (error) => this.messageOf(error),
   );
 
-  protected readonly exporting = signal(false);
-  protected readonly exportError = signal<string | null>(null);
+  /** «أمر شراء», on the report that starts purchase orders. */
+  protected readonly ordering = lowStockOrdering({
+    starts: () => this.canRun() && !!this.report()?.purchaseOrder,
+    warehouseId: () => this.query.applied()['warehouseId'],
+    ready: () => this.status() === 'ready',
+    rows: () => this.items(),
+    total: () => this.totalCount(),
+    view: () => [this.reportKey(), this.query.applied()],
+  });
+
+  protected readonly exporting = signal(false);  protected readonly exportError = signal<string | null>(null);
   protected readonly exportProgress = signal<{
     readonly loaded: number;
     readonly total: number;
@@ -414,10 +448,13 @@ export class InventoryReportsPage {
       }
       const csv = toCsv(
         rows,
-        def.columns.map((c) => ({
-          header: c.label,
-          value: (r: unknown) => (c.csvValue ? c.csvValue(r, this.ctx()) : c.value(r, this.ctx())),
-        })),
+        def.columns.flatMap((c) => [
+          ...(c.codeLabel ? [{ header: c.codeLabel, value: (r: unknown) => c.code?.(r) ?? '' }] : []),
+          {
+            header: c.label,
+            value: (r: unknown) => (c.csvValue ? c.csvValue(r, this.ctx()) : c.value(r, this.ctx())),
+          },
+        ]),
       );
       if (xlsx) await downloadXlsxFromCsv(this.http, csv, { ...xlsx, fileName: def.key });
       else downloadCsv(`${def.key}.csv`, csv);

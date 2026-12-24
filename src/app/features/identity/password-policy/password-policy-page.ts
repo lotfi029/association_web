@@ -1,20 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { SettingsPermissions } from '@core/permissions/permissions';
-import {
-  IdentitySettingsApiService,
-  type PasswordPolicy,
-  type PasswordPolicyUpdate,
-} from '@data/identity/identity-settings-api.service';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
+import { IdentitySettingsApiService, type PasswordPolicyUpdate } from '@data/identity/identity-settings-api.service';
+import { checkedOf } from '@util/dom';
+import { draftOver } from '@util/draft-over';
 import { safeRxResource } from '@util/safe-resource';
-import { ToastBus } from '@util/toast-bus';
-import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 
 /** The API's own bounds (`UpdatePasswordPolicyValidator`), checked here first so a bad value never leaves the form. */
 export const POLICY_LIMITS = { minLength: [6, 128], maxAgeDays: [0, 3650], historyCount: [0, 24] } as const;
@@ -30,46 +30,67 @@ export function policyProblem(p: PasswordPolicyUpdate): string | null {
     if (!Number.isInteger(v) || v < low || v > high) return `${LABELS[key]}: من ${low} إلى ${high}.`;
   }
   const kinds = [p.requireUppercase, p.requireLowercase, p.requireDigit, p.requireSymbol].filter(Boolean).length;
-  return kinds > p.minLength ? 'أقل طول لكلمة المرور لا يكفي لأنواع الأحرف المطلوبة.' : null;
+  return kinds > p.minLength ? 'أقل عدد حروف لا يكفي لأنواع الأحرف المطلوبة.' : null;
 }
 
 const LABELS: Readonly<Record<NumberKey, string>> = {
-  minLength: 'أقل طول (حروف)',
-  maxAgeDays: 'مدة الصلاحية (أيام، 0 = لا تنتهي)',
-  historyCount: 'كلمات المرور السابقة الممنوع تكرارها (0 = بلا فحص)',
+  minLength: 'أقل عدد حروف',
+  maxAgeDays: 'مدة الصلاحية بالأيام',
+  historyCount: 'كلمات سابقة لا تتكرر',
 };
+const NUMBERS: readonly { readonly key: NumberKey; readonly hint: string }[] = [
+  { key: 'minLength', hint: '' },
+  { key: 'maxAgeDays', hint: 'صفر يعني أنها لا تنتهي.' },
+  { key: 'historyCount', hint: 'صفر يعني بلا فحص.' },
+];
+const FLAGS: readonly { readonly key: FlagKey; readonly label: string }[] = [
+  { key: 'requireUppercase', label: 'حرف إنجليزي كبير' },
+  { key: 'requireLowercase', label: 'حرف إنجليزي صغير' },
+  { key: 'requireDigit', label: 'رقم' },
+  { key: 'requireSymbol', label: 'رمز' },
+];
 
 /**
- * FIX-I4 — «سياسة كلمة المرور» (Settings, `Settings.View`; editing `Settings.Update`): the seven `Security.Password*`
- * settings that change / reset / grant enforce, through `GET|PUT /api/settings/password-policy`. A save applies to the next
- * password set; existing passwords are not re-checked.
+ * FIX-I4 — «كلمة المرور» (`/settings?s=password-policy`, `Settings.View`; editing `Settings.Update`): the seven
+ * `Security.Password*` settings that change / reset / grant enforce, through `GET|PUT /api/settings/password-policy`. A
+ * save applies to the next password set; existing passwords are not re-checked.
  */
 @Component({
   selector: 'app-password-policy-page',
-  imports: [AmsButton, AmsCard, AmsField],
+  imports: [AmsCard, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsSettingsCard],
   templateUrl: './password-policy-page.html',
   styleUrl: './password-policy-page.scss',
 })
-export class PasswordPolicyPage {
+export class PasswordPolicyPage implements AsksBeforeLeaving {
   private readonly api = inject(IdentitySettingsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
 
   protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
   protected readonly policy = safeRxResource({ stream: () => this.api.passwordPolicy() });
-  protected readonly form = signal<PasswordPolicyUpdate | null>(null);
+  private readonly edit = draftOver<PasswordPolicyUpdate>(() => {
+    const p = this.policy.value();
+    if (!p) return null;
+    return {
+      minLength: p.minLength,
+      requireUppercase: p.requireUppercase,
+      requireLowercase: p.requireLowercase,
+      requireDigit: p.requireDigit,
+      requireSymbol: p.requireSymbol,
+      maxAgeDays: p.maxAgeDays,
+      historyCount: p.historyCount,
+    };
+  });
+  protected readonly form = this.edit.form;
+  protected readonly changed = this.edit.changed;
   protected readonly saving = signal(false);
-  protected readonly problem = signal<string | null>(null);
+  protected readonly problem = signal('');
   protected readonly labels = LABELS;
-  protected readonly numberKeys: readonly NumberKey[] = ['minLength', 'maxAgeDays', 'historyCount'];
-  protected readonly flags: readonly { readonly key: FlagKey; readonly label: string }[] = [
-    { key: 'requireUppercase', label: 'حرف إنجليزي كبير' },
-    { key: 'requireLowercase', label: 'حرف إنجليزي صغير' },
-    { key: 'requireDigit', label: 'رقم' },
-    { key: 'requireSymbol', label: 'رمز' },
-  ];
-  private loadedFor: PasswordPolicy | undefined;
+  protected readonly numbers = NUMBERS;
+  protected readonly flags = FLAGS;
+  protected readonly checkedOf = checkedOf;
+
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
 
   protected readonly modified = computed(() => {
     const p = this.policy.value();
@@ -77,58 +98,35 @@ export class PasswordPolicyPage {
     return `آخر تعديل ${formatInstantCairo(p.modifiedAt)}${p.modifiedByNameAr ? ` بواسطة ${p.modifiedByNameAr}` : ''}`;
   });
 
-  constructor() {
-    effect(() => {
-      const p = this.policy.value();
-      if (!p || p === this.loadedFor) return;
-      this.loadedFor = p;
-      this.form.set({
-        minLength: p.minLength,
-        requireUppercase: p.requireUppercase,
-        requireLowercase: p.requireLowercase,
-        requireDigit: p.requireDigit,
-        requireSymbol: p.requireSymbol,
-        maxAgeDays: p.maxAgeDays,
-        historyCount: p.historyCount,
-      });
-    });
+  /** An emptied number is `NaN` in the draft, which `policyProblem` refuses, and an empty box on screen. */
+  protected numberOf(key: NumberKey): number | null {
+    const n = this.form()?.[key] ?? Number.NaN;
+    return Number.isNaN(n) ? null : n;
   }
 
-  protected numberOf(key: NumberKey): string {
-    const f = this.form();
-    return f ? String(f[key]) : '';
+  protected set(key: NumberKey | FlagKey, value: number | boolean | null): void {
+    this.edit.set(key, value ?? Number.NaN);
+    this.problem.set('');
   }
 
-  protected setNumber(key: NumberKey, value: string | null): void {
-    const n = Number(value ?? '');
-    this.form.update((f) => (f ? { ...f, [key]: Number.isFinite(n) ? n : Number.NaN } : f));
-    this.problem.set(null);
-  }
-
-  protected flagOf(key: FlagKey): boolean {
-    return this.form()?.[key] ?? false;
-  }
-
-  protected setFlag(key: FlagKey, value: boolean): void {
-    this.form.update((f) => (f ? { ...f, [key]: value } : f));
-    this.problem.set(null);
+  /** The route's `leaveGuard` asks here. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.saving(), changed: this.changed() });
   }
 
   protected async save(): Promise<void> {
     const body = this.form();
     if (!body) return;
-    const problem = policyProblem(body);
-    if (problem) {
-      this.problem.set(problem);
-      return;
-    }
+    this.problem.set(policyProblem(body) ?? '');
+    if (this.problem()) return;
     this.saving.set(true);
     try {
       await firstValueFrom(this.api.savePasswordPolicy(body));
-      this.policy.reload();
-      this.toast.show('حُفظت سياسة كلمة المرور. تسري على كل كلمة مرور جديدة.', 'success');
+      this.policy.update((p) => p && { ...p, ...body });
+      this.edit.clear();
+      this.policy.reload(); // «آخر تعديل»
     } catch (err) {
-      this.problem.set(this.errorDisplay.messageFor(err as HttpErrorResponse));
+      this.problem.set(this.errorDisplay.refusalFor(err as HttpErrorResponse));
     } finally {
       this.saving.set(false);
     }

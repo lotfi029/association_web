@@ -110,14 +110,6 @@ export interface IaPage {
   readonly tabFromPath?: boolean;
   /** CAT: old tab ids that now mean another tab (a tab that was split or renamed), so stored links keep working. */
   readonly tabAliases?: Readonly<Record<string, string>>;
-  /** RD2 (A4): a line under the page header pointing at a section that moved to a module's own page - shown only to a
-   * caller holding one of `anyOf`. */
-  readonly notice?: {
-    readonly text: string;
-    readonly linkLabel: string;
-    readonly link: string;
-    readonly anyOf: readonly Permission[];
-  };
   readonly tabs: readonly IaTab[];
 }
 
@@ -152,6 +144,9 @@ export const IA_HOME: IaPage = {
   // Home is for every signed-in user (N2); its blocks gate themselves.
   tabs: [],
 };
+
+/** The page of each module's own settings, in the order «إعدادات الوحدات» lists them. */
+export const MODULE_SETTINGS_PAGES: readonly string[] = ['bset', 'invsetup', 'ksetup', 'fset'];
 
 export const IA_GROUPS: readonly IaGroup[] = [
   {
@@ -794,26 +789,22 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'الإعدادات',
         icon: 'settings',
         path: '/settings',
-        subtitle: 'سياسات وقوائم النظام. التغيير يسري على المستندات الجديدة.',
         tabParam: 's',
         layout: 'side',
         // J5: the inventory tabs moved to «إعداد المخزون» (legacy-map.ts redirects s=warehouses / inventory / contribution-kinds).
-        notice: {
-          text: 'إعدادات الأسر والكفالات انتقلت إلى وحدتها، وإعدادات المخزون إلى «إعداد المخزون».',
-          linkLabel: 'فتح إعدادات الوحدة',
-          link: '/beneficiaries/settings/gov',
-          anyOf: ['Settings.View'],
-        },
         // HR-REDESIGN: the password-policy, HR lookups and leave-policy sections are gone (legacy-map.ts sends their
         // old links to Home).
         tabs: [
           // FRD W7: «الصناديق», «بنود الإيرادات والمصروفات» and «إعدادات الحسابات» moved to `fset` (/finance/settings).
           // LH: the official letterhead printed on every export and printed page.
-          tab('letterhead', 'بيانات الجمعية والترويسة', ['Settings.View'], null, { group: 'الجمعية' }),
+          tab('letterhead', 'بيانات الجمعية', ['Settings.View'], null),
           // FIX-I4: the Security.Password* settings (the HR-REDESIGN page's routes and permissions are not restored).
-          tab('password-policy', 'سياسة كلمة المرور', ['Settings.View'], null, { group: 'الأمان' }),
+          tab('password-policy', 'كلمة المرور', ['Settings.View'], null),
           // FIX-I3: the read-only audit log (Identity.Audit.View, Admin only).
-          tab('audit', 'سجل التغييرات', ['Identity.Audit.View'], null, { group: 'الأمان' }),
+          tab('audit', 'سجل التغييرات', ['Identity.Audit.View'], null),
+          // association_docs#67: links to the modules' own settings (`MODULE_SETTINGS_PAGES`). Settings.View only (owner,
+          // 2026-12-24): who may open just one module's settings reaches them from that module.
+          tab('modules', 'إعدادات الوحدات', ['Settings.View'], null),
         ],
       },
     ],

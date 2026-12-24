@@ -1,128 +1,38 @@
 @use '../../../styles/breakpoints' as bp;
 
-// The greeting, «ماذا تريد أن تضيف؟», then a 1.75fr / 1fr grid: «بحاجة إلى إجراء» | the activity and today.
 :host {
   display: flex;
   flex-direction: column;
   gap: var(--s5);
 }
 
-.home-grid {
+// Every card is as tall as the tallest.
+.home-cards {
   display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
-  gap: var(--s5);
-  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--s4);
 
-  @include bp.bp-tablet {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.home-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s5);
-  min-width: 0;
-}
-
-.home-tasks__head {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: var(--s5) var(--s5) var(--s4);
-}
-
-.home-tasks__title {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-
-  h2 {
-    font-size: var(--fs-card);
-    font-weight: 700;
-    color: var(--heading);
+  @include bp.bp-phone {
+    grid-auto-rows: auto;
   }
 
-  span {
-    font-size: var(--fs-sm);
-    color: var(--text-2);
+  &:empty {
+    display: none;
   }
-}
-
-.home-chips {
-  display: flex;
-  gap: var(--s2);
-  flex-wrap: wrap;
-}
-
-.home-chip {
-  height: 32px;
-  padding: 0 var(--s3);
-  border-radius: var(--r-pill);
-  border: 1px solid var(--border-2);
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-
-  span {
-    font-size: var(--fs-label);
-    font-weight: 700;
-    color: var(--text-strong);
-  }
-
-  &[aria-pressed='true'] {
-    border-color: var(--accent);
-    background: var(--accent-bg);
-    color: var(--accent-fg);
-
-    span {
-      color: var(--accent-fg);
-    }
-  }
-}
-
-.home-tasks__empty {
-  border-top: 1px solid var(--border);
-  padding: var(--s7) var(--s5);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-
-  b {
-    color: var(--text);
-    font-size: var(--fs-body);
-  }
-}
-
-.home-tasks__empty-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-pill);
-  display: grid;
-  place-items: center;
-  background: var(--success-bg);
-  color: var(--success);
 }
 
 .home-pages {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr));
   gap: var(--s2);
 
   &__item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--s2);
     min-height: 48px;
-    padding: var(--s2) 10px;
+    padding: var(--s2);
     border: 1px solid var(--border);
     border-radius: var(--r-btn);
     color: var(--text);
@@ -145,40 +55,5 @@
     background: var(--accent-bg);
     color: var(--accent-fg);
     flex: none;
-  }
-}
-
-.home-today {
-  display: flex;
-  flex-direction: column;
-
-  &__row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s3);
-    padding: var(--s3) 0;
-    border-top: 1px solid var(--border);
-    color: var(--text);
-    text-decoration: none;
-    font-size: var(--fs-body);
-
-    &:first-child {
-      border-top: 0;
-    }
-
-    b {
-      font-size: var(--fs-card);
-      font-weight: 700;
-
-      span {
-        font-size: var(--fs-sm);
-        color: var(--text-2);
-      }
-    }
-
-    &:hover {
-      color: var(--accent-fg);
-    }
   }
 }

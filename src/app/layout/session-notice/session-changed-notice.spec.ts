@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_CHANNEL, TokenStore } from '@core/auth/token-store';
-import { PAGE_RELOAD, SessionChangedNotice } from './session-changed-notice';
+import { PAGE_RELOAD } from './page-reload';
+import { SessionChangedNotice } from './session-changed-notice';
 
 const pair = () => ({
   accessToken: 'h.e30.s',

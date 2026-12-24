@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as catalogModule from '@core/permissions/permissions';
 import { IA_GROUPS, IA_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
-import { QUICK_ACTIONS } from './quick-actions';
 
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
 const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
@@ -127,7 +126,7 @@ describe('IA (D1)', () => {
   });
 });
 
-/** D2 (design v2): the side-list hubs and Home's quick actions. */
+/** D2 (design v2): the side-list hubs and the permission catalog (what Home can create: `create-types.spec.ts`). */
 describe('IA (D2)', () => {
   it('lays out Settings as a side list and Reports as a catalog (UIA-R); every Settings section sits under a module group (D-11)', () => {
     expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'settings']);
@@ -151,12 +150,10 @@ describe('IA (D2)', () => {
     expect(pageAllowed(page('settings'), holder('HR.Employees.View'))).toBe(false);
   });
 
-  it('gates every quick action by a permission of the catalog', () => {
+  it('knows the whole permission catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     expect(catalog.size).toBe(167); // Needs journey: + Beneficiaries.Needs.ViewMoney. NWF N1: + Inventory.Beneficiaries.Needs.Delete. RAP: − 6 Finance.Assets.* / Finance.Payroll.*. PTY P6: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation (the live API catalog, 171). PO-6S: + Kitchen.Purchases.Manage. NOAPP: − the 10 Approve permissions (no approval engine). KLF: − Kitchen.Destinations.View / Manage, − Kitchen.Masters.Delete. KL: − Warehouses.AssignKeeper / OperateAll, − Stock.ViewAllWarehouses, − Kitchen.Extras.Approve. PNK: − 9 (kitchens, seasons and production requests removed). KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
-    for (const q of QUICK_ACTIONS) expect(catalog.has(q.permission), q.id).toBe(true);
-    expect(new Set(QUICK_ACTIONS.map((q) => q.id)).size).toBe(QUICK_ACTIONS.length);
   });
 });
 

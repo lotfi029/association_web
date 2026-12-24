@@ -47,6 +47,8 @@ export class ScopeStore {
    * that just re-calls `ensureWarehouseScopeLoaded()`, since leaving the scope unloaded (rather
    * than caching the empty fallback) already makes that call retry for real. */
   readonly warehouseScopeError = this._warehouseScopeError.asReadonly();
+  /** The load has ended, one way or the other: a form that needs the warehouses can open. */
+  readonly warehouseScopeSettled = computed(() => this.warehouseScopeLoaded() || this._warehouseScopeError());
 
   /** `null` = "all warehouses". */
   readonly selectedWarehouseId = this._selectedWarehouseId.asReadonly();

@@ -1,8 +1,13 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { IaIcon } from '@core/nav/ia';
+import { AmsButton } from '@ui/button/button';
+import { AmsEmpty } from '@ui/empty/empty';
 import { AmsIcon } from '@ui/icon/icon';
-import { arabicIncludes } from '@util/arabic-normalize';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { arabicSearch, normalizeArabic, TextPart } from '@util/arabic-normalize';
+import { PAGE_RELOAD } from '../session-notice/page-reload';
 
 /** One card: a report of a module's registry (opens `/reports?m=&r=`), or a link to the list a document report is
  * launched from (R1 / plan / R2 — «يُفتح من سجله»). */
@@ -10,14 +15,12 @@ export interface CatalogCard {
   readonly id: string;
   readonly label: string;
   readonly description: string;
-  /** «يحتاج اختيار»: the report has required filters (`requires.length > 0`). */
-  readonly needsChoice: boolean;
   readonly path: string;
   readonly query: Readonly<Record<string, string>> | null;
   /** True for a link to another page («يُفتح من سجله»). */
   readonly external: boolean;
-  /** FRD: the sub-heading inside the section (Finance's four groups); null = none. */
-  readonly group?: string | null;
+  /** The heading the card is listed under in its module; null = none. */
+  readonly group: string | null;
 }
 
 export interface CatalogSection {
@@ -28,49 +31,112 @@ export interface CatalogSection {
   readonly cards: readonly CatalogCard[];
 }
 
+/** A card with its name and description cut at the search's highlights. */
+interface ShownCard extends CatalogCard {
+  readonly nameParts: readonly TextPart[];
+  readonly descriptionParts: readonly TextPart[];
+}
+
+interface CardGroup {
+  readonly label: string | null;
+  readonly cards: readonly ShownCard[];
+}
+
 /**
- * UIA-R (`docs/UI-REDESIGN-A-PLAN.md` §R.2): the Reports landing — a search over each report's name and description
- * (Arabic-folded, `util/arabic-normalize.ts`), «الكل» plus one chip per module the caller may open (`?m=`, so the choice
- * survives a reload), then one section per module (its icon, name and count) with a 3 / 2 / 1-column grid of link cards.
- * No favourites, no recents (owner decision). The hub decides which modules and reports are visible (their gates).
+ * UIA-R: the Reports landing, one module at a time - a large button per module with its number of reports (`?m=`, so the
+ * choice survives a reload and Back), then that module's cards under their group headings. The search covers every module
+ * and replaces the module view while it has text. The hub decides which modules and reports are visible (their gates).
  */
 @Component({
   selector: 'app-report-catalog',
-  imports: [RouterLink, AmsIcon],
+  imports: [NgTemplateOutlet, RouterLink, AmsButton, AmsEmpty, AmsIcon, AmsLoadError, AmsLoading],
   templateUrl: './report-catalog.html',
   styleUrl: './report-catalog.scss',
 })
 export class ReportCatalog {
   readonly sections = input.required<readonly CatalogSection[]>();
-  /** The `m` of the URL: one module, or null for «الكل». */
+  /** The `m` of the URL; null, or a module with no card, shows the first module that has one. */
   readonly module = input<string | null>(null);
+  /** Every registry is in: before that the first module could still change. */
+  readonly ready = input.required<boolean>();
+  /** A registry failed to load: the page says so rather than leave its module out. */
+  readonly failed = input(false);
+
+  /** «إعادة المحاولة» reloads the page: the browser never requests a chunk again once its `import()` has failed. */
+  protected readonly reload = inject(PAGE_RELOAD);
 
   protected readonly search = signal('');
+  /** Text that folds to nothing (spaces, a lone tashkeel) is not a search. */
+  protected readonly searching = computed(() => normalizeArabic(this.search()) !== '');
 
-  protected readonly shown = computed(() => {
-    const module = this.module();
+  private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
+
+  /** Every module that has a card, with the cards the search leaves (all of them when there is none). */
+  private readonly modules = computed(() => {
     const q = this.search();
     return this.sections()
-      .filter((s) => !module || s.id === module)
-      .map((s) => ({ ...s, cards: s.cards.filter((c) => arabicIncludes(`${c.label} ${c.description}`, q)) }))
-      .filter((s) => s.cards.length > 0);
+      .filter((s) => s.cards.length > 0)
+      .map((s) => ({
+        ...s,
+        groups: groupsOf(
+          s.cards
+            .filter((c) => arabicSearch(`${c.label} ${c.description}`, q).matches)
+            .map((c) => ({ ...c, nameParts: arabicSearch(c.label, q).parts, descriptionParts: arabicSearch(c.description, q).parts })),
+        ),
+      }));
   });
 
-  protected readonly empty = computed(() => this.shown().length === 0);
+  private readonly chosen = computed(() => {
+    if (this.searching()) return null;
+    const modules = this.modules();
+    return (modules.find((s) => s.id === this.module()) ?? modules[0])?.id ?? null;
+  });
 
-  /** FRD: a section's cards under their sub-headings, in first-seen order; one untitled group when none has a group. */
-  protected groupsOf(cards: readonly CatalogCard[]): readonly { readonly label: string | null; readonly cards: readonly CatalogCard[] }[] {
-    const out: { label: string | null; cards: CatalogCard[] }[] = [];
-    for (const c of cards) {
-      const label = c.group ?? null;
-      let g = out.find((x) => x.label === label);
-      if (!g) out.push((g = { label, cards: [] }));
-      g.cards.push(c);
-    }
-    return out;
-  }
+  protected readonly buttons = computed(() =>
+    this.modules().map((s) => ({
+      id: s.id,
+      label: s.label,
+      icon: s.icon,
+      count: s.groups.reduce((n, g) => n + g.cards.length, 0),
+      on: s.id === this.chosen(),
+    })),
+  );
+
+  protected readonly total = computed(() => this.buttons().reduce((n, b) => n + b.count, 0));
+
+  /** The chosen module under its group headings; or each module with a result, as one list under the module's name. */
+  protected readonly shown = computed(() => {
+    if (!this.searching()) return this.modules().filter((s) => s.id === this.chosen());
+    return this.modules()
+      .filter((s) => s.groups.length > 0)
+      .map((s) => ({ ...s, groups: [{ label: null, cards: s.groups.flatMap((g) => g.cards) }] }));
+  });
 
   protected onSearch(event: Event): void {
     this.search.set((event.target as HTMLInputElement).value);
   }
+
+  /** A module button leaves the search, also when its module is already in the address (no navigation then). A click that
+   * opens a new tab leaves this page as it is. */
+  protected onModule(event: MouseEvent): void {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    this.search.set('');
+  }
+
+  protected clearSearch(): void {
+    this.search.set('');
+    // The button that had the focus is about to go.
+    this.box().nativeElement.focus();
+  }
+}
+
+/** The cards under their headings, in first-seen order (the hub sends them in their groups' order). */
+function groupsOf(cards: readonly ShownCard[]): readonly CardGroup[] {
+  const out: { label: string | null; cards: ShownCard[] }[] = [];
+  for (const c of cards) {
+    let g = out.find((x) => x.label === c.group);
+    if (!g) out.push((g = { label: c.group, cards: [] }));
+    g.cards.push(c);
+  }
+  return out;
 }

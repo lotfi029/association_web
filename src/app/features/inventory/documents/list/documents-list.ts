@@ -208,12 +208,14 @@ export class DocumentsListPage {
 
   constructor() {
     void this.openFromQuery();
-    // A header action (`?new=1&type=…`, IA `actions`) opens the create window for that type.
+    this.scopeStore.ensureWarehouseScopeLoaded();
+    // A header action or Home (`?new=1&type=…`) opens the create window for that type, once the caller's warehouses are in:
+    // the window picks its warehouse as it opens.
     const wanted = this.route.snapshot.queryParamMap.get('type');
     const type = DOC_TYPES.find((t) => t === wanted) ?? this.type();
     openOnNewParam(
-      () => !!type && canCreateDoc(type, this.has),
-      () => true,
+      () => !!type && canCreateDoc(type, this.has) && this.scopeStore.warehouseScopeSettled(),
+      () => this.scopeStore.warehouseScopeSettled(),
       () => this.openStart(type!),
       ['type'],
     );

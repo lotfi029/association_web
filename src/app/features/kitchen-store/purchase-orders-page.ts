@@ -11,6 +11,7 @@ import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -26,6 +27,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { PoStoreOption, PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
 import type { StoreSide } from './store-side';
 import { safeHttpResource } from '@util/safe-resource';
+import { ToastBus } from '@util/toast-bus';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'الرقم' },
@@ -80,6 +82,7 @@ const STATUS_FILTER: readonly FieldOption[] = [
 export class PurchaseOrdersPage {
   private readonly route = inject(ActivatedRoute);
   private readonly scopeStore = inject(ScopeStore);
+  private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly columns = COLUMNS;
@@ -173,6 +176,28 @@ export class PurchaseOrdersPage {
   });
 
   protected readonly creating = signal(false);
+
+  constructor() {
+    // `?new=1` opens «أمر شراء جديد» with the button's own gate, once the warehouses the caller may write to are in. The
+    // load starts here, so a failure left from an earlier page is not taken for this one's.
+    if (this.side() !== 'kitchen') this.scopeStore.ensureWarehouseScopeLoaded();
+    openOnNewParam(
+      () => this.storeOptions().length > 0,
+      () => (this.side() === 'kitchen' ? !this.kitchenWarehouses.isLoading() : this.scopeStore.warehouseScopeSettled()),
+      () => this.openNew(),
+      [],
+      () => this.sayWhyNot(),
+    );
+  }
+
+  /** Asked for by its address, the window may not simply stay away: it needs a warehouse, and there is none. */
+  private sayWhyNot(): void {
+    if (this.side() === 'kitchen' || !this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)) return;
+    this.toast.show(
+      this.scopeStore.warehouseScopeError() ? 'تعذّر تحميل المخازن، فلم يُفتح أمر الشراء.' : 'لا يوجد مخزن مسند إليك — اطلب من مدير المخزون إسنادك إلى مخزن.',
+      'danger',
+    );
+  }
 
   protected readonly rowId = (row: PurchaseOrderSummary) => row.id;
   protected readonly cellText = (row: PurchaseOrderSummary, key: string): string => {

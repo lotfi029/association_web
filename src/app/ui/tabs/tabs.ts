@@ -1,4 +1,4 @@
-import { afterRenderEffect, Component, DestroyRef, ElementRef, inject, input, model, signal, viewChild, viewChildren } from '@angular/core';
+import { afterRenderEffect, Component, computed, DestroyRef, ElementRef, inject, input, model, signal, viewChild, viewChildren } from '@angular/core';
 
 export interface TabItem {
   readonly id: string;
@@ -47,7 +47,7 @@ export interface TabItem {
           [attr.data-inner-tab-id]="idPrefix() ? tab.id : null"
           [attr.aria-selected]="tab.id === active()"
           [attr.aria-controls]="panels() ? 'tabpanel-' + idPrefix() + tab.id : null"
-          [attr.tabindex]="tab.id === active() ? 0 : -1"
+          [attr.tabindex]="i === focusable() ? 0 : -1"
           (click)="active.set(tab.id)"
           (keydown)="onKey($event, i)"
         >
@@ -74,6 +74,9 @@ export class AmsTabs {
   /** RD2 (U4): below `bp-phone` show a select instead of the tab strip (a page with many tabs - the family page). */
   readonly phoneSelect = input(false);
   readonly selectLabel = input('القسم');
+
+  /** The tab the keyboard reaches: the active one, or the first while none is (a search that covers every tab). */
+  protected readonly focusable = computed(() => Math.max(0, this.tabs().findIndex((t) => t.id === this.active())));
 
   private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
   private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');

@@ -60,6 +60,14 @@ describe('AmsTabs (D0)', () => {
     expect(tabs()[2].getAttribute('aria-selected')).toBe('true');
   });
 
+  it('keeps the first tab in the keyboard order while none is chosen', () => {
+    const { fixture, tabs } = render();
+    fixture.componentInstance.active.set('');
+    fixture.detectChanges();
+    expect(tabs().map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false']);
+    expect(tabs().map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+  });
+
   it('selects on click', () => {
     const { fixture, tabs } = render();
     tabs()[1].click();

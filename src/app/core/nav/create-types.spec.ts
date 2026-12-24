@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import * as catalogModule from '@core/permissions/permissions';
+import { legacyRuleFor } from '@core/router/legacy-map';
+import { allowedCreateTypes, groupedCreateTypes, searchCreateTypes, usualCreateTypes } from './create-type-rules';
+import { CREATE_GROUPS, CREATE_TYPES, type CreateType } from './create-types';
+import { IA_PAGES, pageForPath } from './ia';
+
+const all = () => true;
+const holder = (...held: string[]) => (p: string) => held.includes(p);
+const ids = (types: readonly CreateType[]) => types.map((t) => t.id);
+const byId = (id: string) => CREATE_TYPES.find((t) => t.id === id)!;
+const found = (query: string) => ids(searchCreateTypes(CREATE_TYPES, query));
+
+describe('the types of «ماذا تريد أن تضيف؟»', () => {
+  it('lists the 21 types in their four groups, in the approved order', () => {
+    const names = groupedCreateTypes(CREATE_TYPES).map((g) => [g.label, g.types.map((t) => t.short)]);
+    expect(names).toEqual([
+      ['المخزون', ['استلام', 'صرف', 'تحويل', 'تسوية', 'إعارة', 'أمر شراء', 'رصيد أول المدة']],
+      ['الحسابات', ['إيراد', 'مصروف', 'تحويل', 'تسوية', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة']],
+      ['المطبخ', ['بند إنتاج', 'صرف وجبات', 'هدر وجبات', 'مرتجع للمخزن', 'إتلاف مواد']],
+      ['الأشخاص', ['أسرة جديدة', 'موظف جديد']],
+    ]);
+    expect(new Set(ids(CREATE_TYPES)).size).toBe(21);
+    // Standing alone, no two types read the same.
+    expect(new Set(CREATE_TYPES.map((t) => t.label)).size).toBe(21);
+  });
+
+  it('gates every type by permissions of the catalog', () => {
+    const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
+    const catalog = new Set(flat(catalogModule));
+    for (const t of CREATE_TYPES) for (const p of [t.permission, t.also ?? []].flat()) expect(catalog.has(p), `${t.id}: ${p}`).toBe(true);
+  });
+
+  it('opens a real tab with `new=1`, on an address no old-URL redirect takes', () => {
+    for (const t of CREATE_TYPES) {
+      const page = pageForPath(t.path)!;
+      expect(page.path, t.id).toBe(t.path);
+      expect(page.tabs.some((x) => x.id === t.query['tab']), t.id).toBe(true);
+      expect(page.tabParam, t.id).toBe('tab');
+      expect(t.query['new'], t.id).toBe('1');
+      expect(legacyRuleFor(t.path, t.query), t.id).toBeNull();
+    }
+  });
+
+  it('agrees with the page header action of the same type (permission, page, tab, query)', () => {
+    const ACTIONS: Readonly<Record<string, readonly [page: string, action: string]>> = {
+      'stock-receipt': ['docs', 'pr'],
+      'stock-issue': ['docs', 'si'],
+      'stock-transfer': ['docs', 'st'],
+      'stock-adjustment': ['docs', 'sa'],
+      'opening-balance': ['docs', 'ob'],
+      lending: ['lend', 'lending'],
+      income: ['ftx', 'income'],
+      expense: ['ftx', 'expense'],
+      'money-transfer': ['ftx', 'transfer'],
+      entry: ['ftx', 'entry'],
+      'loan-collection': ['floan', 'collect'],
+      loan: ['floan', 'loan'],
+      'production-line': ['kprod', 'line'],
+      'meal-distribution': ['kmeals', 'distribution'],
+      'meal-waste': ['kmeals', 'waste'],
+    };
+    // The one screen whose own button takes a second permission the header menu does not know.
+    const WIDER: Readonly<Record<string, readonly string[]>> = { entry: ['Finance.Entries.Free'] };
+    for (const [id, [pageId, actionId]] of Object.entries(ACTIONS)) {
+      const page = IA_PAGES.find((p) => p.id === pageId)!;
+      const action = page.actions!.find((a) => a.id === actionId)!;
+      const type = byId(id);
+      expect([type.permission].flat(), id).toEqual([action.permission, ...(WIDER[id] ?? [])]);
+      expect(type.also, id).toBeUndefined();
+      expect(type.path, id).toBe(page.path);
+      expect(type.query, id).toEqual({ [page.tabParam]: action.tab, new: '1', ...action.query });
+    }
+  });
+});
+
+describe('who sees a type', () => {
+  it('everything for who holds everything, nothing for who holds nothing', () => {
+    expect(allowedCreateTypes(all)).toEqual(CREATE_TYPES);
+    expect(allowedCreateTypes(holder())).toEqual([]);
+  });
+
+  it('needs the create permission and the page its window opens on', () => {
+    expect(ids(allowedCreateTypes(holder('Finance.Loans.Manage', 'Finance.Loans.View')))).toEqual(['loan']);
+    expect(allowedCreateTypes(holder('Finance.Loans.Manage'))).toEqual([]);
+    expect(allowedCreateTypes(holder('Finance.Loans.View'))).toEqual([]);
+  });
+
+  it('takes any one of the permissions the button of the screen takes', () => {
+    expect(ids(allowedCreateTypes(holder('Finance.Entries.Free', 'Finance.Entries.View')))).toEqual(['entry']);
+    expect(ids(allowedCreateTypes(holder('Finance.Entries.Create', 'Finance.Entries.View')))).toEqual(['entry']);
+    expect(allowedCreateTypes(holder('Finance.Entries.Free'))).toEqual([]);
+  });
+
+  it('needs the very tab, not only another tab of the page', () => {
+    // «الحركات المالية» opens through the simple entries; the register, where an income is made, stays closed.
+    expect(ids(allowedCreateTypes(holder('Finance.Transactions.Create', 'Finance.Entries.View')))).toEqual([]);
+    expect(ids(allowedCreateTypes(holder('HR.Employees.Create', 'HR.Employees.AssignPermissions')))).toEqual([]);
+  });
+
+  it('a kitchen return and a write-off need the store and their own list as well', () => {
+    const write = ['Kitchen.MaterialWriteOffs.Create', 'Kitchen.Stock.View'];
+    expect(ids(allowedCreateTypes(holder(...write, 'Kitchen.MaterialWriteOffs.View')))).toEqual(['material-write-off']);
+    // With the returns list only, the address would open the return's window instead.
+    expect(allowedCreateTypes(holder(...write, 'Kitchen.MaterialReturns.View'))).toEqual([]);
+    expect(allowedCreateTypes(holder('Kitchen.MaterialWriteOffs.Create', 'Kitchen.MaterialWriteOffs.View'))).toEqual([]);
+    expect(ids(allowedCreateTypes(holder('Kitchen.MaterialReturns.Confirm', 'Kitchen.MaterialReturns.View', 'Kitchen.Stock.View')))).toEqual(['material-return']);
+  });
+
+  it('leaves out a group with no type in it', () => {
+    const types = allowedCreateTypes(holder('HR.Employees.Create', 'HR.Employees.View'));
+    expect(groupedCreateTypes(types).map((g) => g.id)).toEqual(['people']);
+    expect(CREATE_GROUPS).toHaveLength(4);
+  });
+});
+
+describe('the six usual types', () => {
+  it('are the first six of the owner’s list for who may create everything', () => {
+    expect(usualCreateTypes(CREATE_TYPES).map((t) => t.label)).toEqual(['صرف أصناف', 'مصروف', 'بند إنتاج', 'استلام أصناف', 'إيراد', 'صرف وجبات']);
+  });
+
+  it('are fewer for who may create fewer, never filled with other types', () => {
+    const keeper = allowedCreateTypes(holder('Inventory.StockEntries.Create', 'Inventory.StockEntries.View'));
+    expect(keeper).toHaveLength(3);
+    expect(ids(usualCreateTypes(keeper))).toEqual(['stock-issue', 'stock-receipt']);
+    expect(usualCreateTypes([byId('employee')])).toEqual([]);
+    expect(usualCreateTypes([])).toEqual([]);
+  });
+});
+
+describe('the search', () => {
+  it('finds by the short name, the full name, the description and the group', () => {
+    expect(found('هدر')).toEqual(['meal-waste']);
+    expect(found('صرف أصناف')).toEqual(['stock-issue']);
+    expect(found('تبرع عيني')).toEqual(['stock-receipt']);
+    expect(found('الأشخاص')).toEqual(['family', 'employee']);
+    expect(found('المطبخ')).toHaveLength(5);
+  });
+
+  it('reads the forms of alef, ة/ه and ى/ي as one letter', () => {
+    expect(found('ايراد')).toEqual(found('إيراد'));
+    expect(found('إيراد')).toContain('income');
+    expect(found('اسره')).toContain('family');
+    expect(found('خزينه')).toEqual(['cash-count']);
+    expect(found('عينى')).toEqual(['stock-receipt']);
+  });
+
+  it('finds nothing for a name no document has, and everything for spaces', () => {
+    expect(found('قطار')).toEqual([]);
+    expect(found('  ')).toHaveLength(21);
+  });
+
+  it('looks only among the types it is given', () => {
+    expect(searchCreateTypes([byId('income')], 'هدر')).toEqual([]);
+  });
+});

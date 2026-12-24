@@ -50,6 +50,10 @@ export interface KitchenReportTableDef {
   readonly columns: readonly KitchenReportColumnDef<unknown>[];
 }
 
+/** The catalog's headings for these reports, in order. */
+export const KITCHEN_REPORT_GROUPS = ['الإنتاج', 'الوجبات', 'المواد والمخزن'] as const;
+export type KitchenReportGroup = (typeof KITCHEN_REPORT_GROUPS)[number];
+
 /**
  * KW7 (BRD §15, RP-2…RP-14): one Kitchen V2 report under `/api/kitchen/reports/<route>`. A row report (`columns`) pages
  * with `page` + `pageSize` (0-based, X-Total-Count); an object report (`tables`) answers several tables at once and is not
@@ -60,6 +64,8 @@ export interface KitchenReportDef {
   readonly key: string;
   readonly label: string;
   readonly description: string;
+  /** The heading the catalog lists the report under. */
+  readonly group: KitchenReportGroup;
   /** UIA-R [W5]: the params the report does not run without (equals the filters marked `required`). */
   readonly requires: readonly string[];
   readonly permission: string;
@@ -90,6 +96,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     key: 'production-cost',
     label: 'تكلفة الإنتاج',
     description: 'لكل بند: التكلفة التقديرية والفعلية، وتكلفة الحصة، والهدر والمواد الإضافية، والفرق عن التقدير.',
+    group: 'الإنتاج',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'production-cost',
@@ -114,6 +121,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     key: 'materials',
     label: 'تسوية المواد',
     description: 'لكل بند وصنف: المخطط والمستلم والمأخوذ من المشترك والمرتجع والمستهلك والهدر والمحرر والمحتجز.',
+    group: 'الإنتاج',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'materials',
@@ -137,6 +145,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     key: 'production-time',
     label: 'زمن الإنتاج',
     description: 'التاريخ المخطط والفعلي لكل بند، ومدة التشغيل، والحصص في الساعة، والتأخير.',
+    group: 'الإنتاج',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'production-time',
@@ -160,6 +169,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     key: 'cost-per-serving',
     label: 'تكلفة الحصة حسب الوجبة',
     description: 'أدنى ومتوسط وأعلى تكلفة حصة عبر البنود المغلقة، مقارنة بتقدير الوصفة.',
+    group: 'الإنتاج',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'cost-per-serving',
@@ -179,6 +189,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     key: 'transfers',
     label: 'التحويلات إلى المطبخ',
     description: 'ما أُرسل من المخزن إلى المطبخ وما استُلم، وفاقد النقل وقيمته وسببه.',
+    group: 'المواد والمخزن',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'transfers',
@@ -200,6 +211,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     key: 'distribution',
     label: 'صرف الوجبات',
     description: 'المنتج والمصروف والهدر والمتبقي لكل وجبة، والصرف حسب الجهة، وحسب الراعي.',
+    group: 'الوجبات',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'distribution',
@@ -245,6 +257,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     key: 'expiry',
     label: 'صلاحية الوجبات',
     description: 'دفعات الوجبات القريبة من الانتهاء والمنتهية، والخسائر من الهدر بسبب انتهاء الصلاحية.',
+    group: 'الوجبات',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'expiry',
@@ -289,6 +302,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     key: 'meal-waste',
     label: 'هالك الوجبات',
     description: 'كل هدر للوجبات الجاهزة: الوجبة والدفعة والحصص والسبب والقيمة.',
+    group: 'الوجبات',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'meal-waste',
@@ -308,6 +322,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     key: 'write-offs',
     label: 'شطب المواد',
     description: 'كل صنف شُطب من مخزن المطبخ: البند والسبب والكمية والقيمة.',
+    group: 'المواد والمخزن',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'write-offs',
@@ -327,6 +342,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     key: 'returns',
     label: 'المرتجعات',
     description: 'كل صنف أُرجع من المطبخ إلى المخزن الرئيسي: البند والكمية والقيمة ومستند التحويل.',
+    group: 'المواد والمخزن',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'returns',
@@ -346,6 +362,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     key: 'store-stock',
     label: 'مخزون مخزن المطبخ',
     description: 'رصيد كل صنف في مخزن المطبخ الآن: المحتجز للبنود والمشترك والقيمة.',
+    group: 'المواد والمخزن',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'store-stock',
@@ -364,6 +381,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     key: 'extras',
     label: 'المواد الإضافية',
     description: 'كل طلب مادة إضافية لبند إنتاج: النوع والسبب والتحميل والحالة والقيمة التقديرية.',
+    group: 'الإنتاج',
     requires: [],
     permission: REPORTS_VIEW,
     route: 'extras',

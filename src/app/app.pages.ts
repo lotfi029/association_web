@@ -8,6 +8,7 @@ import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hu
 import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
 import { RECORD_PAGES, RecordPageKind } from '@core/nav/record-pages';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import type { KitchenReportGroup } from '@features/kitchen/reports/report-registry';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 
 type Loader = () => Promise<Type<unknown>>;
@@ -251,39 +252,38 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   },
 };
 
-const entries = (
+/** A registry as the hub lists it: by its groups, in their declared order (a stable sort keeps the registry order inside
+ * one). */
+const entries = <G extends string>(
   list: readonly {
     key: string;
     label: string;
     description: string;
-    requires: readonly string[];
     permission?: string;
-    group?: string;
+    group: G;
   }[],
+  groups: readonly G[],
 ): readonly HubSideEntry[] =>
-  list.map((r) => ({
-    key: r.key,
-    label: r.label,
-    description: r.description,
-    requires: r.requires,
-    ...(r.group ? { group: r.group } : {}),
-    ...(r.permission ? { anyOf: [r.permission] } : {}),
-  }));
+  [...list]
+    .sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group))
+    .map((r) => ({
+      key: r.key,
+      label: r.label,
+      description: r.description,
+      group: r.group,
+      ...(r.permission ? { anyOf: [r.permission] } : {}),
+    }));
 
 /** D2 (artboard Reports): the hub's report list reads the three registries unchanged (lazily — only when the hub opens);
- * UIA-R: with each report's description and static `requires` for the catalog's cards. */
+ * UIA-R: with each report's description and group for the catalog's cards. */
 const REPORT_ENTRIES: Readonly<Record<string, () => Promise<readonly HubSideEntry[]>>> = {
   inventory: () =>
-    import('@features/inventory/reports/report-registry').then((m) => entries(m.INVENTORY_REPORTS)),
+    import('@features/inventory/reports/report-registry').then((m) => entries(m.INVENTORY_REPORTS, m.INVENTORY_REPORT_GROUPS)),
   kitchen: () =>
-    import('@features/kitchen/reports/report-registry').then((m) => entries(m.KITCHEN_REPORTS)),
+    import('@features/kitchen/reports/report-registry').then((m) => entries(m.KITCHEN_REPORTS, m.KITCHEN_REPORT_GROUPS)),
   finance: () =>
-    import('@features/finance/reports/finance-report-registry').then((m) =>
-      // FRD: listed by the catalog's four groups, in their order (a stable sort keeps the registry order inside one).
-      entries([...m.FINANCE_REPORTS].sort((a, b) => m.FINANCE_REPORT_GROUPS.indexOf(a.group) - m.FINANCE_REPORT_GROUPS.indexOf(b.group))),
-    ),
+    import('@features/finance/reports/finance-report-registry').then((m) => entries(m.FINANCE_REPORTS, m.FINANCE_REPORT_GROUPS)),
 };
-
 
 /**
  * D-4 (R1 / R2): the per-document report pages are listed under «المطبخ» and open the list their report is launched
@@ -296,6 +296,7 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
       id: 'line-card',
       label: 'بطاقة بند الإنتاج',
       hint: 'من «الإنتاج»: افتح البند لترى بطاقته',
+      group: 'الإنتاج' satisfies KitchenReportGroup,
       path: '/kitchen/production',
       query: { tab: 'lines' },
       anyOf: tabAnyOf('kprod', 'lines'),

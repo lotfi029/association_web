@@ -1,63 +1,78 @@
 <div class="rcat__bar">
   <label class="rcat__search">
     <ams-icon name="search" [size]="18" />
-    <span class="sr-only">ابحث في التقارير</span>
-    <input type="search" placeholder="ابحث في التقارير بالاسم أو الوصف" [value]="search()" (input)="onSearch($event)" data-testid="report-search" />
+    <span class="sr-only">ابحث باسم التقرير أو وصفه</span>
+    <input #box type="search" placeholder="ابحث باسم التقرير أو وصفه" [value]="search()" (input)="onSearch($event)" data-testid="report-search" />
   </label>
-  <nav class="rcat__chips" aria-label="أقسام التقارير">
-    <a class="rcat__chip" routerLink="/reports" [class.rcat__chip--on]="!module()" [attr.aria-current]="module() ? null : 'page'">الكل</a>
-    @for (s of sections(); track s.id) {
-      <a
-        class="rcat__chip"
-        routerLink="/reports"
-        [queryParams]="{ m: s.id }"
-        data-side-tab
-        [attr.data-tab-id]="s.id"
-        [class.rcat__chip--on]="module() === s.id"
-        [attr.aria-current]="module() === s.id ? 'page' : null"
-        >{{ s.label }}</a
-      >
-    }
-  </nav>
+  <!-- Always here: a screen reader announces a change only in a live region it already knows. -->
+  <p class="rcat__status" role="status">{{ ready() && searching() ? 'النتائج: ' + total() : '' }}</p>
 </div>
 
-<div class="rcat__list" data-testid="report-list">
-  @for (s of shown(); track s.id) {
-    <section class="rcat__section" [attr.data-section]="s.id" [attr.aria-labelledby]="'rcat-' + s.id">
-      <h2 class="rcat__head" [id]="'rcat-' + s.id">
-        <span class="rcat__icon" aria-hidden="true"><ams-icon [name]="s.icon" [size]="18" /></span>
-        {{ s.label }}
-        <span class="rcat__count num">{{ s.cards.length }}</span>
-      </h2>
-      @for (g of groupsOf(s.cards); track g.label) {
-        @if (g.label) {
-          <h3 class="rcat__group" [attr.data-group]="g.label">{{ g.label }}</h3>
+@if (ready()) {
+  <nav class="rcat__mods" aria-label="أقسام التقارير">
+    @for (b of buttons(); track b.id) {
+      <a
+        class="rcat__mod"
+        routerLink="/reports"
+        [queryParams]="{ m: b.id }"
+        data-side-tab
+        [attr.data-tab-id]="b.id"
+        [class.rcat__mod--on]="b.on"
+        [attr.aria-current]="b.on ? 'page' : null"
+        (click)="onModule($event)"
+      >
+        <ams-icon class="rcat__mod-icon" [name]="b.icon" [size]="26" />
+        <strong class="rcat__mod-name">{{ b.label }}</strong>
+        <span class="rcat__count num">{{ b.count }}</span>
+      </a>
+    }
+  </nav>
+
+  <div class="rcat__list" data-testid="report-list">
+    @for (s of shown(); track s.id) {
+      <section class="rcat__section" [attr.data-section]="s.id" [attr.aria-label]="s.label">
+        @if (searching()) {
+          <h2 class="rcat__head">{{ s.label }}</h2>
         }
-        <div class="rcat__grid">
-          @for (c of g.cards; track c.id) {
-            <a class="rcat__card" [routerLink]="c.path" [queryParams]="c.query" [attr.data-report]="c.id" [attr.data-tab-id]="s.id">
-              <span class="rcat__card-icon" aria-hidden="true"><ams-icon [name]="s.icon" [size]="18" /></span>
-              <span class="rcat__card-body">
-                <b>{{ c.label }}</b>
-                <span class="rcat__desc">{{ c.description }}</span>
-                @if (c.needsChoice || c.external) {
-                  <span class="rcat__badges">
-                    @if (c.needsChoice) {
-                      <span class="rcat__badge">يحتاج اختيار</span>
-                    }
-                    @if (c.external) {
-                      <span class="rcat__badge rcat__badge--link">يُفتح من سجله</span>
-                    }
-                  </span>
-                }
-              </span>
-            </a>
+        @for (g of s.groups; track g.label) {
+          @if (g.label) {
+            <h2 class="rcat__group" [attr.data-group]="g.label">{{ g.label }}</h2>
           }
-        </div>
+          <div class="rcat__grid">
+            @for (c of g.cards; track c.id) {
+              <a class="rcat__card" [routerLink]="c.path" [queryParams]="c.query" [attr.data-report]="c.id" [attr.data-tab-id]="s.id">
+                <strong class="rcat__name"><ng-container *ngTemplateOutlet="marked; context: { $implicit: c.nameParts }" /></strong>
+                <span class="rcat__desc"><ng-container *ngTemplateOutlet="marked; context: { $implicit: c.descriptionParts }" /></span>
+                @if (c.external) {
+                  <span class="rcat__badge rcat__badge--link">يُفتح من سجله</span>
+                }
+              </a>
+            }
+          </div>
+        }
+      </section>
+    } @empty {
+      @if (searching()) {
+        <ams-empty class="rcat__empty">
+          <strong>لا يوجد تقرير بهذا الاسم</strong>
+          <p>جرّب جزءًا أقصر من الاسم.</p>
+          <ams-button (click)="clearSearch()" data-testid="report-search-clear">مسح البحث</ams-button>
+        </ams-empty>
       }
-    </section>
+    }
+  </div>
+} @else if (failed()) {
+  <ams-load-error message="تعذّر تحميل قائمة التقارير." (retried)="reload()" />
+} @else {
+  <ams-loading />
+}
+
+<ng-template #marked let-parts>
+  @for (p of parts; track $index) {
+    @if (p.hit) {
+      <mark>{{ p.text }}</mark>
+    } @else {
+      <ng-container>{{ p.text }}</ng-container>
+    }
   }
-  @if (empty()) {
-    <p class="rcat__empty">لا يوجد تقرير بهذا الاسم.</p>
-  }
-</div>
+</ng-template>

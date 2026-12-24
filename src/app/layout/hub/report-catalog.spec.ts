@@ -1,8 +1,18 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CatalogSection, ReportCatalog } from './report-catalog';
+import { CatalogCard, CatalogSection, ReportCatalog } from './report-catalog';
+
+const report = (m: string, id: string, label: string, description: string, group: string | null): CatalogCard => ({
+  id,
+  label,
+  description,
+  group,
+  path: '/reports',
+  query: { m, r: id },
+  external: false,
+});
 
 const SECTIONS: readonly CatalogSection[] = [
   {
@@ -10,67 +20,202 @@ const SECTIONS: readonly CatalogSection[] = [
     label: 'المخزون',
     icon: 'package',
     cards: [
-      { id: 'current-stock', label: 'المخزون الحالي', description: 'كل دفعة برصيد موجب.', needsChoice: false, path: '/reports', query: { m: 'inventory', r: 'current-stock' }, external: false },
-      { id: 'beneficiary-assistance', label: 'مساعدات أسرة', description: 'حسب الأصناف.', needsChoice: true, path: '/reports', query: { m: 'inventory', r: 'beneficiary-assistance' }, external: false },
+      report('inventory', 'current-stock', 'المخزون الحالي', 'كل دفعة برصيد موجب.', 'الأرصدة والحركة'),
+      report('inventory', 'beneficiary-assistance', 'مساعدات أسرة', 'حسب الأصناف.', 'الوارد والمصروف'),
+      report('inventory', 'movement', 'حركة المخزون', 'كل حركة على صنف.', 'الأرصدة والحركة'),
     ],
   },
   {
     id: 'kitchen',
     label: 'المطبخ',
     icon: 'chef',
-    cards: [{ id: 'r1-production', label: 'تقرير الإنتاج', description: 'من «أوامر الإنتاج».', needsChoice: false, path: '/kitchen/production', query: { tab: 'orders' }, external: true }],
+    cards: [
+      { id: 'r1-production', label: 'تقرير الإنتاج', description: 'من «أوامر الإنتاج».', group: null, path: '/kitchen/production', query: { tab: 'orders' }, external: true },
+    ],
   },
+  { id: 'finance', label: 'الحسابات', icon: 'wallet', cards: [] },
 ];
 
-@Component({ imports: [ReportCatalog], template: `<app-report-catalog [sections]="sections" [module]="module()" />` })
+@Component({ imports: [ReportCatalog], template: `<app-report-catalog [sections]="sections()" [module]="module()" [ready]="ready()" />` })
 class Host {
-  readonly sections = SECTIONS;
+  readonly sections = signal(SECTIONS);
   readonly module = signal<string | null>(null);
+  readonly ready = signal(true);
 }
 
-describe('app-report-catalog (UIA-R)', () => {
+@Component({ template: '' })
+class Blank {}
+
+describe('app-report-catalog', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  const setup = () => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  const setup = (init?: (host: Host) => void) => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Blank }])] });
     const fixture = TestBed.createComponent(Host);
+    init?.(fixture.componentInstance);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    const cards = () => [...el.querySelectorAll('[data-report]')].map((c) => c.getAttribute('data-report'));
-    const search = (text: string) => {
-      const input = el.querySelector<HTMLInputElement>('[data-testid="report-search"]')!;
-      input.value = text;
-      input.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
+    const texts = (selector: string) => [...el.querySelectorAll(selector)].map((e) => e.textContent!.trim());
+    const box = () => el.querySelector<HTMLInputElement>('[data-testid="report-search"]')!;
+    return {
+      fixture,
+      el,
+      texts,
+      box,
+      cards: () => [...el.querySelectorAll('.rcat__card')].map((c) => c.getAttribute('data-report')),
+      button: (id: string) => el.querySelector<HTMLAnchorElement>(`[data-side-tab][data-tab-id="${id}"]`),
+      /** The module buttons as «name count», the chosen one starred. */
+      buttons: () =>
+        [...el.querySelectorAll('[data-side-tab]')].map(
+          (b) => `${b.querySelector('.rcat__mod-name')!.textContent} ${b.querySelector('.rcat__count')!.textContent}${b.getAttribute('aria-current') ? ' *' : ''}`,
+        ),
+      status: () => el.querySelector('.rcat__status')!.textContent!.trim(),
+      search: (text: string) => {
+        box().value = text;
+        box().dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      },
+      show: (module: string | null) => {
+        fixture.componentInstance.module.set(module);
+        fixture.detectChanges();
+      },
     };
-    return { fixture, el, cards, search };
   };
 
-  it('lists every section with its icon, name and count, and each card as a link with its badges', () => {
-    const { el, cards } = setup();
-    expect(cards()).toEqual(['current-stock', 'beneficiary-assistance', 'r1-production']);
-    expect([...el.querySelectorAll('.rcat__count')].map((c) => c.textContent)).toEqual(['2', '1']);
-    expect(el.querySelector('[data-report="beneficiary-assistance"]')!.textContent).toContain('يحتاج اختيار');
-    expect(el.querySelector('[data-report="r1-production"]')!.textContent).toContain('يُفتح من سجله');
-    expect(el.querySelector('[data-report="current-stock"]')!.tagName).toBe('A');
-    expect(el.querySelector('[data-report="r1-production"]')!.getAttribute('href')).toBe('/kitchen/production?tab=orders');
-    expect([...el.querySelectorAll('[data-side-tab]')].map((c) => c.getAttribute('data-tab-id'))).toEqual(['inventory', 'kitchen']);
+  it('has a button per module with its number of reports, and none for a module with no report', () => {
+    const { el, buttons, button } = setup();
+    expect(buttons()).toEqual(['المخزون 3 *', 'المطبخ 1']);
+    expect(button('kitchen')!.getAttribute('href')).toBe('/reports?m=kitchen');
+    expect(el.querySelectorAll('[data-side-tab] ams-icon').length).toBe(2);
   });
 
-  it('searches names and descriptions with Arabic folding, keeping the count per section', () => {
-    const { el, cards, search } = setup();
-    search('اصناف');
-    expect(cards()).toEqual(['beneficiary-assistance']);
-    expect([...el.querySelectorAll('.rcat__count')].map((c) => c.textContent)).toEqual(['1']);
-    search('لا يوجد شيء كهذا');
-    expect(el.querySelector('.rcat__empty')!.textContent).toBe('لا يوجد تقرير بهذا الاسم.');
+  it('shows only the first module, its cards under the group headings', () => {
+    const { el, cards, texts } = setup();
+    expect([...el.querySelectorAll('[data-section]')].map((s) => s.getAttribute('data-section'))).toEqual(['inventory']);
+    expect(texts('h2')).toEqual(['الأرصدة والحركة', 'الوارد والمصروف']);
+    expect(cards()).toEqual(['current-stock', 'movement', 'beneficiary-assistance']);
   });
 
-  it('shows one module when `m` names it', () => {
-    const { fixture, cards, el } = setup();
-    fixture.componentInstance.module.set('kitchen');
-    fixture.detectChanges();
+  it('a card is one link to its report, with its name and description; a link to another page says so', () => {
+    const { el, show } = setup();
+    const card = el.querySelector('[data-report="current-stock"]')!;
+    expect(card.tagName).toBe('A');
+    expect(card.getAttribute('href')).toBe('/reports?m=inventory&r=current-stock');
+    expect(card.textContent).toContain('المخزون الحالي');
+    expect(card.textContent).toContain('كل دفعة برصيد موجب.');
+    expect(card.textContent).not.toContain('يُفتح من سجله');
+    show('kitchen');
+    const link = el.querySelector('[data-report="r1-production"]')!;
+    expect(link.textContent).toContain('يُفتح من سجله');
+    expect(link.getAttribute('href')).toBe('/kitchen/production?tab=orders');
+  });
+
+  it('shows the module `m` names, and the first one when that module has no report', () => {
+    const { show, cards, buttons } = setup();
+    show('kitchen');
     expect(cards()).toEqual(['r1-production']);
-    expect(el.querySelector('.rcat__chip--on')!.textContent!.trim()).toBe('المطبخ');
+    expect(buttons()).toEqual(['المخزون 3', 'المطبخ 1 *']);
+    for (const m of ['finance', 'no-such-module']) {
+      show(m);
+      expect(buttons()).toEqual(['المخزون 3 *', 'المطبخ 1']);
+    }
+  });
+
+  it('a search covers every module whatever `m` says, under the module names', () => {
+    const { show, search, cards, texts, buttons, status } = setup();
+    show('kitchen');
+    expect(status()).toBe('');
+    search('من');
+    expect(cards()).toEqual(['r1-production']);
+    search('ا');
+    expect(texts('h2')).toEqual(['المخزون', 'المطبخ']);
+    expect(cards()).toEqual(['current-stock', 'movement', 'beneficiary-assistance', 'r1-production']);
+    expect(buttons()).toEqual(['المخزون 3', 'المطبخ 1']);
+    expect(status()).toBe('النتائج: 4');
+  });
+
+  it('searches names and descriptions with Arabic folding and no «ال», keeping the count per module', () => {
+    const { search, cards, buttons } = setup();
+    for (const q of ['اصناف', 'الاصناف']) {
+      search(q);
+      expect(cards()).toEqual(['beneficiary-assistance']);
+      expect(buttons()).toEqual(['المخزون 1', 'المطبخ 0']);
+    }
+    // one word in the name, the other in the description
+    search('مساعدات اصناف');
+    expect(cards()).toEqual(['beneficiary-assistance']);
+  });
+
+  it('highlights the match in the name and in the description, leaving the words as they are', () => {
+    const { el, search, texts } = setup();
+    search('حركه');
+    expect(texts('mark')).toEqual(['حركة', 'حركة']);
+    expect(el.querySelector('.rcat__name')!.textContent).toBe('حركة المخزون');
+    expect(el.querySelector('.rcat__desc')!.textContent).toBe('كل حركة على صنف.');
+  });
+
+  it('spaces alone are not a search', () => {
+    const { search, buttons, status, texts } = setup();
+    search('   ');
+    expect(buttons()).toEqual(['المخزون 3 *', 'المطبخ 1']);
+    expect(status()).toBe('');
+    expect(texts('mark')).toEqual([]);
+  });
+
+  it('no match: says so, and «مسح البحث» clears the search and returns to its box', () => {
+    const { fixture, el, search, cards, box, status } = setup();
+    document.body.appendChild(fixture.nativeElement);
+    search('لا يوجد شيء كهذا');
+    expect(cards()).toEqual([]);
+    expect(status()).toBe('النتائج: 0');
+    const empty = el.querySelector('ams-empty')!;
+    expect(empty.textContent).toContain('لا يوجد تقرير بهذا الاسم');
+    expect(empty.textContent).toContain('جرّب جزءًا أقصر من الاسم.');
+    const clear = empty.querySelector('button')!;
+    expect(clear.textContent!.trim()).toBe('مسح البحث');
+    clear.click();
+    fixture.detectChanges();
+    expect(box().value).toBe('');
+    expect(document.activeElement).toBe(box());
+    expect(cards()).toEqual(['current-stock', 'movement', 'beneficiary-assistance']);
+  });
+
+  it('a module button clears the search, also the one already in the address', async () => {
+    const { fixture, show, search, button, box, buttons } = setup();
+    await TestBed.inject(Router).navigateByUrl('/reports?m=inventory');
+    show('inventory');
+    search('انتاج');
+    button('inventory')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(box().value).toBe('');
+    expect(buttons()).toEqual(['المخزون 3 *', 'المطبخ 1']);
+  });
+
+  it('opening a module button in a new tab leaves the search as it is', () => {
+    const { fixture, search, button, box } = setup();
+    // jsdom has no new tab to open; the listener runs after the component's own and stops its «not implemented» notice.
+    fixture.nativeElement.addEventListener('click', (e: Event) => e.preventDefault());
+    search('انتاج');
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) {
+      button('kitchen')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+      fixture.detectChanges();
+      expect(box().value).toBe('انتاج');
+    }
+  });
+
+  it('shows the loading state, not a first module that would jump, until every registry is in', () => {
+    const { fixture, el, buttons, cards } = setup((h) => h.ready.set(false));
+    expect(el.querySelector('ams-loading')).not.toBeNull();
+    expect(buttons()).toEqual([]);
+    expect(cards()).toEqual([]);
+    const live = el.querySelector('.rcat__status[role="status"]');
+    expect(live).not.toBeNull();
+    fixture.componentInstance.ready.set(true);
+    fixture.detectChanges();
+    expect(el.querySelector('ams-loading')).toBeNull();
+    expect(buttons().length).toBe(2);
+    // the same live region, so a screen reader hears the first result count
+    expect(el.querySelector('.rcat__status')).toBe(live);
   });
 });

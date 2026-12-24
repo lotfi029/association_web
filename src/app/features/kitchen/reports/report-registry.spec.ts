@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KITCHEN_REPORTS } from './report-registry';
+import { KITCHEN_REPORT_GROUPS, KITCHEN_REPORTS } from './report-registry';
 
 /** UIA-R [W5]: `requires` is static and equals the filters marked required; every report is a row report or a table set. */
 describe('KITCHEN_REPORTS', () => {
@@ -17,5 +17,17 @@ describe('KITCHEN_REPORTS', () => {
       ].sort(),
     );
     for (const r of KITCHEN_REPORTS) expect(!!r.columns !== !!r.tables, r.key).toBe(true);
+  });
+});
+
+/** The catalog lists the reports under these headings, in this order. */
+describe('KITCHEN_REPORT_GROUPS', () => {
+  it('puts each report under its heading', () => {
+    const listed = KITCHEN_REPORT_GROUPS.map((g) => [g, KITCHEN_REPORTS.filter((r) => r.group === g).map((r) => r.key)]);
+    expect(listed).toEqual([
+      ['الإنتاج', ['production-cost', 'materials', 'production-time', 'cost-per-serving', 'extras']],
+      ['الوجبات', ['distribution', 'expiry', 'meal-waste']],
+      ['المواد والمخزن', ['transfers', 'write-offs', 'returns', 'store-stock']],
+    ]);
   });
 });

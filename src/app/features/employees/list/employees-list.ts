@@ -5,6 +5,7 @@ import { map } from 'rxjs';
 import { PagingQuery } from '@core/paging/paging-query';
 import { HrPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
+import { openOnNewParam } from '@core/router/new-param';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
@@ -56,6 +57,7 @@ export class EmployeesListPage {
       const id = this.openParam();
       if (id) void this.router.navigate(['/employees', id], { replaceUrl: true });
     });
+    openOnNewParam(() => this.permissions.has(HrPermissions.Employees.Create), () => true, () => this.showCreateForm.set(true));
   }
 
   protected onEmployeeCreated(): void {

@@ -30,7 +30,9 @@ import { FamilyPicker } from '../shared/pickers';
       testId="document-quick-create"
       (saved)="go()"
     >
-      @if (warehouseOptions().length === 0) {
+      @if (scope.warehouseScopeError()) {
+        <p class="inline-error" role="alert">تعذّر تحميل المخازن. حدّث الصفحة وحاول مرة أخرى.</p>
+      } @else if (warehouseOptions().length === 0) {
         <p class="inline-error" role="alert">لا يوجد مخزن مسند إليك — اطلب من مدير المخزون إسنادك إلى مخزن.</p>
       } @else {
         <div class="formgrid">
@@ -107,7 +109,7 @@ import { FamilyPicker } from '../shared/pickers';
 })
 export class DocumentQuickCreate {
   private readonly router = inject(Router);
-  private readonly scope = inject(ScopeStore);
+  protected readonly scope = inject(ScopeStore);
   private readonly reference = inject(ReferenceStore);
 
   readonly open = model(false);

@@ -22,11 +22,6 @@ describe('KITCHEN_REPORTS', () => {
 
 /** The catalog lists the reports under these headings, in this order. */
 describe('KITCHEN_REPORT_GROUPS', () => {
-  it('every report has a group from the list and every group is used', () => {
-    for (const r of KITCHEN_REPORTS) expect(KITCHEN_REPORT_GROUPS, r.key).toContain(r.group);
-    for (const g of KITCHEN_REPORT_GROUPS) expect(KITCHEN_REPORTS.some((r) => r.group === g), g).toBe(true);
-  });
-
   it('puts each report under its heading', () => {
     const listed = KITCHEN_REPORT_GROUPS.map((g) => [g, KITCHEN_REPORTS.filter((r) => r.group === g).map((r) => r.key)]);
     expect(listed).toEqual([

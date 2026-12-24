@@ -61,6 +61,8 @@
       }
     }
   </div>
+} @else if (failed()) {
+  <ams-load-error message="تعذّر تحميل قائمة التقارير." (retried)="reload()" />
 } @else {
   <ams-loading />
 }

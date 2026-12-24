@@ -17,7 +17,8 @@ export function normalizeArabic(text: string): string {
     .trim();
 }
 
-/** True when every word of `query` occurs in `text`, both folded by `normalizeArabic`; an empty query matches. */
+/** True when every word of `query` occurs in `text`, both folded by `normalizeArabic`; an empty query matches.
+ * It keeps «ال» as typed; `arabicSearch` is the one that drops it and says what to highlight. */
 export function arabicIncludes(text: string, query: string): boolean {
   const haystack = normalizeArabic(text);
   return normalizeArabic(query)

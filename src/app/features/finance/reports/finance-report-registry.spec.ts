@@ -63,7 +63,7 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
 });
 
 /** BS-W5b (W-R5): the hub's paging per report and the BS-A9 sponsorship reports' views. */
-/** UIA-R [W5]: `requires` is static (the catalog reads it with no screen loaded) and must match the filters. */
+/** UIA-R [W5]: `requires` is static (the report screen reads it to know which filters are missing) and must match the filters. */
 describe('FINANCE_REPORTS requires', () => {
   it('names only real filter params, and equals the filters marked required', () => {
     for (const r of FINANCE_REPORTS) {

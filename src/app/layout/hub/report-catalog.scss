@@ -39,7 +39,7 @@
     outline: 0;
     background: transparent;
     font: inherit;
-    font-size: var(--fs-desc);
+    font-size: var(--fs-search);
     color: var(--text);
   }
 }
@@ -179,7 +179,7 @@
 }
 
 mark {
-  border-radius: var(--s1);
+  border-radius: var(--r-sm);
   background: var(--warning-bd);
   color: inherit;
 }

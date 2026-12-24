@@ -97,7 +97,7 @@ export interface HubRouteData {
           <div class="hub__panel hub__panel--catalog">
             <!-- Its own chunk (the hub page is in the initial bundle), loaded like the report screens. -->
             @if (catalogComponent(); as c) {
-              <ng-container *ngComponentOutlet="c; inputs: { sections: catalog(), module: requested(), ready: sideReady() }" />
+              <ng-container *ngComponentOutlet="c; inputs: { sections: catalog(), module: requested(), ready: sideReady(), failed: entriesFailed() }" />
             }
           </div>
         </div>
@@ -245,6 +245,8 @@ export class HubPage {
   // ─── D2: the side list (Reports / Settings) ────────────────────────────────────────────────────────────────────
 
   private readonly entries = signal<Readonly<Record<string, readonly HubSideEntry[]>>>({});
+  /** A tab's entries failed to load; the catalog says so. */
+  protected readonly entriesFailed = signal(false);
   protected readonly sideKey = toSignal(this.route.queryParamMap.pipe(map((q) => (this.data.sideParam ? q.get(this.data.sideParam) : null))), {
     initialValue: this.data.sideParam ? this.route.snapshot.queryParamMap.get(this.data.sideParam) : null,
   });
@@ -357,7 +359,10 @@ export class HubPage {
     for (const t of this.page()?.tabs ?? []) {
       const load = this.data.sideEntries?.[t.id];
       if (!load || !tabAllowed(t, this.has)) continue;
-      void load().then((list) => this.entries.update((e) => ({ ...e, [t.id]: list })));
+      load().then(
+        (list) => this.entries.update((e) => ({ ...e, [t.id]: list })),
+        () => this.entriesFailed.set(true),
+      );
     }
     effect(() => {
       const page = this.page();

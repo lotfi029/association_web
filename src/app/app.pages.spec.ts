@@ -9,6 +9,8 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, IdentityPermissions, InventoryPermissions, KitchenPermissions, SettingsPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 import type { DetailRouteData } from '@layout/detail/detail-page';
+import type { HubRouteData } from '@layout/hub/hub-page';
+import { PAGE_RELOAD } from '@layout/session-notice/page-reload';
 import { detailRoutes, hubRoutes } from './app.pages';
 
 const ID = '0193a000-0000-7000-8000-000000000042';
@@ -96,24 +98,36 @@ describe('detailRoutes (SFW)', () => {
 describe('/reports', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  const open = async (url: string, held: readonly string[]) => {
+  const reportsRoute = (): Route => hubRoutes().find((r) => r.path === 'reports')!;
+
+  const reload = vi.fn();
+
+  const start = async (url: string, held: readonly string[], route = reportsRoute()) => {
     const has = (p: string) => held.includes(p);
     TestBed.configureTestingModule({
       providers: [
-        provideRouter(hubRoutes().filter((r) => r.path === 'reports')),
+        provideRouter([route]),
         { provide: PermissionService, useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has) } },
         { provide: NavBadgeService, useValue: { count: () => null } },
+        { provide: PAGE_RELOAD, useValue: reload },
       ],
     });
     const harness = await RouterTestingHarness.create(url);
     const el = harness.routeNativeElement!.parentElement!;
-    await vi.waitFor(
-      () => {
-        harness.detectChanges();
-        expect(el.querySelector('[data-catalog-ready]')).not.toBeNull();
-      },
-      { timeout: 20000, interval: 20 },
-    );
+    const shown = (selector: string) =>
+      vi.waitFor(
+        () => {
+          harness.detectChanges();
+          expect(el.querySelector(selector)).not.toBeNull();
+        },
+        { timeout: 20000, interval: 20 },
+      );
+    return { harness, el, shown };
+  };
+
+  const open = async (url: string, held: readonly string[]) => {
+    const { harness, el, shown } = await start(url, held);
+    await shown('[data-catalog-ready]');
     harness.detectChanges();
     return {
       buttons: [...el.querySelectorAll('[data-side-tab]')].map((b) => b.getAttribute('data-tab-id')),
@@ -143,5 +157,24 @@ describe('/reports', () => {
   it('keeps the finance groups in their own order', async () => {
     const { groups } = await open('/reports?m=finance', ['Finance.Reports.View', 'Finance.Loans.View']);
     expect(groups).toEqual(['الصناديق والحسابات', 'الإيرادات والمصروفات', 'الكفلاء والمستفيدون', 'القرض الحسن']);
+  });
+
+  it('a registry that fails to load says so, and «إعادة المحاولة» reloads the page', async () => {
+    const route = reportsRoute();
+    const kitchen = () => Promise.reject(new Error('offline'));
+    const { el, shown } = await start('/reports', ['Inventory.Reports.View', 'Kitchen.Reports.View'], {
+      ...route,
+      data: { ...route.data, sideEntries: { ...(route.data as HubRouteData).sideEntries, kitchen } },
+    });
+
+    await shown('ams-load-error');
+    expect(el.querySelector('ams-load-error')!.textContent).toContain('تعذّر تحميل قائمة التقارير.');
+    expect(el.querySelector('ams-loading')).toBeNull();
+    expect(el.querySelector('[data-side-tab]')).toBeNull();
+    expect(el.querySelector('[data-catalog-ready]')).toBeNull();
+
+    expect(reload).not.toHaveBeenCalled();
+    el.querySelector<HTMLButtonElement>('ams-load-error button')!.click();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

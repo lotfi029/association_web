@@ -1,13 +1,8 @@
-import { Component, ElementRef, InjectionToken, afterRenderEffect, inject } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, inject } from '@angular/core';
 import { TokenStore } from '@core/auth/token-store';
 import { AmsButton } from '@ui/button/button';
 import { useOverlay } from '@ui/overlay/overlay-stack';
-
-/** The page reload behind «حسنًا» — a token so a spec can observe it (jsdom's `location.reload` can't be stubbed). */
-export const PAGE_RELOAD = new InjectionToken<() => void>('PAGE_RELOAD', {
-  providedIn: 'root',
-  factory: () => () => window.location.reload(),
-});
+import { PAGE_RELOAD } from './page-reload';
 
 /**
  * CR-WEB-FU (CW-4, C-2): another tab signed out, or signed in as a different employee. This tab is frozen

@@ -1,12 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, ElementRef, input, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { IaIcon } from '@core/nav/ia';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsIcon } from '@ui/icon/icon';
-import { AmsLoading } from '@ui/load-state/load-state';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { arabicSearch, normalizeArabic, TextPart } from '@util/arabic-normalize';
+import { PAGE_RELOAD } from '../session-notice/page-reload';
 
 /** One card: a report of a module's registry (opens `/reports?m=&r=`), or a link to the list a document report is
  * launched from (R1 / plan / R2 — «يُفتح من سجله»). */
@@ -48,7 +49,7 @@ interface CardGroup {
  */
 @Component({
   selector: 'app-report-catalog',
-  imports: [NgTemplateOutlet, RouterLink, AmsButton, AmsEmpty, AmsIcon, AmsLoading],
+  imports: [NgTemplateOutlet, RouterLink, AmsButton, AmsEmpty, AmsIcon, AmsLoadError, AmsLoading],
   templateUrl: './report-catalog.html',
   styleUrl: './report-catalog.scss',
 })
@@ -58,6 +59,11 @@ export class ReportCatalog {
   readonly module = input<string | null>(null);
   /** Every registry is in: before that the first module could still change. */
   readonly ready = input.required<boolean>();
+  /** A registry failed to load: the page says so rather than leave its module out. */
+  readonly failed = input(false);
+
+  /** «إعادة المحاولة» reloads the page: the browser never requests a chunk again once its `import()` has failed. */
+  protected readonly reload = inject(PAGE_RELOAD);
 
   protected readonly search = signal('');
   /** Text that folds to nothing (spaces, a lone tashkeel) is not a search. */

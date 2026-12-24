@@ -1,0 +1,24 @@
+// The rows of a line that are typed in: its extras and its other costs (association_docs#90). The row itself is the
+// hand-out's; only what a line adds is here. Tokens only.
+@use '../../meals-out/hand-out';
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+}
+
+.row__details,
+.row__says {
+  flex: 1 0 100%;
+}
+
+.row__end {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.short {
+  color: var(--warning);
+  font-weight: 600;
+}

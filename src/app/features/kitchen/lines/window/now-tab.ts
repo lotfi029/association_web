@@ -42,7 +42,7 @@ import { StartStep } from './steps/start-step';
     @if (store.seesCost()) {
       <p class="meal" data-testid="line-meal-cost">
         <span>{{ store.card()?.cost?.perServingEstimated ? 'تكلفة الوجبة التقديرية' : 'تكلفة الوجبة الفعلية' }}</span>
-        <strong>{{ money(store.card()?.cost?.totalPerServing) }}</strong>
+        <strong>{{ money(store.mealCost()) }}</strong>
       </p>
     }
     <app-kitchen-line-data />

@@ -503,6 +503,7 @@ export function detailRoutes(): Route[] {
       matcher: idMatcher('kitchen/masters/meals'),
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard(['Kitchen.Meals.View'])],
+      canDeactivate: [leaveGuard],
       loadComponent: () => import('@features/kitchen/masters/meal-page').then((m) => m.MealPage),
     },
     {

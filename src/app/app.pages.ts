@@ -517,6 +517,12 @@ export function detailRoutes(): Route[] {
       loadComponent: () => import('@features/kitchen/masters/recipe-version-page').then((m) => m.RecipeVersionPage),
     },
     {
+      matcher: idMatcher('kitchen/meal-batches'),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard(['Kitchen.Stock.View'])],
+      loadComponent: () => import('@features/kitchen/meals-out/meal-batch-page').then((m) => m.MealBatchPage),
+    },
+    {
       matcher: idMatcher('kitchen/meal-distributions'),
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard(['Kitchen.MealDistributions.View'])],

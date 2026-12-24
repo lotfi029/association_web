@@ -113,6 +113,8 @@ export interface ReportDef {
   readonly alsoAllowed?: readonly string[];
   /** INV3: the V3 report's server CSV (`?format=csv`, `Inventory.Reports.Export`) - the export downloads it as is. */
   readonly serverCsv?: string;
+  /** «أمر شراء»: the rows are items short in a warehouse (`LowStockRow`), and a purchase order starts from them. */
+  readonly purchaseOrder?: boolean;
 }
 
 function warehouseName(ctx: ReportCtx, id: string | null): string {
@@ -272,6 +274,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     requires: [],
     alsoAllowed: ['Inventory.Stock.View'],
     serverCsv: 'low-stock',
+    purchaseOrder: true,
     filters: [{ param: 'warehouseId', label: 'المخزن', kind: 'warehouse' }],
     columns: [
       { key: 'item', label: 'الصنف', value: (r: LowStockRow) => r.itemNameAr, code: (r: LowStockRow) => r.itemCode },

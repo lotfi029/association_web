@@ -1,0 +1,105 @@
+<ams-drawer [open]="true" title="أمر شراء" sizeKey="low-stock-order" [fullOnPhone]="true" (closed)="close()">
+  <div #content tabindex="-1" class="order__content">
+  @if (busy()) {
+    <p class="order__lead" role="status">جارٍ إنشاء المسودات… <bdi dir="ltr">{{ progress().done }} / {{ progress().all }}</bdi></p>
+  } @else if (orders().length > 0) {
+    <p class="order__lead" [class.order__error]="unfinished()" [attr.role]="unfinished() ? 'alert' : 'status'" data-testid="order-says">{{ outcome() }}</p>
+    @for (o of results(); track o.store.id; let at = $index) {
+      <section class="order__store">
+        @if (o.id) {
+          <button type="button" class="linkbtn order__open" (click)="openOrder(o)">أمر شراء {{ o.store.nameAr }}</button>
+          <p class="order__facts">{{ o.addedText }}</p>
+        } @else {
+          <h3>{{ o.store.nameAr }}</h3>
+          <p class="order__error">لم يُنشأ أمر الشراء. {{ o.refusal }}</p>
+        }
+        @if (o.id) {
+          @for (l of o.refused; track l.key) {
+            <div class="order__row" data-order-item>
+              <b class="order__item">{{ l.name }}</b>
+              <div class="order__qty">
+                <ams-field
+                  kind="number"
+                  [aria-label]="'كمية ' + l.name"
+                  [step]="quantityRules(l.fractions).step"
+                  [minValue]="0"
+                  [invalidBy]="'order-refusal-' + l.key"
+                  [value]="l.qty"
+                  (valueChange)="setRetryQty(at, l.key, $event)"
+                />
+                <span class="order__unit">{{ l.unit }}</span>
+              </div>
+              <p class="order__error" [id]="'order-refusal-' + l.key">{{ l.error ?? l.refusal }}</p>
+            </div>
+          }
+        }
+      </section>
+    }
+  } @else if (loadError(); as msg) {
+    <ams-load-error [message]="msg" hint="" (retried)="load()" />
+  } @else if (groups(); as list) {
+    <p class="order__lead">تُنشأ مسودة بلا مورد، وتُكمل بياناتها في نافذة أمر الشراء.</p>
+    @if (lines().length > 1) {
+      <label class="order__all">
+        <input type="checkbox" [checked]="allTicked()" (change)="tickAll($event)" data-testid="order-all" />
+        تحديد الكل
+      </label>
+    }
+    @for (g of list; track g.store.id) {
+      <section class="order__store">
+        <h3>{{ g.store.nameAr }}</h3>
+        @for (l of g.lines; track l.key) {
+          <div class="order__row" data-order-item>
+            <label class="order__item">
+              <input type="checkbox" [checked]="l.ticked" (change)="tick(l.key, $event)" />
+              <span>
+                <b>{{ l.row.itemNameAr }}</b>
+                <bdi class="order__code" dir="ltr">{{ l.row.itemCode }}</bdi>
+                <span class="order__facts">الرصيد <bdi dir="ltr">{{ number(l.row.qty) }}</bdi> · الحد الأدنى <bdi dir="ltr">{{ number(l.row.minQty) }}</bdi></span>
+              </span>
+            </label>
+            @if (l.onOrder) {
+              <ams-pill class="order__note" variant="warning">في أمر شراء مفتوح</ams-pill>
+            }
+            <div class="order__qty">
+              <ams-field
+                kind="number"
+                [aria-label]="'كمية ' + l.row.itemNameAr"
+                [step]="quantityRules(l.fractions).step"
+                [minValue]="0"
+                [disabled]="!l.ticked"
+                [invalidBy]="l.error ? 'order-error-' + l.key : null"
+                [value]="l.qty"
+                (valueChange)="setQty(l.key, $event)"
+              />
+              <span class="order__unit">{{ l.unit }}</span>
+            </div>
+            @if (l.error) {
+              <p class="order__error" [id]="'order-error-' + l.key">{{ l.error }}</p>
+            }
+          </div>
+        }
+      </section>
+    }
+    @if (leftOut(); as n) {
+      <p class="order__lead" data-testid="order-left-out">لا يظهر هنا {{ itemsText(n) }} في مخازن لا تملك إنشاء أوامر شراء لها.</p>
+    }
+  } @else {
+    <ams-loading />
+  }
+  </div>
+  @if (busy()) {
+  } @else if (orders().length > 0) {
+    <div amsDrawerFoot class="order__foot order__foot--end">
+      @if (unfinished()) {
+        <ams-button variant="primary" [disabled]="!canRetry()" (click)="retry()">إعادة المحاولة</ams-button>
+      }
+      <ams-button (click)="close()">إغلاق</ams-button>
+    </div>
+  } @else if (groups() && !loadError()) {
+    <div amsDrawerFoot class="order__foot">
+      <p role="status" data-testid="order-says">{{ says() }}</p>
+      <ams-button variant="primary" [disabled]="!canConfirm()" (click)="create()">{{ orderCount() > 1 ? 'إنشاء أوامر الشراء' : 'إنشاء أمر الشراء' }}</ams-button>
+    </div>
+  }
+</ams-drawer>

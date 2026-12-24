@@ -1,12 +1,15 @@
 // BRD live proof: «المساعدات» → «الكل» (association_docs#57), the family's needs, sponsorships, distributions and lent
 // devices in one table. As Admin (desktop and phone) and as the beneficiaries-only reader through the real /login: `/aid`
-// opens it, the kind buttons open each kind at its old address, newest first, a row opens its record, a medical need and the
-// documents stay out of sight for who may not read them, the pager, an empty family, a failed read with its retry.
+// opens it, both pages hold the API's rows in the API's order (that the order is newest first is the API's own proof, nwf 75),
+// the kind buttons open each of the four kinds at its old address, a row of each kind links to its record (a need is also
+// opened), who may not read them sees no medical need, document or payment, and a device without a link; an empty family, a
+// failed read with its retry. Every caller has all the warehouses today (KL-A6), so the row of a warehouse outside the
+// caller's is proved by the unit spec (profile/aid-all-tab.spec.ts), not here.
 //   node e2e/cloud/famaid.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { API_DIR, must } from './api.mjs';
+import { API_DIR, must, tokenFor } from './api.mjs';
 import { finlib, lib } from './chain.mjs';
 import { createFamily, familyHead } from './famlib.mjs';
 import { latinWords, launch, log, login, plainText, Proof, ROLES, visit } from './login.mjs';
@@ -27,7 +30,8 @@ const need = (fam, o) => admin('POST', `/api/families/${fam}/needs`, {
   amount: null, accountId: null, expenseCategoryId: null, description: null, priority: null, neededBy: null, notes: null, categoryId: appliances, ...o,
 });
 
-// The family: an open need, a medical need, a direct distribution, then twenty more needs so the list has two pages.
+// The family: twenty open needs so the list has two pages, a medical need, a direct distribution, a lent device and an
+// executed sponsorship payment. Every kind is made here, so none can be missing.
 const [bed, drug] = [await f.product('سرير'), await f.product('دواء')];
 await f.receipt(f.ids.main, [[bed, 50, 10], [drug, 5, 10]]);
 const [full, empty] = [await family('كاملة'), await family('خالية')];
@@ -35,16 +39,76 @@ const head = (await admin('GET', `/api/families/${full}/beneficiaries`)).find((m
 for (let i = 0; i < 20; i++) await need(full, { itemId: bed });
 const ill = await need(full, { itemId: drug, categoryId: medical, beneficiaryId: head });
 const dst = await f.familyIssue(full, [[bed, 2]]);
+const fin = await finlib();
+
+/** A device lent to the family through a need, which then becomes the lending's row. */
+async function lend(fam) {
+  // A lendable item counts whole pieces only.
+  const piece = lib.sql1('select "Id" from inv."UnitsOfMeasure" where not "AllowsFractions" and "IsActive" order by "Code" limit 1')
+    || (await admin('POST', '/api/inventory/uoms', { nameAr: `${TAG} قطعة`, symbol: null, allowsFractions: false })).id;
+  const chair = (await admin('POST', '/api/inventory/items', {
+    code: null, nameAr: `${TAG} كرسي متحرك`, itemGroupId: f.ids.category, stockUomId: piece, isTemplate: false, attributeIds: null, description: null,
+  })).id;
+  await admin('PUT', `/api/inventory/items/${chair}/lendable`, { isLendable: true, defaultLoanDays: 30 });
+  await admin('POST', '/api/inventory/lendable-units/register', {
+    productId: chair, warehouseId: f.ids.main, count: 1, condition: 'Good', serialNumbers: null, notes: 'KPROOF', acquiredOn: null, unitValue: 100,
+  });
+  const loan = await need(fam, { itemId: chair, warehouseId: f.ids.main });
+  const { made, refused } = await admin('POST', '/api/inventory/lendings/from-needs', { needIds: [loan.id] });
+  if (made[0]?.status !== 'Active') throw new Error(`the device was not lent: ${JSON.stringify({ made, refused })}`);
+  await lib.waitFor(() => lib.sql1(`select 1 from ben."Needs" where "Id"='${loan.id}' and "Status"=2`), 'the need completed by its lending');
+  return made[0].id;
+}
+
+/** A sponsorship with a fund of its own, one month paid by its sponsor and paid out to the family. */
+async function sponsor(fam) {
+  const today = lib.today();
+  const monthly = lib.sql1('select "Id" from spn."DurationTypes" where "Unit" = 3 and "Every" = 1 and "IsActive" limit 1');
+  const supplierId = (await admin('POST', '/api/suppliers', {
+    nameAr: `${TAG} كافل`, supplierType: 'DonorIndividual', phone: `0106${Math.floor(Math.random() * 9e6) + 1e6}`, email: null, address: null, contactPerson: null, taxNumber: null, notes: 'KPROOF',
+  })).id;
+  const id = (await admin('POST', '/api/spn/sponsorships', {
+    type: 'Direct',
+    sponsorship: { nameAr: `${TAG} كفالة`, fundId: null, createFund: true, targetFamilies: null, startDate: today, endDate: null, notes: null },
+    sponsor: { supplierId, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null },
+  })).id;
+  const detail = await admin('GET', `/api/spn/sponsorships/${id}`);
+  const fundId = detail.sponsorship?.fundId ?? detail.fundId;
+  await lib.waitFor(() => lib.sql1(`select 1 from fin."Funds" where "Id"='${fundId}' and "IsActive"`), 'the fund of the sponsorship');
+  const accountId = await fin.createAccount(await tokenFor('Admin'), { nameAr: `${TAG} خزينة`, fundId });
+  const needId = (await admin('POST', `/api/spn/families/${fam}/needs`, {
+    need: { beneficiaryId: null, titleAr: `${TAG} مصروف`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly, dueDate: today, endDate: null, itemId: null, warehouseId: null, priceSource: 'Manual', notes: null },
+    cost: { quantity: null, unitPrice: null, amount: 300 }, cashAlternative: null,
+  })).id;
+  await admin('POST', `/api/spn/needs/${needId}/submit`);
+  await admin('POST', `/api/spn/sponsorships/${id}/activate`);
+  await admin('POST', `/api/spn/sponsorships/${id}/assignments`, { needId, memberId: null, fromDate: today });
+  const paid = (await admin('POST', `/api/spn/sponsorships/${id}/payments`, { memberId: detail.members[0].id, amount: 300, paidOn: today, reference: TAG, notes: null })).id;
+  await admin('POST', `/api/spn/payments/${paid}/confirm`, { accountId });
+  const due = (await admin('GET', `/api/spn/due?sponsorshipId=${id}`)).rows.find((r) => r.needId === needId);
+  if (!due) throw new Error('the sponsorship has nothing due');
+  const order = (await admin('POST', '/api/spn/orders', { sponsorshipId: id, kind: 'Cash', rows: [{ assignmentId: due.assignmentId, day: due.day }], notes: TAG })).id;
+  await admin('POST', `/api/spn/orders/${order}/execute`, { choice: 'Own', reason: null, accountId });
+  return id;
+}
+
+const [lending, sponsorship] = [await lend(full), await sponsor(full)];
 const all = await admin('GET', `/api/families/${full}/aid`);
+/** One row of each kind, with the word of its kind and the address it must open. */
+const KINDS = [
+  { what: 'a need', kind: 'Need', openId: ill.id, word: 'احتياج', href: `/beneficiaries/needs/${ill.id}` },
+  { what: 'a sponsorship payment', kind: 'Sponsorship', openId: sponsorship, word: 'كفالة', href: `/sponsorships/${sponsorship}` },
+  { what: 'a distribution', kind: 'Distribution', openId: dst.id, word: 'توزيع', href: `/inventory/documents/${dst.id}` },
+  { what: 'a device', kind: 'Lending', openId: lending, word: 'إعارة', href: `/inventory/lending?tab=lendings&open=${lending}` },
+].map((k) => ({ ...k, row: all.find((r) => r.kind === k.kind && r.openId === k.openId) }));
+for (const k of KINDS) proof.check(`the API lists ${k.what}`, !!k.row, k.row ? '' : 'missing from GET /aid');
+const lentRow = KINDS.find((k) => k.kind === 'Lending').row;
+proof.check('the API names the warehouse of the device', lentRow?.warehouseId === f.ids.main, String(lentRow?.warehouseId));
 // The reader: no role, one grant (Inventory.Beneficiaries.View).
 const { newUser } = await import(pathToFileURL(join(API_DIR, 'scripts', 'kproof', 'proofs', 'rvlib.mjs')).href);
 const user = await newUser(f.tokens.admin, 'nwfaidread', []);
-await (await finlib()).grantPermission(f.tokens.admin, user, 'Inventory.Beneficiaries.View');
+await fin.grantPermission(f.tokens.admin, user, 'Inventory.Beneficiaries.View');
 ROLES.AidReader = user.userName;
-/** A family of another proof with a payment or a device, when the database has one. */
-const other = (table, where) => lib.sql1(`select "FamilyId" from ${table} where ${where} order by "Id" desc limit 1`);
-const sponsored = other('spn."OrderLines"', '"FamilyId" is not null and "Delivery" = 2');
-const lent = other('inv."Lendings"', '"Status" in (2, 3, 4)');
 
 const browser = await launch();
 const step = async (name, run) => {
@@ -56,6 +120,7 @@ const step = async (name, run) => {
   }
 };
 const rowsOf = (page) => page.locator('app-family-aid-all-tab tbody tr');
+const idsOf = (page) => rowsOf(page).evaluateAll((els) => els.map((e) => e.dataset.id));
 const open = async (page, fam, query = '') => {
   await visit(page, `/beneficiaries/${fam}/aid${query}`);
   await page.getByTestId('aid-all').waitFor({ timeout: 15000 });
@@ -74,7 +139,7 @@ async function walk(device, viewport) {
     return (got[0] === 'الكل' && got[1] === 20 && got[2]) || got;
   });
   await step(at('the rows are the API\'s, in its order'), async () => {
-    const ids = await rowsOf(page).evaluateAll((els) => els.map((e) => e.dataset.id));
+    const ids = await idsOf(page);
     return ids.join() === all.slice(0, 20).map((r) => r.id).join() || ids;
   });
   await step(at('the distribution: its item, «توزيع», «صُرف», and a link to its document'), async () => {
@@ -91,13 +156,14 @@ async function walk(device, viewport) {
   await step(at('no Latin word on screen'), async () => { const w = await latinWords(page); return !w.length || w; });
   await proof.axe(session, at('«الكل»'));
 
-  await step(at('the second page holds the rest, and the address keeps it'), async () => {
+  await step(at('the second page holds the API\'s other rows, in its order, and the address keeps it'), async () => {
     await page.getByRole('button', { name: 'الصفحة التالية' }).click();
     await page.waitForURL(/page=2/);
     await page.waitForFunction((n) => document.querySelectorAll('app-family-aid-all-tab tbody tr').length === n, all.length - 20);
-    return true;
+    const ids = await idsOf(page);
+    return ids.join() === all.slice(20).map((r) => r.id).join() || ids;
   });
-  for (const [segment, tab] of [['needs', 'app-family-needs-tab'], ['distributions', 'app-family-distributions-tab'], ['lendings', 'app-family-lendings-tab'], ['aid', 'app-family-aid-all-tab']]) {
+  for (const [segment, tab] of [['needs', 'app-family-needs-tab'], ['sponsorships', 'app-beneficiary-sponsorships'], ['distributions', 'app-family-distributions-tab'], ['lendings', 'app-family-lendings-tab'], ['aid', 'app-family-aid-all-tab']]) {
     await step(at(`«${segment}» opens its kind at its own address, on page one`), async () => {
       await page.getByTestId('aid-kinds').locator(`[data-segment="${segment}"]`).click();
       await page.waitForURL((u) => u.pathname === `/beneficiaries/${full}/${segment}` && !u.searchParams.has('page'));
@@ -113,18 +179,16 @@ async function walk(device, viewport) {
     return true;
   });
 
-  for (const [what, fam, kind, word] of [['a sponsorship payment', sponsored, 'Sponsorship', 'كفالة'], ['a device', lent, 'Lending', 'إعارة']]) {
-    if (!fam) log(`SKIP ${what}: this database has none (run the API's nwf and spn3 proofs)`);
-    else {
-      await open(page, fam);
-      await step(at(`${what} is a row that opens its record`), async () => {
-        const row = page.getByTestId(`aid-${kind}`).first();
-        const text = plainText(await row.innerText());
-        return (text.includes(word) && (await row.locator('a').count()) === 1) || text;
-      });
-      await shot(kind);
-    }
+  await open(page, full, '?pageSize=50');
+  for (const { what, word, href, row } of KINDS) {
+    await step(at(`${what} is a row that links to its record`), async () => {
+      const tr = page.locator(`tr[data-id="${row.id}"]`);
+      const got = [plainText(await tr.innerText()).includes(word), await tr.locator('a').getAttribute('href', { timeout: 10000 })];
+      return (got[0] && got[1] === href) || got;
+    });
   }
+  await shot('kinds');
+  await proof.step(session, at('every kind on one page'));
 
   await open(page, empty);
   await step(at('a family that got nothing says so'), async () => (await page.getByTestId('aid-all').innerText()).includes('لم يُقدَّم لهذه الأسرة شيء بعد'));
@@ -145,12 +209,13 @@ async function reader() {
   const session = await login(browser, 'AidReader', { viewport: { width: 768, height: 1024 } });
   const { page } = session;
   await open(page, full, '?pageSize=50');
-  await step('the beneficiaries-only reader: neither the medical need nor the document, and no refused call', async () => {
+  await step('the beneficiaries-only reader: the open needs and the device without a link; no medical need, document or payment, no refused call', async () => {
     await rowsOf(page).first().waitFor();
     const text = plainText(await page.getByTestId('aid-all').innerText());
     const refused = session.net.filter((c) => c.status === 403).map((c) => c.path);
-    const seen = [await rowsOf(page).count(), text.includes('دواء'), await page.locator(`tr[data-id="${ill.id}"], tr[data-id="${dst.id}"]`).count(), refused];
-    return (seen[0] === 20 && !seen[1] && seen[2] === 0 && !refused.length) || seen;
+    const want = all.filter((r) => (r.kind === 'Need' && r.id !== ill.id) || r.kind === 'Lending').map((r) => r.id);
+    const seen = [(await idsOf(page)).join() === want.join(), text.includes('دواء'), await page.locator(`tr[data-id="${lentRow?.id}"] a`).count(), refused];
+    return (seen[0] && !seen[1] && seen[2] === 0 && !refused.length) || seen;
   });
   if (shots) await page.screenshot({ path: `${shots}/reader-tablet.png`, fullPage: true });
   await session.context.close();

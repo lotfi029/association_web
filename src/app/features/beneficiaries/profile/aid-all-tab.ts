@@ -22,8 +22,9 @@ interface AidLink {
 
 /**
  * BRD (association_docs#57): «المساعدات» → «الكل», everything given to the family in one table, newest first
- * (`GET /api/families/{id}/aid`, `Inventory.Beneficiaries.View`; the API leaves out the kinds and the health needs the caller
- * may not read). A row opens its need, sponsorship, document or lending when the caller may open that page.
+ * (`GET /api/families/{id}/aid`, `Inventory.Beneficiaries.View`; the API leaves out the kinds the caller may not read,
+ * and the health needs with everything made for them). A row opens its need, sponsorship, document or lending
+ * when the caller may open that page.
  */
 @Component({
   selector: 'app-family-aid-all-tab',
@@ -97,7 +98,7 @@ export class FamilyAidAllTab {
 
   constructor() {
     effect(() => {
-      if (this.rows().some((r) => r.item.kind === 'Distribution')) untracked(() => this.scope.ensureWarehouseScopeLoaded());
+      if (this.rows().some((r) => r.item.kind === 'Distribution' || r.item.kind === 'Lending')) untracked(() => this.scope.ensureWarehouseScopeLoaded());
     });
   }
 
@@ -110,13 +111,13 @@ export class FamilyAidAllTab {
       case 'Sponsorship':
         return canOpen('/sponsorships', has, 'sponsorships') ? { path: `/sponsorships/${id}`, query: null } : null;
       case 'Lending':
-        return documentLink('Lending', item.openId, has);
+        return this.inScope(item.warehouseId) ? documentLink('Lending', item.openId, has) : null;
       case 'Distribution':
         return this.inScope(item.warehouseId) ? documentLink('StockIssue', item.openId, has) : null;
     }
   }
 
-  /** The list is org-wide, a document's page is not: outside the caller's warehouses it is 404. */
+  /** The list is org-wide, a document's or a lending's page is not: outside the caller's warehouses it is 404. */
   private inScope(warehouseId: string | null): boolean {
     const scope = this.scope.warehouseScope();
     return scope.hasAll || (!!warehouseId && scope.warehouses.some((w) => w.id === warehouseId));

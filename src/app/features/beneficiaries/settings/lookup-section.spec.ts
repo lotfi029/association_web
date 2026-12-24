@@ -16,18 +16,21 @@ const ROWS = [
   { id: 'a', nameAr: 'أيتام', isActive: true },
   { id: 'b', nameAr: 'أرامل', isActive: true },
 ];
+const GOVERNORATE = { id: 'g', nameAr: 'الفيوم', isActive: true, sortOrder: 3, code: '23', needCategoryId: null };
 
 describe('LookupSection', () => {
   let canUpdate: boolean;
   let list: () => Observable<unknown>;
   const read = vi.fn(() => list());
   const update = vi.fn<(id: string, body: object) => Observable<unknown>>(() => of(undefined));
+  const updateCase = vi.fn<(kind: string, id: string, body: object) => Observable<unknown>>(() => of(undefined));
 
   beforeEach(() => {
     canUpdate = true;
     list = () => of(ROWS);
     read.mockClear();
     update.mockClear();
+    updateCase.mockClear();
     // ams-table switches to cards on a narrow viewport; jsdom has no matchMedia.
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     const usable = () => true;
@@ -37,7 +40,7 @@ describe('LookupSection', () => {
         { provide: AMS_WINDOW_PLACEMENT, useValue: 'side' },
         { provide: PermissionService, useValue: { has: () => canUpdate } },
         { provide: BeneficiaryLookupsApiService, useValue: { caseTypes: read, updateCaseType: update } },
-        { provide: CaseDataApiService, useValue: {} },
+        { provide: CaseDataApiService, useValue: { adminList: () => of([GOVERNORATE]), update: updateCase } },
         { provide: FamilyLookupsApiService, useValue: {} },
         { provide: NeedsApiService, useValue: {} },
         { provide: InteractivityChecker, useValue: { isFocusable: usable, isTabbable: usable, isVisible: usable, isDisabled: () => false } },
@@ -46,9 +49,9 @@ describe('LookupSection', () => {
   });
   afterEach(() => document.querySelectorAll('[data-spec-host]').forEach((e) => e.remove()));
 
-  async function show() {
+  async function show(section = 'ct') {
     const fixture = TestBed.createComponent(LookupSection);
-    fixture.componentRef.setInput('section', sectionById('ct'));
+    fixture.componentRef.setInput('section', sectionById(section));
     const el: HTMLElement = fixture.nativeElement;
     el.setAttribute('data-spec-host', '');
     document.body.append(el);
@@ -114,6 +117,37 @@ describe('LookupSection', () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(rows().length).toBe(2);
     expect(el.querySelector('ams-loading')).toBeNull();
+  });
+
+  /** Opens the governorate from its row and types another code. */
+  async function editCode(code: string) {
+    const page = await show('gov');
+    page.rows()[0].click();
+    await page.settle();
+    const input = [...page.window()!.querySelectorAll('input')].find((i) => i.value === '23')!;
+    input.value = code;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await page.settle();
+    return page;
+  }
+
+  it('«تعطيل» after a discarded edit of the same row saves the row as it was, not the discarded values', async () => {
+    const { settle, button, rows, window } = await editCode('9');
+    button('إلغاء', window()!)!.click();
+    await settle();
+    button('تجاهل', window()!)!.click();
+    await settle();
+    expect(window()).toBeNull();
+    button('تعطيل', rows()[0])!.click();
+    await settle();
+    expect(updateCase).toHaveBeenCalledExactlyOnceWith('governorates', 'g', { nameAr: 'الفيوم', sortOrder: 3, code: '23', needCategoryId: null, isActive: false });
+  });
+
+  it('«حفظ» saves what was typed and leaves the row on', async () => {
+    const { settle, button, window } = await editCode('24');
+    button('حفظ', window()!)!.click();
+    await settle();
+    expect(updateCase).toHaveBeenCalledExactlyOnceWith('governorates', 'g', { nameAr: 'الفيوم', sortOrder: 3, code: '24', needCategoryId: null, isActive: true });
   });
 
   it('Enter on a row opens it; Enter on a button in the row is left to the button', async () => {

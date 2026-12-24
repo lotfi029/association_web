@@ -176,8 +176,12 @@ export class LookupSection {
 
   protected openEdit(r: Row): void {
     this.editing.set(r);
-    this.draft.set({ nameAr: r.nameAr, code: r.code ?? '', rank: r.rank ?? null, colorToken: r.colorToken ?? 'warning', needCategoryId: r.needCategoryId ?? '' });
+    this.draft.set(this.valuesOf(r));
     this.openDialog();
+  }
+
+  private valuesOf(r: Row): Draft {
+    return { nameAr: r.nameAr, code: r.code ?? '', rank: r.rank ?? null, colorToken: r.colorToken ?? 'warning', needCategoryId: r.needCategoryId ?? '' };
   }
 
   private openDialog(): void {
@@ -211,14 +215,15 @@ export class LookupSection {
     }
     const row = this.editing();
     await this.run(async () => {
-      await firstValueFrom(row ? this.update(row, name, row.isActive) : this.create(name));
+      await firstValueFrom(row ? this.update(row, { ...d, nameAr: name }, row.isActive) : this.create(name));
       this.dialogOpen.set(false);
       this.toast.show(row ? 'تم الحفظ.' : 'تمت الإضافة.', 'success');
     });
   }
 
+  /** Saves the row's own values, never the window's draft (it may hold a discarded edit of this row). */
   protected async toggle(r: Row): Promise<void> {
-    await this.run(() => firstValueFrom(this.update(r, r.nameAr, !r.isActive)));
+    await this.run(() => firstValueFrom(this.update(r, this.valuesOf(r), !r.isActive)));
   }
 
   private create(name: string): Observable<unknown> {
@@ -240,23 +245,20 @@ export class LookupSection {
     }
   }
 
-  private update(r: Row, name: string, isActive: boolean): Observable<unknown> {
+  private update(r: Row, values: Draft, isActive: boolean): Observable<unknown> {
     const s = this.section().source;
-    const d = this.draft();
-    const editing = this.editing()?.id === r.id;
+    const { nameAr } = values;
     switch (s.kind) {
       case 'case':
-        return this.caseApi.update(s.lookup, r.id, { nameAr: name, sortOrder: r.sortOrder ?? null, code: editing ? d.code.trim() || null : (r.code ?? null), needCategoryId: editing ? d.needCategoryId || null : (r.needCategoryId ?? null), isActive });
+        return this.caseApi.update(s.lookup, r.id, { nameAr, sortOrder: r.sortOrder ?? null, code: values.code.trim() || null, needCategoryId: values.needCategoryId || null, isActive });
       case 'family':
-        return this.familyApi.update(s.lookup, r.id, { nameAr: name, isActive });
+        return this.familyApi.update(s.lookup, r.id, { nameAr, isActive });
       case 'social':
-        return this.benApi.updateSocialStatus(r.id, { nameAr: name, isActive });
+        return this.benApi.updateSocialStatus(r.id, { nameAr, isActive });
       case 'caseType':
-        return this.benApi.updateCaseType(r.id, { nameAr: name, isActive });
+        return this.benApi.updateCaseType(r.id, { nameAr, isActive });
       case 'priority':
-        return this.benApi.updatePriority(r.id, {
-          nameAr: name, rank: editing ? (d.rank ?? r.rank ?? 1) : (r.rank ?? 1), colorToken: editing ? d.colorToken : (r.colorToken ?? 'warning'), isActive,
-        });
+        return this.benApi.updatePriority(r.id, { nameAr, rank: values.rank ?? r.rank ?? 1, colorToken: values.colorToken, isActive });
       default:
         return of(null);
     }

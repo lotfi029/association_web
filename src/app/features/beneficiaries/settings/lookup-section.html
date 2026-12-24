@@ -31,38 +31,40 @@
   } @else if (rows().length === 0) {
     <ams-empty [message]="search() ? 'لا نتائج للبحث.' : 'لا توجد قيم بعد.'" />
   } @else {
-    <ams-table
-      [columns]="columns()"
-      [rows]="rows()"
-      [rowId]="rowId"
-      [cellText]="cellText"
-      [interactiveRows]="canUpdate()"
-      [customizable]="false"
-      [stack]="true"
-      [label]="section().title"
-      (rowClicked)="openEdit($event)"
-    >
-      <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'مفعّل' : 'معطّل' }}</ams-pill>
-      </ng-template>
-      <ng-template amsCellTemplate="extra" let-row>
-        @if (isPriority()) {
-          <span class="lookup__prio"><span dir="ltr">{{ row.rank }}</span> <ams-pill [variant]="priorityVariant(row.colorToken)">{{ row.nameAr }}</ams-pill></span>
-        } @else if (hasCode()) {
-          <span dir="ltr">{{ extra(row) }}</span>
-        } @else {
-          {{ extra(row) }}
-        }
-      </ng-template>
-      <ng-template amsCellTemplate="actions" let-row>
-        @if (canUpdate()) {
-          <span class="lookup__actions">
-            <ams-button variant="ghost" size="sm" (click)="openEdit(row)">تعديل</ams-button>
-            <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(row)">{{ row.isActive ? 'تعطيل' : 'تفعيل' }}</ams-button>
-          </span>
-        }
-      </ng-template>
-    </ams-table>
+    <div class="lookup__rows">
+      <ams-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [interactiveRows]="canUpdate()"
+        [customizable]="false"
+        [stack]="true"
+        [label]="section().title"
+        (rowClicked)="openEdit($event)"
+      >
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ row.isActive ? 'مفعّل' : 'معطّل' }}</ams-pill>
+        </ng-template>
+        <ng-template amsCellTemplate="extra" let-row>
+          @if (isPriority()) {
+            <span class="lookup__prio"><span dir="ltr">{{ row.rank }}</span> <ams-pill [variant]="priorityVariant(row.colorToken)">{{ row.nameAr }}</ams-pill></span>
+          } @else if (hasCode()) {
+            <span dir="ltr">{{ extra(row) }}</span>
+          } @else {
+            {{ extra(row) }}
+          }
+        </ng-template>
+        <ng-template amsCellTemplate="actions" let-row>
+          @if (canUpdate()) {
+            <span class="lookup__actions">
+              <ams-button variant="ghost" size="sm" (click)="openEdit(row)">تعديل</ams-button>
+              <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggle(row)">{{ row.isActive ? 'تعطيل' : 'تفعيل' }}</ams-button>
+            </span>
+          }
+        </ng-template>
+      </ams-table>
+    </div>
   }
 
   @if (error() && !dialogOpen()) {

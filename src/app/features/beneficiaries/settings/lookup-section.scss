@@ -34,6 +34,14 @@
     }
   }
 }
+// The last row's corners follow the card's (its border is 1px).
+.lookup__rows {
+  overflow: clip;
+
+  &:last-child {
+    border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+  }
+}
 .lookup__actions,
 .lookup__prio {
   display: inline-flex;

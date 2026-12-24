@@ -13,18 +13,17 @@ import { downloadCsv, toCsv } from '@core/csv/csv';
 import { XlsxExportInfo, downloadXlsxFromCsv, fileNameFrom, saveBlob } from '@core/http/download';
 import { InventoryReportsApiService } from '@data/inventory/reports-api.service';
 import type { ReportPage } from '@data/inventory/models/report.model';
-import { ReferenceStore } from '@data/reference/reference-store';
+import { NameIds, ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
+import { readAllRows } from '@ui/report-shell/read-all-rows';
 import type {
-  ReadAllRows,
   ReportFilterKind,
   ReportFilterVm,
   ReportViewModel,
 } from '@ui/report-shell/report-view-model';
 import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
 import { enumOptions } from '@util/enum-labels';
-import { pageThrough } from '@util/page-through';
 import { safeRxResource } from '@util/safe-resource';
 
 const VOUCHER_TYPE_OPTIONS: readonly FieldOption[] = [
@@ -254,32 +253,32 @@ export class InventoryReportsPage {
   });
 
   constructor() {
-    effect(() => this.resolveNames(this.items()));
+    effect(() => {
+      const ids = this.nameIds(this.items());
+      if (ids.employees.length > 0) this.referenceStore.resolveEmployeeNames(ids.employees);
+      if (ids.items.length > 0) this.referenceStore.resolveItems(ids.items);
+      if (ids.warehouses.length > 0) this.referenceStore.resolveWarehouses(ids.warehouses);
+      if (ids.suppliers.length > 0) this.referenceStore.resolveSuppliers(ids.suppliers);
+      if (ids.beneficiaries.length > 0) this.referenceStore.resolveBeneficiaries(ids.beneficiaries);
+    });
   }
 
   /** RVF (R1): report rows (the lending ones) carry raw ids; every id kind is resolved through the lookups (a role without
    * the whole list, or the list still loading, read the GUID before). */
-  private resolveNames(items: readonly unknown[]): void {
+  private nameIds(items: readonly unknown[]): NameIds {
     const rows = items as readonly Record<string, unknown>[];
     const ids = (key: string): string[] => [
       ...new Set(
         rows.map((r) => r[key]).filter((v): v is string => typeof v === 'string' && !!v),
       ),
     ];
-    const employees = ids('employeeId');
-    if (employees.length > 0) this.referenceStore.resolveEmployeeNames(employees);
-    const products = ids('productId');
-    if (products.length > 0) this.referenceStore.resolveItems(products);
-    const warehouses = [
-      ...ids('warehouseId'),
-      ...ids('sourceWarehouseId'),
-      ...ids('destinationWarehouseId'),
-    ];
-    if (warehouses.length > 0) this.referenceStore.resolveWarehouses(warehouses);
-    const suppliers = ids('supplierId');
-    if (suppliers.length > 0) this.referenceStore.resolveSuppliers(suppliers);
-    const families = [...ids('beneficiaryId'), ...ids('familyId')];
-    if (families.length > 0) this.referenceStore.resolveBeneficiaries(families);
+    return {
+      employees: ids('employeeId'),
+      items: ids('productId'),
+      warehouses: [...ids('warehouseId'), ...ids('sourceWarehouseId'), ...ids('destinationWarehouseId')],
+      suppliers: ids('supplierId'),
+      beneficiaries: [...ids('beneficiaryId'), ...ids('familyId')],
+    };
   }
   protected readonly totalCount = computed(() => {
     if (!this.result.hasValue()) return 0;
@@ -328,23 +327,20 @@ export class InventoryReportsPage {
   });
 
   /** Every row for the paper, with their names: the store has only asked for the ones on screen. */
-  protected readonly readAll: ReadAllRows = async (progress) => {
-    const def = this.report();
-    const table = this.vm().tables[0];
-    if (!def || !table || !this.canRun()) return { error: this.messageOf(null) };
-    const params = this.buildRequestParams(def, false);
-    try {
-      const { items, totalCount } = await pageThrough(
-        (page, pageSize) => firstValueFrom(def.fetch(this.api, { ...params, page, pageSize })),
-        { firstPage: 0, onPage: progress },
-      );
-      this.resolveNames(items);
-      await this.referenceStore.namesSettled();
-      return { tables: [{ ...table, rows: items }], loaded: items.length, total: totalCount };
-    } catch (error: unknown) {
-      return { error: this.messageOf(error) };
-    }
-  };
+  protected readonly readAll = readAllRows(
+    () => {
+      const def = this.report();
+      if (!def || !this.canRun()) return null;
+      const params = this.buildRequestParams(def, false);
+      return {
+        table: this.vm().tables[0],
+        firstPage: 0,
+        fetchPage: (page, pageSize) => firstValueFrom(def.fetch(this.api, { ...params, page, pageSize })),
+        ready: (rows) => this.referenceStore.loadNames(this.nameIds(rows)),
+      };
+    },
+    (error) => this.messageOf(error),
+  );
 
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);

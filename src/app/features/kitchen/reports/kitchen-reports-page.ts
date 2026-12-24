@@ -16,8 +16,8 @@ import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.serv
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
-import type { ReadAllRows, ReportFilterVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
-import { pageThrough } from '@util/page-through';
+import { readAllRows } from '@ui/report-shell/read-all-rows';
+import type { ReportFilterVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { safeRxResource } from '@util/safe-resource';
 import { KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
 
@@ -242,25 +242,23 @@ export class KitchenReportsPage {
   });
 
   /** Every row for the paper (a row report; an object report is not paged). */
-  protected readonly readAll: ReadAllRows = async (progress) => {
-    const def = this.report();
-    const table = this.tables()[0];
-    if (!def || !table || !this.canRun()) return { error: this.messageOf(null) };
-    const params = this.requestParams(def);
-    try {
-      const { items, totalCount } = await pageThrough(
-        async (page, pageSize) => {
+  protected readonly readAll = readAllRows(
+    () => {
+      const def = this.report();
+      if (!def || !this.canRun()) return null;
+      const params = this.requestParams(def);
+      return {
+        table: this.tables()[0],
+        firstPage: 0,
+        fetchPage: async (page, pageSize) => {
           const response = await firstValueFrom(this.api.rows<readonly unknown[]>(def.route, { ...params, page, pageSize }));
           const rows = response.body ?? [];
           return { items: rows, totalCount: KitchenReportsApiService.total(response) ?? rows.length };
         },
-        { firstPage: 0, onPage: progress },
-      );
-      return { tables: [{ ...table, rows: items }], loaded: items.length, total: totalCount };
-    } catch (error: unknown) {
-      return { error: this.messageOf(error) };
-    }
-  };
+      };
+    },
+    (error) => this.messageOf(error),
+  );
 
   protected readonly vm = computed<ReportViewModel>(() => {
     const def = this.report();

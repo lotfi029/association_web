@@ -5,7 +5,7 @@ import { AmsField } from './field';
 
 @Component({
   imports: [AmsField],
-  template: `<ams-field kind="date" label="التاريخ" [(value)]="value" [minDate]="min()" [maxDate]="max()" />
+  template: `<ams-field kind="date" label="التاريخ" [(value)]="value" [minDate]="min()" [maxDate]="max()" (textCleared)="emptied = emptied + 1" />
     <ams-field kind="month" label="الشهر" [(value)]="month" />`,
 })
 class Host {
@@ -13,6 +13,7 @@ class Host {
   readonly month = signal('');
   readonly min = signal<string | null>(null);
   readonly max = signal<string | null>(null);
+  emptied = 0;
 }
 
 function setup() {
@@ -54,6 +55,23 @@ describe('ams-field kind="date" (BS-W0)', () => {
     expect(host.value()).toBe('2026-10-17');
     type(date, '31022026');
     expect(host.value()).toBe('');
+  });
+
+  it('says when the user removes the last of the text, and only then', () => {
+    const { fixture, host, date, type } = setup();
+    type(date, 'x');
+    expect(host.emptied).toBe(0); // it was empty already
+    type(date, '17102026');
+    type(date, '1710202');
+    host.value.set('2026-10-17');
+    fixture.detectChanges();
+    host.value.set('');
+    fixture.detectChanges();
+    date.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(host.emptied).toBe(0);
+    type(date, '1');
+    type(date, '');
+    expect(host.emptied).toBe(1);
   });
 
   it('accepts a whole ISO value (a paste or a programmatic fill) and shows it as dd/mm/yyyy', () => {

@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { DestroyRef, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -14,8 +15,11 @@ export interface ReportQueryOptions {
   readonly report: () => string;
   /** The current report's filter params (re-read when the report changes). */
   readonly params: () => readonly string[];
-  /** The value a filter has while the URL names none (finance's «أول الشهر» / «اليوم» / the header fund); default ''. */
-  readonly defaultFor?: (param: string) => string;
+  /** The value a filter has while the URL names none (finance's «أول الشهر» / «اليوم» / the header fund); default ''. Null: not known
+   * yet (the funds are still loading). */
+  readonly defaultFor?: (param: string) => string | null;
+  /** The filters whose default depends on the person or the day: the address names them even when they are empty. */
+  readonly varies?: (param: string) => boolean;
   /** Setting a key clears these (finance: a new fund clears the account, which belongs to one fund). */
   readonly linked?: Readonly<Record<string, readonly string[]>>;
   /** [V8] Before UIA-R the finance reports wrote their filters under their bare names (`fundId`, `from`, …): read them
@@ -39,6 +43,7 @@ type Edits = Readonly<Record<string, string | null>>;
 export class ReportQuery {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly location = inject(Location);
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   private readonly options: ReportQueryOptions;
   private readonly paging: PagingQuery;
@@ -139,12 +144,9 @@ export class ReportQuery {
       this.flushLater();
       return;
     }
-    const applied = this.applied();
+    const reset = Object.values(sent).every((value) => value === null);
     const query: Record<string, string | null> = { page: null };
-    for (const p of this.options.params()) {
-      const value = p in sent ? sent[p] : applied[p];
-      query[FILTER_PREFIX + p] = value === null ? null : this.urlValue(p, value);
-    }
+    for (const p of this.options.params()) query[FILTER_PREFIX + p] = reset ? null : this.urlValue(p);
     const write = ++this.lastWrite;
     this.writing = true;
     void this.navigate(query).finally(() => {
@@ -158,6 +160,14 @@ export class ReportQuery {
     // A filter still on its way wins: its rows start at page 1.
     if (Object.keys(this.edits()).length > 0) this.flush();
     else this.paging.changed(event);
+  }
+
+  /** «نسخ الرابط»: this view's address with every filter named, since a default may differ for whoever opens it. */
+  link(): string {
+    const queryParams: Record<string, string | null> = Object.keys(this.edits()).length > 0 ? { page: null } : {};
+    for (const p of this.options.params()) queryParams[FILTER_PREFIX + p] = this.known(p) ? this.values()[p] : null;
+    const tree = this.router.createUrlTree([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', preserveFragment: true });
+    return new URL(this.location.prepareExternalUrl(this.router.serializeUrl(tree)), location.origin).href;
   }
 
   private flushLater(): void {
@@ -180,10 +190,18 @@ export class ReportQuery {
     return this.options.defaultFor?.(param) ?? '';
   }
 
-  /** An empty value is written explicitly only when it differs from a non-empty default (so the default stays off). */
-  private urlValue(param: string, value: string): string | null {
+  /** False while a filter nobody chose waits for its default: writing it as empty would settle it. */
+  private known(param: string): boolean {
+    const edits = this.edits();
+    const chosen = param in edits ? edits[param] !== null : this.query().has(FILTER_PREFIX + param);
+    return chosen || this.options.defaultFor?.(param) !== null;
+  }
+
+  /** An empty value is written only where leaving it out could mean another one: a default that is not empty, or varies. */
+  private urlValue(param: string): string | null {
+    const value = this.values()[param];
     if (value) return value;
-    return this.defaultFor(param) ? '' : null;
+    return this.known(param) && (this.defaultFor(param) || this.options.varies?.(param)) ? '' : null;
   }
 
   private navigate(queryParams: Record<string, string | null>): Promise<boolean> {

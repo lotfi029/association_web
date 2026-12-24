@@ -1,8 +1,8 @@
-import { HttpBackend, HttpHeaders, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { HttpBackend, HttpErrorResponse, HttpHeaders, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { NEVER, Observable, of } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { delay } from 'rxjs/operators';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -108,5 +108,66 @@ describe('InventoryReportsPage', () => {
     expect(onPaper).toEqual(Array.from({ length: total }, (_, i) => `أسرة ${i + 1}`));
     const pages = calls.filter((c) => c.url === '/api/inventory/lendings' && c.params.get('pageSize') === '200');
     expect(pages.map((c) => c.params.get('page'))).toEqual(['0', '1']);
+  });
+
+  describe('names that do not come while a print is prepared', () => {
+    const busy = () => throwError(() => new HttpErrorResponse({ status: 503, error: { title: 'Lookups.Busy', status: 503, detail: 'الأسماء غير متاحة الآن.' } }));
+    /** 25 lendings of 25 families; `names` answers their lookup. */
+    const lendings = (names: (req: HttpRequest<unknown>) => Reply) => (req: HttpRequest<unknown>) => {
+      if (req.url === '/api/inventory/lendings') {
+        const [page, size] = [Number(req.params.get('page')), Number(req.params.get('pageSize'))];
+        const all = Array.from({ length: 25 }, (_, i) => ({ number: `ع-${i + 1}`, familyId: `guid-${i + 1}`, periodTypeAr: 'شهر', statusAr: 'مفتوحة', openUnitCount: 1, unitCount: 1, daysOut: null }));
+        return ok(all.slice(page * size, page * size + size), 25);
+      }
+      return req.url.includes('beneficiaries') || req.url === '/api/families' ? names(req) : ok([], 0);
+    };
+    const family = (id: string) => ({ id, number: id, fullNameAr: `أسرة ${id.slice(5)}`, isActive: true, familyNumber: id, nameAr: `أسرة ${id.slice(5)}`, status: 'Active' });
+
+    it('a failed lookup shows the server\'s message and prints nothing', async () => {
+      denied = [BeneficiariesPermissions.Beneficiaries.View];
+      answer = lendings(busy);
+      const { el, settle, button } = await open('r=lendings');
+      button('طباعة').click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(el.querySelector('[data-testid="report-print-error"]')!.textContent).toBe('الأسماء غير متاحة الآن.');
+      });
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('a whole list that failed on screen is asked for again: names on paper once it answers, else no paper', async () => {
+      let reply: () => Reply = busy;
+      answer = lendings(() => reply());
+      const { el, settle, button } = await open('r=lendings');
+      button('طباعة').click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(el.querySelector('[data-testid="report-print-error"]')).not.toBeNull();
+      });
+      expect(print).not.toHaveBeenCalled();
+      reply = () => ok(Array.from({ length: 25 }, (_, i) => family(`guid-${i + 1}`)), 25);
+      let last = '';
+      print.mockImplementation(() => void (last = el.querySelector('tbody tr:last-child td:nth-child(2)')!.textContent!.trim()));
+      button('طباعة').click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(print).toHaveBeenCalled();
+      });
+      expect(last).toBe('أسرة 25');
+    });
+
+    it('an id the server does not know prints as «—»', async () => {
+      denied = [BeneficiariesPermissions.Beneficiaries.View];
+      answer = lendings((req) => ok((req.params.getAll('ids') ?? []).filter((id) => id !== 'guid-25').map(family), 0));
+      const { el, settle, button } = await open('r=lendings');
+      let onPaper: string[] = [];
+      print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr td:nth-child(2)')].map((c) => c.textContent!.trim())));
+      button('طباعة').click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(print).toHaveBeenCalled();
+      });
+      expect(onPaper.slice(-2)).toEqual(['أسرة 24', '—']);
+    });
   });
 });

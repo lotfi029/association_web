@@ -113,7 +113,9 @@ try {
   await p.click('button:has-text("نسخ الرابط")');
   await p.waitForTimeout(300);
   const clip = await p.evaluate(() => navigator.clipboard.readText());
-  proof.check('«نسخ الرابط» copies the page URL and says «تم نسخ الرابط»', clip === p.url() && (await p.locator('text=تم نسخ الرابط').count()) > 0, clip);
+  const copied = new URL(clip, p.url()).searchParams;
+  const unnamed = await p.locator('[data-filter]').evaluateAll((els) => els.map((e) => `f.${e.dataset.filter}`)).then((names) => names.filter((n) => !copied.has(n)));
+  proof.check('«نسخ الرابط» copies the report\'s address naming every filter and says «تم نسخ الرابط»', copied.get('r') === params(p).r && unnamed.length === 0 && (await p.locator('text=تم نسخ الرابط').count()) > 0, clip);
 
   // CSV as before (UTF-8 Arabic), one per module
   for (const [m, r] of [['inventory', 'current-stock'], ['kitchen', 'stock'], ['finance', 'fund']]) {

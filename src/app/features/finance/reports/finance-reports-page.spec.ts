@@ -5,7 +5,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FINANCE_REPORTS } from './finance-report-registry';
+import { TYPING_DELAY_MS } from '@core/report/report-query';
+import { FINANCE_REPORTS, findFinanceReport } from './finance-report-registry';
 import { FinanceReportsPage } from './finance-reports-page';
 
 type Reply = Observable<HttpResponse<unknown>>;
@@ -89,6 +90,66 @@ describe('FinanceReportsPage', () => {
     expect(address()['f.accountId']).toBeUndefined();
   });
 
+  it('a change names the header fund in the address though it is «كل الصناديق» for this user', async () => {
+    const { el, settle } = await open('r=register');
+    const type = el.querySelector<HTMLSelectElement>('[data-filter="type"] select')!;
+    type.value = 'Income';
+    type.dispatchEvent(new Event('change', { bubbles: true }));
+    await settle();
+    expect(address()).toMatchObject({ 'f.type': 'Income', 'f.fundId': '' });
+    expect(address()['f.from']).toMatch(/^\d{4}-\d{2}-01$/);
+    expect(address()['f.accountId']).toBeUndefined();
+  });
+
+  describe('retyping a date slowly', () => {
+    afterEach(() => vi.useRealTimers());
+    const slowly = async (from: string) => {
+      answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [], totalCount: 0 }) : null);
+      const { harness, el } = await open(`r=register&f.from=${from}&f.to=2026-12-20`);
+      vi.useFakeTimers();
+      const input = el.querySelector<HTMLInputElement>('[data-filter="from"] input')!;
+      const wait = async () => {
+        await vi.advanceTimersByTimeAsync(TYPING_DELAY_MS * 5);
+        harness.detectChanges();
+      };
+      const enter = async (text: string) => {
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait();
+      };
+      return { el, input, enter, wait };
+    };
+
+    it('keeps the last date applied until the new one is complete, then applies it', async () => {
+      const { el, input, enter } = await slowly('2026-12-01');
+      const before = reportCalls('register').length;
+      for (const text of ['01/12/202', '01/1', '0', '05', '05/11', '05/11/20']) {
+        await enter(text);
+        expect(address()['f.from'], text).toBe('2026-12-01');
+        expect(input.value).toBe(text);
+        expect(el.querySelector('[data-testid="report-missing"]')).toBeNull();
+      }
+      expect(reportCalls('register').length).toBe(before);
+      await enter('05/11/2026');
+      expect(address()['f.from']).toBe('2026-11-05');
+      expect(reportCalls('register').slice(before).map((c) => c.params.get('from'))).toEqual(['2026-11-05']);
+    });
+
+    it('unfinished text is not applied when focus moves to the calendar button or leaves; no text is', async () => {
+      const { el, input, enter, wait } = await slowly('2026-12-01');
+      await enter('01/12/2');
+      for (const relatedTarget of [el.querySelector('[data-filter="from"] button'), null]) {
+        input.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget }));
+        await wait();
+        expect(address()['f.from']).toBe('2026-12-01');
+      }
+      expect(el.querySelector('[data-filter="from"] .ams-fgroup__error')).not.toBeNull();
+      await enter('');
+      expect(address()['f.from']).toBe('');
+      expect(reportCalls('register').at(-1)!.params.has('from')).toBe(false);
+    });
+  });
+
   describe('«طباعة» of a paged report', () => {
     const doc = (i: number) => ({ number: `م-${i}`, type: 'Receipt', status: 'Posted', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', createdAtUtc: '2026-12-01T10:00:00Z' });
     /** 450 documents; the endpoint is 1-based with `size`. */
@@ -120,6 +181,22 @@ describe('FinanceReportsPage', () => {
       await settle();
       expect(el.querySelectorAll('tbody tr').length).toBe(20);
       expect(address()['page']).toBe('2');
+    });
+
+    it('shows each reply with the same context as the screen', async () => {
+      answer = register;
+      const view = vi.spyOn(findFinanceReport('register'), 'view');
+      const { settle, button } = await open('r=register');
+      const onScreen = view.mock.calls.length;
+      expect(view.mock.calls[0][1]).toEqual({ headerFundId: null });
+      button('طباعة').click();
+      await vi.waitFor(async () => {
+        await settle();
+        expect(print).toHaveBeenCalled();
+      });
+      expect(view.mock.calls.length).toBeGreaterThanOrEqual(onScreen + 3);
+      for (const [, context] of view.mock.calls) expect(context).toEqual({ headerFundId: null });
+      view.mockRestore();
     });
 
     it('a page that fails shows the server\'s own message and prints nothing', async () => {

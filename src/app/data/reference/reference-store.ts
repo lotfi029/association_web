@@ -98,6 +98,7 @@ export interface ReferenceEmployee {
 class WholeListCache<TRaw, TNormalized> {
   private readonly _rows = signal<readonly TRaw[] | null>(null);
   private inFlight: Promise<void> | null = null;
+  private lastError: unknown;
   /** WEB-5: bumped by `invalidate()` so a load that started before it never writes the previous session's rows. */
   private generation = 0;
 
@@ -115,9 +116,11 @@ class WholeListCache<TRaw, TNormalized> {
 
   readonly raw = computed(() => this._rows() ?? []);
 
-  /** Resolves once no load is under way. */
-  async settled(): Promise<void> {
+  /** Waits for the list, asking again if it failed before; rejects with the error when it still does not come. */
+  async arrive(): Promise<void> {
+    this.ensureLoaded();
     await this.inFlight;
+    if (this._rows() === null) throw this.lastError;
   }
 
   /** M9 F17: a failed load leaves `_rows` at `null` (unloaded), not `[]` — matching `ScopeStore`'s
@@ -132,8 +135,8 @@ class WholeListCache<TRaw, TNormalized> {
       .then((rows) => {
         if (generation === this.generation) this._rows.set(rows);
       })
-      .catch(() => {
-        /* leave _rows unset so the next call retries */
+      .catch((error: unknown) => {
+        this.lastError = error; // _rows stays unset so the next call retries
       })
       .finally(() => {
         if (generation === this.generation) this.inFlight = null;
@@ -166,6 +169,7 @@ class BatchIdCache<TRaw, TNormalized> {
    * caller's effect re-ran, the id was still unknown, and it was fetched again (161 calls in 10 s on a delivery). */
   private readonly missing = new Set<string>();
   private readonly inFlight = new Set<Promise<void>>();
+  private lastError: unknown;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
 
@@ -195,13 +199,15 @@ class BatchIdCache<TRaw, TNormalized> {
     this.timer = setTimeout(() => this.flush(), this.debounceMs);
   }
 
-  /** Resolves once every id asked for so far has come back (named, missing or failed). */
-  async settled(): Promise<void> {
+  /** Asks for `ids` at once and waits; rejects with the error when some failed (not for ids the server does not know). */
+  async arrive(ids: readonly string[]): Promise<void> {
+    this.request(ids);
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.flush();
     }
     await Promise.all(this.inFlight);
+    if (ids.some((id) => id && !this._resolved().has(id) && !this.missing.has(id))) throw this.lastError;
   }
 
   /** M0.1-5: splits `ids` into ≤150-id chunks (D6: was 200 — see `BATCH_CHUNK_SIZE`) and runs them in parallel with `forkJoin` — a single
@@ -230,7 +236,8 @@ class BatchIdCache<TRaw, TNormalized> {
           return next;
         });
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        this.lastError = error;
         // Leave the ids unresolved — the caller falls back to showing the raw id. Not fatal.
       })
       .finally(() => this.inFlight.delete(load));
@@ -254,6 +261,15 @@ export interface ReferenceSupplier {
   readonly nameAr: string;
   readonly supplierType: string;
   readonly isActive: boolean;
+}
+
+/** The ids whose names a caller needs, by what they are. */
+export interface NameIds {
+  readonly items: readonly string[];
+  readonly warehouses: readonly string[];
+  readonly suppliers: readonly string[];
+  readonly beneficiaries: readonly string[];
+  readonly employees: readonly string[];
 }
 
 /** The permissions `GET /api/suppliers/lookup` accepts (`SupplierEndpoints.cs`, `RequireAnyPermission`). */
@@ -584,25 +600,38 @@ export class ReferenceStore {
     }
   }
 
-  /** Resolves once the names asked for so far have arrived, for a caller that needs them all at once (a report about to
-   * print rows it never showed). */
-  async namesSettled(): Promise<void> {
+  /** The names of these ids, all at once, for a caller that cannot show them later (a report about to print rows it never
+   * showed). Rejects when a lookup fails; an id the server does not know, or this user has no source for, is no failure. */
+  async loadNames(ids: NameIds): Promise<void> {
+    const has = (permission: string) => this.permissions.has(permission);
+    const load: { readonly [K in keyof NameIds]: (wanted: readonly string[]) => Promise<void> | undefined } = {
+      items: (wanted) => (has(InventoryPermissions.Products.View) ? this.loadItems(wanted) : this.kitchenProductsBatch.arrive(wanted)),
+      warehouses: (wanted) =>
+        has(InventoryPermissions.Warehouses.View) ? this.warehousesWholeCache.arrive() : this.kitchenWarehousesBatch.arrive(wanted),
+      suppliers: (wanted) => {
+        if (has(SuppliersPermissions.Suppliers.View)) return this.suppliersCache.arrive();
+        return this.canLookupSuppliers() ? this.suppliersLookupBatch.arrive(wanted) : undefined;
+      },
+      beneficiaries: (wanted) =>
+        has(BeneficiariesPermissions.Beneficiaries.View) ? this.beneficiariesWholeCache.arrive() : this.kitchenBeneficiariesBatch.arrive(wanted),
+      employees: (wanted) => {
+        if (has(InventoryPermissions.Warehouses.View)) return this.inventoryEmployeeNamesBatch.arrive(wanted);
+        return has(KitchenPermissions.Production.View) ? this.kitchenEmployeeNamesBatch.arrive(wanted) : undefined;
+      },
+    };
+    const kinds = Object.keys(load) as (keyof NameIds)[];
     await Promise.all(
-      [
-        this.itemsWholeCache,
-        this.unitsCache,
-        this.warehousesWholeCache,
-        this.suppliersCache,
-        this.beneficiariesWholeCache,
-        this.itemsMissBatch,
-        this.kitchenProductsBatch,
-        this.kitchenWarehousesBatch,
-        this.suppliersLookupBatch,
-        this.kitchenBeneficiariesBatch,
-        this.inventoryEmployeeNamesBatch,
-        this.kitchenEmployeeNamesBatch,
-      ].map((cache) => cache.settled()),
+      kinds.map((kind) => {
+        const wanted = ids[kind].filter(Boolean);
+        return wanted.length > 0 ? load[kind](wanted) : undefined;
+      }),
     );
+  }
+
+  private async loadItems(ids: readonly string[]): Promise<void> {
+    await this.itemsWholeCache.arrive();
+    const known = this.itemsWholeCache.byId();
+    await this.itemsMissBatch.arrive(ids.filter((id) => !known.has(id)));
   }
 
   /** Called after a confirmed master-data write (so the next read is fresh) and on every session change — sign-out

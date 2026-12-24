@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AmsReportShell, ReportExportInfo, ReportStatus } from './report-shell';
+import { readAllRows } from './read-all-rows';
 import { ReadAllRows, ReportFilterEditorCtx, ReportQueryState, ReportViewModel } from './report-view-model';
 
 const NONE = { accountId: '', from: '', to: '', warehouseId: '', sponsorId: '', name: '', low: '' };
@@ -26,6 +27,7 @@ function fakeQuery(initial: Record<string, string>) {
     },
     reset: () => applied.set(NONE),
     changePage: (e: unknown) => void pages.push(e),
+    link: () => 'https://example.test/reports?f.fundId=',
     pages,
   };
   return query satisfies ReportQueryState;
@@ -193,6 +195,55 @@ describe('ams-report-shell (UIA-R)', () => {
     expect(host.query.applied()['from']).toBe('2025-10-01');
   });
 
+  it('a date never applies as empty while it holds unfinished or invalid text, wherever focus goes', () => {
+    const { host, enter, field, control, fixture } = setup();
+    for (const text of ['01/10/202', '01/1', '31/02/2026']) {
+      enter('from', text, 'input');
+      fixture.detectChanges();
+      expect(host.query.values()['from'], text).toBe('2026-10-01');
+      control('from').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: field('from').querySelector('button') }));
+      control('from').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      fixture.detectChanges();
+      expect(host.query.applied()['from'], text).toBe('2026-10-01');
+      expect(control('from').value).toBe(text);
+      expect(field('from').querySelector('.ams-fgroup__error')).not.toBeNull();
+    }
+  });
+
+  it('a date really emptied applies as empty, also after unfinished text', () => {
+    const { host, enter } = setup();
+    enter('from', '', 'input');
+    expect(host.query.applied()['from']).toBe('');
+    enter('to', '22/10/202', 'input');
+    expect(host.query.applied()['to']).toBe('2026-10-22');
+    enter('to', '', 'input');
+    expect(host.query.applied()['to']).toBe('');
+  });
+
+  it('«مسح التصفية» clears a date\'s invalid text and its error, though its value does not change', async () => {
+    const { host, render, enter, field, control, button } = setup((h) => {
+      h.query = fakeQuery({ warehouseId: 'w1' });
+      h.model.set(vm({ filters: vm().filters.filter((f) => f.kind !== 'select' || f.param === 'warehouseId') }));
+    });
+    enter('from', '31/02/2026', 'input');
+    await render();
+    expect(field('from').querySelector('.ams-fgroup__error')).not.toBeNull();
+    button('مسح التصفية')!.click();
+    await render();
+    expect(host.query.applied()).toEqual(NONE);
+    expect(control('from').value).toBe('');
+    expect(field('from').querySelector('.ams-fgroup__error')).toBeNull();
+    expect(document.activeElement).toBe(control('from'));
+  });
+
+  it('a date\'s unfinished text does not follow to another report with the same filter', async () => {
+    const { host, render, enter, control } = setup();
+    enter('from', '01/1', 'input');
+    host.model.set(vm({ key: 'other' }));
+    await render();
+    expect(control('from').value).toBe('01/10/2026');
+  });
+
   it('a missing required choice is asked for in place of the table, with the filters still there', () => {
     const { el, control } = setup((h) => {
       h.query = fakeQuery({});
@@ -222,6 +273,7 @@ describe('ams-report-shell (UIA-R)', () => {
     expect(message.textContent).toContain('لا توجد نتائج بهذه التصفية');
     expect(message.textContent).toContain('غيّر الاختيارات أو امسحها.');
     expect(el.querySelector('[role="status"]')!.textContent).toContain('لا توجد نتائج بهذه التصفية');
+    expect(message.querySelector('ams-empty')!.textContent).toContain('غيّر الاختيارات أو امسحها.');
     expect(el.querySelector('ams-table-group')).toBeNull();
     expect(el.querySelectorAll('ams-metric').length).toBe(1);
     expect(el.querySelector('[data-testid="report-summary"]')).not.toBeNull();
@@ -257,6 +309,11 @@ describe('ams-report-shell (UIA-R)', () => {
     expect([...el.querySelectorAll('.ams-btn--primary')].map((b) => b.textContent!.trim())).toEqual(['تصدير Excel']);
   });
 
+  it('the Latin in both export buttons is isolated', () => {
+    const { el } = setup();
+    expect([...el.querySelectorAll('.rshell__actions bdi[dir="ltr"]')].map((b) => b.textContent)).toEqual(['CSV', 'Excel']);
+  });
+
   it('the phone button says how many filters are set', () => {
     const { el } = setup();
     const opener = el.querySelector('[data-testid="phone-filters-open"]')!;
@@ -271,7 +328,7 @@ describe('ams-report-shell (UIA-R)', () => {
     const { host, button } = setup();
     button('نسخ الرابط')!.click();
     await Promise.resolve();
-    expect(write).toHaveBeenCalledWith(location.href);
+    expect(write).toHaveBeenCalledWith(host.query.link());
     button('تصدير CSV')!.click();
     expect(host.exports).toBe(1);
     button('تصدير Excel')!.click();
@@ -287,6 +344,30 @@ describe('ams-report-shell (UIA-R)', () => {
     host.status.set('error');
     await render();
     expect(el.textContent).toContain('حدث خطأ أثناء تحميل التقرير.');
+  });
+
+  describe('readAllRows', () => {
+    const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'عام');
+    const table = { columns: COLUMNS, rows: rows(1), empty: 'لا شيء.' };
+
+    it('joins every page into the table on screen, then waits for what the rows need', async () => {
+      const ready = vi.fn(() => Promise.resolve());
+      const all = rows(230);
+      const read = readAllRows(
+        () => ({ table, firstPage: 0, fetchPage: (page, size) => Promise.resolve({ items: all.slice(page * size, (page + 1) * size), totalCount: 230 }), ready }),
+        messageOf,
+      );
+      expect(await read(() => true)).toEqual({ tables: [{ ...table, rows: all }], loaded: 230, total: 230 });
+      expect(ready).toHaveBeenCalledExactlyOnceWith(all);
+    });
+
+    it('a failure, of a page or of what the rows need, gives its message', async () => {
+      const fail = () => Promise.reject(new Error('مشغول'));
+      const fetchPage = () => Promise.resolve({ items: rows(1), totalCount: 1 });
+      expect(await readAllRows(() => ({ table, firstPage: 0, fetchPage: fail }), messageOf)(() => true)).toEqual({ error: 'مشغول' });
+      expect(await readAllRows(() => ({ table, firstPage: 0, fetchPage, ready: fail }), messageOf)(() => true)).toEqual({ error: 'مشغول' });
+      expect(await readAllRows(() => null, messageOf)(() => true)).toEqual({ error: 'عام' });
+    });
   });
 
   describe('«طباعة»', () => {
@@ -375,6 +456,22 @@ describe('ams-report-shell (UIA-R)', () => {
         expect(print).not.toHaveBeenCalled();
         fixture.destroy();
       }
+    });
+
+    it('another page chosen meanwhile cancels it: no progress again, nothing printed', async () => {
+      const { el, host, render, button, progress, finish, bodyRows } = paged();
+      host.model.update((m) => ({ ...m, totalCount: 50 }));
+      await render();
+      button('طباعة')!.click();
+      await render();
+      el.querySelector<HTMLButtonElement>('[aria-label="الصفحة التالية"]')!.click();
+      expect(host.query.pages.length).toBe(1);
+      expect(progress(3)).toBe(false);
+      await render();
+      expect(el.querySelector('[data-testid="report-print-progress"]')).toBeNull();
+      await finish(whole);
+      expect(bodyRows().length).toBe(3);
+      expect(print).not.toHaveBeenCalled();
     });
 
     it('leaving the page while it reads prints nothing', async () => {

@@ -42,7 +42,7 @@
           [disabled]="exporting() || status() !== 'ready'"
           (click)="exportCsv.emit()"
         >
-          <ams-icon name="download" [size]="16" /><span data-testid="report-csv">تصدير CSV</span>
+          <ams-icon name="download" [size]="16" /><span data-testid="report-csv">تصدير <bdi dir="ltr">CSV</bdi></span>
         </ams-button>
         <ams-button
           variant="primary"
@@ -73,33 +73,36 @@
   @if (fields().length > 0) {
     <section #filterRow class="rshell__filters" aria-label="تصفية التقرير" data-testid="report-filters">
       <ams-phone-filters label="تصفية" heading="تصفية التقرير" [activeCount]="setCount()">
-        @for (f of fields(); track f.param) {
-          <div
-            class="rshell__field"
-            [class.rshell__field--check]="f.kind === 'checkbox'"
-            [attr.data-filter]="f.param"
-            (focusout)="query().flush()"
-          >
-            @if (f.kind === 'custom') {
-              @if (f.editor) {
-                <ng-container *ngTemplateOutlet="f.editor; context: editorCtx(f)" />
+        @for (set of [fieldSet()]; track set) {
+          @for (f of fields(); track f.param) {
+            <div
+              class="rshell__field"
+              [class.rshell__field--check]="f.kind === 'checkbox'"
+              [attr.data-filter]="f.param"
+              (focusout)="query().flush()"
+            >
+              @if (f.kind === 'custom') {
+                @if (f.editor) {
+                  <ng-container *ngTemplateOutlet="f.editor; context: editorCtx(f)" />
+                }
+              } @else if (f.kind === 'checkbox') {
+                <label class="rshell__check">
+                  <input type="checkbox" [checked]="values[f.param] === 'true'" (change)="onTick(f, $event)" />
+                  {{ f.label }}
+                </label>
+              } @else {
+                <ams-field
+                  [label]="f.label"
+                  [kind]="f.kind"
+                  [options]="f.options ?? []"
+                  [maxDate]="f.maxDate ?? null"
+                  [value]="values[f.param] ?? ''"
+                  (valueChange)="onField(f, $event)"
+                  (textCleared)="onTextCleared(f)"
+                />
               }
-            } @else if (f.kind === 'checkbox') {
-              <label class="rshell__check">
-                <input type="checkbox" [checked]="values[f.param] === 'true'" (change)="onTick(f, $event)" />
-                {{ f.label }}
-              </label>
-            } @else {
-              <ams-field
-                [label]="f.label"
-                [kind]="f.kind"
-                [options]="f.options ?? []"
-                [maxDate]="f.maxDate ?? null"
-                [value]="values[f.param] ?? ''"
-                (valueChange)="onField(f, $event)"
-              />
-            }
-          </div>
+            </div>
+          }
         }
         @if (setCount() > 0) {
           <div class="rshell__clear" data-testid="report-clear">
@@ -132,10 +135,12 @@
         </div>
       }
       @if (noMatch()) {
-        <div class="rshell__state rshell__nomatch" data-testid="report-no-match">
-          <strong>{{ noMatchText }}</strong>
-          <p>{{ noMatchHint }}</p>
-          <ams-button (click)="clearFilters()">مسح التصفية</ams-button>
+        <div class="rshell__state" data-testid="report-no-match">
+          <ams-empty class="rshell__nomatch">
+            <strong>{{ noMatchText }}</strong>
+            <p>{{ noMatchHint }}</p>
+            <ams-button (click)="clearFilters()">مسح التصفية</ams-button>
+          </ams-empty>
         </div>
       } @else {
         <ams-table-group [tables]="wholeTables() ?? v.tables" />

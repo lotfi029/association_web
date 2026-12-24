@@ -151,14 +151,16 @@
   border-radius: var(--r-card);
 }
 
+// Three lines need less room around them than the one `ams-empty` is padded for.
 .rshell__nomatch {
-  padding: var(--s6) var(--s4);
-  text-align: center;
+  margin: calc(var(--s6) - var(--s8)) calc(var(--s4) - var(--s5));
+
+  strong {
+    color: var(--text);
+  }
 
   p {
     margin: var(--s1) 0 var(--s3);
-    font-size: var(--fs-body);
-    color: var(--text-2);
   }
 }
 

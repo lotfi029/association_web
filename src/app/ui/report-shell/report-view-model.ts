@@ -97,6 +97,8 @@ export interface ReportQueryState {
   /** Every filter back to its default. */
   reset(): void;
   changePage(event: { readonly page: number; readonly pageSize: number }): void;
+  /** The address of this view, naming every filter (a default may differ for whoever opens it). */
+  link(): string;
 }
 /** The required filters with no value (in `values`), in filter order. */
 export function missingRequired(filters: readonly ReportFilterVm[], values: Readonly<Record<string, string>>): readonly ReportFilterVm[] {

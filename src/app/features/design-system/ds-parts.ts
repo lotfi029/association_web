@@ -230,5 +230,6 @@ export class DsParts {
     flush: () => undefined,
     reset: () => this.reportFilters.set({}),
     changePage: () => undefined,
+    link: () => location.href,
   };
 }

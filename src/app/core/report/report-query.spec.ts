@@ -183,6 +183,66 @@ describe('ReportQuery', () => {
     expect(query.applied()['fundId']).toBe('');
   });
 
+  describe('a default that depends on the person or the day', () => {
+    const varies = (p: string) => p === 'fundId' || p === 'from';
+
+    it('is named in the address by any change, even while it is empty for this person', async () => {
+      const { query } = await create('/', { varies, defaultFor: (p) => (p === 'from' ? '2026-12-01' : '') });
+      query.set('accountId', 'a1');
+      await settle();
+      expect(address()).toEqual({ 'f.fundId': '', 'f.from': '2026-12-01', 'f.accountId': 'a1' });
+    });
+
+    it('is named by a change made right after a reset too, and a reset alone still leaves nothing', async () => {
+      const { query } = await create('/?f.fundId=F2&f.text=x', { varies, defaultFor });
+      query.reset();
+      query.set('accountId', 'a1');
+      await settle();
+      expect(address()).toEqual({ 'f.fundId': 'header', 'f.from': '', 'f.accountId': 'a1' });
+      query.reset();
+      await settle();
+      expect(address()).toEqual({});
+    });
+
+    it('is left out while it is not known yet, unless the user chose it', async () => {
+      const { query } = await create('/', { varies, defaultFor: (p) => (p === 'fundId' ? null : '') });
+      query.set('accountId', 'a1');
+      await settle();
+      expect(address()).toEqual({ 'f.from': '', 'f.accountId': 'a1' });
+      expect(new URL(query.link()).searchParams.has('f.fundId')).toBe(false);
+      query.set('fundId', '');
+      await settle();
+      expect(address()['f.fundId']).toBe('');
+    });
+  });
+
+  describe('link()', () => {
+    const params = (url: string) => Object.fromEntries(new URL(url).searchParams);
+
+    it('names every filter, defaults and empty values included, and keeps the rest of the address', async () => {
+      const { query } = await create('/reports?m=finance&r=r1&page=3&f.text=عدس', { defaultFor });
+      expect(params(query.link())).toEqual({
+        m: 'finance', r: 'r1', page: '3', 'f.text': 'عدس', 'f.fundId': 'header', 'f.from': '', 'f.accountId': '',
+      });
+      expect(new URL(query.link()).origin).toBe(location.origin);
+      expect(new URL(query.link()).pathname).toBe('/reports');
+      expect(address()['f.fundId']).toBeUndefined();
+    });
+
+    it('opens the same view for a colleague whose defaults differ', async () => {
+      const mine = await create('/', { defaultFor: () => '' });
+      const url = new URL(mine.query.link());
+      const theirs = await create(url.pathname + url.search, { defaultFor });
+      expect(theirs.query.applied()).toEqual(mine.query.applied());
+    });
+
+    it('takes a change still on its way with it, from page 1', async () => {
+      const { query } = await create('/?page=3');
+      query.type('text', 'عدس');
+      expect(params(query.link())).toEqual({ 'f.text': 'عدس', 'f.fundId': '', 'f.from': '', 'f.accountId': '' });
+    });
+  });
+
   it('sends the wire page in the endpoint base', async () => {
     const { query } = await create('/?page=2&pageSize=20');
     expect(query.wirePage()).toEqual({ page: '1', pageSize: '20' });

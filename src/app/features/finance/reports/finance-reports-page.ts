@@ -15,7 +15,8 @@ import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
-import type { ReadAllRows, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { readAllRows } from '@ui/report-shell/read-all-rows';
+import type { ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
 import {
   FinanceReportDef,
@@ -24,7 +25,6 @@ import {
   findFinanceReport,
   pageParams,
 } from './finance-report-registry';
-import { pageThrough } from '@util/page-through';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 const CSV_PAGE_SIZE = 5000;
@@ -112,6 +112,7 @@ export class FinanceReportsPage {
       const f = this.report().filters.find((x) => x.param === param);
       return f ? this.defaultFor(f) : '';
     },
+    varies: (param) => !!this.report().filters.find((f) => f.param === param)?.defaultValue,
     linked: { fundId: ['accountId'] },
     legacy: true,
     firstPage: 1,
@@ -126,13 +127,14 @@ export class FinanceReportsPage {
     return this.report().filters.some((f) => f.kind === kind);
   }
 
-  private defaultFor(f: FinanceReportFilterDef): string {
+  private defaultFor(f: FinanceReportFilterDef): string | null {
     switch (f.defaultValue) {
       case 'monthStart':
         return monthStartCairo();
       case 'today':
         return todayCairo();
       case 'headerFund':
+        if (!this.fundScope.ready()) return null;
         return this.fundScope.fundIdParam() ?? (f.required ? (this.fundScope.funds()[0]?.id ?? '') : '');
       default:
         return '';
@@ -179,8 +181,11 @@ export class FinanceReportsPage {
   private readonly view = computed<FinanceReportView | null>(() => {
     const reply = safeValue(this.result);
     const req = this.request();
-    return reply !== undefined && req ? req.def.view(reply.data, { headerFundId: this.fundScope.fundIdParam() }) : null;
+    return reply !== undefined && req ? this.viewOf(req.def, reply.data) : null;
   });
+  private viewOf(def: FinanceReportDef, data: unknown): FinanceReportView {
+    return def.view(data, { headerFundId: this.fundScope.fundIdParam() });
+  }
   protected readonly totalCount = computed(() => {
     const reply = safeValue(this.result);
     const def = this.report();
@@ -282,24 +287,22 @@ export class FinanceReportsPage {
   });
 
   /** Every row for the paper. A paged finance report is one table, so its pages join into that table. */
-  protected readonly readAll: ReadAllRows = async (progress) => {
-    const req = this.request();
-    const table = this.vm().tables[0];
-    if (!req || !table) return { error: this.messageOf(null) };
-    const { def, params } = req;
-    try {
-      const { items, totalCount } = await pageThrough(
-        async (page, size) => {
+  protected readonly readAll = readAllRows(
+    () => {
+      const req = this.request();
+      if (!req) return null;
+      const { def, params } = req;
+      return {
+        table: this.vm().tables[0],
+        firstPage: 1,
+        fetchPage: async (page, size) => {
           const reply = await firstValueFrom(this.api.getWithTotal<unknown>(def.path, { ...params, ...pageParams(def, page, size) }));
-          return { items: def.view(reply.data).tables[0].rows, totalCount: def.totalCount?.(reply.data, reply.total) ?? 0 };
+          return { items: this.viewOf(def, reply.data).tables[0].rows, totalCount: def.totalCount?.(reply.data, reply.total) ?? 0 };
         },
-        { firstPage: 1, onPage: progress },
-      );
-      return { tables: [{ ...table, rows: items }], loaded: items.length, total: totalCount };
-    } catch (error: unknown) {
-      return { error: this.messageOf(error) };
-    }
-  };
+      };
+    },
+    (error) => this.messageOf(error),
+  );
 
   // ─── CSV (the applied filters) ─────────────────────────────────────────────────────────────────────────────────────
   protected readonly exporting = signal(false);

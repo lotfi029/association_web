@@ -115,6 +115,9 @@ export class AmsReportShell {
     const visible = this.vm().filters.filter((f) => f.visible !== false);
     return [...visible.filter((f) => f.required), ...visible.filter((f) => !f.required)];
   });
+  private readonly clears = signal(0);
+  /** New fields for another report and after «مسح التصفية»: a date's unfinished text is in no value, so it goes with them. */
+  protected readonly fieldSet = computed(() => `${this.vm().key} ${this.clears()}`);
   protected readonly setCount = computed(() => this.query().setParams().length);
 
   protected readonly missingMessage = computed(() => {
@@ -175,10 +178,14 @@ export class AmsReportShell {
 
   protected onField(f: ReportFilterVm, value: string | number | null): void {
     const text = value === null ? '' : String(value);
-    // A date field is empty while a new date is being typed, so an empty one waits like typed text.
-    const typed = f.kind === 'text' || f.kind === 'number' || ((f.kind === 'date' || f.kind === 'month') && !text);
-    if (typed) this.query().type(f.param, text);
+    // An empty date is unfinished or invalid text; one really emptied comes through `onTextCleared`.
+    if ((f.kind === 'date' || f.kind === 'month') && !text) return;
+    if (f.kind === 'text' || f.kind === 'number') this.query().type(f.param, text);
     else this.query().set(f.param, text);
+  }
+
+  protected onTextCleared(f: ReportFilterVm): void {
+    this.query().set(f.param, '');
   }
 
   protected onTick(f: ReportFilterVm, event: Event): void {
@@ -199,6 +206,11 @@ export class AmsReportShell {
    * fields: then to the button that opens it). */
   protected clearFilters(): void {
     this.query().reset();
+    this.clears.update((n) => n + 1);
+    afterNextRender(() => this.focusFilters(), { injector: this.injector });
+  }
+
+  private focusFilters(): void {
     const row = this.filterRow()?.nativeElement;
     for (const target of [
       row?.querySelector<HTMLElement>('[data-filter] :is(select, input, button)'),
@@ -211,7 +223,7 @@ export class AmsReportShell {
 
   protected async copyLink(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(location.href);
+      await navigator.clipboard.writeText(this.query().link());
       this.toast.show('تم نسخ الرابط', 'success');
     } catch {
       this.toast.show('تعذّر نسخ الرابط', 'danger');
@@ -219,6 +231,7 @@ export class AmsReportShell {
   }
 
   protected changePage(event: { readonly page: number; readonly pageSize: number }): void {
+    this.runs++;
     this.printRun.set(null);
     this.query().changePage(event);
   }

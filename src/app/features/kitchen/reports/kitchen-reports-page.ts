@@ -184,7 +184,7 @@ export class KitchenReportsPage {
   protected readonly result = safeRxResource<KitchenReportResult, { def: KitchenReportDef; params: Record<string, string | number> } | undefined>({
     params: () => {
       const def = this.report();
-      if (!def || !this.canRun()) return undefined;
+      if (!def || !this.canRun() || (def.columns && !this.query.sizeReady())) return undefined;
       return { def, params: this.requestParams(def) };
     },
     stream: ({ params }) =>
@@ -269,6 +269,7 @@ export class KitchenReportsPage {
       description: def?.description ?? '',
       filters: this.filterVms(),
       metrics: def?.metrics && body ? def.metrics(body) : undefined,
+      hasMetrics: !!def?.metrics,
       tables: this.tables(),
       totalCount: def?.columns ? this.totalCount() : undefined,
     };

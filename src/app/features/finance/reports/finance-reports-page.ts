@@ -117,6 +117,7 @@ export class FinanceReportsPage {
     legacy: true,
     firstPage: 1,
     total: () => this.totalCount(),
+    maxPageSize: () => this.report().maxPageSize,
   });
 
   constructor() {
@@ -152,6 +153,7 @@ export class FinanceReportsPage {
     if (!this.allowed()) return undefined;
     if (def.filters.some((f) => f.defaultValue === 'headerFund') && !this.fundScope.ready()) return undefined;
     if (this.missing().length > 0) return undefined;
+    if (def.paged && !this.query.sizeReady()) return undefined;
     const applied = this.query.applied();
     const params: Record<string, string | number> = {};
     for (const f of def.filters) {
@@ -279,6 +281,7 @@ export class FinanceReportsPage {
       description: def.description,
       filters: this.filterVms(),
       metrics: v?.metrics ?? [],
+      hasMetrics: def.paged, // both paged reports open with their metrics
       tables: (v?.tables ?? []).map((t) => ({ title: t.title, columns: t.columns, rows: t.rows, footer: t.footer, empty: t.empty ?? 'لا بيانات.' })),
       notes: v?.notes ?? [],
       totalCount: def.paged ? this.totalCount() : undefined,

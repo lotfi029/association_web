@@ -21,9 +21,11 @@ export function readPage(value: string | null): number {
   return Number.isInteger(n) && n >= 1 ? n : 1;
 }
 
-export function readPageSize(value: string | null, fallback: number, options: readonly number[] = PAGE_SIZE_OPTIONS): number {
+/** An offered size, or with `maxSize` any whole number from 1 (a larger one than `maxSize` becomes it); else `fallback`. */
+export function readPageSize<T>(value: string | null, fallback: T, maxSize?: number): number | T {
   const n = Number(value);
-  return options.includes(n) ? n : fallback;
+  if (maxSize === undefined) return PAGE_SIZE_OPTIONS.includes(n) ? n : fallback;
+  return Number.isInteger(n) && n >= 1 ? Math.min(n, maxSize) : fallback;
 }
 
 export interface PagingQueryOptions {
@@ -47,6 +49,8 @@ export interface PagingQueryOptions {
    * kept in the URL. `sizeReady()` is false until the first measurement, so a list doesn't fetch twice.
    */
   readonly fit?: () => number | null;
+  /** The size may be any whole number up to this one (a report's typed number), not only the offered ones. */
+  readonly maxSize?: () => number;
 }
 
 /**
@@ -65,15 +69,16 @@ export class PagingQuery {
   private readonly sizeParam: string;
 
   private readonly fit: (() => number | null) | null;
+  private readonly maxSize: (() => number) | null;
 
   readonly page = computed(() => readPage(this.query().get(this.pageParam)));
+  /** The size the URL names, or null when it names none this list takes. */
+  private readonly urlSize = computed(() => readPageSize(this.query().get(this.sizeParam), null, this.maxSize?.()));
   /** BEN-A: true while the size follows the screen (fit mode on, no explicit size in the URL). */
-  readonly fitting = computed(() => this.fit !== null && !PAGE_SIZE_OPTIONS.includes(Number(this.query().get(this.sizeParam))));
+  readonly fitting = computed(() => this.fit !== null && this.urlSize() === null);
   /** BEN-A: the measured fit size, or null (no fit mode, or not measured yet). */
   readonly fitSize = computed(() => (this.fit ? this.fit() : null));
-  readonly pageSize = computed(() =>
-    this.fitting() ? (this.fitSize() ?? this.defaultSize) : readPageSize(this.query().get(this.sizeParam), this.defaultSize),
-  );
+  readonly pageSize = computed(() => this.urlSize() ?? this.fitSize() ?? this.defaultSize);
   /** BEN-A: false until a fitting list has measured the screen - gate the first fetch on it. */
   readonly sizeReady = computed(() => !this.fitting() || this.fitSize() !== null);
   /** The size as the pager sends it back: `FIT_PAGE_SIZE` while fitting. */
@@ -85,6 +90,7 @@ export class PagingQuery {
     this.pageParam = options.pageParam ?? PAGE_PARAM;
     this.sizeParam = options.sizeParam ?? PAGE_SIZE_PARAM;
     this.fit = options.fit ?? null;
+    this.maxSize = options.maxSize ?? null;
     const ready = options.ready ?? (() => true);
     let seen: string | undefined;
     effect(() => {

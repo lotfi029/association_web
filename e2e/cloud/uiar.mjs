@@ -15,6 +15,14 @@ const cards = (page) => page.$$eval('.rcat__card', (els) => els.map((e) => e.get
 const h1Count = (page) => page.locator('h1').count();
 const filterText = async (page, id) => (await page.locator(`[data-filter="${id}"] select option:checked`).textContent().catch(() => '') ?? '').trim();
 const params = (page) => Object.fromEntries(new URL(page.url()).searchParams);
+/** A report's footer: the line, the rows-per-page buttons, the typed number and the two steps. */
+const footer = (page) => page.locator('ams-report-shell [data-testid="list-pager"]');
+const rowsLine = async (page) => (await footer(page).locator('[role="status"]').innerText()).trim();
+const pick = (page, text) => footer(page).getByRole('button', { name: text, exact: true });
+const pressed = async (page) => (await footer(page).locator('.ams-pager__picks [aria-pressed="true"]').innerText()).trim();
+const fitted = async (page) => Number((await footer(page).locator('.ams-pager__picks button').first().innerText()).match(/\d+/)?.[0]);
+const typed = (page) => footer(page).locator('[data-testid="pager-typed"]');
+const step = (page, text) => footer(page).getByRole('button', { name: text, exact: true });
 
 try {
   // ─── each role sees only its own modules in the catalog ───────────────────────────────────────────────────────────
@@ -46,8 +54,36 @@ try {
     await sk.context.close();
   }
 
+  // the storekeeper reads the ledger on «الأرصدة والحركة»: the same footer, nothing refused, on a desktop and a phone
+  for (const [where, viewport] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const sk = await login(browser, 'Storekeeper', { viewport });
+    await visit(sk.page, '/inventory/stock?tab=ledger');
+    await sk.page.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
+    const held = await fitted(sk.page);
+    proof.check(`Storekeeper (${where}): the ledger opens with the rows the window holds`, held >= 5 && (await rowsLine(sk.page)).startsWith('يظهر 1 إلى '), await rowsLine(sk.page));
+    if (where === 'phone') {
+      const low = await footer(sk.page).locator('button, input').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent.trim() || e.tagName));
+      proof.check('Storekeeper (phone): every control of the footer is at least 44px tall', low.length === 0, low.join(', '));
+    }
+    await proof.axe(sk, `/inventory/stock?tab=ledger (${where})`);
+    await proof.step(sk, `ledger footer (${where})`, { expectUrl: '/inventory/stock' });
+    await sk.context.close();
+  }
+
   const s = await login(browser, 'Admin');
   const p = s.page;
+
+  // the endpoints that refuse more than 200 rows never offer more, and a report that does not page has no footer
+  for (const [m, r, largest] of [['inventory', 'low-stock', '500'], ['inventory', 'lendings', '200'], ['inventory', 'retirements', '200'], ['finance', 'register', '200']]) {
+    await visit(p, `/reports?m=${m}&r=${r}&pageSize=900`);
+    await p.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
+    const last = (await footer(p).count()) ? (await footer(p).locator('.ams-pager__picks button').last().innerText()).trim() : 'no rows';
+    proof.check(`${r}: the largest pick is ${largest}`, last === largest || last === 'no rows', last);
+  }
+  await visit(p, '/reports?m=inventory&r=lending-utilisation');
+  await p.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
+  proof.check('«استخدام الأجهزة» does not page: no footer', (await footer(p).count()) === 0, '');
+  await proof.step(s, 'reports › largest page', { expectUrl: '/reports' });
 
   // ─── catalog: search, module buttons, badges, Arabic only, axe ──────────────────────────────────────────────────────
   await visit(p, '/reports');
@@ -90,18 +126,35 @@ try {
   proof.check('report view: Arabic only', reportWords.length === 0, reportWords.join(' '));
   await proof.axe(s, 'report view (stock-ledger)');
 
-  // pager: 1-based on screen, 0-based on the wire, size and page kept in the URL and on reload
-  await p.locator('.ams-pager__size select').selectOption('20');
+  // rows per page (OP-75): «حسب الشاشة» first, a pick and a typed number in the URL, 1-based on screen and 0-based on the wire
+  const held = await fitted(p);
+  proof.check('«حسب الشاشة» is on at first, with its number, and the address names no size', held >= 5 && !params(p).pageSize && (await pressed(p)) === `حسب الشاشة (${held})`, await pressed(p));
+  proof.check('the line says which rows show out of how many, and «السابق» is disabled on the first page', (await rowsLine(p)).startsWith(`يظهر 1 إلى ${held} من `) && (await step(p, 'السابق').isDisabled()), await rowsLine(p));
+  await p.setViewportSize({ width: 1440, height: 1300 });
+  const grew = await p.waitForFunction((n) => Number(document.querySelector('.ams-pager__picks button')?.textContent.match(/\d+/)?.[0]) > n, held, { timeout: 10000 }).then(() => true, () => false);
+  proof.check('a taller window holds more rows', grew, `${held} → ${await fitted(p)}`);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await pick(p, '20').click();
   await p.waitForURL(/pageSize=20/);
   const [req] = await Promise.all([
     p.waitForRequest((r) => r.url().includes('/reports/stock-ledger') && r.url().includes('pageSize=20') && r.url().includes('page=1')),
-    p.click('.ams-pager__num[aria-label="الصفحة 2"]'),
+    step(p, 'التالي').click(),
   ]);
+  await p.waitForURL(/[?&]page=2\b/);
   proof.check('stock-ledger size 20, page 2 → `page=2&pageSize=20` in the URL, `page=1` on the wire (0-based)', params(p).page === '2' && params(p).pageSize === '20', req.url().split('?')[1]);
   await p.reload();
   await p.locator('[data-testid="report-view"]').waitFor();
-  proof.check('a reload keeps page 2 and size 20', (await p.locator('.ams-pager__num[aria-current="page"]').innerText()) === '2' && (await p.locator('.ams-pager__size select').inputValue()) === '20', '');
-
+  proof.check('a reload keeps page 2 and size 20', (await rowsLine(p)).startsWith('يظهر 21 إلى ') && (await pressed(p)) === '20', await rowsLine(p));
+  await typed(p).fill('7');
+  await p.waitForURL(/pageSize=7\b/);
+  await p.locator('[data-testid="report-view"]').waitFor();
+  proof.check('a typed number is the page size, from page 1', !params(p).page && (await rowsLine(p)).startsWith('يظهر 1 إلى 7 من '), await rowsLine(p));
+  await typed(p).fill('');
+  await p.waitForURL((url) => !url.searchParams.has('pageSize'));
+  proof.check('clearing the box returns to «حسب الشاشة»', (await pressed(p)).startsWith('حسب الشاشة ('), await pressed(p));
+  await proof.step(s, 'report › rows per page', { expectUrl: '/reports' });
+  await step(p, 'التالي').click();
+  await p.waitForURL(/[?&]page=2\b/);
   // a filter chosen in the row → the table and the address at once → the link opens with the same filters and page
   proof.check('nothing set yet: no «مسح التصفية», nothing in the URL', (await p.locator('[data-testid="report-clear"]').count()) === 0 && !params(p)['f.voucherType'], '');
   const [applied] = await Promise.all([

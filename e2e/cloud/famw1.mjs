@@ -241,7 +241,7 @@ try {
 
   // ─── 8. settings lookup: add, hold, deactivate ───────────────────────────────────────────────────────────────────
   const eduName = `${TAG} دبلوم فني متقدم`;
-  // RD2-R4: «إعدادات الوحدة» → التعليم; add is a small dialog.
+  // RD2-R4: «إعدادات الوحدة» → التعليم; add opens in the side window.
   await visit(ad.page, '/beneficiaries/settings/edu');
   const card = ad.page.getByTestId('ben-settings-edu');
   await ad.page.getByTestId('ben-settings-add-edu').click();

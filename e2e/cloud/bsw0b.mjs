@@ -61,7 +61,7 @@ try {
   await write('job title create', '/api/', () => vis(s.page.getByRole('button', { name: 'حفظ' })).click());
   await proof.step(s, 'job title created');
 
-  // RD2-R4: both lookups are sections of «إعدادات الوحدة», each with its own «+ إضافة» and a small dialog.
+  // RD2-R4: both lookups are sections of «إعدادات الوحدة», each with its own create button («نوع حالة جديد») and a side window.
   await visit(s.page, '/beneficiaries/settings/social');
   await s.page.getByTestId('ben-settings-add-social').click();
   await vis(s.page.getByLabel('الاسم بالعربية')).fill(`KPROOF-حالة ${tag}`);

@@ -34,7 +34,7 @@
     height: 38px;
     border: 1px solid var(--border-2);
     border-radius: var(--r-input);
-    padding-inline: 36px var(--s3);
+    padding-inline: calc(var(--s6) + var(--s1)) var(--s3);
     font: inherit;
     font-size: var(--fs-body);
     color: var(--text);
@@ -57,7 +57,7 @@
 .hside__group {
   display: flex;
   justify-content: space-between;
-  padding: var(--s3) 10px var(--s1);
+  padding: var(--s3) var(--s3) var(--s1);
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--text-2);
@@ -67,11 +67,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
+  gap: var(--s1);
   width: 100%;
   min-height: 38px;
   justify-content: center;
-  padding: var(--s1) 10px;
+  padding: var(--s1) var(--s3);
   border: 0;
   border-radius: var(--r-btn);
   background: transparent;
@@ -97,16 +97,36 @@
 }
 
 .hside__empty {
-  padding: var(--s4) 10px;
+  padding: var(--s4) var(--s3);
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
 
-// PHONE: the list becomes one picker above the content (the list of 20 sections pushed the content a screen down).
+// A short list («الإعدادات»): plain rows on the page, tall enough for a finger, above the section on a phone.
+.hside--short {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+
+  .hside__list {
+    gap: var(--s1);
+    max-height: none;
+    padding: 0;
+  }
+
+  .hside__item {
+    min-height: 44px;
+    padding: 0 var(--s4);
+    font-size: var(--fs-desc);
+  }
+}
+
+// PHONE: a long list becomes one picker above the content (the list of 20 sections pushed the content a screen down).
 .hside-pick {
   display: none;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s1);
   font-size: var(--fs-label);
   font-weight: 700;
   color: var(--text-2);
@@ -117,7 +137,7 @@
     display: flex;
   }
 
-  .hside {
+  .hside:not(.hside--short) {
     display: none;
   }
 }

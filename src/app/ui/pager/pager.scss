@@ -7,7 +7,7 @@
   gap: var(--s3) var(--s4);
   padding: var(--s3) var(--s4);
   border-top: 1px solid var(--border);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 
@@ -134,8 +134,8 @@
   }
 
   .ams-pager__btn {
-    min-width: 40px;
-    height: 40px;
+    min-width: 44px;
+    height: 44px;
     padding: 0;
   }
 

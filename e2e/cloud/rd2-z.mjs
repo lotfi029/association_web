@@ -114,8 +114,8 @@ try {
   proof.check('§8.4 the inventory picker says «المستفيد»', (await a.page.locator('body').innerText()).includes('المستفيد'));
 
   // ─── 5. settings ─────────────────────────────────────────────────────────────────────────────────────────────────
-  await visit(a.page, '/settings?s=finance');
-  proof.check('§8.5 the main Settings hub: the banner, no beneficiaries section', (await a.page.getByTestId('hub-notice').count()) === 1 && (await a.page.locator('[data-tab-id="ben-lookups"]').count()) === 0);
+  await visit(a.page, '/settings?s=modules');
+  proof.check('§8.5 the main Settings hub: a link to the module, no beneficiaries section', (await a.page.locator('[data-module="bset"]').count()) === 1 && (await a.page.locator('[data-tab-id="ben-lookups"]').count()) === 0);
   const back = await visit(a.page, '/settings?s=ben-lookups');
   proof.check('§8.5 an old settings link lands on the module section', back === '/beneficiaries/settings/gov', back);
   await proof.step(a, 'acceptance as Admin');

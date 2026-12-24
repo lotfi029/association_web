@@ -146,8 +146,10 @@
 
   &__heights {
     flex: none;
+    // One teal block with the header above it.
     padding: 0 var(--s5) var(--s3);
-    border-bottom: 1px solid var(--border);
+    background: var(--band-bg);
+    border-bottom: 1px solid var(--band-bd);
   }
 
   &__head {
@@ -182,7 +184,7 @@
     border-radius: var(--r-btn);
 
     &:hover {
-      background: var(--muted);
+      background: var(--side-hover);
       color: var(--text);
     }
   }
@@ -370,7 +372,7 @@
   color: var(--text-2);
 
   &:hover {
-    background: var(--muted);
+    background: var(--side-hover);
     color: var(--accent-fg);
   }
 }

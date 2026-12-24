@@ -124,6 +124,10 @@
     background: transparent;
     color: var(--text-2);
     cursor: pointer;
+
+    &:hover {
+      background: var(--side-hover);
+    }
   }
 
   .ams-pf__done {

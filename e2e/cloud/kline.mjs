@@ -6,6 +6,8 @@
 //   3. The Cook makes a KPROOF line (from the API's own kv2 proof library) with no window on top (association_docs#92):
 //      «بدء الإنتاج» is one click, and finishing as planned is two. On a phone fewer are made: what is left goes back in two
 //      parts. Then «صرف» opens a hand-out with the line's meal chosen.
+//   4. Before the Cook makes the desktop line, the KitchenManager edits its materials and costs in their rows (association_docs#90):
+//      an extra and another cost are added, the extra is changed, both are removed, with no second window; it ends «جاهز» again.
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kline.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -116,6 +118,73 @@ async function readyLine() {
   return lineId;
 }
 
+/** «المواد» and «التكلفة» of a ready KPROOF line, edited in their rows; every quantity is 0.001, so no other line waits for it. */
+async function rows(browser, lineId) {
+  const s = await login(browser, 'KitchenManager');
+  const { page, net } = s;
+  const from = net.length;
+  const settled = () => page.waitForLoadState('networkidle');
+  /** Presses a row's button and waits for its call. */
+  const press = async (row, name, method) => {
+    const [answer] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === method && r.url().includes('/api/kitchen/'), { timeout: 15000 }),
+      row.getByRole('button', { name, exact: true }).click(),
+    ]);
+    await settled();
+    return answer.ok();
+  };
+  const oneWindow = async () => (await page.locator('[role="dialog"]:visible').count()) === 1;
+
+  await visit(page, `/kitchen/production?tab=lines&open=${lineId}&at=materials`);
+  await page.getByTestId('line-materials-table').waitFor({ timeout: 10000 });
+  await settled();
+  const before = await page.getByTestId('extra-before').innerText();
+  proof.check('KitchenManager: before adding, the form says that the line may wait again', before.includes('بانتظار المواد'), before);
+
+  const item = (await page.getByTestId('line-materials-table').locator('tbody th strong').first().innerText()).trim();
+  const add = page.getByTestId('extra-add');
+  await add.getByLabel('الصنف', { exact: true }).fill(item);
+  await add.getByRole('option').first().click();
+  await add.getByLabel(/^الكمية/).fill('0.001');
+  proof.check('KitchenManager: an extra is added in its row', (await press(add, 'إضافة', 'POST')) && (await oneWindow()));
+  const extra = page.locator('[data-testid^="extra-row-"]').first();
+  await extra.getByLabel(/^الكمية/).fill('0.002');
+  proof.check('KitchenManager: and changed there', await press(extra, 'حفظ', 'PUT'));
+  await proof.step(s, 'an extra in its row');
+  if (shots) await page.screenshot({ path: `${shots}/kline-rows-materials.png` });
+  await extra.getByRole('button', { name: 'إزالة', exact: true }).click();
+  proof.check('KitchenManager: and removed there', (await press(extra, 'تأكيد الإزالة', 'POST')) && (await page.locator('[data-testid^="extra-row-"]').count()) === 0);
+  const pill = await page.locator(id('drawer-chips')).innerText();
+  proof.check('KitchenManager: the line is ready again', pill.includes(STATUSES.Ready), pill);
+
+  await page.locator(`${id('drawer-window')} [data-inner-tab-id="cost"]`).click();
+  await settled();
+  const cost = page.getByTestId('other-cost-add');
+  if (await cost.count()) {
+    await cost.getByLabel('البيان', { exact: true }).fill('KPROOF عمالة');
+    await cost.getByLabel('المبلغ', { exact: true }).fill('1');
+    proof.check('KitchenManager: another cost is added in its row', (await press(cost, 'إضافة', 'POST')) && (await oneWindow()));
+    const row = page.locator('[data-testid^="other-cost-row-"]').first();
+    // «الحسابات» records its expense a moment later; until then the row offers only «تحديث».
+    const remove = row.getByRole('button', { name: 'إزالة', exact: true });
+    for (let i = 0; i < 20 && !(await remove.count()); i++) {
+      await page.waitForTimeout(500);
+      const again = row.getByRole('button', { name: 'تحديث', exact: true });
+      if (await again.count()) await again.click();
+      await settled();
+    }
+    await remove.click();
+    const says = await row.innerText();
+    proof.check('KitchenManager: removing it says what happens to its expense', says.includes('يُلغى معها مصروفها في «الحسابات»'), says);
+    if (shots) await page.screenshot({ path: `${shots}/kline-rows-cost.png` });
+    proof.check('KitchenManager: and it is removed there', (await press(row, 'تأكيد الإزالة', 'DELETE')) && (await page.locator('[data-testid^="other-cost-row-"]').count()) === 0);
+  } else log('the line has no fund: its other costs are not walked');
+  await proof.step(s, 'another cost in its row');
+  const bad = failedSince(net, from);
+  proof.check('KitchenManager: rows: no failed call', !bad.length, bad.join(', '));
+  await s.context.close();
+}
+
 async function make(browser, device, lineId) {
   const s = await login(browser, 'Cook', { viewport: DEVICES[device] });
   const { page, net } = s;
@@ -190,7 +259,8 @@ try {
   // Independent sessions, each in its own context.
   const done = await Promise.allSettled([
     ...['Admin', 'KitchenManager', 'Cook'].flatMap((role) => Object.keys(DEVICES).map((device) => walk(browser, role, device, found))),
-    ...Object.keys(DEVICES).map((device) => make(browser, device, ready[device])),
+    rows(browser, ready.desk).finally(() => make(browser, 'desk', ready.desk)),
+    make(browser, 'phone', ready.phone),
   ]);
   for (const r of done) {
     if (r.status === 'rejected') {

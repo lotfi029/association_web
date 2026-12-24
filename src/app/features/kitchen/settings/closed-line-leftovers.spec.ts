@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COOK, lineProviders, newWorld, writes } from '../lines/line.fixture';
-import { KitchenWarehousesTab } from './kitchen-warehouses-tab';
+import { ClosedLineLeftovers } from './closed-line-leftovers';
 
 /** association_docs#92: what is left on a closed line is returned in the line's own window. */
-describe('KitchenWarehousesTab: materials left on closed lines', () => {
+describe('ClosedLineLeftovers', () => {
   beforeEach(() => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
   });
@@ -14,7 +14,7 @@ describe('KitchenWarehousesTab: materials left on closed lines', () => {
   async function open(held: readonly string[]) {
     const w = newWorld({ status: 'Produced', runCount: 1, retained: 2, held });
     TestBed.configureTestingModule({ providers: [provideRouter([]), ...lineProviders(w)] });
-    const fixture = TestBed.createComponent(KitchenWarehousesTab);
+    const fixture = TestBed.createComponent(ClosedLineLeftovers);
     const el = fixture.nativeElement as HTMLElement;
     const settle = async () => {
       for (let i = 0; i < 4; i++) {

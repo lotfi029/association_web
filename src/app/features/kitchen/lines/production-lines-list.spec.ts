@@ -48,6 +48,14 @@ describe('ProductionLinesList: a line\'s window and the address', () => {
     expect([url(), q('[role="dialog"]')]).toEqual(['/lines?tab=lines', null]);
   });
 
+  it('after the window the list shows the line as it is now', async () => {
+    await open('/lines?tab=lines&open=l1&at=materials');
+    expect(q('app-kitchen-list-shell tbody tr')!.textContent).toContain('جاهز للإنتاج');
+    w.status = 'AwaitingMaterials';
+    await click('[data-testid="drawer-close"]');
+    expect(q('app-kitchen-list-shell tbody tr')!.textContent).toContain('بانتظار المواد');
+  });
+
   it('an address opens the line on its tab', async () => {
     await open('/lines?open=l1&at=log');
     expect(q('[role="tabpanel"]:not([hidden])')!.id).toBe('tabpanel-line-log');

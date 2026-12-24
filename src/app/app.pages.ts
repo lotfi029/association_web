@@ -181,9 +181,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   ksetup: {
     categories: () => import('@features/kitchen/masters/meal-categories-tab').then((m) => m.MealCategoriesTab),
     'production-settings': () =>
-      import('@features/kitchen/settings/production-settings-tab').then((m) => m.ProductionSettingsTab),
-    'kitchen-warehouses': () =>
-      import('@features/kitchen/settings/kitchen-warehouses-tab').then((m) => m.KitchenWarehousesTab),
+      import('@features/kitchen/settings/warehouses-and-defaults').then((m) => m.WarehousesAndDefaults),
     log: () => import('@features/kitchen/deletion/deletion-log-page').then((m) => m.DeletionLogPage),
   },
 
@@ -309,7 +307,7 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'spn', 'bset', 'ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup']);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */
-const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings']);
+const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup']);
 
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];

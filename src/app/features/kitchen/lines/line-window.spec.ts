@@ -196,27 +196,28 @@ describe('KitchenLineWindow', () => {
       expect(writes(w).map((c) => [c.method, c.url])).toEqual([['PUT', '/api/inventory/purchase-orders/po1/send']]);
     });
 
-    it('«استلام» opens the order\'s window, and what is still short can be bought', async () => {
+    it('«استلام» receives in the window itself; the order still opens from its number, and what is still short can be bought', async () => {
       await open({ status: 'AwaitingMaterials', toBuy: 2, orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }] });
       await click(byId('line-main'));
-      expect(w.opened.map((o) => o.id)).toEqual(['po1']);
+      expect(writes(w).map((c) => [c.method, c.url])).toEqual([['POST', '/api/kitchen/purchase-orders/po1/receive']]);
+      expect(w.opened).toEqual([]);
       expect(text(byId('line-still-short'))).toContain('أرز');
+      await click(byId('line-order-po1'));
+      expect(w.opened.map((o) => o.id)).toEqual(['po1']);
       const reads = w.calls.length;
       w.opened[0].options!.changed!();
       await settle();
       expect(w.calls.length).toBeGreaterThan(reads);
       await click(byId('line-buy-rest'));
-      expect(byId('kitchen-po-dialog') ?? text(dialogs().at(-1)!)).toBeTruthy();
-      expect(dialogs().length).toBe(2);
+      expect(main()).toBe('شراء المواد');
+      expect(dialogs().length).toBe(1);
     });
 
-    it.each<[string, Partial<LineWorld>, string]>([
-      ['شراء المواد', { status: 'AwaitingMaterials', toBuy: 1 }, 'إنشاء أمر شراء'],
-    ])('«%s» opens today\'s window', async (_, world, title) => {
-      await open(world);
+    it('«شراء المواد» buys in the window itself', async () => {
+      await open({ status: 'AwaitingMaterials', toBuy: 1 });
       await click(byId('line-main'));
-      expect(dialogs().length).toBe(2);
-      expect(text(dialogs().at(-1)!)).toContain(title);
+      expect(dialogs().length).toBe(1);
+      expect(writes(w)).toMatchObject([{ method: 'POST', url: `${LINE}/purchase-order`, body: { sendForApproval: true, items: [{ itemId: 'i1', quantity: 1 }] } }]);
     });
 
     it('«صرف» opens a new hand-out of the line\'s meal, from its batch', async () => {

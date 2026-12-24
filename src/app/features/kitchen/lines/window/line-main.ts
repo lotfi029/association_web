@@ -8,9 +8,9 @@ import { LineStore } from './line-store';
   imports: [AmsButton],
   template: `
     @if (store.main(); as action) {
-      <ams-button variant="primary" [disabled]="store.waiting()" data-testid="line-main" (click)="press($event)">{{ store.asking() ?? action.label }}</ams-button>
+      <ams-button variant="primary" [disabled]="store.settling()" data-testid="line-main" (click)="press($event)">{{ store.asking() ?? action.label }}</ams-button>
       @if (store.asking()) {
-        <ams-button [disabled]="store.waiting()" data-testid="line-main-back" (click)="store.asking.set(null)">تعديل</ams-button>
+        <ams-button [disabled]="store.settling()" data-testid="line-main-back" (click)="store.asking.set(null)">تعديل</ams-button>
       }
     }
   `,

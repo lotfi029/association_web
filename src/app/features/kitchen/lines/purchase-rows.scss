@@ -1,0 +1,35 @@
+:host {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+// It wraps by its own room, not the screen's: the window around it is resized by its edge.
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-items: end;
+  gap: var(--s2) var(--s4);
+  padding-block-end: var(--s3);
+  border-block-end: 1px solid var(--border);
+}
+
+.row__item {
+  display: grid;
+  gap: var(--s1);
+  align-self: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.problem {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}

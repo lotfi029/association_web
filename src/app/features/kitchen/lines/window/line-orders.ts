@@ -26,7 +26,7 @@ import { LineStore } from './line-store';
 export class LineOrders {
   protected readonly store = inject(LineStore);
   private readonly window = inject(PURCHASE_ORDER_WINDOW);
-  protected readonly words = { pending: 'يُنشأ الآن', draft: 'لم يبدأ', open: 'في الطريق' } as const;
+  protected readonly words = { pending: 'يُنشأ الآن', draft: 'لم يبدأ', open: 'في الطريق', arrived: 'استُلم' } as const;
 
   open(id: string): void {
     this.window.open(id, { changed: () => this.store.reload(), closed: () => this.store.reload() });

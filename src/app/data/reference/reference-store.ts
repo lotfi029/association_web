@@ -98,6 +98,7 @@ export interface ReferenceEmployee {
 class WholeListCache<TRaw, TNormalized> {
   private readonly _rows = signal<readonly TRaw[] | null>(null);
   private inFlight: Promise<void> | null = null;
+  private lastError: unknown;
   /** WEB-5: bumped by `invalidate()` so a load that started before it never writes the previous session's rows. */
   private generation = 0;
 
@@ -115,6 +116,13 @@ class WholeListCache<TRaw, TNormalized> {
 
   readonly raw = computed(() => this._rows() ?? []);
 
+  /** Waits for the list, asking again if it failed before; rejects with the error when it still does not come. */
+  async arrive(): Promise<void> {
+    this.ensureLoaded();
+    await this.inFlight;
+    if (this._rows() === null) throw this.lastError;
+  }
+
   /** M9 F17: a failed load leaves `_rows` at `null` (unloaded), not `[]` — matching `ScopeStore`'s
    * own already-correct behavior. Caching a failure as a permanent empty list meant a transient
    * network error poisoned this cache for the rest of the session, with no way to retry short of a
@@ -127,8 +135,8 @@ class WholeListCache<TRaw, TNormalized> {
       .then((rows) => {
         if (generation === this.generation) this._rows.set(rows);
       })
-      .catch(() => {
-        /* leave _rows unset so the next call retries */
+      .catch((error: unknown) => {
+        this.lastError = error; // _rows stays unset so the next call retries
       })
       .finally(() => {
         if (generation === this.generation) this.inFlight = null;
@@ -160,6 +168,8 @@ class BatchIdCache<TRaw, TNormalized> {
    * server doesn't return (a kitchen store missing from a Main-only lookup) looped: each flush wrote `resolved`, the
    * caller's effect re-ran, the id was still unknown, and it was fetched again (161 calls in 10 s on a delivery). */
   private readonly missing = new Set<string>();
+  private readonly inFlight = new Set<Promise<void>>();
+  private lastError: unknown;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
 
@@ -189,6 +199,17 @@ class BatchIdCache<TRaw, TNormalized> {
     this.timer = setTimeout(() => this.flush(), this.debounceMs);
   }
 
+  /** Asks for `ids` at once and waits; rejects with the error when some failed (not for ids the server does not know). */
+  async arrive(ids: readonly string[]): Promise<void> {
+    this.request(ids);
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.flush();
+    }
+    await Promise.all(this.inFlight);
+    if (ids.some((id) => id && !this._resolved().has(id) && !this.missing.has(id))) throw this.lastError;
+  }
+
   /** M0.1-5: splits `ids` into ≤150-id chunks (D6: was 200 — see `BATCH_CHUNK_SIZE`) and runs them in parallel with `forkJoin` — a single
    * `fetchByIds(ids)` call used to silently rely on `idsParams`' own `.slice(0, 200)`, so a batch
    * past 200 (450 ids -> 3 chunks of 200/200/50) would drop everything beyond the 200th with no
@@ -203,7 +224,7 @@ class BatchIdCache<TRaw, TNormalized> {
       chunks.push(ids.slice(i, i + BATCH_CHUNK_SIZE));
     }
     const generation = this.generation;
-    firstValueFrom(forkJoin(chunks.map((chunk) => this.fetchByIds(chunk))))
+    const load = firstValueFrom(forkJoin(chunks.map((chunk) => this.fetchByIds(chunk))))
       .then((chunkResults) => {
         if (generation !== this.generation) return; // WEB-5: invalidated (sign-out) while in flight
         this._resolved.update((current) => {
@@ -215,9 +236,12 @@ class BatchIdCache<TRaw, TNormalized> {
           return next;
         });
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        this.lastError = error;
         // Leave the ids unresolved — the caller falls back to showing the raw id. Not fatal.
-      });
+      })
+      .finally(() => this.inFlight.delete(load));
+    this.inFlight.add(load);
   }
 
   invalidate(): void {
@@ -237,6 +261,15 @@ export interface ReferenceSupplier {
   readonly nameAr: string;
   readonly supplierType: string;
   readonly isActive: boolean;
+}
+
+/** The ids whose names a caller needs, by what they are. */
+export interface NameIds {
+  readonly items: readonly string[];
+  readonly warehouses: readonly string[];
+  readonly suppliers: readonly string[];
+  readonly beneficiaries: readonly string[];
+  readonly employees: readonly string[];
 }
 
 /** The permissions `GET /api/suppliers/lookup` accepts (`SupplierEndpoints.cs`, `RequireAnyPermission`). */
@@ -565,6 +598,40 @@ export class ReferenceStore {
     } else if (this.permissions.has(KitchenPermissions.Production.View)) {
       this.kitchenEmployeeNamesBatch.request(ids);
     }
+  }
+
+  /** The names of these ids, all at once, for a caller that cannot show them later (a report about to print rows it never
+   * showed). Rejects when a lookup fails; an id the server does not know, or this user has no source for, is no failure. */
+  async loadNames(ids: NameIds): Promise<void> {
+    const has = (permission: string) => this.permissions.has(permission);
+    const load: { readonly [K in keyof NameIds]: (wanted: readonly string[]) => Promise<void> | undefined } = {
+      items: (wanted) => (has(InventoryPermissions.Products.View) ? this.loadItems(wanted) : this.kitchenProductsBatch.arrive(wanted)),
+      warehouses: (wanted) =>
+        has(InventoryPermissions.Warehouses.View) ? this.warehousesWholeCache.arrive() : this.kitchenWarehousesBatch.arrive(wanted),
+      suppliers: (wanted) => {
+        if (has(SuppliersPermissions.Suppliers.View)) return this.suppliersCache.arrive();
+        return this.canLookupSuppliers() ? this.suppliersLookupBatch.arrive(wanted) : undefined;
+      },
+      beneficiaries: (wanted) =>
+        has(BeneficiariesPermissions.Beneficiaries.View) ? this.beneficiariesWholeCache.arrive() : this.kitchenBeneficiariesBatch.arrive(wanted),
+      employees: (wanted) => {
+        if (has(InventoryPermissions.Warehouses.View)) return this.inventoryEmployeeNamesBatch.arrive(wanted);
+        return has(KitchenPermissions.Production.View) ? this.kitchenEmployeeNamesBatch.arrive(wanted) : undefined;
+      },
+    };
+    const kinds = Object.keys(load) as (keyof NameIds)[];
+    await Promise.all(
+      kinds.map((kind) => {
+        const wanted = ids[kind].filter(Boolean);
+        return wanted.length > 0 ? load[kind](wanted) : undefined;
+      }),
+    );
+  }
+
+  private async loadItems(ids: readonly string[]): Promise<void> {
+    await this.itemsWholeCache.arrive();
+    const known = this.itemsWholeCache.byId();
+    await this.itemsMissBatch.arrive(ids.filter((id) => !known.has(id)));
   }
 
   /** Called after a confirmed master-data write (so the next read is fresh) and on every session change — sign-out

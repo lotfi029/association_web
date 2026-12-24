@@ -207,20 +207,29 @@ export class DsParts {
     key: 'ds-demo',
     title: 'أرصدة الأصناف',
     description: 'تقرير للتجربة.',
-    filters: [{ param: 'group', label: 'القسم', required: false, kind: 'select', options: this.groups, display: (v) => this.groups.find((g) => g.value === v)?.label ?? '—' }],
+    filters: [
+      { param: 'name', label: 'اسم الصنف', required: false, kind: 'text', display: (v) => v },
+      { param: 'group', label: 'القسم', required: false, kind: 'select', options: this.groups, display: (v) => this.groups.find((g) => g.value === v)?.label ?? '—' },
+      { param: 'from', label: 'من تاريخ', required: false, kind: 'date', display: (v) => v },
+      { param: 'to', label: 'إلى تاريخ', required: false, kind: 'date', display: (v) => v },
+      { param: 'low', label: 'تحت الحد فقط', required: false, kind: 'checkbox', display: () => 'نعم' },
+    ],
     metrics: [{ label: 'عدد الأصناف', value: '2' }],
     tables: [{ columns: [{ key: 'name', label: 'الصنف' }, { key: 'qty', label: 'الرصيد', numeric: true }], rows: this.rows }],
   };
   private readonly reportFilters = signal<Readonly<Record<string, string>>>({});
+  private readonly setReportFilter = (param: string, value: string | null) => this.reportFilters.update((f) => ({ ...f, [param]: value ?? '' }));
   protected readonly reportQuery: ReportQueryState = {
     applied: this.reportFilters,
     values: this.reportFilters,
-    dirty: computed(() => false),
+    setParams: computed(() => Object.entries(this.reportFilters()).filter(([, v]) => !!v).map(([p]) => p)),
     page: signal(1),
     pageSize: signal(20),
-    set: (param, value) => this.reportFilters.update((f) => ({ ...f, [param]: value ?? '' })),
-    apply: () => undefined,
-    clear: (param) => this.reportFilters.update((f) => ({ ...f, [param]: '' })),
+    set: this.setReportFilter,
+    type: this.setReportFilter,
+    flush: () => undefined,
+    reset: () => this.reportFilters.set({}),
     changePage: () => undefined,
+    link: () => location.href,
   };
 }

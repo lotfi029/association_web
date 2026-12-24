@@ -44,4 +44,18 @@ describe('pageThrough', () => {
     }, { firstPage: 0, pageSize: 2, maxPages: 100 });
     expect(calls).toBe(100);
   });
+
+  it('reports each page, and stops when told to', async () => {
+    const seen: string[] = [];
+    const result = await pageThrough(() => Promise.resolve({ items: rows(2), totalCount: 10 }), {
+      firstPage: 0,
+      pageSize: 2,
+      onPage: (loaded, total) => {
+        seen.push(`${loaded}/${total}`);
+        return loaded < 4;
+      },
+    });
+    expect(seen).toEqual(['2/10', '4/10']);
+    expect(result.items.length).toBe(4);
+  });
 });

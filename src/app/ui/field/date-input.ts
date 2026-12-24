@@ -115,6 +115,8 @@ export class AmsDateInput {
   readonly value = model<string>('');
   readonly blurred = output<void>();
   readonly openRequest = output<void>();
+  /** The user removed the last of the text. `value` is '' from the first missing digit, so it cannot tell the two apart. */
+  readonly textCleared = output<void>();
 
   protected readonly titleId = `ams-date-title-${++dateInputIds}`;
   protected readonly today = todayCairo();
@@ -191,9 +193,11 @@ export class AmsDateInput {
     // A whole value in one event (autofill, a programmatic fill, a dropped ISO date) is read as is, like a paste.
     const whole = el.value.length >= 7 ? this.parse(el.value) : null;
     const masked = whole ? (this.mode() === 'date' ? dateInputText(whole) : monthInputText(whole)) : maskDateDigits(el.value, this.mode());
+    const hadText = this.textValue() !== '';
     el.value = masked;
     this.textValue.set(masked);
     this.commit(masked, false);
+    if (hadText && masked === '') this.textCleared.emit();
   }
 
   protected onPaste(event: ClipboardEvent): void {

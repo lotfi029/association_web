@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { XlsxExportInfo } from '@core/http/download';
@@ -14,6 +15,7 @@ import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
+import { readAllRows } from '@ui/report-shell/read-all-rows';
 import type { ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
 import {
@@ -59,8 +61,8 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
  * never a 403): `?format=csv`, a UTF-8-with-BOM file saved under the server's name. Option lists are loaded only for the
  * filters the open report shows, each behind its own read permission.
  *
- * UIA-R: an adapter from the registry to `ams-report-shell`. The filters are `f.<param>` in the URL (applied with
- * «تطبيق»); an old link with the bare names (`fundId`, `from`, …) is mapped once [V8]. The report's view (metrics,
+ * UIA-R: an adapter from the registry to `ams-report-shell`. The filters are `f.<param>` in the URL, applied as
+ * they change; an old link with the bare names (`fundId`, `from`, …) is mapped once [V8]. The report's view (metrics,
  * titled tables with footers, notes) maps 1:1 onto the shell's view model.
  */
 @Component({
@@ -80,6 +82,7 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       [canExport]="canExport()"
       [exporting]="exporting()"
       [exportError]="exportError()"
+      [readAll]="readAll"
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
     />
@@ -103,11 +106,14 @@ export class FinanceReportsPage {
   });
 
   protected readonly query: ReportQuery = new ReportQuery({
+    report: () => this.report().key,
     params: () => this.report().filters.map((f) => f.param),
     defaultFor: (param) => {
       const f = this.report().filters.find((x) => x.param === param);
       return f ? this.defaultFor(f) : '';
     },
+    varies: (param) => !!this.report().filters.find((f) => f.param === param)?.defaultValue,
+    linked: { fundId: ['accountId'] },
     legacy: true,
     firstPage: 1,
     total: () => this.totalCount(),
@@ -121,13 +127,14 @@ export class FinanceReportsPage {
     return this.report().filters.some((f) => f.kind === kind);
   }
 
-  private defaultFor(f: FinanceReportFilterDef): string {
+  private defaultFor(f: FinanceReportFilterDef): string | null {
     switch (f.defaultValue) {
       case 'monthStart':
         return monthStartCairo();
       case 'today':
         return todayCairo();
       case 'headerFund':
+        if (!this.fundScope.ready()) return null;
         return this.fundScope.fundIdParam() ?? (f.required ? (this.fundScope.funds()[0]?.id ?? '') : '');
       default:
         return '';
@@ -162,18 +169,23 @@ export class FinanceReportsPage {
   });
   protected readonly resultError = computed(() => {
     const error = this.result.error();
-    if (!error) return null;
+    return error ? this.messageOf(error) : null;
+  });
+  private messageOf(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 404) return this.report().key === 'kitchen' ? 'الصندوق خارج نطاقك.' : NOT_IN_SCOPE;
       return this.errorDisplay.messageFor(error);
     }
     return 'حدث خطأ أثناء تحميل التقرير.';
-  });
+  }
   private readonly view = computed<FinanceReportView | null>(() => {
     const reply = safeValue(this.result);
     const req = this.request();
-    return reply !== undefined && req ? req.def.view(reply.data, { headerFundId: this.fundScope.fundIdParam() }) : null;
+    return reply !== undefined && req ? this.viewOf(req.def, reply.data) : null;
   });
+  private viewOf(def: FinanceReportDef, data: unknown): FinanceReportView {
+    return def.view(data, { headerFundId: this.fundScope.fundIdParam() });
+  }
   protected readonly totalCount = computed(() => {
     const reply = safeValue(this.result);
     const def = this.report();
@@ -274,7 +286,25 @@ export class FinanceReportsPage {
     };
   });
 
-  // ─── CSV (the applied filters, never pending edits) ────────────────────────────────────────────────────────────────
+  /** Every row for the paper. A paged finance report is one table, so its pages join into that table. */
+  protected readonly readAll = readAllRows(
+    () => {
+      const req = this.request();
+      if (!req) return null;
+      const { def, params } = req;
+      return {
+        table: this.vm().tables[0],
+        firstPage: 1,
+        fetchPage: async (page, size) => {
+          const reply = await firstValueFrom(this.api.getWithTotal<unknown>(def.path, { ...params, ...pageParams(def, page, size) }));
+          return { items: this.viewOf(def, reply.data).tables[0].rows, totalCount: def.totalCount?.(reply.data, reply.total) ?? 0 };
+        },
+      };
+    },
+    (error) => this.messageOf(error),
+  );
+
+  // ─── CSV (the applied filters) ─────────────────────────────────────────────────────────────────────────────────────
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
 

@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, model, signal, untracked } from '@angular/core';
+import { Component, computed, effect, input, model, output, signal, untracked } from '@angular/core';
 import type { ValidationError } from '@angular/forms/signals';
 import { AmsDateInput } from './date-input';
 
@@ -86,6 +86,7 @@ export interface FieldOption {
           [value]="$any(value()) ?? ''"
           (valueChange)="onDateChange($event)"
           (blurred)="touched.set(true)"
+          (textCleared)="textCleared.emit()"
         />
       } @else {
         <input
@@ -151,6 +152,8 @@ export class AmsField<TValue extends string | number | null = string> {
 
   // FormValueControl<TValue> contract — Signal Forms' [formField] binds directly to these.
   readonly value = model<TValue>('' as TValue);
+  /** `kind="date"`/`"month"` only: the user removed all the text (an unfinished date also has the value ''). */
+  readonly textCleared = output<void>();
   readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
   readonly disabled = input(false);
   /** RD2 (redesign v2, plan §5b.1): an error message from the host (a wizard step's check, a server 400/409) - shown at

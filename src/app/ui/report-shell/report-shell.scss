@@ -96,184 +96,37 @@
   }
 }
 
+// The fields are laid out here: above bp-phone `ams-phone-filters` takes no box of its own.
 .rshell__filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--s3);
   padding-top: var(--s3);
   border-top: 1px solid var(--border);
 }
 
-.rshell__chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2);
-  flex: 1;
+.rshell__field {
+  flex: 1 1 180px;
   min-width: 0;
+  max-width: 280px;
 }
 
-.rchip {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  min-height: 34px;
-  border: 1px solid var(--border-2);
-  border-radius: var(--r-pill);
-  background: var(--subsurface);
-  color: var(--text);
-  font-size: var(--fs-sm);
-}
-
-.rchip--required {
-  background: var(--warning-bg);
-  border-color: var(--warning-bd);
-}
-
-.rchip--missing .rchip__value {
-  color: var(--warning);
-  font-weight: 700;
-}
-
-.rchip--open {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-.rchip__main,
-.rchip__clear,
-.rchip__add {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.rchip__main {
-  display: inline-flex;
-  gap: var(--s1);
-  align-items: center;
-  min-height: 32px;
-  padding: 0 var(--s3);
-  border-radius: var(--r-pill);
-  min-width: 0;
-}
-
-.rchip__label {
-  color: var(--text-2);
-  white-space: nowrap;
-}
-
-.rchip__value {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rchip__clear {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-inline-end: 2px;
-  border-radius: var(--r-pill);
-  color: var(--text-3);
-
-  &:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-}
-
-.rchip__add {
-  gap: var(--s1);
-  padding: 0 var(--s3);
-  border-style: dashed;
-  color: var(--accent);
-}
-
-.rchip__main:focus-visible,
-.rchip__clear:focus-visible,
-.rchip__add:focus-visible,
-.rshell__additem:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.rshell__add {
-  position: relative;
-}
-
-.rshell__addlist {
-  position: absolute;
-  inset-block-start: calc(100% + var(--s1));
-  inset-inline-start: 0;
-  z-index: 20;
-  min-width: 200px;
-  display: flex;
-  flex-direction: column;
-  padding: var(--s1);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-btn);
-  box-shadow: var(--shadow-pop);
-}
-
-.rshell__additem {
-  border: 0;
-  background: transparent;
-  text-align: start;
-  font: inherit;
-  font-size: var(--fs-sm);
-  color: var(--text);
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r-sm);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--hover);
-  }
-}
-
-.rshell__apply {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  margin-inline-start: auto;
-}
-
-.rshell__dirty {
-  font-size: var(--fs-sm);
-  color: var(--warning);
-  font-weight: 600;
-}
-
-.rshell__editor {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s3);
-  padding: var(--s3);
-  background: var(--subsurface);
-  border-radius: var(--r-btn);
-
-  > * {
-    min-width: 240px;
-    max-width: 420px;
-    flex: 1;
-  }
+// No label above them: they sit on the line of the boxes.
+.rshell__field--check,
+.rshell__clear {
+  flex: none;
+  max-width: none;
+  align-self: flex-end;
 }
 
 .rshell__check {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--s2);
-  min-height: 40px;
+  min-height: 38px;
+  cursor: pointer;
 }
-
 .rshell__metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -296,6 +149,19 @@
   background: var(--surface);
   border: 1px solid var(--border-card);
   border-radius: var(--r-card);
+}
+
+// Three lines need less room around them than the one `ams-empty` is padded for.
+.rshell__nomatch {
+  margin: calc(var(--s6) - var(--s8)) calc(var(--s4) - var(--s5));
+
+  strong {
+    color: var(--text);
+  }
+
+  p {
+    margin: var(--s1) 0 var(--s3);
+  }
 }
 
 .rshell__loading {
@@ -329,14 +195,21 @@
     flex-basis: 100%;
   }
 
-  .rshell__apply {
-    flex-basis: 100%;
-    justify-content: space-between;
+  .rshell__crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 
-  .rshell__editor > * {
-    min-width: 0;
+  // In the sheet: one under the other, the sheet's full width.
+  .rshell__field,
+  .rshell__clear {
+    flex: none;
     max-width: none;
-    flex-basis: 100%;
+    align-self: stretch;
+  }
+
+  .rshell__check {
+    min-height: 44px;
   }
 }

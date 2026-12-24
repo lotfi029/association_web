@@ -30,7 +30,7 @@
         <ams-button
           variant="secondary"
           size="sm"
-          [disabled]="status() !== 'ready'"
+          [disabled]="status() !== 'ready' || !!printing()"
           (click)="print()"
           ><ams-icon name="printer" [size]="16" />طباعة</ams-button
         >
@@ -40,17 +40,17 @@
           variant="secondary"
           size="sm"
           [disabled]="exporting() || status() !== 'ready'"
+          (click)="exportCsv.emit()"
+        >
+          <ams-icon name="download" [size]="16" /><span data-testid="report-csv">تصدير <bdi dir="ltr">CSV</bdi></span>
+        </ams-button>
+        <ams-button
+          variant="primary"
+          size="sm"
+          [disabled]="exporting() || status() !== 'ready'"
           (click)="exportXlsx.emit(exportInfo())"
         >
           <ams-icon name="download" [size]="16" /><span data-testid="report-xlsx">تصدير <bdi dir="ltr">Excel</bdi></span>
-        </ams-button>
-        <ams-button
-          variant="secondary"
-          size="sm"
-          [disabled]="exporting() || status() !== 'ready'"
-          (click)="exportCsv.emit()"
-        >
-          <ams-icon name="download" [size]="16" /><span data-testid="report-csv">تصدير CSV</span>
         </ams-button>
       }
     </div>
@@ -61,140 +61,60 @@
   @if (exportError(); as msg) {
     <p class="inline-error">{{ msg }}</p>
   }
+  @if (printing(); as p) {
+    <p class="inline-hint" data-testid="report-print-progress">
+      جارٍ تجهيز كل الصفوف للطباعة… {{ p.loaded }} / {{ p.total }}
+    </p>
+  }
+  @if (printError(); as msg) {
+    <p class="inline-error" role="alert" data-testid="report-print-error">{{ msg }}</p>
+  }
 
-  <div class="rshell__filters" data-testid="report-filters">
-    <div class="rshell__chips">
-      @for (chip of chips(); track chip.id) {
-        <span
-          class="rchip"
-          [class.rchip--required]="chip.required"
-          [class.rchip--missing]="chipMissing(chip)"
-          [class.rchip--open]="openChip() === chip.id"
-          [attr.data-chip]="chip.id"
-        >
-          <button
-            type="button"
-            class="rchip__main"
-            [attr.aria-expanded]="openChip() === chip.id"
-            (click)="toggleChip(chip.id)"
-          >
-            <span class="rchip__label">{{ chip.label }}:</span>
-            <span class="rchip__value">{{ chipText(chip) }}</span>
-          </button>
-          @if (chipClearable(chip)) {
-            <button type="button" class="rchip__clear" (click)="clearChip(chip)">
-              <ams-icon name="x" [size]="14" /><span class="sr-only">إزالة {{ chip.label }}</span>
-            </button>
-          }
-        </span>
-      }
-      @if (addable().length > 0) {
-        <span class="rshell__add">
-          <button
-            type="button"
-            class="rchip rchip__add"
-            [attr.aria-expanded]="addOpen()"
-            (click)="toggleAdd()"
-          >
-            <ams-icon name="plus" [size]="14" />فلتر
-          </button>
-          @if (addOpen()) {
-            <span class="rshell__addlist" role="group" aria-label="إضافة فلتر">
-              @for (chip of addable(); track chip.id) {
-                <button
-                  type="button"
-                  class="rshell__additem"
-                  [attr.data-add]="chip.id"
-                  (click)="addChip(chip)"
-                >
-                  {{ chip.label }}
-                </button>
-              }
-            </span>
-          }
-        </span>
-      }
-    </div>
-    <div class="rshell__apply">
-      @if (query().dirty()) {
-        <span class="rshell__dirty" data-testid="report-dirty">تغييرات غير مطبّقة</span>
-      }
-      <ams-button size="sm" [disabled]="!canApply()" (click)="apply()"
-        ><span data-testid="report-apply">تطبيق</span></ams-button
-      >
-    </div>
-
-    @if (openChipDef(); as chip) {
-      <div class="rshell__editor" [attr.data-editor]="chip.id">
-        @if (chip.filters.length === 2) {
-          @let from = chip.filters[0];
-          @let to = chip.filters[1];
-          <ams-date-range
-            [fromLabel]="from.label"
-            [toLabel]="to.label"
-            [from]="values[from.param] ?? ''"
-            [to]="values[to.param] ?? ''"
-            (fromChange)="set(from.param, $event)"
-            (toChange)="set(to.param, $event)"
-          />
-        } @else {
-          @let f = chip.filters[0];
-          @switch (f.kind) {
-            @case ('select') {
-              <ams-field
-                [label]="f.label"
-                kind="select"
-                [options]="f.options ?? []"
-                [value]="values[f.param] ?? ''"
-                (valueChange)="set(f.param, $any($event))"
-              />
-            }
-            @case ('date') {
-              <ams-field
-                [label]="f.label"
-                kind="date"
-                [value]="values[f.param] ?? ''"
-                (valueChange)="set(f.param, $any($event))"
-              />
-            }
-            @case ('month') {
-              <ams-field
-                [label]="f.label"
-                kind="month"
-                [maxDate]="f.maxDate ?? null"
-                [value]="values[f.param] ?? ''"
-                (valueChange)="set(f.param, $any($event))"
-              />
-            }
-            @case ('checkbox') {
-              <label class="rshell__check">
-                <input
-                  type="checkbox"
-                  [checked]="values[f.param] === 'true'"
-                  (change)="set(f.param, $any($event.target).checked ? 'true' : '')"
+  @if (fields().length > 0) {
+    <section #filterRow class="rshell__filters" aria-label="تصفية التقرير" data-testid="report-filters">
+      <ams-phone-filters label="تصفية" heading="تصفية التقرير" [activeCount]="setCount()">
+        @for (set of [fieldSet()]; track set) {
+          @for (f of fields(); track f.param) {
+            <div
+              class="rshell__field"
+              [class.rshell__field--check]="f.kind === 'checkbox'"
+              [attr.data-filter]="f.param"
+              (focusout)="query().flush()"
+            >
+              @if (f.kind === 'custom') {
+                @if (f.editor) {
+                  <ng-container *ngTemplateOutlet="f.editor; context: editorCtx(f)" />
+                }
+              } @else if (f.kind === 'checkbox') {
+                <label class="rshell__check">
+                  <input type="checkbox" [checked]="values[f.param] === 'true'" (change)="onTick(f, $event)" />
+                  {{ f.label }}
+                </label>
+              } @else {
+                <ams-field
+                  [label]="f.label"
+                  [kind]="f.kind"
+                  [options]="f.options ?? []"
+                  [maxDate]="f.maxDate ?? null"
+                  [value]="values[f.param] ?? ''"
+                  (valueChange)="onField(f, $event)"
+                  (textCleared)="onTextCleared(f)"
                 />
-                {{ f.label }}
-              </label>
-            }
-            @case ('custom') {
-              @if (f.editor) {
-                <ng-container *ngTemplateOutlet="f.editor; context: editorCtx(f)" />
               }
-            }
-            @default {
-              <ams-field
-                [label]="f.label"
-                [kind]="$any(f.kind)"
-                [value]="values[f.param] ?? ''"
-                (valueChange)="set(f.param, $any($event))"
-              />
-            }
+            </div>
           }
         }
-      </div>
-    }
-  </div>
+        @if (setCount() > 0) {
+          <div class="rshell__clear" data-testid="report-clear">
+            <ams-button (click)="clearFilters()">مسح التصفية</ams-button>
+          </div>
+        }
+      </ams-phone-filters>
+    </section>
+  }
 </section>
+
+<p class="sr-only" role="status">{{ noMatch() ? noMatchText + '. ' + noMatchHint : '' }}</p>
 
 @if (blocked(); as msg) {
   <div class="rshell__state"><ams-empty [message]="msg" /></div>
@@ -214,7 +134,17 @@
           }
         </div>
       }
-      <ams-table-group [tables]="v.tables" />
+      @if (noMatch()) {
+        <div class="rshell__state" data-testid="report-no-match">
+          <ams-empty class="rshell__nomatch">
+            <strong>{{ noMatchText }}</strong>
+            <p>{{ noMatchHint }}</p>
+            <ams-button (click)="clearFilters()">مسح التصفية</ams-button>
+          </ams-empty>
+        </div>
+      } @else {
+        <ams-table-group [tables]="wholeTables() ?? v.tables" />
+      }
       @for (n of v.notes ?? []; track $index) {
         <p class="rshell__note" data-testid="report-summary">{{ n }}</p>
       }
@@ -225,7 +155,7 @@
       [page]="query().page()"
       [pageSize]="query().pageSize()"
       [totalCount]="v.totalCount ?? 0"
-      (pageChanged)="query().changePage($event)"
+      (pageChanged)="changePage($event)"
     />
   }
 } @else {

@@ -13,7 +13,7 @@ const modules = (page) => page.$$eval('.rcat__mods [data-side-tab]', (els) => el
 const chosen = (page) => page.$$eval('.rcat__mods [aria-current]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
 const cards = (page) => page.$$eval('.rcat__card', (els) => els.map((e) => e.getAttribute('data-report')));
 const h1Count = (page) => page.locator('h1').count();
-const chipText = async (page, id) => (await page.locator(`[data-chip="${id}"] .rchip__value`).innerText().catch(() => '')).trim();
+const filterText = async (page, id) => (await page.locator(`[data-filter="${id}"] select option:checked`).textContent().catch(() => '') ?? '').trim();
 const params = (page) => Object.fromEntries(new URL(page.url()).searchParams);
 
 try {
@@ -102,22 +102,23 @@ try {
   await p.locator('[data-testid="report-view"]').waitFor();
   proof.check('a reload keeps page 2 and size 20', (await p.locator('.ams-pager__num[aria-current="page"]').innerText()) === '2' && (await p.locator('.ams-pager__size select').inputValue()) === '20', '');
 
-  // filter → «تطبيق» → the link opens with the same filters and page
-  await p.click('.rchip__add');
-  await p.click('[data-add="voucherType"]');
-  await p.locator('[data-editor="voucherType"] select').selectOption('PurchaseReceipt');
-  proof.check('an edit is pending: «تغييرات غير مطبّقة», nothing in the URL yet', (await p.locator('[data-testid="report-dirty"]').isVisible()) && !params(p)['f.voucherType'], '');
+  // a filter chosen in the row → the table and the address at once → the link opens with the same filters and page
+  proof.check('nothing set yet: no «مسح التصفية», nothing in the URL', (await p.locator('[data-testid="report-clear"]').count()) === 0 && !params(p)['f.voucherType'], '');
   const [applied] = await Promise.all([
     p.waitForRequest((r) => r.url().includes('/reports/stock-ledger') && r.url().includes('voucherType=PurchaseReceipt')),
-    p.click('[data-testid="report-apply"]'),
+    p.locator('[data-filter="voucherType"] select').selectOption('PurchaseReceipt'),
   ]);
-  proof.check('«تطبيق» writes f.voucherType and goes back to page 1', params(p)['f.voucherType'] === 'PurchaseReceipt' && !params(p).page && new URL(applied.url()).searchParams.get('page') === '0', p.url());
+  proof.check('a choice applies at once: it writes f.voucherType and goes back to page 1', params(p)['f.voucherType'] === 'PurchaseReceipt' && !params(p).page && new URL(applied.url()).searchParams.get('page') === '0', p.url());
   const link = p.url();
   const p2 = await s.context.newPage();
   await p2.goto(link);
   await p2.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
-  proof.check('the copied link opens with the same filter (a new tab)', (await chipText(p2, 'voucherType')) === 'استلام', await chipText(p2, 'voucherType'));
+  proof.check('the copied link opens with the same filter (a new tab)', (await filterText(p2, 'voucherType')) === 'استلام', await filterText(p2, 'voucherType'));
   await p2.close();
+  await p.locator('[data-testid="report-clear"] button').click();
+  await p.waitForURL((url) => !url.searchParams.has('f.voucherType'));
+  const cleared = await p.locator('[data-testid="report-clear"]').waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
+  proof.check('«مسح التصفية» clears the filters from the address and goes away', cleared, p.url());
   await p.click('.rshell__crumbs a:has-text("التقارير")');
   await catalogReady(p);
   proof.check('the breadcrumb «التقارير» goes back to the catalog', !params(p).r, p.url());
@@ -129,7 +130,9 @@ try {
   await p.click('button:has-text("نسخ الرابط")');
   await p.waitForTimeout(300);
   const clip = await p.evaluate(() => navigator.clipboard.readText());
-  proof.check('«نسخ الرابط» copies the page URL and says «تم نسخ الرابط»', clip === p.url() && (await p.locator('text=تم نسخ الرابط').count()) > 0, clip);
+  const copied = new URL(clip, p.url()).searchParams;
+  const unnamed = await p.locator('[data-filter]').evaluateAll((els) => els.map((e) => `f.${e.dataset.filter}`)).then((names) => names.filter((n) => !copied.has(n)));
+  proof.check('«نسخ الرابط» copies the report\'s address naming every filter and says «تم نسخ الرابط»', copied.get('r') === params(p).r && unnamed.length === 0 && (await p.locator('text=تم نسخ الرابط').count()) > 0, clip);
 
   // CSV as before (UTF-8 Arabic), one per module
   for (const [m, r] of [['inventory', 'stock-balance'], ['kitchen', 'store-stock'], ['finance', 'fund']]) {
@@ -173,7 +176,7 @@ try {
   p.on('request', (r) => r.url().includes('/account-statement') && calls.push(r.url()));
   await visit(p, '/reports?m=finance&r=account');
   await p.locator('[data-testid="report-missing"]').waitFor({ timeout: 15000 });
-  proof.check('«كشف حساب» without an account: «اختر الحساب لعرض التقرير.», no request, «تطبيق» disabled', (await p.locator('[data-testid="report-missing"]').innerText()).includes('اختر الحساب لعرض التقرير.') && calls.length === 0 && (await p.locator('[data-testid="report-apply"]').locator('xpath=ancestor::button').isDisabled()), '');
+  proof.check('«كشف حساب» without an account: «اختر الحساب لعرض التقرير.», no request, the filters still shown', (await p.locator('[data-testid="report-missing"]').innerText()).includes('اختر الحساب لعرض التقرير.') && calls.length === 0 && (await p.locator('[data-filter="accountId"] select').isVisible()), '');
   await proof.step(s, 'reports › account (required)', { expectUrl: '/reports' });
   await proof.sweep(s, 'uiar-report-required', {});
   await visit(p, '/reports?m=inventory&r=stock-balance');

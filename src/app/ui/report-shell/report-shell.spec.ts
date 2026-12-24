@@ -3,31 +3,34 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AmsReportShell, ReportExportInfo, ReportStatus } from './report-shell';
-import { ReportFilterEditorCtx, ReportQueryState, ReportViewModel } from './report-view-model';
+import { readAllRows } from './read-all-rows';
+import { ReadAllRows, ReportFilterEditorCtx, ReportQueryState, ReportViewModel } from './report-view-model';
 
-/** A hand-built `ReportQueryState`: `applied` is the URL, edits stay pending until `apply()`. */
-function fakeQuery(initial: Record<string, string>): ReportQueryState & { readonly applies: { n: number }; readonly pages: unknown[] } {
-  const applied = signal<Record<string, string>>(initial);
-  const edits = signal<Record<string, string>>({});
-  const applies = { n: 0 };
+const NONE = { accountId: '', from: '', to: '', warehouseId: '', sponsorId: '', name: '', low: '' };
+
+/** A hand-built `ReportQueryState`: a choice is applied at once, a typed value on `flush()`; every default is empty. */
+function fakeQuery(initial: Record<string, string>) {
+  const applied = signal<Record<string, string>>({ ...NONE, ...initial });
+  const typed = signal<Record<string, string>>({});
   const pages: unknown[] = [];
-  return {
+  const query = {
     applied,
-    values: computed(() => ({ ...applied(), ...edits() })),
-    dirty: computed(() => Object.entries(edits()).some(([k, v]) => (applied()[k] ?? '') !== v)),
+    values: computed(() => ({ ...applied(), ...typed() })),
+    setParams: computed(() => Object.entries(applied()).filter(([, v]) => !!v).map(([p]) => p)),
     page: signal(1),
     pageSize: signal(50),
-    set: (p, v) => edits.update((e) => ({ ...e, [p]: v ?? '' })),
-    apply: () => {
-      applies.n++;
-      applied.update((a) => ({ ...a, ...edits() }));
-      edits.set({});
+    set: (p: string, v: string | null) => applied.update((a) => ({ ...a, [p]: v ?? '' })),
+    type: (p: string, v: string | null) => typed.update((e) => ({ ...e, [p]: v ?? '' })),
+    flush: () => {
+      applied.update((a) => ({ ...a, ...typed() }));
+      typed.set({});
     },
-    clear: (p) => applied.update((a) => ({ ...a, [p]: '' })),
-    changePage: (e) => pages.push(e),
-    applies,
+    reset: () => applied.set(NONE),
+    changePage: (e: unknown) => void pages.push(e),
+    link: () => 'https://example.test/reports?f.fundId=',
     pages,
   };
+  return query satisfies ReportQueryState;
 }
 
 const OPTIONS = [
@@ -41,11 +44,14 @@ function vm(over: Partial<ReportViewModel> = {}): ReportViewModel {
     title: 'كشف الصندوق',
     description: 'وصف التقرير.',
     filters: [
-      { param: 'accountId', label: 'الحساب', required: true, kind: 'select', options: [{ value: '', label: 'اختر الحساب' }, { value: 'a1', label: 'الخزينة' }], display: (v) => (v === 'a1' ? 'الخزينة' : '—') },
       { param: 'from', label: 'من تاريخ', required: false, kind: 'date', display: (v) => v },
       { param: 'to', label: 'إلى تاريخ', required: false, kind: 'date', display: (v) => v },
+      { param: 'accountId', label: 'الحساب', required: true, kind: 'select', options: [{ value: '', label: 'اختر الحساب' }, { value: 'a1', label: 'الخزينة' }], display: (v) => (v === 'a1' ? 'الخزينة' : '—') },
       { param: 'warehouseId', label: 'المخزن', required: false, kind: 'select', options: OPTIONS, display: (v) => OPTIONS.find((o) => o.value === v)?.label ?? '—' },
+      { param: 'name', label: 'اسم الصنف', required: false, kind: 'text', display: (v) => v },
+      { param: 'low', label: 'تحت الحد فقط', required: false, kind: 'checkbox', display: () => 'نعم' },
       { param: 'sponsorId', label: 'الكافل', required: false, kind: 'custom', display: (v) => v || 'كل الكفلاء' },
+      { param: 'hidden', label: 'مخفي', required: false, kind: 'text', visible: false, display: (v) => v },
     ],
     metrics: [{ label: 'رصيد أول الفترة', value: '100.00' }],
     tables: [
@@ -58,6 +64,9 @@ function vm(over: Partial<ReportViewModel> = {}): ReportViewModel {
   };
 }
 
+const COLUMNS = [{ key: 'item', label: 'البند' }];
+const rows = (n: number, prefix = 'صف') => Array.from({ length: n }, (_, i) => ({ item: `${prefix} ${i + 1}` }));
+
 @Component({
   imports: [AmsReportShell],
   template: `
@@ -69,6 +78,7 @@ function vm(over: Partial<ReportViewModel> = {}): ReportViewModel {
       moduleLabel="الحسابات"
       icon="wallet"
       [canExport]="true"
+      [readAll]="readAll()"
       (exportCsv)="exports = exports + 1"
       (exportXlsx)="xlsx = $event"
     />
@@ -78,18 +88,23 @@ function vm(over: Partial<ReportViewModel> = {}): ReportViewModel {
 class Host {
   readonly model = signal(vm());
   readonly status = signal<ReportStatus>('ready');
-  query = fakeQuery({ accountId: 'a1', from: '2026-10-01', to: '2026-10-22', warehouseId: '', sponsorId: '' });
+  readonly readAll = signal<ReadAllRows | null>(null);
+  query = fakeQuery({ accountId: 'a1', from: '2026-10-01', to: '2026-10-22' });
   exports = 0;
   xlsx: ReportExportInfo | null = null;
   readonly editor = viewChild.required<TemplateRef<ReportFilterEditorCtx>>('editor');
 }
 
 describe('ams-report-shell (UIA-R)', () => {
+  let print: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+    print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
   });
   afterEach(() => {
+    print.mockRestore();
     document.body.innerHTML = '';
     TestBed.resetTestingModule();
   });
@@ -100,15 +115,24 @@ describe('ams-report-shell (UIA-R)', () => {
     document.body.append(fixture.nativeElement);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    const render = () => fixture.detectChanges();
-    const chips = () => [...el.querySelectorAll('[data-chip]')].map((c) => c.getAttribute('data-chip'));
-    return { fixture, el, host: fixture.componentInstance, render, chips };
+    const render = async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const field = (param: string) => el.querySelector<HTMLElement>(`[data-filter="${param}"]`)!;
+    const control = (param: string) => field(param).querySelector<HTMLInputElement & HTMLSelectElement>('input, select')!;
+    const button = (text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === text);
+    const enter = (param: string, value: string, event: 'input' | 'change') => {
+      control(param).value = value;
+      control(param).dispatchEvent(new Event(event, { bubbles: true }));
+    };
+    const bodyRows = () => [...el.querySelectorAll('tbody tr')].map((r) => r.textContent!.trim());
+    return { fixture, el, host: fixture.componentInstance, render, field, control, button, enter, bodyRows };
   };
 
   it('renders one h2 title, the breadcrumb, actions, metrics, titled tables with a footer, notes and the pager', () => {
     const { el } = setup();
-    expect(el.querySelectorAll('h2').length).toBe(1);
-    expect(el.querySelector('h2')!.textContent).toBe('كشف الصندوق');
+    expect([...el.querySelectorAll('h2')].map((h) => h.textContent)).toContain('كشف الصندوق');
     expect(el.querySelector('h1')).toBeNull();
     expect([...el.querySelectorAll('.rshell__crumbs li')].map((l) => l.textContent!.trim())).toEqual(['التقارير', 'الحسابات', 'كشف الصندوق']);
     expect(el.querySelector('[data-testid="report-csv"]')).not.toBeNull();
@@ -123,109 +147,339 @@ describe('ams-report-shell (UIA-R)', () => {
     expect(el.querySelector('[data-testid="list-pager"]')).not.toBeNull();
   });
 
-  it('shows the required chip first, a من/إلى pair as one «الفترة» chip, and hides unset optional ones', () => {
-    const { chips, el } = setup();
-    expect(chips()).toEqual(['accountId', 'from']);
-    expect(el.querySelector('[data-chip="accountId"]')!.classList).toContain('rchip--required');
-    expect(el.querySelector('[data-chip="from"]')!.textContent).toContain('من 2026-10-01 إلى 2026-10-22');
+  it('shows every visible filter in a labelled row, required first, each control tied to its own label', () => {
+    const { el, field } = setup();
+    const row = el.querySelector('[data-testid="report-filters"]')!;
+    expect(row.getAttribute('aria-label')).toBe('تصفية التقرير');
+    expect([...row.querySelectorAll('[data-filter]')].map((f) => f.getAttribute('data-filter'))).toEqual([
+      'accountId', 'from', 'to', 'warehouseId', 'name', 'low', 'sponsorId',
+    ]);
+    for (const [param, label] of [['accountId', 'الحساب'], ['from', 'من تاريخ'], ['to', 'إلى تاريخ'], ['name', 'اسم الصنف'], ['low', 'تحت الحد فقط']]) {
+      const control = field(param).querySelector<HTMLInputElement>('input, select')!;
+      expect([...control.labels!].map((l) => l.textContent!.trim()), param).toEqual([label]);
+    }
+    // the app's own date field, never the browser's
+    expect(field('from').querySelector('input[data-date="date"]')).not.toBeNull();
+    expect(el.querySelector('input[type="date"]')).toBeNull();
   });
 
-  it('keeps an edit pending («تغييرات غير مطبّقة») until «تطبيق»', () => {
-    const { el, host, render } = setup();
-    (el.querySelector('[data-chip="from"] .rchip__main') as HTMLButtonElement).click();
-    render();
-    expect(el.querySelector('[data-editor="from"] ams-date-range')).not.toBeNull();
-    host.query.set('from', '2026-09-01');
-    render();
-    expect(el.querySelector('[data-testid="report-dirty"]')!.textContent).toBe('تغييرات غير مطبّقة');
-    const apply = el.querySelector('[data-testid="report-apply"]')!.closest('button')!;
-    expect(apply.disabled).toBe(false);
-    apply.click();
-    render();
-    expect(host.query.applies.n).toBe(1);
-    expect(el.querySelector('[data-testid="report-dirty"]')).toBeNull();
+  it('a report with no filters has no filter row', () => {
+    const { el } = setup((h) => h.model.set(vm({ filters: [] })));
+    expect(el.querySelector('[data-testid="report-filters"]')).toBeNull();
   });
 
-  it('a missing required filter: nothing shown but «اختر … لعرض التقرير.», the chip opened, «تطبيق» disabled until set', () => {
-    const { el, host, render } = setup((h) => (h.query = fakeQuery({ accountId: '', from: '', to: '', warehouseId: '', sponsorId: '' })));
+  it('a choice, a date and a tick apply at once', () => {
+    const { host, enter, control } = setup();
+    enter('warehouseId', 'w1', 'change');
+    enter('from', '01/09/2026', 'input');
+    control('low').click();
+    expect(host.query.applied()).toMatchObject({ warehouseId: 'w1', from: '2026-09-01', low: 'true' });
+    control('low').click();
+    expect(host.query.applied()['low']).toBe('');
+  });
+
+  it('typed text waits, and leaving the field applies it', () => {
+    const { host, enter, control } = setup();
+    enter('name', 'عدس', 'input');
+    expect(host.query.values()['name']).toBe('عدس');
+    expect(host.query.applied()['name']).toBe('');
+    control('name').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    expect(host.query.applied()['name']).toBe('عدس');
+  });
+
+  it('a date being retyped does not empty the filter at the first key', () => {
+    const { host, enter } = setup();
+    enter('from', '01/10/202', 'input');
+    expect(host.query.applied()['from']).toBe('2026-10-01');
+    enter('from', '01/10/2025', 'input');
+    expect(host.query.applied()['from']).toBe('2025-10-01');
+  });
+
+  it('a date never applies as empty while it holds unfinished or invalid text, wherever focus goes', () => {
+    const { host, enter, field, control, fixture } = setup();
+    for (const text of ['01/10/202', '01/1', '31/02/2026']) {
+      enter('from', text, 'input');
+      fixture.detectChanges();
+      expect(host.query.values()['from'], text).toBe('2026-10-01');
+      control('from').dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: field('from').querySelector('button') }));
+      control('from').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      fixture.detectChanges();
+      expect(host.query.applied()['from'], text).toBe('2026-10-01');
+      expect(control('from').value).toBe(text);
+      expect(field('from').querySelector('.ams-fgroup__error')).not.toBeNull();
+    }
+  });
+
+  it('a date really emptied applies as empty, also after unfinished text', () => {
+    const { host, enter } = setup();
+    enter('from', '', 'input');
+    expect(host.query.applied()['from']).toBe('');
+    enter('to', '22/10/202', 'input');
+    expect(host.query.applied()['to']).toBe('2026-10-22');
+    enter('to', '', 'input');
+    expect(host.query.applied()['to']).toBe('');
+  });
+
+  it('«مسح التصفية» clears a date\'s invalid text and its error, though its value does not change', async () => {
+    const { host, render, enter, field, control, button } = setup((h) => {
+      h.query = fakeQuery({ warehouseId: 'w1' });
+      h.model.set(vm({ filters: vm().filters.filter((f) => f.kind !== 'select' || f.param === 'warehouseId') }));
+    });
+    enter('from', '31/02/2026', 'input');
+    await render();
+    expect(field('from').querySelector('.ams-fgroup__error')).not.toBeNull();
+    button('مسح التصفية')!.click();
+    await render();
+    expect(host.query.applied()).toEqual(NONE);
+    expect(control('from').value).toBe('');
+    expect(field('from').querySelector('.ams-fgroup__error')).toBeNull();
+    expect(document.activeElement).toBe(control('from'));
+  });
+
+  it('a date\'s unfinished text does not follow to another report with the same filter', async () => {
+    const { host, render, enter, control } = setup();
+    enter('from', '01/1', 'input');
+    host.model.set(vm({ key: 'other' }));
+    await render();
+    expect(control('from').value).toBe('01/10/2026');
+  });
+
+  it('a missing required choice is asked for in place of the table, with the filters still there', () => {
+    const { el, control } = setup((h) => {
+      h.query = fakeQuery({});
+      h.status.set('idle');
+    });
     expect(el.querySelector('[data-testid="report-missing"]')!.textContent).toContain('اختر الحساب لعرض التقرير.');
     expect(el.querySelector('[data-report-view]')).toBeNull();
-    expect(el.querySelector('[data-editor="accountId"]')).not.toBeNull();
-    expect(el.querySelector('[data-chip="accountId"]')!.classList).toContain('rchip--missing');
-    host.query.set('warehouseId', 'w1');
-    render();
-    expect(el.querySelector('[data-testid="report-apply"]')!.closest('button')!.disabled).toBe(true);
-    host.query.set('accountId', 'a1');
-    render();
-    expect(el.querySelector('[data-testid="report-apply"]')!.closest('button')!.disabled).toBe(false);
+    expect(control('accountId')).not.toBeNull();
   });
 
-  it('«+ فلتر» adds an optional filter with its editor open; ✕ clears an optional chip at once', () => {
-    const { el, host, render, chips } = setup((h) => (h.query = fakeQuery({ accountId: 'a1', from: '', to: '', warehouseId: 'w1', sponsorId: '' })));
-    expect(chips()).toEqual(['accountId', 'warehouseId']);
-    (el.querySelector('.rchip__add') as HTMLButtonElement).click();
-    render();
-    expect([...el.querySelectorAll('[data-add]')].map((b) => b.getAttribute('data-add'))).toEqual(['from', 'sponsorId']);
-    (el.querySelector('[data-add="from"]') as HTMLButtonElement).click();
-    render();
-    expect(chips()).toContain('from');
-    expect(el.querySelector('[data-editor="from"]')).not.toBeNull();
-    // the required chip has no ✕; the optional one with a value does
-    expect(el.querySelector('[data-chip="accountId"] .rchip__clear')).toBeNull();
-    (el.querySelector('[data-chip="warehouseId"] .rchip__clear') as HTMLButtonElement).click();
-    render();
-    expect(host.query.applied()['warehouseId']).toBe('');
+  it('«مسح التصفية» shows only when a filter is set, clears them all and moves focus to the first field', async () => {
+    const { host, render, button, control, enter } = setup((h) => (h.query = fakeQuery({})));
+    expect(button('مسح التصفية')).toBeUndefined();
+    enter('warehouseId', 'w1', 'change');
+    await render();
+    button('مسح التصفية')!.click();
+    await render();
+    expect(host.query.applied()).toEqual(NONE);
+    expect(button('مسح التصفية')).toBeUndefined();
+    expect(document.activeElement).toBe(control('accountId'));
   });
 
-  it('a custom filter renders the screen-owned editor with the pending value and a setter', () => {
+  it('no row matching the filters: one message in place of the tables, with a way out; metrics and notes stay', async () => {
+    const empty = vm({ totalCount: 0, tables: vm().tables.map((t) => ({ ...t, rows: [] })) });
+    const { el, host, render } = setup((h) => h.model.set(empty));
+    const message = el.querySelector('[data-testid="report-no-match"]')!;
+    expect(message.textContent).toContain('لا توجد نتائج بهذه التصفية');
+    expect(message.textContent).toContain('غيّر الاختيارات أو امسحها.');
+    expect(el.querySelector('[role="status"]')!.textContent).toContain('لا توجد نتائج بهذه التصفية');
+    expect(message.querySelector('ams-empty')!.textContent).toContain('غيّر الاختيارات أو امسحها.');
+    expect(el.querySelector('ams-table-group')).toBeNull();
+    expect(el.querySelectorAll('ams-metric').length).toBe(1);
+    expect(el.querySelector('[data-testid="report-summary"]')).not.toBeNull();
+    message.querySelector('button')!.click();
+    await render();
+    expect(host.query.applied()).toEqual(NONE);
+  });
+
+  it('no rows with nothing set keeps each table\'s own empty text', () => {
+    const { el } = setup((h) => {
+      h.query = fakeQuery({});
+      h.model.set(vm({ filters: [], totalCount: 0, tables: [{ columns: COLUMNS, rows: [], empty: 'لا شيء.' }] }));
+    });
+    expect(el.querySelector('[data-testid="report-no-match"]')).toBeNull();
+    expect(el.textContent).toContain('لا شيء.');
+    expect(el.querySelector('[role="status"]')!.textContent).toBe('');
+  });
+
+  it('a custom filter renders the screen-owned editor with the value and a setter', async () => {
     const { el, host, render } = setup();
     host.model.set(vm({ filters: vm().filters.map((f) => (f.kind === 'custom' ? { ...f, editor: host.editor() } : f)) }));
-    render();
-    (el.querySelector('.rchip__add') as HTMLButtonElement).click();
-    render();
-    (el.querySelector('[data-add="sponsorId"]') as HTMLButtonElement).click();
-    render();
-    const editor = el.querySelector('.custom-editor') as HTMLButtonElement;
+    await render();
+    const editor = el.querySelector('[data-filter="sponsorId"] .custom-editor') as HTMLButtonElement;
     expect(editor.textContent).toBe('none');
     editor.click();
-    render();
-    expect(host.query.values()['sponsorId']).toBe('s9');
+    await render();
+    expect(host.query.applied()['sponsorId']).toBe('s9');
+    expect(editor.textContent).toBe('s9');
   });
 
-  it('copies the link with a toast, prints with the applied filters and the date, and emits the CSV export', async () => {
+  it('«تصدير Excel» is the one main button', () => {
+    const { el } = setup();
+    expect([...el.querySelectorAll('.ams-btn--primary')].map((b) => b.textContent!.trim())).toEqual(['تصدير Excel']);
+  });
+
+  it('the Latin in both export buttons is isolated', () => {
+    const { el } = setup();
+    expect([...el.querySelectorAll('.rshell__actions bdi[dir="ltr"]')].map((b) => b.textContent)).toEqual(['CSV', 'Excel']);
+  });
+
+  it('the phone button says how many filters are set', () => {
+    const { el } = setup();
+    const opener = el.querySelector('[data-testid="phone-filters-open"]')!;
+    expect(opener.textContent!.replace(/\s+/g, ' ').trim()).toBe('تصفية 3');
+    // the way to clear them is in the sheet
+    expect(el.querySelector('.ams-pf__body [data-testid="report-clear"]')).not.toBeNull();
+  });
+
+  it('copies the link with a toast and emits the exports with the applied filters', async () => {
     const write = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
-    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
-    vi.useFakeTimers();
-    const { el, host, render } = setup();
-    const button = (text: string) => [...el.querySelectorAll('button')].find((b) => b.textContent!.includes(text))!;
-    button('نسخ الرابط').click();
+    const { host, button } = setup();
+    button('نسخ الرابط')!.click();
     await Promise.resolve();
-    expect(write).toHaveBeenCalledWith(location.href);
-    button('طباعة').click();
-    vi.runAllTimers();
-    render();
-    expect(print).toHaveBeenCalled();
-    const sub = el.querySelector('.ams-print__sub')!.textContent!;
-    expect(sub).toContain('الحساب: الخزينة');
-    expect(sub).toContain('صفحة 1 من 3');
-    expect(sub).toContain('طُبع في');
-    button('تصدير CSV').click();
+    expect(write).toHaveBeenCalledWith(host.query.link());
+    button('تصدير CSV')!.click();
     expect(host.exports).toBe(1);
-    button('Excel').click();
+    button('تصدير Excel')!.click();
     expect(host.xlsx?.title).toBe(host.model().title);
     expect(host.xlsx?.meta).toContainEqual({ key: 'الحساب', value: 'الخزينة' });
-    vi.useRealTimers();
-    print.mockRestore();
   });
 
-  it('shows the error state, and loading while not ready', () => {
+  it('shows the error state, and loading while not ready', async () => {
     const { el, host, render } = setup();
     host.status.set('loading');
-    render();
+    await render();
     expect(el.textContent).toContain('جارٍ التحميل…');
     host.status.set('error');
-    render();
+    await render();
     expect(el.textContent).toContain('حدث خطأ أثناء تحميل التقرير.');
+  });
+
+  describe('readAllRows', () => {
+    const messageOf = (e: unknown) => (e instanceof Error ? e.message : 'عام');
+    const table = { columns: COLUMNS, rows: rows(1), empty: 'لا شيء.' };
+
+    it('joins every page into the table on screen, then waits for what the rows need', async () => {
+      const ready = vi.fn(() => Promise.resolve());
+      const all = rows(230);
+      const read = readAllRows(
+        () => ({ table, firstPage: 0, fetchPage: (page, size) => Promise.resolve({ items: all.slice(page * size, (page + 1) * size), totalCount: 230 }), ready }),
+        messageOf,
+      );
+      expect(await read(() => true)).toEqual({ tables: [{ ...table, rows: all }], loaded: 230, total: 230 });
+      expect(ready).toHaveBeenCalledExactlyOnceWith(all);
+    });
+
+    it('a failure, of a page or of what the rows need, gives its message', async () => {
+      const fail = () => Promise.reject(new Error('مشغول'));
+      const fetchPage = () => Promise.resolve({ items: rows(1), totalCount: 1 });
+      expect(await readAllRows(() => ({ table, firstPage: 0, fetchPage: fail }), messageOf)(() => true)).toEqual({ error: 'مشغول' });
+      expect(await readAllRows(() => ({ table, firstPage: 0, fetchPage, ready: fail }), messageOf)(() => true)).toEqual({ error: 'مشغول' });
+      expect(await readAllRows(() => null, messageOf)(() => true)).toEqual({ error: 'عام' });
+    });
+  });
+
+  describe('«طباعة»', () => {
+    const sub = (el: HTMLElement) => el.querySelector('.ams-print__sub')!.textContent!;
+    /** 3 rows on screen of 5; `answer` ends the reading. */
+    const paged = () => {
+      let answer!: (r: Awaited<ReturnType<ReadAllRows>>) => void;
+      let progress!: (loaded: number, total: number) => boolean;
+      const view = setup((h) => {
+        h.model.set(vm({ totalCount: 5, tables: [{ columns: COLUMNS, rows: rows(3) }] }));
+        h.query.pageSize.set(3);
+        h.readAll.set((p) => {
+          progress = p;
+          return new Promise((r) => (answer = r));
+        });
+      });
+      return {
+        ...view,
+        progress: (loaded: number) => progress(loaded, 5),
+        finish: async (r: Awaited<ReturnType<ReadAllRows>>) => {
+          answer(r);
+          await Promise.resolve();
+          await view.render();
+        },
+      };
+    };
+    const whole = { tables: [{ columns: COLUMNS, rows: rows(5) }], loaded: 5, total: 5 };
+
+    it('prints what is on screen when that is the whole report, with the filters and the time and no page', async () => {
+      const { el, render, button } = setup((h) => h.model.set(vm({ totalCount: 2 })));
+      button('طباعة')!.click();
+      await render();
+      expect(print).toHaveBeenCalledTimes(1);
+      expect(sub(el)).toContain('الحساب: الخزينة');
+      expect(sub(el)).toContain('طُبع في');
+      expect(sub(el)).not.toContain('صفحة');
+    });
+
+    it('reads every row first, prints them all, then returns to the page', async () => {
+      const { el, render, button, progress, finish, bodyRows } = paged();
+      expect(sub(el)).toContain('صفحة 1 من 2');
+      let onPaper: string[] = [];
+      print.mockImplementation(() => void (onPaper = bodyRows()));
+      button('طباعة')!.click();
+      expect(progress(3)).toBe(true);
+      await render();
+      expect(button('طباعة')!.disabled).toBe(true);
+      expect(el.querySelector('[data-testid="report-print-progress"]')!.textContent).toContain('3 / 5');
+      expect(print).not.toHaveBeenCalled();
+      await finish(whole);
+      expect(onPaper).toEqual(['صف 1', 'صف 2', 'صف 3', 'صف 4', 'صف 5']);
+      expect(sub(el)).not.toContain('صفحة');
+      window.dispatchEvent(new Event('afterprint'));
+      await render();
+      expect(bodyRows().length).toBe(3);
+      expect(button('طباعة')!.disabled).toBe(false);
+    });
+
+    it('a failed reading shows the server\'s message and prints nothing', async () => {
+      const { el, button, finish } = paged();
+      button('طباعة')!.click();
+      await finish({ error: 'الخدمة غير متاحة الآن.' });
+      expect(el.querySelector('[data-testid="report-print-error"]')!.textContent).toBe('الخدمة غير متاحة الآن.');
+      expect(button('طباعة')!.disabled).toBe(false);
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('a reading that stopped early says so and prints nothing', async () => {
+      const { el, button, finish } = paged();
+      button('طباعة')!.click();
+      await finish({ ...whole, loaded: 4 });
+      expect(el.querySelector('[data-testid="report-print-error"]')!.textContent).toContain('قُرئ 4 صف من 5');
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('a filter or a report changed meanwhile stops the reading and prints nothing', async () => {
+      for (const change of [(h: Host) => h.query.set('warehouseId', 'w1'), (h: Host) => h.model.set({ ...h.model(), key: 'other' })]) {
+        const { host, render, button, progress, finish, bodyRows, fixture } = paged();
+        button('طباعة')!.click();
+        change(host);
+        await render();
+        expect(progress(3)).toBe(false);
+        expect(button('طباعة')!.disabled).toBe(false);
+        await finish(whole);
+        expect(bodyRows().length).toBe(3);
+        expect(print).not.toHaveBeenCalled();
+        fixture.destroy();
+      }
+    });
+
+    it('another page chosen meanwhile cancels it: no progress again, nothing printed', async () => {
+      const { el, host, render, button, progress, finish, bodyRows } = paged();
+      host.model.update((m) => ({ ...m, totalCount: 50 }));
+      await render();
+      button('طباعة')!.click();
+      await render();
+      el.querySelector<HTMLButtonElement>('[aria-label="الصفحة التالية"]')!.click();
+      expect(host.query.pages.length).toBe(1);
+      expect(progress(3)).toBe(false);
+      await render();
+      expect(el.querySelector('[data-testid="report-print-progress"]')).toBeNull();
+      await finish(whole);
+      expect(bodyRows().length).toBe(3);
+      expect(print).not.toHaveBeenCalled();
+    });
+
+    it('leaving the page while it reads prints nothing', async () => {
+      const { button, progress, fixture } = paged();
+      button('طباعة')!.click();
+      fixture.destroy();
+      expect(progress(3)).toBe(false);
+      expect(print).not.toHaveBeenCalled();
+    });
   });
 });

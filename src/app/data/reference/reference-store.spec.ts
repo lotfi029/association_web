@@ -1,5 +1,10 @@
-import { Observable, of } from 'rxjs';
+import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { PermissionService } from '@core/permissions/permission.service';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { NameIds, ReferenceStore } from './reference-store';
 
 /** M9 F27 (M0.1-5, C4): mirrors `BatchIdCache`'s own private chunking logic (verbatim, since the
  * class is not exported) to prove 450 ids resolve as exactly 3 chunked requests — 150/150/150 (D6: 150, not the API's
@@ -13,6 +18,64 @@ function flush(ids: readonly string[], fetchByIds: (chunk: readonly string[]) =>
   }
   return chunks.map((chunk) => fetchByIds(chunk));
 }
+
+describe('ReferenceStore.loadNames', () => {
+  const NONE: NameIds = { items: [], warehouses: [], suppliers: [], beneficiaries: [], employees: [] };
+  const KINDS = Object.keys(NONE) as (keyof NameIds)[];
+  const setup = (has: (p: string) => boolean) => {
+    const calls: HttpRequest<unknown>[] = [];
+    const wire = { fails: false };
+    const handle = (req: HttpRequest<unknown>) => {
+      calls.push(req);
+      return wire.fails ? throwError(() => new HttpErrorResponse({ status: 503, url: req.url })) : of(new HttpResponse({ body: [] }));
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle } },
+        { provide: PermissionService, useValue: { has, hasAny: (list: readonly string[]) => list.some(has), employeeId: () => null } },
+      ],
+    });
+    return { store: TestBed.inject(ReferenceStore), calls, wire };
+  };
+  const everything = () => true;
+  /** Reads through the lookups by id: no whole list. */
+  const lookupsOnly = (p: string) => p === KitchenPermissions.Production.View || p === KitchenPermissions.Store.View;
+
+  for (const [who, has] of [['the whole lists', everything], ['the lookups by id', lookupsOnly]] as const) {
+    it.each(KINDS)(`through ${who}, %s: a failure rejects with its error, and an id the server does not know does not`, async (kind) => {
+      const { store, wire } = setup(has);
+      const ids = { ...NONE, [kind]: ['x'] };
+      wire.fails = true;
+      await expect(store.loadNames(ids)).rejects.toMatchObject({ status: 503 });
+      wire.fails = false;
+      await expect(store.loadNames(ids)).resolves.toBeUndefined();
+    });
+  }
+
+  it('asks for nothing when there is no id, or no source this user may read', async () => {
+    const all = Object.fromEntries(KINDS.map((k) => [k, ['']])) as unknown as NameIds;
+    const a = setup(everything);
+    await a.store.loadNames(NONE);
+    await a.store.loadNames(all);
+    expect(a.calls).toEqual([]);
+    TestBed.resetTestingModule();
+    const b = setup(() => false);
+    await b.store.loadNames({ ...NONE, employees: ['x'], suppliers: ['x'] });
+    expect(b.calls).toEqual([]);
+  });
+
+  it('a screen\'s own request for names still does not retry a failed whole list', async () => {
+    const { store, calls, wire } = setup((p) => p === InventoryPermissions.Warehouses.View);
+    wire.fails = true;
+    store.warehouses();
+    await new Promise((r) => setTimeout(r));
+    store.resolveWarehouses(['x']);
+    store.warehouses();
+    await new Promise((r) => setTimeout(r, 60));
+    expect(calls.length).toBe(1);
+  });
+});
 
 describe('BatchIdCache chunking (M0.1-5)', () => {
   it('splits 450 ids into exactly 3 chunked requests of 150/150/150', () => {

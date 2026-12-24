@@ -1,111 +1,10 @@
 @use '../../../styles/breakpoints' as bp;
 
-// design/v2/Main.dc.html — hero (WT: a white card), then a 1.75fr / 1fr grid: «بحاجة إلى إجراء» | quick actions + today.
+// The greeting, «ماذا تريد أن تضيف؟», then a 1.75fr / 1fr grid: «بحاجة إلى إجراء» | the activity and today.
 :host {
   display: flex;
   flex-direction: column;
   gap: var(--s5);
-}
-
-.home-hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--r-modal);
-  background: var(--hero-bg);
-  color: var(--hero-fg);
-  border: 1px solid var(--border-card);
-  box-shadow: var(--shadow-card);
-  padding: var(--s6);
-  display: flex;
-  align-items: center;
-  gap: var(--s5);
-  flex-wrap: wrap;
-
-  &__deco {
-    position: absolute;
-    border-radius: var(--r-pill);
-    pointer-events: none;
-
-    &--a {
-      width: 280px;
-      height: 280px;
-      inset-inline-start: -80px;
-      top: -140px;
-      background: var(--hero-deco);
-    }
-
-    &--b {
-      width: 220px;
-      height: 220px;
-      left: 140px;
-      bottom: -120px;
-      background: var(--accent-bg);
-      opacity: 0.6;
-    }
-  }
-
-  &__text {
-    position: relative;
-    flex: 1;
-    min-width: 240px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-
-    b {
-      color: var(--accent);
-    }
-  }
-
-  &__date {
-    font-size: var(--fs-sm);
-    color: var(--hero-muted);
-  }
-
-  h1 {
-    font-size: 30px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
-
-    @include bp.bp-phone {
-      font-size: 24px;
-    }
-  }
-
-  p {
-    margin: 0;
-    font-size: var(--fs-desc);
-    color: var(--hero-text);
-  }
-
-  &__tiles {
-    position: relative;
-    display: flex;
-    gap: var(--s3);
-    flex-wrap: wrap;
-  }
-
-  &__tile {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 14px 18px;
-    border-radius: 14px;
-    background: var(--hero-tile);
-    border: 1px solid var(--border-card);
-    min-width: 120px;
-
-    span {
-      font-size: var(--fs-label);
-      color: var(--hero-muted);
-    }
-
-    b {
-      font-size: 24px;
-      font-weight: 700;
-    }
-  }
 }
 
 .home-grid {
@@ -213,7 +112,7 @@
   color: var(--success);
 }
 
-.home-quick {
+.home-pages {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s2);

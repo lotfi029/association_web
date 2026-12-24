@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { longDateCairo } from '@core/date/date';
 import { number } from '@core/format/format';
-import { QUICK_ACTIONS } from '@core/nav/quick-actions';
+import { allowedCreateTypes } from '@core/nav/create-type-rules';
 import { IA_GROUPS, IaPage, pageAllowed, pageLink, tabAllowed } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -12,8 +12,10 @@ import { ActivityItem, DiscoveryApiService } from '@data/reference/discovery-api
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsIcon, IconName } from '@ui/icon/icon';
+import { countAr } from '@util/date';
 
 import { HomeActivity } from './activity/home-activity';
+import { HomeCreate } from './create/home-create';
 
 type ModuleId = 'hr' | 'inv' | 'kit' | 'fin';
 interface HomeTask extends AttentionItem {
@@ -62,15 +64,16 @@ const MODULE_LABEL: Readonly<Record<ModuleId, string>> = {
 
 /**
  * D2 (design v2, artboard Main; N2, D-9, D-10): «الرئيسية», where every role lands.
- * - The hero greets by the token's own name with today's Cairo date and the number of open tasks.
+ * - The greeting: the token's own name, today's Cairo date and how many matters wait.
+ * - «ماذا تريد أن تضيف؟» (`create/home-create`): only the types the person may create; with none, their own pages.
  * - «بحاجة إلى إجراء»: one row per non-zero nav count linking to its tab — each only when the user may see it;
  *   module chips filter the list. NOAPP: there is no approval queue (every document is finished in one step).
- * - «إجراءات سريعة» and «اليوم في الجمعية» are gated per item; a role with none of them keeps the greeting and its pages.
+ * - «اليوم في الجمعية» is gated per row.
  * - «آخر النشاط» (D8) reads `GET /api/activity` (DA-3): each source only with its permission and scope, server-side.
  */
 @Component({
   selector: 'app-home-page',
-  imports: [RouterLink, AmsIcon, AmsAttentionList, HomeActivity],
+  imports: [RouterLink, AmsIcon, AmsAttentionList, HomeActivity, HomeCreate],
   templateUrl: './home-page.html',
   styleUrl: './home-page.scss',
   host: { class: 'home' },
@@ -170,9 +173,15 @@ export class HomePage {
     ];
   });
 
-  // ─── «إجراءات سريعة» / «اليوم في الجمعية» / hero ───────────────────────────────────────────────────────────────
+  /** The greeting's line: one matter per row of «بحاجة إلى إجراء». */
+  protected readonly waiting = computed(() => {
+    const n = this.tasks().length;
+    return n ? countAr(n, 'أمر واحد ينتظر إجراءً منك', 'أمران ينتظران إجراءً منك', 'أمور تنتظر إجراءً منك', 'أمرًا ينتظر إجراءً منك') : 'لا شيء مطلوب منك الآن';
+  });
 
-  protected readonly quick = computed(() => QUICK_ACTIONS.filter((q) => this.has(q.permission)).map((q) => ({ ...q, icon: q.icon as IconName })));
+  // ─── «ماذا تريد أن تضيف؟» / «اليوم في الجمعية» ─────────────────────────────────────────────────────────────────
+
+  protected readonly createTypes = computed(() => allowedCreateTypes(this.has));
 
   /** A role with no create action keeps a way into its own pages (N2). */
   protected readonly pages = computed(() =>
@@ -185,14 +194,6 @@ export class HomePage {
         link: pageLink(p, this.has),
       })),
   );
-
-  private readonly inventoryDrafts = computed(() => {
-    // INV3-W1: `dDoc` counts every Draft document (adjustments included), so it alone is the drafts total.
-    const keys = ['dDoc']
-      .map((k) => this.badges.count(k))
-      .filter((n): n is number => n !== null);
-    return keys.length ? keys.reduce((a, b) => a + b, 0) : null;
-  });
 
   protected readonly today_ = computed(() => {
     const rows: {
@@ -232,16 +233,5 @@ export class HomePage {
         query: { tab: 'batches' },
       });
     return rows;
-  });
-
-  protected readonly heroTiles = computed(() => {
-    const tiles: { label: string; value: string }[] = [];
-    const review = this.badges.count('fRev');
-    if (review !== null) tiles.push({ label: 'حركات تحتاج مراجعة', value: number(review) });
-    const portions = this.readyPortions();
-    if (portions !== null) tiles.push({ label: 'حصص جاهزة', value: number(portions) });
-    const drafts = this.inventoryDrafts();
-    if (drafts !== null) tiles.push({ label: 'مسودات المخزون', value: number(drafts) });
-    return tiles.slice(0, 3);
   });
 }

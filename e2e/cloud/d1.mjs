@@ -8,15 +8,14 @@
 //   3. N4 — each D-4 feature is reachable for a role holding it: the meal-cost tab, R1 and R2, the old HR kitchen-staff
 //      URL (redirect), the per-employee overrides, the Inventory kitchen-store view and its POs, the catalogue by product,
 //      /design-system.
-//   4. Chrome: the Cairo date chip, the bell (each item links to its tab), Home's greeting and quick actions.
+//   4. Chrome: the Cairo date chip, the bell (each item links to its tab), Home's greeting and what it offers to add.
 //   5. D-5 responsive: 1440 full sidebar, 1024 icon rail, 390 off-canvas drawer from the menu button; no horizontal
 //      scroll at 390/768/1440 on /home and a hub page; axe 0 serious; screenshots at 1440 for the artboard comparison.
 import { sql1 } from './crlib.mjs'; // INV3-W: existing KPROOF kitchen data (the produce chain needs a kitchen issue - WD3)
 import {
-  axeCheck, collectNav, expectedNav, hubTabs, launch, legacyUrl, log, login, Proof, tabSel, ROLES, tokenClaims, visit, WEB_URL,
+  axeCheck, collectNav, expectedCreate, expectedNav, hubTabs, launch, legacyUrl, log, login, Proof, tabSel, ROLES, tokenClaims, visit, WEB_URL,
 } from './login.mjs';
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
-import { QUICK_ACTIONS } from '../../src/app/core/nav/quick-actions.ts';
 import { legacyTarget } from '../../src/app/core/router/legacy-map.ts';
 import { OLD_ROUTES } from '../../src/app/core/router/legacy-routes.fixture.ts';
 
@@ -66,12 +65,12 @@ try {
     const nav = await collectNav(s.page);
     const expected = expectedNav(claims.permissions);
     proof.check(`${role}: nav = the IA for its ${claims.permissions.length} permissions`, eq(nav.items, expected), `got ${JSON.stringify(nav.items)} expected ${JSON.stringify(expected)}`);
-    const quick = await s.page.$$eval('[data-quick-id]', (els) => els.map((e) => e.getAttribute('data-quick-id')));
     const navPages = Object.values(expected).flat().filter((id) => id !== 'home');
-    // D2: the quick actions the role may create, else (none) its own pages (N2).
-    const wantQuick = QUICK_ACTIONS.filter((q) => has(q.permission)).map((q) => q.id);
-    const wantAny = wantQuick.length ? wantQuick : navPages;
-    proof.check(`${role}: Home's quick actions = its create actions, else its own pages`, eq([...quick].sort(), [...wantAny].sort()), quick.join(' '));
+    // The usual types the role may create, else (it may create nothing) its own pages (N2).
+    const wantCreate = expectedCreate(claims.permissions);
+    const usual = await s.page.$$eval('[data-testid="home-create-usual"] [data-create-id]', (els) => els.map((e) => e.getAttribute('data-create-id')));
+    const ownPages = await s.page.$$eval('[data-home-page-id]', (els) => els.map((e) => e.getAttribute('data-home-page-id')));
+    proof.check(`${role}: Home offers its usual create types, else its own pages`, eq(usual, wantCreate.usual) && eq(ownPages, wantCreate.pages), [...usual, ...ownPages].join(' '));
 
     let tabsOpened = 0;
     let t403 = 0;

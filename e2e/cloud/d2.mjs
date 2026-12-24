@@ -4,7 +4,7 @@ console.log('d2.mjs is retired (NOAPP) - the approval steps it drove were remove
 process.exit(0);
 // D2 live proof (design v2: Home, Reports hub, Settings hub — docs/DESIGN-V2-PLAN.md §2 D2, D-9/D-10/D-11, N2), through
 // the real /login, KPROOF data made through the API (UTF-8 — Node fetch).
-//   1. Home (N2) — every role: greeting, quick actions = the create actions it holds (else its own pages), every block and
+//   1. Home (N2) — every role: greeting, its usual create types (else its own pages), every block and
 //      attention row only with its permission, «آخر النشاط» (D8; hidden before DA), zero 403, no GUID, Arabic only.
 //   2. D-10 — FinanceManager approves the Accountant's pending expense inline (Approved); its own pending expense never has an
 //      inline «اعتماد» (SelfApproval). A role without the permission never sees the rows.
@@ -15,9 +15,8 @@ process.exit(0);
 //   5. Responsive 390/768/1440 without horizontal scroll + axe on /home, /reports, /settings; 1440 screenshots.
 import { readFileSync } from 'node:fs';
 import { chain, finlib, lib } from './chain.mjs';
-import { hubTabs, latinWords, launch, log, login, Proof, ROLES, tabSel, tokenClaims, visit } from './login.mjs';
+import { expectedCreate, hubTabs, latinWords, launch, log, login, Proof, ROLES, tabSel, tokenClaims, visit } from './login.mjs';
 import { IA_PAGES, pageAllowed, tabAllowed } from '../../src/app/core/nav/ia.ts';
-import { QUICK_ACTIONS } from '../../src/app/core/nav/quick-actions.ts';
 
 const proof = new Proof('d2');
 const browser = await launch();
@@ -99,10 +98,9 @@ try {
     await s.page.waitForTimeout(600);
     const greeting = await s.page.locator('#home-greeting').innerText();
     proof.check(`${role}: Home greets «مرحبًا، {name}»`, greeting.startsWith('مرحبًا،') && greeting.length > 8, greeting);
-    const quick = await s.page.$$eval('[data-quick-id]', (els) => els.map((e) => e.getAttribute('data-quick-id')));
-    const wantQuick = QUICK_ACTIONS.filter((q) => has(q.permission)).map((q) => q.id);
-    const ownPages = IA_PAGES.filter((p) => p.id !== 'home' && pageAllowed(p, has)).map((p) => p.id);
-    proof.check(`${role}: quick actions = the create actions it holds, else its own pages`, eq(quick, wantQuick.length ? wantQuick : ownPages), quick.join(' '));
+    const wantCreate = expectedCreate(claims.permissions);
+    const quick = await s.page.$$eval('[data-testid="home-create-usual"] [data-create-id], [data-home-page-id]', (els) => els.map((e) => e.getAttribute('data-create-id') ?? e.getAttribute('data-home-page-id')));
+    proof.check(`${role}: its usual create types, else its own pages`, eq(quick, [...wantCreate.usual, ...wantCreate.pages]), quick.join(' '));
     row.quick = quick.length;
     const today = await s.page.$$eval('[data-today-id]', (els) => els.map((e) => e.getAttribute('data-today-id')));
     const todayGate = {

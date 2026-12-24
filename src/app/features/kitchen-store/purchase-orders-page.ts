@@ -11,6 +11,7 @@ import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { openOnNewParam } from '@core/router/new-param';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
@@ -173,6 +174,15 @@ export class PurchaseOrdersPage {
   });
 
   protected readonly creating = signal(false);
+
+  constructor() {
+    // `?new=1` opens «أمر شراء جديد» with the button's own gate, once the warehouses the caller may write to are in.
+    openOnNewParam(
+      () => this.storeOptions().length > 0,
+      () => (this.side() === 'kitchen' ? !this.kitchenWarehouses.isLoading() : this.scopeStore.warehouseScopeLoaded() || this.scopeStore.warehouseScopeError()),
+      () => this.openNew(),
+    );
+  }
 
   protected readonly rowId = (row: PurchaseOrderSummary) => row.id;
   protected readonly cellText = (row: PurchaseOrderSummary, key: string): string => {

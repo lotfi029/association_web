@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { totalCount } from '@util/server-paging';
 import { map, type Observable } from 'rxjs';
+import type { FamilyAidItem } from './models/family-aid.model';
 import type { BeneficiaryListQuery, BeneficiarySummary, CreateBeneficiaryCommand, FamilyStatusRequest, UpdateBeneficiaryRequest } from './models/beneficiary.model';
 
 /** FAM-W1: the list's query string — only the filters that are set (a `false` boolean filter is "any", never sent). */
@@ -82,6 +83,13 @@ export class BeneficiariesApiService {
   /** `Inventory.Beneficiaries.View`. */
   get(id: string) {
     return this.http.get<BeneficiarySummary>(`/api/families/${id}`);
+  }
+
+  /** `Inventory.Beneficiaries.View`: everything given to the family, newest first (`page` 0-based) and its total. */
+  aid(id: string, page: number, pageSize: number): Observable<{ items: readonly FamilyAidItem[]; totalCount: number }> {
+    return this.http
+      .get<readonly FamilyAidItem[]>(`/api/families/${id}/aid`, { params: { page, pageSize }, observe: 'response' })
+      .pipe(map((res) => ({ items: res.body ?? [], totalCount: totalCount(res.headers, res.body?.length ?? 0) })));
   }
 
   /** `Inventory.Beneficiaries.Create`. */

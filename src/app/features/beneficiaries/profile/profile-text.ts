@@ -44,7 +44,7 @@ export const PROFILE_SECTIONS = [
 
 export type ProfileSectionId = (typeof PROFILE_SECTIONS)[number]['id'];
 
-/** «المساعدات»: one kind at a time, the needs first. */
+/** «المساعدات»: the kinds after «الكل», the needs first. */
 export const AID_KINDS: readonly ProfileSectionId[] = ['needs', 'sponsorships', 'distributions', 'lendings'];
 
 export function sectionLabel(id: ProfileSectionId): string {

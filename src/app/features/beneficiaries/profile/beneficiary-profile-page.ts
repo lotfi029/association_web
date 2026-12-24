@@ -36,6 +36,7 @@ import { familyStatusLabel, familyStatusVariant } from '../family/family-status'
 import { FamilyHistory } from '../history/family-history';
 import { FamilyMembersTab } from '../members/members-tab';
 import { FamilyNeedsTab } from '../needs/family-needs-tab';
+import { FamilyAidAllTab } from './aid-all-tab';
 import { FamilyDistributionsTab } from './distributions-tab';
 import { type FamilyAction, FamilyActionsWindow } from './family-actions-window';
 import { FamilyGeneralTab } from './general-tab';
@@ -49,7 +50,7 @@ import { safeHttpResource } from '@util/safe-resource';
 /**
  * The family's file - `/beneficiaries/<id>/<tab>`, a real page. BRD (the owner's design): five tabs, «الآن» first -
  * what the family waits for, the family in short and what last reached it; «الأفراد»; «المعيشة» (income and expenses,
- * housing, the researcher's opinion); «المساعدات» (needs, sponsorships, distributions, lent devices, one kind at a time);
+ * housing, the researcher's opinion); «المساعدات» («الكل», then needs, sponsorships, distributions, lent devices);
  * «المستندات والسجل». The eleven old tabs are the sections of these five and each old address still opens its section
  * (`profile-text`), as does an old `?section=`. Header: name, status, priority, where and since when, the phone;
  * «إضافة احتياج», «تغيير الحالة», «تصدير ▾» and «المزيد», a side window (edit, the three restructures, a sponsorship need,
@@ -71,6 +72,7 @@ import { safeHttpResource } from '@util/safe-resource';
     AmsTabs,
     BeneficiaryAttachments,
     FamilyActionsWindow,
+    FamilyAidAllTab,
     FamilyDistributionsTab,
     FamilyExport,
     FamilyGeneralTab,
@@ -184,16 +186,15 @@ export class BeneficiaryProfilePage {
   /** «الآن»: «كل البيانات» is the old «البيانات العامة», shown under the short card at `/general`. */
   protected readonly allData = computed(() => this.section() === 'general');
 
-  /** «المساعدات»: one kind at a time (each its old address); «الاحتياجات» carries the open needs count. */
-  protected readonly aidKind = computed<ProfileSectionId>(() => {
+  /** «المساعدات»: «الكل» at `/aid`, then each kind at its old address; «الاحتياجات» carries the open needs count. */
+  protected readonly aidKind = computed<ProfileSectionId | 'aid'>(() => {
     const s = this.section();
-    return s && AID_KINDS.includes(s) ? s : 'needs';
+    return s && AID_KINDS.includes(s) ? s : 'aid';
   });
-  protected readonly aidKinds = computed(() =>
-    AID_KINDS.filter((k) => this.allowed(k)).map(
-      (k): SegmentOption => ({ value: k, label: sectionLabel(k), count: k === 'needs' ? (this.beneficiary()?.totals?.openNeedsCount ?? null) : null }),
-    ),
-  );
+  protected readonly aidKinds = computed((): readonly SegmentOption[] => [
+    { value: 'aid', label: 'الكل' },
+    ...AID_KINDS.filter((k) => this.allowed(k)).map((k) => ({ value: k, label: sectionLabel(k), count: k === 'needs' ? (this.beneficiary()?.totals?.openNeedsCount ?? null) : null })),
+  ]);
 
   /** An old address of a part lower on its tab («السكن», «رأي الباحث», «السجل») brings that part into view. */
   private readonly toSection = afterRenderEffect(() => {
@@ -232,7 +233,7 @@ export class BeneficiaryProfilePage {
   // ─── actions ─────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly statusOpen = signal(false);
   protected readonly editOpen = signal(false);
-  /** «إضافة احتياج»: the need window opens where the needs are - here on «الآن» or «المساعدات», else on «الآن». */
+  /** «إضافة احتياج»: the need window opens where the needs are - here on «الآن» or «الاحتياجات», else on «الآن». */
   protected addNeed(): void {
     const here = this.active() === 'now' || (this.active() === 'aid' && this.aidKind() === 'needs');
     const queryParams = { returnUrl: this.query().get('returnUrl') ?? null, new: 'need' };

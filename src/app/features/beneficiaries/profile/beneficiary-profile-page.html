@@ -137,6 +137,9 @@
             @case ('lendings') {
               <app-family-lendings-tab [familyId]="b.id" [familyNumber]="b.familyNumber" [readOnly]="!!merged()" />
             }
+            @case ('aid') {
+              <app-family-aid-all-tab [familyId]="b.id" />
+            }
             @default {
               <app-family-needs-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
             }

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { TYPING_DELAY_MS } from '@core/report/report-query';
+import { shown } from '@util/shown.fixture';
 import { KitchenReportsPage } from './kitchen-reports-page';
 import { KITCHEN_REPORTS } from './report-registry';
 
@@ -37,14 +38,18 @@ describe('KitchenReportsPage', () => {
       ],
     });
   });
-  afterEach(() => print.mockRestore());
+  afterEach(() => {
+    print.mockRestore();
+    vi.useRealTimers();
+  });
 
   const open = async (query: string) => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(`/reports?m=kitchen&${query}`, KitchenReportsPage);
     const el = harness.routeNativeElement!;
     const settle = async (ms = 5) => {
-      await new Promise((r) => setTimeout(r, ms));
+      if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(ms);
+      else await new Promise((r) => setTimeout(r, ms));
       harness.detectChanges();
     };
     await settle();
@@ -66,6 +71,7 @@ describe('KitchenReportsPage', () => {
   });
 
   it('typing hours sends one request, after the last key', async () => {
+    vi.useFakeTimers();
     const { el, settle } = await open('r=expiry');
     const hours = el.querySelector<HTMLInputElement>('[data-filter="withinHours"] input')!;
     const before = calls.length;
@@ -81,6 +87,7 @@ describe('KitchenReportsPage', () => {
   });
 
   it('hours still being typed do not follow to the next report', async () => {
+    vi.useFakeTimers();
     const { harness, el, settle } = await open('r=expiry');
     const hours = el.querySelector<HTMLInputElement>('[data-filter="withinHours"] input')!;
     hours.value = '48';
@@ -139,15 +146,13 @@ describe('KitchenReportsPage', () => {
       const [page, size] = [Number(req.params.get('page')), Number(req.params.get('pageSize'))];
       return of(new HttpResponse({ body: all.slice(page * size, page * size + size), headers: new HttpHeaders({ 'X-Total-Count': '205' }) }));
     };
-    const { el, settle } = await open('r=returns&f.from=2026-01-01');
-    let printed = 0;
-    print.mockImplementation(() => void (printed = el.querySelectorAll('tbody tr').length));
-    [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'طباعة')!.click();
-    await vi.waitFor(async () => {
-      await settle();
-      expect(print).toHaveBeenCalled();
-    });
-    expect(printed).toBe(205);
+    const { el } = await open('r=returns&f.from=2026-01-01');
+    const button = () => [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'طباعة');
+    await shown(el, () => button()?.disabled === false);
+    // Awaited itself: drawing this many rows takes longer than `vi.waitFor` allows on a busy machine.
+    const printed = new Promise<number>((resolve) => print.mockImplementation(() => resolve(el.querySelectorAll('tbody tr').length)));
+    button()!.click();
+    expect(await printed).toBe(205);
     const asked = calls.filter((c) => c.params.get('pageSize') === '200');
     expect(asked.map((c) => `${c.params.get('page')} ${c.params.get('from')}`)).toEqual(['0 2026-01-01', '1 2026-01-01']);
   });

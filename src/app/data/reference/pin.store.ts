@@ -15,8 +15,15 @@ type Pins = Readonly<Record<PinKind, readonly string[]>>;
 
 interface Change {
   readonly kind: PinKind;
-  readonly id: string;
-  readonly on: boolean;
+  /** The list after the change, from the list before it. */
+  readonly apply: (ids: readonly string[]) => readonly string[];
+}
+
+export interface PinListOptions {
+  readonly canOpen: (id: string) => boolean;
+  readonly limit?: number;
+  /** What the list shows while it has no pin to show. */
+  readonly startWith?: () => readonly string[];
 }
 
 export interface PinList {
@@ -76,11 +83,15 @@ export class PinStore {
 
   /**
    * One kind of pin. A pin `canOpen` refuses is not shown and does not count towards `limit`; it stays saved, so it is
-   * there again if the access comes back.
+   * there again if the access comes back. With no pin to show, the list is `startWith`: nothing of it is saved until the
+   * first change, which saves all of it with that change made, in one write.
    */
-  list(kind: PinKind, options: { readonly canOpen: (id: string) => boolean; readonly limit?: number }): PinList {
-    const limit = options.limit ?? Infinity;
-    const ids = computed(() => this.current(kind).filter(options.canOpen).slice(0, limit));
+  list(kind: PinKind, options: PinListOptions): PinList {
+    const { canOpen, limit = Infinity, startWith = () => [] } = options;
+    const ids = computed(() => {
+      const own = this.current(kind).filter(canOpen);
+      return (own.length > 0 ? own : startWith()).slice(0, limit);
+    });
     const full = computed(() => ids().length >= limit);
     return {
       ids,
@@ -88,7 +99,13 @@ export class PinStore {
       toggle: (id) => {
         const on = !ids().includes(id);
         if (!this.owner || (on && full())) return;
-        this.changes.update((all) => [...all, { kind, id, on }]);
+        const start = startWith();
+        const apply = (now: readonly string[]): readonly string[] => {
+          const from = now.some(canOpen) ? now : [...now, ...start];
+          if (!on) return from.filter((x) => x !== id);
+          return from.includes(id) ? from : [...from, id];
+        };
+        this.changes.update((all) => [...all, { kind, apply }]);
         this.save(kind);
       },
     };
@@ -114,10 +131,7 @@ export class PinStore {
   private current(kind: PinKind): readonly string[] {
     return this.changes()
       .filter((c) => c.kind === kind)
-      .reduce((ids, c) => {
-        if (!c.on) return ids.filter((id) => id !== c.id);
-        return ids.includes(c.id) ? ids : [...ids, c.id];
-      }, this.saved()[kind]);
+      .reduce((ids, c) => c.apply(ids), this.saved()[kind]);
   }
 
   private read(): void {

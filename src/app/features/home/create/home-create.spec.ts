@@ -1,11 +1,17 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allowedCreateTypes } from '@core/nav/create-type-rules';
 import { CREATE_TYPES } from '@core/nav/create-types';
+import { PermissionService } from '@core/permissions/permission.service';
 import { OverlayStack } from '@ui/overlay/overlay-stack';
 import { HomeCreate } from './home-create';
 
+const PREFERENCES = '/api/employees/me/preferences';
+const COUNT = '[data-testid="home-create-count"]';
+const FULL = 'أزرارك ستة. أزل واحدًا أولًا.';
 const text = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 describe('HomeCreate', () => {
@@ -15,8 +21,24 @@ describe('HomeCreate', () => {
   const button = (name: string): HTMLButtonElement | undefined => [...el().querySelectorAll('button')].find((b) => text(b) === name || b.getAttribute('aria-label') === name);
   const box = (): HTMLInputElement => el().querySelector<HTMLInputElement>('input[type="search"]')!;
   const status = (): string => text(el().querySelector('[role="status"]'));
+  /** The person's create pins on the server; `refuse` makes it refuse the next save. */
+  let server: { pins: readonly string[]; refuse: boolean };
+  const answer = (): void => {
+    const http = TestBed.inject(HttpTestingController);
+    const lists = () => ({ menuPins: [], createPins: server.pins, reportPins: [] });
+    http.match({ method: 'GET', url: PREFERENCES }).forEach((r) => r.flush(lists()));
+    for (const put of http.match({ method: 'PUT', url: `${PREFERENCES}/createPins` })) {
+      if (server.refuse) {
+        put.error(new ProgressEvent('error'));
+        continue;
+      }
+      server.pins = (put.request.body as { ids: readonly string[] }).ids;
+      put.flush(lists());
+    }
+  };
   const settle = async (): Promise<void> => {
     fixture.detectChanges();
+    answer();
     await fixture.whenStable();
     fixture.detectChanges();
   };
@@ -35,7 +57,18 @@ describe('HomeCreate', () => {
     await settle();
   };
 
-  async function show({ phone = false, has = (() => true) as (p: string) => boolean } = {}): Promise<void> {
+  /** The pin button of a type, in the list on screen. */
+  const pin = (id: string): HTMLButtonElement => el().querySelector(`[data-create-id="${id}"]`)!.closest('li')!.querySelector('button')!;
+  const pressPin = async (id: string): Promise<void> => {
+    pin(id).focus();
+    pin(id).click();
+    await settle();
+  };
+  const holding = (...held: string[]) => (p: string) => held.includes(p);
+  const keeper = holding('Inventory.StockEntries.Create', 'Inventory.StockEntries.View');
+
+  async function show({ phone = false, has = (() => true) as (p: string) => boolean, pinned = [] as readonly string[] } = {}): Promise<void> {
+    server = { pins: pinned, refuse: false };
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: phone && q.includes('560'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
     vi.stubGlobal('innerWidth', phone ? 390 : 1440);
     fixture = TestBed.createComponent(HomeCreate);
@@ -46,7 +79,7 @@ describe('HomeCreate', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: PermissionService, useValue: { employeeId: () => 'sara' } }] });
   });
   afterEach(() => {
     fixture.nativeElement.remove();
@@ -193,9 +226,108 @@ describe('HomeCreate', () => {
     });
   });
 
+  describe('the pins', () => {
+    it('pinning a type adds it after the buttons already there, and unpinning removes it', async () => {
+      await show({ has: keeper });
+      expect(links()).toEqual(['stock-issue', 'stock-receipt']);
+      await press('كل الأنواع');
+      await pressPin('stock-transfer');
+      await press('إغلاق القائمة');
+      expect(links()).toEqual(['stock-issue', 'stock-receipt', 'stock-transfer']);
+      expect(server.pins).toEqual(['stock-issue', 'stock-receipt', 'stock-transfer']);
+      await press('كل الأنواع');
+      await pressPin('stock-issue');
+      await press('إغلاق القائمة');
+      expect(links()).toEqual(['stock-receipt', 'stock-transfer']);
+      expect(server.pins).toEqual(['stock-receipt', 'stock-transfer']);
+    });
+
+    it('says how many of six are pinned, beside the list', async () => {
+      await show({ has: keeper });
+      expect(el().querySelector(COUNT)).toBeNull();
+      await press('كل الأنواع');
+      expect(text(el().querySelector(COUNT))).toBe('ثبّت ما تستخدمه كثيرًا ليظهر في أزرارك: 2 من 6');
+      await pressPin('stock-transfer');
+      expect(text(el().querySelector(COUNT))).toBe('ثبّت ما تستخدمه كثيرًا ليظهر في أزرارك: 3 من 6');
+      await type('صرف');
+      expect(text(el().querySelector(COUNT))).toContain('3 من 6');
+    });
+
+    it('refuses a seventh with a sentence beside the count, read out each time, until one is removed', async () => {
+      await show();
+      await press('كل الأنواع');
+      expect(text(el().querySelector(COUNT))).toContain('6 من 6');
+      await pressPin('loan');
+      expect(text(el().querySelector(COUNT))).toContain(FULL);
+      expect(status()).toBe(FULL);
+      expect(pin('loan').getAttribute('aria-pressed')).toBe('false');
+      expect(server.pins).toEqual([]);
+      // A screen reader reads what is added to the region: the same sentence again is a new node.
+      const said = el().querySelector('[role="status"]')!.firstElementChild;
+      await pressPin('family');
+      expect(status()).toBe(FULL);
+      expect(el().querySelector('[role="status"]')!.firstElementChild).not.toBe(said);
+      await pressPin('expense');
+      expect(text(el())).not.toContain(FULL);
+      await pressPin('loan');
+      expect(server.pins).toEqual(['stock-issue', 'production-line', 'stock-receipt', 'income', 'meal-distribution', 'loan']);
+      await press('إغلاق القائمة');
+      expect(links()).toEqual(server.pins);
+    });
+
+    it('a type found by the search is refused in the same place, and the sentence leaves with the search', async () => {
+      await show();
+      await type('المطبخ');
+      expect(status()).toBe('5 نتائج');
+      await pressPin('meal-waste');
+      expect(status()).toBe(FULL);
+      expect(text(el().querySelector(COUNT))).toContain(FULL);
+      await type('هدر');
+      expect(status()).toBe('نتيجة واحدة');
+      expect(text(el())).not.toContain(FULL);
+    });
+
+    it('with the last pin removed the usual buttons are back, and the list says so', async () => {
+      await show({ pinned: ['loan'] });
+      expect(links()).toEqual(['loan']);
+      await press('كل الأنواع');
+      await pressPin('loan');
+      expect(server.pins).toEqual([]);
+      expect(status()).toBe('لم يبقَ زر مثبّت، فعادت الأزرار المعتادة.');
+      expect(text(el().querySelector(COUNT))).toContain('6 من 6');
+    });
+
+    it('shows the same buttons on another device, in the order they were pinned', async () => {
+      await show({ pinned: ['loan', 'stock-receipt'] });
+      expect(links()).toEqual(['loan', 'stock-receipt']);
+    });
+
+    it('leaves out a pinned type the person can no longer create, and does not count it', async () => {
+      await show({ has: keeper, pinned: ['loan', 'stock-transfer'] });
+      expect(links()).toEqual(['stock-transfer']);
+      await press('كل الأنواع');
+      expect(text(el().querySelector(COUNT))).toContain('1 من 6');
+      await pressPin('stock-issue');
+      expect(server.pins).toEqual(['loan', 'stock-transfer', 'stock-issue']);
+    });
+
+    it('a change the server refuses is put back', async () => {
+      await show();
+      await press('كل الأنواع');
+      server.refuse = true;
+      await pressPin('expense');
+      expect(pin('expense').getAttribute('aria-pressed')).toBe('true');
+      expect(text(el().querySelector(COUNT))).toContain('6 من 6');
+    });
+  });
+
   describe('on a phone', () => {
     const tabs = (): HTMLButtonElement[] => [...el().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     const sheet = (): HTMLElement | null => el().querySelector('[role="dialog"]');
+    const pressPinInSheet = async (id: string): Promise<void> => {
+      sheet()!.querySelector(`[data-create-id="${id}"]`)!.closest('li')!.querySelector('button')!.click();
+      await settle();
+    };
     const inSheet = (): string[] => [...(sheet()?.querySelectorAll('[data-create-id]') ?? [])].map((a) => a.getAttribute('data-create-id')!);
 
     it('shows the six and one button; the search waits in the sheet', async () => {
@@ -208,6 +340,21 @@ describe('HomeCreate', () => {
       expect(tabs().map(text)).toEqual(['المخزون', 'الحسابات', 'المطبخ', 'الأشخاص']);
       expect(inSheet()).toEqual(CREATE_TYPES.filter((t) => t.group === 'inventory').map((t) => t.id));
       expect(text(sheet()?.querySelector('[data-create-id="stock-transfer"]'))).toContain('تحويل أصناف');
+    });
+
+    it('has the pins in the sheet, with the count and the refusal at its foot', async () => {
+      await show({ phone: true });
+      await press('ابحث في كل الأنواع');
+      const foot = () => text(sheet()?.querySelector('.ams-drawer__foot'));
+      expect(foot()).toContain('6 من 6');
+      await pressPinInSheet('stock-transfer');
+      expect(foot()).toContain(FULL);
+      expect(text(sheet()?.querySelector('[role="status"]'))).toBe(FULL);
+      await pressPinInSheet('stock-issue');
+      await pressPinInSheet('stock-transfer');
+      expect(foot()).toBe('ثبّت ما تستخدمه كثيرًا ليظهر في أزرارك: 6 من 6');
+      await press('إغلاق');
+      expect(links()).toEqual(['expense', 'production-line', 'stock-receipt', 'income', 'meal-distribution', 'stock-transfer']);
     });
 
     it('typing searches every group, and a tab clears the text', async () => {

@@ -17,7 +17,7 @@ describe('PinStore', () => {
   const user = signal<string | null>('sara');
   let http: HttpTestingController;
 
-  const open = (options: { limit?: number; canOpen?: (id: string) => boolean } = {}) =>
+  const open = (options: { limit?: number; canOpen?: (id: string) => boolean; startWith?: () => readonly string[] } = {}) =>
     TestBed.inject(PinStore).list('menuPins', { canOpen: () => true, ...options });
   const read = () => http.expectOne({ method: 'GET', url: URL });
   const save = () => http.expectOne({ method: 'PUT', url: `${URL}/menuPins` });
@@ -81,6 +81,18 @@ describe('PinStore', () => {
     expect(list.ids()).toEqual(['kprod', 'docs']);
   });
 
+  it('a list with nothing pinned shows what it starts with, and the first change keeps the rest of it in one save', () => {
+    const list = open({ limit: 3, startWith: () => ['docs', 'kprod', 'floan'] });
+    read().flush(pins());
+    expect(list.ids()).toEqual(['docs', 'kprod', 'floan']);
+    expect(list.full()).toBe(true);
+    list.toggle('kprod');
+    expect(list.ids()).toEqual(['docs', 'floan']);
+    const put = save();
+    expect(put.request.body).toEqual({ ids: ['docs', 'floan'] });
+    put.flush(pins(['docs', 'floan']));
+    expect(list.ids()).toEqual(['docs', 'floan']);
+  });
   it('a list never shows more than its limit', () => {
     const list = open({ limit: 2 });
     read().flush(pins(['kprod', 'docs', 'floan']));

@@ -1,0 +1,117 @@
+@if (retirementNote(); as note) {
+  <div class="kw-note" [class.kw-note--danger]="note.failed" role="status" data-testid="kw-retirement">
+    <div>
+      <strong>نقل المخزن القديم للمطبخ</strong>
+      <p>{{ note.text }}</p>
+    </div>
+    @if (canEdit()) {
+      <ams-button [disabled]="moving()" (click)="runRetirement()" data-testid="kw-retirement-run">تشغيل النقل الآن</ams-button>
+    }
+  </div>
+}
+
+@if (edit.form(); as form) {
+  <ams-settings-card
+    heading="مخازن المطبخ"
+    hint="البند الجديد يختار مخزنه من هذه القائمة، ويبدأ بالمخزن والصندوق الافتراضيين. يمكن تغييرهما في البند نفسه."
+    saveLabel="حفظ القيم الافتراضية"
+    [canEdit]="canEdit()"
+    [changed]="edit.changed()"
+    [saving]="saving()"
+    [error]="refusal()"
+    (saved)="save()"
+  >
+    <fieldset class="kw-list">
+      <legend class="sr-only">المخزن الافتراضي</legend>
+      <ul data-testid="kw-rows">
+        @for (w of list.value(); track w.id) {
+          <li>
+            <label>
+              <input
+                type="radio"
+                name="kitchen-default-warehouse"
+                [checked]="form.warehouseId === w.warehouseId"
+                [disabled]="!canEdit() || saving() || (!w.warehouseIsActive && !w.isDefault)"
+                (change)="choose('warehouseId', w.warehouseId)"
+              />
+              <span class="kw-name">
+                <strong>{{ w.warehouseNameAr ?? '—' }}</strong>
+                <span class="kw-meta">{{ w.openLines ? 'بنود مفتوحة: ' + number(w.openLines) : 'لا بنود مفتوحة' }}</span>
+              </span>
+              @if (w.isDefault) {
+                <ams-pill variant="success">الافتراضي</ams-pill>
+              }
+              @if (!w.warehouseIsActive) {
+                <ams-pill variant="archived">غير نشط</ams-pill>
+              }
+            </label>
+            @if (canEdit() && !w.isDefault) {
+              <ams-button variant="ghost" size="sm" [disabled]="saving()" (click)="askRemove(w)">إزالة</ams-button>
+            }
+          </li>
+        } @empty {
+          <li class="kw-meta">لم يُضف أي مخزن بعد. لا يمكن إنشاء بند إنتاج قبل إضافة مخزن.</li>
+        }
+      </ul>
+    </fieldset>
+    <ams-field
+      kind="select"
+      label="الصندوق الافتراضي"
+      emptyLabel="بدون صندوق افتراضي"
+      [optional]="true"
+      [options]="fundOptions()"
+      [value]="form.fundId ?? ''"
+      [disabled]="!canEdit() || saving()"
+      [error]="funds.error() ? 'تعذّر تحميل الصناديق.' : null"
+      (valueChange)="choose('fundId', $event || null)"
+    />
+  </ams-settings-card>
+
+  @if (canEdit()) {
+    <ams-settings-card
+      heading="إضافة مخزن"
+      hint="المخزن المضاف يظهر عند إنشاء بند إنتاج، ويُستلم فيه أمر شراء البند."
+      saveLabel="إضافة المخزن"
+      [changed]="!!adding()"
+      [saving]="addBusy()"
+      [error]="addRefusal()"
+      (saved)="add()"
+    >
+      <ams-field
+        kind="select"
+        label="المخزن"
+        emptyLabel="اختر مخزنًا"
+        [optional]="true"
+        [options]="addOptions()"
+        [value]="adding() ?? ''"
+        [disabled]="addBusy()"
+        [error]="warehouses.error() ? 'تعذّر تحميل المخازن.' : null"
+        (valueChange)="pick($event)"
+      />
+    </ams-settings-card>
+  }
+} @else if (settings.error() || list.error()) {
+  <ams-card><ams-load-error message="تعذّر تحميل مخازن المطبخ." (retried)="retry()" /></ams-card>
+} @else {
+  <ams-card><ams-loading /></ams-card>
+}
+
+@if (canSeeLines()) {
+  <app-kitchen-closed-line-leftovers />
+}
+
+<ams-confirm-dialog
+  [open]="removing() !== null"
+  title="إزالة المخزن من مخازن المطبخ"
+  [description]="'لن يظهر «' + (removing()?.warehouseNameAr ?? '—') + '» عند إنشاء بند إنتاج. رصيده ومستنداته تبقى كما هي.'"
+  confirmLabel="إزالة"
+  [busy]="removeBusy()"
+  (confirmed)="remove()"
+  (dismissed)="askRemove(null)"
+>
+  @if (removeRefusal(); as said) {
+    <p class="kw-refusal" role="alert">{{ said }}</p>
+  }
+</ams-confirm-dialog>
+
+<ams-leave-confirm />

@@ -615,15 +615,17 @@ export const IA_GROUPS: readonly IaGroup[] = [
         title: 'إعدادات المطبخ',
         icon: 'settings',
         path: '/kitchen/setup',
-        // PNK: kitchens and seasons are gone; an old tab id lands on the production settings.
-        tabAliases: { kitchens: 'production-settings', seasons: 'production-settings' },
+        // association_docs#101: three sections in a side list. The warehouses joined the defaults, so the default warehouse is
+        // set in one place. PNK: kitchens and seasons are gone; every old tab id lands there.
+        tabAliases: { 'kitchen-warehouses': 'production-settings', kitchens: 'production-settings', seasons: 'production-settings' },
         ownsPaths: ['/kitchen/deletion-log'],
         tabParam: 'tab',
+        layout: 'side',
         tabs: [
           tab('categories', 'تصنيفات الوجبات', ['Kitchen.Meals.View'], null),
-          tab('production-settings', 'إعدادات الإنتاج', ['Kitchen.Settings.View'], null),
-          tab('kitchen-warehouses', 'مخازن المطبخ', ['Kitchen.Settings.View'], null),
-          tab('log', 'سجل الحذف', ['Kitchen.Production.View'], null),
+          tab('production-settings', 'المخازن والقيم الافتراضية', ['Kitchen.Settings.View'], null),
+          // The gate of `GET /api/kitchen/deletion-log`.
+          tab('log', 'سجل الحذف', ['Kitchen.Settings.View'], null),
         ],
       },
     ],

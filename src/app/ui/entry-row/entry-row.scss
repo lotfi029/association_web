@@ -1,0 +1,23 @@
+// The window's width changes under it (it is resized by its edge), so the row wraps by its own room, not the screen's.
+:host {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-items: end;
+  gap: var(--s2) var(--s4);
+  padding-block: var(--s3);
+  border-block-end: 1px solid var(--border);
+}
+
+.ams-entry-row__item {
+  display: grid;
+  gap: var(--s1);
+  align-self: center;
+  min-width: 0;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+
+  span {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}

@@ -113,12 +113,14 @@ describe('detailRoutes (SFW)', () => {
   });
 });
 
-/** #67: only «الإعدادات» asks before an unsaved card is left, also when just the section in the address changes. */
+/** #67, #101: «الإعدادات» and the kitchen's settings ask before an unsaved card is left, also when just the section in the address changes. */
 describe('hubRoutes: leaving an unsaved card', () => {
-  it('is asked on «الإعدادات», and every section has its screen', () => {
+  it('is asked on «الإعدادات» and the kitchen\'s, and every section has its screen', () => {
     const route = (path: string): Route => hubRoutes().find((r) => r.path === path)!;
-    expect(route('settings').canDeactivate).toEqual([leaveGuard]);
-    expect(route('settings').runGuardsAndResolvers).toBe('paramsOrQueryParamsChange');
+    for (const path of ['settings', 'kitchen/setup']) {
+      expect(route(path).canDeactivate, path).toEqual([leaveGuard]);
+      expect(route(path).runGuardsAndResolvers, path).toBe('paramsOrQueryParamsChange');
+    }
     expect(route('reports').canDeactivate).toBeUndefined();
     expect(missingLoaders()).toEqual([]);
   });

@@ -41,7 +41,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
-import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
+import { PurchaseReceipts } from '@data/kitchen/purchase-receipts';
 import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -100,7 +100,7 @@ export interface PoStoreOption {
 })
 export class PurchaseOrderDrawer {
   private readonly api = inject(PurchaseOrdersApiService);
-  private readonly kitchenApi = inject(KitchenProductionApiService);
+  private readonly receipts = inject(PurchaseReceipts);
   private readonly itemsApi = inject(ItemsApiService);
   private readonly documentsApi = inject(DocumentsApiService);
   private readonly router = inject(Router);
@@ -389,10 +389,7 @@ export class PurchaseOrderDrawer {
 
   /** A line's unit, «× factor» when it isn't the stock unit (AF-9). */
   protected lineUnit(line: PurchaseOrderLineDetail): string {
-    const name = line.uomId ? (this.referenceStore.units().get(line.uomId)?.nameAr ?? '—') : '—';
-    return line.conversionFactor && line.conversionFactor !== 1
-      ? `${name} (× ${number(line.conversionFactor)})`
-      : name;
+    return this.receipts.unitName(line);
   }
 
   protected async removeLine(line: PurchaseOrderLineDetail): Promise<void> {
@@ -541,9 +538,9 @@ export class PurchaseOrderDrawer {
     this.receiveError.set(null);
     try {
       const res = await firstValueFrom(
-        this.kitchenApi.receivePurchase(d.id, { lines, notes: this.receiveNotes().trim() || null }, this.receiveFile()),
+        this.receipts.send(d.id, { request: { lines, notes: this.receiveNotes().trim() || null }, invoice: this.receiveFile() }),
       );
-      this.toast.show(`استُلم في مخزن المطبخ بالإذن ${res.number}.`, 'success');
+      this.toast.show(this.receipts.doneText(res), 'success');
       this.receiveOpen.set(false);
       this.detail.reload();
       this.changed.emit();
@@ -574,15 +571,7 @@ export class PurchaseOrderDrawer {
     const d = this.detail.value();
     return d && this.inKitchen() ? `${d.number} · ${this.storeName()}` : null;
   });
-  protected readonly rowsToReceive = computed<readonly ReceiveRow[]>(() =>
-    this.openLines().map((l) => ({
-      id: l.id,
-      nameAr: l.productNameAr ?? this.referenceStore.items().get(l.productId)?.nameAr ?? '—',
-      unitAr: this.lineUnit(l),
-      remaining: this.remaining(l),
-      price: l.estimatedUnitCost ?? null,
-    })),
-  );
+  protected readonly rowsToReceive = computed<readonly ReceiveRow[]>(() => this.receipts.rows(this.detail.value()?.lines ?? []));
   /** While the order is read again its rows still show what was just received: nothing may be sent from them. */
   protected readonly settling = computed(() => this.busy() || this.detail.isLoading());
   private readonly receiveRowsPart = viewChild(AmsReceiveRows);
@@ -594,8 +583,8 @@ export class PurchaseOrderDrawer {
     const entry = rows?.read();
     if (!d || !rows || !entry) return;
     await this.run(async () => {
-      const receipt = await firstValueFrom(this.kitchenApi.receivePurchase(d.id, entry.request, entry.invoice));
-      this.toast.show(`استُلم في مخزن المطبخ بالإذن ${receipt.number}.`, 'success');
+      const receipt = await firstValueFrom(this.receipts.send(d.id, entry));
+      this.toast.show(this.receipts.doneText(receipt), 'success');
       rows.reset();
       this.detail.reload();
       this.changed.emit();
@@ -605,7 +594,7 @@ export class PurchaseOrderDrawer {
 
   // ─── receive against the PO (INV3-W2b: the purchase receipt document) ───────────────────────
   protected remaining(line: PurchaseOrderLineDetail): number {
-    return Math.max(0, Math.round((line.quantity - line.receivedQuantity) * 1000) / 1000);
+    return this.receipts.remaining(line);
   }
 
   protected receive(): void {

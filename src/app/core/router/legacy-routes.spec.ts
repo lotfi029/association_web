@@ -266,7 +266,8 @@ describe('legacy routes (D1)', () => {
     ['/kitchen/setup?tab=production-settings', 'ksetup.production-settings'],
     ['/kitchen/setup?tab=kitchens', 'ksetup.production-settings/kitchens'],
     ['/kitchen/setup?tab=seasons', 'ksetup.production-settings/seasons'],
-    ['/kitchen/setup?tab=kitchen-warehouses', 'ksetup.kitchen-warehouses'],
+    ['/kitchen/setup?tab=kitchen-warehouses', 'ksetup.production-settings/kitchen-warehouses'],
+    ['/kitchen/kitchens', 'ksetup.production-settings'],
     ['/kitchen/deletion-log', 'ksetup.log'],
   ])('#88: %s opens %s', (url, place) => {
     expect(opens(url)).toBe(place);

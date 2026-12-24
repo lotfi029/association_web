@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
-import { lineNow, lineOrders, lineStatus, type LineNowFacts } from './line-now';
+import type { LineMovementItem, MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import { heldNow, lineNow, lineOrders, lineStatus, type LineNowFacts } from './line-now';
 
 const facts = (over: Partial<LineNowFacts>): LineNowFacts => ({ status: 'AwaitingMaterials', orders: [], leftovers: false, mealsLeft: 0, ...over });
 const draft = { id: 'po1', number: 'PO_1', state: 'draft' } as const;
@@ -61,6 +61,27 @@ describe('lineStatus: five statuses plus «ملغى»', () => {
   });
 });
 
+describe('heldNow: what a line still holds of each item', () => {
+  const movement = (itemId: string, kind: string, qty: number) => ({ itemId, kind, qty }) as LineMovementItem;
+
+  it('adds what came in and takes off everything that left, to the gram', () => {
+    const held = heldNow([
+      movement('rice', 'Received', 5.1),
+      movement('rice', 'FromShared', 0.2),
+      movement('rice', 'Consumed', 4),
+      movement('rice', 'Wasted', 0.3),
+      movement('rice', 'Returned', 0.5),
+      movement('rice', 'Released', 0.4),
+      movement('oil', 'Received', 2),
+      movement('oil', 'ReceiptCancelled', 2),
+    ]);
+    expect([...held]).toEqual([
+      ['rice', 0.1],
+      ['oil', 0],
+    ]);
+  });
+});
+
 describe('lineOrders: the purchase orders a line still waits for', () => {
   const request = (purchaseOrderId: string | null, purchaseOrderStatus: string | null) =>
     ({ purchaseOrderId, purchaseOrderStatus, purchaseOrderNumber: purchaseOrderId && `N-${purchaseOrderId}` }) as MaterialRequestSummary;
@@ -83,5 +104,16 @@ describe('lineOrders: the purchase orders a line still waits for', () => {
       ['d', 'pending'],
     ]);
     expect(orders[0].number).toBe('N-a');
+  });
+
+  it('a received order is waited for until the API has given its goods to the line', () => {
+    const received = (status: string, over: Partial<MaterialRequestSummary> = {}) => lineOrders([{ ...request('a', 'Received'), status, transferDocumentId: null, ...over }]);
+    expect(received('Submitted').map((o) => o.state)).toEqual(['arrived']);
+    expect(received('PartiallyFulfilled').map((o) => o.state)).toEqual(['arrived']);
+    expect(received('Fulfilled')).toEqual([]);
+    // An old request that also waits for a transfer never closes by its order.
+    expect(received('PartiallyFulfilled', { transferDocumentId: 't1' })).toEqual([]);
+    expect(lineNow(facts({ orders: received('Submitted') }))).toMatchObject({ step: 'ordering', action: null });
+    expect(lineNow(facts({ orders: [...received('Submitted'), draft] })).step).toBe('start-order');
   });
 });

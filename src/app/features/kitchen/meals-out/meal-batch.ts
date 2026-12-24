@@ -13,7 +13,7 @@ export function bySoonest(a: MealBatchSummary, b: MealBatchSummary): number {
 
 /** The addresses that open a new hand-out and new waste with this batch chosen. Without `OverrideBatch` the hand-out's form
  * takes the meal and what is left only, and the API picks the batch. */
-export const handOutQuery = (b: MealBatchSummary) => ({ tab: 'distributions', new: '1', meal: b.mealId, batch: b.id });
+export const handOutQuery = (b: Pick<MealBatchSummary, 'id' | 'mealId'>) => ({ tab: 'distributions', new: '1', meal: b.mealId, batch: b.id });
 export const wasteQuery = (b: MealBatchSummary) => ({ tab: 'waste', new: '1', batch: b.id });
 
 /** Where waste came from: written by a person, by the expiry job, by a delivery of fewer than were handed out, or by cancelling

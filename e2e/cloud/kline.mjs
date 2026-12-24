@@ -3,9 +3,11 @@
 //      role's tabs, the address keeps the open tab, and its full-page icon opens the same tabs as a page; no failed call,
 //      no visible id, no Latin word. On a phone the window fills the screen and the main button stays at its bottom.
 //   2. A run's old address opens its line on that run.
-//   3. «بدء الإنتاج» is one click with no window, on a KPROOF line made for it by the API's own kv2 proof library.
-//   4. Its materials and costs are edited in their rows (association_docs#90), as KitchenManager on that same line first: an extra
-//      and another cost are added, the extra is changed, both are removed, with no second window; the line ends «جاهز» again.
+//   3. The Cook makes a KPROOF line (from the API's own kv2 proof library) with no window on top (association_docs#92):
+//      «بدء الإنتاج» is one click, and finishing as planned is two. On a phone fewer are made: what is left goes back in two
+//      parts. Then «صرف» opens a hand-out with the line's meal chosen.
+//   4. Before the Cook makes the desktop line, the KitchenManager edits its materials and costs in their rows (association_docs#90):
+//      an extra and another cost are added, the extra is changed, both are removed, with no second window; it ends «جاهز» again.
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kline.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -183,33 +185,82 @@ async function rows(browser, lineId) {
   await s.context.close();
 }
 
-async function start(browser) {
-  const lineId = await readyLine();
-  await rows(browser, lineId);
-  const s = await login(browser, 'Cook');
-  const { page } = s;
+async function make(browser, device, lineId) {
+  const s = await login(browser, 'Cook', { viewport: DEVICES[device] });
+  const { page, net } = s;
+  const who = `Cook (${device})`;
+  const from = net.length;
   await visit(page, `/kitchen/production?tab=lines&open=${lineId}`);
   const main = page.locator(MAIN);
   await main.waitFor({ timeout: 10000 });
-  const label = (await main.innerText()).trim();
-  const [answer] = await Promise.all([
-    page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/production-lines/${lineId}/`), { timeout: 15000 }),
-    main.click(),
-  ]);
-  await page.locator(`${id('line-step')}[data-step="finish"]`).waitFor({ timeout: 10000 });
-  const windows = await page.locator('[role="dialog"]:visible').count();
-  proof.check('Cook: «بدء الإنتاج» is one click with no window', label === 'بدء الإنتاج' && answer.ok() && windows === 1, `«${label}» → ${answer.status()}, windows open: ${windows}`);
-  await proof.step(s, 'start production');
+  /** Presses the main button, whose call is `call`; then the line is on `next`. */
+  const press = async (what, expected, call, next) => {
+    const label = (await main.innerText()).trim();
+    const [answer] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/production-lines/${lineId}/${call}`), { timeout: 15000 }),
+      main.click(),
+    ]);
+    await page.locator(`${id('line-step')}[data-step="${next}"]`).waitFor({ timeout: 10000 });
+    await page.waitForLoadState('networkidle');
+    const windows = await page.locator('[role="dialog"]:visible').count();
+    proof.check(`${who}: ${what}, with no window on top`, label === expected && answer.ok() && windows === 1, `«${label}» → ${answer.status()}, windows open: ${windows}`);
+    if (shots) await page.screenshot({ path: `${shots}/kline-make-${device}-${call}-${next}.png` });
+    const latin = await latinWords(page, id('drawer-window'));
+    proof.check(`${who}: ${what}: no Latin word`, !latin.length, latin.join(', '));
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    proof.check(`${who}: ${what}: nothing wider than the screen`, wide <= 0, String(wide));
+    await proof.step(s, what);
+  };
+  await press('«بدء الإنتاج» is one click', 'بدء الإنتاج', 'start', 'finish');
+
+  const fewer = device === 'phone';
+  const servings = page.getByLabel('عدد الحصص المنتجة');
+  await servings.waitFor({ timeout: 10000 });
+  const planned = Number(await servings.inputValue());
+  const made = fewer ? planned - 1 : planned;
+  if (fewer) {
+    await servings.fill(String(made));
+    await page.waitForLoadState('networkidle');
+  }
+  if (shots) await page.screenshot({ path: `${shots}/kline-make-${device}-rows.png` });
+  await main.click();
+  await page.locator(id('line-finish-check')).waitFor({ timeout: 10000 });
+  await press(fewer ? 'finishing with fewer servings' : 'finishing as planned is two clicks', `تأكيد: أُنتجت ${made} حصة`, 'finish', fewer ? 'return' : 'done');
+  proof.check(`${who}: the new batch is shown`, (await page.locator(id('line-batch')).innerText()).includes(`بقي ${made} من ${made}`));
+
+  if (fewer) {
+    const back = page.locator(`${id('line-leftovers')} [role="group"]`).first().getByLabel('يُرجع');
+    const left = Number(await back.inputValue());
+    await back.fill(String(Math.round(left * 500) / 1000));
+    await press('a part of what is left goes back', 'إرجاع للمخزن', 'return-leftover', 'return');
+    const rest = Number(await back.inputValue());
+    proof.check(`${who}: the rest is filled in`, rest > 0 && rest < left, `${left} → ${rest}`);
+    await press('the rest goes back', 'إرجاع للمخزن', 'return-leftover', 'done');
+  }
+
+  await main.click();
+  await page.locator(id('hand-out-create')).waitFor({ timeout: 10000 });
+  await page.waitForLoadState('networkidle');
+  const row = page.locator(id('hand-out-row')).first();
+  const [meal, count] = [await row.getByLabel('الوجبة').inputValue(), await row.getByLabel('الحصص').inputValue()];
+  proof.check(`${who}: «صرف» opens a hand-out of the line's meal`, !!meal && count === String(made), `meal chosen: ${!!meal}, servings: ${count}`);
+  await proof.step(s, 'hand out');
+  const bad = failedSince(net, from);
+  proof.check(`${who}: from start to hand-out: no failed call`, !bad.length, bad.join(', '));
   await s.context.close();
 }
 
 const browser = await launch();
 try {
   const found = await pick();
+  // One after the other: the proof library numbers what it makes.
+  const ready = {};
+  for (const device of Object.keys(DEVICES)) ready[device] = await readyLine();
   // Independent sessions, each in its own context.
   const done = await Promise.allSettled([
     ...['Admin', 'KitchenManager', 'Cook'].flatMap((role) => Object.keys(DEVICES).map((device) => walk(browser, role, device, found))),
-    start(browser),
+    rows(browser, ready.desk).finally(() => make(browser, 'desk', ready.desk)),
+    make(browser, 'phone', ready.phone),
   ]);
   for (const r of done) {
     if (r.status === 'rejected') {

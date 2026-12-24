@@ -38,7 +38,7 @@ import { lineRead } from './row-edits';
                 <td class="num" data-label="المطلوب">{{ number(m.plannedTotal) }}</td>
                 <td class="num" data-label="المستهلك">{{ number(m.consumed) }}</td>
                 <td class="num" data-label="الهدر">{{ number(m.wasted) }}</td>
-                <td class="num" data-label="المتبقي">{{ number(m.retained) }}</td>
+                <td class="num" data-label="المتبقي">{{ number(left().get(m.itemId) ?? 0) }}</td>
               </tr>
             } @empty {
               <tr><td colspan="5" class="muted">لا مواد لهذا البند.</td></tr>
@@ -114,6 +114,9 @@ export class LineNeeds {
   /** The tab was opened: only then are the materials read. */
   readonly on = input(false);
   protected readonly needs = lineRead((id) => this.api.lineMaterials(id), () => this.on() && this.store.isOpen());
+
+  /** What is left of each item now: the card of a produced line stays as it finished. */
+  protected readonly left = computed(() => new Map(this.store.leftovers().map((m) => [m.itemId, m.retained])));
 
   /** The unit, and whether the line has the item only as an extra. */
   private readonly onCard = computed(() => new Map((this.store.card()?.materials ?? []).map((m) => [m.itemId, m])));

@@ -8,11 +8,19 @@ import { LineStore } from './line-store';
   imports: [AmsButton],
   template: `
     @if (store.main(); as action) {
-      <ams-button variant="primary" [disabled]="store.busy()" data-testid="line-main" (click)="store.runStep()">{{ action.label }}</ams-button>
+      <ams-button variant="primary" [disabled]="store.settling()" data-testid="line-main" (click)="press($event)">{{ store.asking() ?? action.label }}</ams-button>
+      @if (store.asking()) {
+        <ams-button [disabled]="store.settling()" data-testid="line-main-back" (click)="store.asking.set(null)">تعديل</ams-button>
+      }
     }
   `,
   host: { style: 'display: contents' },
 })
 export class LineMain {
   protected readonly store = inject(LineStore);
+
+  /** The confirmation takes the button's own place, so the second click of a double click never gives it. */
+  protected press(event: MouseEvent): void {
+    if (event.detail < 2) this.store.runStep();
+  }
 }

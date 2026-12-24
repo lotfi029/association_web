@@ -1,9 +1,5 @@
 @for (entry of entries(); track entry.row.id) {
-  <div class="ams-receive__row" role="group" [attr.aria-label]="entry.row.nameAr" [attr.data-row-id]="entry.row.id">
-    <div class="ams-receive__item">
-      <strong>{{ entry.row.nameAr }}</strong>
-      <span>الباقي {{ number()(entry.row.remaining) }} {{ entry.row.unitAr }}</span>
-    </div>
+  <ams-entry-row [name]="entry.row.nameAr" [note]="'الباقي ' + number()(entry.row.remaining) + ' ' + entry.row.unitAr" [attr.data-row-id]="entry.row.id">
     <ams-field
       label="المستلم"
       kind="number"
@@ -32,7 +28,7 @@
       />
       <span>تحديث سعر الصنف؟</span>
     </label>
-  </div>
+  </ams-entry-row>
 }
 @if (problem(); as p) {
   <p class="ams-receive__problem" role="alert" [id]="problemId">{{ p.text }}</p>

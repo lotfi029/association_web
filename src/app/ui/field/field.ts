@@ -108,6 +108,7 @@ export interface FieldOption {
             [placeholder]="placeholder()"
             [disabled]="disabled()"
             [value]="value() ?? ''"
+            [attr.inputmode]="kind() === 'number' && (minValue() ?? -1) >= 0 ? 'decimal' : null"
             [attr.step]="step()"
             [attr.min]="minValue()"
             [attr.max]="maxValue()"
@@ -178,6 +179,7 @@ export class AmsField<TValue extends string | number | null = string> {
    * disabled «— اختر —» until something is picked, and auto-picks the only option when there is just one. */
   readonly optional = input(false);
   readonly emptyLabel = input<string | null>(null);
+  /** From zero up, a phone shows the keyboard of digits only (it has no minus sign). */
   readonly minValue = input<number | null>(null);
   readonly maxValue = input<number | null>(null);
   /** BS-W0: `kind="date"`/`"month"` only — ISO bounds (not `min`/`max`: see `minValue`'s note on Signal Forms). */

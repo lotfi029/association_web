@@ -29,7 +29,11 @@ export const MANAGER = [...COOK, 'Kitchen.Production.Cancel', 'Kitchen.Productio
 
 export interface LineWorld {
   status: string;
-  orders: { id: string; number: string | null; status: string }[];
+  orders: { id: string; number: string | null; status: string; requestStatus?: string }[];
+  /** What any of `orders` answers when it is read, over the fixture's own. */
+  order: Record<string, unknown>;
+  /** The draft purchase orders a purchase can be added to. */
+  drafts: Record<string, unknown>[];
   /** What the line holds now. The card of a produced line is frozen, so there it goes on saying 2. */
   retained: number;
   toBuy: number;
@@ -43,6 +47,8 @@ export interface LineWorld {
   held: readonly string[];
   /** `METHOD url` → the server's sentence it refuses with. */
   refuse: Record<string, string>;
+  /** `METHOD url` → what a write answers (nothing named answers `{}`). */
+  reply: Record<string, unknown>;
   /** Every write, and the reads, in order. */
   calls: { readonly method: string; readonly url: string; readonly body: unknown }[];
   /** The purchase orders opened in their window. */
@@ -52,6 +58,8 @@ export interface LineWorld {
 export const newWorld = (over: Partial<LineWorld> = {}): LineWorld => ({
   status: 'Ready',
   orders: [],
+  order: {},
+  drafts: [],
   retained: 0,
   toBuy: 0,
   batch: null,
@@ -61,6 +69,7 @@ export const newWorld = (over: Partial<LineWorld> = {}): LineWorld => ({
   runCount: 0,
   held: MANAGER,
   refuse: {},
+  reply: {},
   calls: [],
   opened: [],
   ...over,
@@ -83,12 +92,21 @@ function material(w: LineWorld, over: object) {
   };
 }
 
+export const orderLine = (over: object = {}) => ({
+  id: 'pl1', productId: 'i1', productNameAr: 'أرز', quantity: 5, receivedQuantity: 0, notes: null, estimatedUnitCost: 30, uomId: 'kg', conversionFactor: 1, ...over,
+});
+
 function movement(kind: string, qty: number) {
   return { id: kind, itemId: 'i1', kind, qty, value: null, invDocumentId: null, invDocumentNumber: null, sourceType: null, sourceId: null, atUtc: '2026-12-24T09:00:00Z' };
 }
 
 function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
+  const order = w.orders.find((o) => req.url === `/api/inventory/purchase-orders/${o.id}`);
+  if (order) return { id: order.id, number: order.number, status: order.status, supplierId: 's2', supplierNameAr: 'شركة الوادي', source: 'KitchenLine', kitchenRaised: true, toKitchen: true, kitchenLineId: 'l1', requestedDeliveryDate: null, lines: [orderLine()], ...w.order };
   const money = w.held.includes('Kitchen.Costing.View');
+  // Every line lacks the same: `l1`, and any other a purchase for several lines names.
+  const lineId = /^\/api\/kitchen\/production-lines\/([^/]+)\/materials$/.exec(req.url)?.[1];
+  if (lineId) return { lineId, number: 'KPO_0001', approved: true, totalValue: null, items: [{ itemId: 'i1', itemNameAr: 'أرز', needed: 5, fromStore: 0, fromWarehouse: 0, consumed: 0, onOrder: w.orders.length ? 3 : 0, toBuy: w.toBuy, unitPrice: money ? 30 : null, value: null }] };
   const run = { id: 'r1', number: 'KRN_0001', runDate: '2026-12-25', startAtUtc: '2026-12-25T08:00:00Z', endAtUtc: '2026-12-25T10:00:00Z', servings: 50, cost: money ? 900 : null, wasteCost: null, employeeId: null };
   const at = '2026-12-24T09:00:00Z';
   switch (req.url) {
@@ -104,7 +122,7 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
       return {
         line: line(w), ingredients: [], history: [],
         movements: w.retained ? [movement('Received', w.retained + 1), movement('Released', 1)] : [],
-        materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: 'Submitted', neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, lines: [] })),
+        materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: o.requestStatus ?? 'Submitted', transferDocumentId: null, neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, lines: [] })),
       };
     case `${LINE}/card`:
       return {
@@ -120,8 +138,14 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
           { fromStatus: 'AwaitingMaterials', toStatus: 'PartiallyProduced', note: null, employeeId: null, atUtc: at },
         ],
       };
-    case `${LINE}/materials`:
-      return { lineId: 'l1', number: 'KPO_0001', approved: true, totalValue: null, items: [{ itemId: 'i1', itemNameAr: 'أرز', needed: 5, fromStore: 0, fromWarehouse: 0, consumed: 0, onOrder: w.orders.length ? 3 : 0, toBuy: w.toBuy, unitPrice: null, value: null }] };
+    case '/api/inventory/purchase-orders':
+      return w.drafts;
+    case '/api/inventory/items/i1/uoms':
+      return [{ uomId: 'kg', nameAr: 'كجم', factor: 1, source: 'Stock' }, { uomId: 'bag', nameAr: 'شوال', factor: 25, source: 'Item' }];
+    case '/api/kitchen/lookups/funds':
+      return [{ id: 'f1', code: 'F1', nameAr: 'صندوق المطبخ', isActive: true }, { id: 'f2', code: 'F2', nameAr: 'صندوق الزكاة', isActive: true }];
+    case '/api/kitchen/lookups/products':
+      return [{ id: 'i3', sku: 'X', nameAr: 'ملح', unitNameAr: 'كجم', allowsFractions: true, isActive: true, stockUomId: 'kg', isTemplate: false }];
     case '/api/kitchen/meal-batches':
       return [...w.otherBatches, ...(w.batch ? [{ id: 'b1', useByUtc: at, ...w.batch }] : [])].map((b) => ({ number: 'KMB_0001', mealId: 'm1', produced: 50, inWarehouse: 0, ...b }));
     case `${LINE}/run-preview`: {
@@ -157,7 +181,7 @@ export function lineProviders(w: LineWorld): (Provider | EnvironmentProviders)[]
           w.calls.push({ method: req.method, url: req.url, body: req.body });
           const detail = w.refuse[`${req.method} ${req.url}`];
           if (detail) return throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Kitchen.Refused', status: 409, detail } }));
-          return of(new HttpResponse({ body: req.method === 'GET' ? answer(w, req) : {} }));
+          return of(new HttpResponse({ body: req.method === 'GET' ? answer(w, req) : (w.reply[`${req.method} ${req.url}`] ?? {}) }));
         },
       },
     },
@@ -165,7 +189,7 @@ export function lineProviders(w: LineWorld): (Provider | EnvironmentProviders)[]
     {
       provide: ReferenceStore,
       useValue: {
-        meals: () => new Map(), activeMeals: () => new Map(), suppliers: () => suppliers, employeeNames: () => new Map(), items: () => new Map(),
+        meals: () => new Map(), activeMeals: () => new Map(), suppliers: () => suppliers, employeeNames: () => new Map(), items: () => new Map(), units: () => new Map([['kg', { id: 'kg', nameAr: 'كجم', allowsFractions: true }]]),
         resolveSuppliers: () => undefined, resolveEmployeeNames: () => undefined, resolveItems: () => undefined, searchSuppliers: () => Promise.resolve([]),
       },
     },

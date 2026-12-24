@@ -105,4 +105,15 @@ describe('lineOrders: the purchase orders a line still waits for', () => {
     ]);
     expect(orders[0].number).toBe('N-a');
   });
+
+  it('a received order is waited for until the API has given its goods to the line', () => {
+    const received = (status: string, over: Partial<MaterialRequestSummary> = {}) => lineOrders([{ ...request('a', 'Received'), status, transferDocumentId: null, ...over }]);
+    expect(received('Submitted').map((o) => o.state)).toEqual(['arrived']);
+    expect(received('PartiallyFulfilled').map((o) => o.state)).toEqual(['arrived']);
+    expect(received('Fulfilled')).toEqual([]);
+    // An old request that also waits for a transfer never closes by its order.
+    expect(received('PartiallyFulfilled', { transferDocumentId: 't1' })).toEqual([]);
+    expect(lineNow(facts({ orders: received('Submitted') }))).toMatchObject({ step: 'ordering', action: null });
+    expect(lineNow(facts({ orders: [...received('Submitted'), draft] })).step).toBe('start-order');
+  });
 });

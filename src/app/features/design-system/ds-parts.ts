@@ -146,6 +146,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <div class="ds-demo__row"><ams-contact-links phone="01000000000" name="اسم للتجربة" /></div>
       <div class="ds-demo__row"><ams-need-chips [needs]="needs" /></div>
       <div class="ds-demo__row">دفتر حركة المخزون <ams-pin-button name="دفتر حركة المخزون" [on]="pinned()" (toggled)="pinned.set(!pinned())" /></div>
+      <div class="ds-demo__row">قائمة مكتملة <ams-pin-button name="الأرصدة" [on]="false" [disabled]="true" note="الحد 5 صفحات" /></div>
       <p>تاريخ: <ams-date value="2026-12-23" /></p>
       <ams-toast />
     </section>

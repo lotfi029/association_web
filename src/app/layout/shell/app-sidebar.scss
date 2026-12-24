@@ -304,7 +304,7 @@
   }
 }
 
-// An expanded page row: the link, and beside it its pin button (styled in `styles/_shell.scss`).
+// An expanded page row: the link, and beside it its pin button (`ams-pin-button`; its rest state is in `styles/_shell.scss`).
 .sb__row {
   display: flex;
   align-items: center;

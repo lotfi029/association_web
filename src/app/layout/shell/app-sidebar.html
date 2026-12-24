@@ -241,18 +241,12 @@
 
 <!-- A page's pin button, beside its link: in the open menu, and in the rail's flyouts, where it is an item of the menu. -->
 <ng-template #pinButton let-page let-inFlyout="inFlyout">
-  <button
-    type="button"
-    class="sb__pin"
-    [class.sb__pin--on]="isPinned(page.id)"
-    [attr.role]="inFlyout ? 'menuitemcheckbox' : null"
-    [attr.aria-checked]="inFlyout ? isPinned(page.id) : null"
-    [attr.aria-pressed]="inFlyout ? null : isPinned(page.id)"
-    [title]="pinLabel(page)"
-    [disabled]="!isPinned(page.id) && !canPinMore()"
-    (click)="onPin(page.id)"
-  >
-    <ams-icon [name]="isPinned(page.id) ? 'pinOff' : 'pin'" [size]="14" />
-    <span class="sr-only">{{ pinLabel(page) }}</span>
-  </button>
+  <ams-pin-button
+    [name]="page.label"
+    [on]="isPinned(page.id)"
+    [inMenu]="inFlyout"
+    [disabled]="!canPin(page.id)"
+    [note]="canPin(page.id) ? '' : pinLimit"
+    (toggled)="onPin(page.id)"
+  />
 </ng-template>

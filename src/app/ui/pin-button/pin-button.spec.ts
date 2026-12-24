@@ -5,10 +5,12 @@ import { AmsPinButton } from './pin-button';
 
 @Component({
   imports: [AmsPinButton],
-  template: `<ams-pin-button name="دفتر الحركة" [on]="on()" (toggled)="on.set(!on())" />`,
+  template: `<ams-pin-button name="دفتر الحركة" [on]="on()" [disabled]="full()" [note]="full() ? 'الحد 5 صفحات' : ''" [inMenu]="inMenu()" (toggled)="on.set(!on())" />`,
 })
 class Host {
   readonly on = signal(false);
+  readonly full = signal(false);
+  readonly inMenu = signal(false);
 }
 
 describe('ams-pin-button', () => {
@@ -24,5 +26,28 @@ describe('ams-pin-button', () => {
     button.click();
     fixture.detectChanges();
     expect(state()[2]).toBe('false');
+  });
+
+  it('that cannot pin more says why in its name, and does nothing when pressed', () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.full.set(true);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    expect(button.getAttribute('aria-label')).toBe('تثبيت دفتر الحركة (الحد 5 صفحات)');
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(fixture.componentInstance.on()).toBe(false);
+  });
+
+  it('inside a menu is an item of the menu that is checked or not', () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.inMenu.set(true);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    const state = () => ['role', 'aria-checked', 'aria-pressed'].map((name) => button.getAttribute(name));
+    expect(state()).toEqual(['menuitemcheckbox', 'false', null]);
+    button.click();
+    fixture.detectChanges();
+    expect(state()).toEqual(['menuitemcheckbox', 'true', null]);
   });
 });

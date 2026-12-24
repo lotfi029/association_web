@@ -291,19 +291,19 @@ describe('app-sidebar (UIA-S)', () => {
       h.pins.set([]);
     });
     expect(el.querySelector<HTMLElement>('[data-testid="sb-pins"]')!.hidden).toBe(true);
-    const toggle = (id: string) => el.querySelector(`[data-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('.sb__pin')!;
-    expect(toggle('kprod').textContent!.trim()).toBe('تثبيت الإنتاج');
+    const toggle = (id: string) => el.querySelector(`[data-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('ams-pin-button button')!;
+    expect(toggle('kprod').getAttribute('aria-label')).toBe('تثبيت الإنتاج');
     toggle('kprod').click();
     expect(host.pinned).toEqual(['kprod']);
     host.pins.set(['kprod']);
     render();
     expect(el.querySelector<HTMLElement>('[data-testid="sb-pins"]')!.hidden).toBe(false);
-    expect(toggle('kprod').textContent!.trim()).toBe('إلغاء تثبيت الإنتاج');
+    expect(toggle('kprod').getAttribute('aria-label')).toBe('إلغاء تثبيت الإنتاج');
     expect(toggle('kprod').getAttribute('aria-pressed')).toBe('true');
     host.pins.set(['a', 'b', 'c', 'd', 'kprod']);
     render();
     expect(toggle('stock').disabled).toBe(true);
-    expect(toggle('stock').textContent!.trim()).toBe('تثبيت الأرصدة (الحد 5 صفحات)');
+    expect(toggle('stock').getAttribute('aria-label')).toBe('تثبيت الأرصدة (الحد 5 صفحات)');
     expect(toggle('kprod').disabled).toBe(false);
   });
 
@@ -346,8 +346,8 @@ describe('app-sidebar (UIA-S)', () => {
   });
 
   describe('collapsed: the pin buttons in the lists', () => {
-    const pin = (root: HTMLElement, id: string) => root.querySelector(`[data-flyout-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('.sb__pin')!;
-    const name = (button: HTMLElement) => button.textContent!.trim();
+    const pin = (root: HTMLElement, id: string) => root.querySelector(`[data-flyout-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('ams-pin-button button')!;
+    const name = (button: HTMLElement) => button.getAttribute('aria-label');
 
     it('a module\'s list pins and unpins its pages, with the open menu\'s labels, and stays open', () => {
       const { host, mod, render, flyout } = setup();

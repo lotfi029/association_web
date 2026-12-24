@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The design-system gate (first built as NWF N5, association_docs needs-workflow 08 §3.4). It is turned on for each
-# module as that module moves onto the shared parts: the whole Beneficiaries module and the ui/ parts below. It fails on:
+# module as that module moves onto the shared parts: the files are listed below, with no exclusions. It fails on:
 #   1. a colour that is not a token: hex, rgb()/rgba()/hsl(), or a named colour on a colour property;
 #   2. a raw px font size (only the --fs-* scale);
 #   3. spacing off the 4px scale (margin / padding / gap / inset in px: 0 4 8 12 16 20 24 32 40 only);
@@ -11,7 +11,18 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-FILES=(src/app/features/beneficiaries src/app/ui/need-chips src/app/ui/record-top src/app/ui/module-home src/app/ui/settings-card src/app/ui/list-frame src/app/ui/load-state)
+FILES=(
+  # The Beneficiaries module.
+  src/app/features/beneficiaries
+  # The pages outside the modules (association_docs#65): the frame, «الرئيسية», «التقارير», «الإعدادات» and sign-in.
+  src/app/layout src/styles/_shell.scss
+  src/app/features/home src/app/features/auth src/app/features/settings src/app/features/organization
+  src/app/features/identity/password-policy src/app/features/identity/audit-log
+  src/app/features/inventory/reports src/app/features/kitchen/reports src/app/features/finance/reports
+  # Shared parts.
+  src/app/ui/{need-chips,record-top,module-home,settings-card,list-frame,load-state}
+  src/app/ui/{report-shell,pager,table,field,card,brand-mark,pin-button,drawer}
+)
 INCLUDE=(--include=*.ts --include=*.html --include=*.scss)
 COMMENT='^[^:]+:[0-9]+:\s*(//|\*|/\*|<!--)'
 
@@ -31,7 +42,8 @@ add font-px < <(grep -rnE 'font-size\s*:\s*[0-9.]+px' "${FILES[@]}" "${INCLUDE[@
 while IFS= read -r line; do
   decl="${line#*:*:}"
   value="${decl#*:}"
-  for n in $(printf '%s' "$value" | grep -oE '[0-9.]+px' | tr -d 'px'); do
+  while [[ "$value" =~ ([0-9.]+)px(.*) ]]; do
+    n="${BASH_REMATCH[1]}" value="${BASH_REMATCH[2]}"
     case "$n" in 0|4|8|12|16|20|24|32|40) ;; *) hits+="[spacing] $line"$'\n'; break ;; esac
   done
 done < <(grep -rnE '\b(margin|padding|gap|row-gap|column-gap|inset)(-[a-z-]+)?\s*:[^;]*[0-9]px' "${FILES[@]}" "${INCLUDE[@]}" | grep -vE "$COMMENT" || true)

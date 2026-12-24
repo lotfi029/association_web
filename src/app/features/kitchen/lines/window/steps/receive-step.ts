@@ -52,7 +52,7 @@ export class ReceiveStep implements LineStep {
   private readonly part = viewChild(AmsReceiveRows);
   protected readonly number = number;
   protected readonly money = money;
-  readonly readFirst = true;
+  readonly filled = true;
 
   protected readonly receivable = computed(() => !!this.store.order()?.toKitchen);
   protected readonly rows = computed(() => this.receipts.rows(this.store.order()?.lines ?? []));

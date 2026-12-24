@@ -21,6 +21,12 @@ export class AmsLeaveConfirm {
   /** A page's `mayLeave`: it asks only about unsaved changes, and while a save runs nobody leaves. */
   mayLeave(page: { readonly saving: boolean; readonly changed: boolean }): boolean | Promise<boolean> {
     if (page.saving) return false;
-    return page.changed ? this.dialog().request() : true;
+    if (!page.changed) return true;
+    const dialog = this.dialog();
+    // Answered: it closes itself, because what was left may stay on screen (a window over its list, another version).
+    return dialog.request().then((leaves) => {
+      dialog.close();
+      return leaves;
+    });
   }
 }

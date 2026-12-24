@@ -1,5 +1,5 @@
 import { InventoryPermissions, KitchenPermissions, type Permission } from '@core/permissions/permissions';
-import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import type { LineMovementItem, MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
 
 /** What a line waits for. Each is one section of «الآن» (`window/steps/`). */
 export type LineStepId = 'activate' | 'buy' | 'ordering' | 'start-order' | 'receive' | 'start' | 'finish' | 'return' | 'done' | 'cancelled';
@@ -82,6 +82,17 @@ export function lineOrders(requests: readonly MaterialRequestSummary[]): readonl
     if (r.purchaseOrderId && state) orders.set(r.purchaseOrderId, { id: r.purchaseOrderId, number: r.purchaseOrderNumber, state });
   }
   return [...orders.values()];
+}
+
+/** What the line holds of each item now, summed as the API does (`LineMaterialMovement.SignOf`). The card of a produced line
+ * is frozen as it finished, so it never shows a return. */
+export function heldNow(movements: readonly LineMovementItem[]): ReadonlyMap<string, number> {
+  const held = new Map<string, number>();
+  for (const { itemId, kind, qty } of movements) {
+    const cameIn = kind === 'Received' || kind === 'FromShared';
+    held.set(itemId, Math.round(((held.get(itemId) ?? 0) + (cameIn ? qty : -qty)) * 1000) / 1000);
+  }
+  return held;
 }
 
 /** The spec's table (association_docs#109, «The line's «الآن»»): the one place that says what a line needs next. */

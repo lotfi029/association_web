@@ -40,6 +40,7 @@ const OLD = [
   ['/kitchen/deliveries', '/kitchen/supply', 'material-requests', 'transfers'],
   ['/kitchen/supply?tab=returns&part=write-offs', '/kitchen/supply', 'returns', 'write-offs'],
   ['/kitchen/write-offs', '/kitchen/supply', 'returns', 'write-offs'],
+  ['/kitchen/returns', '/kitchen/supply', 'returns', 'returns'],
   ['/kitchen/meal-batches', '/kitchen/meals', 'batches'],
   ['/kitchen/distributions', '/kitchen/meals', 'distributions'],
   ['/kitchen/waste', '/kitchen/meals', 'waste'],

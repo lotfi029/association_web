@@ -36,7 +36,7 @@ export class BuyStep implements LineStep {
   protected readonly store = inject(LineStore);
   private readonly api = inject(KitchenProductionApiService);
   private readonly rows = viewChild(KitchenPurchaseRows);
-  readonly readFirst = true;
+  readonly filled = true;
 
   protected readonly heading = computed(() => {
     const n = this.store.toBuy().length;

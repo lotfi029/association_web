@@ -239,7 +239,8 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/deliveries', to: '/kitchen/supply', query: { tab: 'transfers' } },
   { from: '/kitchen/stock', to: '/kitchen/supply', query: { tab: 'store' } },
   { from: '/kitchen/write-offs', to: '/kitchen/supply', query: { tab: 'write-offs' } },
-  { from: '/kitchen/returns', to: '/kitchen/supply', query: { tab: 'returns' } },
+  // association_docs#98: returns and write-offs are one list, and `part` is the kind it opens on.
+  { from: '/kitchen/returns', to: '/kitchen/supply', query: { tab: 'returns', part: 'returns' } },
   { from: '/kitchen/meal-batches', to: '/kitchen/meals', query: { tab: 'batches' } },
   { from: '/kitchen/distributions', to: '/kitchen/meals', query: { tab: 'distributions' } },
   { from: '/kitchen/waste', to: '/kitchen/meals', query: { tab: 'waste' } },
@@ -276,9 +277,11 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'material-requests' }, when: (q) => !q['tab'] || q['tab'] === 'requests', drop: ['new'] },
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'transfers' }, when: (q) => q['tab'] === 'deliveries', drop: ['open'] },
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'store' }, when: (q) => q['tab'] === 'stock' },
-  { from: '/kitchen/materials', to: '/kitchen/supply', when: (q) => q['tab'] === 'write-offs' || q['tab'] === 'returns' },
+  { from: '/kitchen/materials', to: '/kitchen/supply', query: { part: 'returns' }, when: (q) => q['tab'] === 'returns' },
+  { from: '/kitchen/materials', to: '/kitchen/supply', when: (q) => q['tab'] === 'write-offs' },
   // KV2's «مواد المطبخ حسب البند» → «المواد» (a tab carries).
   { from: '/kitchen/store', to: '/kitchen/supply', query: { tab: 'store' }, when: (q) => !q['tab'] },
+  { from: '/kitchen/store', to: '/kitchen/supply', query: { part: 'returns' }, when: (q) => q['tab'] === 'returns' },
   { from: '/kitchen/store', to: '/kitchen/supply' },
   // association_docs#88: «الوجبات والوصفات» moved from the setup page to «الإنتاج». KV2's page of that name lands there too; its
   // other tabs and «سجل الحذف» are on «الإعدادات».

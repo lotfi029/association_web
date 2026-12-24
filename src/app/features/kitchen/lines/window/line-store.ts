@@ -1,19 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
-import { firstValueFrom, forkJoin, interval, take, type Observable } from 'rxjs';
+import { Injectable, InjectionToken, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { firstValueFrom, forkJoin, interval, of, take, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions, type Permission } from '@core/permissions/permissions';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
+import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
+import type { LineCardBatch } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { TabItem } from '@ui/tabs/tabs';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../../shared/kitchen-pill';
-import { BUY_ACTION, lineNow, lineOrders, lineStatus } from '../line-now';
+import { BUY_ACTION, heldNow, lineNow, lineOrders, lineStatus } from '../line-now';
 
 export type LineTabId = 'now' | 'materials' | 'cost' | 'log';
 
@@ -22,8 +24,8 @@ export interface LineStep {
   run(): void | Promise<void>;
   /** The button's words, when the click now does something else than the step's own action. */
   label?(): string | null;
-  /** The step sends rows a person reads first: a card's button only opens on it. */
-  readonly readFirst?: boolean;
+  /** The step is a form to look over first: a card's button opens the line on it and does not press it. */
+  readonly filled?: boolean;
 }
 /** Each step component provides itself under this token; «الآن» finds it there. */
 export const LINE_STEP = new InjectionToken<LineStep>('LINE_STEP');
@@ -46,6 +48,7 @@ export class LineStore {
   private readonly production = inject(KitchenProductionApiService);
   private readonly runs = inject(KitchenRunsApiService);
   private readonly purchaseOrders = inject(PurchaseOrdersApiService);
+  private readonly mealsOut = inject(KitchenMealsOutApiService);
   private readonly permissions = inject(PermissionService);
   private readonly reference = inject(ReferenceStore);
   private readonly errors = inject(ErrorDisplayService);
@@ -64,12 +67,18 @@ export class LineStore {
     this.buying.set(false);
     this.moving.set(null);
     this.failure.set(null);
+    this.asking.set(null);
   }
 
-  // The card and the line are one read, so a step is never worked out from the new status and the old materials.
+  // One read, so a step is never worked out from the new status and the old materials or meals.
   private readonly read = safeRxResource({
     params: () => this.id() ?? undefined,
-    stream: ({ params: id }) => forkJoin({ card: this.runs.card(id), detail: this.production.line(id) }),
+    stream: ({ params: id }) =>
+      forkJoin({
+        card: this.runs.card(id),
+        detail: this.production.line(id),
+        batches: this.has(P.Stock.View) ? this.mealsOut.batches({ lineId: id }) : of(null),
+      }),
   });
   readonly card = computed(() => this.read.value()?.card ?? null);
   readonly detail = computed(() => this.read.value()?.detail ?? null);
@@ -87,9 +96,14 @@ export class LineStore {
   readonly isOpen = computed(() => !!this.line() && !['Produced', 'Cancelled'].includes(this.status()));
 
   // ─── what it waits for ──────────────────────────────────────────────────────────────────────
-  readonly leftovers = computed(() => (this.card()?.materials ?? []).filter((m) => m.retained > 0));
-  readonly readyInKitchen = computed(() => (this.card()?.batches ?? []).reduce((t, b) => t + b.remaining, 0));
-  readonly inWarehouse = computed(() => (this.card()?.batches ?? []).reduce((t, b) => t + (b.inWarehouse ?? 0), 0));
+  // The card of a produced line is frozen as it finished: what is left of its materials and meals is read beside it.
+  readonly leftovers = computed(() => {
+    const held = heldNow(this.detail()?.movements ?? []);
+    return (this.card()?.materials ?? []).map((m) => ({ ...m, retained: held.get(m.itemId) ?? 0 })).filter((m) => m.retained > 0);
+  });
+  readonly batches = computed<readonly LineCardBatch[]>(() => this.read.value()?.batches ?? this.card()?.batches ?? []);
+  readonly readyInKitchen = computed(() => this.batches().reduce((t, b) => t + b.remaining, 0));
+  readonly inWarehouse = computed(() => this.batches().reduce((t, b) => t + (b.inWarehouse ?? 0), 0));
   readonly orders = computed(() => lineOrders(this.detail()?.materialRequests ?? []));
   readonly now = computed(() =>
     lineNow({ status: this.status(), orders: this.orders(), leftovers: this.leftovers().length > 0, mealsLeft: this.readyInKitchen() }),
@@ -193,6 +207,7 @@ export class LineStore {
   tabMoved: (tab: string) => void = () => undefined;
   goTo(tab: string): void {
     this.failure.set(null);
+    this.asking.set(null);
     this.asked.set(tab);
     this.tabMoved(tab);
   }
@@ -203,6 +218,8 @@ export class LineStore {
   readonly busy = signal(false);
   /** A call is on its way, or the line is being read again and still shows what was just sent: nothing is sent now. */
   readonly settling = computed(() => this.busy() || this.read.isLoading() || this.needs.isLoading() || this.orderRead.isLoading());
+  /** The step wants one confirmation, in place: until it is given or taken back, the main button says this. */
+  readonly asking = linkedSignal<string, string | null>({ source: () => this.now().step, computation: () => null });
   /** The server's sentence for the last refused action. */
   readonly failure = signal<string | null>(null);
   /** Grows each time a step refuses its own rows, so «الآن» brings the reason into view. */
@@ -259,7 +276,7 @@ export class LineStore {
       if (!wanted || !this.line() || this.settling() || (!step && this.now().action)) return;
       untracked(() => {
         this.startWith.set(null);
-        if (this.main()?.id === wanted && !step?.readFirst) this.runStep();
+        if (this.main()?.id === wanted && !step?.filled) this.runStep();
       });
     });
     // What the API finishes a moment after it answers: a new order, a receipt on its way to the line, items joining a draft.

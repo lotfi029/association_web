@@ -60,18 +60,18 @@
 .ams-date__grid {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
 }
 
 .ams-date__row {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 2px;
+  gap: var(--s1);
 }
 
 .ams-date__wd {
   text-align: center;
-  font-size: 11px;
+  font-size: var(--fs-label);
   font-weight: 600;
   color: var(--text-3);
   padding-block: 4px;
@@ -80,7 +80,7 @@
 .ams-date__day,
 .ams-date__month {
   height: 38px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 
   &:disabled {
@@ -92,7 +92,7 @@
 .ams-date__months {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--s2);
 }
 
 .ams-date__day--out {

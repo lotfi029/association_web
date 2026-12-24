@@ -29,7 +29,7 @@ const claims = async (role) => JSON.parse(Buffer.from((await tokenFor(role)).spl
 const PINS = '[data-testid="sb-pins"] [data-pin-nav-id]';
 const shownPins = (page) => page.$$eval(PINS, (els) => els.filter((e) => e.offsetWidth > 0).map((e) => e.getAttribute('data-pin-nav-id')));
 const pinNames = (page) => page.$$eval(`${PINS} .sb__label`, (els) => els.map((e) => e.textContent.trim()));
-const pinButton = (page, id) => page.locator(`.sb__row:has([data-nav-id="${id}"]) .sb__pin`);
+const pinButton = (page, id) => page.locator(`.sb__row:has([data-nav-id="${id}"]) ams-pin-button button`);
 const isPut = (r) => r.url().endsWith(`${PREFERENCES}/menuPins`) && r.request().method() === 'PUT';
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/menu-pins-${s.role}-${name}.png` }) : null);
 
@@ -130,7 +130,7 @@ async function tablet(browser, role, [first, second]) {
   const { page } = s;
   await visit(page, '/home');
   const list = page.getByTestId('sb-flyout');
-  const listPin = (id) => list.locator(`.sb__row:has([data-flyout-nav-id="${id}"]) .sb__pin`);
+  const listPin = (id) => list.locator(`.sb__row:has([data-flyout-nav-id="${id}"]) ams-pin-button button`);
   /** Taps a pin in the open list, waits for the save, then longer than a list takes to close. */
   const tapPin = async (id) => {
     await Promise.all([page.waitForResponse(isPut), listPin(id).tap()]);
@@ -139,7 +139,7 @@ async function tablet(browser, role, [first, second]) {
 
   await page.locator(`[data-mod-id="${first.module}"]`).tap();
   await list.waitFor();
-  const buttons = await list.locator('.sb__pin').evaluateAll((els) =>
+  const buttons = await list.locator('ams-pin-button button').evaluateAll((els) =>
     els.map((e) => ({ seen: getComputedStyle(e).opacity === '1', w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })),
   );
   proof.check(`${role}: tablet: every pin button of the list is visible and at least 44px`, buttons.length > 0 && buttons.every((b) => b.seen && b.w >= 44 && b.h >= 44), JSON.stringify(buttons));
@@ -174,7 +174,7 @@ async function phone(browser, role, pages) {
   proof.check(`${role}: phone: the pinned pages of every module are listed`, eq(await shownPins(page), pages.map((p) => p.id)), (await shownPins(page)).join(', '));
   const head = page.locator('[data-mod-id]').first();
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.tap();
-  const buttons = await page.$$eval('.sb__pin', (els) =>
+  const buttons = await page.$$eval('app-sidebar ams-pin-button button', (els) =>
     els.filter((e) => e.offsetWidth > 0).map((e) => ({ seen: getComputedStyle(e).opacity === '1', w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })),
   );
   proof.check(`${role}: phone: every pin button is visible and at least 44px`, buttons.length > 0 && buttons.every((b) => b.seen && b.w >= 44 && b.h >= 44), JSON.stringify(buttons));

@@ -6,6 +6,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsIcon, IconName } from '@ui/icon/icon';
 import { focusIsElsewhere } from '@ui/overlay/focus-return';
 import { useOverlay } from '@ui/overlay/overlay-stack';
+import { AmsPinButton } from '@ui/pin-button/pin-button';
 
 export interface SidebarPageLink {
   readonly id: string;
@@ -71,7 +72,7 @@ export function clampSidebarWidth(value: unknown): number {
  */
 @Component({
   selector: 'app-sidebar',
-  imports: [NgTemplateOutlet, RouterLink, AmsBrandMark, AmsButton, AmsIcon],
+  imports: [NgTemplateOutlet, RouterLink, AmsBrandMark, AmsButton, AmsIcon, AmsPinButton],
   templateUrl: './app-sidebar.html',
   styleUrl: './app-sidebar.scss',
   host: {
@@ -148,7 +149,8 @@ export class AppSidebar {
   protected readonly resizable = computed(() => !this.drawer() && !this.railActive());
   protected readonly shownWidth = computed(() => this.dragWidth() ?? clampSidebarWidth(this.width()));
 
-  protected readonly canPinMore = computed(() => this.pinned().length < MAX_PINS);
+  private readonly canPinMore = computed(() => this.pinned().length < MAX_PINS);
+  protected readonly pinLimit = `الحد ${MAX_PINS} صفحات`;
   /** «المثبّتة» as the rail shows it: one button with a flyout, like a module. */
   protected readonly pinsGroup = computed<SidebarGroupLinks>(() => ({ id: PINS_FLYOUT, label: 'المثبّتة', icon: 'pin', badge: null, pages: this.pinned() }));
 
@@ -215,16 +217,16 @@ export class AppSidebar {
     return page.module ? `${page.label} · ${page.module}` : page.label;
   }
 
-  protected pinLabel(page: SidebarPageLink): string {
-    if (this.isPinned(page.id)) return `إلغاء تثبيت ${page.label}`;
-    return this.canPinMore() ? `تثبيت ${page.label}` : `تثبيت ${page.label} (الحد ${MAX_PINS} صفحات)`;
+  /** A page can be pinned until the list is full, and unpinned always. */
+  protected canPin(id: string): boolean {
+    return this.isPinned(id) || this.canPinMore();
   }
 
   protected onPin(id: string): void {
     // Unpinning inside «المثبّتة» takes the pressed button away: the focus moves to the next page's first.
     if (this.flyoutGroupId() === PINS_FLYOUT) {
       const at = this.pinned().findIndex((p) => p.id === id);
-      const buttons = this.flyout()?.nativeElement.querySelectorAll<HTMLElement>('.sb__pin');
+      const buttons = this.flyout()?.nativeElement.querySelectorAll<HTMLElement>('ams-pin-button button');
       (buttons?.[at + 1] ?? buttons?.[at - 1])?.focus();
     }
     this.pinToggled.emit(id);

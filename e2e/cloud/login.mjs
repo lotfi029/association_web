@@ -288,13 +288,15 @@ export function expectedNav(permissions) {
 
 /**
  * What «ماذا تريد أن تضيف؟» on Home must offer a permission set, from the app's own catalogue: { types: [every type it may
- * create], usual: [the ids of its large buttons], pages: [its own pages, listed only when `types` is empty] }.
+ * create], usual: [the ids of its large buttons: the person's saved `createPins`, else the usual ones], pages: [its own pages, listed only when `types` is empty] }.
  */
-export function expectedCreate(permissions) {
+export function expectedCreate(permissions, createPins = []) {
   const held = new Set(permissions);
   const has = (p) => held.has(p);
   const types = CREATE_TYPES.filter((t) => [t.permission].flat().some(has) && (t.also ?? []).every(has) && canOpen(t.path, has, t.query.tab));
-  const usual = USUAL_CREATE_IDS.filter((id) => types.some((t) => t.id === id)).slice(0, 6);
+  const own = (ids) => ids.filter((id) => types.some((t) => t.id === id)).slice(0, 6);
+  const pinned = own(createPins);
+  const usual = pinned.length ? pinned : own(USUAL_CREATE_IDS);
   const pages = types.length ? [] : IA_GROUPS.flatMap((g) => g.pages).filter((p) => pageAllowed(p, has)).map((p) => p.id);
   return { types, usual, pages };
 }

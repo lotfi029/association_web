@@ -23,8 +23,7 @@ interface ChangePasswordModel {
 /**
  * Reached either from `mustChangePassword: true` on login, or from the 401 backstop
  * (`detail === "must_change_password"`, G3's interceptor). A refused password shows the server's own
- * sentence with the field it is about. The API has no Arabic text for `Auth.PasswordTooShort` and
- * `Auth.PasswordRejected`: those two read in English until it has.
+ * sentence with the field it is about.
  */
 @Component({
   selector: 'app-change-password-page',

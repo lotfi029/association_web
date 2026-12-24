@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# NWF N5 (association_docs needs-workflow 08 §3.4): the design-system gate for the whole Beneficiaries module
-# and the ui/ components NWF added. It fails on:
+# The design-system gate (first built as NWF N5, association_docs needs-workflow 08 §3.4). It is turned on for each
+# module as that module moves onto the shared parts: the whole Beneficiaries module and the ui/ parts below. It fails on:
 #   1. a colour that is not a token: hex, rgb()/rgba()/hsl(), or a named colour on a colour property;
 #   2. a raw px font size (only the --fs-* scale);
 #   3. spacing off the 4px scale (margin / padding / gap / inset in px: 0 4 8 12 16 20 24 32 40 only);

@@ -102,7 +102,7 @@ export interface DetailRouteData {
       background: var(--muted);
       border: 1px solid var(--border);
       border-radius: var(--r-btn);
-      padding: 2px var(--s2);
+      padding: var(--s1) var(--s2);
     }
     .missing {
       padding: var(--s6);

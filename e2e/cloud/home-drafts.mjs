@@ -4,7 +4,7 @@
 // Data: KPROOF- internal stock issues, only as many as bring a person to four drafts, and left as drafts (BR-007).
 //   node e2e/cloud/home-drafts.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { must, tokenFor } from './api.mjs';
+import { draftIssue, must, tokenFor } from './api.mjs';
 import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -49,16 +49,7 @@ async function ownDrafts(role) {
 async function seed(role) {
   const missing = 4 - (await ownDrafts(role)).length;
   if (missing <= 0) return;
-  const mine = await must(role, 'GET', '/api/inventory/warehouses/mine');
-  const warehouse = mine.warehouses.find((w) => w.isActive && (mine.canOperateAll || w.canOperate));
-  if (!warehouse) throw new Error(`${role}: no warehouse to draft in`);
-  for (let i = 1; i <= missing; i++) {
-    const header = {
-      postingDate: cairoDay(Date.now()), sourceWarehouseId: warehouse.id, targetWarehouseId: null, receiptKind: null, supplierId: null, issueTo: 'Internal',
-      familyId: null, beneficiaryId: null, purchaseOrderId: null, reason: `KPROOF-مسودة ${i}`, referenceNumber: null, notes: null,
-    };
-    await must(role, 'POST', '/api/inventory/stock-issues', { header, lines: null });
-  }
+  for (let i = 1; i <= missing; i++) await draftIssue(role, `مسودة ${i}`, cairoDay(Date.now()));
   log(`${role}: ${missing} KPROOF- drafts added`);
 }
 

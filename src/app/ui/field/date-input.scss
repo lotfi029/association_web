@@ -9,7 +9,7 @@
   &__text {
     padding-inline-start: var(--s3);
     padding-inline-end: 40px;
-    text-align: right;
+    text-align: end;
     font-variant-numeric: tabular-nums;
   }
 
@@ -46,7 +46,6 @@
     // Placed by the component (fixed, under or above the field, kept inside the screen).
     position: fixed;
     top: 0;
-    left: 0;
     z-index: 90;
     width: 320px;
     max-width: calc(100vw - 16px);
@@ -76,7 +75,7 @@
     cursor: pointer;
     font: inherit;
     padding: 4px 8px;
-    font-size: 13px;
+    font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--accent);
 
@@ -98,7 +97,7 @@
 
 // The field error line (ams-field styles it inside its own view only).
 .ams-fgroup__error {
-  font-size: 12px;
+  font-size: var(--fs-label);
   color: var(--danger);
   line-height: 1.5;
 }

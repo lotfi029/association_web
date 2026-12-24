@@ -6,9 +6,16 @@ import { AmsEmpty } from '@ui/empty/empty';
   selector: 'app-not-authorized-page',
   imports: [AmsEmpty],
   template: `
-    <div style="min-height: 100dvh; display: grid; place-items: center">
+    <div class="page">
       <ams-empty [message]="t('auth.notAuthorized')" />
     </div>
+  `,
+  styles: `
+    .page {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+    }
   `,
 })
 export class NotAuthorizedPage {

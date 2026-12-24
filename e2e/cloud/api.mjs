@@ -40,6 +40,18 @@ export async function must(role, method, path, body, expected = [200, 201, 204])
   return r.data;
 }
 
+/** Leaves a KPROOF- internal stock issue as a draft of `role`'s, in a warehouse they may work in, dated `day` (Cairo). */
+export async function draftIssue(role, reason, day) {
+  const mine = await must(role, 'GET', '/api/inventory/warehouses/mine');
+  const warehouse = mine.warehouses.find((w) => w.isActive && (mine.canOperateAll || w.canOperate));
+  if (!warehouse) throw new Error(`${role}: no warehouse to draft in`);
+  const header = {
+    postingDate: day, sourceWarehouseId: warehouse.id, targetWarehouseId: null, receiptKind: null, supplierId: null, issueTo: 'Internal',
+    familyId: null, beneficiaryId: null, purchaseOrderId: null, reason: `KPROOF-${reason}`, referenceNumber: null, notes: null,
+  };
+  return must(role, 'POST', '/api/inventory/stock-issues', { header, lines: null });
+}
+
 // `node e2e/cloud/api.mjs <Role> <METHOD> <path> [json-file]` prints the JSON reply (for contract checks).
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [role, method, path, file] = process.argv.slice(2);

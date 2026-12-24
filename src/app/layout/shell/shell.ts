@@ -43,16 +43,6 @@ const NARROW_QUERY = '(max-width: 900px)';
 /** HR-REDESIGN: the bottom bar's module order (the owner's order), whatever the order of `IA_GROUPS`. */
 const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'];
 
-// PHONE: the bottom bar's tabs are ~75px wide on a phone, so each module gets a short name there
-// (the sidebar and the drawer keep the full one).
-const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
-  hr: 'الموظفون',
-  bensup: 'الأسر',
-  fin: 'الحسابات',
-  inv: 'المخزون',
-  kit: 'المطبخ',
-};
-
 @Component({
   selector: 'app-shell',
   imports: [RouterLink, RouterOutlet, AppSidebar, AppTopbar, AmsDialog, AmsIcon, AmsToast],
@@ -196,7 +186,7 @@ export class Shell {
       .sort((a, b) => MODULE_BAR_ORDER.indexOf(a.id) - MODULE_BAR_ORDER.indexOf(b.id))
       .map((g) => ({
         id: g.id,
-        label: MODULE_BAR_SHORT[g.id] ?? g.label,
+        label: g.label,
         icon: g.icon,
         path: g.pages[0].path,
         query: g.pages[0].query,

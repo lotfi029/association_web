@@ -66,7 +66,7 @@ jobs:
       - name: NWF need-line gate (N5)
         run: node scripts/nwf-route-gate.mjs
 
-      - name: Design-system gate (Beneficiaries and the shared parts)
+      - name: Design-system gate (Beneficiaries, the pages outside the modules, the shared parts)
         run: bash scripts/ds-gate.sh
 
       - name: design-system page gate (every shared part is shown)

@@ -173,7 +173,7 @@ describe('app-shell: «المثبّتة»', () => {
     http.expectOne(PREFERENCES).flush({ menuPins, createPins: [], reportPins: [] });
     render();
     const pinned = () => [...el.querySelectorAll('[data-pin-nav-id]')].map((e) => e.textContent!.replace(/\s+/g, ' ').trim());
-    const pinButton = (id: string) => el.querySelector(`[data-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('.sb__pin')!;
+    const pinButton = (id: string) => el.querySelector(`[data-nav-id="${id}"]`)!.parentElement!.querySelector<HTMLButtonElement>('ams-pin-button button')!;
     return { el, http, render, pinned, pinButton };
   }
 
@@ -213,5 +213,23 @@ describe('app-shell: «المثبّتة»', () => {
     const { el, pinned } = openPinned(['docs', 'kprod']);
     expect(el.querySelectorAll('[data-mod-id]').length).toBe(1);
     expect(pinned()).toEqual(['المستندات', 'الإنتاج']);
+  });
+});
+
+describe('app-shell: the phone\'s bar of modules', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('calls each module what the menu calls it, in the owner\'s order, and opens its first page', () => {
+    const { el } = openShell(null, {});
+    const inMenu = new Map([...el.querySelectorAll('[data-mod-id]')].map((m) => [m.getAttribute('data-mod-id'), m.querySelector('.sb__label')!.textContent!.trim()]));
+    const tabs = [...el.querySelectorAll<HTMLAnchorElement>('[data-mod-tab]')];
+    expect(tabs.map((t) => t.textContent!.trim())).toEqual(tabs.map((t) => inMenu.get(t.getAttribute('data-mod-tab'))));
+    expect(tabs.map((t) => [t.textContent!.trim(), t.getAttribute('href')])).toEqual([
+      ['الموارد البشرية', '/employees'],
+      ['الأسر والكفالات', '/beneficiaries'],
+      ['الحسابات', '/finance'],
+      ['المخزون', '/inventory'],
+      ['المطبخ', '/kitchen'],
+    ]);
   });
 });

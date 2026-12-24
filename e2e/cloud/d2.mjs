@@ -14,6 +14,7 @@ process.exit(0);
 //      password-policy section (HR-REDESIGN) lands on /home. (HR leaves were removed with HR-REDESIGN.)
 //   5. Responsive 390/768/1440 without horizontal scroll + axe on /home, /reports, /settings; 1440 screenshots.
 import { readFileSync } from 'node:fs';
+import { must } from './api.mjs';
 import { chain, finlib, lib } from './chain.mjs';
 import { expectedCreate, hubTabs, latinWords, launch, log, login, Proof, ROLES, tabSel, tokenClaims, visit } from './login.mjs';
 import { IA_PAGES, pageAllowed, tabAllowed } from '../../src/app/core/nav/ia.ts';
@@ -98,9 +99,9 @@ try {
     await s.page.waitForTimeout(600);
     const greeting = await s.page.locator('#home-greeting').innerText();
     proof.check(`${role}: Home greets «مرحبًا، {name}»`, greeting.startsWith('مرحبًا،') && greeting.length > 8, greeting);
-    const wantCreate = expectedCreate(claims.permissions);
+    const wantCreate = expectedCreate(claims.permissions, (await must(role, 'GET', '/api/employees/me/preferences')).createPins);
     const quick = await s.page.$$eval('[data-testid="home-create-usual"] [data-create-id], [data-home-page-id]', (els) => els.map((e) => e.getAttribute('data-create-id') ?? e.getAttribute('data-home-page-id')));
-    proof.check(`${role}: its usual create types, else its own pages`, eq(quick, [...wantCreate.usual, ...wantCreate.pages]), quick.join(' '));
+    proof.check(`${role}: its create buttons, else its own pages`, eq(quick, [...wantCreate.usual, ...wantCreate.pages]), quick.join(' '));
     row.quick = quick.length;
     // association_docs#79: the rows of the module cards.
     const attention = await s.page.$$eval('[data-work]', (els) => els.map((e) => e.getAttribute('data-work')));

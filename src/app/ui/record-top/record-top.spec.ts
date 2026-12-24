@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { describe, expect, it } from 'vitest';
@@ -20,6 +20,48 @@ import { AmsRecordTop } from './record-top';
 class Host {
   readonly name = signal('عدس أصفر');
   readonly canBuy = signal(true);
+}
+
+/** A form's page: it stops the way back while `typed`. */
+@Component({
+  imports: [AmsRecordTop],
+  template: `<ams-record-top heading="صنف جديد" backLabel="الأصناف" backLink="/inventory/items" (backPressed)="pressed($event)" />`,
+})
+class FormHost {
+  typed = true;
+  presses = 0;
+
+  pressed(event: MouseEvent): void {
+    this.presses++;
+    if (!this.typed) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}
+
+@Component({ template: '' })
+class Blank {}
+
+/** `host` with a real router; `press` presses its way back and says whether the browser was left to follow the link. */
+function pressing<T>(host: Type<T>) {
+  TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'inventory/items', component: Blank }])] });
+  const fixture = TestBed.createComponent(host);
+  fixture.detectChanges();
+  const link = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="record-back"]')!;
+  const press = async (keys: MouseEventInit = {}): Promise<boolean> => {
+    let left = false;
+    // The last to hear it: reads what was decided, then keeps the test's own page in place.
+    const last = (e: Event): void => {
+      left = !e.defaultPrevented;
+      e.preventDefault();
+    };
+    window.addEventListener('click', last);
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...keys }));
+    window.removeEventListener('click', last);
+    await fixture.whenStable();
+    return left;
+  };
+  return { page: fixture.componentInstance, press, url: () => TestBed.inject(Router).url };
 }
 
 function setup() {
@@ -55,6 +97,30 @@ describe('AmsRecordTop', () => {
     fixture.detectChanges();
     expect(el.querySelector('h1')!.textContent).toBe('أسرة محمود');
     expect(el.querySelector('[data-testid="record-name-link"]')!.getAttribute('href')).toBe('/beneficiaries/1/needs');
+  });
+
+  it('says the way back was pressed before the router acts, so a form can stop it', async () => {
+    const { page, press, url } = pressing(FormHost);
+    expect(await press()).toBe(false);
+    expect(page.presses).toBe(1);
+    expect(url()).toBe('/');
+    page.typed = false;
+    await press();
+    expect(page.presses).toBe(2);
+    expect(url()).toBe('/inventory/items');
+  });
+
+  it('goes back as any link when nobody listens', async () => {
+    const { press, url } = pressing(Host);
+    await press();
+    expect(url()).toBe('/inventory/items?tab=all');
+  });
+
+  it('leaves a press that opens another tab or window to the browser, without asking the page', async () => {
+    const { page, press, url } = pressing(FormHost);
+    for (const keys of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) expect(await press(keys), JSON.stringify(keys)).toBe(true);
+    expect(page.presses).toBe(0);
+    expect(url()).toBe('/');
   });
 
   it('shows «—» while the name loads, and leaves the main button place empty without the permission', () => {

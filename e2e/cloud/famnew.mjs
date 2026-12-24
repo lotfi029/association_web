@@ -118,7 +118,8 @@ async function walk(device, viewport) {
   await page.getByTestId('new-family-cancel').locator('button').click();
   await step(at('leaving asks first'), async () => page.getByTestId('new-family-drop').waitFor({ timeout: 5000 }).then(() => page.url().endsWith('/new')));
   await page.getByRole('button', { name: 'متابعة الكتابة' }).click();
-  await page.getByTestId('new-family-save-end').locator('button').click();
+  // The save at the page's end is for wider screens; on a phone the one at the top is fixed in sight.
+  await page.getByTestId(device === 'phone' ? 'new-family-save' : 'new-family-save-end').locator('button').click();
   await step(at('saved with its person, housing and file'), async () => {
     await page.waitForURL(/\/beneficiaries\/[0-9a-f-]{36}\/general/, { timeout: 20000 });
     const key = page.url().match(/[0-9a-f-]{36}/)[0];

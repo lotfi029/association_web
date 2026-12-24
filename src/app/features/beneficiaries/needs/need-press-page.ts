@@ -1,10 +1,12 @@
 import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
+import { AmsLoading } from '@ui/load-state/load-state';
+import { AmsRecordTop } from '@ui/record-top/record-top';
 import { executePageIds } from './need-press-plan';
 import { NeedPressWindow } from './need-press-window';
 import { executeManyTitle } from './need-words';
@@ -18,27 +20,19 @@ import { executeManyTitle } from './need-words';
  */
 @Component({
   selector: 'app-need-press-page',
-  imports: [AmsButton, NeedPressWindow, RouterLink],
+  imports: [AmsButton, AmsLoading, AmsRecordTop, NeedPressWindow],
   template: `
-    <nav class="crumb" aria-label="مسار الصفحة">
-      <a routerLink="/beneficiaries/needs" data-testid="press-page-back">الاحتياجات</a>
-      <span aria-hidden="true">/</span>
-      <span aria-current="page">{{ title() }}</span>
-    </nav>
-    <div class="pagehead" data-testid="press-page">
-      <div>
-        <h1>{{ title() }}</h1>
-        <p>{{ finished() ? 'هذا ما تم.' : 'راجع ما سيحدث، ثم أكّد مرة واحدة.' }}</p>
-      </div>
-      <div class="pagehead__actions">
-        @if (finished()) {
-          <ams-button variant="secondary" (click)="back()" data-testid="press-page-done">العودة إلى الاحتياجات</ams-button>
-        } @else {
-          <ams-button variant="primary" [disabled]="!ready()" (click)="confirm()" data-testid="press-page-confirm">تأكيد التنفيذ</ams-button>
-          <ams-button variant="ghost" (click)="back()" data-testid="press-page-cancel">إلغاء</ams-button>
-        }
-      </div>
-    </div>
+    <ams-record-top [heading]="title()" backLabel="الاحتياجات" backLink="/beneficiaries/needs" data-testid="press-page">
+      <span recordMeta>{{ finished() ? 'هذا ما تم.' : 'راجع ما سيحدث، ثم أكّد مرة واحدة.' }}</span>
+      @if (finished()) {
+        <ams-button recordMain variant="secondary" (click)="back()" data-testid="press-page-done">العودة إلى الاحتياجات</ams-button>
+      } @else {
+        <ams-button recordMain variant="primary" [disabled]="!ready()" (click)="confirm()" data-testid="press-page-confirm">تأكيد التنفيذ</ams-button>
+      }
+      @if (!finished()) {
+        <ams-button recordActions variant="ghost" (click)="back()" data-testid="press-page-cancel">إلغاء</ams-button>
+      }
+    </ams-record-top>
     @if (needs(); as list) {
       @if (list.length) {
         <app-need-press-window [needs]="list" (finished)="finished.set(true)" />
@@ -46,7 +40,7 @@ import { executeManyTitle } from './need-words';
         <p role="alert" data-testid="press-page-empty">لا يوجد ما يمكن تنفيذه من هذا الرابط.</p>
       }
     } @else {
-      <p class="muted">جارٍ التحميل…</p>
+      <ams-loading />
     }
   `,
   styles: `
@@ -55,21 +49,6 @@ import { executeManyTitle } from './need-words';
       flex-direction: column;
       gap: var(--s4);
       min-width: 0;
-    }
-    .crumb {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--s1) var(--s2);
-      font-size: var(--fs-sm);
-    }
-    .crumb a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-    }
-    .muted {
-      color: var(--text-3);
     }
   `,
 })

@@ -1,27 +1,24 @@
-<nav class="crumb" aria-label="مسار الصفحة">
-  <a [routerLink]="list" (click)="leave($event)" data-testid="new-family-back">الأسر</a>
-  <span aria-hidden="true">/</span>
-  <span aria-current="page">أسرة جديدة</span>
-</nav>
-<div class="pagehead" data-testid="new-family-page">
-  <div>
-    <h1>أسرة جديدة</h1>
-    <p>الاسم والرقم القومي والمكان ونوع الحالة تكفي للحفظ. الباقي يُكمل لاحقًا.</p>
-  </div>
-  <div class="pagehead__actions">
-    @if (asking()) {
+<ams-record-top heading="أسرة جديدة" backLabel="الأسر" [backLink]="list" (backPressed)="leave($event)" data-testid="new-family-page">
+  <span recordMeta>الاسم والرقم القومي والمكان ونوع الحالة تكفي للحفظ. الباقي يُكمل لاحقًا.</span>
+  <!-- The question and a refusal stand in the main button's place, so on a phone they are in sight however far the page is scrolled. -->
+  @if (asking()) {
+    <div recordMain class="ask">
       <span role="alert">تجاهل ما كتبته؟</span>
       <ams-button variant="danger" (click)="drop()" data-testid="new-family-drop">تجاهل</ams-button>
       <ams-button variant="secondary" (click)="asking.set(false)">متابعة الكتابة</ams-button>
-    } @else {
+    </div>
+  } @else {
+    <ng-container recordMain>
       <ams-button variant="primary" [disabled]="store.busy()" (click)="save()" data-testid="new-family-save">{{ store.busy() ? 'جارٍ الحفظ…' : 'حفظ الأسرة' }}</ams-button>
-      <ams-button variant="ghost" [disabled]="store.busy()" (click)="leave()" data-testid="new-family-cancel">إلغاء</ams-button>
-    }
-  </div>
-</div>
-@if (store.error(); as e) {
-  <p class="inline-error" role="alert" data-testid="new-family-error">{{ e }}</p>
-}
+      @if (store.error(); as e) {
+        <p class="inline-error refused" role="alert" data-testid="new-family-error">{{ e }}</p>
+      }
+    </ng-container>
+  }
+  @if (!asking()) {
+    <ams-button recordActions variant="ghost" [disabled]="store.busy()" (click)="leave()" data-testid="new-family-cancel">إلغاء</ams-button>
+  }
+</ams-record-top>
 
 <div class="layout">
   <div class="col">
@@ -143,7 +140,7 @@
     </aside>
   }
 </div>
-<!-- The page is long: the same save at its end. -->
-<div>
+<!-- The page is long: the same save at its end. Not on a phone, where the one above is fixed in sight. -->
+<div class="end">
   <ams-button variant="primary" [disabled]="store.busy()" (click)="save()" data-testid="new-family-save-end">{{ store.busy() ? 'جارٍ الحفظ…' : 'حفظ الأسرة' }}</ams-button>
 </div>

@@ -7,17 +7,45 @@
   min-width: 0;
 }
 
-.crumb {
+// «تجاهل ما كتبته؟» and its buttons; on a phone the two share the row under it.
+.ask {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s1) var(--s2);
-  font-size: var(--fs-sm);
+  gap: var(--s2);
 
-  a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
+  @include bp.bp-phone {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    span {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+// The server's sentence under «حفظ الأسرة»: it wraps there and leaves the button beside the title.
+.refused {
+  max-inline-size: 40ch;
+
+  @include bp.bp-phone {
+    max-inline-size: none;
+    // Four lines, then it scrolls: a long one must not cover the form.
+    max-block-size: 80px;
+    overflow-y: auto;
+  }
+}
+
+// The fixed bar is taller by those lines: the page's end stays clear of it.
+@include bp.bp-phone {
+  :host:has(.refused) {
+    padding-block-end: var(--s7);
+  }
+}
+
+.end {
+  @include bp.bp-phone {
+    display: none;
   }
 }
 

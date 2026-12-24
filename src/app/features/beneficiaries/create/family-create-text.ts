@@ -7,12 +7,14 @@ export function createdText(made: CreatedFamily): { readonly text: string; reado
     : { text: 'سُجلت الأسرة', tone: 'success' };
 }
 
-/** After a refused save: the first message comes into view and its field takes the focus. */
+/** After a refused save: the first message comes into view and its field takes the focus; one about no field, in the page's top,
+ *  gives it to the save button beside it. */
 export function focusFirstError(host: HTMLElement): void {
   setTimeout(() => {
     const message = host.querySelector<HTMLElement>('.ams-fgroup__error, .inline-error');
     if (!message) return;
     message.scrollIntoView?.({ block: 'center' });
-    message.parentElement?.querySelector<HTMLElement>('input:not([type=hidden]):not([disabled]), select, textarea')?.focus({ preventScroll: true });
+    const beside = (what: string) => message.parentElement?.querySelector<HTMLElement>(what);
+    (beside('input:not([type=hidden]):not([disabled]), select, textarea') ?? beside('button:not([disabled])'))?.focus({ preventScroll: true });
   });
 }

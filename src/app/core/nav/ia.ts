@@ -148,7 +148,7 @@ export const IA_HOME: IaPage = {
 /** The page of each module's own settings, in the order «إعدادات الوحدات» lists them. */
 export const MODULE_SETTINGS_PAGES: readonly string[] = ['bset', 'invsetup', 'ksetup', 'fset'];
 
-const MODULE_GROUPS: readonly IaGroup[] = [
+export const IA_GROUPS: readonly IaGroup[] = [
   {
     id: 'hr',
     label: 'الموارد البشرية',
@@ -765,19 +765,6 @@ const MODULE_GROUPS: readonly IaGroup[] = [
       },
     ],
   },
-];
-
-/** Whatever opens a tab of one of `MODULE_SETTINGS_PAGES`. */
-const MODULE_SETTINGS_ANY_OF: readonly Permission[] = [
-  ...new Set(
-    MODULE_GROUPS.flatMap((g) => g.pages)
-      .filter((p) => MODULE_SETTINGS_PAGES.includes(p.id))
-      .flatMap((p) => p.tabs.flatMap((t) => t.anyOf)),
-  ),
-];
-
-export const IA_GROUPS: readonly IaGroup[] = [
-  ...MODULE_GROUPS,
   {
     id: null,
     label: '',
@@ -815,8 +802,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('password-policy', 'كلمة المرور', ['Settings.View'], null),
           // FIX-I3: the read-only audit log (Identity.Audit.View, Admin only).
           tab('audit', 'سجل التغييرات', ['Identity.Audit.View'], null),
-          // association_docs#67: links to the modules' own settings (`MODULE_SETTINGS_PAGES`), for who may open one of them.
-          tab('modules', 'إعدادات الوحدات', MODULE_SETTINGS_ANY_OF, null),
+          // association_docs#67: links to the modules' own settings (`MODULE_SETTINGS_PAGES`). Settings.View only (owner,
+          // 2026-12-24): who may open just one module's settings reaches them from that module.
+          tab('modules', 'إعدادات الوحدات', ['Settings.View'], null),
         ],
       },
     ],

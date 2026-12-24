@@ -1,8 +1,8 @@
-// «الإعدادات» live proof (#67). As Admin and the storekeeper through the real /login, on a desktop and a phone: the sections
-// are the ones the role holds and each has its address; the printed header follows what is typed and has no logo; an
+// «الإعدادات» live proof (#67). As Admin and the storekeeper through the real /login, on a desktop and a phone: it is in the
+// menu only for who holds a section, the storekeeper not; the sections are the ones the role holds and each has its address; the printed header follows what is typed and has no logo; an
 // unsaved card asks before it is left; a refused save shows the server's words (the refusal is answered here, nothing is
 // sent); a real save says «تم الحفظ» and the old value is put back in a `finally`; the two lines of «نص صفحة الدخول» (#80)
-// save by their own button, show on /login to a visitor and go back too; the change log pages, filters, says when it is empty and opens a row in the side window; «إعدادات الوحدات» links only where the role may go.
+// save by their own button, show on /login to a visitor and go back too; the change log pages, filters, says when it is empty and opens a row in the side window; «إعدادات الوحدات» links to every module.
 //   node e2e/cloud/settings.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_PAGES, MODULE_SETTINGS_PAGES, pageAllowed, tabAllowed } from '../../src/app/core/nav/ia.ts';
@@ -242,16 +242,19 @@ try {
     for (const role of ['Admin', 'Storekeeper']) {
       const name = `${role}${phone ? ' (phone)' : ''}`;
       const s = await login(browser, role, phone ? PHONE : {});
-      await sections(s, name, phone);
       if (role === 'Admin') {
+        await sections(s, name, phone);
         await association(s, name);
         await signInText(browser, s, name, phone);
         await password(s, name);
         await changeLog(s, name, phone);
       } else {
-        await visit(s.page, '/settings?s=audit');
-        proof.check(`${name}: a section it does not hold does not open`, (await s.page.locator(id('audit-table')).count()) === 0, at(s.page));
-        await proof.step(s, `${name} a closed section`);
+        proof.check(`${name}: «الإعدادات» is not in the menu`, (await s.page.locator('[data-nav-id="settings"]').count()) === 0);
+        for (const t of ['audit', 'modules']) {
+          await visit(s.page, `/settings?s=${t}`);
+          proof.check(`${name}: the address of «${t}» does not open it`, (await s.page.locator(`${id('section-list')}, ${id('audit-table')}, ${id('module-settings')}`).count()) === 0, s.page.url());
+        }
+        await proof.step(s, `${name} no settings`);
       }
       await s.context.close();
     }

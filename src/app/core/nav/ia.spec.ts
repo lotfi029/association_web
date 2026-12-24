@@ -137,9 +137,12 @@ describe('IA (D2)', () => {
       ['audit', 'سجل التغييرات'],
       ['modules', 'إعدادات الوحدات'],
     ]);
-    // It opens for exactly who may open one of the pages it links to.
-    const reaches = MODULE_SETTINGS_PAGES.flatMap((id) => page(id).tabs.flatMap((t) => t.anyOf));
-    expect(new Set(page('settings').tabs.find((t) => t.id === 'modules')!.anyOf)).toEqual(new Set(reaches));
+    // The owner's rule (2026-12-24): opening one module's settings does not bring «الإعدادات» to the menu.
+    const opened = (...held: string[]) => page('settings').tabs.filter((t) => tabAllowed(t, holder(...held))).map((t) => t.id);
+    const others = MODULE_SETTINGS_PAGES.flatMap((id) => page(id).tabs.flatMap((t) => t.anyOf)).filter((p) => p !== 'Settings.View');
+    expect(opened(...others)).toEqual([]);
+    expect(opened('Settings.View')).toEqual(['letterhead', 'password-policy', 'modules']);
+    expect(opened('Identity.Audit.View')).toEqual(['audit']);
     expect(page('bset').tabFromPath).toBe(true);
     // BRD: one flat list - the fourteen lists under Settings.View, then the period types under the engine's own gate.
     const bset = page('bset').tabs;
@@ -151,8 +154,8 @@ describe('IA (D2)', () => {
     expect(page('reports').tabs.map((t) => REPORT_CATEGORY_ICON[t.id])).toEqual(['package', 'chef', 'wallet']);
     expect(page('settings').tabs.some((t) => !!t.group)).toBe(false);
     const accountant = holder('Finance.Funds.View', 'Finance.Categories.View');
-    // FRD W7: the Finance sections are the `fset` page now; Settings only links to it.
-    expect(page('settings').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['modules']);
+    // FRD W7: the Finance sections are the `fset` page now, reached from the module.
+    expect(pageAllowed(page('settings'), accountant)).toBe(false);
     expect(page('fset').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds', 'categories']);
     expect(pageAllowed(page('settings'), holder('HR.Employees.View'))).toBe(false);
   });

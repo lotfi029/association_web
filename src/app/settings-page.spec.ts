@@ -491,12 +491,16 @@ describe('«الإعدادات»', () => {
     });
 
     it('only to the ones the person may open, naming only what they would find there', async () => {
-      held = new Set(['Inventory.Warehouses.View']);
-      await open('/settings');
-      expect(sections()).toEqual(['إعدادات الوحدات']);
-      expect(links()).toEqual([['المخزون', '/inventory/setup']]);
-      expect(text(root().querySelector('[data-testid="module-settings"]'))).toContain('المخازن وأمناؤها، الفئات');
-      expect(text(root().querySelector('[data-testid="module-settings"]'))).not.toContain('الإعدادات');
+      held = new Set(['Settings.View']);
+      await open('/settings?s=modules');
+      expect(links()).toEqual([
+        ['الأسر والكفالات', '/beneficiaries/settings'],
+        ['المخزون', '/inventory/setup'],
+        ['الحسابات', '/finance/settings'],
+      ]);
+      const inventory = text(root().querySelector('[data-module="invsetup"]'));
+      expect(inventory).toContain('الإعدادات');
+      expect(inventory).not.toContain('المخازن وأمناؤها');
     });
   });
 });

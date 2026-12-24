@@ -41,6 +41,7 @@
 
   <div class="sb__scroll" (scroll)="closeFlyout(false); hideTooltip()">
     <a
+      #homeLink
       class="sb__item"
       [routerLink]="home().path"
       [attr.data-nav-id]="home().id"
@@ -72,13 +73,32 @@
           (click)="navigated.emit()"
         >
           <ams-icon [name]="page.icon" [size]="16" />
-          <span class="sb__label">{{ page.label }}</span>
+          <span class="sb__label">{{ pageName(page) }}</span>
           @if (page.badge) {
             <span class="sb__badge num">{{ page.badge }}</span>
           }
         </a>
       }
     </div>
+    @if (railActive() && pinned().length) {
+      <button
+        type="button"
+        class="sb__item"
+        data-testid="sb-rail-pins"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="flyoutGroupId() === pinsGroup().id"
+        [attr.aria-controls]="flyoutGroupId() === pinsGroup().id ? 'sb-flyout' : null"
+        (click)="onModuleClick(pinsGroup(), $event)"
+        (keydown)="onModuleKeydown(pinsGroup(), $event)"
+        (focus)="onModuleFocus(pinsGroup(), $event)"
+        (focusout)="onFocusOut($event)"
+        (pointerenter)="onModulePointerEnter(pinsGroup(), $event)"
+        (pointerleave)="onPointerLeave($event)"
+      >
+        <ams-icon [name]="pinsGroup().icon" [size]="20" />
+        <span class="sb__label">{{ pinsGroup().label }}</span>
+      </button>
+    }
 
     @if (modules().length) {
       <div class="sb__caption">الوحدات</div>
@@ -101,7 +121,7 @@
           (focus)="onModuleFocus(group, $event)"
           (focusout)="onFocusOut($event)"
           (pointerenter)="onModulePointerEnter(group, $event)"
-          (pointerleave)="onPointerLeave()"
+          (pointerleave)="onPointerLeave($event)"
         >
           <ams-icon [name]="group.icon" [size]="20" />
           <span class="sb__label">{{ group.label }}</span>
@@ -132,17 +152,7 @@
                   <span class="sb__badge num">{{ page.badge }}</span>
                 }
               </a>
-              <button
-                type="button"
-                class="sb__pin"
-                [class.sb__pin--on]="isPinned(page.id)"
-                [attr.aria-pressed]="isPinned(page.id)"
-                [disabled]="!isPinned(page.id) && !canPinMore()"
-                (click)="pinToggled.emit(page.id)"
-              >
-                <ams-icon [name]="isPinned(page.id) ? 'pinOff' : 'pin'" [size]="14" />
-                <span class="sr-only">{{ pinLabel(page) }}</span>
-              </button>
+              <ng-container [ngTemplateOutlet]="pinButton" [ngTemplateOutletContext]="{ $implicit: page, inFlyout: false }" />
             </div>
           }
         </div>
@@ -186,26 +196,29 @@
       (keydown)="onFlyoutKeydown($event)"
       (focusout)="onFocusOut($event)"
       (pointerenter)="onFlyoutPointerEnter()"
-      (pointerleave)="onPointerLeave()"
+      (pointerleave)="onPointerLeave($event)"
     >
       <div class="sb__flyout-title" id="sb-flyout-title">{{ group.label }}</div>
       @for (page of group.pages; track page.id) {
-        <a
-          class="sb__flyout-item"
-          role="menuitem"
-          [routerLink]="page.path"
-          [queryParams]="page.query"
-          [attr.data-flyout-nav-id]="page.id"
-          [attr.aria-current]="activePageId() === page.id ? 'page' : null"
-          [class.sb__flyout-item--active]="activePageId() === page.id"
-          (click)="onFlyoutNavigate()"
-        >
-          <ams-icon [name]="page.icon" [size]="16" />
-          <span class="sb__flyout-label">{{ page.label }}</span>
-          @if (page.badge) {
-            <span class="sb__badge num">{{ page.badge }}</span>
-          }
-        </a>
+        <div class="sb__row">
+          <a
+            class="sb__flyout-item"
+            role="menuitem"
+            [routerLink]="page.path"
+            [queryParams]="page.query"
+            [attr.data-flyout-nav-id]="page.id"
+            [attr.aria-current]="activePageId() === page.id ? 'page' : null"
+            [class.sb__flyout-item--active]="activePageId() === page.id"
+            (click)="onFlyoutNavigate()"
+          >
+            <ams-icon [name]="page.icon" [size]="16" />
+            <span class="sb__flyout-label">{{ pageName(page) }}</span>
+            @if (page.badge) {
+              <span class="sb__badge num">{{ page.badge }}</span>
+            }
+          </a>
+          <ng-container [ngTemplateOutlet]="pinButton" [ngTemplateOutletContext]="{ $implicit: page, inFlyout: true }" />
+        </div>
       }
     </div>
   }
@@ -225,3 +238,21 @@
     </div>
   </div>
 </nav>
+
+<!-- A page's pin button, beside its link: in the open menu, and in the rail's flyouts, where it is an item of the menu. -->
+<ng-template #pinButton let-page let-inFlyout="inFlyout">
+  <button
+    type="button"
+    class="sb__pin"
+    [class.sb__pin--on]="isPinned(page.id)"
+    [attr.role]="inFlyout ? 'menuitemcheckbox' : null"
+    [attr.aria-checked]="inFlyout ? isPinned(page.id) : null"
+    [attr.aria-pressed]="inFlyout ? null : isPinned(page.id)"
+    [title]="pinLabel(page)"
+    [disabled]="!isPinned(page.id) && !canPinMore()"
+    (click)="onPin(page.id)"
+  >
+    <ams-icon [name]="isPinned(page.id) ? 'pinOff' : 'pin'" [size]="14" />
+    <span class="sr-only">{{ pinLabel(page) }}</span>
+  </button>
+</ng-template>

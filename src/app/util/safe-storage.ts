@@ -19,3 +19,11 @@ export function writeJson(key: string, value: unknown): void {
     // Storage unavailable: the value lives for this page only.
   }
 }
+
+export function removeKey(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: there was nothing to read either.
+  }
+}

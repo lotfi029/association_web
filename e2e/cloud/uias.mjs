@@ -1,4 +1,4 @@
-// Linux cloud container only. UIA-S live proof: the collapsible sidebar, the rail flyouts and the pins, through the real
+// Linux cloud container only. UIA-S live proof: the collapsible sidebar and the rail flyouts (the pins: menu-pins.mjs), through the real
 // /login, zero 403, no GUID. Read-only apart from the browser's own localStorage.
 //   node e2e/cloud/uias.mjs
 import { launch, log, login, Proof, visit } from './login.mjs';
@@ -12,13 +12,6 @@ const flyoutBox = (page) =>
     const f = document.querySelector('[data-testid="sb-flyout"]')?.getBoundingClientRect();
     const s = document.querySelector('app-sidebar').getBoundingClientRect();
     return f ? { left: f.left, right: f.right, top: f.top, bottom: f.bottom, sbLeft: s.left, vh: innerHeight, vw: innerWidth } : null;
-  });
-/** The signed-in employee's id (the token's `sub`), read in the page from its own stored token - never printed. */
-const pinsKey = (page) =>
-  page.evaluate(async () => {
-    const token = (await window.__amsAccessToken());
-    const json = atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
-    return `ams.sidebar.pins.${JSON.parse(json).sub}`;
   });
 const focusedNav = (page) =>
   page.evaluate(() => {
@@ -69,27 +62,9 @@ try {
     await s.page.waitForTimeout(200);
     proof.check('keyboard: Escape closes the menu, focus back on «المخزون»', (await s.page.locator('[data-testid="sb-flyout"]').count()) === 0 && (await focusedNav(s.page)) === 'inv', String(await focusedNav(s.page)));
 
-    // expand, pin two pages, reload
+    // expand
     await s.page.click('[data-testid="sb-collapse"]');
     await s.page.waitForTimeout(300);
-    for (const [mod, id] of [['kit', 'kprod'], ['fin', 'floan']]) {
-      if ((await s.page.getAttribute(`[data-mod-id="${mod}"]`, 'aria-expanded')) !== 'true') await s.page.click(`[data-mod-id="${mod}"]`);
-      const row = s.page.locator(`[data-nav-id="${id}"]`).locator('xpath=..');
-      await row.hover();
-      await row.locator('.sb__pin').click();
-    }
-    const key = await pinsKey(s.page);
-    await s.page.reload();
-    await s.page.waitForLoadState('networkidle');
-    const pins = await s.page.$$eval('[data-pin-nav-id]', (els) => els.map((e) => e.getAttribute('data-pin-nav-id')));
-    proof.check('pins: two pages pinned survive a reload under «المثبّتة»', JSON.stringify(pins) === '["kprod","floan"]' && (await s.page.locator('[data-testid="sb-pins"]').isVisible()), `${pins.join(', ')}; stored ${await stored(s.page, key)}`);
-    await Promise.all([s.page.waitForURL(/\/finance\/loans/), s.page.click('[data-pin-nav-id="floan"]')]);
-    await s.page.waitForLoadState('networkidle');
-    await proof.step(s, 'pins: «القرض الحسن» opened from «المثبّتة»', { expectUrl: '/finance/loans' });
-    await s.page.click('[data-testid="sb-collapse"]');
-    await s.page.waitForTimeout(300);
-    proof.check('pins: «المثبّتة» is hidden in the rail', !(await s.page.locator('[data-testid="sb-pins"]').isVisible()), '');
-    await s.page.click('[data-testid="sb-collapse"]');
 
     // the forced rail at 1100: the last module's menu stays inside the viewport and outside the sidebar [V4]
     for (const height of [900, 600]) {
@@ -126,21 +101,6 @@ try {
     await s.context.close();
   }
 
-  // ─── Storekeeper: a stored pin the role can't open is dropped ─────────────────────────────────────────────────────
-  {
-    const s = await login(browser, 'Storekeeper');
-    await visit(s.page, '/home');
-    const key = await pinsKey(s.page);
-    // INV3-W: V3's «المستندات» page id is `docs` (INV2's stock entries page was `invdocs`, gone).
-    await s.page.evaluate((k) => localStorage.setItem(k, JSON.stringify(['kprod', 'docs'])), key);
-    await s.page.reload();
-    await s.page.waitForLoadState('networkidle');
-    const pins = await s.page.$$eval('[data-pin-nav-id]', (els) => els.map((e) => e.getAttribute('data-pin-nav-id')));
-    proof.check('Storekeeper: a pin to «الإنتاج» (not allowed) is dropped and the stored list rewritten', JSON.stringify(pins) === '["docs"]' && (await stored(s.page, key)) === '["docs"]', `${pins.join(', ')}; stored ${await stored(s.page, key)}`);
-    await proof.step(s, 'Storekeeper pins', { expectUrl: '/home' });
-    await s.context.close();
-  }
-
   // ─── storage that throws: the sidebar keys only (the session's own tokens must still work) ────────────────────────
   {
     const s = await login(browser, 'Admin');
@@ -150,11 +110,11 @@ try {
       const get = Storage.prototype.getItem;
       const set = Storage.prototype.setItem;
       Storage.prototype.getItem = function (k) {
-        if (String(k).startsWith('ams.sidebar.')) throw new Error('blocked');
+        if (String(k).startsWith('ams.sidebar.') || String(k).startsWith('ams.pins.')) throw new Error('blocked');
         return get.call(this, k);
       };
       Storage.prototype.setItem = function (k, v) {
-        if (String(k).startsWith('ams.sidebar.')) throw new Error('blocked');
+        if (String(k).startsWith('ams.sidebar.') || String(k).startsWith('ams.pins.')) throw new Error('blocked');
         return set.call(this, k, v);
       };
     });
@@ -164,7 +124,7 @@ try {
     const collapsedNow = await sidebarWidth(s.page);
     await s.page.reload();
     await s.page.waitForLoadState('networkidle');
-    proof.check('storage blocked: collapse works for the page, a reload opens expanded, no pins, no page error', collapsedNow === 72 && (await sidebarWidth(s.page)) === 256 && (await s.page.locator('[data-pin-nav-id]').count()) === 0 && errors.length === 0, `${collapsedNow} → ${await sidebarWidth(s.page)}px; errors ${errors.join(' | ')}`);
+    proof.check('storage blocked: collapse works for the page, a reload opens expanded, no page error', collapsedNow === 72 && (await sidebarWidth(s.page)) === 256 && errors.length === 0, `${collapsedNow} → ${await sidebarWidth(s.page)}px; errors ${errors.join(' | ')}`);
     await proof.step(s, 'storage blocked', { expectUrl: '/home' });
     await s.context.close();
   }

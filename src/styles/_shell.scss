@@ -195,6 +195,65 @@
   }
 }
 
+// OP-71: a menu page's pin button, beside its link so it never covers the page's count. With a mouse it shows on hover,
+// on focus and while the page is pinned; a touch screen has no hover, so there it always shows, at 44px.
+.sb__pin {
+  flex: none;
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: none;
+  color: var(--side-fg);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--accent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    color: var(--side-chev);
+    cursor: default;
+  }
+
+  &--on {
+    color: var(--accent-fg);
+  }
+
+  &--on,
+  .sb__row:hover &,
+  .sb__row:focus-within & {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+}
+
+// The same row in the collapsed menu's lists.
+.sb__row > .sb__flyout-item {
+  flex: 1;
+  min-width: 0;
+}
+
+// The first pin adds «المثبّتة» to the collapsed menu. Without this the browser would scroll a short menu to make up for
+// it, and a scroll closes the open list.
+.sb__scroll {
+  overflow-anchor: none;
+}
+
 // The shell grid: sidebar | (topbar / content).
 .app-shell {
   display: flex;

@@ -25,7 +25,7 @@ const WINDOWS = [
   ['housing', `${f}/housing`, id('housing-edit')],
   ['research', `${f}/research`, id('research-edit')],
   ['need-add', '/beneficiaries/needs', id('needs-add')],
-  ['setting', '/beneficiaries/settings/edu', 'main ams-button:has-text("إضافة")'],
+  ['setting', '/beneficiaries/settings/edu', id('ben-settings-add-edu')],
   ['need-category', '/beneficiaries/settings/tree', id('need-add-root')],
   ['sponsor-create', '/sponsors', id('sponsor-create-open')],
   ['sponsors-filters', '/sponsors', id('filters-open')],

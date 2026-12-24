@@ -42,7 +42,7 @@ export interface MemberLookups {
 }
 
 /**
- * FAM-W1 / FC W1. The one person form — used by the family registration (head + others), «إضافة فرد» and «تعديل». A
+ * FAM-W1 / FC W1. The one person form — used by the family registration (head + others), «فرد جديد» and «تعديل». A
  * controlled component: `draft` is two-way; nothing is cleared on an error. The three health fields render only with
  * `canHealth` (`Inventory.Beneficiaries.Members.Health`) — never from whether a value is present.
  */

@@ -11,6 +11,8 @@ import type { NeedDto, NeedFacets, NeedTurn } from '@data/beneficiaries/models/n
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsLoadError } from '@ui/load-state/load-state';
 import { totalCount } from '@util/server-paging';
 import { canExecute, documentLink, mayPress } from './need-actions';
 import { NeedEditor } from './need-editor';
@@ -55,6 +57,7 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
  *   sidebar badge `needsNow` is the first group's count). Who executes nothing has no first group.
  * - Each group shows its first 20 rows and «عرض المزيد» asks for 20 more. The groups and the counts are asked together,
  *   250 ms after the last change, a stale answer cancelled. The search (`?q=`) and one family (`?family=`) narrow them all.
+ * - The page is `ams-list-frame` with its own cards, one a group; the search is its only filter, with no ready lists.
  * - The table is the shared `needs-table`: one state and one button a row, gated like its route. «تنفيذ … معًا» sends every
  *   ready row of the first group to the one confirmation, which keeps each refused need's server sentence under its row.
  * - «احتياج جديد» and «إكمال البيانات» open the form here; a row opens the need window (`?open=<id>`).
@@ -62,111 +65,86 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
  */
 @Component({
   selector: 'app-needs-board-page',
-  imports: [AmsButton, AmsCard, NeedEditor, NeedWindow, NeedsTable],
+  imports: [AmsButton, AmsCard, AmsListFrame, AmsLoadError, NeedEditor, NeedWindow, NeedsTable],
   template: `
-    <div class="pagehead">
-      <div>
-        <h1>الاحتياجات</h1>
-        <p data-testid="needs-summary">
-          @if (refreshing()) {
-            <span data-testid="needs-refreshing">جارٍ التحديث…</span>
-          } @else {
-            {{ summary() }}
-          }
-        </p>
-      </div>
-      @if (canUpdate()) {
-        <div class="pagehead__actions">
-          <ams-button variant="secondary" (click)="editor.add()" data-testid="needs-add">احتياج جديد</ams-button>
-        </div>
-      }
-    </div>
-
-    <div class="filters">
-      <input
-        class="ams-field filters__search"
-        aria-label="بحث"
-        placeholder="ابحث برقم الاحتياج أو اسم الأسرة أو رقمها أو اسم الفرد"
-        maxlength="100"
-        [value]="searchText()"
-        (input)="typed(inputValue($event))"
-        data-testid="needs-search"
-      />
-      @if (familyId()) {
-        <button type="button" class="chip" (click)="setParam('family', null)" data-testid="needs-family-chip">{{ familyName() }} ×</button>
-      }
-    </div>
-
-    @if (!shown().length) {
-      <div class="loading">جارٍ التحميل…</div>
-    }
-    @for (g of shown(); track g.id) {
-      <ams-card [heading]="g.title" [subheading]="g.partial" [flush]="true" [attr.data-testid]="'needs-group-' + g.id">
-        @if (g.id === 'Now' && ready().length > 1) {
-          <div amsCardActions>
-            <ams-button variant="primary" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="needs-execute-all">{{ executeAllLabel() }}</ams-button>
-          </div>
-        }
-        @if (g.failed) {
-          <p class="group__note" role="alert">
-            تعذّر تحميل الاحتياجات.
-            <button type="button" class="linklike" (click)="reload()">إعادة المحاولة</button>
-          </p>
-        } @else if (!g.rows.length) {
-          <p class="group__note">{{ searching() ? 'لا توجد احتياجات بهذا البحث.' : g.empty }}</p>
+    <ams-list-frame
+      heading="الاحتياجات"
+      testId="needs"
+      searchLabel="بحث"
+      searchPlaceholder="ابحث برقم الاحتياج أو اسم الأسرة أو رقمها أو اسم الفرد"
+      [searchMax]="100"
+      [search]="searchText()"
+      [ownCards]="true"
+      [loading]="loading()"
+      [rowCount]="shown().length"
+      (searchTyped)="typed($event)"
+    >
+      <span listSummary data-testid="needs-summary">
+        @if (refreshing()) {
+          <span data-testid="needs-refreshing">جارٍ التحديث…</span>
         } @else {
-          <app-needs-table
-            [needs]="g.rows"
-            scope="page"
-            [refusals]="refusals()"
-            [busy]="press.busy()"
-            (opened)="drawer.open($event.id)"
-            [canUpdate]="canUpdate()"
-            (completeRequested)="editor.edit($event)"
-            (pressRequested)="runPress($event.mode, [$event.need])"
-            (documentRequested)="openDocument($event)"
-          />
-          @if (g.total > g.rows.length) {
-            <p class="group__more">
-              <button type="button" class="linklike" [disabled]="loading()" (click)="more(g.id)" [attr.data-testid]="'needs-more-' + g.id">عرض المزيد</button>
-            </p>
-          }
+          {{ summary() }}
         }
-      </ams-card>
-    }
+      </span>
+      @if (canUpdate()) {
+        <ams-button listCreate variant="primary" (click)="editor.add()" data-testid="needs-add">احتياج جديد</ams-button>
+      }
+      @if (familyId()) {
+        <button listChosen type="button" class="chip" (click)="setParam('family', null)" data-testid="needs-family-chip">{{ familyName() }} ×</button>
+      }
 
-    <p class="done-toggle">
-      <button type="button" class="linklike" (click)="setParam('done', done() ? null : '1')" [attr.aria-expanded]="done()" data-testid="needs-done-toggle">
-        {{ done() ? 'إخفاء ما انتهى' : 'عرض ما انتهى' }}
-      </button>
-    </p>
+      @for (g of shown(); track g.id) {
+        <ams-card [heading]="g.title" [subheading]="g.partial" [flush]="true" [attr.data-testid]="'needs-group-' + g.id">
+          @if (g.id === 'Now' && ready().length > 1) {
+            <div amsCardActions>
+              <ams-button variant="primary" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="needs-execute-all">{{ executeAllLabel() }}</ams-button>
+            </div>
+          }
+          @if (g.failed) {
+            <ams-load-error message="تعذّر تحميل الاحتياجات." (retried)="reload()" />
+          } @else if (!g.rows.length) {
+            <p class="group__note">{{ searching() ? 'لا توجد احتياجات بهذا البحث.' : g.empty }}</p>
+          } @else {
+            <app-needs-table
+              [needs]="g.rows"
+              scope="page"
+              [refusals]="refusals()"
+              [busy]="press.busy()"
+              (opened)="drawer.open($event.id)"
+              [canUpdate]="canUpdate()"
+              (completeRequested)="editor.edit($event)"
+              (pressRequested)="runPress($event.mode, [$event.need])"
+              (documentRequested)="openDocument($event)"
+            />
+            @if (g.total > g.rows.length) {
+              <p class="group__more">
+                <button type="button" class="linklike" [disabled]="loading()" (click)="more(g.id)" [attr.data-testid]="'needs-more-' + g.id">عرض المزيد</button>
+              </p>
+            }
+          }
+        </ams-card>
+      }
+
+      <p listPager class="done-toggle">
+        <button type="button" class="linklike" (click)="setParam('done', done() ? null : '1')" [attr.aria-expanded]="done()" data-testid="needs-done-toggle">
+          {{ done() ? 'إخفاء ما انتهى' : 'عرض ما انتهى' }}
+        </button>
+      </p>
+    </ams-list-frame>
 
     <app-need-window #win [needId]="drawer.id()" (closed)="drawer.close()" (changed)="reload()" (deleted)="onDeleted()" (editRequested)="editor.edit($event)" (copyRequested)="editor.copy($event)" (expenseRequested)="openExpense(win.familyId(), $event)" />
     <app-need-editor #editor (saved)="onSaved($event?.id ?? null, win)" />
   `,
   styles: `
     :host {
-      display: flex;
-      flex-direction: column;
-      gap: var(--s4);
+      display: block;
       min-width: 0;
-    }
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--s2);
-    }
-    .filters__search {
-      flex: 1 1 18rem;
-      min-width: 0;
-      max-width: 32rem;
     }
     .chip {
-      flex: none;
       display: inline-flex;
       align-items: center;
       min-height: 44px;
+      margin-bottom: var(--s3);
       padding: 0 var(--s3);
       border: 1px solid var(--accent-bd);
       border-radius: var(--r-pill);
@@ -175,11 +153,6 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
       font: inherit;
       font-size: var(--fs-sm);
       cursor: pointer;
-    }
-    .loading {
-      padding: var(--s6);
-      text-align: center;
-      color: var(--text-3);
     }
     .group__note {
       margin: 0;
@@ -191,10 +164,17 @@ const ONE_PAGE: Readonly<Record<NeedTurn, number>> = { Now: 1, Step: 1, Other: 1
       padding: var(--s2) var(--s4) var(--s3);
     }
     .done-toggle {
-      margin: 0;
+      margin: var(--s4) 0 0;
     }
     .linklike {
       min-height: 44px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
     }
   `,
 })
@@ -239,11 +219,6 @@ export class NeedsBoardPage {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
-  }
-
-  /** The text of an `<input>` event (no `$any` in NWF templates, ds-gate). */
-  protected inputValue(e: Event): string {
-    return e.target instanceof HTMLInputElement ? e.target.value : '';
   }
 
   protected typed(value: string): void {

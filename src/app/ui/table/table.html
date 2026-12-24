@@ -68,7 +68,7 @@
           [class.ams-table-card--interactive]="interactiveRows()"
           [attr.data-row-id]="rowId()(row)"
           [attr.tabindex]="interactiveRows() ? 0 : null"
-          (click)="onRowClick(row)"
+          (click)="onRowClick($event, row)"
           (keydown.enter)="onRowEnter($event, row)"
         >
           <div class="ams-stack-head">
@@ -117,7 +117,7 @@
           class="ams-table-card"
           [attr.data-row-id]="rowId()(row)"
           [attr.tabindex]="interactiveRows() ? 0 : null"
-          (click)="onRowClick(row)"
+          (click)="onRowClick($event, row)"
           (keydown.enter)="onRowEnter($event, row)"
         >
           @if (selectable()) {
@@ -211,7 +211,7 @@
               [class.ams-table-row--interactive]="interactiveRows()"
               [attr.data-row-id]="rowId()(row)"
               [attr.tabindex]="interactiveRows() ? 0 : null"
-              (click)="onRowClick(row)"
+              (click)="onRowClick($event, row)"
               (keydown.enter)="onRowEnter($event, row)"
             >
               @if (selectable()) {

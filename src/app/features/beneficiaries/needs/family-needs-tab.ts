@@ -9,6 +9,7 @@ import type { NeedDto } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { safeRxResource } from '@util/safe-resource';
 import { bulkActions, documentLink } from './need-actions';
 import { FamilyWaits } from './family-waits';
@@ -18,8 +19,9 @@ import { NeedWindow } from './need-window';
 import { NeedsTable } from './needs-table';
 
 /**
- * NWF (05, family profile «الاحتياجات»): the family's needs on the shared `needs-table`, «إضافة احتياج» (the family
- * fixed) and the need window (`?open=<needId>`). Writes need `Inventory.Beneficiaries.Update`; a merged family is read
+ * NWF (05, family profile «الاحتياجات»): the family's needs on the shared `needs-table`, the create window (the family fixed;
+ * the file's top opens it with `?new=need`) and the need window (`?open=<needId>`). Writes need
+ * `Inventory.Beneficiaries.Update`; a merged family is read
  * only. A medical need never reaches a caller without Health (the server drops it). Slice B: the row's one-press button
  * (gated like its route), the bulk bar «تنفيذ» / «شراء» (when one selected need allows it), the per-need refusal
  * sentence, and «عرض في صفحة الاحتياجات» (the needs page filtered to this family, `?family=<id>`).
@@ -27,14 +29,13 @@ import { NeedsTable } from './needs-table';
  */
 @Component({
   selector: 'app-family-needs-tab',
-  imports: [AmsButton, AmsEmpty, FamilyWaits, NeedCreate, NeedWindow, NeedsTable, RouterLink],
+  imports: [AmsButton, AmsEmpty, AmsLoadError, AmsLoading, FamilyWaits, NeedCreate, NeedWindow, NeedsTable, RouterLink],
   template: `
     @if (view() === 'waiting') {
-      @if (needs.error()) {
-        <p class="muted" role="alert">
-          تعذّر تحميل الاحتياجات.
-          <button type="button" class="linklike" (click)="needs.reload()">إعادة المحاولة</button>
-        </p>
+      @if (needs.isLoading() && !needs.hasValue()) {
+        <ams-loading />
+      } @else if (needs.error()) {
+        <ams-load-error message="تعذّر تحميل الاحتياجات." (retried)="needs.reload()" />
       } @else if (needs.hasValue()) {
         <app-family-waits
           [family]="family()"
@@ -47,24 +48,18 @@ import { NeedsTable } from './needs-table';
           (completeRequested)="openCreate($event)"
           (pressRequested)="runPress($event.mode, [$event.need])"
         />
-      } @else {
-        <p class="muted">جارٍ التحميل…</p>
       }
     } @else {
     <div class="needs-actions">
-      @if (canEdit()) {
-        <ams-button variant="primary" size="sm" (click)="openCreate(null)" data-testid="need-add">+ إضافة احتياج</ams-button>
-      }
       @if (ready().length) {
         <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress('execute', ready())" data-testid="need-execute-ready">تنفيذ الجاهز ({{ ready().length }})</ams-button>
       }
       <a class="linklike" routerLink="/beneficiaries/needs" [queryParams]="{ family: family().id, done: 1 }" data-testid="need-board-link">عرض في صفحة الاحتياجات</a>
     </div>
-    @if (needs.error()) {
-      <p class="muted" role="alert">
-        تعذّر تحميل الاحتياجات.
-        <button type="button" class="linklike" (click)="needs.reload()">إعادة المحاولة</button>
-      </p>
+    @if (needs.isLoading() && !needs.hasValue()) {
+      <ams-loading />
+    } @else if (needs.error()) {
+      <ams-load-error message="تعذّر تحميل الاحتياجات." (retried)="needs.reload()" />
     } @else if (needs.hasValue()) {
       <app-needs-table
         [needs]="needs.value()"
@@ -94,8 +89,6 @@ import { NeedsTable } from './needs-table';
           <ams-empty message="لا توجد احتياجات مسجَّلة لهذا المستفيد." />
         </div>
       </app-needs-table>
-    } @else {
-      <p class="muted">جارٍ التحميل…</p>
     }
     }
 
@@ -156,7 +149,7 @@ export class FamilyNeedsTab {
   protected readonly bulk = computed(() => bulkActions(this.selectedRows(), this.has));
   protected readonly refusals = signal<Readonly<Record<string, string>>>({});
 
-  /** The file's «إضافة احتياج» (the page header) asks with `?new=need`; the window opens and the address is cleaned. */
+  /** The file's «احتياج جديد» (the page header) asks with `?new=need`; the window opens and the address is cleaned. */
   private readonly asked = drawerParam('new');
   private readonly openAsked = effect(() => {
     if (this.asked.id() !== 'need') return;

@@ -53,7 +53,7 @@ import { safeHttpResource } from '@util/safe-resource';
  * housing, the researcher's opinion); «المساعدات» («الكل», then needs, sponsorships, distributions, lent devices);
  * «المستندات والسجل». The eleven old tabs are the sections of these five and each old address still opens its section
  * (`profile-text`), as does an old `?section=`. Top (`ams-record-top`): name, status, priority, where and since when, the phone;
- * «إضافة احتياج», «تغيير الحالة», «تصدير ▾» and «المزيد», a side window (edit, the three restructures, a sponsorship need,
+ * «احتياج جديد», «تغيير الحالة», «تصدير ▾» and «المزيد», a side window (edit, the three restructures, a sponsorship need,
  * delete - inactive and unlinked only). The crumb goes back to `returnUrl` (the list with its filters, S3). A family
  * the API refuses reads «غير موجود أو خارج نطاقك».
  */
@@ -221,7 +221,7 @@ export class BeneficiaryProfilePage {
   // ─── actions ─────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly statusOpen = signal(false);
   protected readonly editOpen = signal(false);
-  /** «إضافة احتياج»: the need window opens where the needs are - here on «الآن» or «الاحتياجات», else on «الآن». */
+  /** «احتياج جديد»: the need window opens where the needs are - here on «الآن» or «الاحتياجات», else on «الآن». */
   protected addNeed(): void {
     const here = this.active() === 'now' || (this.active() === 'aid' && this.aidKind() === 'needs');
     const queryParams = { returnUrl: this.query().get('returnUrl') ?? null, new: 'need' };

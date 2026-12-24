@@ -11,6 +11,8 @@ import { AmsListFrame, ReadyList } from './list-frame';
       testId="items"
       [searchLabel]="searchLabel()"
       [search]="'عدس'"
+      [searchMax]="max()"
+      [ownCards]="own()"
       [hasFilters]="true"
       [filtersChosen]="chosen()"
       [lists]="lists()"
@@ -25,6 +27,9 @@ import { AmsListFrame, ReadyList } from './list-frame';
       (listPicked)="said.push('list ' + $event)"
       (retried)="said.push('retry')"
     >
+      @if (summary()) {
+        <span listSummary id="summary">{{ summary() }}</span>
+      }
       @if (canCreate()) {
         <button listCreate type="button" id="create">صنف جديد</button>
       }
@@ -44,6 +49,9 @@ class Host {
   readonly failed = signal(false);
   readonly rows = signal(3);
   readonly canCreate = signal(true);
+  readonly summary = signal('');
+  readonly max = signal<number | null>(null);
+  readonly own = signal(false);
   readonly said: string[] = [];
 }
 
@@ -52,7 +60,7 @@ function setup(init?: (h: Host) => void) {
   init?.(fixture.componentInstance);
   fixture.detectChanges();
   const el: HTMLElement = fixture.nativeElement;
-  return { el, host: fixture.componentInstance, by: (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`) };
+  return { el, host: fixture.componentInstance, show: () => fixture.detectChanges(), by: (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`) };
 }
 
 describe('AmsListFrame', () => {
@@ -112,6 +120,72 @@ describe('AmsListFrame', () => {
     const { by } = setup((h) => h.rows.set(0));
     expect(by('items-none')!.querySelector('strong')!.textContent).toBe('لا يوجد صنف بهذا الاسم.');
     expect(by('items-none')!.querySelector('p')!.textContent).toBe('جرّب جزءًا أقصر منه.');
+  });
+
+  it('one line under the title, and a limit on the search, only when the page gives them', () => {
+    const { el, by } = setup((h) => {
+      h.summary.set('صنفان ينقصهما شيء.');
+      h.max.set(100);
+    });
+    expect(el.querySelector('.ams-list__summary #summary')!.textContent).toBe('صنفان ينقصهما شيء.');
+    expect(by('items-search')!.getAttribute('maxlength')).toBe('100');
+    const bare = setup();
+    expect(bare.el.querySelector('.ams-list__summary')!.matches(':empty')).toBe(true);
+    expect(bare.by('items-search')!.hasAttribute('maxlength')).toBe(false);
+  });
+
+  it('one card: rows, a failure, an empty list and rows again on the same page, the pager always there', () => {
+    const { el, host, by, show } = setup();
+    const seen = (): boolean[] => [
+      !!el.querySelector('ams-card #rows'),
+      !!by('items-error'),
+      !!by('items-none'),
+      el.querySelectorAll('ams-card #pager').length === 1,
+    ];
+    expect(seen()).toEqual([true, false, false, true]);
+    host.failed.set(true);
+    show();
+    expect(seen()).toEqual([false, true, false, true]);
+    host.failed.set(false);
+    host.rows.set(0);
+    show();
+    expect(seen()).toEqual([false, false, true, true]);
+    host.rows.set(3);
+    show();
+    expect(seen()).toEqual([true, false, false, true]);
+    expect(el.querySelectorAll('#rows').length).toBe(1);
+  });
+
+  it('own cards: no card and no row fitting around the rows; what stays under them is after them', () => {
+    const { el } = setup((h) => h.own.set(true));
+    expect(el.querySelector('.ams-list__cards #rows')).not.toBeNull();
+    expect(el.querySelector('ams-card')).toBeNull();
+    expect(el.querySelector('[amsFitRows]')).toBeNull();
+    expect(el.querySelector('.ams-list__cards')!.nextElementSibling!.id).toBe('pager');
+    const framed = setup();
+    expect(framed.el.querySelector('ams-card #rows')).not.toBeNull();
+    expect(framed.el.querySelector('ams-card #pager')).not.toBeNull();
+    expect(framed.el.querySelector('[amsFitRows]')).not.toBeNull();
+  });
+
+  it('own cards: the one loading look until the first rows, then the page\'s cards; a reload keeps them', () => {
+    const { el, host, by, show } = setup((h) => {
+      h.own.set(true);
+      h.loading.set(true);
+      h.rows.set(0);
+    });
+    expect(by('loading')).not.toBeNull();
+    expect(el.querySelector('#rows')).toBeNull();
+    expect(el.querySelector('#pager')).not.toBeNull();
+    host.loading.set(false);
+    host.rows.set(3);
+    show();
+    expect(by('loading')).toBeNull();
+    expect(el.querySelectorAll('#rows, #pager').length).toBe(2);
+    host.loading.set(true);
+    show();
+    expect(el.querySelector('.ams-list__cards')!.getAttribute('aria-busy')).toBe('true');
+    expect(el.querySelector('#rows')).not.toBeNull();
   });
 
   it('the parts a list does not use are not there', () => {

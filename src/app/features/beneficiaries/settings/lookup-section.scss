@@ -1,31 +1,29 @@
 @use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/main-action';
 
-.lookup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
+:host {
+  display: block;
 }
-.lookup__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--s3);
-}
-.lookup__title {
-  margin: 0;
-  font-size: var(--fs-card);
-}
-.lookup__sub,
 .lookup__note,
 .lookup__preview {
   margin: 0;
   color: var(--text-3);
   font-size: var(--fs-sm);
 }
+.inline-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+.lookup__refused {
+  padding: var(--s3) var(--s5) var(--s4);
+}
+// The rows run the card's full width; the search above them keeps the heading's edges.
 .lookup__toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s3);
+  padding: 0 var(--s5) var(--s4);
   > * {
     flex: 1 1 220px;
     max-width: 320px;
@@ -34,6 +32,14 @@
     > * {
       max-width: none;
     }
+  }
+}
+// The last row's corners follow the card's (its border is 1px).
+.lookup__rows {
+  overflow: clip;
+
+  &:last-child {
+    border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
   }
 }
 .lookup__actions,
@@ -48,3 +54,5 @@
   flex-direction: column;
   gap: var(--s3);
 }
+
+@include main-action.fixed-on-phone('.lookup__create');

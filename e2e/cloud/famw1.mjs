@@ -108,7 +108,7 @@ try {
   // ─── 2. national id taken → inline, named, linked ────────────────────────────────────────────────────────────────
   const familyB = await family(`${TAG} أسرة ب`, familyHead(`${TAG} رب ب`));
   const numberA = (await must('Admin', 'GET', `/api/families/${familyA}`)).familyNumber;
-  // RD2: «إضافة فرد» is the wizard `member-editor` (basic · identity · eduwork · health · review).
+  // RD2: «فرد جديد» is the wizard `member-editor` (basic · identity · eduwork · health · review).
   await openTab(im.page, visit, familyB, 'members');
   for (const [label, typed] of [['as typed', sonNid], ['Arabic digits', toArabicDigits(sonNid)], ['dashes', withDashes(sonNid)]]) {
     await clickTid(im.page, 'member-add');
@@ -241,7 +241,7 @@ try {
 
   // ─── 8. settings lookup: add, hold, deactivate ───────────────────────────────────────────────────────────────────
   const eduName = `${TAG} دبلوم فني متقدم`;
-  // RD2-R4: «إعدادات الوحدة» → التعليم; add is a small dialog.
+  // RD2-R4: «إعدادات الوحدة» → التعليم; add opens in the side window.
   await visit(ad.page, '/beneficiaries/settings/edu');
   const card = ad.page.getByTestId('ben-settings-edu');
   await ad.page.getByTestId('ben-settings-add-edu').click();
@@ -355,7 +355,7 @@ try {
     ]);
     await e3.page.waitForTimeout(500);
     const still = (await ed.count()) === 1 && (await ed.getByLabel('الاسم', { exact: true }).inputValue()) === `${TAG} اسم لم يُحفظ`;
-    proof.check('E3. a reload of the same family (GET /beneficiaries/{id} → 200) keeps «إضافة فرد» open with the typed name', reloaded.status() === 200 && still, `${reloaded.status()} open ${still}`);
+    proof.check('E3. a reload of the same family (GET /beneficiaries/{id} → 200) keeps «فرد جديد» open with the typed name', reloaded.status() === 200 && still, `${reloaded.status()} open ${still}`);
     await proof.step(e3, 'editor survives a family reload');
     await closeOverlay(e3.page, ed);
   }

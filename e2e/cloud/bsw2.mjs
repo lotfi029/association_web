@@ -179,7 +179,7 @@ try {
   ad.page.on('request', (req) => {
     if (req.method() === 'PUT' && new URL(req.url()).pathname === `/api/families/${familyId}`) puts.push(req.postData() ?? '');
   });
-  // RD2-R4: the priorities are a section of «إعدادات الوحدة»; add/edit is a small dialog.
+  // RD2-R4: the priorities are a section of «إعدادات الوحدة»; add/edit opens in the side window.
   await visit(ad.page, '/beneficiaries/settings/prio');
   const card = ad.page.getByTestId('ben-settings-prio');
   await card.waitFor();
@@ -266,7 +266,7 @@ try {
   await sk.page.locator('tr.ams-table-row').first().waitFor({ timeout: 10000 });
   const heads = (await sk.page.locator('thead th').allInnerTexts()).map((t) => t.trim());
   // RD2: the column is «أنواع الحالة» (was «نوع الحالة»).
-  proof.check('Storekeeper list: «الأولوية» and «أنواع الحالة» columns, no «+ إضافة أولوية»', heads.includes('الأولوية') && heads.includes('أنواع الحالة') && (await sk.page.getByRole('button', { name: '+ إضافة أولوية' }).count()) === 0, heads.join(' | '));
+  proof.check('Storekeeper list: «الأولوية» and «أنواع الحالة» columns, no «أولوية جديدة»', heads.includes('الأولوية') && heads.includes('أنواع الحالة') && (await sk.page.getByRole('button', { name: 'أولوية جديدة' }).count()) === 0, heads.join(' | '));
   await proof.step(sk, 'beneficiary list');
   await sk.context.close();
 } catch (error) {

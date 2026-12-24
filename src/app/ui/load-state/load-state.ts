@@ -27,7 +27,9 @@ export class AmsLoading {
   template: `
     <ams-icon class="ams-load__icon" name="alert" [size]="28" />
     <strong>{{ message() }}</strong>
-    <p>تحقق من الاتصال، ثم حاول مرة أخرى.</p>
+    @if (hint()) {
+      <p>{{ hint() }}</p>
+    }
     <ams-button variant="secondary" (click)="retried.emit()" data-testid="load-retry">إعادة المحاولة</ams-button>
   `,
   styleUrl: './load-state.scss',
@@ -35,5 +37,7 @@ export class AmsLoading {
 })
 export class AmsLoadError {
   readonly message = input.required<string>();
+  /** What to do about it, under the message; empty when the message is the server's own sentence. */
+  readonly hint = input('تحقق من الاتصال، ثم حاول مرة أخرى.');
   readonly retried = output<void>();
 }

@@ -47,6 +47,7 @@ import { AmsFormWizard, AmsWizardStep, type WizardErrorTarget, type WizardErrors
 import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -92,6 +93,8 @@ const STATUS_VARIANT: Readonly<Record<MemberStatus, PillVariant>> = {
     AmsMenuButton,
     AmsEmpty,
     AmsField,
+    AmsLoadError,
+    AmsLoading,
     AmsPill,
     AmsReasonDialog,
     AmsTable,

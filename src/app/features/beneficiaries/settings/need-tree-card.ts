@@ -12,11 +12,13 @@ import { AmsCard } from '@ui/card/card';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import { checkedOf } from '@util/dom';
 import { isMoney } from '@util/money';
 import { ToastBus } from '@util/toast-bus';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
+import { sectionById } from './settings-sections';
 
 const MAX_LEVEL = 3;
 
@@ -55,51 +57,58 @@ type Editing = { readonly mode: 'root' } | { readonly mode: 'child'; readonly pa
  */
 @Component({
   selector: 'app-need-tree-card',
-  imports: [AmsButton, AmsCard, AmsCheckList, AmsQuickCreate, AmsField, AmsPill],
+  imports: [AmsButton, AmsCard, AmsCheckList, AmsQuickCreate, AmsField, AmsLoadError, AmsLoading, AmsPill],
   template: `
-    <ams-card heading="شجرة الاحتياجات" [subheading]="count() + ''" data-testid="need-tree-card">
-      <p class="card-note">ثلاثة مستويات على الأكثر. قواعد الاستحقاق (لمن، صحي، الحد الأدنى للعمر، الحالات الاجتماعية) على الجذر فقط ويرثها ما تحته. لا يُحذف بند؛ يُلغى تفعيله.</p>
-      <div class="rows">
-        @for (r of rows(); track r.node.id) {
-          <div class="row tree-row" [style.padding-inline-start]="(r.node.level - 1) * 24 + 'px'" [attr.data-testid]="'need-node-' + r.node.id">
-            <div class="tree-name">
-              @if (r.hasChildren) {
-                <ams-button variant="ghost" size="sm" [attr.aria-expanded]="isOpen(r.node.id)" (click)="toggleOpen(r.node.id)" [attr.data-testid]="'need-expand-' + r.node.id">{{ isOpen(r.node.id) ? 'طيّ' : 'توسيع' }}</ams-button>
-              }
-              <b>{{ r.node.nameAr }}</b>
-              @if (r.node.isSensitive) {
-                <ams-pill variant="danger">صحي</ams-pill>
-              }
-              @if (r.node.level === 1 && r.node.isSponsorable) {
-                <ams-pill variant="accent" [attr.data-testid]="'need-sponsorable-' + r.node.id">قابل للكفالة</ams-pill>
-              }
-              @if (!r.node.isSelectable) {
-                <span class="muted-inline">عنوان فقط</span>
-              }
-              <span class="muted-inline">{{ rulesText(r) }}</span>
-            </div>
-            <div class="end">
-              <ams-pill [variant]="r.node.isActive ? 'success' : 'archived'">{{ r.node.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
-              @if (canUpdate()) {
-                <ams-button variant="ghost" size="sm" (click)="openEdit(r.node)">تعديل</ams-button>
-                @if (r.node.level < maxLevel) {
-                  <ams-button variant="ghost" size="sm" (click)="openChild(r.node)" [attr.data-testid]="'need-add-child-' + r.node.id">+ فرع</ams-button>
-                }
-                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggleActive(r.node)">{{ r.node.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
-              }
-            </div>
-          </div>
-        } @empty {
-          <p class="empty-note">لا توجد بنود بعد.</p>
-        }
-      </div>
-
+    <ams-card heading="شجرة الاحتياجات" [subheading]="countText()" data-testid="need-tree-card">
       @if (canUpdate()) {
-        <ams-button variant="secondary" size="sm" (click)="openRoot()" data-testid="need-add-root">+ إضافة جذر</ams-button>
+        <div amsCardActions class="tree-create">
+          <ams-button variant="primary" (click)="openRoot()" data-testid="need-add-root">{{ createLabel }}</ams-button>
+        </div>
+      }
+      <p class="card-note">ثلاثة مستويات على الأكثر. قواعد الاستحقاق (لمن، صحي، الحد الأدنى للعمر، الحالات الاجتماعية) على الجذر فقط ويرثها ما تحته. لا يُحذف بند؛ يُلغى تفعيله.</p>
+      @if (tree.hasValue()) {
+        <div class="rows">
+          @for (r of rows(); track r.node.id) {
+            <div class="row tree-row" [class.tree-row--2]="r.node.level === 2" [class.tree-row--3]="r.node.level === 3" [attr.data-testid]="'need-node-' + r.node.id">
+              <div class="tree-name">
+                @if (r.hasChildren) {
+                  <ams-button variant="ghost" size="sm" [attr.aria-expanded]="isOpen(r.node.id)" (click)="toggleOpen(r.node.id)" [attr.data-testid]="'need-expand-' + r.node.id">{{ isOpen(r.node.id) ? 'طيّ' : 'توسيع' }}</ams-button>
+                }
+                <b>{{ r.node.nameAr }}</b>
+                @if (r.node.isSensitive) {
+                  <ams-pill variant="danger">صحي</ams-pill>
+                }
+                @if (r.node.level === 1 && r.node.isSponsorable) {
+                  <ams-pill variant="accent" [attr.data-testid]="'need-sponsorable-' + r.node.id">قابل للكفالة</ams-pill>
+                }
+                @if (!r.node.isSelectable) {
+                  <span class="muted-inline">عنوان فقط</span>
+                }
+                <span class="muted-inline">{{ rulesText(r) }}</span>
+              </div>
+              <div class="end">
+                <ams-pill [variant]="r.node.isActive ? 'success' : 'archived'">{{ r.node.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+                @if (canUpdate()) {
+                  <ams-button variant="ghost" size="sm" (click)="openEdit(r.node)">تعديل</ams-button>
+                  @if (r.node.level < maxLevel) {
+                    <ams-button variant="ghost" size="sm" (click)="openChild(r.node)" [attr.data-testid]="'need-add-child-' + r.node.id">فرع جديد</ams-button>
+                  }
+                  <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="toggleActive(r.node)">{{ r.node.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+                }
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-note">لا توجد بنود بعد.</p>
+          }
+        </div>
+      } @else if (tree.isLoading()) {
+        <ams-loading />
+      } @else {
+        <ams-load-error message="تعذّر تحميل شجرة الاحتياجات." (retried)="tree.reload()" />
       }
     </ams-card>
 
-    <!-- RD2 (A6 / M1): the node form is a centred dialog (fields unchanged). -->
+    <!-- RD2 (A6 / M1): the node form opens in the side window (fields unchanged). -->
     @if (editing(); as e) {
       <ams-quick-create [open]="true" (openChange)="$event || editing.set(null)" [startDetailed]="e.mode === 'edit'" [title]="formTitle(e)" [busy]="busy()" [dirty]="dirty()" testId="need-tree-form" saveLabel="حفظ" (saved)="save(e)">
           <div class="priority-fields">
@@ -154,7 +163,8 @@ export class NeedTreeCard {
   protected readonly canHealth = computed(() => this.permissions.has(BeneficiariesPermissions.Members.Health));
   protected readonly targetOptions: readonly FieldOption[] = (Object.entries(NEED_TARGET_LABELS) as [NeedTarget, string][]).map(([value, label]) => ({ value, label }));
 
-  private readonly tree = safeRxResource({ stream: () => this.api.tree() });
+  protected readonly createLabel = sectionById('tree').create;
+  protected readonly tree = safeRxResource({ stream: () => this.api.tree() });
   private readonly socialStatuses = safeHttpResource<readonly SocialStatusSummary[]>(() => '/api/social-statuses?includeInactive=true');
   protected readonly statusOptions = computed<readonly CheckListOption[]>(() =>
     (this.socialStatuses.value() ?? []).map((s) => ({ value: s.id, label: s.nameAr, disabled: !s.isActive })),
@@ -167,9 +177,11 @@ export class NeedTreeCard {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly count = computed(() => {
+  /** «—» until the tree is read: a count that is not known is never 0. */
+  protected readonly countText = computed(() => {
     const walk = (nodes: readonly NeedCategoryNode[]): number => nodes.reduce((n, c) => n + 1 + walk(c.children), 0);
-    return walk(this.tree.value() ?? []);
+    const tree = this.tree.value();
+    return tree ? String(walk(tree)) : '—';
   });
 
   /** The visible rows: roots, and the children of every open node. */
@@ -211,7 +223,7 @@ export class NeedTreeCard {
   }
 
   protected formTitle(e: Editing): string {
-    return e.mode === 'root' ? 'جذر جديد' : e.mode === 'child' ? `فرع جديد تحت «${e.parent.nameAr}»` : `تعديل «${e.node.nameAr}»`;
+    return e.mode === 'root' ? this.createLabel : e.mode === 'child' ? `فرع جديد تحت «${e.parent.nameAr}»` : `تعديل «${e.node.nameAr}»`;
   }
 
   protected patch<K extends keyof Draft>(key: K, value: Draft[K]): void {
@@ -221,7 +233,7 @@ export class NeedTreeCard {
 
   protected readonly checkedOf = checkedOf;
 
-  /** RD2: unsaved edits in the node dialog («تجاهل التغييرات؟» on close). */
+  /** RD2: unsaved edits in the node window («تجاهل التغييرات؟» on close). */
   protected readonly dirty = signal(false);
 
   protected openRoot(): void {

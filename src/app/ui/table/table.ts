@@ -179,9 +179,14 @@ export class AmsTable<T> implements AfterContentInit {
     });
   }
 
+  /** A press on a control inside the row (a button, a link, a field) is that control's own, never the row's. */
+  private onControl(event: Event): boolean {
+    return !!(event.target as Element | null)?.closest('button, a, input, select, textarea');
+  }
+
   /** A row was opened (click or Enter) — remembered as the opener of the overlay it opens (C-3). */
-  protected onRowClick(row: T): void {
-    if (!this.interactiveRows()) return;
+  protected onRowClick(event: Event, row: T): void {
+    if (!this.interactiveRows() || this.onControl(event)) return;
     this.focusReturn.activated(this.rowId()(row));
     this.rowClicked.emit(row);
   }
@@ -221,9 +226,9 @@ export class AmsTable<T> implements AfterContentInit {
     }
   }
 
-  /** A11Y-1: Enter on a focused row opens it — never an Enter that started on the row's selection checkbox. */
+  /** A11Y-1: Enter on a focused row opens it — never an Enter that started on a control or the selection checkbox. */
   protected onRowEnter(event: Event, row: T): void {
-    if (!this.interactiveRows() || (event.target as Element | null)?.closest('.ams-table-tick, .ams-checkbox')) return;
+    if (!this.interactiveRows() || this.onControl(event) || (event.target as Element | null)?.closest('.ams-table-tick, .ams-checkbox')) return;
     event.preventDefault();
     this.focusReturn.activated(this.rowId()(row));
     this.rowClicked.emit(row);

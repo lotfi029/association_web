@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { type Observable, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesApiService } from '@data/beneficiaries/beneficiaries-api.service';
@@ -22,17 +22,19 @@ describe('FamilyAidAllTab: a row is a link only when the caller may open its pag
   const scope = signal(ALL);
   let items: FamilyAidItem[];
   let denied: string[];
+  let answer: (() => Observable<unknown>) | null;
   let scopeLoads: number;
 
   beforeEach(() => {
     scope.set(ALL);
     items = [];
     denied = [];
+    answer = null;
     scopeLoads = 0;
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: BeneficiariesApiService, useValue: { aid: () => of({ items, totalCount: items.length }) } },
+        { provide: BeneficiariesApiService, useValue: { aid: () => answer?.() ?? of({ items, totalCount: items.length }) } },
         { provide: PermissionService, useValue: { has: (p: string) => !denied.includes(p) } },
         { provide: ScopeStore, useValue: { warehouseScope: scope, ensureWarehouseScopeLoaded: () => scopeLoads++ } },
       ],
@@ -90,5 +92,22 @@ describe('FamilyAidAllTab: a row is a link only when the caller may open its pag
   it('a sponsorship is plain text for who may not read sponsorships', async () => {
     denied = ['Beneficiaries.Sponsorships.View'];
     expect(hrefs(await show(row({ kind: 'Sponsorship', state: 'Delivered' })))).toEqual([null]);
+  });
+
+  it('a retry after a failure shows the loading look, not the old failure', async () => {
+    answer = () => throwError(() => new Error('down'));
+    const fixture = await show();
+    const has = (what: string): boolean => (fixture.nativeElement as HTMLElement).querySelector(what) !== null;
+    expect(has('ams-load-error')).toBe(true);
+    const pending = new Subject<unknown>();
+    answer = () => pending;
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')!.click();
+    fixture.detectChanges();
+    expect([has('ams-loading'), has('ams-load-error')]).toEqual([true, false]);
+    pending.next({ items: [row({})], totalCount: 1 });
+    pending.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect([has('ams-loading'), has('tbody tr')]).toEqual([false, true]);
   });
 });

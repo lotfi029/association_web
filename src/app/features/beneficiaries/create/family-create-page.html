@@ -86,7 +86,7 @@
           <p class="muted">لا يوجد أفراد بعد غير رب الأسرة.</p>
         }
         <div>
-          <ams-button variant="secondary" [disabled]="store.members().length >= maxMembers" (click)="store.addMember()" data-testid="create-add-member">إضافة فرد</ams-button>
+          <ams-button variant="secondary" [disabled]="store.members().length >= maxMembers" (click)="store.addMember()" data-testid="create-add-member">{{ T.addPerson }}</ams-button>
         </div>
       </div>
     </ams-card>

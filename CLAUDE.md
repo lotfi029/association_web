@@ -57,7 +57,7 @@ with the matching API change.
   - BRD: the family file (`/beneficiaries/<id>/<tab>`) has five tabs: `now`, `members`, `living`, `aid`, `records`
     (`profile/profile-text.ts`). The eleven old tabs are sections of these five and each old address (`/money`,
     `/lendings`, `/history`, …) still opens its section, so link to a section by its id. A new section joins one of the
-    five; never add a sixth tab. «إضافة احتياج» asks with `?new=need`, a restructure window with `?restructure=`.
+    five; never add a sixth tab. «احتياج جديد» asks with `?new=need`, a restructure window with `?restructure=`.
   - BRD menu: four pages - «الأسر», «الاحتياجات», «الكفالات» (the sponsors are its tab `people`), «الإعدادات». The waiting list is a ready list
     of «الأسر» (`?f.onWaitingList=yes`). What a family waits for is said in one place: `familyWaits` (`family/family-now.ts`).
   - BRD: the needs page (`/beneficiaries/needs`) is three groups by whose turn a need is («جاهزة للتنفيذ», «ينقصها شيء

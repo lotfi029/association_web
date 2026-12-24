@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, Type, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { AmsPhoneFilters } from './phone-filters';
@@ -15,10 +15,22 @@ import { AmsPhoneFilters } from './phone-filters';
 })
 class Host {}
 
+@Component({
+  imports: [AmsPhoneFilters],
+  template: `
+    <ams-phone-filters label="تصفية" heading="تصفية التقرير" [activeCount]="active()">
+      <input data-testid="t" type="text" value="قيمة افتراضية" />
+    </ams-phone-filters>
+  `,
+})
+class NamedHost {
+  readonly active = signal(0);
+}
+
 /** PHONE: the filter sheet - counts the controls that hold a choice, opens as a dialog, closes on Escape. */
 describe('AmsPhoneFilters', () => {
-  async function render() {
-    const fixture = TestBed.createComponent(Host);
+  async function render<T>(host: Type<T>) {
+    const fixture = TestBed.createComponent(host);
     fixture.detectChanges();
     await Promise.resolve();
     fixture.detectChanges();
@@ -28,7 +40,7 @@ describe('AmsPhoneFilters', () => {
   }
 
   it('keeps the controls in place and counts the ones that hold a choice', async () => {
-    const { fixture, q } = await render();
+    const { fixture, q } = await render(Host);
     expect(q('[data-testid="s"]').closest('.ams-pf__body')).not.toBeNull();
     expect(q('.ams-pf__n')).toBeNull();
 
@@ -47,7 +59,7 @@ describe('AmsPhoneFilters', () => {
   });
 
   it('opens as a labelled modal dialog and closes on Escape, focus back on the button', async () => {
-    const { fixture, q } = await render();
+    const { fixture, q } = await render(Host);
     const opener = q<HTMLButtonElement>('[data-testid="phone-filters-open"]');
     expect(q('.ams-pf').getAttribute('role')).toBeNull();
 
@@ -65,8 +77,19 @@ describe('AmsPhoneFilters', () => {
     expect(opener.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('a host names the button and the sheet, and gives the count: a control at its default is not counted', async () => {
+    const { fixture, q } = await render(NamedHost);
+    const opener = q<HTMLButtonElement>('[data-testid="phone-filters-open"]');
+    expect(opener.textContent?.trim()).toBe('تصفية');
+    fixture.componentInstance.active.set(3);
+    opener.click();
+    fixture.detectChanges();
+    expect(q('.ams-pf__n').textContent).toBe('3');
+    expect(document.getElementById(q('.ams-pf').getAttribute('aria-labelledby')!)?.textContent).toBe('تصفية التقرير');
+  });
+
   it('closes on «عرض النتائج»', async () => {
-    const { fixture, q } = await render();
+    const { fixture, q } = await render(Host);
     q<HTMLButtonElement>('[data-testid="phone-filters-open"]').click();
     fixture.detectChanges();
     q<HTMLButtonElement>('[data-testid="phone-filters-done"]').click();

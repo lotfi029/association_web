@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { XlsxExportInfo } from '@core/http/download';
@@ -14,7 +15,7 @@ import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
-import type { ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import type { ReadAllRows, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
 import {
   FinanceReportDef,
@@ -23,6 +24,7 @@ import {
   findFinanceReport,
   pageParams,
 } from './finance-report-registry';
+import { pageThrough } from '@util/page-through';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 
 const CSV_PAGE_SIZE = 5000;
@@ -59,8 +61,8 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
  * never a 403): `?format=csv`, a UTF-8-with-BOM file saved under the server's name. Option lists are loaded only for the
  * filters the open report shows, each behind its own read permission.
  *
- * UIA-R: an adapter from the registry to `ams-report-shell`. The filters are `f.<param>` in the URL (applied with
- * «تطبيق»); an old link with the bare names (`fundId`, `from`, …) is mapped once [V8]. The report's view (metrics,
+ * UIA-R: an adapter from the registry to `ams-report-shell`. The filters are `f.<param>` in the URL, applied as
+ * they change; an old link with the bare names (`fundId`, `from`, …) is mapped once [V8]. The report's view (metrics,
  * titled tables with footers, notes) maps 1:1 onto the shell's view model.
  */
 @Component({
@@ -80,6 +82,7 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       [canExport]="canExport()"
       [exporting]="exporting()"
       [exportError]="exportError()"
+      [readAll]="readAll"
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
     />
@@ -103,11 +106,13 @@ export class FinanceReportsPage {
   });
 
   protected readonly query: ReportQuery = new ReportQuery({
+    report: () => this.report().key,
     params: () => this.report().filters.map((f) => f.param),
     defaultFor: (param) => {
       const f = this.report().filters.find((x) => x.param === param);
       return f ? this.defaultFor(f) : '';
     },
+    linked: { fundId: ['accountId'] },
     legacy: true,
     firstPage: 1,
     total: () => this.totalCount(),
@@ -162,13 +167,15 @@ export class FinanceReportsPage {
   });
   protected readonly resultError = computed(() => {
     const error = this.result.error();
-    if (!error) return null;
+    return error ? this.messageOf(error) : null;
+  });
+  private messageOf(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 404) return this.report().key === 'kitchen' ? 'الصندوق خارج نطاقك.' : NOT_IN_SCOPE;
       return this.errorDisplay.messageFor(error);
     }
     return 'حدث خطأ أثناء تحميل التقرير.';
-  });
+  }
   private readonly view = computed<FinanceReportView | null>(() => {
     const reply = safeValue(this.result);
     const req = this.request();
@@ -274,7 +281,27 @@ export class FinanceReportsPage {
     };
   });
 
-  // ─── CSV (the applied filters, never pending edits) ────────────────────────────────────────────────────────────────
+  /** Every row for the paper. A paged finance report is one table, so its pages join into that table. */
+  protected readonly readAll: ReadAllRows = async (progress) => {
+    const req = this.request();
+    const table = this.vm().tables[0];
+    if (!req || !table) return { error: this.messageOf(null) };
+    const { def, params } = req;
+    try {
+      const { items, totalCount } = await pageThrough(
+        async (page, size) => {
+          const reply = await firstValueFrom(this.api.getWithTotal<unknown>(def.path, { ...params, ...pageParams(def, page, size) }));
+          return { items: def.view(reply.data).tables[0].rows, totalCount: def.totalCount?.(reply.data, reply.total) ?? 0 };
+        },
+        { firstPage: 1, onPage: progress },
+      );
+      return { tables: [{ ...table, rows: items }], loaded: items.length, total: totalCount };
+    } catch (error: unknown) {
+      return { error: this.messageOf(error) };
+    }
+  };
+
+  // ─── CSV (the applied filters) ─────────────────────────────────────────────────────────────────────────────────────
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
 

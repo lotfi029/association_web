@@ -16,11 +16,13 @@ export interface PageThroughOptions {
   readonly firstPage: 0 | 1;
   readonly pageSize?: number;
   readonly maxPages?: number;
+  /** After each page: the rows on hand and the whole count (a progress line). False stops the reading. */
+  readonly onPage?: (loaded: number, totalCount: number) => boolean;
 }
 
 export async function pageThrough<T>(
   fetchPage: (page: number, pageSize: number) => Promise<PagedRows<T>>,
-  { firstPage, pageSize = 200, maxPages = 100 }: PageThroughOptions,
+  { firstPage, pageSize = 200, maxPages = 100, onPage }: PageThroughOptions,
 ): Promise<{ items: T[]; totalCount: number }> {
   const items: T[] = [];
   let totalCount = 0;
@@ -28,6 +30,7 @@ export async function pageThrough<T>(
     const page = await fetchPage(firstPage + i, pageSize);
     items.push(...page.items);
     totalCount = page.totalCount;
+    if (onPage && !onPage(items.length, totalCount)) break;
     if (page.items.length < pageSize || items.length >= page.totalCount) break;
   }
   return { items, totalCount };

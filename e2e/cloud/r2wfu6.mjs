@@ -106,10 +106,9 @@ try {
 
   await visit(fm.page, '/reports?m=finance&r=loan-fund');
   await fm.page.locator('[data-report-view="loan-fund"] table').first().waitFor({ timeout: 15000 });
-  // UIA-R: the period is one chip — open it to read its two date fields.
-  await fm.page.click('[data-chip="from"] .rchip__main');
+  // The period is two date fields in the filter row, من then إلى.
   const dates = await fm.page
-    .locator('[data-editor="from"] input[data-date]')
+    .locator('[data-filter="from"] input[data-date], [data-filter="to"] input[data-date]')
     .evaluateAll((els) => els.map((e) => e.value.split('/').reverse().join('-')));
   const summary = await must(
     FM,

@@ -17,12 +17,14 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import type {
+  ReadAllRows,
   ReportFilterKind,
   ReportFilterVm,
   ReportViewModel,
 } from '@ui/report-shell/report-view-model';
 import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
 import { enumOptions } from '@util/enum-labels';
+import { pageThrough } from '@util/page-through';
 import { safeRxResource } from '@util/safe-resource';
 
 const VOUCHER_TYPE_OPTIONS: readonly FieldOption[] = [
@@ -54,7 +56,7 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
 }
 
 /** M8 — the inventory reports, one generic screen over `report-registry.ts` (INV3-W5: the five V3 reports + lending). UIA-R: an adapter from
- * the registry to `ams-report-shell` — the filters live in the URL (`f.<param>`, applied with «تطبيق»), the page is
+ * the registry to `ams-report-shell` — the filters live in the URL (`f.<param>`, applied as they change), the page is
  * 1-based on screen and 0-based on the wire (`ReportQuery.wirePage()`), and the CSV export (`Inventory.Reports.Export`)
  * pages through the server's export cap as before. */
 @Component({
@@ -73,6 +75,7 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       [exporting]="exporting()"
       [exportProgress]="exportProgress()"
       [exportError]="exportError()"
+      [readAll]="readAll"
       [embedded]="!!fixedKey()"
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
@@ -165,6 +168,7 @@ export class InventoryReportsPage {
   }
 
   protected readonly query: ReportQuery = new ReportQuery({
+    report: () => this.reportKey(),
     params: () => this.report()?.filters.map((f) => f.param) ?? [],
     total: () => this.totalCount(),
     // CAT: a `defaultOn` checkbox is on until the user turns it off.
@@ -237,43 +241,45 @@ export class InventoryReportsPage {
   /** M9 F10/R11: `.value()` throws while the resource is in its error state — every read is guarded by `hasValue()`. */
   protected readonly resultError = computed(() => {
     const error = this.result.error();
-    if (!error) return null;
+    return error ? this.messageOf(error) : null;
+  });
+  private messageOf(error: unknown): string {
     return error instanceof HttpErrorResponse
       ? this.errorDisplay.messageFor(error)
       : 'حدث خطأ أثناء تحميل التقرير.';
-  });
+  }
   protected readonly items = computed<readonly unknown[]>(() => {
     if (!this.result.hasValue()) return [];
     return this.result.value().items;
   });
 
-  /** Report rows (the lending ones) carry raw ids their columns render through
-   * `ReferenceStore.employeeNames()` — resolved here for the rows on screen, never shown as a GUID. */
   constructor() {
-    effect(() => {
-      // RVF (R1): every id kind the rows carry is resolved through the lookups (a role without the whole list, or the list
-      // still loading, read the GUID before).
-      const rows = this.items() as readonly Record<string, unknown>[];
-      const ids = (key: string): string[] => [
-        ...new Set(
-          rows.map((r) => r[key]).filter((v): v is string => typeof v === 'string' && !!v),
-        ),
-      ];
-      const employees = ids('employeeId');
-      if (employees.length > 0) this.referenceStore.resolveEmployeeNames(employees);
-      const products = ids('productId');
-      if (products.length > 0) this.referenceStore.resolveItems(products);
-      const warehouses = [
-        ...ids('warehouseId'),
-        ...ids('sourceWarehouseId'),
-        ...ids('destinationWarehouseId'),
-      ];
-      if (warehouses.length > 0) this.referenceStore.resolveWarehouses(warehouses);
-      const suppliers = ids('supplierId');
-      if (suppliers.length > 0) this.referenceStore.resolveSuppliers(suppliers);
-      const families = [...ids('beneficiaryId'), ...ids('familyId')];
-      if (families.length > 0) this.referenceStore.resolveBeneficiaries(families);
-    });
+    effect(() => this.resolveNames(this.items()));
+  }
+
+  /** RVF (R1): report rows (the lending ones) carry raw ids; every id kind is resolved through the lookups (a role without
+   * the whole list, or the list still loading, read the GUID before). */
+  private resolveNames(items: readonly unknown[]): void {
+    const rows = items as readonly Record<string, unknown>[];
+    const ids = (key: string): string[] => [
+      ...new Set(
+        rows.map((r) => r[key]).filter((v): v is string => typeof v === 'string' && !!v),
+      ),
+    ];
+    const employees = ids('employeeId');
+    if (employees.length > 0) this.referenceStore.resolveEmployeeNames(employees);
+    const products = ids('productId');
+    if (products.length > 0) this.referenceStore.resolveItems(products);
+    const warehouses = [
+      ...ids('warehouseId'),
+      ...ids('sourceWarehouseId'),
+      ...ids('destinationWarehouseId'),
+    ];
+    if (warehouses.length > 0) this.referenceStore.resolveWarehouses(warehouses);
+    const suppliers = ids('supplierId');
+    if (suppliers.length > 0) this.referenceStore.resolveSuppliers(suppliers);
+    const families = [...ids('beneficiaryId'), ...ids('familyId')];
+    if (families.length > 0) this.referenceStore.resolveBeneficiaries(families);
   }
   protected readonly totalCount = computed(() => {
     if (!this.result.hasValue()) return 0;
@@ -321,6 +327,25 @@ export class InventoryReportsPage {
     };
   });
 
+  /** Every row for the paper, with their names: the store has only asked for the ones on screen. */
+  protected readonly readAll: ReadAllRows = async (progress) => {
+    const def = this.report();
+    const table = this.vm().tables[0];
+    if (!def || !table || !this.canRun()) return { error: this.messageOf(null) };
+    const params = this.buildRequestParams(def, false);
+    try {
+      const { items, totalCount } = await pageThrough(
+        (page, pageSize) => firstValueFrom(def.fetch(this.api, { ...params, page, pageSize })),
+        { firstPage: 0, onPage: progress },
+      );
+      this.resolveNames(items);
+      await this.referenceStore.namesSettled();
+      return { tables: [{ ...table, rows: items }], loaded: items.length, total: totalCount };
+    } catch (error: unknown) {
+      return { error: this.messageOf(error) };
+    }
+  };
+
   protected readonly exporting = signal(false);
   protected readonly exportError = signal<string | null>(null);
   protected readonly exportProgress = signal<{
@@ -331,7 +356,7 @@ export class InventoryReportsPage {
   /** M9 F11/R12: pages through `export: true` (the server's own export-aware cap) until every row is collected, showing
    * «جارٍ التصدير… x / y»; `notPaged` reports return everything in one call; a V3 report (`serverCsv`) downloads the
    * server's CSV. Uses the
-   * applied filters only (never pending edits). */
+   * applied filters only. */
   protected exportCsv(): Promise<void> {
     return this.export(null);
   }

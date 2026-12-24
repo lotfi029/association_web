@@ -1,93 +1,190 @@
+import { Component, EnvironmentInjector, createEnvironmentInjector, runInInjectionContext, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, Params, Router } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ReportQuery, ReportQueryOptions } from './report-query';
+import { Router, provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ReportQuery, ReportQueryOptions, TYPING_DELAY_MS } from './report-query';
 
+@Component({ template: '' })
+class Blank {}
+
+/** Every case reads the resulting address, through the real router. */
 describe('ReportQuery', () => {
-  let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
-  let navigate: ReturnType<typeof vi.fn>;
+  let router: Router;
+  const report = signal('r1');
 
-  const start = (params: Params) => {
-    query = new BehaviorSubject(convertToParamMap(params));
-    navigate = vi.fn(() => Promise.resolve(true));
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: Router, useValue: { navigate } },
-        { provide: ActivatedRoute, useValue: { queryParamMap: query.asObservable(), snapshot: { queryParamMap: query.value } } },
-      ],
-    });
+  beforeEach(() => {
+    report.set('r1');
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Blank }])] });
+    router = TestBed.inject(Router);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const create = async (url: string, options: Partial<ReportQueryOptions> = {}) => {
+    await router.navigateByUrl(url);
+    const scope = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const query = runInInjectionContext(
+      scope,
+      () => new ReportQuery({ report, params: () => ['fundId', 'from', 'accountId', 'text'], ...options }),
+    );
+    return { query, scope };
   };
-  const create = (options: Partial<ReportQueryOptions> = {}) =>
-    TestBed.runInInjectionContext(() => new ReportQuery({ params: () => ['fundId', 'from', 'kitchenId', 'seasonId'], ...options }));
-  const lastQuery = () => navigate.mock.lastCall?.[1].queryParams as Params;
+  const address = () => router.parseUrl(router.url).queryParams;
+  /** Lets the router finish (it only needs microtasks and zero timers). */
+  const settle = async () => {
+    if (vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+    else await new Promise((r) => setTimeout(r));
+  };
+  const defaultFor = (p: string) => (p === 'fundId' ? 'header' : '');
 
-  beforeEach(() => TestBed.resetTestingModule());
-
-  it('reads f.<param> from the URL, else the default; an explicit empty value stays empty', () => {
-    start({ 'f.from': '2026-01-01', 'f.fundId': '' });
-    const q = create({ defaultFor: (p) => (p === 'fundId' ? 'header' : p === 'from' ? '2026-10-01' : '') });
-    expect(q.applied()).toEqual({ fundId: '', from: '2026-01-01', kitchenId: '', seasonId: '' });
+  it('reads f.<param> from the URL, else the default; an explicit empty value stays empty', async () => {
+    const { query } = await create('/?f.from=2026-01-01&f.fundId=', {
+      defaultFor: (p) => (p === 'fundId' ? 'header' : p === 'from' ? '2026-10-01' : ''),
+    });
+    expect(query.applied()).toEqual({ fundId: '', from: '2026-01-01', accountId: '', text: '' });
   });
 
-  it('keeps an edit pending until «تطبيق», then writes every filter and goes back to page 1', () => {
-    start({ page: '3' });
-    const q = create({ defaultFor: (p) => (p === 'fundId' ? 'header' : '') });
-    q.set('kitchenId', 'k1');
-    expect(q.dirty()).toBe(true);
-    expect(q.values()['kitchenId']).toBe('k1');
-    expect(q.applied()['kitchenId']).toBe('');
-    expect(navigate).not.toHaveBeenCalled();
-    q.set('fundId', null);
-    q.apply();
-    expect(lastQuery()).toEqual({ page: null, 'f.fundId': '', 'f.from': null, 'f.kitchenId': 'k1', 'f.seasonId': null });
-    expect(q.dirty()).toBe(false);
+  it('a change shows at once, is written to the address and goes back to page 1', async () => {
+    const { query } = await create('/?r=r1&page=3&pageSize=50');
+    query.set('accountId', 'a1');
+    expect(query.values()['accountId']).toBe('a1');
+    await settle();
+    expect(address()).toEqual({ r: 'r1', pageSize: '50', 'f.accountId': 'a1' });
+    expect(query.applied()['accountId']).toBe('a1');
   });
 
-  it('an edit back to the applied value is not a change', () => {
-    start({ 'f.kitchenId': 'k1' });
-    const q = create();
-    q.set('kitchenId', 'k2');
-    q.set('kitchenId', 'k1');
-    expect(q.dirty()).toBe(false);
+  it('two quick changes both reach the address', async () => {
+    const { query } = await create('/?page=2');
+    query.set('accountId', 'a1');
+    query.set('from', '2026-01-01');
+    expect(query.values()).toMatchObject({ accountId: 'a1', from: '2026-01-01' });
+    await settle();
+    expect(address()).toEqual({ 'f.accountId': 'a1', 'f.from': '2026-01-01' });
   });
 
-  it('a linked key is cleared with its parent (a new kitchen clears the season)', () => {
-    start({ 'f.kitchenId': 'k1', 'f.seasonId': 's1' });
-    const q = create({ linked: { kitchenId: ['seasonId'] } });
-    q.set('kitchenId', 'k2');
-    expect(q.values()['seasonId']).toBe('');
-    q.clear('kitchenId');
-    expect(lastQuery()).toEqual({ page: null, 'f.kitchenId': null, 'f.seasonId': null });
+  it('a page turn right after a change does not lose the change', async () => {
+    const { query } = await create('/');
+    query.set('accountId', 'a1');
+    query.changePage({ page: 2, pageSize: 20 });
+    await settle();
+    expect(address()).toEqual({ 'f.accountId': 'a1' });
   });
 
-  it('a chip ✕ applies that filter at once and keeps the other pending edits', () => {
-    start({ 'f.from': '2026-01-01' });
-    const q = create({ defaultFor: (p) => (p === 'fundId' ? 'header' : '') });
-    q.set('kitchenId', 'k1');
-    q.clear('fundId');
-    expect(lastQuery()).toEqual({ page: null, 'f.fundId': '' });
-    expect(q.values()['kitchenId']).toBe('k1');
+  it('a change writes the defaults in force too, so the copied link opens the same view', async () => {
+    const { query } = await create('/', { defaultFor });
+    query.set('accountId', 'a1');
+    await settle();
+    expect(address()).toEqual({ 'f.fundId': 'header', 'f.accountId': 'a1' });
+    expect(query.setParams()).toEqual(['accountId']);
   });
 
-  it('[V8] maps the old bare finance names to f.<param> once, keeping their values', () => {
-    start({ m: 'finance', r: 'fund', fundId: 'F1', from: '2026-01-01', page: '2' });
-    create({ legacy: true });
+  it('emptying a filter that has a default is written explicitly and counts as set', async () => {
+    const { query } = await create('/', { defaultFor });
+    expect(query.setParams()).toEqual([]);
+    query.set('fundId', null);
+    await settle();
+    expect(address()).toEqual({ 'f.fundId': '' });
+    expect(query.setParams()).toEqual(['fundId']);
+  });
+
+  it('a value equal to its default is not set', async () => {
+    const { query } = await create('/?f.fundId=header', { defaultFor });
+    expect(query.setParams()).toEqual([]);
+  });
+
+  it('reset removes every filter and the page, back to the defaults, and keeps the rest of the address', async () => {
+    const { query } = await create('/?r=r1&page=4&f.fundId=F2&f.accountId=a1', { defaultFor });
+    query.reset();
+    expect(query.values()).toMatchObject({ fundId: 'header', accountId: '' });
+    await settle();
+    expect(address()).toEqual({ r: 'r1' });
+    expect(query.setParams()).toEqual([]);
+  });
+
+  it('a change right after a reset does not bring the old filters back', async () => {
+    const { query } = await create('/?f.fundId=F2&f.from=2026-01-01');
+    query.reset();
+    query.set('accountId', 'a1');
+    await settle();
+    expect(address()).toEqual({ 'f.accountId': 'a1' });
+  });
+
+  it('a linked filter is cleared with its parent (a new fund clears the account)', async () => {
+    const { query } = await create('/?f.fundId=F1&f.accountId=a1', { linked: { fundId: ['accountId', 'notHere'] } });
+    query.set('fundId', 'F2');
+    expect(query.values()['accountId']).toBe('');
+    await settle();
+    expect(address()).toEqual({ 'f.fundId': 'F2' });
+  });
+
+  it('typing is written once, after the last key', async () => {
+    const { query } = await create('/');
+    vi.useFakeTimers();
+    for (const text of ['ع', 'عد', 'عدس']) {
+      query.type('text', text);
+      expect(query.values()['text']).toBe(text);
+      await vi.advanceTimersByTimeAsync(TYPING_DELAY_MS - 50);
+      expect(address()).toEqual({});
+    }
+    await vi.advanceTimersByTimeAsync(50);
+    expect(address()).toEqual({ 'f.text': 'عدس' });
+  });
+
+  it('another filter chosen while typing takes the typed value with it', async () => {
+    const { query } = await create('/');
+    vi.useFakeTimers();
+    query.type('text', 'عدس');
+    query.set('accountId', 'a1');
+    await settle();
+    expect(address()).toEqual({ 'f.text': 'عدس', 'f.accountId': 'a1' });
+  });
+
+  it('flush writes a typed value without waiting', async () => {
+    const { query } = await create('/');
+    vi.useFakeTimers();
+    query.type('text', 'عدس');
+    query.flush();
+    await settle();
+    expect(address()).toEqual({ 'f.text': 'عدس' });
+  });
+
+  it('a typed value never lands on another report, even one with the same filters', async () => {
+    const { query } = await create('/?r=r1');
+    vi.useFakeTimers();
+    query.type('text', 'عدس');
+    report.set('r2');
+    await router.navigateByUrl('/?r=r2');
+    expect(query.values()['text']).toBe('');
+    await vi.advanceTimersByTimeAsync(TYPING_DELAY_MS * 3);
+    expect(address()).toEqual({ r: 'r2' });
+  });
+
+  it('a typed value is dropped when the page closes', async () => {
+    const { query, scope } = await create('/');
+    vi.useFakeTimers();
+    query.type('text', 'عدس');
+    scope.destroy();
+    query.flush();
+    await vi.advanceTimersByTimeAsync(TYPING_DELAY_MS * 3);
+    expect(address()).toEqual({});
+  });
+
+  it('[V8] maps the old bare finance names to f.<param> once, keeping their values', async () => {
+    await create('/?m=finance&r=fund&fundId=F1&from=2026-01-01&page=2', { legacy: true });
     TestBed.tick();
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(lastQuery()).toEqual({ fundId: null, 'f.fundId': 'F1', from: null, 'f.from': '2026-01-01' });
+    await settle();
+    expect(address()).toEqual({ m: 'finance', r: 'fund', page: '2', 'f.fundId': 'F1', 'f.from': '2026-01-01' });
   });
 
-  it('without legacy, a bare name is ignored', () => {
-    start({ fundId: 'F1' });
-    const q = create();
+  it('without legacy, a bare name is ignored', async () => {
+    const { query } = await create('/?fundId=F1');
     TestBed.tick();
-    expect(navigate).not.toHaveBeenCalled();
-    expect(q.applied()['fundId']).toBe('');
+    await settle();
+    expect(address()).toEqual({ fundId: 'F1' });
+    expect(query.applied()['fundId']).toBe('');
   });
 
-  it('sends the wire page in the endpoint base', () => {
-    start({ page: '2', pageSize: '20' });
-    expect(create().wirePage()).toEqual({ page: '1', pageSize: '20' });
+  it('sends the wire page in the endpoint base', async () => {
+    const { query } = await create('/?page=2&pageSize=20');
+    expect(query.wirePage()).toEqual({ page: '1', pageSize: '20' });
   });
 });

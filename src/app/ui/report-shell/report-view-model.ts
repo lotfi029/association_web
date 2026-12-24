@@ -8,7 +8,7 @@ import type { TableColumn } from '@ui/table/table';
  * adapter from its registry to these shapes.
  */
 
-/** The editor a custom filter supplies (the finance sponsor / beneficiary pickers): the pending value and a setter. */
+/** The editor a custom filter supplies (a picker the screen owns): the value shown and a setter, applied at once. */
 export interface ReportFilterEditorCtx {
   readonly $implicit: string;
   readonly value: string;
@@ -25,7 +25,7 @@ export interface ReportFilterVm {
   readonly required: boolean;
   readonly kind: ReportFilterKind;
   readonly options?: readonly FieldOption[];
-  /** The chip's text for a value («كل المخازن», «01/10/2026», a picked name). */
+  /** A value as text («كل المخازن», «01/10/2026», a picked name), for the paper and the Excel sheet. */
   readonly display: (value: string) => string;
   readonly editor?: TemplateRef<ReportFilterEditorCtx>;
   /** `kind: 'month'`: the latest month the picker offers. */
@@ -67,21 +67,37 @@ export interface ReportViewModel {
 }
 
 /**
- * The URL state of a report (`core/report/report-query.ts` `ReportQuery` satisfies it): the applied filters (`f.<param>`
- * in the query string), edits not yet applied, and the page. The shell reads and drives it; it never touches the router.
+ * Every row of a paged report with the applied filters, for the paper: the same tables with all their rows, how many were
+ * read and how many there are, or the message to show when the reading failed. `progress` is told after each page; false
+ * means the rows are no longer wanted.
+ */
+export type ReadAllRows = (progress: (loaded: number, total: number) => boolean) => Promise<
+  | { readonly tables: readonly ReportTableVm[]; readonly loaded: number; readonly total: number }
+  | { readonly error: string }
+>;
+
+/**
+ * The URL state of a report (`core/report/report-query.ts` `ReportQuery` satisfies it): the filters (`f.<param>` in the
+ * query string) and the page. The shell reads and drives it; it never touches the router.
  */
 export interface ReportQueryState {
+  /** What the report on screen was asked for. */
   readonly applied: Signal<Readonly<Record<string, string>>>;
+  /** What the fields show: `applied` under the changes on their way to the URL. */
   readonly values: Signal<Readonly<Record<string, string>>>;
-  readonly dirty: Signal<boolean>;
+  /** The filters whose applied value differs from their default. */
+  readonly setParams: Signal<readonly string[]>;
   readonly page: Signal<number>;
   readonly pageSize: Signal<number>;
+  /** A choice, applied at once. */
   set(param: string, value: string | null): void;
-  apply(): void;
-  clear(param: string): void;
+  /** A typed value, applied once the typing stops or on `flush()`. */
+  type(param: string, value: string | null): void;
+  flush(): void;
+  /** Every filter back to its default. */
+  reset(): void;
   changePage(event: { readonly page: number; readonly pageSize: number }): void;
 }
-
 /** The required filters with no value (in `values`), in filter order. */
 export function missingRequired(filters: readonly ReportFilterVm[], values: Readonly<Record<string, string>>): readonly ReportFilterVm[] {
   return filters.filter((f) => f.required && f.visible !== false && !values[f.param]);

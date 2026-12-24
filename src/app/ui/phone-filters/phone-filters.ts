@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, input, signal, viewChild } from '@angular/core';
 import { AmsIcon } from '@ui/icon/icon';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 
@@ -17,16 +17,17 @@ const PHONE_QUERY = '(max-width: 560px)';
  *   Escape through the overlay stack, focus back to the button). The controls never move in the DOM, so every binding
  *   and every proof that reads them keeps working; a change applies at once, as it does on desktop, and «عرض النتائج»
  *   only closes the sheet.
- * (n) counts the controls that differ from their first option / are not empty, read from the DOM on every change.
+ * (n) counts the controls that differ from their first option / are not empty, read from the DOM on every change. A host
+ * whose filters have defaults gives the count itself (`activeCount`).
  */
 @Component({
   selector: 'ams-phone-filters',
   imports: [CdkTrapFocus, AmsIcon],
   template: `
     <button #opener type="button" class="ams-pf__open" data-testid="phone-filters-open" [attr.aria-expanded]="open()" (click)="show()">
-      <ams-icon name="sliders" [size]="16" />فلترة
-      @if (count() > 0) {
-        <span class="ams-pf__n num">{{ count() }}</span>
+      <ams-icon name="sliders" [size]="16" />{{ label() }}
+      @if (shownCount() > 0) {
+        <span class="ams-pf__n num">{{ shownCount() }}</span>
       }
     </button>
     @if (open()) {
@@ -41,7 +42,7 @@ const PHONE_QUERY = '(max-width: 560px)';
       [cdkTrapFocus]="open()"
     >
       <header class="ams-pf__head">
-        <h2 [id]="titleId">فلترة</h2>
+        <h2 [id]="titleId">{{ heading() ?? label() }}</h2>
         <button type="button" class="ams-pf__close" aria-label="إغلاق" (click)="hide()"><ams-icon name="x" [size]="18" /></button>
       </header>
       <div #body class="ams-pf__body"><ng-content /></div>
@@ -54,8 +55,14 @@ const PHONE_QUERY = '(max-width: 560px)';
   host: { class: 'ams-pf-host', '(keydown.escape)': 'onEscape($event)', '(change)': 'recount()', '(input)': 'recount()' },
 })
 export class AmsPhoneFilters {
+  readonly label = input('فلترة');
+  /** The sheet's title; the button's label when not given. */
+  readonly heading = input<string | null>(null);
+  readonly activeCount = input<number | null>(null);
+
   protected readonly open = signal(false);
-  protected readonly count = signal(0);
+  private readonly count = signal(0);
+  protected readonly shownCount = computed(() => this.activeCount() ?? this.count());
   protected readonly titleId = `ams-pf-title-${++ids}`;
   private readonly opener = viewChild.required<ElementRef<HTMLButtonElement>>('opener');
   private readonly body = viewChild.required<ElementRef<HTMLElement>>('body');

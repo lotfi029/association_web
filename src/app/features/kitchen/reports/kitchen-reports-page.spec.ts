@@ -1,0 +1,108 @@
+import { HttpBackend, HttpHeaders, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { NEVER, Observable, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PermissionService } from '@core/permissions/permission.service';
+import { TYPING_DELAY_MS } from '@core/report/report-query';
+import { KitchenReportsPage } from './kitchen-reports-page';
+import { KITCHEN_REPORTS } from './report-registry';
+
+/** The page over its registry, through the real router and HTTP client; only the wire is faked. */
+describe('KitchenReportsPage', () => {
+  let answer: (req: HttpRequest<unknown>) => Observable<HttpResponse<unknown>> | null;
+  let calls: HttpRequest<unknown>[];
+  let print: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    answer = () => null;
+    calls = [];
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+    print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const handle = (req: HttpRequest<unknown>) => {
+      calls.push(req);
+      return answer(req) ?? NEVER;
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'reports', component: KitchenReportsPage }]),
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle } },
+        { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, employeeId: () => null } },
+      ],
+    });
+  });
+  afterEach(() => print.mockRestore());
+
+  const open = async (query: string) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(`/reports?m=kitchen&${query}`, KitchenReportsPage);
+    const el = harness.routeNativeElement!;
+    const settle = async (ms = 5) => {
+      await new Promise((r) => setTimeout(r, ms));
+      harness.detectChanges();
+    };
+    await settle();
+    return { harness, el, settle };
+  };
+  const address = () => TestBed.inject(Router).parseUrl(TestBed.inject(Router).url).queryParams;
+
+  it('every report opens with exactly its own filters in the row, required first; one with none has no row', async () => {
+    const { harness, el, settle } = await open('r=production-cost');
+    for (const report of KITCHEN_REPORTS) {
+      await harness.navigateByUrl(`/reports?m=kitchen&r=${report.key}`);
+      await settle();
+      const wanted = [...report.filters.filter((f) => f.required), ...report.filters.filter((f) => !f.required)];
+      const shown = [...el.querySelectorAll('[data-filter]')];
+      expect(shown.map((f) => f.getAttribute('data-filter')), report.key).toEqual(wanted.map((f) => f.param));
+      expect(shown.map((f) => f.querySelector('label')!.textContent!.trim()), report.key).toEqual(wanted.map((f) => f.label));
+      expect(!!el.querySelector('[data-testid="report-filters"]'), report.key).toBe(wanted.length > 0);
+    }
+  });
+
+  it('typing hours sends one request, after the last key', async () => {
+    const { el, settle } = await open('r=expiry');
+    const hours = el.querySelector<HTMLInputElement>('[data-filter="withinHours"] input')!;
+    const before = calls.length;
+    for (const text of ['4', '48']) {
+      hours.value = text;
+      hours.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    }
+    expect(calls.length).toBe(before);
+    await settle(TYPING_DELAY_MS + 50);
+    expect(calls.slice(before).map((c) => c.params.get('withinHours'))).toEqual(['48']);
+    expect(address()['f.withinHours']).toBe('48');
+  });
+
+  it('hours still being typed do not follow to the next report', async () => {
+    const { harness, el, settle } = await open('r=expiry');
+    const hours = el.querySelector<HTMLInputElement>('[data-filter="withinHours"] input')!;
+    hours.value = '48';
+    hours.dispatchEvent(new Event('input', { bubbles: true }));
+    await harness.navigateByUrl('/reports?m=kitchen&r=production-cost');
+    await settle(TYPING_DELAY_MS + 50);
+    expect(address()).toEqual({ m: 'kitchen', r: 'production-cost' });
+  });
+
+  it('prints every row of a paged report, 200 at a time from page 0', async () => {
+    const all = Array.from({ length: 205 }, (_, i) => ({ number: `م-${i + 1}` }));
+    answer = (req) => {
+      if (!req.url.endsWith('/returns')) return null;
+      const [page, size] = [Number(req.params.get('page')), Number(req.params.get('pageSize'))];
+      return of(new HttpResponse({ body: all.slice(page * size, page * size + size), headers: new HttpHeaders({ 'X-Total-Count': '205' }) }));
+    };
+    const { el, settle } = await open('r=returns&f.from=2026-01-01');
+    let printed = 0;
+    print.mockImplementation(() => void (printed = el.querySelectorAll('tbody tr').length));
+    [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'طباعة')!.click();
+    await vi.waitFor(async () => {
+      await settle();
+      expect(print).toHaveBeenCalled();
+    });
+    expect(printed).toBe(205);
+    const asked = calls.filter((c) => c.params.get('pageSize') === '200');
+    expect(asked.map((c) => `${c.params.get('page')} ${c.params.get('from')}`)).toEqual(['0 2026-01-01', '1 2026-01-01']);
+  });
+});

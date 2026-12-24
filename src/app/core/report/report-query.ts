@@ -1,4 +1,4 @@
-import { Signal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PagingQuery } from '@core/paging/paging-query';
@@ -6,12 +6,17 @@ import { PagingQuery } from '@core/paging/paging-query';
 /** A report filter's query parameter: `f.<param>` (so it never meets the hub's `m` / `r` or the pager's `page`). */
 export const FILTER_PREFIX = 'f.';
 
+/** How long a typed filter waits after the last key. */
+export const TYPING_DELAY_MS = 400;
+
 export interface ReportQueryOptions {
-  /** The current report's filter params (re-read when the report changes; pending edits are dropped then). */
+  /** The current report's key: a value still being typed belongs to it, and is dropped when it changes. */
+  readonly report: () => string;
+  /** The current report's filter params (re-read when the report changes). */
   readonly params: () => readonly string[];
   /** The value a filter has while the URL names none (finance's «أول الشهر» / «اليوم» / the header fund); default ''. */
   readonly defaultFor?: (param: string) => string;
-  /** Setting a key clears these (finance: a new kitchen clears the season). */
+  /** Setting a key clears these (finance: a new fund clears the account, which belongs to one fund). */
   readonly linked?: Readonly<Record<string, readonly string[]>>;
   /** [V8] Before UIA-R the finance reports wrote their filters under their bare names (`fundId`, `from`, …): read them
    * once, rewrite them as `f.<param>` (replaceUrl), so an old link opens with the same filters. */
@@ -22,10 +27,13 @@ export interface ReportQueryOptions {
   readonly total?: () => number;
 }
 
+/** Changes the URL does not hold yet; null = back to the default. */
+type Edits = Readonly<Record<string, string | null>>;
+
 /**
- * UIA-R: the URL state of one report — the applied filters (`f.<param>`), the edits not yet applied («تغييرات غير
- * مطبّقة» until «تطبيق»), and the page (`page` / `pageSize`, through `PagingQuery`). A link or a reload opens with the
- * same filters and page. Create it in a component field initializer (it reads the route and registers effects).
+ * UIA-R: the URL state of one report — the filters (`f.<param>`) and the page (`page` / `pageSize`, through
+ * `PagingQuery`). A change is written to the URL at once and goes back to page 1; a link or a reload opens with the same
+ * filters and page. Create it in a component field initializer (it reads the route and registers effects).
  * Satisfies `ui/report-shell` `ReportQueryState` structurally (core may not import ui).
  */
 export class ReportQuery {
@@ -33,8 +41,13 @@ export class ReportQuery {
   private readonly route = inject(ActivatedRoute);
   private readonly query = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
   private readonly options: ReportQueryOptions;
-  private readonly edits = signal<Readonly<Record<string, string>>>({});
   private readonly paging: PagingQuery;
+
+  private readonly pending = signal<{ readonly report: string; readonly edits: Edits }>({ report: '', edits: {} });
+  private readonly edits = computed<Edits>(() => (this.pending().report === this.options.report() ? this.pending().edits : {}));
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private lastWrite = 0;
+  private writing = false;
 
   /** Every filter of the report: its URL value (an explicit empty value included), else its default. */
   readonly applied = computed<Readonly<Record<string, string>>>(() => {
@@ -47,12 +60,17 @@ export class ReportQuery {
     return out;
   });
 
-  /** What the filter bar shows: the applied values with the pending edits over them. */
-  readonly values = computed<Readonly<Record<string, string>>>(() => ({ ...this.applied(), ...this.edits() }));
+  /** What the fields show: the applied values under the changes still on their way to the URL. */
+  readonly values = computed<Readonly<Record<string, string>>>(() => {
+    const out: Record<string, string> = { ...this.applied() };
+    for (const [p, value] of Object.entries(this.edits())) out[p] = value ?? this.defaultFor(p);
+    return out;
+  });
 
-  readonly dirty = computed(() => {
+  /** The filters whose applied value differs from their default (an emptied default included). */
+  readonly setParams = computed<readonly string[]>(() => {
     const applied = this.applied();
-    return Object.entries(this.edits()).some(([k, v]) => (applied[k] ?? '') !== v);
+    return this.options.params().filter((p) => applied[p] !== this.defaultFor(p));
   });
 
   readonly page: Signal<number>;
@@ -64,11 +82,9 @@ export class ReportQuery {
     this.page = this.paging.page;
     this.pageSize = this.paging.pageSize;
 
-    let paramsKey: string | undefined;
-    effect(() => {
-      const key = options.params().join(',');
-      if (paramsKey !== undefined && paramsKey !== key) untracked(() => this.edits.set({}));
-      paramsKey = key;
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.timer);
+      this.pending.set({ report: '', edits: {} });
     });
 
     if (options.legacy) {
@@ -81,7 +97,7 @@ export class ReportQuery {
             moved[FILTER_PREFIX + p] = q.get(p) ?? '';
           }
         }
-        if (Object.keys(moved).length > 0) untracked(() => this.navigate(moved));
+        if (Object.keys(moved).length > 0) untracked(() => void this.navigate(moved));
       });
     }
   }
@@ -91,37 +107,73 @@ export class ReportQuery {
     return this.paging.params();
   }
 
+  /** A choice: applied at once. */
   set(param: string, value: string | null): void {
-    const next: Record<string, string> = { ...this.edits(), [param]: value ?? '' };
-    for (const dependent of this.options.linked?.[param] ?? []) next[dependent] = '';
-    this.edits.set(next);
+    this.edit(param, value);
+    this.flush();
   }
 
-  /** «تطبيق»: every filter written to the URL, back to page 1. */
-  apply(): void {
-    const values = this.values();
+  /** A typed value: applied once the typing stops, so a key does not send a request. */
+  type(param: string, value: string | null): void {
+    this.edit(param, value);
+    this.flushLater();
+  }
+
+  /** «مسح التصفية»: every filter back to its default (no `f.<param>` left in the URL), on page 1. */
+  reset(): void {
+    this.keep(Object.fromEntries(this.options.params().map((p) => [p, null])));
+    this.flush();
+  }
+
+  /**
+   * Writes every change the URL does not hold yet, all together: a navigation still on its way is cancelled by the next
+   * one, and `merge` reads the URL from before it. The other filters are written with them, so the address names the
+   * whole view and not only what differs from today's defaults.
+   */
+  flush(): void {
+    clearTimeout(this.timer);
+    const sent = this.edits();
+    if (Object.keys(sent).length === 0) return;
+    // Someone else's navigation (a link just clicked): writing now would cancel it.
+    if (!this.writing && this.router.currentNavigation()) {
+      this.flushLater();
+      return;
+    }
+    const applied = this.applied();
     const query: Record<string, string | null> = { page: null };
-    for (const p of this.options.params()) query[FILTER_PREFIX + p] = this.urlValue(p, values[p] ?? '');
-    this.edits.set({});
-    this.navigate(query);
-  }
-
-  /** A chip's ✕: that filter (and its linked ones) cleared and applied at once; other pending edits stay pending. */
-  clear(param: string): void {
-    const cleared = [param, ...(this.options.linked?.[param] ?? [])];
-    const query: Record<string, string | null> = { page: null };
-    for (const p of cleared) query[FILTER_PREFIX + p] = this.urlValue(p, '');
-    this.edits.update((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !cleared.includes(k))));
-    this.navigate(query);
-  }
-
-  /** Throw away the pending edits. */
-  discard(): void {
-    this.edits.set({});
+    for (const p of this.options.params()) {
+      const value = p in sent ? sent[p] : applied[p];
+      query[FILTER_PREFIX + p] = value === null ? null : this.urlValue(p, value);
+    }
+    const write = ++this.lastWrite;
+    this.writing = true;
+    void this.navigate(query).finally(() => {
+      if (write !== this.lastWrite) return;
+      this.writing = false;
+      this.keep(Object.fromEntries(Object.entries(this.edits()).filter(([p, value]) => !(p in sent) || sent[p] !== value)));
+    });
   }
 
   changePage(event: { readonly page: number; readonly pageSize: number }): void {
-    this.paging.changed(event);
+    // A filter still on its way wins: its rows start at page 1.
+    if (Object.keys(this.edits()).length > 0) this.flush();
+    else this.paging.changed(event);
+  }
+
+  private flushLater(): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.flush(), TYPING_DELAY_MS);
+  }
+
+  private edit(param: string, value: string | null): void {
+    const next: Record<string, string | null> = { ...this.edits(), [param]: value ?? '' };
+    const params = this.options.params();
+    for (const dependent of this.options.linked?.[param] ?? []) if (params.includes(dependent)) next[dependent] = '';
+    this.keep(next);
+  }
+
+  private keep(edits: Edits): void {
+    this.pending.set({ report: this.options.report(), edits });
   }
 
   private defaultFor(param: string): string {
@@ -134,7 +186,7 @@ export class ReportQuery {
     return this.defaultFor(param) ? '' : null;
   }
 
-  private navigate(queryParams: Record<string, string | null>): void {
-    void this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
+  private navigate(queryParams: Record<string, string | null>): Promise<boolean> {
+    return this.router.navigate([], { relativeTo: this.route, queryParams, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }

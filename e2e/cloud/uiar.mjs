@@ -10,7 +10,7 @@ const catalogReady = (page) => page.locator('.hub--catalog[data-catalog-ready]')
 const sections = (page) => page.$$eval('.rcat__section', (els) => els.map((e) => e.getAttribute('data-section')));
 const cards = (page) => page.$$eval('.rcat__card', (els) => els.map((e) => e.getAttribute('data-report')));
 const h1Count = (page) => page.locator('h1').count();
-const chipText = async (page, id) => (await page.locator(`[data-chip="${id}"] .rchip__value`).innerText().catch(() => '')).trim();
+const filterText = async (page, id) => (await page.locator(`[data-filter="${id}"] select option:checked`).textContent().catch(() => '') ?? '').trim();
 const params = (page) => Object.fromEntries(new URL(page.url()).searchParams);
 
 try {
@@ -85,22 +85,23 @@ try {
   await p.locator('[data-testid="report-view"]').waitFor();
   proof.check('a reload keeps page 2 and size 20', (await p.locator('.ams-pager__num[aria-current="page"]').innerText()) === '2' && (await p.locator('.ams-pager__size select').inputValue()) === '20', '');
 
-  // filter → «تطبيق» → the link opens with the same filters and page
-  await p.click('.rchip__add');
-  await p.click('[data-add="transactionType"]');
-  await p.locator('[data-editor="transactionType"] select').selectOption('Receipt');
-  proof.check('an edit is pending: «تغييرات غير مطبّقة», nothing in the URL yet', (await p.locator('[data-testid="report-dirty"]').isVisible()) && !params(p)['f.transactionType'], '');
+  // a filter chosen in the row → the table and the address at once → the link opens with the same filters and page
+  proof.check('nothing set yet: no «مسح التصفية», nothing in the URL', (await p.locator('[data-testid="report-clear"]').count()) === 0 && !params(p)['f.transactionType'], '');
   const [applied] = await Promise.all([
     p.waitForRequest((r) => r.url().includes('/reports/stock-movement') && r.url().includes('transactionType=Receipt')),
-    p.click('[data-testid="report-apply"]'),
+    p.locator('[data-filter="transactionType"] select').selectOption('Receipt'),
   ]);
-  proof.check('«تطبيق» writes f.transactionType and goes back to page 1', params(p)['f.transactionType'] === 'Receipt' && !params(p).page && new URL(applied.url()).searchParams.get('page') === '0', p.url());
+  proof.check('a choice applies at once: it writes f.transactionType and goes back to page 1', params(p)['f.transactionType'] === 'Receipt' && !params(p).page && new URL(applied.url()).searchParams.get('page') === '0', p.url());
   const link = p.url();
   const p2 = await s.context.newPage();
   await p2.goto(link);
   await p2.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
-  proof.check('the copied link opens with the same filter (a new tab)', (await chipText(p2, 'transactionType')) === 'استلام', await chipText(p2, 'transactionType'));
+  proof.check('the copied link opens with the same filter (a new tab)', (await filterText(p2, 'transactionType')) === 'استلام', await filterText(p2, 'transactionType'));
   await p2.close();
+  await p.locator('[data-testid="report-clear"] button').click();
+  await p.waitForURL((url) => !url.searchParams.has('f.transactionType'));
+  const cleared = await p.locator('[data-testid="report-clear"]').waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
+  proof.check('«مسح التصفية» clears the filters from the address and goes away', cleared, p.url());
   await p.click('.rshell__crumbs a:has-text("التقارير")');
   await catalogReady(p);
   proof.check('the breadcrumb «التقارير» goes back to the catalog', !params(p).r, p.url());
@@ -156,7 +157,7 @@ try {
   p.on('request', (r) => r.url().includes('/account-statement') && calls.push(r.url()));
   await visit(p, '/reports?m=finance&r=account');
   await p.locator('[data-testid="report-missing"]').waitFor({ timeout: 15000 });
-  proof.check('«كشف حساب» without an account: «اختر الحساب لعرض التقرير.», no request, «تطبيق» disabled', (await p.locator('[data-testid="report-missing"]').innerText()).includes('اختر الحساب لعرض التقرير.') && calls.length === 0 && (await p.locator('[data-testid="report-apply"]').locator('xpath=ancestor::button').isDisabled()), '');
+  proof.check('«كشف حساب» without an account: «اختر الحساب لعرض التقرير.», no request, the filters still shown', (await p.locator('[data-testid="report-missing"]').innerText()).includes('اختر الحساب لعرض التقرير.') && calls.length === 0 && (await p.locator('[data-filter="accountId"] select').isVisible()), '');
   await proof.step(s, 'reports › account (required)', { expectUrl: '/reports' });
   await proof.sweep(s, 'uiar-report-required', {});
   await visit(p, '/reports?m=inventory&r=current-stock');

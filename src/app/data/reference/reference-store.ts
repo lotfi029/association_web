@@ -115,6 +115,11 @@ class WholeListCache<TRaw, TNormalized> {
 
   readonly raw = computed(() => this._rows() ?? []);
 
+  /** Resolves once no load is under way. */
+  async settled(): Promise<void> {
+    await this.inFlight;
+  }
+
   /** M9 F17: a failed load leaves `_rows` at `null` (unloaded), not `[]` — matching `ScopeStore`'s
    * own already-correct behavior. Caching a failure as a permanent empty list meant a transient
    * network error poisoned this cache for the rest of the session, with no way to retry short of a
@@ -160,6 +165,7 @@ class BatchIdCache<TRaw, TNormalized> {
    * server doesn't return (a kitchen store missing from a Main-only lookup) looped: each flush wrote `resolved`, the
    * caller's effect re-ran, the id was still unknown, and it was fetched again (161 calls in 10 s on a delivery). */
   private readonly missing = new Set<string>();
+  private readonly inFlight = new Set<Promise<void>>();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
 
@@ -189,6 +195,15 @@ class BatchIdCache<TRaw, TNormalized> {
     this.timer = setTimeout(() => this.flush(), this.debounceMs);
   }
 
+  /** Resolves once every id asked for so far has come back (named, missing or failed). */
+  async settled(): Promise<void> {
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.flush();
+    }
+    await Promise.all(this.inFlight);
+  }
+
   /** M0.1-5: splits `ids` into ≤150-id chunks (D6: was 200 — see `BATCH_CHUNK_SIZE`) and runs them in parallel with `forkJoin` — a single
    * `fetchByIds(ids)` call used to silently rely on `idsParams`' own `.slice(0, 200)`, so a batch
    * past 200 (450 ids -> 3 chunks of 200/200/50) would drop everything beyond the 200th with no
@@ -203,7 +218,7 @@ class BatchIdCache<TRaw, TNormalized> {
       chunks.push(ids.slice(i, i + BATCH_CHUNK_SIZE));
     }
     const generation = this.generation;
-    firstValueFrom(forkJoin(chunks.map((chunk) => this.fetchByIds(chunk))))
+    const load = firstValueFrom(forkJoin(chunks.map((chunk) => this.fetchByIds(chunk))))
       .then((chunkResults) => {
         if (generation !== this.generation) return; // WEB-5: invalidated (sign-out) while in flight
         this._resolved.update((current) => {
@@ -217,7 +232,9 @@ class BatchIdCache<TRaw, TNormalized> {
       })
       .catch(() => {
         // Leave the ids unresolved — the caller falls back to showing the raw id. Not fatal.
-      });
+      })
+      .finally(() => this.inFlight.delete(load));
+    this.inFlight.add(load);
   }
 
   invalidate(): void {
@@ -565,6 +582,27 @@ export class ReferenceStore {
     } else if (this.permissions.has(KitchenPermissions.Production.View)) {
       this.kitchenEmployeeNamesBatch.request(ids);
     }
+  }
+
+  /** Resolves once the names asked for so far have arrived, for a caller that needs them all at once (a report about to
+   * print rows it never showed). */
+  async namesSettled(): Promise<void> {
+    await Promise.all(
+      [
+        this.itemsWholeCache,
+        this.unitsCache,
+        this.warehousesWholeCache,
+        this.suppliersCache,
+        this.beneficiariesWholeCache,
+        this.itemsMissBatch,
+        this.kitchenProductsBatch,
+        this.kitchenWarehousesBatch,
+        this.suppliersLookupBatch,
+        this.kitchenBeneficiariesBatch,
+        this.inventoryEmployeeNamesBatch,
+        this.kitchenEmployeeNamesBatch,
+      ].map((cache) => cache.settled()),
+    );
   }
 
   /** Called after a confirmed master-data write (so the next read is fresh) and on every session change — sign-out

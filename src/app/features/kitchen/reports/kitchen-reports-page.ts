@@ -16,7 +16,8 @@ import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.serv
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
-import type { ReportFilterVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import type { ReadAllRows, ReportFilterVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { pageThrough } from '@util/page-through';
 import { safeRxResource } from '@util/safe-resource';
 import { KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
 
@@ -27,7 +28,7 @@ interface KitchenReportResult {
 
 /**
  * KW7 (BRD §15) — the Kitchen V2 reports, one generic screen over `report-registry.ts`, hosted by the Reports hub
- * (`/reports?m=kitchen&r=<key>`). UIA-R adapter to `ams-report-shell`: filters in the URL (`f.<param>`, applied with «تطبيق»),
+ * (`/reports?m=kitchen&r=<key>`). UIA-R adapter to `ams-report-shell`: filters in the URL (`f.<param>`, applied as they change),
  * 1-based page on screen and 0-based on the wire with `X-Total-Count`. An object report (`distribution`, `expiry`) is several
  * tables and not paged. FIX-K4: a row report exports the server's own CSV (`?format=csv`, every row, Arabic headers) and the
  * Excel built from it — only with `Kitchen.Reports.Export` (the API checks it again before the query). Money is «—» without
@@ -48,6 +49,7 @@ interface KitchenReportResult {
       [canExport]="canExport()"
       [exporting]="exporting()"
       [exportError]="exportError()"
+      [readAll]="readAll"
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
     />
@@ -71,6 +73,7 @@ export class KitchenReportsPage {
   private readonly ctx = computed<KitchenReportCtx>(() => ({ referenceStore: this.referenceStore }));
 
   protected readonly query: ReportQuery = new ReportQuery({
+    report: () => this.reportKey(),
     params: () => this.report()?.filters.map((f) => f.param) ?? [],
     total: () => this.totalCount(),
   });
@@ -192,9 +195,11 @@ export class KitchenReportsPage {
 
   protected readonly resultError = computed(() => {
     const error = this.result.error();
-    if (!error) return null;
-    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل التقرير.';
+    return error ? this.messageOf(error) : null;
   });
+  private messageOf(error: unknown): string {
+    return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ أثناء تحميل التقرير.';
+  }
 
   private readonly body = computed<unknown>(() => (this.result.hasValue() ? this.result.value().body : null));
 
@@ -235,6 +240,27 @@ export class KitchenReportsPage {
       },
     ];
   });
+
+  /** Every row for the paper (a row report; an object report is not paged). */
+  protected readonly readAll: ReadAllRows = async (progress) => {
+    const def = this.report();
+    const table = this.tables()[0];
+    if (!def || !table || !this.canRun()) return { error: this.messageOf(null) };
+    const params = this.requestParams(def);
+    try {
+      const { items, totalCount } = await pageThrough(
+        async (page, pageSize) => {
+          const response = await firstValueFrom(this.api.rows<readonly unknown[]>(def.route, { ...params, page, pageSize }));
+          const rows = response.body ?? [];
+          return { items: rows, totalCount: KitchenReportsApiService.total(response) ?? rows.length };
+        },
+        { firstPage: 0, onPage: progress },
+      );
+      return { tables: [{ ...table, rows: items }], loaded: items.length, total: totalCount };
+    } catch (error: unknown) {
+      return { error: this.messageOf(error) };
+    }
+  };
 
   protected readonly vm = computed<ReportViewModel>(() => {
     const def = this.report();

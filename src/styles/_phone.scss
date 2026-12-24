@@ -27,9 +27,20 @@
   }
 
   :root .ams-seg__btn.ams-seg__btn,
-  :root .chip.chip,
-  :root .rchip.rchip {
+  :root .chip.chip {
     min-height: 44px;
+  }
+
+  /* A report's page: the calendar button and the pager reach 44px too. */
+  :root:root .ams-report-shell .ams-date__btn.ams-date__btn {
+    inset-inline-start: 0;
+    width: 44px;
+    height: 44px;
+  }
+
+  :root .ams-report-shell .ams-pager__btn.ams-pager__btn {
+    min-width: 44px;
+    height: 44px;
   }
 
   :root .ams-entity-picker__inputwrap.ams-entity-picker__inputwrap {

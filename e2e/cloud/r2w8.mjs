@@ -187,9 +187,8 @@ try {
   await proof.step(fm, 'reports › position');
   await visit(fm.page, '/reports?m=finance&r=loan-fund');
   await fm.page.locator('[data-report-view="loan-fund"] table').first().waitFor({ timeout: 15000 });
-  // UIA-R: the period is one chip — open it to read its two date fields.
-  await fm.page.click('[data-chip="from"] .rchip__main');
-  const repInputs = await fm.page.locator('[data-editor="from"] input[data-date]').evaluateAll((els) => els.map((e) => e.value.split('/').reverse().join('-')));
+  // The period is two date fields in the filter row, من then إلى.
+  const repInputs = await fm.page.locator('[data-filter="from"] input[data-date], [data-filter="to"] input[data-date]').evaluateAll((els) => els.map((e) => e.value.split('/').reverse().join('-')));
   const fs = await must(FM, 'GET', `/api/finance/loans/fund-summary?from=${repInputs[0]}&to=${repInputs[1]}`);
   const identity = Math.round((fs.openingCash + fs.donations + fs.collections - fs.payouts + fs.otherIncome - fs.otherExpenses + fs.transfersAndAdjustments + fs.reversals) * 100) / 100;
   const lfText = await fm.page.locator('[data-report-view="loan-fund"]').innerText();

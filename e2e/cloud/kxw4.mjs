@@ -96,11 +96,10 @@ try {
 
   // ── reports hub: the extras report's totals = psql; the CSV is the server's ─────────────────────────────────────
   await visit(a.page, '/reports?m=kitchen&r=extras');
-  // UIA-R: an optional filter is added from «+ فلتر», chosen, then applied with «تطبيق».
-  await a.page.click('.rchip__add');
-  await a.page.click('[data-add="kitchenId"]');
-  await a.page.locator('[data-editor="kitchenId"] select').selectOption(f.ids.kitchen);
-  await a.page.click('[data-testid="report-apply"]');
+  // A filter chosen in the row applies at once; the summary is read once the address holds it.
+  await a.page.locator('[data-filter="kitchenId"] select').selectOption(f.ids.kitchen);
+  await a.page.waitForURL((url) => url.searchParams.get('f.kitchenId') === f.ids.kitchen);
+  await a.page.waitForLoadState('networkidle');
   await a.page.locator('[data-testid="report-summary"]').waitFor({ timeout: 15000 });
   const summary = (await a.page.locator('[data-testid="report-summary"]').innerText()).trim();
   const sqlRow = lib.sql1(`select count(*)||'|'||coalesce(sum("Quantity"),0) from kit."ProductionExtras" where "KitchenId"='${f.ids.kitchen}' and "Status"=2`);

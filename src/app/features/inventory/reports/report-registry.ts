@@ -1,6 +1,7 @@
 import { Observable } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
+import type { RecordRef } from '@core/nav/record-window';
 import type { InventoryReportsApiService } from '@data/inventory/reports-api.service';
 import type { ReportPage } from '@data/inventory/models/report.model';
 import type {
@@ -17,12 +18,18 @@ import type {
   RetirementSummary,
 } from '@data/inventory/models/lending.model';
 import type { ReferenceStore } from '@data/reference/reference-store';
+import type { PillVariant } from '@ui/pill/pill';
+import { docStatusPill } from '@ui/status-flow/status-flow';
 import { enumLabel } from '@util/enum-labels';
+import { DOC_TABS, isDocType } from '../documents/shared/document-rules';
+import { lendingStatusVariant } from '../lending/lending-shared';
 
 /** Shared across every report column's own `value()` — the one place that knows how to turn an id
  * into a display name, so no report config repeats `referenceStore.items().get(...)`. */
 export interface ReportCtx {
   readonly referenceStore: ReferenceStore;
+  /** The applied filters (the balance's rows are items, groups or warehouses by its grouping). */
+  readonly applied: Readonly<Record<string, string>>;
 }
 
 export type ReportFilterKind =
@@ -56,6 +63,14 @@ export interface ReportColumnDef<TRow> {
   value(row: TRow, ctx: ReportCtx): string;
   /** M9 F11: CSV export's own value when it differs from the on-screen `value()` (the raw number). */
   csvValue?(row: TRow, ctx: ReportCtx): string | number | null;
+  /** The code of what the cell names, shown under the name. */
+  code?(row: TRow): string | null;
+  /** The code's heading in a file the browser builds, where it keeps a column of its own before this one. */
+  readonly codeLabel?: string;
+  /** The record the name opens. */
+  record?(row: TRow, ctx: ReportCtx): RecordRef | null;
+  /** A status: its words in a pill of this tone. */
+  tone?(row: TRow): PillVariant | null;
 }
 
 /** A metric tile from the API's own totals (never a sum of the rows on screen). */
@@ -109,7 +124,10 @@ function supplierName(ctx: ReportCtx, id: string | null): string {
 function beneficiaryName(ctx: ReportCtx, id: string | null): string {
   return id ? (ctx.referenceStore.beneficiaries().get(id)?.fullNameAr ?? '—') : '—';
 }
-const code = (c: string | null, name: string) => (c ? `${name} (${c})` : name);
+const supplier = (id: string | null): RecordRef | null => (id ? { kind: 'supplier', id } : null);
+/** A ledger line's document, when it is one of the five stock documents. */
+const voucher = (r: StockLedgerRow): RecordRef | null =>
+  isDocType(r.voucherType) ? { kind: 'document', id: r.voucherId, tab: DOC_TABS[r.voucherType] } : null;
 const qty = (v: number | null | undefined) => (v === null || v === undefined ? '—' : number(v));
 
 /** INV3-W5: the five V3 stock reports (`/api/inventory/reports/*`, API `StockReportContracts.cs`), then the lending
@@ -132,7 +150,13 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'asOf', label: 'في تاريخ', kind: 'date' },
     ],
     columns: [
-      { key: 'name', label: 'الاسم', value: (r: StockBalanceRow) => code(r.code, r.nameAr) },
+      {
+        key: 'name',
+        label: 'الاسم',
+        value: (r: StockBalanceRow) => r.nameAr,
+        code: (r: StockBalanceRow) => r.code,
+        record: (r: StockBalanceRow, c) => (c.applied['groupBy'] === 'warehouse' ? { kind: 'warehouse', id: r.id } : null),
+      },
       {
         key: 'qty',
         label: 'الرصيد',
@@ -162,7 +186,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'below',
         label: 'تحت الحد',
-        value: (r: StockBalanceRow) => (r.belowMinimum ? 'نعم' : '—'),
+        value: (r: StockBalanceRow) => (r.belowMinimum ? 'تحت الحد' : '—'),
+        tone: (r: StockBalanceRow) => (r.belowMinimum ? 'warning' : null),
       },
     ],
     fetch: (api, p) => api.stockBalance(p),
@@ -186,17 +211,18 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     ],
     columns: [
       {
+        key: 'voucher',
+        label: 'الحركة',
+        value: (r: StockLedgerRow) => `${r.isReversal ? 'إلغاء ' : ''}${r.voucherTypeAr}`,
+        code: (r: StockLedgerRow) => r.voucherNo,
+        record: voucher,
+      },
+      {
         key: 'date',
         label: 'التاريخ',
         value: (r: StockLedgerRow) => formatDateOnly(r.postingDate),
       },
-      {
-        key: 'voucher',
-        label: 'الحركة',
-        value: (r: StockLedgerRow) =>
-          `${r.isReversal ? 'إلغاء ' : ''}${r.voucherTypeAr} ${r.voucherNo}`,
-      },
-      { key: 'item', label: 'الصنف', value: (r: StockLedgerRow) => code(r.itemCode, r.itemNameAr) },
+      { key: 'item', label: 'الصنف', value: (r: StockLedgerRow) => r.itemNameAr, code: (r: StockLedgerRow) => r.itemCode },
       { key: 'warehouse', label: 'المخزن', value: (r: StockLedgerRow) => r.warehouseNameAr },
       {
         key: 'qty',
@@ -248,7 +274,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     serverCsv: 'low-stock',
     filters: [{ param: 'warehouseId', label: 'المخزن', kind: 'warehouse' }],
     columns: [
-      { key: 'item', label: 'الصنف', value: (r: LowStockRow) => code(r.itemCode, r.itemNameAr) },
+      { key: 'item', label: 'الصنف', value: (r: LowStockRow) => r.itemNameAr, code: (r: LowStockRow) => r.itemCode },
       { key: 'warehouse', label: 'المخزن', value: (r: LowStockRow) => r.warehouseNameAr },
       {
         key: 'qty',
@@ -287,8 +313,8 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       {
         key: 'family',
         label: 'الأسرة',
-        value: (r: IssuesByFamilyRow, c) =>
-          r.familyNameAr ? code(r.familyNumber, r.familyNameAr) : beneficiaryName(c, r.familyId),
+        value: (r: IssuesByFamilyRow, c) => r.familyNameAr ?? beneficiaryName(c, r.familyId),
+        code: (r: IssuesByFamilyRow) => r.familyNumber,
       },
       {
         key: 'documents',
@@ -329,6 +355,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         key: 'supplier',
         label: 'المورد أو المتبرع',
         value: (r: ReceiptsBySupplierRow, c) => r.supplierNameAr ?? supplierName(c, r.supplierId),
+        record: (r: ReceiptsBySupplierRow) => supplier(r.supplierId),
       },
       {
         key: 'kind',
@@ -374,11 +401,12 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
     ],
     columns: [
-      { key: 'number', label: 'رقم الإعارة', value: (r: LendingSummary) => r.number },
       {
         key: 'family',
         label: 'المستفيد',
         value: (r: LendingSummary, c) => beneficiaryName(c, r.familyId),
+        code: (r: LendingSummary) => r.number,
+        codeLabel: 'رقم الإعارة',
       },
       {
         key: 'lentOn',
@@ -411,6 +439,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         key: 'status',
         label: 'الحالة',
         value: (r: LendingSummary) => r.statusAr + (r.isOverdue ? ' · متأخرة' : ''),
+        tone: (r: LendingSummary) => (r.isOverdue ? 'danger' : lendingStatusVariant(r.status)),
       },
     ],
     fetch: (api, p) => api.lendingsReport(p),
@@ -508,6 +537,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         key: 'donor',
         label: 'المتبرع',
         value: (r: LendingByDonorRow) => r.supplierNameAr ?? 'غير منسوب',
+        record: (r: LendingByDonorRow) => supplier(r.supplierId),
       },
       {
         key: 'units',
@@ -562,11 +592,12 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
     ],
     columns: [
-      { key: 'number', label: 'رقم الطلب', value: (r: RetirementSummary) => r.number },
       {
         key: 'warehouse',
         label: 'المخزن',
         value: (r: RetirementSummary, c) => warehouseName(c, r.warehouseId),
+        code: (r: RetirementSummary) => r.number,
+        codeLabel: 'رقم الطلب',
       },
       { key: 'reason', label: 'السبب', value: (r: RetirementSummary) => r.reasonAr },
       {
@@ -591,7 +622,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         label: 'تاريخ الطلب',
         value: (r: RetirementSummary) => formatInstantCairo(r.requestedAtUtc),
       },
-      { key: 'status', label: 'الحالة', value: (r: RetirementSummary) => r.statusAr },
+      { key: 'status', label: 'الحالة', value: (r: RetirementSummary) => r.statusAr, tone: (r: RetirementSummary) => docStatusPill(r.status).variant },
     ],
     fetch: (api, p) => api.retirementsReport(p),
   },

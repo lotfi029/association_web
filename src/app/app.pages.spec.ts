@@ -193,12 +193,18 @@ describe('the kitchen routes', () => {
     );
   });
 
+  /** An API with nothing in it: a list, but these two answer with an object. */
+  const emptyAnswer = (url: string): unknown => {
+    if (url.endsWith('/facets')) return { facets: { status: {} } };
+    return url.endsWith('/api/kitchen/store') ? { items: [] } : [];
+  };
+
   async function start(url: string) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([...LEGACY_ROUTES, ...hubRoutes()]),
         provideHttpClient(),
-        { provide: HttpBackend, useValue: { handle: (req: { url: string }) => of(new HttpResponse({ body: req.url.endsWith('/facets') ? { facets: { status: {} } } : [] })) } },
+        { provide: HttpBackend, useValue: { handle: (req: { url: string }) => of(new HttpResponse({ body: emptyAnswer(req.url) })) } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
         { provide: NavBadgeService, useValue: { count: () => null } },
       ],

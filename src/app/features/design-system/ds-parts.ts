@@ -19,20 +19,27 @@ import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReportShell } from '@ui/report-shell/report-shell';
-import { ReportQueryState, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { ReportQueryState, ReportSortVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { AmsSavedViews, SavedView } from '@ui/saved-views/saved-views';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
-import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, AmsTable, TableColumn, TableSort } from '@ui/table/table';
 import { AmsToast } from '@ui/toast/toast';
+import { sortRows } from '@util/sort-rows';
 import { ToastBus } from '@util/toast-bus';
 
 interface Row {
   readonly id: string;
   readonly name: string;
+  readonly code: string;
   readonly qty: string;
   readonly low: boolean;
 }
+
+const sortValue = (row: unknown, key: string): string | number => {
+  const r = row as Row;
+  return key === 'qty' ? Number(r.qty) : key === 'state' ? (r.low ? 'تحت الحد' : 'متوفر') : r.name;
+};
 
 const SUPPLIERS: readonly SupplierLookupOption[] = [
   { id: 's1', nameAr: 'مورد الحبوب', supplierType: 'Vendor', isActive: true },
@@ -99,7 +106,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
 
     <section class="panel panel--wide" data-testid="ds-table">
       <h2>الجدول والترقيم</h2>
-      <ams-table label="أصناف للتجربة" [interactiveRows]="false" [columns]="columns" [rows]="rows" [rowId]="rowId" [cellText]="cellText">
+      <ams-table label="أصناف للتجربة" [interactiveRows]="false" [columns]="columns" [rows]="sorted()" [rowId]="rowId" [cellText]="cellText" [sort]="sort()" (sortChanged)="sortTable($event)">
         <ng-template amsCellTemplate="state" let-row>
           <ams-pill [variant]="row.low ? 'warning' : 'success'">{{ row.low ? 'تحت الحد' : 'متوفر' }}</ams-pill>
         </ng-template>
@@ -189,16 +196,24 @@ export class DsParts {
   ];
 
   protected readonly columns: readonly TableColumn[] = [
-    { key: 'name', label: 'الصنف' },
-    { key: 'qty', label: 'الرصيد', numeric: true },
+    { key: 'name', label: 'الصنف', sortable: true },
+    { key: 'qty', label: 'الرصيد', numeric: true, sortable: true },
     { key: 'state', label: 'الحالة' },
   ];
   protected readonly rows: readonly Row[] = [
-    { id: '1', name: 'عدس أصفر', qty: '18', low: true },
-    { id: '2', name: 'سكر', qty: '120', low: false },
+    { id: '1', name: 'عدس أصفر', code: 'A-101', qty: '18', low: true },
+    { id: '2', name: 'سكر', code: 'A-102', qty: '120', low: false },
   ];
   protected readonly rowId = (r: Row): string => r.id;
   protected readonly cellText = (r: Row, key: string): string => (key === 'qty' ? r.qty : r.name);
+  protected readonly sort = signal<TableSort | null>({ key: 'name', descending: false });
+  protected readonly sorted = computed(() => {
+    const sort = this.sort();
+    return sort ? sortRows(this.rows, (r) => sortValue(r, sort.key), sort.descending) : this.rows;
+  });
+  protected sortTable(key: string): void {
+    this.sort.update((s) => ({ key, descending: s?.key === key && !s.descending }));
+  }
   protected readonly page = signal(1);
   /** The rows-per-page footer of a report; size 0 is «حسب الشاشة». */
   protected readonly rowsPage = signal<PageChange>({ page: 1, pageSize: 0 });
@@ -235,11 +250,27 @@ export class DsParts {
       { param: 'low', label: 'تحت الحد فقط', required: false, kind: 'checkbox', display: () => 'نعم' },
     ],
     metrics: [{ label: 'عدد الأصناف', value: '2' }],
-    tables: [{ columns: [{ key: 'name', label: 'الصنف' }, { key: 'qty', label: 'الرصيد', numeric: true }], rows: this.rows }],
+    tables: [
+      {
+        columns: [{ key: 'name', label: 'الصنف' }, { key: 'qty', label: 'الرصيد', numeric: true }, { key: 'state', label: 'الحالة' }],
+        rows: this.rows,
+        cell: (row, key) => {
+          const r = row as Row;
+          if (key === 'state') return { text: r.low ? 'تحت الحد' : 'متوفر', tone: r.low ? 'warning' : 'success' };
+          if (key === 'qty') return { text: r.qty };
+          return { text: r.name, code: r.code, open: () => this.toast.show('فتحت: ' + r.name) };
+        },
+        sortValue,
+      },
+    ],
   };
   private readonly reportFilters = signal<Readonly<Record<string, string>>>({});
   private readonly setReportFilter = (param: string, value: string | null) => this.reportFilters.update((f) => ({ ...f, [param]: value ?? '' }));
+  private readonly reportSort = signal<ReportSortVm | null>(null);
   protected readonly reportQuery: ReportQueryState = {
+    sort: this.reportSort,
+    sortBy: (table, key) =>
+      this.reportSort.update((s) => ({ table, key, descending: s?.table === table && s.key === key && !s.descending })),
     applied: this.reportFilters,
     values: this.reportFilters,
     setParams: computed(() => Object.entries(this.reportFilters()).filter(([, v]) => !!v).map(([p]) => p)),

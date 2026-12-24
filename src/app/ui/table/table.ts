@@ -33,6 +33,14 @@ export interface TableColumn {
   /** RD2 (U1): hide this column at and below a width - `tablet` (`bp-tablet`, 1180), `drawer` (`bp-narrow`, 900) or
    * `phone` (`bp-phone`, 560, i.e. left out of the stacked card). */
   readonly hideAt?: 'tablet' | 'drawer' | 'phone';
+  /** The title is a button that asks to sort by this column (`sortChanged`); the host orders the rows and says so in `sort`. */
+  readonly sortable?: boolean;
+}
+
+/** The column the rows are in order of. */
+export interface TableSort {
+  readonly key: string;
+  readonly descending: boolean;
 }
 
 /**
@@ -110,6 +118,10 @@ export class AmsTable<T> implements AfterContentInit {
   /** RD2 (U1): the stacked mode - a table down to `bp-phone` (columns with `hideAt` drop out on the way), then a card per
    * row laid out by `stackRole`. Off (the default) keeps the 1080px card switch every other table uses. */
   readonly stack = input(false);
+  /** The sort in use, shown on its title (↑ / ↓); the other `sortable` titles show ↕. Cards have no titles, so no sorting. */
+  readonly sort = input<TableSort | null>(null);
+  /** A sortable title was pressed: its column's key. */
+  readonly sortChanged = output<string>();
 
   @ContentChildren(AmsCellTemplateDirective)
   private cellTemplateList!: QueryList<AmsCellTemplateDirective<T>>;
@@ -248,6 +260,13 @@ export class AmsTable<T> implements AfterContentInit {
   /** RD2 (U1): the column's hide-at class (`styles` hide it with the shared breakpoint mixins). */
   protected hideClass(col: TableColumn): string {
     return [col.numeric ? 'num' : '', col.hideAt ? `ams-col--hide-${col.hideAt}` : ''].filter(Boolean).join(' ');
+  }
+
+  protected ariaSort(col: TableColumn): 'ascending' | 'descending' | 'none' | null {
+    if (!col.sortable) return null;
+    const sort = this.sort();
+    if (sort?.key !== col.key) return 'none';
+    return sort.descending ? 'descending' : 'ascending';
   }
 
   protected isSelected(id: string): boolean {

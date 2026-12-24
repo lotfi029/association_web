@@ -7,6 +7,7 @@ import { formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { XlsxExportInfo } from '@core/http/download';
 import { reportCategory } from '@core/nav/ia';
+import { injectRecordOpener } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
@@ -16,9 +17,11 @@ import { enumLabel, enumOptions } from '@util/enum-labels';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
-import type { ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import type { ReportCellVm, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import type { SortValue } from '@util/sort-rows';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
 import {
+  FinanceReportCell,
   FinanceReportDef,
   FinanceReportFilterDef,
   FinanceReportView,
@@ -272,6 +275,17 @@ export class FinanceReportsPage {
     }),
   );
 
+  private readonly openerOf = injectRecordOpener();
+  private readonly cell = (row: unknown, key: string): ReportCellVm => {
+    const cell = (row as Readonly<Record<string, FinanceReportCell>>)[key] ?? '';
+    if (typeof cell === 'string') return { text: cell };
+    return { text: cell.text, code: cell.code, tone: cell.tone, open: this.openerOf(cell.record, () => void this.result.reload()) };
+  };
+  private readonly sortValue = (row: unknown, key: string): SortValue => {
+    const cell = (row as Readonly<Record<string, FinanceReportCell>>)[key];
+    return typeof cell === 'object' ? (cell.sort ?? cell.text) : cell;
+  };
+
   protected readonly vm = computed<ReportViewModel>(() => {
     const def = this.report();
     const v = this.view();
@@ -282,7 +296,15 @@ export class FinanceReportsPage {
       filters: this.filterVms(),
       metrics: v?.metrics ?? [],
       hasMetrics: def.paged, // both paged reports open with their metrics
-      tables: (v?.tables ?? []).map((t) => ({ title: t.title, columns: t.columns, rows: t.rows, footer: t.footer, empty: t.empty ?? 'لا بيانات.' })),
+      tables: (v?.tables ?? []).map((t) => ({
+        title: t.title,
+        columns: t.columns,
+        rows: t.rows,
+        cell: this.cell,
+        sortValue: t.fixedOrder ? undefined : this.sortValue,
+        footer: t.footer,
+        empty: t.empty ?? 'لا بيانات.',
+      })),
       notes: v?.notes ?? [],
       totalCount: def.paged ? this.totalCount() : undefined,
       printable: def.printable,

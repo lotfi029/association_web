@@ -199,7 +199,16 @@
               </th>
             }
             @for (col of effectiveColumns(); track col.key) {
-              <th [class]="hideClass(col)">{{ col.label }}</th>
+              @let sorted = ariaSort(col);
+              <th [class]="hideClass(col)" [attr.aria-sort]="sorted">
+                @if (sorted) {
+                  <button type="button" class="ams-sort" [class.ams-sort--on]="sorted !== 'none'" [title]="'رتّب حسب ' + col.label" (click)="sortChanged.emit(col.key)">
+                    {{ col.label }}<span class="ams-sort__mark" aria-hidden="true">{{ sorted === 'ascending' ? '↑' : sorted === 'descending' ? '↓' : '↕' }}</span>
+                  </button>
+                } @else {
+                  {{ col.label }}
+                }
+              </th>
             }
           </tr>
         </thead>

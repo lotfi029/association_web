@@ -5,8 +5,9 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { delay } from 'rxjs/operators';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { INVENTORY_REPORTS } from './report-registry';
 import { InventoryReportsPage } from './reports-page';
 
@@ -18,12 +19,14 @@ describe('InventoryReportsPage', () => {
   let answer: (req: HttpRequest<unknown>) => Reply | null;
   let calls: HttpRequest<unknown>[];
   let denied: readonly string[];
+  let opened: RecordRef[];
   let print: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     answer = () => null;
     calls = [];
     denied = [];
+    opened = [];
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     const handle = (req: HttpRequest<unknown>): Reply => {
@@ -36,6 +39,7 @@ describe('InventoryReportsPage', () => {
         provideRouter([{ path: 'reports', component: InventoryReportsPage }]),
         provideHttpClient(),
         { provide: HttpBackend, useValue: { handle } },
+        { provide: RECORD_WINDOW, useValue: { open: (ref: RecordRef) => opened.push(ref) } },
         { provide: PermissionService, useValue: { has, hasAny: (list: readonly string[]) => list.some(has), employeeId: () => null } },
       ],
     });
@@ -141,6 +145,94 @@ describe('InventoryReportsPage', () => {
     });
   });
 
+  describe('the columns', () => {
+    const titles = (el: HTMLElement) => [...el.querySelectorAll('th')].map((h) => h.textContent!.replace(/[↕↑↓]/, '').trim());
+    const first = (el: HTMLElement) => [...el.querySelectorAll('tbody td:first-child')].map((c) => c.textContent!.trim());
+    const body = (rows: unknown) => of(new HttpResponse({ body: rows }));
+
+    it('a report that is not paged sorts by any title, and says so in the address', async () => {
+      const donors = [{ supplierNameAr: 'ب', units: 9 }, { supplierNameAr: 'أ', units: 100 }, { supplierNameAr: null, units: 20 }];
+      answer = (req) => (req.url.endsWith('/by-donor') ? body(donors) : null);
+      const { el, settle } = await open('r=lending-by-donor');
+      await settle();
+      const press = async (label: string) => {
+        [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes(label))!.click();
+        await settle();
+      };
+      await press('الوحدات');
+      expect(first(el)).toEqual(['ب', 'غير منسوب', 'أ']);
+      expect(address()).toEqual({ m: 'inventory', r: 'lending-by-donor', sort: 'units' });
+      await press('الوحدات');
+      expect(first(el)).toEqual(['أ', 'غير منسوب', 'ب']);
+      expect(address()['sort']).toBe('-units');
+      expect(calls.filter((c) => c.url.endsWith('/by-donor')).length).toBe(1);
+    });
+
+    it('a paged report keeps plain titles, though the address names a sort', async () => {
+      answer = (req) => (req.url.endsWith('/low-stock') ? ok([{ itemCode: 'A-1', itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 1, minQty: 2, shortfall: 1 }], 40) : null);
+      const { el, settle } = await open('r=low-stock&sort=qty');
+      await settle();
+      expect(titles(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'الحد الأدنى', 'العجز']);
+      expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
+      expect(el.querySelector('tbody .ams-name__code')!.textContent).toBe('A-1');
+    });
+
+    it('the ledger starts with the movement, its number under it; a stock document opens, another movement does not', async () => {
+      const row = { postingDate: '2026-12-01', voucherId: 'v1', voucherNo: 'PR-7', voucherType: 'PurchaseReceipt', voucherTypeAr: 'استلام', itemCode: 'A-1', itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 1, isReversal: false };
+      const rows = [row, { ...row, voucherId: 'v2', voucherNo: 'K-1', voucherType: 'KitchenUse', voucherTypeAr: 'استهلاك مطبخ' }];
+      answer = (req) => (req.url.endsWith('/stock-ledger') ? body({ rows, totalCount: 2, openingQty: null, openingValue: null }) : null);
+      const { el, settle } = await open('r=stock-ledger');
+      await settle();
+      expect(titles(el).slice(0, 3)).toEqual(['الحركة', 'التاريخ', 'الصنف']);
+      const [doc, other] = el.querySelectorAll('tbody tr');
+      expect(doc.querySelector('td .ams-name__code')!.textContent).toBe('PR-7');
+      doc.querySelector<HTMLElement>('td .ams-name__open')!.click();
+      expect(opened).toEqual([{ kind: 'document', id: 'v1', tab: 'pr' }]);
+      expect(other.querySelector('button')).toBeNull();
+    });
+
+    it('a name is plain text for a caller who may not open its record', async () => {
+      const rows = [{ supplierId: 's1', supplierNameAr: 'مورد', kind: 'Purchase', kindAr: 'شراء', documents: 1, qty: 1, value: 1 }];
+      answer = (req) => (req.url.endsWith('/receipts-by-supplier') ? ok(rows, 1) : null);
+      const { el, settle, harness } = await open('r=receipts-by-supplier');
+      await settle();
+      el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+      expect(opened).toEqual([{ kind: 'supplier', id: 's1' }]);
+      denied = [SuppliersPermissions.Suppliers.View];
+      await harness.navigateByUrl('/reports?m=inventory&r=low-stock');
+      await harness.navigateByUrl('/reports?m=inventory&r=receipts-by-supplier');
+      await settle();
+      await settle();
+      expect(first(el)).toEqual(['مورد']);
+      expect(el.querySelector('tbody button')).toBeNull();
+    });
+
+    it('a lending has its number under the name and its state in a pill; the exported file keeps its own number column', async () => {
+      const lending = { number: 'ع-1', familyId: 'f1', periodTypeAr: 'شهر', status: 'Active', statusAr: 'مفتوحة', isOverdue: true, openUnitCount: 1, unitCount: 1, daysOut: 3 };
+      answer = (req) => (req.url === '/api/inventory/lendings' ? ok(Number(req.params.get('page')) ? [] : [lending], 1) : ok([], 0));
+      const { el, settle, button } = await open('r=lendings');
+      await settle();
+      expect(titles(el).slice(0, 2)).toEqual(['المستفيد', 'تاريخ الإعارة']);
+      expect(el.querySelector('tbody .ams-name__code')!.textContent).toBe('ع-1');
+      expect(el.querySelector('tbody ams-pill .ams-pill--danger')!.textContent!.trim()).toBe('مفتوحة · متأخرة');
+      const files: Blob[] = [];
+      const real = [URL.createObjectURL, URL.revokeObjectURL] as const;
+      URL.createObjectURL = (b: Blob | MediaSource) => (files.push(b as Blob), 'blob:x');
+      URL.revokeObjectURL = () => undefined;
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      try {
+        button('تصدير CSV').click();
+        await vi.waitFor(() => expect(files.length).toBe(1));
+        const [head, line] = (await files[0].text()).replace(/^\uFEFF/, '').split(/\r?\n/);
+        expect(head.replaceAll('"', '').split(',').slice(0, 3)).toEqual(['رقم الإعارة', 'المستفيد', 'تاريخ الإعارة']);
+        expect(line.replaceAll('"', '').split(',')[0]).toBe('ع-1');
+      } finally {
+        click.mockRestore();
+        [URL.createObjectURL, URL.revokeObjectURL] = real;
+      }
+    });
+  });
+
   it('prints every row with its name, though the names of the other pages were never asked for', async () => {
     denied = [BeneficiariesPermissions.Beneficiaries.View];
     const total = 230;
@@ -158,7 +250,7 @@ describe('InventoryReportsPage', () => {
     };
     const { el, settle, button } = await open('r=lendings');
     let onPaper: string[] = [];
-    print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr td:nth-child(2)')].map((c) => c.textContent!.trim())));
+    print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr td:first-child .ams-name__text')].map((c) => c.textContent!.trim())));
     button('طباعة').click();
     await vi.waitFor(async () => {
       await settle();
@@ -206,7 +298,7 @@ describe('InventoryReportsPage', () => {
       expect(print).not.toHaveBeenCalled();
       reply = () => ok(Array.from({ length: 25 }, (_, i) => family(`guid-${i + 1}`)), 25);
       let last = '';
-      print.mockImplementation(() => void (last = el.querySelector('tbody tr:last-child td:nth-child(2)')!.textContent!.trim()));
+      print.mockImplementation(() => void (last = el.querySelector('tbody tr:last-child .ams-name__text')!.textContent!.trim()));
       button('طباعة').click();
       await vi.waitFor(async () => {
         await settle();
@@ -220,7 +312,7 @@ describe('InventoryReportsPage', () => {
       answer = lendings((req) => ok((req.params.getAll('ids') ?? []).filter((id) => id !== 'guid-25').map(family), 0));
       const { el, settle, button } = await open('r=lendings');
       let onPaper: string[] = [];
-      print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr td:nth-child(2)')].map((c) => c.textContent!.trim())));
+      print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr td:first-child .ams-name__text')].map((c) => c.textContent!.trim())));
       button('طباعة').click();
       await vi.waitFor(async () => {
         await settle();

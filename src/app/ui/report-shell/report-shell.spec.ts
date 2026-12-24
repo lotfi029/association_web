@@ -13,7 +13,11 @@ function fakeQuery(initial: Record<string, string>) {
   const applied = signal<Record<string, string>>({ ...NONE, ...initial });
   const typed = signal<Record<string, string>>({});
   const pages: unknown[] = [];
+  const sort = signal<{ table: number; key: string; descending: boolean } | null>(null);
   const query = {
+    sort,
+    sortBy: (table: number, key: string) =>
+      sort.update((s) => ({ table, key, descending: s?.table === table && s.key === key && !s.descending })),
     applied,
     values: computed(() => ({ ...applied(), ...typed() })),
     setParams: computed(() => Object.entries(applied()).filter(([, v]) => !!v).map(([p]) => p)),
@@ -426,6 +430,111 @@ describe('ams-report-shell (UIA-R)', () => {
       const { el, bodyRows } = setup((h) => h.model.set(vm({ totalCount: undefined, tables: [{ columns: COLUMNS, rows: rows(130) }] })));
       expect(bodyRows().length).toBe(130);
       expect(footer(el)).toBeNull();
+    });
+  });
+
+  describe('the order of the rows', () => {
+    const AMOUNTS = [{ name: 'زيت', amount: '1,000.00', n: 1000 }, { name: 'أرز', amount: '90.00', n: 90 }, { name: 'سكر', amount: '-5.00', n: -5 }];
+    const table = {
+      columns: [{ key: 'name', label: 'الصنف' }, { key: 'amount', label: 'المبلغ', numeric: true }],
+      rows: AMOUNTS,
+      sortValue: (r: unknown, key: string) => (key === 'amount' ? (r as { n: number }).n : (r as { name: string }).name),
+      footer: { name: 'الإجمالي', amount: '1,085.00' },
+    };
+    const names = (el: HTMLElement) => [...el.querySelectorAll('tbody td:first-child')].map((c) => c.textContent!.trim());
+    const title = (el: HTMLElement, label: string) => [...el.querySelectorAll('th')].find((h) => h.textContent!.includes(label))!;
+
+    it('a title pressed puts every row in its order, numbers as numbers, with the totals last', async () => {
+      const { el, render } = setup((h) => h.model.set(vm({ totalCount: undefined, tables: [table] })));
+      expect(names(el)).toEqual(['زيت', 'أرز', 'سكر']);
+      expect([...el.querySelectorAll('th')].map((h) => h.getAttribute('aria-sort'))).toEqual(['none', 'none']);
+      title(el, 'المبلغ').querySelector('button')!.click();
+      await render();
+      expect(names(el)).toEqual(['سكر', 'أرز', 'زيت']);
+      expect(title(el, 'المبلغ').getAttribute('aria-sort')).toBe('ascending');
+      title(el, 'المبلغ').querySelector('button')!.click();
+      await render();
+      expect(names(el)).toEqual(['زيت', 'أرز', 'سكر']);
+      expect(title(el, 'المبلغ').getAttribute('aria-sort')).toBe('descending');
+      expect(el.querySelector('tfoot')!.textContent).toContain('الإجمالي');
+    });
+
+    it('is one table\'s own: the other tables keep theirs, and a column it has not got orders nothing', async () => {
+      const { el, host, render } = setup((h) => h.model.set(vm({ totalCount: undefined, tables: [table, table] })));
+      host.query.sort.set({ table: 1, key: 'name', descending: false });
+      await render();
+      expect(names(el)).toEqual(['زيت', 'أرز', 'سكر', 'أرز', 'زيت', 'سكر']);
+      host.query.sort.set({ table: 0, key: 'gone', descending: false });
+      await render();
+      expect(names(el).slice(0, 3)).toEqual(['زيت', 'أرز', 'سكر']);
+      expect(el.querySelector('[aria-sort="ascending"]')).toBeNull();
+    });
+
+    it('a paged report has plain titles, whatever the address says: only a page of its rows is here', async () => {
+      const { el, host, render } = setup((h) => h.model.set(vm({ totalCount: 120, tables: [table] })));
+      host.query.sort.set({ table: 0, key: 'name', descending: false });
+      await render();
+      expect(names(el)).toEqual(['زيت', 'أرز', 'سكر']);
+      expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
+    });
+
+    it('a table that gives nothing to order by keeps plain titles', () => {
+      const { el } = setup((h) => h.model.set(vm({ totalCount: undefined })));
+      expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
+    });
+
+    it('cards have no titles to press, so their rows are not sorted', async () => {
+      const real = window.matchMedia;
+      window.matchMedia = ((q: string) => ({ matches: q.includes('1080'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+      try {
+        const { el, host, render } = setup((h) => h.model.set(vm({ totalCount: undefined, tables: [table] })));
+        host.query.sort.set({ table: 0, key: 'name', descending: false });
+        await render();
+        expect([...el.querySelectorAll('.ams-table-card__field:first-child .ams-table-card__value')].map((c) => c.textContent!.trim())).toEqual(['زيت', 'أرز', 'سكر', 'الإجمالي']);
+      } finally {
+        window.matchMedia = real;
+      }
+    });
+  });
+
+  describe('a cell', () => {
+    const opened: string[] = [];
+    const show = () =>
+      setup((h) =>
+        h.model.set(
+          vm({
+            tables: [
+              {
+                columns: [{ key: 'name', label: 'المستند' }, { key: 'state', label: 'الحالة' }],
+                rows: ['A-1', 'A-2'],
+                cell: (row, key) => {
+                  if (key === 'state') return { text: 'منفذ', tone: 'success' };
+                  return { text: `إذن ${row}`, code: String(row), open: row === 'A-1' ? () => opened.push(String(row)) : undefined };
+                },
+              },
+            ],
+          }),
+        ),
+      );
+
+    it('has the name first with its code under it, left to right', () => {
+      const cell = show().el.querySelector('tbody td')!;
+      expect([...cell.querySelectorAll('.ams-name > *')].map((x) => x.textContent!.trim())).toEqual(['إذن A-1', 'A-1']);
+      expect(cell.querySelector('bdi')!.getAttribute('dir')).toBe('ltr');
+    });
+
+    it('the name opens the record; one with nothing to open is plain text', () => {
+      const [first, second] = show().el.querySelectorAll('tbody tr');
+      first.querySelector('button')!.click();
+      expect(opened).toEqual(['A-1']);
+      expect(second.querySelector('button')).toBeNull();
+      expect(second.textContent).toContain('إذن A-2');
+    });
+
+    it('a status is a coloured pill with its words', () => {
+      const pill = show().el.querySelector('tbody td:nth-child(2) ams-pill')!;
+      expect(pill.textContent!.trim()).toBe('منفذ');
+      expect(pill.querySelector('[class*="success"]') ?? pill.matches('[class*="success"]')).toBeTruthy();
     });
   });
 

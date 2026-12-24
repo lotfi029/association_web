@@ -16,8 +16,8 @@ describe('FIX-I4 policyProblem', () => {
   });
 
   it('refuses a minimum under 6 and over 128', () => {
-    expect(policyProblem({ ...base, minLength: 3 })).toContain('أقل طول');
-    expect(policyProblem({ ...base, minLength: 129 })).toContain('أقل طول');
+    expect(policyProblem({ ...base, minLength: 3 })).toContain('أقل عدد حروف');
+    expect(policyProblem({ ...base, minLength: 129 })).toContain('أقل عدد حروف');
   });
 
   it('refuses a fraction, a negative age and a history over 24', () => {

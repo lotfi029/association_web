@@ -31,6 +31,7 @@ const OLD = [
   ['/kitchen/masters', '/kitchen/production', 'meals'],
   ['/kitchen/masters?tab=categories', '/kitchen/setup', 'categories'],
   ['/kitchen/setup?tab=kitchens', '/kitchen/setup', 'production-settings'],
+  ['/kitchen/setup?tab=kitchen-warehouses', '/kitchen/setup', 'production-settings'],
   ['/kitchen/deletion-log', '/kitchen/setup', 'log'],
   ['/kitchen/store', '/kitchen/supply', 'store'],
   ['/kitchen/purchase-orders', '/kitchen/supply', 'purchase-orders'],

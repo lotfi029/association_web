@@ -274,7 +274,7 @@ const STATUS_ORDER = [
         <p class="hint">جارٍ حساب المواد…</p>
       }
       @if (canReadSettings() && (!defaults()?.defaultFundId || !defaults()?.defaultWarehouseId)) {
-        <p class="hint">لا يوجد صندوق أو مخزن افتراضي في «إعدادات الإنتاج» - اختر من القائمة.</p>
+        <p class="hint">لا يوجد صندوق أو مخزن افتراضي في «المخازن والقيم الافتراضية» - اختر من القائمة.</p>
       }
       @if (createError(); as e) {
         <p class="inline-error" role="alert">{{ e }}</p>

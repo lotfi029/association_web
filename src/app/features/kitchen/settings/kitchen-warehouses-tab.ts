@@ -6,10 +6,10 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
-import type { KitchenWarehouseItem, LineLeftover } from '@data/kitchen/models/kv2.model';
+import type { KitchenWarehouseItem } from '@data/kitchen/models/kv2.model';
 import { RouterLink } from '@angular/router';
 import { number } from '@core/format/format';
-import { ReturnLeftoverDialog, type LeftoverMaterial } from '../lines/return-leftover-dialog';
+import { KitchenLineWindow } from '../lines/line-window';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
@@ -25,7 +25,7 @@ import { ToastBus } from '@util/toast-bus';
  */
 @Component({
   selector: 'app-kitchen-warehouses-tab',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsPill, ReturnLeftoverDialog, RouterLink],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsPill, KitchenLineWindow, RouterLink],
   template: `
     <div class="pagehead">
       <div>
@@ -144,7 +144,7 @@ import { ToastBus } from '@util/toast-bus';
                 </div>
                 @if (canReturn()) {
                   <div class="kw-row__actions">
-                    <ams-button variant="secondary" (click)="openReturn(l)">إرجاع للمخزن</ams-button>
+                    <ams-button variant="secondary" data-testid="kw-return" (click)="returning.set(l.lineId)">إرجاع للمخزن</ams-button>
                   </div>
                 }
               </li>
@@ -154,14 +154,7 @@ import { ToastBus } from '@util/toast-bus';
       </ams-card>
     }
 
-    @if (returning(); as r) {
-      <app-kitchen-return-leftover-dialog
-        [(open)]="returnOpen"
-        [lineId]="r.lineId"
-        [materials]="returnMaterials()"
-        (returned)="leftovers.reload()"
-      />
-    }
+    <app-kitchen-line-window [lineId]="returning()" (closed)="closeReturn()" />
 
     <ams-confirm-dialog
       [open]="removing() !== null"
@@ -277,15 +270,11 @@ export class KitchenWarehousesTab {
     stream: () => this.api.lineLeftovers(),
   });
   readonly leftoverRows = computed(() => this.leftovers.value() ?? []);
-  readonly returning = signal<LineLeftover | null>(null);
-  readonly returnOpen = signal(false);
-  readonly returnMaterials = computed<readonly LeftoverMaterial[]>(() =>
-    (this.returning()?.items ?? []).map((i) => ({ itemId: i.itemId, itemNameAr: i.itemNameAr, retained: i.qty })),
-  );
-
-  openReturn(l: LineLeftover): void {
-    this.returning.set(l);
-    this.returnOpen.set(true);
+  /** The line open in its window: «الآن» of a closed line returns what is left. */
+  readonly returning = signal<string | null>(null);
+  closeReturn(): void {
+    this.returning.set(null);
+    this.leftovers.reload();
   }
 
   async runRetirement(): Promise<void> {

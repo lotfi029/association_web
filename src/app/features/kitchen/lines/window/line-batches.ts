@@ -20,7 +20,7 @@ import { LineStore } from './line-store';
         <table class="mini" data-testid="line-batches">
           <thead><tr><th>الدفعة</th><th class="n">منتج</th><th class="n">في المطبخ</th><th class="n">في المخازن</th><th>تنتهي</th></tr></thead>
           <tbody>
-            @for (b of store.card()!.batches; track b.id) {
+            @for (b of store.batches(); track b.id) {
               <tr>
                 <td><a routerLink="/kitchen/meals" [queryParams]="{ tab: 'batches', open: b.id }" dir="ltr">{{ b.number }}</a></td>
                 <td class="n" dir="ltr">{{ number(b.produced) }}</td>

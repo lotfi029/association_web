@@ -1,24 +1,28 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
-import { firstValueFrom, forkJoin, type Observable } from 'rxjs';
+import { Injectable, InjectionToken, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { firstValueFrom, forkJoin, of, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
+import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
+import type { LineCardBatch } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { TabItem } from '@ui/tabs/tabs';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../../shared/kitchen-pill';
-import { lineNow, lineOrders, lineStatus } from '../line-now';
+import { heldNow, lineNow, lineOrders, lineStatus } from '../line-now';
 
 export type LineTabId = 'now' | 'materials' | 'cost' | 'log';
 
 /** The current step of «الآن»: what the one main button does. */
 export interface LineStep {
   run(): void | Promise<void>;
+  /** The step is a form to look over first: a card's button opens the line on it and does not press it. */
+  readonly filled?: boolean;
 }
 /** Each step component provides itself under this token; «الآن» finds it there. */
 export const LINE_STEP = new InjectionToken<LineStep>('LINE_STEP');
@@ -37,6 +41,7 @@ const BUYABLE = ['AwaitingMaterials', 'Ready'];
 export class LineStore {
   private readonly production = inject(KitchenProductionApiService);
   private readonly runs = inject(KitchenRunsApiService);
+  private readonly mealsOut = inject(KitchenMealsOutApiService);
   private readonly permissions = inject(PermissionService);
   private readonly reference = inject(ReferenceStore);
   private readonly errors = inject(ErrorDisplayService);
@@ -54,12 +59,18 @@ export class LineStore {
     this.buying.set(false);
     this.moving.set(null);
     this.failure.set(null);
+    this.asking.set(null);
   }
 
-  // The card and the line are one read, so a step is never worked out from the new status and the old materials.
+  // One read, so a step is never worked out from the new status and the old materials or meals.
   private readonly read = safeRxResource({
     params: () => this.id() ?? undefined,
-    stream: ({ params: id }) => forkJoin({ card: this.runs.card(id), detail: this.production.line(id) }),
+    stream: ({ params: id }) =>
+      forkJoin({
+        card: this.runs.card(id),
+        detail: this.production.line(id),
+        batches: this.has(P.Stock.View) ? this.mealsOut.batches({ lineId: id }) : of(null),
+      }),
   });
   readonly card = computed(() => this.read.value()?.card ?? null);
   readonly detail = computed(() => this.read.value()?.detail ?? null);
@@ -77,9 +88,14 @@ export class LineStore {
   readonly isOpen = computed(() => !!this.line() && !['Produced', 'Cancelled'].includes(this.status()));
 
   // ─── what it waits for ──────────────────────────────────────────────────────────────────────
-  readonly leftovers = computed(() => (this.card()?.materials ?? []).filter((m) => m.retained > 0));
-  readonly readyInKitchen = computed(() => (this.card()?.batches ?? []).reduce((t, b) => t + b.remaining, 0));
-  readonly inWarehouse = computed(() => (this.card()?.batches ?? []).reduce((t, b) => t + (b.inWarehouse ?? 0), 0));
+  // The card of a produced line is frozen as it finished: what is left of its materials and meals is read beside it.
+  readonly leftovers = computed(() => {
+    const held = heldNow(this.detail()?.movements ?? []);
+    return (this.card()?.materials ?? []).map((m) => ({ ...m, retained: held.get(m.itemId) ?? 0 })).filter((m) => m.retained > 0);
+  });
+  readonly batches = computed<readonly LineCardBatch[]>(() => this.read.value()?.batches ?? this.card()?.batches ?? []);
+  readonly readyInKitchen = computed(() => this.batches().reduce((t, b) => t + b.remaining, 0));
+  readonly inWarehouse = computed(() => this.batches().reduce((t, b) => t + (b.inWarehouse ?? 0), 0));
   readonly orders = computed(() => lineOrders(this.detail()?.materialRequests ?? []));
   readonly now = computed(() =>
     lineNow({ status: this.status(), orders: this.orders(), leftovers: this.leftovers().length > 0, mealsLeft: this.readyInKitchen() }),
@@ -145,6 +161,7 @@ export class LineStore {
   tabMoved: (tab: string) => void = () => undefined;
   goTo(tab: string): void {
     this.failure.set(null);
+    this.asking.set(null);
     this.asked.set(tab);
     this.tabMoved(tab);
   }
@@ -153,6 +170,10 @@ export class LineStore {
   /** Set by «الآن» while a step is on screen. */
   step: LineStep | null = null;
   readonly busy = signal(false);
+  /** A call is on its way, or the line is being read again after one: the step on screen may be over already. */
+  readonly waiting = computed(() => this.busy() || this.read.isLoading());
+  /** The step wants one confirmation, in place: until it is given or taken back, the main button says this. */
+  readonly asking = linkedSignal<string, string | null>({ source: () => this.now().step, computation: () => null });
   /** The server's sentence for the last refused action. */
   readonly failure = signal<string | null>(null);
 
@@ -161,10 +182,10 @@ export class LineStore {
     this.step = step;
     const wanted = this.startWith;
     this.startWith = null;
-    if (wanted && this.main()?.id === wanted) this.runStep();
+    if (wanted && this.main()?.id === wanted && !step.filled) this.runStep();
   }
   runStep(): void {
-    if (!this.busy()) void this.step?.run();
+    if (!this.waiting()) void this.step?.run();
   }
 
   /** Makes the call; true when it went through (the line is then read again). A refusal shows where `failure` is shown. */

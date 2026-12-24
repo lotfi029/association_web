@@ -6,6 +6,7 @@ import { AmsCheckList } from '@ui/check-list/check-list';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsDate } from '@ui/date/date';
 import { AmsEffectBox } from '@ui/effect-box/effect-box';
+import { AmsEntryRow } from '@ui/entry-row/entry-row';
 import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
@@ -60,6 +61,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsDate,
     AmsDateRange,
     AmsEffectBox,
+    AmsEntryRow,
     AmsFacetChips,
     AmsFacetPanel,
     AmsField,
@@ -126,6 +128,14 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
         [fitting]="rowsPage().pageSize === 0"
         (pageChanged)="rowsPage.set($event)"
       />
+    </section>
+
+    <section class="panel panel--wide" data-testid="ds-entry-row">
+      <h2>الكتابة في الصفوف</h2>
+      <ams-entry-row name="عدس أصفر" note="المخطط 5 كجم · المتاح 8 كجم">
+        <ams-field label="المستهلك" kind="number" [value]="5" />
+        <ams-field label="الهدر" kind="number" [value]="0" />
+      </ams-entry-row>
     </section>
 
     <section class="panel panel--wide" data-testid="ds-receive-rows">

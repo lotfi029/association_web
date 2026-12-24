@@ -173,8 +173,10 @@ export class HomePage {
     ];
   });
 
-  /** The greeting's line: one matter per row of «بحاجة إلى إجراء». */
+  /** The greeting's line: one matter per row of «بحاجة إلى إجراء»; `null` while a count of theirs is not in, or its read
+   * failed (what waits is not known then). */
   protected readonly waiting = computed(() => {
+    if (Object.keys(COUNT_ROWS).some((key) => this.badges.pending(key))) return null;
     const n = this.tasks().length;
     return n ? countAr(n, 'أمر واحد ينتظر إجراءً منك', 'أمران ينتظران إجراءً منك', 'أمور تنتظر إجراءً منك', 'أمرًا ينتظر إجراءً منك') : 'لا شيء مطلوب منك الآن';
   });

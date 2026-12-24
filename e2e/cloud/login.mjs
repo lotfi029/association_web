@@ -291,7 +291,7 @@ export function expectedNav(permissions) {
 export function expectedCreate(permissions) {
   const held = new Set(permissions);
   const has = (p) => held.has(p);
-  const types = CREATE_TYPES.filter((t) => [t.permission, ...(t.also ?? [])].every(has) && canOpen(t.path, has, t.query.tab));
+  const types = CREATE_TYPES.filter((t) => [t.permission].flat().some(has) && (t.also ?? []).every(has) && canOpen(t.path, has, t.query.tab));
   const usual = USUAL_CREATE_IDS.filter((id) => types.some((t) => t.id === id)).slice(0, 6);
   const pages = types.length ? [] : IA_GROUPS.flatMap((g) => g.pages).filter((p) => pageAllowed(p, has)).map((p) => p.id);
   return { types, usual, pages };

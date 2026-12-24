@@ -28,7 +28,7 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
   it('gates every type by permissions of the catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    for (const t of CREATE_TYPES) for (const p of [t.permission, ...(t.also ?? [])]) expect(catalog.has(p), `${t.id}: ${p}`).toBe(true);
+    for (const t of CREATE_TYPES) for (const p of [t.permission, t.also ?? []].flat()) expect(catalog.has(p), `${t.id}: ${p}`).toBe(true);
   });
 
   it('opens a real tab with `new=1`, on an address no old-URL redirect takes', () => {
@@ -60,11 +60,13 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
       'meal-distribution': ['kmeals', 'distribution'],
       'meal-waste': ['kmeals', 'waste'],
     };
+    // The one screen whose own button takes a second permission the header menu does not know.
+    const WIDER: Readonly<Record<string, readonly string[]>> = { entry: ['Finance.Entries.Free'] };
     for (const [id, [pageId, actionId]] of Object.entries(ACTIONS)) {
       const page = IA_PAGES.find((p) => p.id === pageId)!;
       const action = page.actions!.find((a) => a.id === actionId)!;
       const type = byId(id);
-      expect(type.permission, id).toBe(action.permission);
+      expect([type.permission].flat(), id).toEqual([action.permission, ...(WIDER[id] ?? [])]);
       expect(type.also, id).toBeUndefined();
       expect(type.path, id).toBe(page.path);
       expect(type.query, id).toEqual({ [page.tabParam]: action.tab, new: '1', ...action.query });
@@ -82,6 +84,12 @@ describe('who sees a type', () => {
     expect(ids(allowedCreateTypes(holder('Finance.Loans.Manage', 'Finance.Loans.View')))).toEqual(['loan']);
     expect(allowedCreateTypes(holder('Finance.Loans.Manage'))).toEqual([]);
     expect(allowedCreateTypes(holder('Finance.Loans.View'))).toEqual([]);
+  });
+
+  it('takes any one of the permissions the button of the screen takes', () => {
+    expect(ids(allowedCreateTypes(holder('Finance.Entries.Free', 'Finance.Entries.View')))).toEqual(['entry']);
+    expect(ids(allowedCreateTypes(holder('Finance.Entries.Create', 'Finance.Entries.View')))).toEqual(['entry']);
+    expect(allowedCreateTypes(holder('Finance.Entries.Free'))).toEqual([]);
   });
 
   it('needs the very tab, not only another tab of the page', () => {

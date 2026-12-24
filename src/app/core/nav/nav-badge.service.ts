@@ -39,6 +39,12 @@ export class NavBadgeService {
     return this.counts()[key] ?? null;
   }
 
+  /** The caller may read this count and it is not in: still loading, or its read failed. */
+  pending(key: string): boolean {
+    const source = this.sources.find((s) => s.key === key);
+    return !!source && this.canRead(source) && this.counts()[key] === undefined;
+  }
+
   /** W1 (M9.5 G2): forgets every count and refresh time — called with `ScopeStore.reset()` /
    * `ReferenceStore.invalidateAll()` on sign-out, login and the change-password re-login, then reloads what the new
    * user may see. */

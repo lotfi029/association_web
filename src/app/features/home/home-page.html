@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1 id="home-greeting">مرحبًا، {{ name() }}</h1>
-    <p><span data-testid="home-date">{{ today }}</span> · <span data-testid="home-waiting">{{ waiting() }}</span></p>
+    <p><span data-testid="home-date">{{ today }}</span>@if (waiting(); as line) { · <span data-testid="home-waiting">{{ line }}</span>}</p>
   </div>
 </div>
 

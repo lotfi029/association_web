@@ -30,7 +30,8 @@
   @if (found().length) {
     <ng-container [ngTemplateOutlet]="rows" [ngTemplateOutletContext]="{ $implicit: found() }" />
   } @else {
-    <p class="add__none" role="status">لا يوجد مستند بهذا الاسم.</p>
+    <!-- Announced by the status region. -->
+    <p class="add__none">{{ noMatch }}</p>
   }
 </ng-template>
 
@@ -45,6 +46,9 @@
     }
   </div>
 
+  @if (!phone()) {
+    <p class="sr-only" role="status">{{ said() }}</p>
+  }
   @if (!phone() && searching()) {
     <div class="add__panel" data-testid="home-create-results"><ng-container [ngTemplateOutlet]="results" /></div>
   } @else if (!phone() && open()) {
@@ -88,8 +92,10 @@
   <ams-drawer sizeKey="home-create" title="كل الأنواع" [open]="open()" [tallOnPhone]="true" (closed)="setOpen(false)">
     @if (open()) {
       <div class="sheet__find">
+        <!-- Inside the window: a screen reader hears nothing from the page behind it. -->
+        <p class="sr-only" role="status">{{ said() }}</p>
         <ng-container [ngTemplateOutlet]="search" [ngTemplateOutletContext]="{ $implicit: 'صرف، إيراد، هدر…' }" />
-        <ams-tabs label="الوحدة" idPrefix="create-" [panels]="true" [tabs]="groups()" [active]="searching() ? '' : tab().id" (activeChange)="pickTab($event)" />
+        <ams-tabs label="الوحدة" idPrefix="create-" [panels]="!searching()" [tabs]="groups()" [active]="searching() ? '' : tab().id" (activeChange)="pickTab($event)" />
       </div>
       @if (searching()) {
         <ng-container [ngTemplateOutlet]="results" />

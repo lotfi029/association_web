@@ -14,12 +14,12 @@ describe('HomePage', () => {
   let fixture: ComponentFixture<HomePage>;
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  async function show(held: readonly string[], counts: Readonly<Record<string, number>> = {}): Promise<void> {
+  async function show(held: readonly string[], counts: Readonly<Record<string, number>> = {}, awaited: readonly string[] = []): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), displayName: () => 'سارة' } },
-        { provide: NavBadgeService, useValue: { count: (key: string) => counts[key] ?? null } },
+        { provide: NavBadgeService, useValue: { count: (key: string) => counts[key] ?? null, pending: (key: string) => awaited.includes(key) } },
         { provide: KitchenMealsOutApiService, useValue: { batches: () => of([{ remaining: 300 }, { remaining: 20 }]) } },
         { provide: DiscoveryApiService, useValue: { activity: () => of([]) } },
       ],
@@ -55,6 +55,17 @@ describe('HomePage', () => {
     TestBed.resetTestingModule();
     await show(held, { dDoc: 4, trDoc: 2, fRev: 9 });
     expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('3 أمور تنتظر إجراءً منك');
+  });
+
+  it('shows only the date while a count is awaited, or when its read failed', async () => {
+    const held = ['Inventory.StockEntries.View', 'Finance.Transactions.View'];
+    await show(held, { dDoc: 4 }, ['fRev']);
+    expect(el().querySelector('[data-testid="home-waiting"]')).toBeNull();
+    expect(text(el().querySelector('.pagehead p'))).toBe(text(el().querySelector('[data-testid="home-date"]')));
+    // A count that has no row here says nothing about what waits here.
+    TestBed.resetTestingModule();
+    await show(held, { dDoc: 4 }, ['needsNow']);
+    expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('أمر واحد ينتظر إجراءً منك');
   });
 
   it('still shows each figure of the old hero card, lower on the page', async () => {

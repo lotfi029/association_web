@@ -70,6 +70,7 @@ async function desk(browser, role) {
   await box.fill(first.label);
   proof.check(`${role}: the search finds «${first.label}»`, (await ids(page, id('home-create-results'))).includes(first.id));
   await box.fill('ززز');
+  await page.waitForTimeout(200);
   proof.check(`${role}: no match is said`, (await page.locator(id('home-create')).getByRole('status').innerText()) === 'لا يوجد مستند بهذا الاسم.');
   await box.press('Escape');
   await page.waitForTimeout(200);

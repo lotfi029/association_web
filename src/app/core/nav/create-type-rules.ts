@@ -5,7 +5,7 @@ import { canOpen } from './ia';
 /** The types a person may create: they hold what its create button checks, and may open the tab its window lives on
  * (otherwise the click would land on a refusal or on another tab). */
 export function allowedCreateTypes(has: (permission: string) => boolean): readonly CreateType[] {
-  return CREATE_TYPES.filter((t) => has(t.permission) && (t.also ?? []).every(has) && canOpen(t.path, has, t.query['tab']));
+  return CREATE_TYPES.filter((t) => [t.permission].flat().some(has) && (t.also ?? []).every(has) && canOpen(t.path, has, t.query['tab']));
 }
 
 /** A person's large buttons: the first six of the owner's list among `allowed`; fewer when fewer are allowed. */

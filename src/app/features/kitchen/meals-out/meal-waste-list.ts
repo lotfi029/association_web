@@ -1,9 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
 import { formatInstantCairo } from '@core/date/date';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
@@ -14,309 +11,177 @@ import { openOnNewParam } from '@core/router/new-param';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealWasteSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
-import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsPagedTable } from '@ui/paged-table/paged-table';
-import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
-import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
-import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
-import type { KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPager } from '@ui/pager/pager';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { enumLabel } from '@util/enum-labels';
+import { safeRxResource } from '@util/safe-resource';
+import { ToastBus } from '@util/toast-bus';
+import { matchesSearch } from '../shared/kitchen-list-shell';
+import { WASTE_SOURCE_LABELS, wasteSource } from './meal-batch';
+import { MealWasteCreate, WASTE_REASONS } from './meal-waste-create';
+import { MealWasteWindow } from './meal-waste-window';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'الرقم' },
-  { key: 'batch', label: 'الدفعة' },
-  { key: 'quantity', label: 'الحصص', numeric: true },
+  { key: 'meal', label: 'الوجبة', stackRole: 'main' },
+  { key: 'servings', label: 'الحصص', stackRole: 'end' },
   { key: 'reason', label: 'السبب' },
   { key: 'source', label: 'المصدر' },
   { key: 'by', label: 'سجّله' },
   { key: 'created', label: 'التاريخ' },
 ];
 
-const REASONS = ['Expired', 'Spoiled', 'Leftover', 'Other'];
-const REASON_OPTIONS: readonly FieldOption[] = REASONS.map((r) => ({ value: r, label: enumLabel('mealWasteReason', r) }));
+const SOURCES: readonly FieldOption[] = Object.entries(WASTE_SOURCE_LABELS).map(([value, label]) => ({ value, label }));
 
 /**
- * KW6 (BRD MB-6, MB-7, prototype `meals` «هدر الوجبات») — meal waste (`KMX_`): by hand from a batch (Expired / Spoiled /
- * Leftover / Other, never more than the batch has), by the expiry job, or a delivery shortfall. «هدر جديد» (and «هدر من
- * الدفعة» on a batch, `?new=1&batch=`) opens the quick-create form; the drawer (`?open=`) holds the kitchen delete dialog.
+ * «الهدر» (association_docs#99): the servings that were wasted, each with where the record came from: a person, the expiry job,
+ * or a hand-out. A row opens its window (`?open=<id>`).
+ * Another screen opens new waste here with `?tab=waste&new=1`, and `&batch=<batchId>` chooses the batch.
  */
 @Component({
   selector: 'app-kitchen-meal-waste-list',
-  imports: [RouterLink, KitchenListShell, AmsButton, AmsDialog, AmsEmpty, AmsField, AmsPagedTable, AmsQuickCreate, AmsCellTemplateDirective, KitchenDeleteDialog],
+  imports: [AmsButton, AmsCellTemplateDirective, AmsDialog, AmsField, AmsListFrame, AmsPager, AmsTable, MealWasteCreate, MealWasteWindow],
   template: `
-    <div class="pagehead">
-      <div>
-        <h1>هدر الوجبات</h1>
-        <p>حصص هُدرت من دفعة: يدويًا، أو تلقائيًا عند انتهاء الصلاحية، أو نقصًا عند التسليم.</p>
-      </div>
-      @if (canCreate()) {
-        <div class="actions">
-          <ams-button variant="primary" (click)="openCreate(null)" data-testid="kmx-new">هدر جديد</ams-button>
-        </div>
-      }
-    </div>
-
-    <app-kitchen-list-shell
-      testId="waste"
-      searchPlaceholder="ابحث برقم الهدر أو الدفعة"
-      [(search)]="search"
-      [kpis]="kpis()"
-      [chips]="chips()"
-      chipsLabel="السبب"
-      [(chip)]="chip"
-      [total]="filtered().length"
-      unit="هدر"
+    <ams-list-frame
+      heading="الهدر"
+      testId="kmx"
+      searchLabel="بحث"
+      searchPlaceholder="ابحث بالوجبة أو رقم الهدر أو الدفعة"
+      [search]="search()"
+      [hasFilters]="true"
+      [filtersChosen]="(reason() ? 1 : 0) + (source() ? 1 : 0)"
+      [loading]="waste.isLoading()"
+      [failed]="!!waste.error()"
+      [rowCount]="page().rows.length"
+      errorMessage="تعذّر تحميل الهدر."
+      [emptyTitle]="search() || reason() || source() ? 'لا يوجد هدر بهذا البحث.' : 'لا يوجد هدر مسجَّل.'"
+      (searchTyped)="search.set($event.trim())"
+      (filtersOpened)="filtersOpen.set(true)"
+      (retried)="waste.reload()"
     >
-      @if (waste.isLoading() && !waste.hasValue()) {
-        <div class="loading">جارٍ التحميل…</div>
-      } @else if (waste.error()) {
-        <p class="inline-error" role="alert">تعذّر تحميل الهدر. <ams-button size="sm" (click)="waste.reload()">إعادة المحاولة</ams-button></p>
-      } @else if (filtered().length === 0) {
-        <ams-empty [message]="rows().length ? 'لا نتائج لهذه الفلاتر.' : 'لا يوجد هدر مسجّل.'" />
-      } @else {
-        <ams-paged-table
-          label="هدر الوجبات"
-          [stack]="true"
-          [customizable]="false"
-          [columns]="columns"
-          [rows]="page().rows"
-          [rowId]="rowId"
-          [cellText]="cellText"
-          [page]="paging.page()"
-          [pageSize]="paging.pageSize()"
-          [totalCount]="page().totalCount"
-          (pageChanged)="paging.changed($event)"
-          (rowClicked)="drawer.open($event.id)"
-        >
-          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-        </ams-paged-table>
+      @if (waste.hasValue()) {
+        <span listSummary>{{ number(servings()) }} حصة مهدرة في {{ number(shown().length) }} سجل</span>
       }
-    </app-kitchen-list-shell>
-
-    <ams-dialog [open]="selected() !== null" [title]="selected() ? 'هدر ' + selected()!.number : ''" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
-      @if (selected(); as w) {
-        <dl class="kv">
-          <dt>الدفعة</dt>
-          <dd><span class="ltr">{{ w.batchNumber ?? '—' }}</span></dd>
-          <dt>الحصص</dt>
-          <dd>{{ number(w.quantity) }}</dd>
-          <dt>السبب</dt>
-          <dd>{{ enumLabel('mealWasteReason', w.reason) }}</dd>
-          <dt>المصدر</dt>
-          <dd>
-            @if (w.sourceDistributionId) {
-              <a [routerLink]="['/kitchen/meal-distributions', w.sourceDistributionId]">نقص عند تسليم صرف</a>
+      @if (canCreate()) {
+        <ams-button listCreate variant="primary" (click)="create().start()" data-testid="kmx-new">هدر جديد</ams-button>
+      }
+      <ams-table label="الهدر" [stack]="true" [customizable]="false" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+        <ng-template amsCellTemplate="meal" let-row>
+          <div class="cell">
+            @if (batchOf(row)?.mealNameAr; as meal) {
+              <strong>{{ meal }}</strong>
+              <span><bdi dir="ltr">{{ row.number }}</bdi> · <bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></span>
             } @else {
-              {{ sourceText(w) }}
+              <strong><bdi dir="ltr">{{ row.batchNumber ?? '—' }}</bdi></strong>
+              <span><bdi dir="ltr">{{ row.number }}</bdi></span>
             }
-          </dd>
-          <dt>البند</dt>
-          <dd>
-            @if (w.lineId) {
-              @if (canOpenLine()) {<a [routerLink]="['/kitchen/lines', w.lineId]">فتح البند</a>} @else {<span>بند الإنتاج</span>}
-            } @else {
-              —
-            }
-          </dd>
-          <dt>سجّله</dt>
-          <dd>{{ employeeName(w.employeeId) }}</dd>
-          <dt>التاريخ</dt>
-          <dd>{{ formatInstantCairo(w.createdAtUtc) }}</dd>
-          <dt>ملاحظات</dt>
-          <dd>{{ w.notes || '—' }}</dd>
-        </dl>
-        @if (canDelete) {
-          <div class="actions">
-            <ams-button variant="ghost" (click)="deleteDialog().start()">حذف</ams-button>
           </div>
-        }
-      }
+        </ng-template>
+      </ams-table>
+      <ams-pager listPager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" (pageChanged)="paging.changed($event)" />
+    </ams-list-frame>
+
+    <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="kmx-filters">
+      <div class="fields">
+        <ams-field label="السبب" kind="select" [optional]="true" emptyLabel="كل الأسباب" [options]="reasons" [value]="reason()" (valueChange)="reason.set($event ?? '')" />
+        <ams-field label="المصدر" kind="select" [optional]="true" emptyLabel="كل المصادر" [options]="sources" [value]="source()" (valueChange)="source.set($event ?? '')" />
+      </div>
     </ams-dialog>
-
-    <ams-quick-create [(open)]="createOpen" title="هدر وجبات" saveLabel="تسجيل الهدر" [busy]="busy()" (saved)="create()">
-      <div class="formgrid">
-        <ams-field label="الدفعة" kind="select" [options]="batchOptions()" [value]="batchId()" (valueChange)="batchId.set($any($event) ?? '')" />
-        <ams-field
-          label="عدد الحصص"
-          kind="number"
-          [minValue]="1"
-          [maxValue]="maxQty()"
-          [step]="1"
-          [value]="quantity()"
-          (valueChange)="setQuantity($event)"
-        />
-        <ams-field label="السبب" kind="select" [options]="reasonOptions" [value]="reason()" (valueChange)="reason.set($any($event) ?? 'Spoiled')" />
-      </div>
-      <div qcDetails>
-        <ams-field kind="textarea" label="ملاحظات" [value]="notes()" (valueChange)="notes.set($any($event) ?? '')" />
-      </div>
-      @if (error(); as e) {
-        <p class="inline-error" role="alert">{{ e }}</p>
-      }
-    </ams-quick-create>
-
-    <app-kitchen-delete-dialog kind="waste" label="الهدر" [id]="drawer.id()" (deleted)="onDeleted()" />
+    <app-meal-waste-create (saved)="onSaved()" />
+    <app-meal-waste-window
+      [wasteId]="drawer.id()"
+      [waste]="selected()"
+      [batch]="selectedBatch()"
+      [loading]="waste.isLoading()"
+      (closed)="drawer.close()"
+      (deleted)="onDeleted()"
+    />
   `,
-  styleUrl: '../store/kw-tabs.scss',
+  styleUrl: './hand-out.scss',
 })
 export class MealWasteList {
   private readonly api = inject(KitchenMealsOutApiService);
-  private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly referenceStore = inject(ReferenceStore);
-  protected readonly permissions = inject(PermissionService);
-  /** The line card is `Kitchen.Production.View` (route guard); without it the line number is plain text. */
-  protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
+  private readonly reference = inject(ReferenceStore);
+  private readonly permissions = inject(PermissionService);
   protected readonly drawer = drawerParam();
-  protected readonly columns = COLUMNS;
-  protected readonly reasonOptions = REASON_OPTIONS;
-  protected readonly enumLabel = enumLabel;
-  protected readonly formatInstantCairo = formatInstantCairo;
-  protected readonly number = number;
-  protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'waste');
-  protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
+  protected readonly create = viewChild.required(MealWasteCreate);
 
+  protected readonly columns = COLUMNS;
+  protected readonly reasons = WASTE_REASONS;
+  protected readonly sources = SOURCES;
+  protected readonly number = number;
   protected readonly canCreate = computed(() => this.permissions.has(KitchenPermissions.MealWaste.Create));
 
-  protected readonly waste = safeRxResource({
-    params: () => ({ mealBatchId: null, lineId: null }),
-    stream: ({ params }) => this.api.waste(params),
-  });
-  protected readonly rows = computed(() => this.waste.value() ?? []);
   protected readonly search = signal('');
-  protected readonly chip = signal('all');
-  protected readonly filtered = computed(() =>
-    this.rows().filter((r) => (this.chip() === 'all' || r.reason === this.chip()) && matchesSearch(this.search(), r.number, r.batchNumber)),
-  );
-  protected readonly chips = computed(() =>
-    statusChips(REASONS, ENUM_LABELS.mealWasteReason, this.waste.hasValue() ? countBy(this.rows(), (r) => r.reason) : null, this.chip()),
-  );
-  protected readonly kpis = computed<readonly KpiItem[]>(() => {
-    const rows = this.rows();
-    return [
-      { key: 'records', label: 'سجلات الهدر', value: number(rows.length) },
-      { key: 'servings', label: 'الحصص المهدرة', value: number(rows.reduce((a, r) => a + r.quantity, 0)), tone: rows.length ? 'warn' : null },
-      { key: 'auto', label: 'تلقائي (انتهاء الصلاحية)', value: number(rows.filter((r) => !r.employeeId && !r.sourceDistributionId).length) },
-    ];
-  });
-  protected readonly paging = new PagingQuery(() => [this.chip(), this.search()], {
-    total: () => this.filtered().length,
-  });
-  protected readonly page = computed(() => clientPage(this.filtered(), this.paging.page(), this.paging.pageSize()));
-  protected readonly selected = computed(() => {
-    const id = this.drawer.id();
-    return id ? (this.rows().find((r) => r.id === id) ?? null) : null;
-  });
+  protected readonly reason = signal('');
+  protected readonly source = signal('');
+  protected readonly filtersOpen = signal(false);
 
-  // ─── create ───────────────────────────────────────────────────────────────────────────────
-  protected readonly createOpen = signal(false);
-  protected readonly batchId = signal('');
-  protected readonly quantity = signal<number | null>(null);
-  protected readonly reason = signal('Spoiled');
-  protected readonly notes = signal('');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
-
+  protected readonly waste = safeRxResource({ stream: () => this.api.waste() });
+  private readonly all = computed(() => (this.waste.hasValue() ? this.waste.value() : []));
+  /** A waste row carries only its batch's number: the meal's name is the batch's. Without it the number stays. */
   private readonly batches = safeRxResource({
-    params: () => (this.createOpen() && this.permissions.has(KitchenPermissions.Stock.View) ? {} : undefined), // Available and Expired: the API accepts waste on an expired batch
-    stream: ({ params }) => this.api.batches(params),
+    params: () => (this.permissions.has(KitchenPermissions.Stock.View) ? {} : undefined),
+    stream: () => this.api.batches(),
   });
-  protected readonly batchOptions = computed<readonly FieldOption[]>(() =>
-    (this.batches.value() ?? [])
-      .filter((b) => b.remaining > 0)
-      .map((b) => ({ value: b.id, label: `${b.number} — ${b.mealNameAr ?? '—'} (متبقٍ ${number(b.remaining)})` })),
+  private readonly batchById = computed(() => new Map((this.batches.hasValue() ? this.batches.value() : []).map((b) => [b.id, b])));
+  protected readonly shown = computed(() =>
+    this.all().filter(
+      (w) =>
+        (!this.reason() || w.reason === this.reason()) &&
+        (!this.source() || wasteSource(w) === this.source()) &&
+        matchesSearch(this.search(), w.number, w.batchNumber, this.batchOf(w)?.mealNameAr),
+    ),
   );
-  protected readonly maxQty = computed(() => (this.batches.value() ?? []).find((b) => b.id === this.batchId())?.remaining ?? null);
+  protected readonly servings = computed(() => this.shown().reduce((n, w) => n + w.quantity, 0));
+  protected readonly paging = new PagingQuery(() => [this.search(), this.reason(), this.source()], { total: () => this.shown().length });
+  protected readonly page = computed(() => clientPage(this.shown(), this.paging.page(), this.paging.pageSize()));
+  protected readonly selected = computed(() => this.all().find((w) => w.id === this.drawer.id()) ?? null);
+  protected readonly selectedBatch = computed(() => {
+    const w = this.selected();
+    return w ? this.batchOf(w) : null;
+  });
 
   constructor() {
-    const presetBatch = inject(ActivatedRoute).snapshot.queryParamMap.get('batch');
-    effect(() => this.referenceStore.resolveEmployeeNames(this.rows().map((r) => r.employeeId).filter((id): id is string => !!id)));
+    effect(() => this.reference.resolveEmployeeNames([...new Set(this.all().flatMap((w) => (w.employeeId ? [w.employeeId] : [])))]));
+    const batchId = inject(ActivatedRoute).snapshot.queryParamMap.get('batch');
     openOnNewParam(
       () => this.canCreate(),
       () => true,
-      () => this.openCreate(presetBatch),
+      () => this.create().start(batchId),
       ['batch'],
     );
   }
 
-  protected readonly rowId = (row: MealWasteSummary) => row.id;
-  protected readonly cellText = (row: MealWasteSummary, key: string): string => {
+  protected batchOf(w: MealWasteSummary) {
+    return this.batchById().get(w.mealBatchId) ?? null;
+  }
+
+  protected readonly rowId = (w: MealWasteSummary): string => w.id;
+  protected readonly cellText = (w: MealWasteSummary, key: string): string => {
     switch (key) {
-      case 'number':
-        return row.number;
-      case 'batch':
-        return row.batchNumber ?? '—';
-      case 'quantity':
-        return number(row.quantity);
+      case 'servings':
+        return `${number(w.quantity)} حصة`;
       case 'reason':
-        return enumLabel('mealWasteReason', row.reason);
+        return enumLabel('mealWasteReason', w.reason);
       case 'source':
-        return this.sourceText(row);
+        return WASTE_SOURCE_LABELS[wasteSource(w)];
       case 'by':
-        return this.employeeName(row.employeeId);
+        return w.employeeId ? (this.reference.employeeNames().get(w.employeeId)?.fullNameAr ?? '—') : 'النظام';
       case 'created':
-        return formatInstantCairo(row.createdAtUtc);
+        return formatInstantCairo(w.createdAtUtc);
       default:
         return '';
     }
   };
 
-  protected sourceText(w: MealWasteSummary): string {
-    if (w.sourceDistributionId) return 'نقص عند التسليم';
-    return w.employeeId ? 'يدوي' : 'تلقائي (انتهاء الصلاحية)';
-  }
-
-  protected employeeName(id: string | null): string {
-    return id ? (this.referenceStore.employeeNames().get(id)?.fullNameAr ?? '—') : 'النظام';
-  }
-
-  protected setQuantity(value: string | number | null): void {
-    const n = value === null || value === '' ? null : Number(value);
-    this.quantity.set(n !== null && Number.isFinite(n) ? n : null);
-  }
-
-  protected openCreate(batchId: string | null): void {
-    this.batchId.set(batchId ?? '');
-    this.quantity.set(null);
-    this.reason.set('Spoiled');
-    this.notes.set('');
-    this.error.set(null);
-    this.createOpen.set(true);
-  }
-
-  protected async create(): Promise<void> {
-    const q = this.quantity();
-    if (!this.batchId()) {
-      this.error.set('اختر الدفعة.');
-      return;
-    }
-    if (q === null || !Number.isInteger(q) || q < 1) {
-      this.error.set('عدد الحصص عدد صحيح أكبر من صفر.');
-      return;
-    }
-    const max = this.maxQty();
-    if (max !== null && q > max) {
-      this.error.set(`المتبقي في الدفعة ${number(max)} حصة فقط.`);
-      return;
-    }
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      await firstValueFrom(this.api.createWaste({ mealBatchId: this.batchId(), quantity: q, reason: this.reason(), notes: this.notes().trim() || null, lineId: null }));
-      this.toast.show('سُجّل الهدر.', 'success');
-      this.createOpen.set(false);
-      this.waste.reload();
-    } catch (e) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر تسجيل الهدر.');
-    } finally {
-      this.busy.set(false);
-    }
+  protected onSaved(): void {
+    this.toast.show('سُجّل الهدر.', 'success');
+    this.waste.reload();
   }
 
   protected onDeleted(): void {

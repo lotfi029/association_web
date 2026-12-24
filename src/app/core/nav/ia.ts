@@ -577,7 +577,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         label: 'الوجبات',
         icon: 'salad',
         path: '/kitchen/meals',
-        ownsPaths: ['/kitchen/meal-distributions'],
+        ownsPaths: ['/kitchen/meal-distributions', '/kitchen/meal-batches'],
         tabParam: 'tab',
         requiresTab: true,
         // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.

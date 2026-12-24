@@ -148,7 +148,7 @@ describe('the kitchen routes', () => {
       ['kitchen/meals', true],
       ['kitchen/setup', true],
     ]);
-    const records = ['kitchen/lines', 'kitchen/runs', 'kitchen/masters/meals', 'kitchen/recipe-versions', 'kitchen/meal-distributions', 'kitchen/supply/purchase-orders'];
+    const records = ['kitchen/lines', 'kitchen/runs', 'kitchen/masters/meals', 'kitchen/recipe-versions', 'kitchen/meal-batches', 'kitchen/meal-distributions', 'kitchen/supply/purchase-orders'];
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
     expect(side(recordRoute('inventory/purchase-orders'))).toBe(false);
     expect(side(hubRoutes().find((r) => r.path === 'inventory/purchase-orders'))).toBe(false);

@@ -1,0 +1,27 @@
+import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
+import { AmsDrawerPage } from '@ui/drawer/drawer';
+import { MealBatchWindow } from './meal-batch-window';
+
+/** One batch of ready meals as a page, `/kitchen/meal-batches/<id>`: its window's content and steps, rendered inline. */
+@Component({
+  selector: 'app-kitchen-meal-batch-page',
+  imports: [AmsDrawerPage, MealBatchWindow],
+  template: `
+    <div amsDrawerPage>
+      <app-meal-batch-window [batchId]="id()" [inPage]="true" (deleted)="back()" />
+    </div>
+  `,
+  host: { style: 'display: block' },
+})
+export class MealBatchPage {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id'))), { initialValue: this.route.snapshot.paramMap.get('id') });
+
+  protected back(): void {
+    void this.router.navigate(['/kitchen/meals'], { queryParams: { tab: 'batches' } });
+  }
+}

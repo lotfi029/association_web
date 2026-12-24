@@ -1,15 +1,17 @@
+import { onTestFinished } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type Provider, signal } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
-import type { MealBatchSummary, MealDistributionLineItem, MealDistributionSummary } from '@data/kitchen/models/kv2.model';
+import type { MealBatchSummary, MealDistributionLineItem, MealDistributionSummary, MealWasteSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 
-/** The hand-out specs' records and the services around them; the API itself is faked at the HTTP edge. */
+/** The records of the hand-out, ready-meals and waste specs and the services around them; the API itself is faked at the HTTP edge. */
 export const HAND_OUT_ID = '0193a000-0000-7000-8000-000000000042';
 export const HAND_OUTS = '/api/kitchen/meal-distributions';
 export const BATCHES = '/api/kitchen/meal-batches';
+export const WASTE = '/api/kitchen/meal-waste';
 
 const P = 'Kitchen.MealDistributions';
 export const VIEW = `${P}.View`;
@@ -48,6 +50,13 @@ export function mealBatch(over: Partial<MealBatchSummary> = {}): MealBatchSummar
   };
 }
 
+export function mealWaste(over: Partial<MealWasteSummary> = {}): MealWasteSummary {
+  return {
+    id: 'w1', number: 'KMX_000009', mealBatchId: 'b1', batchNumber: 'KMB_000062', lineId: 'pl1', quantity: 3, reason: 'Spoiled', notes: null, employeeId: 'e1',
+    sourceDistributionId: null, createdAtUtc: '2026-12-25T09:00:00Z', ...over,
+  };
+}
+
 /** The API's refusal, as it sends it. */
 export const refusal = (title: string, detail: string) => ({ body: { type: 'about:blank', title, status: 409, detail }, options: { status: 409, statusText: 'Conflict' } });
 
@@ -62,17 +71,19 @@ export function handOutProviders(held: readonly string[]): Provider[] {
     {
       provide: ReferenceStore,
       useValue: {
-        activeMeals: signal(meals), beneficiaries: signal(families), suppliers: signal(new Map()), resolveBeneficiaries: () => undefined,
+        activeMeals: signal(meals), beneficiaries: signal(families), suppliers: signal(new Map([['s1', { id: 's1', nameAr: 'أحمد سالم' }]])),
+        resolveBeneficiaries: () => undefined, resolveSuppliers: () => undefined, employeeNames: signal(new Map([['e1', { id: 'e1', fullNameAr: 'سارة محمود' }]])),
+        resolveEmployeeNames: () => undefined,
         searchSuppliers: () => Promise.resolve([{ id: 's1', nameAr: 'أحمد سالم', supplierType: 'IndividualDonor', isActive: true }]),
       },
     },
   ] as Provider[];
 }
 
-/** jsdom has no `matchMedia`; `phone` answers as a phone does. A spec that asks for a phone calls `screen()` again when it is
- * done: the spec files of one worker share the window. */
+/** jsdom has no `matchMedia`; `phone` answers as a phone does, for that one test: the spec files of one worker share the window. */
 export function screen(phone = false): void {
   window.matchMedia = ((q: string) => ({ matches: phone, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+  if (phone) onTestFinished(() => screen());
 }
 
 /** The page as a person reads it: one space between words. */

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, SuppliersPermissions } from '@core/permissions/permissions';
+import { shown } from '@util/shown.fixture';
 import { INVENTORY_REPORTS } from './report-registry';
 import { InventoryReportsPage } from './reports-page';
 
@@ -249,15 +250,14 @@ describe('InventoryReportsPage', () => {
       }
       return ok([], 0); // the other reference lists
     };
-    const { el, settle, button } = await open('r=lendings');
-    let onPaper: string[] = [];
-    print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr td:first-child .ams-name__text')].map((c) => c.textContent!.trim())));
-    button('طباعة').click();
-    await vi.waitFor(async () => {
-      await settle();
-      expect(print).toHaveBeenCalled();
+    const { el, button } = await open('r=lendings');
+    await shown(el, () => button('طباعة')?.disabled === false);
+    // Awaited itself: drawing this many rows takes longer than `vi.waitFor` allows on a busy machine.
+    const printed = new Promise<string[]>((resolve) => {
+      print.mockImplementation(() => resolve([...el.querySelectorAll('tbody tr td:first-child .ams-name__text')].map((c) => c.textContent!.trim())));
     });
-    expect(onPaper).toEqual(Array.from({ length: total }, (_, i) => `أسرة ${i + 1}`));
+    button('طباعة').click();
+    expect(await printed).toEqual(Array.from({ length: total }, (_, i) => `أسرة ${i + 1}`));
     const pages = calls.filter((c) => c.url === '/api/inventory/lendings' && c.params.get('pageSize') === '200');
     expect(pages.map((c) => c.params.get('page'))).toEqual(['0', '1']);
   });

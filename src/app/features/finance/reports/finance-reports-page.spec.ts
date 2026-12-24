@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { TYPING_DELAY_MS } from '@core/report/report-query';
+import { shown } from '@util/shown.fixture';
 import { FINANCE_REPORTS, findFinanceReport } from './finance-report-registry';
 import { FinanceReportsPage } from './finance-reports-page';
 
@@ -227,17 +228,31 @@ describe('FinanceReportsPage', () => {
       return ok({ rows: all.slice((page - 1) * size, page * size), totalCount: 450 });
     };
 
+    /** The report's own view, spied on, with only its first column (the document) drawn: 450 rows of all 14 take seconds. */
+    const documentColumnOnly = () => {
+      const report = findFinanceReport('register');
+      const real = report.view;
+      return vi.spyOn(report, 'view').mockImplementation((data, context) => {
+        const view = real(data, context);
+        return { ...view, tables: view.tables.map((t) => ({ ...t, columns: t.columns.slice(0, 1) })) };
+      });
+    };
+    let view: ReturnType<typeof documentColumnOnly>;
+    beforeEach(() => {
+      view = documentColumnOnly();
+    });
+    afterEach(() => view.mockRestore());
+
     it('reads all its pages with the applied filters, then puts every row on paper', async () => {
       answer = register;
       const { el, settle, button } = await open('r=register&page=2&pageSize=20&f.type=Receipt');
-      let onPaper: string[] = [];
-      print.mockImplementation(() => void (onPaper = [...el.querySelectorAll('tbody tr .ams-name__code')].map((c) => c.textContent!.trim())));
+      await shown(el, () => button('طباعة')?.disabled === false);
+      const printed = new Promise<string[]>((resolve) => {
+        print.mockImplementation(() => resolve([...el.querySelectorAll('tbody tr .ams-name__code')].map((c) => c.textContent!.trim())));
+      });
       const before = reportCalls('register').length;
       button('طباعة').click();
-      await vi.waitFor(async () => {
-        await settle();
-        expect(print).toHaveBeenCalled();
-      });
+      const onPaper = await printed;
       const asked = reportCalls('register').slice(before);
       expect(asked.map((c) => `${c.params.get('page')}/${c.params.get('size')}/${c.params.get('type')}`)).toEqual(['1/200/Receipt', '2/200/Receipt', '3/200/Receipt']);
       expect(asked.some((c) => c.params.has('format'))).toBe(false);
@@ -251,18 +266,15 @@ describe('FinanceReportsPage', () => {
 
     it('shows each reply with the same context as the screen', async () => {
       answer = register;
-      const view = vi.spyOn(findFinanceReport('register'), 'view');
-      const { settle, button } = await open('r=register');
+      const { el, button } = await open('r=register');
+      await shown(el, () => button('طباعة')?.disabled === false);
       const onScreen = view.mock.calls.length;
       expect(view.mock.calls[0][1]).toEqual({ headerFundId: null });
+      const printed = new Promise<void>((resolve) => print.mockImplementation(() => resolve()));
       button('طباعة').click();
-      await vi.waitFor(async () => {
-        await settle();
-        expect(print).toHaveBeenCalled();
-      });
+      await printed;
       expect(view.mock.calls.length).toBeGreaterThanOrEqual(onScreen + 3);
       for (const [, context] of view.mock.calls) expect(context).toEqual({ headerFundId: null });
-      view.mockRestore();
     });
 
     it('a page that fails shows the server\'s own message and prints nothing', async () => {

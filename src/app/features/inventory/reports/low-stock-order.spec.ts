@@ -3,12 +3,13 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { delay } from 'rxjs/operators';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PURCHASE_ORDER_WINDOW, type PurchaseOrderWindowOptions } from '@core/kitchen/purchase-order-window';
 import { RECORD_WINDOW } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
+import { shown } from '@util/shown.fixture';
 import { ToastBus } from '@util/toast-bus';
 import { InventoryReportsPage } from './reports-page';
 
@@ -230,16 +231,18 @@ describe('«أمر شراء» from the low-stock report', () => {
 
     it('a row the person ticked or unticked stays as they left it when its note arrives', async () => {
       rows = [row('i1', 'عدس')];
-      levels = () => ok([level('w1', 6)]).pipe(delay(60));
-      const { button, settle, tick, item } = await open();
+      const note = new Subject<HttpResponse<unknown>>();
+      levels = () => note;
+      const { el, button, tick, item } = await open();
+      await shown(el, () => button('أمر شراء')?.disabled === false);
       button('أمر شراء')!.click();
-      await settle(4);
+      await shown(el, () => !!item('عدس'));
       tick('عدس').click();
       tick('عدس').click();
-      await vi.waitFor(async () => {
-        await settle(1);
-        expect(item('عدس').textContent).toContain('في أمر شراء مفتوح');
-      });
+      expect(item('عدس').textContent).not.toContain('في أمر شراء مفتوح');
+      note.next(new HttpResponse({ body: [level('w1', 6)] }));
+      note.complete();
+      await shown(el, () => item('عدس').textContent!.includes('في أمر شراء مفتوح'));
       expect(tick('عدس').checked).toBe(true);
     });
   });

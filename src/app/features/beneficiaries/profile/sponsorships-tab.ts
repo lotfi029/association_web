@@ -50,7 +50,7 @@ const SPONSORSHIP_VARIANT: Record<SpnSponsorshipStatus, PillVariant> = {
     @if (data.isLoading() && !data.hasValue()) {
       <ams-loading />
     } @else if (loadError(); as msg) {
-      <ams-load-error [message]="msg" (retried)="data.reload()" />
+      <ams-load-error [message]="msg" hint="" (retried)="data.reload()" />
     } @else {
       <h3 class="bs-title">احتياجات الكفالة</h3>
       <div class="bs-wrap">

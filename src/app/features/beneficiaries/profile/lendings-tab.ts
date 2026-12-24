@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@util/date';
@@ -75,8 +75,8 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
       <h3 class="lnd-h">لديه الآن</h3>
       @if (open.isLoading() && !open.hasValue()) {
         <ams-loading />
-      } @else if (open.error()) {
-        <ams-load-error message="تعذّر تحميل العهد." (retried)="open.reload()" />
+      } @else if (failure(open.error(), 'تعذّر تحميل العهد.'); as msg) {
+        <ams-load-error [message]="msg" hint="" (retried)="open.reload()" />
       } @else {
         <div class="lnd-cards" data-testid="family-lending-open">
           @for (i of openItems(); track i.lendingItemId) {
@@ -127,8 +127,10 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
         <ams-field label="الفرد" kind="select" emptyLabel="كل الأفراد" [optional]="true" [options]="memberOptions()" [value]="memberId()" (valueChange)="setFilter(() => memberId.set($event ?? ''))" />
         <ams-date-range fromLabel="أُعيرت من" toLabel="إلى" [(from)]="from" [(to)]="to" (fromChange)="page.set(1)" (toChange)="page.set(1)" />
       </div>
-      @if (history.error()) {
-        <ams-load-error message="تعذّر تحميل سجل العهد." (retried)="history.reload()" />
+      @if (historyLoading()) {
+        <ams-loading />
+      } @else if (failure(history.error(), 'تعذّر تحميل سجل العهد.'); as msg) {
+        <ams-load-error [message]="msg" hint="" (retried)="history.reload()" />
       } @else if (history.hasValue() && historyRows().length === 0) {
         <p class="empty-note">لا بنود بهذه التصفية.</p>
       } @else {
@@ -151,10 +153,10 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
       }
 
       <h3 class="lnd-h">الأحداث</h3>
-      @if (eventsRes.error()) {
-        <ams-load-error message="تعذّر تحميل أحداث العهد." (retried)="eventsRes.reload()" />
-      } @else if (!eventsRes.hasValue()) {
+      @if (eventsRes.isLoading() && !eventsRes.hasValue()) {
         <ams-loading />
+      } @else if (failure(eventsRes.error(), 'تعذّر تحميل أحداث العهد.'); as msg) {
+        <ams-load-error [message]="msg" hint="" (retried)="eventsRes.reload()" />
       } @else {
         <ol class="lnd-events" data-testid="family-lending-events">
           @for (e of events(); track e.id) {
@@ -172,13 +174,13 @@ function due(i: FamilyLendingItem): { readonly label: string; readonly variant: 
       }
 
       <h3 class="lnd-h">الإقرارات</h3>
-      @if (pledges.error()) {
-        <ams-load-error message="تعذّر تحميل الإقرارات." (retried)="pledges.reload()" />
-      } @else if (!pledges.hasValue()) {
+      @if (pledges.isLoading() && !pledges.hasValue()) {
         <ams-loading />
+      } @else if (failure(pledges.error(), 'تعذّر تحميل الإقرارات.'); as msg) {
+        <ams-load-error [message]="msg" hint="" (retried)="pledges.reload()" />
       } @else {
         <ul class="lnd-events">
-          @for (p of pledges.value(); track p.attachmentId) {
+          @for (p of pledges.value() ?? []; track p.attachmentId) {
             <li>
               <button type="button" class="linklike" dir="ltr" (click)="download(p)">{{ p.originalName }}</button>
               <span class="empty-note"> · <span dir="ltr">{{ p.lendingNumber }}</span> · {{ instant(p.uploadedAtUtc) }}</span>
@@ -253,6 +255,21 @@ export class FamilyLendingsTab {
   }
   protected pledgeOf(lendingId: string): FamilyPledge | null {
     return (this.pledges.hasValue() ? this.pledges.value() : []).find((p) => p.lendingId === lendingId) ?? null;
+  }
+  /** «السجل» has answered once for this family. */
+  private readonly historySeen = linkedSignal<{ id: string; got: boolean }, boolean>({
+    source: () => ({ id: this.familyId(), got: this.history.hasValue() }),
+    computation: (now, before) => now.got || (before?.source.id === now.id && before.value),
+  });
+  /** The loading look: until the first answer, and on a retry. After that a page change keeps the table and its pager. */
+  protected readonly historyLoading = computed(() => {
+    const seen = this.historySeen(); // read every time: it has to notice the first answer
+    return this.history.isLoading() && !this.history.hasValue() && (!seen || !!this.history.error());
+  });
+  /** What a failed list says: the server's own sentence, or `fallback` when no answer came from it. */
+  protected failure(error: unknown, fallback: string): string | null {
+    if (!error) return null;
+    return error instanceof HttpErrorResponse ? this.errors.messageFor(error) : fallback;
   }
   protected readonly historyRows = computed(() => (this.history.hasValue() ? this.history.value() : []));
   protected readonly historyTotal = computed<number>(() => totalCount(this.history.headers(), this.historyRows().length));

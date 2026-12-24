@@ -193,6 +193,8 @@ interface PagedTableDemoRow {
         <section class="panel" data-testid="ds-load-error">
           <h2>عند الفشل</h2>
           <ams-load-error message="تعذّر تحميل الأصناف." />
+          <p class="ds__note">رسالة الخادم نفسها: تظهر وحدها، بلا سطر تحتها.</p>
+          <ams-load-error message="لا تملك صلاحية عرض الأصناف." hint="" />
         </section>
 
         <app-ds-parts />

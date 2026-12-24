@@ -22,7 +22,8 @@ export interface ReadyList<TKey extends string = string> {
  * Slots: `[listSummary]` one line under the title, `[listCreate]` the one create button (fixed at the bottom on a phone),
  * `[listActions]` other buttons, `[listChosen]` the chosen filters, the default slot the rows (`styles/_list.scss`),
  * `[listPager]` the pager, or what else stays under the rows.
- * A page whose rows are in groups sets `ownCards`: it brings a card for each group, and the frame only spaces them.
+ * A page whose rows are in groups sets `ownCards`: it brings a card for each group, and the frame only spaces them. While it has
+ * no rows to show (loading, failed, empty) the frame still says so in its one card.
  */
 @Component({
   selector: 'ams-list-frame',
@@ -134,7 +135,8 @@ export class AmsListFrame<TKey extends string = string> {
   readonly filtersChosen = input(0);
   readonly lists = input<readonly ReadyList<TKey>[]>([]);
 
-  /** The page brings its own cards: the frame draws none around the rows and doesn't measure how many fit. */
+  /** The page brings its own cards: with rows on screen the frame draws no card and doesn't measure how many fit. Loading,
+   * failure and an empty list keep the frame's one card. */
   readonly ownCards = input(false);
   readonly loading = input(false);
   readonly failed = input(false);

@@ -31,7 +31,9 @@ import { NeedsTable } from './needs-table';
   imports: [AmsButton, AmsEmpty, AmsLoadError, AmsLoading, FamilyWaits, NeedCreate, NeedWindow, NeedsTable, RouterLink],
   template: `
     @if (view() === 'waiting') {
-      @if (needs.error()) {
+      @if (needs.isLoading() && !needs.hasValue()) {
+        <ams-loading />
+      } @else if (needs.error()) {
         <ams-load-error message="تعذّر تحميل الاحتياجات." (retried)="needs.reload()" />
       } @else if (needs.hasValue()) {
         <app-family-waits
@@ -45,8 +47,6 @@ import { NeedsTable } from './needs-table';
           (completeRequested)="openCreate($event)"
           (pressRequested)="runPress($event.mode, [$event.need])"
         />
-      } @else {
-        <ams-loading />
       }
     } @else {
     <div class="needs-actions">
@@ -58,7 +58,9 @@ import { NeedsTable } from './needs-table';
       }
       <a class="linklike" routerLink="/beneficiaries/needs" [queryParams]="{ family: family().id, done: 1 }" data-testid="need-board-link">عرض في صفحة الاحتياجات</a>
     </div>
-    @if (needs.error()) {
+    @if (needs.isLoading() && !needs.hasValue()) {
+      <ams-loading />
+    } @else if (needs.error()) {
       <ams-load-error message="تعذّر تحميل الاحتياجات." (retried)="needs.reload()" />
     } @else if (needs.hasValue()) {
       <app-needs-table
@@ -89,8 +91,6 @@ import { NeedsTable } from './needs-table';
           <ams-empty message="لا توجد احتياجات مسجَّلة لهذا المستفيد." />
         </div>
       </app-needs-table>
-    } @else {
-      <ams-loading />
     }
     }
 

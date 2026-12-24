@@ -134,6 +134,28 @@ describe('AmsListFrame', () => {
     expect(bare.by('items-search')!.hasAttribute('maxlength')).toBe(false);
   });
 
+  it('one card: rows, a failure, an empty list and rows again on the same page, the pager always there', () => {
+    const { el, host, by, show } = setup();
+    const seen = (): boolean[] => [
+      !!el.querySelector('ams-card #rows'),
+      !!by('items-error'),
+      !!by('items-none'),
+      el.querySelectorAll('ams-card #pager').length === 1,
+    ];
+    expect(seen()).toEqual([true, false, false, true]);
+    host.failed.set(true);
+    show();
+    expect(seen()).toEqual([false, true, false, true]);
+    host.failed.set(false);
+    host.rows.set(0);
+    show();
+    expect(seen()).toEqual([false, false, true, true]);
+    host.rows.set(3);
+    show();
+    expect(seen()).toEqual([true, false, false, true]);
+    expect(el.querySelectorAll('#rows').length).toBe(1);
+  });
+
   it('own cards: no card and no row fitting around the rows; what stays under them is after them', () => {
     const { el } = setup((h) => h.own.set(true));
     expect(el.querySelector('.ams-list__cards #rows')).not.toBeNull();

@@ -6,7 +6,7 @@
   <div class="cell-actions">
     @if (canUpdate() && !merged()) {
       <ams-button variant="primary" size="sm" (click)="openAdd()" data-testid="member-add"
-        >فرد جديد</ams-button
+        >{{ T.addPerson }}</ams-button
       >
     }
     @if (canRestructure()) {

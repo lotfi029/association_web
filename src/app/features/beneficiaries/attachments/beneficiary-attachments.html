@@ -38,7 +38,7 @@
   @if (list.isLoading() && !list.hasValue()) {
     <ams-loading />
   } @else if (loadError(); as msg) {
-    <ams-load-error [message]="msg" (retried)="list.reload()" />
+    <ams-load-error [message]="msg" hint="" (retried)="list.reload()" />
   } @else if (items().length === 0) {
     <p class="att__empty">لا توجد مرفقات.</p>
   } @else {

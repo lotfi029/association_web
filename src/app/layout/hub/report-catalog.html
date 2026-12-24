@@ -9,6 +9,26 @@
 </div>
 
 @if (ready()) {
+  @if (pinned().length) {
+    <section class="rcat__pins" aria-labelledby="rcat-pins" data-testid="report-pins">
+      <h2 id="rcat-pins" class="rcat__title">المثبّتة</h2>
+      <div #pinList class="rcat__pins-grid">
+        @for (p of pinned(); track p.id) {
+          <div class="rcat__box rcat__box--pinned">
+            <a class="rcat__pinned" [routerLink]="p.card.path" [queryParams]="p.card.query" [title]="p.card.description" [attr.data-pinned-report]="p.id">
+              <ams-icon class="rcat__mod-icon" [name]="p.icon" [size]="22" />
+              <span class="rcat__pinned-text">
+                <strong class="rcat__name">{{ p.card.label }}</strong>
+                <span class="rcat__desc">{{ p.module }}</span>
+              </span>
+            </a>
+            <ams-pin-button [name]="p.card.label" [on]="true" (toggled)="unpin(p.id, pinList)" />
+          </div>
+        }
+      </div>
+    </section>
+  }
+
   <nav class="rcat__mods" aria-label="أقسام التقارير">
     @for (b of buttons(); track b.id) {
       <a
@@ -40,13 +60,16 @@
           }
           <div class="rcat__grid">
             @for (c of g.cards; track c.id) {
-              <a class="rcat__card" [routerLink]="c.path" [queryParams]="c.query" [attr.data-report]="c.id" [attr.data-tab-id]="s.id">
-                <strong class="rcat__name"><ng-container *ngTemplateOutlet="marked; context: { $implicit: c.nameParts }" /></strong>
-                <span class="rcat__desc"><ng-container *ngTemplateOutlet="marked; context: { $implicit: c.descriptionParts }" /></span>
-                @if (c.external) {
-                  <span class="rcat__badge rcat__badge--link">يُفتح من سجله</span>
-                }
-              </a>
+              <div class="rcat__box">
+                <a class="rcat__card" [routerLink]="c.path" [queryParams]="c.query" [attr.data-report]="c.id" [attr.data-tab-id]="s.id">
+                  <strong class="rcat__name"><ng-container *ngTemplateOutlet="marked; context: { $implicit: c.nameParts }" /></strong>
+                  <span class="rcat__desc"><ng-container *ngTemplateOutlet="marked; context: { $implicit: c.descriptionParts }" /></span>
+                  @if (c.external) {
+                    <span class="rcat__badge rcat__badge--link">يُفتح من سجله</span>
+                  }
+                </a>
+                <ams-pin-button [name]="c.label" [on]="pins.ids().includes(c.pinId)" (toggled)="pins.toggle(c.pinId)" />
+              </div>
             }
           </div>
         }

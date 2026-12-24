@@ -79,9 +79,10 @@ export interface DrawerChip {
           #panel
           class="ams-drawer"
           [class.ams-drawer--sheet]="win.mode() === 'phone'"
+          [class.ams-drawer--full]="fillsPhone()"
           [class.is-dragging]="win.dragging()"
           [style.--win-w.px]="win.mode() === 'phone' ? null : win.size()"
-          [style.--win-h]="win.mode() === 'phone' ? win.size() + 'dvh' : null"
+          [style.--win-h]="fillsPhone() ? '100dvh' : win.mode() === 'phone' ? win.size() + 'dvh' : null"
           role="dialog"
           aria-modal="true"
           [attr.aria-labelledby]="titleId"
@@ -131,7 +132,7 @@ export interface DrawerChip {
               <ams-icon name="x" [size]="18" />
             </button>
           </div>
-          @if (win.mode() === 'phone') {
+          @if (win.mode() === 'phone' && !fillsPhone()) {
             <div class="ams-drawer__heights">
               <ams-segmented label="ارتفاع النافذة" [options]="heightOptions" [value]="heightValue()" (valueChange)="onHeightPick($event)" />
             </div>
@@ -159,6 +160,7 @@ export interface DrawerChip {
           <div class="ams-drawer__foot"><ng-container [ngTemplateOutlet]="foot" /></div>
           <!-- SFW: the grip on the inner edge (a sheet's top edge on a phone). Its keys are handled here only.
                DS: last in the DOM, so opening a window puts the focus on its header, not on the edge. -->
+          @if (!fillsPhone()) {
           <div
             class="ams-drawer__grip"
             [class.ams-drawer__grip--top]="win.mode() === 'phone'"
@@ -183,6 +185,7 @@ export interface DrawerChip {
               <span class="ams-drawer__grip-bar" aria-hidden="true"></span>
             }
           </div>
+          }
         </div>
       </div>
     }
@@ -214,6 +217,9 @@ export class AmsDrawer {
   protected readonly banded = computed(() => this.band() || this.chips().length > 0 || !!this.meta());
   /** BRD: a form's first height on a phone is three quarters, so more than one field shows. */
   readonly tallOnPhone = input(false);
+  /** A long form takes the whole screen on a phone: one height, so no grip and no heights to pick from. */
+  readonly fullOnPhone = input(false);
+  protected readonly fillsPhone = computed(() => this.fullOnPhone() && this.win.mode() === 'phone');
   /** BRD: the id of the text that describes the window (a confirmation's sentence). */
   readonly describedBy = input<string | null>(null);
   readonly closed = output<void>();

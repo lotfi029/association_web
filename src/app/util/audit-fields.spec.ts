@@ -16,6 +16,13 @@ describe('auditRows: a change in words', () => {
     ]);
   });
 
+  it('names the two lines of the sign-in page', () => {
+    expect(shown(change({ changedColumns: ['SignInLine1', 'SignInLine2'], oldValues: { SignInLine1: null, SignInLine2: 'قديم' }, newValues: { SignInLine1: 'جديد', SignInLine2: null } }))).toEqual([
+      ['السطر الأول في صفحة الدخول', '—', 'جديد'],
+      ['السطر الثاني في صفحة الدخول', 'قديم', '—'],
+    ]);
+  });
+
   it('never shows an id or a stored name: a reference, a snapshot, a hidden value and an unknown field are said in words', () => {
     expect(after('WarehouseId', '0193a000-0000-7000-8000-000000000042').text).toBe('سجل مرتبط');
     expect(after('SocialStatusFilter', '["0193a000-0000-7000-8000-000000000042"]').text).toBe('سجل مرتبط');

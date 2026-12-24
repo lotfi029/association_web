@@ -13,6 +13,7 @@ import { InventoryPermissions, KitchenPermissions } from '@core/permissions/perm
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
+import { inventoryOrderStores, kitchenOrderStores } from '@data/kitchen/purchase-order-stores';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { purchaseOrderSourceLabel } from './store-side';
@@ -160,19 +161,8 @@ export class PurchaseOrdersPage {
   /** Where a manual PO may go: Inventory side = the operable active main warehouses (`PurchaseOrders.Manage`);
    * Kitchen side = the active kitchen warehouses (`Kitchen.Purchases.Manage`, PO-6S). */
   protected readonly storeOptions = computed<readonly PoStoreOption[]>(() => {
-    if (this.side() === 'kitchen') {
-      if (!this.canManageKitchen()) return [];
-      return (this.kitchenWarehouses.value() ?? [])
-        .filter((w) => w.warehouseIsActive)
-        .map((w) => ({ id: w.warehouseId, nameAr: w.warehouseNameAr ?? '—' }));
-    }
-    if (!this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)) return [];
-    return this.scopeStore
-      .warehouseScope()
-      .warehouses.filter(
-        (w) => w.isActive && !w.isKitchenStore && this.scopeStore.canOperateWarehouse(w.id),
-      )
-      .map((w) => ({ id: w.id, nameAr: w.nameAr }));
+    if (this.side() === 'kitchen') return kitchenOrderStores(this.permissions, this.kitchenWarehouses.value() ?? []);
+    return inventoryOrderStores(this.permissions, this.scopeStore);
   });
 
   protected readonly creating = signal(false);

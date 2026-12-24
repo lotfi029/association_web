@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AmsDrawerPage } from '@ui/drawer/drawer';
 import { NeedEditor } from './need-editor';
@@ -8,14 +8,13 @@ import { NeedWindow } from './need-window';
 
 /**
  * NWF N5 slice B (05 `need-window`, «فتح كصفحة كاملة»): one need as a page, `/beneficiaries/needs/<id>`, guarded like the
- * needs page (`Inventory.Beneficiaries.View`). It is the need window rendered inline (`amsDrawerPage`), so every card and
- * button is the window's own, laid out as a details page; «تعديل» opens the form here. A hidden or unknown need reads «غير موجود أو لا يمكن عرضه» (the server's 404).
+ * needs page (`Inventory.Beneficiaries.View`). It is the need window rendered inline (`amsDrawerPage`), so its top
+ * (`ams-record-top`), every card and every button are the window's own, laid out as a details page; «تعديل» opens the form here. A hidden or unknown need reads «غير موجود أو لا يمكن عرضه» (the server's 404).
  */
 @Component({
   selector: 'app-need-page',
-  imports: [AmsDrawerPage, NeedEditor, NeedWindow, RouterLink],
+  imports: [AmsDrawerPage, NeedEditor, NeedWindow],
   template: `
-    <nav class="need-back"><a routerLink="/beneficiaries/needs" data-testid="need-page-back">الاحتياجات</a></nav>
     <div amsDrawerPage>
       <app-need-window #win [needId]="id()" [inPage]="true" (deleted)="back()" (editRequested)="editor.edit($event)" (copyRequested)="editor.copy($event)" (expenseRequested)="expense(win.familyId(), $event)" />
     </div>
@@ -26,9 +25,6 @@ import { NeedWindow } from './need-window';
       display: grid;
       gap: var(--s3);
       min-width: 0;
-    }
-    .need-back {
-      font-size: var(--fs-sm);
     }
   `,
 })

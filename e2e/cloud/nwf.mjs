@@ -748,7 +748,7 @@ try {
       proof.check(`Accountant (${where}): «تنفيذ» makes one posted expense`, paid.length === 1 && paid[0].docType === 'Expense' && paid[0].status !== 'Draft', JSON.stringify(paid));
       await visit(ac.page, `/beneficiaries/needs/${own.id}`);
       await ac.page.getByTestId('need-pagehead').waitFor({ timeout: 15000 });
-      proof.check(`Accountant (${where}): the need's page, the family name is no link`, (await ac.page.locator('.need-pagehead__family').count()) === 0);
+      proof.check(`Accountant (${where}): the need's page, the family name is no link`, (await ac.page.getByTestId('record-name-link').count()) === 0);
       await clean(ac, `Accountant ${where}`);
       await ac.context.close();
     }

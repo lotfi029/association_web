@@ -135,6 +135,12 @@
     font-size: 16px;
   }
 
+  /* A record's page: its main button is fixed above the module bar (`ams-record-top`), so the page's end clears both,
+     with the two lines a disabled button's reason may take. */
+  :root .app-shell__content:has(.ams-top__main:not(:empty)) {
+    padding-bottom: 168px;
+  }
+
   :root button.seg.seg,
   :root button.spm-navbtn.spm-navbtn,
   :root button.btn-link.btn-link,

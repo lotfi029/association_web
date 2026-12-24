@@ -138,6 +138,12 @@ interface PagedTableDemoRow {
             <ams-button recordActions variant="secondary">تعديل</ams-button>
             <ams-button recordActions variant="danger">إيقاف</ams-button>
           </ams-record-top>
+          <p class="ds__note">سجل يحمل اسم سجل آخر: الاسم رابط إليه.</p>
+          <ams-record-top heading="أسرة محمود" headingLink="/design-system" backLabel="الاحتياجات" backLink="/design-system">
+            <ams-pill recordStatus variant="warning">مسودة</ams-pill>
+            <bdi recordMeta dir="ltr">NED-0031</bdi>
+            <ams-button recordActions variant="secondary">تعديل</ams-button>
+          </ams-record-top>
         </section>
 
         <section class="panel panel--wide" data-testid="ds-home">

@@ -1,8 +1,9 @@
 @use 'breakpoints' as bp;
 
 // DS: on a phone the page's one main button stays at the bottom, on top of the module bar (56px). `$slot` is the wrapper the
-// button is projected into; an empty one (the user may not do it) takes no room.
-@mixin fixed-on-phone($slot) {
+// button is projected into; an empty one (the user may not do it) takes no room. A part that wraps the whole page pads its own
+// end so the button never covers the last row; one that is only the page's top passes `$pad-host: false` (`_phone.scss` pads).
+@mixin fixed-on-phone($slot, $pad-host: true) {
   @include bp.bp-phone {
     #{$slot}:not(:empty) {
       position: fixed;
@@ -15,8 +16,10 @@
       background: var(--surface);
     }
 
-    :host:has(#{$slot}:not(:empty)) {
-      padding-bottom: 72px;
+    @if $pad-host {
+      :host:has(#{$slot}:not(:empty)) {
+        padding-bottom: 72px;
+      }
     }
   }
 }

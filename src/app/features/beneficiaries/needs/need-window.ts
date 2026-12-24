@@ -25,6 +25,7 @@ import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
+import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsStockLevels, type StockLevelRow } from '@ui/stock-levels/stock-levels';
 import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
@@ -50,14 +51,15 @@ import { NeedUndo } from './need-undo';
  * the number chip «لـ <person>», then the pills), the stock card (free per warehouse, open orders), «المستندات» (every
  * document made from it, each with «فتح المستند» when the caller may read it), «تنفيذ» / «شراء» gated like their routes
  * («تنفيذ» disabled with its reason, e.g. the `missing[]` fields), and «فتح كصفحة كاملة» (`/beneficiaries/needs/<id>`).
- * On that page (`inPage`) it is the need's details page: the buttons and the steps at the top, then the effect of «تنفيذ» in
+ * On that page (`inPage`) it is the need's details page: `ams-record-top` with the buttons, the steps, then the effect of «تنفيذ» in
  * place (no second window), the data and documents, and beside them the stock or balances and the family's other needs.
  */
 @Component({
   selector: 'app-need-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsRecordTop, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
   template: `
-    <ng-template #actions let-n>
+    <!-- The need's one main button, then the others: together in the window's footer, each in its place at the page's top. -->
+    <ng-template #mainAction let-n>
       @if (waitingDocument(n); as doc) {
         <ams-button variant="primary" size="sm" (click)="openWaiting(doc)" data-testid="need-finish-doc">إكمال المستند</ams-button>
       } @else if (pressExecute(n)) {
@@ -74,13 +76,7 @@ import { NeedUndo } from './need-undo';
           <small class="need-why" data-testid="need-execute-why">{{ why }}</small>
         }
       }
-      @if (pressBuy(n)) {
-        <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
-      }
       @switch (finished(n)) {
-        @case ('undo') {
-          <ams-button variant="secondary" size="sm" (click)="undo.open(n)" data-testid="need-undo-open">عكس</ams-button>
-        }
         @case ('return') {
           @if (openLending(); as id) {
             <ams-button variant="primary" size="sm" (click)="taking.open(id)" data-testid="need-return-open">استلام</ams-button>
@@ -89,6 +85,14 @@ import { NeedUndo } from './need-undo';
         @case ('again') {
           <ams-button variant="primary" size="sm" (click)="copyRequested.emit(n)" data-testid="need-again">احتياج جديد بنفس البيانات</ams-button>
         }
+      }
+    </ng-template>
+    <ng-template #otherActions let-n>
+      @if (pressBuy(n)) {
+        <ams-button variant="secondary" size="sm" [disabled]="press.busy()" (click)="runPress(n, 'buy')" data-testid="need-buy">شراء</ams-button>
+      }
+      @if (finished(n) === 'undo') {
+        <ams-button variant="secondary" size="sm" (click)="undo.open(n)" data-testid="need-undo-open">عكس</ams-button>
       }
       @if (refusal(); as r) {
         <small class="need-why need-why--danger" role="alert" data-testid="need-press-refused">{{ r }}</small>
@@ -103,6 +107,26 @@ import { NeedUndo } from './need-undo';
         <ams-button variant="danger" size="sm" (click)="askDelete(n)" data-testid="need-delete">حذف</ams-button>
       }
     </ng-template>
+    @if (inPage()) {
+      <ams-record-top [heading]="need()?.familyNameAr ?? ''" [headingLink]="familyLink()" backLabel="الاحتياجات" backLink="/beneficiaries/needs" [attr.data-testid]="need() ? 'need-pagehead' : null">
+        @if (need()) {
+          <ng-container recordStatus>
+            @for (c of chips(); track $index) {
+              <ams-pill [variant]="c.tone ?? 'neutral'">{{ c.label }}</ams-pill>
+            }
+          </ng-container>
+        }
+        @if (need(); as n) {
+          <span recordMeta><span dir="ltr">{{ n.number }}</span> · {{ forWhom(n) }}</span>
+        }
+        @if (need(); as n) {
+          <ng-container recordMain [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: n }" />
+        }
+        @if (need(); as n) {
+          <ng-container recordActions [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: n }" />
+        }
+      </ams-record-top>
+    }
     <ams-drawer
       sizeKey="need"
       [open]="!!needId()"
@@ -126,30 +150,12 @@ import { NeedUndo } from './need-undo';
         } @else if (loadError(); as msg) {
           <p class="note note--danger" role="alert" data-testid="need-window-error">{{ msg }}</p>
         } @else if (need(); as n) {
-          @if (inPage()) {
-            <header class="need-pagehead" data-testid="need-pagehead">
-              <h1>
-                @if (familyLink(); as link) {
-                  <a class="need-pagehead__family" [routerLink]="link">{{ n.familyNameAr }}</a>
-                } @else {
-                  {{ n.familyNameAr }}
-                }
-              </h1>
-              <div class="need-head">
-                <span class="need-head__num"><span dir="ltr">{{ n.number }}</span> · {{ forWhom(n) }}</span>
-                @for (c of chips(); track $index) {
-                  <ams-pill [variant]="c.tone ?? 'neutral'">{{ c.label }}</ams-pill>
-                }
-              </div>
-              @if (step(n); as at) {
-                <ol class="need-steps" aria-label="مراحل الاحتياج" data-testid="need-steps">
-                  @for (label of steps(n); track label; let i = $index) {
-                    <li [class.is-done]="i < at" [attr.aria-current]="i === at - 1 ? 'step' : null">{{ label }}</li>
-                  }
-                </ol>
+          @if (inPage() && step(n); as at) {
+            <ol class="need-steps" aria-label="مراحل الاحتياج" data-testid="need-steps">
+              @for (label of steps(n); track label; let i = $index) {
+                <li [class.is-done]="i < at" [attr.aria-current]="i === at - 1 ? 'step' : null">{{ label }}</li>
               }
-              <div class="need-foot" data-testid="need-page-actions"><ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: n }" /></div>
-            </header>
+            </ol>
           }
           <div class="need-main">
           @if (showsPlan(n)) {
@@ -272,7 +278,10 @@ import { NeedUndo } from './need-undo';
         }
       </div>
       @if (!inPage() && need(); as n) {
-        <div amsDrawerFoot class="need-foot"><ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: n }" /></div>
+        <div amsDrawerFoot class="need-foot">
+          <ng-container [ngTemplateOutlet]="mainAction" [ngTemplateOutletContext]="{ $implicit: n }" />
+          <ng-container [ngTemplateOutlet]="otherActions" [ngTemplateOutletContext]="{ $implicit: n }" />
+        </div>
       }
     </ams-drawer>
 

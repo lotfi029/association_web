@@ -96,7 +96,7 @@ async function walk(device, viewport) {
   await step(at('the full-page icon opens the file, and «الأسر» comes back to the same search'), async () => {
     await page.locator(id('drawer-page-link')).click();
     await page.waitForURL(`**/beneficiaries/${called.key}**`);
-    await page.locator(id('profile-back')).click();
+    await page.locator(id('record-back')).click();
     await table.waitFor();
     const typed = await page.locator(id('families-search')).inputValue();
     return (typed === PHONE && !(await page.locator(id('drawer-window')).count())) || { typed, url: page.url() };

@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 import { AmsRecordTop } from './record-top';
 
@@ -39,6 +39,22 @@ describe('AmsRecordTop', () => {
     expect(el.querySelector('.ams-top__meta #code')).not.toBeNull();
     expect(el.querySelector('.ams-top__main #buy')).not.toBeNull();
     expect(el.querySelector('.ams-top__actions > #edit')).not.toBeNull();
+  });
+
+  it('links the name only when it is another record\'s, and goes back to a list with its filters', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AmsRecordTop);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('heading', 'أسرة محمود');
+    fixture.componentRef.setInput('backLabel', 'الأسر');
+    fixture.componentRef.setInput('backLink', TestBed.inject(Router).parseUrl('/beneficiaries?f.status=Active&page=2'));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="record-back"]')!.getAttribute('href')).toBe('/beneficiaries?f.status=Active&page=2');
+    expect(el.querySelector('[data-testid="record-name-link"]')).toBeNull();
+    fixture.componentRef.setInput('headingLink', '/beneficiaries/1/needs');
+    fixture.detectChanges();
+    expect(el.querySelector('h1')!.textContent).toBe('أسرة محمود');
+    expect(el.querySelector('[data-testid="record-name-link"]')!.getAttribute('href')).toBe('/beneficiaries/1/needs');
   });
 
   it('shows «—» while the name loads, and leaves the main button place empty without the permission', () => {

@@ -1,15 +1,19 @@
 import { IA_GROUPS, IaGroup, IaPage, IaTab, tabAllowed } from './ia';
 
-/** One kind of work that waits for the signed-in person, on the one page that owns it. */
-export interface WaitingWork {
+/** A count and the one page that owns it. */
+export interface WaitingPlace {
   /** The count's key (`IaTab.badgeKeys`, `NavBadgeSource.key`). */
   readonly key: string;
-  readonly count: number;
   /** What waits, in words. */
   readonly label: string;
   readonly group: IaGroup;
   readonly page: IaPage;
   readonly tab: IaTab;
+}
+
+/** One kind of work that waits for the signed-in person, on the one page that owns it. */
+export interface WaitingWork extends WaitingPlace {
+  readonly count: number;
 }
 
 /** What each count counts, as the bell says it (a tab's own name, «الكل», says nothing there). */
@@ -34,27 +38,35 @@ export function waitingLabel(key: string): string | null {
   return LABELS[key] ?? null;
 }
 
-/**
- * The work that waits for one person, in menu order, each piece once. The menu, the bell and the page tabs all show these
- * rows and nothing else adds counts up, so they agree (association_docs#72):
- * - a key belongs to one page: the first in the menu with a tab of that key the person may open;
- * - a count that contains another row is reduced by it;
- * - a zero, or a count that is not in (`null`), has no row.
- */
-export function waitingWork(has: (permission: string) => boolean, count: (key: string) => number | null): readonly WaitingWork[] {
-  const rows = new Map<string, WaitingWork>();
+/** Every count that can wait for one person, in menu order. A key belongs to one page: the first in the menu with a tab of
+ * that key the person may open. */
+export function waitingPlaces(has: (permission: string) => boolean): readonly WaitingPlace[] {
+  const places = new Map<string, WaitingPlace>();
   for (const group of IA_GROUPS) {
     for (const page of group.pages) {
       for (const tab of page.tabs) {
         if (!tabAllowed(tab, has)) continue;
         for (const key of tab.badgeKeys ?? []) {
-          if (!rows.has(key)) rows.set(key, { key, count: count(key) ?? 0, label: waitingLabel(key) ?? tab.label, group, page, tab });
+          if (!places.has(key)) places.set(key, { key, label: waitingLabel(key) ?? tab.label, group, page, tab });
         }
       }
     }
   }
-  return [...rows.values()]
-    .map((row) => ({ ...row, count: row.count - (CONTAINS[row.key] ?? []).reduce((sum, key) => sum + (rows.get(key)?.count ?? 0), 0) }))
+  return [...places.values()];
+}
+
+/**
+ * The work that waits for one person, in menu order, each piece once. The menu, the bell and the page tabs all show these
+ * rows and nothing else adds counts up, so they agree (association_docs#72):
+ * - a key belongs to one page (`waitingPlaces`);
+ * - a count that contains another row is reduced by it;
+ * - a zero, or a count that is not in (`null`), has no row.
+ */
+export function waitingWork(has: (permission: string) => boolean, count: (key: string) => number | null): readonly WaitingWork[] {
+  const rows = waitingPlaces(has).map((place) => ({ ...place, count: count(place.key) ?? 0 }));
+  const countOf = (key: string) => rows.find((row) => row.key === key)?.count ?? 0;
+  return rows
+    .map((row) => ({ ...row, count: row.count - (CONTAINS[row.key] ?? []).reduce((sum, key) => sum + countOf(key), 0) }))
     .filter((row) => row.count > 0);
 }
 

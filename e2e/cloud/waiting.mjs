@@ -5,7 +5,8 @@
 //   3. Each line of the bell opens the page and tab it names.
 //   4. The bell's list and the collapsed menu's list close on Escape and on a click outside; focus goes back to the button.
 //   5. Collapsed, a module with waiting work says how much in its name.
-//   6. With nothing waiting (the counts answered as zero in the browser) the bell says so and no count or mark is left.
+//   6. With nothing waiting (the counts answered as zero in the browser) the bell says so and no count or mark is left;
+//      «الرئيسية» says so too, and so does every card. The cards themselves: home-cards.mjs.
 //   node e2e/cloud/waiting.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
@@ -145,6 +146,9 @@ async function checkNothing(s) {
   const text = await page.locator('.tb__pop').innerText();
   const name = await page.locator('[data-testid="bell"] button').getAttribute('aria-label');
   proof.check(`${role}: nothing waits: the bell says so, with no number or mark anywhere`, text.includes(EMPTY) && name === 'التنبيهات' && marks === 0, `${name}: ${text.replace(/\s+/g, ' ')}; ${marks} marks`);
+  const home = await page.locator('[data-testid="home-waiting"]').innerText();
+  const busy = await page.$$eval('[data-home-card]', (els) => els.filter((e) => !e.innerText.includes('لا شيء مطلوب الآن')).map((e) => e.getAttribute('data-home-card')));
+  proof.check(`${role}: nothing waits: «الرئيسية» and every card say so`, home === 'لا شيء مطلوب منك الآن' && busy.length === 0, `${home}; ${busy.join(' ')}`);
   await shot(s, 'nothing');
   await proof.step(s, 'nothing waits', { expectUrl: '/home' });
 }

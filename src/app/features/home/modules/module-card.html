@@ -1,0 +1,41 @@
+<ams-card [heading]="group().label" [icon]="group().icon" [flush]="true">
+  @if (shown().more) {
+    <a amsCardActions class="all" [routerLink]="home().path" [queryParams]="home().query" data-testid="home-card-all">
+      الكل ({{ shown().more }})<span class="sr-only"> في {{ group().label }}</span>
+    </a>
+  }
+
+  <div class="body">
+    @if (shown().top.length) {
+      <ul class="work">
+        @for (w of shown().top; track w.key) {
+          <li>
+            <a class="work__row" [routerLink]="link(w).path" [queryParams]="link(w).query" [attr.data-work]="w.key">
+              <span class="work__tile num">{{ number(w.count) }}</span>&ngsp;
+              <span class="work__text"><b>{{ w.label }}</b>&ngsp;<span>{{ w.page.label }}</span></span>
+              <ams-icon name="chevronL" [size]="18" />
+            </a>
+          </li>
+        }
+      </ul>
+    } @else if (awaited()) {
+      @if (!failed()) {
+        <ams-loading [compact]="true" />
+      }
+    } @else {
+      <p class="calm"><span class="calm__tile"><ams-icon name="check" [size]="20" /></span>لا شيء مطلوب الآن</p>
+    }
+  </div>
+
+  @if (failed()) {
+    <ams-load-error class="failed" [compact]="true" message="تعذّر تحميل بعض أرقام هذه الوحدة." (retried)="retry()" />
+  } @else if (!phone()) {
+    <dl class="figures">
+      @for (f of figures(); track f.label) {
+        <div data-testid="home-figure">
+          <dt>{{ f.label }}</dt>&ngsp;<dd class="num">{{ number(f.value) }}</dd>
+        </div>
+      }
+    </dl>
+  }
+</ams-card>

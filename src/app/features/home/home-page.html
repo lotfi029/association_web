@@ -11,67 +11,25 @@
   <app-home-drafts />
 }
 
-<div class="home-grid">
-  <section class="panel panel--flush home-tasks" aria-labelledby="home-tasks-h" data-testid="home-tasks">
-    <div class="home-tasks__head">
-      <div class="home-tasks__title">
-        <h2 id="home-tasks-h">بحاجة إلى إجراء</h2>
-        <span>مرتبة حسب الوحدة</span>
-      </div>
-      @if (chips().length > 2) {
-        <div class="home-chips" role="group" aria-label="تصفية حسب الوحدة">
-          @for (chip of chips(); track chip.id) {
-            <button type="button" class="home-chip" [attr.aria-pressed]="filter() === chip.id" (click)="filter.set(chip.id)">
-              {{ chip.label }}<span class="num">{{ chip.count }}</span>
-            </button>
-          }
-        </div>
-      }
-    </div>
-    @if (visibleTasks().length) {
-      <ams-attention-list [items]="visibleTasks()" [busy]="busy()" />
-    } @else {
-      <div class="home-tasks__empty">
-        <span class="home-tasks__empty-icon" aria-hidden="true"><ams-icon name="check" [size]="20" /></span>
-        <b>لا توجد مهام معلّقة هنا</b>
-        <span>كل شيء محدَّث.</span>
-      </div>
-    }
-  </section>
-
-  <div class="home-side">
-    @if (!createTypes().length) {
-      <section class="panel" aria-labelledby="home-pages-h" data-testid="home-pages">
-        <h2 id="home-pages-h">صفحاتك</h2>
-        <div class="home-pages">
-          @for (p of pages(); track p.id) {
-            <a class="home-pages__item" [routerLink]="p.link.path" [queryParams]="p.link.query" [attr.data-home-page-id]="p.id">
-              <span class="home-pages__icon"><ams-icon [name]="p.icon" [size]="18" /></span>
-              {{ p.label }}
-            </a>
-          }
-        </div>
-      </section>
-    }
-
-    <!-- D8 (DA-3): «آخر النشاط». -->
-    @if (activity(); as items) {
-      <app-home-activity [items]="items" />
-    }
-
-    @if (today_().length) {
-      <section class="panel" aria-labelledby="home-today-h" data-testid="home-today">
-        <h2 id="home-today-h">اليوم في الجمعية</h2>
-        <div class="home-today">
-          @for (row of today_(); track row.id) {
-            <a class="home-today__row" [routerLink]="row.path" [queryParams]="row.query" [attr.data-today-id]="row.id">
-              <span>{{ row.label }}</span>
-              <b class="num">{{ row.value }} @if (row.unit) { <span>{{ row.unit }}</span> }</b>
-            </a>
-          }
-        </div>
-      </section>
-    }
-  </div>
+<div class="home-cards" data-testid="home-cards">
+  @for (m of modules(); track m.group.id) {
+    <app-home-module-card [group]="m.group" [work]="m.work" [attr.data-home-card]="m.group.id" />
+  }
+  @if (!phone()) {
+    <app-home-activity />
+  }
 </div>
 
+@if (!createTypes().length) {
+  <section class="panel" aria-labelledby="home-pages-h" data-testid="home-pages">
+    <h2 id="home-pages-h">صفحاتك</h2>
+    <div class="home-pages">
+      @for (p of pages(); track p.id) {
+        <a class="home-pages__item" [routerLink]="p.link.path" [queryParams]="p.link.query" [attr.data-home-page-id]="p.id">
+          <span class="home-pages__icon"><ams-icon [name]="p.icon" [size]="18" /></span>
+          {{ p.label }}
+        </a>
+      }
+    </div>
+  </section>
+}

@@ -43,6 +43,8 @@ const LETTERHEAD = {
   logoId: 'l1',
   isSaved: true,
   updatedAtUtc: null,
+  signInLine1: 'سطر محفوظ',
+  signInLine2: null,
 };
 const POLICY = {
   minLength: 8,
@@ -56,6 +58,7 @@ const POLICY = {
   modifiedByNameAr: null,
 };
 const LETTERHEAD_URL = '/api/organization/letterhead';
+const SIGN_IN_TEXT_URL = '/api/organization/sign-in-text';
 const POLICY_URL = '/api/settings/password-policy';
 
 describe('«الإعدادات»', () => {
@@ -173,7 +176,7 @@ describe('«الإعدادات»', () => {
     it('shows no logo and no way to change it', () => {
       expect(root().querySelector('.hub__panel img')).toBeNull();
       expect(root().querySelector('input[type="file"]')).toBeNull();
-      expect(all('.hub__panel h2').map(text)).toEqual(['شكل الترويسة', 'البيانات']);
+      expect(all('.hub__panel h2').map(text)).toEqual(['شكل الترويسة', 'البيانات', 'نص صفحة الدخول']);
     });
 
     it('the header drawn on the page follows what is typed', async () => {
@@ -184,8 +187,8 @@ describe('«الإعدادات»', () => {
       expect(text(root().querySelector('[data-testid="letterhead-contact"]'))).toBe('0100');
     });
 
-    it('saves by its one button, and says so', async () => {
-      expect(all('[data-testid="settings-save"]').length).toBe(1);
+    it('each card saves by its own button, and says so', async () => {
+      expect(all('[data-testid="settings-save"]').map(text)).toEqual(['حفظ البيانات', 'حفظ النص']);
       await type('العنوان', 'المنيا');
       await press('حفظ البيانات');
       const put = http.expectOne({ method: 'PUT', url: LETTERHEAD_URL });
@@ -238,6 +241,80 @@ describe('«الإعدادات»', () => {
     });
   });
 
+  describe('«نص صفحة الدخول»', () => {
+    const LINES = ['السطر الأول', 'السطر الثاني'] as const;
+    const card = (): HTMLElement => root().querySelector<HTMLElement>('[data-testid="sign-in-text"]')!;
+    const said = (): string => text(card().querySelector('[role="alert"]'));
+
+    beforeEach(async () => {
+      await open('/settings?s=letterhead');
+      await answer(LETTERHEAD_URL, LETTERHEAD);
+      await shown('[data-testid="sign-in-text"]');
+    });
+
+    it('holds the saved lines, and saves both by its own button', async () => {
+      expect(LINES.map((l) => input(l).value)).toEqual(['سطر محفوظ', '']);
+      await type('السطر الثاني', ' نخدم ألف أسرة. ');
+      await press('حفظ النص');
+      const put = http.expectOne({ method: 'PUT', url: SIGN_IN_TEXT_URL });
+      expect(put.request.body).toEqual({ line1: 'سطر محفوظ', line2: 'نخدم ألف أسرة.' });
+      put.flush(null);
+      await answer(LETTERHEAD_URL, { ...LETTERHEAD, signInLine2: 'نخدم ألف أسرة.' });
+      expect(text(card().querySelector('[data-testid="settings-saved"]'))).toBe('تم الحفظ');
+      expect(LINES.map((l) => input(l).value)).toEqual(['سطر محفوظ', 'نخدم ألف أسرة.']);
+    });
+
+    it('a line that is emptied is cleared', async () => {
+      await type('السطر الأول', ' ');
+      await press('حفظ النص');
+      expect(http.expectOne({ method: 'PUT', url: SIGN_IN_TEXT_URL }).request.body).toEqual({ line1: null, line2: null });
+    });
+
+    it('leaves what is typed in the other card alone, and the other way round', async () => {
+      await type('الهاتف', '0100');
+      await type('السطر الأول', 'جديد');
+      await press('حفظ النص');
+      http.expectOne({ method: 'PUT', url: SIGN_IN_TEXT_URL }).flush(null);
+      await answer(LETTERHEAD_URL, { ...LETTERHEAD, signInLine1: 'جديد' });
+      expect(input('الهاتف').value).toBe('0100');
+      await type('السطر الثاني', 'لم يُحفظ');
+      await press('حفظ البيانات');
+      const put = http.expectOne({ method: 'PUT', url: LETTERHEAD_URL });
+      expect(Object.keys(put.request.body as object)).not.toContain('signInLine1');
+      put.flush(null);
+      await answer(LETTERHEAD_URL, { ...LETTERHEAD, phone: '0100', signInLine1: 'جديد' });
+      expect(LINES.map((l) => input(l).value)).toEqual(['جديد', 'لم يُحفظ']);
+    });
+
+    it('a line over 150 characters is said with its field, not sent', async () => {
+      await type('السطر الثاني', 'س'.repeat(151));
+      await press('حفظ النص');
+      http.expectNone({ method: 'PUT', url: SIGN_IN_TEXT_URL });
+      expect(text(card())).toContain('السطر 150 حرفًا على الأكثر.');
+      await type('السطر الثاني', 'س'.repeat(150));
+      await press('حفظ النص');
+      http.expectOne({ method: 'PUT', url: SIGN_IN_TEXT_URL });
+    });
+
+    it('a refused save shows the server message in this card and keeps what was typed', async () => {
+      await type('السطر الأول', 'جديد');
+      await press('حفظ النص');
+      http.expectOne({ method: 'PUT', url: SIGN_IN_TEXT_URL }).flush({ title: 'Domain.ValueInvalid', status: 400, detail: 'قيمة غير مقبولة.' }, { status: 400, statusText: 'Bad Request' });
+      await settle();
+      expect(said()).toBe('قيمة غير مقبولة.');
+      expect(all('.hub__panel [role="alert"]').length).toBe(1);
+      expect(input('السطر الأول').value).toBe('جديد');
+    });
+
+    it('asks before leaving a line that is not saved', async () => {
+      await type('السطر الأول', 'جديد');
+      await press('كلمة المرور');
+      expect(url()).toBe('/settings?s=letterhead');
+      await press('تجاهل التغييرات');
+      expect(url()).toBe('/settings?s=password-policy');
+    });
+  });
+
   it('a reader of «بيانات الجمعية» has no save button and cannot type', async () => {
     held.delete('Settings.Update');
     await open('/settings?s=letterhead');
@@ -245,6 +322,7 @@ describe('«الإعدادات»', () => {
     await shown('[data-testid="letterhead-preview"]');
     expect(root().querySelector('[data-testid="settings-save"]')).toBeNull();
     expect(input('الهاتف').disabled).toBe(true);
+    expect(input('السطر الأول').disabled).toBe(true);
   });
 
   describe('«كلمة المرور»', () => {

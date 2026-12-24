@@ -23,6 +23,9 @@ export interface OrganizationLetterhead {
   readonly logoId: string | null;
   readonly isSaved: boolean;
   readonly updatedAtUtc: string | null;
+  /** The two lines about the association on the sign-in panel; saved by `saveSignInText` only. */
+  readonly signInLine1: string | null;
+  readonly signInLine2: string | null;
 }
 
 /** The body of `PUT /api/organization/letterhead` (`UpdateOrganizationLetterheadCommand`). */
@@ -84,7 +87,14 @@ export class OrganizationLetterheadStore {
       ...part,
     };
     await firstValueFrom(this.http.put<void>('/api/organization/letterhead', body));
-    this._value.set({ ...saved, ...body });
+    this._value.update((v) => v && { ...v, ...body });
+    await this.reload();
+  }
+
+  /** Saves the sign-in panel's two lines, both at once; a null one is cleared. The other details stay as they are. */
+  async saveSignInText(line1: string | null, line2: string | null): Promise<void> {
+    await firstValueFrom(this.http.put<void>('/api/organization/sign-in-text', { line1, line2 }));
+    this._value.update((v) => v && { ...v, signInLine1: line1, signInLine2: line2 });
     await this.reload();
   }
 

@@ -13,6 +13,7 @@ class Blank {}
 const CURRENT = 'كلمة المرور الحالية';
 const NEXT = 'كلمة المرور الجديدة';
 const CHANGE_URL = '/api/auth/change-password';
+const PANEL_URL = '/api/organization/sign-in';
 
 /** The forced change of password as a person uses it; only the server is answered here. */
 describe('«كلمة مرور جديدة»', () => {
@@ -71,6 +72,9 @@ describe('«كلمة مرور جديدة»', () => {
     harness = await RouterTestingHarness.create('/change-password');
     document.body.append(harness.fixture.nativeElement);
     await settle();
+    // The panel's text is refused all through: changing the password never depends on it.
+    http.expectOne(PANEL_URL).flush(null, { status: 429, statusText: 'x' });
+    await settle();
   });
 
   afterEach(() => {
@@ -107,6 +111,7 @@ describe('«كلمة مرور جديدة»', () => {
     const page = TestBed.createComponent(ChangePasswordPage);
     page.componentRef.setInput('rules', '10 أحرف على الأقل، منها رقم.');
     page.detectChanges();
+    http.expectOne(PANEL_URL).flush(null, { status: 429, statusText: 'x' });
     const el = page.nativeElement as HTMLElement;
     const field = el.querySelector<HTMLInputElement>(`#${[...el.querySelectorAll('label')].find((l) => text(l) === NEXT)!.htmlFor}`)!;
     expect(text(el.querySelector(`#${field.getAttribute('aria-describedby')}`))).toBe('10 أحرف على الأقل، منها رقم.');

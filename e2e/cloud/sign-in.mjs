@@ -1,6 +1,6 @@
 // Sign-in screens live proof (association_docs#73), on desktop and phone:
-//   1. Signed out: the panel says whose system this is and nothing more; empty fields and wrong details are said with the
-//      fields; the eye; the Caps Lock note; the busy button; the server's sentence for an account that may not sign in.
+//   1. Signed out: the panel says what the public read answers (#80), asked without a token, and the name only when that
+//      read fails; empty fields and wrong details are said with the fields; the eye; the Caps Lock note; the busy button; the server's sentence for an account that may not sign in.
 //   2. Admin and the storekeeper sign in with Enter; the dark panel is nowhere inside the app.
 //   3. The forced change of password, opened by hand: no rules stated, the refusal with its field.
 // Only one real wrong sign-in is sent (a user that does not exist, so no account is locked). Every other refusal is
@@ -8,7 +8,8 @@
 //   node e2e/cloud/sign-in.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { latinWords, launch, log, login, Proof, ROLES, visit, WEB_URL } from './login.mjs';
+import { latinDigits } from '../../src/app/util/date.ts';
+import { latinWords, launch, log, login, plainText, Proof, ROLES, visit, WEB_URL } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -17,6 +18,18 @@ const USER = 'اسم المستخدم أو البريد الإلكتروني';
 const PASSWORD = 'كلمة المرور';
 const REQUIRED = 'هذا الحقل مطلوب.';
 const PANEL = '[data-testid="sign-in-panel"]';
+const PUBLIC = '**/api/organization/sign-in';
+const SYSTEM = 'نظام إدارة الجمعية';
+/** As the panel writes it: one line, Latin digits. */
+const flat = (t) => latinDigits(plainText(t)).replace(/\s+/g, ' ').trim();
+/** What the screen must say for an answer of the public read, piece by piece: an empty field leaves nothing behind. */
+const pieces = (a) => [a.line1, a.line2, a.address, a.phone, a.registrationNo && `مشهرة برقم ${a.registrationNo}`].filter(Boolean).map(flat);
+/** The band of a phone holds the name only; the rest stands under the form. */
+const saysAll = async (page, size, a) => {
+  const band = flat(await page.locator(PANEL).innerText());
+  const rest = flat(await page.locator(size === 'desktop' ? PANEL : 'main').innerText());
+  return { ok: band.startsWith(`${flat(a.name)} ${SYSTEM}`) && pieces(a).every((p) => rest.includes(p)) && (!!a.registrationNo || !rest.includes('مشهرة')), said: `${band} | ${rest}` };
+};
 const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 
 const field = (page, label) => page.getByLabel(label, { exact: true });
@@ -31,10 +44,35 @@ async function signedOut(browser, size) {
   const context = await browser.newContext({ viewport: SIZES[size], locale: 'ar-EG' });
   const page = await context.newPage();
   const name = (what) => `${size}: ${what}`;
-  await page.goto(`${WEB_URL}/login`);
-  await page.locator(PANEL).waitFor();
-  const said = (await page.locator(PANEL).innerText()).replace(/\s+/g, ' ').trim();
-  proof.check(name('the panel says the name and the system only'), said === 'رواد للأعمال الخيرية نظام إدارة الجمعية', said);
+  const [read] = await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/organization/sign-in')), page.goto(`${WEB_URL}/login`)]);
+  proof.check(name('the public read answers without a token'), read.status() === 200 && !read.request().headers()['authorization'], String(read.status()));
+  const saved = await read.json();
+  await page.waitForLoadState('networkidle');
+  const real = await saysAll(page, size, saved);
+  proof.check(name('the panel says what is saved'), real.ok, real.said);
+
+  // Answers given here: everything set, nothing set, and a read that fails. None reaches the server.
+  const answered = async (reply) => {
+    await page.route(PUBLIC, (route) => route.fulfill(reply));
+    await page.reload();
+    await page.locator(PANEL).waitFor();
+    await page.waitForLoadState('networkidle');
+    await page.unroute(PUBLIC);
+    return { all: flat(await page.locator('body').innerText()), band: flat(await page.locator(PANEL).innerText()) };
+  };
+  const ok = (body) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  const full = { name: 'جمعية رواد', line1: 'السطر الأول عن الجمعية.', line2: 'السطر الثاني عن الجمعية.', address: 'المنيا', phone: '0861234567', registrationNo: '2157' };
+  await answered(ok(full));
+  const every = await saysAll(page, size, full);
+  proof.check(name('every field that is set is said'), every.ok, every.said);
+  proof.check(name('no side scroll with everything set'), await noSideScroll(page));
+  await proof.axe({ page, role: 'signed-out' }, `/login ${size}, everything set`);
+  await shot(page, `sign-in-full-${size}`);
+  const bare = await answered(ok({ name: 'جمعية رواد', line1: null, line2: null, address: null, phone: null, registrationNo: null }));
+  proof.check(name('nothing set: the name and the system only'), bare.band === `جمعية رواد ${SYSTEM}` && !bare.all.includes('مشهرة'), bare.band);
+  const failed = await answered({ status: 429, body: '' });
+  const quiet = (await page.getByRole('alert').count()) === 0 && new URL(page.url()).pathname === '/login';
+  proof.check(name('a failed read: the name and the system only, no error'), failed.band === `رواد للأعمال الخيرية ${SYSTEM}` && quiet, failed.band);
   const [panel, form] = await Promise.all([page.locator(PANEL).boundingBox(), page.locator('form').boundingBox()]);
   const placed = size === 'desktop' ? panel.x + panel.width <= form.x : panel.y < form.y && panel.height < 220;
   proof.check(name('the panel is beside the form, or a short band above it'), placed, JSON.stringify({ panel, form }));

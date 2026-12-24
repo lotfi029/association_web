@@ -11,10 +11,11 @@
     <div class="sif__brand">
       <ams-brand-mark [height]="80" />
       <div>
-        <strong class="sif__name">{{ panel.name }}</strong>&ngsp;
-        <span class="sif__system">{{ panel.system }}</span>
+        <strong class="sif__name">{{ panel().name }}</strong>&ngsp;
+        <span class="sif__system">نظام إدارة الجمعية</span>
       </div>
     </div>
+    <ng-container [ngTemplateOutlet]="about" />
   </header>
 
   <main class="sif__main">
@@ -28,5 +29,30 @@
       }
       <ng-content />
     </form>
+    <!-- The same words on a narrow screen: the stylesheet shows one of the two places. -->
+    <ng-container [ngTemplateOutlet]="about" />
   </main>
 </div>
+
+<ng-template #about>
+  @if (panel().lines.length) {
+    <div class="sif__lines">
+      @for (line of panel().lines; track $index) {
+        <p>{{ line }}</p>
+      }
+    </div>
+  }
+  @if (panel().address || panel().phone || panel().registrationNo) {
+    <p class="sif__contact">
+      @if (panel().address) {
+        <span>{{ panel().address }}</span>
+      }
+      @if (panel().phone) {
+        <bdi dir="ltr">{{ panel().phone }}</bdi>
+      }
+      @if (panel().registrationNo) {
+        <span>مشهرة برقم <bdi dir="ltr">{{ panel().registrationNo }}</bdi></span>
+      }
+    </p>
+  }
+</ng-template>

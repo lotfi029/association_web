@@ -40,10 +40,7 @@ describe('MealDistributionsList: «الصرف»', () => {
     localStorage.clear();
     screen();
   });
-  afterEach(() => {
-    TestBed.resetTestingModule();
-    screen();
-  });
+  afterEach(() => TestBed.resetTestingModule());
 
   async function open(held: readonly string[], query = '', shown: readonly MealDistributionSummary[] = [DRAFT, OUT, DONE, OFF]): Promise<void> {
     TestBed.resetTestingModule();

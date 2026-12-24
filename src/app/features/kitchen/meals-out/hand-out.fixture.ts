@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type Provider, signal } from '@angular/core';
@@ -79,10 +80,10 @@ export function handOutProviders(held: readonly string[]): Provider[] {
   ] as Provider[];
 }
 
-/** jsdom has no `matchMedia`; `phone` answers as a phone does. A spec that asks for a phone calls `screen()` again when it is
- * done: the spec files of one worker share the window. */
+/** jsdom has no `matchMedia`; `phone` answers as a phone does, for that one test: the spec files of one worker share the window. */
 export function screen(phone = false): void {
   window.matchMedia = ((q: string) => ({ matches: phone, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+  if (phone) onTestFinished(() => screen());
 }
 
 /** The page as a person reads it: one space between words. */

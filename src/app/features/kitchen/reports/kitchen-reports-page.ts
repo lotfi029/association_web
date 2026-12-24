@@ -18,6 +18,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
+import { reportCell } from '@ui/report-shell/report-column';
 import type { ReportFilterVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { safeRxResource } from '@util/safe-resource';
 import { KitchenReportColumnDef, KitchenReportCtx, KitchenReportDef, findKitchenReport } from './report-registry';
@@ -224,12 +225,7 @@ export class KitchenReportsPage {
     const col = (key: string) => columns.find((c) => c.key === key);
     return {
       columns: columns.map((c) => ({ key: c.key, label: c.label })),
-      cell: (row, key) => {
-        const c = col(key);
-        if (!c) return { text: '' };
-        const open = this.openerOf(c.record?.(row), () => void this.result.reload());
-        return { text: c.value(row, ctx), code: c.code?.(row), tone: c.tone?.(row), open };
-      },
+      cell: (row, key) => reportCell(col(key), row, ctx, (record) => this.openerOf(record, () => void this.result.reload())),
       sortValue: (row, key) => {
         const c = col(key);
         return c?.sort ? c.sort(row) : c?.value(row, ctx);

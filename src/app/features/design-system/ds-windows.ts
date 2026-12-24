@@ -5,6 +5,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { AmsFormWizard, AmsWizardStep } from '@ui/form-wizard/form-wizard';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 
 type Demo = 'record' | 'long' | 'create' | 'wizard' | 'dialog' | 'confirm';
@@ -12,7 +13,7 @@ type Demo = 'record' | 'long' | 'create' | 'wizard' | 'dialog' | 'confirm';
 /** DS: every kind of window, each opened from its own button. */
 @Component({
   selector: 'app-ds-windows',
-  imports: [AmsButton, AmsConfirmDialog, AmsDialog, AmsDrawer, AmsField, AmsFormWizard, AmsQuickCreate, AmsWizardStep],
+  imports: [AmsButton, AmsConfirmDialog, AmsDialog, AmsDrawer, AmsField, AmsFormWizard, AmsLeaveConfirm, AmsQuickCreate, AmsWizardStep],
   host: { style: 'display: contents' },
   styleUrl: './ds-demos.scss',
   template: `
@@ -22,6 +23,7 @@ type Demo = 'record' | 'long' | 'create' | 'wizard' | 'dialog' | 'confirm';
         @for (d of demos; track d.id) {
           <ams-button (click)="open.set(d.id)" [attr.data-testid]="'ds-open-' + d.id">{{ d.label }}</ams-button>
         }
+        <ams-button (click)="leave.mayLeave({ saving: false, changed: true })" data-testid="ds-open-leave">خروج بلا حفظ</ams-button>
       </div>
       <p>نافذة السجل والإنشاء تفتح في الجانب ويتغير عرضها بالسحب من الحافة.</p>
     </section>
@@ -50,6 +52,8 @@ type Demo = 'record' | 'long' | 'create' | 'wizard' | 'dialog' | 'confirm';
     </ams-dialog>
 
     <ams-confirm-dialog [open]="open() === 'confirm'" title="إيقاف عدس أصفر؟" description="لن يظهر الصنف في المستندات الجديدة. رصيده وحركاته تبقى كما هي." confirmLabel="إيقاف الصنف" cancelLabel="إلغاء" (confirmed)="close()" (dismissed)="close()" />
+
+    <ams-leave-confirm #leave />
   `,
 })
 export class DsWindows {

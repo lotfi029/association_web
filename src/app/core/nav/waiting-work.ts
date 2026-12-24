@@ -70,6 +70,23 @@ export function waitingWork(has: (permission: string) => boolean, count: (key: s
     .filter((row) => row.count > 0);
 }
 
+/** What is not known yet of the waiting work: whether a count is still loading, and the places whose read failed. */
+export interface WaitingUnknown {
+  readonly loading: boolean;
+  readonly failed: readonly WaitingPlace[];
+}
+
+/** The counts the person may read that are not in. While there is one, nobody may say that nothing waits: the bell and
+ * «الرئيسية» both ask here. */
+export function waitingUnknown(
+  has: (permission: string) => boolean,
+  counts: { pending(key: string): boolean; failed(key: string): boolean },
+): WaitingUnknown {
+  const out = waitingPlaces(has).filter((place) => counts.pending(place.key));
+  const failed = out.filter((place) => counts.failed(place.key));
+  return { loading: failed.length < out.length, failed };
+}
+
 /** The one way these counts are added up. */
 export function waitingTotal(rows: readonly WaitingWork[]): number {
   return rows.reduce((sum, row) => sum + row.count, 0);

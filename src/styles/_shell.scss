@@ -71,6 +71,10 @@
   height: 38px;
   padding: 0 var(--s3);
   font-size: var(--fs-label);
+
+  @include bp.bp-phone {
+    height: 44px;
+  }
 }
 
 .tb__dot {
@@ -131,6 +135,10 @@
 
   &:hover {
     background: var(--row-hover);
+  }
+
+  @include bp.bp-phone {
+    min-height: 44px;
   }
 }
 

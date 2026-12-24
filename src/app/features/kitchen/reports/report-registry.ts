@@ -21,7 +21,7 @@ import type {
   TransferReportRow,
   WriteOffReportRow,
 } from '@data/kitchen/models/kv2.model';
-import type { PillVariant } from '@ui/pill/pill';
+import type { ReportColumn } from '@ui/report-shell/report-column';
 import { type EnumKind, enumLabel } from '@util/enum-labels';
 import { type SortValue, timeOf } from '@util/sort-rows';
 import { kitchenPill } from '../shared/kitchen-pill';
@@ -40,19 +40,9 @@ export interface KitchenReportFilterDef {
   readonly required?: boolean;
 }
 
-export interface KitchenReportColumnDef<TRow> {
-  readonly key: string;
-  readonly label: string;
-  /** Method-shorthand (bivariant), so a typed column list satisfies `KitchenReportColumnDef<unknown>`. */
-  value(row: TRow, ctx: KitchenReportCtx): string;
+export interface KitchenReportColumnDef<TRow> extends ReportColumn<TRow, KitchenReportCtx, RecordRef> {
   /** What the column sorts by when it is not its text: a figure or a time (only a report that is not paged sorts). */
   sort?(row: TRow): SortValue;
-  /** The code of what the cell names, shown under the name. */
-  code?(row: TRow): string | null;
-  /** The record the name opens. */
-  record?(row: TRow): RecordRef | null;
-  /** A status: its words in a pill of this tone. */
-  tone?(row: TRow): PillVariant | null;
 }
 
 /** One table of an object report (`distribution`, `expiry`): its rows read from the response. */
@@ -379,8 +369,8 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     route: 'store-stock',
     filters: [],
     columns: [
-      { key: 'store', label: 'المخزن', value: (r: StoreStockReportRow) => text(r.storeNameAr) },
       { key: 'item', label: 'الصنف', value: (r: StoreStockReportRow) => text(r.itemNameAr) },
+      { key: 'store', label: 'المخزن', value: (r: StoreStockReportRow) => text(r.storeNameAr) },
       { key: 'qty', label: 'الرصيد', value: (r: StoreStockReportRow) => number(r.qty) },
       { key: 'attributed', label: 'المحتجز للبنود', value: (r: StoreStockReportRow) => number(r.attributed) },
       { key: 'shared', label: 'المشترك', value: (r: StoreStockReportRow) => number(r.shared) },

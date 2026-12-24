@@ -6,10 +6,11 @@ import { SettingsPermissions } from '@core/permissions/permissions';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { OrganizationLetterheadStore, type OrganizationLetterheadUpdate, toPrint } from '@data/reference/organization-letterhead.store';
 import { AmsCard } from '@ui/card/card';
-import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsField } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
+import { draftOver } from '@util/draft-over';
 import { SignInTextCard } from './sign-in-text-card';
 
 type FormKey = keyof OrganizationLetterheadUpdate;
@@ -41,7 +42,7 @@ const FIELDS: readonly DetailField[] = [
  */
 @Component({
   selector: 'app-letterhead-settings-page',
-  imports: [AmsCard, AmsConfirmDialog, AmsField, AmsLoadError, AmsLoading, AmsSettingsCard, SignInTextCard],
+  imports: [AmsCard, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsSettingsCard, SignInTextCard],
   templateUrl: './letterhead-settings-page.html',
   styleUrl: './letterhead-settings-page.scss',
 })
@@ -53,42 +54,35 @@ export class LetterheadSettingsPage implements AsksBeforeLeaving {
   protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
   protected readonly fields = FIELDS;
 
-  private readonly draft = signal<Partial<OrganizationLetterheadUpdate>>({});
+  private readonly edit = draftOver<OrganizationLetterheadUpdate>(() => this.store.value());
   protected readonly saving = signal(false);
   protected readonly refusal = signal('');
   protected readonly nameError = signal<string | null>(null);
 
-  private readonly form = computed<OrganizationLetterheadUpdate | null>(() => {
-    const saved = this.store.value();
-    return saved && { ...saved, ...this.draft() };
-  });
   protected readonly preview = computed(() => {
-    const form = this.form();
+    const form = this.edit.form();
     return form && toPrint(form);
   });
-  protected readonly changed = computed(() => {
-    const [saved, form] = [this.store.value(), this.form()];
-    return !!saved && !!form && FIELDS.some(({ key }) => (form[key] ?? '') !== (saved[key] ?? ''));
-  });
+  protected readonly changed = this.edit.changed;
 
-  private readonly leave = viewChild.required(AmsConfirmDialog);
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
   private readonly signInText = viewChild(SignInTextCard);
 
   protected valueOf(key: FormKey): string {
-    return this.form()?.[key] ?? '';
+    return this.edit.form()?.[key] ?? '';
   }
 
   protected set(key: FormKey, value: string): void {
-    this.draft.update((d) => ({ ...d, [key]: key === 'nameAr' || value.trim() ? value : null }));
+    if (key === 'nameAr') this.edit.set(key, value);
+    else this.edit.set(key, value.trim() ? value : null);
     this.refusal.set('');
     if (key === 'nameAr') this.nameError.set(null);
   }
 
-  /** The route's `leaveGuard` asks here. While a save runs nobody leaves. */
+  /** The route's `leaveGuard` asks here, about both cards. */
   mayLeave(): boolean | Promise<boolean> {
     const text = this.signInText();
-    if (this.saving() || text?.saving()) return false;
-    return this.changed() || text?.changed() ? this.leave().request() : true;
+    return this.leave().mayLeave({ saving: this.saving() || !!text?.saving(), changed: this.changed() || !!text?.changed() });
   }
 
   protected async save(): Promise<void> {
@@ -100,8 +94,8 @@ export class LetterheadSettingsPage implements AsksBeforeLeaving {
     this.refusal.set('');
     this.saving.set(true);
     try {
-      await this.store.savePart({ ...this.draft(), nameAr });
-      this.draft.set({});
+      await this.store.savePart({ ...this.edit.draft(), nameAr });
+      this.edit.clear();
     } catch (err) {
       this.refusal.set(this.errorDisplay.refusalFor(err as HttpErrorResponse));
     } finally {

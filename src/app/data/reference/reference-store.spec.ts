@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { NameIds, ReferenceStore } from './reference-store';
 
 /** M9 F27 (M0.1-5, C4): mirrors `BatchIdCache`'s own private chunking logic (verbatim, since the
@@ -63,6 +63,22 @@ describe('ReferenceStore.loadNames', () => {
     const b = setup(() => false);
     await b.store.loadNames({ ...NONE, employees: ['x'], suppliers: ['x'] });
     expect(b.calls).toEqual([]);
+  });
+
+  it('a family and a warehouse are looked up by id only with a permission their lookup accepts', async () => {
+    const asked = async (...held: string[]) => {
+      TestBed.resetTestingModule();
+      const { store, calls } = setup((p) => held.includes(p));
+      store.resolveBeneficiaries(['f']);
+      store.resolveWarehouses(['w']);
+      await new Promise((r) => setTimeout(r, 60));
+      return calls.map((c) => c.url);
+    };
+    expect(await asked()).toEqual([]);
+    expect(await asked(KitchenPermissions.MealDistributions.View)).toEqual(['/api/kitchen/lookups/beneficiaries']);
+    expect(await asked(KitchenPermissions.Stock.View)).toEqual(['/api/kitchen/lookups/warehouses']);
+    // The whole lists have every id.
+    expect(await asked(BeneficiariesPermissions.Beneficiaries.View, InventoryPermissions.Warehouses.View)).toEqual([]);
   });
 
   it('a screen\'s own request for names still does not retry a failed whole list', async () => {

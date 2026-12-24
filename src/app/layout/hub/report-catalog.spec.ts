@@ -103,8 +103,10 @@ describe('app-report-catalog', () => {
       },
       /** The ids the page sends to be saved, answered as the server does. */
       saved: () => {
+        http.expectOne({ method: 'GET', url: PREFERENCES }).flush({ menuPins: [], createPins: [], reportPins });
         const put = http.expectOne({ method: 'PUT', url: `${PREFERENCES}/reportPins` });
         put.flush({ menuPins: [], createPins: [], reportPins: put.request.body.ids });
+        reportPins = put.request.body.ids;
         fixture.detectChanges();
         return put.request.body.ids;
       },

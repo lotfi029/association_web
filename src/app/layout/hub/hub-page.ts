@@ -106,13 +106,13 @@ export interface HubRouteData {
       } @else if (p.layout === 'side') {
         <div class="hub hub--side" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null" [attr.data-side-ready]="sideReady() ? '' : null">
           <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''" />
-          <div class="hub__split" [class.hub__split--short]="!data.sideEntries && !data.sideSearch">
+          <div class="hub__split" [class.hub__split--short]="!sideSearchable">
             <app-hub-side
               [groups]="sideGroups()"
               [active]="sideActive()"
               [label]="p.label"
               [testId]="data.sideEntries ? 'report-list' : 'section-list'"
-              [searchable]="!!data.sideEntries || !!data.sideSearch"
+              [searchable]="sideSearchable"
               [searchPlaceholder]="data.sideSearch?.placeholder ?? 'ابحث عن تقرير'"
               [emptyText]="data.sideEntries ? 'لا يوجد تقرير بهذا الاسم.' : data.sideSearch ? 'لا توجد قائمة بهذا الاسم.' : 'لا يوجد قسم بهذا الاسم.'"
               [pickLabel]="data.sideEntries ? 'التقرير' : 'القسم'"
@@ -172,6 +172,8 @@ export class HubPage implements AsksBeforeLeaving {
   private readonly injector = inject(Injector);
 
   protected readonly data = this.route.snapshot.data as HubRouteData;
+  /** The side list has a search. One without is a short list, and the page and the list are both laid out for that. */
+  protected readonly sideSearchable = !!this.data.sideEntries || !!this.data.sideSearch;
   protected readonly page = signal<IaPage | null>(IA_PAGES.find((p) => p.id === this.data.pageId) ?? null);
   protected readonly multi = computed(() => (this.page()?.tabs.length ?? 0) > 1);
 

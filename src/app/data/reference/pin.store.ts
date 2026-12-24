@@ -47,8 +47,9 @@ const NONE: Pins = { menuPins: [], createPins: [], reportPins: [] };
 /**
  * OP-71: the signed-in person's own pins, kept on the server. Read once after sign-in; until the read returns the last
  * known pins of this browser show (`ams.pins.<employeeId>`). A change shows at once and is saved, one save at a time for
- * each list; a refused one is taken back with a toast. The pins the browser kept before that are sent once, when the server
- * has none.
+ * each list; a refused one is taken back with a toast. A save replaces the whole list, so the list is read again just before
+ * it and the change is made to that: a pin made on another device since is kept. The pins the browser kept before the
+ * server did are sent once, when the server has none.
  */
 @Injectable({ providedIn: 'root' })
 export class PinStore {
@@ -103,7 +104,8 @@ export class PinStore {
         const apply = (now: readonly string[]): readonly string[] => {
           const from = now.some(canOpen) ? now : [...now, ...start];
           if (!on) return from.filter((x) => x !== id);
-          return from.includes(id) ? from : [...from, id];
+          // Another device may have filled the list since.
+          return from.includes(id) || from.filter(canOpen).length >= limit ? from : [...from, id];
         };
         this.changes.update((all) => [...all, { kind, apply }]);
         this.save(kind);
@@ -144,7 +146,7 @@ export class PinStore {
           this.known = true;
           this.keep(pins);
           removeKey(OLD_KEY_PREFIX + this.owner);
-          for (const kind of PIN_KINDS) this.save(kind);
+          for (const kind of PIN_KINDS) this.save(kind, true);
         },
         error: (error: unknown) => {
           this.reading = false;
@@ -167,28 +169,43 @@ export class PinStore {
     return this.http.put<Pins>(`${PREFERENCES}/${kind}`, { ids });
   }
 
-  private save(kind: PinKind): void {
+  /** Sends the changes of one list; `fresh`: the server's lists have just been read. */
+  private save(kind: PinKind, fresh = false): void {
     if (!this.known) return this.read();
-    const sent = this.changes().filter((c) => c.kind === kind);
-    if (this.saving.has(kind) || sent.length === 0) return;
+    const waiting = () => this.changes().filter((c) => c.kind === kind);
+    if (this.saving.has(kind) || waiting().length === 0) return;
     this.saving.add(kind);
+    let sent = waiting();
     const settle = (): void => {
       this.saving.delete(kind);
       this.changes.update((all) => all.filter((c) => !sent.includes(c)));
       this.save(kind);
     };
     this.requests.add(
-      this.put(kind, this.current(kind)).subscribe({
-        next: (pins) => {
-          this.keep({ ...this.saved(), [kind]: pins[kind] });
-          settle();
-        },
-        error: (error: unknown) => {
-          this.sayNotSaved(error);
-          settle();
-        },
-      }),
+      (fresh ? of(this.saved()) : this.http.get<Pins>(PREFERENCES))
+        .pipe(
+          switchMap((now) => {
+            this.keepOne(kind, now);
+            sent = waiting();
+            return this.put(kind, this.current(kind));
+          }),
+        )
+        .subscribe({
+          next: (pins) => {
+            this.keepOne(kind, pins);
+            settle();
+          },
+          error: (error: unknown) => {
+            this.sayNotSaved(error);
+            settle();
+          },
+        }),
     );
+  }
+
+  /** Only this list of the answer: a save of another list may be on its way. */
+  private keepOne(kind: PinKind, pins: Pins): void {
+    this.keep({ ...this.saved(), [kind]: pins[kind] });
   }
 
   private keep(pins: Pins): void {

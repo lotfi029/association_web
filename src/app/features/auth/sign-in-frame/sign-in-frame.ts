@@ -1,9 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, output } from '@angular/core';
+import { I18nService } from '@core/i18n/i18n.service';
 import { OrganizationSignInApiService } from '@data/reference/organization-sign-in-api.service';
 import { AmsBrandMark } from '@ui/brand-mark/brand-mark';
 import { AmsIcon } from '@ui/icon/icon';
 import { latinDigits } from '@util/date';
+import { DEFAULT_PRINT_LETTERHEAD } from '@util/letterhead';
 import { safeRxResource } from '@util/safe-resource';
 
 /** The id of the frame's one message about the whole form; a field it refuses points here (`ams-field` `invalidBy`). */
@@ -35,6 +37,7 @@ export class SignInFrame {
   readonly submitted = output<void>();
 
   protected readonly errorId = SIGN_IN_ERROR_ID;
+  protected readonly system = inject(I18nService).t('app.system');
 
   private readonly saved = safeRxResource({ stream: () => this.api.get() });
 
@@ -42,7 +45,7 @@ export class SignInFrame {
   protected readonly panel = computed(() => {
     const saved = this.saved.value();
     return {
-      name: shown(saved?.name) || 'رواد للأعمال الخيرية',
+      name: shown(saved?.name) || DEFAULT_PRINT_LETTERHEAD.name,
       lines: [shown(saved?.line1), shown(saved?.line2)].filter(Boolean),
       address: shown(saved?.address),
       phone: shown(saved?.phone),

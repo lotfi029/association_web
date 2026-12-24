@@ -4,7 +4,7 @@ import { longDateCairo } from '@core/date/date';
 import { allowedCreateTypes } from '@core/nav/create-type-rules';
 import { IA_GROUPS, pageAllowed, pageLink } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
-import { waitingPlaces, waitingTotal, waitingWork } from '@core/nav/waiting-work';
+import { waitingTotal, waitingUnknown, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsIcon } from '@ui/icon/icon';
 import { countAr } from '@util/date';
@@ -44,19 +44,19 @@ export class HomePage {
 
   protected readonly phone = mediaSignal(PHONE_QUERY);
 
-  private readonly places = computed(() => waitingPlaces(this.has));
+  private readonly unknown = computed(() => waitingUnknown(this.has, this.badges));
   private readonly work = computed(() => waitingWork(this.has, (key) => this.badges.count(key)));
 
   protected readonly modules = computed(() =>
     IA_GROUPS.filter((g) => g.id !== null && g.pages.some((p) => pageAllowed(p, this.has)))
       .sort((a, b) => CARD_ORDER.indexOf(a.id!) - CARD_ORDER.indexOf(b.id!))
       .map((group) => ({ group, work: this.work().filter((w) => w.group.id === group.id) }))
-      .filter(({ group, work }) => !this.phone() || work.length > 0 || this.places().some((p) => p.group.id === group.id && this.badges.failed(p.key))),
+      .filter(({ group, work }) => !this.phone() || work.length > 0 || this.unknown().failed.some((p) => p.group.id === group.id)),
   );
 
   /** The greeting's line; `null` while a count is not in, or its read failed (what waits is not known then). */
   protected readonly waiting = computed(() => {
-    if (this.places().some((p) => this.badges.pending(p.key))) return null;
+    if (this.unknown().loading || this.unknown().failed.length) return null;
     const n = waitingTotal(this.work());
     return n ? countAr(n, 'أمر واحد ينتظر إجراءً منك', 'أمران ينتظران إجراءً منك', 'أمور تنتظر إجراءً منك', 'أمرًا ينتظر إجراءً منك') : 'لا شيء مطلوب منك الآن';
   });

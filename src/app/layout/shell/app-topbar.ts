@@ -8,6 +8,7 @@ import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 
 export interface BellItem {
   readonly key: string;
@@ -20,11 +21,12 @@ export interface BellItem {
 /**
  * The top bar: one search, the scope selector of the current tab (warehouse / fund, from `ScopeStore` / `FundScopeStore`)
  * and the bell (D-3): a line for each kind of work that waits for this user, each a link; its number is
- * their sum. The day's date is on the pages that need it, not here. Up to 900px a menu button opens the sidebar drawer. Styles: `styles/_shell.scss`.
+ * their sum. It says that nothing waits only when every count is in. The day's date is on the pages that need it, not
+ * here. Up to 900px a menu button opens the sidebar drawer. Styles: `styles/_shell.scss`.
  */
 @Component({
   selector: 'app-topbar',
-  imports: [RouterLink, AmsButton, AmsIcon, SearchDialog],
+  imports: [RouterLink, AmsButton, AmsIcon, AmsLoadError, AmsLoading, SearchDialog],
   templateUrl: './app-topbar.html',
   host: { class: 'app-topbar', '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'onEscape()' },
 })
@@ -35,6 +37,11 @@ export class AppTopbar {
 
   readonly scope = input<IaScope>(null);
   readonly bell = input<readonly BellItem[]>([]);
+  /** A count of the bell is still loading. */
+  readonly bellLoading = input(false);
+  /** A count of the bell could not be read; `bellRetried` asks for it again. */
+  readonly bellFailed = input(false);
+  readonly bellRetried = output<void>();
   readonly menuToggled = output<void>();
 
   protected readonly bellOpen = signal(false);
@@ -52,7 +59,10 @@ export class AppTopbar {
   }
 
   protected readonly bellTotal = computed(() => this.bell().reduce((a, b) => a + b.count, 0));
-  protected readonly bellLabel = computed(() => (this.bellTotal() ? `التنبيهات — ${this.bellTotal()} بحاجة إلى إجراء` : 'التنبيهات'));
+  protected readonly bellLabel = computed(() => {
+    const parts = [this.bellTotal() ? `${this.bellTotal()} بحاجة إلى إجراء` : '', this.bellFailed() ? 'تعذّر تحميل بعض الأرقام' : ''].filter(Boolean);
+    return ['التنبيهات', parts.join('، و')].filter(Boolean).join(' — ');
+  });
 
   protected onDocumentClick(event: Event): void {
     const wrap: HTMLElement | null = this.host.nativeElement.querySelector('.tb__bellwrap');

@@ -10,9 +10,13 @@ const LINES: readonly BellItem[] = [
   { key: 'lnLate', label: 'مستفيدون متأخرون في القرض الحسن', count: 2, path: '/finance/loans', query: null },
 ];
 
-function setup(lines: readonly BellItem[] = []) {
+function setup(lines: readonly BellItem[] = [], state: { loading?: boolean; failed?: boolean } = {}) {
   const fixture = TestBed.createComponent(AppTopbar);
   fixture.componentRef.setInput('bell', lines);
+  fixture.componentRef.setInput('bellLoading', state.loading ?? false);
+  fixture.componentRef.setInput('bellFailed', state.failed ?? false);
+  let retries = 0;
+  fixture.componentInstance.bellRetried.subscribe(() => retries++);
   document.body.append(fixture.nativeElement);
   const el: HTMLElement = fixture.nativeElement;
   const render = () => {
@@ -27,7 +31,7 @@ function setup(lines: readonly BellItem[] = []) {
     render();
     expect(list.hidden).toBe(false);
   };
-  return { el, render, bell, list, open };
+  return { el, render, bell, list, open, retries: () => retries };
 }
 
 describe('app-topbar', () => {
@@ -50,6 +54,25 @@ describe('app-topbar', () => {
   it('the bell says the sum of its lines', () => {
     const { bell } = setup(LINES);
     expect(bell.getAttribute('aria-label')).toBe('التنبيهات — 6 بحاجة إلى إجراء');
+  });
+
+  it('does not say that nothing waits while a count is loading', () => {
+    const { list } = setup([], { loading: true });
+    expect(list.textContent).toContain('جارٍ التحميل');
+    expect(list.textContent).not.toContain('لا شيء مطلوب');
+  });
+
+  it('a count that failed: the known lines stay, the bell says so, and «إعادة المحاولة» asks again and leaves the list open', () => {
+    const { bell, list, open, render, retries } = setup(LINES, { failed: true });
+    expect(list.querySelectorAll('[data-bell-key]').length).toBe(2);
+    expect(list.textContent).toContain('تعذّر تحميل بعض الأرقام.');
+    expect(list.textContent).not.toContain('لا شيء مطلوب');
+    expect(bell.getAttribute('aria-label')).toBe('التنبيهات — 6 بحاجة إلى إجراء، وتعذّر تحميل بعض الأرقام');
+    open();
+    list.querySelector<HTMLButtonElement>('[data-testid="load-retry"] button')!.click();
+    render();
+    expect(retries()).toBe(1);
+    expect(list.hidden).toBe(false);
   });
 
   it('Escape closes the list and gives focus back to the bell', () => {

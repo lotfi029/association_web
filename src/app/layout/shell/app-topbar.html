@@ -63,7 +63,15 @@
           <span class="tb__pop-count num">{{ item.count }}</span>
         </a>
       } @empty {
-        <span class="tb__pop-empty">لا شيء مطلوب منك الآن.</span>
+        @if (!bellLoading() && !bellFailed()) {
+          <span class="tb__pop-empty">لا شيء مطلوب منك الآن.</span>
+        }
+      }
+      @if (bellLoading()) {
+        <ams-loading [compact]="true" />
+      }
+      @if (bellFailed()) {
+        <ams-load-error [compact]="true" message="تعذّر تحميل بعض الأرقام." (retried)="bellRetried.emit()" />
       }
     </div>
   </div>

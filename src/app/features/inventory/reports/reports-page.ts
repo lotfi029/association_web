@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
@@ -8,32 +8,30 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { reportCategory } from '@core/nav/ia';
 import { injectRecordOpener } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
 import { downloadCsv, toCsv } from '@core/csv/csv';
 import { XlsxExportInfo, downloadXlsxFromCsv, fileNameFrom, saveBlob } from '@core/http/download';
 import { InventoryReportsApiService } from '@data/inventory/reports-api.service';
 import type { ReportPage } from '@data/inventory/models/report.model';
-import type { LowStockRow } from '@data/inventory/models/stock-report.model';
-import type { KitchenWarehouseItem } from '@data/kitchen/models/kv2.model';
-import { inventoryOrderStores, kitchenOrderStores } from '@data/kitchen/purchase-order-stores';
 import { NameIds, ReferenceStore } from '@data/reference/reference-store';
-import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
+import { reportCell } from '@ui/report-shell/report-column';
 import type {
   ReportCellVm,
   ReportFilterKind,
   ReportFilterVm,
   ReportViewModel,
 } from '@ui/report-shell/report-view-model';
-import { LowStockOrder, type LowStockStore } from './low-stock-order';
+import { LowStockOrder } from './low-stock-order';
+import { lowStockOrdering } from './low-stock-ordering';
 import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
 import { enumOptions } from '@util/enum-labels';
-import { safeHttpResource, safeRxResource } from '@util/safe-resource';
+import { safeRxResource } from '@util/safe-resource';
 import type { SortValue } from '@util/sort-rows';
 
 const VOUCHER_TYPE_OPTIONS: readonly FieldOption[] = [
@@ -89,14 +87,14 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
     >
-      @if (canOrder()) {
-        <ams-button reportActions size="sm" popup="dialog" [disabled]="status() !== 'ready'" (click)="ordering.set(true)" data-testid="report-order">
+      @if (ordering.offered()) {
+        <ams-button reportActions size="sm" popup="dialog" [disabled]="status() !== 'ready'" (click)="ordering.open.set(true)" data-testid="report-order">
           <ams-icon name="package" [size]="16" />أمر شراء
         </ams-button>
       }
     </ams-report-shell>
-    @if (canOrder() && ordering()) {
-      <app-low-stock-order [stores]="orderStores()" [readAll]="readAll" (closed)="ordering.set(false)" />
+    @if (ordering.offered() && ordering.open()) {
+      <app-low-stock-order [stores]="ordering.stores()" [readAll]="readAll" (closed)="ordering.open.set(false)" />
     }
   `,
 })
@@ -315,9 +313,7 @@ export class InventoryReportsPage {
   private readonly openerOf = injectRecordOpener();
   private readonly cell = (row: unknown, key: string): ReportCellVm => {
     const col = this.report()?.columns.find((c) => c.key === key);
-    if (!col) return { text: '' };
-    const open = this.openerOf(col.record?.(row, this.ctx()), () => void this.result.reload());
-    return { text: col.value(row, this.ctx()), code: col.code?.(row), tone: col.tone?.(row), open };
+    return reportCell(col, row, this.ctx(), (record) => this.openerOf(record, () => void this.result.reload()));
   };
   private readonly sortValue = (row: unknown, key: string): SortValue => {
     const col = this.report()?.columns.find((c) => c.key === key);
@@ -371,37 +367,14 @@ export class InventoryReportsPage {
     (error) => this.messageOf(error),
   );
 
-  // ─── «أمر شراء» (low stock) ───
-  private readonly scopeStore = inject(ScopeStore);
-  private readonly startsOrders = computed(() => this.canRun() && !!this.report()?.purchaseOrder);
-  private readonly kitchenWarehouses = safeHttpResource<readonly KitchenWarehouseItem[]>(() =>
-    this.startsOrders() && this.permissions.has(KitchenPermissions.Purchases.Manage) ? '/api/kitchen/warehouses' : undefined,
-  );
-  /** The warehouses the caller may order for, by the check of the purchase-orders page, each with the side its order is
-   * managed from. The inventory side also needs that page's `PurchaseOrders.View`: without it the order could not open. */
-  protected readonly orderStores = computed<ReadonlyMap<string, LowStockStore>>(() => {
-    const kitchen = this.kitchenWarehouses.hasValue() ? kitchenOrderStores(this.permissions, this.kitchenWarehouses.value()) : [];
-    const main = this.permissions.has(InventoryPermissions.PurchaseOrders.View) ? inventoryOrderStores(this.permissions, this.scopeStore) : [];
-    const stores = new Map<string, LowStockStore>(main.map((s) => [s.id, { ...s, side: 'inventory' }]));
-    for (const s of kitchen) if (!stores.has(s.id)) stores.set(s.id, { ...s, side: 'kitchen' });
-    return stores;
-  });
-  protected readonly canOrder = computed(() => {
-    if (!this.startsOrders()) return false;
-    const stores = this.orderStores();
-    const asked = this.query.applied()['warehouseId'];
-    if (asked ? !stores.has(asked) : stores.size === 0) return false;
-    // Once the rows are in, one of them has to be in such a warehouse; the rows of the other pages are not known here.
-    const rows = this.items() as readonly LowStockRow[];
-    return this.status() !== 'ready' || rows.length < this.totalCount() || rows.some((r) => stores.has(r.warehouseId));
-  });
-  /** Closed again whenever the report or its filters change. */
-  protected readonly ordering = linkedSignal<unknown, boolean>({
-    source: () => [this.reportKey(), this.query.applied()],
-    computation: () => false,
-  });
-  private readonly loadScope = effect(() => {
-    if (this.startsOrders() && this.permissions.has(InventoryPermissions.PurchaseOrders.Manage)) untracked(() => this.scopeStore.ensureWarehouseScopeLoaded());
+  /** «أمر شراء», on the report that starts purchase orders. */
+  protected readonly ordering = lowStockOrdering({
+    starts: () => this.canRun() && !!this.report()?.purchaseOrder,
+    warehouseId: () => this.query.applied()['warehouseId'],
+    ready: () => this.status() === 'ready',
+    rows: () => this.items(),
+    total: () => this.totalCount(),
+    view: () => [this.reportKey(), this.query.applied()],
   });
 
   protected readonly exporting = signal(false);  protected readonly exportError = signal<string | null>(null);

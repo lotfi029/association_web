@@ -22,6 +22,9 @@ import { type Draft, documentDraft, type DraftNames, entryDraft, lineDraft, newe
 /** How many show before «عرض الباقي». */
 const NEWEST = 3;
 
+/** A name that is not in: «—» for whoever has a way to read it, nothing for the others. */
+const nameOr = (readable: boolean, name: string | undefined): string | undefined => name ?? (readable ? '—' : undefined);
+
 const paged = <T>(r: HttpResponse<readonly T[]>): PagedRows<T> => ({ items: r.body ?? [], totalCount: totalCount(r.headers, r.body?.length ?? 0) });
 
 /**
@@ -69,15 +72,17 @@ export class HomeDrafts {
   protected readonly phone = mediaSignal(PHONE_QUERY);
   protected readonly date = formatDateOnly;
   protected readonly names: DraftNames = {
-    supplier: (id) => this.reference.suppliers().get(id)?.nameAr,
-    family: (id) => this.reference.beneficiaries().get(id)?.fullNameAr,
-    warehouse: (id) => this.reference.warehouses().get(id)?.nameAr,
+    supplier: (id) => nameOr(this.reference.canLookupSuppliers(), this.reference.suppliers().get(id)?.nameAr),
+    family: (id) => nameOr(this.reference.canNameBeneficiaries(), this.reference.beneficiaries().get(id)?.fullNameAr),
+    warehouse: (id) => nameOr(this.reference.canNameWarehouses(), this.reference.warehouses().get(id)?.nameAr),
   };
 
   constructor() {
     effect(() => {
       const onScreen = this.open() ? this.drafts() : this.newest();
       this.reference.resolveSuppliers(onScreen.flatMap((d) => d.supplierId ?? []));
+      this.reference.resolveBeneficiaries(onScreen.flatMap((d) => d.familyId ?? []));
+      this.reference.resolveWarehouses(onScreen.flatMap((d) => d.targetWarehouseId ?? []));
     });
   }
 

@@ -105,7 +105,7 @@ try {
   const csv = readFileSync(csvPath, 'utf8');
   proof.check('the ledger CSV is the server\'s (Arabic header, the PR number)', dl.suggestedFilename().endsWith('.csv') && /[؀-ۿ]/.test(csv.split('\n')[0]) && csv.includes(pr.number), dl.suggestedFilename());
   for (const [r, words] of [
-    ['low-stock', ['KPROOF-INV3 زيت', 'العجز']],
+    ['low-stock', ['KPROOF-INV3 زيت', 'العجز', 'الحالة']],
     ['issues-by-family', ['KPROOF-INV3 أسرة أولى']],
     ['receipts-by-supplier', ['KPROOF-INV3 شركة توريدات', 'شراء']],
   ]) {

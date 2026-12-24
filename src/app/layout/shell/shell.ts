@@ -8,7 +8,7 @@ import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
 import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
-import { waitingLink, waitingTotal, waitingWork } from '@core/nav/waiting-work';
+import { waitingLink, waitingTotal, waitingUnknown, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { PinStore } from '@data/reference/pin.store';
@@ -69,7 +69,14 @@ const MODULE_BAR_ORDER: readonly string[] = ['hr', 'bensup', 'fin', 'inv', 'kit'
         <div class="app-shell__scrim" (click)="drawerOpen.set(false)" aria-hidden="true"></div>
       }
       <div class="app-shell__main">
-        <app-topbar [scope]="scope()" [bell]="bell()" (menuToggled)="drawerOpen.set(!drawerOpen())" />
+        <app-topbar
+          [scope]="scope()"
+          [bell]="bell()"
+          [bellLoading]="unknown().loading"
+          [bellFailed]="unknown().failed.length > 0"
+          (bellRetried)="retryCounts()"
+          (menuToggled)="drawerOpen.set(!drawerOpen())"
+        />
         <main class="app-shell__content" id="main" [attr.data-density]="compact() ? 'compact' : null">
           <router-outlet />
         </main>
@@ -211,6 +218,14 @@ export class Shell {
 
   /** The work that waits for this person: the one source of every count in the frame. */
   private readonly waiting = computed(() => waitingWork(this.has, (key) => this.navBadgeService.count(key)));
+
+  /** The counts that are not in: the bell says so instead of saying that nothing waits. */
+  protected readonly unknown = computed(() => waitingUnknown(this.has, this.navBadgeService));
+
+  /** Reads again the counts that failed. */
+  protected retryCounts(): void {
+    this.navBadgeService.invalidateMany(this.unknown().failed.map((place) => place.key));
+  }
 
   private link(page: IaPage): SidebarPageLink {
     const { path, query } = pageLink(page, this.has);

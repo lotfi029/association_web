@@ -174,9 +174,18 @@ describe('InventoryReportsPage', () => {
       answer = (req) => (req.url.endsWith('/low-stock') ? ok([{ itemCode: 'A-1', itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 1, minQty: 2, shortfall: 1 }], 40) : null);
       const { el, settle } = await open('r=low-stock&sort=qty');
       await settle();
-      expect(titles(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'الحد الأدنى', 'العجز']);
+      expect(titles(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'الحد الأدنى', 'العجز', 'الحالة']);
       expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
       expect(el.querySelector('tbody .ams-name__code')!.textContent).toBe('A-1');
+    });
+
+    it('low stock says in a pill whether the item ran out or is only under its minimum', async () => {
+      const row = { itemCode: null, itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 1, minQty: 2, shortfall: 1 };
+      answer = (req) => (req.url.endsWith('/low-stock') ? ok([row, { ...row, qty: 0 }, { ...row, qty: -1 }], 3) : null);
+      const { el, settle } = await open('r=low-stock');
+      await settle();
+      const pills = [...el.querySelectorAll('tbody tr .ams-pill')].map((p) => [p.textContent!.trim(), p.classList.contains('ams-pill--danger')]);
+      expect(pills).toEqual([['تحت الحد', false], ['نفد', true], ['نفد', true]]);
     });
 
     it('the ledger starts with the movement, its number under it; a stock document opens, another movement does not', async () => {

@@ -295,7 +295,7 @@ export class FinanceReportsPage {
       description: def.description,
       filters: this.filterVms(),
       metrics: v?.metrics ?? [],
-      hasMetrics: def.paged, // both paged reports open with their metrics
+      hasMetrics: def.hasMetrics,
       tables: (v?.tables ?? []).map((t) => ({
         title: t.title,
         columns: t.columns,

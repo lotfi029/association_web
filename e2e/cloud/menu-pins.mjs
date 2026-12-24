@@ -1,6 +1,7 @@
 // «المثبّتة» live proof (association_docs#71): the menu's pinned pages, kept on the server for each employee, as Admin and
 // as the storekeeper, through the real /login.
-//   1. A pin shows at once, is saved, is there on another device, and is removed by the same button.
+//   1. A pin shows at once, is saved, is there on another device, and is removed by the same button. A device that was open
+//      all along saves its change on top of what the other one changed.
 //   2. A refused save puts the pin back and says so.
 //   3. Two pinned pages with one name each say their module (Admin).
 //   4. A pinned page the role may not open is not shown, and stays saved (storekeeper).
@@ -61,7 +62,12 @@ async function desk(browser, role, pages) {
   const other = await login(browser, role);
   await visit(other.page, '/home');
   proof.check(`${role}: another device shows the same pins`, eq(await shownPins(other.page), ids), (await shownPins(other.page)).join(', '));
+
+  await savePins(role, [second.id]); // unpinned on a third device: the open pages do not know
+  await press(other.page, second.module, second.id);
+  proof.check(`${role}: a change made elsewhere is not undone by the next save here`, eq(await savedPins(role), []) && eq(await shownPins(other.page), []), (await savedPins(role)).join(', '));
   await other.context.close();
+  await savePins(role, ids);
 
   await page.route(`**${PREFERENCES}/menuPins`, (route) => route.abort());
   await page.locator(`[data-nav-id="${first.id}"]`).hover();

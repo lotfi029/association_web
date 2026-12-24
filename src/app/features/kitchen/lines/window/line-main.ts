@@ -8,7 +8,7 @@ import { LineStore } from './line-store';
   imports: [AmsButton],
   template: `
     @if (store.main(); as action) {
-      <ams-button variant="primary" [disabled]="store.busy()" data-testid="line-main" (click)="store.runStep()">{{ action.label }}</ams-button>
+      <ams-button variant="primary" [disabled]="store.settling()" data-testid="line-main" (click)="store.runStep()">{{ action.label }}</ams-button>
     }
   `,
   host: { style: 'display: contents' },

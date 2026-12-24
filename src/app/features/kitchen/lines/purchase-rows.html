@@ -1,0 +1,86 @@
+@if (loading()) {
+  <p class="muted" role="status">جارٍ حساب ما ينقص…</p>
+} @else {
+  @for (row of entries(); track row.key) {
+    <div class="row" role="group" [attr.aria-label]="row.nameAr" [attr.data-item-id]="row.itemId">
+      <div class="row__item">
+        <strong>{{ row.nameAr }}</strong>
+        @if (row.lineName) {
+          <span class="muted">{{ row.lineName }}</span>
+        }
+      </div>
+      <ams-field
+        kind="number"
+        label="الكمية"
+        [minValue]="0"
+        [step]="0.001"
+        [disabled]="disabled()"
+        [invalidBy]="refusedBy(row.key, 'quantity')"
+        [value]="row.quantity"
+        (valueChange)="edit(row.key, { quantity: $event })"
+      />
+      <ams-field kind="select" label="الوحدة" [options]="unitOptions(row.itemId)" [disabled]="disabled()" [value]="row.uomId" (valueChange)="edit(row.key, { uomId: $event ?? '' })" />
+      <ams-field
+        kind="number"
+        label="سعر الوحدة (اختياري)"
+        [minValue]="0"
+        [step]="0.01"
+        [disabled]="disabled()"
+        [invalidBy]="refusedBy(row.key, 'unitPrice')"
+        [value]="row.unitPrice"
+        (valueChange)="edit(row.key, { unitPrice: $event })"
+      />
+      <ams-button variant="ghost" size="sm" [disabled]="disabled()" [aria-label]="'إزالة ' + row.nameAr" (click)="remove(row.key)">إزالة</ams-button>
+    </div>
+  } @empty {
+    <p class="muted">لا ينقص البند شيء. أضف صنفًا إن أردت الشراء.</p>
+  }
+  @if (problem(); as p) {
+    <p class="problem" role="alert" [id]="problemId">{{ p.text }}</p>
+  }
+  @for (n of [picks()]; track n) {
+    <ams-entity-picker
+      data-testid="purchase-add"
+      label="إضافة صنف"
+      placeholder="ابحث عن صنف…"
+      [disabled]="disabled()"
+      [options]="productOptions()"
+      (searchChanged)="searchProducts($event)"
+      (valueChange)="add($event)"
+    />
+  }
+}
+
+@if (!draft()?.supplierId) {
+  <ams-supplier-lookup-picker
+    label="المورد (اختياري)"
+    hint="بلا مورد: «الجمعية»."
+    type="Vendor"
+    [disabled]="disabled()"
+    [search]="searchSuppliers"
+    [selectedLabel]="supplierLabel()"
+    [value]="supplierId()"
+    (valueChange)="supplierId.set($event)"
+  />
+}
+
+@if (!details()) {
+  <div>
+    <ams-button variant="ghost" data-testid="purchase-more" (click)="details.set(true)">المزيد من التفاصيل</ams-button>
+  </div>
+} @else {
+  <ng-content select="[purchaseDetails]" />
+  <p class="muted">يُسلَّم إلى {{ target().warehouseNameAr ?? 'مخزن البند' }}</p>
+  @if (draftOptions().length) {
+    <ams-field kind="select" label="أمر الشراء" [options]="draftOptions()" [disabled]="disabled()" [value]="draft()?.id ?? ''" (valueChange)="chooseDraft($event)" />
+  }
+  @if (draft()) {
+    <p class="muted">تُضاف الأصناف إلى الأمر ولا يبدأ تنفيذه، ويبقى صندوقه وملاحظاته كما هي.</p>
+  } @else {
+    <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [disabled]="disabled()" [value]="fundId() ?? ''" (valueChange)="chosenFund.set($event)" />
+  }
+  <ams-field kind="date" label="تاريخ التسليم المطلوب (اختياري)" [disabled]="disabled()" [value]="deliveryDate() ?? ''" (valueChange)="deliveryDate.set($event)" />
+  @if (!draft()) {
+    <ams-field kind="textarea" label="ملاحظات (اختياري)" [disabled]="disabled()" [value]="notes()" (valueChange)="notes.set($event)" />
+  }
+}

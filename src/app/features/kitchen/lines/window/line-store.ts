@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, InjectionToken, computed, effect, inject, signal } from '@angular/core';
-import { firstValueFrom, forkJoin, type Observable } from 'rxjs';
+import { Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
+import { firstValueFrom, forkJoin, interval, take, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions, type Permission } from '@core/permissions/permissions';
+import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -12,13 +13,17 @@ import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../../shared/kitchen-pill';
-import { lineNow, lineOrders, lineStatus } from '../line-now';
+import { BUY_ACTION, lineNow, lineOrders, lineStatus } from '../line-now';
 
 export type LineTabId = 'now' | 'materials' | 'cost' | 'log';
 
 /** The current step of «الآن»: what the one main button does. */
 export interface LineStep {
   run(): void | Promise<void>;
+  /** The button's words, when the click now does something else than the step's own action. */
+  label?(): string | null;
+  /** The step sends rows a person reads first: a card's button only opens on it. */
+  readonly readFirst?: boolean;
 }
 /** Each step component provides itself under this token; «الآن» finds it there. */
 export const LINE_STEP = new InjectionToken<LineStep>('LINE_STEP');
@@ -28,6 +33,9 @@ export type LineMenuId = 'purchase' | 'edit' | 'extra' | 'other-cost' | 'meals-o
 const P = KitchenPermissions;
 /** KPW-5: a line may be bought for while it waits for materials or is ready. */
 const BUYABLE = ['AwaitingMaterials', 'Ready'];
+/** How often, and how many times, the line is read again while the API finishes something. */
+const LOOK_EVERY_MS = 2000;
+const LOOKS = 10;
 
 /**
  * One production line open in its window or on its page: what was read, what it waits for, what the caller may do and what
@@ -37,6 +45,7 @@ const BUYABLE = ['AwaitingMaterials', 'Ready'];
 export class LineStore {
   private readonly production = inject(KitchenProductionApiService);
   private readonly runs = inject(KitchenRunsApiService);
+  private readonly purchaseOrders = inject(PurchaseOrdersApiService);
   private readonly permissions = inject(PermissionService);
   private readonly reference = inject(ReferenceStore);
   private readonly errors = inject(ErrorDisplayService);
@@ -49,7 +58,8 @@ export class LineStore {
   show(id: string | null, run: string | null, startWith: string | null): void {
     this.shown.set(id);
     this.run.set(run);
-    this.startWith = startWith;
+    this.startWith.set(startWith);
+    this.joining.set(null);
     this.editing.set(false);
     this.buying.set(false);
     this.moving.set(null);
@@ -85,13 +95,37 @@ export class LineStore {
     lineNow({ status: this.status(), orders: this.orders(), leftovers: this.leftovers().length > 0, mealsLeft: this.readyInKitchen() }),
   );
 
-  /** What it needs, has coming and still lacks; read only while it waits for materials. */
+  /** What it needs, has coming and still lacks; read only while it waits for materials or is being bought for. */
   private readonly needs = safeRxResource({
-    params: () => (this.status() === 'AwaitingMaterials' ? (this.id() ?? undefined) : undefined),
+    params: () => (this.status() === 'AwaitingMaterials' || this.buyingMore() ? (this.id() ?? undefined) : undefined),
     stream: ({ params: id }) => this.production.lineMaterials(id),
   });
+  readonly needsLoading = computed(() => this.needs.isLoading() && !this.needs.hasValue());
+  readonly needsFailed = computed(() => !!this.needs.error());
   readonly toBuy = computed(() => (this.needs.value()?.items ?? []).filter((i) => i.toBuy > 0));
   readonly onOrder = computed(() => (this.needs.value()?.items ?? []).filter((i) => i.onOrder > 0));
+
+  /** The order the step is about, read for a caller who may act on it. */
+  private readonly orderRead = safeRxResource({
+    params: () => {
+      const { action, order } = this.now();
+      return order && action && this.permissions.hasAny(action.anyOf) ? order.id : undefined;
+    },
+    stream: ({ params: id }) => this.purchaseOrders.get(id),
+  });
+  readonly order = computed(() => this.orderRead.value() ?? null);
+  readonly orderFailed = computed(() => !!this.orderRead.error());
+
+  /** A draft order this line's items were sent to join, and how much it orders once they are in. */
+  private readonly joining = signal<{ readonly orderId: string; readonly total: number } | null>(null);
+  itemsSentTo(orderId: string, total: number): void {
+    this.joining.set({ orderId, total });
+  }
+  /** The API adds them a moment after it answers; an order started before that would leave them out. */
+  readonly stillJoining = computed(() => {
+    const [joining, order] = [this.joining(), this.order()];
+    return !!joining && order?.id === joining.orderId && order.lines.reduce((sum, l) => sum + l.quantity, 0) < joining.total - 0.0005;
+  });
 
   // ─── what the caller may do ─────────────────────────────────────────────────────────────────
   has(permission: Permission): boolean {
@@ -100,13 +134,27 @@ export class LineStore {
   readonly seesCost = computed(() => this.has(P.Costing.View));
   readonly canEdit = computed(() => this.has(P.Production.Create));
   readonly canBuy = computed(() => BUYABLE.includes(this.status()) && this.has(P.MaterialRequests.Submit));
+  /** Buying has taken the step's place: for what the order on the way leaves short, or for a ready line. */
+  readonly buyingMore = computed(() => this.buying() && this.canBuy() && this.now().step !== 'buy');
+  /** The kitchen starts what it raised; an order typed by hand is started by who manages orders (the API's `/send`). */
+  readonly mayStartOrder = computed(() => {
+    const order = this.order();
+    if (!order) return false;
+    return (order.kitchenRaised ?? order.source !== 'Manual') || this.permissions.hasAny([InventoryPermissions.PurchaseOrders.Manage, P.Purchases.Manage]);
+  });
   /** The step's button, for a caller who may make its call. */
   readonly action = computed(() => {
-    const { action } = this.now();
-    return action && this.permissions.hasAny(action.anyOf) ? action : null;
+    const action = this.buyingMore() ? BUY_ACTION : this.now().action;
+    if (!action || !this.permissions.hasAny(action.anyOf)) return null;
+    if (action.id === 'start-order') return this.mayStartOrder() && !this.stillJoining() ? action : null;
+    if (action.id === 'receive') return this.order()?.toKitchen ? action : null;
+    return action;
   });
-  /** The one main button: it belongs to «الآن». */
-  readonly main = computed(() => (this.tab() === 'now' ? this.action() : null));
+  /** The one main button: it belongs to «الآن», and says what a click does at this moment. */
+  readonly main = computed(() => {
+    const action = this.tab() === 'now' ? this.action() : null;
+    return action && { id: action.id, label: this.step()?.label?.() ?? action.label };
+  });
 
   readonly menu = computed<readonly { readonly id: LineMenuId; readonly label: string }[]>(() => {
     if (!this.line()) return [];
@@ -151,33 +199,40 @@ export class LineStore {
 
   // ─── acting ─────────────────────────────────────────────────────────────────────────────────
   /** Set by «الآن» while a step is on screen. */
-  step: LineStep | null = null;
+  private readonly step = signal<LineStep | null>(null);
   readonly busy = signal(false);
+  /** A call is on its way, or the line is being read again and still shows what was just sent: nothing is sent now. */
+  readonly settling = computed(() => this.busy() || this.read.isLoading() || this.needs.isLoading() || this.orderRead.isLoading());
   /** The server's sentence for the last refused action. */
   readonly failure = signal<string | null>(null);
+  /** Grows each time a step refuses its own rows, so «الآن» brings the reason into view. */
+  readonly refusals = signal(0);
+  refusedHere(): void {
+    this.failure.set(null);
+    this.refusals.update((n) => n + 1);
+  }
 
-  private startWith: string | null = null;
-  stepReady(step: LineStep): void {
-    this.step = step;
-    const wanted = this.startWith;
-    this.startWith = null;
-    if (wanted && this.main()?.id === wanted) this.runStep();
+  private readonly startWith = signal<string | null>(null);
+  stepReady(step: LineStep | null): void {
+    this.step.set(step);
   }
   runStep(): void {
-    if (!this.busy()) void this.step?.run();
+    if (!this.settling()) void this.step()?.run();
   }
 
   /** Makes the call; true when it went through (the line is then read again). A refusal shows where `failure` is shown. */
-  async act(call: () => Observable<unknown>, success: string): Promise<boolean> {
+  async act<T>(call: () => Observable<T>, success: string | ((answer: T) => string)): Promise<boolean> {
     this.busy.set(true);
     this.failure.set(null);
     try {
-      await firstValueFrom(call(), { defaultValue: null });
-      this.toast.show(success, 'success');
+      const answer = await firstValueFrom(call(), { defaultValue: null as T });
+      this.toast.show(typeof success === 'string' ? success : success(answer), 'success');
       this.reload();
       return true;
     } catch (e) {
       this.failure.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.');
+      // The server said no: someone else may have started or received the order. With no answer at all, what is typed stays.
+      if (e instanceof HttpErrorResponse && e.status >= 400) this.orderRead.reload();
       return false;
     } finally {
       this.busy.set(false);
@@ -188,12 +243,34 @@ export class LineStore {
   readonly version = signal(0);
   /** Reads the line again and keeps it on screen meanwhile. */
   reload(): void {
+    this.look();
+    this.version.update((v) => v + 1);
+  }
+  private look(): void {
     this.read.reload();
     this.needs.reload();
-    this.version.update((v) => v + 1);
+    this.orderRead.reload();
   }
 
   constructor() {
+    // A card's button is pressed once, when its step is on screen and everything it acts on is read.
+    effect(() => {
+      const [step, wanted] = [this.step(), this.startWith()];
+      if (!wanted || !this.line() || this.settling() || (!step && this.now().action)) return;
+      untracked(() => {
+        this.startWith.set(null);
+        if (this.main()?.id === wanted && !step?.readFirst) this.runStep();
+      });
+    });
+    // What the API finishes a moment after it answers: a new order, a receipt on its way to the line, items joining a draft.
+    const unfinished = computed(() => this.now().step === 'ordering' || this.stillJoining());
+    effect((onCleanup) => {
+      if (!unfinished()) return;
+      const looks = interval(LOOK_EVERY_MS)
+        .pipe(take(LOOKS))
+        .subscribe({ next: () => !this.editing() && this.look(), complete: () => this.joining.set(null) });
+      onCleanup(() => looks.unsubscribe());
+    });
     effect(() => {
       const [detail, card] = [this.detail(), this.card()];
       if (!detail || !card) return;

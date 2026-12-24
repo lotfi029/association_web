@@ -75,3 +75,21 @@ describe('ams-field: signing in', () => {
     expect(input('كلمة المرور').getAttribute('aria-invalid')).toBe('true');
   });
 });
+
+describe('ams-field: a number on a phone', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('asks for the keyboard of digits when it cannot be below zero, and leaves a minus sign within reach when it can', () => {
+    const fixture = TestBed.createComponent(AmsField<number | null>);
+    const keyboard = (kind: string, minValue: number | null) => {
+      fixture.componentRef.setInput('kind', kind);
+      fixture.componentRef.setInput('minValue', minValue);
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('input')!.getAttribute('inputmode');
+    };
+    expect(keyboard('number', 0)).toBe('decimal');
+    expect(keyboard('number', null)).toBeNull();
+    expect(keyboard('number', -5)).toBeNull();
+    expect(keyboard('text', 0)).toBeNull();
+  });
+});

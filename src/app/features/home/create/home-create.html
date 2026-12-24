@@ -35,6 +35,9 @@
   }
 </ng-template>
 
+<!-- What the page puts under the buttons. -->
+<ng-template #under><ng-content /></ng-template>
+
 <section class="add" aria-labelledby="home-create-h" data-testid="home-create">
   <div class="add__head">
     <h2 id="home-create-h">ماذا تريد أن تضيف؟</h2>
@@ -81,6 +84,9 @@
     </ul>
   }
 
+  @if (!phone() && !searching() && !open()) {
+    <ng-container [ngTemplateOutlet]="under" />
+  }
   @if (phone()) {
     <button type="button" class="add__all add__all--phone" (click)="setOpen(true)" data-testid="home-create-all">
       <ams-icon name="search" [size]="20" />ابحث في كل الأنواع
@@ -89,6 +95,7 @@
 </section>
 
 @if (phone()) {
+  <ng-container [ngTemplateOutlet]="under" />
   <ams-drawer sizeKey="home-create" title="كل الأنواع" [open]="open()" [tallOnPhone]="true" (closed)="setOpen(false)">
     @if (open()) {
       <div class="sheet__find">

@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map, type Observable } from 'rxjs';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { waitingTotal, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { IA_PAGES, IaPage, REPORT_CATEGORY_ICON, resolveTab, tabAllowed } from '@core/nav/ia';
@@ -211,14 +212,13 @@ export class HubPage implements AsksBeforeLeaving {
       .map((t) => ({ id: t.id, label: t.label, on: t.id === active.id, query: { [page.tabParam]: t.id } }));
   });
 
+  /** The work that waits on this page: the same rows as the menu and the bell. */
+  private readonly waiting = computed(() => waitingWork(this.has, (key) => this.badges.count(key)).filter((w) => w.page.id === this.page()?.id));
+
   protected readonly tabItems = computed<readonly TabItem[]>(() =>
     (this.page()?.tabs ?? [])
       .filter((t) => !t.under && tabAllowed(t, this.has))
-      .map((t) => {
-        const counts = (t.badgeKeys ?? []).map((k) => this.badges.count(k)).filter((n): n is number => n !== null);
-        const total = counts.reduce((a, b) => a + b, 0);
-        return { id: t.id, label: t.label, count: total > 0 ? total : null };
-      }),
+      .map((t) => ({ id: t.id, label: t.label, count: waitingTotal(this.waiting().filter((w) => w.tab.id === t.id)) || null })),
   );
 
   /** D4: the header's «جديد» actions the caller may use (the create permission and the tab itself). */

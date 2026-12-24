@@ -1,10 +1,11 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, linkedSignal, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { FormField, form, required, submit } from '@angular/forms/signals';
 import { AuthService } from '@core/auth/auth.service';
 import { readSignOutNotice } from '@core/auth/sign-out-notice';
+import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
@@ -12,6 +13,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
+import { SIGN_IN_ERROR_ID, SignInFrame } from '../sign-in-frame/sign-in-frame';
 
 interface LoginModel {
   userNameOrEmail: string;
@@ -28,7 +30,7 @@ interface LoginModel {
  */
 @Component({
   selector: 'app-login-page',
-  imports: [FormField, AmsButton, AmsField],
+  imports: [FormField, AmsButton, AmsField, SignInFrame],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -50,7 +52,15 @@ export class LoginPage {
   });
 
   protected readonly submitting = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  /** Why the last try failed, until something is edited. */
+  protected readonly errorMessage = linkedSignal<LoginModel, string | null>({ source: this.model, computation: () => null });
+  /** That failure is about what was typed, and the server does not say in which field: both point at the one sentence. */
+  protected readonly refusedBy = linkedSignal<LoginModel, string | null>({ source: this.model, computation: () => null });
+  /** What a submit found missing, until the field is edited. */
+  protected readonly userError = linkedSignal<string, string | null>({ source: () => this.model().userNameOrEmail, computation: () => null });
+  protected readonly passwordError = linkedSignal<string, string | null>({ source: () => this.model().password, computation: () => null });
+
+  protected readonly helpOpen = signal(false);
 
   /** A one-shot notice left by a deliberate sign-out elsewhere (H2's department-manager stamp
    * trap is the one case that exists so far) — read once via `localStorage`, not a toast (no
@@ -60,7 +70,11 @@ export class LoginPage {
   protected readonly notice = signal<string | null>(readSignOutNotice());
 
   protected async onSubmit(): Promise<void> {
+    if (this.submitting()) return;
     this.errorMessage.set(null);
+    this.refusedBy.set(null);
+    this.userError.set(this.loginForm.userNameOrEmail().errors()[0]?.message ?? null);
+    this.passwordError.set(this.loginForm.password().errors()[0]?.message ?? null);
     await submit(this.loginForm, async () => {
       this.submitting.set(true);
       const { userNameOrEmail, password } = this.model();
@@ -84,9 +98,10 @@ export class LoginPage {
             this.errorMessage.set(this.i18n.t('common.tooManyRequests'));
           } else {
             // Auth.InvalidCredentials / Auth.AccessRevoked / Auth.EmployeeInactive — all three,
-            // and only these three, per G5. The message is whichever of them the server sent;
+            // and only these three, per G5. The sentence is the server's own, as it comes;
             // this screen doesn't try to say more (see the class doc above).
-            this.errorMessage.set(this.errorDisplay.messageFor(error));
+            this.errorMessage.set(this.errorDisplay.refusalFor(error));
+            if (hasCode(error, 'Auth.InvalidCredentials')) this.refusedBy.set(SIGN_IN_ERROR_ID);
           }
         } else {
           this.errorMessage.set(this.i18n.t('common.unexpectedError'));

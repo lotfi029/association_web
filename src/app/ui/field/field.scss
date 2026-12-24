@@ -1,11 +1,13 @@
+@use '../../../styles/breakpoints' as bp;
+
 // Design v2 field: 38px, --border-2, radius 10, 0 12px, 14px; label 13/500, hint 12 --text-2.
 .ams-fgroup {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s1);
 
   label {
-    font-size: 13px;
+    font-size: var(--fs-sm);
     font-weight: 500;
     color: var(--text);
   }
@@ -20,9 +22,77 @@
 
   &__error {
     order: 2;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--danger);
     line-height: 1.5;
+  }
+
+  // It stays on the page while empty, so that a screen reader hears the note when it comes.
+  &__caps {
+    order: 1;
+    font-size: var(--fs-label);
+    color: var(--warning);
+    line-height: 1.5;
+
+    &:empty {
+      position: absolute;
+    }
+  }
+
+  // The box around a one-line input: it only matters when something stands inside it.
+  &__box {
+    display: contents;
+
+    &--start,
+    &--end {
+      display: block;
+      position: relative;
+    }
+
+    &--start .ams-field {
+      padding-inline-start: var(--s7);
+    }
+
+    &--end .ams-field {
+      padding-inline-end: var(--s8);
+
+      // Edge draws its own eye.
+      &::-ms-reveal {
+        display: none;
+      }
+    }
+  }
+
+  &__icon {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: var(--s3);
+    align-items: center;
+    color: var(--text-3);
+    pointer-events: none;
+  }
+
+  &__eye {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--r-input);
+    background: none;
+    color: var(--text-2);
+
+    &:hover:not(:disabled) {
+      color: var(--text);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
   }
 }
 

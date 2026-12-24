@@ -114,6 +114,10 @@
   .n {
     text-align: end;
   }
+  // The end of a right-to-left heading is the start of its left-to-right figures.
+  .n[dir='ltr'] {
+    text-align: start;
+  }
 
   input {
     width: 100%;

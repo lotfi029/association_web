@@ -1,0 +1,42 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { AmsMenuButton, type MenuItem } from '@ui/menu-button/menu-button';
+import type { LineOnTop } from './line-on-top';
+import { LineStore, type LineMenuId } from './line-store';
+
+/** «المزيد»: every action but the main one. */
+@Component({
+  selector: 'app-kitchen-line-more',
+  imports: [AmsMenuButton],
+  template: `<ams-menu-button label="المزيد" icon="menu" variant="secondary" testId="line-more" [items]="items()" (selected)="choose($event)" />`,
+})
+export class LineMore {
+  private readonly store = inject(LineStore);
+  readonly onTop = input.required<LineOnTop>();
+  protected readonly items = computed<readonly MenuItem[]>(() => this.store.menu().map((m) => ({ ...m, path: null, query: null })));
+
+  protected choose(id: string): void {
+    const { store } = this;
+    switch (id as LineMenuId) {
+      case 'purchase':
+        store.goTo('now');
+        return store.buying.set(true);
+      case 'edit':
+        store.goTo('now');
+        return store.editing.set(true);
+      case 'extra':
+        return store.goTo('materials');
+      case 'other-cost':
+        return store.goTo('cost');
+      case 'meals-out':
+      case 'meals-back':
+        store.goTo('log');
+        return store.moving.set(id === 'meals-out' ? 'out' : 'back');
+      case 'print':
+        return window.print();
+      case 'cancel':
+        return this.onTop().askCancel();
+      case 'delete':
+        return this.onTop().askDelete();
+    }
+  }
+}

@@ -31,6 +31,7 @@ const GROUPS: readonly SidebarGroupLinks[] = [
       [width]="width()"
       (widthChanged)="widths.push($event)"
       (collapseToggled)="collapses = collapses + 1"
+      (closed)="closes = closes + 1"
       (pinToggled)="pinned.push($event)"
     />
   `,
@@ -42,6 +43,7 @@ class Host {
   readonly rail = signal(true);
   readonly pins = signal<readonly string[]>([]);
   collapses = 0;
+  closes = 0;
   readonly pinned: string[] = [];
   readonly width = signal<number | null>(null);
   readonly widths: number[] = [];
@@ -67,6 +69,7 @@ describe('app-sidebar (UIA-S)', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     document.body.innerHTML = '';
     TestBed.resetTestingModule();
   });
@@ -83,9 +86,63 @@ describe('app-sidebar (UIA-S)', () => {
     expect([...el.querySelectorAll('[data-flyout-nav-id]')].map((e) => e.getAttribute('data-flyout-nav-id'))).toEqual(['ktoday', 'kprod', 'kmeals']);
   });
 
+  it('shows the logo as one drawing in the colour of its text, and no picture, open and collapsed', () => {
+    const { el, host, render } = setup((h) => h.rail.set(false));
+    const brand = el.querySelector<HTMLElement>('.sb__brand')!;
+    for (const rail of [false, true]) {
+      host.rail.set(rail);
+      render();
+      expect(brand.querySelectorAll('ams-brand-mark svg path').length).toBe(1);
+      expect(brand.querySelector('path')!.getAttribute('fill')).toBe('currentColor');
+      expect(el.querySelector('img')).toBeNull();
+    }
+    expect(brand.textContent).toContain('رواد');
+    expect(brand.textContent).toContain('للأعمال الخيرية');
+  });
+
+  it('collapsed: the module of the current page is announced as current, and only that one', () => {
+    const { host, mod, render } = setup();
+    expect(mod('kit').getAttribute('aria-current')).toBe('true');
+    expect(mod('inv').getAttribute('aria-current')).toBeNull();
+    host.active.set('stock');
+    render();
+    expect(mod('kit').getAttribute('aria-current')).toBeNull();
+    expect(mod('inv').getAttribute('aria-current')).toBe('true');
+    host.active.set('home');
+    render();
+    expect(mod('inv').getAttribute('aria-current')).toBeNull();
+  });
+
+  it('open: the current page is marked, and its module takes the mark while it is closed by hand', () => {
+    const { el, mod, render } = setup((h) => h.rail.set(false));
+    const marked = () => [...el.querySelectorAll('[aria-current]')].map((e) => e.getAttribute('data-nav-id') ?? e.getAttribute('data-mod-id'));
+    expect(mod('kit').getAttribute('aria-expanded')).toBe('true');
+    expect(marked()).toEqual(['kprod']);
+    expect(mod('kit').getAttribute('aria-current')).toBeNull();
+    mod('kit').click();
+    render();
+    expect(el.querySelector<HTMLElement>('#sb-group-kit')!.hidden).toBe(true);
+    expect(mod('kit').getAttribute('aria-current')).toBe('true');
+  });
+
+  it('phone: the menu has «إغلاق» in its header, which asks to close it; on a desktop there is none, open or collapsed', () => {
+    const closeButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.sb__brand button[aria-label="إغلاق"]');
+    const desktop = setup((h) => h.rail.set(false));
+    expect(closeButton(desktop.el)).toBeNull();
+    desktop.host.rail.set(true);
+    desktop.render();
+    expect(closeButton(desktop.el)).toBeNull();
+    desktop.fixture.destroy();
+
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const phone = setup();
+    closeButton(phone.el)!.click();
+    expect(phone.host.closes).toBe(1);
+  });
+
   it('labels the collapse button by state and emits on click', () => {
     const { el, host, render } = setup((h) => h.rail.set(false));
-    const button = el.querySelector<HTMLButtonElement>('[data-testid="sb-collapse"]')!;
+    const button = el.querySelector<HTMLButtonElement>('[data-testid="sb-collapse"] button')!;
     expect(button.textContent!.trim()).toBe('طي القائمة');
     button.click();
     expect(host.collapses).toBe(1);

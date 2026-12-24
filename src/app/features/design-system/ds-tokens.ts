@@ -1,12 +1,13 @@
 import { Component } from '@angular/core';
 import { number } from '@core/format/format';
+import { AmsBrandMark } from '@ui/brand-mark/brand-mark';
 import { AmsPill } from '@ui/pill/pill';
 
 /** D0: the DesignSystem artboard's token panels (surfaces, identity, tones, type, radii/spacing), read from the live
  * CSS variables — a child of the design-system page so each stylesheet stays inside the component-style budget. */
 @Component({
   selector: 'app-ds-tokens',
-  imports: [AmsPill],
+  imports: [AmsBrandMark, AmsPill],
   styleUrl: './ds-tokens.scss',
   host: { style: 'display: contents' },
   template: `
@@ -43,9 +44,10 @@ import { AmsPill } from '@ui/pill/pill';
             }
           </div>
           <div class="ds__brand">
-            <img class="ds__mark" src="brand/rowad-mark.png" alt="" width="40" height="40" />
+            <ams-brand-mark class="ds__mark" />
             <div><b>رواد</b><span>للأعمال الخيرية</span></div>
-            <span class="ds__brand-note">لون الهوية للشعار فقط. كل عناصر الواجهة التفاعلية تستخدم اللون الأساسي.</span>
+            <span class="ds__mark-dark"><ams-brand-mark [height]="72" /></span>
+            <span class="ds__brand-note">الشعار رسم واحد يأخذ لون النص حوله: داكن في القائمة، وأبيض على الأرضية الداكنة. عناصر الواجهة التفاعلية تستخدم اللون الأساسي.</span>
           </div>
         </section>
 
@@ -103,7 +105,7 @@ export class DsTokens {
     { token: '--accent', role: 'الأساسي' },
     { token: '--accent-h', role: 'عند المرور' },
     { token: '--accent-bg', role: 'خلفية فاتحة' },
-    { token: '--brand', role: 'الشعار فقط' },
+    { token: '--heading', role: 'العناوين والشعار' },
   ] as const;
   protected readonly tones = [
     { variant: 'success', label: 'نشط · معتمد' },

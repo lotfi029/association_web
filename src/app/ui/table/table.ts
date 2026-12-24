@@ -79,7 +79,7 @@ export class AmsCellTemplateDirective<T> {
  * than joining that shared, owner-approved set.
  */
 /** See the class doc comment above (S3) for how this number was derived. */
-const CARD_BREAKPOINT_PX = 1080;
+export const CARD_BREAKPOINT_PX = 1080;
 
 @Component({
   selector: 'ams-table',

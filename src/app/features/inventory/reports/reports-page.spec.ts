@@ -82,6 +82,65 @@ describe('InventoryReportsPage', () => {
     expect(el.querySelector('[data-testid="report-no-match"]')).toBeNull();
   });
 
+  describe('rows per page', () => {
+    const ledger = (total: number) => (req: HttpRequest<unknown>) => {
+      if (!req.url.endsWith('/low-stock')) return null;
+      const [page, size] = [Number(req.params.get('page')), Number(req.params.get('pageSize'))];
+      const all = Array.from({ length: total }, (_, i) => ({ itemId: `i${i}`, itemCode: null, itemNameAr: `صنف ${i + 1}`, warehouseNameAr: 'مخزن', qty: 1, minQty: 2, shortfall: 1 }));
+      return ok(all.slice(page * size, page * size + size), total);
+    };
+    const asked = () => calls.filter((c) => c.url.endsWith('/low-stock')).map((c) => `${c.params.get('page')}/${c.params.get('pageSize')}`);
+    const line = (el: HTMLElement) => el.querySelector('[data-testid="list-pager"] [role="status"]')?.textContent;
+
+    it('opens with the rows the window holds, asked for once; a pick and a page are in the address', async () => {
+      answer = ledger(130);
+      const { el, settle, button } = await open('r=low-stock');
+      await settle();
+      const held = el.querySelectorAll('tbody tr').length;
+      expect(held).toBeGreaterThanOrEqual(5);
+      expect(asked()).toEqual([`0/${held}`]);
+      expect(line(el)).toBe(`يظهر 1 إلى ${held} من 130`);
+      expect(button('السابق').disabled).toBe(true);
+      expect(address()).toEqual({ m: 'inventory', r: 'low-stock' });
+
+      button('100').click();
+      await settle();
+      await settle();
+      expect(address()).toMatchObject({ pageSize: '100' });
+      button('التالي').click();
+      await settle();
+      await settle();
+      expect(address()).toMatchObject({ page: '2', pageSize: '100' });
+      expect(line(el)).toBe('يظهر 101 إلى 130 من 130');
+      expect(button('التالي').disabled).toBe(true);
+      expect(asked().slice(1)).toEqual(['0/100', '1/100']);
+    });
+
+    it('offers 500, but 200 where the endpoint refuses more, also for an address that names more', async () => {
+      answer = (req) => ledger(130)(req) ?? ok([{ number: '1', openUnitCount: 1, unitCount: 1, daysOut: null }], 1);
+      const { harness, el, settle } = await open('r=lending-by-donor');
+      const largest = async (r: string) => {
+        await harness.navigateByUrl(`/reports?m=inventory&r=${r}&pageSize=900`);
+        await settle();
+        await settle();
+        return [...el.querySelectorAll('[data-testid="list-pager"] [role="group"] button')].at(-1)!.textContent!.trim();
+      };
+      expect(await largest('low-stock')).toBe('500');
+      expect(await largest('lendings')).toBe('200');
+      expect(await largest('retirements')).toBe('200');
+      const sent = calls.filter((c) => ['/api/inventory/lendings', '/api/inventory/retirement-requests'].includes(c.url));
+      expect(sent.map((c) => c.params.get('pageSize'))).toEqual(['200', '200']);
+    });
+
+    it('a report that does not page shows every row and no rows-per-page control', async () => {
+      answer = (req) => (req.url.endsWith('/utilisation') ? of(new HttpResponse({ body: Array.from({ length: 130 }, () => ({ productNameAr: 'سرير' })) })) : null);
+      const { el, settle } = await open('r=lending-utilisation');
+      await settle();
+      expect(el.querySelectorAll('tbody tr').length).toBe(130);
+      expect(el.querySelector('[data-testid="list-pager"]')).toBeNull();
+    });
+  });
+
   it('prints every row with its name, though the names of the other pages were never asked for', async () => {
     denied = [BeneficiariesPermissions.Beneficiaries.View];
     const total = 230;

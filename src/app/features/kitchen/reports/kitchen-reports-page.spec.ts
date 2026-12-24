@@ -86,6 +86,20 @@ describe('KitchenReportsPage', () => {
     expect(address()).toEqual({ m: 'kitchen', r: 'production-cost' });
   });
 
+  it('a row report asks once for the rows the window holds, up to 500; one of several tables has no footer', async () => {
+    answer = (req) =>
+      req.url.endsWith('/returns') ? of(new HttpResponse({ body: [{ number: 'م-1' }], headers: new HttpHeaders({ 'X-Total-Count': '300' }) })) : null;
+    const { harness, el, settle } = await open('r=returns');
+    await settle();
+    const sizes = calls.filter((c) => c.url.endsWith('/returns')).map((c) => c.params.get('pageSize'));
+    expect(sizes.length).toBe(1);
+    const buttons = [...el.querySelectorAll('[data-testid="list-pager"] [role="group"] button')].map((b) => b.textContent!.trim());
+    expect(buttons).toEqual([`حسب الشاشة (${sizes[0]})`, '20', '100', '500']);
+    await harness.navigateByUrl('/reports?m=kitchen&r=distribution');
+    await settle();
+    expect(el.querySelector('[data-testid="list-pager"]')).toBeNull();
+  });
+
   it('prints every row of a paged report, 200 at a time from page 0', async () => {
     const all = Array.from({ length: 205 }, (_, i) => ({ number: `م-${i + 1}` }));
     answer = (req) => {

@@ -116,6 +116,8 @@
 
 <p class="sr-only" role="status">{{ noMatch() ? noMatchText + '. ' + noMatchHint : '' }}</p>
 
+<!-- Here in every state, so the rows that fit are known before the first are asked for. -->
+<div class="rshell__body" amsFitRows [rowHeight]="rowHeight()" [reserve]="reserve()" (fitRows)="onFit($event)">
 @if (blocked(); as msg) {
   <div class="rshell__state"><ams-empty [message]="msg" /></div>
 } @else if (missingMessage(); as msg) {
@@ -150,14 +152,18 @@
       }
     </div>
   </ams-print-page>
-  @if (paged()) {
-    <ams-pager
-      [page]="query().page()"
-      [pageSize]="query().pageSize()"
-      [totalCount]="v.totalCount ?? 0"
-      (pageChanged)="changePage($event)"
-    />
-  }
 } @else {
   <div class="rshell__state rshell__loading">جارٍ التحميل…</div>
+}
+</div>
+@if (footerTotal(); as total) {
+  <ams-pager
+    [page]="query().page()"
+    [pageSize]="query().pageSize()"
+    [totalCount]="total"
+    [maxSize]="query().maxPageSize()"
+    [fitSize]="query().fitSize()"
+    [fitting]="query().fitting()"
+    (pageChanged)="changePage($event)"
+  />
 }

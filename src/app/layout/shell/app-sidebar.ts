@@ -1,5 +1,7 @@
 import { afterNextRender, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AmsBrandMark } from '@ui/brand-mark/brand-mark';
+import { AmsButton } from '@ui/button/button';
 import { AmsIcon, IconName } from '@ui/icon/icon';
 import { useOverlay } from '@ui/overlay/overlay-stack';
 
@@ -43,11 +45,12 @@ export function clampSidebarWidth(value: unknown): number {
 }
 
 /**
- * D1 (design v2): the one dark sidebar, ported from `design/v2/Sidebar.dc.html` — 256px on `--side-bg`, the 84px brand
- * header, «الرئيسية» with its badge, «الوحدات» and the five collapsible module groups (the active one opens on its own,
- * gold header, chevron turned), «التقارير» / «الإعدادات» at the root, and the user card with sign-out at the bottom.
- * The active page is white with `aria-current="page"`. Every group's links stay in the DOM (a collapsed group's are
- * `hidden`), so `data-nav-id` lists the user's whole nav, each id on exactly one element.
+ * The one sidebar, on the light teal frame: the drawn logo mark with the name and the collapse button, «الرئيسية» with its
+ * badge, «المثبّتة», «الوحدات» and the collapsible module groups (the active one opens on its own), «التقارير» /
+ * «الإعدادات» at the root, and the user card with sign-out at the bottom. The current page is white with
+ * `aria-current="page"`; while its module's pages are not listed (the rail, or a group closed by hand) the module's button
+ * takes the mark, with `aria-current="true"`. Every group's links stay in the DOM (a collapsed group's are `hidden`), so
+ * `data-nav-id` lists the user's whole nav, each id on exactly one element.
  *
  * UIA-S (plan §S): `rail` = the user collapsed it (the shell keeps that in `ams.sidebar.collapsed`); between 901 and
  * 1199px the rail is forced. In the rail a module icon opens a flyout (menu-button pattern) listing its pages by name and
@@ -59,7 +62,7 @@ export function clampSidebarWidth(value: unknown): number {
  */
 @Component({
   selector: 'app-sidebar',
-  imports: [RouterLink, AmsIcon],
+  imports: [RouterLink, AmsBrandMark, AmsButton, AmsIcon],
   templateUrl: './app-sidebar.html',
   styleUrl: './app-sidebar.scss',
   host: {
@@ -88,6 +91,8 @@ export class AppSidebar {
   readonly signedOut = output<void>();
   readonly navigated = output<void>();
   readonly collapseToggled = output<void>();
+  /** «إغلاق» in the phone drawer's header. */
+  readonly closed = output<void>();
   readonly pinToggled = output<string>();
 
   private readonly injector = inject(Injector);
@@ -115,7 +120,7 @@ export class AppSidebar {
 
   // ─── rail ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   private readonly forcedRail = mediaSignal(FORCED_RAIL_QUERY);
-  private readonly drawer = mediaSignal(DRAWER_QUERY);
+  protected readonly drawer = mediaSignal(DRAWER_QUERY);
   /** The icon rail is on screen: the user's choice or the forced range, never in the drawer. */
   protected readonly railActive = computed(() => !this.drawer() && (this.rail() || this.forcedRail()));
 
@@ -170,6 +175,11 @@ export class AppSidebar {
 
   protected isOpen(id: string): boolean {
     return this.toggled()[id] ?? false;
+  }
+
+  /** The current page's module, while its pages are not listed: the button is what says where the person is. */
+  protected marksCurrent(id: string): boolean {
+    return this.activeGroupId() === id && (this.railActive() || !this.isOpen(id));
   }
 
   protected toggle(id: string): void {

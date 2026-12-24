@@ -88,6 +88,8 @@ export interface ReportDef {
   /** Tiles from the API's own totals (`ReportPage.meta`). */
   metrics?(meta: Readonly<Record<string, number | null>>): readonly ReportMetricDef[];
   readonly notPaged?: boolean;
+  /** The most rows the endpoint gives in one page when it is not the usual 500; it refuses more. */
+  readonly maxPageSize?: number;
   /** LR: the report's own read permission when it is not `Inventory.Reports.View` (the catalog's `anyOf`). */
   readonly permission?: string;
   /** INV3-W5 (AF-7): other permissions that also run it - the balance and low stock with `Stock.View`, the ledger with
@@ -360,6 +362,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     label: 'سجل الإعارات',
     description: 'كل إعارة: تاريخها ومدتها وموعد إرجاعها وانتهاؤها الفعلي وعدد أجهزتها.',
     group: 'الإعارة والأجهزة',
+    maxPageSize: 200,
     requires: [],
     permission: 'Inventory.Lending.View',
     filters: [
@@ -550,6 +553,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     label: 'التكهين',
     description: 'طلبات التكهين بسببها وطريقة التصرف وقيمتها وحالتها.',
     group: 'الإعارة والأجهزة',
+    maxPageSize: 200,
     requires: [],
     permission: 'Inventory.Lending.View',
     filters: [

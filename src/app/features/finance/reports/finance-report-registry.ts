@@ -1,5 +1,6 @@
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
+import type { RecordRef } from '@core/nav/record-window';
 import type { LoanFundSummary } from '@data/finance/models/loan.model';
 import type { PositionReport } from '@data/finance/models/position.model';
 import type {
@@ -14,8 +15,12 @@ import type {
   MovementReport,
   RegisterPage,
 } from '@data/finance/models/finance-report.model';
+import type { PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
+import type { SortValue } from '@util/sort-rows';
 import type { AssociationMoneyReport, FamilyReceivedReport, PartyBalancesReport } from '@data/finance/models/party-account.model';
+import { activePill } from '../shared/finance-errors';
+import { statusPill } from '../transactions/transaction-labels';
 
 /**
  * W11 (prototype v3.5 `vFRep` / `FREPS`) — the one Finance report registry, the Kitchen/Inventory registry pattern
@@ -54,10 +59,23 @@ export interface FinanceReportColumn {
   readonly numeric?: boolean;
 }
 
+/** A cell: its text alone, or with what it sorts by (a figure), the code under it, the record it opens, its pill's tone. */
+export type FinanceReportCell =
+  | string
+  | {
+      readonly text: string;
+      readonly sort?: SortValue;
+      readonly code?: string | null;
+      readonly record?: RecordRef | null;
+      readonly tone?: PillVariant;
+    };
+
 export interface FinanceReportTable {
   readonly title?: string;
   readonly columns: readonly FinanceReportColumn[];
-  readonly rows: readonly Readonly<Record<string, string>>[];
+  readonly rows: readonly Readonly<Record<string, FinanceReportCell>>[];
+  /** The rows are a calculation read from top to bottom: they keep their order, so the titles do not sort. */
+  readonly fixedOrder?: true;
   readonly footer?: Readonly<Record<string, string>>;
   readonly empty?: string;
 }
@@ -136,28 +154,35 @@ const period = (from: string, to: string) => `من ${formatDateOnly(from)} إل�
 const yesNo = (value: boolean) => (value ? 'نعم' : '—');
 const text = (value: string | null | undefined) => (value && value.trim() ? value : '—');
 
+const amount = (value: number): FinanceReportCell => ({ text: money(value), sort: value });
+const pill = (p: { readonly variant: PillVariant; readonly label: string }): FinanceReportCell => ({ text: p.label, tone: p.variant });
+const accountCell = (a: { readonly accountId: string; readonly number: string; readonly nameAr: string }): FinanceReportCell => ({
+  text: a.nameAr,
+  code: a.number,
+  record: { kind: 'account', id: a.accountId },
+});
+const fundCell = (id: string, name: string): FinanceReportCell => ({ text: name, record: { kind: 'fund', id } });
+
 const FROM: FinanceReportFilterDef = { param: 'from', label: 'من تاريخ', kind: 'date', required: true, defaultValue: 'monthStart' };
 const TO: FinanceReportFilterDef = { param: 'to', label: 'إلى تاريخ', kind: 'date', required: true, defaultValue: 'today' };
 const FUND_OPTIONAL: FinanceReportFilterDef = { param: 'fundId', label: 'الصندوق', kind: 'fund', defaultValue: 'headerFund' };
 
 const MOVEMENT_COLUMNS: readonly FinanceReportColumn[] = [
-  { key: 'number', label: 'الحساب' },
-  { key: 'name', label: 'الاسم' },
+  { key: 'name', label: 'الحساب' },
   { key: 'type', label: 'النوع' },
   { key: 'opening', label: 'رصيد أول الفترة', numeric: true },
   { key: 'in', label: 'وارد', numeric: true },
   { key: 'out', label: 'صادر', numeric: true },
   { key: 'closing', label: 'رصيد آخر الفترة', numeric: true },
 ];
-function movementRows(accounts: readonly AccountMovement[]): Record<string, string>[] {
+function movementRows(accounts: readonly AccountMovement[]): FinanceReportTable['rows'] {
   return accounts.map((a) => ({
-    number: a.number,
-    name: a.nameAr,
+    name: accountCell(a),
     type: enumLabel('accountType', a.type),
-    opening: money(a.opening),
-    in: money(a.in),
-    out: money(a.out),
-    closing: money(a.closing),
+    opening: amount(a.opening),
+    in: amount(a.in),
+    out: amount(a.out),
+    closing: amount(a.closing),
   }));
 }
 
@@ -168,12 +193,12 @@ function categoryTable(title: string, rows: readonly CategoryAmount[]): FinanceR
       { key: 'category', label: 'البند' },
       { key: 'amount', label: 'المبلغ', numeric: true },
     ],
-    rows: rows.map((c) => ({ category: text(c.categoryNameAr), amount: money(c.amount) })),
+    rows: rows.map((c) => ({ category: text(c.categoryNameAr), amount: amount(c.amount) })),
     empty: 'لا مبالغ في الفترة.',
   };
 }
 
-function groupTable(title: string, head: string, rows: readonly IncomeExpenseGroup[]): FinanceReportTable {
+function groupTable(title: string, head: string, kind: 'fund' | 'account', rows: readonly IncomeExpenseGroup[]): FinanceReportTable {
   return {
     title,
     columns: [
@@ -181,7 +206,7 @@ function groupTable(title: string, head: string, rows: readonly IncomeExpenseGro
       { key: 'income', label: 'الإيرادات', numeric: true },
       { key: 'expense', label: 'المصروفات', numeric: true },
     ],
-    rows: rows.map((g) => ({ name: g.nameAr, income: money(g.income), expense: money(g.expense) })),
+    rows: rows.map((g) => ({ name: { text: g.nameAr, record: { kind, id: g.id } }, income: amount(g.income), expense: amount(g.expense) })),
     empty: 'لا حركات في الفترة.',
   };
 }
@@ -198,7 +223,7 @@ function movementView(r: MovementReport): FinanceReportView {
       {
         columns: MOVEMENT_COLUMNS,
         rows: movementRows(r.accounts),
-        footer: { number: 'الإجمالي', opening: money(r.opening), in: money(r.in), out: money(r.out), closing: money(r.closing) },
+        footer: { name: 'الإجمالي', opening: money(r.opening), in: money(r.in), out: money(r.out), closing: money(r.closing) },
         empty: 'لا حسابات من هذا النوع في النطاق.',
       },
     ],
@@ -241,11 +266,12 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         tables: [
           {
             title: 'ملخص الصندوق',
+            fixedOrder: true,
             columns: [
               { key: 'item', label: 'البند' },
               { key: 'amount', label: 'المبلغ', numeric: true },
             ],
-            rows: lines.map(([item, amount]) => ({ item, amount: money(amount) })),
+            rows: lines.map(([item, value]) => ({ item, amount: money(value) })),
           },
           categoryTable('الإيرادات حسب البند', r.incomeByCategory),
           categoryTable('المصروفات حسب البند', r.expenseByCategory),
@@ -277,9 +303,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         tables: [
           {
             columns: [
+              { key: 'name', label: 'الحركة' },
               { key: 'date', label: 'التاريخ' },
-              { key: 'number', label: 'المستند' },
-              { key: 'type', label: 'النوع' },
               { key: 'category', label: 'البند' },
               { key: 'party', label: 'الطرف' },
               { key: 'reference', label: 'المرجع' },
@@ -288,9 +313,12 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'running', label: 'الرصيد', numeric: true },
             ],
             rows: r.rows.map((x) => ({
+              name: {
+                text: enumLabel('ledgerEntryType', x.entryType),
+                code: x.number,
+                record: x.transactionId ? { kind: 'transaction', id: x.transactionId } : null,
+              },
               date: formatDateOnly(x.date),
-              number: text(x.number),
-              type: enumLabel('ledgerEntryType', x.entryType),
               category: text(x.categoryNameAr),
               party: text(x.counterpartyAr),
               reference: text(x.reference),
@@ -323,20 +351,18 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         tables: r.funds.map((f) => ({
           title: `${f.fundNameAr} — نقدية ${money(f.cash)} · بنوك ${money(f.bank)}`,
           columns: [
-            { key: 'number', label: 'الحساب' },
-            { key: 'name', label: 'الاسم' },
+            { key: 'name', label: 'الحساب' },
             { key: 'type', label: 'النوع' },
             { key: 'active', label: 'الحالة' },
             { key: 'balance', label: 'الرصيد', numeric: true },
           ],
           rows: f.accounts.map((a) => ({
-            number: a.number,
-            name: a.nameAr,
+            name: accountCell(a),
             type: enumLabel('accountType', a.type),
-            active: a.isActive ? 'نشط' : 'معطّل',
-            balance: money(a.balance),
+            active: pill(activePill(a.isActive)),
+            balance: amount(a.balance),
           })),
-          footer: { number: 'الإجمالي', balance: money(f.total) },
+          footer: { name: 'الإجمالي', balance: money(f.total) },
           empty: 'لا حسابات.',
         })),
       };
@@ -398,13 +424,13 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               month: x.month,
               direction: enumLabel('categoryDirection', x.direction),
               category: text(x.categoryNameAr),
-              amount: money(x.amount),
-              reversed: money(x.reversed),
+              amount: amount(x.amount),
+              reversed: amount(x.reversed),
             })),
             empty: 'لا إيرادات ولا مصروفات في الفترة.',
           },
-          groupTable('حسب الصندوق', 'الصندوق', r.byFund),
-          groupTable('حسب الحساب', 'الحساب', r.byAccount),
+          groupTable('حسب الصندوق', 'الصندوق', 'fund', r.byFund),
+          groupTable('حسب الحساب', 'الحساب', 'account', r.byAccount),
         ],
         notes: ['التحويلات بين الحسابات والصناديق والتسويات لا تظهر هنا — ليست إيرادًا ولا مصروفًا.'],
       };
@@ -466,8 +492,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         tables: [
           {
             columns: [
-              { key: 'number', label: 'الرقم' },
-              { key: 'type', label: 'النوع' },
+              { key: 'name', label: 'المستند' },
               { key: 'status', label: 'الحالة' },
               { key: 'date', label: 'التاريخ' },
               { key: 'amount', label: 'المبلغ', numeric: true },
@@ -483,9 +508,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'cancelled', label: 'ألغاه' },
             ],
             rows: r.rows.map((x) => ({
-              number: x.number,
-              type: enumLabel('transactionType', x.type),
-              status: enumLabel('transactionStatus', x.status),
+              name: { text: enumLabel('transactionType', x.type), code: x.number, record: { kind: 'transaction', id: x.id } },
+              status: pill(statusPill(x.status)),
               date: formatDateOnly(x.date),
               amount: money(x.amount),
               fund: x.fundNameAr,
@@ -542,13 +566,13 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'net', label: 'الصافي', numeric: true },
             ],
             rows: r.funds.map((f) => ({
-              fund: f.fundId === context?.headerFundId ? `${f.fundNameAr} ◀ صندوق رأس الصفحة` : f.fundNameAr,
-              cash: money(f.cash),
-              loans: money(f.loans),
-              openingLoans: money(f.openingLoans),
-              owedToUs: money(f.owedToUs),
-              weOwe: money(f.weOwe),
-              net: money(f.net),
+              fund: fundCell(f.fundId, f.fundId === context?.headerFundId ? `${f.fundNameAr} ◀ صندوق رأس الصفحة` : f.fundNameAr),
+              cash: amount(f.cash),
+              loans: amount(f.loans),
+              openingLoans: amount(f.openingLoans),
+              owedToUs: amount(f.owedToUs),
+              weOwe: amount(f.weOwe),
+              net: amount(f.net),
             })),
             footer: {
               fund: 'الإجمالي',
@@ -593,6 +617,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         tables: [
           {
             title: 'حركة النقدية',
+            fixedOrder: true,
             columns: [
               { key: 'item', label: 'البند' },
               { key: 'amount', label: 'المبلغ', numeric: true },
@@ -611,6 +636,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
           },
           {
             title: 'خارج النقدية',
+            fixedOrder: true,
             columns: [
               { key: 'item', label: 'البند' },
               { key: 'amount', label: 'المبلغ', numeric: true },
@@ -629,7 +655,11 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'amount', label: 'المبلغ', numeric: true },
               { key: 'count', label: 'عدد التبرعات', numeric: true },
             ],
-            rows: s.donors.map((d) => ({ name: d.name, amount: money(d.amount), count: number(d.count) })),
+            rows: s.donors.map((d) => ({
+              name: { text: d.name, record: d.supplierId ? { kind: 'supplier', id: d.supplierId } : null },
+              amount: amount(d.amount),
+              count: { text: number(d.count), sort: d.count },
+            })),
             empty: 'لا تبرعات في الفترة.',
           },
         ],
@@ -659,20 +689,18 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         tables: [
           {
             columns: [
-              { key: 'number', label: 'رقم الحساب' },
               { key: 'name', label: 'الاسم' },
               { key: 'fund', label: 'الصندوق' },
               { key: 'pocket', label: 'الجيب' },
               { key: 'balance', label: 'الرصيد', numeric: true },
             ],
             rows: r.lines.map((l) => ({
-              number: l.number,
-              name: l.nameAr,
+              name: { text: l.nameAr, code: l.number, record: { kind: 'partyAccount', id: l.accountId } },
               fund: l.fundNameAr,
               pocket: l.sponsorshipNumber ?? 'رصيد حر',
-              balance: money(l.balance),
+              balance: amount(l.balance),
             })),
-            footer: { number: 'الإجمالي', balance: money(r.total) },
+            footer: { name: 'الإجمالي', balance: money(r.total) },
             empty: 'لا أرصدة في هذا التاريخ.',
           },
         ],
@@ -700,20 +728,18 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         tables: [
           {
             columns: [
-              { key: 'number', label: 'رقم الأسرة' },
               { key: 'family', label: 'الأسرة' },
               { key: 'sponsorship', label: 'الكفالة' },
               { key: 'payer', label: 'الدافع' },
               { key: 'amount', label: 'المبلغ', numeric: true },
             ],
             rows: r.lines.map((l) => ({
-              number: l.familyNumber,
-              family: l.familyNameAr,
+              family: { text: l.familyNameAr, code: l.familyNumber },
               sponsorship: l.sponsorshipNumber ?? '—',
               payer: l.payerNameAr,
-              amount: money(l.amount),
+              amount: amount(l.amount),
             })),
-            footer: { number: 'الإجمالي', amount: money(r.total) },
+            footer: { family: 'الإجمالي', amount: money(r.total) },
             empty: 'لم تستلم أي أسرة شيئًا في الفترة.',
           },
         ],
@@ -739,7 +765,11 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'kind', label: 'النوع' },
               { key: 'balance', label: 'أموال الجمعية', numeric: true },
             ],
-            rows: r.lines.map((l) => ({ fund: l.fundNameAr, kind: enumLabel('fundKind', l.fundKind), balance: money(l.balance) })),
+            rows: r.lines.map((l) => ({
+              fund: fundCell(l.fundId, l.fundNameAr),
+              kind: enumLabel('fundKind', l.fundKind),
+              balance: amount(l.balance),
+            })),
             footer: { fund: 'الإجمالي', balance: money(r.total) },
             empty: 'لا صناديق في نطاقك.',
           },

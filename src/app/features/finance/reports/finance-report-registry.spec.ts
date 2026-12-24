@@ -52,8 +52,8 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
       },
       { headerFundId: 'b' },
     );
-    expect(view.tables[0].rows[1]['fund']).toContain('صندوق رأس الصفحة');
-    expect(view.tables[0].rows[0]['fund']).toBe('صندوق أ');
+    expect(view.tables[0].rows[1]['fund']).toMatchObject({ text: expect.stringContaining('صندوق رأس الصفحة') });
+    expect(view.tables[0].rows[0]['fund']).toEqual({ text: 'صندوق أ', record: { kind: 'fund', id: 'a' } });
     expect(view.tables[0].footer?.['net']).toContain('10');
     // RAP (2026-12): no assets tile, column or cell.
     expect(view.tables[0].columns.some((c) => c.key === 'assets')).toBe(false);

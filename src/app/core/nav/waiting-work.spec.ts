@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IA_GROUPS } from './ia';
-import { waitingLabel, waitingTotal, waitingWork } from './waiting-work';
+import { waitingLabel, waitingPlaces, waitingTotal, waitingWork } from './waiting-work';
 
 const everything = () => true;
 const holder = (...permissions: string[]) => (p: string) => permissions.includes(p);
@@ -40,6 +40,13 @@ describe('waitingWork: what waits for one person, each piece once', () => {
   it('follows the order of the menu', () => {
     const rows = waitingWork(everything, counts({ lnLate: 1, readyLn: 1, needsNow: 1, trDoc: 1, fRev: 1 }));
     expect(rows.map((r) => r.key)).toEqual(['trDoc', 'needsNow', 'readyLn', 'fRev', 'lnLate']);
+  });
+
+  it('names every count the person has a place for, whatever it says', () => {
+    const places = (has: (p: string) => boolean) => waitingPlaces(has).map((p) => `${p.group.id} ${p.key}`);
+    expect(places(holder('Inventory.PurchaseOrders.View', 'Kitchen.Store.View'))).toEqual(['inv openPo']);
+    expect(places(holder('Kitchen.Store.View'))).toEqual(['kit openPo']);
+    expect(places(holder('HR.Employees.View'))).toEqual([]);
   });
 
   it('every count of the navigation table says in words what waits', () => {

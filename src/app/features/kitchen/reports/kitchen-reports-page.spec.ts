@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { TYPING_DELAY_MS } from '@core/report/report-query';
 import { KitchenReportsPage } from './kitchen-reports-page';
@@ -14,10 +15,12 @@ describe('KitchenReportsPage', () => {
   let answer: (req: HttpRequest<unknown>) => Observable<HttpResponse<unknown>> | null;
   let calls: HttpRequest<unknown>[];
   let print: ReturnType<typeof vi.spyOn>;
+  let opened: RecordRef[];
 
   beforeEach(() => {
     answer = () => null;
     calls = [];
+    opened = [];
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
     const handle = (req: HttpRequest<unknown>) => {
@@ -29,6 +32,7 @@ describe('KitchenReportsPage', () => {
         provideRouter([{ path: 'reports', component: KitchenReportsPage }]),
         provideHttpClient(),
         { provide: HttpBackend, useValue: { handle } },
+        { provide: RECORD_WINDOW, useValue: { open: (ref: RecordRef) => opened.push(ref) } },
         { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, employeeId: () => null } },
       ],
     });
@@ -98,6 +102,34 @@ describe('KitchenReportsPage', () => {
     await harness.navigateByUrl('/reports?m=kitchen&r=distribution');
     await settle();
     expect(el.querySelector('[data-testid="list-pager"]')).toBeNull();
+  });
+
+  it('a production line has its meal first, its number under it and its state in a pill; its name opens it', async () => {
+    const line = { lineId: 'l1', number: 'PL-1', mealNameAr: 'أرز ودجاج', status: 'Ready', plannedDate: '2026-12-01', plannedServings: 10, producedServings: 0 };
+    answer = (req) => (req.url.endsWith('/production-cost') ? of(new HttpResponse({ body: [line], headers: new HttpHeaders({ 'X-Total-Count': '1' }) })) : null);
+    const { el, settle } = await open('r=production-cost');
+    await settle();
+    expect([...el.querySelectorAll('th')].slice(0, 2).map((h) => h.textContent!.trim())).toEqual(['الوجبة', 'الحالة']);
+    expect([...el.querySelectorAll('tbody .ams-name > *')].map((x) => x.textContent)).toEqual(['أرز ودجاج', 'PL-1']);
+    expect(el.querySelector('tbody ams-pill')!.textContent!.trim()).not.toBe('—');
+    el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+    expect(opened).toEqual([{ kind: 'kitchenLine', id: 'l1' }]);
+  });
+
+  it('the expiry tables sort on their own: figures as numbers, times as times', async () => {
+    const batch = (number: string, remaining: number, useByUtc: string) => ({ number, mealNameAr: 'أرز', produced: 2000, remaining, useByUtc, isExpired: false, value: null });
+    const batches = [batch('B-1', 1000, '2026-12-02T10:00:00Z'), batch('B-2', 900, '2027-01-01T10:00:00Z'), batch('B-3', 20, '2026-11-30T10:00:00Z')];
+    answer = (req) => (req.url.endsWith('/expiry') ? of(new HttpResponse({ body: { withinHours: 24, batches, losses: [] } })) : null);
+    const { el, settle } = await open('r=expiry');
+    await settle();
+    const press = async (label: string) => {
+      [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes(label))!.click();
+      await settle();
+      return [...el.querySelectorAll('tbody .ams-name__code')].map((c) => c.textContent);
+    };
+    expect(await press('المتبقي')).toEqual(['B-3', 'B-2', 'B-1']);
+    expect(await press('صالحة حتى')).toEqual(['B-3', 'B-1', 'B-2']);
+    expect(address()['sort']).toBe('useBy');
   });
 
   it('prints every row of a paged report, 200 at a time from page 0', async () => {

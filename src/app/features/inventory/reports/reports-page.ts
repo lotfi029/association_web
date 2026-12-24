@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { reportCategory } from '@core/nav/ia';
+import { injectRecordOpener } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
@@ -18,6 +19,7 @@ import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
 import type {
+  ReportCellVm,
   ReportFilterKind,
   ReportFilterVm,
   ReportViewModel,
@@ -25,6 +27,7 @@ import type {
 import { ReportDef, ReportFilterDef, ReportCtx, findInventoryReport } from './report-registry';
 import { enumOptions } from '@util/enum-labels';
 import { safeRxResource } from '@util/safe-resource';
+import type { SortValue } from '@util/sort-rows';
 
 const VOUCHER_TYPE_OPTIONS: readonly FieldOption[] = [
   { value: '', label: 'كل الحركات' },
@@ -106,7 +109,7 @@ export class InventoryReportsPage {
   );
   protected readonly report = computed(() => findInventoryReport(this.reportKey()));
 
-  protected readonly ctx = computed<ReportCtx>(() => ({ referenceStore: this.referenceStore }));
+  protected readonly ctx = computed<ReportCtx>(() => ({ referenceStore: this.referenceStore, applied: this.query.applied() }));
 
   private readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل المخازن' },
@@ -293,9 +296,16 @@ export class InventoryReportsPage {
     return 'loading';
   });
 
-  private readonly cellText = (row: unknown, key: string): string => {
+  private readonly openerOf = injectRecordOpener();
+  private readonly cell = (row: unknown, key: string): ReportCellVm => {
     const col = this.report()?.columns.find((c) => c.key === key);
-    return col ? col.value(row, this.ctx()) : '';
+    if (!col) return { text: '' };
+    const open = this.openerOf(col.record?.(row, this.ctx()), () => void this.result.reload());
+    return { text: col.value(row, this.ctx()), code: col.code?.(row), tone: col.tone?.(row), open };
+  };
+  private readonly sortValue = (row: unknown, key: string): SortValue => {
+    const col = this.report()?.columns.find((c) => c.key === key);
+    return col?.csvValue ? col.csvValue(row, this.ctx()) : col?.value(row, this.ctx());
   };
 
   /** INV3-W5: metric tiles only from the API's own totals (`ReportPage.meta`: the ledger's opening line, the balance's
@@ -319,7 +329,8 @@ export class InventoryReportsPage {
         {
           columns: (def?.columns ?? []).map((c) => ({ key: c.key, label: c.label })),
           rows: this.items(),
-          cellText: this.cellText,
+          cell: this.cell,
+          sortValue: this.sortValue,
           empty: 'لا توجد بيانات مطابقة.',
         },
       ],
@@ -416,10 +427,13 @@ export class InventoryReportsPage {
       }
       const csv = toCsv(
         rows,
-        def.columns.map((c) => ({
-          header: c.label,
-          value: (r: unknown) => (c.csvValue ? c.csvValue(r, this.ctx()) : c.value(r, this.ctx())),
-        })),
+        def.columns.flatMap((c) => [
+          ...(c.codeLabel ? [{ header: c.codeLabel, value: (r: unknown) => c.code?.(r) ?? '' }] : []),
+          {
+            header: c.label,
+            value: (r: unknown) => (c.csvValue ? c.csvValue(r, this.ctx()) : c.value(r, this.ctx())),
+          },
+        ]),
       );
       if (xlsx) await downloadXlsxFromCsv(this.http, csv, { ...xlsx, fileName: def.key });
       else downloadCsv(`${def.key}.csv`, csv);

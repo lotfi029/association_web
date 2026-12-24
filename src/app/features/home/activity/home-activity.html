@@ -1,0 +1,19 @@
+<ams-card heading="آخر النشاط" icon="bell" [flush]="true" data-testid="home-activity">
+  @if (rows(); as list) {
+    @if (list.length) {
+      <ul class="act">
+        @for (a of list; track a.id) {
+          <li>
+            <a [routerLink]="a.path" [queryParams]="a.query">{{ a.text }}</a>&ngsp;<small>{{ a.who }} · <span class="num">{{ a.when }}</span></small>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="act__empty">لا نشاط حديث في نطاقك.</p>
+    }
+  } @else if (feed.error()) {
+    <ams-load-error [compact]="true" message="تعذّر تحميل آخر النشاط." (retried)="feed.reload()" />
+  } @else {
+    <ams-loading [compact]="true" />
+  }
+</ams-card>

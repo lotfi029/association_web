@@ -40,6 +40,21 @@ describe('NavBadgeService: which counts are still awaited', () => {
     expect(badges.pending('mine')).toBe(true);
   });
 
+  it('says which count failed, until it is asked for again', () => {
+    expect(badges.failed('mine')).toBe(false);
+    answers['mine'].error(new Error('offline'));
+    expect(badges.failed('mine')).toBe(true);
+    answers['mine'] = new Subject();
+    badges.invalidate('mine');
+    expect(badges.failed('mine')).toBe(false);
+    answers['mine'].next(4);
+    expect(badges.count('mine')).toBe(4);
+    // A later failure keeps the last known count: nothing is missing on screen.
+    answers['mine'].error(new Error('offline'));
+    expect(badges.failed('mine')).toBe(false);
+    expect(badges.failed('other')).toBe(false);
+  });
+
   it('awaits nothing the person may not read, nor a count nobody loads', () => {
     expect(badges.pending('other')).toBe(false);
     expect(badges.pending('unknown')).toBe(false);

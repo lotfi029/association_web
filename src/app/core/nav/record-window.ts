@@ -1,0 +1,46 @@
+import { InjectionToken, inject } from '@angular/core';
+import { PermissionService } from '@core/permissions/permission.service';
+import type { Permission } from '@core/permissions/permissions';
+import { tabAnyOf } from './ia';
+import { recordPageAnyOf } from './record-pages';
+
+/** A record that has a side window of its own; a stock document also names its type's tab on «المستندات». */
+export type RecordRef =
+  | { readonly kind: 'document'; readonly id: string; readonly tab: string }
+  | {
+      readonly kind: 'transaction' | 'account' | 'fund' | 'partyAccount' | 'supplier' | 'warehouse' | 'kitchenLine';
+      readonly id: string;
+    };
+
+/**
+ * Opens a record in its own side window over the current page (a report's row). The windows live in their features, which
+ * another feature may not import (boundaries), so the app root provides it (`app.config.ts`).
+ */
+export interface RecordWindow {
+  /** `changed` runs after an action in the window. */
+  open(ref: RecordRef, changed: () => void): void;
+}
+
+export const RECORD_WINDOW = new InjectionToken<RecordWindow>('RECORD_WINDOW');
+
+/** The permissions that open the record from its own list. */
+function viewAnyOf(ref: RecordRef): readonly Permission[] {
+  switch (ref.kind) {
+    case 'document':
+      return tabAnyOf('docs', ref.tab);
+    case 'partyAccount':
+      return tabAnyOf('ftx', 'parties');
+    case 'kitchenLine':
+      return tabAnyOf('kprod', 'lines');
+    default:
+      return recordPageAnyOf(ref.kind);
+  }
+}
+
+/** What a report's row does with the record it names: a function that opens it, or undefined (plain text) when the row
+ * names none or the caller could not open it from its own list. */
+export function injectRecordOpener(): (ref: RecordRef | null | undefined, changed: () => void) => (() => void) | undefined {
+  const window = inject(RECORD_WINDOW);
+  const permissions = inject(PermissionService);
+  return (ref, changed) => (ref && viewAnyOf(ref).some((p) => permissions.has(p)) ? () => window.open(ref, changed) : undefined);
+}

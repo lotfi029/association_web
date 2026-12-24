@@ -101,7 +101,7 @@ try {
     await visit(s.page, '/home');
     const panel = s.page.locator('[data-testid="home-activity"]');
     await panel.waitFor({ timeout: 10000 });
-    const act = await lib.api('GET', '/api/activity?take=8', f.tokens.hr);
+    const act = await lib.api('GET', '/api/activity?take=3', f.tokens.hr);
     const links = await panel.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
     const texts = await panel.locator('a').allInnerTexts();
     proof.check(`HR «آخر النشاط» = the API (${act.length})`, JSON.stringify(texts.map((t) => t.trim())) === JSON.stringify(act.map((a) => a.textAr)), texts.slice(0, 2).join(' / '));
@@ -138,7 +138,7 @@ try {
     await visit(s.page, '/home');
     const panel = s.page.locator('[data-testid="home-activity"]');
     await panel.waitFor({ timeout: 10000 });
-    const act = await lib.api('GET', '/api/activity?take=8', f.tokens.sk);
+    const act = await lib.api('GET', '/api/activity?take=3', f.tokens.sk);
     const links = await panel.locator('a').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
     proof.check(`Storekeeper «آخر النشاط» = the API (${act.length})`, links.length === act.length);
     proof.check('Storekeeper: every activity link is inventory', links.length > 0 && links.every((h) => h.startsWith('/inventory')), links.join(','));

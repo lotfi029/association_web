@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { type HttpRequest, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -29,7 +29,7 @@ describe('HomePage', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), displayName: () => 'سارة', employeeId: () => 'me' } },
-        { provide: NavBadgeService, useValue: { count: (key: string) => counts[key] ?? null, pending: (key: string) => awaited.includes(key) } },
+        { provide: NavBadgeService, useValue: { count: (key: string) => counts[key] ?? null, pending: (key: string) => awaited.includes(key), failed: () => false } },
         { provide: KitchenMealsOutApiService, useValue: { batches: () => of([{ remaining: 300 }, { remaining: 20 }]) } },
         { provide: DiscoveryApiService, useValue: { activity: () => of([]) } },
       ],
@@ -60,10 +60,13 @@ describe('HomePage', () => {
     expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('لا شيء مطلوب منك الآن');
     TestBed.resetTestingModule();
     await show(held, { dDoc: 4 });
+    expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('4 أمور تنتظر إجراءً منك');
+    TestBed.resetTestingModule();
+    await show(held, { trDoc: 1 });
     expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('أمر واحد ينتظر إجراءً منك');
     TestBed.resetTestingModule();
     await show(held, { dDoc: 4, trDoc: 2, fRev: 9 });
-    expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('3 أمور تنتظر إجراءً منك');
+    expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('15 أمرًا ينتظر إجراءً منك');
   });
 
   it('shows only the date while a count is awaited, or when its read failed', async () => {
@@ -71,24 +74,25 @@ describe('HomePage', () => {
     await show(held, { dDoc: 4 }, ['fRev']);
     expect(el().querySelector('[data-testid="home-waiting"]')).toBeNull();
     expect(text(el().querySelector('.pagehead p'))).toBe(text(el().querySelector('[data-testid="home-date"]')));
-    // A count that has no row here says nothing about what waits here.
+    // A count this person has no place for says nothing about what waits for them.
     TestBed.resetTestingModule();
     await show(held, { dDoc: 4 }, ['needsNow']);
-    expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('أمر واحد ينتظر إجراءً منك');
+    expect(text(el().querySelector('[data-testid="home-waiting"]'))).toBe('4 أمور تنتظر إجراءً منك');
   });
 
-  it('still shows each figure of the old hero card, lower on the page', async () => {
+  it('still shows each figure of the old hero card, on the card of its module', async () => {
     await show(['Inventory.StockEntries.View', 'Kitchen.Stock.View', 'Finance.Transactions.View'], { dDoc: 4, fRev: 9 });
-    expect(text(el().querySelector('[data-attention-id="count:fRev"]'))).toContain('9 حركات تلقائية تحتاج مراجعة');
-    expect(text(el().querySelector('[data-today-id="drafts"]'))).toContain('4');
-    expect(text(el().querySelector('[data-today-id="portions"]'))).toContain('320');
+    expect(text(el().querySelector('[data-home-card="fin"] [data-work="fRev"]'))).toContain('9 حركات تلقائية تحتاج مراجعة');
+    expect(text(el().querySelector('[data-home-card="inv"] [data-work="dDoc"]'))).toContain('4 مستندات مخزون مسودة');
+    expect(text(el().querySelector('[data-home-card="kit"] [data-testid="home-figure"]'))).toContain('320');
   });
 
   describe('«أكمل ما بدأته»', () => {
     const LINE = { id: 'l1', number: 'PL-2026-0009', plannedDate: '2026-12-23', mealNameAr: 'أرز بالدجاج', createdByEmployeeId: 'me' };
     const drafts = () => el().querySelector('[data-testid="home-drafts"]');
+    const isDraftsRead = (r: HttpRequest<unknown>) => r.url === '/api/kitchen/production-lines' && r.params.get('status') === 'Draft';
     const answer = async () => {
-      TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/kitchen/production-lines').flush([LINE]);
+      TestBed.inject(HttpTestingController).expectOne(isDraftsRead).flush([LINE]);
       await tick();
     };
 
@@ -106,7 +110,7 @@ describe('HomePage', () => {
       fixture.detectChanges();
       // Still there, and not asked for again.
       expect(text(drafts())).toContain('أرز بالدجاج');
-      TestBed.inject(HttpTestingController).expectNone((r) => r.url === '/api/kitchen/production-lines');
+      TestBed.inject(HttpTestingController).expectNone(isDraftsRead);
     });
 
     it('stands below the box on a phone', async () => {

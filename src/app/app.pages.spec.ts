@@ -12,6 +12,11 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, IdentityPermissions, InventoryPermissions, KitchenPermissions, SettingsPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { leaveGuard } from '@core/router/leave-guard';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
+// The chunks «التقارير» loads, loaded with this file: a test then times no download, only the page.
+import '@features/finance/reports/finance-report-registry';
+import '@features/inventory/reports/report-registry';
+import '@features/kitchen/reports/report-registry';
+import '@layout/hub/report-catalog';
 import type { DetailRouteData } from '@layout/detail/detail-page';
 import type { HubRouteData } from '@layout/hub/hub-page';
 import { PAGE_RELOAD } from '@layout/session-notice/page-reload';

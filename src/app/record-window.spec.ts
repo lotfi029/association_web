@@ -7,6 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RecordRef, RecordWindow } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ToastBus } from '@util/toast-bus';
+// The windows' own chunks, loaded with this file: a test then times no download, only the window.
+import '@features/finance/accounts/account-drawer';
+import '@features/finance/funds/fund-drawer';
+import '@features/finance/party-accounts/party-account-window';
+import '@features/finance/party-accounts/party-statement-window';
+import '@features/finance/transactions/transaction-drawer';
+import '@features/inventory/documents/list/document-record-window';
+import '@features/kitchen/lines/line-window';
+import '@features/suppliers/drawer/supplier-drawer';
 import { recordWindow } from './record-window';
 
 @Component({ template: '' })
@@ -42,13 +51,19 @@ describe('recordWindow', () => {
   const shown = () => vi.waitFor(() => expect(dialogs().length).toBe(1), { timeout: 10000 });
   const open = (ref: RecordRef, changed: () => void = () => undefined) => windows.open(ref, changed);
 
-  it('opens each record in one side window, asking for that record', async () => {
-    for (const kind of ['transaction', 'account', 'fund', 'partyAccount', 'kitchenLine'] as const) {
-      open({ kind, id: `id-${kind}` });
-      await vi.waitFor(() => expect(calls.some((c) => c.includes(`id-${kind}`)), kind).toBe(true), { timeout: 10000 });
-      await shown();
-      expect(document.body.querySelector('.ams-drawer'), kind).not.toBeNull();
-    }
+  it.each(['transaction', 'account', 'fund', 'partyAccount', 'kitchenLine'] as const)('opens each record in one side window, asking for that record: %s', async (kind) => {
+    open({ kind, id: `id-${kind}` });
+    await vi.waitFor(() => expect(calls.some((c) => c.includes(`id-${kind}`)), kind).toBe(true), { timeout: 10000 });
+    await shown();
+    expect(document.body.querySelector('.ams-drawer'), kind).not.toBeNull();
+  });
+
+  it('a record opened over another takes its place: one window at a time', async () => {
+    open({ kind: 'transaction', id: 't1' });
+    await shown();
+    open({ kind: 'account', id: 'a1' });
+    await vi.waitFor(() => expect(calls.some((c) => c.includes('a1'))).toBe(true), { timeout: 10000 });
+    await shown();
   });
 
   it('a supplier has no read of its own: the window takes the row from the list', async () => {

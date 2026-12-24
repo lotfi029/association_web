@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
-import { delay } from 'rxjs/operators';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PURCHASE_ORDER_WINDOW, type PurchaseOrderWindowOptions } from '@core/kitchen/purchase-order-window';
 import { RECORD_WINDOW } from '@core/nav/record-window';
@@ -111,14 +110,29 @@ describe('«أمر شراء» from the low-stock report', () => {
     const said = () => dialog()!.querySelector('[data-testid="order-says"]')!.textContent!.trim();
     return { harness, el, settle, button, dialog, item, tick, amount, type, press, said };
   };
+  /** Replies kept back until the test lets them go, one at a time, each with what it leads to (promises only, no timer). */
+  const heldReplies = () => {
+    const waiting: (() => void)[] = [];
+    return {
+      hold: (reply: Reply, before: () => void = () => undefined): Reply => new Observable((out) => void waiting.push(() => (before(), reply.subscribe(out)))),
+      letGo: async () => {
+        for (let next = waiting.shift(); next; next = waiting.shift()) {
+          next();
+          await new Promise((r) => setTimeout(r));
+        }
+      },
+    };
+  };
   const posted = () => calls.filter((c) => c.method === 'POST').map((c) => ({ url: c.url.replace('/api/inventory/purchase-orders', ''), body: c.body }));
 
   it('opens a window with every row that matches, not only the page on screen, each ticked with its shortage', async () => {
-    rows = Array.from({ length: 230 }, (_, i) => row(`i${i}`, `صنف رقم ${i + 1}.`, MAIN, 1, i + 2));
+    // 230 rows are read, in two pages; 180 are of a warehouse not ordered for, so counted and not drawn: drawing all takes seconds.
+    rows = Array.from({ length: 230 }, (_, i) => row(`i${i}`, `صنف رقم ${i + 1}.`, i < 25 || i >= 205 ? MAIN : OTHERS, 1, i + 2));
     const { el, press, dialog, tick, amount } = await open('r=low-stock&pageSize=20');
     expect(el.querySelectorAll('tbody tr').length).toBe(20);
     await press('أمر شراء');
-    expect(dialog()!.querySelectorAll('[data-order-item]').length).toBe(230);
+    expect(dialog()!.querySelectorAll('[data-order-item]').length).toBe(50);
+    expect(dialog()!.querySelector('[data-testid="order-left-out"]')!.textContent).toContain('180 صنفًا');
     expect([...dialog()!.querySelectorAll<HTMLInputElement>('[data-order-item] input[type="checkbox"]')].every((c) => c.checked)).toBe(true);
     expect(tick('صنف رقم 230.').checked).toBe(true);
     expect(amount('صنف رقم 230.').value).toBe('230');
@@ -209,22 +223,19 @@ describe('«أمر شراء» from the low-stock report', () => {
       rows = Array.from({ length: 12 }, (_, i) => row(`i${i}`, `صنف ${i + 1}.`));
       let now = 0;
       let most = 0;
+      const { hold, letGo } = heldReplies();
       levels = (item) => {
         most = Math.max(most, ++now);
         const reply = item === 'i0' ? refuse(500, 'Server.Error', 'خطأ') : ok([level('w1', 0)]);
-        return new Observable((out) => void setTimeout(() => (now--, reply.subscribe(out)), 5));
+        return hold(reply, () => now--);
       };
-      const { button, settle, dialog, tick } = await open();
+      const { el, button, dialog, tick } = await open();
+      await shown(el, () => button('أمر شراء')?.disabled === false);
       button('أمر شراء')!.click();
-      await vi.waitFor(async () => {
-        await settle(1);
-        expect(dialog()!.querySelectorAll('[data-order-item]').length).toBe(12);
-      });
+      await shown(el, () => dialog()?.querySelectorAll('[data-order-item]').length === 12);
       expect(dialog()!.textContent).not.toContain('كجم');
-      await vi.waitFor(async () => {
-        await settle(1);
-        expect(dialog()!.textContent!.split('كجم').length - 1).toBe(11);
-      });
+      await letGo();
+      await shown(el, () => dialog()!.textContent!.split('كجم').length - 1 === 11);
       expect(most).toBeLessThanOrEqual(4);
       expect(tick('صنف 1.').checked).toBe(true);
     });
@@ -403,11 +414,13 @@ describe('«أمر شراء» from the low-stock report', () => {
     });
 
     it('left while it is creating: the order gets the rest of its items, a message says so, and no window opens', async () => {
-      answer = (req) => (req.url.endsWith('/lines') ? ok({ id: 'line' }).pipe(delay(40)) : null);
+      const { hold, letGo } = heldReplies();
+      answer = (req) => (req.url.endsWith('/lines') ? hold(ok({ id: 'line' })) : null);
       const { harness, press, button } = await open();
       await press('أمر شراء');
       button('إنشاء أمر الشراء')!.click();
       await harness.navigateByUrl('/elsewhere');
+      await letGo();
       await vi.waitFor(() => expect(TestBed.inject(ToastBus).messages().map((m) => m.text)).toEqual(['أُنشئت مسودة أمر الشراء.']));
       expect(posted()).toEqual([header('w1'), line('po1', 'i1', 6), line('po1', 'i2', 2.5)]);
       expect(opened).toEqual([]);

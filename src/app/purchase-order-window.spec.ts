@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PurchaseOrderWindow } from '@core/kitchen/purchase-order-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ScopeStore } from '@data/reference/scope.store';
+// The window's own chunk, loaded with this file: a test then times no download, only the window.
+import '@features/kitchen-store/drawers/purchase-order-drawer';
 import { purchaseOrderWindow } from './purchase-order-window';
 
 @Component({ template: '' })

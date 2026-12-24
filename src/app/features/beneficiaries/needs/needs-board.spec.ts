@@ -3,7 +3,7 @@ import { Component, input, output } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { NEVER, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { NeedBoardFilter, NeedDto, NeedFacets, NeedTurn } from '@data/beneficiaries/models/need.model';
@@ -80,14 +80,16 @@ describe('NeedsBoardPage', () => {
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const group = (turn: NeedTurn): HTMLElement | null => el().querySelector(`[data-testid="needs-group-${turn}"]`);
+  /** Past the page's wait of 250 ms after a change, on the test's own clock: a slow navigation cannot outlast it. */
   const settle = async (): Promise<void> => {
     fixture.detectChanges();
-    await new Promise((r) => setTimeout(r, 300));
-    await fixture.whenStable();
+    await vi.advanceTimersByTimeAsync(300);
     fixture.detectChanges();
   };
 
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    vi.useFakeTimers();
     // ams-table switches to cards on a narrow viewport; jsdom has no matchMedia.
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     seq = 0;

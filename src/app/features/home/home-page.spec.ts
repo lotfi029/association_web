@@ -1,7 +1,9 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
@@ -14,11 +16,19 @@ describe('HomePage', () => {
   let fixture: ComponentFixture<HomePage>;
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
+  /** Not `whenStable`: the reads of the drafts stay open until a test answers them. */
+  const tick = async (): Promise<void> => {
+    await new Promise((done) => setTimeout(done));
+    fixture.detectChanges();
+  };
+
   async function show(held: readonly string[], counts: Readonly<Record<string, number>> = {}, awaited: readonly string[] = []): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), displayName: () => 'سارة' } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), displayName: () => 'سارة', employeeId: () => 'me' } },
         { provide: NavBadgeService, useValue: { count: (key: string) => counts[key] ?? null, pending: (key: string) => awaited.includes(key) } },
         { provide: KitchenMealsOutApiService, useValue: { batches: () => of([{ remaining: 300 }, { remaining: 20 }]) } },
         { provide: DiscoveryApiService, useValue: { activity: () => of([]) } },
@@ -26,8 +36,7 @@ describe('HomePage', () => {
     });
     fixture = TestBed.createComponent(HomePage);
     fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await tick();
   }
 
   it('opens with the greeting, then «ماذا تريد أن تضيف؟»', async () => {
@@ -73,5 +82,51 @@ describe('HomePage', () => {
     expect(text(el().querySelector('[data-attention-id="count:fRev"]'))).toContain('9 حركات تلقائية تحتاج مراجعة');
     expect(text(el().querySelector('[data-today-id="drafts"]'))).toContain('4');
     expect(text(el().querySelector('[data-today-id="portions"]'))).toContain('320');
+  });
+
+  describe('«أكمل ما بدأته»', () => {
+    const LINE = { id: 'l1', number: 'PL-2026-0009', plannedDate: '2026-12-23', mealNameAr: 'أرز بالدجاج', createdByEmployeeId: 'me' };
+    const drafts = () => el().querySelector('[data-testid="home-drafts"]');
+    const answer = async () => {
+      TestBed.inject(HttpTestingController).expectOne((r) => r.url === '/api/kitchen/production-lines').flush([LINE]);
+      await tick();
+    };
+
+    it('stands under the buttons, and gives way to the search and the full list', async () => {
+      await show(['Kitchen.Production.View', 'Kitchen.Production.Create']);
+      await answer();
+      const buttons = el().querySelector('[data-testid="home-create-usual"]')!;
+      expect(buttons.compareDocumentPosition(drafts()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(el().querySelector('[data-testid="home-create"]')!.contains(drafts())).toBe(true);
+      const all = el().querySelector<HTMLButtonElement>('[data-testid="home-create-all"]')!;
+      all.click();
+      fixture.detectChanges();
+      expect(drafts()).toBeNull();
+      all.click();
+      fixture.detectChanges();
+      // Still there, and not asked for again.
+      expect(text(drafts())).toContain('أرز بالدجاج');
+      TestBed.inject(HttpTestingController).expectNone((r) => r.url === '/api/kitchen/production-lines');
+    });
+
+    it('stands below the box on a phone', async () => {
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('560'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
+      try {
+        await show(['Kitchen.Production.View', 'Kitchen.Production.Create']);
+        await answer();
+        const box = el().querySelector('[data-testid="home-create"]')!;
+        expect(text(drafts())).toContain('أرز بالدجاج');
+        expect(box.contains(drafts())).toBe(false);
+        expect(box.compareDocumentPosition(drafts()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('shows to who may create nothing now but still has a draft', async () => {
+      await show(['Kitchen.Production.View']);
+      await answer();
+      expect(text(drafts())).toContain('أرز بالدجاج');
+    });
   });
 });

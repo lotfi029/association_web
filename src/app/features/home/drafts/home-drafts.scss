@@ -1,0 +1,136 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+:host([hidden]) {
+  display: none;
+}
+
+.drafts,
+.drafts ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  min-width: 0;
+}
+
+.drafts {
+  h2 {
+    font-size: var(--fs-body);
+    font-weight: 500;
+    color: var(--text-strong);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  // On a computer the entries follow the heading on its own line.
+  .drafts__newest {
+    display: contents;
+  }
+
+  .drafts__rest,
+  .drafts__failed {
+    flex-basis: 100%;
+  }
+}
+
+.drafts__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: var(--s1) var(--s4);
+  border: 1px dashed var(--accent);
+  border-radius: var(--r-modal);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--row-hover);
+  }
+
+  ams-icon {
+    flex: none;
+    color: var(--accent);
+  }
+}
+
+.drafts__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  b {
+    font-size: var(--fs-body);
+    font-weight: 500;
+  }
+
+  > span {
+    font-size: var(--fs-label);
+    color: var(--text-2);
+  }
+}
+
+.drafts__more {
+  min-height: 44px;
+  padding: 0 var(--s2);
+  border: 0;
+  background: transparent;
+  color: var(--accent-fg);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+// Full-width rows, one under the other.
+@include bp.bp-phone {
+  // Below the create box, not in it.
+  :host-context(app-home-create) {
+    margin-block-start: var(--s5);
+  }
+
+  .drafts,
+  .drafts ul {
+    flex-flow: column nowrap;
+    align-items: stretch;
+  }
+
+  .drafts {
+    h2 {
+      font-size: var(--fs-search);
+      font-weight: 700;
+      color: var(--heading);
+    }
+
+    .drafts__newest {
+      display: flex;
+    }
+
+    .drafts__rest,
+    .drafts__failed {
+      flex-basis: auto;
+    }
+  }
+
+  .drafts__item {
+    min-height: 52px;
+    border-radius: var(--r-card);
+  }
+}

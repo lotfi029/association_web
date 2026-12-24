@@ -56,14 +56,14 @@
     </div>
     <!-- The list stays in the DOM while closed (hidden), so a count is readable without opening it. -->
     <div class="tb__pop" role="dialog" aria-label="التنبيهات" [hidden]="!bellOpen()">
-      <b class="tb__pop-title">بحاجة إلى إجراء</b>
+      <b class="tb__pop-title">المطلوب الآن</b>
       @for (item of bell(); track item.key) {
         <a class="tb__pop-item" [routerLink]="item.path" [queryParams]="item.query" [attr.data-bell-key]="item.key" (click)="bellOpen.set(false)">
           <span>{{ item.label }}</span>
           <span class="tb__pop-count num">{{ item.count }}</span>
         </a>
       } @empty {
-        <span class="tb__pop-empty">لا شيء بحاجة إلى إجراء الآن.</span>
+        <span class="tb__pop-empty">لا شيء مطلوب منك الآن.</span>
       }
     </div>
   </div>

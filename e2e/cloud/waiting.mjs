@@ -1,0 +1,168 @@
+// The waiting work's live proof (association_docs#72): the menu, the bell and «الرئيسية» count the same work, as Admin and
+// as the storekeeper, through the real /login. Read-only.
+//   1. The bell's total = the sum of the menu's pages = the sum of its modules = the count on «الرئيسية».
+//   2. A count the role may not read is never requested (and nothing answers 403).
+//   3. Each line of the bell opens the page and tab it names.
+//   4. The bell's list and the collapsed menu's list close on Escape and on a click outside; focus goes back to the button.
+//   5. Collapsed, a module with waiting work says how much in its name.
+//   6. With nothing waiting (the counts answered as zero in the browser) the bell says so and no count or mark is left.
+//   node e2e/cloud/waiting.mjs [shots dir]
+import { mkdirSync } from 'node:fs';
+import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+
+const shots = process.argv[2];
+if (shots) mkdirSync(shots, { recursive: true });
+const proof = new Proof('waiting');
+const EMPTY = 'لا شيء مطلوب منك الآن.';
+
+/** Counts read from an address nothing else on «الرئيسية» reads, with the permission each needs. */
+const GUARDED = [
+  ['/api/finance/transactions', 'Finance.Transactions.View'],
+  ['/api/finance/loans/dashboard', 'Finance.Loans.View'],
+  ['/api/inventory/purchase-orders', 'Inventory.PurchaseOrders.View'],
+  ['/api/kitchen/transfers', 'Kitchen.Deliveries.View'],
+  ['/api/kitchen/production-lines', 'Kitchen.Production.View'],
+];
+
+const totals = (page) =>
+  page.evaluate(() => {
+    const sum = (selector) => [...document.querySelectorAll(selector)].reduce((n, e) => n + Number(e.textContent.trim()), 0);
+    return { bell: sum('.tb__pop-count'), pages: sum('.sb__sub .sb__badge'), modules: sum('[data-mod-id] .sb__badge'), home: sum('[data-nav-id="home"] .sb__badge') };
+  });
+const bellState = (page) =>
+  page.evaluate(() => ({ open: !document.querySelector('.tb__pop').hidden, focused: document.activeElement === document.querySelector('[data-testid="bell"] button') }));
+const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/waiting-${s.role}-${name}.png` }) : null);
+
+async function checkCounts(s) {
+  const { page, role, net } = s;
+  await visit(page, '/home');
+  const t = await totals(page);
+  proof.check(`${role}: the bell, the pages, the modules and «الرئيسية» add up to the same number`, new Set(Object.values(t)).size === 1, JSON.stringify(t));
+  const name = await page.locator('[data-testid="bell"] button').getAttribute('aria-label');
+  proof.check(`${role}: the bell says its total`, t.bell ? name.includes(String(t.bell)) : name === 'التنبيهات', name);
+  const held = new Set((await tokenClaims(page)).permissions);
+  const asked = GUARDED.filter(([path, permission]) => !held.has(permission) && net.some((c) => c.path.split('?')[0] === path)).map(([path]) => path);
+  proof.check(`${role}: no count is asked for without its permission`, asked.length === 0, asked.join(', ') || 'none');
+}
+
+async function checkBell(s) {
+  const { page, role } = s;
+  const button = page.locator('[data-testid="bell"] button');
+  const ways = [
+    ['Escape', () => page.keyboard.press('Escape')],
+    ['a click outside', () => page.locator('#home-greeting').click()],
+  ];
+  for (const [way, close] of ways) {
+    await button.click();
+    proof.check(`${role}: the bell opens its list`, (await bellState(page)).open, '');
+    if (way === 'Escape') {
+      await shot(s, 'bell');
+      await proof.axe(s, 'the bell open');
+      const latin = await latinWords(page, '.tb__pop');
+      proof.check(`${role}: the bell is Arabic only`, latin.length === 0, latin.join(', '));
+    }
+    const first = page.locator('[data-bell-key]').first();
+    if (await first.count()) await first.focus();
+    await close();
+    await page.waitForTimeout(150);
+    const after = await bellState(page);
+    proof.check(`${role}: ${way} closes the bell's list, focus back on the bell`, !after.open && after.focused, JSON.stringify(after));
+  }
+  const hrefs = await page.$$eval('[data-bell-key]', (els) => els.map((e) => e.getAttribute('href')));
+  for (const href of hrefs) {
+    await visit(page, '/home');
+    await button.click();
+    await page.locator(`[data-bell-key][href="${href}"]`).click();
+    await page.waitForLoadState('networkidle');
+    const url = new URL(page.url());
+    const want = new URL(href, url);
+    const tab = want.searchParams.get('tab');
+    const opened = url.pathname === want.pathname && (!tab || url.searchParams.get('tab') === tab) && (await page.locator('[data-page-id]').count()) > 0;
+    proof.check(`${role}: the bell's line opens ${href}`, opened, url.pathname + url.search);
+    await proof.step(s, `bell → ${href}`);
+  }
+}
+
+async function checkCollapsed(s) {
+  const { page, role } = s;
+  await visit(page, '/home');
+  const open = await page.$$eval('[data-mod-id]', (els) => els.map((e) => [e.getAttribute('data-mod-id'), Number(e.querySelector('.sb__badge')?.textContent ?? 0)]));
+  await page.click('[data-testid="sb-collapse"] button');
+  await page.waitForTimeout(300);
+  for (const [id, count] of open) {
+    const mod = page.locator(`[data-mod-id="${id}"]`);
+    const name = (await mod.textContent()).trim();
+    const marked = await mod.locator('.sb__dot').count();
+    proof.check(`${role}: collapsed: «${id}» says its count in its name`, count ? name.includes(`${count} بحاجة إلى إجراء`) && marked === 1 : !/\d/.test(name) && marked === 0, name);
+  }
+  const mod = page.locator('[data-mod-id]').first();
+  for (const [way, close] of [['Escape', () => page.keyboard.press('Escape')], ['a click outside', () => page.locator('#home-greeting').click()]]) {
+    await mod.focus();
+    await page.keyboard.press('Enter');
+    await page.locator('[data-testid="sb-flyout"] [role="menuitem"]:focus').waitFor({ timeout: 5000 });
+    if (way === 'Escape') {
+      await shot(s, 'collapsed');
+      await proof.axe(s, 'the menu collapsed, a list open');
+    }
+    await close();
+    await page.waitForTimeout(150);
+    const focused = await mod.evaluate((e) => e === document.activeElement);
+    proof.check(`${role}: collapsed: ${way} closes the list, focus back on its module`, focused && (await page.getByTestId('sb-flyout').count()) === 0, `focused ${focused}`);
+    await page.locator('[data-testid="bell"] button').focus(); // away from the menu before the next round
+  }
+  await proof.step(s, 'the collapsed menu', { expectUrl: '/home' });
+}
+
+/** Answers every count as zero, in this browser only. */
+async function nothingWaits(page) {
+  const lists = /^\/api\/(inventory\/(documents|stock-transfers|stock-adjustments|purchase-orders)|kitchen\/(production-lines|transfers|meal-distributions|meal-batches))$/;
+  await page.route(
+    (url) => lists.test(url.pathname),
+    (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'X-Total-Count': '0' }, body: '[]' }),
+  );
+  const patched = [
+    ['/api/finance/transactions', (b) => ({ ...b, totalCount: 0 })],
+    ['/api/finance/loans/dashboard', (b) => ({ ...b, month: { ...b.month, lateBorrowers: 0 } })],
+    ['/api/needs/facets', (b) => ({ ...b, byTurn: { ...b.byTurn, Now: 0 } })],
+  ];
+  for (const [path, zero] of patched) {
+    await page.route(
+      (url) => url.pathname === path,
+      async (route) => {
+        const response = await route.fetch();
+        return response.ok() ? route.fulfill({ response, json: zero(await response.json()) }) : route.fulfill({ response });
+      },
+    );
+  }
+}
+
+async function checkNothing(s) {
+  const { page, role } = s;
+  await nothingWaits(page);
+  await visit(page, '/home');
+  const marks = await page.locator('.tb__dot, .sb__badge, .sb__dot').count();
+  await page.click('[data-testid="bell"] button');
+  const text = await page.locator('.tb__pop').innerText();
+  const name = await page.locator('[data-testid="bell"] button').getAttribute('aria-label');
+  proof.check(`${role}: nothing waits: the bell says so, with no number or mark anywhere`, text.includes(EMPTY) && name === 'التنبيهات' && marks === 0, `${name}: ${text.replace(/\s+/g, ' ')}; ${marks} marks`);
+  await shot(s, 'nothing');
+  await proof.step(s, 'nothing waits', { expectUrl: '/home' });
+}
+
+const browser = await launch();
+try {
+  for (const role of ['Admin', 'Storekeeper']) {
+    const s = await login(browser, role);
+    await checkCounts(s);
+    await checkBell(s);
+    await checkCollapsed(s);
+    await checkNothing(s);
+    await s.context.close();
+  }
+} catch (e) {
+  proof.fail(`aborted: ${e.message.split('\n')[0]}`);
+  log(e.stack);
+} finally {
+  await browser.close();
+  proof.finish();
+}

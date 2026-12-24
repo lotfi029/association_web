@@ -105,11 +105,13 @@
         >
           <ams-icon [name]="group.icon" [size]="20" />
           <span class="sb__label">{{ group.label }}</span>
-          @if (!isOpen(group.id!) && groupBadge(group)) {
-            <span class="sb__badge num">{{ groupBadge(group) }}</span>
-          }
-          @if (groupBadge(group)) {
-            <span class="sb__dot" aria-hidden="true"></span>
+          @if (group.badge) {
+            @if (railActive()) {
+              <span class="sr-only">، {{ group.badge }} بحاجة إلى إجراء</span>
+              <span class="sb__dot" aria-hidden="true"></span>
+            } @else if (!isOpen(group.id!)) {
+              <span class="sb__badge num">{{ group.badge }}</span>
+            }
           }
           <span class="sb__chev" aria-hidden="true"><ams-icon name="chevronL" [size]="16" /></span>
         </button>

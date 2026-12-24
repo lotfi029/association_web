@@ -170,6 +170,11 @@ interface PagedTableDemoRow {
             <ams-stat-card label="تبرعات هذا الشهر" value="14" caption="بقيمة 31,400 ج.م" />
             <ams-stat-card label="أجهزة معارة" value="27" caption="منها واحد متأخر" />
           </ams-module-home>
+          <p class="ds__note">بطاقة وحدة في «الرئيسية»: أيقونة ورأس ملوّن، ورابط اختياري في الرأس.</p>
+          <ams-card heading="المطبخ" icon="chef" data-testid="ds-card-band">
+            <a amsCardActions href="#">الكل (2)</a>
+            <p class="ds__note">بنود إنتاج جاهزة للتشغيل</p>
+          </ams-card>
         </section>
 
         <section class="panel panel--wide" data-testid="ds-settings">
@@ -191,12 +196,16 @@ interface PagedTableDemoRow {
         <section class="panel" data-testid="ds-loading">
           <h2>أثناء التحميل</h2>
           <ams-loading />
+          <p class="ds__note">داخل جزء من بطاقة: الكلمات وحدها.</p>
+          <ams-loading [compact]="true" />
         </section>
         <section class="panel" data-testid="ds-load-error">
           <h2>عند الفشل</h2>
           <ams-load-error message="تعذّر تحميل الأصناف." />
           <p class="ds__note">رسالة الخادم نفسها: تظهر وحدها، بلا سطر تحتها.</p>
           <ams-load-error message="لا تملك صلاحية عرض الأصناف." hint="" />
+          <p class="ds__note">داخل جزء من بطاقة: سطر واحد.</p>
+          <ams-load-error message="تعذّر تحميل الأرقام." [compact]="true" />
         </section>
 
         <app-ds-parts />

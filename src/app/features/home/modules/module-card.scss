@@ -1,0 +1,151 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
+ams-card {
+  height: 100%;
+}
+
+.all {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  // Taller than the head's icon: the head keeps the height of its neighbours.
+  margin-block: calc(-1 * var(--s1));
+  color: var(--accent-fg);
+  font-size: var(--fs-body);
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+// Room for two rows, so a card with less is as tall.
+.body {
+  flex: 1;
+  min-height: 136px;
+
+  @include bp.bp-phone {
+    min-height: 0;
+  }
+}
+
+.failed {
+  border-top: 1px solid var(--border);
+}
+
+.figures {
+  display: flex;
+  margin: 0;
+  border-top: 1px solid var(--border);
+  background: var(--subsurface);
+
+  > div {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    // The value stands over its name.
+    flex-direction: column-reverse;
+    padding: var(--s3) var(--s4);
+
+    + div {
+      border-inline-start: 1px solid var(--border);
+    }
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+  }
+
+  dt {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
+
+.calm {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 68px;
+  margin: 0;
+  padding: var(--s1) var(--s4);
+  color: var(--success);
+  font-size: var(--fs-desc);
+  font-weight: 500;
+}
+
+.calm__tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-btn);
+  background: var(--success-bg);
+}
+
+.work {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.work__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 68px;
+  padding: var(--s1) var(--s4);
+  color: var(--text);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--row-hover);
+  }
+
+  ams-icon {
+    flex: none;
+    color: var(--accent);
+  }
+}
+
+.work__tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--s1);
+  border-radius: var(--r-btn);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: var(--fs-card);
+  font-weight: 700;
+}
+
+.work__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  b {
+    font-size: var(--fs-desc);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  span {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}

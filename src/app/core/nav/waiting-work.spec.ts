@@ -42,6 +42,22 @@ describe('waitingWork: what waits for one person, each piece once', () => {
     expect(rows.map((r) => r.key)).toEqual(['trDoc', 'needsNow', 'readyLn', 'fRev', 'lnLate']);
   });
 
+  it('#88: the kitchen\'s counts are on the pages that hold the work', () => {
+    const kitchen = holder('Kitchen.Production.View', 'Kitchen.Stock.View', 'Kitchen.Store.View', 'Kitchen.MealDistributions.View', 'Kitchen.Deliveries.View');
+    expect(lines(waitingWork(kitchen, counts({ readyLn: 1, openPo: 2, pendTrf: 3, expMeals: 4, draftKmd: 5 })))).toEqual([
+      'kit/kprod/lines readyLn 1',
+      'kit/ksupply/purchase-orders openPo 2',
+      'kit/ksupply/material-requests pendTrf 3',
+      'kit/kmeals/batches expMeals 4',
+      'kit/kmeals/distributions draftKmd 5',
+    ]);
+  });
+
+  it('#88: a page that is not in the person\'s menu has no count, so the bell never says more than the menu', () => {
+    expect(waitingPlaces(holder('Kitchen.Deliveries.View'))).toEqual([]);
+    expect(waitingWork(holder('Kitchen.Deliveries.View'), counts({ pendTrf: 3 }))).toEqual([]);
+  });
+
   it('names every count the person has a place for, whatever it says', () => {
     const places = (has: (p: string) => boolean) => waitingPlaces(has).map((p) => `${p.group.id} ${p.key}`);
     expect(places(holder('Inventory.PurchaseOrders.View', 'Kitchen.Store.View'))).toEqual(['inv openPo']);

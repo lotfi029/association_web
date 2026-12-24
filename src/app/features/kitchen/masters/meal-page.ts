@@ -61,7 +61,7 @@ interface VersionForm {
   styleUrl: './kw-page.scss',
   template: `
     <nav class="crumbs" aria-label="مسار التنقل">
-      <a routerLink="/kitchen/masters" [queryParams]="{ tab: 'meals' }">الوجبات والوصفات</a>
+      <a routerLink="/kitchen/production" [queryParams]="{ tab: 'meals' }">الوجبات والوصفات</a>
       <ams-icon name="chevronL" [size]="14" />
       <span>{{ meal()?.nameAr ?? 'وجبة' }}</span>
     </nav>
@@ -514,7 +514,7 @@ export class MealPage {
   }
 
   protected afterDelete(): void {
-    void this.router.navigate(['/kitchen/setup'], { queryParams: { tab: 'meals' } });
+    void this.router.navigate(['/kitchen/production'], { queryParams: { tab: 'meals' } });
   }
 
   private async run(

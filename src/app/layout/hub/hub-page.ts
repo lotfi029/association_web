@@ -220,7 +220,9 @@ export class HubPage implements AsksBeforeLeaving {
   protected readonly tabItems = computed<readonly TabItem[]>(() =>
     (this.page()?.tabs ?? [])
       .filter((t) => !t.under && tabAllowed(t, this.has))
-      .map((t) => ({ id: t.id, label: t.label, count: waitingTotal(this.waiting().filter((w) => w.tab.id === t.id)) || null })),
+      .map((t) => ({ tab: t, count: waitingTotal(this.waiting().filter((w) => w.tab.id === t.id)) || null }))
+      .filter(({ tab, count }) => !tab.unlisted || count !== null || tab.id === this.activeTab()?.id)
+      .map(({ tab, count }) => ({ id: tab.id, label: tab.label, count })),
   );
 
   /** D4: the header's «جديد» actions the caller may use (the create permission and the tab itself). */

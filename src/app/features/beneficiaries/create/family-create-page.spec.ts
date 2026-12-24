@@ -1,11 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Location } from '@angular/common';
 import { Component, CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withRouterConfig } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
+import { leaveGuard } from '@core/router/leave-guard';
 import { AmsButton } from '@ui/button/button';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { choosePlace } from './family-create';
@@ -16,7 +19,7 @@ import { FamilyCreateStore } from './family-create-store';
 class Blank {}
 
 describe('FamilyCreatePage: leaving and saving', () => {
-  let fixture: ComponentFixture<FamilyCreatePage>;
+  let fixture: ComponentFixture<unknown>;
   let store: FamilyCreateStore;
   const at = (testId: string, inside = ''): HTMLElement | null => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`${inside} [data-testid="${testId}"]`);
   const url = (): string => TestBed.inject(Router).url;
@@ -38,7 +41,11 @@ describe('FamilyCreatePage: leaving and saving', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'beneficiaries/new', component: Blank }, { path: 'beneficiaries', component: Blank }]),
+        // As `app.pages.ts` and `app.config.ts` have them.
+        provideRouter(
+          [{ path: 'beneficiaries/new', component: FamilyCreatePage, canDeactivate: [leaveGuard] }, ...['home', 'beneficiaries', 'kitchen', 'login'].map((path) => ({ path, component: Blank }))],
+          withRouterConfig({ canceledNavigationResolution: 'computed' }),
+        ),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: PermissionService, useValue: { has: () => false } },
@@ -46,10 +53,13 @@ describe('FamilyCreatePage: leaving and saving', () => {
       ],
     });
     TestBed.overrideComponent(FamilyCreatePage, { set: { imports: [AmsButton, AmsRecordTop], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
-    await TestBed.inject(Router).navigateByUrl('/beneficiaries/new');
+    TestBed.inject(Router).initialNavigation();
+    const harness = await RouterTestingHarness.create('/home');
+    await harness.navigateByUrl('/beneficiaries');
+    await harness.navigateByUrl('/beneficiaries/new');
     store = TestBed.inject(FamilyCreateStore);
-    fixture = TestBed.createComponent(FamilyCreatePage);
-    fixture.detectChanges();
+    fixture = harness.fixture;
+    await settle();
   });
 
   it('leaves at once when nothing was typed', async () => {
@@ -77,12 +87,75 @@ describe('FamilyCreatePage: leaving and saving', () => {
   it('«متابعة الكتابة» brings the buttons back with what was typed', async () => {
     type();
     await press(at('new-family-cancel'));
-    await press([...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) => b.textContent!.trim() === 'متابعة الكتابة')!);
+    await press(at('new-family-stay'));
     expect(at('new-family-drop')).toBeNull();
     expect(at('new-family-save', '.ams-top__main')).not.toBeNull();
     expect(at('new-family-cancel', '.ams-top__actions')).not.toBeNull();
     expect(store.head().fullNameAr).toBe('سعاد محمد');
     expect(url()).toBe('/beneficiaries/new');
+  });
+
+  it('the question takes the focus, on the button that keeps what was typed', async () => {
+    type();
+    void TestBed.inject(Router).navigateByUrl('/kitchen');
+    await settle();
+    expect(document.activeElement).toBe(at('new-family-stay')!.querySelector('button'));
+  });
+
+  it('a link of the menu asks, and «تجاهل» goes where it was going', async () => {
+    type();
+    void TestBed.inject(Router).navigateByUrl('/kitchen');
+    await settle();
+    expect([url(), at('new-family-drop') !== null]).toEqual(['/beneficiaries/new', true]);
+    await press(at('new-family-drop'));
+    expect(url()).toBe('/kitchen');
+  });
+
+  it('a second link takes the place of the first', async () => {
+    type();
+    for (const way of ['/kitchen', '/home']) {
+      void TestBed.inject(Router).navigateByUrl(way);
+      await settle();
+    }
+    await press(at('new-family-drop'));
+    expect(url()).toBe('/home');
+  });
+
+  it('the browser\'s Back asks each time and never skips a page', async () => {
+    const location = TestBed.inject(Location);
+    type();
+    for (let i = 0; i < 2; i++) {
+      location.back();
+      await settle();
+      await settle();
+      expect(at('new-family-drop')).not.toBeNull();
+      await press(at('new-family-stay'));
+      await settle();
+      expect([url(), location.path(), store.head().fullNameAr]).toEqual(['/beneficiaries/new', '/beneficiaries/new', 'سعاد محمد']);
+    }
+    location.back();
+    await settle();
+    await settle();
+    await press(at('new-family-drop'));
+    expect([url(), location.path()]).toEqual(['/beneficiaries', '/beneficiaries']);
+    location.back();
+    await settle();
+    await settle();
+    expect(url()).toBe('/home');
+  });
+
+  it('nobody leaves while the family is being saved', async () => {
+    type();
+    store.busy.set(true);
+    await TestBed.inject(Router).navigateByUrl('/kitchen');
+    await settle();
+    expect([url(), at('new-family-drop')]).toEqual(['/beneficiaries/new', null]);
+  });
+
+  it('the end of the session is not asked about', async () => {
+    type();
+    await TestBed.inject(Router).navigateByUrl('/login');
+    expect(url()).toBe('/login');
   });
 
   it('«تجاهل» leaves', async () => {

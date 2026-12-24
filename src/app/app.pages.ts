@@ -1,6 +1,7 @@
 import { Type } from '@angular/core';
 import { Route, UrlMatcher } from '@angular/router';
 import { permissionGuard } from '@core/permissions/permission.guard';
+import { leaveGuard } from '@core/router/leave-guard';
 import type { Permission } from '@core/permissions/permissions';
 import { DetailPage, DetailRouteData } from '@layout/detail/detail-page';
 import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hub-page';
@@ -450,6 +451,7 @@ export function detailRoutes(): Route[] {
       path: 'beneficiaries/new',
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard('Inventory.Beneficiaries.Create')],
+      canDeactivate: [leaveGuard],
       loadComponent: () => import('@features/beneficiaries/create/family-create-page').then((m) => m.FamilyCreatePage),
     },
     // NWF N5: a need's full page (the window's «فتح كصفحة كاملة»), /beneficiaries/needs/<guid>.

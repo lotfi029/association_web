@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { RouterLink, UrlTree } from '@angular/router';
 import { AmsIcon } from '@ui/icon/icon';
 
@@ -16,7 +16,7 @@ import { AmsIcon } from '@ui/icon/icon';
   imports: [AmsIcon, RouterLink],
   template: `
     <nav class="ams-top__crumbs" aria-label="مسار الصفحة">
-      <a [routerLink]="backLink()" [queryParams]="backQuery()" data-testid="record-back" #back>{{ backLabel() }}</a>
+      <a [routerLink]="backLink()" [queryParams]="backQuery()" data-testid="record-back">{{ backLabel() }}</a>
       <ams-icon name="chevronL" [size]="14" />
       <span aria-current="page">{{ heading() || '—' }}</span>
     </nav>
@@ -47,23 +47,4 @@ export class AmsRecordTop {
   readonly backLink = input.required<string | readonly unknown[] | UrlTree>();
   /** Leave empty with a `UrlTree`, which holds its own. */
   readonly backQuery = input<Record<string, string> | undefined>(undefined);
-  /**
-   * The way back was pressed, before the router acts. A form with something typed stops it with `preventDefault()` and
-   * `stopImmediatePropagation()`, and asks. Not sent when the press opens another tab or window: this page stays then.
-   */
-  readonly backPressed = output<MouseEvent>();
-
-  private readonly back = viewChild.required<ElementRef<HTMLAnchorElement>>('back');
-
-  constructor() {
-    // While capturing: a `(click)` on the link itself may run after `routerLink`'s own, too late to stop it.
-    inject<ElementRef<HTMLElement>>(ElementRef).nativeElement.addEventListener(
-      'click',
-      (event) => {
-        const elsewhere = event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
-        if (!elsewhere && event.target instanceof Node && this.back().nativeElement.contains(event.target)) this.backPressed.emit(event);
-      },
-      { capture: true },
-    );
-  }
 }

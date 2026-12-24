@@ -1,5 +1,6 @@
-import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { TERMS } from '@core/terms/terms';
 import { ATTACHMENT_EXTENSIONS, ATTACHMENT_LIMIT, ATTACHMENT_MAX_MB } from '@data/beneficiaries/models/beneficiary.model';
 import { HOUSING_CHOICES, type AddressPlace, type HousingRequest } from '@data/beneficiaries/models/case-data.model';
@@ -39,11 +40,12 @@ const HOUSING_LABELS: readonly (readonly [keyof typeof HOUSING_CHOICES, string])
   templateUrl: './family-create-page.html',
   styleUrls: ['../family-shared.scss', './family-create-page.scss'],
 })
-export class FamilyCreatePage {
+export class FamilyCreatePage implements AsksBeforeLeaving {
   protected readonly store = inject(FamilyCreateStore);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastBus);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   protected readonly memberLookups = useMemberLookups();
 
   protected readonly T = TERMS;
@@ -63,8 +65,9 @@ export class FamilyCreatePage {
   /** The form shows its own «choose a type» message; a type the server refused is said here. */
   protected readonly caseTypeRefused = computed(() => (this.store.family().caseTypeIds.length ? (this.store.familyErrors().caseTypeIds ?? null) : null));
 
-  /** «إلغاء» or the way back, with something typed, asks first. */
+  /** Any way out, with something typed, asks first; `reply` lets the one that waits go on or stops it. */
   protected readonly asking = signal(false);
+  private reply: ((go: boolean) => void) | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.store.reset());
@@ -98,23 +101,35 @@ export class FamilyCreatePage {
     this.store.files.set(this.store.files().filter((_, i) => i !== index));
   }
 
-  /** `event` is the press on the way back: it goes on by itself unless it is stopped here. */
-  protected leave(event?: Event): void {
-    if (this.store.busy() || this.store.dirty()) {
-      event?.preventDefault();
-      event?.stopImmediatePropagation();
-      if (!this.store.busy()) this.asking.set(true);
-      return;
-    }
-    if (!event) this.drop();
+  /** The route's `leaveGuard` asks here, whatever was pressed. While the family is being saved nobody leaves. */
+  mayLeave(): boolean | Promise<boolean> {
+    if (this.store.busy()) return false;
+    if (!this.store.dirty()) return true;
+    this.answer(false); // a second way out takes the place of the one that waited
+    this.asking.set(true);
+    afterNextRender(() => this.showQuestion(), { injector: this.injector });
+    return new Promise((resolve) => (this.reply = resolve));
   }
 
-  protected drop(): void {
+  protected answer(go: boolean): void {
+    this.asking.set(false);
+    this.reply?.(go);
+    this.reply = null;
+  }
+
+  /** The menu and the browser's Back can be pressed far from the page's top: bring the question there and the keyboard to it. */
+  private showQuestion(): void {
+    const stay = this.host.querySelector<HTMLElement>('[data-testid="new-family-stay"] button');
+    stay?.scrollIntoView?.({ block: 'center' });
+    stay?.focus({ preventScroll: true });
+  }
+
+  protected cancel(): void {
     void this.router.navigateByUrl(this.list);
   }
 
   protected async save(): Promise<void> {
-    this.asking.set(false); // saved from the page's end while asked: a refusal needs the question's place
+    this.answer(false); // saved from the page's end while asked: the way out stops, and a refusal needs the question's place
     const made = await this.store.save();
     if (!made) return focusFirstError(this.host);
     const said = createdText(made);

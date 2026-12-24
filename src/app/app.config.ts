@@ -1,6 +1,6 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withRouterConfig } from '@angular/router';
 import { RefreshCoordinator } from '@core/auth/refresh-coordinator';
 import { authInterceptor } from '@core/http/auth.interceptor';
 import { badgeInvalidationInterceptor } from '@core/nav/badge-invalidation.interceptor';
@@ -19,7 +19,8 @@ import { purchaseOrderWindow } from './purchase-order-window';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    // 'computed': a Back that `leaveGuard` stops goes forward again; the default would overwrite the list's entry in the history.
+    provideRouter(routes, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     // FetchBackend is v22's default (G3); withXhr() would be the opt-in, not used here.
     provideHttpClient(withInterceptors([authInterceptor, badgeInvalidationInterceptor])),
     // SEC-3: the access token lives in memory only - a reload or a new tab asks the HttpOnly cookie for one before the

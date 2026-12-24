@@ -8,7 +8,8 @@ import { AmsIcon } from '@ui/icon/icon';
  * the heading, a sentence is the line under it, and «إلغاء» is one of the other buttons.
  *
  * Slots: `[recordStatus]` the pills beside the name, `[recordMeta]` the line under it (code, group, phone), `[recordMain]` the
- * one main button (fixed at the bottom on a phone), `[recordActions]` the other buttons.
+ * one main button (fixed at the bottom on a phone), `[recordActions]` the other buttons. A form may put its question or its
+ * refusal in `[recordMain]` too: the same place, so it is in sight on a phone.
  */
 @Component({
   selector: 'ams-record-top',

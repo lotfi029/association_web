@@ -92,7 +92,7 @@ describe('FamilyCreatePage: leaving and saving', () => {
     expect(url()).toBe('/beneficiaries');
   });
 
-  it('says a refusal beside the main button, also when saved from the end while asked', async () => {
+  it('says a refusal beside the main button, which takes the focus, also when saved from the end while asked', async () => {
     store.setPerson(-1, { ...store.head(), fullNameAr: 'سعاد محمد', nationalId: '29001011234567' });
     store.setFamily({ ...store.family(), caseTypeIds: ['t'] });
     choosePlace(store, { governorateId: 'g', governorateAr: 'المنيا', centerId: 'c', centerAr: 'ملوي', villageId: null, villageAr: null });
@@ -103,7 +103,21 @@ describe('FamilyCreatePage: leaving and saving', () => {
       .expectOne((r) => r.method === 'POST' && r.url === '/api/families')
       .flush({ title: 'Something.Else', detail: 'رسالة الخادم' }, { status: 409, statusText: 'Conflict' });
     await settle();
+    await settle(); // the focus moves one timer after the answer
     expect(at('new-family-drop')).toBeNull();
     expect(at('new-family-error', '.ams-top__main')!.textContent).toBe('رسالة الخادم');
+    const save = at('new-family-save')!.querySelector('button')!;
+    expect(save.disabled).toBe(false);
+    expect(document.activeElement).toBe(save);
+  });
+
+  it('a message about a field gives the focus to that field, not to a button', async () => {
+    const field = document.createElement('div');
+    field.innerHTML = '<button type="button">مسح</button><input /><p class="ams-fgroup__error">اسم الفرد مطلوب</p>';
+    (fixture.nativeElement as HTMLElement).querySelector('.layout')!.append(field);
+    await press(at('new-family-save'));
+    await settle(); // the focus moves one timer after the press
+    expect(at('new-family-error')).toBeNull();
+    expect(document.activeElement).toBe(field.querySelector('input'));
   });
 });

@@ -39,7 +39,7 @@
 // The fixed bar is taller by those lines: the page's end stays clear of it.
 @include bp.bp-phone {
   :host:has(.refused) {
-    padding-block-end: 40px;
+    padding-block-end: var(--s7);
   }
 }
 

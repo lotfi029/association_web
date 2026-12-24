@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { IaScope } from '@core/nav/ia';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ScopeStore } from '@data/reference/scope.store';
+import { AmsButton } from '@ui/button/button';
 import { AmsIcon } from '@ui/icon/icon';
 
 export interface BellItem {
@@ -16,15 +17,13 @@ export interface BellItem {
 }
 
 /**
- * D1 (design v2): the 64px topbar, ported from `design/v2/Topbar.dc.html` — (search: hidden until DA, D-2), the Cairo
- * date chip, the scope selector of the current tab (warehouse / fund — the same
- * `ScopeStore` / `FundScopeStore` as before), and the bell (D-3): the non-zero nav-badge counts this user can see, each a
- * link. The artboard's «مساعدة» button is not shown — there is no help content to open. Below 900px a menu button
- * opens the sidebar drawer.
+ * The top bar: one search, the scope selector of the current tab (warehouse / fund, from `ScopeStore` / `FundScopeStore`)
+ * and the bell (D-3): the non-zero nav-badge counts this user can see, each a link. The day's date is on the pages that
+ * need it, not here. Up to 900px a menu button opens the sidebar drawer. Styles: `styles/_shell.scss`.
  */
 @Component({
   selector: 'app-topbar',
-  imports: [RouterLink, AmsIcon, SearchDialog],
+  imports: [RouterLink, AmsButton, AmsIcon, SearchDialog],
   templateUrl: './app-topbar.html',
   host: { class: 'app-topbar', '(document:click)': 'onDocumentClick($event)', '(document:keydown.escape)': 'onEscape()' },
 })
@@ -33,7 +32,6 @@ export class AppTopbar {
   protected readonly fundScope = inject(FundScopeStore);
   private readonly host = inject(ElementRef<HTMLElement>);
 
-  readonly date = input('');
   readonly scope = input<IaScope>(null);
   readonly bell = input<readonly BellItem[]>([]);
   readonly menuToggled = output<void>();
@@ -50,6 +48,11 @@ export class AppTopbar {
 
   protected onDocumentClick(event: Event): void {
     if (this.bellOpen() && !this.host.nativeElement.querySelector('.tb__bellwrap')?.contains(event.target as Node)) this.bellOpen.set(false);
+  }
+
+  /** Gives focus back to the button that opened the phone menu. */
+  focusMenuButton(): void {
+    this.host.nativeElement.querySelector('.tb__menu button')?.focus();
   }
 
   protected onWarehouse(event: Event): void {

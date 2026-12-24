@@ -6,7 +6,6 @@ import { AuthService } from '@core/auth/auth.service';
 import { IdleEnd, IdleService } from '@core/auth/idle.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
-import { longDateCairo } from '@core/date/date';
 import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -24,8 +23,8 @@ import { AppSidebar, clampSidebarWidth, MAX_PINS, mediaSignal, SidebarGroupLinks
 import { AppTopbar, BellItem } from './app-topbar';
 
 /**
- * The composed app shell — D1 (design v2): the dark sidebar (`app-sidebar`, design/v2/Sidebar.dc.html) and the topbar
- * (`app-topbar`, Topbar.dc.html) around the routed page. Everything the chrome shows comes from the one IA table
+ * The composed app shell: the light teal frame - the sidebar (`app-sidebar`) and the top bar (`app-topbar`) - around
+ * the routed page. Everything the chrome shows comes from the one IA table
  * (`core/nav/ia.ts`), filtered by the caller's permissions exactly like the pages themselves:
  * - a nav item shows when any of its tabs does (N3); its badge is the sum of its visible tabs' badge counts;
  * - «الرئيسية» carries the total, and the bell (D-3) lists each non-zero count with a link to its tab;
@@ -71,13 +70,14 @@ const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
         (signedOut)="signOut()"
         (navigated)="drawerOpen.set(false)"
         (collapseToggled)="toggleCollapsed()"
+        (closed)="closeMenu()"
         (pinToggled)="togglePin($event)"
       />
       @if (drawerOpen()) {
         <div class="app-shell__scrim" (click)="drawerOpen.set(false)" aria-hidden="true"></div>
       }
       <div class="app-shell__main">
-        <app-topbar [date]="today" [scope]="scope()" [bell]="bell()" (menuToggled)="drawerOpen.set(!drawerOpen())" />
+        <app-topbar [scope]="scope()" [bell]="bell()" (menuToggled)="drawerOpen.set(!drawerOpen())" />
         <main class="app-shell__content" id="main" [attr.data-density]="compact() ? 'compact' : null">
           <router-outlet />
         </main>
@@ -114,7 +114,7 @@ const MODULE_BAR_SHORT: Readonly<Record<string, string>> = {
       <p>سيتم تسجيل خروجك لعدم النشاط خلال {{ idleWarning() }} — اختر «متابعة العمل» للبقاء مسجلًا.</p>
     </ams-dialog>
   `,
-  host: { '[class.shell--rail]': 'collapsed()' },
+  host: { '[class.shell--rail]': 'collapsed()', '(document:keydown.escape)': 'onEscape()' },
   // SFW: the record windows stop at the sidebar («حتى القائمة») - its width, measured (256, or the 72px rail).
   providers: [{ provide: AMS_WINDOW_SIDEBAR, useFactory: () => signal(0) }],
 })
@@ -130,6 +130,7 @@ export class Shell {
   private readonly router = inject(Router);
   private readonly sidebarWidth = inject(AMS_WINDOW_SIDEBAR) as WritableSignal<number>;
   private readonly sidebarEl = viewChild(AppSidebar, { read: ElementRef });
+  private readonly topbar = viewChild.required(AppTopbar);
 
   /** «m:ss» left before the idle sign-out, or null while no warning is due. */
   protected readonly idleWarning = computed(() => {
@@ -139,8 +140,9 @@ export class Shell {
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   });
 
-  protected readonly today = longDateCairo();
   protected readonly drawerOpen = signal(false);
+  /** The narrow menu lies over the page: what is open under it does not take Escape. */
+  private readonly menuOverlay = useOverlay(() => this.drawerOpen(), 'menu-drawer');
 
   /** UIA-S: the user's own sidebar collapse (the 901–1199px rail is forced by CSS whatever this says). */
   protected readonly collapsed = signal(readJson<unknown>(COLLAPSED_KEY, false) === true);
@@ -283,8 +285,6 @@ export class Shell {
   });
 
   constructor() {
-    // The narrow menu lies over the page: what is open under it does not take Escape.
-    useOverlay(() => this.drawerOpen(), 'menu-drawer');
     // SFW: keep AMS_WINDOW_SIDEBAR in step with the sidebar's real width (collapse, the forced 901-1199px rail).
     effect((onCleanup) => {
       const el = this.sidebarEl()?.nativeElement as HTMLElement | undefined;
@@ -331,6 +331,16 @@ export class Shell {
   protected setSidebarWidth(width: number): void {
     this.sidebarChosen.set(clampSidebarWidth(width));
     writeJson(WIDTH_KEY, this.sidebarChosen());
+  }
+
+  /** «إغلاق» or Escape: closes the phone menu and gives focus back to the button that opened it. */
+  protected closeMenu(): void {
+    this.drawerOpen.set(false);
+    this.topbar().focusMenuButton();
+  }
+
+  protected onEscape(): void {
+    if (this.drawerOpen() && this.menuOverlay.isTop()) this.closeMenu();
   }
 
   protected toggleCollapsed(): void {

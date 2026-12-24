@@ -214,7 +214,8 @@ svg {
 // D1: inside a tabbed hub page the hosted screen's own title/description repeat the page header and the active tab —
 // kept for assistive tech (and the old proofs), tucked out of sight. Its actions stay where they were.
 .hub__panel--tabbed > * > .pagehead,
-.hub__panel--tabbed > * > * > .pagehead {
+.hub__panel--tabbed > * > * > .pagehead,
+.hub__panel--tabbed > * > ams-list-frame > .ams-list__head {
   > div:first-child > h1,
   > div:first-child > p {
     position: absolute;

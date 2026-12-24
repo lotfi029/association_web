@@ -79,7 +79,8 @@ export function handOutProviders(held: readonly string[]): Provider[] {
   ] as Provider[];
 }
 
-/** jsdom has no `matchMedia`; `phone` answers as a phone does. */
+/** jsdom has no `matchMedia`; `phone` answers as a phone does. A spec that asks for a phone calls `screen()` again when it is
+ * done: the spec files of one worker share the window. */
 export function screen(phone = false): void {
   window.matchMedia = ((q: string) => ({ matches: phone, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
 }

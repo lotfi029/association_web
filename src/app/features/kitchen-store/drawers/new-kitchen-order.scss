@@ -1,0 +1,26 @@
+.items {
+  display: grid;
+  gap: var(--s3);
+}
+
+// The window is resized by its edge: the row wraps by its own room.
+.item {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-items: end;
+  gap: var(--s2) var(--s4);
+  padding-block-end: var(--s3);
+  border-block-end: 1px solid var(--border);
+
+  &__name {
+    align-self: center;
+    font-size: var(--fs-body);
+    overflow-wrap: anywhere;
+  }
+}
+
+.inline-error {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--danger);
+}

@@ -1,16 +1,9 @@
 <div class="pagehead pagehead--spaced">
   <div>
     <h1>أوامر الشراء</h1>
-    @if (side() === 'kitchen') {
-      <p>
-        أوامر شراء مخازن المطبخ: ينشئها المطبخ لبند إنتاج أو يدويًا. مسودة ← قيد التنفيذ ← استلام (جزئي/كامل) في مخزن
-        المطبخ.
-      </p>
-    } @else {
-      <p>
-        أوامر شراء يدوية، أو أنشأها المطبخ لما ينقص بنود الإنتاج. مسودة ← قيد التنفيذ ← استلام (جزئي/كامل) في المخزن.
-      </p>
-    }
+    <p>
+      أوامر شراء يدوية، أو أنشأها المطبخ لما ينقص بنود الإنتاج. مسودة ← قيد التنفيذ ← استلام (جزئي/كامل) في المخزن.
+    </p>
   </div>
   @if (storeOptions().length > 0) {
     <div class="pagehead__actions">
@@ -19,51 +12,9 @@
   }
 </div>
 
-@if (viaRequests()) {
-  <ams-card heading="أوامر شراء المطبخ (من طلبات المواد)" data-testid="po-kitchen-via-requests">
-    @if (requestPos.error()) {
-      <p class="deferred" role="alert">تعذّر تحميل طلبات المواد.</p>
-    } @else if (requestPos.isLoading()) {
-      <p class="deferred">جارٍ التحميل…</p>
-    } @else if (requestPoRows().length === 0) {
-      <ams-empty message="لا أوامر شراء لطلبات هذا المطبخ" />
-    } @else {
-      <table class="po-req">
-        <thead>
-          <tr><th>أمر الشراء</th><th>الحالة</th><th>طلب المواد</th><th>بند الإنتاج</th><th>التسليم المطلوب</th></tr>
-        </thead>
-        <tbody>
-          @for (r of requestPoRows(); track r.id) {
-            <tr>
-              <td dir="ltr">{{ r.purchaseOrderNumber }}</td>
-              <td>
-                @let pill = docStatusPill(r.purchaseOrderStatus ?? '');
-                <ams-pill [variant]="pill.variant">{{ pill.label }}</ams-pill>
-              </td>
-              <td><a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a></td>
-              <td>
-                @if (r.lineId && canOpenLine()) {
-                  <a [routerLink]="['/kitchen/lines', r.lineId]" dir="ltr">{{ r.lineNumber }}</a>
-                } @else if (r.lineId) {
-                  <span dir="ltr">{{ r.lineNumber }}</span>
-                } @else {
-                  —
-                }
-              </td>
-              <td><ams-date [value]="r.requestedDeliveryDate" /></td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    }
-  </ams-card>
-} @else if (noAccess()) {
+@if (noAccess()) {
   <ams-card>
-    <ams-empty message="عرض أوامر الشراء يحتاج صلاحية أوامر الشراء في المخزون" data-testid="po-kitchen-no-access">
-      <p class="deferred">
-        رقم أمر الشراء وحالته يظهران مع كل طلب في «طلبات المواد»، وفي ملف بند الإنتاج.
-      </p>
-    </ams-empty>
+    <ams-empty message="عرض أوامر الشراء يحتاج صلاحية أوامر الشراء في المخزون" />
   </ams-card>
 } @else {
   <ams-card>
@@ -108,7 +59,7 @@
 <app-purchase-order-drawer
   [open]="(drawer.id() !== null && !noAccess()) || creating()"
   [poId]="noAccess() ? null : drawer.id()"
-  [side]="side()"
+  side="inventory"
   [storeOptions]="storeOptions()"
   (closed)="onClosed()"
   (changed)="refresh()"

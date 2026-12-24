@@ -154,6 +154,19 @@
   margin-top: var(--s4);
 }
 
+.po-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+
+  .inline-error {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
 .lines td.check {
   text-align: center;
 }

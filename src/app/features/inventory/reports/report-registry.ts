@@ -64,11 +64,17 @@ export interface ReportMetricDef {
   readonly value: string;
 }
 
+/** The catalog's headings for these reports, in order. */
+export const INVENTORY_REPORT_GROUPS = ['الأرصدة والحركة', 'الوارد والمصروف', 'الإعارة والأجهزة'] as const;
+export type InventoryReportGroup = (typeof INVENTORY_REPORT_GROUPS)[number];
+
 /** `TRow` is erased to `unknown` at the array level — a rendering table, not a typed API surface. */
 export interface ReportDef {
   readonly key: string;
   readonly label: string;
   readonly description: string;
+  /** The heading the catalog lists the report under. */
+  readonly group: InventoryReportGroup;
   /** UIA-R [W5]: the params the report does not run without — equals the filters marked `required`. */
   readonly requires: readonly string[];
   /** UIA-R: «طباعة» is offered (default true). */
@@ -112,6 +118,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     label: 'أرصدة المخزون',
     description:
       'الرصيد والقيمة لكل صنف أو قالب أو قسم أو مخزن، في تاريخ معيّن، مع الأصناف تحت الحد الأدنى.',
+    group: 'الأرصدة والحركة',
     requires: [],
     alsoAllowed: ['Inventory.Stock.View'],
     serverCsv: 'stock-balance',
@@ -163,6 +170,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'stock-ledger',
     label: 'دفتر حركة المخزون',
     description: 'كل حركة على الأصناف: المستند ونوعه، والكمية والتكلفة، والرصيد والقيمة بعدها.',
+    group: 'الأرصدة والحركة',
     requires: [],
     alsoAllowed: ['Inventory.Transactions.View'],
     serverCsv: 'stock-ledger',
@@ -232,6 +240,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'low-stock',
     label: 'أصناف تحت الحد الأدنى',
     description: 'الأصناف التي نزل رصيدها في مخزن عن حد الطلب، والعجز.',
+    group: 'الأرصدة والحركة',
     requires: [],
     alsoAllowed: ['Inventory.Stock.View'],
     serverCsv: 'low-stock',
@@ -264,6 +273,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'issues-by-family',
     label: 'المصروف للأسر',
     description: 'لكل أسرة: عدد مستندات الصرف والكمية والقيمة (صافي المرتجعات).',
+    group: 'الوارد والمصروف',
     requires: [],
     serverCsv: 'issues-by-family',
     filters: [
@@ -303,6 +313,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'receipts-by-supplier',
     label: 'الوارد من الموردين والمتبرعين',
     description: 'لكل مورد أو متبرع: عدد إيصالات الاستلام ونوعها والكمية والقيمة (صافي المرتجعات).',
+    group: 'الوارد والمصروف',
     requires: [],
     serverCsv: 'receipts-by-supplier',
     filters: [
@@ -348,6 +359,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'lendings',
     label: 'سجل الإعارات',
     description: 'كل إعارة: تاريخها ومدتها وموعد إرجاعها وانتهاؤها الفعلي وعدد أجهزتها.',
+    group: 'الإعارة والأجهزة',
     requires: [],
     permission: 'Inventory.Lending.View',
     filters: [
@@ -405,6 +417,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     label: 'استخدام الأجهزة',
     description:
       'لكل صنف قابل للإعارة: الوحدات، والمعار منها ونسبته، ومرات الإعارة، ومتوسط مدة الإعارة.',
+    group: 'الإعارة والأجهزة',
     requires: [],
     permission: 'Inventory.Lending.View',
     notPaged: true,
@@ -479,6 +492,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     label: 'الأجهزة حسب المتبرع',
     description:
       'لكل متبرع: الأجهزة القابلة للإعارة، والمتاح والمعار والمُكهّن، ومرات الإعارة، وعدد المستفيدين الذين خدمتهم.',
+    group: 'الإعارة والأجهزة',
     requires: [],
     permission: 'Inventory.Lending.View',
     notPaged: true,
@@ -535,6 +549,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     key: 'retirements',
     label: 'التكهين',
     description: 'طلبات التكهين بسببها وطريقة التصرف وقيمتها وحالتها.',
+    group: 'الإعارة والأجهزة',
     requires: [],
     permission: 'Inventory.Lending.View',
     filters: [

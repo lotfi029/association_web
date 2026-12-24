@@ -58,14 +58,18 @@ async function sideState(page) {
   }));
 }
 
-/** UIA-R: the Reports catalog — section names and cards (a card with «يُفتح من سجله» is a link to another page). */
+/** UIA-R: the Reports catalog — the module buttons, and the cards of every module (one module is shown at a time, so each
+ * button is pressed in turn; a card with «يُفتح من سجله» is a link to another page). */
 async function catalogState(page) {
   await page.locator('.hub--catalog[data-catalog-ready]').waitFor({ timeout: 10000 });
-  return page.evaluate(() => ({
-    groups: [...document.querySelectorAll('.rcat__head')].map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim()),
-    items: [...document.querySelectorAll('.rcat__card')].map((e) => ({ tab: e.getAttribute('data-tab-id'), report: e.getAttribute('data-report'), link: !!e.querySelector('.rcat__badge--link') })),
-    tab: document.querySelector('.hub')?.getAttribute('data-tab-id'),
-  }));
+  const mods = await page.$$eval('.rcat__mods [data-side-tab]', (els) => els.map((e) => ({ id: e.getAttribute('data-tab-id'), label: e.querySelector('.rcat__mod-name').textContent.trim() })));
+  const items = [];
+  for (const m of mods) {
+    await page.locator(`.rcat__mods [data-tab-id="${m.id}"]`).click();
+    await page.locator(`.rcat__section[data-section="${m.id}"]`).waitFor({ timeout: 10000 });
+    items.push(...(await page.$$eval('.rcat__card', (els) => els.map((e) => ({ tab: e.getAttribute('data-tab-id'), report: e.getAttribute('data-report'), link: !!e.querySelector('.rcat__badge--link') })))));
+  }
+  return { groups: mods.map((m) => m.label), items, tab: await page.locator('.hub').getAttribute('data-tab-id') };
 }
 
 try {
@@ -143,8 +147,9 @@ try {
       proof.check(`${role}: Reports groups = its modules`, eq(st.groups, mods.map((t) => t.label)), st.groups.join(' | '));
       for (const t of mods) {
         const want = [...REPORTS[t.id].filter((r) => !r.permission || has(r.permission)).map((r) => r.key), ...(LINKS[t.id] ?? []).filter(([, p]) => has(p) && has('Kitchen.Reports.View')).map(([id]) => id)];
-        const got = st.items.filter((i) => i.tab === t.id || (i.link && t.id === 'kitchen' && i.report?.startsWith('r'))).map((i) => i.report);
-        proof.check(`${role}: Reports › ${t.label} = its registry (${REPORTS[t.id].length})${t.id === 'kitchen' ? ' + R1/R2 links' : ''}`, eq(got, want), `${got.join(',')} want ${want.join(',')}`);
+        // Listed by group, not in the registry's order.
+        const got = st.items.filter((i) => i.tab === t.id).map((i) => i.report);
+        proof.check(`${role}: Reports › ${t.label} = its registry (${REPORTS[t.id].length})${t.id === 'kitchen' ? ' + R1/R2 links' : ''}`, eq([...got].sort(), [...want].sort()), `${got.join(',')} want ${want.join(',')}`);
       }
       proof.check(`${role}: no report of a module it lacks`, st.items.every((i) => i.link || mods.some((t) => t.id === i.tab)));
       await proof.step(s, 'reports');

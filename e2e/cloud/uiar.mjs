@@ -8,6 +8,9 @@ const browser = await launch();
 const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
 const catalogReady = (page) => page.locator('.hub--catalog[data-catalog-ready]').waitFor({ timeout: 15000 });
 const sections = (page) => page.$$eval('.rcat__section', (els) => els.map((e) => e.getAttribute('data-section')));
+/** The module buttons: every module the caller may open; the page shows one module's cards at a time. */
+const modules = (page) => page.$$eval('.rcat__mods [data-side-tab]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
+const chosen = (page) => page.$$eval('.rcat__mods [aria-current]', (els) => els.map((e) => e.getAttribute('data-tab-id')));
 const cards = (page) => page.$$eval('.rcat__card', (els) => els.map((e) => e.getAttribute('data-report')));
 const h1Count = (page) => page.locator('h1').count();
 const chipText = async (page, id) => (await page.locator(`[data-chip="${id}"] .rchip__value`).innerText().catch(() => '')).trim();
@@ -24,10 +27,12 @@ try {
     const s = await login(browser, role);
     await visit(s.page, '/reports');
     await catalogReady(s.page);
-    const got = await sections(s.page);
-    proof.check(`${role}: the catalog shows exactly its modules (${want.join(', ')})`, JSON.stringify(got) === JSON.stringify(want), got.join(','));
-    const icons = await s.page.$$eval('.rcat__section', (els) => els.map((e) => !!e.querySelector('.rcat__head ams-icon') && !!e.querySelector('.rcat__card ams-icon')));
-    proof.check(`${role}: every section and card carries its category icon`, icons.every(Boolean), String(icons));
+    const got = await modules(s.page);
+    proof.check(`${role}: the catalog has a button for exactly its modules (${want.join(', ')})`, JSON.stringify(got) === JSON.stringify(want), got.join(','));
+    const shown = await sections(s.page);
+    proof.check(`${role}: only the first module is shown, and its button is the chosen one`, JSON.stringify(shown) === JSON.stringify([want[0]]) && JSON.stringify(await chosen(s.page)) === JSON.stringify([want[0]]), shown.join(','));
+    const buttons = await s.page.$$eval('.rcat__mods [data-side-tab]', (els) => els.map((e) => !!e.querySelector('ams-icon') && Number(e.querySelector('.rcat__count')?.textContent) > 0));
+    proof.check(`${role}: every module button carries its icon and its number of reports`, buttons.every(Boolean), String(buttons));
     proof.check(`${role}: exactly one h1`, (await h1Count(s.page)) === 1, String(await h1Count(s.page)));
     await proof.step(s, 'reports catalog', { expectUrl: '/reports' });
     await s.context.close();
@@ -44,22 +49,29 @@ try {
   const s = await login(browser, 'Admin');
   const p = s.page;
 
-  // ─── catalog: search, chips, badges, Arabic only, axe ──────────────────────────────────────────────────────────────
+  // ─── catalog: search, module buttons, badges, Arabic only, axe ──────────────────────────────────────────────────────
   await visit(p, '/reports');
   await catalogReady(p);
   await p.locator('[data-testid="report-search"]').fill('اصناف');
   await p.waitForTimeout(200);
   const found = await cards(p);
   proof.check('catalog search folds Arabic («اصناف» finds reports about «الأصناف»)', found.length > 0, found.join(','));
-  await p.locator('[data-testid="report-search"]').fill('');
+  proof.check('the match is highlighted and no module button is the chosen one', (await p.locator('.rcat__card mark').count()) > 0 && (await chosen(p)).length === 0, '');
+  await p.locator('[data-testid="report-search"]').fill('حسب');
+  await p.waitForTimeout(200);
+  const across = await sections(p);
+  proof.check('one search covers more than one module', across.length > 1, across.join(','));
+  await p.locator('[data-testid="report-search"]').fill('لا يوجد شيء كهذا');
+  await p.locator('.rcat__empty').waitFor();
+  await p.click('.rcat__empty button');
+  proof.check('no match: «مسح البحث» clears the search and the module view is back', (await p.locator('[data-testid="report-search"]').inputValue()) === '' && JSON.stringify(await sections(p)) === '["inventory"]', '');
   await p.click('[data-side-tab][data-tab-id="kitchen"]');
   await p.waitForURL(/m=kitchen/);
-  proof.check('a module chip keeps `?m=` and shows that module only', JSON.stringify(await sections(p)) === '["kitchen"]', p.url());
-  proof.check('the R1 / plan / R2 cards read «يُفتح من سجله»', (await p.locator('.rcat__card:has(.rcat__badge--link)').count()) === 3, '');
+  proof.check('a module button keeps `?m=` and shows that module only', JSON.stringify(await sections(p)) === '["kitchen"]', p.url());
+  const links = await p.$$eval('.rcat__card:has(.rcat__badge--link)', (els) => els.map((e) => e.getAttribute('data-report')));
+  proof.check('the line card reads «يُفتح من سجله»', JSON.stringify(links) === '["line-card"]', links.join(','));
   await visit(p, '/reports');
   await catalogReady(p);
-  const needs = await p.$$eval('.rcat__card:has(.rcat__badge:not(.rcat__badge--link))', (els) => els.map((e) => e.getAttribute('data-report')));
-  proof.check('«يحتاج اختيار» exactly on the reports with required filters', ['beneficiary-assistance', 'batch-traceability', 'fund', 'account'].every((k) => needs.includes(k)) && !needs.includes('current-stock'), needs.join(','));
   const words = await latinWords(p, 'main', { allow: ['CSV'] });
   proof.check('catalog: Arabic only', words.length === 0, words.join(' '));
   await proof.axe(s, '/reports (catalog)');

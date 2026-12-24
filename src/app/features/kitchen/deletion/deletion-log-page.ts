@@ -3,206 +3,197 @@ import { Component, computed, effect, inject, signal } from '@angular/core';
 import { formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
-import { PagingQuery } from '@core/paging/paging-query';
 import { clientPage } from '@core/paging/client-page';
+import { PagingQuery } from '@core/paging/paging-query';
 import { drawerParam } from '@core/router/drawer-param';
 import type { DeletionLogEntry, DeletionLogItem } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
-import { AmsButton } from '@ui/button/button';
+import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsPager } from '@ui/pager/pager';
-import { AmsTable, type TableColumn } from '@ui/table/table';
-import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
-import type { KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPagedTable } from '@ui/paged-table/paged-table';
+import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 import { formatDateOnly } from '@util/date';
-import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
+import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
-
+import { countBy, matchesSearch } from '../shared/kitchen-list-shell';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'at', label: 'الوقت' },
-  { key: 'entity', label: 'السجل' },
-  { key: 'number', label: 'الرقم' },
-  { key: 'reason', label: 'السبب' },
+  { key: 'entity', label: 'السجل', stackRole: 'main' },
+  { key: 'reason', label: 'السبب', stackRole: 'wide' },
   { key: 'rows', label: 'السجلات المحذوفة' },
-  { key: 'by', label: 'بواسطة' },
+  { key: 'by', label: 'حذفه' },
+  { key: 'at', label: 'الوقت' },
 ];
 
+const MONTH_MS = 30 * 24 * 3600 * 1000;
+
 /**
- * KW8 (BRD §19, RP-16) — «سجل الحذف»: `GET /api/kitchen/deletion-log` (PNK: no kitchen scope), filtered by record type; a row opens the entry
- * (`GET /deletion-log/{id}`): reason, who and when, the stock documents the delete cancelled, and the snapshot of the deleted
- * rows — collapsed, and only when the API sends it (null without `Kitchen.Costing.View`).
+ * «سجل الحذف» (association_docs#101): what was deleted in the kitchen, why, by whom and when (`GET /api/kitchen/deletion-log`,
+ * `Kitchen.Settings.View`), found by number or reason and narrowed to one kind of record. A row opens its window (`?open=<id>`):
+ * the stock documents the delete cancelled, and the snapshot of the deleted rows, collapsed, and only when the API sends it
+ * (null without `Kitchen.Costing.View`).
  */
 @Component({
   selector: 'app-kitchen-deletion-log-page',
-  imports: [AmsButton, AmsDate, AmsDialog, AmsEmpty, AmsPager, AmsTable, KitchenListShell],
+  imports: [AmsCard, AmsCellTemplateDirective, AmsDate, AmsDialog, AmsEmpty, AmsField, AmsLoadError, AmsLoading, AmsPagedTable],
+  styleUrl: '../settings/section-list.scss',
   template: `
-    <app-kitchen-list-shell
-      testId="kdel"
-      searchPlaceholder="ابحث برقم السجل أو السبب"
-      [(search)]="search"
-      [kpis]="kpis()"
-      [chips]="chips()"
-      chipsLabel="نوع السجل"
-      [(chip)]="chip"
-      [total]="rows().length"
-      unit="عملية حذف"
-    >
-      @if (log.error()) {
-        <div class="dl__error" role="alert">
-          <p>{{ errorText(log.error()) }}</p>
-          <ams-button variant="secondary" size="sm" (click)="log.reload()">إعادة المحاولة</ams-button>
+    <ams-card [flush]="true" heading="سجل الحذف" [subheading]="summary()">
+      @if (log.hasValue()) {
+        <div class="find">
+          <ams-field label="بحث" placeholder="ابحث برقم السجل أو السبب" [value]="search()" (valueChange)="search.set($event ?? '')" />
+          <ams-field label="نوع السجل" kind="select" [optional]="true" emptyLabel="كل الأنواع" [options]="kinds()" [value]="kind()" (valueChange)="kind.set($event ?? '')" />
         </div>
-      } @else if (log.isLoading() && !log.hasValue()) {
-        <div class="dl__loading">جارٍ التحميل…</div>
-      } @else if (rows().length === 0) {
-        <ams-empty [message]="all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا عمليات حذف مسجّلة.'" />
+        @if (rows().length) {
+          <div class="rows">
+            <ams-paged-table
+              label="سجل الحذف"
+              [stack]="true"
+              [customizable]="false"
+              [columns]="columns"
+              [rows]="page().rows"
+              [rowId]="rowId"
+              [cellText]="cellText"
+              [page]="paging.page()"
+              [pageSize]="paging.pageSize()"
+              [totalCount]="page().totalCount"
+              (pageChanged)="paging.changed($event)"
+              (rowClicked)="drawer.open($event.id)"
+            >
+              <ng-template amsCellTemplate="entity" let-row>
+                <div class="record">
+                  <strong>{{ cellText(row, 'entity') }}</strong>
+                  <span><bdi dir="ltr">{{ row.number ?? '—' }}</bdi></span>
+                </div>
+              </ng-template>
+            </ams-paged-table>
+          </div>
+        } @else {
+          <ams-empty [message]="all().length ? 'لا نتائج للبحث.' : 'لا عمليات حذف مسجّلة.'" />
+        }
+      } @else if (log.error()) {
+        <ams-load-error [message]="errorText(log.error())" hint="" (retried)="log.reload()" />
       } @else {
-        <ams-table label="سجل الحذف" [stack]="true" [columns]="columns" [rows]="page().rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)" />
-        <ams-pager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="page().totalCount" (pageChanged)="paging.changed($event)" />
+        <ams-loading />
       }
-    </app-kitchen-list-shell>
+    </ams-card>
 
     <ams-dialog [open]="drawer.id() !== null" [title]="drawerTitle()" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
       @if (entry.error()) {
-        <p class="dl__missing">{{ errorText(entry.error()) }}</p>
-      } @else if (entryData(); as e) {
-        <dl class="dl__deflist">
+        <p>{{ errorText(entry.error()) }}</p>
+      } @else if (entry.value(); as e) {
+        <dl class="facts">
           <dt>السجل</dt>
-          <dd>{{ entityLabel(e.item.entity) }}{{ e.item.number ? ' — ' + e.item.number : '' }}</dd>
-          <dt>الوقت</dt>
-          <dd><ams-date [value]="e.item.atUtc" [time]="true" /></dd>
-          <dt>بواسطة</dt>
-          <dd>{{ employeeName(e.item.employeeId) }}</dd>
+          <dd>{{ cellText(e.item, 'entity') }} <bdi dir="ltr">{{ e.item.number ?? '' }}</bdi></dd>
           <dt>السبب</dt>
           <dd>{{ e.item.reason }}</dd>
+          <dt>حذفه</dt>
+          <dd>{{ cellText(e.item, 'by') }}</dd>
+          <dt>الوقت</dt>
+          <dd><ams-date [value]="e.item.atUtc" [time]="true" /></dd>
           <dt>السجلات المحذوفة</dt>
-          <dd>{{ number(e.item.rowCount) }}</dd>
+          <dd>{{ cellText(e.item, 'rows') }}</dd>
           <dt>مستندات المخزن الملغاة</dt>
           <dd>
-            @if (cancelledDocs(e.item).length === 0) {
-              —
-            } @else {
-              <ul class="dl__docs">
-                @for (d of cancelledDocs(e.item); track d) {
-                  <li dir="ltr">{{ d }}</li>
+            @if (cancelledDocs(e.item); as docs) {
+              <ul>
+                @for (d of docs; track d) {
+                  <li><bdi dir="ltr">{{ d }}</bdi></li>
                 }
               </ul>
+            } @else {
+              —
             }
           </dd>
         </dl>
         @if (e.snapshotJson) {
-          <details class="dl__snapshot">
+          <details class="snapshot">
             <summary>نسخة السجلات المحذوفة</summary>
             <pre dir="ltr">{{ prettySnapshot(e.snapshotJson) }}</pre>
           </details>
         }
       } @else if (drawer.id()) {
-        <div class="dl__loading">جارٍ التحميل…</div>
+        <ams-loading />
       }
     </ams-dialog>
-  `,
-  styles: `
-    :host { display: block; }
-    .dl__loading { padding: var(--s8) var(--s5); text-align: center; color: var(--text-3); }
-    .dl__error { padding: var(--s5); color: var(--danger); }
-    .dl__missing { color: var(--text-2); }
-    .dl__deflist { display: grid; grid-template-columns: max-content 1fr; gap: var(--s2) var(--s4); margin: 0; }
-    .dl__deflist dt { color: var(--text-2); }
-    .dl__deflist dd { margin: 0; }
-    .dl__docs { margin: 0; padding-inline-start: var(--s5); }
-    .dl__snapshot { margin-top: var(--s4); border: 1px solid var(--border); border-radius: var(--r-sm); padding: var(--s2) var(--s3); }
-    .dl__snapshot pre { max-height: 360px; overflow: auto; font-size: var(--fs-sm); white-space: pre-wrap; word-break: break-all; }
   `,
 })
 export class DeletionLogPage {
   private readonly errors = inject(ErrorDisplayService);
-  protected readonly referenceStore = inject(ReferenceStore);
+  private readonly reference = inject(ReferenceStore);
   protected readonly columns = COLUMNS;
   protected readonly drawer = drawerParam();
-  protected readonly number = number;
-  protected readonly formatInstantCairo = formatInstantCairo;
 
-  protected readonly chip = signal('all');
-  protected readonly search = signal('');
-  protected readonly paging = new PagingQuery(() => [this.chip(), this.search()]);
-
-  protected readonly log = safeHttpResource<readonly DeletionLogItem[]>(() => {
-    return { url: '/api/kitchen/deletion-log' };
-  });
-  protected readonly all = computed(() => (this.log.hasValue() ? this.log.value() : []));
-  protected readonly rows = computed(() =>
-    this.all().filter((r) => (this.chip() === 'all' || r.entity === this.chip()) && matchesSearch(this.search(), r.number, r.reason)),
-  );
-  protected readonly chips = computed(() =>
-    statusChips(Object.keys(ENUM_LABELS.kitchenDeleteEntity), ENUM_LABELS.kitchenDeleteEntity, this.log.hasValue() ? countBy(this.all(), (r) => r.entity) : null, this.chip()),
-  );
-  protected readonly kpis = computed<readonly KpiItem[]>(() => {
+  protected readonly log = safeHttpResource<readonly DeletionLogItem[]>(() => '/api/kitchen/deletion-log');
+  protected readonly all = computed(() => this.log.value() ?? []);
+  /** The counts of the whole log, in one line. */
+  protected readonly summary = computed(() => {
     const rows = this.all();
-    const since = Date.now() - 30 * 24 * 3600 * 1000;
-    return [
-      { key: 'all', label: 'عمليات الحذف', value: number(rows.length) },
-      { key: 'recent', label: 'آخر 30 يومًا', value: number(rows.filter((r) => Date.parse(r.atUtc) >= since).length) },
-      { key: 'rows', label: 'السجلات المحذوفة', value: number(rows.reduce((a, r) => a + r.rowCount, 0)) },
-    ];
+    if (!rows.length) return '';
+    const since = Date.now() - MONTH_MS;
+    const recent = rows.filter((r) => Date.parse(r.atUtc) >= since).length;
+    return `عمليات الحذف: ${number(rows.length)} · آخر 30 يومًا: ${number(recent)} · السجلات المحذوفة: ${number(rows.reduce((n, r) => n + r.rowCount, 0))}`;
   });
+
+  protected readonly search = signal('');
+  protected readonly kind = signal('');
+  /** Only the kinds the log holds, each with its count. */
+  protected readonly kinds = computed<readonly FieldOption[]>(() => {
+    const counts = countBy(this.all(), (r) => r.entity);
+    const order = Object.keys(ENUM_LABELS.kitchenDeleteEntity);
+    return Object.keys(counts)
+      .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+      .map((value) => ({ value, label: `${enumLabel('kitchenDeleteEntity', value)} (${number(counts[value])})` }));
+  });
+  protected readonly rows = computed(() =>
+    this.all().filter((r) => (!this.kind() || r.entity === this.kind()) && matchesSearch(this.search().trim(), r.number, r.reason)),
+  );
+  protected readonly paging = new PagingQuery(() => [this.kind(), this.search()], { total: () => this.rows().length });
   protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
 
   protected readonly entry = safeHttpResource<DeletionLogEntry>(() => {
     const id = this.drawer.id();
     return id ? `/api/kitchen/deletion-log/${id}` : undefined;
   });
-  protected readonly entryData = computed(() => (this.entry.hasValue() ? this.entry.value() : null));
   protected readonly drawerTitle = computed(() => {
-    const e = this.entryData();
-    return e ? `حذف ${this.entityLabel(e.item.entity)}` : 'سجل الحذف';
+    const e = this.entry.value();
+    return e ? `حذف ${enumLabel('kitchenDeleteEntity', e.item.entity)}` : 'سجل الحذف';
   });
 
   constructor() {
     // R1: the deleting employees resolve through the kitchen lookups.
     effect(() => {
-      const ids = [...new Set(this.rows().map((r) => r.employeeId).filter((id): id is string => !!id))];
-      if (ids.length > 0) this.referenceStore.resolveEmployeeNames(ids);
+      const ids = [...new Set(this.all().flatMap((r) => (r.employeeId ? [r.employeeId] : [])))];
+      if (ids.length) this.reference.resolveEmployeeNames(ids);
     });
   }
 
-  protected readonly rowId = (row: DeletionLogItem) => row.id;
+  protected readonly rowId = (row: DeletionLogItem): string => row.id;
   protected readonly cellText = (row: DeletionLogItem, key: string): string => {
     switch (key) {
-      case 'at':
-        return formatInstantCairo(row.atUtc);
       case 'entity':
-        return this.entityLabel(row.entity);
-      case 'number':
-        return row.number ?? '—';
+        return enumLabel('kitchenDeleteEntity', row.entity);
       case 'reason':
         return row.reason;
       case 'rows':
         return number(row.rowCount);
       case 'by':
-        return this.employeeName(row.employeeId);
+        return (row.employeeId && this.reference.employeeNames().get(row.employeeId)?.fullNameAr) || '—';
+      case 'at':
+        return formatInstantCairo(row.atUtc);
       default:
         return '';
     }
   };
 
-  protected entityLabel(entity: string): string {
-    return enumLabel('kitchenDeleteEntity', entity);
-  }
-
-
-  protected employeeName(id: string | null): string {
-    if (!id) return '—';
-    return this.referenceStore.employeeNames().get(id)?.fullNameAr ?? '—';
-  }
-
-  protected cancelledDocs(item: DeletionLogItem): readonly string[] {
-    return (item.cancelledInvDocs ?? '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
+  /** The numbers of the stock documents the delete cancelled; null when there are none. */
+  protected cancelledDocs(item: DeletionLogItem): readonly string[] | null {
+    const docs = (item.cancelledInvDocs ?? '').split(',').flatMap((s) => s.trim() || []);
+    return docs.length ? docs : null;
   }
 
   protected prettySnapshot(json: string): string {

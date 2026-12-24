@@ -1,0 +1,92 @@
+@use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/main-action';
+
+// A list that is one section of «الإعدادات» (association_docs#101): the meal categories and the deletion log.
+:host {
+  display: block;
+}
+
+// The rows run the card's full width; the fields above them keep the heading's edges.
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+  padding: 0 var(--s5) var(--s4);
+
+  > * {
+    flex: 1 1 220px;
+    max-width: 320px;
+
+    @include bp.bp-phone {
+      max-width: none;
+    }
+  }
+}
+
+// The last row's corners follow the card's (its border is 1px).
+.rows {
+  overflow: clip;
+  border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+}
+
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.record {
+  display: grid;
+  gap: var(--s1);
+  overflow-wrap: anywhere;
+
+  span {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+  }
+}
+
+.refusal {
+  margin: var(--s3) 0 0;
+  color: var(--danger);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s2) var(--s4);
+  margin: 0;
+
+  dt {
+    color: var(--text-2);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.snapshot {
+  margin-top: var(--s4);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+
+  pre {
+    max-height: 360px;
+    overflow: auto;
+    font-size: var(--fs-sm);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+}
+
+@include main-action.fixed-on-phone('.create');

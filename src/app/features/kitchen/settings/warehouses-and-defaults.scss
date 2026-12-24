@@ -1,0 +1,89 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+// The warehouses take the card's whole width; the fund is a field under them.
+.kw-list {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 48px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  label {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2) var(--s3);
+    min-width: 0;
+    padding: var(--s2) 0;
+    cursor: pointer;
+
+    &:has(input:disabled) {
+      cursor: default;
+    }
+  }
+
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+
+.kw-name {
+  display: grid;
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.kw-meta {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.kw-refusal {
+  margin: 0;
+  color: var(--danger);
+}
+
+.kw-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--warning);
+  border-radius: var(--r-card);
+  background: var(--surface);
+
+  p {
+    margin: var(--s1) 0 0;
+    color: var(--text-2);
+  }
+}
+
+.kw-note--danger {
+  border-inline-start-color: var(--danger);
+}

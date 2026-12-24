@@ -8,7 +8,7 @@ import type { LineCardMaterial } from '@data/kitchen/models/kv2.model';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { ToastBus } from '@util/toast-bus';
 
-/** KLF: the line card's materials, or a closed line's leftovers from the «مخازن المطبخ» tab. */
+/** KLF: the line card's materials, or a closed line's leftovers from the kitchen's settings. */
 export type LeftoverMaterial = Pick<LineCardMaterial, 'itemId' | 'itemNameAr' | 'retained'>;
 
 interface LeftoverRow {

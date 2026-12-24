@@ -54,7 +54,7 @@ try {
   const mark = await markState(page, `${PANEL} ams-brand-mark`, 'app-login-page');
   proof.check('login: the logo is a 44×80 drawing, no picture', mark.w === 44 && mark.h === 80 && mark.pictures === 0, JSON.stringify(mark));
   const panelText = (await page.locator(PANEL).innerText()).replace(/\s+/g, ' ').trim();
-  proof.check('login: the panel says «رواد للأعمال الخيرية» and «نظام إدارة الجمعية»', panelText === 'رواد للأعمال الخيرية نظام إدارة الجمعية', panelText);
+  proof.check('login: the panel says «رواد للأعمال الخيرية» and «نظام إدارة الجمعية»', panelText.includes('رواد للأعمال الخيرية نظام إدارة الجمعية'), panelText);
   proof.check('login: no «جمعية الأمل»', !(await bodyHasOldName(page)));
   await proof.axe({ page, role: 'signed-out' }, '/login');
   await page.screenshot({ path: join(OUT, 'brand-login-1440.png') });

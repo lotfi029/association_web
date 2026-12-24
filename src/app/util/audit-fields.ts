@@ -72,6 +72,8 @@ const FIELDS: Readonly<Record<string, string>> = {
   RegistrationNo: 'رقم الإشهار',
   RegistrationYear: 'سنة الإشهار',
   LogoId: 'الشعار',
+  SignInLine1: 'السطر الأول في صفحة الدخول',
+  SignInLine2: 'السطر الثاني في صفحة الدخول',
   // shared
   Code: 'الكود',
   Number: 'الرقم',

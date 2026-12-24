@@ -13,6 +13,7 @@ class Blank {}
 const USER = 'اسم المستخدم أو البريد الإلكتروني';
 const PASSWORD = 'كلمة المرور';
 const LOGIN_URL = '/api/auth/login';
+const PANEL_URL = '/api/organization/sign-in';
 
 /** «تسجيل الدخول» as a person uses it; only the server is answered here. */
 describe('«تسجيل الدخول»', () => {
@@ -72,6 +73,9 @@ describe('«تسجيل الدخول»', () => {
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create('/login');
     document.body.append(harness.fixture.nativeElement);
+    await settle();
+    // The panel's text is refused all through: signing in never depends on it.
+    http.expectOne(PANEL_URL).flush(null, { status: 429, statusText: 'x' });
     await settle();
   });
 

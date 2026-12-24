@@ -10,6 +10,7 @@ import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
+import { SignInTextCard } from './sign-in-text-card';
 
 type FormKey = keyof OrganizationLetterheadUpdate;
 
@@ -35,11 +36,12 @@ const FIELDS: readonly DetailField[] = [
 /**
  * «بيانات الجمعية» (`/settings?s=letterhead`, `Settings.View` / `Settings.Update`): the header drawn from what is typed
  * (`toPrint`), then a card of the details with its own save. A card keeps only what was typed in it (`draft`) and saves
- * through `savePart`, so a second card never sends this one's unsaved edits. The logo is fixed and has no place here.
+ * through `savePart`, so a second card never sends this one's unsaved edits. Under it, «نص صفحة الدخول» is a card of its
+ * own (`SignInTextCard`); leaving asks about both. The logo is fixed and has no place here.
  */
 @Component({
   selector: 'app-letterhead-settings-page',
-  imports: [AmsCard, AmsConfirmDialog, AmsField, AmsLoadError, AmsLoading, AmsSettingsCard],
+  imports: [AmsCard, AmsConfirmDialog, AmsField, AmsLoadError, AmsLoading, AmsSettingsCard, SignInTextCard],
   templateUrl: './letterhead-settings-page.html',
   styleUrl: './letterhead-settings-page.scss',
 })
@@ -70,6 +72,7 @@ export class LetterheadSettingsPage implements AsksBeforeLeaving {
   });
 
   private readonly leave = viewChild.required(AmsConfirmDialog);
+  private readonly signInText = viewChild(SignInTextCard);
 
   protected valueOf(key: FormKey): string {
     return this.form()?.[key] ?? '';
@@ -83,8 +86,9 @@ export class LetterheadSettingsPage implements AsksBeforeLeaving {
 
   /** The route's `leaveGuard` asks here. While a save runs nobody leaves. */
   mayLeave(): boolean | Promise<boolean> {
-    if (this.saving()) return false;
-    return this.changed() ? this.leave().request() : true;
+    const text = this.signInText();
+    if (this.saving() || text?.saving()) return false;
+    return this.changed() || text?.changed() ? this.leave().request() : true;
   }
 
   protected async save(): Promise<void> {

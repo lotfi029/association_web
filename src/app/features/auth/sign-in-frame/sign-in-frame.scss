@@ -20,6 +20,10 @@
   grid-area: 1 / 2;
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s6);
   padding: var(--s8);
   border-radius: var(--r-modal);
   background: var(--heading);
@@ -66,6 +70,66 @@
   color: var(--accent-bg);
 }
 
+// What the association says of itself. It is written twice: in the panel, and under the form where the panel is a band.
+.sif__lines,
+.sif__contact {
+  position: relative;
+  overflow-wrap: anywhere;
+
+  .sif__main > & {
+    display: none;
+  }
+
+  @include bp.bp-narrow {
+    .sif__panel > & {
+      display: none;
+    }
+
+    .sif__main > & {
+      display: flex;
+    }
+  }
+}
+
+.sif__lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: 500px;
+  font-size: var(--fs-card);
+  line-height: 1.8;
+  color: var(--accent-bg);
+
+  p {
+    margin: 0;
+  }
+
+  .sif__main > & {
+    max-width: 400px;
+    margin-block-start: var(--s6);
+    text-align: center;
+    font-size: var(--fs-body);
+    color: var(--text-2);
+  }
+}
+
+.sif__contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s5);
+  margin: 0;
+  padding-block-start: var(--s4);
+  border-block-start: 1px solid var(--accent);
+  color: var(--accent-bg);
+
+  .sif__main > & {
+    justify-content: center;
+    padding-block-start: var(--s3);
+    border-block-start: 0;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+}
 .sif__main {
   grid-area: 1 / 1;
   display: grid;
@@ -76,6 +140,7 @@
     position: relative;
     flex: 1;
     place-items: start center;
+    align-content: start;
     margin-block-start: calc(-1 * var(--s5));
     padding: var(--s5);
     border-start-start-radius: var(--r-modal);

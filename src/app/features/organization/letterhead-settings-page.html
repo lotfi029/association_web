@@ -39,6 +39,8 @@
       />
     }
   </ams-settings-card>
+
+  <app-sign-in-text-card [canEdit]="canUpdate()" />
 } @else if (store.error()) {
   <ams-card><ams-load-error message="تعذّر تحميل بيانات الجمعية." (retried)="store.reload()" /></ams-card>
 } @else {

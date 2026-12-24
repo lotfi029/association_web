@@ -249,6 +249,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     'password-policy': () =>
       import('@features/identity/password-policy/password-policy-page').then((m) => m.PasswordPolicyPage),
     audit: () => import('@features/identity/audit-log/audit-log-page').then((m) => m.AuditLogPage),
+    modules: () => import('@features/settings/module-settings-page').then((m) => m.ModuleSettingsPage),
   },
 };
 
@@ -308,6 +309,8 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 /** BRD: the pages whose forms, confirmations and reasons open in the side window, never centred. */
 const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'spn', 'bset']);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
+/** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */
+const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings']);
 
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];
@@ -347,6 +350,7 @@ function hubRouteAt(page: IaPage, path: string): Route {
     canMatch: [permissionGuard(union)],
     component: HubPage,
     ...(SIDE_WINDOW_PAGES.has(page.id) ? { providers: SIDE_WINDOWS } : {}),
+    ...(ASKS_BEFORE_LEAVING.has(page.id) ? { canDeactivate: [leaveGuard], runGuardsAndResolvers: 'paramsOrQueryParamsChange' as const } : {}),
     data,
   };
 }

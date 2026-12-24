@@ -33,6 +33,15 @@ describe('ErrorDisplayService - Domain.* codes (DR-W)', () => {
     expect(display.fieldError(domain400('Domain.ValueInvalid', 'قيمة غير صالحة هنا.'), 'NameAr')).toBeNull();
   });
 
+  it('a refused card says every sentence the server gave for its fields, else what messageFor says', () => {
+    const display = TestBed.inject(ErrorDisplayService);
+    const errors = { NameAr: ['اسم الجمعية مطلوب.'], RegistrationYear: ['سنة الإشهار من أربعة أرقام.'] };
+    const refused = new HttpErrorResponse({ status: 400, error: { title: 'Validation.General', status: 400, detail: 'x', errors } });
+    expect(display.refusalFor(refused)).toBe('اسم الجمعية مطلوب. سنة الإشهار من أربعة أرقام.');
+    expect(display.refusalFor(domain400('Other.Code', 'غيّرها شخص آخر.'))).toBe('غيّرها شخص آخر.');
+    expect(display.refusalFor(new HttpErrorResponse({ status: 0 }))).toBe(display.messageFor(new HttpErrorResponse({ status: 0 })));
+  });
+
   it('a failure with no ProblemDetails body reads as the generic unexpected-error text', () => {
     const display = TestBed.inject(ErrorDisplayService);
     expect(display.messageFor(new HttpErrorResponse({ status: 500, error: 'boom' }))).toBe('حدث خطأ غير متوقع. حاول مرة أخرى.');

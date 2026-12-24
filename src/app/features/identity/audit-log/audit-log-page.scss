@@ -1,63 +1,115 @@
-// FIX-I3: «سجل التغييرات». Tokens only.
-.al-filters {
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.al-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--s3);
-  margin-block-end: var(--s4);
+
+  p {
+    margin: 0;
+    color: var(--text-2);
+  }
 }
 
-.al-error {
-  color: var(--danger);
+.al-head__actions {
+  display: flex;
+  gap: var(--s2);
+}
+
+.al-record,
+.al-module {
+  display: block;
+}
+
+.al-module,
+.al-note {
+  color: var(--text-2);
   font-size: var(--fs-sm);
+  font-weight: 400;
 }
 
-.al-code {
-  color: var(--text-3);
-  font-size: var(--fs-label);
-  margin-inline-start: var(--s1);
+.al-filters {
+  display: grid;
+  gap: var(--s4);
+}
+
+// The windows' ✕, the date field's calendar and its shortcuts are smaller than a finger on a phone.
+@include bp.bp-phone {
+  :host ::ng-deep .ams-drawer__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  // The text starts after the wider calendar button.
+  .al-filters ::ng-deep .ams-range input.ams-field {
+    padding-inline-start: calc(var(--s5) * 2);
+  }
+
+  .al-filters ::ng-deep .ams-range button {
+    min-height: 44px;
+  }
+
+  .al-filters ::ng-deep .ams-range .ams-date__btn.ams-date__btn {
+    inset-inline-start: 0;
+    min-width: 44px;
+  }
+
+  .al-filters ::ng-deep .ams-range .ams-date__nav {
+    min-width: 44px;
+  }
 }
 
 .al-meta {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--s1) var(--s3);
-  margin: 0 0 var(--s3);
-  font-size: var(--fs-sm);
+  gap: var(--s2);
+  margin: 0 0 var(--s4);
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s4);
+  }
 
   dt {
-    color: var(--text-3);
+    color: var(--text-2);
   }
 
   dd {
     margin: 0;
+    font-weight: 500;
   }
 }
 
-.al-sub {
-  margin: var(--s3) 0 var(--s1);
-  font-size: var(--fs-sm);
-}
+.al-changes {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
 
-.al-redacted {
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
+  th,
+  td {
+    padding: var(--s3) var(--s2);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
 
-.al-values {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--s3);
+  thead th {
+    background: var(--th-bg);
+    color: var(--th-fg);
+    font-size: var(--fs-sm);
+    font-weight: 500;
+  }
 
-  pre {
-    margin: 0;
-    max-height: 280px;
-    overflow: auto;
-    font-size: var(--fs-label);
-    background: var(--subsurface);
-    border-radius: var(--r-sm);
-    padding: var(--s2);
-    white-space: pre-wrap;
-    word-break: break-word;
+  tbody th {
+    font-weight: 500;
   }
 }

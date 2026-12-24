@@ -1,17 +1,20 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { formatInstantCairo } from '@core/date/date';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { HrPermissions } from '@core/permissions/permissions';
 import { type AuditLogItem, IdentitySettingsApiService } from '@data/identity/identity-settings-api.service';
-import { auditActionLabel, auditEntityKnown, auditEntityLabel, auditModuleLabel } from '@util/audit-labels';
+import { auditRows } from '@util/audit-fields';
+import { auditActionText, auditEntityLabel, auditModuleLabel } from '@util/audit-labels';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsDateRange } from '@ui/field/date-range';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, type TableColumn } from '@ui/table/table';
 
@@ -19,17 +22,33 @@ interface EmployeeOptionPage {
   readonly items: readonly { readonly id: string; readonly fullNameAr: string; readonly employeeNumber: string }[];
 }
 
+interface AuditPage {
+  readonly items: readonly AuditLogItem[];
+  readonly total: number;
+}
+
+/** What the log is narrowed to; `''` = not narrowed. */
+interface AuditFilters {
+  readonly actorId: string;
+  readonly entityName: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+const NO_FILTERS: AuditFilters = { actorId: '', entityName: '', from: '', to: '' };
+
 /**
- * FIX-I3 — «سجل التغييرات» (Settings, `Identity.Audit.View`, Admin only): the read-only audit log `GET /api/audit` —
- * who changed which record and when, newest first, 0-based paging with `X-Total-Count` (`ams-paged-table`, 1-based on
- * screen through `PagingQuery`). Filters: the employee who made the change (only with `HR.Employees.View`, the list's own
- * gate), the record kind (`/api/audit/entities`) and one `ams-date-range`. A row opens its changed fields and values; a
- * health row read without `Members.Health` shows the server's «بيانات صحية مخفية» only. Field names and values are stored
- * data (Latin), shown `dir="ltr"`.
+ * FIX-I3 — «سجل التغييرات» (`/settings?s=audit`, `Identity.Audit.View`, Admin only): the read-only audit log `GET
+ * /api/audit` — who changed which record and when, newest first, 0-based paging with `X-Total-Count` (`PagingQuery`).
+ * «تصفية» opens the filters in the side window: the employee who made the change (only with `HR.Employees.View`, that
+ * list's own gate), the record kind (`/api/audit/entities`) and the dates; the log is read once they are confirmed. A row
+ * opens its change in the side window, each field in Arabic with its value before and after (`util/audit-fields`). A
+ * health row read without `Members.Health` shows the server's «بيانات صحية مخفية» only.
  */
 @Component({
   selector: 'app-audit-log-page',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsEmpty, AmsField, AmsDateRange, AmsPagedTable, AmsCellTemplateDirective],
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsDateRange, AmsDialog, AmsEmpty, AmsField, AmsLoadError, AmsLoading, AmsPagedTable],
+  providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }],
   templateUrl: './audit-log-page.html',
   styleUrl: './audit-log-page.scss',
 })
@@ -37,11 +56,19 @@ export class AuditLogPage {
   private readonly api = inject(IdentitySettingsApiService);
   private readonly permissions = inject(PermissionService);
 
+  /** What the log on screen is narrowed to; the four below are the window's fields. */
+  private readonly filters = signal<AuditFilters>(NO_FILTERS);
+  protected readonly filterCount = computed(() => {
+    const f = this.filters();
+    return [f.actorId, f.entityName, f.from || f.to].filter(Boolean).length;
+  });
+  protected readonly filtersOpen = signal(false);
   protected readonly actorId = signal('');
   protected readonly entityName = signal('');
   protected readonly from = signal('');
   protected readonly to = signal('');
-  protected readonly paging = new PagingQuery(() => [this.actorId(), this.entityName(), this.from(), this.to()], {
+
+  protected readonly paging = new PagingQuery(() => this.filters(), {
     firstPage: 0,
     total: (): number => this.page.value()?.total ?? 0,
   });
@@ -71,27 +98,33 @@ export class AuditLogPage {
   });
 
   protected readonly page = safeRxResource({
-    params: () => ({
-      actorId: this.actorId() || null,
-      entityName: this.entityName() || null,
-      from: this.from() || null,
-      to: this.to() || null,
-      page: this.paging.page() - 1,
-      pageSize: this.paging.pageSize(),
-    }),
+    params: () => {
+      const f = this.filters();
+      return {
+        actorId: f.actorId || null,
+        entityName: f.entityName || null,
+        from: f.from || null,
+        to: f.to || null,
+        page: this.paging.page() - 1,
+        pageSize: this.paging.pageSize(),
+      };
+    },
     stream: ({ params }) => this.api.auditLog(params),
   });
 
-  protected readonly rows = computed(() => this.page.value()?.items ?? []);
-  protected readonly totalCount = computed(() => this.page.value()?.total ?? 0);
+  /** The last page read stays on screen while the next one is on its way. */
+  protected readonly shown = linkedSignal<AuditPage | undefined, AuditPage | undefined>({
+    source: () => this.page.value(),
+    computation: (now, previous) => now ?? previous?.value,
+  });
+  protected readonly rows = computed(() => this.shown()?.items ?? []);
+  protected readonly totalCount = computed(() => this.shown()?.total ?? 0);
 
   protected readonly columns: readonly TableColumn[] = [
-    { key: 'at', label: 'الوقت' },
-    { key: 'actor', label: 'بواسطة' },
+    { key: 'entity', label: 'السجل', stackRole: 'main' },
     { key: 'action', label: 'الإجراء' },
-    { key: 'entity', label: 'السجل' },
-    { key: 'module', label: 'الوحدة' },
-    { key: 'fields', label: 'الحقول المتغيرة', numeric: true },
+    { key: 'actor', label: 'بواسطة' },
+    { key: 'at', label: 'الوقت' },
   ];
 
   protected readonly rowId = (r: AuditLogItem): string => r.id;
@@ -103,46 +136,42 @@ export class AuditLogPage {
       case 'actor':
         return r.actorNameAr ?? (r.actorId ? '—' : 'النظام');
       case 'action':
-        return auditActionLabel(r.action);
+        return auditActionText(r.action, auditRows(r).length);
       case 'entity':
         return auditEntityLabel(r.entityName, r.module);
       case 'module':
         return auditModuleLabel(r.module);
-      case 'fields':
-        return r.redacted ? '—' : String(r.changedColumns.length);
       default:
         return '';
     }
   };
 
-  protected readonly entityKnown = auditEntityKnown;
   protected readonly selected = signal<AuditLogItem | null>(null);
-  protected readonly detailOpen = computed(() => this.selected() !== null);
+  protected readonly selectedTitle = computed(() => {
+    const r = this.selected();
+    return r ? this.cellText(r, 'entity') : '';
+  });
+  protected readonly changes = computed(() => {
+    const r = this.selected();
+    return r ? auditRows(r) : [];
+  });
 
-  protected open(row: AuditLogItem): void {
-    this.selected.set(row);
+  /** The window opens on what is chosen now; nothing is read again until «عرض التغييرات». */
+  protected openFilters(): void {
+    const f = this.filters();
+    this.actorId.set(f.actorId);
+    this.entityName.set(f.entityName);
+    this.from.set(f.from);
+    this.to.set(f.to);
+    this.filtersOpen.set(true);
   }
 
-  protected closeDetail(open: boolean): void {
-    if (!open) this.selected.set(null);
-  }
-
-  protected json(value: unknown): string {
-    return value == null ? '—' : JSON.stringify(value, null, 2);
-  }
-
-  protected title(r: AuditLogItem): string {
-    return `${auditActionLabel(r.action)} ${auditEntityLabel(r.entityName, r.module)}`;
-  }
-
-  protected at(r: AuditLogItem): string {
-    return formatInstantCairo(r.atUtc);
+  protected applyFilters(): void {
+    this.filters.set({ actorId: this.actorId(), entityName: this.entityName(), from: this.from(), to: this.to() });
+    this.filtersOpen.set(false);
   }
 
   protected clearFilters(): void {
-    this.actorId.set('');
-    this.entityName.set('');
-    this.from.set('');
-    this.to.set('');
+    this.filters.set(NO_FILTERS);
   }
 }

@@ -83,7 +83,7 @@ export interface FieldOption {
           [minDate]="minDate()"
           [maxDate]="maxDate()"
           [startView]="startView()"
-          [value]="$any(value()) ?? ''"
+          [value]="dateValue()"
           (valueChange)="onDateChange($event)"
           (blurred)="touched.set(true)"
           (textCleared)="textCleared.emit()"
@@ -93,7 +93,7 @@ export interface FieldOption {
           class="ams-field"
           [attr.aria-invalid]="shownError() ? 'true' : null"
           [attr.aria-describedby]="shownError() ? inputId + '-err' : null"
-          [attr.dir]="kind() === 'time' ? 'ltr' : null"
+          [attr.dir]="kind() === 'time' || ltr() ? 'ltr' : null"
           [id]="inputId"
           [attr.aria-label]="label() ? null : ariaLabel() || placeholder() || null"
           [type]="kind()"
@@ -126,6 +126,8 @@ export class AmsField<TValue extends string | number | null = string> {
   readonly hint = input<string>('');
   readonly kind = input<FieldKind>('text');
   readonly placeholder = input<string>('');
+  /** Text stored in Latin letters (an English name): typed and read left to right, under its Arabic label. */
+  readonly ltr = input(false);
   /** `kind="select"` only. */
   readonly options = input<readonly FieldOption[]>([]);
   /** M9 F14: `kind="number"` only — sets the native `<input>`'s own `step`/`min`/`max` attributes
@@ -175,6 +177,9 @@ export class AmsField<TValue extends string | number | null = string> {
     if (this.optional()) return this.emptyLabel() ?? 'بدون';
     return (this.value() ?? '') === '' ? (this.emptyLabel() ?? '— اختر —') : null;
   });
+
+  /** The model as `ams-date-input` takes it. */
+  protected readonly dateValue = computed(() => String(this.value() ?? ''));
 
   constructor() {
     // W1 (G6): a required select with exactly one option picks it (the model gets the id, not only the view).

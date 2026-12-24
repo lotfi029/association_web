@@ -1,10 +1,14 @@
-import { Component, input, output } from '@angular/core';
+import { Component, effect, input, output, signal, untracked } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 
+/** How long «تم الحفظ» stays. */
+const DONE_MS = 4000;
+
 /**
  * DS (association_docs#60): one group of settings with one save button. The button names what it saves, and works only when
- * something changed. The page keeps the values and does the saving; the default slot holds the fields.
+ * something changed. The page keeps the values and does the saving; the default slot holds the fields. When a save ends
+ * (`saving` goes back to false) with no `error`, the card says «تم الحفظ» for a few seconds.
  */
 @Component({
   selector: 'ams-settings-card',
@@ -22,6 +26,8 @@ import { AmsCard } from '@ui/card/card';
           } @else if (changed() && !saving()) {
             <p>لم تُحفظ التغييرات بعد.</p>
           }
+          <!-- Always there, so a screen reader hears the words when they come. -->
+          <p class="ams-set__done" role="status" data-testid="settings-saved">{{ done() ? 'تم الحفظ' : '' }}</p>
         </div>
       }
     </ams-card>
@@ -42,6 +48,22 @@ export class AmsSettingsCard {
   readonly error = input('');
 
   readonly saved = output<void>();
+
+  protected readonly done = signal(false);
+  private wasSaving = false;
+
+  constructor() {
+    effect((onCleanup) => {
+      const [saving, changed, error] = [this.saving(), this.changed(), this.error()];
+      const ended = this.wasSaving && !saving;
+      this.wasSaving = saving;
+      const done = !saving && !changed && !error && (ended || untracked(this.done));
+      this.done.set(done);
+      if (!done) return;
+      const timer = setTimeout(() => this.done.set(false), DONE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
 
   /** The click bubbles from the button's host, so a disabled button is checked here too. */
   protected save(): void {

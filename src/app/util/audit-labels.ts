@@ -1,9 +1,12 @@
+import { countAr } from './date';
+
 /**
  * FIX-I3: Arabic words for the audit log «سجل التغييرات». The API stores the CLR entity name (`shared.audit_logs`); the
- * screen never shows a Latin name outside `dir="ltr"`, so an entity with no word here reads «سجل <module>».
+ * screen never shows it, so an entity with no word here reads «سجل <module>». The fields are in `audit-fields.ts`.
  */
 
-const ACTIONS: Readonly<Record<string, string>> = { Created: 'إنشاء', Updated: 'تعديل', Deleted: 'حذف' };
+/** The API's `AuditAction` names. */
+const ACTIONS: Readonly<Record<string, string>> = { Create: 'إضافة', Update: 'تعديل', Delete: 'حذف' };
 
 const MODULES: Readonly<Record<string, string>> = {
   hr: 'الموظفين والصلاحيات',
@@ -20,6 +23,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
   Employee: 'موظف',
   Department: 'قسم',
   Role: 'دور',
+  AppRole: 'دور',
   IdentityRole: 'دور',
   UserPermissionOverride: 'استثناء صلاحية',
   Setting: 'إعداد',
@@ -37,47 +41,101 @@ const ENTITIES: Readonly<Record<string, string>> = {
   NeedCategory: 'تصنيف احتياج',
   FamilyIncome: 'دخل الأسرة',
   FamilyExpense: 'مصروف الأسرة',
+  FamilyMoneyLine: 'دخل أو مصروف أسرة',
   FamilyHousing: 'سكن الأسرة',
   FamilyResearch: 'بحث الحالة',
+  FamilyExport: 'تصدير ملف أسرة',
+  BeneficiaryPriority: 'أولوية',
+  CaseLookup: 'قيمة في قوائم الأسر',
   SocialStatus: 'حالة اجتماعية',
+  EducationStatus: 'حالة تعليم',
+  WorkStatus: 'حالة عمل',
+  HealthStatus: 'حالة صحية',
+  IncomeStatus: 'حالة دخل',
   CaseType: 'نوع حالة',
+  // ben: the sponsorship engine
+  DurationType: 'فترة كفالة',
+  SponsorEngineSettings: 'إعدادات الكفالات',
+  SponsorPayment: 'دفعة كافل',
+  DisbursementOrder: 'أمر صرف كفالة',
+  OrderLine: 'بند أمر صرف',
+  OrderCharge: 'تحميل أمر صرف',
+  SponsorNeed: 'احتياج كفالة',
+  NeedCost: 'تكلفة احتياج',
+  SponsorshipMember: 'مكفول',
+  MemberAmount: 'مبلغ مكفول',
+  NeedAssignment: 'تخصيص احتياج',
   // sup
   Supplier: 'مورد أو جهة',
+  SupplierProduct: 'صنف عند مورد',
+  SupplierType: 'نوع مورد',
   // inv
   Warehouse: 'مخزن',
+  WarehouseCategory: 'فئة مخازن',
   WarehouseKeeper: 'أمين مخزن',
   Item: 'صنف',
   ItemGroup: 'مجموعة أصناف',
   ItemAttribute: 'سمة',
   ItemAttributeValue: 'قيمة سمة',
+  ItemReorderLevel: 'حد أدنى لصنف',
   UnitOfMeasure: 'وحدة قياس',
+  UomConversion: 'تحويل وحدات',
   StockDocument: 'مستند مخزون',
   PurchaseOrder: 'أمر شراء',
-  Lending: 'عهدة',
+  PurchaseOrderNeed: 'احتياج في أمر شراء',
+  Lending: 'إعارة',
+  LendingItem: 'قطعة معارة',
+  LendingReturn: 'إرجاع إعارة',
+  RetirementRequest: 'طلب تكهين',
   // kit
   KitchenSite: 'مطبخ',
   KitchenStaff: 'فريق المطبخ',
+  KitchenWarehouse: 'مخزن مطبخ',
   Season: 'موسم',
   Meal: 'وجبة',
   MealCategory: 'تصنيف وجبات',
+  RecipeVersion: 'إصدار وصفة',
+  ProductionSetting: 'إعدادات الإنتاج',
   ProductionRequest: 'طلب إنتاج',
   ProductionLine: 'بند إنتاج',
   ProductionRun: 'تشغيلة',
+  ProductionExtra: 'إضافة إنتاج',
+  LineOtherCost: 'تكلفة أخرى لبند إنتاج',
+  MaterialRequest: 'طلب مواد',
+  MaterialWriteOff: 'إتلاف مواد',
+  KitchenReturn: 'مرتجع مطبخ',
   MealDistribution: 'صرف وجبات',
   MealWaste: 'هالك وجبات',
   // fin
   Fund: 'صندوق',
+  FundAccess: 'وصول إلى صندوق',
   FinancialAccount: 'حساب مالي',
   FinancialTransaction: 'حركة مالية',
+  TransactionNeed: 'احتياج في حركة مالية',
   TransactionCategory: 'بند إيرادات ومصروفات',
+  SimpleEntry: 'تسوية بسيطة',
   Sponsorship: 'كفالة',
   Reconciliation: 'تسوية حساب',
+  PartyAccount: 'حساب كافل أو مستفيد',
+  PartyPocketLimit: 'حد صرف',
   Loan: 'قرض',
+  LoanInstallment: 'قسط قرض',
+  LoanAllocation: 'توزيع تحصيل',
+  LoanCenter: 'مركز قروض',
+  LoanVillage: 'قرية قروض',
+  LoanProject: 'مشروع قروض',
+  LoanProduct: 'نوع تمويل',
+  Borrower: 'مقترض',
+  AssetCategory: 'فئة أصول',
   FixedAsset: 'أصل ثابت',
   Payroll: 'كشف رواتب',
+  PayrollPosting: 'كشف رواتب',
+  PayrollPostingLine: 'بند كشف رواتب',
 };
 
-export function auditActionLabel(action: string): string {
+/** What was done, with how many fields an edit touched: «تعديل حقلين». */
+export function auditActionText(action: string, fields: number): string {
+  if (action === 'Update' && fields > 0) return `تعديل ${countAr(fields, 'حقل', 'حقلين', 'حقول', 'حقلًا')}`;
   return ACTIONS[action] ?? 'تغيير';
 }
 
@@ -88,9 +146,4 @@ export function auditModuleLabel(module: string | null | undefined): string {
 /** The entity's Arabic word, else «سجل <module>». */
 export function auditEntityLabel(entityName: string, module: string | null | undefined): string {
   return ENTITIES[entityName] ?? `سجل ${auditModuleLabel(module)}`;
-}
-
-/** Whether `entityName` has its own Arabic word (else the screen also shows the stored name, `dir="ltr"`). */
-export function auditEntityKnown(entityName: string): boolean {
-  return entityName in ENTITIES;
 }

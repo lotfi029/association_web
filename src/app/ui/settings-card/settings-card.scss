@@ -29,6 +29,11 @@
     color: var(--danger);
   }
 
+  .ams-set__done {
+    color: var(--success);
+    font-weight: 500;
+  }
+
   @include bp.bp-phone {
     display: grid;
   }

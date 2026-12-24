@@ -1,148 +1,107 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { SettingsPermissions } from '@core/permissions/permissions';
-import {
-  LOGO_EXTENSIONS,
-  LOGO_MAX_MB,
-  OrganizationLetterheadStore,
-  OrganizationLetterheadUpdate,
-  toPrint,
-} from '@data/reference/organization-letterhead.store';
-import { ToastBus } from '@util/toast-bus';
-import { AmsButton } from '@ui/button/button';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
+import { OrganizationLetterheadStore, type OrganizationLetterheadUpdate, toPrint } from '@data/reference/organization-letterhead.store';
 import { AmsCard } from '@ui/card/card';
+import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsField } from '@ui/field/field';
-import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 
 type FormKey = keyof OrganizationLetterheadUpdate;
 
-const EMPTY: OrganizationLetterheadUpdate = {
-  nameAr: '',
-  nameLatin: null,
-  ministryAr: null,
-  ministryLatin: null,
-  registrationNo: null,
-  registrationYear: null,
-  address: null,
-  phone: null,
-};
+interface DetailField {
+  readonly key: FormKey;
+  readonly label: string;
+  readonly hint?: string;
+  /** Stored in Latin letters, so it is typed and read left to right. */
+  readonly latin?: boolean;
+}
+
+const FIELDS: readonly DetailField[] = [
+  { key: 'nameAr', label: 'اسم الجمعية' },
+  { key: 'nameLatin', label: 'اسم الجمعية بالإنجليزية', latin: true },
+  { key: 'ministryAr', label: 'الوزارة' },
+  { key: 'ministryLatin', label: 'الوزارة بالإنجليزية', latin: true },
+  { key: 'registrationNo', label: 'رقم الإشهار', hint: 'يُكتب بالأرقام العادية، ويظهر في الترويسة العربية بالأرقام العربية.' },
+  { key: 'registrationYear', label: 'سنة الإشهار' },
+  { key: 'address', label: 'العنوان' },
+  { key: 'phone', label: 'الهاتف' },
+];
 
 /**
- * LH — «بيانات الجمعية والترويسة» (Settings, `Settings.View` / `Settings.Update`): the official letterhead printed on every
- * PDF, Word and Excel export and on the printed pages. One `PUT /api/organization/letterhead` for the text, the logo through
- * `PUT|DELETE /letterhead/logo`. The preview draws the letterhead from the values being edited (`toPrint`).
+ * «بيانات الجمعية» (`/settings?s=letterhead`, `Settings.View` / `Settings.Update`): the header drawn from what is typed
+ * (`toPrint`), then a card of the details with its own save. A card keeps only what was typed in it (`draft`) and saves
+ * through `savePart`, so a second card never sends this one's unsaved edits. The logo is fixed and has no place here.
  */
 @Component({
   selector: 'app-letterhead-settings-page',
-  imports: [AmsButton, AmsCard, AmsField, AmsFileDrop],
+  imports: [AmsCard, AmsConfirmDialog, AmsField, AmsLoadError, AmsLoading, AmsSettingsCard],
   templateUrl: './letterhead-settings-page.html',
   styleUrl: './letterhead-settings-page.scss',
 })
-export class LetterheadSettingsPage {
+export class LetterheadSettingsPage implements AsksBeforeLeaving {
   protected readonly store = inject(OrganizationLetterheadStore);
   private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
 
   protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
-  protected readonly logoExtensions = LOGO_EXTENSIONS;
-  protected readonly logoMaxMb = LOGO_MAX_MB;
+  protected readonly fields = FIELDS;
 
-  protected readonly form = signal<OrganizationLetterheadUpdate>(EMPTY);
+  private readonly draft = signal<Partial<OrganizationLetterheadUpdate>>({});
   protected readonly saving = signal(false);
-  protected readonly logoBusy = signal(false);
+  protected readonly refusal = signal('');
   protected readonly nameError = signal<string | null>(null);
-  private readonly pendingLogo = signal<File | null>(null);
-  private loadedFor: unknown = null;
 
-  protected readonly preview = computed(() => toPrint(this.form(), this.store.logoUrl()));
-  protected readonly hasCustomLogo = computed(() => this.store.value()?.hasCustomLogo === true);
-  protected readonly hasPendingLogo = computed(() => this.pendingLogo() !== null);
+  private readonly form = computed<OrganizationLetterheadUpdate | null>(() => {
+    const saved = this.store.value();
+    return saved && { ...saved, ...this.draft() };
+  });
+  protected readonly preview = computed(() => {
+    const form = this.form();
+    return form && toPrint(form);
+  });
+  protected readonly changed = computed(() => {
+    const [saved, form] = [this.store.value(), this.form()];
+    return !!saved && !!form && FIELDS.some(({ key }) => (form[key] ?? '') !== (saved[key] ?? ''));
+  });
 
-  constructor() {
-    // Fill the form once per read of the saved values (a reload after save refills it).
-    effect(() => {
-      const v = this.store.value();
-      if (!v || v === this.loadedFor) return;
-      this.loadedFor = v;
-      this.form.set({
-        nameAr: v.nameAr,
-        nameLatin: v.nameLatin,
-        ministryAr: v.ministryAr,
-        ministryLatin: v.ministryLatin,
-        registrationNo: v.registrationNo,
-        registrationYear: v.registrationYear,
-        address: v.address,
-        phone: v.phone,
-      });
-    });
-  }
+  private readonly leave = viewChild.required(AmsConfirmDialog);
 
   protected valueOf(key: FormKey): string {
-    return this.form()[key] ?? '';
+    return this.form()?.[key] ?? '';
   }
 
-  protected set(key: FormKey, value: string | null): void {
-    const text = value ?? '';
-    this.form.update((f) => ({ ...f, [key]: key === 'nameAr' ? text : text.trim() === '' ? null : text }));
+  protected set(key: FormKey, value: string): void {
+    this.draft.update((d) => ({ ...d, [key]: key === 'nameAr' || value.trim() ? value : null }));
+    this.refusal.set('');
     if (key === 'nameAr') this.nameError.set(null);
   }
 
+  /** The route's `leaveGuard` asks here. While a save runs nobody leaves. */
+  mayLeave(): boolean | Promise<boolean> {
+    if (this.saving()) return false;
+    return this.changed() ? this.leave().request() : true;
+  }
+
   protected async save(): Promise<void> {
-    const body = this.form();
-    if (body.nameAr.trim() === '') {
+    const nameAr = this.valueOf('nameAr').trim();
+    if (!nameAr) {
       this.nameError.set('اسم الجمعية مطلوب.');
       return;
     }
+    this.refusal.set('');
     this.saving.set(true);
     try {
-      await firstValueFrom(this.store.save({ ...body, nameAr: body.nameAr.trim() }));
-      await this.store.reload();
-      this.toast.show('حُفظت بيانات الترويسة. تظهر في كل ملف يُصدَّر من الآن.', 'success');
+      await this.store.savePart({ ...this.draft(), nameAr });
+      this.draft.set({});
     } catch (err) {
-      this.toast.show(this.errorDisplay.messageFor(err as HttpErrorResponse), 'danger');
+      this.refusal.set(this.errorDisplay.refusalFor(err as HttpErrorResponse));
     } finally {
       this.saving.set(false);
-    }
-  }
-
-  protected onLogoSelected(file: File): void {
-    this.pendingLogo.set(file);
-  }
-
-  protected onLogoCleared(): void {
-    this.pendingLogo.set(null);
-  }
-
-  protected async uploadLogo(): Promise<void> {
-    const file = this.pendingLogo();
-    if (!file) return;
-    this.logoBusy.set(true);
-    try {
-      await firstValueFrom(this.store.uploadLogo(file));
-      this.pendingLogo.set(null);
-      await this.store.reload();
-      this.toast.show('رُفع الشعار.', 'success');
-    } catch (err) {
-      this.toast.show(this.errorDisplay.messageFor(err as HttpErrorResponse), 'danger');
-    } finally {
-      this.logoBusy.set(false);
-    }
-  }
-
-  protected async resetLogo(): Promise<void> {
-    this.logoBusy.set(true);
-    try {
-      await firstValueFrom(this.store.resetLogo());
-      await this.store.reload();
-      this.toast.show('عاد الشعار الافتراضي.', 'success');
-    } catch (err) {
-      this.toast.show(this.errorDisplay.messageFor(err as HttpErrorResponse), 'danger');
-    } finally {
-      this.logoBusy.set(false);
     }
   }
 }

@@ -2,15 +2,15 @@
 // the loan page and the printed sheet, «تعديل البيانات الافتتاحية» → 409 once locked, the collection date's lower
 // bound), through the real /login. KPROOF-R2W-FU4 data (own borrowers; N3). Nothing is deleted.
 // `Loans.Setup` is held by FinanceManager (and Admin) only — the LoansOfficer's three permissions do not include it — so
-// FinanceManager creates the existing loan; Admin enters the concurrent one so that FinanceManager may approve it.
+// FinanceManager creates the existing loan; Admin enters the second one and FinanceManager activates it.
 //   1. LoansOfficer: no «قرض قائم» page action.
 //   2. FinanceManager: «قرض قائم» (`?new=1&mode=opening`) → borrower → funding (§3.2 loan 1: 12,000 / 10 % / 12,
 //      registered 120 days ago) → «ما تم تحصيله حتى الآن» 3,600 as of today (a collected ≥ net due is refused live) →
 //      the review previews 4 paid installments → save → Active, Q 4 on the page, the opening line, the list badge,
 //      the printed sheet's line.
-//   3. The collection dialog: a date before the as-of date is refused under the field; 900 dated today → approved → Q 5.
+//   3. The collection dialog: a date before the as-of date is refused under the field; 900 dated today → posted at once → Q 5.
 //   4. «تعديل البيانات الافتتاحية» after the collection → 409 → «سُجّل عليه تحصيل أو إعفاء — لا يمكن التعديل».
-//   5. A concurrent existing loan for the same borrower (Admin) → «تنتظر اعتمادك» shows «قرض قائم» → FinanceManager approves.
+//   5. A concurrent existing loan for the same borrower (Admin) → «تفعيل القرض» on its page → Active.
 import { must } from './api.mjs';
 import { launch, log, login, Proof, visit } from './login.mjs';
 import { field, fundedAccount, loanWorld, nid, today } from './r2lib.mjs';
@@ -124,13 +124,11 @@ try {
 
   await visit(page, `/finance/loans?tab=loans`);
   await field(page, '.filters', 'بحث', nid1);
-  await page.waitForTimeout(900);
-  await page.waitForLoadState('networkidle');
-  proof.check(
-    'the list row reads «قرض قائم»',
-    (await page.locator('[data-testid="loans-table"] [data-testid="row-opening"]').count()) === 1,
-    '',
-  );
+  // Wait for the filtered row, not a fixed pause: exactly one row, this loan's, with the badge.
+  const listRow = page.locator('[data-testid="loans-table"] [data-testid="row-opening"]');
+  await page.locator('[data-testid="loans-table"]', { hasText: created.number }).waitFor({ timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="loans-table"] [data-testid="row-opening"]').length === 1, null, { timeout: 15000 }).catch(() => undefined);
+  proof.check('the list row reads «قرض قائم»', (await listRow.count()) === 1, `badges ${await listRow.count()}`);
   await proof.step(fm, 'loans list › قرض قائم');
 
   await visit(page, `/finance/loans/${created.id}`);
@@ -176,12 +174,10 @@ try {
     state: 'detached',
     timeout: 15000,
   });
-  const doc = (await must(FM, 'GET', `/api/finance/loans/${created.id}`)).payments.at(-1);
-  await must('Admin', 'POST', `/api/finance/transactions/${doc.transactionId}/approve`, {});
   const d2 = await must(FM, 'GET', `/api/finance/loans/${created.id}`);
   await visit(page, `/finance/loans/${created.id}`);
   proof.check(
-    `900 dated today → approved → Q ${d2.loan.figures.paidCount}`,
+    `900 dated today → posted at once → Q ${d2.loan.figures.paidCount}`,
     d2.loan.figures.paidCount === 5,
     String(d2.loan.figures.paidCount),
   );
@@ -200,7 +196,7 @@ try {
   );
   await proof.step(fm, 'loan page › edit opening (409)');
 
-  // ─── 5. a concurrent existing loan → «تنتظر اعتمادك» → approve ────────────────────────────────────────────
+  // ─── 5. a concurrent existing loan → «تفعيل القرض» on its page ────────────────────────────────────────────
   const conc = (
     await must('Admin', 'POST', '/api/finance/loans/opening', {
       borrowerId: created.borrowerId,
@@ -217,29 +213,16 @@ try {
   ).id;
   const concLoan = (await must(FM, 'GET', `/api/finance/loans/${conc}`)).loan;
   proof.check(
-    `the second existing loan ${concLoan.number} waits for the manager (AwaitingApproval)`,
+    `the second existing loan ${concLoan.number} waits for «تفعيل القرض» (AwaitingApproval)`,
     concLoan.status === 'AwaitingApproval',
     concLoan.status,
   );
-  await visit(page, '/finance/loans?tab=pending');
-  const row = page.locator(`[data-testid="pending-concurrent"] li[data-loan="${concLoan.number}"]`);
-  await row.waitFor({ timeout: 10000 });
-  proof.check(
-    '«تنتظر اعتمادك»: the concurrent row reads «قرض قائم» and lists the first loan',
-    (await row.locator('[data-testid="opening-pill"]').count()) === 1 &&
-      (await row.innerText()).includes(created.number),
-    '',
-  );
-  await proof.step(fm, 'pending › concurrent existing loan');
-  await row.locator('[data-testid="approve-concurrent"]').click();
-  await page.waitForTimeout(1500);
-  const approved = (await must(FM, 'GET', `/api/finance/loans/${conc}`)).loan;
-  proof.check(
-    'FinanceManager approves it → Active (an existing loan has no payout)',
-    approved.status === 'Active',
-    approved.status,
-  );
-  await proof.step(fm, 'pending › approved');
+  await visit(page, `/finance/loans/${conc}`);
+  await page.click('[data-testid="loan-activate"]');
+  await page.locator('[data-testid="loan-activate"]').waitFor({ state: 'detached', timeout: 15000 });
+  const active = (await must(FM, 'GET', `/api/finance/loans/${conc}`)).loan;
+  proof.check('«تفعيل القرض» → Active (an existing loan has no payout)', active.status === 'Active', active.status);
+  await proof.step(fm, 'loan page › second existing loan activated');
 } catch (e) {
   proof.fail(`crash: ${e?.stack ?? e}`);
 } finally {

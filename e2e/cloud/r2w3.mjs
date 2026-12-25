@@ -178,8 +178,11 @@ try {
   await visit(fm.page, `/finance/loans/${draft}`);
   await fm.page.click('[data-testid="loan-cancel"]');
   await fm.page.locator('ams-reason-dialog textarea, ams-reason-dialog input').first().fill('KPROOF إلغاء تجربة');
-  await fm.page.locator('ams-reason-dialog button', { hasText: 'إلغاء القرض' }).click();
-  await fm.page.waitForTimeout(800);
+  // Wait for the answer, not a fixed pause: on a busy machine the cancel took longer than the read after it.
+  await Promise.all([
+    fm.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/finance/loans/${draft}/cancel`),
+    fm.page.locator('ams-reason-dialog button', { hasText: 'إلغاء القرض' }).click(),
+  ]);
   proof.check('cancel with a reason → «ملغي»', (await must('FinanceManager', 'GET', `/api/finance/loans/${draft}`)).loan.status === 'Cancelled', '');
   await proof.step(fm, 'loan page › cancel');
   await visit(fm.page, '/finance/loans?tab=loans&new=1');

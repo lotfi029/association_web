@@ -10,11 +10,11 @@ export interface PrintLetterhead {
   readonly latinLines: readonly string[];
   /** The address · phone line under the letterhead; empty = none. */
   readonly contact: string;
-  /** An image URL (the uploaded logo as an object URL, or the default asset). */
+  /** The URL of the built-in logo; the logo is fixed. */
   readonly logoUrl: string;
 }
 
-/** The default letterhead logo (navy Rowad), the same image the API's exports print. */
+/** The fixed letterhead logo (navy Rowad), the same image the API's exports print. */
 export const DEFAULT_LETTERHEAD_LOGO = 'brand/rowad-letterhead.png';
 
 /** 0-9 → Arabic-Indic digits (built from the code point, so no Arabic-Indic digit is written in source - date gate). */

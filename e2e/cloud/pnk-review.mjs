@@ -14,7 +14,7 @@ const sql = (q) => execFileSync('psql', [...PG, q], { env: { ...process.env, PGP
 const one = (table) => sql(`select "Id" from kit."${table}" order by "CreatedAtUtc" desc limit 1`);
 
 const TABS = [
-  '/kitchen?tab=home', '/kitchen?tab=board',
+  '/kitchen?tab=now', '/kitchen?tab=board',
   '/kitchen/production?tab=lines', '/kitchen/production?tab=extras',
   '/kitchen/supply?tab=store', '/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=purchase-orders', '/kitchen/supply?tab=returns',
   '/kitchen/meals?tab=batches', '/kitchen/meals?tab=distributions', '/kitchen/meals?tab=waste',
@@ -23,6 +23,7 @@ const TABS = [
   '/inventory/setup?tab=warehouses', '/inventory/setup?tab=categories', '/suppliers?tab=types',
   '/finance/transactions', '/reports',
   // Old URLs: each must land somewhere clean.
+  '/kitchen?tab=home',
   '/kitchen/requests', '/kitchen/seasons', '/kitchen/kitchens', '/kitchen/production?tab=requests', '/inventory/kitchen-stores',
 ];
 const DETAILS = [

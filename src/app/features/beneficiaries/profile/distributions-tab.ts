@@ -2,9 +2,8 @@ import { Component, computed, effect, inject, input, untracked } from '@angular/
 import { RouterLink } from '@angular/router';
 import { of } from 'rxjs';
 import { money, number } from '@core/format/format';
-import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import type { FamilyIssueItem } from '@data/inventory/models/document.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -137,7 +136,7 @@ export class FamilyDistributionsTab {
     this.permissions.has(InventoryPermissions.Reports.View),
   );
   protected readonly canOpenMealReport = computed(() =>
-    canOpen('/reports', (p) => this.permissions.has(p), 'kitchen'),
+    this.permissions.has(KitchenPermissions.Reports.View),
   );
   protected readonly history = safeRxResource({
     params: () => (this.canView() ? this.familyId() : undefined),

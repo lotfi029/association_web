@@ -71,6 +71,7 @@
     <p class="inline-error" role="alert" data-testid="report-print-error">{{ msg }}</p>
   }
 
+  <ng-content select="[reportPeriod]" />
   @if (fields().length > 0) {
     <section #filterRow class="rshell__filters" aria-label="تصفية التقرير" data-testid="report-filters">
       <ams-phone-filters label="تصفية" heading="تصفية التقرير" [activeCount]="setCount()">
@@ -152,6 +153,28 @@
           [sort]="inCards() ? null : query().sort()"
           (sortChanged)="query().sortBy($event.table, $event.key)"
         />
+      }
+      @for (s of sections(); track s.key) {
+        <section class="rshell__section" [attr.aria-labelledby]="'report-section-' + s.key" [attr.data-report-section]="s.key">
+          <h3 class="rshell__section-title" [id]="'report-section-' + s.key">{{ s.title }}</h3>
+          @if (s.metrics?.length) {
+            <div class="rshell__metrics rshell__metrics--section">
+              @for (m of s.metrics; track m.label) {
+                <ams-metric [label]="m.label" [value]="m.value" [detail]="m.detail ?? ''" />
+              }
+            </div>
+          }
+          @for (n of s.notes ?? []; track $index) {
+            <p class="rshell__note rshell__note--section">{{ n }}</p>
+          }
+          <ams-table-group
+            [tables]="s.tables"
+            [nested]="true"
+            [sortable]="v.totalCount === undefined"
+            [sort]="sortIn(s.first)"
+            (sortChanged)="query().sortBy(s.first + $event.table, $event.key)"
+          />
+        </section>
       }
       @for (n of v.notes ?? []; track $index) {
         <p class="rshell__note" data-testid="report-summary">{{ n }}</p>

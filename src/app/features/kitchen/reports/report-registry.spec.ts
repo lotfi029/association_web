@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KITCHEN_REPORT_GROUPS, KITCHEN_REPORTS } from './report-registry';
+import { KITCHEN_REPORT_GROUPS, KITCHEN_REPORTS, mayRunKitchenReport } from './report-registry';
 
 /** UIA-R [W5]: `requires` is static and equals the filters marked required; every report is a row report or a table set. */
 describe('KITCHEN_REPORTS', () => {
@@ -9,14 +9,20 @@ describe('KITCHEN_REPORTS', () => {
       expect([...r.requires].sort(), r.key).toEqual(required.sort());
     }
   });
-  it('has the eight KV2 reports and the five FIX-K3 reports, each with columns or tables', () => {
+  it('has the summary, the KV2 reports and the five FIX-K3 reports, each with columns, tables or sections', () => {
     expect(KITCHEN_REPORTS.map((r) => r.route).sort()).toEqual(
       [
-        'cost-per-serving', 'distribution', 'expiry', 'materials', 'production-cost',
+        'overview', 'cost-per-serving', 'distribution', 'expiry', 'materials', 'production-cost',
         'production-time', 'transfers', 'meal-waste', 'write-offs', 'returns', 'store-stock', 'extras',
       ].sort(),
     );
-    for (const r of KITCHEN_REPORTS) expect(!!r.columns !== !!r.tables, r.key).toBe(true);
+    for (const r of KITCHEN_REPORTS) expect([r.columns, r.tables, r.sections].filter(Boolean).length, r.key).toBe(1);
+  });
+  it('the summary runs with either permission of its read, every other report with «عرض تقارير المطبخ»', () => {
+    const runs = (permission: string) => KITCHEN_REPORTS.filter((r) => mayRunKitchenReport(r, (p) => p === permission)).map((r) => r.key);
+    expect(runs('Kitchen.Dashboard.View')).toEqual(['overview']);
+    expect(runs('Kitchen.Production.View')).toEqual(['overview']);
+    expect(runs('Kitchen.Reports.View')).toEqual(KITCHEN_REPORTS.map((r) => r.key).filter((k) => k !== 'overview'));
   });
   it('the stock of the kitchen store leads with the item, its store after it', () => {
     const report = KITCHEN_REPORTS.find((r) => r.key === 'store-stock')!;
@@ -29,6 +35,7 @@ describe('KITCHEN_REPORT_GROUPS', () => {
   it('puts each report under its heading', () => {
     const listed = KITCHEN_REPORT_GROUPS.map((g) => [g, KITCHEN_REPORTS.filter((r) => r.group === g).map((r) => r.key)]);
     expect(listed).toEqual([
+      ['الملخص', ['overview']],
       ['الإنتاج', ['production-cost', 'materials', 'production-time', 'cost-per-serving', 'extras']],
       ['الوجبات', ['distribution', 'expiry', 'meal-waste']],
       ['المواد والمخزن', ['transfers', 'write-offs', 'returns', 'store-stock']],

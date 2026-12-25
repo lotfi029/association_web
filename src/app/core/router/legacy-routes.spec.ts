@@ -53,6 +53,8 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/kitchen/write-offs': ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'],
   // K-R4 (dashboard B): «اليوم» opens on the production board, which a Production.View holder reads too.
   '/kitchen/dashboard': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
+  // #102: «ملخص المطبخ» sits beside the kitchen reports with a guard of its own, so the tab opens for its readers too.
+  '/kitchen/reports/:key': ['Kitchen.Dashboard.View', 'Kitchen.Production.View', 'Kitchen.Reports.View'],
   // KST: kitchen staff are gone - the old staff URLs land on the kitchen's «اليوم» (the production board). The
   // password-policy section is gone (HR-REDESIGN), so the bare Settings URL opens its first remaining section.
   '/kitchen-staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
@@ -220,11 +222,11 @@ describe('legacy routes (D1)', () => {
 
   it.each([
     // «المطبخ»
-    ['/kitchen', 'ktoday.home'],
-    ['/kitchen?tab=home', 'ktoday.home'],
+    ['/kitchen', 'ktoday.now'],
+    ['/kitchen?tab=home', 'reports.kitchen'],
     ['/kitchen?tab=today', 'ktoday.board/today'],
     ['/kitchen?tab=board', 'ktoday.board'],
-    ['/kitchen/dashboard', 'ktoday.home'],
+    ['/kitchen/dashboard', 'ktoday.now'],
     // «الإنتاج»: the lines, the runs behind their switch, and the meals that moved here from the setup page
     ['/kitchen/production?tab=lines', 'kprod.lines'],
     ['/kitchen/production?tab=lines&part=runs', 'kprod.lines/runs'],
@@ -271,6 +273,14 @@ describe('legacy routes (D1)', () => {
     ['/kitchen/deletion-log', 'ksetup.log'],
   ])('#88: %s opens %s', (url, place) => {
     expect(opens(url)).toBe(place);
+  });
+
+  it('the old address of the insights opens «ملخص المطبخ»; one with a line open still opens that line', () => {
+    expect(legacyUrl('/kitchen?tab=home')).toBe('/reports?m=kitchen&r=overview');
+    expect(legacyUrl('/kitchen/reports/overview')).toBe('/reports?m=kitchen&r=overview');
+    expect(legacyUrl('/kitchen?tab=home&open=l1&at=cost')).toBe('/kitchen?open=l1&at=cost');
+    expect(legacyUrl('/kitchen')).toBe('/kitchen');
+    expect(legacyUrl('/kitchen?tab=now')).toBe('/kitchen?tab=now');
   });
 
   it('#88: a stored link to the meals keeps the rest of its address', () => {

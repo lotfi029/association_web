@@ -51,6 +51,8 @@ export interface ReportCellVm {
   readonly open?: () => void;
   /** Shows the words in a pill of this tone. */
   readonly tone?: PillVariant | null;
+  /** The text is a document's number, so it is written from left to right. */
+  readonly ltr?: boolean;
 }
 
 export interface ReportTableVm {
@@ -66,6 +68,15 @@ export interface ReportTableVm {
   readonly empty?: string;
 }
 
+/** One part of a report that is many small ones («ملخص المطبخ»): its title, its figures, then its tables. */
+export interface ReportSectionVm {
+  readonly key: string;
+  readonly title: string;
+  readonly metrics?: readonly ReportMetricVm[];
+  readonly notes?: readonly string[];
+  readonly tables: readonly ReportTableVm[];
+}
+
 export interface ReportViewModel {
   /** The registry key (`data-report-view`). */
   readonly key: string;
@@ -77,6 +88,8 @@ export interface ReportViewModel {
   /** The report has metrics, also while they load: the rows that fit the window leave room for them. */
   readonly hasMetrics?: boolean;
   readonly tables: readonly ReportTableVm[];
+  /** The report's parts, after `tables`. An empty table is one of its figures, so it never reads «لا توجد نتائج بهذه التصفية». */
+  readonly sections?: readonly ReportSectionVm[];
   readonly notes?: readonly string[];
   /** A paged report's whole row count (shows `ams-pager`); absent for a report that is not paged. */
   readonly totalCount?: number;

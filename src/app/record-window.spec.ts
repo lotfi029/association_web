@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PURCHASE_ORDER_WINDOW, type PurchaseOrderWindowOptions } from '@core/kitchen/purchase-order-window';
 import type { RecordRef, RecordWindow } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ToastBus } from '@util/toast-bus';
@@ -15,6 +16,7 @@ import '@features/finance/party-accounts/party-statement-window';
 import '@features/finance/transactions/transaction-drawer';
 import '@features/inventory/documents/list/document-record-window';
 import '@features/kitchen/lines/line-window';
+import '@features/kitchen/meals-out/meal-batch-window';
 import '@features/suppliers/drawer/supplier-drawer';
 import { recordWindow } from './record-window';
 
@@ -26,10 +28,12 @@ describe('recordWindow', () => {
   let answer: (req: HttpRequest<unknown>) => Observable<HttpResponse<unknown>> | null;
   let calls: string[];
   let windows: RecordWindow;
+  let orders: { readonly id: string; readonly options?: PurchaseOrderWindowOptions }[];
 
   beforeEach(() => {
     answer = () => null;
     calls = [];
+    orders = [];
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     const handle = (req: HttpRequest<unknown>) => {
       calls.push(req.url);
@@ -41,6 +45,7 @@ describe('recordWindow', () => {
         provideHttpClient(),
         { provide: HttpBackend, useValue: { handle } },
         { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, employeeId: () => null } },
+        { provide: PURCHASE_ORDER_WINDOW, useValue: { open: (id: string, options?: PurchaseOrderWindowOptions) => orders.push({ id, options }) } },
       ],
     });
     windows = TestBed.runInInjectionContext(recordWindow);
@@ -51,7 +56,7 @@ describe('recordWindow', () => {
   const shown = () => vi.waitFor(() => expect(dialogs().length).toBe(1), { timeout: 10000 });
   const open = (ref: RecordRef, changed: () => void = () => undefined) => windows.open(ref, changed);
 
-  it.each(['transaction', 'account', 'fund', 'partyAccount', 'kitchenLine'] as const)('opens each record in one side window, asking for that record: %s', async (kind) => {
+  it.each(['transaction', 'account', 'fund', 'partyAccount', 'kitchenLine', 'mealBatch'] as const)('opens each record in one side window, asking for that record: %s', async (kind) => {
     open({ kind, id: `id-${kind}` });
     await vi.waitFor(() => expect(calls.some((c) => c.includes(`id-${kind}`)), kind).toBe(true), { timeout: 10000 });
     await shown();
@@ -64,6 +69,23 @@ describe('recordWindow', () => {
     open({ kind: 'account', id: 'a1' });
     await vi.waitFor(() => expect(calls.some((c) => c.includes('a1'))).toBe(true), { timeout: 10000 });
     await shown();
+  });
+
+  it('a kitchen order opens in the order window, and what is done there is told', async () => {
+    const changed = vi.fn();
+    open({ kind: 'kitchenPurchaseOrder', id: 'po1' }, changed);
+    await vi.waitFor(() => expect(orders.map((o) => o.id)).toEqual(['po1']));
+    orders[0].options!.changed!();
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['meal', '/kitchen/masters/meals/m1'],
+    ['item', '/inventory/items/m1'],
+  ] as const)('a %s opens on its page', async (kind, url) => {
+    open({ kind, id: 'm1' });
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(url));
+    expect(dialogs()).toEqual([]);
   });
 
   it('a supplier has no read of its own: the window takes the row from the list', async () => {

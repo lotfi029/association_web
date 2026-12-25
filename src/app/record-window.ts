@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { type ComponentRef, EnvironmentInjector, Injector, type OutputRef, type Type, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Router } from '@angular/router';
+import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import type { RecordRef, RecordWindow } from '@core/nav/record-window';
 import { DocumentsApiService } from '@data/inventory/documents-api.service';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
@@ -32,6 +34,8 @@ export function recordWindow(): RecordWindow {
   const environmentInjector = inject(EnvironmentInjector);
   const errors = inject(ErrorDisplayService);
   const toast = inject(ToastBus);
+  const router = inject(Router);
+  const purchaseOrders = inject(PURCHASE_ORDER_WINDOW);
   // The windows built on `ams-dialog` open at the side here too.
   const host = windowHost(Injector.create({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }], parent: environmentInjector }));
   const { show, close } = host;
@@ -77,6 +81,27 @@ export function recordWindow(): RecordWindow {
         });
         return;
       }
+      case 'kitchenPurchaseOrder':
+        purchaseOrders.open(id, { changed });
+        return;
+      case 'mealBatch': {
+        const { MealBatchWindow } = await import('@features/kitchen/meals-out/meal-batch-window');
+        if (left()) return;
+        const { instance } = show(MealBatchWindow, { batchId: id });
+        instance.closed.subscribe(close);
+        instance.changed.subscribe(changed);
+        instance.deleted.subscribe(() => {
+          close();
+          changed();
+        });
+        return;
+      }
+      case 'meal':
+        await router.navigate(['/kitchen/masters/meals', id]);
+        return;
+      case 'item':
+        await router.navigate(['/inventory/items', id]);
+        return;
       case 'document': {
         const [{ DocumentRecordWindow }, { header }] = await Promise.all([
           import('@features/inventory/documents/list/document-record-window'),

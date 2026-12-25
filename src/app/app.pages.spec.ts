@@ -271,12 +271,30 @@ describe('/reports', () => {
     expect(some.cards).toEqual(['stock-balance', 'stock-ledger', 'low-stock', 'issues-by-family', 'receipts-by-supplier']);
   });
 
-  it('lists the kitchen groups in order, the line card last under «الإنتاج» and only for a caller who can open it', async () => {
+  it('lists the kitchen groups in order, the summary first and the line card last under «الإنتاج», only for a caller who can open it', async () => {
     const all = await open('/reports?m=kitchen', ['Kitchen.Reports.View', 'Kitchen.Production.View']);
-    expect(all.groups).toEqual(['الإنتاج', 'الوجبات', 'المواد والمخزن']);
-    expect(all.cards.slice(0, 7)).toEqual(['production-cost', 'materials', 'production-time', 'cost-per-serving', 'extras', 'line-card', 'distribution']);
+    expect(all.groups).toEqual(['الملخص', 'الإنتاج', 'الوجبات', 'المواد والمخزن']);
+    expect(all.cards.slice(0, 8)).toEqual(['overview', 'production-cost', 'materials', 'production-time', 'cost-per-serving', 'extras', 'line-card', 'distribution']);
     TestBed.resetTestingModule();
     expect((await open('/reports?m=kitchen', ['Kitchen.Reports.View'])).cards).not.toContain('line-card');
+  });
+
+  it.each([
+    [['Kitchen.Dashboard.View'], true, false],
+    [['Kitchen.Production.View'], true, false],
+    [['Kitchen.Dashboard.View', 'Kitchen.Production.View'], true, false],
+    [['Kitchen.Reports.View'], false, true],
+    [['Kitchen.Reports.View', 'Kitchen.Dashboard.View'], true, true],
+    [['Kitchen.Reports.View', 'Kitchen.Production.View'], true, true],
+  ])('a holder of %j sees the summary: %s, the other kitchen reports: %s', async (held, summary, others) => {
+    const { buttons, cards } = await open('/reports?m=kitchen', held);
+    expect(buttons.length === 0 || buttons.join() === 'kitchen').toBe(true);
+    expect(cards.includes('overview')).toBe(summary);
+    expect(cards.filter((c) => c !== 'overview').length > 0).toBe(others);
+  });
+
+  it('the bare «التقارير» opens on the kitchen for who holds nothing else there', async () => {
+    expect((await open('/reports', ['Kitchen.Dashboard.View'])).cards).toEqual(['overview']);
   });
 
   it('keeps the finance groups in their own order', async () => {

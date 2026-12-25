@@ -8,7 +8,19 @@ import { recordPageAnyOf } from './record-pages';
 export type RecordRef =
   | { readonly kind: 'document'; readonly id: string; readonly tab: string }
   | {
-      readonly kind: 'transaction' | 'account' | 'fund' | 'partyAccount' | 'supplier' | 'warehouse' | 'kitchenLine';
+      readonly kind:
+        | 'transaction'
+        | 'account'
+        | 'fund'
+        | 'partyAccount'
+        | 'supplier'
+        | 'warehouse'
+        | 'kitchenLine'
+        | 'kitchenPurchaseOrder'
+        | 'mealBatch'
+        /** These two open their page: neither has a window that works outside its list. */
+        | 'meal'
+        | 'item';
       readonly id: string;
     };
 
@@ -32,6 +44,15 @@ function viewAnyOf(ref: RecordRef): readonly Permission[] {
       return tabAnyOf('ftx', 'parties');
     case 'kitchenLine':
       return tabAnyOf('kprod', 'lines');
+    // Who the API's read of the order lets in: the kitchen's own tab also opens with `Kitchen.Store.View`, which that read refuses.
+    case 'kitchenPurchaseOrder':
+      return ['Inventory.PurchaseOrders.View', 'Kitchen.Purchases.Receive', 'Kitchen.Purchases.Manage', 'Kitchen.MaterialRequests.Submit'];
+    case 'mealBatch':
+      return tabAnyOf('kmeals', 'batches');
+    case 'meal':
+      return tabAnyOf('kprod', 'meals');
+    case 'item':
+      return tabAnyOf('items', 'items');
     default:
       return recordPageAnyOf(ref.kind);
   }

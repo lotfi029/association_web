@@ -209,12 +209,6 @@
   overflow-wrap: anywhere;
 }
 
-.drawer-loading {
-  padding: var(--s5);
-  text-align: center;
-  color: var(--text-3);
-}
-
 // Large fields for one hand on a phone.
 @include bp.bp-phone {
   .row__who,

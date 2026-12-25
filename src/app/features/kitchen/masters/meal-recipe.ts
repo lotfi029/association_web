@@ -13,6 +13,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPill } from '@ui/pill/pill';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { quantityError, wholeNumberError } from '@util/quantity';
 import { safeRxResource } from '@util/safe-resource';
@@ -49,7 +50,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
  */
 @Component({
   selector: 'app-meal-recipe',
-  imports: [AmsButton, AmsEntityPicker, AmsField, AmsLoadError, AmsLoading],
+  imports: [AmsButton, AmsEntityPicker, AmsField, AmsLoadError, AmsLoading, AmsPill],
   template: `
     @if (detail.hasValue()) {
       @if (editable()) {
@@ -64,7 +65,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
           @for (r of rows(); track r.item.id) {
             <div class="row" [class.row--removed]="r.removed" role="group" [attr.aria-label]="name(r.item)" [attr.data-testid]="'recipe-row-' + r.item.id">
               <div class="row__text">
-                <strong>{{ name(r.item) }}</strong>
+                <strong>{{ name(r.item) }}@if (r.item.isTemplate) { <ams-pill variant="neutral">قالب</ams-pill> }</strong>
                 @if (r.removed) {
                   <span class="muted">يُزال عند حفظ الوصفة.</span>
                 } @else if (!r.changed) {
@@ -135,7 +136,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
               <tr>
                 <th scope="row">
                   <div class="cell">
-                    <strong>{{ name(r.item) }}</strong>
+                    <strong>{{ name(r.item) }}@if (r.item.isTemplate) { <ams-pill variant="neutral">قالب</ams-pill> }</strong>
                     @if (r.item.notes) {
                       <span>{{ r.item.notes }}</span>
                     }

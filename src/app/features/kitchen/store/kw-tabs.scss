@@ -1,4 +1,4 @@
-// KW5/KW6: one stylesheet for the kitchen supply, store and meals-out tabs (tokens only - hex-gate).
+// The old material requests and transfers, opened by their addresses only (tokens only - hex-gate).
 :host {
   display: block;
 }
@@ -13,13 +13,13 @@
 
   h1 {
     margin: 0;
-    font-size: 20px;
+    font-size: var(--fs-card);
   }
 
   p {
     margin: var(--s1) 0 0;
     color: var(--text-3);
-    font-size: 13px;
+    font-size: var(--fs-sm);
   }
 }
 
@@ -28,23 +28,7 @@
   flex-wrap: wrap;
   gap: var(--s2);
   align-items: center;
-}
-
-.filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--s3);
-  margin-bottom: var(--s4);
-}
-
-.formgrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--s3);
-}
-
-.full {
-  grid-column: 1 / -1;
+  margin-block-start: var(--s4);
 }
 
 .kv {
@@ -55,7 +39,7 @@
 
   dt {
     color: var(--text-3);
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
 
   dd {
@@ -94,15 +78,6 @@
   }
 }
 
-.qty-input {
-  width: 110px;
-}
-
-.muted {
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
-
 .note {
   margin: var(--s2) 0;
   padding: var(--s2) var(--s3);
@@ -112,15 +87,9 @@
   font-size: var(--fs-sm);
 }
 
-.note--danger {
-  background: var(--danger-bg);
-  border-color: var(--danger-bd);
-  color: var(--danger);
-}
-
 .inline-error {
   margin: var(--s3) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
@@ -133,17 +102,4 @@
 .ltr {
   direction: ltr;
   unicode-bidi: isolate;
-}
-
-.danger-text {
-  color: var(--danger);
-  font-weight: 600;
-}
-
-.line-row {
-  display: grid;
-  grid-template-columns: minmax(160px, 2fr) minmax(100px, 1fr) auto;
-  gap: var(--s2);
-  align-items: end;
-  margin-bottom: var(--s2);
 }

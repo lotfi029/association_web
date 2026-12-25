@@ -7,7 +7,7 @@ const RICE: PurchaseFill = { itemId: 'i1', nameAr: 'أرز', quantity: 50, unitP
 const OIL: PurchaseFill = { itemId: 'i2', nameAr: 'زيت', quantity: 2, unitPrice: null, lineId: 'l1' };
 const LINE: PurchaseTarget = { lineId: 'l1', warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ', fundId: 'f1' };
 
-/** association_docs#91: the rows of a purchase, for a line's «الآن», the window of several lines and a new line (#93). */
+/** association_docs#91: the rows of a purchase, for a line's «الآن» and a new line (#93). */
 describe('KitchenPurchaseRows', () => {
   let fixture: ComponentFixture<KitchenPurchaseRows>;
   let w: LineWorld;

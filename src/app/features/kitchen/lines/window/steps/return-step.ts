@@ -24,7 +24,7 @@ import { LINE_STEP, LineStore, type LineStep } from '../line-store';
               label="يُرجع"
               [step]="0.001"
               [minValue]="0"
-              [maxValue]="r.left"
+              [maxValue]="r.held"
               [disabled]="store.busy()"
               [error]="problem()?.itemId === r.itemId ? problem()!.text : null"
               [value]="r.back"
@@ -51,7 +51,7 @@ export class ReturnStep implements LineStep {
   protected readonly rows = computed(() =>
     this.store.leftovers().map((m) => {
       const typed = this.typed()[m.itemId];
-      return { itemId: m.itemId, name: m.itemNameAr ?? '—', note: `متبقٍ ${qty(m.retained, m.unitNameAr)}`, left: m.retained, back: typed === undefined ? m.retained : typed };
+      return { itemId: m.itemId, name: m.itemNameAr ?? '—', note: `متبقٍ ${qty(m.retained, m.unitNameAr)}`, held: m.retained, back: typed === undefined ? m.retained : typed };
     }),
   );
 
@@ -62,8 +62,8 @@ export class ReturnStep implements LineStep {
 
   async run(): Promise<void> {
     const rows = this.rows().map((r) => ({ ...r, qty: Math.round((r.back ?? 0) * 1000) / 1000 }));
-    const wrong = rows.find((r) => r.qty < 0 || r.qty > r.left);
-    if (wrong) return this.refuse(wrong.itemId, `كمية «${wrong.name}» بين صفر و${number(wrong.left)}.`);
+    const wrong = rows.find((r) => r.qty < 0 || r.qty > r.held);
+    if (wrong) return this.refuse(wrong.itemId, `كمية «${wrong.name}» بين صفر و${number(wrong.held)}.`);
     const items = rows.filter((r) => r.qty > 0).map((r) => ({ itemId: r.itemId, qty: r.qty }));
     if (!items.length) return this.refuse(rows[0].itemId, 'أدخل كمية صنف واحد على الأقل.');
     this.problem.set(null);

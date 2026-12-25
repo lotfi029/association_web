@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AmsActionTiles, ActionTile } from '@ui/action-tiles/action-tiles';
 import { AmsButton } from '@ui/button/button';
-import { AmsTrend } from '@ui/chart/trend';
 import { AmsCheckList } from '@ui/check-list/check-list';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsDate } from '@ui/date/date';
@@ -80,7 +79,6 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsSupplierLookupPicker,
     AmsTable,
     AmsToast,
-    AmsTrend,
   ],
   host: { style: 'display: contents' },
   styleUrl: './ds-demos.scss',
@@ -148,10 +146,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <h2>الأفعال والأثر</h2>
       <ams-action-tiles [tiles]="tiles" (picked)="toast.show('اخترت: ' + $event)" />
       <ams-kpi-row [items]="kpis" />
-      <div class="ds-demo__row">
-        <ams-trend [change]="12" goodWhen="down" against="عن الأسبوع الماضي" />
-        <ams-trend [change]="-8" goodWhen="down" against="عن الأسبوع الماضي" />
-      </div>
+
       <ams-effect-box sentence="سيُصرف المبلغ من الخزينة." [figures]="effect" />
     </section>
 

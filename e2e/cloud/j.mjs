@@ -1,7 +1,7 @@
 // Linux cloud container only. J (design J, INVENTORY-KITCHEN-J-PLAN.md W4): every Inventory and Kitchen nav page as Admin,
 // InventoryManager, Storekeeper, KitchenManager and Cook at 390 / 768 / 1180 / 1440 -
 //   1. no horizontal page scroll;  2. nothing on the left (the sidebar, when shown, hugs the right edge);
-//   3. the content carries the compact density (data-density=compact);  4. at 390 the bottom module bar is visible;
+//   3. the compact density (data-density=compact) is on the Inventory pages and on no kitchen page;  4. at 390 the bottom module bar is visible;
 //   5. axe serious/critical = 0;  6. no 403 / 5xx on any /api/ call;  7. a screenshot per (page, width) for one role into
 //   e2e/out/j/ (beside the design/j artboards).
 // Then the J checks: «إعداد المخزون» shows codes read-only and order cells, the old setup URLs redirect, the documents
@@ -49,7 +49,8 @@ for (const role of ROLES) {
       const a = await page.evaluate(layoutAudit);
       if (a.overflow) fail(`${role} ${width} ${path}: horizontal page scroll`);
       if (a.sidebarLeft) fail(`${role} ${width} ${path}: sidebar on the left`);
-      if (a.density !== 'compact') fail(`${role} ${width} ${path}: no compact density`);
+      const density = path.startsWith('/inventory') ? 'compact' : null;
+      if (a.density !== density) fail(`${role} ${width} ${path}: density ${a.density}, want ${density}`);
       if (width <= 900 && !a.barShown) fail(`${role} ${width} ${path}: no bottom module bar`);
       if (width > 900 && a.barShown) fail(`${role} ${width} ${path}: module bar shown above 900`);
       const bad = net.slice(before).filter((c) => c.status === 403 || c.status >= 500);

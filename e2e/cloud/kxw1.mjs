@@ -1,7 +1,7 @@
 // RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
-// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
-// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
-console.log('kxw1.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kmenu.mjs (every kitchen page per role)
+// and the workflow by kline.mjs, kmd.mjs, krc.mjs and kwin.mjs. Kept as history; it exits without running.
+console.log('kxw1.mjs is retired (Kitchen V2) - run kmenu.mjs, kwin.mjs and the proof of the page instead.');
 process.exit(0);
 // KXW-1 live proof (docs/KITCHEN-EXTRAS-WEB-PLAN.md KXW-1, review W3/W6/W7): «طلب مادة إضافية» opened stacked from the
 // production-order drawer, as the KitchenManager through the real /login, on a fresh KPROOF world (the API repo's kproof

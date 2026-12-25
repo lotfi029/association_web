@@ -1,17 +1,22 @@
-import { Component, inject } from '@angular/core';
-import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
+import { Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { kitchenOrderPageLink } from '@core/nav/record-pages';
+import { PermissionService } from '@core/permissions/permission.service';
 import { LineStore } from './line-store';
 
-/** The purchase orders the line waits for, each opening its own window. */
+/** The purchase orders the line waits for. Each number leads to the order's own page: no record opens on top of another. */
 @Component({
   selector: 'app-kitchen-line-orders',
+  imports: [RouterLink],
   template: `
     <ul>
-      @for (o of store.orders(); track o.id) {
+      @for (o of orders(); track o.id) {
         <li>
-          <button type="button" class="linklike" [attr.data-testid]="'line-order-' + o.id" (click)="open(o.id)">
-            أمر الشراء <span dir="ltr">{{ o.number ?? '—' }}</span>
-          </button>
+          @if (o.link) {
+            <a [routerLink]="o.link" [attr.data-testid]="'line-order-' + o.id">أمر الشراء <span dir="ltr">{{ o.number ?? '—' }}</span></a>
+          } @else {
+            <span [attr.data-testid]="'line-order-' + o.id">أمر الشراء <span dir="ltr">{{ o.number ?? '—' }}</span></span>
+          }
           <span class="muted">{{ words[o.state] }}</span>
         </li>
       }
@@ -24,11 +29,8 @@ import { LineStore } from './line-store';
   `,
 })
 export class LineOrders {
-  protected readonly store = inject(LineStore);
-  private readonly window = inject(PURCHASE_ORDER_WINDOW);
+  private readonly store = inject(LineStore);
+  private readonly permissions = inject(PermissionService);
+  protected readonly orders = computed(() => this.store.orders().map((o) => ({ ...o, link: kitchenOrderPageLink(o.id, (p) => this.permissions.has(p)) })));
   protected readonly words = { pending: 'يُنشأ الآن', draft: 'لم يبدأ', open: 'في الطريق', arrived: 'استُلم' } as const;
-
-  open(id: string): void {
-    this.window.open(id, { changed: () => this.store.reload(), closed: () => this.store.reload() });
-  }
 }

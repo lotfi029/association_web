@@ -171,12 +171,12 @@ export class Shell {
 
   protected readonly activePage = computed<IaPage | null>(() => pageForPath(this.urlParts().path));
 
-  /** J (D-1, R9): Inventory and Kitchen pages use the compact density (`styles/_j.scss`); other modules keep theirs. */
+  /** J (D-1, R9): the Inventory pages use the compact density (`styles/_j.scss`); every other module has the normal sizes. */
   protected readonly compact = computed(() => {
     const id = this.activePage()?.id;
     if (!id) return false;
     const group = IA_GROUPS.find((g) => g.pages.some((p) => p.id === id));
-    return group?.id === 'inv' || group?.id === 'kit';
+    return group?.id === 'inv';
   });
 
   private readonly narrow = mediaSignal(NARROW_QUERY);

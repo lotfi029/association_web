@@ -1,5 +1,5 @@
 // J (design J, D-1/D-4; design/j/j.css + INVENTORY-KITCHEN-J-DESIGN.md §1-§2): the compact ERP-light density and the
-// uniform sizes. Applied ONLY under [data-density='compact'], which the shell sets on Inventory and Kitchen pages (R9) - every
+// uniform sizes. Applied ONLY under [data-density='compact'], which the shell sets on the Inventory pages (R9) - every
 // other module keeps its sizes. Colours stay the shared tokens (WT already matches J's palette); this file changes sizes.
 // Component styles are encapsulated (an attribute selector each), so the rules below double their class to win.
 

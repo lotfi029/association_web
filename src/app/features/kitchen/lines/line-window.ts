@@ -7,7 +7,7 @@ import { LineBody } from './window/line-body';
 import { LineMain } from './window/line-main';
 import { LineMore } from './window/line-more';
 import { LineOnTop } from './window/line-on-top';
-import { LineStore } from './window/line-store';
+import { LineStore, type LineArrival } from './window/line-store';
 
 /**
  * One production line in its side window (association_docs#89), over any page: the lines list, the home, the board, a
@@ -50,6 +50,8 @@ export class KitchenLineWindow {
   readonly run = input<string | null>(null);
   /** A card's button (`lineNow`'s action id): pressed once, when the line has loaded and still waits for it. */
   readonly startAction = input<string | null>(null);
+  /** Of a line just made (`new-line.ts`): what is still missing. */
+  readonly arrival = input<LineArrival | null>(null);
   readonly closed = output<void>();
 
   protected readonly chips = computed(() => {
@@ -70,7 +72,7 @@ export class KitchenLineWindow {
     this.store.tabMoved = (tab) => this.tab.set(tab);
     effect(() => {
       const [id, run] = [this.lineId(), this.run()];
-      untracked(() => this.store.show(id, run, this.startAction()));
+      untracked(() => this.store.show(id, run, this.startAction(), this.arrival()));
     });
     effect(() => this.store.asked.set(this.tab()));
   }

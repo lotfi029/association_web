@@ -1,0 +1,80 @@
+// The window of a new line (association_docs#93). It wraps by its own room, not the screen's: its edge resizes it.
+:host {
+  display: contents;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  gap: var(--s3);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.refusal {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--fs-sm);
+}
+
+section {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+h3 {
+  margin: 0;
+  color: var(--heading);
+  font-size: var(--fs-body);
+}
+
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.short {
+  color: var(--warning);
+}
+
+.enough {
+  color: var(--success);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: var(--s2);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+}
+
+th {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+
+td .muted {
+  display: block;
+}

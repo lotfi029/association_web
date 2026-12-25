@@ -529,17 +529,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         requiresTab: true,
         // The runs have no list any more (association_docs#94), nor have the requests and the extras: their old links open the lines.
         tabAliases: { runs: 'lines', requests: 'lines', extras: 'lines' },
-        actionsLabel: 'جديد',
-        actions: [
-          {
-            id: 'line',
-            label: 'بند إنتاج',
-            detail: 'وجبة بعدد حصص وتاريخ',
-            tab: 'lines',
-            permission: 'Kitchen.Production.Create',
-          },
-          { id: 'meal', label: 'وجبة', tab: 'meals', permission: 'Kitchen.Meals.Create' },
-        ],
+        // No header action: each list has its own button for a new line and a new meal.
         tabs: [
           tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], null, { badgeKeys: ['readyLn'] }),
           tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),

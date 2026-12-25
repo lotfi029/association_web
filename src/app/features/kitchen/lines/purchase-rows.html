@@ -5,9 +5,6 @@
     <div class="row" role="group" [attr.aria-label]="row.nameAr" [attr.data-item-id]="row.itemId">
       <div class="row__item">
         <strong>{{ row.nameAr }}</strong>
-        @if (row.lineName) {
-          <span class="muted">{{ row.lineName }}</span>
-        }
       </div>
       <ams-field
         kind="number"
@@ -69,7 +66,6 @@
     <ams-button variant="ghost" data-testid="purchase-more" (click)="details.set(true)">المزيد من التفاصيل</ams-button>
   </div>
 } @else {
-  <ng-content select="[purchaseDetails]" />
   <p class="muted">يُسلَّم إلى {{ target().warehouseNameAr ?? 'مخزن البند' }}</p>
   @if (draftOptions().length) {
     <ams-field kind="select" label="أمر الشراء" [options]="draftOptions()" [disabled]="disabled()" [value]="draft()?.id ?? ''" (valueChange)="chooseDraft($event)" />

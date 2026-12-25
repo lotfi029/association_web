@@ -68,10 +68,7 @@ export class KitchenProductionApiService {
   updateSettings(request: UpdateProductionSettingsRequest) {
     return this.http.put<ProductionSettings>(`${this.base}/settings`, request);
   }
-  /** Buy what the chosen lines lack - a new Draft PO, or lines appended to `purchaseOrderId` (a Draft PO). */
-  createLinesPurchaseOrder(request: CreateLinePurchaseOrderRequest) {
-    return this.http.post<RequestPurchaseResult>(`${this.base}/production-lines/purchase-order`, request);
-  }
+  /** Buy what a line lacks - a new PO, or items appended to `purchaseOrderId` (a Draft PO). */
   createLinePurchaseOrder(lineId: string, request: CreateLinePurchaseOrderRequest) {
     return this.http.post<RequestPurchaseResult>(`${this.base}/production-lines/${lineId}/purchase-order`, request);
   }
@@ -217,9 +214,7 @@ export class KitchenProductionApiService {
   extras(filters: { readonly lineId?: string | null; readonly status?: string | null } = {}) {
     return this.http.get<readonly ProductionExtraSummary[]>(`${this.base}/extras`, { params: query({ ...filters }) });
   }
-  extra(id: string) {
-    return this.http.get<ProductionExtraSummary>(`${this.base}/extras/${id}`);
-  }
+
   previewExtra(lineId: string, itemId: string, quantity: number) {
     return this.http.get<ProductionExtraPreview>(`${this.base}/extras/preview`, { params: query({ lineId, itemId, quantity }) });
   }

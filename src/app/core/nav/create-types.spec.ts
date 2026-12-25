@@ -56,7 +56,6 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
       entry: ['ftx', 'entry'],
       'loan-collection': ['floan', 'collect'],
       loan: ['floan', 'loan'],
-      'production-line': ['kprod', 'line'],
       'meal-distribution': ['kmeals', 'distribution'],
       'meal-waste': ['kmeals', 'waste'],
     };
@@ -71,6 +70,18 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
       expect(type.path, id).toBe(page.path);
       expect(type.query, id).toEqual({ [page.tabParam]: action.tab, new: '1', ...action.query });
     }
+  });
+});
+
+describe('a production line', () => {
+  it('has no header action: its type opens the window of the button above the list, with the permission of that button', () => {
+    const { permission, also, path, query } = byId('production-line');
+    expect({ permission, also, path, query }).toEqual({
+      permission: 'Kitchen.Production.Create',
+      also: undefined,
+      path: '/kitchen/production',
+      query: { tab: 'lines', new: '1' },
+    });
   });
 });
 

@@ -1,7 +1,7 @@
 // RETIRED (KW2, Kitchen V2): this proof drove the pre-KV2 kitchen screens (production orders / plans, deliveries, kitchen
-// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kw2.mjs (every kitchen page per role)
-// and e2e/cloud/kw2-flow.mjs (the workflow). Kept as history; it exits without running.
-console.log('kxw0.mjs is retired (Kitchen V2) - run kw2.mjs and kw2-flow.mjs instead.');
+// stock, the KX extras flow), whose API routes now answer 410. Replaced by e2e/cloud/kmenu.mjs (every kitchen page per role)
+// and the workflow by kline.mjs, kmd.mjs, krc.mjs and kwin.mjs. Kept as history; it exits without running.
+console.log('kxw0.mjs is retired (Kitchen V2) - run kmenu.mjs, kwin.mjs and the proof of the page instead.');
 process.exit(0);
 // KXW-0 route proof (FR-017, W12/K6/R4): every extras route answers at the API under test; the catalog; the list's paging base.
 // Re-run after the API moves (`node e2e/cloud/kxw0.mjs`, AMS_API_DIR = the API checkout, the cloud env loaded).

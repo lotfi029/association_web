@@ -18,7 +18,7 @@
         kind="select"
         [options]="storeFieldOptions()"
         [value]="newStoreId()"
-        (valueChange)="newStoreId.set($any($event))"
+        (valueChange)="newStoreId.set($event)"
       />
       <ams-supplier-lookup-picker
         label="المورد (اختياري حتى الإرسال)"
@@ -30,7 +30,7 @@
       <ams-field
         label="ملاحظات (اختياري)"
         [value]="newNotes()"
-        (valueChange)="newNotes.set($any($event) ?? '')"
+        (valueChange)="newNotes.set($event)"
       />
     </div>
     @if (error(); as msg) {
@@ -130,7 +130,7 @@
           <ams-field
             label="ملاحظات"
             [value]="headerNotes()"
-            (valueChange)="headerNotes.set($any($event) ?? '')"
+            (valueChange)="headerNotes.set($event)"
           />
         </div>
         @if (preferred().length > 0) {
@@ -224,7 +224,7 @@
             [loading]="productSearching()"
             [value]="lineProductId()"
             [selectedLabel]="productLabel()"
-            (valueChange)="lineProductId.set($any($event))"
+            (valueChange)="lineProductId.set($event)"
             (searchChanged)="onProductSearch($event)"
             (cleared)="lineProductId.set(null)"
           />
@@ -235,7 +235,7 @@
               data-testid="po-line-uom"
               [options]="lineUomOptions()"
               [value]="lineUomId()"
-              (valueChange)="lineUomId.set($any($event))"
+              (valueChange)="lineUomId.set($event)"
             />
           }
           <ams-field
@@ -244,7 +244,7 @@
             [step]="lineRules().step"
             [minValue]="lineRules().minValue"
             [value]="lineQty()"
-            (valueChange)="lineQty.set($any($event))"
+            (valueChange)="lineQty.set($event)"
           />
         </div>
         <ams-button variant="secondary" size="sm" [disabled]="busy()" (click)="addLine()"
@@ -300,9 +300,6 @@
       } @else {
         <p class="note">لا مستندات مالية بعد — يُنشأ مستند مسودة في المالية عند كل استلام أو مرتجع.</p>
       }
-    }
-    @if (readOnlyNote(); as note) {
-      <p class="note">{{ note }}</p>
     }
     @if (!inKitchen() && error(); as msg) {
       <p class="inline-error">{{ msg }}</p>
@@ -447,7 +444,7 @@
                   kind="number"
                   [minValue]="0"
                   [value]="receiveQty()[line.id] ?? null"
-                  (valueChange)="setReceiveQty(line.id, $any($event))"
+                  (valueChange)="setReceiveQty(line.id, $event)"
                 />
               </td>
               <td>
@@ -456,14 +453,14 @@
                   kind="number"
                   [minValue]="0"
                   [value]="receiveRate()[line.id] ?? null"
-                  (valueChange)="setReceiveRate(line.id, $any($event))"
+                  (valueChange)="setReceiveRate(line.id, $event)"
                 />
               </td>
               <td class="check">
                 <input
                   type="checkbox"
                   [checked]="receiveUpdate()[line.id] ?? false"
-                  (change)="setReceiveUpdate(line.id, $any($event.target).checked)"
+                  (change)="setReceiveUpdate(line.id, checkedOf($event))"
                   [attr.aria-label]="'تحديث سعر ' + (line.productNameAr ?? 'الصنف')"
                   [attr.data-testid]="'po-update-price-' + line.id"
                 />
@@ -476,7 +473,7 @@
     <ams-field
       label="ملاحظات (اختياري)"
       [value]="receiveNotes()"
-      (valueChange)="receiveNotes.set($any($event) ?? '')"
+      (valueChange)="receiveNotes.set($event)"
     />
     <ams-file-drop
       label="الفاتورة (اختياري)"

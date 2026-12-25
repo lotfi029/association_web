@@ -35,6 +35,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { SupplierProductsApiService } from '@data/suppliers/supplier-products-api.service';
+import { checkedOf } from '@util/dom';
 import { enumLabel } from '@util/enum-labels';
 import { quantityError, quantityRules } from '@util/quantity';
 import { ToastBus } from '@util/toast-bus';
@@ -122,6 +123,7 @@ export class PurchaseOrderDrawer {
   protected readonly referenceStore = inject(ReferenceStore);
   protected readonly number = number;
   protected readonly money = money;
+  protected readonly checkedOf = checkedOf;
   protected readonly enumLabel = enumLabel;
   protected readonly docStatusPill = docStatusPill;
   protected readonly formatInstantCairo = formatInstantCairo;
@@ -130,9 +132,8 @@ export class PurchaseOrderDrawer {
   readonly open = input(false);
   readonly poId = input<string | null>(null);
   readonly side = input<StoreSide>('kitchen');
-  /** New PO: the stores it may be for, and the preselected one. */
+  /** New PO: the stores it may be for; the first is chosen. */
   readonly storeOptions = input<readonly PoStoreOption[]>([]);
-  readonly initialStoreId = input<string | null>(null);
   /** What the page behind has to say about this order: a new one that was made only in part. */
   readonly notice = input<string | null>(null);
   readonly closed = output<void>();
@@ -164,7 +165,6 @@ export class PurchaseOrderDrawer {
       this.scopeStore.canOperateWarehouse(warehouseId)
     );
   });
-  protected readonly readOnlyNote = computed(() => '');
 
   protected readonly storeName = computed(() => {
     const d = this.detail.value();
@@ -232,7 +232,7 @@ export class PurchaseOrderDrawer {
         this.newNotes.set('');
         this.editingHeader.set(false);
       } else if (!this.poId() && !this.newStoreId()) {
-        this.newStoreId.set(this.initialStoreId() ?? this.storeOptions()[0]?.id ?? null);
+        this.newStoreId.set(this.storeOptions()[0]?.id ?? null);
       }
     });
   }

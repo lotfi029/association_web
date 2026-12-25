@@ -1,9 +1,6 @@
-import { Component, computed, input, model, output, signal } from '@angular/core';
-import { AmsButton } from '@ui/button/button';
+import { Component, input, model } from '@angular/core';
 import { AmsCard } from '@ui/card/card';
-import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsIcon } from '@ui/icon/icon';
-import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { inputValue } from '@util/dom';
 
 /** One quick chip: a status (or `all`) with its count; `null` count = not known yet. */
 export interface ListChip {
@@ -13,45 +10,26 @@ export interface ListChip {
 }
 
 /**
- * K-R2 (kitchen lists, design A - the beneficiaries / sponsors list's): KPI tiles, then ONE card holding the toolbar
- * (search + «الفلاتر» with a count), the quick status chips with their counts and the row count, then the list itself
- * (default slot). The other filters live in a floating window («الفلاتر», `[shellFilters]`), never a bar or a side panel.
- * The list keeps its own data, table and pager; the shell only frames them.
+ * K-R2: the frame of the old material requests and transfers, which are opened by their addresses only; the kitchen's lists
+ * are on `ams-list-frame`. One card holding the search, the quick status chips with their counts and the row count, then the
+ * list itself (default slot). The list keeps its own data, table and pager.
  */
 @Component({
   selector: 'app-kitchen-list-shell',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsIcon, AmsKpiRow],
+  imports: [AmsCard],
   template: `
-    @if (kpis().length) {
-      <ams-kpi-row [items]="kpis()" [label]="kpiLabel()" [attr.data-testid]="testId() + '-kpis'" />
-    }
-    <ams-card class="board" [flush]="true">
-      @if (searchPlaceholder() !== null || hasFilters()) {
-        <div class="toolbar">
-          @if (searchPlaceholder() !== null) {
-            <input
-              class="ams-field toolbar__search"
-              aria-label="بحث"
-              [placeholder]="searchPlaceholder()"
-              [value]="search()"
-              (input)="typed($any($event.target).value)"
-              [attr.data-testid]="testId() + '-search'"
-            />
-          } @else {
-            <span class="toolbar__spacer"></span>
-          }
-          @if (hasFilters()) {
-            <button type="button" class="toolbar__filters" [class.is-on]="filtersChosen() > 0" (click)="filtersOpen.set(true)" [attr.data-testid]="testId() + '-filters-open'">
-              <ams-icon name="sliders" [size]="16" />
-              <span>الفلاتر</span>
-              @if (filtersChosen() > 0) {
-                <span class="toolbar__badge" dir="ltr">{{ filtersChosen() }}</span>
-              }
-            </button>
-          }
-        </div>
-      }
-      <div class="chips" role="group" [attr.aria-label]="chipsLabel()">
+    <ams-card [flush]="true">
+      <div class="toolbar">
+        <input
+          class="ams-field toolbar__search"
+          aria-label="بحث"
+          [placeholder]="searchPlaceholder()"
+          [value]="search()"
+          (input)="typed(inputValue($event))"
+          [attr.data-testid]="testId() + '-search'"
+        />
+      </div>
+      <div class="chips" role="group" aria-label="الحالة">
         @for (c of chips(); track c.key) {
           <button type="button" class="chip" [class.is-on]="c.key === chip()" [attr.aria-pressed]="c.key === chip()" (click)="pick(c.key)" [attr.data-testid]="testId() + '-chip-' + c.key">
             {{ c.label }}
@@ -62,41 +40,23 @@ export interface ListChip {
         }
         <span class="chips__count" [attr.data-testid]="testId() + '-count'"><span dir="ltr">{{ total() }}</span> {{ unit() }}</span>
       </div>
-      <div class="rows"><ng-content /></div>
+      <ng-content />
     </ams-card>
-    @if (hasFilters()) {
-      <ams-dialog [(open)]="filtersOpen" title="الفلاتر" [subtitle]="subtitle()" size="md" [showSave]="false" cancelLabel="إغلاق" [testId]="testId() + '-filters'">
-        <div class="filters"><ng-content select="[shellFilters]" /></div>
-        <span amsDialogFooter>
-          @if (filtersChosen() > 0) {
-            <ams-button variant="ghost" (click)="cleared.emit()" [attr.data-testid]="testId() + '-filters-clear'">مسح الكل</ams-button>
-          }
-        </span>
-      </ams-dialog>
-    }
   `,
   styleUrl: './kitchen-list-shell.scss',
 })
 export class KitchenListShell {
   readonly testId = input.required<string>();
-  readonly kpis = input<readonly KpiItem[]>([]);
-  readonly kpiLabel = input('مؤشرات');
-  /** `null` hides the search box. */
-  readonly searchPlaceholder = input<string | null>(null);
+  readonly searchPlaceholder = input.required<string>();
   readonly search = model('');
   readonly chips = input<readonly ListChip[]>([]);
-  readonly chipsLabel = input('الحالة');
   /** The chosen chip key (`all` = none). */
   readonly chip = model('all');
-  readonly hasFilters = input(false);
-  /** How many filters in the window are set (the badge). */
-  readonly filtersChosen = input(0);
+
   readonly total = input(0);
   readonly unit = input('');
-  readonly cleared = output<void>();
 
-  protected readonly filtersOpen = signal(false);
-  protected readonly subtitle = computed(() => `${this.total()} ${this.unit()}`.trim());
+  protected readonly inputValue = inputValue;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   protected typed(value: string): void {
@@ -138,15 +98,6 @@ export function matchesSearch(search: string, ...texts: readonly (string | null 
   return texts.some((t) => !!t && t.toLowerCase().includes(q));
 }
 
-/** The «نشط / غير نشط» chips of a master list (`null` rows = not loaded yet). */
-export function activeChips(rows: readonly { isActive: boolean }[] | null, chosen = 'all'): readonly ListChip[] {
-  const active = rows ? rows.filter((r) => r.isActive).length : null;
-  return [
-    { key: 'all', label: 'الكل', count: rows ? rows.length : null },
-    { key: 'active', label: 'نشط', count: active },
-    ...(rows && rows.length === active && chosen !== 'inactive' ? [] : [{ key: 'inactive', label: 'غير نشط', count: rows && active !== null ? rows.length - active : null }]),
-  ];
-}
 
 /** Whether a row with `isActive` passes the chosen active chip. */
 export function activeMatch(chip: string, isActive: boolean): boolean {

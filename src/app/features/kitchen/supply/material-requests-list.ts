@@ -183,7 +183,7 @@ const STATUS_ORDER = ['Draft', 'Submitted', 'PartiallyFulfilled', 'Fulfilled', '
         @if (error(); as e) {
           <p class="inline-error" role="alert">{{ e }}</p>
         }
-        <div class="actions" style="margin-top: var(--s4)">
+        <div class="actions">
           @if (canCancel(r)) {
             <ams-button variant="danger" [disabled]="busy()" (click)="cancelOpen.set(true)" data-testid="kmr-cancel">إلغاء الطلب</ams-button>
           }

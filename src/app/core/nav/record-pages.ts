@@ -4,8 +4,7 @@ import { tabAnyOf } from './ia';
 /**
  * SFW-FIX-4: a record's own page (`<prefix>/<id>`, a `detail(...)` route in `app.pages.ts`) and the list tab that guards
  * it. The route's `canMatch` and the record window's «فتح كصفحة» both read the guard from here, so they never drift.
- * The kitchen side's purchase-order page has a narrower guard of its own (`KITCHEN_PO_PAGE_READ` in
- * `features/kitchen-store/po-page.ts`).
+ * The kitchen side's purchase-order page has a narrower guard of its own (`KITCHEN_PO_PAGE_READ`).
  */
 export const RECORD_PAGES = {
   transaction: { prefix: 'finance/transactions', pageId: 'ftx', tabId: 'register' },
@@ -29,4 +28,15 @@ export function recordPageAnyOf(kind: RecordPageKind): readonly Permission[] {
 /** The record's page, for a caller who may open it; else null (no «فتح كصفحة»). */
 export function recordPageLink(kind: RecordPageKind, id: string | null | undefined, has: (permission: string) => boolean): string | null {
   return id && recordPageAnyOf(kind).some((p) => has(p)) ? `/${RECORD_PAGES[kind].prefix}/${id}` : null;
+}
+
+/** SFW: who may open a purchase order's page from the kitchen side (`/kitchen/supply/purchase-orders/<id>`) - the kitchen
+ * permissions the API's `GET /api/inventory/purchase-orders/{id}` accepts. Narrower than the kitchen tab's any-of on
+ * purpose: `Kitchen.Store.View` opens the list but not the read. The route guard, the window's «فتح كصفحة» and a line's
+ * order numbers all use this one list, so they never drift. */
+export const KITCHEN_PO_PAGE_READ = ['Kitchen.Purchases.Receive', 'Kitchen.Purchases.Manage', 'Kitchen.MaterialRequests.Submit'] as const;
+
+/** A purchase order's page on the kitchen side, for a caller who may open it; else null. */
+export function kitchenOrderPageLink(id: string, has: (permission: string) => boolean): string | null {
+  return KITCHEN_PO_PAGE_READ.some((p) => has(p)) ? `/kitchen/supply/purchase-orders/${id}` : null;
 }

@@ -25,14 +25,11 @@ export interface PurchaseFill {
   readonly unitPrice: number | null;
   /** The line it is for; null for a line that does not exist yet. */
   readonly lineId: string | null;
-  /** Said under the item when the order is for several lines. */
-  readonly lineName?: string | null;
 }
 
 /** What the order follows until something else is chosen, and the line an added item is for. */
 export interface PurchaseTarget {
   readonly lineId: string | null;
-  readonly lineName?: string | null;
   readonly warehouseId: string | null;
   readonly warehouseNameAr: string | null;
   readonly fundId: string | null;
@@ -96,9 +93,9 @@ export class KitchenPurchaseRows {
   private addedKeys = 0;
 
   protected readonly entries = computed(() => {
-    const { lineId, lineName } = this.target();
+    const { lineId } = this.target();
     const filled = this.items().map((i) => ({ ...i, key: `${i.lineId ?? ''}:${i.itemId}` }));
-    const added = this.added().map((a) => ({ ...a, lineId, lineName, quantity: null, unitPrice: null }));
+    const added = this.added().map((a) => ({ ...a, lineId, quantity: null, unitPrice: null }));
     return [...filled, ...added]
       .filter((row) => !this.removed().has(row.key))
       .map((row) => {

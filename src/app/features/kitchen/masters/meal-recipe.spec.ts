@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { refusal, screen, words } from '../meals-out/hand-out.fixture';
-import { chicken, draft, ingredient, mealDetail, recipe, V3, version, VERSIONS } from './meal.fixture';
+import { chicken, draft, ingredient, MANAGER, mealDetail, recipe, V3, version, VERSIONS } from './meal.fixture';
 import { mealScreens, OF_DRAFT, THREE } from './meal-screens.fixture';
 
 describe('a recipe version edited in its rows', () => {
@@ -79,6 +79,16 @@ describe('a recipe version edited in its rows', () => {
     t.http.expectOne({ method: 'DELETE', url: `${VERSIONS}/${V3}/ingredients/i-rice` }).flush(null);
     await answer(THREE(), recipe(draft(), [chicken()]));
     expect(page.byId('recipe-row-i-rice')).toBeNull();
+  });
+
+  it('an item template is marked, in a version that can be edited and in a frozen one', async () => {
+    const rows = [ingredient({ isTemplate: true }), chicken()];
+    await t.open(MANAGER, THREE(), recipe(draft(), rows), `?version=${V3}`);
+    expect(words(page.byId('recipe-row-i-rice'))).toContain('قالب');
+    expect(words(page.byId('recipe-row-i-chicken'))).not.toContain('قالب');
+    await t.open(MANAGER, THREE(), recipe(version(), rows));
+    const said = [...page.byId('recipe-rows')!.querySelectorAll('tbody th')].map((cell) => words(cell).includes('قالب'));
+    expect(said).toEqual([true, false]);
   });
 
   const products = [

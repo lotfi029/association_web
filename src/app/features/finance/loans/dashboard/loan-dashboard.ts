@@ -21,6 +21,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { safeValue } from '../../shared/finance-errors';
+import { BorrowerEdit } from '../borrower/borrower-edit';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayStatusPill, percent } from '../shared/loan-view';
@@ -51,7 +52,7 @@ const ANALYTICS: readonly TabItem[] = [
  */
 @Component({
   selector: 'app-loan-dashboard',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsStatCard, AmsTabs, CollectDialog, LoanFundSummaryView, LoanStartPanel, RouterLink],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsStatCard, AmsTabs, BorrowerEdit, CollectDialog, LoanFundSummaryView, LoanStartPanel, RouterLink],
   templateUrl: './loan-dashboard.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-dashboard.scss'],
 })
@@ -72,6 +73,7 @@ export class LoanDashboardPage {
   protected readonly analyticsTabs = ANALYTICS;
   protected readonly outcomes = enumOptions('contactOutcome');
   protected readonly canCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect));
+  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
 
   // ─── the filter, kept in the URL ──────────────────────────────────────────────────────────
   protected readonly centerId = signal<string | null>(this.route.snapshot.queryParamMap.get('center'));
@@ -137,6 +139,21 @@ export class LoanDashboardPage {
       this.toast.show('سُجّلت نتيجة التواصل', 'success');
     } catch (error: unknown) {
       this.toast.show(loanErrorMessage(error, this.errorDisplay), 'danger');
+    }
+  }
+
+  /** «تعديل المستفيد» on a row with no phone. The row does not carry the borrower's id, so it is read from the loan. */
+  protected readonly borrowerEdit = signal<string | null>(null);
+  private readingBorrower = false;
+  protected async editBorrower(loanId: string): Promise<void> {
+    if (!this.canManage() || this.readingBorrower) return;
+    this.readingBorrower = true;
+    try {
+      this.borrowerEdit.set((await firstValueFrom(this.api.get(loanId))).loan.borrowerId);
+    } catch (error: unknown) {
+      this.toast.show(loanErrorMessage(error, this.errorDisplay), 'danger');
+    } finally {
+      this.readingBorrower = false;
     }
   }
 

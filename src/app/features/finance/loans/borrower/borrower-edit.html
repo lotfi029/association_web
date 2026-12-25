@@ -1,0 +1,80 @@
+@if (borrowerId()) {
+  <ams-drawer [open]="true" title="تعديل المستفيد" sizeKey="borrower-edit" initialSize="m" [tallOnPhone]="true" [pageLink]="null" (closed)="requestClose()">
+    <div class="borrower" data-testid="borrower-edit">
+      @if (borrower(); as b) {
+        <div class="borrower__status" data-testid="borrower-status">
+          <span class="muted">الحالة</span>
+          <ams-pill [variant]="b.isActive ? 'success' : 'archived'">{{ b.isActive ? 'نشط' : 'غير نشط' }}</ams-pill>
+          @if (canManage()) {
+            <!-- Never disabled while its call runs (the call checks): the focus stays on it. -->
+            <ams-button size="sm" [variant]="b.isActive ? 'danger' : 'secondary'" data-testid="borrower-toggle" (click)="toggleActive()">{{ b.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
+          }
+        </div>
+
+        @if (placesFailed()) {
+          <ams-load-error [compact]="true" message="تعذّر تحميل المراكز والقرى." (retried)="loadPlaces()" />
+        }
+
+        <div class="formgrid" data-testid="borrower-fields">
+          <div>
+            <ams-field label="الاسم" hint="الاسم رباعي كما في البطاقة" [invalidBy]="nameMessage() ? 'borrower-name-message' : null" [(value)]="name" />
+            @if (nameMessage(); as m) {
+              <p class="inline-error" id="borrower-name-message">{{ m }}</p>
+            }
+          </div>
+          <div>
+            <ams-field #nidField label="الرقم القومي" hint="14 رقم — لا يتكرر. يُستخدم للبحث والتحصيل" [error]="nidTaken()" [invalidBy]="nidMessage() ? 'borrower-nid-message' : null" [(value)]="nid" />
+            @if (nidMessage(); as m) {
+              <p class="inline-error" id="borrower-nid-message" data-testid="borrower-nid-message">{{ m }}</p>
+            }
+          </div>
+          <div>
+            <ams-field label="تليفون" hint="للتواصل والواتساب من هاتف الموظف" [optional]="true" [invalidBy]="phoneMessage() ? 'borrower-phone-message' : null" [(value)]="phone" />
+            @if (phoneMessage(); as m) {
+              <p class="inline-error" id="borrower-phone-message">{{ m }}</p>
+            }
+          </div>
+          <ams-field label="المركز" kind="select" hint="من قائمة الإعدادات" [options]="centerOptions()" [value]="center() ?? ''" (valueChange)="setCenter($any($event))" />
+          <div>
+            <ams-field label="القرية" kind="select" hint="تظهر قرى المركز المختار فقط" [options]="villageOptions()" [value]="village() ?? ''" (valueChange)="village.set($any($event))" />
+            @if (center() && villageOptions().length === 0) {
+              <p class="inline-error">لا توجد قرى نشطة في هذا المركز — اختر مركزًا آخر.</p>
+            }
+          </div>
+          <div class="formgrid__full">
+            <ams-field label="ملاحظات" kind="textarea" [optional]="true" [invalidBy]="notesMessage() ? 'borrower-notes-message' : null" [(value)]="notes" />
+            @if (notesMessage(); as m) {
+              <p class="inline-error" id="borrower-notes-message">{{ m }}</p>
+            }
+          </div>
+        </div>
+      } @else if (loadError(); as m) {
+        <ams-load-error message="تعذّر تحميل بيانات المستفيد." [hint]="m" (retried)="detail.reload()" />
+      } @else {
+        <ams-loading />
+      }
+    </div>
+
+    <div amsDrawerFoot class="borrower__foot">
+      @if (confirmingDiscard()) {
+        <div class="borrower__discard" role="alert" data-testid="borrower-discard">
+          <span>تجاهل التغييرات؟</span>
+          <ams-button variant="danger" size="sm" (click)="closed.emit()">تجاهل</ams-button>
+          <ams-button variant="secondary" size="sm" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
+        </div>
+      }
+      @if (error(); as e) {
+        <p class="inline-error borrower__error" role="alert" data-testid="borrower-error">{{ e }}</p>
+      }
+      @if (borrower() && canManage()) {
+        <ams-button variant="primary" data-testid="borrower-save" [disabled]="!canSave()" (click)="save()">حفظ المستفيد</ams-button>
+      }
+      <ams-button variant="secondary" data-testid="borrower-cancel" [disabled]="busy()" (click)="requestClose()">إلغاء</ams-button>
+    </div>
+  </ams-drawer>
+}
+<ams-confirm-dialog
+  title="إيقاف المستفيد"
+  description="المستفيد الموقوف لا يأخذ قرضًا جديدًا، أما قروضه القائمة فيستمر تحصيلها."
+  confirmLabel="إيقاف المستفيد"
+/>

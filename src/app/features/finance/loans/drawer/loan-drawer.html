@@ -69,6 +69,9 @@
       @if (mayCancel()) {
         <ams-button variant="danger" data-testid="loan-cancel" [disabled]="busy()" (click)="cancelOpen.set(true)">إلغاء</ams-button>
       }
+      @if (canManage()) {
+        <ams-button variant="secondary" data-testid="loan-edit-borrower" (click)="borrowerEdit.set(d.loan.borrowerId)">تعديل المستفيد</ams-button>
+      }
       <ams-button variant="secondary" data-testid="loan-print" (click)="print()">طباعة الكشف</ams-button>
     </div>
     @if (actionError(); as e) {
@@ -404,4 +407,5 @@
   }
 </ams-drawer>
 <app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />
+<app-borrower-edit [borrowerId]="borrowerEdit()" (closed)="borrowerEdit.set(null)" (saved)="reload()" />
 <ams-reason-dialog [(open)]="cancelOpen" title="إلغاء القرض" description="يُلغى القرض ومستند الصرف المعلّق إن وُجد." confirmLabel="إلغاء القرض" (confirmed)="cancelLoan($event)" />

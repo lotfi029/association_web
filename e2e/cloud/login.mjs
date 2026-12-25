@@ -48,6 +48,8 @@ export const ROLES = {
   NwfBen: 'kproof.nwfben@local',
   // The Finance clerk whose money presses wait as Drafts (no role; money needs, Transactions.View + Create, no Submit) - by e2e/cloud/nwf.mjs.
   NwfClerk: 'kproof.nwfclerk@local',
+  // The loans reader (no role, one grant Finance.Loans.View, on the loan fund's access list) - created by e2e/cloud/borrower-edit.mjs.
+  LoansReader: 'kproof.loansreader@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

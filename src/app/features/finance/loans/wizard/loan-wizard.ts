@@ -1,9 +1,11 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
+import { PermissionService } from '@core/permissions/permission.service';
+import { FinancePermissions } from '@core/permissions/permissions';
 import { BorrowersApiService } from '@data/finance/borrowers-api.service';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
@@ -22,6 +24,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
 import { problemCode, safeValue } from '../../shared/finance-errors';
+import { BorrowerEdit } from '../borrower/borrower-edit';
 import { loanErrorMessage, takenBorrowerId } from '../shared/loan-errors';
 import { loanStatusPill, percent } from '../shared/loan-view';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
@@ -91,7 +94,7 @@ function addDays(date: string, days: number): string {
  */
 @Component({
   selector: 'app-loan-wizard',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsStepper, LoanSetupHint, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsStepper, BorrowerEdit, LoanSetupHint, RouterLink],
   templateUrl: './loan-wizard.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
@@ -179,6 +182,45 @@ export class LoanWizard {
     this.newVillage.set(null);
   }
 
+  // «تعديل المستفيد» over the wizard, for a found borrower who is not active
+  private readonly permissions = inject(PermissionService);
+  private readonly injector = inject(Injector);
+  private readonly nextButton = viewChild('nextButton', { read: ElementRef });
+  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
+  protected readonly borrowerEdit = signal<string | null>(null);
+
+  /** The found borrower was saved, stopped or started: read again, so the wizard goes on with what is true now. */
+  protected async rereadFound(): Promise<void> {
+    const id = this.found()?.borrower.id;
+    if (!id) return;
+    this.error.set(null);
+    try {
+      const read = await firstValueFrom(this.borrowers.get(id));
+      if (this.found()?.borrower.id !== id) return;
+      this.found.set(read);
+      this.nid.set(read.borrower.nationalId);
+      this.focusNext();
+    } catch (error: unknown) {
+      this.error.set(loanErrorMessage(error, this.errorDisplay));
+    }
+  }
+
+  protected onBorrowerClosed(): void {
+    this.borrowerEdit.set(null);
+    this.focusNext();
+  }
+
+  /** The button that opened the window goes away once the borrower is active: the focus it would get back goes to «التالي». */
+  private focusNext(): void {
+    afterNextRender(
+      () => {
+        if (this.borrowerEdit() || document.activeElement !== document.body) return;
+        (this.nextButton()?.nativeElement as HTMLElement | undefined)?.querySelector('button')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
   // ─── step 2: the funding ───────────────────────────────────────────────────────────────────
   private readonly products = safeHttpResource<readonly LoanProductLookupItem[]>(() => (this.open() ? '/api/finance/loans/lookups/products' : undefined));
   private readonly settings = safeHttpResource<LoanSettings>(() => (this.open() ? '/api/finance/loans/settings' : undefined));
@@ -257,6 +299,7 @@ export class LoanWizard {
   private reset(): void {
     this.step.set(0);
     this.error.set(null);
+    this.borrowerEdit.set(null);
     this.nid.set('');
     this.searched.set(false);
     this.found.set(null);

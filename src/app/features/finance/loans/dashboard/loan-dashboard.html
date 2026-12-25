@@ -161,7 +161,9 @@
                     }
                   } @else {
                     <span class="muted">لا يوجد رقم</span>
-                    <a class="chip-link" [routerLink]="['/finance/loans', r.loanId]">تعديل المستفيد</a>
+                    @if (canManage()) {
+                      <ams-button size="sm" variant="ghost" data-testid="worklist-edit-borrower" (click)="editBorrower(r.loanId)">تعديل المستفيد</ams-button>
+                    }
                   }
                   @if (canCollect()) {
                     <ams-button size="sm" variant="secondary" data-testid="worklist-collect" (click)="openCollect(r)">تحصيل</ams-button>
@@ -232,3 +234,4 @@
 }
 
 <app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />
+<app-borrower-edit [borrowerId]="borrowerEdit()" (closed)="borrowerEdit.set(null)" (saved)="dashboard.reload()" />

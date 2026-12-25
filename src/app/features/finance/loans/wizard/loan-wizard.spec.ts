@@ -22,6 +22,8 @@ describe('LoanWizard: the payout', () => {
   let fixture: ComponentFixture<LoanWizard>;
   let calls: string[];
   let saved: string[];
+  /** The borrower's other loans. */
+  let others: unknown[];
   /** The loan's status when it is read after «حفظ». */
   let registered: string;
   let payout: () => Reply;
@@ -54,12 +56,12 @@ describe('LoanWizard: the payout', () => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     calls = [];
     saved = [];
+    others = [];
     registered = 'Draft';
     payout = () => ok({ transactionId: 't1', number: 'EXP_7' });
     reread = () => ok(detail('Active'));
     const wire: Readonly<Record<string, unknown>> = {
       'GET /api/finance/borrowers': [borrower],
-      'GET /api/finance/borrowers/b1': { borrower, status: 'NoFunding', loans: [] },
       [`GET ${LOANS}/centers`]: [],
       [`GET ${LOANS}/villages`]: [],
       [`GET ${LOANS}/projects`]: [{ id: 'j1', nameAr: 'مشروع', isActive: true }],
@@ -71,6 +73,7 @@ describe('LoanWizard: the payout', () => {
     const handle = (req: HttpRequest<unknown>): Reply => {
       const call = `${req.method} ${req.url}`;
       calls.push(call);
+      if (call === 'GET /api/finance/borrowers/b1') return ok({ borrower, status: 'NoFunding', loans: others });
       if (call === `POST ${LOAN}/payout`) return payout();
       if (call === `GET ${LOAN}`) return payouts() ? reread() : ok(detail(registered));
       return call in wire ? ok(wire[call]) : NEVER;
@@ -85,8 +88,8 @@ describe('LoanWizard: the payout', () => {
     });
   });
 
-  /** A known borrower's loan, registered: the only funding type, project and account are picked by themselves. */
-  async function register(): Promise<void> {
+  /** The wizard open on a borrower found by the national ID. */
+  async function search(): Promise<void> {
     fixture = TestBed.createComponent(LoanWizard);
     fixture.componentInstance.saved.subscribe((id) => saved.push(id));
     fixture.componentRef.setInput('open', true);
@@ -95,7 +98,13 @@ describe('LoanWizard: the payout', () => {
     nid.value = NID;
     nid.dispatchEvent(new Event('input'));
     await settle();
-    for (const name of ['بحث', 'التالي', 'التالي', 'حفظ']) await press(name);
+    await press('بحث');
+  }
+
+  /** A known borrower's loan, registered: the only funding type, project and account are picked by themselves. */
+  async function register(): Promise<void> {
+    await search();
+    for (const name of ['التالي', 'التالي', 'حفظ']) await press(name);
   }
 
   /** What the window says once the money is out, whatever the read after it answered. */
@@ -156,11 +165,26 @@ describe('LoanWizard: the payout', () => {
     expect(payouts()).toBe(2);
   });
 
-  it('a concurrent loan names the button that lets it be paid out, and is not paid here', async () => {
+  it('a loan that waits to be activated names the button that does it, and is not paid here', async () => {
     registered = 'AwaitingApproval';
     await register();
-    expect(words(byId('wizard-awaiting'))).toContain('يفتح المدير صفحة القرض ويضغط «تفعيل القرض»، ثم يمكن صرفه.');
+    expect(words(byId('wizard-awaiting'))).toContain('افتح صفحته واضغط «تفعيل القرض»، ثم يمكن صرفه.');
     expect(payButton()).toBeNull();
     expect(byId('wizard-payout')).toBeNull();
+  });
+
+  it('a second loan to a borrower who still owes one is marked, promises no approval, and is paid out here too', async () => {
+    others = [{ id: 'l0', number: 'LN_0', status: 'Active' }];
+    await register();
+    expect(words(root())).not.toContain('موافقة المدير');
+    expect(payButton()).not.toBeNull();
+    await press('صرف القرض الآن');
+    expectPaid();
+  });
+
+  it('the found borrower who still owes a loan reads «قرض متزامن»', async () => {
+    others = [{ id: 'l0', number: 'LN_0', status: 'Active' }];
+    await search();
+    expect(words(byId('wizard-concurrent'))).toBe('قرض متزامن على المستفيد قرض آخر لم يكتمل سداده.');
   });
 });

@@ -101,10 +101,16 @@ try {
   await proof.step(fm, 'wizard › review');
   await proof.axe(fm, 'wizard-opening');
   await page.click('[data-testid="wizard-save"]');
-  await page.waitForSelector('[data-testid="wizard-opening-done"]', { timeout: 15000 });
+  await page.waitForSelector('[data-testid="wizard-awaiting"]', { timeout: 15000 });
+  const waits = (await page.locator('[data-testid="wizard-awaiting"]').innerText()).trim();
+  proof.check('an existing loan says «تفعيل القرض» comes next, and promises no approval', waits.includes('«تفعيل القرض»') && !waits.includes('موافقة المدير') && !waits.includes('متزامن'), waits);
   const created = (
     await must(FM, 'GET', `/api/finance/loans?search=${encodeURIComponent(nid1)}&page=0&pageSize=5`)
   )[0];
+  await visit(page, `/finance/loans/${created.id}`);
+  await page.click('[data-testid="loan-activate"]');
+  await page.locator('[data-testid="loan-activate"]').waitFor({ state: 'detached', timeout: 15000 });
+  Object.assign(created, (await must(FM, 'GET', `/api/finance/loans/${created.id}`)).loan);
   const d1 = await must(FM, 'GET', `/api/finance/loans/${created.id}`);
   proof.check(
     `saved: ${created.number} Active, isOpeningBalance, Q ${d1.loan.figures.paidCount}`,

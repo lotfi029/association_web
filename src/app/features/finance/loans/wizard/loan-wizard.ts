@@ -74,18 +74,18 @@ function addDays(date: string, days: number): string {
  * R2W3 (G3-B, prototype `lnlist` «تسجيل قرض جديد»): the register-loan wizard, a wide drawer with `ams-stepper`, opened by
  * «قرض جديد» (`?new=1` on `floan.loans`, `Finance.Loans.Manage`).
  * 1. «المستفيد»: the national ID (14 digits, live) → `GET /borrowers?search=<nid>`. Found → the borrower card and its
- *    loans (`GET /borrowers/{id}`), with «قرض متزامن — يحتاج موافقة المدير» when one is Active or PayoutPending.
+ *    loans (`GET /borrowers/{id}`), with «قرض متزامن» when one is Active or PayoutPending.
  *    Not found → the new-borrower fields (name, phone, center → village, notes).
  * 2. «التمويل»: an active funding type (its terms read-only), project, registration date, the execution-date override
  *    («فارغ = التسجيل + N يوم», N from `GET /loans/settings`), the guarantor (optional, collapsed).
  * 3. «مراجعة وحفظ»: the plain sentence, «حفظ» → `POST /loans`; then «صرف القرض الآن» (an account from
  *    `/loans/lookups/accounts` + date) → `POST /loans/{id}/payout`, which creates and posts the payout document in the one
- *    request (NOAPP) — skipped for a concurrent loan, which reads «بانتظار موافقة المدير» until a manager presses
- *    «تفعيل القرض» on its page.
+ *    request (NOAPP). A concurrent loan is only marked: since NOAPP the API saves it as a Draft like any other, and it is
+ *    paid out here too.
  * R2W-FU4 (I-1, `mode = 'opening'`, «قرض قائم», `Finance.Loans.Setup`): the same steps 1–2, then «ما تم تحصيله حتى الآن»
  * (`collectedToDate` 0 … < net due, live; `asOfDate` ≤ today and ≥ the execution date), then a review that previews the
  * installments with the first ones filled by that amount (`openingSchedule`) → `POST /loans/opening`. No payout step:
- * the money left before the system. A concurrent opening loan still waits for a manager's «تفعيل القرض».
+ * the money left before the system. Every opening loan waits for «تفعيل القرض» on its page.
  * Codes: `Loan.NationalIdTaken` → «found» with `extensions.borrowerId`; `Loan.VillageNotInCenter` → step 1;
  * `Loan.ProductInactive` → step 2; `Loan.FundMissing`, `Loan.AccountNotInLoanFund`, `Finance.InsufficientBalance` → the
  * way-out text.
@@ -143,7 +143,7 @@ export class LoanWizard {
   protected readonly hints = injectLoanSetupHints();
   protected readonly placeEmpty = computed(() => this.store.loaded() && (this.centerOptions().length === 0 || (!!this.newCenter() && this.villageOptions().length === 0)));
   protected readonly projectEmpty = computed(() => this.store.loaded() && this.projectOptions().length === 0);
-  /** A live loan (Active or PayoutPending) → this one is concurrent and needs a manager. */
+  /** A live loan (Active or PayoutPending) → this one is concurrent. */
   protected readonly concurrent = computed(() => (this.found()?.loans ?? []).some((l) => l.status === 'Active' || l.status === 'PayoutPending'));
   protected readonly borrowerName = computed(() => this.found()?.borrower.fullName ?? this.newName().trim());
   protected readonly step1Valid = computed(() => {

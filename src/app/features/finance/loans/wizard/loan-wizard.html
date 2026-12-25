@@ -30,7 +30,7 @@
                 }
               </div>
               @if (concurrent()) {
-                <p data-testid="wizard-concurrent"><ams-pill variant="warning">قرض متزامن — يحتاج موافقة المدير</ams-pill></p>
+                <p data-testid="wizard-concurrent"><ams-pill variant="warning">قرض متزامن</ams-pill> على المستفيد قرض آخر لم يكتمل سداده.</p>
               }
               @if (!f.borrower.isActive) {
                 <p class="inline-error">المستفيد غير نشط — فعّله أولًا من قائمة المستفيدين.</p>
@@ -177,7 +177,7 @@
           </p>
         }
         @if (concurrent() && !savedId()) {
-          <p class="note"><ams-pill variant="warning">قرض متزامن — يحتاج موافقة المدير</ams-pill> لا يُصرف القرض قبل موافقة المدير.</p>
+          <p class="note"><ams-pill variant="warning">قرض متزامن</ams-pill> على المستفيد قرض آخر لم يكتمل سداده.</p>
         }
         @if (savedId(); as id) {
           @if (opening() && savedStatus() !== 'AwaitingApproval') {
@@ -187,8 +187,7 @@
             </p>
           } @else if (savedStatus() === 'AwaitingApproval') {
             <p class="note" data-testid="wizard-awaiting">
-              <ams-pill variant="warning">بانتظار موافقة المدير</ams-pill> قرض متزامن — يفتح
-              المدير صفحة القرض ويضغط «تفعيل القرض»{{ opening() ? '.' : '، ثم يمكن صرفه.' }}
+              سُجّل القرض. افتح صفحته واضغط «تفعيل القرض»{{ opening() ? '، ثم تُسجل تحصيلاته.' : '، ثم يمكن صرفه.' }}
             </p>
           } @else if (payoutNumber(); as n) {
             <p class="note" data-testid="wizard-payout-done">صُرف القرض ورُحّل المستند <span dir="ltr">{{ n }}</span>. جدول الأقساط في صفحة القرض.</p>

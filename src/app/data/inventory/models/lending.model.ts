@@ -96,6 +96,8 @@ export interface LendingSummary {
   /** LR-FIX-1 «قرض قائم». */
   readonly isOpening?: boolean;
   readonly handedOverAtUtc: string | null;
+  readonly createdByEmployeeId?: string | null;
+  readonly createdAtUtc?: string | null;
 }
 
 export interface LendingItemDetail {

@@ -63,7 +63,8 @@ describe('HomePage: the module cards', () => {
 
   /** The figures of a card: «حصص جاهزة 320». */
   const figures = (id: string): string[] => [...card(id).querySelectorAll('[data-testid="home-figure"]')].map((f) => `${text(f.querySelector('dd'))} ${text(f.querySelector('dt'))}`);
-  const asked = (url: string): TestRequest => http.expectOne((r) => r.url === url);
+  /** A card's own call: «أكمل ما بدأته» asks some of the same lists for the person's drafts. */
+  const asked = (url: string): TestRequest => http.expectOne((r) => r.url === url && !r.params.has('createdByMe'));
   const total = (n: number) => ({ headers: { 'X-Total-Count': String(n) } });
 
   it('has a card for each module the person may open, and only those', async () => {

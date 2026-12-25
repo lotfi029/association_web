@@ -50,6 +50,11 @@ export const ROLES = {
   NwfClerk: 'kproof.nwfclerk@local',
   // The loans reader (no role, one grant Finance.Loans.View, on the loan fund's access list) - created by e2e/cloud/borrower-edit.mjs.
   LoansReader: 'kproof.loansreader@local',
+  // Home drafts: two people who may make every kind of draft, and the kitchen's buyer without Inventory.PurchaseOrders.View
+  // (no role, grants only) - created by e2e/cloud/home-drafts.mjs.
+  DraftsFirst: 'kproof.draftsfirst@local',
+  DraftsSecond: 'kproof.draftssecond@local',
+  DraftsBuyer: 'kproof.draftsbuyer@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

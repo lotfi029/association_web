@@ -15,13 +15,36 @@ const URLS = {
   transactions: '/api/finance/transactions',
   entries: '/api/finance/entries',
   lines: '/api/kitchen/production-lines',
+  orders: '/api/inventory/purchase-orders',
+  loans: '/api/finance/loans',
+  reconciliations: '/api/finance/reconciliations',
+  distributions: '/api/kitchen/meal-distributions',
+  lendings: '/api/inventory/lendings',
 } as const;
 type Kind = keyof typeof URLS;
+const KINDS = Object.keys(URLS) as Kind[];
 const VIEWS: Readonly<Record<Kind, string>> = {
   documents: 'Inventory.StockEntries.View',
   transactions: 'Finance.Transactions.View',
   entries: 'Finance.Entries.View',
   lines: 'Kitchen.Production.View',
+  orders: 'Inventory.PurchaseOrders.View',
+  loans: 'Finance.Loans.View',
+  reconciliations: 'Finance.Reconciliation.View',
+  distributions: 'Kitchen.MealDistributions.View',
+  lendings: 'Inventory.Lending.View',
+};
+/** The first page of each list as its route counts them; the meal distributions have no pages. */
+const FIRST_PAGE: Readonly<Record<Kind, Readonly<Record<string, string>>>> = {
+  documents: { page: '0', pageSize: '200' },
+  transactions: { page: '1', size: '200' },
+  entries: { page: '0', pageSize: '200' },
+  lines: { page: '0', pageSize: '200' },
+  orders: { page: '0', pageSize: '200' },
+  loans: { page: '0', pageSize: '200' },
+  reconciliations: { page: '1', size: '200' },
+  distributions: {},
+  lendings: { page: '0', pageSize: '200' },
 };
 
 const doc = (over: object = {}) => ({
@@ -39,6 +62,38 @@ const entry = (over: object = {}) => ({
 const line = (over: object = {}) => ({
   id: 'l1', number: 'PL-2026-0009', status: 'Draft', plannedDate: '2026-12-23', displayNameAr: null, nameAr: null, mealNameAr: 'أرز بالدجاج', createdByEmployeeId: ME, ...over,
 });
+const order = (over: object = {}) => ({
+  id: 'o1', number: 'PO_000042', warehouseId: 'w1', warehouseNameAr: 'المخزن الرئيسي', supplierId: 's1', supplierNameAr: 'شركة النور', source: 'Manual', status: 'Draft',
+  lineCount: 1, toKitchen: false, createdAtUtc: '2026-12-20T09:00:00Z', createdByEmployeeId: ME, ...over,
+});
+const loan = (over: object = {}) => ({
+  id: 'n1', number: 'LN_000005', borrowerName: 'منى حسن', amount: 12000, registrationDate: '2026-12-03', status: 'Draft', createdBy: ME, createdAtUtc: '2026-12-21T09:00:00Z', ...over,
+});
+const reconciliation = (over: object = {}) => ({
+  id: 'r1', number: 'REC_000008', accountNameAr: 'خزينة المقر', kind: 'CashCount', asOfDate: '2026-12-04', status: 'Draft', countedBalance: 750, createdBy: ME,
+  createdAtUtc: '2026-12-22T09:00:00Z', ...over,
+});
+const distribution = (over: object = {}) => ({
+  id: 'm1', number: 'KMD_000212', mode: 'Beneficiaries', recipientNote: null, plannedDate: '2026-12-30', status: 'Draft',
+  lines: [{ id: 'x1', familyId: 'f1' }, { id: 'x2', familyId: 'f2' }], createdByEmployeeId: ME, createdAtUtc: '2026-12-23T09:00:00Z', ...over,
+});
+const lending = (over: object = {}) => ({
+  id: 'g1', number: 'LND_000031', familyId: 'f1', purpose: 'كسر في الساق', receiverName: 'هدى علي', lentOn: '2026-12-05', status: 'Draft', createdByEmployeeId: ME,
+  createdAtUtc: '2026-12-24T09:00:00Z', ...over,
+});
+
+/** A draft of each kind, by its creator. */
+const ROW: Readonly<Record<Kind, (id: string, by: string | null) => object>> = {
+  documents: (id, by) => doc({ id, createdByEmployeeId: by }),
+  transactions: (id, by) => transaction({ id, createdBy: by }),
+  entries: (id, by) => entry({ id, createdBy: by }),
+  lines: (id, by) => line({ id, createdByEmployeeId: by }),
+  orders: (id, by) => order({ id, createdByEmployeeId: by }),
+  loans: (id, by) => loan({ id, createdBy: by }),
+  reconciliations: (id, by) => reconciliation({ id, createdBy: by }),
+  distributions: (id, by) => distribution({ id, createdByEmployeeId: by }),
+  lendings: (id, by) => lending({ id, createdByEmployeeId: by }),
+};
 
 describe('HomeDrafts', () => {
   let fixture: ComponentFixture<HomeDrafts>;
@@ -54,9 +109,9 @@ describe('HomeDrafts', () => {
   let namesReadable: boolean;
   beforeEach(() => (namesReadable = true));
 
-  async function show(...kinds: Kind[]): Promise<void> {
+  const show = (...kinds: Kind[]): Promise<void> => showHolding(...kinds.map((k) => VIEWS[k]));
+  async function showHolding(...held: string[]): Promise<void> {
     asked = [];
-    const held = kinds.map((k) => VIEWS[k]);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -87,8 +142,11 @@ describe('HomeDrafts', () => {
 
   const answer = async (kind: Kind, rows: readonly object[], total = rows.length): Promise<void> => {
     const req = http.expectOne((r) => r.url === URLS[kind]);
-    expect(req.request.params.get('status')).toBe('Draft');
-    if (kind === 'transactions') req.flush({ items: rows, totalCount: total, page: 1, pageSize: 200 });
+    const { params } = req.request;
+    // A loan's `status` is its display status, which refuses Draft.
+    expect([params.get('status'), params.get('lifecycle')]).toEqual(kind === 'loans' ? [null, 'Draft'] : ['Draft', null]);
+    expect(params.get('createdByMe')).toBe('true');
+    if (kind === 'transactions' || kind === 'reconciliations') req.flush({ items: rows, totalCount: total, page: 1, pageSize: 200 });
     else req.flush(rows, { headers: { 'X-Total-Count': String(total) } });
     await settle();
   };
@@ -115,6 +173,89 @@ describe('HomeDrafts', () => {
     await answer('lines', [line()]);
     expect(text(links()[0])).toBe('بند إنتاج: أرز بالدجاج PL-2026-0009 · 23/12/2026');
     expect(links()[0].getAttribute('href')).toBe('/kitchen/lines/l1');
+  });
+
+  it('names the other five kinds the same way, with no amount, and opens each where it is continued', async () => {
+    await show('orders', 'loans', 'reconciliations', 'distributions', 'lendings');
+    await answer('orders', [order()]);
+    expect(text(links()[0])).toBe('أمر شراء: شركة النور PO_000042 · 20/12/2026');
+    expect(links()[0].getAttribute('href')).toBe('/inventory/purchase-orders/o1');
+    await answer('loans', [loan()]);
+    expect(text(links()[0])).toBe('قرض حسن: منى حسن LN_000005 · 21/12/2026');
+    expect(links()[0].getAttribute('href')).toBe('/finance/loans/n1');
+    await answer('reconciliations', [reconciliation()]);
+    expect(text(links()[0])).toBe('جرد نقدية: خزينة المقر REC_000008 · 22/12/2026');
+    expect(links()[0].getAttribute('href')).toBe('/finance/accounts?tab=reconciliations&open=r1');
+    await answer('distributions', [distribution()]);
+    expect(text(links()[0])).toBe('صرف وجبات: أسرة أحمد سيد وأسرة أخرى KMD_000212 · 23/12/2026');
+    expect(links()[0].getAttribute('href')).toBe('/kitchen/meal-distributions/m1');
+    await answer('lendings', [lending()]);
+    // The receiver, never the purpose: it may be health data.
+    expect(text(links()[0])).toBe('إعارة: هدى علي LND_000031 · 24/12/2026');
+    expect(links()[0].getAttribute('href')).toBe('/inventory/lending?tab=lendings&open=g1');
+  });
+
+  it('tells the drafts of one kind apart: an order with no supplier by its warehouse, a bank statement from a cash count, a hand-out by its receiver', async () => {
+    await show('orders');
+    await answer('orders', [order({ supplierId: null, supplierNameAr: null })]);
+    expect(text(links()[0].querySelector('b'))).toBe('أمر شراء: المخزن الرئيسي');
+    TestBed.resetTestingModule();
+    await show('reconciliations');
+    await answer('reconciliations', [reconciliation({ kind: 'BankStatement', accountNameAr: 'بنك مصر' })]);
+    expect(text(links()[0].querySelector('b'))).toBe('كشف حساب بنكي: بنك مصر');
+    TestBed.resetTestingModule();
+    await show('distributions');
+    await answer('distributions', [
+      distribution({ id: 'm3', mode: 'Bulk', recipientNote: 'مسجد الرحمة', lines: [], createdAtUtc: '2026-12-23T09:03:00Z' }),
+      distribution({ id: 'm2', mode: 'Sponsor', lines: [{ id: 'x', supplierId: 's9', supplierNameAr: 'أحمد' }], createdAtUtc: '2026-12-23T09:02:00Z' }),
+      distribution({ id: 'm1', lines: [{ id: 'x', familyId: 'unknown' }], createdAtUtc: '2026-12-23T09:01:00Z' }),
+    ]);
+    expect(links().map((a) => text(a.querySelector('b')))).toEqual(['صرف وجبات: مسجد الرحمة', 'صرف وجبات: أحمد', 'صرف وجبات: —']);
+    expect([...new Set(asked)]).toEqual(['unknown']);
+  });
+
+  it('opens a purchase order on the kitchen\'s page for who has no inventory one, and asks for none without a permission its list accepts', async () => {
+    for (const permission of ['Kitchen.Purchases.Manage', 'Kitchen.Purchases.Receive', 'Kitchen.MaterialRequests.Submit']) {
+      await showHolding(permission);
+      await answer('orders', [order()]);
+      http.verify();
+      expect(links()[0].getAttribute('href'), permission).toBe('/kitchen/supply/purchase-orders/o1');
+      TestBed.resetTestingModule();
+    }
+    // With both, each where it can be finished: the inventory's page only shows them the kitchen's order.
+    await showHolding('Kitchen.Purchases.Manage', 'Inventory.PurchaseOrders.View');
+    await answer('orders', [order({ id: 'o2', toKitchen: true, createdAtUtc: '2026-12-20T10:00:00Z' }), order()]);
+    expect(links().map((a) => a.getAttribute('href'))).toEqual(['/kitchen/supply/purchase-orders/o2', '/inventory/purchase-orders/o1']);
+    TestBed.resetTestingModule();
+    await showHolding('Kitchen.Store.View');
+    http.verify();
+  });
+
+  it.each(KINDS)('%s: asks for my drafts alone, from the first page of its list', async (kind) => {
+    await show(kind);
+    const { params } = http.expectOne((r) => r.url === URLS[kind]).request;
+    http.verify();
+    expect(Object.fromEntries(params.keys().map((k) => [k, params.get(k)]))).toEqual({ [kind === 'loans' ? 'lifecycle' : 'status']: 'Draft', createdByMe: 'true', ...FIRST_PAGE[kind] });
+  });
+
+  it.each(KINDS)('%s: leaves out the drafts of others and of nobody, should the API send them', async (kind) => {
+    await show(kind);
+    await answer(kind, [ROW[kind]('theirs', 'other'), ROW[kind]('system', null), ROW[kind]('mine', ME)]);
+    expect(links().map((a) => a.getAttribute('data-draft-id'))).toEqual(['mine']);
+  });
+
+  it.each(KINDS.filter((k) => k !== 'distributions'))('%s: goes on to the second page when there is one', async (kind) => {
+    await show(kind);
+    await answer(kind, Array.from({ length: 200 }, (_, i) => ROW[kind](`o${i}`, 'other')), 201);
+    const second = http.expectOne((r) => r.url === URLS[kind]).request;
+    expect(second.params.get('page')).toBe(String(Number(FIRST_PAGE[kind]['page']) + 1));
+  });
+
+  it('reads the meal distributions once, however many there are', async () => {
+    await show('distributions');
+    await answer('distributions', Array.from({ length: 250 }, (_, i) => distribution({ id: `m${i}` })));
+    http.verify();
+    expect(text(el().querySelector('button'))).toBe('عرض الباقي (247)');
   });
 
   it('says who or where a stock document is for, and «—» for a name that is not in yet', async () => {
@@ -194,6 +335,15 @@ describe('HomeDrafts', () => {
     await answer('documents', [doc()]);
     expect(links()).toHaveLength(2);
     expect(el().querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it.each(KINDS)('%s: failing leaves the others standing', async (kind) => {
+    const other: Kind = kind === 'documents' ? 'entries' : 'documents';
+    await show(kind, other);
+    http.expectOne((r) => r.url === URLS[kind]).flush(null, { status: 500, statusText: 'x' });
+    await answer(other, [ROW[other]('mine', ME)]);
+    expect(links()).toHaveLength(1);
+    expect(text(el().querySelector('[role="alert"] strong'))).toBe('تعذّر تحميل بعض مسوداتك.');
   });
 
   it('shows what loaded while a slow kind is still on its way', async () => {

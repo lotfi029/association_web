@@ -150,6 +150,8 @@ export interface TransactionFilters {
   /** PTY: with `partyId` (or the association alone): the documents that name that party. */
   readonly partyType?: PartyType | null;
   readonly partyId?: string | null;
+  /** Only what the caller created. */
+  readonly createdByMe?: boolean | null;
   readonly page?: number;
   readonly size?: number;
 }

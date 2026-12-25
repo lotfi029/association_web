@@ -1,19 +1,23 @@
-import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { FormField, form, required, submit } from '@angular/forms/signals';
 import { AuthService } from '@core/auth/auth.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
+import { TokenStore } from '@core/auth/token-store';
 import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { I18nService } from '@core/i18n/i18n.service';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
+import { PasswordRulesApiService } from '@data/identity/password-rules-api.service';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ScopeStore } from '@data/reference/scope.store';
 import { AmsButton } from '@ui/button/button';
 import { AmsField } from '@ui/field/field';
+import { safeRxResource } from '@util/safe-resource';
 import { SignInFrame } from '../sign-in-frame/sign-in-frame';
+import { passwordRulesText } from './password-rules-text';
 
 interface ChangePasswordModel {
   currentPassword: string;
@@ -38,10 +42,20 @@ export class ChangePasswordPage {
   private readonly scopeStore = inject(ScopeStore);
   private readonly referenceStore = inject(ReferenceStore);
   private readonly navBadges = inject(NavBadgeService);
+  private readonly tokenStore = inject(TokenStore);
+  private readonly rulesApi = inject(PasswordRulesApiService);
 
-  /** The saved password rules in words. Empty: no call can read them while the change is forced (it needs `Settings.View`,
-   * and every other route is refused), so the screen states none and shows what the server refuses. */
-  readonly rules = input('');
+  /** Read only while a token is held: signed out, or once another tab ended the session, no call goes out. */
+  private readonly savedRules = safeRxResource({
+    params: () => (this.tokenStore.isAuthenticated() && !this.tokenStore.changedElsewhere() ? true : undefined),
+    stream: () => this.rulesApi.get(),
+  });
+  /** The saved password rules in words. Empty until they are read and when the read fails: the form never waits for them,
+   * and only the server checks the password. */
+  protected readonly rules = computed(() => {
+    const saved = this.savedRules.value();
+    return saved ? passwordRulesText(saved) : '';
+  });
 
   protected readonly t =(key: string) => this.i18n.t(key);
 

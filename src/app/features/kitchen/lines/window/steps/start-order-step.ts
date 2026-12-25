@@ -1,5 +1,6 @@
 import { Component, computed, forwardRef, inject } from '@angular/core';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
+import { kitchenRaised } from '@data/kitchen/purchase-order-start';
 import { AmsLoadError } from '@ui/load-state/load-state';
 import { LineOrders } from '../line-orders';
 import { LineState } from '../line-state';
@@ -23,11 +24,14 @@ export class StartOrderStep implements LineStep {
   private readonly api = inject(PurchaseOrdersApiService);
   protected readonly text = computed(() => {
     if (this.store.stillJoining()) return 'تُضاف أصناف البند إليه الآن، ثم يمكن بدء تنفيذه.';
-    if (this.store.order() && !this.store.mayStartOrder()) return 'كُتب يدويًا، ويبدأ تنفيذه من يدير أوامر الشراء.';
-    return this.store.order() ? 'ابدأ تنفيذه ليمكن استلام المواد.' : 'تُستلم المواد بعد بدء تنفيذه.';
+    const order = this.store.order();
+    if (!order) return 'تُستلم المواد بعد بدء تنفيذه.';
+    if (this.store.mayStartOrder()) return 'ابدأ تنفيذه ليمكن استلام المواد.';
+    if (!order.toKitchen) return 'يُسلَّم إلى مخزن ليس من مخازن المطبخ، ويبدأ تنفيذه من يدير أوامر شراء ذلك المخزن.';
+    return kitchenRaised(order) ? 'يبدأ تنفيذه من يدير أوامر الشراء.' : 'كُتب يدويًا، ويبدأ تنفيذه من يدير أوامر الشراء.';
   });
 
   async run(): Promise<void> {
-    await this.store.act(() => this.api.send(this.store.now().order!.id), 'بدأ تنفيذ أمر الشراء.');
+    await this.store.act(() => this.api.send(this.store.now().order!.id), 'بدأ تنفيذ أمر الشراء.', 'تنفيذ أمر الشراء بدأ');
   }
 }

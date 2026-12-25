@@ -1,21 +1,26 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, InjectionToken, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { firstValueFrom, forkJoin, interval, of, take, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, noAnswer } from '@core/errors/lost-answer';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions, type Permission } from '@core/permissions/permissions';
+import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
 import type { LineCardBatch } from '@data/kitchen/models/kv2.model';
+import { injectMayStartOrder } from '@data/kitchen/purchase-order-start';
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { TabItem } from '@ui/tabs/tabs';
+import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../../shared/kitchen-pill';
-import { BUY_ACTION, heldNow, lineNow, lineOrders, lineStatus } from '../line-now';
+import { type MealMoveWay, servingsToMove } from '../../shared/meal-move';
+import { mayHandOut, mayOpenBatches, mayOpenMaterialRequests } from '../../shared/kitchen-doors';
+import { BUY_ACTION, heldNow, lineNow, lineOrders, lineStatus, mayTake } from '../line-now';
 
 export type LineTabId = 'now' | 'materials' | 'cost' | 'log';
 
@@ -29,6 +34,15 @@ export interface LineStep {
 }
 /** Each step component provides itself under this token; «الآن» finds it there. */
 export const LINE_STEP = new InjectionToken<LineStep>('LINE_STEP');
+
+/** What a step does on screen once its call is over. It runs only while the line it was made for is still there. */
+export interface AfterAct<T> {
+  readonly done?: (answer: T) => void;
+  /** The call was refused, or its answer was lost. */
+  readonly refused?: () => void;
+  /** Its answer was lost, and the line has been read again since: if the line shows that it was made, what was sent must not stay ready to send. */
+  readonly reread?: () => void;
+}
 
 /** What the window that made the line has to say as it opens on it. */
 export interface LineArrival {
@@ -61,6 +75,7 @@ export class LineStore {
   private readonly reference = inject(ReferenceStore);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly destroyed = inject(DestroyRef);
 
   private readonly shown = signal<string | null>(null);
   readonly id = this.shown.asReadonly();
@@ -75,6 +90,7 @@ export class LineStore {
     this.buying.set(false);
     this.moving.set(null);
     this.failure.set(arrival?.missing ?? null);
+    this.afterReread.set(null);
     this.asking.set(null);
   }
 
@@ -136,7 +152,7 @@ export class LineStore {
   private readonly orderRead = safeRxResource({
     params: () => {
       const { action, order } = this.now();
-      return order && action && this.permissions.hasAny(action.anyOf) ? order.id : undefined;
+      return order && action && mayTake(action, this.held) ? order.id : undefined;
     },
     stream: ({ params: id }) => this.purchaseOrders.get(id),
   });
@@ -158,6 +174,10 @@ export class LineStore {
   has(permission: Permission): boolean {
     return this.permissions.has(permission);
   }
+  private readonly held = (permission: string): boolean => this.permissions.has(permission);
+  readonly canHandOut = computed(() => mayHandOut(this.held));
+  readonly canOpenBatches = computed(() => mayOpenBatches(this.held));
+  readonly canOpenRequests = computed(() => mayOpenMaterialRequests(this.held));
   readonly seesCost = computed(() => this.has(P.Costing.View));
   readonly canEdit = computed(() => this.has(P.Production.Create));
   /** The API's rule for an extra (`CreateProductionExtraHandler`): an active line that has no run yet. */
@@ -165,16 +185,15 @@ export class LineStore {
   readonly canBuy = computed(() => BUYABLE.includes(this.status()) && this.has(P.MaterialRequests.Submit));
   /** Buying has taken the step's place: for what the order on the way leaves short, or for a ready line. */
   readonly buyingMore = computed(() => this.buying() && this.canBuy() && this.now().step !== 'buy');
-  /** The kitchen starts what it raised; an order typed by hand is started by who manages orders (the API's `/send`). */
+  private readonly startable = injectMayStartOrder();
   readonly mayStartOrder = computed(() => {
     const order = this.order();
-    if (!order) return false;
-    return (order.kitchenRaised ?? order.source !== 'Manual') || this.permissions.hasAny([InventoryPermissions.PurchaseOrders.Manage, P.Purchases.Manage]);
+    return !!order && this.startable(order);
   });
   /** The step's button, for a caller who may make its call. */
   readonly action = computed(() => {
     const action = this.buyingMore() ? BUY_ACTION : this.now().action;
-    if (!action || !this.permissions.hasAny(action.anyOf)) return null;
+    if (!action || !mayTake(action, this.held)) return null;
     if (action.id === 'start-order') return this.mayStartOrder() && !this.stillJoining() ? action : null;
     if (action.id === 'receive') return this.order()?.toKitchen ? action : null;
     return action;
@@ -193,8 +212,8 @@ export class LineStore {
       { id: 'edit', label: 'تعديل البيانات', on: this.canEdit() },
       { id: 'extra', label: 'مادة إضافية', on: this.canAddExtra() },
       { id: 'other-cost', label: 'تكلفة أخرى', on: this.status() !== 'Cancelled' && this.seesCost() && this.has(P.Costing.Manage) },
-      { id: 'meals-out', label: 'نقل وجبات إلى مخزن', on: movesMeals && this.readyInKitchen() > 0 },
-      { id: 'meals-back', label: 'إرجاع وجبات للمطبخ', on: movesMeals && this.inWarehouse() > 0 },
+      { id: 'meals-out', label: 'نقل وجبات إلى مخزن', on: movesMeals && servingsToMove(this.batches(), 'out') > 0 },
+      { id: 'meals-back', label: 'إرجاع وجبات للمطبخ', on: movesMeals && servingsToMove(this.batches(), 'back') > 0 },
       { id: 'print', label: 'طباعة البطاقة', on: true },
       { id: 'cancel', label: 'إلغاء البند', on: this.isOpen() && this.line()!.runCount === 0 && this.has(P.Production.Cancel) },
       { id: 'delete', label: 'حذف البند', on: KitchenDeleteDialog.allowed(this.permissions, 'line') },
@@ -216,7 +235,7 @@ export class LineStore {
   readonly run = signal<string | null>(null);
   readonly editing = signal(false);
   readonly buying = signal(false);
-  readonly moving = signal<'out' | 'back' | null>(null);
+  readonly moving = signal<MealMoveWay | null>(null);
 
   /** The shell's part of moving to a tab: the address. */
   tabMoved: (tab: string) => void = () => undefined;
@@ -230,13 +249,26 @@ export class LineStore {
   // ─── acting ─────────────────────────────────────────────────────────────────────────────────
   /** Set by «الآن» while a step is on screen. */
   private readonly step = signal<LineStep | null>(null);
-  readonly busy = signal(false);
+  /** The calls of the line on screen: an answer that comes after another line was opened is written nowhere on it. */
+  readonly calls = new RecordCalls(this.id);
+  readonly busy = this.calls.busy;
   /** A call is on its way, or the line is being read again and still shows what was just sent: nothing is sent now. */
   readonly settling = computed(() => this.busy() || this.read.isLoading() || this.needs.isLoading() || this.orderRead.isLoading());
   /** The step wants one confirmation, in place: until it is given or taken back, the main button says this. */
   readonly asking = linkedSignal<string, string | null>({ source: () => this.now().step, computation: () => null });
-  /** The server's sentence for the last refused action. */
+  /** The server's sentence for the last refused action, or what may have happened when its answer was lost. */
   readonly failure = signal<string | null>(null);
+  /** The last sentence said about a lost answer: it stays through the reads that follow, until the next action. */
+  private lost: string | null = null;
+  private readonly afterReread = signal<(() => void) | null>(null);
+  /** `done` is what may have happened («البند فُعّل»). Said on the line, or as a toast when it was left; true when it is still on screen. */
+  sayLost(done: string, here: () => boolean): boolean {
+    const sentence = mayBeDone(done);
+    const onScreen = here() && !this.destroyed.destroyed;
+    if (onScreen) this.failure.set((this.lost = sentence));
+    else this.toast.show(sentence, 'danger');
+    return onScreen;
+  }
   /** Grows each time a step refuses its own rows, so «الآن» brings the reason into view. */
   readonly refusals = signal(0);
   refusedHere(): void {
@@ -249,26 +281,42 @@ export class LineStore {
     this.step.set(step);
   }
   runStep(): void {
-    if (!this.settling()) void this.step()?.run();
+    if (this.settling()) return;
+    if (this.failure() === this.lost) this.failure.set(null);
+    void this.step()?.run();
   }
 
-  /** Makes the call; true when it went through (the line is then read again). A refusal shows where `failure` is shown. */
-  async act<T>(call: () => Observable<T>, success: string | ((answer: T) => string)): Promise<boolean> {
-    this.busy.set(true);
-    this.failure.set(null);
-    try {
-      const answer = await firstValueFrom(call(), { defaultValue: null as T });
-      this.toast.show(typeof success === 'string' ? success : success(answer), 'success');
-      this.reload();
-      return true;
-    } catch (e) {
-      this.failure.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.');
-      // The server said no: someone else may have started or received the order. With no answer at all, what is typed stays.
-      if (e instanceof HttpErrorResponse && e.status >= 400) this.orderRead.reload();
-      return false;
-    } finally {
-      this.busy.set(false);
-    }
+  /** Makes the call, then reads the line again. A refusal shows where `failure` is shown. With no answer the call may have
+   * been made: `lost` says what may have happened (`mayBeDone`), and the line is read again to show it. */
+  async act<T>(
+    call: () => Observable<T>,
+    success: string | ((answer: T) => string),
+    lost: string,
+    after: AfterAct<T> = {},
+  ): Promise<void> {
+    await this.calls.run(async (here) => {
+      this.failure.set(null);
+      this.afterReread.set(null);
+      try {
+        const answer = await firstValueFrom(call(), { defaultValue: null as T });
+        this.toast.show(typeof success === 'string' ? success : success(answer), 'success');
+        if (!here()) return;
+        after.done?.(answer);
+        this.reload();
+      } catch (e) {
+        if (noAnswer(e)) {
+          if (!this.sayLost(lost, here)) return;
+          this.afterReread.set(after.reread ?? null);
+          this.reload();
+        } else {
+          if (!here()) return;
+          this.failure.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.');
+          // The server said no: someone else may have started or received the order.
+          if (e instanceof HttpErrorResponse) this.orderRead.reload();
+        }
+        after.refused?.();
+      }
+    });
   }
 
   /** Grows with every reload, for the parts that read for themselves. */
@@ -292,6 +340,15 @@ export class LineStore {
       untracked(() => {
         this.startWith.set(null);
         if (this.main()?.id === wanted && !step?.filled) this.runStep();
+      });
+    });
+    // Waits for a read that went through: a line that could not be read says nothing about what was made.
+    effect(() => {
+      const then = this.afterReread();
+      if (!then || !this.line() || this.settling()) return;
+      untracked(() => {
+        this.afterReread.set(null);
+        then();
       });
     });
     // What the API finishes a moment after it answers: a new order, a receipt on its way to the line, items joining a draft.

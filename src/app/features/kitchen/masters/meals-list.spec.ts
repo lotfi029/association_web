@@ -182,6 +182,18 @@ describe('MealsList: «الوجبات والوصفات»', () => {
     expect(page.field('اسم الوجبة').value).toBe('كشري');
   });
 
+  it('no answer to a new meal: it may have been made, so this is said and the list is read again', async () => {
+    await open(MANAGER, '?new=1', []);
+    await page.type(page.field('اسم الوجبة'), 'كشري');
+    await page.type(page.field('مدة الصلاحية'), '36');
+    await page.press('إنشاء الوجبة');
+    http.expectOne({ method: 'POST', url: MEALS }).error(new ProgressEvent('error'));
+    await settle();
+    expect(words(page.byId('kmeal-create'))).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون سجل الوجبة أُنشئ. راجع قائمة الوجبات قبل المحاولة مرة أخرى.');
+    readMeals();
+    expect(page.field('اسم الوجبة').value).toBe('كشري');
+  });
+
   it('only who may create sees «وجبة جديدة», and `?new=1` opens nothing for the others', async () => {
     await open([VIEW], '?new=1');
     expect(page.buttons()).not.toContain('وجبة جديدة');

@@ -68,7 +68,9 @@ let nextInstanceId = 0;
               @if (loading()) {
                 <li class="ams-entity-picker__status">جارٍ البحث…</li>
               } @else {
-                @if (options().length === 0) {
+                @if (failure(); as why) {
+                  <li class="ams-entity-picker__status" role="presentation">{{ why }}</li>
+                } @else if (options().length === 0) {
                   <li class="ams-entity-picker__status" role="presentation">{{ query().length ? 'لا نتائج' : hint() || 'اكتب للبحث' }}</li>
                 }
                 @for (option of options(); track option.id; let i = $index) {
@@ -122,6 +124,8 @@ export class AmsEntityPicker {
   readonly placeholder = input<string>('ابحث…');
   readonly disabled = input(false);
   readonly loading = input(false);
+  /** Why the last search has no answer, when it failed: shown instead of «لا نتائج». */
+  readonly failure = input<string | null>(null);
   readonly options = input<readonly EntityPickerOption[]>([]);
   /** The chosen item's display label, resolved by the caller — `null`/`''` means "nothing chosen,
    * show the search box". */

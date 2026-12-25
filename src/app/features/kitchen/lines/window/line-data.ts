@@ -181,6 +181,7 @@ export class LineData {
       calls.push(() => this.production.renameLine(id, { nameAr: name || null }));
     }
 
+    const here = this.store.calls.watch();
     this.busy.set(true);
     this.error.set(null);
     let done = 0;
@@ -190,7 +191,7 @@ export class LineData {
         done++;
       }
       if (done) this.toast.show('حُفظت بيانات البند.', 'success');
-      this.store.editing.set(false);
+      if (here()) this.store.editing.set(false);
     } catch (e) {
       const why = e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.';
       this.error.set(done ? `حُفظ بعض التعديلات، ولم يُحفظ الباقي: ${why}` : why);
@@ -198,7 +199,7 @@ export class LineData {
       this.busy.set(false);
       if (done) {
         this.lineNames.forget(id);
-        this.store.reload();
+        if (here()) this.store.reload();
       }
     }
   }

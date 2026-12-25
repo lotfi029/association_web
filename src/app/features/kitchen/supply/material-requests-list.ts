@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
@@ -15,6 +15,7 @@ import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { ToastBus } from '@util/toast-bus';
 import { ENUM_LABELS, enumLabel } from '@util/enum-labels';
+import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
@@ -247,8 +248,10 @@ export class MaterialRequestsList {
     return id ? (this.rows().find((r) => r.id === id) ?? null) : null;
   });
 
-  protected readonly cancelOpen = signal(false);
-  protected readonly busy = signal(false);
+  /** Asked about one request: another one in the window takes the question away. */
+  protected readonly cancelOpen = linkedSignal({ source: () => this.drawer.id(), computation: () => false });
+  private readonly calls = new RecordCalls(() => this.drawer.id());
+  protected readonly busy = this.calls.busy;
   protected readonly error = signal<string | null>(null);
 
   constructor() {
@@ -320,17 +323,16 @@ export class MaterialRequestsList {
   protected async cancel(reason: string): Promise<void> {
     const r = this.selected();
     if (!r) return;
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      await firstValueFrom(this.api.cancelMaterialRequest(r.id, { reason: reason.trim() || null }));
-      this.toast.show('أُلغي طلب المواد.', 'success');
-      this.requests.reload();
-    } catch (e) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الإلغاء.');
-    } finally {
-      this.busy.set(false);
-    }
+    await this.calls.run(async (here) => {
+      this.error.set(null);
+      try {
+        await firstValueFrom(this.api.cancelMaterialRequest(r.id, { reason: reason.trim() || null }));
+        this.toast.show('أُلغي طلب المواد.', 'success');
+        this.requests.reload();
+      } catch (e) {
+        if (here()) this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الإلغاء.');
+      }
+    });
   }
 
   protected onDeleted(): void {

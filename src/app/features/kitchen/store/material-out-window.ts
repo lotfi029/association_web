@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
@@ -118,7 +118,7 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
     />
     <app-kitchen-delete-dialog [kind]="row()?.kind ?? 'writeOff'" [label]="row()?.kind === 'return' ? 'المرتجع' : 'إذن الإتلاف'" [id]="row()?.id ?? null" (deleted)="deleted.emit()" />
   `,
-  styleUrl: '../meals-out/hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class MaterialOutWindow {
   private readonly permissions = inject(PermissionService);
@@ -142,7 +142,8 @@ export class MaterialOutWindow {
   protected readonly formatInstantCairo = formatInstantCairo;
   protected readonly money = money;
   protected readonly number = number;
-  protected readonly cancelOpen = signal(false);
+  /** Asked about one record: another one in the window takes the question away. */
+  protected readonly cancelOpen = linkedSignal({ source: this.outId, computation: () => false });
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
   protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly canCancel = computed(() => this.row()?.kind === 'writeOff' && this.row()?.status === 'Draft' && this.permissions.has(KitchenPermissions.MaterialWriteOffs.Create));

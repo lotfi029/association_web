@@ -22,7 +22,7 @@ import { totalCount } from '@util/server-paging';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { lineAddress } from './line-address';
 import { lineFacts, lineNeed } from './line-facts';
-import type { LineAction, LineActionId } from './line-now';
+import { type LineAction, type LineActionId, mayTake } from './line-now';
 import { KitchenLineWindow } from './line-window';
 import { NewLine, type NewLineMade } from './new-line';
 import type { LineArrival } from './window/line-store';
@@ -311,7 +311,7 @@ export class ProductionLinesList {
       new Map(
         this.rows().map((l) => {
           const now = this.facts.next(l);
-          const action = now?.action && this.permissions.hasAny(now.action.anyOf) ? now.action : null;
+          const action = now?.action && mayTake(now.action, (p) => this.permissions.has(p)) ? now.action : null;
           return [l.id, { need: lineNeed(l, now), action, nothing: !now || (!now.action && now.step !== 'ordering') }] as const;
         }),
       ),

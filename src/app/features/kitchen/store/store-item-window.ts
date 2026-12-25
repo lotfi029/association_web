@@ -112,7 +112,7 @@ const MOVES_LIMIT = 200;
       </div>
     </ams-drawer>
   `,
-  styleUrl: '../meals-out/hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class StoreItemWindow {
   private readonly api = inject(KitchenProductionApiService);

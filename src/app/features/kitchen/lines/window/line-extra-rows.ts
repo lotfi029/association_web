@@ -4,12 +4,13 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, qty } from '@core/format/format';
 import { KitchenPermissions } from '@core/permissions/permissions';
-import { KitchenLookupsApiService, type ProductLookupItem } from '@data/kitchen/kitchen-lookups-api.service';
+import { kitchenItemSearch } from '@data/kitchen/kitchen-item-search';
+import type { ProductLookupItem } from '@data/kitchen/kitchen-lookups-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { ProductionExtraPreview, ProductionExtraSummary } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
+import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { enumLabel, enumOptions } from '@util/enum-labels';
@@ -116,11 +117,12 @@ const toThousandth = (n: number | null): number | null => (n === null ? null : M
               class="row__who"
               label="الصنف"
               hint="ابحث بالاسم"
-              [options]="options()"
-              [loading]="searching()"
+              [options]="products.options()"
+              [loading]="products.searching()"
+              [failure]="products.failure()"
               [value]="item()?.id ?? null"
               [selectedLabel]="item()?.nameAr ?? null"
-              (searchChanged)="search($event)"
+              (searchChanged)="products.search($event)"
               (valueChange)="pick($event)"
             />
           }
@@ -166,7 +168,6 @@ const toThousandth = (n: number | null): number | null => (n === null ? null : M
 export class LineExtraRows {
   protected readonly store = inject(LineStore);
   private readonly api = inject(KitchenProductionApiService);
-  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly messages = inject(ErrorDisplayService);
   protected readonly NEW_ROW = NEW_ROW;
   protected readonly money = money;
@@ -226,21 +227,10 @@ export class LineExtraRows {
   protected readonly adding = computed<ExtraDraft>(() => ({ ...NEW, ...this.edits.draft(NEW_ROW) }));
   protected readonly item = signal<ProductLookupItem | null>(null);
   protected readonly adds = signal(0);
-  protected readonly searching = signal(false);
-  private readonly found = signal<readonly ProductLookupItem[]>([]);
-  protected readonly options = computed<readonly EntityPickerOption[]>(() => this.found().map((p) => ({ id: p.id, label: `${p.nameAr} (${p.unitNameAr})` })));
-  private searches = 0;
+  protected readonly products = kitchenItemSearch();
 
-  protected async search(text: string): Promise<void> {
-    const mine = ++this.searches;
-    this.searching.set(true);
-    const rows = await firstValueFrom(this.lookups.searchProducts(text.trim())).catch(() => []);
-    if (mine !== this.searches) return;
-    this.found.set(rows.filter((r) => r.isActive && !r.isTemplate));
-    this.searching.set(false);
-  }
   protected pick(id: string | null): void {
-    this.item.set(this.found().find((p) => p.id === id) ?? null);
+    this.item.set(this.products.found().find((p) => p.id === id) ?? null);
     this.patchNew({});
   }
   protected patchNew(change: Partial<ExtraDraft>): void {
@@ -263,9 +253,9 @@ export class LineExtraRows {
     // Only what was changed is sent: the API has its own default for the rest.
     const typed = this.edits.draft(NEW_ROW);
     const command = { lineId: this.store.id()!, ...asked, kind: typed.kind ?? null, reasonCategory: typed.reason ?? null, reasonText: typed.text?.trim() || null, charge: typed.charge ?? null };
-    if (!(await this.edits.send(NEW_ROW, this.api.createExtra(command), 'أُضيفت المادة إلى البند.'))) return;
+    if (!(await this.edits.send(NEW_ROW, this.api.createExtra(command), 'أُضيفت المادة إلى البند.', 'الصنف أُضيف إلى البند'))) return;
     this.item.set(null);
-    this.found.set([]);
+    this.products.clear();
     this.preview.set(null);
     this.adds.update((n) => n + 1);
   }

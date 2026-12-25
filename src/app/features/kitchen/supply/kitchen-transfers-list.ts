@@ -13,6 +13,8 @@ import { drawerParam } from '@core/router/drawer-param';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenTransferItem, ReceivedTransferItem, ReceiveTransferLine } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { hasThreeDecimals } from '@util/quantity';
+import { RecordCalls } from '@util/record-calls';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
@@ -228,7 +230,8 @@ export class KitchenTransfersList {
   private readonly qtys = linkedSignal<string | null, Readonly<Record<string, number | null>>>({ source: () => this.drawer.id(), computation: () => ({}) });
   protected readonly shortfallReason = linkedSignal<string | null, string>({ source: () => this.drawer.id(), computation: () => '' });
   protected readonly error = linkedSignal<string | null, string | null>({ source: () => this.drawer.id(), computation: () => null });
-  protected readonly busy = signal(false);
+  private readonly calls = new RecordCalls(() => this.drawer.id());
+  protected readonly busy = this.calls.busy;
   protected readonly isShort = computed(() => (this.selected()?.lines ?? []).some((l) => (this.qtyOf(l) ?? 0) < l.sentQty));
 
   constructor() {
@@ -289,7 +292,7 @@ export class KitchenTransfersList {
     const lines: ReceiveTransferLine[] = [];
     for (const l of t.lines) {
       const q = this.qtyOf(l);
-      if (q === null || q < 0 || q > l.sentQty || Math.round(q * 1000) !== q * 1000) {
+      if (q === null || q < 0 || q > l.sentQty || !hasThreeDecimals(q)) {
         this.error.set(`الكمية المستلمة من «${this.itemName(l.itemId)}» بين 0 والمرسَل، بثلاث خانات عشرية على الأكثر.`);
         return;
       }
@@ -299,18 +302,16 @@ export class KitchenTransfersList {
       this.error.set('اكتب سبب النقص.');
       return;
     }
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      const result = await firstValueFrom(
-        this.api.receiveTransfer(t.documentId, { lines, shortfallReason: this.isShort() ? this.shortfallReason().trim() : null }),
-      );
-      this.toast.show(`استُلم التحويل ${result.number} في المطبخ.`, 'success');
-      this.transfers.reload();
-    } catch (e) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الاستلام.');
-    } finally {
-      this.busy.set(false);
-    }
+    const request = { lines, shortfallReason: this.isShort() ? this.shortfallReason().trim() : null };
+    await this.calls.run(async (here) => {
+      this.error.set(null);
+      try {
+        const result = await firstValueFrom(this.api.receiveTransfer(t.documentId, request));
+        this.toast.show(`استُلم التحويل ${result.number} في المطبخ.`, 'success');
+        this.transfers.reload();
+      } catch (e) {
+        if (here()) this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الاستلام.');
+      }
+    });
   }
 }

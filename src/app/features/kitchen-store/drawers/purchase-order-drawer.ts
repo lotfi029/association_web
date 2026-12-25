@@ -2,11 +2,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -38,10 +41,12 @@ import { SupplierProductsApiService } from '@data/suppliers/supplier-products-ap
 import { checkedOf } from '@util/dom';
 import { enumLabel } from '@util/enum-labels';
 import { quantityError, quantityRules } from '@util/quantity';
+import { RecordCalls } from '@util/record-calls';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { injectMayStartOrder, kitchenRaised } from '@data/kitchen/purchase-order-start';
 import { PurchaseReceipts } from '@data/kitchen/purchase-receipts';
 import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
@@ -192,7 +197,11 @@ export class PurchaseOrderDrawer {
     ['InProgress', 'PartiallyReceived'].includes(this.detail.value()?.status ?? ''),
   );
 
-  protected readonly busy = signal(false);
+  /** What the window shows: an order, a new one, or nothing. An answer that comes after it changed is written nowhere. */
+  private readonly shown = computed(() => (this.open() ? (this.currentId() ?? 'new') : null));
+  private readonly calls = new RecordCalls(this.shown);
+  protected readonly busy = this.calls.busy;
+  private readonly destroyed = inject(DestroyRef);
   protected readonly error = signal<string | null>(null);
   /** FU-1 (W-4): this PO's Draft receipts, after an action was refused with `PurchaseOrder.HasDraftReceipts`. */
   protected readonly draftReceipts = signal<
@@ -225,15 +234,25 @@ export class PurchaseOrderDrawer {
     effect(() => {
       if (!this.open()) {
         this.createdId.set(null);
-        this.error.set(null);
-        this.draftReceipts.set([]);
         this.newStoreId.set(null);
         this.newSupplierId.set(null);
         this.newNotes.set('');
-        this.editingHeader.set(false);
       } else if (!this.poId() && !this.newStoreId()) {
         this.newStoreId.set(this.storeOptions()[0]?.id ?? null);
       }
+    });
+    // Another order, or none: nothing typed, asked or refused in the one before follows it.
+    effect(() => {
+      this.shown();
+      untracked(() => {
+        this.error.set(null);
+        this.draftReceipts.set([]);
+        this.editingHeader.set(false);
+        this.lineProductId.set(null);
+        this.lineQty.set(null);
+        this.financeOpen.set(false);
+        this.receiveOpen.set(false);
+      });
     });
   }
 
@@ -255,7 +274,7 @@ export class PurchaseOrderDrawer {
       this.error.set('اختر المخزن.');
       return;
     }
-    await this.run(async () => {
+    await this.run(async (here) => {
       const { id } = await firstValueFrom(
         this.api.create({
           warehouseId,
@@ -263,10 +282,12 @@ export class PurchaseOrderDrawer {
           notes: this.newNotes().trim() || null,
         }),
       );
-      this.createdId.set(id);
       this.toast.show('أُنشئ أمر شراء مسودة — أضف الأصناف ثم ابدأ التنفيذ.', 'success');
-      this.created.emit(id);
-      this.changed.emit();
+      if (here() && !this.destroyed.destroyed) {
+        this.createdId.set(id);
+        this.created.emit(id);
+      }
+      this.tellList();
     });
   }
 
@@ -285,11 +306,13 @@ export class PurchaseOrderDrawer {
     this.headerSupplierId.set(d.supplierId);
     this.headerNotes.set(d.notes ?? '');
     this.editingHeader.set(true);
+    const here = this.calls.watch();
     if (this.permissions.has(SuppliersPermissions.SupplierProducts.View) && d.lines.length) {
       const counts = new Map<string, number>();
       const results = await Promise.all(
         d.lines.map((l) => firstValueFrom(this.catalogApi.byProduct(l.productId)).catch(() => [])),
       );
+      if (!here()) return;
       for (const rows of results)
         for (const r of rows)
           if (r.isActive)
@@ -305,7 +328,7 @@ export class PurchaseOrderDrawer {
   protected async saveHeader(): Promise<void> {
     const d = this.detail.value();
     if (!d) return;
-    await this.run(async () => {
+    await this.run(async (here) => {
       await firstValueFrom(
         this.api.updateHeader(d.id, {
           warehouseId: d.warehouseId,
@@ -313,9 +336,8 @@ export class PurchaseOrderDrawer {
           notes: this.headerNotes().trim() || null,
         }),
       );
-      this.editingHeader.set(false);
-      this.detail.reload();
-      this.changed.emit();
+      if (here()) this.editingHeader.set(false);
+      this.reread(here);
     });
   }
 
@@ -344,6 +366,7 @@ export class PurchaseOrderDrawer {
   private readonly products = storeProductPicker();
   protected readonly productOptions = this.products.options;
   protected readonly productSearching = this.products.searching;
+  protected readonly productSearchFailure = this.products.failure;
   protected readonly onProductSearch = this.products.search;
   protected readonly productLabel = computed(() => {
     const id = this.lineProductId();
@@ -371,7 +394,7 @@ export class PurchaseOrderDrawer {
       this.error.set(qtyError);
       return;
     }
-    await this.run(async () => {
+    await this.run(async (here) => {
       await firstValueFrom(
         this.api.addLine(d.id, {
           productId,
@@ -380,10 +403,11 @@ export class PurchaseOrderDrawer {
           uomId: this.lineUomId(),
         }),
       );
-      this.lineProductId.set(null);
-      this.lineQty.set(null);
-      this.detail.reload();
-      this.changed.emit();
+      if (here()) {
+        this.lineProductId.set(null);
+        this.lineQty.set(null);
+      }
+      this.reread(here);
     });
   }
 
@@ -393,26 +417,27 @@ export class PurchaseOrderDrawer {
   }
 
   protected async removeLine(line: PurchaseOrderLineDetail): Promise<void> {
-    await this.run(async () => {
+    await this.run(async (here) => {
       await firstValueFrom(this.api.removeLine(line.id));
-      this.detail.reload();
-      this.changed.emit();
+      this.reread(here);
     });
   }
 
   // ─── send / cancel / close short ──────────────────────────────────────────────────────────
   private readonly cancelDialog = viewChild.required<AmsReasonDialog>('cancelDialog');
   private readonly closeDialog = viewChild.required<AmsReasonDialog>('closeDialog');
+  /** A reason is asked about one order: another one in the window takes the question away. */
+  protected readonly cancelOpen = linkedSignal({ source: this.shown, computation: () => false });
+  protected readonly closeOpen = linkedSignal({ source: this.shown, computation: () => false });
 
   protected async cancel(): Promise<void> {
     const d = this.detail.value();
     const reason = await this.cancelDialog().request();
     if (!d || reason === null) return;
-    await this.run(async () => {
+    await this.run(async (here) => {
       await firstValueFrom(this.api.cancel(d.id, reason));
       this.toast.show(`أُلغي أمر الشراء ${d.number}.`, 'success');
-      this.detail.reload();
-      this.changed.emit();
+      this.reread(here);
     });
   }
 
@@ -420,33 +445,28 @@ export class PurchaseOrderDrawer {
     const d = this.detail.value();
     const reason = await this.closeDialog().request();
     if (!d || reason === null) return;
-    await this.run(async () => {
+    await this.run(async (here) => {
       await firstValueFrom(this.api.closeShort(d.id, reason));
       this.toast.show(`أُغلق أمر الشراء ${d.number} بما استُلم.`, 'success');
-      this.detail.reload();
-      this.changed.emit();
+      this.reread(here);
     });
   }
 
   // ─── KPW-7: finance approves every PO (its «send») ───────────────────────────────────────────
-  /** A PO the kitchen raised (`source` ≠ Manual) - shown for context only; every PO takes the same one approval. */
-  protected readonly kitchenRaised = computed(() => {
-    const d = this.detail.value();
-    return !!d && (d.kitchenRaised ?? d.source !== 'Manual');
-  });
   /** PO-6S: the BRD's statuses only - Draft → InProgress → PartiallyReceived → Received (+ Cancelled, ClosedShort). */
   protected readonly flowSteps = computed(() => ['Draft', 'InProgress', 'PartiallyReceived', 'Received']);
   protected readonly isDraft = computed(() => this.detail.value()?.status === 'Draft');
-  /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step, by whoever may manage this order (`canManage`), and by the
-   * kitchen (`Kitchen.MaterialRequests.Submit`) for a Draft it raised, wherever it is delivered (API `KitchenMayEdit`). */
-  protected readonly canStart = computed(
-    () =>
-      this.isDraft() &&
-      (this.canManage() ||
-        (this.side() === 'kitchen' &&
-          this.kitchenRaised() &&
-          this.permissions.has(KitchenPermissions.MaterialRequests.Submit))),
-  );
+  /** PO-6S: «بدء التنفيذ» - Draft → InProgress in one step. On the kitchen side by the one rule of its screens
+   * (`mayStartOrder`), for the kitchen's own orders: raised by it, delivered to it, or of a store the window was given;
+   * any other is read only there. On the inventory side by whoever may manage this order (`canManage`). */
+  private readonly startable = injectMayStartOrder(() => this.side() === 'kitchen');
+  protected readonly canStart = computed(() => {
+    const d = this.detail.value();
+    if (!d) return false;
+    if (this.side() !== 'kitchen') return this.isDraft() && this.canManage();
+    const ofKitchen = kitchenRaised(d) || d.toKitchen || this.storeOptions().some((s) => s.id === d.warehouseId);
+    return ofKitchen && this.startable(d);
+  });
 
   // ─── PO-6S (G2/G3): the order's money, for Finance readers ───────────────────────────────────
   protected readonly canSeeMoney = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
@@ -467,12 +487,11 @@ export class PurchaseOrderDrawer {
   protected async financeApprove(): Promise<void> {
     const d = this.detail.value();
     if (!d) return;
-    await this.run(async () => {
+    await this.run(async (here) => {
       await firstValueFrom(this.api.send(d.id));
       this.toast.show(`بدأ تنفيذ أمر الشراء ${d.number}.`, 'success');
-      this.financeOpen.set(false);
-      this.detail.reload();
-      this.changed.emit();
+      if (here()) this.financeOpen.set(false);
+      this.reread(here);
     });
   }
 
@@ -489,9 +508,15 @@ export class PurchaseOrderDrawer {
   protected readonly receiveNotes = signal('');
   protected readonly receiveFile = signal<File | null>(null);
   protected readonly receiveError = signal<string | null>(null);
+  /** Null («—») while something that arrived has no price. */
   protected readonly receiveTotal = computed(() => {
     let total = 0;
-    for (const [id, q] of Object.entries(this.receiveQty())) total += (q ?? 0) * (this.receiveRate()[id] ?? 0);
+    for (const [id, q] of Object.entries(this.receiveQty())) {
+      if (!q) continue;
+      const rate = this.receiveRate()[id] ?? null;
+      if (rate === null) return null;
+      total += q * rate;
+    }
     return Math.round(total * 100) / 100;
   });
 
@@ -534,22 +559,20 @@ export class PurchaseOrderDrawer {
       });
     }
     if (!lines.length) return this.receiveError.set('أدخل كمية صنف واحد على الأقل.');
-    this.busy.set(true);
-    this.receiveError.set(null);
-    try {
-      const res = await firstValueFrom(
-        this.receipts.send(d.id, { request: { lines, notes: this.receiveNotes().trim() || null }, invoice: this.receiveFile() }),
-      );
-      this.toast.show(this.receipts.doneText(res), 'success');
-      this.receiveOpen.set(false);
-      this.detail.reload();
-      this.changed.emit();
-    } catch (error: unknown) {
-      this.receiveError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.busy.set(false);
-      if (this.canSeeMoney()) this.moneyRes.reload();
-    }
+    await this.calls.run(async (here) => {
+      this.receiveError.set(null);
+      try {
+        const res = await firstValueFrom(
+          this.receipts.send(d.id, { request: { lines, notes: this.receiveNotes().trim() || null }, invoice: this.receiveFile() }),
+        );
+        this.toast.show(this.receipts.doneText(res), 'success');
+        if (here()) this.receiveOpen.set(false);
+        this.reread(here);
+      } catch (error: unknown) {
+        if (here()) this.receiveError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+      }
+    });
+    if (this.canSeeMoney()) this.moneyRes.reload();
   }
 
   // ─── association_docs#97: the kitchen's one window ──────────────────────────────────────────
@@ -582,12 +605,11 @@ export class PurchaseOrderDrawer {
     this.error.set(null);
     const entry = rows?.read();
     if (!d || !rows || !entry) return;
-    await this.run(async () => {
+    await this.run(async (here) => {
       const receipt = await firstValueFrom(this.receipts.send(d.id, entry));
       this.toast.show(this.receipts.doneText(receipt), 'success');
-      rows.reset();
-      this.detail.reload();
-      this.changed.emit();
+      if (here()) rows.reset();
+      this.reread(here);
     });
     if (this.canSeeMoney()) this.moneyRes.reload();
   }
@@ -609,27 +631,36 @@ export class PurchaseOrderDrawer {
     window.print();
   }
 
-  private async run(action: () => Promise<void>): Promise<void> {
-    this.busy.set(true);
-    this.error.set(null);
-    this.draftReceipts.set([]);
-    try {
-      await action();
-    } catch (error: unknown) {
-      this.error.set(
-        error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
-      );
-      const d = this.detail.value();
-      if (d && hasCode(error, 'PurchaseOrder.HasDraftReceipts')) await this.loadDraftReceipts(d);
-      this.detail.reload();
-    } finally {
-      this.busy.set(false);
-    }
+  private async run(action: (here: () => boolean) => Promise<void>): Promise<void> {
+    await this.calls.run(async (here) => {
+      this.error.set(null);
+      this.draftReceipts.set([]);
+      try {
+        await action(here);
+      } catch (error: unknown) {
+        if (!here()) return;
+        this.error.set(
+          error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
+        );
+        const d = this.detail.value();
+        if (d && hasCode(error, 'PurchaseOrder.HasDraftReceipts')) await this.loadDraftReceipts(d, here);
+        if (here()) this.detail.reload();
+      }
+    });
+  }
+
+  /** After a step: the order is read again where it is still shown, and the list behind it always. */
+  private reread(here: () => boolean): void {
+    if (here()) this.detail.reload();
+    this.tellList();
+  }
+  private tellList(): void {
+    if (!this.destroyed.destroyed) this.changed.emit();
   }
 
   /** The Draft receipts against `d` (INV3-W AF-5: `/purchase-receipts?purchaseOrderId=&status=Draft`, one read).
    * Gated like the list (`Inventory.StockEntries.View`). */
-  private async loadDraftReceipts(d: PurchaseOrderDetail): Promise<void> {
+  private async loadDraftReceipts(d: PurchaseOrderDetail, here: () => boolean): Promise<void> {
     if (!this.canOpenReceipts()) return;
     try {
       const res = await firstValueFrom(
@@ -640,7 +671,7 @@ export class PurchaseOrderDrawer {
           pageSize: 20,
         }),
       );
-      this.draftReceipts.set((res.body ?? []).map((e) => ({ id: e.id, number: e.number })));
+      if (here()) this.draftReceipts.set((res.body ?? []).map((e) => ({ id: e.id, number: e.number })));
     } catch {
       // The refusal's own message above already says what to do.
     }

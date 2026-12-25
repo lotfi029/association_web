@@ -1,6 +1,6 @@
 // The rows of a line that are typed in: its extras and its other costs (association_docs#90). The row itself is the
-// hand-out's; only what a line adds is here. Tokens only.
-@use '../../meals-out/hand-out';
+// kitchen's records'; only what a line adds is here. Tokens only.
+@use '../../shared/kitchen-records';
 
 :host {
   display: grid;

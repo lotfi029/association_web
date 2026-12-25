@@ -39,7 +39,19 @@ describe('AmsReceiveRows', () => {
     expect(field('أرز', 'المستلم').value).toBe('5');
     expect(field('أرز', 'السعر').value).toBe('30');
     expect(field('زيت', 'السعر').value).toBe('');
-    expect(el().textContent).toContain('150 ج.م.');
+  });
+
+  it('has no total while something that arrived has no price; a row with no quantity adds nothing', () => {
+    const total = () => el().querySelector('.ams-receive__total strong')!.textContent!.trim();
+    expect(total()).toBe('—');
+    type('زيت', 'السعر', '10');
+    expect(total()).toBe('175 ج.م.');
+    type('زيت', 'السعر', '');
+    expect(total()).toBe('—');
+    for (const none of ['', '0']) {
+      type('زيت', 'المستلم', none);
+      expect(total()).toBe('150 ج.م.');
+    }
   });
 
   it('reads what arrived: a row with no quantity stays open in the order', () => {

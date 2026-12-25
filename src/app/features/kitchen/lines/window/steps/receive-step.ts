@@ -71,6 +71,13 @@ export class ReceiveStep implements LineStep {
     const [order, part] = [this.store.order(), this.part()];
     const entry = part?.read();
     if (!order || !part || !entry) return this.store.refusedHere();
-    if (await this.store.act(() => this.receipts.send(order.id, entry), (receipt) => this.receipts.doneText(receipt))) part.reset();
+    const received = (o: typeof order) => o.lines.reduce((sum, l) => sum + l.receivedQuantity, 0);
+    await this.store.act(() => this.receipts.send(order.id, entry), (receipt) => this.receipts.doneText(receipt), 'الاستلام سُجّل', {
+      done: () => part.reset(),
+      reread: () => {
+        const now = this.store.order();
+        if (now?.id === order.id && received(now) > received(order)) part.reset();
+      },
+    });
   }
 }

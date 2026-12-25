@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, output, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, mayBeMade, noAnswer } from '@core/errors/lost-answer';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -148,7 +149,7 @@ interface Row {
       }
     </ams-quick-create>
   `,
-  styleUrl: './hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class HandOutCreate {
   private readonly api = inject(KitchenMealsOutApiService);
@@ -157,6 +158,9 @@ export class HandOutCreate {
   private readonly permissions = inject(PermissionService);
 
   readonly saved = output<HandOutSaved>();
+  /** No answer came about the hand-out: it may be in the list now. */
+  readonly unsure = output<void>();
+  private readonly destroyed = inject(DestroyRef);
 
   protected readonly modes = MODES;
   protected readonly number = number;
@@ -319,7 +323,9 @@ export class HandOutCreate {
       this.open.set(false);
       this.saved.emit({ id, handedOut: handOut && refusal === null, refusal });
     } catch (e) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الحفظ.');
+      const unsure = noAnswer(e);
+      this.error.set(unsure ? mayBeMade('الصرف', 'قائمة الصرف') : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الحفظ.');
+      if (unsure && !this.destroyed.destroyed) this.unsure.emit();
     } finally {
       this.busy.set(false);
     }
@@ -331,6 +337,7 @@ export class HandOutCreate {
       await firstValueFrom(this.api.dispatch(id));
       return null;
     } catch (e) {
+      if (noAnswer(e)) return mayBeDone('الصرف تم');
       return e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الصرف.';
     }
   }

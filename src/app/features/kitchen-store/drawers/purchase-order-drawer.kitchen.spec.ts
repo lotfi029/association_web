@@ -145,6 +145,79 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
     expect(windows()[0].querySelector('.ams-drawer__foot [role="alert"]')!.textContent!.trim()).toBe('أضف صنفًا قبل البدء.');
   });
 
+  it.each([
+    ['raised by the kitchen, for a main warehouse', { source: 'KitchenLine', kitchenRaised: true, toKitchen: false }, true],
+    ['written by hand, for the kitchen', { source: 'Manual', kitchenRaised: false, toKitchen: true }, true],
+    ['written by hand, for a main warehouse', { source: 'Manual', kitchenRaised: false, toKitchen: false }, false],
+  ])('who manages the inventory\'s orders starts here only an order of the kitchen: %s', async (_, over, starts) => {
+    await kitchen(['Inventory.PurchaseOrders.Manage'], over);
+    expect(!!button('بدء التنفيذ')).toBe(starts);
+  });
+
+  it('the total of a receipt is «—» while an item that arrived has no price', async () => {
+    const lines = [orderLine({ estimatedUnitCost: 30 }), orderLine({ id: 'l2', productNameAr: 'زيت', quantity: 2 })];
+    const { settle } = await kitchen([RECEIVE], { status: 'InProgress', lines });
+    const total = () => windows()[0].querySelector('.ams-receive__total strong')!.textContent!.trim();
+    expect(total()).toBe('—');
+    type(control('المستلم', windows()[0].querySelector('[role="group"][aria-label="زيت"]')!), '0');
+    await settle();
+    expect(total()).toContain('150');
+  });
+
+  describe('an answer that comes after another order was opened', () => {
+    const OTHER = '0193a000-0000-7000-8000-000000000043';
+    /** Another order takes the window while the call runs. */
+    async function moveOn({ fixture, http, settle }: Awaited<ReturnType<typeof kitchen>>, over: Record<string, unknown> = {}): Promise<void> {
+      fixture.componentRef.setInput('poId', OTHER);
+      await settle();
+      http.expectOne(`/api/inventory/purchase-orders/${OTHER}`).flush(order({ id: OTHER, number: 'PO_000043', ...over }));
+      await settle();
+    }
+
+    it('a refused start is not said on it, and it can be started meanwhile', async () => {
+      const shown = await kitchen([MANAGE]);
+      button('بدء التنفيذ')!.click();
+      const late = shown.http.expectOne(`${ORDER_URL}/send`);
+      await moveOn(shown);
+      expect(button('بدء التنفيذ')!.disabled).toBe(false);
+      late.flush(...refusal('أضف صنفًا قبل البدء.'));
+      await shown.settle();
+      expect(alert()).toBeUndefined();
+    });
+
+    it('a receipt that was made leaves what is typed on it', async () => {
+      const lines = [orderLine({ estimatedUnitCost: 30 })];
+      const shown = await kitchen([RECEIVE], { status: 'InProgress', lines });
+      const changed = vi.fn();
+      shown.fixture.componentInstance.changed.subscribe(changed);
+      button('استلام')!.click();
+      const late = shown.http.expectOne(RECEIPT);
+      await moveOn(shown, { status: 'InProgress', lines });
+      type(control('المستلم', windows()[0]), '4');
+      await shown.settle();
+      late.flush({ documentId: 'd1', number: 'PR_000009', lines: [] });
+      await shown.settle();
+      expect(control('المستلم', windows()[0]).value).toBe('4');
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it('a cancel that was being written goes with its own order', async () => {
+      const shown = await kitchen([MANAGE], { status: 'InProgress' });
+      button('إلغاء الأمر')!.click();
+      await shown.settle();
+      expect(windows()).toHaveLength(2);
+      await moveOn(shown, { status: 'InProgress' });
+      expect(windows()).toHaveLength(1);
+      button('إلغاء الأمر')!.click();
+      await shown.settle();
+      type(windows()[1].querySelector('textarea')!, 'تأخر المورد');
+      windows()[1].querySelector<HTMLButtonElement>('.ams-side-window__foot button')!.click();
+      await shown.settle();
+      shown.http.expectOne(`/api/inventory/purchase-orders/${OTHER}/cancel`);
+      shown.http.expectNone(`${ORDER_URL}/cancel`);
+    });
+  });
+
   it('says what the page behind it has to say about the order', async () => {
     const { fixture, settle } = await kitchen([MANAGE]);
     fixture.componentRef.setInput('notice', 'أُنشئ الأمر مسودة ولم يُضف إليه: زيت.');

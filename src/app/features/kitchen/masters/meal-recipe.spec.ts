@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { refusal, screen, words } from '../meals-out/hand-out.fixture';
-import { chicken, draft, ingredient, MANAGER, mealDetail, recipe, V3, version, VERSIONS } from './meal.fixture';
+import { chicken, draft, ingredient, MANAGER, mealDetail, MEAL_ID, recipe, V1, V3, version, VERSIONS } from './meal.fixture';
 import { mealScreens, OF_DRAFT, THREE } from './meal-screens.fixture';
 
 describe('a recipe version edited in its rows', () => {
@@ -30,6 +30,32 @@ describe('a recipe version edited in its rows', () => {
     await answer(THREE(), recipe(draft(), [ingredient(), chicken({ qty: 0.2 })]));
     expect(saveButton().disabled).toBe(true);
     expect(qty(1).value).toBe('0.2');
+  });
+
+  it('a save that is still running when another version is opened goes on with its own, and says nothing on the other', async () => {
+    const OTHER = draft({ id: V1, code: 'RCP_0004', version: 4 });
+    const meal = mealDetail([version(), draft(), OTHER]);
+    await t.open(MANAGER, meal, OF_DRAFT(), `?version=${V3}`);
+    await page.type(qty(0), '0.3');
+    await page.type(qty(1), '0.2');
+    await page.press('حفظ الوصفة');
+    const first = t.http.expectOne({ method: 'PUT', url: `${VERSIONS}/${V3}/ingredients/i-rice` });
+
+    await t.harness.navigateByUrl(`/kitchen/masters/meals/${MEAL_ID}?version=${V1}`);
+    await answer(null, recipe(OTHER));
+    await page.type(qty(1), '0.9');
+    const why = refusal('RecipeVersion.Frozen', 'النسخة مجمّدة.');
+    first.flush(why.body, why.options);
+    await settle();
+    const second = t.http.expectOne((r) => r.method === 'PUT');
+    expect([second.request.url, second.request.body]).toEqual([`${VERSIONS}/${V3}/ingredients/i-chicken`, { uomId: 'kg', qty: 0.2, notes: null }]);
+    second.flush(null);
+    await settle();
+    t.http.match(`${VERSIONS}/${V1}`).forEach((r) => !r.cancelled && r.flush(recipe(OTHER)));
+    await settle();
+    expect(words(page.byId('recipe'))).not.toContain('النسخة مجمّدة.');
+    expect(words(root())).not.toContain('لم يُحفظ كل شيء');
+    expect(qty(1).value).toBe('0.9');
   });
 
   it('the version\'s name and kind are part of the recipe', async () => {

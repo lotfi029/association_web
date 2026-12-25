@@ -67,7 +67,12 @@ export class ReturnStep implements LineStep {
     const items = rows.filter((r) => r.qty > 0).map((r) => ({ itemId: r.itemId, qty: r.qty }));
     if (!items.length) return this.refuse(rows[0].itemId, 'أدخل كمية صنف واحد على الأقل.');
     this.problem.set(null);
-    if (await this.store.act(() => this.api.returnLeftover(this.store.id()!, { items }), 'أُرجعت المواد للمخزن.')) this.typed.set({});
+    const left = () => this.store.leftovers().reduce((sum, m) => sum + m.retained, 0);
+    const before = left();
+    await this.store.act(() => this.api.returnLeftover(this.store.id()!, { items }), 'أُرجعت المواد للمخزن.', 'الإرجاع تم', {
+      done: () => this.typed.set({}),
+      reread: () => left() < before && this.typed.set({}),
+    });
   }
 
   private refuse(itemId: string, text: string): void {

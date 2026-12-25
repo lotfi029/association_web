@@ -14,6 +14,10 @@ import { NowTab } from './now-tab';
   imports: [AmsLoadError, AmsLoading, AmsPrintPage, AmsTabs, CostTab, LogTab, MaterialsTab, NowTab],
   template: `
     @if (store.loadError(); as message) {
+      <!-- «الآن» is not on screen to say it. -->
+      @if (store.failure(); as sentence) {
+        <p class="error" role="alert">{{ sentence }}</p>
+      }
       <ams-load-error [message]="message" (retried)="store.reload()" />
     } @else if (!store.card()) {
       <ams-loading />

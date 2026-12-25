@@ -18,6 +18,11 @@ export function quantityRules(allowsFractions: boolean | null | undefined): Quan
   return { step: allowsFractions === false ? 1 : 0.001, minValue: 0 };
 }
 
+/** Three decimals at most, as the API takes a quantity. `1.005 * 1000` is 1004.9999999999999 here, so an exact comparison refuses it. */
+export function hasThreeDecimals(value: number): boolean {
+  return Math.abs(value * 1000 - Math.round(value * 1000)) < 1e-6;
+}
+
 /** `[step]` / `[minValue]` for an integer-only field. */
 export const WHOLE_NUMBER_RULES: QuantityInputRules = { step: 1, minValue: 0 };
 

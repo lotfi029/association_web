@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { formatDateOnly, formatInstantCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -21,6 +21,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { enumLabel } from '@util/enum-labels';
+import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
@@ -242,7 +243,7 @@ export interface HandOutRefusal {
     }
     <app-kitchen-delete-dialog kind="distribution" label="الصرف" [id]="handOutId()" (deleted)="deleted.emit()" />
   `,
-  styleUrl: './hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class HandOutWindow {
   private readonly api = inject(KitchenMealsOutApiService);
@@ -250,6 +251,7 @@ export class HandOutWindow {
   private readonly toast = inject(ToastBus);
   private readonly reference = inject(ReferenceStore);
   private readonly permissions = inject(PermissionService);
+  private readonly destroyed = inject(DestroyRef);
 
   readonly handOutId = input<string | null>(null);
   /** Rendered on the hand-out's own page (inside `amsDrawerPage`). */
@@ -306,7 +308,8 @@ export class HandOutWindow {
     return all.flatMap(([label, text]) => (text ? [{ label, text }] : []));
   });
 
-  protected readonly busy = signal(false);
+  private readonly calls = new RecordCalls(this.handOutId);
+  protected readonly busy = this.calls.busy;
   protected readonly error = signal<string | null>(null);
   protected readonly cancelOpen = signal(false);
 
@@ -326,6 +329,7 @@ export class HandOutWindow {
       this.actualDate.set(todayCairo());
       this.shortfallReason.set('');
       this.reasonError.set(null);
+      this.cancelOpen.set(false);
     });
   }
 
@@ -348,21 +352,21 @@ export class HandOutWindow {
     return d.dispatchedAtUtc || servings > 0 ? number(servings) : '—';
   }
 
-  /** Runs one step: what is shown is read again whatever the answer, because a lost answer may still have been done. */
+  /** Runs one step: what is shown is read again whatever the answer, because a lost answer may still have been done. Its refusal is
+   * said only on the hand-out it is about. */
   private async run(call: Observable<unknown>, done: string, refused: (why: string) => void, failed: string): Promise<void> {
     if (this.busy()) return;
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      await firstValueFrom(call);
-      this.toast.show(done, 'success');
-    } catch (e) {
-      refused(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : failed);
-    } finally {
-      this.busy.set(false);
-      this.detail.reload();
-      this.changed.emit();
-    }
+    await this.calls.run(async (here) => {
+      this.error.set(null);
+      try {
+        await firstValueFrom(call);
+        this.toast.show(done, 'success');
+      } catch (e) {
+        if (here()) refused(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : failed);
+      }
+      if (here()) this.detail.reload();
+    });
+    if (!this.destroyed.destroyed) this.changed.emit();
   }
 
   // ─── «صرف» ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -449,6 +453,7 @@ export class HandOutWindow {
   /** Opens the file in a tab of its own (made with the click, or the browser blocks it); with no tab it is saved. */
   protected async openProof(d: MealDistributionSummary): Promise<void> {
     this.proofError.set(null);
+    const here = this.calls.watch();
     const tab = window.open('', '_blank');
     try {
       const blob = await firstValueFrom(this.api.proof(d.id));
@@ -462,7 +467,7 @@ export class HandOutWindow {
     } catch (e) {
       tab?.close();
       const parsed = await withParsedBlobError(e);
-      this.proofError.set(parsed instanceof HttpErrorResponse ? this.errors.messageFor(parsed) : 'تعذّر فتح الإثبات.');
+      if (here()) this.proofError.set(parsed instanceof HttpErrorResponse ? this.errors.messageFor(parsed) : 'تعذّر فتح الإثبات.');
     }
   }
 }

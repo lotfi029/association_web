@@ -191,6 +191,19 @@ describe('MealWasteList: «الهدر»', () => {
       expect(words(page.byId('meal-waste-batch'))).toContain('بقي 10 حصة');
     });
 
+    it('no answer: it may have been recorded, so this is said and the list is read again', async () => {
+      await start();
+      await page.type(page.field('الدفعة'), 'b1');
+      await page.type(page.field('السبب'), 'Spoiled');
+      await page.type(page.field('عدد الحصص'), '4');
+      await page.press('حفظ الهدر');
+      sent().flush(null, { status: 504, statusText: 'Gateway Timeout' });
+      await settle();
+      expect(refused()).toBe('انقطع الاتصال قبل وصول الرد، وقد يكون الهدر أُنشئ. راجع قائمة الهدر قبل المحاولة مرة أخرى.');
+      http.expectOne((r) => r.method === 'GET' && r.url === WASTE);
+      expect(page.field('عدد الحصص').value).toBe('4');
+    });
+
     it('`?new=1&batch=…` opens it with the batch chosen, once', async () => {
       await open(COOK, '?new=1&batch=b1');
       await flushBatches([mealBatch(), EXPIRED]);

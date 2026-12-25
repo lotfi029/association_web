@@ -162,6 +162,16 @@ describe('MaterialOutCreate: «صادر جديد»', () => {
       expect(http.expectOne({ method: 'POST', url: WRITE_OFFS }).request.body.lines).toEqual([{ itemId: 'i1', qty: 1.234 }]);
     });
 
+    it('takes a quantity of three decimals as it is typed', async () => {
+      await start(COOK);
+      await page.type(page.field('السبب'), 'Other');
+      await fillItem(0, 'i1', '1.001');
+      await page.press('إضافة صنف');
+      await fillItem(1, 'i2', '1.005');
+      await page.press('حفظ مسودة');
+      expect(http.expectOne({ method: 'POST', url: WRITE_OFFS }).request.body.lines).toEqual([{ itemId: 'i1', qty: 1.001 }, { itemId: 'i2', qty: 1.005 }]);
+    });
+
     it('offers what the store holds, the shared part unless a line is named, and only lines still at work', async () => {
       await start(COOK);
       expect(options('الصنف').join()).toContain('بصل (المشترك 3)');
@@ -218,6 +228,91 @@ describe('MaterialOutCreate: «صادر جديد»', () => {
       expect(page.field('الكمية').value).toBe('9');
       expect(page.field('إلى المخزن').value).toBe('wh1');
     });
+  });
+
+  describe('the store it is taken from', () => {
+    const AWAY = { ...LINE, id: 'pl4', number: 'KPO_000142', displayNameAr: 'كشري الأحد', warehouseId: 'w2' };
+    /** The API's answer for one warehouse (`null` = the default). */
+    const storeOf = async (warehouseId: string | null, storeNameAr: string, items: readonly unknown[]): Promise<void> => {
+      http.expectOne((r) => r.method === 'GET' && r.url === STORE && r.params.get('warehouseId') === warehouseId).flush({ storeWarehouseId: warehouseId ?? 'w1', storeNameAr, items });
+      await settle();
+    };
+    async function begin(kind: string): Promise<void> {
+      await open(MANAGER);
+      await page.press('صادر جديد');
+      await page.press(kind);
+      await storeOf(null, 'مخزن المطبخ', [storeItem({ shared: 8 }), storeItem({ itemId: 'i2', itemNameAr: 'طماطم', qty: 5, attributed: 0, shared: 5 })]);
+      flush(LINES, [LINE, AWAY]);
+      flush(WAREHOUSES, [{ id: 'wh1', nameAr: 'المخزن الرئيسي', isActive: true }]);
+      await settle();
+    }
+    const sends = (): number => http.match((r) => r.method === 'POST').length;
+
+    it.each([
+      ['مرتجع', 'حفظ وإرجاع'],
+      ['إتلاف', 'حفظ مسودة'],
+    ])('%s: a line\'s goods are those of its own warehouse', async (kind) => {
+      await begin(kind);
+      expect(options('الصنف').join()).toContain('طماطم');
+      await page.type(page.field('البند'), 'pl4');
+      await storeOf('w2', 'مخزن الفرع', [storeItem({ itemId: 'i5', itemNameAr: 'عدس', qty: 6, shared: 1 })]);
+      expect(options('الصنف').join()).toContain('عدس (الرصيد 6)');
+      expect(options('الصنف').join()).not.toMatch(/بصل|طماطم/);
+      await page.type(page.field('البند'), '');
+      await storeOf(null, 'مخزن المطبخ', [storeItem()]);
+      expect(options('الصنف').join()).toContain('بصل (المشترك 3)');
+    });
+
+    it.each([
+      ['مرتجع', 'حفظ وإرجاع', RETURNS],
+      ['إتلاف', 'حفظ مسودة', WRITE_OFFS],
+    ])('%s: what the other warehouse does not hold is said, and not sent', async (kind, save, address) => {
+      await begin(kind);
+      if (kind === 'مرتجع') await page.type(page.field('إلى المخزن'), 'wh1');
+      else await page.type(page.field('السبب'), 'Spoiled');
+      await fillItem(0, 'i1', '7');
+      await page.press('إضافة صنف');
+      await fillItem(1, 'i2', '2');
+      await page.type(page.field('البند'), 'pl4');
+      await page.press(save);
+      expect(sends()).toBe(0); // what that warehouse holds is not known yet
+      await storeOf('w2', 'مخزن الفرع', [storeItem({ qty: 4, shared: 0 })]);
+      expect(words(form())).toContain('المتاح من «بصل» في «مخزن الفرع» 4 فقط.');
+      expect(words(form())).toContain('«طماطم» غير موجود في «مخزن الفرع».');
+      await page.press(save);
+      expect(sends()).toBe(0);
+      await page.press('حذف السطر', 1);
+      expect(words(form())).not.toContain('طماطم');
+      await page.type(page.field('الكمية'), '4');
+      expect(words(form())).not.toContain('فقط.');
+      await page.press(save);
+      expect(http.expectOne({ method: 'POST', url: address }).request.body).toMatchObject({ lineId: 'pl4', lines: [{ itemId: 'i1', qty: 4 }] });
+    });
+
+    it('another kind lets go of the line, so its goods are those of the kitchen\'s store again', async () => {
+      await begin('مرتجع');
+      await page.type(page.field('البند'), 'pl4');
+      await storeOf('w2', 'مخزن الفرع', [storeItem({ itemId: 'i5', itemNameAr: 'عدس', qty: 6 })]);
+      await fillItem(0, 'i5', '2');
+      await page.press('إتلاف');
+      await storeOf(null, 'مخزن المطبخ', [storeItem()]);
+      expect(words(form())).toContain('«عدس» غير موجود في «مخزن المطبخ».');
+      await page.type(page.field('السبب'), 'Spoiled');
+      await page.press('حفظ مسودة');
+      expect(sends()).toBe(0);
+    });
+  });
+
+  it('no answer: it may have been made, so this is said and the lists are read again', async () => {
+    await start(MANAGER, '&part=returns');
+    await page.type(page.field('إلى المخزن'), 'wh1');
+    await fillItem(0, 'i1', '3');
+    await page.press('حفظ وإرجاع');
+    http.expectOne({ method: 'POST', url: RETURNS }).error(new ProgressEvent('error'));
+    await settle();
+    expect(words(form())).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون الصادر أُنشئ. راجع قائمة الصادر قبل المحاولة مرة أخرى.');
+    expect(asked(RETURNS)).toBe(1);
+    expect(page.field('الكمية').value).toBe('3');
   });
 
   it('says so when the store could not be read, and reads it again', async () => {

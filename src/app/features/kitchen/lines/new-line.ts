@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom, switchMap, timer } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeMade, NO_ANSWER, noAnswer } from '@core/errors/lost-answer';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -28,8 +29,6 @@ export interface NewLineMade {
 
 /** What the warehouse cannot cover of an item (`enough` is the API's own answer to the same sum). */
 const lacks = (i: ProductionLinePreviewItem): number => (i.enough ? 0 : Math.round((i.needed - i.inStore - i.inWarehouse) * 1000) / 1000);
-/** The call went out and no answer came back: what it asked for may have been done. */
-const noAnswer = (e: unknown): boolean => e instanceof HttpErrorResponse && (e.status === 0 || e.status >= 502);
 
 /**
  * The window of «بند إنتاج جديد» (association_docs#93): the meal, the servings and the date. The rest is under «المزيد من
@@ -327,7 +326,7 @@ export class NewLine {
       this.finish({ id, arrival }, !purchase ? 'أُنشئ بند الإنتاج.' : draft ? 'أُنشئ البند وأُضيفت مواده إلى أمر الشراء.' : 'أُنشئ البند وأمر شراء مواده.');
     } catch (e) {
       const unsure = noAnswer(e);
-      this.error.set(unsure ? 'انقطع الاتصال قبل وصول الرد، وقد يكون البند أُنشئ. راجع قائمة البنود قبل المحاولة مرة أخرى.' : this.wordsOf(e));
+      this.error.set(unsure ? mayBeMade('البند', 'قائمة البنود') : this.wordsOf(e));
       if (this.gone) this.toast.show(this.error()!, 'danger');
       else {
         if (unsure) this.unsure.emit();
@@ -365,7 +364,7 @@ export class NewLine {
   }
 
   protected wordsOf(e: unknown): string {
-    if (noAnswer(e)) return 'انقطع الاتصال قبل وصول الرد.';
+    if (noAnswer(e)) return `${NO_ANSWER}.`;
     return e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'حدث خطأ.';
   }
 

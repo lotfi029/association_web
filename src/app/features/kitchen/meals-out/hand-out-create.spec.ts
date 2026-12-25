@@ -140,6 +140,17 @@ describe('HandOutCreate: a new hand-out', () => {
     expect(root().querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it('saved, with no answer to the hand-out: it may have been handed out, and this is said', async () => {
+    await open(COOK);
+    await general();
+    await page.press('حفظ وصرف');
+    http.expectOne({ method: 'POST', url: HAND_OUTS }).flush({ id: HAND_OUT_ID });
+    await settle();
+    http.expectOne(`${HAND_OUTS}/${HAND_OUT_ID}/dispatch`).error(new ProgressEvent('error'));
+    await settle();
+    expect(said).toEqual([{ id: HAND_OUT_ID, handedOut: false, refusal: 'انقطع الاتصال قبل وصول الرد، وقد يكون الصرف تم. راجع حالته قبل المحاولة مرة أخرى.' }]);
+  });
+
   it('a refused save hands out nothing, and keeps what was typed', async () => {
     await open(COOK);
     await general();

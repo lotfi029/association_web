@@ -1,7 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeMade, noAnswer } from '@core/errors/lost-answer';
+import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
@@ -82,7 +84,7 @@ export interface MaterialOutSaved {
               [emptyLabel]="k === 'return' ? 'مرتجع عام (من المشترك)' : 'لا يخص بندًا'"
               [options]="lineOptions()"
               [value]="lineId()"
-              (valueChange)="edit(lineId, $event)"
+              (valueChange)="setLine($event)"
             />
           }
         </div>
@@ -95,10 +97,16 @@ export interface MaterialOutSaved {
             <ams-load-error message="تعذّر تحميل أصناف المخزن." (retried)="store.reload()" />
           } @else if (!store.hasValue()) {
             <ams-loading />
-          } @else if (!storeItems().length) {
-            <p class="note">لا أصناف في مخزن المطبخ.</p>
+          } @else if (!storeItems().length && !misfits().length) {
+            <p class="note">لا أصناف في {{ storeName() }}.</p>
           } @else {
+            @if (lineId()) {
+              <p class="note">الأصناف والأرصدة من {{ storeName() }}، مخزن البند.</p>
+            }
             <app-store-item-lines [storeItems]="storeItems()" [sharedOnly]="!lineId()" [lines]="lines()" (linesChange)="setLines($event)" />
+            @for (why of misfits(); track why) {
+              <p class="refusal" role="alert">{{ why }}</p>
+            }
           }
         </section>
       }
@@ -112,7 +120,7 @@ export interface MaterialOutSaved {
       }
     </ams-quick-create>
   `,
-  styleUrl: '../meals-out/hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class MaterialOutCreate {
   private readonly api = inject(KitchenRunsApiService);
@@ -123,6 +131,9 @@ export class MaterialOutCreate {
 
   readonly kinds = input<readonly OutKind[]>([]);
   readonly saved = output<MaterialOutSaved>();
+  /** No answer came about the record: it may be in the list now. */
+  readonly unsure = output<void>();
+  private readonly destroyed = inject(DestroyRef);
 
   protected readonly labels = OUT_KIND_LABELS;
   protected readonly reasons = REASONS;
@@ -151,11 +162,36 @@ export class MaterialOutCreate {
     return kind === 'return' ? 'حفظ وإرجاع' : 'حفظ مسودة';
   });
 
-  protected readonly store = safeRxResource({ params: () => (this.open() ? {} : undefined), stream: () => this.production.store() });
-  protected readonly storeItems = computed(() => (this.store.hasValue() ? this.store.value().items.filter((i) => i.qty > 0) : []));
-
   protected readonly seesLines = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   private readonly allLines = safeRxResource({ params: () => (this.open() && this.seesLines() ? {} : undefined), stream: () => this.production.lines({}) });
+  /** Where the API takes the goods from: the line's own warehouse, or the kitchen's default one (null). A return leaves it as
+   * it is saved, a write-off when it is confirmed. */
+  private readonly takenFrom = computed(() => (this.allLines.hasValue() ? this.allLines.value().find((l) => l.id === this.lineId())?.warehouseId : null) ?? null);
+  protected readonly store = safeRxResource({
+    params: () => (this.open() ? { warehouseId: this.takenFrom() } : undefined),
+    stream: ({ params }) => this.production.store(params.warehouseId),
+  });
+  protected readonly storeItems = computed(() => (this.store.hasValue() ? this.store.value().items.filter((i) => i.qty > 0) : []));
+  protected readonly storeName = computed(() => {
+    const name = this.store.hasValue() ? this.store.value().storeNameAr : null;
+    return name ? `«${name}»` : 'مخزن المطبخ';
+  });
+
+  /** The items that were in the rows as the line changed, with their names: what they were chosen from may be another store. */
+  private readonly carried = signal<ReadonlyMap<string, string>>(new Map());
+  /** Why such a row does not fit the store its goods would be taken from now. It is not sent until it is changed. */
+  protected readonly misfits = computed<readonly string[]>(() => {
+    if (!this.store.hasValue()) return [];
+    const held = new Map(this.storeItems().map((i) => [i.itemId, this.lineId() ? i.qty : i.shared]));
+    return this.lines().flatMap(({ itemId, qty }) => {
+      const name = this.carried().get(itemId);
+      const there = held.get(itemId);
+      if (name === undefined) return [];
+      if (there === undefined) return [`«${name}» غير موجود في ${this.storeName()}. اختر صنفًا آخر أو احذف سطره.`];
+      return (qty ?? 0) > there ? [`المتاح من «${name}» في ${this.storeName()} ${number(there)} فقط.`] : [];
+    });
+  });
+
   protected readonly lineOptions = computed<readonly FieldOption[]>(() => {
     const kind = this.kind();
     if (!kind || !this.allLines.hasValue()) return [];
@@ -175,6 +211,7 @@ export class MaterialOutCreate {
   start(kind: OutKind | null = null): void {
     this.chosen.set(kind);
     this.lineId.set('');
+    this.carried.set(new Map());
     this.warehouseId.set('');
     this.reason.set('');
     this.returnReason.set('');
@@ -186,12 +223,12 @@ export class MaterialOutCreate {
     this.open.set(true);
   }
 
-  /** The items stay: they are the same store. The line does not, as each kind offers its own. */
+  /** The items stay, and are looked at again in the store they would leave now. The line does not, as each kind offers its own. */
   protected setKind(value: string): void {
     const kind = this.kinds().find((k) => k === value);
     if (!kind || kind === this.kind()) return;
     this.chosen.set(kind);
-    this.lineId.set('');
+    if (this.lineId()) this.moveTo('');
     this.detailed.set(false);
     this.error.set(null);
   }
@@ -199,6 +236,18 @@ export class MaterialOutCreate {
   protected edit(target: { set(value: string): void }, value: string | null): void {
     target.set(value ?? '');
     this.touched.set(true);
+  }
+
+  protected setLine(id: string | null): void {
+    this.moveTo(id ?? '');
+    this.touched.set(true);
+  }
+
+  private moveTo(lineId: string): void {
+    const names = new Map(this.storeItems().map((i) => [i.itemId, i.itemNameAr ?? '—']));
+    this.carried.update((before) => new Map(this.lines().flatMap(({ itemId }) => (itemId ? [[itemId, names.get(itemId) ?? before.get(itemId) ?? '—'] as const] : []))));
+    this.lineId.set(lineId);
+    this.error.set(null);
   }
 
   /** The only warehouse picks itself: that is not something typed here. */
@@ -222,6 +271,8 @@ export class MaterialOutCreate {
     if (lines.some((l) => !l.itemId)) return 'اختر الصنف في كل سطر.';
     if (new Set(lines.map((l) => l.itemId)).size < lines.length) return 'كل صنف مرة واحدة.';
     if (lines.some((l) => !validQty(l.qty))) return 'الكمية أكبر من صفر، بثلاث خانات عشرية على الأكثر.';
+    if (!this.store.hasValue()) return 'لم تُقرأ أصناف المخزن بعد. انتظر ظهورها ثم احفظ.';
+    if (this.misfits().length) return 'عدّل الأصناف التي لا يكفيها المخزن أولًا.';
     return null;
   }
 
@@ -246,7 +297,9 @@ export class MaterialOutCreate {
       this.open.set(false);
       this.saved.emit({ id, kind });
     } catch (e) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الحفظ.');
+      const unsure = noAnswer(e);
+      this.error.set(unsure ? mayBeMade('الصادر', 'قائمة الصادر') : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الحفظ.');
+      if (unsure && !this.destroyed.destroyed) this.unsure.emit();
       // Someone else may have taken from the store: show what it holds now.
       this.store.reload();
     } finally {

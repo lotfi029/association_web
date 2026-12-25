@@ -60,6 +60,9 @@ export function mealScreens() {
     get http(): HttpTestingController {
       return http;
     },
+    get harness(): RouterTestingHarness {
+      return harness;
+    },
     root,
     settle,
     go,

@@ -22,6 +22,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { arabicIncludes } from '@util/arabic-normalize';
 import { enumLabel } from '@util/enum-labels';
+import { isolate } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { kitchenPill } from '../shared/kitchen-pill';
@@ -119,7 +120,7 @@ const READ_LIMIT = 500;
     <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="material-out-filters">
       <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="statuses" [value]="status()" (valueChange)="status.set($event ?? '')" />
     </ams-dialog>
-    <app-material-out-create [kinds]="kinds()" (saved)="onSaved($event)" />
+    <app-material-out-create [kinds]="kinds()" (saved)="onSaved($event)" (unsure)="reload()" />
     <app-material-out-window
       [outId]="drawer.id()"
       [row]="selected()"
@@ -133,7 +134,7 @@ const READ_LIMIT = 500;
       (deleted)="onDeleted()"
     />
   `,
-  styleUrl: '../meals-out/hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class MaterialOutList {
   private readonly api = inject(KitchenRunsApiService);
@@ -284,8 +285,11 @@ export class MaterialOutList {
       await firstValueFrom(call(r.id));
       this.toast.show(done, 'success');
     } catch (e) {
-      this.refusal.set({ id: r.id, text: e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر تنفيذ الإجراء.' });
-      if (this.drawer.id() !== r.id) this.drawer.open(r.id);
+      const text = e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر تنفيذ الإجراء.';
+      this.refusal.set({ id: r.id, text });
+      // Its own window says why, unless another record is open there now.
+      if (!this.drawer.id()) this.drawer.open(r.id);
+      else if (this.drawer.id() !== r.id) this.toast.show(`${isolate(r.number)}: ${text}`, 'danger');
     } finally {
       this.sending.set(false);
       // Read again whatever the answer: a lost answer may still have been done.

@@ -37,7 +37,7 @@ import { StartStep } from './steps/start-step';
       }
     </div>
     @if (store.failure(); as sentence) {
-      <p class="error" role="alert">{{ sentence }}</p>
+      <p class="error no-print" role="alert">{{ sentence }}</p>
     }
     @if (store.seesCost()) {
       <p class="meal" data-testid="line-meal-cost">

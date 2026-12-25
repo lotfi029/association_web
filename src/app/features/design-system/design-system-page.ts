@@ -37,6 +37,7 @@ import { AmsUseBy } from '@ui/use-by/use-by';
 import type { TableColumn } from '@ui/table/table';
 import { downloadCsv, toCsv } from '@core/csv/csv';
 import { AmsRovingRadio } from '@ui/roving/roving-radio';
+import { SEARCH_FAILED } from '@util/latest-search';
 
 interface PagedTableDemoRow {
   readonly id: string;
@@ -364,6 +365,7 @@ interface PagedTableDemoRow {
             [value]="entityPickerValue()"
             (valueChange)="entityPickerValue.set($event)"
           />
+          <ams-entity-picker label="بحث لم ينجح" hint="ابحث بالاسم" [failure]="searchFailed" />
         </div>
       </ams-card>
 
@@ -551,6 +553,7 @@ export class DesignSystemPage {
     { id: 'p4', label: 'سكر' },
     { id: 'p5', label: 'دقيق' },
   ];
+  protected readonly searchFailed = SEARCH_FAILED;
   protected readonly entityPickerValue = signal<string | null>(null);
   protected readonly entityPickerOptions = signal<readonly EntityPickerOption[]>(this.entityPickerCatalog);
   protected readonly entityPickerSelectedLabel = () =>

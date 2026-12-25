@@ -113,7 +113,7 @@ const COLUMNS: readonly TableColumn[] = [
     />
     <app-kitchen-line-window [lineId]="lineId()" [tab]="line.tab()" [run]="line.run()" (tabChange)="line.moveTo($event)" (closed)="closeLine()" />
   `,
-  styleUrl: '../meals-out/hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
   styles: `
     .cell .left { color: var(--warning); font-weight: 500; }
     .linklike { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }

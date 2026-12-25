@@ -283,6 +283,60 @@ describe('HandOutWindow', () => {
     expect([...el.querySelectorAll('button')].map(words)).toEqual(expect.arrayContaining(['تسليم', 'إلغاء الصرف']));
   });
 
+  describe('an answer that comes after another hand-out was opened', () => {
+    const OTHER = '0193a000-0000-7000-8000-000000000043';
+    /** Another hand-out takes the window while the call runs. */
+    async function moveOn(d: MealDistributionSummary): Promise<void> {
+      fixture.componentRef.setInput('handOutId', OTHER);
+      await settle();
+      http.expectOne({ method: 'GET', url: `${HAND_OUTS}/${OTHER}` }).flush({ ...d, id: OTHER });
+      await settle();
+    }
+
+    it('a refused «صرف» is not said on it, and it can be handed out meanwhile', async () => {
+      await open(COOK, handOut());
+      await page.press('صرف');
+      const late = http.expectOne({ method: 'POST', url: `${ONE}/dispatch` });
+      await moveOn(handOut());
+      expect(page.all<HTMLButtonElement>('button').find((b) => words(b) === 'صرف')!.disabled).toBe(false);
+      const why = refusal('MealDistribution.InsufficientStock', 'الحصص المتاحة لا تكفي.');
+      late.flush(why.body, why.options);
+      await settle();
+      expect(words(root())).not.toContain('الحصص المتاحة لا تكفي.');
+      expect(changes).toBe(1);
+    });
+
+    it('a refused delivery is not said on it, and what is typed there stays', async () => {
+      await open(COOK, out());
+      await page.press('تسليم');
+      const late = http.expectOne({ method: 'POST', url: `${ONE}/deliver` });
+      await moveOn(out());
+      await page.type(page.field('اسم المستلم'), 'أحمد');
+      const why = refusal('MealDistribution.InvalidTransition', 'لا يمكن تنفيذ هذا الإجراء.');
+      late.flush(why.body, why.options);
+      await settle();
+      expect(words(root())).not.toContain('لا يمكن تنفيذ هذا الإجراء.');
+      expect(page.field('اسم المستلم').value).toBe('أحمد');
+    });
+
+    it('a refused proof is not said on it, and a cancel that was being written goes with its own', async () => {
+      await open(MANAGER, out());
+      await pickFile();
+      const late = http.expectOne({ method: 'PUT', url: `${ONE}/proof` });
+      await moveOn(out());
+      const why = refusal('File.Invalid', 'الملف غير مقبول.');
+      late.flush(why.body, why.options);
+      await settle();
+      expect(words(root())).not.toContain('الملف غير مقبول.');
+
+      await page.press('إلغاء الصرف');
+      expect(page.byId('reason-window')).not.toBeNull();
+      fixture.componentRef.setInput('handOutId', HAND_OUT_ID);
+      await answer(out());
+      expect(page.byId('reason-window')).toBeNull();
+    });
+  });
+
   it('«تسليم» needs the permission of the call, not of the page', async () => {
     await open([VIEW, CONFIRM], out());
     expect(steps()).toEqual(['تسليم']);

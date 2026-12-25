@@ -32,10 +32,10 @@ import { LineStore } from './line-store';
           <dd><span dir="ltr">{{ r.saDocumentNumber ?? '—' }}</span></dd>
           <dt>دفعة الوجبات</dt>
           <dd>
-            @if (r.batchId) {
+            @if (r.batchId && store.canOpenBatches()) {
               <a routerLink="/kitchen/meals" [queryParams]="{ tab: 'batches', open: r.batchId }" dir="ltr">{{ r.batchNumber ?? '—' }}</a>
             } @else {
-              —
+              <bdi dir="ltr">{{ r.batchNumber ?? '—' }}</bdi>
             }
           </dd>
           @if (r.notes) {

@@ -8,6 +8,7 @@ import { HubPage, HubRouteData, HubSideEntry, HubSideLink } from '@layout/hub/hu
 import { IA_GROUPS, IaPage, tabAnyOf } from '@core/nav/ia';
 import { RECORD_PAGES, RecordPageKind } from '@core/nav/record-pages';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { runInItsLine } from '@features/kitchen/lines/run-address';
 import type { KitchenReportGroup } from '@features/kitchen/reports/report-registry';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 
@@ -157,22 +158,20 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     types: () => import('@features/suppliers/types/supplier-types-tab').then((m) => m.SupplierTypesTab),
   },
 
-  // Kitchen (KW0, KITCHEN-V2-WEB-PLAN §1: the prototype's IA)
+  // Kitchen (association_docs#88): five pages holding the screens from before; the redesign replaces them one at a time.
   ktoday: {
     home: () => import('@features/kitchen/home/kitchen-home-page').then((m) => m.KitchenHomePage),
     board: () => import('@features/kitchen/board/production-board-page').then((m) => m.ProductionBoardPage),
   },
-  // K-R1 (navigation B): «الإنتاج» = the old request and line pages; «التوريد والمخزن» = supply + the store; «الإعداد والسجلات»
-  // = setup + masters + the deletion log.
   kprod: {
-    lines: () => import('@features/kitchen/lines/lines-and-runs-tab').then((m) => m.LinesAndRunsTab),
+    lines: () => import('@features/kitchen/lines/production-lines-list').then((m) => m.ProductionLinesList),
+    meals: () => import('@features/kitchen/masters/meals-list').then((m) => m.MealsList),
   },
   ksupply: {
     store: () => import('@features/kitchen/store/kitchen-store-tab').then((m) => m.KitchenStoreTab),
     'material-requests': () => import('@features/kitchen/supply/requests-and-transfers-tab').then((m) => m.RequestsAndTransfersTab),
-    'purchase-orders': () =>
-      import('@features/kitchen-store/purchase-orders-page').then((m) => m.PurchaseOrdersPage),
-    returns: () => import('@features/kitchen/store/returns-and-write-offs-tab').then((m) => m.ReturnsAndWriteOffsTab),
+    'purchase-orders': () => import('@features/kitchen-store/kitchen-orders-page').then((m) => m.KitchenOrdersPage),
+    returns: () => import('@features/kitchen/store/material-out-list').then((m) => m.MaterialOutList),
   },
   kmeals: {
     batches: () => import('@features/kitchen/meals-out/meal-batches-list').then((m) => m.MealBatchesList),
@@ -180,12 +179,9 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     waste: () => import('@features/kitchen/meals-out/meal-waste-list').then((m) => m.MealWasteList),
   },
   ksetup: {
-    meals: () => import('@features/kitchen/masters/meals-list').then((m) => m.MealsList),
     categories: () => import('@features/kitchen/masters/meal-categories-tab').then((m) => m.MealCategoriesTab),
     'production-settings': () =>
-      import('@features/kitchen/settings/production-settings-tab').then((m) => m.ProductionSettingsTab),
-    'kitchen-warehouses': () =>
-      import('@features/kitchen/settings/kitchen-warehouses-tab').then((m) => m.KitchenWarehousesTab),
+      import('@features/kitchen/settings/warehouses-and-defaults').then((m) => m.WarehousesAndDefaults),
     log: () => import('@features/kitchen/deletion/deletion-log-page').then((m) => m.DeletionLogPage),
   },
 
@@ -306,11 +302,12 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 };
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
-/** BRD: the pages whose forms, confirmations and reasons open in the side window, never centred. */
-const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'spn', 'bset']);
+/** The pages whose forms, confirmations and reasons open in the side window, never centred: BRD, then the kitchen
+ * (association_docs#88). */
+const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'spn', 'bset', 'ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup']);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */
-const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings']);
+const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup']);
 
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];
@@ -495,26 +492,33 @@ export function detailRoutes(): Route[] {
     // KW0 (KITCHEN-V2-WEB-PLAN §1): the kitchen detail pages - each a page component reading `paramMap 'id'`.
     {
       matcher: idMatcher('kitchen/lines'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard(['Kitchen.Production.View'])],
       loadComponent: () => import('@features/kitchen/lines/production-line-page').then((m) => m.ProductionLinePage),
     },
-    {
-      matcher: idMatcher('kitchen/runs'),
-      canMatch: [permissionGuard(['Kitchen.Production.View'])],
-      loadComponent: () => import('@features/kitchen/lines/production-run-page').then((m) => m.ProductionRunPage),
-    },
+    { matcher: idMatcher('kitchen/runs'), canMatch: [permissionGuard(['Kitchen.Production.View'])], canActivate: [runInItsLine], children: [] },
     {
       matcher: idMatcher('kitchen/masters/meals'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard(['Kitchen.Meals.View'])],
+      canDeactivate: [leaveGuard],
       loadComponent: () => import('@features/kitchen/masters/meal-page').then((m) => m.MealPage),
     },
     {
       matcher: idMatcher('kitchen/recipe-versions'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard(['Kitchen.Meals.View'])],
       loadComponent: () => import('@features/kitchen/masters/recipe-version-page').then((m) => m.RecipeVersionPage),
     },
     {
+      matcher: idMatcher('kitchen/meal-batches'),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard(['Kitchen.Stock.View'])],
+      loadComponent: () => import('@features/kitchen/meals-out/meal-batch-page').then((m) => m.MealBatchPage),
+    },
+    {
       matcher: idMatcher('kitchen/meal-distributions'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard(['Kitchen.MealDistributions.View'])],
       loadComponent: () => import('@features/kitchen/meals-out/meal-distribution-page').then((m) => m.MealDistributionPage),
     },
@@ -539,18 +543,21 @@ export function detailRoutes(): Route[] {
       inputs: { open: true, side: 'inventory' },
       drawer: PO_DRAWER,
     }),
-    detail('kitchen/supply/purchase-orders', {
-      title: 'أمر شراء',
-      pageId: 'ksupply',
-      tabId: 'purchase-orders',
-      // The kitchen tab also opens with Kitchen.Store.View, which the PO read refuses - so the page has its own guard.
-      anyOf: KITCHEN_PO_PAGE_READ,
-      read: (id) => `/api/inventory/purchase-orders/${id}`,
-      numberKey: 'number',
-      idInput: 'poId',
-      inputs: { open: true, side: 'kitchen' },
-      drawer: PO_DRAWER,
-    }),
+    {
+      ...detail('kitchen/supply/purchase-orders', {
+        title: 'أمر شراء',
+        pageId: 'ksupply',
+        tabId: 'purchase-orders',
+        // The kitchen tab also opens with Kitchen.Store.View, which the PO read refuses - so the page has its own guard.
+        anyOf: KITCHEN_PO_PAGE_READ,
+        read: (id) => `/api/inventory/purchase-orders/${id}`,
+        numberKey: 'number',
+        idInput: 'poId',
+        inputs: { open: true, side: 'kitchen' },
+        drawer: PO_DRAWER,
+      }),
+      providers: SIDE_WINDOWS,
+    },
     // No `GET /api/suppliers/{id}` or `/api/inventory/warehouses/{id}`: the page reads the whole list (no `page` → every
     // row) and picks the record, which the drawer takes as its row input.
     record('supplier', {

@@ -64,8 +64,10 @@ export class KitchenProductionApiService {
   settings() {
     return this.http.get<ProductionSettings>(`${this.base}/settings`);
   }
+  /** The fund as sent (null clears it); a warehouse becomes the kitchen's default, and null leaves the default as it is. This
+   * is the one call that sets the default warehouse. */
   updateSettings(request: UpdateProductionSettingsRequest) {
-    return this.http.put<void>(`${this.base}/settings`, request);
+    return this.http.put<ProductionSettings>(`${this.base}/settings`, request);
   }
   /** Buy what the chosen lines lack - a new Draft PO, or lines appended to `purchaseOrderId` (a Draft PO). */
   createLinesPurchaseOrder(request: CreateLinePurchaseOrderRequest) {
@@ -136,9 +138,6 @@ export class KitchenProductionApiService {
   /** 409 while open lines use the warehouse or it is the default. */
   removeKitchenWarehouse(id: string) {
     return this.http.delete<void>(`${this.base}/warehouses/${id}`);
-  }
-  setDefaultKitchenWarehouse(id: string) {
-    return this.http.put<void>(`${this.base}/warehouses/${id}/default`, {});
   }
   /** KLF: the old hidden kitchen store's retirement (Settings.View); `None` / `Done` = nothing to do. */
   storeRetirement() {

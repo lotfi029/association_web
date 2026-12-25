@@ -1,7 +1,7 @@
 // KWZ workflow (KITCHEN-V2-WEB-PLAN §5): real actions through the screens, against the live API, as Admin.
 //   0. a meal created through the «جديد» quick-create window;
 //   1. a run confirmed in the line card's dialog → the run, its batch and the produced servings;
-//   2. a dispatched distribution delivered in its page's dialog (receiver, a shortfall with its reason) and a proof uploaded;
+//   2. a dispatched distribution delivered on its page (receiver, a shortfall with its reason) and a proof uploaded;
 //   3. the run deleted through the shared delete dialog (preview → reason → cascade → delete) - KPROOF data only.
 // The setup (kitchen, store, items, meal, approved line, received materials) uses the API's own kv2 proof library.
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kw2-flow.mjs
@@ -91,16 +91,15 @@ try {
   await api('POST', `/api/kitchen/meal-distributions/${d}/dispatch`, admin, {});
   await page.goto(`${WEB_URL}/kitchen/meal-distributions/${d}`);
   await page.waitForLoadState('networkidle');
-  await page.getByTestId('kmd-deliver').click();
-  const dd = page.getByTestId('kmd-deliver-dialog');
+  const dd = page.getByTestId('hand-out-deliver');
   await dd.waitFor();
   await dd.getByLabel('اسم المستلم').fill('KPROOF مدير المدرسة');
   const qty = dd.locator('input[type="number"]').first();
   await qty.fill('8');
-  await dd.getByLabel('سبب النقص (تُسجَّل الحصص الناقصة هدرًا)').fill('KPROOF انسكبت حصتان');
+  await dd.getByLabel('سبب النقص').fill('KPROOF انسكبت حصتان');
   const [delRes] = await Promise.all([
     page.waitForResponse((r) => r.url().includes(`/meal-distributions/${d}/deliver`)),
-    dd.getByRole('button', { name: 'تأكيد التسليم' }).click(),
+    page.getByTestId('kmd-deliver').click(),
   ]);
   log(`  POST /deliver -> ${delRes.status()}`);
   const status = sql1(`select "Status" from kit."MealDistributions" where "Id"='${d}'`);
@@ -112,9 +111,9 @@ try {
     page.waitForResponse((r) => r.url().includes(`/meal-distributions/${d}/proof`) && r.request().method() === 'PUT'),
     page.locator('input[type="file"]').first().setInputFiles(png),
   ]);
-  const shown = await page.getByTestId('kmd-proof-download').waitFor({ timeout: 10000 }).then(() => true, () => false);
+  const shown = await page.getByTestId('kmd-proof-open').waitFor({ timeout: 10000 }).then(() => true, () => false);
   log(`  PUT /proof -> ${upRes.status()}`);
-  check(upRes.status() === 204 && shown, 'the proof is uploaded and offered for download');
+  check(upRes.status() === 204 && shown, 'the proof is uploaded and can be opened');
 
   // 3. delete the browser's run through the shared dialog
   await page.goto(`${WEB_URL}/kitchen/runs/${run.id}`);

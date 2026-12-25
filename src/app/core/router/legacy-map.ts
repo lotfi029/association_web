@@ -21,8 +21,11 @@ export interface LegacyRule {
   readonly drop?: readonly string[];
 }
 
-/** K-R1: the tabs of the new «الإنتاج» page (the KV1 page at the same path used other tab ids). */
-const KITCHEN_PRODUCTION_TABS: readonly string[] = ['lines', 'requests', 'runs', 'extras'];
+/** The tabs of the «الإنتاج» page, the old ids it still takes among them (the KV1 page at the same path used other tab ids). */
+const KITCHEN_PRODUCTION_TABS: readonly string[] = ['lines', 'meals', 'requests', 'runs', 'extras'];
+
+/** association_docs#88: the setup page's tabs that are «الوجبات والوصفات» of «الإنتاج» now (KLF: the destinations landed there). */
+const MEALS_SETUP_TABS: readonly string[] = ['meals', 'destinations'];
 
 /** INV3-W5 (WD6): INV2 report key → V3 report key (+ a pre-set filter). `supplier-catalogue` → the suppliers' catalogue tab. */
 const OLD_INVENTORY_REPORTS: readonly (readonly [
@@ -236,7 +239,8 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/deliveries', to: '/kitchen/supply', query: { tab: 'transfers' } },
   { from: '/kitchen/stock', to: '/kitchen/supply', query: { tab: 'store' } },
   { from: '/kitchen/write-offs', to: '/kitchen/supply', query: { tab: 'write-offs' } },
-  { from: '/kitchen/returns', to: '/kitchen/supply', query: { tab: 'returns' } },
+  // association_docs#98: returns and write-offs are one list, and `part` is the kind it opens on.
+  { from: '/kitchen/returns', to: '/kitchen/supply', query: { tab: 'returns', part: 'returns' } },
   { from: '/kitchen/meal-batches', to: '/kitchen/meals', query: { tab: 'batches' } },
   { from: '/kitchen/distributions', to: '/kitchen/meals', query: { tab: 'distributions' } },
   { from: '/kitchen/waste', to: '/kitchen/meals', query: { tab: 'waste' } },
@@ -251,7 +255,7 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/purchase-orders', to: '/kitchen/supply', query: { tab: 'purchase-orders' } },
   { from: '/kitchen/kitchens', to: '/kitchen/setup', query: { tab: 'production-settings' } },
   { from: '/kitchen/seasons', to: '/kitchen/production', query: { tab: 'lines' } },
-  { from: '/kitchen/recipes', to: '/kitchen/setup', query: { tab: 'meals' } },
+  { from: '/kitchen/recipes', to: '/kitchen/production', query: { tab: 'meals' } },
   { from: '/kitchen/reports/:key', to: '/reports', query: { m: 'kitchen', r: ':key' } },
   // K-R1 (navigation B): every rule points straight at its final page (a conditional rule fires only on the URL the
   // user asked for, never on one another rule produced).
@@ -269,21 +273,25 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/kitchen/lines', to: '/kitchen/production', query: { tab: 'lines' }, when: (q) => !q['tab'] },
   { from: '/kitchen/lines', to: '/kitchen/production' },
   { from: '/kitchen/requests', to: '/kitchen/production', query: { tab: 'lines' }, drop: ['open', 'new'] },
-  // «المواد» → supply and the store, both on «التوريد والمخزن».
+  // KV1's «المواد» → today's «المواد».
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'material-requests' }, when: (q) => !q['tab'] || q['tab'] === 'requests', drop: ['new'] },
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'transfers' }, when: (q) => q['tab'] === 'deliveries', drop: ['open'] },
   { from: '/kitchen/materials', to: '/kitchen/supply', query: { tab: 'store' }, when: (q) => q['tab'] === 'stock' },
-  { from: '/kitchen/materials', to: '/kitchen/supply', when: (q) => q['tab'] === 'write-offs' || q['tab'] === 'returns' },
-  // KV2's «مواد المطبخ حسب البند» → «التوريد والمخزن» (a tab carries).
+  { from: '/kitchen/materials', to: '/kitchen/supply', query: { part: 'returns' }, when: (q) => q['tab'] === 'returns' },
+  { from: '/kitchen/materials', to: '/kitchen/supply', when: (q) => q['tab'] === 'write-offs' },
+  // KV2's «مواد المطبخ حسب البند» → «المواد» (a tab carries).
   { from: '/kitchen/store', to: '/kitchen/supply', query: { tab: 'store' }, when: (q) => !q['tab'] },
+  { from: '/kitchen/store', to: '/kitchen/supply', query: { part: 'returns' }, when: (q) => q['tab'] === 'returns' },
   { from: '/kitchen/store', to: '/kitchen/supply' },
-  // KV2's «الوجبات والوصفات» and «سجل الحذف» → «الإعداد والسجلات».
-  { from: '/kitchen/masters', to: '/kitchen/setup', query: { tab: 'meals' }, when: (q) => !q['tab'] },
+  // association_docs#88: «الوجبات والوصفات» moved from the setup page to «الإنتاج». KV2's page of that name lands there too; its
+  // other tabs and «سجل الحذف» are on «الإعدادات».
+  { from: '/kitchen/setup', to: '/kitchen/production', query: { tab: 'meals' }, when: (q) => MEALS_SETUP_TABS.includes(q['tab'] ?? '') },
+  { from: '/kitchen/masters', to: '/kitchen/production', query: { tab: 'meals' }, when: (q) => !q['tab'] || MEALS_SETUP_TABS.includes(q['tab']) },
   { from: '/kitchen/masters', to: '/kitchen/setup' },
   { from: '/kitchen/deletion-log', to: '/kitchen/setup', query: { tab: 'log' } },
   // The one path both IAs use: the old recipes list was /kitchen/meals (bare or `?open=<meal>`); the new page is always
   // linked with its tab (`IaPage.requiresTab`), so an old URL (never a `tab`) keeps meaning the recipes list.
-  { from: '/kitchen/meals', to: '/kitchen/setup', query: { tab: 'meals' }, when: (q) => !('tab' in q) },
+  { from: '/kitchen/meals', to: '/kitchen/production', query: { tab: 'meals' }, when: (q) => !('tab' in q) },
 
   // Finance
   { from: '/finance/dashboard', to: '/finance' },

@@ -68,6 +68,10 @@ export interface IaTab {
   /** BRD: a sub-screen of another tab of the page (that tab's id). It keeps its own address and guard, but the tab strip
    * does not list it: the strip shows its parent as active, and the parent tab links to it. */
   readonly under?: string;
+  /** association_docs#88: old records that left the menu. The tab keeps its address and guard, but it brings no page to the
+   * menu, and the tab strip lists it only while it is on screen or work waits in it. It comes last on its page, so the bare
+   * address opens a listed tab first. */
+  readonly unlisted?: true;
 }
 
 /** D4: a page header action — opens a tab's create form (`?<tabParam>=<tab>&new=1`), shown with its permission. */
@@ -491,17 +495,18 @@ export const IA_GROUPS: readonly IaGroup[] = [
     id: 'kit',
     label: 'المطبخ',
     icon: 'chef',
-    // KW0 (KITCHEN-V2-WEB-PLAN §1): the prototype's IA. Every old kitchen URL is a redirect (legacy-map.ts).
+    // association_docs#88 (spec #109): five pages named after the work - المطبخ · الإنتاج · المواد · الوجبات · الإعدادات. The page
+    // ids, paths and tab ids are the ones from before (pins and stored links hold them); only «الوجبات والوصفات» moved, from
+    // the setup page to «الإنتاج». Every old kitchen URL is a redirect (legacy-map.ts).
     pages: [
       {
         id: 'ktoday',
-        label: 'تقارير المطبخ',
-        title: 'تقارير المطبخ',
+        label: 'المطبخ',
         icon: 'dashboard',
         path: '/kitchen',
         tabParam: 'tab',
-        // KRP (owner, 2026-12-11): «تقارير المطبخ» opens on the reports (no charts); the production board is the second tab.
-        // An old `tab=today` link (K-R4) lands on the board.
+        // The reports (KRP) and the production board, until the new home replaces both. An old `tab=today` link (K-R4) lands
+        // on the board.
         tabAliases: { today: 'board' },
         tabs: [
           tab('home', 'التقارير', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
@@ -509,17 +514,24 @@ export const IA_GROUPS: readonly IaGroup[] = [
         ],
       },
       {
-        // K-R1 (navigation B): requests, lines, runs and extras on one page. Always linked with its tab: the old KV1
-        // «الإنتاج» page used this path too (legacy-map.ts).
+        // The lines, and the meals with their recipes. Always linked with its tab: the old KV1 «الإنتاج» page used this path
+        // too (legacy-map.ts).
         id: 'kprod',
         label: 'الإنتاج',
-        title: 'الإنتاج',
         icon: 'flame',
         path: '/kitchen/production',
-        ownsPaths: ['/kitchen/lines', '/kitchen/runs', '/kitchen/extras', '/kitchen/operational-plans', '/kitchen/meal-plans'],
+        ownsPaths: [
+          '/kitchen/lines',
+          '/kitchen/runs',
+          '/kitchen/extras',
+          '/kitchen/operational-plans',
+          '/kitchen/meal-plans',
+          '/kitchen/masters',
+          '/kitchen/recipe-versions',
+        ],
         tabParam: 'tab',
         requiresTab: true,
-        // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.
+        // The runs have no list any more (association_docs#94), nor have the requests and the extras: their old links open the lines.
         tabAliases: { runs: 'lines', requests: 'lines', extras: 'lines' },
         actionsLabel: 'جديد',
         actions: [
@@ -530,40 +542,42 @@ export const IA_GROUPS: readonly IaGroup[] = [
             tab: 'lines',
             permission: 'Kitchen.Production.Create',
           },
+          { id: 'meal', label: 'وجبة', tab: 'meals', permission: 'Kitchen.Meals.Create' },
         ],
         tabs: [
           tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], null, { badgeKeys: ['readyLn'] }),
+          tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),
         ],
       },
       {
         id: 'ksupply',
-        label: 'التوريد والمخزن',
-        title: 'التوريد ومخزن المطبخ',
+        label: 'المواد',
         icon: 'truck',
         path: '/kitchen/supply',
         ownsPaths: ['/kitchen/store'],
         tabParam: 'tab',
-        // K-R5: four tabs - requests hold the transfers, returns hold the write-offs (each behind a switch, `part=`).
+        // K-R5: requests hold the transfers behind a switch (`part=`); returns and write-offs are one list, and `part` is its ready list.
         tabAliases: { transfers: 'material-requests', 'write-offs': 'returns' },
         tabs: [
-          tab('store', 'مخزن المطبخ', ['Kitchen.Stock.View'], null),
-          tab('material-requests', 'طلبات المواد والاستلام', ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View'], null, {
-            badgeKeys: ['pendTrf'],
-          }),
+          tab('store', 'المخزن', ['Kitchen.Stock.View'], null),
           tab('purchase-orders', 'أوامر الشراء', ['Kitchen.Store.View', 'Kitchen.Purchases.Receive'], null, {
             context: 'kitchen',
             badgeKeys: ['openPo'],
           }),
-          tab('returns', 'المرتجعات والإتلاف', ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'], null),
+          tab('returns', 'الصادر', ['Kitchen.MaterialReturns.View', 'Kitchen.MaterialWriteOffs.View'], null),
+          // Nothing creates a request or a transfer any more: the old ones open by their addresses.
+          tab('material-requests', 'طلبات المواد والاستلام', ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View'], null, {
+            badgeKeys: ['pendTrf'],
+            unlisted: true,
+          }),
         ],
       },
       {
         id: 'kmeals',
-        label: 'الوجبات والصرف',
-        title: 'الوجبات الجاهزة والصرف',
+        label: 'الوجبات',
         icon: 'salad',
         path: '/kitchen/meals',
-        ownsPaths: ['/kitchen/meal-distributions'],
+        ownsPaths: ['/kitchen/meal-distributions', '/kitchen/meal-batches'],
         tabParam: 'tab',
         requiresTab: true,
         // K-R5: runs live behind the lines tab's switch (`part=runs`); an old `tab=runs` link lands there.
@@ -589,33 +603,29 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('batches', 'الوجبات الجاهزة', ['Kitchen.Stock.View'], null, {
             badgeKeys: ['expMeals'],
           }),
-          tab('distributions', 'صرف الوجبات', ['Kitchen.MealDistributions.View'], null, {
+          tab('distributions', 'الصرف', ['Kitchen.MealDistributions.View'], null, {
             badgeKeys: ['draftKmd'],
           }),
-          tab('waste', 'هدر الوجبات', ['Kitchen.MealWaste.View'], null),
+          tab('waste', 'الهدر', ['Kitchen.MealWaste.View'], null),
         ],
       },
       {
-        // K-R1: kitchens, seasons, meals and recipes, categories and the deletion log (KLF: destinations removed).
         id: 'ksetup',
-        label: 'الإعداد والسجلات',
-        title: 'إعداد المطبخ',
-        icon: 'bookOpen',
+        label: 'الإعدادات',
+        title: 'إعدادات المطبخ',
+        icon: 'settings',
         path: '/kitchen/setup',
-        // PNK: kitchens and seasons are gone; an old tab id lands on the production settings.
-        tabAliases: { kitchens: 'production-settings', seasons: 'production-settings', destinations: 'meals' },
-        ownsPaths: ['/kitchen/masters', '/kitchen/recipe-versions', '/kitchen/deletion-log'],
+        // association_docs#101: three sections in a side list. The warehouses joined the defaults, so the default warehouse is
+        // set in one place. PNK: kitchens and seasons are gone; every old tab id lands there.
+        tabAliases: { 'kitchen-warehouses': 'production-settings', kitchens: 'production-settings', seasons: 'production-settings' },
+        ownsPaths: ['/kitchen/deletion-log'],
         tabParam: 'tab',
-        actionsLabel: 'جديد',
-        actions: [
-          { id: 'meal', label: 'وجبة', tab: 'meals', permission: 'Kitchen.Meals.Create' },
-        ],
+        layout: 'side',
         tabs: [
-          tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),
           tab('categories', 'تصنيفات الوجبات', ['Kitchen.Meals.View'], null),
-          tab('production-settings', 'إعدادات الإنتاج', ['Kitchen.Settings.View'], null),
-          tab('kitchen-warehouses', 'مخازن المطبخ', ['Kitchen.Settings.View'], null),
-          tab('log', 'سجل الحذف', ['Kitchen.Production.View'], null),
+          tab('production-settings', 'المخازن والقيم الافتراضية', ['Kitchen.Settings.View'], null),
+          // The gate of `GET /api/kitchen/deletion-log`.
+          tab('log', 'سجل الحذف', ['Kitchen.Settings.View'], null),
         ],
       },
     ],
@@ -852,9 +862,9 @@ export function tabAllowed(t: IaTab, has: (p: string) => boolean): boolean {
   return t.anyOf.some(has) && (t.allOf ?? []).every(has);
 }
 
-/** A page (nav item, page shell) is visible when any of its tabs is; Home always is. */
+/** A page is in the person's menu when any of its tabs is theirs, an `unlisted` one aside; Home always is. */
 export function pageAllowed(page: IaPage, has: (p: string) => boolean): boolean {
-  return page.tabs.length === 0 || page.tabs.some((t) => tabAllowed(t, has));
+  return page.tabs.length === 0 || page.tabs.some((t) => !t.unlisted && tabAllowed(t, has));
 }
 
 /** The page owning a path (longest prefix wins, over `path` and `ownsPaths`), or null. */
@@ -897,7 +907,7 @@ export function canOpen(
 ): boolean {
   const page = pageForPath(path.split('?')[0]);
   if (!page) return false;
-  if (tab === null) return pageAllowed(page, has);
+  if (tab === null) return page.tabs.length === 0 || page.tabs.some((t) => tabAllowed(t, has));
   const id = page.tabAliases?.[tab] ?? tab;
   const t = page.tabs.find((x) => x.id === id);
   return !!t && tabAllowed(t, has);

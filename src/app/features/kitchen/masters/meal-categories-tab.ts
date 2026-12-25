@@ -1,166 +1,169 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  Component,
-  Injector,
-  afterNextRender,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import type { MealCategoryItem } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsField } from '@ui/field/field';
+import { AmsCard } from '@ui/card/card';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
-import { KitchenListShell, activeChips, activeMatch, matchesSearch } from '../shared/kitchen-list-shell';
+import { activeMatch, countBy, matchesSearch } from '../shared/kitchen-list-shell';
+
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'name', label: 'التصنيف', stackRole: 'main' },
+  { key: 'meals', label: 'الوجبات' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRole: 'action' };
+
+const STATES: readonly FieldOption[] = [
+  { value: 'active', label: 'نشط' },
+  { value: 'inactive', label: 'غير نشط' },
+];
 
 /**
- * KW1 (BRD §4.2 ME-2): «تصنيفات الوجبات» — a lookup (`/api/kitchen/meal-categories`, inactive included). Add, rename and
- * activate are `Kitchen.Meals.Update` (the API's gate for every category write); delete is `Kitchen.Meals.Delete` through the
- * one kitchen delete dialog (kind `category`). An inactive category stays on the meals that hold it.
+ * «تصنيفات الوجبات» (association_docs#101): the categories (inactive included), each with how many meals hold it. A row opens its
+ * window. Adding, renaming and stopping need `Kitchen.Meals.Update` (the API's gate for every category write); deleting needs
+ * `Kitchen.Meals.Delete` and goes through the one kitchen delete dialog. A stopped category stays on the meals that hold it.
  */
 @Component({
   selector: 'app-kitchen-meal-categories-tab',
-  imports: [KitchenListShell, AmsButton, AmsField, AmsPill, AmsQuickCreate, KitchenDeleteDialog],
-  styleUrl: './kw-page.scss',
+  imports: [AmsButton, AmsCard, AmsCellTemplateDirective, AmsEmpty, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPill, AmsQuickCreate, AmsTable, KitchenDeleteDialog],
+  styleUrl: '../settings/section-list.scss',
   template: `
-    <div class="pagehead">
-      <div>
-        <h1>تصنيفات الوجبات</h1>
-        <p>
-          تصنيف الوجبة لتجميعها في القوائم والتقارير. التصنيف غير النشط يبقى على وجباته ولا يُختار
-          لوجبة جديدة.
-        </p>
-      </div>
+    <ams-card [flush]="true" heading="تصنيفات الوجبات" subheading="تُجمع بها الوجبات في القوائم والتقارير. غير النشط يبقى على وجباته ولا يُختار لوجبة جديدة.">
       @if (canEdit()) {
-        <div class="pagehead__actions">
-          <ams-button variant="primary" data-testid="kcat-new" (click)="openForm(null)"
-            >تصنيف جديد</ams-button
-          >
+        <div amsCardActions class="create">
+          <ams-button variant="primary" data-testid="kcat-new" (click)="openForm(null)">تصنيف جديد</ams-button>
         </div>
       }
-    </div>
-
-    <app-kitchen-list-shell
-      testId="kcat"
-      searchPlaceholder="ابحث باسم التصنيف"
-      [(search)]="search"
-      [chips]="chips()"
-      chipsLabel="التفعيل"
-      [(chip)]="chip"
-      [total]="rows().length"
-      unit="تصنيف"
-    >
-      @if (res.isLoading() && !res.hasValue()) {
-        <div class="loading">جارٍ التحميل…</div>
+      @if (res.hasValue()) {
+        <div class="find">
+          <ams-field label="بحث" placeholder="ابحث باسم التصنيف" [value]="search()" (valueChange)="search.set($event ?? '')" />
+          <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="الكل" [options]="states" [value]="state()" (valueChange)="state.set($event ?? '')" />
+        </div>
+        @if (rows().length) {
+          <div class="rows">
+            <ams-table
+              label="تصنيفات الوجبات"
+              [stack]="true"
+              [customizable]="false"
+              [columns]="columns()"
+              [rows]="rows()"
+              [rowId]="rowId"
+              [cellText]="cellText"
+              [interactiveRows]="canEdit()"
+              (rowClicked)="openForm($event)"
+            >
+              <ng-template amsCellTemplate="name" let-row><strong>{{ row.nameAr }}</strong></ng-template>
+              <ng-template amsCellTemplate="status" let-row>
+                <ams-pill [variant]="row.isActive ? 'success' : 'archived'">{{ cellText(row, 'status') }}</ams-pill>
+              </ng-template>
+              <ng-template amsCellTemplate="actions" let-row>
+                <span class="actions">
+                  @if (canEdit()) {
+                    <ams-button variant="ghost" size="sm" (click)="openForm(row)">تعديل</ams-button>
+                    <ams-button variant="ghost" size="sm" [disabled]="busyId() === row.id" (click)="toggle(row)">{{ row.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}</ams-button>
+                  }
+                  @if (canDelete()) {
+                    <ams-button variant="ghost" size="sm" (click)="askDelete(row)">حذف</ams-button>
+                  }
+                </span>
+              </ng-template>
+            </ams-table>
+          </div>
+        } @else {
+          <ams-empty [message]="all().length ? 'لا نتائج للبحث.' : 'لا توجد تصنيفات بعد.'" />
+        }
       } @else if (res.error()) {
-        <div class="missing" role="alert">
-          تعذّر تحميل التصنيفات.
-          <ams-button size="sm" (click)="res.reload()">إعادة المحاولة</ams-button>
-        </div>
+        <ams-load-error message="تعذّر تحميل التصنيفات." (retried)="res.reload()" />
       } @else {
-        <div class="rows">
-          @for (c of rows(); track c.id) {
-            <div class="row" data-testid="kcat-row">
-              <div>
-                <b>{{ c.nameAr }}</b>
-              </div>
-              <div class="end">
-                <ams-pill [variant]="c.isActive ? 'success' : 'archived'">{{
-                  c.isActive ? 'نشط' : 'غير نشط'
-                }}</ams-pill>
-                @if (canEdit()) {
-                  <ams-button variant="ghost" size="sm" (click)="openForm(c)">تعديل</ams-button>
-                  <ams-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="busyId() === c.id"
-                    (click)="toggle(c)"
-                  >
-                    {{ c.isActive ? 'إلغاء التفعيل' : 'تفعيل' }}
-                  </ams-button>
-                }
-                @if (canDelete()) {
-                  <ams-button variant="ghost" size="sm" (click)="askDelete(c)">حذف</ams-button>
-                }
-              </div>
-            </div>
-          } @empty {
-            <p class="empty-note">{{ all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد تصنيفات.' }}</p>
-          }
-        </div>
+        <ams-loading />
       }
-    </app-kitchen-list-shell>
+    </ams-card>
 
     <ams-quick-create
       [title]="editing() ? 'تعديل التصنيف' : 'تصنيف جديد'"
-      saveLabel="حفظ"
+      saveLabel="حفظ التصنيف"
+      formKey="meal-category"
+      testId="kcat-form"
       [showMore]="false"
       [(open)]="formOpen"
       [busy]="saving()"
-      testId="kcat-form"
+      [dirty]="typed()"
       (saved)="save()"
     >
-      <ams-field
-        label="اسم التصنيف"
-        [value]="name()"
-        (valueChange)="name.set($any($event) ?? '')"
-      />
+      <ams-field label="اسم التصنيف" [value]="name()" (valueChange)="name.set($event ?? '')" />
       @if (formError(); as e) {
-        <p class="inline-error" role="alert">{{ e }}</p>
+        <p class="refusal" role="alert">{{ e }}</p>
       }
     </ams-quick-create>
 
-    <app-kitchen-delete-dialog
-      kind="category"
-      [id]="deleting()?.id ?? null"
-      [label]="'التصنيف ' + (deleting()?.nameAr ?? '')"
-      (deleted)="res.reload()"
-    />
+    <app-kitchen-delete-dialog kind="category" [id]="deleting()?.id ?? null" [label]="'التصنيف ' + (deleting()?.nameAr ?? '')" (deleted)="res.reload()" />
+    <ams-leave-confirm />
   `,
 })
-export class MealCategoriesTab {
+export class MealCategoriesTab implements AsksBeforeLeaving {
   private readonly api = inject(KitchenMastersApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
+  private readonly injector = inject(Injector);
 
-  protected readonly canEdit = computed(() =>
-    this.permissions.has(KitchenPermissions.Meals.Update),
-  );
-  protected readonly canDelete = computed(() =>
-    KitchenDeleteDialog.allowed(this.permissions, 'category'),
-  );
+  protected readonly canEdit = computed(() => this.permissions.has(KitchenPermissions.Meals.Update));
+  protected readonly canDelete = computed(() => KitchenDeleteDialog.allowed(this.permissions, 'category'));
+  protected readonly columns = computed(() => (this.canEdit() || this.canDelete() ? [...COLUMNS, ACTIONS] : COLUMNS));
+  protected readonly states = STATES;
 
   protected readonly res = safeRxResource({ stream: () => this.api.categories(true) });
-  protected readonly search = signal('');
-  protected readonly chip = signal('all');
-  protected readonly chips = computed(() => activeChips(this.res.hasValue() ? this.all() : null, this.chip()));
-  protected readonly rows = computed(() =>
-    this.all().filter((c) => activeMatch(this.chip(), c.isActive) && matchesSearch(this.search(), c.nameAr)),
-  );
-  protected readonly all = computed<readonly MealCategoryItem[]>(() =>
-    [...(this.res.value() ?? [])].sort(
-      (a, b) => Number(b.isActive) - Number(a.isActive) || a.nameAr.localeCompare(b.nameAr, 'ar'),
-    ),
-  );
+  /** A category carries no count: the meals are read for it, with the same permission. */
+  private readonly meals = safeRxResource({ stream: () => this.api.meals({ includeInactive: true }) });
+  private readonly mealsIn = computed(() => {
+    const meals = this.meals.value();
+    return meals ? countBy(meals, (m) => m.categoryId ?? '') : null;
+  });
 
+  protected readonly search = signal('');
+  protected readonly state = signal('');
+  protected readonly all = computed<readonly MealCategoryItem[]>(() =>
+    [...(this.res.value() ?? [])].sort((a, b) => Number(b.isActive) - Number(a.isActive) || a.nameAr.localeCompare(b.nameAr, 'ar')),
+  );
+  protected readonly rows = computed(() => this.all().filter((c) => activeMatch(this.state() || 'all', c.isActive) && matchesSearch(this.search().trim(), c.nameAr)));
+
+  protected readonly rowId = (c: MealCategoryItem): string => c.id;
+  protected readonly cellText = (c: MealCategoryItem, key: string): string => {
+    switch (key) {
+      case 'meals': {
+        const counts = this.mealsIn();
+        return counts ? number(counts[c.id] ?? 0) : '—';
+      }
+      case 'status':
+        return c.isActive ? 'نشط' : 'غير نشط';
+      default:
+        return '';
+    }
+  };
+
+  // ─── the window ──────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly formOpen = signal(false);
   protected readonly editing = signal<MealCategoryItem | null>(null);
   protected readonly name = signal('');
+  protected readonly typed = computed(() => this.name().trim() !== (this.editing()?.nameAr ?? ''));
   protected readonly saving = signal(false);
   protected readonly formError = signal<string | null>(null);
-  protected readonly busyId = signal<string | null>(null);
-  protected readonly deleting = signal<MealCategoryItem | null>(null);
 
   protected openForm(c: MealCategoryItem | null): void {
     this.editing.set(c);
@@ -171,10 +174,7 @@ export class MealCategoriesTab {
 
   protected async save(): Promise<void> {
     const nameAr = this.name().trim();
-    if (!nameAr) {
-      this.formError.set('اسم التصنيف مطلوب.');
-      return;
-    }
+    if (!nameAr) return this.formError.set('اسم التصنيف مطلوب.');
     const c = this.editing();
     this.saving.set(true);
     this.formError.set(null);
@@ -190,6 +190,18 @@ export class MealCategoriesTab {
       this.saving.set(false);
     }
   }
+
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** The route's `leaveGuard` asks here, about the open window. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.saving(), changed: this.formOpen() && this.typed() });
+  }
+
+  // ─── a row's other actions ───────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly busyId = signal<string | null>(null);
+  protected readonly deleting = signal<MealCategoryItem | null>(null);
+  private readonly dialog = viewChild(KitchenDeleteDialog);
 
   protected async toggle(c: MealCategoryItem): Promise<void> {
     this.busyId.set(c.id);
@@ -209,10 +221,7 @@ export class MealCategoriesTab {
     afterNextRender(() => void this.dialog()?.start(), { injector: this.injector });
   }
 
-  private readonly injector = inject(Injector);
-  private readonly dialog = viewChild(KitchenDeleteDialog);
-
   private text(e: unknown): string {
-    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'حدث خطأ.';
+    return e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'حدث خطأ.';
   }
 }

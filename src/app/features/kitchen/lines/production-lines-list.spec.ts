@@ -1,15 +1,65 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { lineProviders, newWorld, type LineWorld } from './line.fixture';
 import { ProductionLinesList } from './production-lines-list';
 
 const SETTINGS = '/api/kitchen/settings';
-const NO_DEFAULT = 'لا يوجد صندوق أو مخزن افتراضي';
+
+describe('ProductionLinesList: a line\'s window and the address', () => {
+  let harness: RouterTestingHarness;
+  let w: LineWorld;
+  const q = (selector: string) => harness.routeNativeElement!.querySelector<HTMLElement>(selector);
+  const url = () => TestBed.inject(Router).url;
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) {
+      harness.detectChanges();
+      await new Promise((r) => setTimeout(r));
+    }
+    harness.detectChanges();
+  };
+  const click = async (selector: string) => {
+    q(selector)!.click();
+    await settle();
+  };
+  async function open(at: string): Promise<void> {
+    window.matchMedia ??= ((m: string) => ({ matches: false, media: m, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+    w = newWorld();
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'lines', component: ProductionLinesList }]), ...lineProviders(w)] });
+    harness = await RouterTestingHarness.create(at);
+    await settle();
+  }
+
+  it('a row opens its line, and the address follows the line, its tab and its closing', async () => {
+    await open('/lines?tab=lines');
+    expect(q('[role="dialog"]')).toBeNull();
+    await click('ams-list-frame tbody tr');
+    expect(q('.ams-drawer h2')!.textContent).toBe('غداء الجمعة');
+    expect(url()).toBe('/lines?tab=lines&open=l1');
+    await click('[data-inner-tab-id="materials"]');
+    expect(url()).toBe('/lines?tab=lines&open=l1&at=materials');
+    await click('[data-testid="drawer-close"]');
+    expect([url(), q('[role="dialog"]')]).toEqual(['/lines?tab=lines', null]);
+  });
+
+  it('after the window the list shows the line as it is now', async () => {
+    await open('/lines?tab=lines&open=l1&at=materials');
+    expect(q('ams-list-frame tbody tr')!.textContent).toContain('جاهز للإنتاج');
+    w.status = 'AwaitingMaterials';
+    await click('[data-testid="drawer-close"]');
+    expect(q('ams-list-frame tbody tr')!.textContent).toContain('بانتظار المواد');
+  });
+
+  it('an address opens the line on its tab', async () => {
+    await open('/lines?open=l1&at=log');
+    expect(q('[role="tabpanel"]:not([hidden])')!.id).toBe('tabpanel-line-log');
+  });
+});
 
 describe('ProductionLinesList: `?new=1` and the production settings', () => {
   let harness: RouterTestingHarness;
@@ -40,21 +90,25 @@ describe('ProductionLinesList: `?new=1` and the production settings', () => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
   });
 
-  it('never reads them for who may not, and opens the window without defaults', async () => {
+  /** The labels of the window's fields: one with no default is asked for, one with a default is under the details. */
+  const labels = (): (string | undefined)[] => [...window_()!.querySelectorAll('label')].map((l) => l.textContent?.trim());
+
+  it('never reads them for who may not, and the window asks for the fund and the warehouse', async () => {
     await open('Kitchen.Production.View', 'Kitchen.Production.Create');
     http.expectNone(SETTINGS);
+    http.expectOne('/api/kitchen/warehouses').flush([]);
+    await settle();
     expect(window_()?.textContent).toContain('بند إنتاج جديد');
-    // Whether there are defaults is not known here, so the window does not say there are none.
-    expect(window_()?.textContent).not.toContain(NO_DEFAULT);
-    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('[data-testid="line-default-fund"]')?.checked).toBe(false);
+    expect(labels()).toEqual(expect.arrayContaining(['الصندوق', 'المخزن']));
   });
 
-  it('waits for them for who may read them, and starts with the defaults', async () => {
+  it('reads them as the window opens for who may, and starts with the defaults', async () => {
     await open('Kitchen.Production.View', 'Kitchen.Production.Create', 'Kitchen.Settings.View');
-    expect(window_()).toBeNull();
+    expect(window_()).not.toBeNull();
     http.expectOne(SETTINGS).flush({ defaultFundId: 'f1', defaultWarehouseId: 'w1' });
     await settle();
-    expect(window_()).not.toBeNull();
-    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('[data-testid="line-default-fund"]')?.checked).toBe(true);
+    expect(labels()).toContain('عدد الحصص');
+    expect(labels()).not.toContain('الصندوق');
+    expect(labels()).not.toContain('المخزن');
   });
 });

@@ -170,8 +170,8 @@ describe('legacy routes (D1)', () => {
   });
 
   it('keeps /kitchen/meals for the old recipes list and the new ready-meals page apart', () => {
-    expect(legacyUrl('/kitchen/meals')).toBe('/kitchen/setup?tab=meals');
-    expect(legacyUrl('/kitchen/meals?open=m1')).toBe('/kitchen/setup?open=m1&tab=meals');
+    expect(legacyUrl('/kitchen/meals')).toBe('/kitchen/production?tab=meals');
+    expect(legacyUrl('/kitchen/meals?open=m1')).toBe('/kitchen/production?open=m1&tab=meals');
     expect(legacyUrl('/kitchen/meals?tab=batches&open=b1')).toBe(
       '/kitchen/meals?tab=batches&open=b1',
     );
@@ -185,8 +185,8 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/kitchen/requests?tab=extras&open=x1')).toBe('/kitchen/production?tab=lines');
     expect(legacyUrl('/kitchen/store')).toBe('/kitchen/supply?tab=store');
     expect(legacyUrl('/kitchen/store?tab=write-offs')).toBe('/kitchen/supply?tab=write-offs');
-    expect(legacyUrl('/kitchen/masters?tab=destinations')).toBe('/kitchen/setup?tab=destinations');
-    expect(legacyUrl('/kitchen/masters')).toBe('/kitchen/setup?tab=meals');
+    expect(legacyUrl('/kitchen/masters?tab=destinations')).toBe('/kitchen/production?tab=meals');
+    expect(legacyUrl('/kitchen/masters')).toBe('/kitchen/production?tab=meals');
     expect(legacyUrl('/kitchen/deletion-log')).toBe('/kitchen/setup?tab=log');
     expect(legacyUrl('/kitchen/extras/e1')).toBe('/kitchen/production?tab=lines');
     // The KV1 «الإنتاج» shared the path: its old tabs (or none) land on the lines, the new tabs are the page.
@@ -205,6 +205,77 @@ describe('legacy routes (D1)', () => {
       const again = legacyTarget(target.path, target.query);
       expect(again === null || (again.path === target.path && again.query['tab'] === target.query['tab']), rule.from).toBe(true);
     }
+  });
+
+  /** Where an address ends: the redirect, then the page's own tab aliases (`HubPage` keeps the old id as `part`). */
+  const opens = (url: string): string => {
+    const at = new URL(legacyUrl(url), 'http://x');
+    const page = IA_PAGES.find((p) => p.path === at.pathname)!;
+    const asked = at.searchParams.get(page.tabParam);
+    const id = asked ? (page.tabAliases?.[asked] ?? asked) : null;
+    const tab = id ? page.tabs.find((t) => t.id === id) : page.tabs[0];
+    const part = asked !== id ? asked : at.searchParams.get('part');
+    return `${page.id}.${tab?.id ?? 'NO SUCH TAB'}${part ? `/${part}` : ''}`;
+  };
+
+  it.each([
+    // «المطبخ»
+    ['/kitchen', 'ktoday.home'],
+    ['/kitchen?tab=home', 'ktoday.home'],
+    ['/kitchen?tab=today', 'ktoday.board/today'],
+    ['/kitchen?tab=board', 'ktoday.board'],
+    ['/kitchen/dashboard', 'ktoday.home'],
+    // «الإنتاج»: the lines, the runs behind their switch, and the meals that moved here from the setup page
+    ['/kitchen/production?tab=lines', 'kprod.lines'],
+    ['/kitchen/production?tab=lines&part=runs', 'kprod.lines/runs'],
+    ['/kitchen/production?tab=runs', 'kprod.lines/runs'],
+    ['/kitchen/lines?tab=runs', 'kprod.lines/runs'],
+    ['/kitchen/production?tab=meals', 'kprod.meals'],
+    ['/kitchen/setup?tab=meals', 'kprod.meals'],
+    ['/kitchen/setup?tab=destinations', 'kprod.meals'],
+    ['/kitchen/recipes', 'kprod.meals'],
+    ['/kitchen/meals', 'kprod.meals'],
+    ['/kitchen/masters?tab=meals', 'kprod.meals'],
+    ['/kitchen/masters?tab=destinations', 'kprod.meals'],
+    // «المواد»: the requests and transfers left the menu, not their addresses
+    ['/kitchen/supply?tab=store', 'ksupply.store'],
+    ['/kitchen/supply?tab=material-requests', 'ksupply.material-requests'],
+    ['/kitchen/supply?tab=material-requests&part=transfers', 'ksupply.material-requests/transfers'],
+    ['/kitchen/supply?tab=transfers', 'ksupply.material-requests/transfers'],
+    ['/kitchen/deliveries', 'ksupply.material-requests/transfers'],
+    ['/kitchen/materials', 'ksupply.material-requests'],
+    ['/kitchen/materials?tab=deliveries', 'ksupply.material-requests/transfers'],
+    ['/kitchen/purchase-orders', 'ksupply.purchase-orders'],
+    ['/kitchen/supply?tab=returns&part=write-offs', 'ksupply.returns/write-offs'],
+    ['/kitchen/supply?tab=write-offs', 'ksupply.returns/write-offs'],
+    ['/kitchen/store?tab=write-offs', 'ksupply.returns/write-offs'],
+    // #98: one list, «الصادر». The addresses of the two old lists open it on their kind (`part`).
+    ['/kitchen/supply?tab=returns', 'ksupply.returns'],
+    ['/kitchen/write-offs', 'ksupply.returns/write-offs'],
+    ['/kitchen/materials?tab=write-offs', 'ksupply.returns/write-offs'],
+    ['/kitchen/returns', 'ksupply.returns/returns'],
+    ['/kitchen/store?tab=returns', 'ksupply.returns/returns'],
+    ['/kitchen/materials?tab=returns', 'ksupply.returns/returns'],
+    // «الوجبات»
+    ['/kitchen/meals?tab=batches', 'kmeals.batches'],
+    ['/kitchen/meals?tab=distributions', 'kmeals.distributions'],
+    ['/kitchen/waste', 'kmeals.waste'],
+    // «الإعدادات»
+    ['/kitchen/setup?tab=categories', 'ksetup.categories'],
+    ['/kitchen/masters?tab=categories', 'ksetup.categories'],
+    ['/kitchen/setup?tab=production-settings', 'ksetup.production-settings'],
+    ['/kitchen/setup?tab=kitchens', 'ksetup.production-settings/kitchens'],
+    ['/kitchen/setup?tab=seasons', 'ksetup.production-settings/seasons'],
+    ['/kitchen/setup?tab=kitchen-warehouses', 'ksetup.production-settings/kitchen-warehouses'],
+    ['/kitchen/kitchens', 'ksetup.production-settings'],
+    ['/kitchen/deletion-log', 'ksetup.log'],
+  ])('#88: %s opens %s', (url, place) => {
+    expect(opens(url)).toBe(place);
+  });
+
+  it('#88: a stored link to the meals keeps the rest of its address', () => {
+    expect(legacyUrl('/kitchen/setup?tab=meals&new=1')).toBe('/kitchen/production?tab=meals&new=1');
+    expect(legacyUrl('/kitchen/masters?tab=meals&page=2')).toBe('/kitchen/production?tab=meals&page=2');
   });
 
   it('INV3-W2 (WD4): every old document URL lands on a tab of the V3 «المستندات» page', () => {

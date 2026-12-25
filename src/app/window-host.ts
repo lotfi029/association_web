@@ -5,7 +5,8 @@ import { NavigationStart, Router } from '@angular/router';
 export interface WindowHost {
   /** Closes the window on screen and says how to know, once the new one is loaded, that it is no longer wanted. */
   ask(): () => boolean;
-  show<T>(type: Type<T>, inputs: Readonly<Record<string, unknown>>): ComponentRef<T>;
+  /** `around` replaces the host's own `elementInjector` for this window. */
+  show<T>(type: Type<T>, inputs: Readonly<Record<string, unknown>>, around?: Injector): ComponentRef<T>;
   close(): void;
   isOpen(window: ComponentRef<unknown>): boolean;
 }
@@ -37,9 +38,9 @@ export function windowHost(elementInjector?: Injector): WindowHost {
       const mine = asked;
       return () => mine !== asked;
     },
-    show(type, inputs) {
+    show(type, inputs, around = elementInjector) {
       close();
-      const ref = createComponent(type, { environmentInjector, elementInjector });
+      const ref = createComponent(type, { environmentInjector, elementInjector: around });
       for (const [name, value] of Object.entries(inputs)) ref.setInput(name, value);
       appRef.attachView(ref.hostView);
       document.body.appendChild(ref.location.nativeElement as HTMLElement);

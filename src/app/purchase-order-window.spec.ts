@@ -20,7 +20,7 @@ describe('purchaseOrderWindow', () => {
 
   beforeEach(async () => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
-    const order = { id: 'po1', number: 'PO_000007', warehouseId: 'w1', warehouseNameAr: 'المخزن الرئيسي', source: 'Manual', status: 'Draft', createdAtUtc: '2026-12-24T08:00:00Z', lines: [], toKitchen: false };
+    const order = { id: 'po1', number: 'PO_000007', warehouseId: 'w1', warehouseNameAr: 'المخزن الرئيسي', source: 'Manual', status: 'Draft', createdAtUtc: '2026-12-24T08:00:00Z', lines: [{ id: 'l1', productId: 'p1', productNameAr: 'أرز', quantity: 5, receivedQuantity: 0, notes: null, estimatedUnitCost: null, uomId: null, conversionFactor: null }], toKitchen: false };
     const handle = (req: HttpRequest<unknown>) => {
       if (req.url === '/api/inventory/purchase-orders/po1') return of(new HttpResponse({ body: order }));
       if (req.url === '/api/inventory/warehouses/mine') return of(new HttpResponse({ body: { hasAll: true, canOperateAll: true, warehouses: [] } }));
@@ -58,6 +58,21 @@ describe('purchaseOrderWindow', () => {
     await vi.waitFor(() => expect(dialogs()).toEqual([]));
     windows.open('po1');
     expect(await manageable()).toBe(false);
+  });
+
+  it('#88: from the kitchen its own confirmations open at the side too; the inventory\'s stay centred', async () => {
+    const ask = async (label: string) => {
+      expect(await manageable()).toBe(true);
+      [...dialogs()[0].querySelectorAll('button')].find((b) => b.textContent!.trim() === label)!.click();
+      await vi.waitFor(() => expect(dialogs()).toHaveLength(2));
+      return !!document.body.querySelector('.ams-dialog');
+    };
+    windows.open('po1', { side: 'inventory' });
+    expect(await ask('بدء التنفيذ')).toBe(true);
+    // #97: the kitchen starts an order in one click, so the window it asks in is the one for a reason.
+    windows.open('po1', { stores: [{ id: 'w1', nameAr: 'المخزن الرئيسي' }] });
+    expect(await ask('إلغاء الأمر')).toBe(false);
+    expect(document.body.querySelector('.ams-reason-dialog')).toBeNull();
   });
 
   it('closes with its button and says so, and goes when the page is left', async () => {

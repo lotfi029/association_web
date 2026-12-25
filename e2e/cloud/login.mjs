@@ -136,8 +136,7 @@ export async function signInOnPage(page, role) {
       page.getByRole('button', { name: 'دخول' }).click(),
     ]);
     if (res.status() === 429 && attempt <= 5) {
-      const retryAfter = Number.parseInt(res.headers()['retry-after'] ?? '', 10);
-      const waitS = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 61;
+      const waitS = retryAfterS(res);
       log(`${role}: login rate limited; waiting ${waitS}s (Retry-After)`);
       await sleep(waitS * 1000);
       continue;
@@ -257,10 +256,54 @@ export async function settled(page, { quiet = 400, timeout = 20000 } = {}) {
   }
 }
 
-/** Navigates within the SPA and waits for the network to settle. */
+/**
+ * Reads until `ok(value)` holds, for `timeout` ms at most, and returns the last value. The page redraws a moment after a
+ * press, so a single read straight after one can still see what stood before it.
+ */
+export async function readUntil(read, ok = Boolean, timeout = 5000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const value = await read();
+    if (ok(value) || Date.now() > end) return value;
+    await sleep(50);
+  }
+}
+
+/**
+ * The calls of a session that failed since it signed in. Before that every session gets one 401: the app asks
+ * `/api/auth/refresh` whether somebody is already signed in. A refresh over the limit is not counted: `visit` repeats it.
+ */
+export function failedCalls(net) {
+  const signedIn = net.findIndex((c) => c.path === '/api/auth/login' && c.status === 200);
+  return net.slice(signedIn + 1).filter((c) => c.status >= 400 && !(c.status === 429 && c.path === '/api/auth/refresh')).map((c) => `${c.status} ${c.path}`);
+}
+
+/** How long a 429 asks to wait: its `Retry-After`, or a whole window of the limit (61 s) when it has none. */
+export function retryAfterS(res) {
+  const s = Number.parseInt(res.headers()['retry-after'] ?? '', 10);
+  return Number.isFinite(s) && s > 0 ? s : 61;
+}
+
+/**
+ * Opens an address and waits for the network to settle. Every opening refreshes the session, 60 times a minute at most
+ * for one IP; one more and the app shows `/login` instead of the page. So a refused refresh is waited out and tried again:
+ * a proof must never look at the sign-in page in the place of the page it asked for.
+ */
 export async function visit(page, path) {
-  await page.goto(`${WEB_URL}${path}`);
-  await page.waitForLoadState('networkidle');
+  for (let attempt = 1; ; attempt++) {
+    let refused = null;
+    const watch = (res) => {
+      if (res.status() === 429 && new URL(res.url()).pathname === '/api/auth/refresh') refused = res;
+    };
+    page.on('response', watch);
+    await page.goto(`${WEB_URL}${path}`);
+    await page.waitForLoadState('networkidle');
+    page.off('response', watch);
+    if (!refused) break;
+    if (attempt === 3) throw new Error(`${path}: the session's refresh is still refused (429)`);
+    log(`${path}: session refresh rate limited; waiting ${retryAfterS(refused)}s`);
+    await sleep(retryAfterS(refused) * 1000);
+  }
   await page.waitForTimeout(300);
   return new URL(page.url()).pathname + new URL(page.url()).search;
 }
@@ -486,6 +529,12 @@ export class Proof {
     this.rows.push({ check: label, ok, detail });
     if (!ok) this.fail(`${label}: ${detail}`);
     else log(`ok   ${label}${detail ? ` — ${detail}` : ''}`);
+  }
+
+  /** `check` for what the page shows after a press: `read` is asked again until it holds, for 5 s at most. */
+  async until(label, read, detail = () => '') {
+    const ok = await readUntil(read);
+    this.check(label, !!ok, await detail());
   }
 
   /** Runs `axeCheck` on the session's current page and records a failure per serious/critical rule (D0 gate: 0). */

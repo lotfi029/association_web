@@ -5,7 +5,7 @@
 //   node e2e/cloud/home-drafts.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { draftIssue, must, tokenFor } from './api.mjs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { failedCalls, latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -54,7 +54,6 @@ async function seed(role) {
 }
 
 const ids = (page, root = id('home-drafts')) => page.$$eval(`${root} [data-draft-id]`, (els) => els.map((e) => e.getAttribute('data-draft-id')));
-const failedCalls = (net) => net.filter((c) => c.status >= 400).map((c) => `${c.status} ${c.path}`);
 
 async function walk(browser, role, viewport, name) {
   const who = `${role} (${name})`;
@@ -68,7 +67,7 @@ async function walk(browser, role, viewport, name) {
   proof.check(`${who}: each entry has its number, and no two are alike`, entries.every((t, i) => t.includes(want[i].number)) && new Set(entries).size === entries.length, entries.join(' | '));
 
   await page.click(id('home-drafts-more'));
-  proof.check(`${who}: the rest open in place`, eq(await ids(page), want.map((d) => d.id)), `${want.length} drafts`);
+  await proof.until(`${who}: the rest open in place`, async () => eq(await ids(page), want.map((d) => d.id)), () => `${want.length} drafts`);
   const small = await page.$$eval(`${id('home-drafts')} a, ${id('home-drafts')} button`, (els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
   proof.check(`${who}: every target is at least 44px`, small === 0, `${small} lower`);
   if (name === 'phone') {

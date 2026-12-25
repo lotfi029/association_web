@@ -1,11 +1,14 @@
-// Linux cloud container only. UIA-R live proof: the Reports catalog and the shared report shell, through the real
-// /login, zero 403, no GUID. Read-only (reports and their CSV only).
+// UIA-R live proof: the Reports catalog and the shared report shell, through the real /login, zero 403, no GUID.
+// Data: the ledger needs more than two pages of movements and the balances two accounts to sort. Where there are fewer, one
+// KPROOF- donation receipt and two KPROOF- cash accounts are added, once, and stay (BR-007). Otherwise nothing is written.
 //   node e2e/cloud/uiar.mjs
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { fileURLToPath } from 'node:url';
+import { must } from './api.mjs';
+import { latinWords, launch, log, login, Proof, readUntil, settled, visit } from './login.mjs';
 
 const proof = new Proof('uiar');
 const browser = await launch();
-const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
+const out = (name) => fileURLToPath(new URL(`./out/${name}`, import.meta.url));
 const catalogReady = (page) => page.locator('.hub--catalog[data-catalog-ready]').waitFor({ timeout: 15000 });
 const sections = (page) => page.$$eval('.rcat__section', (els) => els.map((e) => e.getAttribute('data-section')));
 /** The module buttons: every module the caller may open; the page shows one module's cards at a time. */
@@ -31,13 +34,58 @@ const nameOpens = async (page) => {
   await page.locator('[data-testid="report-view"] .ams-name__open').first().click();
   const window = page.locator('.ams-drawer [role="dialog"], .ams-drawer[role="dialog"]').first();
   const opened = await window.waitFor({ timeout: 15000 }).then(() => true, () => false);
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   await page.keyboard.press('Escape');
   const closed = await window.waitFor({ state: 'detached', timeout: 5000 }).then(() => true, () => false);
   return { opened, closed };
 };
 
+const cairoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+const list = (data) => (Array.isArray(data) ? data : data.items);
+
+/** Movements enough for a third page at 20 rows a page: one donation receipt, a line for each. */
+async function seedLedger() {
+  const wanted = 45;
+  const { totalCount } = await must('Admin', 'GET', '/api/inventory/reports/stock-ledger?page=0&pageSize=1');
+  if (totalCount >= wanted) return;
+  const find = async (path, name, body) => list(await must('Admin', 'GET', path)).find((x) => x.nameAr === name) ?? must('Admin', 'POST', path, { nameAr: name, ...body });
+  const unit = await find('/api/inventory/uoms', 'KPROOF-UIAR وحدة', { symbol: null, allowsFractions: true });
+  const group = await find('/api/inventory/item-groups', 'KPROOF-UIAR قسم', { parentId: null });
+  const item = await find('/api/inventory/items', 'KPROOF-UIAR صنف', { code: null, itemGroupId: group.id, stockUomId: unit.id, attributeIds: null, description: null });
+  const donor = await find('/api/suppliers', 'KPROOF-UIAR متبرع', { supplierType: 'DonorOrganisation' });
+  const mine = await must('Admin', 'GET', '/api/inventory/warehouses/mine');
+  const warehouse = mine.warehouses.find((w) => w.isActive);
+  if (!warehouse) throw new Error('no warehouse to receive into');
+  const header = {
+    postingDate: cairoToday(), sourceWarehouseId: null, targetWarehouseId: warehouse.id, receiptKind: 'Donation', supplierId: donor.id, issueTo: null,
+    familyId: null, beneficiaryId: null, purchaseOrderId: null, reason: null, referenceNumber: null, notes: 'KPROOF-UIAR',
+  };
+  const lines = Array.from({ length: wanted - totalCount }, (_, i) => ({
+    itemId: item.id, uomId: null, qty: i + 1, rate: 10, countedQty: null, returnAgainstLineId: null, purchaseOrderLineId: null,
+    serialNumbers: null, autoNumber: false, unitIds: null, notes: null,
+  }));
+  const receipt = await must('Admin', 'POST', '/api/inventory/purchase-receipts', { header, lines });
+  await must('Admin', 'POST', `/api/inventory/purchase-receipts/${receipt.id}/submit`, {});
+  log(`the ledger had ${totalCount} movements: a KPROOF- receipt of ${lines.length} lines added`);
+}
+
+/** Two accounts with different balances in the first fund the report lists, or there is nothing to sort. */
+async function seedBalances() {
+  const { funds } = await must('Admin', 'GET', `/api/finance/reports/balances?asOf=${cairoToday()}`);
+  if (new Set(funds[0]?.accounts.map((a) => a.balance)).size > 1) return;
+  const fundId = funds[0]?.fundId ?? list(await must('Admin', 'GET', '/api/finance/funds'))[0].id;
+  // The name order is the opposite of the balance order, so a sort by balance has rows to move.
+  for (const [nameAr, openingBalance] of [['KPROOF-UIAR خزنة أ', 900], ['KPROOF-UIAR خزنة ب', 75.5]]) {
+    await must('Admin', 'POST', '/api/finance/accounts', {
+      nameAr, type: 'Cash', fundId, bankName: null, bankBranch: null, accountNumber: null, iban: null, custodianEmployeeId: null, openingBalance, openingDate: cairoToday(), notes: 'KPROOF-UIAR',
+    });
+  }
+  log('two KPROOF- cash accounts added to the first fund');
+}
+
 try {
+  await seedLedger();
+  await seedBalances();
   // ─── each role sees only its own modules in the catalog ───────────────────────────────────────────────────────────
   for (const [role, want] of [
     ['InventoryManager', ['inventory']],
@@ -124,14 +172,18 @@ try {
     return (a + 0.05) / (b + 0.05);
   });
   proof.check('the mark of a title not in use reads at 4.5:1 or more', contrast >= 4.5, contrast.toFixed(2));
-  const figures = async () => (await first.locator('tbody tr td:last-child').allInnerTexts()).map((t) => Number(t.replace(/[^\d.-]/g, '')));
+  const figures = async () => (await first.locator('tbody tr td:last-child').allInnerTexts()).map((t) => Number(t.replace(/,/g, '').match(/-?\d+(\.\d+)?/)?.[0]));
   const ordered = (list, turn) => list.every((n, i) => i === 0 || turn * (n - list[i - 1]) >= 0);
   const balance = first.locator('th button', { hasText: 'الرصيد' });
   await balance.click();
   await p.waitForURL(/[?&]sort=balance\b/);
+  await readUntil(() => sortedBy(p), (s) => s.join() === 'ascending الرصيد↑');
+  const upwards = await figures();
+  proof.check('there are different balances to sort', new Set(upwards).size > 1, upwards.join(', '));
   proof.check('«الرصيد» sorts upwards as numbers, says so (↑) and is in the address; the total stays last', ordered(await figures(), 1) && (await sortedBy(p)).join() === 'ascending الرصيد↑' && (await first.locator('tfoot').innerText()).includes('الإجمالي'), (await sortedBy(p)).join());
   await balance.click();
   await p.waitForURL(/[?&]sort=-balance\b/);
+  await readUntil(() => sortedBy(p), (s) => s.join() === 'descending الرصيد↓');
   proof.check('pressed again it sorts downwards (↓)', ordered(await figures(), -1) && (await sortedBy(p)).join() === 'descending الرصيد↓', (await sortedBy(p)).join());
   await p.reload();
   await p.locator('[data-testid="report-view"] tbody tr').first().waitFor({ timeout: 20000 });
@@ -150,13 +202,12 @@ try {
   await visit(p, '/reports');
   await catalogReady(p);
   await p.locator('[data-testid="report-search"]').fill('اصناف');
-  await p.waitForTimeout(200);
+  await p.locator('.rcat__card mark').first().waitFor();
   const found = await cards(p);
   proof.check('catalog search folds Arabic («اصناف» finds reports about «الأصناف»)', found.length > 0, found.join(','));
   proof.check('the match is highlighted and no module button is the chosen one', (await p.locator('.rcat__card mark').count()) > 0 && (await chosen(p)).length === 0, '');
   await p.locator('[data-testid="report-search"]').fill('حسب');
-  await p.waitForTimeout(200);
-  const across = await sections(p);
+  const across = await readUntil(() => sections(p), (s) => s.length > 1);
   proof.check('one search covers more than one module', across.length > 1, across.join(','));
   await proof.axe(s, '/reports (search results)');
   await proof.sweep(s, 'uiar-catalog-search', {});
@@ -164,10 +215,10 @@ try {
   await p.locator('.rcat__empty').waitFor();
   await proof.axe(s, '/reports (no match)');
   await p.click('.rcat__empty button');
-  proof.check('no match: «مسح البحث» clears the search and the module view is back', (await p.locator('[data-testid="report-search"]').inputValue()) === '' && JSON.stringify(await sections(p)) === '["inventory"]', '');
+  await proof.until('no match: «مسح البحث» clears the search and the module view is back', async () => (await p.locator('[data-testid="report-search"]').inputValue()) === '' && JSON.stringify(await sections(p)) === '["inventory"]');
   await p.click('[data-side-tab][data-tab-id="kitchen"]');
   await p.waitForURL(/m=kitchen/);
-  proof.check('a module button keeps `?m=` and shows that module only', JSON.stringify(await sections(p)) === '["kitchen"]', p.url());
+  await proof.until('a module button keeps `?m=` and shows that module only', async () => JSON.stringify(await sections(p)) === '["kitchen"]', () => p.url());
   await proof.axe(s, '/reports (kitchen)');
   await proof.sweep(s, 'uiar-catalog-kitchen', {});
   const links = await p.$$eval('.rcat__card:has(.rcat__badge--link)', (els) => els.map((e) => e.getAttribute('data-report')));
@@ -182,7 +233,7 @@ try {
   // ─── a card opens the report full width, with a breadcrumb back ───────────────────────────────────────────────────
   await Promise.all([p.waitForURL(/r=stock-ledger/), p.click('[data-report="stock-ledger"]')]);
   await p.locator('.hub--report [data-testid="report-view"]').waitFor({ timeout: 20000 });
-  proof.check('a card opens its report full width (no side list), exactly one h1, the title as h2', (await p.locator('.hside').count()) === 0 && (await h1Count(p)) === 1 && (await p.locator('.hub--report h2').innerText()) === 'دفتر حركة المخزون', '');
+  proof.check('a card opens its report full width (no side list), exactly one h1, the title as h2', (await p.locator('.hside').count()) === 0 && (await h1Count(p)) === 1 && (await p.locator('.hub--report h2').filter({ visible: true }).allInnerTexts()).join() === 'دفتر حركة المخزون', '');
   const reportWords = await latinWords(p, 'main', { allow: ['CSV', 'KPROOF'] });
   proof.check('report view: Arabic only', reportWords.length === 0, reportWords.join(' '));
   await proof.axe(s, 'report view (stock-ledger)');
@@ -205,14 +256,14 @@ try {
   proof.check('stock-ledger size 20, page 2 → `page=2&pageSize=20` in the URL, `page=1` on the wire (0-based)', params(p).page === '2' && params(p).pageSize === '20', req.url().split('?')[1]);
   await p.reload();
   await p.locator('[data-testid="report-view"]').waitFor();
-  proof.check('a reload keeps page 2 and size 20', (await rowsLine(p)).startsWith('يظهر 21 إلى ') && (await pressed(p)) === '20', await rowsLine(p));
+  await proof.until('a reload keeps page 2 and size 20', async () => (await rowsLine(p)).startsWith('يظهر 21 إلى ') && (await pressed(p)) === '20', () => rowsLine(p));
   await typed(p).fill('7');
   await p.waitForURL(/pageSize=7\b/);
   await p.locator('[data-testid="report-view"]').waitFor();
-  proof.check('a typed number is the page size, from page 1', !params(p).page && (await rowsLine(p)).startsWith('يظهر 1 إلى 7 من '), await rowsLine(p));
+  await proof.until('a typed number is the page size, from page 1', async () => !params(p).page && (await rowsLine(p)).startsWith('يظهر 1 إلى 7 من ') && (await p.locator('[data-testid="report-view"] tbody tr').count()) === 7, () => rowsLine(p));
   await typed(p).fill('');
   await p.waitForURL((url) => !url.searchParams.has('pageSize'));
-  proof.check('clearing the box returns to «حسب الشاشة»', (await pressed(p)).startsWith('حسب الشاشة ('), await pressed(p));
+  await proof.until('clearing the box returns to «حسب الشاشة»', async () => (await pressed(p)).startsWith('حسب الشاشة ('), () => pressed(p));
   await proof.step(s, 'report › rows per page', { expectUrl: '/reports' });
   await step(p, 'التالي').click();
   await p.waitForURL(/[?&]page=2\b/);
@@ -259,7 +310,7 @@ try {
   }
 
   // print: A4, the applied filters and the date printed, the chrome hidden
-  await visit(p, '/reports?m=finance&r=ie');
+  await visit(p, '/reports?m=inventory&r=stock-ledger&f.from=2026-01-01'); // a report that has rows (seedLedger)
   await p.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
   await p.evaluate(() => (window.print = () => undefined));
   await p.click('button:has-text("طباعة")');
@@ -273,7 +324,7 @@ try {
     return { title: vis('.ams-print__title'), sub: document.querySelector('.ams-print__sub')?.textContent ?? '', head: vis('.rshell__head'), sidebar: vis('app-sidebar'), table: vis('.ams-print table') };
   });
   proof.check('print: the title, the applied filters and the print date (Cairo) on paper; the shell, sidebar and buttons hidden', printed.title && printed.table && !printed.head && !printed.sidebar && printed.sub.includes('الفترة') === false && printed.sub.includes('من تاريخ') && printed.sub.includes('طُبع في'), JSON.stringify(printed));
-  await p.pdf({ path: out('uiar-print-ie.pdf'), format: 'A4', printBackground: true });
+  await p.pdf({ path: out('uiar-print-ledger.pdf'), format: 'A4', printBackground: true });
   await p.emulateMedia({ media: 'screen' });
 
   // [V8] an old finance link (bare names) opens with the same filters, rewritten once as f.<param>

@@ -6,7 +6,7 @@
 //   node e2e/cloud/settings.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_PAGES, MODULE_SETTINGS_PAGES, pageAllowed, tabAllowed } from '../../src/app/core/nav/ia.ts';
-import { latinWords, launch, log, login, plainText, Proof, tokenClaims, visit, WEB_URL } from './login.mjs';
+import { latinWords, launch, log, login, plainText, Proof, readUntil, tokenClaims, visit, WEB_URL } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -79,7 +79,7 @@ async function association(s, name) {
   const old = await phone.inputValue();
   const typed = old === '0860000067' ? '0860000068' : '0860000067';
   await phone.fill(typed);
-  proof.check(`${name}: the printed header follows what is typed`, (await words(page.locator(id('letterhead-contact')))).includes(typed));
+  await proof.until(`${name}: the printed header follows what is typed`, async () => (await words(page.locator(id('letterhead-contact')))).includes(typed));
 
   await page.locator('[data-section="audit"]').click();
   await question(page).waitFor();
@@ -148,7 +148,7 @@ async function signInText(browser, s, name, phone) {
   try {
     await lines[0].fill('س'.repeat(151));
     await save.click();
-    proof.check(`${name}: a line that is too long is said with its field`, (await words(card)).includes('150 حرفًا على الأكثر'));
+    await proof.until(`${name}: a line that is too long is said with its field`, async () => (await words(card)).includes('150 حرفًا على الأكثر'));
     await page.locator('[data-section="audit"]').click();
     await question(page).waitFor();
     await page.getByRole('button', { name: 'متابعة التعديل', exact: true }).click();
@@ -188,7 +188,7 @@ async function password(s, name) {
   const old = await length.inputValue();
   await length.fill('3');
   await page.locator(`${id('settings-save')} button`).click();
-  const said = await words(page.locator('.hub__panel').getByRole('alert'));
+  const said = await readUntil(async () => plainText((await page.locator('.hub__panel').getByRole('alert').allInnerTexts()).join(' ')).trim());
   proof.check(`${name}: a length out of range is said and not sent`, said.includes('من 6 إلى 128'), said);
   await page.locator('[data-section="audit"]').click();
   await question(page).waitFor();
@@ -209,8 +209,7 @@ async function changeLog(s, name, phone) {
   if (await next.count()) {
     const first = await rows.first().getAttribute('data-row-id');
     await next.click();
-    await page.waitForLoadState('networkidle');
-    proof.check(`${name}: the page is in the address`, new URL(page.url()).searchParams.get('page') === '2' && (await rows.first().getAttribute('data-row-id')) !== first, page.url());
+    await proof.until(`${name}: the page is in the address`, async () => new URL(page.url()).searchParams.get('page') === '2' && (await rows.count()) > 0 && (await rows.first().getAttribute('data-row-id')) !== first, () => page.url());
   }
   await rows.first().click();
   const change = page.locator(id('audit-change'));
@@ -229,7 +228,7 @@ async function changeLog(s, name, phone) {
   await win.getByLabel('إلى', { exact: true }).blur();
   await win.getByRole('button', { name: 'عرض التغييرات', exact: true }).click();
   await page.getByText('لا تغييرات بهذه الشروط.').waitFor();
-  proof.check(`${name}: nothing found is said`, (await rows.count()) === 0);
+  await proof.until(`${name}: nothing found is said`, async () => (await rows.count()) === 0);
   await page.locator(`${id('audit-filters-clear')} button`).click();
   await rows.first().waitFor();
   proof.check(`${name}: «مسح التصفية» brings the log back`, (await rows.count()) > 0);

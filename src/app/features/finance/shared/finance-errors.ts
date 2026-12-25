@@ -69,9 +69,9 @@ export const TRANSACTION_WAY_OUT: Readonly<Record<string, string>> = {
     'الموسم المختار لا يتبع هذا المطبخ — اختر موسمًا من مواسم المطبخ نفسه أو أزل الموسم.',
   // R2W-FU4 (R2-FIX-2 F-3): reversing a collection of a written-off loan.
   'Loan.ReverseWriteOffFirst': 'القرض معفى — اعكس الإعفاء أولًا ثم اعكس التحصيل.',
-  // R2W-FU4 (R2-FIX-1 I-4): reversing a payout while a collection waits.
+  // R2W-FU4 (R2-FIX-1 I-4): reversing a payout while a collection left from before NOAPP is not posted.
   'Loan.HasPendingCollections':
-    'على القرض تحصيلات تنتظر الاعتماد — اعتمدها أو ارفضها أولًا ثم اعكس الصرف.',
+    'على القرض تحصيلات لم تُرحَّل — رحّلها أو ألغِها أولًا ثم اعكس الصرف.',
 };
 
 /** The codes that send the user back to the Draft's edit form (the way out is fixing a field). */

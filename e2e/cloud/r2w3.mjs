@@ -1,18 +1,27 @@
-// R2W3 live proof (Finance rev. 2: the register wizard G3-B, payout request, cancel, concurrent approval), through the
-// real /login. KPROOF-R2W3 data through the API in node; the fin11 loans are not touched (N3).
-//   1. LoansOfficer registers a new borrower + loan in the wizard and requests the payout → FinanceManager approves the
-//      payout document in «الاعتمادات» → the loan page shows 12 installments.
-//   2. A second loan for the same borrower → «قرض متزامن» → the LoansOfficer has no approve button → FinanceManager
-//      approves it on the loan page → «طلب صرف» → approved → Active.
+// R2W3 live proof (Finance rev. 2: the register wizard G3-B, payout, cancel, the concurrent loan), through the real
+// /login. KPROOF-R2W3 data through the API in node; the fin11 loans are not touched (N3).
+//   1. LoansOfficer registers a new borrower + loan in the wizard and pays it out with «صرف القرض الآن»: the document is
+//      posted in the one request (NOAPP), the loan is Active at once and its page shows 12 installments.
+//   2. A second loan for the same borrower → «قرض متزامن», which only marks it: no text promises a manager's approval, the
+//      API saves a Draft (NOAPP) and the payout step is offered → paid out from the loan page → Active at once.
 //   3. A national ID that belongs to an existing (inactive) borrower → 409 → the wizard switches to that borrower.
 //   4. «قرض قائم» is a page action for Loans.Setup (R2W-FU4); cancel: a Draft loan cancelled with a reason → «ملغي».
 import { must } from './api.mjs';
-import { launch, log, login, Proof, visit } from './login.mjs';
-import { approveInUi, field, fundedAccount, loanWorld, money, newTag, nid } from './r2lib.mjs';
+import { launch, log, login, plainText, Proof, visit } from './login.mjs';
+import { approvalWords, field, fundedAccount, loanWorld, money, newTag, nid, toasts } from './r2lib.mjs';
 
 const proof = new Proof('r2w3');
 const browser = await launch();
 const TAG = newTag('R2W3');
+const WINDOW = '[data-testid="drawer-window"]';
+const LOAN_PAGE = '.ams-drawer--page';
+
+/** No text of the wizard or the loan page still tells of the removed approval step. */
+async function noApprovalWords(page, scope, where) {
+  const left = await approvalWords(page, scope);
+  proof.check(`${where}: no «ينتظر الاعتماد» and no «كمسودة»`, left.length === 0, left.join(' | '));
+}
+const buttonText = async (page, id) => (await page.locator(`[data-testid="${id}"] button`).innerText()).trim();
 
 async function wizardNewLoan(page, { nationalId, name, world }) {
   await visit(page, '/finance/loans?tab=loans&new=1');
@@ -41,7 +50,7 @@ try {
   const accountName = `KPROOF-خزينة القرض ${TAG}`;
   log(`data ${TAG}`);
 
-  // ─── 1. LoansOfficer: wizard + payout; FinanceManager approves; 12 installments ──────────────────────────────
+  // ─── 1. LoansOfficer: wizard + payout → Active at once; 12 installments ──────────────────────────────────────
   const lo = await login(browser, 'LoansOfficer');
   const nid1 = nid();
   const name1 = `KPROOF-مستفيد ${TAG}`;
@@ -51,23 +60,29 @@ try {
   await lo.page.click('[data-testid="wizard-save"]');
   await lo.page.waitForSelector('[data-testid="wizard-payout"]');
   await field(lo.page, '[data-testid="wizard-payout"]', 'الحساب', account);
+  const payText = await buttonText(lo.page, 'wizard-payout-request');
+  proof.check('the payout button reads «صرف القرض الآن»', payText === 'صرف القرض الآن', payText);
+  await noApprovalWords(lo.page, WINDOW, 'wizard › payout step');
   await lo.page.click('[data-testid="wizard-payout-request"]');
   await lo.page.waitForSelector('[data-testid="wizard-payout-done"]');
+  const payoutToast = await toasts(lo.page);
   const payoutText = await lo.page.locator('[data-testid="wizard-payout-done"]').innerText();
-  await proof.step(lo, 'wizard › saved + payout requested');
   const loans1 = await must('FinanceManager', 'GET', `/api/finance/loans?search=${encodeURIComponent(nid1)}&page=0&pageSize=5`);
   const loan1 = loans1[0];
-  proof.check('the loan is PayoutPending with a payout document', loan1?.status === 'PayoutPending' && !!loan1.payoutTransactionId && payoutText.includes('EXP'), `${loan1?.status} ${payoutText}`);
+  proof.check('the loan is Active at once with a payout document', loan1?.status === 'Active' && !!loan1.payoutTransactionId && payoutText.includes('EXP'), `${loan1?.status} ${payoutText}`);
+  const paid1 = (await must('FinanceManager', 'GET', `/api/finance/loans/${loan1.id}`)).payoutNumber;
+  proof.check('the toast and the note say the loan was paid out and name the posted document', [payoutToast, payoutText].every((t) => plainText(t).includes(`صُرف القرض ورُحّل المستند ${paid1}`)), `${payoutToast} · ${payoutText}`);
+  proof.check('no second payout is offered', (await lo.page.locator('[data-testid="wizard-payout-request"]').count()) === 0, '');
+  await noApprovalWords(lo.page, WINDOW, 'wizard › paid out');
+  await proof.step(lo, 'wizard › saved + paid out');
 
   const fm = await login(browser, 'FinanceManager');
-  await approveInUi(fm.page, loan1.payoutTransactionId);
-  await proof.step(fm, 'approvals › approve the payout');
   await visit(fm.page, `/finance/loans/${loan1.id}`);
   await fm.page.getByRole('tab', { name: 'الأقساط', exact: true }).click();
   await fm.page.waitForTimeout(300);
   const rows1 = await fm.page.locator('[data-testid="loan-schedule"] tbody tr').count();
   const after1 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan1.id}`);
-  proof.check('after the payout approval: Active, 12 installments on the loan page', after1.loan.status === 'Active' && rows1 === 12, `${after1.loan.status}, ${rows1} rows`);
+  proof.check('after the payout: Active, 12 installments on the loan page', after1.loan.status === 'Active' && rows1 === 12, `${after1.loan.status}, ${rows1} rows`);
   await proof.step(fm, 'loan page › الأقساط (12)');
 
   // ─── 2. the concurrent loan ───────────────────────────────────────────────────────────────────────────────
@@ -75,38 +90,39 @@ try {
   await field(lo.page, '[data-testid="wizard-step-borrower"]', 'الرقم القومي', nid1);
   await lo.page.click('[data-testid="wizard-lookup"]');
   await lo.page.waitForSelector('[data-testid="wizard-found"]');
-  proof.check('same national ID → the borrower card + «قرض متزامن — يحتاج موافقة المدير»', (await lo.page.locator('[data-testid="wizard-concurrent"]').count()) === 1, (await lo.page.locator('[data-testid="wizard-found"]').innerText()).slice(0, 120));
+  proof.check('same national ID → the borrower card + «قرض متزامن», no approval promised', (await lo.page.locator('[data-testid="wizard-concurrent"]').count()) === 1 && !(await lo.page.locator('[data-testid="wizard-found"]').innerText()).includes('موافقة المدير'), (await lo.page.locator('[data-testid="wizard-found"]').innerText()).slice(0, 120));
   await proof.step(lo, 'wizard › found + concurrent warning');
   await lo.page.click('[data-testid="wizard-next"]');
   await field(lo.page, '[data-testid="wizard-step-funding"]', 'نوع التمويل', world.product);
   await field(lo.page, '[data-testid="wizard-step-funding"]', 'اسم المشروع', world.project);
   await lo.page.click('[data-testid="wizard-next"]');
   await lo.page.click('[data-testid="wizard-save"]');
-  await lo.page.waitForSelector('[data-testid="wizard-awaiting"]');
-  proof.check('the second loan is saved «بانتظار موافقة المدير» (no payout step)', (await lo.page.locator('[data-testid="wizard-payout"]').count()) === 0, '');
+  await lo.page.waitForSelector('[data-testid="wizard-payout"]');
+  const second = await lo.page.locator(WINDOW).first().innerText();
+  proof.check('the second loan is saved like any other: the payout step, and no «موافقة المدير»', !second.includes('موافقة المدير') && !second.includes('تنتظر اعتمادك'), '');
+  await noApprovalWords(lo.page, WINDOW, 'wizard › concurrent');
   await proof.step(lo, 'wizard › concurrent saved');
-  const loan2 = (await must('FinanceManager', 'GET', `/api/finance/loans?borrowerId=${loan1.borrowerId}&lifecycle=AwaitingApproval&page=0&pageSize=5`))[0];
-  proof.check('the API: AwaitingApproval, isConcurrent', loan2?.status === 'AwaitingApproval' && loan2.isConcurrent, `${loan2?.status} ${loan2?.isConcurrent}`);
-  await visit(lo.page, `/finance/loans/${loan2.id}`);
-  proof.check('LoansOfficer: no «اعتماد القرض المتزامن» on its own concurrent loan', (await lo.page.locator('[data-testid="loan-approve"]').count()) === 0 && (await lo.page.locator('[data-testid="loan-awaiting-note"]').count()) === 1, '');
-  proof.check('LoansOfficer: no «طلب صرف» while it awaits the manager', (await lo.page.locator('[data-testid="loan-payout"]').count()) === 0, '');
-  await proof.step(lo, 'loan page (concurrent) as LoansOfficer');
+  const loan2 = (await must('FinanceManager', 'GET', `/api/finance/loans?borrowerId=${loan1.borrowerId}&lifecycle=Draft&page=0&pageSize=5`))[0];
+  proof.check('the API: Draft, isConcurrent', loan2?.status === 'Draft' && loan2.isConcurrent, `${loan2?.status} ${loan2?.isConcurrent}`);
 
   await visit(fm.page, `/finance/loans/${loan2.id}`);
   proof.check('FinanceManager: the borrower\'s other loan as a chip', (await fm.page.locator('[data-testid="other-loans"] a').count()) >= 1, '');
-  await fm.page.click('[data-testid="loan-approve"]');
-  await fm.page.waitForSelector('[data-testid="loan-payout"]');
-  proof.check('approved → Draft, «طلب صرف» offered', (await must('FinanceManager', 'GET', `/api/finance/loans/${loan2.id}`)).loan.status === 'Draft', '');
+  const openText = await buttonText(fm.page, 'loan-payout');
+  proof.check('the loan page offers «صرف القرض» and nothing to activate', openText === 'صرف القرض' && (await fm.page.locator('[data-testid="loan-activate"]').count()) === 0, openText);
   await fm.page.click('[data-testid="loan-payout"]');
   await field(fm.page, '[data-testid="loan-payout-form"]', 'الحساب', account);
+  const saveText = await buttonText(fm.page, 'loan-payout-save');
+  proof.check('the payout form\'s button reads «صرف القرض»', saveText === 'صرف القرض', saveText);
+  await noApprovalWords(fm.page, LOAN_PAGE, 'loan page › payout form');
   await fm.page.click('[data-testid="loan-payout-save"]');
-  await fm.page.waitForTimeout(800);
-  const pend2 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan2.id}`);
-  proof.check('the concurrent loan\'s payout requested from its page', pend2.loan.status === 'PayoutPending' && !!pend2.loan.payoutTransactionId, pend2.loan.status);
-  await proof.step(fm, 'loan page › approve concurrent + payout');
-  await approveInUi(fm.page, pend2.loan.payoutTransactionId);
-  proof.check('its payout approved → Active', (await must('FinanceManager', 'GET', `/api/finance/loans/${loan2.id}`)).loan.status === 'Active', '');
-  await proof.step(fm, 'approvals › approve the second payout');
+  await fm.page.waitForSelector('[data-testid="loan-payout-form"]', { state: 'detached' });
+  const toast2 = await toasts(fm.page);
+  const paid2 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan2.id}`);
+  proof.check('the concurrent loan paid out from its page → Active at once', paid2.loan.status === 'Active' && !!paid2.loan.payoutTransactionId, paid2.loan.status);
+  proof.check('its toast names the posted document', plainText(toast2).includes(`صُرف القرض ورُحّل المستند ${paid2.payoutNumber}`), toast2);
+  await proof.until('the page follows: «نشط», and no «صرف القرض» any more', async () => (await fm.page.locator('[data-testid="loan-lifecycle"]').innerText()).trim() === 'نشط' && (await fm.page.locator('[data-testid="loan-payout"]').count()) === 0);
+  await noApprovalWords(fm.page, LOAN_PAGE, 'loan page › paid out');
+  await proof.step(fm, 'loan page › concurrent + payout');
 
   // ─── 3. a duplicate national ID → the existing borrower ─────────────────────────────────────────────────
   const nid3 = nid();
@@ -162,8 +178,11 @@ try {
   await visit(fm.page, `/finance/loans/${draft}`);
   await fm.page.click('[data-testid="loan-cancel"]');
   await fm.page.locator('ams-reason-dialog textarea, ams-reason-dialog input').first().fill('KPROOF إلغاء تجربة');
-  await fm.page.locator('ams-reason-dialog button', { hasText: 'إلغاء القرض' }).click();
-  await fm.page.waitForTimeout(800);
+  // Wait for the answer, not a fixed pause: on a busy machine the cancel took longer than the read after it.
+  await Promise.all([
+    fm.page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === `/api/finance/loans/${draft}/cancel`),
+    fm.page.locator('ams-reason-dialog button', { hasText: 'إلغاء القرض' }).click(),
+  ]);
   proof.check('cancel with a reason → «ملغي»', (await must('FinanceManager', 'GET', `/api/finance/loans/${draft}`)).loan.status === 'Cancelled', '');
   await proof.step(fm, 'loan page › cancel');
   await visit(fm.page, '/finance/loans?tab=loans&new=1');

@@ -83,7 +83,7 @@
       <ng-template amsCellTemplate="status" let-row>
         <ams-pill [variant]="displayStatusPill(row.figures.displayStatus).variant">{{ displayStatusPill(row.figures.displayStatus).label }}</ams-pill>
         @if (row.status === 'PayoutPending') {
-          <ams-pill variant="warning">الصرف ينتظر الاعتماد</ams-pill>
+          <ams-pill variant="warning">الصرف لم يُرحَّل</ams-pill>
         }
         @if (row.isOpeningBalance) {
           <ams-pill variant="neutral" data-testid="row-opening">قرض قائم</ams-pill>

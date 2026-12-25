@@ -20,7 +20,7 @@ export async function categoryByCode(code) {
   return (await must(FM, 'GET', '/api/finance/categories?includeInactive=true')).find((c) => c.code === code);
 }
 
-/** A cash account in `fundKind`'s fund with an approved income `amount` (FinanceManager, AllFunds). */
+/** A cash account in `fundKind`'s fund with a posted income `amount` (FinanceManager, AllFunds); `submit` posts (NOAPP). */
 export async function fundedAccount(tag, { fundKind = 'Loan', label = 'خزينة', amount = 0, categoryCode = 'LOAN-DONATIONS' } = {}) {
   const fund = await fundOf(fundKind);
   const id = (await must(FM, 'POST', '/api/finance/accounts', {
@@ -34,7 +34,6 @@ export async function fundedAccount(tag, { fundKind = 'Loan', label = 'خزين�
       reference: null, notes: 'KPROOF', kitchenId: null, seasonId: null,
     })).id;
     await must(FM, 'POST', `/api/finance/transactions/${income}/submit`, {});
-    await must(FM, 'POST', `/api/finance/transactions/${income}/approve`, {});
   }
   return id;
 }
@@ -60,14 +59,20 @@ export async function registerLoan(role, world, { name, phone = '01000000000', n
   return { loan, borrower: d.loan.borrowerId, number: d.loan.number, nationalId };
 }
 
-/** Payout of a Draft loan from `account`, then FinanceManager approves the payout document → Active. */
+/** Payout of a Draft loan from `account`: the one request creates the document and posts it (NOAPP) → Active. */
 export async function payOut(role, loan, account) {
-  const doc = await must(role, 'POST', `/api/finance/loans/${loan}/payout`, { accountId: account, date: today(), method: null, reference: null });
-  const t = await must(FM, 'GET', `/api/finance/transactions/${doc.transactionId}`);
-  if (t.status === 'Draft') await must(role, 'POST', `/api/finance/transactions/${doc.transactionId}/submit`, {});
-  await must(FM, 'POST', `/api/finance/transactions/${doc.transactionId}/approve`, {});
-  return doc;
+  return must(role, 'POST', `/api/finance/loans/${loan}/payout`, { accountId: account, date: today(), method: null, reference: null });
 }
+
+/** The words of the removed approval step still written in `scope` (a collection and a payout post at once); [] = none. */
+export async function approvalWords(page, scope) {
+  await page.locator(scope).first().waitFor({ timeout: 10000 });
+  const text = (await page.locator(scope).allInnerTexts()).join('\n');
+  return ['ينتظر الاعتماد', 'كمسودة'].filter((w) => text.includes(w));
+}
+
+/** The texts of the toasts on screen now (a plain one stays 2.4 s). */
+export const toasts = async (page) => (await page.locator('.ams-toast').allInnerTexts()).join(' | ');
 
 /** Approves a pending document from its drawer on «الاعتمادات» (`?open=`), as the session's user. */
 export async function approveInUi(page, transactionId) {

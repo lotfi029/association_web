@@ -386,7 +386,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
       await buyAll();
       page.byId('drawer-close')!.click();
       await settle();
-      page.all<HTMLElement>('app-kitchen-list-shell tbody tr')[0].click();
+      page.all<HTMLElement>('ams-list-frame tbody tr')[0].click();
       await settle();
       expect([url(), alerts()]).toEqual(['/lines?tab=lines&open=l1', []]);
     });

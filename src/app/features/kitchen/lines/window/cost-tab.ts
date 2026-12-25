@@ -1,8 +1,8 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { money } from '@core/format/format';
 import { AmsCard } from '@ui/card/card';
 import { AmsPill } from '@ui/pill/pill';
-import { LineOtherCosts } from '../line-other-costs';
+import { LineOtherCostRows } from './line-other-cost-rows';
 import { LineStore } from './line-store';
 
 /** The cost parts the API sends. */
@@ -11,22 +11,21 @@ const PART: Readonly<Record<string, string>> = { Recipe: 'مواد الوصفة'
 /** «التكلفة»: rendered only for a caller who may see costs (`LineStore.tabs`). */
 @Component({
   selector: 'app-kitchen-line-cost-pane',
-  imports: [AmsCard, AmsPill, LineOtherCosts],
+  imports: [AmsCard, AmsPill, LineOtherCostRows],
   template: `
     @let cost = store.card()!.cost;
     <ams-card heading="تكلفة الوجبة">
-      <div class="costblock" data-testid="line-cost-block">
-        <div><span class="muted">المواد</span><b>{{ money(cost.actualCost ?? cost.estCost) }}</b></div>
-        <div><span class="muted">تكاليف أخرى</span><b>{{ money(cost.otherCost) }}</b></div>
-        <div><span class="muted">الإجمالي</span><b>{{ money(cost.totalCost) }}</b></div>
-        <div>
-          <span class="muted">للوجبة</span>
-          <b>{{ money(cost.totalPerServing) }}</b>
-          @if (cost.perServingEstimated) {
-            <ams-pill variant="neutral">تقديري</ams-pill>
-          }
-        </div>
-      </div>
+      <dl class="sums" data-testid="line-cost-block">
+        @for (s of sums(); track s.label) {
+          <dt [class.sums__total]="s.total">
+            {{ s.label }}
+            @if (s.total && !produced()) {
+              <ams-pill variant="neutral">تقديري</ams-pill>
+            }
+          </dt>
+          <dd [class.sums__total]="s.total">{{ money(s.value) }}</dd>
+        }
+      </dl>
 
       <!-- Each part estimated (approval day), current (planned quantities at today's prices) and actual. -->
       <div class="scroll costcompare">
@@ -52,7 +51,7 @@ const PART: Readonly<Record<string, string>> = { Recipe: 'مواد الوصفة'
               <th scope="row">الإجمالي</th>
               <td class="n">{{ money(cost.estTotalCost) }}</td>
               <td class="n">{{ money(cost.currentCost) }}</td>
-              <td class="n">{{ cost.actualCost === null ? '—' : money(cost.totalCost) }}</td>
+              <td class="n">{{ produced() ? money(cost.totalCost) : '—' }}</td>
             </tr>
             <tr>
               <th scope="row">للحصة</th>
@@ -67,8 +66,6 @@ const PART: Readonly<Record<string, string>> = { Recipe: 'مواد الوصفة'
       <details class="costdetails" data-testid="line-cost-details">
         <summary>التفاصيل</summary>
         <dl class="deflist">
-          <dt>تكلفة الهدر</dt>
-          <dd>{{ money(cost.wasteCost) }}</dd>
           <dt>الإضافات على الوجبة</dt>
           <dd>{{ money(cost.extrasCost) }}</dd>
           <dt>إضافات على المصروفات العامة</dt>
@@ -80,12 +77,34 @@ const PART: Readonly<Record<string, string>> = { Recipe: 'مواد الوصفة'
         </dl>
       </details>
     </ams-card>
-    <app-kitchen-line-other-costs [lineId]="store.id()!" [cancelled]="store.status() === 'Cancelled'" [version]="store.version()" (changed)="store.reload()" />
+    <app-kitchen-line-other-cost-rows />
   `,
   styleUrl: '../kitchen-page.scss',
+  styles: `
+    .sums { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 0; }
+    .sums dt, .sums dd { margin: 0; padding-block: var(--s2); border-block-end: 1px solid var(--border); }
+    .sums .sums__total { font-weight: 700; }
+  `,
 })
 export class CostTab {
   protected readonly store = inject(LineStore);
   protected readonly money = money;
   protected readonly PART = PART;
+
+  protected readonly produced = computed(() => (this.store.card()?.producedServings ?? 0) > 0);
+  /** Until something is produced the materials and the total are the estimate: the API's `totalCost` then holds the other
+   * costs alone. The waste is the API's own figure and is in no total. */
+  protected readonly sums = computed(() => {
+    const cost = this.store.card()!.cost;
+    const made = this.produced();
+    const extras = made ? null : (cost.parts?.find((p) => p.part === 'Extras')?.estimated ?? null);
+    return [
+      { label: 'المواد', value: made ? cost.actualCost : cost.estCost, total: false },
+      ...(extras === null ? [] : [{ label: PART['Extras'], value: extras, total: false }]),
+      { label: 'هدر المواد (خارج الإجمالي)', value: cost.wasteCost, total: false },
+      { label: PART['Other'], value: cost.otherCost, total: false },
+      { label: 'الإجمالي', value: made ? cost.totalCost : cost.estTotalCost, total: true },
+      { label: 'تكلفة الوجبة', value: this.store.mealCost(), total: true },
+    ];
+  });
 }

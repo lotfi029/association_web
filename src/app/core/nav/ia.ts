@@ -505,13 +505,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'dashboard',
         path: '/kitchen',
         tabParam: 'tab',
-        // What waits for a decision with the week's figures, and the production board, until the new home replaces both. An old
-        // `tab=today` link (K-R4) lands on the board; `tab=home` was the insights, now a report (legacy-map.ts).
-        tabAliases: { today: 'board' },
-        tabs: [
-          tab('now', 'نظرة عامة', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
-          tab('board', 'اللوحة التشغيلية', ['Kitchen.Production.View'], null),
-        ],
+        // One page (association_docs#103): quick buttons, what waits for a decision, four figures. The board's `tab=board` and
+        // `tab=today` open the lines, and `tab=home`, the old insights, a report (legacy-map.ts).
+        tabs: [tab('now', 'نظرة عامة', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null)],
       },
       {
         // The lines, and the meals with their recipes. Always linked with its tab: the old KV1 «الإنتاج» page used this path

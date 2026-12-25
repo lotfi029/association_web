@@ -161,7 +161,6 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Kitchen (association_docs#88): five pages holding the screens from before; the redesign replaces them one at a time.
   ktoday: {
     now: () => import('@features/kitchen/home/kitchen-home-page').then((m) => m.KitchenHomePage),
-    board: () => import('@features/kitchen/board/production-board-page').then((m) => m.ProductionBoardPage),
   },
   kprod: {
     lines: () => import('@features/kitchen/lines/production-lines-list').then((m) => m.ProductionLinesList),

@@ -58,9 +58,9 @@ async function reads(s, name, permissions) {
   await page.locator('[data-report-view="overview"]').waitFor({ timeout: 20000 });
   proof.check(`${name}: the old address of the insights opens the report`, at(page) === REPORT, at(page));
   await visit(page, '/kitchen');
-  await page.getByTestId('home-tiles').waitFor({ timeout: 20000 });
+  await page.getByTestId('home-tasks').waitFor({ timeout: 20000 });
   const left = await page.locator('main table').count();
-  proof.check(`${name}: «المطبخ» shows what waits, and no insight`, (await page.getByTestId('home-decisions').count()) === 1 && left === 0, `${left} tables`);
+  proof.check(`${name}: «المطبخ» shows what waits, and no insight`, (await page.getByTestId('home-tasks').count()) === 1 && left === 0, `${left} tables`);
   await clean(s, `${name} kitchen`, from);
 }
 

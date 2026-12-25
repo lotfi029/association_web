@@ -26,6 +26,7 @@ import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
 import { AmsStepper, StepperStep } from '@ui/stepper/stepper';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
+import { type ActionTile, AmsActionTiles } from '@ui/action-tiles/action-tiles';
 import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPermissionMatrix, PermissionMatrixEntry, PermissionMatrixRow } from '@ui/permission-matrix/permission-matrix';
@@ -64,6 +65,7 @@ interface PagedTableDemoRow {
     AmsListFrame,
     AmsLoadError,
     AmsLoading,
+    AmsActionTiles,
     AmsModuleHome,
     AmsRecordTop,
     AmsSettingsCard,
@@ -169,6 +171,13 @@ interface PagedTableDemoRow {
             <ams-stat-card label="قيمة مخازن المطابخ" value="22,750" unit="ج.م" caption="خارج المخزون الرئيسي" />
             <ams-stat-card label="تبرعات هذا الشهر" value="14" caption="بقيمة 31,400 ج.م" />
             <ams-stat-card label="أجهزة معارة" value="27" caption="منها واحد متأخر" />
+          </ams-module-home>
+          <p class="ds__note">وقد تسمّي الصفحة ما ينتظر وتعدّه، وتضع أزرارها السريعة قبله وملاحظة تحته. الإجراء الذي رُفض يظهر سببه على صفّه.</p>
+          <ams-module-home heading="المطبخ" subheading="الأربعاء، 23 ديسمبر" tasksHeading="بانتظار قرارك" [tasksCount]="23" [tasks]="quickHomeTasks" figuresHeading="أرقام اليوم" (acted)="lastAction.set($event.item.title)" data-testid="ds-home-quick">
+            <ams-action-tiles homeQuick label="إضافة سريعة" [tiles]="quickHomeTiles" (picked)="lastAction.set($event)" />
+            <span homeNotes>المعروض أهم 2 من 23.</span>
+            <ams-stat-card label="حصص اليوم" value="410" unit="من 500" caption="المنتج من المخطط" />
+            <ams-stat-card label="تنتهي خلال 24 ساعة" value="2" caption="دفعات تحتاج الصرف" tone="warning" />
           </ams-module-home>
           <p class="ds__note">بطاقة وحدة في «الرئيسية»: أيقونة ورأس ملوّن، ورابط اختياري في الرأس.</p>
           <ams-card heading="المطبخ" icon="chef" data-testid="ds-card-band">
@@ -426,6 +435,14 @@ export class DesignSystemPage {
     { id: 'low', title: '3 أصناف تحت حد الطلب', meta: 'عدس أصفر، زيت عباد الشمس، بطانية شتوية', actions: [{ id: 'buy', label: 'شراء', variant: 'primary' }] },
     { id: 'in', title: 'تحويلان ينتظران الاستلام', meta: 'إلى مخزن سنورس، أقدمهما منذ يومين', actions: [{ id: 'receive', label: 'استلام', variant: 'secondary' }] },
     { id: 'late', title: 'إعارة متأخرة', meta: 'سرير طبي، كان موعده منذ 6 أيام', link: '/design-system', linkLabel: 'متابعة' },
+  ];
+  protected readonly quickHomeTiles: readonly ActionTile[] = [
+    { id: 'line', icon: 'chef', title: 'بند إنتاج جديد', line: 'وجبة بعدد حصص وتاريخ', tone: 'none' },
+    { id: 'waste', icon: 'trash', title: 'هدر جديد', line: 'حصص تلفت أو لم تُصرف', tone: 'none' },
+  ];
+  protected readonly quickHomeTasks: readonly AttentionItem[] = [
+    { id: 'meals', title: 'وجبات تنتهي قريبًا', meta: '20 حصة عدس خلال 5 ساعات', tag: 'عاجل', tagTone: 'danger', actions: [{ id: 'give', label: 'صرف', variant: 'primary' }, { id: 'later', label: 'تأجيل للغد', variant: 'secondary' }] },
+    { id: 'order', title: 'أمر شراء لم يبدأ', meta: 'منذ يومين', problem: 'لا أصناف في الأمر.', actions: [{ id: 'start', label: 'بدء التنفيذ', variant: 'primary' }, { id: 'later', label: 'تأجيل للغد', variant: 'secondary' }] },
   ];
   protected readonly savedName = signal('رواد للأعمال الخيرية');
   protected readonly settingName = signal('رواد للأعمال الخيرية');

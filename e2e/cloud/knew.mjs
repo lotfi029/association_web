@@ -1,5 +1,5 @@
 // Linux cloud container only. association_docs#93 live proof: a new production line that buys what it lacks.
-// - Cook, phone: the kitchen home's «بند إنتاج» opens the window; the check follows the servings; what is short is filled as
+// - Cook, phone: the kitchen home's «بند إنتاج جديد» opens the window; the check follows the servings; what is short is filled as
 //   a purchase; a double «إنشاء وشراء المواد» is three calls and one line, and the window becomes that line, waiting to
 //   receive.
 // - KitchenManager, desktop: `?new=1`; the fund and the warehouse come filled under «المزيد من التفاصيل», or are asked for
@@ -110,7 +110,7 @@ async function cook(browser, d) {
   const from = s.net.length;
   const nameAr = `KPROOF-KNEW بند الطباخ ${run}`;
   await visit(page, '/kitchen');
-  await page.locator(id('home-quick')).getByRole('link', { name: 'بند إنتاج', exact: true }).click();
+  await page.locator('[data-tile="line"]').click();
   await form(page).waitFor({ timeout: 15000 });
 
   await fill(page, d.mealId, 4);

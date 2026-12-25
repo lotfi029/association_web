@@ -183,6 +183,13 @@ export function viewFilters(query: string): Record<string, string> {
     .ams-views__menu button:hover {
       background: var(--row-hover);
     }
+    /* PHONE: the row's buttons are 44px tap targets. */
+    @media (max-width: 560px) {
+      .ams-views__view,
+      .ams-views__more {
+        height: 44px;
+      }
+    }
     .ams-views__hint {
       margin: 0;
       color: var(--text-2);

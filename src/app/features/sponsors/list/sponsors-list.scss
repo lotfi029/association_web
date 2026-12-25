@@ -6,7 +6,7 @@ ams-kpi-row {
 }
 
 // Design A (the beneficiaries list's): one card - toolbar, quick chips, the table and the pager. Every toolbar control is
-// the system height (38px).
+// the system height (38px; 44px on a phone).
 .toolbar {
   display: flex;
   align-items: center;
@@ -39,6 +39,9 @@ ams-kpi-row {
     &.is-on {
       border-color: var(--accent-bd);
       color: var(--accent-fg);
+    }
+    @include bp.bp-phone {
+      height: 44px;
     }
   }
   &__badge {

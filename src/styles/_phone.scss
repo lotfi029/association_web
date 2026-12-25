@@ -21,9 +21,11 @@
     font-size: 16px;
   }
 
+  // It fills the field's own height, so it starts at the field's edge.
   :root .ams-date__btn.ams-date__btn {
-    height: 40px;
-    width: 40px;
+    inset-inline-start: 0;
+    width: 44px;
+    height: 44px;
   }
 
   :root .ams-seg__btn.ams-seg__btn,
@@ -31,13 +33,7 @@
     min-height: 44px;
   }
 
-  /* A report's page: the calendar button and the pager reach 44px too. */
-  :root:root .ams-report-shell .ams-date__btn.ams-date__btn {
-    inset-inline-start: 0;
-    width: 44px;
-    height: 44px;
-  }
-
+  /* A report's page: the pager reaches 44px too. */
   :root .ams-report-shell .ams-pager__btn.ams-pager__btn {
     min-width: 44px;
     height: 44px;

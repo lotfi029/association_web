@@ -505,11 +505,11 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'dashboard',
         path: '/kitchen',
         tabParam: 'tab',
-        // The reports (KRP) and the production board, until the new home replaces both. An old `tab=today` link (K-R4) lands
-        // on the board.
+        // What waits for a decision with the week's figures, and the production board, until the new home replaces both. An old
+        // `tab=today` link (K-R4) lands on the board; `tab=home` was the insights, now a report (legacy-map.ts).
         tabAliases: { today: 'board' },
         tabs: [
-          tab('home', 'التقارير', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
+          tab('now', 'نظرة عامة', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
           tab('board', 'اللوحة التشغيلية', ['Kitchen.Production.View'], null),
         ],
       },
@@ -790,7 +790,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         layout: 'catalog',
         tabs: [
           tab('inventory', 'المخزون', ['Inventory.Reports.View'], 'warehouse'),
-          tab('kitchen', 'المطبخ', ['Kitchen.Reports.View'], null),
+          // «ملخص المطبخ» takes the last two, the other kitchen reports the first: each report has its own guard (report-registry.ts).
+          tab('kitchen', 'المطبخ', ['Kitchen.Reports.View', 'Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
           tab('finance', 'الحسابات', ['Finance.Reports.View'], 'fund'),
         ],
       },

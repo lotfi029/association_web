@@ -1692,6 +1692,17 @@ export interface KitchenReportsOverview {
   readonly materials: KitchenReportMaterials;
   readonly purchases: KitchenReportPurchases;
   readonly meals: KitchenReportMeals;
+  /** Each sponsor's lines planned in the period. Absent from an API older than association_docs#102. */
+  readonly sponsors?: readonly KitchenReportSponsor[];
+}
+
+/** Reports/KitchenReportsContracts.cs: the lines PLANNED in the period, what they produced and their full cost. */
+export interface KitchenReportSponsor {
+  readonly supplierId: string;
+  readonly supplierNameAr: string | null;
+  readonly lines: number;
+  readonly produced: number;
+  readonly cost: number | null;
 }
 
 /** Reports/KitchenReportsContracts.cs */
@@ -1778,6 +1789,8 @@ export interface KitchenReportMaterials {
   readonly returnValue: number | null;
   readonly leftoverLines: number;
   readonly leftovers: readonly KitchenReportLeftover[];
+  /** The value of the kitchen warehouses' stock at the moment of the read, whatever the period (#102). */
+  readonly storeValueNow?: number | null;
 }
 
 /** Reports/KitchenReportsContracts.cs */
@@ -1818,6 +1831,8 @@ export interface KitchenReportPurchaseOrder {
   readonly daysOpen: number;
   readonly lineNumber: string | null;
   readonly remainingValue: number | null;
+  /** The line `lineNumber` names (#102). */
+  readonly lineId?: string | null;
 }
 
 /** Reports/KitchenReportsContracts.cs */
@@ -1830,6 +1845,8 @@ export interface KitchenReportMeals {
   readonly expiring: number;
   readonly expiredNotWrittenOff: number;
   readonly batches: readonly KitchenReportBatch[];
+  /** The value of the meals wasted in the period; the wasted materials are `KitchenReportMaterials.wastedValue` (#102). */
+  readonly wastedValue?: number | null;
 }
 
 /** Reports/KitchenReportsContracts.cs */
@@ -1840,6 +1857,8 @@ export interface KitchenReportBatch {
   readonly remaining: number;
   readonly useByUtc: string;
   readonly expired: boolean;
+  /** #102. */
+  readonly mealId?: string;
 }
 
 /** Reports/ReportContracts.cs */

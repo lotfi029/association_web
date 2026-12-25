@@ -13,6 +13,8 @@ export interface ReportColumn<TRow, TCtx, TRef> {
   record?(row: TRow, ctx: TCtx): TRef | null;
   /** A status: its words in a pill of this tone. */
   tone?(row: TRow): PillVariant | null;
+  /** The cell is a document's number. */
+  readonly ltr?: boolean;
 }
 
 /** One cell of `column` as the shell draws it; `opens` answers what opens the record, if this person may. */
@@ -23,5 +25,5 @@ export function reportCell<TRow, TCtx, TRef>(
   opens: (record: TRef | null | undefined) => (() => void) | undefined,
 ): ReportCellVm {
   if (!column) return { text: '' };
-  return { text: column.value(row, ctx), code: column.code?.(row), tone: column.tone?.(row), open: opens(column.record?.(row, ctx)) };
+  return { text: column.value(row, ctx), code: column.code?.(row), tone: column.tone?.(row), ltr: column.ltr, open: opens(column.record?.(row, ctx)) };
 }

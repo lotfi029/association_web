@@ -160,6 +160,63 @@ describe('ams-report-shell (UIA-R)', () => {
     expect(el.querySelector('[data-testid="list-pager"]')).not.toBeNull();
   });
 
+  describe('sections', () => {
+    const amounts = (title: string, values: readonly number[]) => ({
+      title,
+      columns: [{ key: 'name', label: 'الاسم' }, { key: 'n', label: 'العدد' }],
+      rows: values.map((n) => ({ name: `${title} ${n}`, n })),
+      sortValue: (row: unknown, key: string) => (row as Record<string, string | number>)[key],
+      empty: `لا ${title}.`,
+    });
+    const sections = [
+      { key: 'made', title: 'المنتج', metrics: [{ label: 'أُنتج', value: '40', detail: 'من 50' }], tables: [amounts('أيام', [3, 1, 2]), amounts('حالات', [2, 1])] },
+      { key: 'late', title: 'المتأخر', notes: ['حتى اليوم'], tables: [amounts('بنود', [9, 8])] },
+    ];
+    const open = () => setup((h) => h.model.set(vm({ tables: [], metrics: undefined, notes: undefined, totalCount: undefined, sections })));
+    const section = (el: HTMLElement, key: string) => el.querySelector<HTMLElement>(`[data-report-section="${key}"]`)!;
+    const names = (el: HTMLElement) => [...el.querySelectorAll('tbody tr')].map((r) => r.querySelector('td, th')!.textContent!.trim());
+
+    it('come one after another, each under its own title with its figures, notes and tables, all inside what is printed', () => {
+      const { el } = open();
+      expect([...el.querySelectorAll('ams-print-page [data-report-section]')].map((s) => s.querySelector('h3')!.textContent)).toEqual(['المنتج', 'المتأخر']);
+      const made = section(el, 'made');
+      expect(document.getElementById(made.getAttribute('aria-labelledby')!)!.textContent).toBe('المنتج');
+      expect(made.querySelector('ams-metric')!.textContent).toContain('من 50');
+      expect([...made.querySelectorAll('.ams-table-group__title')].map((t) => [t.textContent, t.getAttribute('aria-level')])).toEqual([['أيام', '4'], ['حالات', '4']]);
+      expect(section(el, 'late').textContent).toContain('حتى اليوم');
+    });
+
+    it('a title sorts its own table and no other, and the address counts the tables of the whole report', async () => {
+      const { el, host, render } = open();
+      const press = async (key: string, table: number) => {
+        [...section(el, key).querySelectorAll('ams-table')][table].querySelectorAll<HTMLElement>('th button')[1].click();
+        await render();
+      };
+      await press('made', 1);
+      expect(host.query.sort()).toEqual({ table: 1, key: 'n', descending: false });
+      expect(names(section(el, 'made'))).toEqual(['أيام 3', 'أيام 1', 'أيام 2', 'حالات 1', 'حالات 2']);
+      await press('late', 0);
+      expect(host.query.sort()).toEqual({ table: 2, key: 'n', descending: false });
+      expect(names(section(el, 'late'))).toEqual(['بنود 8', 'بنود 9']);
+      expect(names(section(el, 'made'))).toEqual(['أيام 3', 'أيام 1', 'أيام 2', 'حالات 2', 'حالات 1']);
+    });
+
+    it('with nothing in any table it still shows its figures, and each table says it is empty', () => {
+      const empty = [{ ...sections[0], tables: [amounts('أيام', [])] }];
+      const { el } = setup((h) => h.model.set(vm({ tables: [], totalCount: undefined, sections: empty })));
+      expect(el.querySelector('[data-testid="report-no-match"]')).toBeNull();
+      expect(section(el, 'made').textContent).toContain('40');
+      expect(section(el, 'made').textContent).toContain('لا أيام.');
+    });
+  });
+
+  it('a document number is written from left to right, whether it opens its record or not', () => {
+    const cell = (row: unknown, key: string) => ({ text: 'PO_7', ltr: true, open: key === 'a' ? () => undefined : undefined });
+    const { el } = setup((h) => h.model.set(vm({ tables: [{ columns: [{ key: 'a', label: 'الأمر' }, { key: 'b', label: 'البند' }], rows: [{}], cell }] })));
+    const cells = [...el.querySelectorAll('tbody [dir="ltr"]')];
+    expect(cells.map((c) => [c.tagName, c.textContent])).toEqual([['BUTTON', 'PO_7'], ['SPAN', 'PO_7']]);
+  });
+
   it('shows every visible filter in a labelled row, required first, each control tied to its own label', () => {
     const { el, field } = setup();
     const row = el.querySelector('[data-testid="report-filters"]')!;

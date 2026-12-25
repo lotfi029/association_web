@@ -7,33 +7,11 @@ import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
-import { KitchenHomeApiService, type KitchenHomeGroupBy } from '@data/kitchen/kitchen-home-api';
-import type {
-  KitchenDecision,
-  KitchenHomeLineCost,
-  KitchenReportNote,
-  KitchenReportPeriod,
-  KitchenReportPurchaseOrder,
-} from '@data/kitchen/models/kv2.model';
+import { KitchenHomeApiService } from '@data/kitchen/kitchen-home-api';
+import type { KitchenDecision } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
 import { AmsTrend } from '@ui/chart/trend';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsDateRange } from '@ui/field/date-range';
-import { AmsPill } from '@ui/pill/pill';
-import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
-import { enumLabel } from '@util/enum-labels';
-import {
-  addDays,
-  cairoHour,
-  formatDateOnly,
-  formatDayMonth,
-  formatInstantCairo,
-  formatMonth,
-  inclusiveDayCount,
-  monthStartCairo,
-  todayCairo,
-} from '@util/date';
+import { addDays, cairoHour, formatDateRange, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { readJson, writeJson } from '@util/safe-storage';
 import { ToastBus } from '@util/toast-bus';
@@ -72,11 +50,6 @@ interface QuickAction {
   readonly target: Target;
 }
 
-type PeriodPreset = 'last7' | 'last30' | 'thisMonth' | 'custom';
-
-/** The API's own limit (`KitchenHomePeriod.MaxDays`): a period of up to three years. */
-export const HOME_MAX_DAYS = 1096;
-
 const ACTION_LABELS: Record<string, string> = {
   distribute: 'صرف',
   waste: 'هدر',
@@ -89,52 +62,18 @@ const ACTION_LABELS: Record<string, string> = {
   remind: 'نسخ تذكير',
 };
 
-/** The line statuses in the order a line moves (labels from `kitchenLineStatus`); Cancelled is left out. */
-const LINE_STATUSES = ['Draft', 'AwaitingMaterials', 'Ready', 'InProduction', 'PartiallyProduced', 'Produced', 'ClosedShort'] as const;
-
-/** A report section: its anchor and its name in the section bar. */
-interface ReportSection {
-  readonly id: string;
-  readonly label: string;
-}
-
 const POSTPONE_PREFIX = 'ams.kitchen.home.postponed.';
 const NARROW_DECISIONS = 3;
-const LINE_COST_ROWS = 8;
-
-/** The period a preset names, as of today (Cairo). */
-export function presetRange(preset: Exclude<PeriodPreset, 'custom'>, today: string): { from: string; to: string } {
-  switch (preset) {
-    case 'last7':
-      return { from: addDays(today, -6), to: today };
-    case 'last30':
-      return { from: addDays(today, -29), to: today };
-    case 'thisMonth':
-      return { from: monthStartCairo(), to: today };
-  }
-}
 
 /**
- * KRP (owner, 2026-12-11): «تقارير المطبخ» - every kitchen figure for a period the user picks (7 / 30 days, this month or
- * from–to up to three years), grouped by day, week, month or year. No charts: numbers, lists and small per-period tables.
- * Two reads (`GET /api/kitchen/reports/overview`, `GET /api/kitchen/decisions`): six tiles, up to five notes, production per
- * period (a cut first / last unit is «فترة جزئية»), lines by status and the late ones, cost per meal against its target and
- * its parts, the lines with their cost (a partly produced line is «إنتاج جزئي»), materials, purchases, meals out and the
- * ready meals, and «بانتظار قرارك». Money is «—» when the API sends null (no `Kitchen.Costing.View`).
+ * «المطبخ»: what waits for a decision (`GET /api/kitchen/decisions`), the last seven days' figures and the ways on. The insights
+ * that were here are the report «ملخص المطبخ» (association_docs#102); the figures still come from its read
+ * (`GET /api/kitchen/reports/overview`). The new home (association_docs#103) replaces this page. Money is «—» when the API sends null
+ * (no `Kitchen.Costing.View`).
  */
 @Component({
   selector: 'app-kitchen-home-page',
-  imports: [
-    RouterLink,
-    AmsButton,
-    AmsCard,
-    AmsDateRange,
-    AmsEmpty,
-    AmsPill,
-    AmsSegmented,
-    AmsTrend,
-    KitchenLineWindow,
-  ],
+  imports: [RouterLink, AmsButton, AmsTrend, KitchenLineWindow],
   templateUrl: './kitchen-home-page.html',
   styleUrl: './kitchen-home-page.scss',
 })
@@ -147,72 +86,20 @@ export class KitchenHomePage {
   private readonly poWindow = inject(PURCHASE_ORDER_WINDOW);
 
   protected readonly number = number;
-  protected readonly money = money;
-  protected readonly formatDate = formatDateOnly;
-  protected readonly formatInstant = formatInstantCairo;
 
   private readonly has = (p: string) => this.permissions.has(p);
 
   protected readonly today = todayCairo();
 
-  // ─── the period ──────────────────────────────────────────────────────────────────────────
-  protected readonly preset = signal<PeriodPreset>('last7');
-  protected readonly from = signal(addDays(this.today, -6));
-  protected readonly to = signal(this.today);
-  protected readonly groupBy = signal<KitchenHomeGroupBy>('day');
-
-  protected readonly presetOptions: readonly SegmentOption[] = [
-    { value: 'last7', label: '7 أيام' },
-    { value: 'last30', label: '30 يومًا' },
-    { value: 'thisMonth', label: 'هذا الشهر' },
-    { value: 'custom', label: 'فترة مخصصة' },
-  ];
-  protected readonly groupOptions: readonly SegmentOption[] = [
-    { value: 'day', label: 'يوم' },
-    { value: 'week', label: 'أسبوع' },
-    { value: 'month', label: 'شهر' },
-    { value: 'year', label: 'سنة' },
-  ];
-
-  protected pickPreset(value: string): void {
-    const p = value as PeriodPreset;
-    this.preset.set(p);
-    if (p === 'custom') return;
-    const r = presetRange(p, this.today);
-    this.from.set(r.from);
-    this.to.set(r.to);
-    this.groupBy.set(p === 'last7' ? 'day' : 'week');
-  }
-  protected pickGroup(value: string): void {
-    this.groupBy.set(value as KitchenHomeGroupBy);
-  }
-  protected pickFrom(value: string): void {
-    this.from.set(value);
-  }
-  protected pickTo(value: string): void {
-    this.to.set(value);
-  }
-
-  /** Why the custom period can't be read, or null. */
-  protected readonly periodProblem = computed(() => {
-    const f = this.from();
-    const t = this.to();
-    if (!f || !t) return 'اختر بداية الفترة ونهايتها.';
-    if (t < f) return 'نهاية الفترة قبل بدايتها.';
-    if (inclusiveDayCount(f, t) > HOME_MAX_DAYS) return 'أقصى فترة ثلاث سنوات.';
-    return null;
-  });
-
-  protected readonly report = safeRxResource({
-    params: () => (this.periodProblem() ? undefined : { from: this.from(), to: this.to(), groupBy: this.groupBy() }),
-    stream: ({ params }) => this.api.overview(params.from, params.to, params.groupBy),
-  });
+  /** The week the figures are for, today in it. */
+  private readonly from = addDays(this.today, -6);
+  protected readonly report = safeRxResource({ params: () => true, stream: () => this.api.overview(this.from, this.today, 'day') });
   protected readonly decisionsRead = safeRxResource({ params: () => true, stream: () => this.api.decisions() });
 
   protected readonly data = computed(() => (this.report.hasValue() ? (this.report.value() ?? null) : null));
   protected readonly errorText = computed(() => {
     const e = this.report.error();
-    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر تحميل تقارير المطبخ.';
+    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر تحميل أرقام المطبخ.';
   });
   protected readonly decisionsError = computed(() => {
     const e = this.decisionsRead.error();
@@ -222,38 +109,22 @@ export class KitchenHomePage {
 
   // ─── header ──────────────────────────────────────────────────────────────────────────────
   protected readonly greeting = computed(() => (cairoHour() < 12 ? 'صباح الخير' : 'مساء الخير'));
-  protected readonly rangeLabel = computed(() => `${formatDateOnly(this.from())} – ${formatDateOnly(this.to())}`);
+  protected readonly rangeLabel = formatDateRange(this.from, this.today);
 
   protected readonly quickActions = computed<readonly QuickAction[]>(() => {
-    const items: { key: string; label: string; path: string; tab: string; extra?: Record<string, string>; perm?: string }[] = [
-      { key: 'line', label: 'بند إنتاج', path: '/kitchen/production', tab: 'lines', extra: { new: '1' }, perm: KitchenPermissions.Production.Create },
-      { key: 'board', label: 'اللوحة التشغيلية', path: '/kitchen', tab: 'board' },
-      { key: 'reports', label: 'كل تقارير المطبخ', path: '/reports', tab: 'kitchen', extra: { m: 'kitchen' } },
-      { key: 'distribute', label: 'صرف وجبات', path: '/kitchen/meals', tab: 'distributions', extra: { new: '1' }, perm: KitchenPermissions.MealDistributions.Create },
-      { key: 'waste', label: 'هدر وجبات', path: '/kitchen/meals', tab: 'waste', extra: { new: '1' }, perm: KitchenPermissions.MealWaste.Create },
-      { key: 'store', label: 'مخزن المطبخ', path: '/kitchen/supply', tab: 'store' },
+    const items: { key: string; label: string; path: string; tab: string; query: Record<string, string>; perm?: string }[] = [
+      { key: 'line', label: 'بند إنتاج', path: '/kitchen/production', tab: 'lines', query: { tab: 'lines', new: '1' }, perm: KitchenPermissions.Production.Create },
+      { key: 'board', label: 'اللوحة التشغيلية', path: '/kitchen', tab: 'board', query: { tab: 'board' } },
+      { key: 'summary', label: 'ملخص المطبخ', path: '/reports', tab: 'kitchen', query: { m: 'kitchen', r: 'overview' } },
+      { key: 'reports', label: 'كل تقارير المطبخ', path: '/reports', tab: 'kitchen', query: { m: 'kitchen' }, perm: KitchenPermissions.Reports.View },
+      { key: 'distribute', label: 'صرف وجبات', path: '/kitchen/meals', tab: 'distributions', query: { tab: 'distributions', new: '1' }, perm: KitchenPermissions.MealDistributions.Create },
+      { key: 'waste', label: 'هدر وجبات', path: '/kitchen/meals', tab: 'waste', query: { tab: 'waste', new: '1' }, perm: KitchenPermissions.MealWaste.Create },
+      { key: 'store', label: 'مخزن المطبخ', path: '/kitchen/supply', tab: 'store', query: { tab: 'store' } },
     ];
     return items
       .filter((i) => (!i.perm || this.has(i.perm)) && canOpen(i.path, this.has, i.tab))
-      .map((i) => ({ key: i.key, label: i.label, target: { path: i.path, query: { tab: i.tab, ...(i.extra ?? {}) } } }));
+      .map((i) => ({ key: i.key, label: i.label, target: { path: i.path, query: i.query } }));
   });
-
-  // ─── the section bar ─────────────────────────────────────────────────────────────────────
-  protected readonly sections = computed<readonly ReportSection[]>(() => {
-    const all: ReportSection[] = [
-      { id: 'summary', label: 'الملخص' },
-      { id: 'lines', label: 'الإنتاج' },
-      { id: 'costs', label: 'التكلفة' },
-      { id: 'materials', label: 'المواد' },
-      { id: 'purchases', label: 'المشتريات' },
-      { id: 'meals', label: 'الوجبات' },
-    ];
-    return this.canCost() ? all : all.filter((x) => x.id !== 'costs');
-  });
-
-  protected goTo(id: string): void {
-    document.getElementById('kr-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
 
   // ─── KPIs ────────────────────────────────────────────────────────────────────────────────
   protected readonly tiles = computed<readonly HomeTile[]>(() => {
@@ -314,86 +185,6 @@ export class KitchenHomePage {
     );
     return tiles;
   });
-
-  // ─── notes ───────────────────────────────────────────────────────────────────────────────
-  protected readonly notes = computed<readonly KitchenReportNote[]>(() => this.data()?.notes ?? []);
-
-  protected noteVariant(s: string): 'danger' | 'warning' | 'info' {
-    return s === 'Urgent' ? 'danger' : s === 'Follow' ? 'warning' : 'info';
-  }
-  protected noteLabel(s: string): string {
-    return s === 'Urgent' ? 'عاجل' : s === 'Follow' ? 'متابعة' : 'للعلم';
-  }
-
-  // ─── production per period ───────────────────────────────────────────────────────────────
-  protected periodLabel(p: KitchenReportPeriod): string {
-    switch (this.data()?.groupBy ?? this.groupBy()) {
-      case 'month':
-        return formatMonth(p.from);
-      case 'year':
-        return p.from.slice(0, 4);
-      case 'week':
-        return `${formatDayMonth(p.from)} – ${formatDayMonth(p.to)}`;
-      default:
-        return formatDateOnly(p.from);
-    }
-  }
-  protected readonly periodHeading = computed(() => {
-    switch (this.data()?.groupBy ?? this.groupBy()) {
-      case 'week':
-        return 'الإنتاج لكل أسبوع';
-      case 'month':
-        return 'الإنتاج لكل شهر';
-      case 'year':
-        return 'الإنتاج لكل سنة';
-      default:
-        return 'الإنتاج لكل يوم';
-    }
-  });
-  protected readonly hasPartial = computed(() => (this.data()?.periods ?? []).some((p) => p.partial));
-
-  /** Lines by status, as numbers (the order a line moves); other statuses except Cancelled are «أخرى». */
-  protected readonly lineStatuses = computed(() => {
-    const rows = this.data()?.home.linesByStatus ?? [];
-    const known = new Set<string>(LINE_STATUSES);
-    const out = LINE_STATUSES.map((st) => ({ key: st as string, label: enumLabel('kitchenLineStatus', st), count: rows.find((r) => r.status === st)?.count ?? 0 }));
-    const other = rows.filter((r) => !known.has(r.status) && r.status !== 'Cancelled').reduce((sum, r) => sum + r.count, 0);
-    if (other > 0) out.push({ key: 'other', label: 'أخرى', count: other });
-    return out;
-  });
-  protected readonly lineTotal = computed(() => this.lineStatuses().reduce((s, x) => s + x.count, 0));
-  protected readonly linesLink = computed(() => this.target('/kitchen/production', 'lines'));
-
-  // ─── production lines with their cost ───────────────────────────────────────────────────
-  protected readonly showAllCosts = signal(false);
-  protected readonly costRows = computed<readonly KitchenHomeLineCost[]>(() => {
-    const rows = this.data()?.home.lineCosts?.lines ?? [];
-    return this.showAllCosts() ? rows : rows.slice(0, LINE_COST_ROWS);
-  });
-  protected readonly hiddenCostRows = computed(() => Math.max(0, (this.data()?.home.lineCosts?.lines.length ?? 0) - this.costRows().length));
-  protected lineName(l: { displayNameAr: string | null; number: string }): string {
-    return l.displayNameAr ?? l.number;
-  }
-  protected lineStatus(status: string): string {
-    return enumLabel('kitchenLineStatus', status);
-  }
-  protected openLineRow(lineId: string): void {
-    this.openLine(lineId, null);
-  }
-
-  // ─── purchases ───────────────────────────────────────────────────────────────────────────
-  protected readonly canOpenPurchases = computed(() => canOpen('/kitchen/supply', this.has, 'purchase-orders'));
-  protected openPurchase(po: KitchenReportPurchaseOrder): void {
-    if (!this.canOpenPurchases()) return;
-    this.poWindow.open(po.id, { changed: () => this.reloadAll(), closed: () => this.reloadAll() });
-  }
-
-  // ─── meals ───────────────────────────────────────────────────────────────────────────────
-  protected readonly mealsLink = computed(() => this.target('/kitchen/meals', 'batches'));
-  protected readonly recipientTotal = computed(() => (this.data()?.home.distributedByRecipient ?? []).reduce((s, r) => s + r.servings, 0));
-  protected share(part: number, whole: number): string {
-    return whole > 0 ? `${number(Math.round((part * 1000) / whole) / 10)}%` : '—';
-  }
 
   protected percent(v: number | null): string {
     return v === null ? '—' : `${number(v)}%`;
@@ -541,13 +332,7 @@ export class KitchenHomePage {
   }
 
   // ─── helpers ─────────────────────────────────────────────────────────────────────────────
-  private target(path: string, tab: string): Target | null {
-    return canOpen(path, this.has, tab) ? { path, query: { tab } } : null;
-  }
-
   private go(path: string, query: Record<string, string>): void {
     void this.router.navigate([path], { queryParams: query });
   }
-
-  protected readonly canCost = computed(() => this.has(KitchenPermissions.Costing.View));
 }

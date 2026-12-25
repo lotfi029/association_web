@@ -235,6 +235,10 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // Kitchen (KW0: KITCHEN-V2-WEB-PLAN §1, the prototype's IA). Production orders, plans and deliveries are gone with their
   // records (KV2), so an old order / plan / delivery link lands on its new list.
   { from: '/kitchen/dashboard', to: '/kitchen' },
+  // association_docs#102: the insights were the tab `home` of «المطبخ» and are a report now. An address with a line's window
+  // open is about the line, so it stays on the page that opens it.
+  { from: '/kitchen', to: '/reports', query: { m: 'kitchen', r: 'overview' }, when: (q) => q['tab'] === 'home' && !q['open'], drop: ['tab'] },
+  { from: '/kitchen', to: '/kitchen', when: (q) => q['tab'] === 'home', drop: ['tab'] },
   { from: '/kitchen/staff', to: '/kitchen' },
   { from: '/kitchen/deliveries', to: '/kitchen/supply', query: { tab: 'transfers' } },
   { from: '/kitchen/stock', to: '/kitchen/supply', query: { tab: 'store' } },

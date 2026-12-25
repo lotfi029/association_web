@@ -77,7 +77,7 @@ async function walk(browser, role, batch, opts) {
   const win = page.getByTestId('hand-out-create');
   await page.getByTestId('hand-out-from-batch').waitFor();
   proof.check(`${role}: opened from a batch, its servings are filled in`, Number(await win.getByLabel('الحصص', { exact: true }).inputValue()) > 0);
-  for (const [mode, picker] of [['Beneficiaries', 'الأسرة'], ['Sponsor', 'الكفيل أو المتبرع']]) {
+  for (const [mode, picker] of [['Beneficiaries', 'الأسرة'], ['Sponsor', 'الكفيل']]) {
     await win.locator(`[data-segment="${mode}"]`).click();
     await win.getByRole('button', { name: 'إضافة سطر' }).click();
     await settled(page);

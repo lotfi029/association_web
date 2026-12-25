@@ -338,7 +338,7 @@ export class HandOutWindow {
   }
 
   protected whoTitle(d: MealDistributionSummary): string {
-    return d.mode === 'Beneficiaries' ? 'الأسرة' : d.mode === 'Sponsor' ? 'الكفيل أو المتبرع' : 'الوجبة';
+    return d.mode === 'Beneficiaries' ? 'الأسرة' : d.mode === 'Sponsor' ? 'الكفيل' : 'الوجبة';
   }
 
   /** A row's name: its receiver, or the meal when the whole hand-out has one receiver. */

@@ -370,7 +370,7 @@ export class LineStore {
   }
 
   sponsorName(id: string | null | undefined): string {
-    return id ? (this.reference.suppliers().get(id)?.nameAr ?? '—') : 'بلا راعٍ';
+    return id ? (this.reference.suppliers().get(id)?.nameAr ?? '—') : 'بلا كفيل';
   }
   employeeName(id: string | null): string {
     return id ? (this.reference.employeeNames().get(id)?.fullNameAr ?? '—') : 'النظام';

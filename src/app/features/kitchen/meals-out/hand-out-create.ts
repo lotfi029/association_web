@@ -103,7 +103,7 @@ interface Row {
                 @case ('Sponsor') {
                   <ams-supplier-lookup-picker
                     class="row__who"
-                    label="الكفيل أو المتبرع"
+                    label="الكفيل"
                     type="Donor"
                     placeholder="ابحث بالاسم"
                     [search]="searchSponsors"
@@ -286,7 +286,7 @@ export class HandOutCreate {
     if (!this.plannedDate()) return 'اختر الموعد.';
     if (mode === 'Bulk' && !this.receiver().trim()) return 'اكتب المستلم.';
     if (mode === 'Beneficiaries' && rows.some((r) => !r.familyId)) return 'اختر الأسرة في كل سطر.';
-    if (mode === 'Sponsor' && rows.some((r) => !r.supplierId)) return 'اختر الكفيل أو المتبرع في كل سطر.';
+    if (mode === 'Sponsor' && rows.some((r) => !r.supplierId)) return 'اختر الكفيل في كل سطر.';
     if (rows.some((r) => !r.mealId)) return 'اختر الوجبة في كل سطر.';
     if (rows.some((r) => r.quantity === null || !Number.isInteger(r.quantity) || r.quantity < 1)) return 'أدخل عدد الحصص في كل سطر، عددًا صحيحًا أكبر من صفر.';
     return null;

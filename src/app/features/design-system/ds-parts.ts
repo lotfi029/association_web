@@ -300,6 +300,7 @@ export class DsParts {
             title: 'أوامر الشراء',
             columns: [{ key: 'number', label: 'الأمر' }, { key: 'days', label: 'مفتوح منذ (يوم)', numeric: true }],
             rows: [{ number: 'PO-000012', days: '3' }],
+            link: { label: 'كل التقارير', path: '/reports' },
             cell: (row, key) => {
               const text = (row as Record<string, string>)[key];
               return key === 'number' ? { text, ltr: true, open: () => this.toast.show('فتحت أمر الشراء') } : { text };

@@ -154,7 +154,7 @@ export const ENUM_LABELS = {
     MealCategory: 'تصنيف وجبات',
     RecipeVersion: 'نسخة وصفة',
     Meal: 'وجبة',
-    SeasonSponsor: 'راعي موسم',
+    SeasonSponsor: 'كفيل موسم',
     Season: 'موسم',
     Kitchen: 'مطبخ',
   },
@@ -480,7 +480,7 @@ export const ENUM_LABELS = {
   extraKind: { OutsideRecipe: 'خارج الوصفة', RecipeIncrease: 'زيادة على الوصفة' },
   /** `ExtraReason`. */
   extraReason: {
-    SponsorTaste: 'ذوق الراعي',
+    SponsorTaste: 'ذوق الكفيل',
     MoreBeneficiaries: 'زيادة المستفيدين',
     RecipeShortfall: 'نقص في الوصفة',
     Packaging: 'تغليف',

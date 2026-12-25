@@ -247,6 +247,15 @@ describe('HandOutWindow', () => {
     expect(cells(table.querySelector('tbody tr')!)[0]).toContain(name);
   });
 
+  it.each([
+    ['Beneficiaries', 'الأسرة'],
+    ['Sponsor', 'الكفيل'],
+    ['Bulk', 'الوجبة'],
+  ])('%s: the rows are under «%s»', async (mode, title) => {
+    await open(COOK, handOut({ mode, lines: [handOutLine({ familyId: 'f1', supplierId: 's1', supplierNameAr: 'أحمد سالم' })] }));
+    expect(words(page.byId('hand-out-lines')!.querySelector('thead th'))).toBe(title);
+  });
+
   it('names everything and shows no id; what was not handed out yet is «—»', async () => {
     await open(COOK, out());
     expect(words(root())).toContain('سعاد علي');

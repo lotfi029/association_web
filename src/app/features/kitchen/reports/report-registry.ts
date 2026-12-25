@@ -61,6 +61,8 @@ export interface KitchenReportTableDef {
   readonly empty?: string;
   /** False leaves the table out: it is about money the reader does not get. */
   when?(data: unknown): boolean;
+  /** Another kitchen report (its key) that says more; shown to who may run it. */
+  readonly link?: { readonly report: string; readonly label: string };
 }
 
 /** One part of a report made of several (`overview`): its figures and its tables, from the one response. */
@@ -241,7 +243,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
   {
     key: 'distribution',
     label: 'صرف الوجبات',
-    description: 'المنتج والمصروف والهدر والمتبقي لكل وجبة، والصرف حسب الجهة، وحسب الراعي.',
+    description: 'المنتج والمصروف والهدر والمتبقي لكل وجبة، والصرف حسب الجهة، وحسب الكفيل.',
     group: 'الوجبات',
     requires: [],
     permission: REPORTS_VIEW,
@@ -272,10 +274,10 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
         ],
       },
       {
-        title: 'حسب الراعي',
+        title: 'حسب الكفيل',
         rows: (d) => (d as DistributionReport).bySponsor,
         columns: [
-          { key: 'sponsor', label: 'الراعي', value: (r: DistributionSponsorRow) => r.sponsorNameAr ?? 'بلا راعٍ' },
+          { key: 'sponsor', label: 'الكفيل', value: (r: DistributionSponsorRow) => r.sponsorNameAr ?? 'بلا كفيل' },
           { key: 'meal', label: 'الوجبة', value: (r: DistributionSponsorRow) => meal(r.mealNameAr) },
           { key: 'produced', label: 'المنتج', value: (r: DistributionSponsorRow) => number(r.produced), sort: (r: DistributionSponsorRow) => r.produced },
           { key: 'distributed', label: 'المصروف', value: (r: DistributionSponsorRow) => number(r.distributed), sort: (r: DistributionSponsorRow) => r.distributed },

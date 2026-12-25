@@ -1,8 +1,8 @@
 // «الصادر»: the live proof of returns and write-offs in one list (association_docs#98), through the real /login. It puts one
 // KPROOF item in the kitchen store, takes 0.001 of it three times (two write-offs and a return), and deletes nothing.
 //   1. Cook (phone): «صادر جديد» offers a write-off only; the draft is saved, waits, and the cook has no «تأكيد».
-//   2. KitchenManager (desktop): the ready lists count both reads; the draft is confirmed from its row, a second from its window;
-//      a return goes to a main warehouse.
+//   2. KitchenManager (desktop): the ready lists count both reads; a draft is confirmed from its row, a second from its window,
+//      each after the question in the window, and nothing is sent before the answer; a return goes to a main warehouse.
 //   3. Both: the old addresses open the list on their kind.
 //   Every step: no failed call, no visible id, no Latin word, nothing wider than the screen.
 //   node e2e/cloud/kout.mjs [shots dir]
@@ -62,6 +62,30 @@ async function writeOffDraft(s, item) {
   return id;
 }
 
+/** With the question in the window: nothing was sent yet; «تراجع» takes it back, and the second press confirms. */
+async function answerQuestion(s, id, from, name) {
+  const { page } = s;
+  const main = page.getByTestId('material-out-confirm');
+  const back = page.getByTestId('material-out-back');
+  await back.waitFor();
+  await settled(page);
+  const windows = await page.locator('[role="dialog"]:visible').count();
+  proof.check(`KitchenManager: ${name}: it asks first, in the one window`, (await main.innerText()).includes('تأكيد:') && windows === 1, `${windows} windows`);
+  await clean(s, `the question ${name}`, from);
+  await back.click();
+  await back.waitFor({ state: 'detached' });
+  await main.click();
+  await back.waitFor();
+  const sent = s.net.slice(from).filter((c) => c.path.includes('/confirm'));
+  proof.check(`KitchenManager: ${name}: nothing is confirmed before the answer`, !sent.length && (await statusOf(page, id)) === 'Draft', JSON.stringify(sent));
+  const answer = page.waitForResponse((r) => isPost(r, `/write-offs/${id}/confirm`));
+  await main.click();
+  await answer;
+  await settled(page);
+  proof.check(`KitchenManager: a draft is confirmed ${name}`, (await statusOf(page, id)) === 'Confirmed');
+  await clean(s, `confirmed ${name}`, from);
+}
+
 async function oldAddresses(s) {
   const { page } = s;
   for (const [address, part] of [['/kitchen/returns', 'returns'], ['/kitchen/write-offs', 'write-offs']]) {
@@ -114,24 +138,16 @@ async function manager(browser, item, draftId) {
   from = s.net.length;
   await page.getByTestId('ready-waiting').click();
   const draft = writeOffs.find((w) => w.id === draftId);
-  let answer = page.waitForResponse((r) => isPost(r, `/write-offs/${draftId}/confirm`));
   await page.getByTestId(`material-out-confirm-${draft.number}`).click();
-  await answer;
-  await settled(page);
-  proof.check('KitchenManager: a draft is confirmed from its row', (await statusOf(page, draftId)) === 'Confirmed');
-  await clean(s, 'confirmed from its row', from);
+  await answerQuestion(s, draftId, from, 'from its row');
 
   from = s.net.length;
   await visit(page, `${OUT}&part=write-offs&new=1`);
   await page.getByTestId('material-out-create').waitFor();
   await settled(page);
   const second = await writeOffDraft(s, item);
-  answer = page.waitForResponse((r) => isPost(r, `/write-offs/${second}/confirm`));
   await page.getByTestId('material-out-confirm').click();
-  await answer;
-  await settled(page);
-  proof.check('KitchenManager: a draft is confirmed from its window', (await statusOf(page, second)) === 'Confirmed');
-  await clean(s, 'confirmed from its window', from);
+  await answerQuestion(s, second, from, 'from its window');
 
   from = s.net.length;
   await visit(page, OUT);

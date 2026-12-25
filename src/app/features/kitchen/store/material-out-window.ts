@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal, output, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
@@ -11,6 +11,7 @@ import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
+import { countAr } from '@util/date';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
@@ -18,7 +19,8 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
 /**
  * One return or write-off in its side window (association_docs#98). The API reads a return only in its list, so the list hands
  * its row over, sends the steps, and there is no page of its own. A draft write-off is confirmed or cancelled here; a return is
- * done the moment it is saved. Only cancelling and deleting open a window on top.
+ * done the moment it is saved. «تأكيد الإتلاف» says what will leave the store, then the same button takes one confirmation, in
+ * place. Only cancelling and deleting open a window on top.
  */
 @Component({
   selector: 'app-material-out-window',
@@ -34,7 +36,13 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
       <div class="record" data-testid="material-out-window">
         @if (row(); as r) {
           @if (r.status === 'Draft') {
-            <p class="note note--accent">مسودة. لا يُخصم شيء من المخزن قبل التأكيد.</p>
+            <div aria-live="polite">
+              @if (asking()) {
+                <p class="note note--accent"><strong>راجع ثم أكّد</strong> {{ whatLeaves() }}</p>
+              } @else {
+                <p class="note note--accent">مسودة. لا يُخصم شيء من المخزن قبل التأكيد.</p>
+              }
+            </div>
           }
           <dl class="facts">
             <dt>النوع</dt>
@@ -94,16 +102,19 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
       @if (row()) {
         <div amsDrawerFoot class="foot">
           @if (canConfirm()) {
-            <ams-button variant="primary" [disabled]="busy()" (click)="confirmed.emit()" data-testid="material-out-confirm">تأكيد الإتلاف</ams-button>
+            <ams-button #main variant="primary" [disabled]="busy()" (click)="press($event)" (keydown.enter)="ignoreHeld($event)" data-testid="material-out-confirm">{{ asking() ? confirmation() : 'تأكيد الإتلاف' }}</ams-button>
+          }
+          @if (asking()) {
+            <ams-button [disabled]="busy()" (click)="takeBack()" data-testid="material-out-back">تراجع</ams-button>
           }
           <!-- With the main button, so on a phone the reason is beside the button that was pressed. -->
           @if (refusal(); as why) {
             <p class="refusal" role="alert">{{ why }}</p>
           }
-          @if (canCancel()) {
+          @if (canCancel() && !asking()) {
             <ams-button variant="secondary" [disabled]="busy()" (click)="cancelOpen.set(true)" data-testid="material-out-cancel">إلغاء المسودة</ams-button>
           }
-          @if (canDelete()) {
+          @if (canDelete() && !asking()) {
             <ams-button variant="ghost" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="material-out-delete">حذف</ams-button>
           }
         </div>
@@ -131,9 +142,13 @@ export class MaterialOutWindow {
   /** A step of this record is being sent, or the list is reading its answer. */
   readonly busy = input(false);
   readonly canConfirm = input(false);
+  /** The write-off waits for its one confirmation: the main button gives it. */
+  readonly asking = input(false);
   /** Why the last step was refused, in the server's words. */
   readonly refusal = input<string | null>(null);
   readonly closed = output<void>();
+  /** The main button was pressed the first time (true), or the question was taken back (false). */
+  readonly asked = output<boolean>();
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
   readonly deleted = output<void>();
@@ -151,6 +166,31 @@ export class MaterialOutWindow {
     const kind = this.row()?.kind;
     return !!kind && KitchenDeleteDialog.allowed(this.permissions, kind);
   });
+
+  // ─── the question before a write-off ───
+  private readonly main = viewChild('main', { read: ElementRef<HTMLElement> });
+  /** The API takes the goods from the line's own store, or from the kitchen's when there is no line. */
+  protected readonly whatLeaves = computed(() => {
+    const row = this.row();
+    const items = countAr(row?.lines.length ?? 0, 'صنف واحد', 'صنفان', 'أصناف', 'صنفًا');
+    return `يخرج ${items} من ${row?.lineId ? 'مخزن البند' : 'مخزن المطبخ'} بمجرد التأكيد.`;
+  });
+  protected readonly confirmation = computed(() => `تأكيد: إتلاف ${countAr(this.row()?.lines.length ?? 0, 'صنف واحد', 'صنفين', 'أصناف', 'صنفًا')}`);
+  /** The confirmation takes the button's own place, so the second click of a double click never gives it. */
+  protected press(event: MouseEvent): void {
+    if (event.detail > 1) return;
+    if (this.asking()) this.confirmed.emit();
+    else this.asked.emit(true);
+  }
+  /** A key held down presses the button again and again. */
+  protected ignoreHeld(event: Event): void {
+    if ((event as KeyboardEvent).repeat) event.preventDefault();
+  }
+  /** Its button goes away with the question, so the focus moves to the main one first. */
+  protected takeBack(): void {
+    this.main()?.nativeElement.querySelector('button')?.focus();
+    this.asked.emit(false);
+  }
 
   protected readonly title = computed(() => {
     const row = this.row();

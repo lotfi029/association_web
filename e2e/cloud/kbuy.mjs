@@ -190,6 +190,14 @@ async function manager(browser, d) {
   proof.check('manager: buying takes the button', (await label(page)) === 'شراء المواد' && (await page.locator(id('line-main')).count()) === 1);
   await oneWindow(page, 'manager: buying the rest');
   await proof.axe(s, 'buying the rest');
+  const price = row(page, d.oil).getByLabel('سعر الوحدة (اختياري)', { exact: true });
+  await price.fill('31.505');
+  const before = s.net.length;
+  await main(page).click();
+  await settle(page);
+  const calls = s.net.slice(before).filter((c) => c.method === 'POST' && c.path.includes('/purchase-order'));
+  proof.check('manager: a price of three decimals is refused in its row, and nothing is sent', !calls.length && (await row(page, d.oil).getByRole('alert').innerText()).includes('برقمين'), JSON.stringify(calls));
+  await price.fill('31.5');
   await sends(page, 'POST', `${LINES}/${d.managerLine}/purchase-order`, () => main(page).click());
   await row(page, d.rice).waitFor({ timeout: 15000 });
   proof.check('manager: back at receiving with what was typed', (await row(page, d.rice).getByLabel('المستلم').inputValue()) === '4' && (await label(page)) === 'استلام');

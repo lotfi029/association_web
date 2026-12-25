@@ -55,6 +55,13 @@ export interface ReportCellVm {
   readonly ltr?: boolean;
 }
 
+/** Where a table leads, under it: another report that says more. It is not part of the paper or the export. */
+export interface ReportLinkVm {
+  readonly label: string;
+  readonly path: string;
+  readonly query?: Readonly<Record<string, string>>;
+}
+
 export interface ReportTableVm {
   readonly title?: string;
   readonly columns: readonly TableColumn[];
@@ -66,6 +73,7 @@ export interface ReportTableVm {
   readonly sortValue?: (row: unknown, key: string) => SortValue;
   readonly footer?: Readonly<Record<string, string>>;
   readonly empty?: string;
+  readonly link?: ReportLinkVm;
 }
 
 /** One part of a report that is many small ones («ملخص المطبخ»): its title, its figures, then its tables. */

@@ -73,6 +73,13 @@ describe('MealBatchWindow: one batch of ready meals', () => {
     expect(words(page.byId('meal-batch-facts'))).toContain('12.50');
   });
 
+  it('names the sponsor of a batch that has one', async () => {
+    await open(COOK, mealBatch({ sponsorSupplierId: 's1' }));
+    expect(words(page.byId('meal-batch-facts'))).toContain('الكفيلأحمد سالم');
+    await open(COOK);
+    expect(words(page.byId('meal-batch-facts'))).not.toContain('الكفيل');
+  });
+
   it('the line is a link only for who may open it', async () => {
     await open(COOK, mealBatch({ lineNameAr: 'غداء الجمعة' }));
     expect(words(root())).toContain('غداء الجمعة');

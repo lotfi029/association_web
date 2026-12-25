@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { KITCHEN_REPORT_GROUPS, KITCHEN_REPORTS, mayRunKitchenReport } from './report-registry';
+import { type KitchenReportCtx, KITCHEN_REPORT_GROUPS, KITCHEN_REPORTS, findKitchenReport, mayRunKitchenReport } from './report-registry';
 
 /** UIA-R [W5]: `requires` is static and equals the filters marked required; every report is a row report or a table set. */
 describe('KITCHEN_REPORTS', () => {
@@ -23,6 +23,19 @@ describe('KITCHEN_REPORTS', () => {
     expect(runs('Kitchen.Dashboard.View')).toEqual(['overview']);
     expect(runs('Kitchen.Production.View')).toEqual(['overview']);
     expect(runs('Kitchen.Reports.View')).toEqual(KITCHEN_REPORTS.map((r) => r.key).filter((k) => k !== 'overview'));
+  });
+  it('«صرف الوجبات» calls the sponsor «الكفيل», and a line without one «بلا كفيل»', () => {
+    const report = findKitchenReport('distribution')!;
+    expect(report.description).toContain('وحسب الكفيل');
+    const table = report.tables!.find((t) => t.title === 'حسب الكفيل')!;
+    const sponsor = table.columns.find((c) => c.key === 'sponsor')!;
+    expect(sponsor.label).toBe('الكفيل');
+    expect(sponsor.value({ sponsorNameAr: null }, {} as KitchenReportCtx)).toBe('بلا كفيل');
+  });
+  it('a table links only to a report there is', () => {
+    const links = KITCHEN_REPORTS.flatMap((r) => [...(r.tables ?? []), ...(r.sections ?? []).flatMap((s) => s.tables)]).flatMap((t) => t.link ?? []);
+    expect(links.map((l) => l.report)).toEqual(['expiry']);
+    for (const l of links) expect(findKitchenReport(l.report), l.report).toBeDefined();
   });
   it('the stock of the kitchen store leads with the item, its store after it', () => {
     const report = KITCHEN_REPORTS.find((r) => r.key === 'store-stock')!;

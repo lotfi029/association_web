@@ -16,6 +16,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
+import { isMoney } from '@util/money';
 import { safeRxResource } from '@util/safe-resource';
 
 /** One item to buy as the host works it out; the quantity and the price are in the item's stock unit. */
@@ -53,8 +54,8 @@ interface Problem {
 }
 
 const round = (value: number, places: number): number => Math.round(value * 10 ** places) / 10 ** places;
-/** To the piastre; a price below one keeps its own places. */
-const price = (value: number): number => round(value, 2) || round(value, 6);
+/** To the piastre, as the order keeps it; null for one so small that it would become 0. */
+const price = (value: number): number | null => round(value, 2) || (value > 0 ? null : 0);
 /** Up to a thousandth, so another unit never buys less than what is short. */
 const amount = (value: number): number => Math.ceil(round(value * 1000, 3)) / 1000;
 
@@ -104,11 +105,15 @@ export class KitchenPurchaseRows {
         const typed = this.typed()[row.key] ?? {};
         const uomId = typed.uomId ?? '';
         const factor = this.units(row.itemId).find((u) => u.uomId === uomId)?.factor ?? 1;
+        const filledPrice = row.unitPrice === null ? null : price(row.unitPrice * factor);
+        const unitPrice = typed.unitPrice !== undefined ? typed.unitPrice : filledPrice;
         return {
           ...row,
           uomId,
           quantity: typed.quantity !== undefined ? typed.quantity : row.quantity === null ? null : amount(row.quantity / factor),
-          unitPrice: typed.unitPrice !== undefined ? typed.unitPrice : row.unitPrice === null ? null : price(row.unitPrice * factor),
+          unitPrice,
+          /** The known price is below what an order can keep, so the field is empty until one is written. */
+          tooSmall: unitPrice === null && row.unitPrice !== null && filledPrice === null,
         };
       });
   });
@@ -242,13 +247,14 @@ export class KitchenPurchaseRows {
     return null;
   }
 
-  /** The purchase as typed, or null with the first thing that is wrong shown under the rows. */
+  /** The purchase as typed, or null with the first thing that is wrong shown in its row, or under the rows when it is about none. */
   read(): PurchaseEntry | null {
     if (this.loading()) return null;
     const items: LinePurchaseItem[] = [];
     for (const { key, itemId, nameAr, lineId, uomId, quantity, unitPrice } of this.entries()) {
       if (!quantity || !(quantity > 0)) return this.refuse(`أدخل كمية «${nameAr}» أكبر من صفر.`, key, 'quantity');
       if (unitPrice !== null && unitPrice < 0) return this.refuse(`سعر «${nameAr}» لا يكون سالبًا.`, key, 'unitPrice');
+      if (unitPrice !== null && !isMoney(unitPrice)) return this.refuse(`اكتب سعر «${nameAr}» برقمين بعد العلامة العشرية على الأكثر.`, key, 'unitPrice');
       items.push({ itemId, quantity, uomId: uomId || null, unitPrice: unitPrice || null, lineId });
     }
     if (!items.length) return this.refuse('أضف صنفًا واحدًا على الأقل.');

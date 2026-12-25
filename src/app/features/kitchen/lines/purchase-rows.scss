@@ -29,6 +29,7 @@
 }
 
 .problem {
+  grid-column: 1 / -1;
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--danger);

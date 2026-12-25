@@ -5,7 +5,8 @@
 //   3. The first name of every column that opens a record opens it: a window over the report, or the record's page.
 //   4. A ready period is one request; the days shown are the ones the API answered for.
 //   5. «تصدير Excel» gives a file and «طباعة» prints; without the export permission the button is not there.
-//   6. The old address of the insights opens the report, and «المطبخ» still shows what waits with no insight on it.
+//   6. The table of the batches near their end leads to «صلاحية الوجبات», for who may open it.
+//   7. The old address of the insights opens the report, and «المطبخ» still shows what waits with no insight on it.
 //   node e2e/cloud/krep.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { foreignDates, latinWords, launch, log, login, Proof, settled, tokenClaims, visibleGuids, visit } from './login.mjs';
@@ -52,6 +53,18 @@ async function reads(s, name, permissions) {
     els.filter((e) => e.querySelector('.ams-metric__label').textContent.trim().startsWith('قيمة')).map((e) => e.querySelector('.ams-metric__value').textContent.trim()));
   const costs = permissions.includes('Kitchen.Costing.View');
   proof.check(`${name}: money ${costs ? 'shows' : 'is «—»'}`, sums.length === 2 && sums.every((v) => (v === '—') !== costs), sums.join(' | '));
+
+  from = net.length;
+  const more = page.locator('[data-report-view="overview"] .ams-table-group__link a');
+  const may = permissions.includes('Kitchen.Reports.View');
+  proof.check(`${name}: the link to «صلاحية الوجبات» is there only with its permission`, (await more.count()) === (may ? 1 : 0));
+  if (may) {
+    await more.click();
+    await page.locator('[data-report-view="expiry"]').waitFor({ timeout: 20000 });
+    await settled(page);
+    proof.check(`${name}: the link opens the report`, at(page) === '/reports?m=kitchen&r=expiry', at(page));
+    await clean(s, `${name} expiry`, from);
+  }
 
   from = net.length;
   await visit(page, '/kitchen?tab=home');

@@ -12,6 +12,9 @@ describe('enum-labels registry (W0)', () => {
   it('copies the FR-017 extras words from KitchenCsvLabels.cs (KXW-0)', () => {
     expect(enumLabel('extraKind', 'RecipeIncrease')).toBe('زيادة على الوصفة');
     expect(enumLabel('extraReason', 'RecipeShortfall')).toBe('نقص في الوصفة');
+    expect(enumLabel('extraReason', 'SponsorTaste')).toBe('ذوق الكفيل');
+    // An old record in the kitchen's «سجل الحذف».
+    expect(enumLabel('kitchenDeleteEntity', 'SeasonSponsor')).toBe('كفيل موسم');
     expect(enumLabel('extraCharge', 'KitchenOverhead')).toBe('مصروفات المطبخ العامة');
     expect(enumLabel('extraStatus', 'PendingApproval')).toBe('بانتظار الاعتماد');
     expect(enumLabel('extraSourceStatus', 'PurchaseCancelled')).toBe('أُلغي الشراء');

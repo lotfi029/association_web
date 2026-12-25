@@ -154,7 +154,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
     it('asks for the meal, the servings and the date only, the rest under «المزيد من التفاصيل» filled from the defaults', async () => {
       await open();
       expect([page.has('الوجبة'), page.has('عدد الحصص'), page.has('تاريخ الإنتاج')]).toEqual([true, true, true]);
-      const rest = ['اسم البند (اختياري)', 'الراعي (اختياري)', 'الصندوق', 'المخزن', 'ملاحظات (اختياري)'];
+      const rest = ['اسم البند (اختياري)', 'الكفيل (اختياري)', 'الصندوق', 'المخزن', 'ملاحظات (اختياري)'];
       expect(rest.filter(page.has)).toEqual([]);
       await more();
       expect(rest.filter(page.has)).toEqual(rest);

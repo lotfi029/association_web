@@ -117,7 +117,7 @@ import { canBeHandedOut, handOutQuery, wasteQuery } from './meal-batch';
               }
             </dd>
             @if (b.sponsorSupplierId; as sponsor) {
-              <dt>الراعي</dt>
+              <dt>الكفيل</dt>
               <dd>{{ sponsorName(sponsor) }}</dd>
             }
             <dt>تكلفة الحصة</dt>

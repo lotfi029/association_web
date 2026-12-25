@@ -44,7 +44,7 @@ const PLAN = ['servings', 'date', 'version', 'fund', 'warehouse', 'notes'] as co
         <div class="formgrid">
           <ams-field label="اسم البند" hint="اتركه فارغًا ليظهر اسم الوجبة." [value]="draft().name" (valueChange)="set({ name: $event })" />
           @if (store.isOpen()) {
-            <ams-supplier-lookup-picker label="الراعي" hint="اتركه فارغًا لبند بلا راعٍ." [search]="searchSuppliers" [selectedLabel]="sponsorLabel()" [value]="draft().sponsor" (valueChange)="set({ sponsor: $event })" />
+            <ams-supplier-lookup-picker label="الكفيل" hint="اتركه فارغًا لبند بلا كفيل." [search]="searchSuppliers" [selectedLabel]="sponsorLabel()" [value]="draft().sponsor" (valueChange)="set({ sponsor: $event })" />
           }
           @if (store.isDraft()) {
             <ams-field kind="number" label="عدد الحصص" [step]="1" [minValue]="1" [value]="draft().servings" (valueChange)="set({ servings: $event })" />
@@ -73,7 +73,7 @@ const PLAN = ['servings', 'date', 'version', 'fund', 'warehouse', 'notes'] as co
           <dd dir="ltr">{{ number(l?.plannedServings) }}</dd>
           <dt>تاريخ الإنتاج</dt>
           <dd><ams-date [value]="l?.plannedDate" /></dd>
-          <dt>الراعي</dt>
+          <dt>الكفيل</dt>
           <dd>{{ store.sponsorName(l?.sponsorSupplierId) }}</dd>
           <dt>الصندوق</dt>
           <dd>{{ l?.fundNameAr ?? 'صندوق المخزن' }}</dd>

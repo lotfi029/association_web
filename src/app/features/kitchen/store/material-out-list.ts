@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
@@ -57,9 +57,10 @@ const READ_LIMIT = 500;
 
 /**
  * «الصادر» (association_docs#98): what left the kitchen store, returns to another warehouse and write-offs, in one list. Each
- * kind is read only by who may see it. A draft write-off is confirmed from its row or its window (`?open=<id>`), and a refusal
- * opens the window, which says why. What a production line gives back to the shared stock («إرجاع للمخزن») leaves no return
- * record, so it is not here; a return that names a line went to another warehouse like any other.
+ * kind is read only by who may see it. A draft write-off is confirmed in its window (`?open=<id>`), which asks once; «تأكيد» on
+ * its row opens the window on that question. A refusal is said there too. What a production line gives back to the shared
+ * stock («إرجاع للمخزن») leaves no return record, so it is not here; a return that names a line went to another warehouse
+ * like any other.
  */
 @Component({
   selector: 'app-kitchen-material-out-list',
@@ -110,7 +111,7 @@ const READ_LIMIT = 500;
         </ng-template>
         <ng-template amsCellTemplate="action" let-row>
           @if (canConfirm(row)) {
-            <ams-button [disabled]="busy()" (click)="confirm(row)" [attr.data-testid]="'material-out-confirm-' + row.number">تأكيد</ams-button>
+            <ams-button [disabled]="busy()" (click)="askAbout(row)" [attr.data-testid]="'material-out-confirm-' + row.number">تأكيد</ams-button>
           }
         </ng-template>
       </ams-table>
@@ -127,8 +128,10 @@ const READ_LIMIT = 500;
       [loading]="loading()"
       [busy]="busy()"
       [canConfirm]="canConfirm(selected())"
+      [asking]="asking()"
       [refusal]="refusalShown()"
       (closed)="close()"
+      (asked)="$event ? askAbout(selected()) : askedAbout.set(null)"
       (confirmed)="confirm(selected())"
       (cancelled)="cancel(selected())"
       (deleted)="onDeleted()"
@@ -270,7 +273,21 @@ export class MaterialOutList {
   protected canConfirm(r: OutRow | null): boolean {
     return r?.kind === 'writeOff' && r.status === 'Draft' && this.permissions.has(KitchenPermissions.MaterialWriteOffs.Confirm);
   }
-  protected confirm(r: OutRow | null): Promise<void> {
+  /** The write-off its window asks about. Another record in the window, or none, takes the question away. */
+  protected readonly askedAbout = linkedSignal<string | null, string | null>({
+    source: () => this.drawer.id(),
+    computation: (open, before) => (before?.value === open ? open : null),
+  });
+  protected readonly asking = computed(() => this.askedAbout() === this.drawer.id() && this.canConfirm(this.selected()));
+  /** Sends nothing: the window opens on the question, or asks it where it is. */
+  protected askAbout(r: OutRow | null): void {
+    if (!r || this.busy()) return;
+    this.refusal.set(null);
+    this.askedAbout.set(r.id);
+    if (this.drawer.id() !== r.id) this.drawer.open(r.id);
+  }
+  protected async confirm(r: OutRow | null): Promise<void> {
+    if (!this.asking()) return;
     return this.send(r, (id) => this.api.confirmWriteOff(id), 'أُكّد الإتلاف وخُصم من المخزن.');
   }
   protected cancel(r: OutRow | null): Promise<void> {
@@ -287,6 +304,7 @@ export class MaterialOutList {
     } catch (e) {
       const text = e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر تنفيذ الإجراء.';
       this.refusal.set({ id: r.id, text });
+      if (this.askedAbout() === r.id) this.askedAbout.set(null);
       // Its own window says why, unless another record is open there now.
       if (!this.drawer.id()) this.drawer.open(r.id);
       else if (this.drawer.id() !== r.id) this.toast.show(`${isolate(r.number)}: ${text}`, 'danger');

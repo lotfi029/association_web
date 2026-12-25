@@ -124,7 +124,7 @@ const lacks = (i: ProductionLinePreviewItem): number => (i.enough ? 0 : Math.rou
       }
       <div qcDetails class="fields">
         <ams-field label="اسم البند (اختياري)" hint="يظهر بدل اسم الوجبة." [disabled]="busy()" [value]="nameAr()" (valueChange)="edit(nameAr, $event)" />
-        <ams-supplier-lookup-picker label="الراعي (اختياري)" [disabled]="busy()" [search]="searchSponsors" [selectedLabel]="sponsorLabel()" [value]="sponsorId()" (valueChange)="chooseSponsor($event)" />
+        <ams-supplier-lookup-picker label="الكفيل (اختياري)" [disabled]="busy()" [search]="searchSponsors" [selectedLabel]="sponsorLabel()" [value]="sponsorId()" (valueChange)="chooseSponsor($event)" />
         @if (!asksFund()) {
           <ng-container [ngTemplateOutlet]="fundField" />
         }

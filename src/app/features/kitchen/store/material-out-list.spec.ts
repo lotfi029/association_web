@@ -149,55 +149,135 @@ describe('MaterialOutList: «الصادر»', () => {
   describe('confirming a write-off', () => {
     const confirmation = (w = DRAFT) => http.expectOne({ method: 'POST', url: `${WRITE_OFFS}/${w.id}/confirm` });
 
-    it('from its row, for who may confirm; only a draft has the button', async () => {
+    const sent = () => http.match({ method: 'POST', url: `${WRITE_OFFS}/${DRAFT.id}/confirm` });
+    const ASKED = 'تأكيد: إتلاف صنف واحد';
+    const main = (): HTMLButtonElement => page.byId('material-out-confirm')!.querySelector('button')!;
+    const steps = (): string[] => page.all('.foot button').map(words);
+
+    it('from its window: the first press sends nothing and says what will happen, the second sends', async () => {
+      await open(MANAGER, `&open=${DRAFT.id}`);
+      expect(steps()).toEqual(['تأكيد الإتلاف', 'إلغاء المسودة', 'حذف']);
+      const button = main();
+      button.focus();
+      await page.press('تأكيد الإتلاف');
+      expect(sent()).toEqual([]);
+      expect(steps()).toEqual([ASKED, 'تراجع']);
+      expect(words(page.byId('material-out-window')!.querySelector('[aria-live="polite"]'))).toBe('راجع ثم أكّد يخرج صنف واحد من مخزن المطبخ بمجرد التأكيد.');
+      expect(page.all('[role="dialog"]')).toHaveLength(1);
+      // The same button all along, so the focus never leaves it.
+      expect(main()).toBe(button);
+      expect(document.activeElement).toBe(button);
+
+      await page.press(ASKED);
+      expect(page.all<HTMLButtonElement>('.foot button').every((b) => b.disabled)).toBe(true);
+      confirmation().flush({});
+      await settle();
+      reads(WRITE_OFFS).forEach((r) => r.flush([{ ...DRAFT, status: 'Confirmed' }]));
+      await settle();
+      expect(words(page.byId('material-out-window'))).toContain('طماطم');
+      expect(steps()).toEqual(['حذف']);
+    });
+
+    it('a write-off of a line leaves the line\'s own store, and its items are counted', async () => {
+      const ofLine = writeOff({ ...DRAFT, lineId: 'pl1', lineNumber: 'KPO_000140', lines: [item(), item({ itemId: 'i3', itemNameAr: 'أرز', qty: 1 })] });
+      await open(MANAGER, `&open=${DRAFT.id}`, [], [ofLine]);
+      await page.press('تأكيد الإتلاف');
+      expect(steps()[0]).toBe('تأكيد: إتلاف صنفين');
+      expect(words(page.byId('material-out-window'))).toContain('يخرج صنفان من مخزن البند بمجرد التأكيد.');
+    });
+
+    it('a double press, or a key held down, asks and does not confirm', async () => {
+      await open(MANAGER, `&open=${DRAFT.id}`);
+      for (const detail of [1, 2]) {
+        main().dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+        await settle();
+      }
+      expect(steps()[0]).toBe(ASKED);
+      const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+      main().dispatchEvent(held);
+      expect(held.defaultPrevented).toBe(true);
+      expect(sent()).toEqual([]);
+    });
+
+    it('«تراجع» takes the question back, and the focus stays in the window', async () => {
+      await open(MANAGER, `&open=${DRAFT.id}`);
+      await page.press('تأكيد الإتلاف');
+      await page.press('تراجع');
+      expect(steps()).toEqual(['تأكيد الإتلاف', 'إلغاء المسودة', 'حذف']);
+      expect(document.activeElement).toBe(main());
+      expect(words(page.byId('material-out-window'))).toContain('لا يُخصم شيء من المخزن قبل التأكيد.');
+      expect(sent()).toEqual([]);
+    });
+
+    it('the question goes when another record opens and when the window closes', async () => {
+      await open(MANAGER, `&open=${DRAFT.id}`);
+      for (const other of [`&open=${BACK.id}`, '']) {
+        await page.press('تأكيد الإتلاف');
+        expect(steps()[0]).toBe(ASKED);
+        await harness.navigateByUrl(`/kitchen/supply?tab=returns${other}`);
+        await settle();
+        await harness.navigateByUrl(`/kitchen/supply?tab=returns&open=${DRAFT.id}`);
+        await settle();
+        expect(steps()[0]).toBe('تأكيد الإتلاف');
+      }
+      expect(sent()).toEqual([]);
+    });
+
+    it('from its row, for who may confirm: its window opens on the question; only a draft has the button', async () => {
       await open(MANAGER);
       expect(page.buttons().filter((b) => b === 'تأكيد')).toHaveLength(1);
       await page.press('تأكيد');
+      expect(sent()).toEqual([]);
+      expect(url()).toContain(`open=${DRAFT.id}`);
+      await page.press(ASKED);
       confirmation().flush({});
       await settle();
       reads(WRITE_OFFS).forEach((r) => r.flush([{ ...DRAFT, status: 'Confirmed', confirmedAtUtc: '2026-12-25T09:00:00Z' }, DONE, OFF]));
       await settle();
       expect(page.buttons()).not.toContain('تأكيد');
       expect(lists()[3]).toBe('تنتظر التأكيد 0');
-      expect(page.all('[role="dialog"]')).toEqual([]);
+    });
+
+    it('from its row while another record is open, the window moves to it and asks', async () => {
+      await open(MANAGER, `&open=${BACK.id}`);
+      await page.press('تأكيد');
+      expect(url()).toContain(`open=${DRAFT.id}`);
+      expect(steps()[0]).toBe(ASKED);
     });
 
     it('cannot be sent twice while the list reads itself again', async () => {
-      await open(MANAGER);
-      await page.press('تأكيد');
-      confirmation().flush({});
-      await settle();
-      await page.press('تأكيد');
-      http.expectNone({ method: 'POST', url: `${WRITE_OFFS}/${DRAFT.id}/confirm` });
-    });
-
-    it('from its window', async () => {
       await open(MANAGER, `&open=${DRAFT.id}`);
       await page.press('تأكيد الإتلاف');
+      await page.press(ASKED);
       confirmation().flush({});
       await settle();
-      reads(WRITE_OFFS).forEach((r) => r.flush([{ ...DRAFT, status: 'Confirmed' }]));
-      await settle();
-      expect(words(page.byId('material-out-window'))).toContain('طماطم');
-      expect(page.buttons()).not.toContain('تأكيد الإتلاف');
+      expect(main().disabled).toBe(true);
+      await page.press('تأكيد');
+      expect(sent()).toEqual([]);
     });
 
-    it('refused on its row, its window opens and says why beside the button', async () => {
+    it('refused, its window says why beside the button, and asks again from the start', async () => {
       await open(MANAGER);
       await page.press('تأكيد');
+      await page.press(ASKED);
       const why = refusal('Stock.Insufficient', 'الرصيد المشترك من طماطم لا يكفي.');
       confirmation().flush(why.body, why.options);
       await settle();
       reads(WRITE_OFFS).forEach((r) => r.flush([DRAFT]));
       await settle();
-      expect(url()).toContain(`open=${DRAFT.id}`);
       expect(words(root().querySelector('.foot'))).toContain('الرصيد المشترك من طماطم لا يكفي.');
-      expect(page.buttons()).toContain('تأكيد الإتلاف');
+      expect(steps()[0]).toBe('تأكيد الإتلاف');
+      await page.press('تأكيد الإتلاف');
+      expect(sent()).toEqual([]);
+      expect(words(root().querySelector('.foot'))).not.toContain('الرصيد المشترك من طماطم لا يكفي.');
     });
 
-    it('refused on its row while another record is open, that one stays open and nothing is said in it', async () => {
-      await open(MANAGER, `&open=${BACK.id}`);
-      await page.press('تأكيد');
+    it('refused after another record was opened, that one stays open and nothing is said in it', async () => {
+      await open(MANAGER, `&open=${DRAFT.id}`);
+      await page.press('تأكيد الإتلاف');
+      await page.press(ASKED);
+      await harness.navigateByUrl(`/kitchen/supply?tab=returns&open=${BACK.id}`);
+      await settle();
       const why = refusal('Stock.Insufficient', 'الرصيد المشترك من طماطم لا يكفي.');
       confirmation().flush(why.body, why.options);
       await settle();

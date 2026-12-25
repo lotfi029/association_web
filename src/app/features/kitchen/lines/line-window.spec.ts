@@ -299,19 +299,30 @@ describe('KitchenLineWindow', () => {
     it('shows them, with the name of the sponsor', async () => {
       await open({ sponsorSupplierId: 's1' });
       const data = text(byId('line-data'));
-      for (const part of ['أرز بالدجاج', '50', '25/12/2026', 'محسن كريم', 'صندوق المطبخ', 'مخزن المطبخ', 'بلا ملح']) expect(data).toContain(part);
+      for (const part of ['أرز بالدجاج', '50', '25/12/2026', 'الكفيلمحسن كريم', 'صندوق المطبخ', 'مخزن المطبخ', 'بلا ملح']) expect(data).toContain(part);
+    });
+
+    it('a line with no sponsor says «بلا كفيل»', async () => {
+      await open({ status: 'Ready' });
+      expect(text(byId('line-data'))).toContain('بلا كفيل');
+      await choose('edit');
+      const sponsor = byId('line-data')!.querySelector<HTMLInputElement>('ams-supplier-lookup-picker input')!;
+      sponsor.focus();
+      sponsor.dispatchEvent(new Event('focus'));
+      await settle();
+      expect(text(document.body)).toContain('اتركه فارغًا لبند بلا كفيل.');
     });
 
     it.each<[string, readonly string[]]>([
-      ['Draft', ['اسم البند', 'الراعي', 'عدد الحصص', 'التاريخ المخطط', 'نسخة الوصفة', 'الصندوق', 'مخزن المواد', 'ملاحظات']],
-      ['Ready', ['اسم البند', 'الراعي']],
+      ['Draft', ['اسم البند', 'الكفيل', 'عدد الحصص', 'التاريخ المخطط', 'نسخة الوصفة', 'الصندوق', 'مخزن المواد', 'ملاحظات']],
+      ['Ready', ['اسم البند', 'الكفيل']],
       ['Produced', ['اسم البند']],
     ])('%s: what can be changed is what could be changed before', async (status, expected) => {
       await open({ status });
       await choose('edit');
       expect(dialogs().length).toBe(1);
       const shown = fields().join(' | ');
-      for (const name of ['اسم البند', 'الراعي', 'عدد الحصص', 'التاريخ المخطط', 'نسخة الوصفة', 'الصندوق', 'مخزن المواد', 'ملاحظات']) expect(shown.includes(name), name).toBe(expected.includes(name));
+      for (const name of ['اسم البند', 'الكفيل', 'عدد الحصص', 'التاريخ المخطط', 'نسخة الوصفة', 'الصندوق', 'مخزن المواد', 'ملاحظات']) expect(shown.includes(name), name).toBe(expected.includes(name));
     });
 
     it('sends only what changed', async () => {

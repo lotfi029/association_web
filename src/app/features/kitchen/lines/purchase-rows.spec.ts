@@ -82,6 +82,69 @@ describe('KitchenPurchaseRows', () => {
     expect(read()!.items[0]).toMatchObject({ quantity: 3, uomId: 'bag' });
   });
 
+  describe('the price has two decimals, as the order keeps it', () => {
+    const PRICE = 'سعر الوحدة (اختياري)';
+    const SMALL = 'السعر أقل من 0.01 ج.م. اكتبه، أو اتركه فارغًا.';
+    const filled = (name = 'أرز') => control(PRICE, row(name))!.value;
+
+    it.each([
+      [30, '30'],
+      [12.345, '12.35'],
+      [0.01, '0.01'],
+      [0.007, '0.01'],
+    ])('%s is filled in as %s', async (unitPrice, shown) => {
+      await show([{ ...RICE, unitPrice }]);
+      expect(filled()).toBe(shown);
+      expect(text(row('أرز'))).not.toContain(SMALL);
+      expect(read()!.items[0].unitPrice).toBe(Number(shown));
+    });
+
+    it('one that would round to 0 is left empty, said in its own row, and never sent as 0', async () => {
+      await show([{ ...RICE, unitPrice: 0.004 }, OIL]);
+      expect(filled()).toBe('');
+      expect(text(row('أرز'))).toContain(SMALL);
+      // Read with the field, and only where it is so: زيت has no known price.
+      const hint = control(PRICE, row('أرز'))!.getAttribute('aria-describedby')!;
+      expect(text(el().querySelector(`#${hint}`))).toBe(SMALL);
+      expect(text(row('زيت'))).not.toContain(SMALL);
+      expect(read()!.items.map((i) => i.unitPrice)).toEqual([null, null]);
+
+      await type(control(PRICE, row('أرز')), '0.01');
+      expect(text(row('أرز'))).not.toContain(SMALL);
+      expect(read()!.items[0].unitPrice).toBe(0.01);
+    });
+
+    it('follows the unit: too small for a kilo, two decimals for a bag', async () => {
+      await show([{ ...RICE, unitPrice: 0.0033 }]);
+      expect([filled(), text(row('أرز'))!.includes(SMALL)]).toEqual(['', true]);
+      await type(control('الوحدة', row('أرز')), 'bag');
+      expect([filled(), text(row('أرز'))!.includes(SMALL)]).toEqual(['0.08', false]);
+      expect(read()!.items[0]).toMatchObject({ uomId: 'bag', unitPrice: 0.08 });
+    });
+
+    it('a typed one with more is refused in its own row, in words, and is taken once corrected', async () => {
+      await show([RICE, OIL]);
+      for (const typed of ['12.345', '0.004']) {
+        await type(control(PRICE, row('زيت')), typed);
+        expect(read(), typed).toBeNull();
+        expect(text(row('زيت').querySelector('[role="alert"]')), typed).toBe('اكتب سعر «زيت» برقمين بعد العلامة العشرية على الأكثر.');
+        expect(control(PRICE, row('زيت'))!.getAttribute('aria-invalid')).toBe('true');
+        expect(row('أرز').querySelector('[role="alert"]')).toBeNull();
+      }
+      await type(control(PRICE, row('زيت')), '12.35');
+      expect(el().querySelector('[role="alert"]')).toBeNull();
+      expect(read()!.items[1].unitPrice).toBe(12.35);
+    });
+
+    it('prices whose hundredths are not exact in binary are two decimals too', async () => {
+      await show([RICE]);
+      for (const typed of ['19.99', '4.35', '1.15']) {
+        await type(control(PRICE, row('أرز')), typed);
+        expect(read()?.items[0].unitPrice, typed).toBe(Number(typed));
+      }
+    });
+  });
+
   it('a row can be removed, and an item added for the same line', async () => {
     await show([RICE, OIL]);
     await click(el().querySelector<HTMLElement>('[aria-label="إزالة زيت"]')!);

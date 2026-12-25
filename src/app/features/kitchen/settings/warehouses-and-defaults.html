@@ -96,10 +96,6 @@
   <ams-card><ams-loading /></ams-card>
 }
 
-@if (canSeeLines()) {
-  <app-kitchen-closed-line-leftovers />
-}
-
 <ams-confirm-dialog
   [open]="removing() !== null"
   title="إزالة المخزن من مخازن المطبخ"

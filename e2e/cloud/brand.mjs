@@ -4,13 +4,12 @@
 //   2. Signed in (Admin, 1440): the sidebar logo is a 27×50 drawing (no picture) beside «رواد» / «للأعمال الخيرية».
 //   3. The collapsed rail (1100): only the logo shows, the same drawing.
 //   4. /design-system (full logo + mark sample) and /departments (the org-chart root) carry the new name.
-//   5. On paper (print media) a production report's letterhead shows the full logo above «رواد للأعمال الخيرية».
+//   5. On paper (print media) a report's letterhead shows the logo beside «رواد للأعمال الخيرية».
 // Screenshots: e2e/cloud/out/brand-{login,sidebar,rail,design-system,print}-*.png.
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { must } from './api.mjs';
-import { launch, log, login, Proof, visit, WEB_URL } from './login.mjs';
+import { launch, log, login, plainText, Proof, visit, WEB_URL } from './login.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, 'out');
@@ -98,17 +97,15 @@ try {
   proof.check('departments: no «جمعية الأمل»', !(await bodyHasOldName(adm.page)));
 
   // ─── 5: the print letterhead ──────────────────────────────────────────────────────────────────────────────────────
-  const orders = await must('Admin', 'GET', '/api/production-orders?pageSize=1');
-  const orderId = (orders.items ?? orders)[0]?.id;
-  if (!orderId) throw new Error('no production order to open a report for');
-  await visit(adm.page, `/kitchen/production/${orderId}/report`);
+  await visit(adm.page, '/reports?m=finance&r=balances');
   await adm.page.locator('.ams-print__head').waitFor({ state: 'attached' });
-  await proof.step(adm, 'open a production report', { expectUrl: `/kitchen/production/${orderId}/report` });
+  await proof.step(adm, 'open a report', { expectUrl: '/reports' });
   await adm.page.emulateMedia({ media: 'print' });
   const head = await imgState(adm.page, '.ams-print__head .ams-print__logo');
-  proof.check('print: letterhead logo loaded at 56×79', head.loaded && head.visible && head.w === 56 && head.h === 79, JSON.stringify(head));
-  const org = (await adm.page.locator('.ams-print__org').innerText()).trim();
-  proof.check('print: letterhead name «رواد للأعمال الخيرية»', org === 'رواد للأعمال الخيرية', org);
+  proof.check('print: letterhead logo loaded, 64px high', head.loaded && head.visible && head.h === 64, JSON.stringify(head));
+  const org = plainText(await adm.page.locator('.ams-print__org').innerText()).trim();
+  const saved = (await (await adm.page.request.get(`${WEB_URL}/api/organization/sign-in`)).json()).name;
+  proof.check('print: the letterhead has the association\'s saved name, «… رواد للأعمال الخيرية»', org === saved && org.includes('رواد للأعمال الخيرية'), org);
   await adm.page.screenshot({ path: join(OUT, 'brand-print-a4.png') });
   await adm.page.emulateMedia({ media: 'screen' });
   await adm.context.close();

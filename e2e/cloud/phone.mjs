@@ -2,7 +2,8 @@
 //   1. no page is wider than the screen;
 //   2. no visible element sticks out past the screen edge (outside a scroll strip);
 //   3. no label is cut with an ellipsis (bottom bar, tabs, chips, buttons, card titles);
-//   4. no visible tap target (button, link, tab, select, input) is under 44 px tall (--min).
+//   4. no visible tap target (button, link, tab, select, input) is under 44 px tall (--min), on a touch screen: some
+//      targets (the pin buttons) take their full size only there.
 // Read-only.  node e2e/cloud/phone.mjs [--widths 390,360] [--only <path-prefix>] [--shots <dir>] [--json <file>] [--min 44]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pageForPath } from '../../src/app/core/nav/ia.ts';
@@ -77,7 +78,7 @@ try {
   if (ONLY) paths = paths.filter((p) => p.startsWith(ONLY));
   await s.context.close();
   for (const w of WIDTHS) {
-    const v = await login(browser, 'Admin', { viewport: { width: w, height: 844 } });
+    const v = await login(browser, 'Admin', { viewport: { width: w, height: 844 }, touch: true });
     for (const path of paths) {
       await visit(v.page, path);
       const tabs = await v.page.$$eval('.hub [role="tab"][data-tab-id], .hub [data-side-tab][data-tab-id]', (els) =>

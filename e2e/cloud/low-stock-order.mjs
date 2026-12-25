@@ -10,7 +10,7 @@
 //   node e2e/cloud/low-stock-order.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must, tokenFor } from './api.mjs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { failedCalls, latinWords, launch, log, login, Proof, readUntil, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -27,9 +27,11 @@ const employeeOf = async (role) => JSON.parse(Buffer.from((await tokenFor(role))
 
 async function warehouse(code, nameAr) {
   const all = list(await must('Admin', 'GET', '/api/inventory/warehouses?includeInactive=true&kind=All'));
+  // Every warehouse has a category; the general one («عام») comes with the system.
+  const category = list(await must('Admin', 'GET', '/api/inventory/warehouse-categories')).find((c) => c.isGeneral);
   const id =
     all.find((w) => w.nameAr === nameAr)?.id ??
-    (await must('Admin', 'POST', '/api/inventory/warehouses', { code, nameAr, warehouseType: 'Branch', address: null, notes: 'KPROOF-OP81' })).id;
+    (await must('Admin', 'POST', '/api/inventory/warehouses', { code, nameAr, warehouseType: 'Branch', categoryId: category.id, address: null, notes: 'KPROOF-OP81' })).id;
   for (const role of ['Admin', 'InventoryManager']) {
     const mine = await must(role, 'GET', '/api/inventory/warehouses/mine');
     if (mine.warehouses.find((w) => w.id === id)?.canOperate ?? mine.canOperateAll) continue;
@@ -91,7 +93,21 @@ async function openReport(page, query = '') {
 async function openWindow(page, it) {
   await orderButton(page).click();
   await rowOf(page, it).waitFor({ timeout: 60000 });
-  await page.waitForLoadState('networkidle');
+  await settled(page);
+}
+
+/** Unticks every row, and waits until they show it: a row ticked too early would be left as it is, then unticked. */
+async function tickNone(page) {
+  const all = orderWindow(page).locator('[data-testid="order-all"]');
+  const ticked = () => orderWindow(page).locator('[data-order-item] input[type="checkbox"]:checked').count();
+  const rows = await orderWindow(page).locator('[data-order-item]').count();
+  // Some may start unticked (already on order): the first press then ticks the rest.
+  if (!(await all.isChecked())) {
+    await all.click();
+    await readUntil(ticked, (n) => n === rows);
+  }
+  await all.click();
+  await readUntil(ticked, (n) => n === 0);
 }
 
 async function checkOrder(label, id, store, lines) {
@@ -118,20 +134,18 @@ async function admin(browser, d) {
   const out = orderWindow(page).locator('[data-testid="order-left-out"]');
   proof.check('Admin: every short item is listed, or the window says that some were left out', shown === total || (shown < total && (await out.count()) === 1), `${shown} of ${total}`);
   for (const it of [d.lentils, d.rice, d.blanket]) {
-    proof.check(`Admin: ${it.nameAr} starts ticked with its shortage, in its unit`, (await tick(page, it).isChecked()) && Number(await amount(page, it).inputValue()) === it.minQty && (await rowOf(page, it).innerText()).includes(d.unit.nameAr), await amount(page, it).inputValue());
+    // The unit comes from the item's own read, after the row.
+    await proof.until(`Admin: ${it.nameAr} starts ticked with its shortage, in its unit`, async () => (await tick(page, it).isChecked()) && Number(await amount(page, it).inputValue()) === it.minQty && (await rowOf(page, it).innerText()).includes(d.unit.nameAr), () => amount(page, it).inputValue());
   }
   await proof.axe(s, 'low-stock order window');
   if (shots) await page.screenshot({ path: `${shots}/window-desktop.png` });
 
-  const all = orderWindow(page).locator('[data-testid="order-all"]');
-  // Some rows may start unticked (already on order): the first press then ticks the rest.
-  if (!(await all.isChecked())) await all.click();
-  await all.click();
-  proof.check('Admin: nothing ticked, the confirm button is off', await confirm(page).isDisabled(), await says(page));
+  await tickNone(page);
+  await proof.until('Admin: nothing ticked, the confirm button is off', () => confirm(page).isDisabled(), () => says(page));
   for (const it of [d.lentils, d.rice, d.blanket]) await tick(page, it).check();
-  proof.check('Admin: two warehouses, two orders, said before confirming', (await says(page)) === 'سيُنشأ أمرا شراء، أمر لكل مخزن.', await says(page));
+  await proof.until('Admin: two warehouses, two orders, said before confirming', async () => (await says(page)) === 'سيُنشأ أمرا شراء، أمر لكل مخزن.', () => says(page));
   await amount(page, d.rice).fill('0');
-  proof.check('Admin: a quantity of zero is refused', (await confirm(page).isDisabled()) && (await rowOf(page, d.rice).innerText()).includes('أكبر من صفر'), await says(page));
+  await proof.until('Admin: a quantity of zero is refused', async () => (await confirm(page).isDisabled()) && (await rowOf(page, d.rice).innerText()).includes('أكبر من صفر'), () => says(page));
   await amount(page, d.rice).fill('7.5');
   const latin = await latinWords(page, '[role="dialog"]');
   proof.check('Admin: Arabic only', latin.length === 0, latin.join(' '));
@@ -147,7 +161,7 @@ async function admin(browser, d) {
   if (shots) await page.screenshot({ path: `${shots}/orders-desktop.png` });
   await orderWindow(page).getByRole('button', { name: `أمر شراء ${d.second.nameAr}` }).click();
   const opened = await poWindow(page, number).waitFor({ timeout: 20000 }).then(() => true, () => false);
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   proof.check('Admin: a link opens its order in the purchase-order window, where the draft can be completed', opened && (await poWindow(page, number).getByRole('button', { name: 'تعديل المورد والملاحظات' }).count()) === 1, number);
   await proof.step(s, 'an order opened from the list');
   await page.keyboard.press('Escape');
@@ -188,9 +202,7 @@ async function manager(browser, d) {
   if (shots) await page.screenshot({ path: `${shots}/window-phone.png` });
 
   // Rows of earlier runs have left the report; an item still on an open order starts unticked.
-  const all = orderWindow(page).locator('[data-testid="order-all"]');
-  if (!(await all.isChecked())) await all.click();
-  await all.click();
+  await tickNone(page);
   await tick(page, d.sugar).check();
   await tick(page, d.salt).check();
   await confirm(page).click();
@@ -202,13 +214,13 @@ async function manager(browser, d) {
   if (shots) await page.screenshot({ path: `${shots}/refused-phone.png` });
   await orderWindow(page).getByRole('button', { name: 'إعادة المحاولة' }).click();
   await page.locator('[role="dialog"]', { hasText: 'PO' }).waitFor({ timeout: 30000 });
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   proof.check('InventoryManager: trying again sends that item only, and no second order', made.length === 1 && sent.length === 3 && sent[2] === refused.id, `${made.length} orders, ${sent.length} item calls`);
   const number = await checkOrder('InventoryManager', made[0].id, d.second, [[d.sugar, 6], [d.salt, 4]]);
   proof.check('InventoryManager: the one order is open in the purchase-order window', (await poWindow(page, number).count()) === 1, number);
   await proof.step(s, 'the order opened by itself (phone)');
   // The played 409 never left the browser; anything else that failed did.
-  const failed = s.net.filter((c) => c.status >= 400).map((c) => `${c.status} ${c.path}`);
+  const failed = failedCalls(s.net);
   proof.check('InventoryManager: no failed call but the played refusal', failed.length === 1 && failed[0].startsWith('409') && failed[0].endsWith('/lines'), failed.join(', '));
   await s.context.close();
 }

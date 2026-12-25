@@ -14,7 +14,7 @@
 //   node e2e/cloud/menu-pins.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must, tokenFor } from './api.mjs';
-import { expectedNav, latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { expectedNav, latinWords, launch, log, login, Proof, readUntil, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -40,7 +40,6 @@ async function press(page, module, id) {
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
   await page.locator(`[data-nav-id="${id}"]`).hover();
   const [res] = await Promise.all([page.waitForResponse(isPut), pinButton(page, id).click()]);
-  await page.waitForTimeout(100);
   return res.status();
 }
 
@@ -54,7 +53,7 @@ async function desk(browser, role, pages) {
   proof.check(`${role}: nothing pinned, no «المثبّتة»`, !(await page.locator('[data-testid="sb-pins"]').isVisible()) && eq(await shownPins(page), []), '');
 
   for (const p of pages) await press(page, p.module, p.id);
-  proof.check(`${role}: two pages pinned, in the order they were pinned`, eq(await shownPins(page), ids), (await shownPins(page)).join(', '));
+  await proof.until(`${role}: two pages pinned, in the order they were pinned`, async () => eq(await shownPins(page), ids), async () => (await shownPins(page)).join(', '));
   proof.check(`${role}: the server has them`, eq(await savedPins(role), ids), (await savedPins(role)).join(', '));
   await shot(s, 'open');
   await proof.axe(s, '/home (pages pinned)');
@@ -65,7 +64,7 @@ async function desk(browser, role, pages) {
 
   await savePins(role, [second.id]); // unpinned on a third device: the open pages do not know
   await press(other.page, second.module, second.id);
-  proof.check(`${role}: a change made elsewhere is not undone by the next save here`, eq(await savedPins(role), []) && eq(await shownPins(other.page), []), (await savedPins(role)).join(', '));
+  await proof.until(`${role}: a change made elsewhere is not undone by the next save here`, async () => eq(await savedPins(role), []) && eq(await shownPins(other.page), []), async () => (await savedPins(role)).join(', '));
   await other.context.close();
   await savePins(role, ids);
 
@@ -73,7 +72,7 @@ async function desk(browser, role, pages) {
   await page.locator(`[data-nav-id="${first.id}"]`).hover();
   await pinButton(page, first.id).click();
   await page.locator('ams-toast').getByText(NOT_SAVED).waitFor({ timeout: 10000 });
-  proof.check(`${role}: a failed save says so and puts the pin back`, eq(await shownPins(page), ids), (await shownPins(page)).join(', '));
+  await proof.until(`${role}: a failed save says so and puts the pin back`, async () => eq(await shownPins(page), ids), async () => (await shownPins(page)).join(', '));
   await page.unroute(`**${PREFERENCES}/menuPins`);
 
   // collapsed: one button, its list, Escape
@@ -89,12 +88,12 @@ async function desk(browser, role, pages) {
   await proof.axe(s, '/home (collapsed, the pins open)');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
-  proof.check(`${role}: collapsed: Escape closes the list, focus back on «المثبّتة»`, (await page.getByTestId('sb-flyout').count()) === 0 && (await rail.evaluate((e) => e === document.activeElement)), '');
+  await proof.until(`${role}: collapsed: Escape closes the list, focus back on «المثبّتة»`, async () => (await page.getByTestId('sb-flyout').count()) === 0 && (await rail.evaluate((e) => e === document.activeElement)));
   await page.click('[data-testid="sb-collapse"] button');
   await page.waitForTimeout(300);
 
   await press(page, first.module, first.id);
-  proof.check(`${role}: the same button unpins`, eq(await shownPins(page), [second.id]) && eq(await savedPins(role), [second.id]), (await savedPins(role)).join(', '));
+  await proof.until(`${role}: the same button unpins`, async () => eq(await shownPins(page), [second.id]) && eq(await savedPins(role), [second.id]), async () => (await savedPins(role)).join(', '));
   const latin = await latinWords(page, 'app-sidebar');
   proof.check(`${role}: Arabic only`, latin.length === 0, latin.join(' '));
   await proof.step(s, 'pins on a desktop', { expectUrl: '/home' });
@@ -156,16 +155,16 @@ async function tablet(browser, role, [first, second]) {
   await tapPin(first.id);
   proof.check(`${role}: tablet: and unpinned from the same place`, (await list.isVisible()) && eq(await savedPins(role), [second.id]), (await savedPins(role)).join(', '));
   await tapPin(first.id);
-  await page.touchscreen.tap(500, 700);
+  await page.locator('#home-greeting').tap(); // words, not a link: the rows of «الرئيسية» are links
   await page.waitForTimeout(200);
-  proof.check(`${role}: tablet: a press outside closes the list`, (await list.count()) === 0, '');
+  await proof.until(`${role}: tablet: a press outside closes the list`, async () => (await list.count()) === 0);
 
   await page.getByTestId('sb-rail-pins').tap();
   await list.waitFor();
   await tapPin(second.id);
   proof.check(`${role}: tablet: «المثبّتة» unpins and stays open`, (await list.isVisible()) && eq(await savedPins(role), [first.id]), (await savedPins(role)).join(', '));
   await tapPin(first.id);
-  proof.check(`${role}: tablet: with the last pin gone, so are the list and its button`, (await list.count()) === 0 && (await page.getByTestId('sb-rail-pins').count()) === 0 && eq(await savedPins(role), []), (await savedPins(role)).join(', '));
+  await proof.until(`${role}: tablet: with the last pin gone, so are the list and its button`, async () => (await list.count()) === 0 && (await page.getByTestId('sb-rail-pins').count()) === 0 && eq(await savedPins(role), []), async () => (await savedPins(role)).join(', '));
   await proof.step(s, 'pins on a tablet', { expectUrl: '/home' });
   await s.context.close();
 }
@@ -177,9 +176,10 @@ async function phone(browser, role, pages) {
   await visit(page, '/home');
   await page.tap('.tb__menu button');
   await page.waitForTimeout(400);
-  proof.check(`${role}: phone: the pinned pages of every module are listed`, eq(await shownPins(page), pages.map((p) => p.id)), (await shownPins(page)).join(', '));
+  await proof.until(`${role}: phone: the pinned pages of every module are listed`, async () => eq(await shownPins(page), pages.map((p) => p.id)), async () => (await shownPins(page)).join(', '));
   const head = page.locator('[data-mod-id]').first();
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.tap();
+  await readUntil(async () => (await head.getAttribute('aria-expanded')) === 'true');
   const buttons = await page.$$eval('app-sidebar ams-pin-button button', (els) =>
     els.filter((e) => e.offsetWidth > 0).map((e) => ({ seen: getComputedStyle(e).opacity === '1', w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })),
   );

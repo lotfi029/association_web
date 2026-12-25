@@ -8,7 +8,7 @@
 //      Escape closes it and gives focus back to the menu button. On a desktop there is no «إغلاق».
 //   node e2e/cloud/frame.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { collectNav, expectedNav, latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { collectNav, expectedNav, latinWords, launch, log, login, Proof, readUntil, tokenClaims, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -56,8 +56,9 @@ async function desk(browser, { role, path, page: pageId, module }) {
   proof.check(`${role}: open: the current page is marked`, eq(await current(page), [`${pageId}:page`]), (await current(page)).join(', '));
   await shot(s, 'open');
   await page.click(`[data-mod-id="${module}"]`);
-  proof.check(`${role}: its module takes the mark when closed by hand`, eq(await current(page), [`${module}:true`]), (await current(page)).join(', '));
+  await proof.until(`${role}: its module takes the mark when closed by hand`, async () => eq(await current(page), [`${module}:true`]), async () => (await current(page)).join(', '));
   await page.click(`[data-mod-id="${module}"]`);
+  await proof.until(`${role}: opened again, the page has the mark back`, async () => eq(await current(page), [`${pageId}:page`]), async () => (await current(page)).join(', '));
   await proof.axe(s, `${path} (menu open)`);
 
   // the edge: drag 44px into the page, then one arrow step each way
@@ -68,12 +69,12 @@ async function desk(browser, { role, path, page: pageId, module }) {
   await page.mouse.down();
   await page.mouse.move(x - 44, 400, { steps: 4 });
   await page.mouse.up();
-  proof.check(`${role}: dragging the edge widens the menu by as much`, (await width(page)) === 300, `${await width(page)}px`);
+  await proof.until(`${role}: dragging the edge widens the menu by as much`, async () => (await width(page)) === 300, async () => `${await width(page)}px`);
   await edge.focus();
   await page.keyboard.press('ArrowLeft');
-  const wider = await width(page);
+  const wider = await readUntil(() => width(page), (w) => w === 316);
   await page.keyboard.press('ArrowRight');
-  proof.check(`${role}: the arrow keys move the edge by 16px`, wider === 316 && (await width(page)) === 300, `${wider} → ${await width(page)}px`);
+  await proof.until(`${role}: the arrow keys move the edge by 16px`, async () => wider === 316 && (await width(page)) === 300, async () => `${wider} → ${await width(page)}px`);
   await page.reload();
   await page.waitForLoadState('networkidle');
   proof.check(`${role}: the width survives a reload`, (await width(page)) === 300, `${await width(page)}px`);
@@ -81,7 +82,7 @@ async function desk(browser, { role, path, page: pageId, module }) {
   // collapsed
   await page.click('[data-testid="sb-collapse"] button');
   await page.waitForTimeout(300);
-  proof.check(`${role}: the menu collapses to 72px of icons`, (await width(page)) === 72, `${await width(page)}px`);
+  await proof.until(`${role}: the menu collapses to 72px of icons`, async () => (await width(page)) === 72, async () => `${await width(page)}px`);
   await checkMark(s, 'collapsed');
   proof.check(`${role}: collapsed: no «إغلاق» on a desktop`, (await closeButton(page).count()) === 0, '');
   proof.check(`${role}: collapsed: the module of the current page is announced as current`, eq(await current(page), [`${module}:true`]), (await current(page)).join(', '));
@@ -106,7 +107,7 @@ async function phone(browser, { role, path, page: pageId }) {
   await page.click('.tb__menu button');
   await page.waitForTimeout(400);
   await checkMark(s, 'phone');
-  proof.check(`${role}: phone: the drawer marks the current page`, eq(await current(page), [`${pageId}:page`]), (await current(page)).join(', '));
+  await proof.until(`${role}: phone: the drawer marks the current page`, async () => eq(await current(page), [`${pageId}:page`]), async () => (await current(page)).join(', '));
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   proof.check(`${role}: phone: no sideways scroll`, wide <= 0, `${wide}px`);
   await shot(s, 'phone');
@@ -120,13 +121,13 @@ async function phone(browser, { role, path, page: pageId }) {
     page.evaluate(() => !document.querySelector('app-sidebar').classList.contains('app-sidebar--open') && document.activeElement === document.querySelector('.tb__menu button'));
   await close.click();
   await page.waitForTimeout(400);
-  proof.check(`${role}: phone: «إغلاق» closes the menu, focus back on «القائمة»`, await closed(), '');
+  await proof.until(`${role}: phone: «إغلاق» closes the menu, focus back on «القائمة»`, closed);
   await page.click('.tb__menu button');
   await page.waitForTimeout(400);
   await page.locator('[data-nav-id="home"]').focus();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(400);
-  proof.check(`${role}: phone: Escape closes the menu, focus back on «القائمة»`, await closed(), '');
+  await proof.until(`${role}: phone: Escape closes the menu, focus back on «القائمة»`, closed);
   await proof.step(s, 'the menu on a phone', { expectUrl: path });
   await s.context.close();
 }

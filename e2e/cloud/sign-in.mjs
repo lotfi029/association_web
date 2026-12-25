@@ -9,7 +9,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { latinDigits } from '../../src/app/util/date.ts';
-import { latinWords, launch, log, login, plainText, Proof, ROLES, visit, WEB_URL } from './login.mjs';
+import { latinWords, launch, log, login, plainText, Proof, retryAfterS, ROLES, readUntil, visit, WEB_URL } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -81,13 +81,13 @@ async function signedOut(browser, size) {
   await shot(page, `sign-in-${size}`);
 
   await field(page, PASSWORD).press('Enter');
-  proof.check(name('empty fields are said with the fields'), (await told(page, USER)) === REQUIRED && (await told(page, PASSWORD)) === REQUIRED);
+  await proof.until(name('empty fields are said with the fields'), async () => (await told(page, USER)) === REQUIRED && (await told(page, PASSWORD)) === REQUIRED);
 
   await field(page, PASSWORD).fill('kproof');
   await page.getByRole('button', { name: 'إظهار كلمة المرور' }).click();
-  proof.check(name('the eye shows the password'), (await field(page, PASSWORD).getAttribute('type')) === 'text');
+  await proof.until(name('the eye shows the password'), async () => (await field(page, PASSWORD).getAttribute('type')) === 'text');
   await page.getByRole('button', { name: 'إخفاء كلمة المرور' }).click();
-  proof.check(name('the eye hides it'), (await field(page, PASSWORD).getAttribute('type')) === 'password');
+  await proof.until(name('the eye hides it'), async () => (await field(page, PASSWORD).getAttribute('type')) === 'password');
 
   // A headless browser has no Caps Lock state of its own, so the key says that it is on.
   const caps = (on) => field(page, PASSWORD).evaluate((el, modifierCapsLock) => void el.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true, modifierCapsLock })), on);
@@ -122,10 +122,16 @@ async function signedOut(browser, size) {
 
   if (size === 'desktop') {
     await field(page, PASSWORD).fill('kproof-wrong');
-    await field(page, PASSWORD).press('Enter');
-    await page.getByRole('alert').waitFor();
-    const wrong = (await page.getByRole('alert').innerText()).trim();
-    proof.check('wrong details: one sentence, tied to both fields', !!wrong && (await told(page, USER)) === wrong && (await told(page, PASSWORD)) === wrong, wrong);
+    // The refusal played above may still stand until the server's own answer replaces it.
+    const send = async () => (await Promise.all([page.waitForResponse((r) => r.url().endsWith('/api/auth/login')), field(page, PASSWORD).press('Enter')]))[0];
+    const answer = await send();
+    if (answer.status() === 429) {
+      log(`sign-in rate limited; waiting ${retryAfterS(answer)}s`);
+      await page.waitForTimeout(retryAfterS(answer) * 1000);
+      await send();
+    }
+    const wrong = await readUntil(async () => (await page.getByRole('alert').allInnerTexts()).join(' ').trim(), (t) => !!t && t !== alert);
+    await proof.until('wrong details: one sentence, tied to both fields', async () => !!wrong && wrong !== alert && (await told(page, USER)) === wrong && (await told(page, PASSWORD)) === wrong, () => wrong);
     await proof.axe({ page, role: 'signed-out' }, '/login refused');
     await shot(page, 'sign-in-refused');
   }
@@ -147,7 +153,7 @@ async function signedIn(browser, role, size) {
   await field(page, 'كلمة المرور الجديدة').fill('kproof');
   await field(page, 'كلمة المرور الجديدة').press('Enter');
   await page.getByText('يجب أن تحتوي كلمة المرور على رقم.').waitFor();
-  proof.check(`${role}: the refusal is with the new password`, (await told(page, 'كلمة المرور الجديدة')) === 'يجب أن تحتوي كلمة المرور على رقم.');
+  await proof.until(`${role}: the refusal is with the new password`, async () => (await told(page, 'كلمة المرور الجديدة')) === 'يجب أن تحتوي كلمة المرور على رقم.');
   await proof.axe(s, `/change-password ${size}`);
   await shot(page, `change-password-${size}`);
   await s.context.close();

@@ -20,7 +20,7 @@
 import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { draftIssue, must } from './api.mjs';
-import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { latinWords, launch, log, login, Proof, readUntil, settled, tokenClaims, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -54,6 +54,11 @@ const cardsTotal = (page) =>
   });
 const bellState = (page) =>
   page.evaluate(() => ({ open: !document.querySelector('.tb__pop').hidden, focused: document.activeElement === document.querySelector('[data-testid="bell"] button') }));
+/** Opens the bell and waits for its list: the list is in the page while it is closed, and reads as empty. */
+const openBell = async (page) => {
+  await page.click('[data-testid="bell"] button');
+  return readUntil(async () => (await bellState(page)).open);
+};
 const shot = (s, name) => (shots ? s.page.screenshot({ path: `${shots}/waiting-${s.role}-${name}.png` }) : null);
 
 /** Something waits for the role: a draft document of its own when there is none it can see. */
@@ -86,8 +91,7 @@ async function checkBell(s) {
     ['a click outside', () => page.locator('#home-greeting').click()],
   ];
   for (const [way, close] of ways) {
-    await button.click();
-    proof.check(`${role}: the bell opens its list`, (await bellState(page)).open, '');
+    proof.check(`${role}: the bell opens its list`, await openBell(page));
     if (way === 'Escape') {
       await shot(s, 'bell');
       await proof.axe(s, 'the bell open');
@@ -97,8 +101,7 @@ async function checkBell(s) {
     const first = page.locator('[data-bell-key]').first();
     if (await first.count()) await first.focus();
     await close();
-    await page.waitForTimeout(150);
-    const after = await bellState(page);
+    const after = await readUntil(() => bellState(page), (b) => !b.open && b.focused);
     proof.check(`${role}: ${way} closes the bell's list, focus back on the bell`, !after.open && after.focused, JSON.stringify(after));
   }
   const hrefs = await page.$$eval('[data-bell-key]', (els) => els.map((e) => e.getAttribute('href')));
@@ -106,7 +109,9 @@ async function checkBell(s) {
     await visit(page, '/home');
     await button.click();
     await page.locator(`[data-bell-key][href="${href}"]`).click();
-    await page.waitForLoadState('networkidle');
+    await page.waitForURL((u) => u.pathname !== '/home', { timeout: 15000 }).catch(() => undefined);
+    await page.locator('[data-page-id]').first().waitFor({ timeout: 15000 }).catch(() => undefined);
+    await settled(page);
     const url = new URL(page.url());
     const want = new URL(href, url);
     const tab = want.searchParams.get('tab');
@@ -138,9 +143,8 @@ async function checkCollapsed(s) {
       await proof.axe(s, 'the menu collapsed, a list open');
     }
     await close();
-    await page.waitForTimeout(150);
-    const focused = await mod.evaluate((e) => e === document.activeElement);
-    proof.check(`${role}: collapsed: ${way} closes the list, focus back on its module`, focused && (await page.getByTestId('sb-flyout').count()) === 0, `focused ${focused}`);
+    const focused = () => mod.evaluate((e) => e === document.activeElement);
+    await proof.until(`${role}: collapsed: ${way} closes the list, focus back on its module`, async () => (await focused()) && (await page.getByTestId('sb-flyout').count()) === 0, async () => `focused ${await focused()}`);
     await page.locator('[data-testid="bell"] button').focus(); // away from the menu before the next round
   }
   await proof.step(s, 'the collapsed menu', { expectUrl: '/home' });
@@ -174,7 +178,7 @@ async function checkNothing(s) {
   await nothingWaits(page);
   await visit(page, '/home');
   const marks = await page.locator('.tb__dot, .sb__badge, .sb__dot, [data-work]').count();
-  await page.click('[data-testid="bell"] button');
+  await openBell(page);
   const text = await page.locator('.tb__pop').innerText();
   const name = await page.locator('[data-testid="bell"] button').getAttribute('aria-label');
   proof.check(`${role}: nothing waits: the bell says so, with no number or mark anywhere`, text.includes(EMPTY) && name === 'التنبيهات' && marks === 0, `${name}: ${text.replace(/\s+/g, ' ')}; ${marks} marks`);
@@ -191,9 +195,8 @@ async function checkFailed(browser, role) {
   const { page } = s;
   const drafts = (url) => url.pathname === '/api/inventory/documents' && url.searchParams.get('status') === 'Draft';
   await page.route(drafts, (route) => route.fulfill({ status: 500, contentType: 'application/problem+json', body: '{}' }));
-  await page.reload();
   await visit(page, '/home');
-  await page.click('[data-testid="bell"] button');
+  await openBell(page);
   const bell = page.locator('.tb__pop');
   const said = await bell.innerText();
   const home = await page.locator('[data-testid="home-waiting"]').count();
@@ -205,7 +208,7 @@ async function checkFailed(browser, role) {
   await page.unroute(drafts);
   await bell.locator('[data-testid="load-retry"] button').click();
   await page.locator('[data-bell-key="dDoc"]').waitFor({ timeout: 15000 });
-  proof.check(`${role}: «إعادة المحاولة» brings the count back, the list still open`, (await bellState(page)).open && !(await bell.innerText()).includes('تعذّر'), '');
+  await proof.until(`${role}: «إعادة المحاولة» brings the count back, the list still open`, async () => (await bellState(page)).open && !(await bell.innerText()).includes('تعذّر'));
   await s.context.close();
 }
 
@@ -231,7 +234,7 @@ async function checkNobodyWaits(browser, role) {
   proof.check(`${role}: may read none of the counts`, counted.length === 0, counted.map((t) => t.id).join(' '));
   await visit(page, '/home');
   const marks = await page.locator('.tb__dot, .sb__badge, .sb__dot, [data-bell-key], [data-work]').count();
-  await page.click('[data-testid="bell"] button');
+  await openBell(page);
   const bell = await page.locator('.tb__pop').innerText();
   const home = await page.locator('[data-testid="home-waiting"]').innerText();
   proof.check(`${role}: nothing waits: the bell, the menu and «الرئيسية» are empty together`, bell.includes(EMPTY) && marks === 0 && home === 'لا شيء مطلوب منك الآن', `${marks} marks; ${home}`);

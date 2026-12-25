@@ -81,6 +81,18 @@ try {
   await s.page.waitForTimeout(200);
   proof.check('attention list: the inline «اعتماد» action fires', (await s.page.locator('text=آخر إجراء').count()) === 1);
 
+  // A report of several pages that the server sorts: only the titles it sorts by have a mark, and a press sorts every row.
+  const paged = s.page.locator('[data-testid="ds-report-paged"]');
+  const titles = () => paged.locator('th').evaluateAll((els) => els.map((e) => `${e.textContent.trim()} ${e.getAttribute('aria-sort')}`));
+  const figures = async () => (await paged.locator('tbody tr td:nth-child(2)').allInnerTexts()).map((t) => t.trim());
+  proof.check('paged report: ↕ on the titles that sort, the other one plain', (await titles()).join() === 'الصنف↕ none,الرصيد↕ none,الحالة null', (await titles()).join());
+  await paged.getByRole('button', { name: 'التالي', exact: true }).click();
+  await proof.until('paged report: its second page', async () => (await figures()).join() === '9,60', async () => (await figures()).join());
+  await paged.locator('th button', { hasText: 'الرصيد' }).click();
+  await proof.until('paged report: a title sorts all its rows upwards, from page 1', async () => (await figures()).join() === '9,18,60' && (await titles())[1] === 'الرصيد↑ ascending', async () => (await figures()).join());
+  await paged.locator('th button', { hasText: 'الرصيد' }).click();
+  await proof.until('paged report: pressed again, downwards', async () => (await figures()).join() === '120,75,60' && (await titles())[1] === 'الرصيد↓ descending', async () => (await figures()).join());
+
   // Tokens.
   const tokens = await s.page.evaluate(() => {
     const cs = (el) => getComputedStyle(el);

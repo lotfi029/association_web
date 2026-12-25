@@ -37,6 +37,8 @@ export interface ReportQueryOptions {
   readonly total?: () => number;
   /** The most rows the current report's endpoint gives in one page, when it is not `REPORT_MAX_PAGE_SIZE`. */
   readonly maxPageSize?: () => number | undefined;
+  /** The columns the server sorts the current report by, when it is a paged one that says so. */
+  readonly sortKeys?: () => readonly string[] | undefined;
 }
 
 /** Changes the URL does not hold yet; null = back to the default. */
@@ -97,6 +99,16 @@ export class ReportQuery {
 
   /** The sorted column; null = the rows as the report gives them. */
   readonly sort = computed<ReportSort | null>(() => readSort(this.nextSort() ?? this.query().get(SORT_PARAM)));
+
+  /** The columns the server sorts this report by; null when it does not. */
+  readonly sortKeys = computed<readonly string[] | null>(() => this.options.sortKeys?.() ?? null);
+
+  /** The address's sort, if the server knows it: an old link may name a column that is gone, which the server refuses. The
+   * server sorts one table, the first. */
+  private readonly sentSort = computed<string | null>(() => {
+    const sort = readSort(this.query().get(SORT_PARAM));
+    return sort?.table === 0 && this.sortKeys()?.includes(sort.key) ? writeSort(sort) : null;
+  });
 
   /** What the fields show: the applied values under the changes still on their way to the URL. */
   readonly values = computed<Readonly<Record<string, string>>>(() => {
@@ -159,6 +171,13 @@ export class ReportQuery {
   /** The page parameters in the wire's base (`page`, `pageSize`) for the reports that use them. */
   wirePage(): Record<string, string> {
     return this.paging.params();
+  }
+
+  /** The sort for a report the server sorts, as the request takes it (`sort=key`, `sort=-key`); else nothing. It follows the
+   * address, as the filters and the page do, so a new sort and its page 1 are one request. */
+  wireSort(): Record<string, string> {
+    const sort = this.sentSort();
+    return sort ? { [SORT_PARAM]: sort } : {};
   }
 
   /** A choice: applied at once. */

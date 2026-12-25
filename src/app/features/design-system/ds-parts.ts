@@ -21,7 +21,7 @@ import { AmsPinButton } from '@ui/pin-button/pin-button';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReceiveRows, ReceiveRow } from '@ui/receive-rows/receive-rows';
 import { AmsReportShell } from '@ui/report-shell/report-shell';
-import { ReportQueryState, ReportSortVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { ReportCellVm, ReportQueryState, ReportSortVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { AmsSavedViews, SavedView } from '@ui/saved-views/saved-views';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
@@ -42,6 +42,16 @@ const sortValue = (row: unknown, key: string): string | number => {
   const r = row as Row;
   return key === 'qty' ? Number(r.qty) : key === 'state' ? (r.low ? 'تحت الحد' : 'متوفر') : r.name;
 };
+
+/** The rows of the report of several pages, and how many it shows at first. */
+const PAGED_FIT = 3;
+const PAGED_ROWS: readonly Row[] = [
+  { id: '1', name: 'عدس أصفر', code: 'A-101', qty: '18', low: true },
+  { id: '2', name: 'سكر', code: 'A-102', qty: '120', low: false },
+  { id: '3', name: 'أرز', code: 'A-103', qty: '75', low: false },
+  { id: '4', name: 'زيت', code: 'A-104', qty: '9', low: true },
+  { id: '5', name: 'فول', code: 'A-105', qty: '60', low: false },
+];
 
 const SUPPLIERS: readonly SupplierLookupOption[] = [
   { id: 's1', nameAr: 'مورد الحبوب', supplierType: 'Vendor', isActive: true },
@@ -177,6 +187,11 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
         <ams-segmented reportPeriod label="الفترة" [options]="periods" [value]="period()" (valueChange)="period.set($event)" />
       </ams-report-shell>
     </section>
+
+    <section class="panel panel--wide" data-testid="ds-report-paged">
+      <h2>تقرير بصفحات</h2>
+      <ams-report-shell [vm]="pagedReport()" [query]="pagedQuery" status="ready" moduleId="inventory" moduleLabel="المخزون" icon="box" [embedded]="true" />
+    </section>
   `,
 })
 export class DsParts {
@@ -264,6 +279,12 @@ export class DsParts {
     { id: null, number: null, hidden: true },
   ];
 
+  private reportCell(row: unknown, key: string): ReportCellVm {
+    const r = row as Row;
+    if (key === 'state') return { text: r.low ? 'تحت الحد' : 'متوفر', tone: r.low ? 'warning' : 'success' };
+    if (key === 'qty') return { text: r.qty };
+    return { text: r.name, code: r.code, open: () => this.toast.show('فتحت: ' + r.name) };
+  }
   protected readonly report: ReportViewModel = {
     key: 'ds-demo',
     title: 'أرصدة الأصناف',
@@ -280,12 +301,7 @@ export class DsParts {
       {
         columns: [{ key: 'name', label: 'الصنف' }, { key: 'qty', label: 'الرصيد', numeric: true }, { key: 'state', label: 'الحالة' }],
         rows: this.rows,
-        cell: (row, key) => {
-          const r = row as Row;
-          if (key === 'state') return { text: r.low ? 'تحت الحد' : 'متوفر', tone: r.low ? 'warning' : 'success' };
-          if (key === 'qty') return { text: r.qty };
-          return { text: r.name, code: r.code, open: () => this.toast.show('فتحت: ' + r.name) };
-        },
+        cell: (row, key) => this.reportCell(row, key),
         sortValue,
       },
     ],
@@ -321,6 +337,8 @@ export class DsParts {
     sort: this.reportSort,
     sortBy: (table, key) =>
       this.reportSort.update((s) => ({ table, key, descending: s?.table === table && s.key === key && !s.descending })),
+    sortKeys: signal(null),
+    wireSort: () => ({}),
     applied: this.reportFilters,
     values: this.reportFilters,
     setParams: computed(() => Object.entries(this.reportFilters()).filter(([, v]) => !!v).map(([p]) => p)),
@@ -337,4 +355,46 @@ export class DsParts {
     changePage: () => undefined,
     link: () => location.href,
   };
+
+  /** A report of several pages: the server sorts it by the columns in `sortKeys`. This page plays the server. */
+  private readonly pagedSort = signal<ReportSortVm | null>(null);
+  private readonly pagedPage = signal<PageChange>({ page: 1, pageSize: 0 });
+  protected readonly pagedQuery: ReportQueryState = {
+    ...this.reportQuery,
+    applied: signal({}),
+    values: signal({}),
+    setParams: signal([]),
+    sort: this.pagedSort,
+    sortKeys: signal(['name', 'qty']),
+    sortBy: (table, key) => {
+      this.pagedSort.update((s) => ({ table, key, descending: s?.key === key && !s.descending }));
+      this.pagedPage.update((p) => ({ ...p, page: 1 }));
+    },
+    page: computed(() => this.pagedPage().page),
+    pageSize: computed(() => this.pagedPage().pageSize || PAGED_FIT),
+    fitting: computed(() => this.pagedPage().pageSize === 0),
+    fitSize: signal(PAGED_FIT),
+    changePage: (event) => this.pagedPage.set(event),
+  };
+  protected readonly pagedReport = computed<ReportViewModel>(() => {
+    const sort = this.pagedSort();
+    const all = sort ? sortRows(PAGED_ROWS, (r) => sortValue(r, sort.key), sort.descending) : PAGED_ROWS;
+    const size = this.pagedQuery.pageSize();
+    const from = (this.pagedQuery.page() - 1) * size;
+    return {
+      key: 'ds-demo-paged',
+      title: 'أرصدة كل الأصناف',
+      description: 'يُرتَّب التقرير بكل صفوفه، لا بالصفحة المعروضة. العنوان بلا علامة لا يُرتِّب.',
+      filters: [],
+      tables: [
+        {
+          columns: [{ key: 'name', label: 'الصنف' }, { key: 'qty', label: 'الرصيد', numeric: true }, { key: 'state', label: 'الحالة' }],
+          rows: all.slice(from, from + size),
+          cell: (row, key) => this.reportCell(row, key),
+        },
+      ],
+      totalCount: PAGED_ROWS.length,
+      printable: false,
+    };
+  });
 }

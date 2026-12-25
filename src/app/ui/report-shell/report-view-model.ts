@@ -61,8 +61,8 @@ export interface ReportTableVm {
   readonly rows: readonly unknown[];
   /** A cell; by default the text in `row[key]`. */
   readonly cell?: (row: unknown, key: string) => ReportCellVm;
-  /** What a column orders its rows by. A table without it keeps plain titles, and so does every table of a paged report: the
-   * browser holds one page of it. */
+  /** What a column orders its rows by. A table without it keeps plain titles. A paged report never uses it: the browser holds
+   * one page of it, so only the server can sort it (`ReportQueryState.sortKeys`). */
   readonly sortValue?: (row: unknown, key: string) => SortValue;
   readonly footer?: Readonly<Record<string, string>>;
   readonly empty?: string;
@@ -144,6 +144,11 @@ export interface ReportQueryState {
   readonly sort: Signal<ReportSortVm | null>;
   /** A column's title was pressed: upwards first, then the other way; back to page 1. */
   sortBy(table: number, key: string): void;
+  /** The columns the server sorts a paged report (its one table) by, over all its rows; null when it does not sort it, and its
+   * titles stay plain. A report that is not paged is sorted here and names none. */
+  readonly sortKeys: Signal<readonly string[] | null>;
+  /** The sort parameter as the screen sends it; empty when nothing the server knows is asked for. */
+  wireSort(): Readonly<Record<string, string>>;
   /** The address of this view, naming every filter (a default may differ for whoever opens it). */
   link(): string;
 }

@@ -164,7 +164,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
     board: () => import('@features/kitchen/board/production-board-page').then((m) => m.ProductionBoardPage),
   },
   kprod: {
-    lines: () => import('@features/kitchen/lines/lines-and-runs-tab').then((m) => m.LinesAndRunsTab),
+    lines: () => import('@features/kitchen/lines/production-lines-list').then((m) => m.ProductionLinesList),
     meals: () => import('@features/kitchen/masters/meals-list').then((m) => m.MealsList),
   },
   ksupply: {

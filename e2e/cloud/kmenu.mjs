@@ -54,7 +54,7 @@ const WINDOWS = [
   ['write-off-create', '/kitchen/supply?tab=returns&part=write-offs&new=1', null],
   ['distribution-create', '/kitchen/meals?tab=distributions&new=1', null],
   ['waste-create', '/kitchen/meals?tab=waste&new=1', null],
-  ['lines-filters', '/kitchen/production?tab=lines', '[data-testid$="-filters-open"]'],
+  ['lines-filters', '/kitchen/production?tab=lines', id('filters-open')],
 ];
 const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wizard';
 

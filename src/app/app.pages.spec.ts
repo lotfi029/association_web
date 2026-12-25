@@ -22,6 +22,7 @@ import '@features/kitchen/lines/production-lines-list';
 import '@features/kitchen/masters/meals-list';
 import '@features/kitchen/meals-out/meal-distributions-list';
 import '@features/kitchen/meals-out/meal-waste-list';
+import '@features/kitchen/store/kitchen-store-tab';
 import '@features/kitchen/store/material-out-list';
 import '@features/kitchen/supply/requests-and-transfers-tab';
 import '@features/kitchen-store/purchase-orders-page';
@@ -179,6 +180,7 @@ describe('the kitchen routes', () => {
     ['/kitchen/setup?tab=meals', '/kitchen/production?tab=meals', 'app-kitchen-meals-list'],
     ['/kitchen/recipes', '/kitchen/production?tab=meals', 'app-kitchen-meals-list'],
     ['/kitchen/production?tab=runs', '/kitchen/production?tab=lines&part=runs', 'app-kitchen-production-lines-list'],
+    ['/kitchen/store', '/kitchen/supply?tab=store', 'app-kitchen-kitchen-store-tab'],
     ['/kitchen/supply?tab=material-requests', '/kitchen/supply?tab=material-requests', 'app-kitchen-material-requests-list'],
     ['/kitchen/deliveries', '/kitchen/supply?tab=material-requests&part=transfers', 'app-kitchen-kitchen-transfers-list'],
     ['/kitchen/supply?tab=returns&part=write-offs', '/kitchen/supply?tab=returns&part=write-offs', 'app-kitchen-material-out-list'],

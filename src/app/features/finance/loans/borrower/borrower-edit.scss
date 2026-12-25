@@ -1,0 +1,37 @@
+.borrower {
+  display: grid;
+  gap: var(--s4);
+
+  &__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s3);
+  }
+
+  &__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    width: 100%;
+  }
+
+  &__error {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  // The same bar as the finance create windows' (`ams-quick-create`).
+  &__discard {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    padding: var(--s2) var(--s3);
+    border-radius: var(--r-btn);
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+}

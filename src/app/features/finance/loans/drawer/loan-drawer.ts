@@ -25,6 +25,7 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
 import { loanErrorMessage } from '../shared/loan-errors';
 import { checkPill, displayStatusPill, installmentPill, loanStatusPill, percent } from '../shared/loan-view';
+import { BorrowerEdit } from '../borrower/borrower-edit';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { LoanSetupHint } from '../start/loan-setup-hint';
@@ -58,7 +59,7 @@ type ScheduleRow =
 
 @Component({
   selector: 'app-loan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, CollectDialog, LoanSetupHint, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, BorrowerEdit, CollectDialog, LoanSetupHint, RouterLink],
   templateUrl: './loan-drawer.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-drawer.scss'],
 })
@@ -163,6 +164,8 @@ export class LoanDrawer {
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
   /** NOAPP: «تفعيل» (`POST /{id}/activate`) — Loans.Manage or Loans.Setup. */
   protected readonly canActivate = computed(() => this.permissions.hasAny([FinancePermissions.Loans.Manage, FinancePermissions.Loans.Setup]));
+  /** «تعديل المستفيد»: the borrower's id while its window is open over this one. */
+  protected readonly borrowerEdit = signal<string | null>(null);
   protected readonly busy = signal(false);
   protected readonly actionError = signal<string | null>(null);
   protected readonly panel = signal<'payout' | 'edit' | 'opening' | 'writeoff' | 'contact' | null>(
@@ -401,6 +404,7 @@ export class LoanDrawer {
         this.activeTabId.set('summary');
         this.panel.set(null);
         this.actionError.set(null);
+        this.borrowerEdit.set(null);
         this.payoutAccount.set(null);
         this.payoutDate.set(todayCairo());
       });

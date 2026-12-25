@@ -33,7 +33,12 @@
                 <p data-testid="wizard-concurrent"><ams-pill variant="warning">قرض متزامن</ams-pill> على المستفيد قرض آخر لم يكتمل سداده.</p>
               }
               @if (!f.borrower.isActive) {
-                <p class="inline-error">المستفيد غير نشط — فعّله أولًا من قائمة المستفيدين.</p>
+                @if (canManage()) {
+                  <p class="inline-error" data-testid="wizard-inactive">المستفيد غير نشط ولا يأخذ قرضًا جديدًا — فعّله من «تعديل المستفيد» ثم أكمل.</p>
+                  <ams-button size="sm" data-testid="wizard-edit-borrower" (click)="borrowerEdit.set(f.borrower.id)">تعديل المستفيد</ams-button>
+                } @else {
+                  <p class="inline-error" data-testid="wizard-inactive">المستفيد غير نشط ولا يأخذ قرضًا جديدًا — اطلب تفعيله ممن يدير القروض.</p>
+                }
               }
             </div>
           } @else {
@@ -226,6 +231,7 @@
       }
       @if (step() < lastStep()) {
         <ams-button
+          #nextButton
           variant="primary"
           data-testid="wizard-next"
           [disabled]="step() === 0 ? !step1Valid() : step() === 1 ? !step2Valid() : !openingValid()"
@@ -238,3 +244,4 @@
     </div>
   }
 </ams-drawer>
+<app-borrower-edit [borrowerId]="open() ? borrowerEdit() : null" (closed)="onBorrowerClosed()" (saved)="rereadFound()" />

@@ -7,7 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { LEGACY_ROUTES } from '@core/router/legacy-routes';
-import type { DeletionLogItem, KitchenWarehouseItem, LineLeftover } from '@data/kitchen/models/kv2.model';
+import type { DeletionLogItem, KitchenWarehouseItem } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { reader, refusal, screen, words } from '@features/kitchen/meals-out/hand-out.fixture';
 // The sections' chunks, loaded with this file: a test then times no download, only the page.
@@ -157,7 +157,7 @@ describe('the kitchen\'s «الإعدادات»', () => {
     const done = (heading: string): string => words(card(heading).querySelector('[data-testid="settings-saved"]'));
     const start = async (held: readonly string[] = MANAGER, over: Readonly<Record<string, unknown>> = {}): Promise<void> => {
       await open(held, '/kitchen/setup?tab=production-settings');
-      await answer({ [SETTINGS]: SAVED, [WAREHOUSES]: TWO, [FUNDS]: FUND_LIST, [ALL_WAREHOUSES]: WAREHOUSE_LIST, [RETIREMENT]: NONE, [LEFTOVERS]: [], ...over });
+      await answer({ [SETTINGS]: SAVED, [WAREHOUSES]: TWO, [FUNDS]: FUND_LIST, [ALL_WAREHOUSES]: WAREHOUSE_LIST, [RETIREMENT]: NONE, ...over });
     };
     const put = () => http.expectOne({ method: 'PUT', url: SETTINGS });
 
@@ -287,7 +287,7 @@ describe('the kitchen\'s «الإعدادات»', () => {
     it('a person who may not edit reads only, and nothing is asked for that they cannot use', async () => {
       await open(COOK, '/kitchen/setup?tab=production-settings');
       expect([FUNDS, ALL_WAREHOUSES].filter(asked)).toEqual([]);
-      await answer({ [SETTINGS]: SAVED, [WAREHOUSES]: TWO, [RETIREMENT]: NONE, [LEFTOVERS]: [] });
+      await answer({ [SETTINGS]: SAVED, [WAREHOUSES]: TWO, [RETIREMENT]: NONE });
       expect(chosen()).toContain('مخزن المطبخ');
       expect(radios().every((r) => r.disabled)).toBe(true);
       const fund = page.field('الصندوق الافتراضي');
@@ -300,7 +300,7 @@ describe('the kitchen\'s «الإعدادات»', () => {
     it('a failed read says so and is tried again', async () => {
       await open(COOK, '/kitchen/setup?tab=production-settings');
       http.expectOne({ method: 'GET', url: WAREHOUSES }).flush(null, { status: 500, statusText: 'x' });
-      await answer({ [SETTINGS]: SAVED, [RETIREMENT]: NONE, [LEFTOVERS]: [] });
+      await answer({ [SETTINGS]: SAVED, [RETIREMENT]: NONE });
       expect(words(root())).toContain('تعذّر تحميل مخازن المطبخ.');
       await page.press('إعادة المحاولة');
       await answer({ [SETTINGS]: SAVED, [WAREHOUSES]: TWO });
@@ -347,24 +347,11 @@ describe('the kitchen\'s «الإعدادات»', () => {
     });
 
     describe('what else is kept here', () => {
-      const LEFT: LineLeftover = {
-        lineId: 'l1', number: 'KPO_000140', nameAr: 'عدس الجمعة', warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ', plannedDate: '2026-12-20', closedAtUtc: null,
-        items: [{ itemId: 'i1', itemNameAr: 'أرز', stockUomNameAr: 'كجم', qty: 2.5 }],
-      };
-
-      it('leftovers on closed lines are returned from here until «المخزن» lists them', async () => {
-        await start(MANAGER, { [LEFTOVERS]: [LEFT] });
-        expect(words(page.byId('kw-leftovers'))).toContain('عدس الجمعة');
-        await page.press('إرجاع للمخزن');
-        // The line's own window; what happens in it is `closed-line-leftovers.spec.ts`.
-        expect(asked('/api/kitchen/production-lines/l1')).toBe(true);
-        expect(page.byId('drawer-close')).not.toBeNull();
-      });
-
-      it('leftovers are not asked for without the lines\' permission', async () => {
-        await open([SETTINGS_VIEW], '/kitchen/setup?tab=production-settings');
+      it('leftovers on closed lines are not here: «المخزن» lists them (association_docs#96)', async () => {
+        await start();
         expect(asked(LEFTOVERS)).toBe(false);
-        expect(page.byId('kw-leftovers')).toBeNull();
+        expect(page.buttons()).not.toContain('إرجاع للمخزن');
+        expect(words(root())).not.toContain('بنود مغلقة');
       });
 
       it('an unfinished move of the old store says so, and runs only for who may edit', async () => {
@@ -372,7 +359,7 @@ describe('the kitchen\'s «الإعدادات»', () => {
         expect(words(page.byId('kw-retirement'))).toContain('المخزن الافتراضي غير نشط.');
         await page.press('تشغيل النقل الآن');
         http.expectOne({ method: 'POST', url: `${RETIREMENT}/run` }).flush({ ...NONE, status: 'Done' });
-        await answer({ [RETIREMENT]: { ...NONE, status: 'Done' }, [WAREHOUSES]: TWO, [LEFTOVERS]: [] });
+        await answer({ [RETIREMENT]: { ...NONE, status: 'Done' }, [WAREHOUSES]: TWO });
         expect(page.byId('kw-retirement')).toBeNull();
       });
 

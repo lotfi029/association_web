@@ -1,4 +1,4 @@
-import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { HttpBackend, HttpErrorResponse, type HttpParams, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
 import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -55,6 +55,10 @@ export interface LineWorld {
   refuse: Record<string, string>;
   /** `METHOD url` → what a write answers (nothing named answers `{}`). */
   reply: Record<string, unknown>;
+  /** `url` → what a read answers, over the fixture's own. */
+  read: Record<string, (params: HttpParams) => unknown>;
+  /** The items the reference store knows, by id. */
+  items: ReadonlyMap<string, { readonly id: string; readonly unitNameAr: string }>;
   /** Every write, and the reads, in order. */
   calls: { readonly method: string; readonly url: string; readonly body: unknown }[];
   /** The purchase orders opened in their window. */
@@ -80,6 +84,8 @@ export const newWorld = (over: Partial<LineWorld> = {}): LineWorld => ({
   held: MANAGER,
   refuse: {},
   reply: {},
+  read: {},
+  items: new Map(),
   calls: [],
   opened: [],
   ...over,
@@ -199,7 +205,7 @@ export function lineProviders(w: LineWorld): (Provider | EnvironmentProviders)[]
           w.calls.push({ method: req.method, url: req.url, body: req.body });
           const detail = w.refuse[`${req.method} ${req.url}`];
           if (detail) return throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Kitchen.Refused', status: 409, detail } }));
-          return of(new HttpResponse({ body: req.method === 'GET' ? answer(w, req) : (w.reply[`${req.method} ${req.url}`] ?? {}) }));
+          return of(new HttpResponse({ body: req.method === 'GET' ? (w.read[req.url]?.(req.params) ?? answer(w, req)) : (w.reply[`${req.method} ${req.url}`] ?? {}) }));
         },
       },
     },
@@ -207,7 +213,7 @@ export function lineProviders(w: LineWorld): (Provider | EnvironmentProviders)[]
     {
       provide: ReferenceStore,
       useValue: {
-        meals: () => new Map(), activeMeals: () => new Map(), suppliers: () => suppliers, employeeNames: () => new Map(), items: () => new Map(), units: () => new Map([['kg', { id: 'kg', nameAr: 'كجم', allowsFractions: true }]]),
+        meals: () => new Map(), activeMeals: () => new Map(), suppliers: () => suppliers, employeeNames: () => new Map(), items: () => w.items, units: () => new Map([['kg', { id: 'kg', nameAr: 'كجم', allowsFractions: true }]]),
         resolveSuppliers: () => undefined, resolveEmployeeNames: () => undefined, resolveItems: () => undefined, searchSuppliers: () => Promise.resolve([]),
       },
     },

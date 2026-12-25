@@ -37,7 +37,7 @@ describe('MaterialOutCreate: «صادر جديد»', () => {
 
   /** What the open window reads. */
   async function answer(): Promise<void> {
-    flush(STORE, { items: [storeItem(), storeItem({ itemId: 'i2', itemNameAr: 'طماطم', qty: 5, attributed: 0, shared: 5 }), storeItem({ itemId: 'i9', itemNameAr: 'نفد', qty: 0, shared: 0 })] });
+    flush(STORE, { items: [storeItem(), storeItem({ itemId: 'i2', itemNameAr: 'طماطم', qty: 5, attributed: 0, shared: 5 }), storeItem({ itemId: 'i9', itemNameAr: 'نفد', qty: 0, shared: 0 }), storeItem({ itemId: 'i8', itemNameAr: 'ملح في الطريق', qty: 0, attributed: 0, shared: 0, inTransit: 5 })] });
     flush(LINES, [LINE, DONE_LINE, DRAFT_LINE]);
     flush(WAREHOUSES, [{ id: 'wh1', nameAr: 'المخزن الرئيسي', isActive: true }, { id: 'wh3', nameAr: 'مخزن الدور الثاني', isActive: true }, { id: 'wh2', nameAr: 'مخزن مغلق', isActive: false }]);
     await settle();
@@ -166,6 +166,8 @@ describe('MaterialOutCreate: «صادر جديد»', () => {
       await start(COOK);
       expect(options('الصنف').join()).toContain('بصل (المشترك 3)');
       expect(options('الصنف').join()).not.toContain('نفد');
+      // Bought and not received: the store lists it (association_docs#96), and there is none of it to give.
+      expect(options('الصنف').join()).not.toContain('ملح في الطريق');
       expect(options('البند').join()).toContain('عدس الجمعة');
       expect(options('البند').join()).not.toMatch(/أرز الخميس|فول السبت/);
       await page.type(page.field('البند'), 'pl1');

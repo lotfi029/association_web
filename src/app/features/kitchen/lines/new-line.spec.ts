@@ -135,6 +135,13 @@ describe('NewLine: a new line that buys what it lacks', () => {
     page.byId('quick-more')!.querySelector('button')!.click();
     await settle();
   };
+  /** The line window's own button: the row behind the window has one with the same words. */
+  const pressMain = async (name: string) => {
+    const main = page.byId('line-main')!.querySelector('button')!;
+    expect(words(main)).toBe(name);
+    main.click();
+    await settle();
+  };
   /** The materials check waits for the typing to stop. */
   const check = () => settle(300);
   async function fill(meal = 'm1', servings = '50'): Promise<void> {
@@ -365,7 +372,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
       expect([form(), url(), page.byId('line-step')!.dataset['step']]).toEqual([null, '/lines?tab=lines&open=l1', 'activate']);
       expect(alerts()).toEqual(['أُنشئ البند، ولم يكتمل تفعيله ولا شراء مواده: لا مكونات في الوصفة.']);
       w.refuse = {};
-      await page.press('تفعيل');
+      await pressMain('تفعيل');
       expect(posts()).toEqual([`POST ${LINES}`, `POST ${ACTIVATE}`, `POST ${ACTIVATE}`]);
       expect(alerts()).toEqual([]);
     });
@@ -376,9 +383,8 @@ describe('NewLine: a new line that buys what it lacks', () => {
       expect([url(), page.byId('line-step')!.dataset['step']]).toEqual(['/lines?tab=lines&open=l1', 'buy']);
       expect(alerts()).toEqual(['أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: المورد موقوف.']);
       w.refuse = {};
-      await page.press('شراء المواد');
-      expect(posts().filter((p) => p === `POST ${LINES}`).length).toBe(1);
-      expect(posts().at(-1)).toBe(`POST ${BUY}`);
+      await pressMain('شراء المواد');
+      expect(posts()).toEqual([`POST ${LINES}`, `POST ${ACTIVATE}`, `POST ${BUY}`, `POST ${BUY}`]);
     });
 
     it('the reason goes with its line: closed and opened again, the line does not repeat it', async () => {

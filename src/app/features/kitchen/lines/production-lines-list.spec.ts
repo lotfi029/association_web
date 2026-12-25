@@ -10,7 +10,6 @@ import { lineProviders, newWorld, type LineWorld } from './line.fixture';
 import { ProductionLinesList } from './production-lines-list';
 
 const SETTINGS = '/api/kitchen/settings';
-const NO_DEFAULT = 'لا يوجد صندوق أو مخزن افتراضي';
 
 describe('ProductionLinesList: a line\'s window and the address', () => {
   let harness: RouterTestingHarness;
@@ -83,21 +82,25 @@ describe('ProductionLinesList: `?new=1` and the production settings', () => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
   });
 
-  it('never reads them for who may not, and opens the window without defaults', async () => {
+  /** The labels of the window's fields: one with no default is asked for, one with a default is under the details. */
+  const labels = (): (string | undefined)[] => [...window_()!.querySelectorAll('label')].map((l) => l.textContent?.trim());
+
+  it('never reads them for who may not, and the window asks for the fund and the warehouse', async () => {
     await open('Kitchen.Production.View', 'Kitchen.Production.Create');
     http.expectNone(SETTINGS);
+    http.expectOne('/api/kitchen/warehouses').flush([]);
+    await settle();
     expect(window_()?.textContent).toContain('بند إنتاج جديد');
-    // Whether there are defaults is not known here, so the window does not say there are none.
-    expect(window_()?.textContent).not.toContain(NO_DEFAULT);
-    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('[data-testid="line-default-fund"]')?.checked).toBe(false);
+    expect(labels()).toEqual(expect.arrayContaining(['الصندوق', 'المخزن']));
   });
 
-  it('waits for them for who may read them, and starts with the defaults', async () => {
+  it('reads them as the window opens for who may, and starts with the defaults', async () => {
     await open('Kitchen.Production.View', 'Kitchen.Production.Create', 'Kitchen.Settings.View');
-    expect(window_()).toBeNull();
+    expect(window_()).not.toBeNull();
     http.expectOne(SETTINGS).flush({ defaultFundId: 'f1', defaultWarehouseId: 'w1' });
     await settle();
-    expect(window_()).not.toBeNull();
-    expect(harness.routeNativeElement!.querySelector<HTMLInputElement>('[data-testid="line-default-fund"]')?.checked).toBe(true);
+    expect(labels()).toContain('عدد الحصص');
+    expect(labels()).not.toContain('الصندوق');
+    expect(labels()).not.toContain('المخزن');
   });
 });

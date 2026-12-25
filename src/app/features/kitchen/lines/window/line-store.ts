@@ -30,6 +30,14 @@ export interface LineStep {
 /** Each step component provides itself under this token; «الآن» finds it there. */
 export const LINE_STEP = new InjectionToken<LineStep>('LINE_STEP');
 
+/** What the window that made the line has to say as it opens on it. */
+export interface LineArrival {
+  /** What is still missing, in words: a step after the line was refused. */
+  readonly missing: string | null;
+  /** The draft order its items were sent to join. */
+  readonly joining: { readonly orderId: string; readonly total: number } | null;
+}
+
 export type LineMenuId = 'purchase' | 'edit' | 'extra' | 'other-cost' | 'meals-out' | 'meals-back' | 'print' | 'cancel' | 'delete';
 
 const P = KitchenPermissions;
@@ -57,16 +65,16 @@ export class LineStore {
   private readonly shown = signal<string | null>(null);
   readonly id = this.shown.asReadonly();
   /** Opens a line, with nothing of the last one left open. `startWith` is a card's button: the step it names is run once,
-   * when the line has loaded and still waits for it. */
-  show(id: string | null, run: string | null, startWith: string | null): void {
+   * when the line has loaded and still waits for it. `arrival` is said once, where a refused step says why. */
+  show(id: string | null, run: string | null, startWith: string | null, arrival: LineArrival | null = null): void {
     this.shown.set(id);
     this.run.set(run);
     this.startWith.set(startWith);
-    this.joining.set(null);
+    this.joining.set(arrival?.joining ?? null);
     this.editing.set(false);
     this.buying.set(false);
     this.moving.set(null);
-    this.failure.set(null);
+    this.failure.set(arrival?.missing ?? null);
     this.asking.set(null);
   }
 

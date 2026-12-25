@@ -32,6 +32,7 @@ import {
   ReportFilterEditorCtx,
   ReportFilterVm,
   ReportQueryState,
+  ReportSortVm,
   ReportTableVm,
   ReportViewModel,
   missingRequired,
@@ -69,7 +70,8 @@ interface PrintRun {
  * owns the data (its registry, its fetch, its CSV loop); the shell owns the layout and drives `ReportQueryState`
  * (`f.<param>` in the URL). Nothing is fetched while a required filter is missing — the screen reads the same
  * `missingRequired()`.
- * A button of one report only is projected as `[reportActions]`, between «طباعة» and the exports.
+ * A button of one report only is projected as `[reportActions]`, between «طباعة» and the exports; ready periods as
+ * `[reportPeriod]`, above the filters.
  */
 @Component({
   selector: 'ams-report-shell',
@@ -145,8 +147,24 @@ export class AmsReportShell {
       this.status() === 'ready' &&
       this.setCount() > 0 &&
       !this.vm().totalCount &&
+      !this.vm().sections?.length &&
       this.vm().tables.every((t) => t.rows.length === 0),
   );
+
+  /** Each section with the place of its first table among the report's tables: the sort in the address counts them all. */
+  protected readonly sections = computed(() => {
+    let first = this.vm().tables.length;
+    return (this.vm().sections ?? []).map((section) => {
+      const at = first;
+      first += section.tables.length;
+      return { ...section, first: at };
+    });
+  });
+
+  protected sortIn(first: number): ReportSortVm | null {
+    const sort = this.inCards() ? null : this.query().sort();
+    return sort && { ...sort, table: sort.table - first };
+  }
 
   /** The last known count of the report and filters on screen: another page or size keeps the footer, and the focus in it,
    * while its rows load. */

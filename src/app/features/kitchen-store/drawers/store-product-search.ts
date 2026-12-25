@@ -8,6 +8,7 @@ import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.serv
 import { ReferenceStore } from '@data/reference/reference-store';
 import type { EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import type { FieldOption } from '@ui/field/field';
+import { latestSearch } from '@util/latest-search';
 
 export interface StoreProductOption extends EntityPickerOption {
   readonly allowsFractions: boolean;
@@ -46,17 +47,11 @@ export function uomOptions(uoms: readonly ResolvableUom[]): readonly FieldOption
 export function storeProductPicker() {
   const products = inject(StoreProductSearch);
   const reference = inject(ReferenceStore);
-  const options = signal<readonly StoreProductOption[]>([]);
-  const searching = signal(false);
+  const answers = latestSearch((text) => products.search(text));
   const last = signal<string | null>(null);
-  const search = async (text: string): Promise<void> => {
+  const search = (text: string): Promise<void> => {
     last.set(text);
-    searching.set(true);
-    try {
-      options.set(await products.search(text));
-    } finally {
-      searching.set(false);
-    }
+    return answers.search(text);
   };
   // INV3-W5: a search typed while the item list loads answered nothing - it runs again once the list is in.
   effect(() => {
@@ -64,5 +59,5 @@ export function storeProductPicker() {
     const text = untracked(last);
     if (text !== null) untracked(() => void search(text));
   });
-  return { options: options.asReadonly(), searching: searching.asReadonly(), search };
+  return { options: answers.found, searching: answers.searching, failure: answers.failure, search };
 }

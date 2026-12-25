@@ -204,6 +204,30 @@ describe('buying and receiving inside a line', () => {
       await open({ orders: waiting, held: [...COOK, 'Kitchen.Purchases.Manage'], order: byHand });
       expect(main()).toBe('بدء التنفيذ');
     });
+
+    it('an order for a warehouse outside the kitchen is not the kitchen manager\'s to start, whoever raised it', async () => {
+      const held = [VIEW, 'Kitchen.Purchases.Manage'];
+      for (const order of [{ source: 'Manual', kitchenRaised: false, toKitchen: false }, { toKitchen: false }]) {
+        await open({ orders: waiting, held, order });
+        expect(main()).toBeNull();
+        expect(text(byId('line-step'))).toContain('ليس من مخازن المطبخ');
+        TestBed.resetTestingModule();
+      }
+      // The kitchen starts what it raised, wherever it goes.
+      await open({ orders: waiting, held: COOK, order: { toKitchen: false } });
+      expect(main()).toBe('بدء التنفيذ');
+    });
+
+    it('who manages the inventory\'s orders starts one for a warehouse of theirs only', async () => {
+      const held = [VIEW, 'Inventory.PurchaseOrders.Manage'];
+      const order = { source: 'Manual', kitchenRaised: false, toKitchen: false, warehouseId: 'w9' };
+      const scope = (canOperate: boolean) => ({ '/api/inventory/warehouses/mine': () => ({ hasAll: true, canOperateAll: false, warehouses: [{ id: 'w9', code: 'W9', nameAr: 'المخزن الرئيسي', canOperate }] }) });
+      await open({ orders: waiting, held, order, read: scope(true) });
+      expect(main()).toBe('بدء التنفيذ');
+      TestBed.resetTestingModule();
+      await open({ orders: waiting, held, order, read: scope(false) });
+      expect(main()).toBeNull();
+    });
   });
 
   describe('receiving', () => {
@@ -269,6 +293,19 @@ describe('buying and receiving inside a line', () => {
       expect(writes(w).map((c) => c.url)).toEqual([BUY]);
       // Back at receiving, with what was typed there.
       expect(main()).toBe('استلام');
+      expect(control('المستلم', row('أرز')!)!.value).toBe('4');
+    });
+
+    it('the order bought for the rest does not take the place of the one being received', async () => {
+      const first = { ...onTheWay[0], submittedAtUtc: '2026-12-25T09:00:00Z' };
+      await open({ orders: [first], toBuy: 2 });
+      await type(control('المستلم', row('أرز')!), '4');
+      await click(byId('line-buy-rest'));
+      w.orders = [{ id: 'po2', number: 'PO_2', status: 'InProgress', submittedAtUtc: '2026-12-25T10:00:00Z' }, first];
+      w.read['/api/inventory/purchase-orders/po2'] = () => ({ id: 'po2', number: 'PO_2', status: 'InProgress', toKitchen: true, kitchenLineId: 'l1', lines: [orderLine({ id: 'pl2', productId: 'i2', productNameAr: 'زيت' })] });
+      await click(byId('line-main'));
+      expect([step(), main()]).toEqual(['receive', 'استلام']);
+      expect(row('زيت')).toBeNull();
       expect(control('المستلم', row('أرز')!)!.value).toBe('4');
     });
 

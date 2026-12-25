@@ -137,6 +137,11 @@ describe('KitchenLineWindow', () => {
       await open({ status: 'Produced', runCount: 1 });
       expect(text(byId('line-meal-cost'))).toBe('تكلفة الوجبة الفعلية18.50 ج.م.');
     });
+
+    it('with nothing produced and nothing to estimate from, the cost of one meal is still not «الفعلية»', async () => {
+      await open({ cost: { perServingEstimated: false, totalPerServing: null, estTotalPerServing: null } });
+      expect(text(byId('line-meal-cost'))).toBe('تكلفة الوجبة التقديرية—');
+    });
   });
 
   describe('«الآن»: what it says, its one button and what the button does', () => {
@@ -196,21 +201,21 @@ describe('KitchenLineWindow', () => {
       expect(writes(w).map((c) => [c.method, c.url])).toEqual([['PUT', '/api/inventory/purchase-orders/po1/send']]);
     });
 
-    it('«استلام» receives in the window itself; the order still opens from its number, and what is still short can be bought', async () => {
+    it('«استلام» receives in the window itself; the order\'s number leads to its page, and what is still short can be bought', async () => {
       await open({ status: 'AwaitingMaterials', toBuy: 2, orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }] });
       await click(byId('line-main'));
       expect(writes(w).map((c) => [c.method, c.url])).toEqual([['POST', '/api/kitchen/purchase-orders/po1/receive']]);
-      expect(w.opened).toEqual([]);
       expect(text(byId('line-still-short'))).toContain('أرز');
-      await click(byId('line-order-po1'));
-      expect(w.opened.map((o) => o.id)).toEqual(['po1']);
-      const reads = w.calls.length;
-      w.opened[0].options!.changed!();
-      await settle();
-      expect(w.calls.length).toBeGreaterThan(reads);
+      expect(byId('line-order-po1')!.getAttribute('href')).toBe('/kitchen/supply/purchase-orders/po1');
       await click(byId('line-buy-rest'));
       expect(main()).toBe('شراء المواد');
       expect(dialogs().length).toBe(1);
+    });
+
+    it('who may not read purchase orders sees the number of the order, not a link that would be refused', async () => {
+      await open({ held: ['Kitchen.Production.View'], status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }] });
+      expect(byId('line-order-po1')!.getAttribute('href')).toBeNull();
+      expect(text(byId('line-order-po1'))).toContain('PO_1');
     });
 
     it('«شراء المواد» buys in the window itself', async () => {

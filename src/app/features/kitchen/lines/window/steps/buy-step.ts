@@ -1,5 +1,4 @@
 import { Component, computed, forwardRef, inject, viewChild } from '@angular/core';
-import { tap } from 'rxjs';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { AmsButton } from '@ui/button/button';
 import { AmsLoadError } from '@ui/load-state/load-state';
@@ -64,15 +63,25 @@ export class BuyStep implements LineStep {
     const entry = this.rows()?.read();
     if (!entry) return this.store.refusedHere();
     const draft = this.rows()!.draft();
-    const bought = await this.store.act(
-      () =>
-        this.api.createLinePurchaseOrder(this.store.id()!, { lineIds: null, destinationWarehouseId: null, ...entry }).pipe(
-          tap((result) => {
-            if (draft && result.appended) this.store.itemsSentTo(draft.id, result.lines.reduce((sum, l) => sum + l.quantity, draft.orderedQuantity));
-          }),
-        ),
+    const requests = () => this.store.detail()?.materialRequests ?? [];
+    const known = new Set(requests().map((r) => r.id));
+    await this.store.act(
+      () => this.api.createLinePurchaseOrder(this.store.id()!, { lineIds: null, destinationWarehouseId: null, ...entry }),
       draft ? 'أُضيفت المواد إلى أمر الشراء.' : 'أُنشئ أمر الشراء ليبدأ تنفيذه.',
+      draft ? 'طلب المواد أُضيف إلى أمر الشراء' : 'أمر الشراء أُنشئ',
+      {
+        done: (result) => {
+          if (draft && result.appended) this.store.itemsSentTo(draft.id, result.lines.reduce((sum, l) => sum + l.quantity, draft.orderedQuantity));
+          this.store.buying.set(false);
+        },
+        // The API writes the line's request together with the purchase: a new one means that the purchase was made.
+        reread: () => {
+          const made = requests().find((r) => !known.has(r.id) && !!r.purchaseOrderId && (!draft || r.purchaseOrderId === draft.id));
+          if (!made) return;
+          if (draft) this.store.itemsSentTo(draft.id, made.lines.reduce((sum, l) => sum + l.purchaseQty, draft.orderedQuantity));
+          this.store.buying.set(false);
+        },
+      },
     );
-    if (bought) this.store.buying.set(false);
   }
 }

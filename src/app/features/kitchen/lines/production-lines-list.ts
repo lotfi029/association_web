@@ -3,6 +3,7 @@ import { number } from '@core/format/format';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
+import { listParam } from '@core/router/list-param';
 import { openOnNewParam } from '@core/router/new-param';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import type { ProductionLineFacets, ProductionLineSummary } from '@data/kitchen/models/kv2.model';
@@ -21,7 +22,7 @@ import { totalCount } from '@util/server-paging';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { lineAddress } from './line-address';
 import { lineFacts, lineNeed } from './line-facts';
-import type { LineAction, LineActionId } from './line-now';
+import { type LineAction, type LineActionId, mayTake } from './line-now';
 import { KitchenLineWindow } from './line-window';
 import { NewLine, type NewLineMade } from './new-line';
 import type { LineArrival } from './window/line-store';
@@ -193,7 +194,8 @@ export class ProductionLinesList {
 
   protected readonly columns = COLUMNS;
   protected readonly number = number;
-  protected readonly list = signal<ListKey>('today');
+  /** `?list=` names it: the home's figures open their own. */
+  protected readonly list = listParam(LISTS.map((l) => l.key), 'today');
   /** What is in the search box, and what is searched for once the typing stops. */
   protected readonly typed = signal('');
   private readonly search = signal('');
@@ -309,7 +311,7 @@ export class ProductionLinesList {
       new Map(
         this.rows().map((l) => {
           const now = this.facts.next(l);
-          const action = now?.action && this.permissions.hasAny(now.action.anyOf) ? now.action : null;
+          const action = now?.action && mayTake(now.action, (p) => this.permissions.has(p)) ? now.action : null;
           return [l.id, { need: lineNeed(l, now), action, nothing: !now || (!now.action && now.step !== 'ordering') }] as const;
         }),
       ),

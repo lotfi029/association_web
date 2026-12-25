@@ -1,5 +1,7 @@
-import { InventoryPermissions, KitchenPermissions, type Permission } from '@core/permissions/permissions';
+import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
 import type { LineMovementItem, MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import { ORDER_STARTERS } from '@data/kitchen/purchase-order-start';
+import { mayHandOut } from '../shared/kitchen-doors';
 
 /** What a line waits for. Each is one section of «الآن» (`window/steps/`). */
 export type LineStepId = 'activate' | 'buy' | 'ordering' | 'start-order' | 'receive' | 'start' | 'finish' | 'return' | 'done' | 'cancelled';
@@ -41,13 +43,17 @@ const { Production, MaterialRequests, Purchases, MealDistributions } = KitchenPe
 const ACTIONS: Readonly<Record<LineActionId, LineAction>> = {
   approve: { id: 'approve', label: 'تفعيل', anyOf: [Production.Create] },
   purchase: { id: 'purchase', label: 'شراء المواد', anyOf: [MaterialRequests.Submit] },
-  'start-order': { id: 'start-order', label: 'بدء التنفيذ', anyOf: [MaterialRequests.Submit, InventoryPermissions.PurchaseOrders.Manage, Purchases.Manage] },
+  'start-order': { id: 'start-order', label: 'بدء التنفيذ', anyOf: ORDER_STARTERS },
   receive: { id: 'receive', label: 'استلام', anyOf: [Purchases.Receive] },
   start: { id: 'start', label: 'بدء الإنتاج', anyOf: [Production.Produce] },
   finish: { id: 'finish', label: 'إنهاء الإنتاج', anyOf: [Production.Produce] },
   'return-leftover': { id: 'return-leftover', label: 'إرجاع للمخزن', anyOf: [Production.Produce] },
   'hand-out': { id: 'hand-out', label: 'صرف', anyOf: [MealDistributions.Create] },
 };
+
+/** Whether this person may take the action. «صرف» leads to a screen of its own, which they must be able to open too. */
+export const mayTake = (action: LineAction, has: (permission: string) => boolean): boolean =>
+  action.id === 'hand-out' ? mayHandOut(has) : action.anyOf.some(has);
 
 /** The API's own mapping (`LineStatusView.Display`): the line's history still carries the stored names. */
 const SHOWN_AS: Readonly<Record<string, string>> = {
@@ -75,9 +81,11 @@ function orderState(r: MaterialRequestSummary): LineOrder['state'] | undefined {
   return !r.transferDocumentId && ['Submitted', 'PartiallyFulfilled'].includes(r.status) ? 'arrived' : undefined;
 }
 
+/** The one asked for first comes first (the API lists the newest first), so an order that starts later never takes the place
+ * of the one being received. */
 export function lineOrders(requests: readonly MaterialRequestSummary[]): readonly LineOrder[] {
   const orders = new Map<string, LineOrder>();
-  for (const r of requests) {
+  for (const r of [...requests].sort((a, b) => (a.submittedAtUtc ?? '').localeCompare(b.submittedAtUtc ?? ''))) {
     const state = orderState(r);
     if (r.purchaseOrderId && state) orders.set(r.purchaseOrderId, { id: r.purchaseOrderId, number: r.purchaseOrderNumber, state });
   }

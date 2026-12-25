@@ -28,3 +28,20 @@ describe('ams-attention-list figure (FRD)', () => {
     expect(figs[0].classList.contains('ams-attention__figure--out')).toBe(true);
   });
 });
+
+describe('ams-attention-list: a row whose action was refused or runs', () => {
+  it('says the refusal on its own row, and holds only the buttons of the row that is busy', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AmsAttentionList);
+    const actions = [{ id: 'go', label: 'بدء', variant: 'primary' }] as const;
+    fixture.componentRef.setInput('items', [
+      { id: 'a', title: 'أ', meta: '', actions, problem: 'لا أصناف في الأمر.' },
+      { id: 'b', title: 'ب', meta: '', actions, busy: true },
+    ]);
+    fixture.detectChanges();
+    const row = (id: string) => (fixture.nativeElement as HTMLElement).querySelector(`[data-attention-id="${id}"]`)!;
+    expect(row('a').querySelector('[role="alert"]')!.textContent).toBe('لا أصناف في الأمر.');
+    expect(row('b').querySelector('[role="alert"]')).toBeNull();
+    expect(['a', 'b'].map((id) => row(id).querySelector('button')!.disabled)).toEqual([false, true]);
+  });
+});

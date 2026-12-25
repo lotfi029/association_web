@@ -10,7 +10,7 @@ import { MealBatchWindow } from './meal-batch-window';
 
 const WAREHOUSES = '/api/kitchen/lookups/warehouses';
 const MOVES = '/api/kitchen/production-lines/pl1/meals';
-const WASTER = [...COOK, 'Kitchen.MealWaste.Create'];
+const WASTER = [...COOK, 'Kitchen.MealWaste.Create', 'Kitchen.MealWaste.View'];
 const MAIN = [
   { id: 'wh1', code: 'W1', nameAr: 'المخزن الرئيسي', isActive: true, fundId: null },
   { id: 'wh2', code: 'W2', nameAr: 'مخزن الفرع', isActive: true, fundId: null },
@@ -95,6 +95,16 @@ describe('MealBatchWindow: one batch of ready meals', () => {
     expect(offered()).toEqual(['صرف']);
   });
 
+  it.each([
+    ['صرف', 'Kitchen.MealDistributions.View'],
+    ['هدر', 'Kitchen.MealWaste.View'],
+  ])('«%s» is not there for who may not open its tab', async (button, view) => {
+    await open(WASTER);
+    expect(offered()).toContain(button);
+    await open(WASTER.filter((p) => p !== view));
+    expect(offered()).not.toContain(button);
+  });
+
   it('«صرف» and «هدر» open their forms with this batch chosen', async () => {
     await open(WASTER);
     await page.press('صرف');
@@ -151,6 +161,41 @@ describe('MealBatchWindow: one batch of ready meals', () => {
     await settle();
     expect(words(root().querySelector('.refusal'))).toBe('الرصيد في المخزن لا يكفي.');
     expect(page.field('عدد الحصص').value).toBe('30');
+  });
+
+  it('an answer that comes after another batch was opened changes nothing on it', async () => {
+    await open(COOK);
+    const why = refusal('Stock.Insufficient', 'الرصيد في المخزن لا يكفي.');
+    for (const refused of [true, false]) {
+      fixture.componentRef.setInput('batchId', 'b1');
+      await settle();
+      http.match(`${BATCHES}/b1`).forEach((r) => r.flush(mealBatch()));
+      await settle();
+      await startMove('نقل إلى مخزن', [mealBatch()]);
+      await page.type(page.field('المخزن'), 'wh1');
+      await page.press('تأكيد النقل');
+      const sent = http.expectOne({ method: 'POST', url: `${MOVES}/to-warehouse` });
+
+      // Another batch of the same line, and a move typed on it.
+      fixture.componentRef.setInput('batchId', 'b2');
+      await settle();
+      expect(page.byId('meal-batch-move')).toBeNull();
+      http.expectOne(`${BATCHES}/b2`).flush(mealBatch({ id: 'b2', remaining: 8 }));
+      await settle();
+      await startMove('نقل إلى مخزن', [mealBatch({ id: 'b2', remaining: 8 })]);
+      await page.type(page.field('عدد الحصص'), '3');
+
+      const before = changed;
+      if (refused) sent.flush(why.body, why.options);
+      else sent.flush({});
+      await settle();
+      expect(root().querySelector('.refusal')).toBeNull();
+      expect(page.field('عدد الحصص').value).toBe('3');
+      expect(changed).toBe(before + 1);
+      http.match(`${BATCHES}/b2`).forEach((r) => r.flush(mealBatch({ id: 'b2', remaining: 8 })));
+      await settle();
+      expect(page.field('عدد الحصص').value).toBe('3');
+    }
   });
 
   it('says so when the line has other batches the servings may come from', async () => {

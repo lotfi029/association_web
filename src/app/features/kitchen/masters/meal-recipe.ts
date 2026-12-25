@@ -1,20 +1,22 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number, qty } from '@core/format/format';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ResolvableUom } from '@data/inventory/models/item.model';
-import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
+import { kitchenItemSearch } from '@data/kitchen/kitchen-item-search';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import type { RecipeIngredientItem, RecipeVersionSummary } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
-import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
+import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPill } from '@ui/pill/pill';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { quantityError, wholeNumberError } from '@util/quantity';
+import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 
@@ -49,7 +51,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
  */
 @Component({
   selector: 'app-meal-recipe',
-  imports: [AmsButton, AmsEntityPicker, AmsField, AmsLoadError, AmsLoading],
+  imports: [AmsButton, AmsEntityPicker, AmsField, AmsLoadError, AmsLoading, AmsPill],
   template: `
     @if (detail.hasValue()) {
       @if (editable()) {
@@ -64,7 +66,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
           @for (r of rows(); track r.item.id) {
             <div class="row" [class.row--removed]="r.removed" role="group" [attr.aria-label]="name(r.item)" [attr.data-testid]="'recipe-row-' + r.item.id">
               <div class="row__text">
-                <strong>{{ name(r.item) }}</strong>
+                <strong>{{ name(r.item) }}@if (r.item.isTemplate) { <ams-pill variant="neutral">قالب</ams-pill> }</strong>
                 @if (r.removed) {
                   <span class="muted">يُزال عند حفظ الوصفة.</span>
                 } @else if (!r.changed) {
@@ -100,11 +102,12 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
                 class="row__who"
                 label="صنف آخر"
                 hint="ابحث بالاسم"
-                [options]="options()"
-                [loading]="searching()"
+                [options]="products.options()"
+                [loading]="products.searching()"
+                [failure]="products.failure()"
                 [value]="adding()?.id ?? null"
                 [selectedLabel]="adding()?.nameAr ?? null"
-                (searchChanged)="search($event)"
+                (searchChanged)="products.search($event)"
                 (valueChange)="pick($event)"
               />
             }
@@ -135,7 +138,7 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
               <tr>
                 <th scope="row">
                   <div class="cell">
-                    <strong>{{ name(r.item) }}</strong>
+                    <strong>{{ name(r.item) }}@if (r.item.isTemplate) { <ams-pill variant="neutral">قالب</ams-pill> }</strong>
                     @if (r.item.notes) {
                       <span>{{ r.item.notes }}</span>
                     }
@@ -193,7 +196,6 @@ const NOT_ALL_SAVED = 'لم يُحفظ كل شيء. السبب بجانب كل �
 })
 export class MealRecipe {
   private readonly api = inject(KitchenMastersApiService);
-  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly itemsApi = inject(ItemsApiService);
   private readonly reference = inject(ReferenceStore);
   private readonly messages = inject(ErrorDisplayService);
@@ -243,7 +245,11 @@ export class MealRecipe {
   /** Something typed is not saved. */
   readonly dirty = computed(() => this.editable() && (this.headChanged() || this.adding() !== null || this.addQty() !== null || this.rows().some((r) => r.changed)));
 
-  readonly saving = signal(false);
+  /** The saves of the version on screen: one that runs on after another version was opened sends its own rows to its own
+   * version, and says nothing here. */
+  private readonly calls = new RecordCalls(this.versionId);
+  private readonly destroyed = inject(DestroyRef);
+  readonly saving = this.calls.busy;
   readonly busy = computed(() => this.saving() || this.detail.isLoading());
   /** Why the last save was refused, for the window to show beside its button. */
   readonly error = signal<string | null>(null);
@@ -345,31 +351,17 @@ export class MealRecipe {
   protected readonly addQty = signal<number | null>(null);
   protected readonly addError = signal<string | null>(null);
   protected readonly adds = signal(0);
-  protected readonly searching = signal(false);
-  private readonly found = signal<readonly (EntityPickerOption & NewItem)[]>([]);
-  protected readonly options = computed<readonly EntityPickerOption[]>(() => this.found());
-  private searches = 0;
+  protected readonly products = kitchenItemSearch();
   protected readonly addUnit = computed(() => {
     const a = this.adding();
     if (!a) return '';
     return this.uoms()[a.id]?.find((u) => u.uomId === a.uomId)?.nameAr ?? a.unitNameAr;
   });
 
-  protected async search(text: string): Promise<void> {
-    const mine = ++this.searches;
-    this.searching.set(true);
-    const rows = await firstValueFrom(this.lookups.searchProducts(text)).catch(() => []);
-    if (mine !== this.searches) return;
-    this.found.set(
-      rows.filter((r) => r.isActive && !r.isTemplate).map((r) => ({ id: r.id, label: `${r.nameAr} (${r.unitNameAr})`, nameAr: r.nameAr, unitNameAr: r.unitNameAr, uomId: r.stockUomId })),
-    );
-    this.searching.set(false);
-  }
-
   protected async pick(id: string | null): Promise<void> {
-    const item = this.found().find((o) => o.id === id) ?? null;
+    const item = this.products.found().find((o) => o.id === id) ?? null;
     this.addError.set(null);
-    this.adding.set(item && { id: item.id, nameAr: item.nameAr, unitNameAr: item.unitNameAr, uomId: item.uomId });
+    this.adding.set(item && { id: item.id, nameAr: item.nameAr, unitNameAr: item.unitNameAr, uomId: item.stockUomId });
     if (item) await this.loadUoms(item.id);
   }
 
@@ -377,7 +369,7 @@ export class MealRecipe {
     this.adding.set(null);
     this.addQty.set(null);
     this.addError.set(null);
-    this.found.set([]);
+    this.products.clear();
     this.adds.update((n) => n + 1);
   }
 
@@ -386,12 +378,18 @@ export class MealRecipe {
     return this.adding() ? quantityError(this.addQty(), true) : 'اختر الصنف.';
   }
 
-  private async sendAdd(): Promise<boolean> {
+  /** The call that adds the item typed in the last row; null when there is none. */
+  private addCall(): Observable<unknown> | null {
     const a = this.adding();
-    if (!a) return true;
-    const why = await this.send(this.api.addIngredient(this.versionId(), { itemId: a.id, uomId: a.uomId, qty: this.addQty()!, notes: null }));
-    if (why === null) this.clearAdd();
-    else this.addError.set(why);
+    return a && this.api.addIngredient(this.versionId(), { itemId: a.id, uomId: a.uomId, qty: this.addQty()!, notes: null });
+  }
+  private async sendAdd(call: Observable<unknown> | null, here: () => boolean): Promise<boolean> {
+    if (!call) return true;
+    const why = await this.send(call);
+    if (here()) {
+      if (why === null) this.clearAdd();
+      else this.addError.set(why);
+    }
     return why === null;
   }
 
@@ -400,35 +398,44 @@ export class MealRecipe {
     const wrong = this.addWrong();
     this.addError.set(wrong);
     if (wrong) return;
-    await this.run(async () => {
-      if (await this.sendAdd()) this.toast.show('أُضيف الصنف إلى الوصفة.', 'success');
+    const call = this.addCall();
+    await this.run(async (here) => {
+      if (await this.sendAdd(call, here)) this.toast.show('أُضيف الصنف إلى الوصفة.', 'success');
     });
   }
 
   // ─── «حفظ الوصفة» ────────────────────────────────────────────────────────────────────────────────────────────────────
   async save(): Promise<void> {
     if (this.busy() || !this.dirty() || !this.valid()) return;
-    await this.run(async () => {
-      if (this.headChanged()) {
-        const h = this.head();
-        const why = await this.send(this.api.updateVersion(this.versionId(), { nameAr: h.nameAr.trim(), mode: h.mode, yieldServings: this.perBatch() ? h.yieldServings! : 1 }));
-        // The items' quantities mean what the version's kind says, so without it nothing else is sent.
-        if (why !== null) return this.error.set(why);
-      }
+    // All of it is taken now: another version may be on screen before the last call is sent.
+    const [version, h] = [this.versionId(), this.head()];
+    const headCall = this.headChanged()
+      ? this.api.updateVersion(version, { nameAr: h.nameAr.trim(), mode: h.mode, yieldServings: this.perBatch() ? h.yieldServings! : 1 })
+      : null;
+    const rowCalls = this.rows()
+      .filter((r) => r.changed)
+      .map((r): readonly [string, Observable<unknown>] => [
+        r.item.id,
+        r.removed
+          ? this.api.removeIngredient(version, r.item.id)
+          : this.api.updateIngredient(version, r.item.id, { uomId: r.uomId, qty: r.qty!, notes: r.notes.trim() || null }),
+      ]);
+    const addCall = this.addCall();
+    await this.run(async (here) => {
+      const why = headCall && (await this.send(headCall));
+      // The items' quantities mean what the version's kind says, so without it nothing else is sent.
+      if (why !== null) return here() ? this.error.set(why) : undefined;
       const refused: Record<string, string> = {};
-      for (const r of this.rows().filter((row) => row.changed)) {
-        const call: Observable<unknown> = r.removed
-          ? this.api.removeIngredient(this.versionId(), r.item.id)
-          : this.api.updateIngredient(this.versionId(), r.item.id, { uomId: r.uomId, qty: r.qty!, notes: r.notes.trim() || null });
-        const why = await this.send(call);
-        if (why !== null) refused[r.item.id] = why;
+      for (const [itemId, call] of rowCalls) {
+        const said = await this.send(call);
+        if (said !== null) refused[itemId] = said;
       }
-      this.errors.set(refused);
-      const added = await this.sendAdd();
+      if (here()) this.errors.set(refused);
+      const added = await this.sendAdd(addCall, here);
       const reasons = Object.values(refused);
       if (!reasons.length && added) this.toast.show('حُفظت الوصفة.', 'success');
       // The rows go when the version turns out to be frozen, so the reason is said here too.
-      else this.error.set([NOT_ALL_SAVED, ...new Set(reasons)].join(' '));
+      else if (here()) this.error.set([NOT_ALL_SAVED, ...new Set(reasons)].join(' '));
     });
   }
 
@@ -456,15 +463,10 @@ export class MealRecipe {
   }
 
   /** The version is read again whatever the answers, because a lost answer may still have been done. */
-  private async run(work: () => Promise<void>): Promise<void> {
-    this.saving.set(true);
+  private async run(work: (here: () => boolean) => Promise<void>): Promise<void> {
     this.error.set(null);
-    try {
-      await work();
-    } finally {
-      this.saving.set(false);
-      this.detail.reload();
-      this.saved.emit();
-    }
+    await this.calls.run(work);
+    this.detail.reload();
+    if (!this.destroyed.destroyed) this.saved.emit();
   }
 }

@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { Permission } from '@core/permissions/permissions';
 import { KITCHEN_DELETABLE, KitchenDeleteApiService, type KitchenDeletable } from '@data/kitchen/kitchen-delete-api.service';
 import type { DeletePreview, DeletionResult } from '@data/kitchen/models/kv2.model';
+import { RecordCalls } from '@util/record-calls';
 import { ToastBus } from '@util/toast-bus';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
@@ -163,8 +164,20 @@ export class KitchenDeleteDialog {
   protected readonly loading = signal(false);
   protected readonly loadError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
-  protected readonly busy = signal(false);
+  private readonly calls = new RecordCalls(this.id);
+  protected readonly busy = this.calls.busy;
   protected readonly reason = signal('');
+
+  constructor() {
+    // Another record: what was asked about the one before is not asked about this one.
+    effect(() => {
+      this.id();
+      untracked(() => {
+        this.open.set(false);
+        this.reset();
+      });
+    });
+  }
 
   protected readonly canDelete = computed(() => {
     const p = this.preview();
@@ -202,14 +215,16 @@ export class KitchenDeleteDialog {
   }
 
   private async load(id: string): Promise<void> {
+    const here = this.calls.watch();
     this.loading.set(true);
     this.loadError.set(null);
     try {
-      this.preview.set(await firstValueFrom(this.api.preview(this.kind(), id)));
+      const preview = await firstValueFrom(this.api.preview(this.kind(), id));
+      if (here()) this.preview.set(preview);
     } catch (e) {
-      this.loadError.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر حساب أثر الحذف.');
+      if (here()) this.loadError.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر حساب أثر الحذف.');
     } finally {
-      this.loading.set(false);
+      if (here()) this.loading.set(false);
     }
   }
 
@@ -221,30 +236,33 @@ export class KitchenDeleteDialog {
       this.error.set('اكتب سبب الحذف.');
       return;
     }
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      const result = await firstValueFrom(
-        this.api.delete(this.kind(), id, { reason: this.reason().trim(), token: p.token }),
-      );
-      this.toast.show(`تم الحذف${result.number ? ` (${result.number})` : ''}.`, 'success');
-      this.open.set(false);
-      this.deleted.emit(result);
-    } catch (e) {
-      // FIX-K5: the API requires the preview's token - a missing one (Delete.TokenRequired) reloads the preview like a stale one.
-      if (e instanceof HttpErrorResponse && (e.error?.title === 'Delete.PlanChanged' || e.error?.title === 'Delete.TokenRequired')) {
-        this.error.set('تغيّر أثر الحذف منذ المعاينة — راجع المعاينة الجديدة.');
-        await this.load(id);
-      } else {
-        this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحذف.');
+    await this.calls.run(async (here) => {
+      this.error.set(null);
+      try {
+        const result = await firstValueFrom(
+          this.api.delete(this.kind(), id, { reason: this.reason().trim(), token: p.token }),
+        );
+        this.toast.show(`تم الحذف${result.number ? ` (${result.number})` : ''}.`, 'success');
+        // Its host closes the window on `deleted`: by now that may be another record's.
+        if (!here()) return;
+        this.open.set(false);
+        this.deleted.emit(result);
+      } catch (e) {
+        if (!here()) return;
+        // FIX-K5: the API requires the preview's token - a missing one (Delete.TokenRequired) reloads the preview like a stale one.
+        if (e instanceof HttpErrorResponse && (e.error?.title === 'Delete.PlanChanged' || e.error?.title === 'Delete.TokenRequired')) {
+          this.error.set('تغيّر أثر الحذف منذ المعاينة — راجع المعاينة الجديدة.');
+          await this.load(id);
+        } else {
+          this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحذف.');
+        }
       }
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   protected reset(): void {
     this.preview.set(null);
+    this.loading.set(false);
     this.loadError.set(null);
     this.error.set(null);
     this.reason.set('');

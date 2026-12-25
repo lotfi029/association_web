@@ -20,7 +20,6 @@ import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 import { draftOver } from '@util/draft-over';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
-import { ClosedLineLeftovers } from './closed-line-leftovers';
 
 interface Defaults {
   readonly warehouseId: string | null;
@@ -35,7 +34,7 @@ interface Defaults {
  */
 @Component({
   selector: 'app-kitchen-warehouses-and-defaults',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPill, AmsSettingsCard, ClosedLineLeftovers],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPill, AmsSettingsCard],
   templateUrl: './warehouses-and-defaults.html',
   styleUrl: './warehouses-and-defaults.scss',
 })
@@ -48,7 +47,6 @@ export class WarehousesAndDefaults implements AsksBeforeLeaving {
 
   protected readonly number = number;
   protected readonly canEdit = computed(() => this.permissions.has(KitchenPermissions.Settings.Update));
-  protected readonly canSeeLines = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   private readonly forEdit = () => this.canEdit() || undefined;
 
   protected readonly settings = safeRxResource({ stream: () => this.api.settings() });
@@ -168,7 +166,6 @@ export class WarehousesAndDefaults implements AsksBeforeLeaving {
     return null;
   });
   protected readonly moving = signal(false);
-  private readonly leftovers = viewChild(ClosedLineLeftovers);
 
   protected async runRetirement(): Promise<void> {
     this.moving.set(true);
@@ -176,7 +173,6 @@ export class WarehousesAndDefaults implements AsksBeforeLeaving {
       await firstValueFrom(this.api.runStoreRetirement());
       this.toasts.show('اكتمل نقل المخزن القديم.', 'success');
       this.list.reload();
-      this.leftovers()?.reload();
     } catch (e) {
       this.toasts.show(this.text(e), 'danger');
     } finally {

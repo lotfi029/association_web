@@ -127,9 +127,14 @@ import { AMS_PRINT_LETTERHEAD } from './print-letterhead';
     }
     .ams-print__signs {
       margin-top: 28px;
-      display: flex;
       justify-content: space-between;
       gap: 16px;
+    }
+    /* Only on paper: a display set outside this wins over .print-only and shows the lines on screen. */
+    @media print {
+      .ams-print .ams-print__signs {
+        display: flex;
+      }
     }
   `,
 })

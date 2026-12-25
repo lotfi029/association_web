@@ -2,13 +2,25 @@ import { InjectionToken, inject } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { Permission } from '@core/permissions/permissions';
 import { tabAnyOf } from './ia';
-import { recordPageAnyOf } from './record-pages';
+import { PURCHASE_ORDER_READ, recordPageAnyOf } from './record-pages';
 
 /** A record that has a side window of its own; a stock document also names its type's tab on «المستندات». */
 export type RecordRef =
   | { readonly kind: 'document'; readonly id: string; readonly tab: string }
   | {
-      readonly kind: 'transaction' | 'account' | 'fund' | 'partyAccount' | 'supplier' | 'warehouse' | 'kitchenLine';
+      readonly kind:
+        | 'transaction'
+        | 'account'
+        | 'fund'
+        | 'partyAccount'
+        | 'supplier'
+        | 'warehouse'
+        | 'kitchenLine'
+        | 'kitchenPurchaseOrder'
+        | 'mealBatch'
+        /** These two open their page: neither has a window that works outside its list. */
+        | 'meal'
+        | 'item';
       readonly id: string;
     };
 
@@ -24,7 +36,7 @@ export interface RecordWindow {
 export const RECORD_WINDOW = new InjectionToken<RecordWindow>('RECORD_WINDOW');
 
 /** The permissions that open the record from its own list. */
-function viewAnyOf(ref: RecordRef): readonly Permission[] {
+export function recordAnyOf(ref: RecordRef): readonly Permission[] {
   switch (ref.kind) {
     case 'document':
       return tabAnyOf('docs', ref.tab);
@@ -32,6 +44,15 @@ function viewAnyOf(ref: RecordRef): readonly Permission[] {
       return tabAnyOf('ftx', 'parties');
     case 'kitchenLine':
       return tabAnyOf('kprod', 'lines');
+    // Who the API's read of the order lets in: the kitchen's own tab also opens with `Kitchen.Store.View`, which that read refuses.
+    case 'kitchenPurchaseOrder':
+      return PURCHASE_ORDER_READ;
+    case 'mealBatch':
+      return tabAnyOf('kmeals', 'batches');
+    case 'meal':
+      return tabAnyOf('kprod', 'meals');
+    case 'item':
+      return tabAnyOf('items', 'items');
     default:
       return recordPageAnyOf(ref.kind);
   }
@@ -42,5 +63,5 @@ function viewAnyOf(ref: RecordRef): readonly Permission[] {
 export function injectRecordOpener(): (ref: RecordRef | null | undefined, changed: () => void) => (() => void) | undefined {
   const window = inject(RECORD_WINDOW);
   const permissions = inject(PermissionService);
-  return (ref, changed) => (ref && viewAnyOf(ref).some((p) => permissions.has(p)) ? () => window.open(ref, changed) : undefined);
+  return (ref, changed) => (ref && recordAnyOf(ref).some((p) => permissions.has(p)) ? () => window.open(ref, changed) : undefined);
 }

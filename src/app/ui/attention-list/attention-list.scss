@@ -191,6 +191,11 @@
   }
 }
 
+// A refused action, in words, on the row it was refused on.
+.ams-attention__problem {
+  color: var(--danger);
+}
+
 // DS: one warning box for each task; the texts wrap instead of being cut, and the buttons have the normal size.
 .ams-attention--boxed {
   display: grid;

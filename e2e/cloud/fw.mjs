@@ -16,7 +16,8 @@ const SHOTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 
 mkdirSync(SHOTS, { recursive: true });
 const TAG = `KPROOF-${Date.now().toString(36).toUpperCase()}`;
 const settle = async (page) => { await page.waitForLoadState('networkidle'); await page.waitForTimeout(350); };
-const win = (page) => page.locator('[role="dialog"]').last();
+/** The one on screen: the bell's list is a hidden dialog of every page. */
+const win = (page) => page.locator('[role="dialog"]').filter({ visible: true }).last();
 
 /** The window is open and holds exactly the given field labels (before «المزيد من التفاصيل»). */
 async function expectQuick(s, name, labels, { shot } = {}) {
@@ -25,7 +26,7 @@ async function expectQuick(s, name, labels, { shot } = {}) {
   const got = await w.locator('label, .ams-field__label, legend').allInnerTexts();
   const missing = labels.filter((l) => !got.some((g) => g.includes(l)));
   proof.check(`${name}: the window asks the required fields`, missing.length === 0, missing.length ? `missing ${missing.join('، ')}` : labels.join('، '));
-  const latin = await latinWords(s.page, '[role="dialog"]');
+  const latin = await latinWords(s.page, '.qc');
   proof.check(`${name}: Arabic only`, latin.length === 0, latin.join(' '));
   if (shot) await s.page.screenshot({ path: join(SHOTS, `${shot}.png`) });
   return w;
@@ -127,57 +128,27 @@ if (want('inventory')) {
 }
 
 // ─── Kitchen ───
+// The required fields of each create window. That each is a side window, and what may open on top of it: kwin.mjs.
 if (want('kitchen')) {
   const s = await login(browser, 'Admin');
   try {
-    // pattern A: every list's «جديد» (`?new=1`) opens the window with the required fields only
-    const forms = [
-      ['plan', '/kitchen/production?tab=plans', 'خطة جديدة', ['المطبخ', 'تاريخ الخطة'], null],
-      ['manual order', '/kitchen/production?tab=orders', 'أمر يدوي', ['المطبخ', 'الوجبة', 'عدد الحصص'], null],
-      ['meal', '/kitchen/recipes?tab=meals', 'وجبة جديدة', ['الاسم بالعربية', 'عدد الحصص في الدفعة', 'صلاحية العرض'], 'الراعي'],
-      ['distribution', '/kitchen/meals?tab=distributions', 'توزيع جديد', ['المطبخ', 'التاريخ', 'النوع'], null],
-      ['request', '/kitchen/materials?tab=requests', 'طلب جديد', ['المطبخ', 'مطلوب بحلول'], null],
-      ['write-off', '/kitchen/materials?tab=write-offs', 'إتلاف جديد', ['المطبخ', 'السبب'], null],
-      ['return', '/kitchen/materials?tab=returns', 'مرتجع جديد', ['المطبخ'], null],
-      ['kitchen', '/kitchen/setup?tab=kitchens', 'مطبخ جديد', ['الاسم بالعربية'], 'الموقع'],
-      ['season', '/kitchen/setup?tab=seasons', 'موسم جديد', ['المطبخ', 'الاسم', 'من', 'إلى'], null],
-    ];
-    for (const [name, url, button, labels, more] of forms) {
-      await visit(s.page, url);
-      await settle(s.page);
-      const b = s.page.getByRole('button', { name: button, exact: true });
-      if (!(await b.count())) { proof.check(`${name}: «${button}» is shown`, false, url); continue; }
-      await b.first().click();
-      await expectQuick(s, name, labels, { shot: name === 'meal' ? 'kitchen-meal-quick' : null });
-      if (more) await expectMore(s, name, more, { shot: name === 'meal' ? 'kitchen-meal-detailed' : null });
-      await close(s);
-      proof.check(`${name}: closed`, (await s.page.locator('.qc').count()) === 0, '');
-    }
+    await sweep(s, [
+      ['line', '/kitchen/production?tab=lines&new=1', null, ['الوجبة', 'عدد الحصص', 'تاريخ الإنتاج'], 'اسم البند (اختياري)'],
+      ['meal', '/kitchen/production?tab=meals&new=1', null, ['اسم الوجبة', 'الوحدة', 'مدة الصلاحية'], 'التصنيف'],
+      ['order', '/kitchen/supply?tab=purchase-orders&new=1', null, ['المورد (اختياري)', 'يُستلم في', 'إضافة صنف'], 'ملاحظات'],
+      ['material write-off', '/kitchen/supply?tab=returns&part=write-offs&new=1', null, ['السبب', 'البند'], 'ملاحظات'],
+      ['material return', '/kitchen/supply?tab=returns&part=returns&new=1', null, ['إلى المخزن', 'البند', 'السبب'], null],
+      ['hand-out', '/kitchen/meals?tab=distributions&new=1', null, ['الموعد', 'الأسرة', 'الوجبة', 'الحصص'], 'ملاحظة'],
+      ['meal waste', '/kitchen/meals?tab=waste&new=1', null, ['الدفعة', 'عدد الحصص', 'السبب'], 'ملاحظات'],
+      ['meal category', '/kitchen/setup?tab=categories', '[data-testid="kcat-new"] button', ['اسم التصنيف'], null],
+    ]);
 
-    // a real save from a window: a kitchen
-    await visit(s.page, '/kitchen/setup?tab=kitchens');
-    await s.page.getByRole('button', { name: 'مطبخ جديد', exact: true }).first().click();
-    await win(s.page).getByLabel('الاسم بالعربية').fill(`${TAG} مطبخ نافذة`);
-    await saveWindow(s, 'kitchen', '/api/kitchens');
-    await proof.step(s, 'kitchen window');
-
-    // pattern B: «طلب إنتاج وجبة» → window → «متابعة» → the drawer, checked with the window's choices
-    await visit(s.page, '/kitchen/production?tab=orders');
-    const btn = s.page.getByRole('button', { name: 'طلب إنتاج وجبة' });
-    if (await btn.count()) {
-      await btn.click();
-      const w = await expectQuick(s, 'meal request', ['الوجبة', 'عدد الحصص', 'المطبخ'], { shot: 'meal-request-quick' });
-      const meal = w.locator('select').first();
-      await meal.selectOption({ index: 1 });
-      await w.getByLabel('عدد الحصص').fill('5');
-      const [res] = await Promise.all([
-        s.page.waitForResponse((r) => /\/availability/.test(r.url()), { timeout: 15000 }),
-        w.locator('[data-testid="dialog-save"] button').click(),
-      ]);
-      proof.check('meal request: «متابعة» opens the drawer and checks availability at once', res.status() < 500, `status ${res.status()}`);
-      await settle(s.page);
-      await s.page.screenshot({ path: join(SHOTS, 'meal-request-drawer.png') });
-    }
+    // a real save from a window: a category
+    await visit(s.page, '/kitchen/setup?tab=categories');
+    await s.page.locator('[data-testid="kcat-new"] button').click();
+    await win(s.page).getByLabel('اسم التصنيف').fill(`${TAG} تصنيف نافذة`);
+    await saveWindow(s, 'meal category', '/api/kitchen/meal-categories');
+    await proof.step(s, 'kitchen windows');
     await proof.axe(s, 'kitchen windows').catch(() => {});
   } catch (e) {
     proof.fail(`Kitchen: ${e.message.split('\n')[0]}`);
@@ -185,7 +156,6 @@ if (want('kitchen')) {
   }
   await s.context.close();
 }
-
 /** One window per row: open it (a button name, a test id or a `?new=` link), check its fields, «المزيد», close. */
 async function sweep(s, rows) {
   for (const [name, url, opener, labels, more] of rows) {

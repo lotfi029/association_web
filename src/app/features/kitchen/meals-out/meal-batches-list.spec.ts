@@ -51,6 +51,15 @@ describe('MealBatchesList: «الوجبات الجاهزة»', () => {
     expect(names()).toEqual(['عدس بالخضار']);
   });
 
+  it('an address may open it on what expires within 24 hours', async () => {
+    await open(COOK, undefined, '?tab=batches&list=soon');
+    expect(page.byId('ready-soon')!.getAttribute('aria-pressed')).toBe('true');
+    expect(names()).toEqual(['عدس بالخضار']);
+    await page.press('متاحة 2');
+    expect(url()).toBe('/kitchen/meals?tab=batches');
+    expect(names()).toHaveLength(2);
+  });
+
   it('«الكل» keeps what can be handed out on top, then the newest of the rest', async () => {
     await open(COOK);
     await page.press('الكل 4');
@@ -75,6 +84,12 @@ describe('MealBatchesList: «الوجبات الجاهزة»', () => {
 
   it('who may not write a hand-out has no «صرف»', async () => {
     await open(COOK.filter((p) => p !== CREATE));
+    expect(rows().map(([, button]) => button)).toEqual(['', '']);
+    expect(page.buttons()).not.toContain('صرف وجبات');
+  });
+
+  it('nor has who may not open the hand-outs', async () => {
+    await open(COOK.filter((p) => p !== 'Kitchen.MealDistributions.View'));
     expect(rows().map(([, button]) => button)).toEqual(['', '']);
     expect(page.buttons()).not.toContain('صرف وجبات');
   });

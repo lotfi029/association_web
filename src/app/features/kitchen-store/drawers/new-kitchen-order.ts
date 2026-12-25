@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, mayBeMade, NO_ANSWER, noAnswer } from '@core/errors/lost-answer';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ResolvableUom } from '@data/inventory/models/item.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
@@ -58,6 +59,8 @@ export class NewKitchenOrder {
   readonly stores = input.required<readonly PurchaseOrderStore[]>();
   readonly closed = output<void>();
   readonly created = output<NewOrderResult>();
+  /** No answer came about the order: it may be in the list now. */
+  readonly unsure = output<void>();
 
   protected readonly storeOptions = computed<readonly FieldOption[]>(() => this.stores().map((s) => ({ value: s.id, label: s.nameAr })));
   protected readonly storeId = signal<string | null>(null);
@@ -160,7 +163,10 @@ export class NewKitchenOrder {
       const { id } = await firstValueFrom(this.api.create({ warehouseId, supplierId: this.supplierId(), notes: this.notes().trim() || null }));
       this.finish({ id, notice: await this.complete(id, lines, start) }, start);
     } catch (error: unknown) {
-      this.error.set(this.wordsOf(error));
+      const unsure = noAnswer(error);
+      this.error.set(unsure ? mayBeMade('أمر الشراء', 'قائمة أوامر الشراء') : this.wordsOf(error));
+      if (this.gone) this.toast.show(this.error()!, 'danger');
+      else if (unsure) this.unsure.emit();
     } finally {
       this.busy.set(false);
     }
@@ -169,19 +175,27 @@ export class NewKitchenOrder {
   /** The items, then the start: what the order is still missing, or null. It never throws, for the order is written. */
   private async complete(id: string, lines: readonly NewLine[], start: boolean): Promise<string | null> {
     const refused: string[] = [];
+    const lost: string[] = [];
     for (const l of lines) {
       try {
         await firstValueFrom(this.api.addLine(id, { productId: l.productId, quantity: l.quantity!, notes: null, uomId: l.uomId }));
       } catch (error: unknown) {
-        refused.push(`${l.nameAr}: ${this.wordsOf(error)}`);
+        if (noAnswer(error)) lost.push(l.nameAr);
+        else refused.push(`${l.nameAr}: ${this.wordsOf(error)}`);
       }
     }
-    if (refused.length) return `حُفظ الأمر مسودة ولم يُضف إليه — ${refused.join(' ')}`;
+    if (refused.length || lost.length) {
+      return [
+        refused.length ? `حُفظ الأمر مسودة ولم يُضف إليه — ${refused.join(' ')}` : 'حُفظ الأمر مسودة.',
+        ...(lost.length ? [`${NO_ANSWER} عن: ${lost.join('، ')}. راجع أصناف الأمر قبل إضافتها مرة أخرى.`] : []),
+      ].join(' ');
+    }
     if (!start) return null;
     try {
       await firstValueFrom(this.api.send(id));
       return null;
     } catch (error: unknown) {
+      if (noAnswer(error)) return `حُفظ الأمر. ${mayBeDone('تنفيذ الأمر بدأ')}`;
       return `حُفظ الأمر مسودة ولم يبدأ التنفيذ — ${this.wordsOf(error)}`;
     }
   }

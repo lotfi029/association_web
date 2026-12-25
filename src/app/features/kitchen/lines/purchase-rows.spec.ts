@@ -1,4 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { COOK, MANAGER, lineProviders, newWorld, type LineWorld } from './line.fixture';
 import { KitchenPurchaseRows, type PurchaseFill, type PurchaseTarget } from './purchase-rows';
@@ -7,7 +8,7 @@ const RICE: PurchaseFill = { itemId: 'i1', nameAr: 'أرز', quantity: 50, unitP
 const OIL: PurchaseFill = { itemId: 'i2', nameAr: 'زيت', quantity: 2, unitPrice: null, lineId: 'l1' };
 const LINE: PurchaseTarget = { lineId: 'l1', warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ', fundId: 'f1' };
 
-/** association_docs#91: the rows of a purchase, for a line's «الآن», the window of several lines and a new line (#93). */
+/** association_docs#91: the rows of a purchase, for a line's «الآن» and a new line (#93). */
 describe('KitchenPurchaseRows', () => {
   let fixture: ComponentFixture<KitchenPurchaseRows>;
   let w: LineWorld;
@@ -92,6 +93,45 @@ describe('KitchenPurchaseRows', () => {
     await type(control('الكمية', row('ملح')), '1.5');
     expect(el().querySelector('[role="alert"]')).toBeNull();
     expect(read()!.items.map((i) => [i.itemId, i.quantity, i.lineId])).toEqual([['i1', 50, 'l1'], ['i3', 1.5, 'l1']]);
+  });
+
+  describe('looking for an item', () => {
+    const FIND = '/api/kitchen/lookups/products';
+    const found = () => [...el().querySelectorAll('[role="option"]')].map((o) => text(o));
+    const look = async (word: string) => {
+      const box = el().querySelector<HTMLInputElement>('[data-testid="purchase-add"] input')!;
+      box.dispatchEvent(new Event('focus'));
+      await type(box, word);
+      await new Promise((r) => setTimeout(r, 320));
+      await settle();
+    };
+    const named = (nameAr: string) => [{ id: nameAr, sku: 'X', nameAr, unitNameAr: 'كجم', allowsFractions: true, isActive: true, stockUomId: 'kg', isTemplate: false }];
+
+    it('a slow answer replaces neither a later one nor a cleared list', async () => {
+      const slow = new Subject<void>();
+      await show([RICE], { world: { read: { [FIND]: (params) => named(params.get('search')!) }, hold: { [`GET ${FIND}`]: slow } } });
+      await look('مل');
+      w.hold = {};
+      await look('ملح');
+      expect(found()).toEqual(['ملح (كجم)']);
+      slow.next();
+      await settle();
+      expect(found()).toEqual(['ملح (كجم)']);
+
+      w.hold = { [`GET ${FIND}`]: slow };
+      await look('زيت');
+      await look('');
+      slow.next();
+      await settle();
+      expect(found()).toEqual([]);
+    });
+
+    it('a failed search is said in words, not as «لا نتائج»', async () => {
+      await show([RICE], { world: { refuse: { [`GET ${FIND}`]: 'x' } } });
+      await look('ملح');
+      expect(text(el().querySelector('[role="listbox"]'))).toContain('تعذّر البحث');
+      expect(text(el().querySelector('[role="listbox"]'))).not.toContain('لا نتائج');
+    });
   });
 
   it('follows its host while a row is untouched, and keeps what was typed or removed', async () => {

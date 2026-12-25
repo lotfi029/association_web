@@ -1,6 +1,7 @@
 @use '../../../../styles/breakpoints' as bp;
 
-// The windows and lists of the hand-outs (association_docs#100), the ready meals and their waste (#99). Tokens only.
+// The shared look of the kitchen's record windows, create forms and lists: the hand-outs, the ready meals and their waste, and
+// the store. Tokens only.
 :host {
   display: block;
   min-width: 0;
@@ -207,12 +208,6 @@
   justify-content: space-between;
   gap: var(--s2);
   overflow-wrap: anywhere;
-}
-
-.drawer-loading {
-  padding: var(--s5);
-  text-align: center;
-  color: var(--text-3);
 }
 
 // Large fields for one hand on a phone.

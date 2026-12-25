@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, noAnswer } from '@core/errors/lost-answer';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { LineStore } from './line-store';
@@ -30,7 +31,7 @@ export class RowEdits<D extends object> {
   private readonly toast = inject(ToastBus);
   private readonly drafts = signal<Readonly<Record<string, Partial<D>>>>({});
   private readonly refusals = signal<Readonly<Record<string, string | null>>>({});
-  readonly busy = this.store.busy.asReadonly();
+  readonly busy = this.store.busy;
   /** The row whose further fields show. */
   readonly opened = signal<string | null>(null);
   /** The row that asks before it goes. */
@@ -65,23 +66,28 @@ export class RowEdits<D extends object> {
     if (this.removing() === id) this.removing.set(null);
   }
 
-  /** Makes the row's call; true when it went through. A refused row keeps what was typed. */
-  async send(id: string, call: Observable<unknown>, success: string): Promise<boolean> {
+  /** Makes the row's call; true when it went through. A refused row keeps what was typed. A row that adds gives `lost`, what
+   * may have happened when no answer came («الصنف أُضيف إلى البند»): sending it again could add it twice. */
+  async send(id: string, call: Observable<unknown>, success: string, lost?: string): Promise<boolean> {
     if (this.busy()) return false;
-    this.store.busy.set(true);
-    this.refuse(id, null);
-    try {
-      await firstValueFrom(call, { defaultValue: null });
-      this.forget(id);
-      this.toast.show(success, 'success');
-      return true;
-    } catch (e) {
-      this.refuse(id, e instanceof HttpErrorResponse ? this.messages.refusalFor(e) : 'تعذّر الحفظ.');
-      if (this.removing() === id) this.removing.set(null);
-      return false;
-    } finally {
-      this.store.busy.set(false);
-      this.store.reload();
-    }
+    return this.store.calls.run(async (here) => {
+      this.refuse(id, null);
+      this.store.failure.set(null);
+      try {
+        await firstValueFrom(call, { defaultValue: null });
+        this.forget(id);
+        this.toast.show(success, 'success');
+        return true;
+      } catch (e) {
+        const unsure = lost && noAnswer(e) ? lost : null;
+        // The line says it too, for when it cannot be read again and the row goes with it.
+        if (unsure && !this.store.sayLost(unsure, here)) return false;
+        this.refuse(id, unsure ? mayBeDone(unsure) : e instanceof HttpErrorResponse ? this.messages.refusalFor(e) : 'تعذّر الحفظ.');
+        if (this.removing() === id) this.removing.set(null);
+        return false;
+      } finally {
+        if (here()) this.store.reload();
+      }
+    });
   }
 }

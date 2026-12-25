@@ -4,8 +4,8 @@ import { number } from '@core/format/format';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
-import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { listParam } from '@core/router/list-param';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealBatchSummary } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
@@ -18,6 +18,7 @@ import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/
 import { AmsUseBy } from '@ui/use-by/use-by';
 import { safeRxResource } from '@util/safe-resource';
 import { matchesSearch } from '../shared/kitchen-list-shell';
+import { mayHandOut } from '../shared/kitchen-doors';
 import { kitchenPill } from '../shared/kitchen-pill';
 import { bySoonest, canBeHandedOut, handOutQuery } from './meal-batch';
 import { MealBatchWindow } from './meal-batch-window';
@@ -117,7 +118,7 @@ const HOURS: readonly FieldOption[] = [6, 12, 24, 48].map((h) => ({ value: Strin
     </ams-dialog>
     <app-meal-batch-window [batchId]="drawer.id()" (closed)="drawer.close()" (changed)="batches.reload()" (deleted)="onDeleted()" />
   `,
-  styleUrl: './hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class MealBatchesList {
   private readonly api = inject(KitchenMealsOutApiService);
@@ -129,9 +130,10 @@ export class MealBatchesList {
   protected readonly hourOptions = HOURS;
   protected readonly number = number;
   protected readonly ready = canBeHandedOut;
-  protected readonly canHandOut = computed(() => this.permissions.has(KitchenPermissions.MealDistributions.Create));
+  protected readonly canHandOut = computed(() => mayHandOut((p) => this.permissions.has(p)));
 
-  protected readonly list = signal<ListKey>('ready');
+  /** `?list=` names it: the home's figures open their own. */
+  protected readonly list = listParam(LISTS.map((l) => l.key), 'ready');
   protected readonly search = signal('');
   protected readonly mealId = signal('');
   protected readonly hours = signal('');

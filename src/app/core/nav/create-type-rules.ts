@@ -2,10 +2,18 @@ import { arabicIncludes } from '@util/arabic-normalize';
 import { CREATE_GROUPS, CREATE_TYPES, type CreateGroup, type CreateType, USUAL_CREATE_IDS } from './create-types';
 import { canOpen } from './ia';
 
-/** The types a person may create: they hold what its create button checks, and may open the tab its window lives on
+/** Who may create it and where its window opens. */
+export type CreateAddress = Pick<CreateType, 'permission' | 'also' | 'path' | 'query'>;
+
+/** A person may create something when they hold what its create button checks, and may open the tab its window lives on
  * (otherwise the click would land on a refusal or on another tab). */
+export function mayCreate(t: CreateAddress, has: (permission: string) => boolean): boolean {
+  return [t.permission].flat().some(has) && (t.also ?? []).every(has) && canOpen(t.path, has, t.query['tab']);
+}
+
+/** The types a person may create. */
 export function allowedCreateTypes(has: (permission: string) => boolean): readonly CreateType[] {
-  return CREATE_TYPES.filter((t) => [t.permission].flat().some(has) && (t.also ?? []).every(has) && canOpen(t.path, has, t.query['tab']));
+  return CREATE_TYPES.filter((t) => mayCreate(t, has));
 }
 
 /** A person's large buttons: the first six of the owner's list among `allowed`; fewer when fewer are allowed. */

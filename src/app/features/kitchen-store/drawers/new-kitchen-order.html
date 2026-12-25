@@ -46,6 +46,7 @@
         hint="ابحث بالاسم"
         [options]="products.options()"
         [loading]="products.searching()"
+        [failure]="products.failure()"
         (searchChanged)="products.search($event)"
         (valueChange)="add($event)"
       />

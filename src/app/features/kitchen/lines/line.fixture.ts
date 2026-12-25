@@ -1,8 +1,8 @@
-import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { HttpBackend, HttpErrorResponse, type HttpParams, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
 import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { defer, of, type Subject, switchMap, take, throwError } from 'rxjs';
 import { PURCHASE_ORDER_WINDOW, type PurchaseOrderWindowOptions } from '@core/kitchen/purchase-order-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { LineCardCost, LineOtherCost, ProductionExtraSummary } from '@data/kitchen/models/kv2.model';
@@ -30,7 +30,8 @@ export const MANAGER = [...COOK, 'Kitchen.Production.Cancel', 'Kitchen.Productio
 
 export interface LineWorld {
   status: string;
-  orders: { id: string; number: string | null; status: string; requestStatus?: string }[];
+  /** As the API lists them: the newest request first. */
+  orders: { id: string; number: string | null; status: string; requestStatus?: string; submittedAtUtc?: string; lines?: { purchaseQty: number }[] }[];
   /** What any of `orders` answers when it is read, over the fixture's own. */
   order: Record<string, unknown>;
   /** The draft purchase orders a purchase can be added to. */
@@ -53,8 +54,16 @@ export interface LineWorld {
   held: readonly string[];
   /** `METHOD url` → the server's sentence it refuses with. */
   refuse: Record<string, string>;
+  /** `METHOD url` → the status its answer is lost with: 0, or a proxy's own. Whether the API did it is what the world says next. */
+  lose: Record<string, number>;
   /** `METHOD url` → what a write answers (nothing named answers `{}`). */
   reply: Record<string, unknown>;
+  /** `url` → what a read answers, over the fixture's own. */
+  read: Record<string, (params: HttpParams) => unknown>;
+  /** `METHOD url` → its answer waits for this. */
+  hold: Record<string, Subject<void>>;
+  /** The items the reference store knows, by id. */
+  items: ReadonlyMap<string, { readonly id: string; readonly unitNameAr: string }>;
   /** Every write, and the reads, in order. */
   calls: { readonly method: string; readonly url: string; readonly body: unknown }[];
   /** The purchase orders opened in their window. */
@@ -79,17 +88,23 @@ export const newWorld = (over: Partial<LineWorld> = {}): LineWorld => ({
   runCount: 0,
   held: MANAGER,
   refuse: {},
+  lose: {},
   reply: {},
+  read: {},
+  hold: {},
+  items: new Map(),
   calls: [],
   opened: [],
   ...over,
 });
 
 const LINE = '/api/kitchen/production-lines/l1';
+/** A second line that differs only in its id. */
+const OTHER = '/api/kitchen/production-lines/l2';
 
-function line(w: LineWorld) {
+function line(w: LineWorld, id = 'l1') {
   return {
-    id: 'l1', number: 'KPO_0001', mealId: 'm1', mealNameAr: 'أرز بالدجاج', recipeVersionId: 'v1', recipeVersionCode: 'R1', sponsorSupplierId: w.sponsorSupplierId,
+    id, number: 'KPO_0001', mealId: 'm1', mealNameAr: 'أرز بالدجاج', recipeVersionId: 'v1', recipeVersionCode: 'R1', sponsorSupplierId: w.sponsorSupplierId,
     plannedServings: 50, producedServings: w.runCount ? 50 : 0, openServings: w.runCount ? 0 : 50, plannedDate: '2026-12-25', status: w.status, closedReason: null, estReadyDate: null,
     approvedAtUtc: null, runCount: w.runCount, nameAr: null, displayNameAr: 'غداء الجمعة', fundId: w.fundId, fundNameAr: 'صندوق المطبخ', warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ', notes: 'بلا ملح',
   };
@@ -119,7 +134,8 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
   if (lineId) return { lineId, number: 'KPO_0001', approved: true, totalValue: null, items: [{ itemId: 'i1', itemNameAr: 'أرز', needed: 5, fromStore: 0, fromWarehouse: 0, consumed: 0, onOrder: w.orders.length ? 3 : 0, toBuy: w.toBuy, unitPrice: money ? 30 : null, value: null }] };
   const run = { id: 'r1', number: 'KRN_0001', runDate: '2026-12-25', startAtUtc: '2026-12-25T08:00:00Z', endAtUtc: '2026-12-25T10:00:00Z', servings: 50, cost: money ? 900 : null, wasteCost: null, employeeId: null };
   const at = '2026-12-24T09:00:00Z';
-  switch (req.url) {
+  const shown = req.url.startsWith(OTHER) ? 'l2' : 'l1';
+  switch (req.url.replace(OTHER, LINE)) {
     case '/api/kitchen/production-lines':
       return [line(w)];
     case '/api/kitchen/production-lines/facets':
@@ -130,13 +146,13 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
         : [];
     case LINE:
       return {
-        line: line(w), ingredients: [], history: [],
+        line: line(w, shown), ingredients: [], history: [],
         movements: w.retained ? [movement('Received', w.retained + 1), movement('Released', 1)] : [],
-        materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: o.requestStatus ?? 'Submitted', transferDocumentId: null, neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, lines: [] })),
+        materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: o.requestStatus ?? 'Submitted', transferDocumentId: null, neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, submittedAtUtc: o.submittedAtUtc ?? null, lines: o.lines ?? [] })),
       };
     case `${LINE}/card`:
       return {
-        line: line(w), plannedServings: 50, producedServings: w.runCount ? 50 : 0, openServings: 0, overPlan: 0, runCount: w.runCount, firstRunAtUtc: null, lastRunAtUtc: null, productionHours: 2,
+        line: line(w, shown), plannedServings: 50, producedServings: w.runCount ? 50 : 0, openServings: 0, overPlan: 0, runCount: w.runCount, firstRunAtUtc: null, lastRunAtUtc: null, productionHours: 2,
         materials: [material(w, w.status === 'Produced' ? { retained: 2 } : {}), material(w, { itemId: 'i2', itemNameAr: 'بهارات', isExtra: true, retained: 0 })], oneServing: [], supply: [], frozen: false, frozenAtUtc: null,
         cost: { totalPerServing: money ? 18.5 : null, perServingEstimated: !w.runCount, totalCost: money ? 925 : null, estTotalPerServing: money ? 18.5 : null, parts: [], ...w.cost },
         runs: w.runCount ? [run] : [],
@@ -197,9 +213,14 @@ export function lineProviders(w: LineWorld): (Provider | EnvironmentProviders)[]
       useValue: {
         handle: (req: HttpRequest<unknown>) => {
           w.calls.push({ method: req.method, url: req.url, body: req.body });
-          const detail = w.refuse[`${req.method} ${req.url}`];
-          if (detail) return throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Kitchen.Refused', status: 409, detail } }));
-          return of(new HttpResponse({ body: req.method === 'GET' ? answer(w, req) : (w.reply[`${req.method} ${req.url}`] ?? {}) }));
+          const key = `${req.method} ${req.url}`;
+          const answered = defer(() => {
+            if (key in w.lose) return throwError(() => new HttpErrorResponse({ status: w.lose[key] }));
+            const detail = w.refuse[key];
+            if (detail) return throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Kitchen.Refused', status: 409, detail } }));
+            return of(new HttpResponse({ body: req.method === 'GET' ? (w.read[req.url]?.(req.params) ?? answer(w, req)) : (w.reply[key] ?? {}) }));
+          });
+          return w.hold[key]?.pipe(take(1), switchMap(() => answered)) ?? answered;
         },
       },
     },
@@ -207,7 +228,7 @@ export function lineProviders(w: LineWorld): (Provider | EnvironmentProviders)[]
     {
       provide: ReferenceStore,
       useValue: {
-        meals: () => new Map(), activeMeals: () => new Map(), suppliers: () => suppliers, employeeNames: () => new Map(), items: () => new Map(), units: () => new Map([['kg', { id: 'kg', nameAr: 'كجم', allowsFractions: true }]]),
+        meals: () => new Map(), activeMeals: () => new Map(), suppliers: () => suppliers, employeeNames: () => new Map(), items: () => w.items, units: () => new Map([['kg', { id: 'kg', nameAr: 'كجم', allowsFractions: true }]]),
         resolveSuppliers: () => undefined, resolveEmployeeNames: () => undefined, resolveItems: () => undefined, searchSuppliers: () => Promise.resolve([]),
       },
     },
@@ -251,6 +272,7 @@ export async function openLine(world: Partial<LineWorld>, inputs: Record<string,
     w,
     el,
     settle,
+    destroy: () => fixture.destroy(),
     byId,
     click,
     field,
@@ -259,6 +281,11 @@ export async function openLine(world: Partial<LineWorld>, inputs: Record<string,
     main: () => words(byId('line-main')),
     items: () => [...byId('line-step')!.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label')),
     dialogs: () => el.querySelectorAll('[role="dialog"]').length,
+    /** Moves the window to another line (`null` closes it). */
+    show: async (lineId: string | null) => {
+      fixture.componentRef.setInput('lineId', lineId);
+      await settle();
+    },
     /** What is said about a field that was refused. */
     refusal: (label: string, item?: string) => {
       const input = field(label, item)!;

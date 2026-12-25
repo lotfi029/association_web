@@ -14,6 +14,6 @@ export class ActivateStep implements LineStep {
   private readonly api = inject(KitchenProductionApiService);
 
   async run(): Promise<void> {
-    await this.store.act(() => this.api.activateLine(this.store.id()!), 'فُعّل البند.');
+    await this.store.act(() => this.api.activateLine(this.store.id()!), 'فُعّل البند.', 'البند فُعّل');
   }
 }

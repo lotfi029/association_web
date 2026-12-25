@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AmsActionTiles, ActionTile } from '@ui/action-tiles/action-tiles';
 import { AmsButton } from '@ui/button/button';
-import { AmsTrend } from '@ui/chart/trend';
 import { AmsCheckList } from '@ui/check-list/check-list';
 import { AmsContactLinks } from '@ui/contact-links/contact-links';
 import { AmsDate } from '@ui/date/date';
@@ -80,7 +79,6 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsSupplierLookupPicker,
     AmsTable,
     AmsToast,
-    AmsTrend,
   ],
   host: { style: 'display: contents' },
   styleUrl: './ds-demos.scss',
@@ -148,10 +146,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <h2>الأفعال والأثر</h2>
       <ams-action-tiles [tiles]="tiles" (picked)="toast.show('اخترت: ' + $event)" />
       <ams-kpi-row [items]="kpis" />
-      <div class="ds-demo__row">
-        <ams-trend [change]="12" goodWhen="down" against="عن الأسبوع الماضي" />
-        <ams-trend [change]="-8" goodWhen="down" against="عن الأسبوع الماضي" />
-      </div>
+
       <ams-effect-box sentence="سيُصرف المبلغ من الخزينة." [figures]="effect" />
     </section>
 
@@ -178,7 +173,9 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
 
     <section class="panel panel--wide" data-testid="ds-report">
       <h2>إطار التقرير</h2>
-      <ams-report-shell [vm]="report" [query]="reportQuery" status="ready" moduleId="inventory" moduleLabel="المخزون" icon="box" [embedded]="true" />
+      <ams-report-shell [vm]="report" [query]="reportQuery" status="ready" moduleId="inventory" moduleLabel="المخزون" icon="box" [embedded]="true">
+        <ams-segmented reportPeriod label="الفترة" [options]="periods" [value]="period()" (valueChange)="period.set($event)" />
+      </ams-report-shell>
     </section>
   `,
 })
@@ -292,7 +289,31 @@ export class DsParts {
         sortValue,
       },
     ],
+    sections: [
+      {
+        key: 'late',
+        title: 'قسم من التقرير',
+        metrics: [{ label: 'أوامر مفتوحة', value: '1', detail: 'حتى الآن' }],
+        notes: ['لكل قسم أرقامه وملاحظاته وجداوله.'],
+        tables: [
+          {
+            title: 'أوامر الشراء',
+            columns: [{ key: 'number', label: 'الأمر' }, { key: 'days', label: 'مفتوح منذ (يوم)', numeric: true }],
+            rows: [{ number: 'PO-000012', days: '3' }],
+            cell: (row, key) => {
+              const text = (row as Record<string, string>)[key];
+              return key === 'number' ? { text, ltr: true, open: () => this.toast.show('فتحت أمر الشراء') } : { text };
+            },
+          },
+        ],
+      },
+    ],
   };
+  protected readonly periods = [
+    { value: 'last7', label: 'آخر 7 أيام' },
+    { value: 'last30', label: 'آخر 30 يومًا' },
+  ];
+  protected readonly period = signal('last7');
   private readonly reportFilters = signal<Readonly<Record<string, string>>>({});
   private readonly setReportFilter = (param: string, value: string | null) => this.reportFilters.update((f) => ({ ...f, [param]: value ?? '' }));
   private readonly reportSort = signal<ReportSortVm | null>(null);

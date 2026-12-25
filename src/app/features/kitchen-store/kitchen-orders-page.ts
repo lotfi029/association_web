@@ -5,15 +5,17 @@ import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
+import { PURCHASE_ORDER_READ } from '@core/nav/record-pages';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
-import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
+import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
 import { OPEN_PURCHASE_ORDER_STATUSES, type PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import { injectMayStartOrder } from '@data/kitchen/purchase-order-start';
 import { kitchenOrderStores } from '@data/kitchen/purchase-order-stores';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -30,7 +32,6 @@ import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { NewKitchenOrder, type NewOrderResult } from './drawers/new-kitchen-order';
 import { PurchaseOrderDrawer } from './drawers/purchase-order-drawer';
-import { KITCHEN_PO_PAGE_READ } from './po-page';
 import { purchaseOrderSourceLabel } from './store-side';
 
 type OrderList = 'open' | 'received' | 'all';
@@ -84,7 +85,7 @@ export class KitchenOrdersPage {
   protected readonly docStatusPill = docStatusPill;
   protected readonly drawer = drawerParam();
 
-  protected readonly canRead = computed(() => this.permissions.hasAny([InventoryPermissions.PurchaseOrders.View, ...KITCHEN_PO_PAGE_READ]));
+  protected readonly canRead = computed(() => this.permissions.hasAny(PURCHASE_ORDER_READ));
   /** The API answers the whole list: the ready lists, the search and the pages are made here. */
   protected readonly orders = safeHttpResource<readonly PurchaseOrderSummary[]>(() =>
     this.canRead() ? '/api/inventory/purchase-orders?kind=All&kitchen=true' : undefined,
@@ -143,14 +144,7 @@ export class KitchenOrdersPage {
   }
 
   // ─── the next button ───
-  /** As in the window (`canStart`): who manages the kitchen's orders, or the kitchen for a draft it raised itself. */
-  protected canStart(o: PurchaseOrderSummary): boolean {
-    if (o.status !== 'Draft' || o.lineCount === 0) return false;
-    return (
-      (o.toKitchen && this.permissions.has(KitchenPermissions.Purchases.Manage)) ||
-      (o.source !== 'Manual' && this.permissions.has(KitchenPermissions.MaterialRequests.Submit))
-    );
-  }
+  protected readonly canStart = injectMayStartOrder();
   protected canReceive(o: PurchaseOrderSummary): boolean {
     return (o.status === 'InProgress' || o.status === 'PartiallyReceived') && o.toKitchen && this.permissions.has(KitchenPermissions.Purchases.Receive);
   }

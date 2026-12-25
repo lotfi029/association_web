@@ -11,7 +11,7 @@
 //   node e2e/cloud/kpo.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
-import { latinWords, launch, log, login, plainText, Proof, visit } from './login.mjs';
+import { latinWords, launch, log, login, plainText, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -48,13 +48,14 @@ async function seed() {
 const read = (id) => must('Admin', 'GET', `${ORDERS}/${id}`);
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
-const windows = (page) => page.locator('[role="dialog"]');
+/** Those on screen: the bell's list is a hidden dialog of every page. */
+const windows = (page) => page.locator('[role="dialog"]').filter({ visible: true });
 const top = (page) => windows(page).last();
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const rowOf = (page, order) => page.locator(`[data-row-id="${order.id}"]`).first();
 const receiving = (page, item) => windows(page).first().getByRole('group', { name: item.nameAr });
 const settle = async (page, ms = 400) => {
-  await page.waitForLoadState('networkidle').catch(() => {});
+  await settled(page);
   await page.waitForTimeout(ms);
 };
 /** Clicks and waits for the call it makes. */
@@ -103,10 +104,10 @@ async function manager(browser, d) {
   await top(page).getByLabel('ملاحظات').fill(NOTES);
   await proof.axe(s, 'the new order');
   await shot(page, 'new-order');
-  const made = await sends(page, 'POST', ORDERS, () => button(top(page), 'إنشاء وبدء التنفيذ').click());
-  const { id } = await made.json();
+  await sends(page, 'POST', ORDERS, () => button(top(page), 'إنشاء وبدء التنفيذ').click());
   await receiving(page, d.rice).waitFor({ timeout: 15000 });
   await settle(page);
+  const id = new URL(page.url()).searchParams.get('open');
   let order = await read(id);
   proof.check('manager: the new order is started with its two items', order.status === 'InProgress' && order.lines.length === 2 && order.notes === NOTES, `${order.number} ${order.status}`);
   proof.check('manager: its one window shows the rows to receive', (await windows(page).count()) === 1 && (await receiving(page, d.oil).count()) === 1);
@@ -134,6 +135,7 @@ async function manager(browser, d) {
 
   // Closing short asks for a reason in a window on top.
   await button(windows(page).first(), 'إغلاق بما استُلم').click();
+  await top(page).locator('textarea').waitFor();
   proof.check('manager: the reason is asked in a second side window', (await windows(page).count()) === 2 && (await page.locator('.ams-reason-dialog').count()) === 0);
   await top(page).locator('textarea').fill(`${NOTES} لن يصل الباقي`);
   await sends(page, 'POST', `${ORDERS}/${id}/close-short`, () => button(top(page), 'إغلاق').last().click());

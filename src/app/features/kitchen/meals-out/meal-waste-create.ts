@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeMade, noAnswer } from '@core/errors/lost-answer';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -49,7 +50,7 @@ export const WASTE_REASONS: readonly FieldOption[] = ['Expired', 'Spoiled', 'Lef
       }
     </ams-quick-create>
   `,
-  styleUrl: './hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class MealWasteCreate {
   private readonly api = inject(KitchenMealsOutApiService);
@@ -57,6 +58,9 @@ export class MealWasteCreate {
   private readonly permissions = inject(PermissionService);
 
   readonly saved = output<void>();
+  /** No answer came about the waste: it may be in the list now. */
+  readonly unsure = output<void>();
+  private readonly destroyed = inject(DestroyRef);
 
   protected readonly reasons = WASTE_REASONS;
   protected readonly number = number;
@@ -129,7 +133,9 @@ export class MealWasteCreate {
       this.open.set(false);
       this.saved.emit();
     } catch (e) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر تسجيل الهدر.');
+      const unsure = noAnswer(e);
+      this.error.set(unsure ? mayBeMade('الهدر', 'قائمة الهدر') : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر تسجيل الهدر.');
+      if (unsure && !this.destroyed.destroyed) this.unsure.emit();
       // Someone else may have taken from the batch: show what is left now.
       this.batches.reload();
     } finally {

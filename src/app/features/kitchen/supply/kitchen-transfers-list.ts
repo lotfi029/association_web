@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
@@ -11,13 +11,16 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
-import type { KitchenTransferItem, ReceiveTransferLine } from '@data/kitchen/models/kv2.model';
+import type { KitchenTransferItem, ReceivedTransferItem, ReceiveTransferLine } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
+import { hasThreeDecimals } from '@util/quantity';
+import { RecordCalls } from '@util/record-calls';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsEntryRow } from '@ui/entry-row/entry-row';
 import { AmsField } from '@ui/field/field';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
@@ -40,13 +43,13 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
 
 /**
  * KW5 (BRD SU-2, prototype `supply` «الاستلام من المخزن») — the V3 two-step transfers into the kitchen store. A transfer
- * «في الطريق» is received here (`Kitchen.Deliveries.Receive`): each line once, the received quantity defaults to what was
- * sent, a shortfall needs a reason (the rest is transit loss). Rates and the transit-loss value are null without
+ * «في الطريق» is received in its own window (`Kitchen.Deliveries.Receive`): each line once, the received quantity defaults to
+ * what was sent, a shortfall needs a reason (the rest is transit loss). Rates and the transit-loss value are null without
  * `Kitchen.Costing.View` - «—».
  */
 @Component({
   selector: 'app-kitchen-kitchen-transfers-list',
-  imports: [KitchenListShell, RouterLink, AmsButton, AmsDialog, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
+  imports: [KitchenListShell, RouterLink, AmsButton, AmsDialog, AmsEmpty, AmsEntryRow, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
   template: `
     <div class="pagehead">
       <div>
@@ -93,7 +96,18 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
       }
     </app-kitchen-list-shell>
 
-    <ams-dialog [open]="selected() !== null" [title]="selected() ? 'التحويل ' + selected()!.number : ''" size="lg" [showSave]="false" cancelLabel="إغلاق" testId="record-window" (closed)="drawer.close()">
+    <ams-dialog
+      [open]="selected() !== null"
+      [title]="selected() ? 'التحويل ' + selected()!.number : ''"
+      size="lg"
+      [showSave]="receivable()"
+      saveLabel="تأكيد الاستلام"
+      cancelLabel="إغلاق"
+      [busy]="busy()"
+      testId="record-window"
+      (saved)="receive()"
+      (closed)="drawer.close()"
+    >
       @if (selected(); as t) {
         <dl class="kv">
           <dt>الحالة</dt>
@@ -119,82 +133,53 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
             <dd>{{ t.shortfallReason }}</dd>
           }
         </dl>
-        <table class="lines">
-          <thead>
-            <tr>
-              <th>الصنف</th>
-              <th class="num">المرسَل</th>
-              <th class="num">المستلَم</th>
-              <th class="num">السعر</th>
-              <th class="num">فاقد الطريق</th>
-              <th class="num">قيمة الفاقد</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (l of t.lines; track l.documentLineId) {
+        @if (receivable()) {
+          <h3 class="section-h">الاستلام في المطبخ</h3>
+          @for (l of t.lines; track l.documentLineId) {
+            <ams-entry-row [name]="itemName(l.itemId)" [note]="'المرسَل ' + number(l.sentQty) + ' · السعر ' + money(l.rate)">
+              <ams-field
+                kind="number"
+                label="المستلَم"
+                [minValue]="0"
+                [maxValue]="l.sentQty"
+                [step]="0.001"
+                [disabled]="busy()"
+                [value]="qtyOf(l)"
+                (valueChange)="setQty(l.documentLineId, $event)"
+              />
+            </ams-entry-row>
+          }
+          @if (isShort()) {
+            <ams-field kind="textarea" label="سبب النقص" [disabled]="busy()" [value]="shortfallReason()" (valueChange)="shortfallReason.set($event)" />
+          }
+          @if (error(); as e) {
+            <p class="inline-error" role="alert">{{ e }}</p>
+          }
+        } @else {
+          <table class="lines">
+            <thead>
               <tr>
-                <td>{{ itemName(l.itemId) }}</td>
-                <td class="num">{{ number(l.sentQty) }}</td>
-                <td class="num">{{ t.receivedAtUtc ? number(l.receivedQty) : '—' }}</td>
-                <td class="num">{{ money(l.rate) }}</td>
-                <td class="num">{{ number(l.transitLossQty) }}</td>
-                <td class="num">{{ money(l.transitLossValue) }}</td>
+                <th>الصنف</th>
+                <th class="num">المرسَل</th>
+                <th class="num">المستلَم</th>
+                <th class="num">السعر</th>
+                <th class="num">فاقد الطريق</th>
+                <th class="num">قيمة الفاقد</th>
               </tr>
-            }
-          </tbody>
-        </table>
-        @if (canReceive(t)) {
-          <div class="actions" style="margin-top: var(--s4)">
-            <ams-button variant="primary" (click)="startReceive(t)" data-testid="ktrf-receive">استلام في المطبخ</ams-button>
-          </div>
-        }
-      }
-    </ams-dialog>
-
-    <ams-dialog
-      [(open)]="receiveOpen"
-      [title]="'استلام التحويل ' + (receiving()?.number ?? '')"
-      size="md"
-      saveLabel="تأكيد الاستلام"
-      [busy]="busy()"
-      testId="ktrf-receive-dialog"
-      (saved)="receive()"
-    >
-      @if (receiving(); as t) {
-        <table class="lines">
-          <thead>
-            <tr>
-              <th>الصنف</th>
-              <th class="num">المرسَل</th>
-              <th>المستلَم</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (l of t.lines; track l.documentLineId) {
-              <tr>
-                <td>{{ itemName(l.itemId) }}</td>
-                <td class="num">{{ number(l.sentQty) }}</td>
-                <td>
-                  <ams-field
-                    class="qty-input"
-                    kind="number"
-                    [aria-label]="'الكمية المستلمة من ' + itemName(l.itemId)"
-                    [minValue]="0"
-                    [maxValue]="l.sentQty"
-                    [step]="0.001"
-                    [value]="qtyOf(l.documentLineId)"
-                    (valueChange)="setQty(l.documentLineId, $event)"
-                  />
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-        @if (isShort()) {
-          <ams-field kind="textarea" label="سبب النقص" [value]="shortfallReason()" (valueChange)="shortfallReason.set($any($event) ?? '')" />
-        }
-        @if (error(); as e) {
-          <p class="inline-error" role="alert">{{ e }}</p>
+            </thead>
+            <tbody>
+              @for (l of t.lines; track l.documentLineId) {
+                <tr>
+                  <td>{{ itemName(l.itemId) }}</td>
+                  <td class="num">{{ number(l.sentQty) }}</td>
+                  <td class="num">{{ t.receivedAtUtc ? number(l.receivedQty) : '—' }}</td>
+                  <td class="num">{{ money(l.rate) }}</td>
+                  <td class="num">{{ number(l.transitLossQty) }}</td>
+                  <td class="num">{{ money(l.transitLossValue) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
         }
       }
     </ams-dialog>
@@ -240,17 +225,14 @@ export class KitchenTransfersList {
     return id ? (this.all().find((t) => t.documentId === id) ?? null) : null;
   });
 
-  protected readonly receiveOpen = signal(false);
-  protected readonly receiving = signal<KitchenTransferItem | null>(null);
-  private readonly qtys = signal<Readonly<Record<string, number | null>>>({});
-  protected readonly shortfallReason = signal('');
-  protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
-  protected readonly isShort = computed(() => {
-    const t = this.receiving();
-    if (!t) return false;
-    return t.lines.some((l) => (this.qtys()[l.documentLineId] ?? 0) < l.sentQty);
-  });
+  protected readonly receivable = computed(() => this.selected()?.status === 'InTransit' && this.permissions.has(KitchenPermissions.Deliveries.Receive));
+  /** What was typed, per line; the rest is as sent. Another transfer starts afresh. */
+  private readonly qtys = linkedSignal<string | null, Readonly<Record<string, number | null>>>({ source: () => this.drawer.id(), computation: () => ({}) });
+  protected readonly shortfallReason = linkedSignal<string | null, string>({ source: () => this.drawer.id(), computation: () => '' });
+  protected readonly error = linkedSignal<string | null, string | null>({ source: () => this.drawer.id(), computation: () => null });
+  private readonly calls = new RecordCalls(() => this.drawer.id());
+  protected readonly busy = this.calls.busy;
+  protected readonly isShort = computed(() => (this.selected()?.lines ?? []).some((l) => (this.qtyOf(l) ?? 0) < l.sentQty));
 
   constructor() {
     effect(() => {
@@ -294,34 +276,23 @@ export class KitchenTransfersList {
     return this.referenceStore.items().get(id)?.nameAr ?? '—';
   }
 
-  protected canReceive(t: KitchenTransferItem): boolean {
-    return t.status === 'InTransit' && this.permissions.has(KitchenPermissions.Deliveries.Receive);
+  protected qtyOf(line: ReceivedTransferItem): number | null {
+    const typed = this.qtys()[line.documentLineId];
+    return typed === undefined ? line.sentQty : typed;
   }
 
-  protected startReceive(t: KitchenTransferItem): void {
-    this.receiving.set(t);
-    this.qtys.set(Object.fromEntries(t.lines.map((l) => [l.documentLineId, l.sentQty])));
-    this.shortfallReason.set('');
+  protected setQty(lineId: string, value: number | null): void {
+    this.qtys.update((q) => ({ ...q, [lineId]: value }));
     this.error.set(null);
-    this.receiveOpen.set(true);
-  }
-
-  protected qtyOf(lineId: string): number | null {
-    return this.qtys()[lineId] ?? null;
-  }
-
-  protected setQty(lineId: string, value: string | number | null): void {
-    const n = value === null || value === '' ? null : Number(value);
-    this.qtys.update((q) => ({ ...q, [lineId]: n !== null && Number.isFinite(n) ? n : null }));
   }
 
   protected async receive(): Promise<void> {
-    const t = this.receiving();
+    const t = this.selected();
     if (!t) return;
     const lines: ReceiveTransferLine[] = [];
     for (const l of t.lines) {
-      const q = this.qtys()[l.documentLineId];
-      if (q === null || q === undefined || q < 0 || q > l.sentQty || Math.round(q * 1000) !== q * 1000) {
+      const q = this.qtyOf(l);
+      if (q === null || q < 0 || q > l.sentQty || !hasThreeDecimals(q)) {
         this.error.set(`الكمية المستلمة من «${this.itemName(l.itemId)}» بين 0 والمرسَل، بثلاث خانات عشرية على الأكثر.`);
         return;
       }
@@ -331,19 +302,16 @@ export class KitchenTransfersList {
       this.error.set('اكتب سبب النقص.');
       return;
     }
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      const result = await firstValueFrom(
-        this.api.receiveTransfer(t.documentId, { lines, shortfallReason: this.isShort() ? this.shortfallReason().trim() : null }),
-      );
-      this.toast.show(`استُلم التحويل ${result.number} في المطبخ.`, 'success');
-      this.receiveOpen.set(false);
-      this.transfers.reload();
-    } catch (e) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الاستلام.');
-    } finally {
-      this.busy.set(false);
-    }
+    const request = { lines, shortfallReason: this.isShort() ? this.shortfallReason().trim() : null };
+    await this.calls.run(async (here) => {
+      this.error.set(null);
+      try {
+        const result = await firstValueFrom(this.api.receiveTransfer(t.documentId, request));
+        this.toast.show(`استُلم التحويل ${result.number} في المطبخ.`, 'success');
+        this.transfers.reload();
+      } catch (e) {
+        if (here()) this.error.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الاستلام.');
+      }
+    });
   }
 }

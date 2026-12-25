@@ -24,7 +24,7 @@
         kind="select"
         [options]="statusOptions"
         [value]="status()"
-        (valueChange)="status.set($any($event) ?? '')"
+        (valueChange)="status.set($event ?? '')"
       />
     </div>
   </ams-card>

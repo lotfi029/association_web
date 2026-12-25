@@ -1,9 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { defer, NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IA_GROUPS } from '@core/nav/ia';
 import { NAV_BADGE_SOURCES } from '@core/nav/nav-badge-source';
 import { PermissionService } from '@core/permissions/permission.service';
 import { Shell } from './shell';
@@ -248,6 +250,27 @@ describe('app-shell: «المثبّتة»', () => {
     const { el, pinned } = openPinned(['docs', 'kprod']);
     expect(el.querySelectorAll('[data-mod-id]').length).toBe(1);
     expect(pinned()).toEqual(['المستندات', 'الإنتاج']);
+  });
+});
+
+@Component({ template: '' })
+class Blank {}
+
+describe('app-shell: the compact size', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('is the Inventory pages\' own: the kitchen has the sizes of the design system, like every other module', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', component: Blank }]), provideHttpClient(), provideHttpClientTesting()] });
+    const fixture = TestBed.createComponent(Shell);
+    const densityAt = async (url: string) => {
+      await TestBed.inject(Router).navigateByUrl(url);
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector('#main')!.getAttribute('data-density');
+    };
+    for (const page of IA_GROUPS.find((g) => g.id === 'kit')!.pages) expect(await densityAt(page.path), page.id).toBeNull();
+    expect(await densityAt('/kitchen/lines/1')).toBeNull();
+    expect(await densityAt('/inventory/documents')).toBe('compact');
+    expect(await densityAt('/finance')).toBeNull();
   });
 });
 

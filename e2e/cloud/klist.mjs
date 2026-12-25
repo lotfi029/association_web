@@ -8,7 +8,7 @@
 //   Every step: no failed call, no visible id, no Latin word, nothing wider than the screen.
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/klist.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './login.mjs';
+import { latinWords, launch, log, login, Proof, settled, tokenClaims, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -73,7 +73,7 @@ async function walk(browser, role, device) {
   for (const [key, statuses] of Object.entries(LISTS)) {
     const list = page.getByTestId(`ready-${key}`);
     await list.click();
-    await page.waitForLoadState('networkidle');
+    await settled(page);
     const expected = sum((key === 'today' ? day : all).facets.status, statuses);
     const said = Number(await list.locator('.ams-list__n').innerText());
     const shown = await rows.count();
@@ -82,25 +82,22 @@ async function walk(browser, role, device) {
     const found = await rows.evaluateAll((els) => els.map((e) => [e.getAttribute('data-row-id'), e.querySelector('button')?.innerText.trim() ?? null]));
     const wrong = found.filter(([, label]) => label && !BUTTONS[label]?.some((p) => permissions.includes(p)));
     proof.check(`${who}: «${key}»: every button is a step the role may do`, !wrong.length, JSON.stringify(wrong));
-    for (const [id, label] of found) if (label && !buttons.has(label)) buttons.set(label, id);
+    for (const [id, label] of found) if (label && !buttons.has(label)) buttons.set(label, { id, key });
     await clean(`list ${key}`);
   }
 
   // One line of each button there is: its window says the same.
-  for (const [label, id] of buttons) {
+  for (const [label, { id, key }] of buttons) {
     if (FORMS.includes(label)) {
       await visit(page, LINES);
-      await page.getByTestId('ready-all').click();
-      await page.waitForLoadState('networkidle');
-      const button = page.locator(`ams-list-frame [data-row-id="${id}"] button`);
-      if (await button.count()) {
-        const before = net.length;
-        await button.click();
-        await page.getByTestId('line-step').waitFor({ timeout: 10000 });
-        await page.waitForLoadState('networkidle');
-        const sent = net.slice(before).filter((c) => c.method !== 'GET');
-        proof.check(`${who}: «${label}» on a row opens the line on it and sends nothing`, new URL(page.url()).searchParams.get('open') === id && !sent.length, JSON.stringify(sent));
-      }
+      await page.getByTestId(`ready-${key}`).click(); // where the row was seen: a list shows its first 20
+      await settled(page);
+      const before = net.length;
+      await page.locator(`ams-list-frame [data-row-id="${id}"] button`).click();
+      await page.getByTestId('line-step').waitFor({ timeout: 10000 });
+      await settled(page);
+      const sent = net.slice(before).filter((c) => c.method !== 'GET');
+      proof.check(`${who}: «${label}» on a row opens the line on it and sends nothing`, new URL(page.url()).searchParams.get('open') === id && !sent.length, JSON.stringify(sent));
     } else {
       await visit(page, `${LINES}&open=${id}`);
       await page.getByTestId('line-step').waitFor({ timeout: 10000 });
@@ -112,12 +109,12 @@ async function walk(browser, role, device) {
 
   await visit(page, LINES);
   await page.getByTestId('ready-all').click();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const [line] = await read(page, '/api/kitchen/production-lines?page=0&pageSize=1');
   if (line) {
     await page.getByTestId('lines-search').fill(line.number);
     await page.waitForResponse((r) => r.url().includes('/production-lines?') && r.url().includes('search='));
-    await page.waitForLoadState('networkidle');
+    await settled(page);
     proof.check(`${who}: a line is found by its number`, (await rows.first().getAttribute('data-row-id')) === line.id);
   } else log('there is no line: the search is not walked');
   await page.getByTestId('filters-open').click();

@@ -1,6 +1,6 @@
 // The meal's list, window and page (association_docs#95). The record's parts (sections, rows, facts, the rows table) are the
-// hand-out's, as they are; only what a meal adds is here. Tokens only.
-@use '../meals-out/hand-out';
+// kitchen's records', as they are; only what a meal adds is here. Tokens only.
+@use '../shared/kitchen-records';
 
 :host(.recipe) {
   display: grid;

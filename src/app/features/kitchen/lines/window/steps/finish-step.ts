@@ -202,9 +202,7 @@ export class FinishStep implements LineStep {
     this.problem.set(null);
     if (this.preview() && !isServings(this.servings())) return this.refuse(SERVINGS_REFUSED);
     // What is available moves with the store's shared stock: only a fresh plan may refuse.
-    this.store.busy.set(true);
-    const fresh = await this.read();
-    this.store.busy.set(false);
+    const fresh = await this.store.calls.run(async (here) => (await this.read()) && here());
     const [plan, servings] = [this.preview(), this.servings()];
     if (!fresh || !plan || servings === null || this.destroyed.destroyed) return;
     const problem = finishProblem(servings, plan.maxProducible, this.rows(), this.notes());
@@ -219,10 +217,13 @@ export class FinishStep implements LineStep {
       notes: this.notes().trim() || null,
     };
     this.sent = true;
-    if (await this.store.act(() => this.api.finish(this.store.id()!, request), 'سُجّل الإنتاج.')) return;
-    this.sent = false;
-    this.store.asking.set(null);
-    void this.read();
+    await this.store.act(() => this.api.finish(this.store.id()!, request), 'سُجّل الإنتاج.', 'الإنتاج سُجّل', {
+      refused: () => {
+        this.sent = false;
+        this.store.asking.set(null);
+        void this.read();
+      },
+    });
   }
 
   protected refusalOf(itemId: string | null, field: FinishProblem['field']): string | null {

@@ -261,6 +261,25 @@ describe('KitchenOrdersPage', () => {
       expect(item('أرز')).toBeNull();
     });
 
+    it('looking for an item: a slow answer does not replace a later one, and a failure is said in words', async () => {
+      await write();
+      const look = async (word: string) => {
+        type(control('إضافة صنف', windows()[0]), word);
+        await settle(320);
+        return http.expectOne((r) => r.url === '/api/kitchen/lookups/products' && r.params.get('search') === word);
+      };
+      const found = () => [...windows()[0].querySelectorAll('[role="option"]')].map((o) => o.textContent!.trim());
+      const slow = await look('أر');
+      (await look('أرز')).flush([{ id: 'p1', nameAr: 'أرز', isActive: true, allowsFractions: true }]);
+      await settle();
+      slow.flush([{ id: 'p9', nameAr: 'أرنب', isActive: true, allowsFractions: true }]);
+      await settle();
+      expect(found()).toEqual(['أرز']);
+      (await look('زيت')).flush(...refusal('x'));
+      await settle();
+      expect(windows()[0].querySelector('[role="listbox"]')!.textContent).toContain('تعذّر البحث');
+    });
+
     it('a refused item leaves the order a draft that says what is missing: it is not started, and not written twice', async () => {
       await write();
       await add('p1', 'أرز', '5');
@@ -306,6 +325,47 @@ describe('KitchenOrdersPage', () => {
       expect(windows()[0].querySelector('[role="alert"]')!.textContent).toContain('المخزن ليس من مخازن المطبخ.');
       expect(control('الكمية', item('أرز')).value).toBe('5');
       http.expectNone(ORDER_URL);
+    });
+
+    it('no answer to the order: it may have been made, so this is said and the list is read again', async () => {
+      await write();
+      await add('p1', 'أرز', '5');
+      button('حفظ مسودة')!.click();
+      created().error(new ProgressEvent('error'));
+      await settle();
+      expect(windows()[0].querySelector('[role="alert"]')!.textContent).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون أمر الشراء أُنشئ. راجع قائمة أوامر الشراء قبل المحاولة مرة أخرى.');
+      http.expectOne(LIST);
+      expect(control('الكمية', item('أرز')).value).toBe('5');
+    });
+
+    it('no answer to an item or to the start: what may have been done is said, and nothing is claimed', async () => {
+      await write();
+      await add('p1', 'أرز', '5');
+      button('إنشاء وبدء التنفيذ')!.click();
+      created().flush({ id: ORDER_ID });
+      await settle();
+      line().error(new ProgressEvent('error'));
+      await settle();
+      http.expectNone(`${ORDER_URL}/send`);
+      http.expectOne(ORDER_URL).flush(order());
+      await settle();
+      const notice = () => windows()[0].querySelector('[data-testid="po-notice"]')!.textContent!;
+      expect(notice()).toContain('انقطع الاتصال قبل وصول الرد عن: أرز. راجع أصناف الأمر قبل إضافتها مرة أخرى.');
+      expect(notice()).not.toContain('لم يُضف');
+      TestBed.resetTestingModule();
+      await write();
+      await add('p1', 'أرز', '5');
+      button('إنشاء وبدء التنفيذ')!.click();
+      created().flush({ id: ORDER_ID });
+      await settle();
+      line().flush({ id: 'l1' });
+      await settle();
+      http.expectOne(`${ORDER_URL}/send`).error(new ProgressEvent('error'));
+      await settle();
+      http.expectOne(ORDER_URL).flush(order());
+      await settle();
+      expect(notice()).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون تنفيذ الأمر بدأ. راجع حالته قبل المحاولة مرة أخرى.');
+      expect(notice()).not.toContain('لم يبدأ');
     });
 
     it('`?new=1` opens it for who may write one, and does nothing for a cook', async () => {

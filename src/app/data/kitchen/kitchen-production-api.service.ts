@@ -5,7 +5,6 @@ import type {
   CreateLinePurchaseOrderRequest,
   CreateProductionExtraCommand,
   CreateProductionLineCommand,
-  KitchenBoard,
   KitchenStoreItemMovements,
   KitchenStoreView,
   KitchenTransferItem,
@@ -69,10 +68,7 @@ export class KitchenProductionApiService {
   updateSettings(request: UpdateProductionSettingsRequest) {
     return this.http.put<ProductionSettings>(`${this.base}/settings`, request);
   }
-  /** Buy what the chosen lines lack - a new Draft PO, or lines appended to `purchaseOrderId` (a Draft PO). */
-  createLinesPurchaseOrder(request: CreateLinePurchaseOrderRequest) {
-    return this.http.post<RequestPurchaseResult>(`${this.base}/production-lines/purchase-order`, request);
-  }
+  /** Buy what a line lacks - a new PO, or items appended to `purchaseOrderId` (a Draft PO). */
   createLinePurchaseOrder(lineId: string, request: CreateLinePurchaseOrderRequest) {
     return this.http.post<RequestPurchaseResult>(`${this.base}/production-lines/${lineId}/purchase-order`, request);
   }
@@ -115,10 +111,6 @@ export class KitchenProductionApiService {
   /** K-R0: the status chips' counts over the list's own filters, its status filter left out. */
   lineFacets(filters: LineFilters = {}) {
     return this.http.get<ProductionLineFacets>(`${this.base}/production-lines/facets`, { params: query({ ...filters }) });
-  }
-  /** K-R0 (dashboard B): the production board of one day (default today); every line, no warehouse filter (KL). */
-  board(date: string | null = null, search: string | null = null) {
-    return this.http.get<KitchenBoard>(`${this.base}/board`, { params: query({ date, search }) });
   }
   /** KL-A3: what a new line needs, what the store and its warehouse hold, and the estimate (Production.Create). */
   linePreview(mealId: string, servings: number, recipeVersionId: string | null, warehouseId: string | null) {
@@ -222,9 +214,7 @@ export class KitchenProductionApiService {
   extras(filters: { readonly lineId?: string | null; readonly status?: string | null } = {}) {
     return this.http.get<readonly ProductionExtraSummary[]>(`${this.base}/extras`, { params: query({ ...filters }) });
   }
-  extra(id: string) {
-    return this.http.get<ProductionExtraSummary>(`${this.base}/extras/${id}`);
-  }
+
   previewExtra(lineId: string, itemId: string, quantity: number) {
     return this.http.get<ProductionExtraPreview>(`${this.base}/extras/preview`, { params: query({ lineId, itemId, quantity }) });
   }

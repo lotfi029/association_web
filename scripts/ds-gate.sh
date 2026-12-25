@@ -14,11 +14,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 FILES=(
   # The Beneficiaries module.
   src/app/features/beneficiaries
+  # The kitchen module (association_docs#104).
+  src/app/features/kitchen src/app/features/kitchen-store
   # The pages outside the modules (association_docs#65): the frame, «الرئيسية», «التقارير», «الإعدادات» and sign-in.
   src/app/layout src/styles/_shell.scss
   src/app/features/home src/app/features/auth src/app/features/settings src/app/features/organization
   src/app/features/identity/password-policy src/app/features/identity/audit-log
-  src/app/features/inventory/reports src/app/features/kitchen/reports src/app/features/finance/reports
+  src/app/features/inventory/reports src/app/features/finance/reports
   # Shared parts.
   src/app/ui/{need-chips,record-top,module-home,settings-card,list-frame,load-state}
   src/app/ui/{report-shell,pager,table,field,card,brand-mark,pin-button,drawer,receive-rows,entry-row}

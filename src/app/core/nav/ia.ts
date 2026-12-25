@@ -505,13 +505,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'dashboard',
         path: '/kitchen',
         tabParam: 'tab',
-        // The reports (KRP) and the production board, until the new home replaces both. An old `tab=today` link (K-R4) lands
-        // on the board.
-        tabAliases: { today: 'board' },
-        tabs: [
-          tab('home', 'التقارير', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
-          tab('board', 'اللوحة التشغيلية', ['Kitchen.Production.View'], null),
-        ],
+        // One page (association_docs#103): quick buttons, what waits for a decision, four figures. The board's `tab=board` and
+        // `tab=today` open the lines, and `tab=home`, the old insights, a report (legacy-map.ts).
+        tabs: [tab('now', 'نظرة عامة', ['Kitchen.Dashboard.View', 'Kitchen.Production.View'], null)],
       },
       {
         // The lines, and the meals with their recipes. Always linked with its tab: the old KV1 «الإنتاج» page used this path
@@ -533,17 +529,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         requiresTab: true,
         // The runs have no list any more (association_docs#94), nor have the requests and the extras: their old links open the lines.
         tabAliases: { runs: 'lines', requests: 'lines', extras: 'lines' },
-        actionsLabel: 'جديد',
-        actions: [
-          {
-            id: 'line',
-            label: 'بند إنتاج',
-            detail: 'وجبة بعدد حصص وتاريخ',
-            tab: 'lines',
-            permission: 'Kitchen.Production.Create',
-          },
-          { id: 'meal', label: 'وجبة', tab: 'meals', permission: 'Kitchen.Meals.Create' },
-        ],
+        // No header action: each list has its own button for a new line and a new meal.
         tabs: [
           tab('lines', 'بنود الإنتاج', ['Kitchen.Production.View'], null, { badgeKeys: ['readyLn'] }),
           tab('meals', 'الوجبات والوصفات', ['Kitchen.Meals.View'], null),
@@ -790,7 +776,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
         layout: 'catalog',
         tabs: [
           tab('inventory', 'المخزون', ['Inventory.Reports.View'], 'warehouse'),
-          tab('kitchen', 'المطبخ', ['Kitchen.Reports.View'], null),
+          // «ملخص المطبخ» takes the last two, the other kitchen reports the first: each report has its own guard (report-registry.ts).
+          tab('kitchen', 'المطبخ', ['Kitchen.Reports.View', 'Kitchen.Dashboard.View', 'Kitchen.Production.View'], null),
           tab('finance', 'الحسابات', ['Finance.Reports.View'], 'fund'),
         ],
       },

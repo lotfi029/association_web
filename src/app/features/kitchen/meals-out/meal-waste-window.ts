@@ -11,6 +11,7 @@ import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsLoading } from '@ui/load-state/load-state';
 import { enumLabel } from '@util/enum-labels';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
+import { mayOpenBatches, mayOpenHandOuts } from '../shared/kitchen-doors';
 import { WASTE_SOURCE_LABELS, wasteSource } from './meal-batch';
 
 /**
@@ -77,7 +78,7 @@ import { WASTE_SOURCE_LABELS, wasteSource } from './meal-batch';
     </ams-drawer>
     <app-kitchen-delete-dialog kind="waste" label="الهدر" [id]="wasteId()" (deleted)="deleted.emit()" />
   `,
-  styleUrl: './hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class MealWasteWindow {
   private readonly reference = inject(ReferenceStore);
@@ -94,8 +95,8 @@ export class MealWasteWindow {
   protected readonly enumLabel = enumLabel;
   protected readonly formatInstantCairo = formatInstantCairo;
   protected readonly number = number;
-  protected readonly canOpenHandOut = computed(() => this.permissions.has(KitchenPermissions.MealDistributions.View));
-  protected readonly canOpenBatch = computed(() => this.permissions.has(KitchenPermissions.Stock.View));
+  protected readonly canOpenHandOut = computed(() => mayOpenHandOuts((p) => this.permissions.has(p)));
+  protected readonly canOpenBatch = computed(() => mayOpenBatches((p) => this.permissions.has(p)));
   protected readonly canOpenLine = computed(() => this.permissions.has(KitchenPermissions.Production.View));
   protected readonly canDelete = KitchenDeleteDialog.allowed(this.permissions, 'waste');
   protected readonly deleteDialog = viewChild.required(KitchenDeleteDialog);

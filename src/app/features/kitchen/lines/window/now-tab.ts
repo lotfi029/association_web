@@ -37,11 +37,11 @@ import { StartStep } from './steps/start-step';
       }
     </div>
     @if (store.failure(); as sentence) {
-      <p class="error" role="alert">{{ sentence }}</p>
+      <p class="error no-print" role="alert">{{ sentence }}</p>
     }
     @if (store.seesCost()) {
       <p class="meal" data-testid="line-meal-cost">
-        <span>{{ store.card()?.cost?.perServingEstimated ? 'تكلفة الوجبة التقديرية' : 'تكلفة الوجبة الفعلية' }}</span>
+        <span>{{ store.card()?.producedServings ? 'تكلفة الوجبة الفعلية' : 'تكلفة الوجبة التقديرية' }}</span>
         <strong>{{ money(store.mealCost()) }}</strong>
       </p>
     }

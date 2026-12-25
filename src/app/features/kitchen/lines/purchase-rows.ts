@@ -1,17 +1,19 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
+import { PURCHASE_ORDER_READ } from '@core/nav/record-pages';
 import { PermissionService } from '@core/permissions/permission.service';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ResolvableUom } from '@data/inventory/models/item.model';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
-import { KitchenLookupsApiService, type ProductLookupItem } from '@data/kitchen/kitchen-lookups-api.service';
+import { kitchenItemSearch } from '@data/kitchen/kitchen-item-search';
+import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import type { CreateLinePurchaseOrderRequest, LinePurchaseItem } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
-import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
+import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { safeRxResource } from '@util/safe-resource';
@@ -25,14 +27,11 @@ export interface PurchaseFill {
   readonly unitPrice: number | null;
   /** The line it is for; null for a line that does not exist yet. */
   readonly lineId: string | null;
-  /** Said under the item when the order is for several lines. */
-  readonly lineName?: string | null;
 }
 
 /** What the order follows until something else is chosen, and the line an added item is for. */
 export interface PurchaseTarget {
   readonly lineId: string | null;
-  readonly lineName?: string | null;
   readonly warehouseId: string | null;
   readonly warehouseNameAr: string | null;
   readonly fundId: string | null;
@@ -96,9 +95,9 @@ export class KitchenPurchaseRows {
   private addedKeys = 0;
 
   protected readonly entries = computed(() => {
-    const { lineId, lineName } = this.target();
+    const { lineId } = this.target();
     const filled = this.items().map((i) => ({ ...i, key: `${i.lineId ?? ''}:${i.itemId}` }));
-    const added = this.added().map((a) => ({ ...a, lineId, lineName, quantity: null, unitPrice: null }));
+    const added = this.added().map((a) => ({ ...a, lineId, quantity: null, unitPrice: null }));
     return [...filled, ...added]
       .filter((row) => !this.removed().has(row.key))
       .map((row) => {
@@ -162,31 +161,20 @@ export class KitchenPurchaseRows {
   }
 
   // ─── adding an item ─────────────────────────────────────────────────────────────────────────
-  private readonly products = signal<readonly ProductLookupItem[]>([]);
-  protected readonly productOptions = computed<readonly EntityPickerOption[]>(() =>
-    this.products()
-      .filter((p) => p.isActive && !p.isTemplate)
-      .map((p) => ({ id: p.id, label: `${p.nameAr} (${p.unitNameAr})` })),
-  );
+  protected readonly products = kitchenItemSearch();
   /** The picker keeps what was typed in it, so each item is looked for in a new one. */
   protected readonly picks = signal(0);
 
   protected searchProducts(text: string): void {
-    if (text.trim().length < 2) return this.products.set([]);
-    this.lookups
-      .searchProducts(text)
-      .pipe(
-        catchError(() => of([])),
-        takeUntilDestroyed(this.destroyed),
-      )
-      .subscribe((rows) => this.products.set(rows));
+    if (text.trim().length < 2) this.products.clear();
+    else void this.products.search(text);
   }
 
   protected add(productId: string | null): void {
-    const product = this.products().find((p) => p.id === productId);
+    const product = this.products.found().find((p) => p.id === productId);
     if (!product) return;
     this.added.update((all) => [...all, { key: `+${++this.addedKeys}`, itemId: product.id, nameAr: product.nameAr }]);
-    this.products.set([]);
+    this.products.clear();
     this.picks.update((n) => n + 1);
     this.problem.set(null);
   }
@@ -212,9 +200,7 @@ export class KitchenPurchaseRows {
   ]);
 
   /** What the API lets read the orders (`GET /api/inventory/purchase-orders`). */
-  private readonly canListOrders = computed(() =>
-    this.permissions.hasAny([InventoryPermissions.PurchaseOrders.View, KitchenPermissions.Purchases.Receive, KitchenPermissions.MaterialRequests.Submit, KitchenPermissions.Purchases.Manage]),
-  );
+  private readonly canListOrders = computed(() => this.permissions.hasAny(PURCHASE_ORDER_READ));
   /** Items join only a draft delivered to the same warehouse. */
   private readonly drafts = safeRxResource({
     params: () => (this.details() && this.canListOrders() && this.target().warehouseId) || undefined,
@@ -284,7 +270,7 @@ export class KitchenPurchaseRows {
     this.typed.set({});
     this.removed.set(new Set());
     this.added.set([]);
-    this.products.set([]);
+    this.products.clear();
     this.details.set(false);
     this.supplierId.set(null);
     this.chosenFund.set(undefined);

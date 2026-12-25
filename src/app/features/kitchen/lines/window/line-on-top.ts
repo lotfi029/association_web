@@ -1,4 +1,4 @@
-import { Component, inject, output, signal, viewChild } from '@angular/core';
+import { Component, inject, linkedSignal, output, viewChild } from '@angular/core';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { KitchenDeleteDialog } from '../../shared/kitchen-delete-dialog';
@@ -24,7 +24,8 @@ export class LineOnTop {
   private readonly api = inject(KitchenProductionApiService);
   private readonly deleteDialog = viewChild.required(KitchenDeleteDialog);
   readonly deleted = output<void>();
-  protected readonly cancelOpen = signal(false);
+  /** Asked about one line: another one on screen takes the question away. */
+  protected readonly cancelOpen = linkedSignal({ source: this.store.id, computation: () => false });
 
   askCancel(): void {
     this.cancelOpen.set(true);
@@ -36,6 +37,6 @@ export class LineOnTop {
   /** «الآن» says how it went: cancelled, or the server's refusal. */
   protected cancel(reason: string): void {
     this.store.goTo('now');
-    void this.store.act(() => this.api.cancelLine(this.store.id()!, { reason }), 'أُلغي البند.');
+    void this.store.act(() => this.api.cancelLine(this.store.id()!, { reason }), 'أُلغي البند.', 'البند أُلغي');
   }
 }

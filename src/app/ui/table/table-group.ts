@@ -38,11 +38,11 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
     @for (t of groups(); track $index) {
       <div class="ams-table-group__item">
         @if (t.title) {
-          <h3 class="ams-table-group__title">{{ t.title }}</h3>
+          <h3 class="ams-table-group__title" [attr.aria-level]="nested() ? 4 : null">{{ t.title }}</h3>
         }
         <ams-table
           [interactiveRows]="false"
-          [customizable]="groups().length === 1"
+          [customizable]="!nested() && groups().length === 1"
           [columns]="t.columns"
           [rows]="t.rows"
           [rowId]="rowId"
@@ -57,12 +57,12 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
               @let cell = t.cell(row, c.key);
               @if (cell.tone) {
                 <ams-pill [variant]="cell.tone">{{ cell.text }}</ams-pill>
-              } @else if (cell.code || cell.open) {
+              } @else if (cell.code || cell.open || cell.ltr) {
                 <span class="ams-name">
                   @if (cell.open; as open) {
-                    <button type="button" class="ams-name__open" (click)="open()">{{ cell.text }}</button>
+                    <button type="button" class="ams-name__open" [attr.dir]="cell.ltr ? 'ltr' : null" (click)="open()">{{ cell.text }}</button>
                   } @else {
-                    <span class="ams-name__text">{{ cell.text }}</span>
+                    <span class="ams-name__text" [attr.dir]="cell.ltr ? 'ltr' : null">{{ cell.text }}</span>
                   }
                   @if (cell.code) {
                     <bdi class="ams-name__code" dir="ltr">{{ cell.code }}</bdi>
@@ -142,6 +142,8 @@ export class AmsTableGroup {
 
   /** The tables hold the whole report, so their titles sort it. */
   readonly sortable = input(false);
+  /** The tables sit under a section's title of their own (`ReportSectionVm`). */
+  readonly nested = input(false);
   readonly sort = input<ReportSortVm | null>(null);
   readonly sortChanged = output<{ readonly table: number; readonly key: string }>();
 

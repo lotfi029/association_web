@@ -21,23 +21,30 @@ import type {
   TransferReportRow,
   WriteOffReportRow,
 } from '@data/kitchen/models/kv2.model';
+import type { FieldOption } from '@ui/field/field';
 import type { ReportColumn } from '@ui/report-shell/report-column';
+import type { ReportMetricVm } from '@ui/report-shell/report-view-model';
 import { type EnumKind, enumLabel } from '@util/enum-labels';
 import { type SortValue, timeOf } from '@util/sort-rows';
 import { kitchenPill } from '../shared/kitchen-pill';
+import { OVERVIEW_REPORT } from './overview-report';
 
 export interface KitchenReportCtx {
   readonly referenceStore: ReferenceStore;
 }
 
-/** The filters every KV2 row report takes (`ReportEndpoints.cs`); `withinHours` is the expiry report's own. */
-export type KitchenReportFilterKind = 'fund' | 'warehouse' | 'meal' | 'date' | 'number';
+/** The filters every KV2 row report takes (`ReportEndpoints.cs`); `withinHours` is the expiry report's own. A `choice` lists
+ * its own `options`. */
+export type KitchenReportFilterKind = 'fund' | 'warehouse' | 'meal' | 'date' | 'number' | 'choice';
 
 export interface KitchenReportFilterDef {
   readonly param: string;
   readonly label: string;
   readonly kind: KitchenReportFilterKind;
   readonly required?: boolean;
+  readonly options?: readonly FieldOption[];
+  /** The value while the address names none. */
+  default?(): string;
 }
 
 export interface KitchenReportColumnDef<TRow> extends ReportColumn<TRow, KitchenReportCtx, RecordRef> {
@@ -45,21 +52,34 @@ export interface KitchenReportColumnDef<TRow> extends ReportColumn<TRow, Kitchen
   sort?(row: TRow): SortValue;
 }
 
-/** One table of an object report (`distribution`, `expiry`): its rows read from the response. */
+/** One table of an object report (`distribution`, `expiry`, a section of `overview`): its rows read from the response. */
 export interface KitchenReportTableDef {
   readonly title: string;
   rows(data: unknown): readonly unknown[];
   readonly columns: readonly KitchenReportColumnDef<unknown>[];
+  footer?(data: unknown): Readonly<Record<string, string>>;
+  readonly empty?: string;
+  /** False leaves the table out: it is about money the reader does not get. */
+  when?(data: unknown): boolean;
+}
+
+/** One part of a report made of several (`overview`): its figures and its tables, from the one response. */
+export interface KitchenReportSectionDef {
+  readonly key: string;
+  readonly title: string;
+  metrics?(data: unknown): readonly ReportMetricVm[];
+  notes?(data: unknown): readonly string[];
+  readonly tables: readonly KitchenReportTableDef[];
 }
 
 /** The catalog's headings for these reports, in order. */
-export const KITCHEN_REPORT_GROUPS = ['الإنتاج', 'الوجبات', 'المواد والمخزن'] as const;
+export const KITCHEN_REPORT_GROUPS = ['الملخص', 'الإنتاج', 'الوجبات', 'المواد والمخزن'] as const;
 export type KitchenReportGroup = (typeof KITCHEN_REPORT_GROUPS)[number];
 
 /**
  * KW7 (BRD §15, RP-2…RP-14): one Kitchen V2 report under `/api/kitchen/reports/<route>`. A row report (`columns`) pages
  * with `page` + `pageSize` (0-based, X-Total-Count); an object report (`tables`) answers several tables at once and is not
- * paged. FIX-K4: every row report downloads the server's CSV (`?format=csv`, `Kitchen.Reports.Export`). Money is null
+ * paged; `sections` is an object report in parts. FIX-K4: every row report downloads the server's CSV (`?format=csv`, `Kitchen.Reports.Export`). Money is null
  * without `Kitchen.Costing.View` — `money()` shows «—».
  */
 export interface KitchenReportDef {
@@ -70,11 +90,17 @@ export interface KitchenReportDef {
   readonly group: KitchenReportGroup;
   /** UIA-R [W5]: the params the report does not run without (equals the filters marked `required`). */
   readonly requires: readonly string[];
-  readonly permission: string;
+  /** Any one of them runs the report. */
+  readonly permission: string | readonly string[];
   readonly route: string;
   readonly filters: readonly KitchenReportFilterDef[];
   readonly columns?: readonly KitchenReportColumnDef<unknown>[];
   readonly tables?: readonly KitchenReportTableDef[];
+  readonly sections?: readonly KitchenReportSectionDef[];
+  /** The days the figures cover, when the API may shorten what was asked (a day that has not come). */
+  period?(data: unknown): { readonly from: string; readonly to: string };
+  /** Why the applied filters can't be asked for, or null. */
+  problem?(applied: Readonly<Record<string, string>>): string | null;
   metrics?(data: unknown): readonly { readonly label: string; readonly value: string }[];
 }
 
@@ -402,8 +428,12 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
   },
 ];
 
-/** Every kitchen report: the KV2 nine, then FIX-K3's five. */
-export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [...KV2_REPORTS, ...KITCHEN_REPORTS_ADDED];
+/** Every kitchen report: the summary, the KV2 ones, then FIX-K3's five. */
+export const KITCHEN_REPORTS: readonly KitchenReportDef[] = [OVERVIEW_REPORT, ...KV2_REPORTS, ...KITCHEN_REPORTS_ADDED];
+
+export function mayRunKitchenReport(def: KitchenReportDef, has: (permission: string) => boolean): boolean {
+  return [def.permission].flat().some(has);
+}
 
 export function findKitchenReport(key: string): KitchenReportDef | undefined {
   return KITCHEN_REPORTS.find((r) => r.key === key);

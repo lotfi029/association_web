@@ -25,7 +25,7 @@ describe('IA (D1)', () => {
       ['kmeals', 'الوجبات', '/kitchen/meals'],
       ['ksetup', 'الإعدادات', '/kitchen/setup'],
     ]);
-    expect(listed('ktoday')).toEqual(['home التقارير', 'board اللوحة التشغيلية']);
+    expect(listed('ktoday')).toEqual(['now نظرة عامة']);
     expect(listed('kprod')).toEqual(['lines بنود الإنتاج', 'meals الوجبات والوصفات']);
     expect(listed('ksupply')).toEqual(['store المخزن', 'purchase-orders أوامر الشراء', 'returns الصادر']);
     expect(listed('kmeals')).toEqual(['batches الوجبات الجاهزة', 'distributions الصرف', 'waste الهدر']);
@@ -58,6 +58,18 @@ describe('IA (D1)', () => {
     expect(menu('Inventory.Stock.View')).toEqual([]);
     // Who may only read the meals starts there: the lines are not theirs.
     expect(pageLink(page('kprod'), holder('Kitchen.Meals.View'))).toEqual({ path: '/kitchen/production', query: { tab: 'meals' } });
+  });
+
+  it('«المطبخ» of «التقارير» opens, and is in the menu, for any holder of a permission one of its reports takes', () => {
+    const reports = page('reports');
+    for (const permission of ['Kitchen.Reports.View', 'Kitchen.Dashboard.View', 'Kitchen.Production.View']) {
+      const has = holder(permission);
+      expect(pageAllowed(reports, has), permission).toBe(true);
+      expect(pageLink(reports, has), permission).toEqual({ path: '/reports', query: null });
+      expect(reports.tabs.filter((t) => tabAllowed(t, has)).map((t) => t.id), permission).toEqual(['kitchen']);
+      expect(resolveTab(reports, 'kitchen', has)?.id, permission).toBe('kitchen');
+    }
+    for (const permission of ['Kitchen.Costing.View', 'Kitchen.Stock.View', 'Kitchen.Reports.Export']) expect(pageAllowed(reports, holder(permission)), permission).toBe(false);
   });
 
   it('UIA-S: no two pages in one module share an icon (the module\'s own icon and «نظرة عامة»\'s dashboard exempt)', () => {
@@ -214,7 +226,7 @@ describe('IA (D4)', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     const withActions = IA_PAGES.filter((p) => p.actions?.length);
-    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'spn', 'kprod', 'kmeals', 'ftx', 'floan']);
+    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'spn', 'kmeals', 'ftx', 'floan']);
     for (const p of withActions) {
       for (const a of p.actions!) {
         expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);

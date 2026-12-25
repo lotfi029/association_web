@@ -160,6 +160,28 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
     expect(['l3', 'l4'].map((id) => words(rowOf(id).querySelector('ams-pill')))).toEqual(['مسودة', 'ملغى']);
   });
 
+  it('an address may name the list it opens on, and a list picked is kept in the address', async () => {
+    await open(SEEDED_COOK, '/lines?list=waiting');
+    expect(page.byId('ready-waiting')!.getAttribute('aria-pressed')).toBe('true');
+    expect(names()).toEqual(['كشري', 'عدس']);
+    await page.press('جاهزة 1');
+    expect([url(), names()]).toEqual(['/lines?list=ready', ['غداء الجمعة']]);
+    await page.press('اليوم 3');
+    expect(url()).toBe('/lines');
+    TestBed.resetTestingModule();
+    await open(SEEDED_COOK, '/lines?list=nothing');
+    expect(page.byId('ready-today')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('a list picked on a later page opens on its first page, and the address says both', async () => {
+    lines = Array.from({ length: 45 }, (_, i) => row(`n${i}`, `بند ${i}`, 'Ready'));
+    await open(SEEDED_COOK, '/lines?page=2');
+    expect(names()).toHaveLength(20);
+    await page.press('جاهزة 45');
+    expect(url()).toBe('/lines?list=ready');
+    expect(names()[0]).toBe('بند 0');
+  });
+
   it('a row says what its line needs, with the one button for it', async () => {
     requests = [{ lineId: 'l5', purchaseOrderId: 'po1', purchaseOrderNumber: 'PO_1', purchaseOrderStatus: 'InProgress' }];
     leftovers = ['l7'];
@@ -195,6 +217,13 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
     await open(['Kitchen.Production.View', 'Kitchen.Production.Produce']);
     await page.press('الكل 9');
     expect(lines.filter((l) => buttonOf(l.id)).map((l) => l.id)).toEqual(['l1', 'l6']);
+  });
+
+  it('«صرف» is not there for who may not open the hand-outs', async () => {
+    batches = [{ lineId: 'l8', remaining: 12 }];
+    await open(SEEDED_COOK.filter((p) => p !== 'Kitchen.MealDistributions.View'));
+    await page.press('الكل 9');
+    expect(needs('l8')).toEqual(['وجبات جاهزة للصرف', null]);
   });
 
   it('asks once for the whole list, never for each line, and only for what a line on screen depends on', async () => {

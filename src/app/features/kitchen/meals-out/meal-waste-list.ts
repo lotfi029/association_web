@@ -90,7 +90,7 @@ const SOURCES: readonly FieldOption[] = Object.entries(WASTE_SOURCE_LABELS).map(
         <ams-field label="المصدر" kind="select" [optional]="true" emptyLabel="كل المصادر" [options]="sources" [value]="source()" (valueChange)="source.set($event ?? '')" />
       </div>
     </ams-dialog>
-    <app-meal-waste-create (saved)="onSaved()" />
+    <app-meal-waste-create (saved)="onSaved()" (unsure)="waste.reload()" />
     <app-meal-waste-window
       [wasteId]="drawer.id()"
       [waste]="selected()"
@@ -100,7 +100,7 @@ const SOURCES: readonly FieldOption[] = Object.entries(WASTE_SOURCE_LABELS).map(
       (deleted)="onDeleted()"
     />
   `,
-  styleUrl: './hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class MealWasteList {
   private readonly api = inject(KitchenMealsOutApiService);

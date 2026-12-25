@@ -144,6 +144,31 @@
   flex-direction: column;
 }
 
+.rshell__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+
+  & + & {
+    margin-top: var(--s6);
+  }
+}
+
+.rshell__section-title {
+  margin: 0;
+  font-size: var(--fs-card);
+  color: var(--heading);
+}
+
+// The section's own gap is the space around them.
+.rshell__metrics--section {
+  margin-bottom: 0;
+}
+
+.rshell__note--section {
+  margin-top: 0;
+}
+
 .rshell__note {
   margin: var(--s3) 0 0;
   font-size: var(--fs-sm);

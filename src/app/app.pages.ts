@@ -160,8 +160,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
 
   // Kitchen (association_docs#88): five pages holding the screens from before; the redesign replaces them one at a time.
   ktoday: {
-    home: () => import('@features/kitchen/home/kitchen-home-page').then((m) => m.KitchenHomePage),
-    board: () => import('@features/kitchen/board/production-board-page').then((m) => m.ProductionBoardPage),
+    now: () => import('@features/kitchen/home/kitchen-home-page').then((m) => m.KitchenHomePage),
   },
   kprod: {
     lines: () => import('@features/kitchen/lines/production-lines-list').then((m) => m.ProductionLinesList),
@@ -256,7 +255,7 @@ const entries = <G extends string>(
     key: string;
     label: string;
     description: string;
-    permission?: string;
+    permission?: string | readonly string[];
     group: G;
   }[],
   groups: readonly G[],
@@ -268,7 +267,7 @@ const entries = <G extends string>(
       label: r.label,
       description: r.description,
       group: r.group,
-      ...(r.permission ? { anyOf: [r.permission] } : {}),
+      ...(r.permission ? { anyOf: [r.permission].flat() } : {}),
     }));
 
 /** D2 (artboard Reports): the hub's report list reads the three registries unchanged (lazily — only when the hub opens);
@@ -297,6 +296,7 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
       path: '/kitchen/production',
       query: { tab: 'lines' },
       anyOf: tabAnyOf('kprod', 'lines'),
+      allOf: ['Kitchen.Reports.View'],
     },
   ],
 };

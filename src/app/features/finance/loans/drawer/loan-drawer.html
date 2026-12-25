@@ -49,7 +49,7 @@
         <ams-button variant="primary" data-testid="loan-activate" [disabled]="busy()" (click)="activate()">تفعيل القرض</ams-button>
       }
       @if (mayPayout()) {
-        <ams-button variant="primary" data-testid="loan-payout" [disabled]="busy()" (click)="panel.set(panel() === 'payout' ? null : 'payout')">طلب صرف</ams-button>
+        <ams-button variant="primary" data-testid="loan-payout" [disabled]="busy()" (click)="panel.set(panel() === 'payout' ? null : 'payout')">صرف القرض</ams-button>
       }
       @if (mayEdit()) {
         <ams-button variant="secondary" data-testid="loan-edit" [disabled]="busy()" (click)="openEdit()">تعديل</ams-button>
@@ -75,7 +75,7 @@
       <p class="inline-error" role="alert" data-testid="loan-action-error">{{ e }}</p>
     }
     @if (panel() === 'payout') {
-      <section class="panel" data-testid="loan-payout-form" aria-label="طلب صرف">
+      <section class="panel" data-testid="loan-payout-form" aria-label="صرف القرض">
         <div class="formgrid">
           <ams-field label="الحساب" kind="select" hint="حسابات صندوق القرض الحسن المتاحة لك" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
           <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
@@ -85,7 +85,7 @@
           <app-loan-setup-hint [line]="hints().byKey.account" />
         }
         <div class="form-actions">
-          <ams-button variant="primary" data-testid="loan-payout-save" [disabled]="busy() || !payoutAccount()" (click)="requestPayout()">إنشاء مستند الصرف</ams-button>
+          <ams-button variant="primary" data-testid="loan-payout-save" [disabled]="busy() || !payoutAccount()" (click)="requestPayout()">صرف القرض</ams-button>
           <ams-button variant="ghost" (click)="panel.set(null)">إلغاء</ams-button>
         </div>
       </section>
@@ -258,7 +258,7 @@
                   </tr>
                 }
               } @empty {
-                <tr><td colspan="5" class="empty">جدول الأقساط يُنشأ بعد ترحيل الصرف.</td></tr>
+                <tr><td colspan="5" class="empty">جدول الأقساط يُنشأ عند صرف القرض.</td></tr>
               }
             </tbody>
           </table>

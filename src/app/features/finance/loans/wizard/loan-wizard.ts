@@ -78,13 +78,14 @@ function addDays(date: string, days: number): string {
  *    Not found → the new-borrower fields (name, phone, center → village, notes).
  * 2. «التمويل»: an active funding type (its terms read-only), project, registration date, the execution-date override
  *    («فارغ = التسجيل + N يوم», N from `GET /loans/settings`), the guarantor (optional, collapsed).
- * 3. «مراجعة وحفظ»: the plain sentence, «حفظ» → `POST /loans`; then «طلب الصرف الآن» (an account from
- *    `/loans/lookups/accounts` + date) → `POST /loans/{id}/payout` — skipped for a concurrent loan, which reads
- *    «بانتظار موافقة المدير».
+ * 3. «مراجعة وحفظ»: the plain sentence, «حفظ» → `POST /loans`; then «صرف القرض الآن» (an account from
+ *    `/loans/lookups/accounts` + date) → `POST /loans/{id}/payout`, which creates and posts the payout document in the one
+ *    request (NOAPP) — skipped for a concurrent loan, which reads «بانتظار موافقة المدير» until a manager presses
+ *    «تفعيل القرض» on its page.
  * R2W-FU4 (I-1, `mode = 'opening'`, «قرض قائم», `Finance.Loans.Setup`): the same steps 1–2, then «ما تم تحصيله حتى الآن»
  * (`collectedToDate` 0 … < net due, live; `asOfDate` ≤ today and ≥ the execution date), then a review that previews the
  * installments with the first ones filled by that amount (`openingSchedule`) → `POST /loans/opening`. No payout step:
- * the money left before the system. A concurrent opening loan still waits for a manager («تنتظر اعتمادك»).
+ * the money left before the system. A concurrent opening loan still waits for a manager's «تفعيل القرض».
  * Codes: `Loan.NationalIdTaken` → «found» with `extensions.borrowerId`; `Loan.VillageNotInCenter` → step 1;
  * `Loan.ProductInactive` → step 2; `Loan.FundMissing`, `Loan.AccountNotInLoanFund`, `Finance.InsufficientBalance` → the
  * way-out text.
@@ -379,15 +380,23 @@ export class LoanWizard {
 
   protected async requestPayout(): Promise<void> {
     const id = this.savedId();
-    if (!id || !this.payoutAccount() || this.savedStatus() !== 'Draft') return;
+    if (!id || this.busy() || this.payoutNumber() || !this.payoutAccount() || this.savedStatus() !== 'Draft') return;
     this.busy.set(true);
     this.error.set(null);
     try {
       const doc = await firstValueFrom(this.loans.payout(id, { accountId: this.payoutAccount()!, date: this.payoutDate() || null, method: null, reference: null }));
+      // The money is out and posted from here on: whatever the read below does, this is a success and never a second payout.
       this.payoutNumber.set(doc.number);
-      this.savedStatus.set('PayoutPending');
-      this.toast.show(`أُنشئ مستند الصرف ${doc.number} — ينتظر الاعتماد`, 'success');
+      this.savedStatus.set(null);
+      this.toast.show(`صُرف القرض ورُحّل المستند ${doc.number}`, 'success');
       this.saved.emit(id);
+      try {
+        const detail = await firstValueFrom(this.loans.get(id));
+        // The window may have been opened again for another loan meanwhile.
+        if (this.savedId() === id) this.savedStatus.set(detail.loan.status);
+      } catch {
+        // The status stays unknown; the note already says the loan was paid out, and its page shows the rest.
+      }
     } catch (error: unknown) {
       this.error.set(loanErrorMessage(error, this.errorDisplay));
     } finally {

@@ -177,7 +177,7 @@
           </p>
         }
         @if (concurrent() && !savedId()) {
-          <p class="note"><ams-pill variant="warning">قرض متزامن — يحتاج موافقة المدير</ams-pill> لن يُطلب الصرف قبل موافقة المدير.</p>
+          <p class="note"><ams-pill variant="warning">قرض متزامن — يحتاج موافقة المدير</ams-pill> لا يُصرف القرض قبل موافقة المدير.</p>
         }
         @if (savedId(); as id) {
           @if (opening() && savedStatus() !== 'AwaitingApproval') {
@@ -187,11 +187,11 @@
             </p>
           } @else if (savedStatus() === 'AwaitingApproval') {
             <p class="note" data-testid="wizard-awaiting">
-              <ams-pill variant="warning">بانتظار موافقة المدير</ams-pill> قرض متزامن — يوافق عليه
-              مدير من «تنتظر اعتمادك» ثم يُطلب الصرف.
+              <ams-pill variant="warning">بانتظار موافقة المدير</ams-pill> قرض متزامن — يفتح
+              المدير صفحة القرض ويضغط «تفعيل القرض»{{ opening() ? '.' : '، ثم يمكن صرفه.' }}
             </p>
           } @else if (payoutNumber(); as n) {
-            <p class="note" data-testid="wizard-payout-done">أُنشئ مستند الصرف <span dir="ltr">{{ n }}</span> — ينتظر اعتماد المدير المالي. جدول الأقساط يُنشأ بعد الاعتماد.</p>
+            <p class="note" data-testid="wizard-payout-done">صُرف القرض ورُحّل المستند <span dir="ltr">{{ n }}</span>. جدول الأقساط في صفحة القرض.</p>
           } @else {
             <div class="formgrid" data-testid="wizard-payout">
               <ams-field label="الحساب" kind="select" hint="حسابات صندوق القرض الحسن المتاحة لك" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
@@ -200,7 +200,7 @@
                 <app-loan-setup-hint [line]="hints().byKey.account" />
               }
             </div>
-            <p class="hint">الصرف عملية «صرفت مبلغًا» عادية تُرحّل في خطوة واحدة، ولا يُسمح برصيد سالب.</p>
+            <p class="hint">يُصرف القرض ويُرحّل مستنده في خطوة واحدة، ولا يُسمح برصيد سالب.</p>
           }
           <div class="form-actions">
             @if (!opening() && savedStatus() === 'Draft' && !payoutNumber()) {
@@ -209,7 +209,7 @@
                 data-testid="wizard-payout-request"
                 [disabled]="busy() || !payoutAccount()"
                 (click)="requestPayout()"
-                >طلب الصرف الآن</ams-button
+                >صرف القرض الآن</ams-button
               >
             }
             <a class="btn-link" [routerLink]="['/finance/loans', id]" data-testid="wizard-open-loan">فتح صفحة القرض</a>

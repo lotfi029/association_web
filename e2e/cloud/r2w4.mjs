@@ -1,18 +1,21 @@
 // R2W4 live proof (Finance rev. 2: the collect dialog G4-B), through the real /login as the LoansOfficer, on its own
 // KPROOF-R2W4 loan (12,000 / 10 % / 12 → 900 installments, paid out through the API). A-3 is absent, so there is no
 // collections tab (r2-baseline); the dashboard worklist opener lands with the dashboard (R2W5).
-//   1. From a loans-list row: 900 → «✔ سليم» → saved, pending (toast «سُجّل INC_… — ينتظر الاعتماد»).
-//   2. 1,200 → the warn chip + the server's coverage sentence (= the API preview) → saved with needsReview.
+//   1. From a loans-list row: 900 → «✔ سليم» → «تحصيل» posts it at once (NOAPP): Approved, the remaining falls by 900
+//      (toast «حُصّل المبلغ ورُحّل المستند INC_…»).
+//   2. 1,200 → the warn chip + the server's coverage sentence (= the API preview) → posted at once, with needsReview.
 //   3. 99,999 → «حفظ» disabled, the remaining in the message. A future date → disabled.
 //   4. The page action «تحصيل قسط» with the borrower picker, searched by phone; the loan page's «تحصيل».
 import { must } from './api.mjs';
-import { launch, log, login, Proof, visit } from './login.mjs';
-import { field, fundedAccount, loanWorld, newTag, payOut, registerLoan, today } from './r2lib.mjs';
+import { launch, log, login, plainText, Proof, visit } from './login.mjs';
+import { approvalWords, field, fundedAccount, loanWorld, newTag, payOut, registerLoan, toasts, today } from './r2lib.mjs';
 
 const proof = new Proof('r2w4');
 const browser = await launch();
 const TAG = newTag('R2W4');
 const DLG = '[data-testid="collect-dialog"]';
+/** What the form is in, with all its text: the side window (with its title), or the page's own part on the loan page. */
+const WINDOW = `.ams-drawer:has(${DLG})`;
 const phone = `010${String(Date.now()).slice(-8)}`;
 
 async function setAmount(page, amount) {
@@ -26,7 +29,9 @@ try {
   const account = await fundedAccount(TAG, { label: 'خزينة التحصيل', amount: 30000 });
   const { loan, number } = await registerLoan('LoansOfficer', world, { name: `KPROOF-مستفيد ${TAG}`, phone });
   await payOut('LoansOfficer', loan, account);
-  log(`data ${TAG}: loan ${number} Active`);
+  const d0 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan}`);
+  proof.check('the payout makes the loan Active at once', d0.loan.status === 'Active', d0.loan.status);
+  log(`data ${TAG}: loan ${number} ${d0.loan.status}`);
 
   const lo = await login(browser, 'LoansOfficer');
   // ─── 1. from a list row: 900 → ✔ سليم → saved ────────────────────────────────────────────────────────────
@@ -40,13 +45,19 @@ try {
   await setAmount(lo.page, 900);
   const ok900 = (await lo.page.locator('[data-testid="collect-check"]').innerText()).trim();
   proof.check('900 → «✔ سليم»', ok900.includes('سليم'), ok900);
+  const saveText = (await lo.page.locator('[data-testid="collect-save"] button').innerText()).trim();
+  proof.check('the button reads «تحصيل»', saveText === 'تحصيل', saveText);
+  const left900 = await approvalWords(lo.page, WINDOW);
+  proof.check('the window (900): no «ينتظر الاعتماد» and no «كمسودة»', left900.length === 0, left900.join(' | '));
   await proof.step(lo, 'collect 900 (preview)');
   await lo.page.click('[data-testid="collect-save"]');
   await lo.page.waitForSelector(DLG, { state: 'detached' });
-  const toast = await lo.page.locator('.ams-toast, [role="status"]').allInnerTexts();
+  const toast1 = await toasts(lo.page);
   const d1 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan}`);
   const p1 = d1.payments.at(-1);
-  proof.check('saved: a pending collection of 900 (Ok), the toast names it', p1 && p1.amount === 900 && p1.documentStatus === 'PendingApproval' && p1.check === 'Ok' && toast.join(' ').includes(p1.number), `${p1?.number} ${p1?.documentStatus} · ${toast.join(' | ')}`);
+  proof.check('posted at once: a collection of 900 (Ok, Approved)', p1 && p1.amount === 900 && p1.documentStatus === 'Approved' && p1.check === 'Ok', `${p1?.number} ${p1?.documentStatus} ${p1?.check}`);
+  proof.check('the remaining falls by 900 at once', d1.loan.figures.remaining === d0.loan.figures.remaining - 900, `${d0.loan.figures.remaining} → ${d1.loan.figures.remaining}`);
+  proof.check('the toast says the money is in and names the posted document', plainText(toast1).includes(`حُصّل المبلغ ورُحّل المستند ${p1?.number}`) && !toast1.includes('تحتاج مراجعة'), toast1);
   await proof.step(lo, 'collect 900 saved');
 
   // ─── 2. 1,200: the warn chip + the server's sentence → needsReview ────────────────────────────────────────
@@ -60,11 +71,17 @@ try {
   const api1200 = await must('LoansOfficer', 'GET', `/api/finance/loans/${loan}/collections/preview?amount=1200&date=${today()}`);
   proof.check('1,200 → «⚠ المبلغ يختلف عن القسط»', warn.includes('المبلغ يختلف عن القسط') && api1200.check === 'AmountDiffers', warn);
   proof.check('the coverage sentence = the API preview\'s («… كاملًا و 300 من القسط …»)', sentence === api1200.sentence.trim() && /كاملًا و 300(\.00)? من القسط/.test(sentence), sentence);
+  const left1200 = await approvalWords(lo.page, WINDOW);
+  proof.check('the window (1,200): no «ينتظر الاعتماد» and no «كمسودة»', left1200.length === 0, left1200.join(' | '));
   await proof.step(lo, 'collect 1,200 (warn)');
   await lo.page.click('[data-testid="collect-save"]');
   await lo.page.waitForSelector(DLG, { state: 'detached' });
-  const p2 = (await must('FinanceManager', 'GET', `/api/finance/loans/${loan}`)).payments.at(-1);
+  const toast2 = await toasts(lo.page);
+  const d2 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan}`);
+  const p2 = d2.payments.at(-1);
   proof.check('saved with needsReview, check AmountDiffers', p2 && p2.amount === 1200 && p2.needsReview && p2.check === 'AmountDiffers', JSON.stringify(p2 && { n: p2.number, r: p2.needsReview, c: p2.check }));
+  proof.check('posted at once too: Approved, and the remaining falls by 1,200', p2?.documentStatus === 'Approved' && d2.loan.figures.remaining === d1.loan.figures.remaining - 1200, `${p2?.documentStatus}, ${d1.loan.figures.remaining} → ${d2.loan.figures.remaining}`);
+  proof.check('its toast adds «سيظهر في «تحتاج مراجعة»»', plainText(toast2).includes(`حُصّل المبلغ ورُحّل المستند ${p2?.number} · سيظهر في «تحتاج مراجعة»`), toast2);
   await proof.step(lo, 'collect 1,200 saved (needs review)');
 
   // ─── 3. blocking: 99,999 and a future date ───────────────────────────────────────────────────────────
@@ -100,7 +117,7 @@ try {
   proof.check('the borrower picker finds the borrower by phone, with the village beside the name', hitText.includes(`KPROOF-مستفيد ${TAG}`) && hitText.includes(world.villageName), hitText);
   await hit.click();
   await lo.page.waitForSelector(`${DLG} [data-testid="collect-preview"]`);
-  proof.check('picking the borrower loads its active loan into the form', (await lo.page.locator(`${DLG} h2`).innerText()).includes(`KPROOF-مستفيد ${TAG}`), '');
+  proof.check('picking the borrower loads its active loan into the form', (await lo.page.locator(`${WINDOW} h2`).innerText()).includes(`KPROOF-مستفيد ${TAG}`), '');
   await proof.step(lo, 'page action «تحصيل قسط» › picker by phone');
   await lo.context.close();
 } catch (e) {

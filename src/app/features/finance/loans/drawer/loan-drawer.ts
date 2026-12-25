@@ -261,7 +261,7 @@ export class LoanDrawer {
     if (!d || !this.canManage() || !this.payoutAccount()) return;
     await this.run(async () => {
       const doc = await firstValueFrom(this.api.payout(d.loan.id, { accountId: this.payoutAccount()!, date: this.payoutDate() || null, method: null, reference: this.payoutReference().trim() || null }));
-      this.toast.show(`أُنشئ مستند الصرف ${doc.number} — رحّله من «الحركات المالية»`, 'success');
+      this.toast.show(`صُرف القرض ورُحّل المستند ${doc.number}`, 'success');
       this.panel.set(null);
     });
   }

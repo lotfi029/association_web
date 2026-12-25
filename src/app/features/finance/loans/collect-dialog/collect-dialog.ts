@@ -35,7 +35,7 @@ const ACCOUNT_KEY = 'ams.loans.collect.account.';
 const BLOCKING: Readonly<Record<string, string>> = {
   'Loan.Overpaid': 'زيادة عن عدد الأقساط — المتبقي على المستفيد',
   'Loan.NotActive': 'لا يوجد قرض نشط للمستفيد — لا يمكن التحصيل.',
-  'Loan.NotPaidOut': 'القرض لم يُصرف بعد — لا يمكن التحصيل قبل اعتماد الصرف.',
+  'Loan.NotPaidOut': 'القرض لم يُصرف بعد — لا يمكن التحصيل قبل صرف القرض.',
   'Finance.FutureDate': 'تاريخ في المستقبل — اختر تاريخ اليوم أو قبله.',
   // R2W-FU4 (R2-FIX-2 F-2): the date's lower bound is shown under the date field (`dateMessage`).
   'Loan.CollectionBeforeOpening': 'تاريخ التحصيل قبل تاريخ إدخال القرض القائم — اختر تاريخًا بعده.',
@@ -49,8 +49,9 @@ const BLOCKING: Readonly<Record<string, string>> = {
  * accounts of `/loans/lookups/accounts`; the last one used is kept per user in `localStorage`, in try/catch), method,
  * notes. The live preview `GET /loans/{id}/collections/preview` (300 ms) shows the installment, its number, the server's
  * coverage sentence, the remaining after and the check: «✔ سليم» or «⚠ المبلغ يختلف عن القسط …». A blocking check
- * (`Loan.Overpaid` with the remaining, `Loan.NotActive`, `Loan.NotPaidOut`, `Finance.FutureDate`) disables «حفظ».
- * Save: `POST /loans/{id}/collections` (`Finance.Loans.Collect`) → «سُجّل INC_… — ينتظر الاعتماد».
+ * (`Loan.Overpaid` with the remaining, `Loan.NotActive`, `Loan.NotPaidOut`, `Finance.FutureDate`) disables «تحصيل».
+ * «تحصيل»: `POST /loans/{id}/collections` (`Finance.Loans.Collect`) creates the document and posts it in the one request
+ * (NOAPP), so the remaining falls at once → «حُصّل المبلغ ورُحّل المستند INC_…».
  */
 @Component({
   selector: 'app-collect-dialog',
@@ -279,7 +280,7 @@ export class CollectDialog {
         this.loans.collect(id, { date: this.date(), amount: Number(this.amount()), accountId: this.accountId()!, method: this.method(), notes: this.notes().trim() || null }),
       );
       this.rememberAccount(this.accountId()!);
-      this.toast.show(`سُجّل ${result.number} — ينتظر الاعتماد${result.needsReview ? ' · سيظهر في «تحتاج مراجعة»' : ''}`, 'success');
+      this.toast.show(`حُصّل المبلغ ورُحّل المستند ${result.number}${result.needsReview ? ' · سيظهر في «تحتاج مراجعة»' : ''}`, 'success');
       this.readiness.refresh(); // C-4: re-read the «ابدأ هنا» figures after a collection
       this.saved.emit(result);
     } catch (error: unknown) {

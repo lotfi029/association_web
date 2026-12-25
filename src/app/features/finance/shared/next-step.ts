@@ -45,6 +45,7 @@ export function lacksPostingData(row: TransactionStepRow): boolean {
  * - waiting and lacking its account, category or amount → «أكمل البيانات» (opens the record; a Draft's form fills it);
  * - a Draft that needs review → «أكمل البيانات»;
  * - otherwise waiting → «ترحيل» (`…Submit`);
+ * - approved and flagged for review → «مراجعة» (`…View`: opens the record, where `reviewRoute` clears the flag);
  * - an approved income → «طباعة الإيصال» (`…View`).
  */
 export function transactionNextStep(row: TransactionStepRow, has: Has): NextStep | null {
@@ -59,10 +60,42 @@ function transactionStep(row: TransactionStepRow): NextStep | null {
     }
     return { label: 'ترحيل', action: 'post', permission: FinancePermissions.Transactions.Submit };
   }
+  if (row.status === 'Approved' && row.needsReview) {
+    return { label: 'مراجعة', action: 'open', permission: FinancePermissions.Transactions.View };
+  }
   if (row.status === 'Approved' && row.type === 'Income') {
     return { label: 'طباعة الإيصال', action: 'print', permission: FinancePermissions.Transactions.View };
   }
   return null;
+}
+
+/** What «تمت المراجعة» needs of a document (a `TransactionDetail`). */
+export interface ReviewRow {
+  readonly type: TransactionType;
+  readonly status: TransactionStatus;
+  readonly needsReview: boolean;
+  readonly loanId?: string | null;
+}
+
+/** The review call that applies: a loan collection's own (`LoansApiService.reviewCollection`) or any other document's
+ * (`TransactionsApiService.review`), with the permission that call asks for. */
+export interface ReviewRoute {
+  readonly route: 'collection' | 'transaction';
+  readonly permission: string;
+}
+
+/**
+ * «تمت المراجعة» on a posted, flagged document: a loan collection (an Income with a loan) → `Loans.Manage`; any other,
+ * a loan's payout or a collection's reversal included → `Transactions.Reverse`. Null without that permission, and for a
+ * document that is not posted (a flagged Draft is completed, not reviewed) or not flagged.
+ */
+export function reviewRoute(row: ReviewRow, has: Has): ReviewRoute | null {
+  if (row.status !== 'Approved' || !row.needsReview) return null;
+  const step: ReviewRoute =
+    row.loanId && row.type === 'Income'
+      ? { route: 'collection', permission: FinancePermissions.Loans.Manage }
+      : { route: 'transaction', permission: FinancePermissions.Transactions.Reverse };
+  return has(step.permission) ? step : null;
 }
 
 /** What an entry row needs (an `EntryItem`). */

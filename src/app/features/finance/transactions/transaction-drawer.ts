@@ -9,6 +9,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
 import type { PaymentMethod, TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
+import { LoansApiService } from '@data/finance/loans-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
@@ -21,7 +22,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue, transactionErrorMessage } from '../shared/finance-errors';
 import { accountBalances, documentLegs, effectLines, rowSign, signedMoney, type LegDoc } from '../shared/effect';
-import { isWaiting, lacksPostingData } from '../shared/next-step';
+import { isWaiting, lacksPostingData, reviewRoute } from '../shared/next-step';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm } from './transaction-form';
 import { auditLine, statusPill, typePill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
@@ -41,6 +42,7 @@ type ReasonAction = 'cancel' | 'reverse';
  *   Arabic message shows. «حفظ المسودة» = `PUT`. «إلغاء المستند» (`…Cancel`) asks a reason.
  * - A PendingApproval document left from before NOAPP: read-only (`PUT` is Draft-only), with «ترحيل» and «إلغاء المستند».
  * - A posted document: the same layout read-only, «طباعة» and «عكس المستند» (`…Reverse`: a Draft reversal dated today).
+ *   Flagged for review, its note offers «تمت المراجعة» (`reviewRoute`: a loan collection's route or any other document's).
  * - «ماذا بعد؟» before a post follows the document's legs (`shared/effect.ts`), with the balances of ONE accounts call.
  * - «عرض سجل التغييرات» shows the history in place (`GET /transactions/{id}/history`).
  * - Kept: `lockedBy` (amount and fund read-only), the system-draft note, party lines, reversal links, the attachment,
@@ -56,6 +58,7 @@ type ReasonAction = 'cancel' | 'reverse';
 })
 export class TransactionDrawer {
   private readonly api = inject(TransactionsApiService);
+  private readonly loansApi = inject(LoansApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
@@ -138,6 +141,11 @@ export class TransactionDrawer {
   protected readonly canReverse = computed(() => {
     const d = this.d();
     return !!d && d.status === 'Approved' && !d.reversedByTransactionId && d.type !== 'Reversal' && this.has(FinancePermissions.Transactions.Reverse);
+  });
+  /** «تمت المراجعة»: the review call this posted, flagged document takes, or null (nothing to clear, or not allowed). */
+  protected readonly reviewStep = computed(() => {
+    const d = this.d();
+    return d ? reviewRoute(d, this.has) : null;
   });
 
   /** What the waiting document still lacks before a post (a vendor-receipt draft's account, category and amount). */
@@ -378,6 +386,17 @@ export class TransactionDrawer {
       if (save) await this.put(d);
       await firstValueFrom(this.api.submit(d.id));
       this.toast.show(`رُحّل ${d.number}.`, 'success');
+    });
+  }
+
+  /** «تمت المراجعة»: clears the flag; the document leaves «تحتاج إجراء». */
+  protected async review(): Promise<void> {
+    const d = this.d();
+    const step = this.reviewStep();
+    if (!d || !step || this.busy()) return;
+    await this.run(async () => {
+      await firstValueFrom(step.route === 'collection' ? this.loansApi.reviewCollection(d.id) : this.api.review(d.id));
+      this.toast.show('تمت مراجعة المستند', 'success');
     });
   }
 

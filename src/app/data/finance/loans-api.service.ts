@@ -25,7 +25,7 @@ import { queryParams } from './r2-params';
  * R2W1. `/api/finance/loans` — `Finance.Infrastructure/Endpoints/LoanEndpoints.cs` (+ the write-off in
  * `EntryEndpoints.cs:102`). Gates (callers gate the call like its button, never a 403):
  * - reads (list, CSV, get, dashboard, fund summary, contacts): `Finance.Loans.View` (CSV also `Finance.Reports.Export`);
- * - register, update, cancel, payout: `Finance.Loans.Manage`; approve (concurrent) and review a collection: `…Approve`;
+ * - register, update, cancel, payout, review a collection: `Finance.Loans.Manage`; approve (concurrent): `…Approve`;
  * - preview, collect, add a contact: `Finance.Loans.Collect`; write-off: `Finance.Loans.WriteOff`.
  * Loans are scoped by the caller's FundAccess to the loan fund (404 out of scope); the list pages 0-based with
  * `X-Total-Count`. R2W-FU (API master f8110ac): A-2 `/pending`, A-3 `/collections`, I-1 `/opening`.

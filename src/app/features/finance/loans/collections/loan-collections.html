@@ -102,9 +102,14 @@
         >
       </ng-template>
       <ng-template amsCellTemplate="check" let-row>
-        <ams-pill [variant]="row.check === 'Ok' ? 'success' : 'warning'">{{
-          enumLabel('loanPaymentCheck', row.check)
-        }}</ams-pill>
+        <span class="chips">
+          <ams-pill [variant]="row.check === 'Ok' ? 'success' : 'warning'">{{
+            enumLabel('loanPaymentCheck', row.check)
+          }}</ams-pill>
+          @if (row.needsReview) {
+            <ams-pill variant="warning" data-testid="collection-needs-review">تحتاج مراجعة</ams-pill>
+          }
+        </span>
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
         @if (row.reversed) {
@@ -116,9 +121,14 @@
         }
       </ng-template>
       <ng-template amsCellTemplate="next" let-row>
-        @if (nextStep(row); as step) {
-          <ams-button size="sm" variant="primary" data-testid="collection-next" [attr.data-next]="step.action" (click)="act(row)">{{ step.label }}</ams-button>
-        }
+        <span class="chips">
+          @if (nextStep(row); as step) {
+            <ams-button size="sm" variant="primary" data-testid="collection-next" [attr.data-next]="step.action" (click)="act(row)">{{ step.label }}</ams-button>
+          }
+          @if (row.status === 'Approved' && row.needsReview && canReview()) {
+            <ams-button size="sm" variant="secondary" data-testid="collection-review" [disabled]="reviewing() !== null" (click)="review(row)">تمت المراجعة</ams-button>
+          }
+        </span>
       </ng-template>
     </ams-paged-table>
   }

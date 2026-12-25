@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { accountNextStep, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, transactionNextStep, type EntryStepRow, type TransactionStepRow } from './next-step';
+import { accountNextStep, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, reviewRoute, transactionNextStep, type EntryStepRow, type ReviewRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({
@@ -42,10 +42,48 @@ describe('transactionNextStep (FRD)', () => {
     expect(transactionNextStep(row({ status: 'Rejected' }), ALL)).toBeNull();
   });
 
+  it('an approved row flagged for review opens its window, never the receipt or a post', () => {
+    const review = { label: 'مراجعة', action: 'open', permission: FinancePermissions.Transactions.View };
+    for (const type of ['Income', 'Expense', 'Transfer', 'Adjustment', 'Reversal'] as const) {
+      expect(transactionNextStep(row({ type, status: 'Approved', needsReview: true }), ALL)).toEqual(review);
+    }
+    expect(transactionNextStep(row({ status: 'Cancelled', needsReview: true }), ALL)).toBeNull();
+    expect(transactionNextStep(row({ status: 'Rejected', needsReview: true }), ALL)).toBeNull();
+  });
+
   it('shows nothing without the action permission', () => {
     const viewOnly = (p: string) => p === FinancePermissions.Transactions.View;
     expect(transactionNextStep(row({}), viewOnly)).toBeNull();
     expect(transactionNextStep(row({ needsReview: true }), viewOnly)?.label).toBe('أكمل البيانات');
+    expect(transactionNextStep(row({ status: 'Approved', needsReview: true }), viewOnly)?.label).toBe('مراجعة');
+  });
+});
+
+describe('reviewRoute («تمت المراجعة»)', () => {
+  const doc = (patch: Partial<ReviewRow>): ReviewRow => ({ type: 'Expense', status: 'Approved', needsReview: true, loanId: null, ...patch });
+  const only = (p: string) => (q: string) => q === p;
+  const { Loans, Transactions } = FinancePermissions;
+
+  it("a loan collection takes the loans' route with Loans.Manage", () => {
+    const collection = doc({ type: 'Income', loanId: 'l1' });
+    expect(reviewRoute(collection, only(Loans.Manage))).toEqual({ route: 'collection', permission: Loans.Manage });
+    expect(reviewRoute(collection, only(Transactions.Reverse))).toBeNull();
+  });
+
+  it("any other document takes the transactions' route with Transactions.Reverse, a loan's payout or reversal too", () => {
+    const others = [doc({}), doc({ loanId: undefined }), doc({ type: 'Income' }), doc({ type: 'Transfer' }), doc({ loanId: 'l1' }), doc({ type: 'Reversal', loanId: 'l1' })];
+    for (const other of others) {
+      expect(reviewRoute(other, only(Transactions.Reverse))).toEqual({ route: 'transaction', permission: Transactions.Reverse });
+      expect(reviewRoute(other, only(Loans.Manage))).toBeNull();
+    }
+  });
+
+  it('nothing for a document that is not posted or not flagged', () => {
+    for (const status of ['Draft', 'PendingApproval', 'Rejected', 'Cancelled'] as const) {
+      expect(reviewRoute(doc({ status }), ALL)).toBeNull();
+      expect(reviewRoute(doc({ status, type: 'Income', loanId: 'l1' }), ALL)).toBeNull();
+    }
+    expect(reviewRoute(doc({ needsReview: false }), ALL)).toBeNull();
   });
 });
 

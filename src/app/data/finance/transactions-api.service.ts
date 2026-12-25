@@ -15,8 +15,8 @@ import type {
 /**
  * W9. `/api/finance/transactions` & co. — `Finance.Infrastructure/Endpoints/TransactionEndpoints.cs`. Gates (callers gate
  * the call, never a 403): reads `Finance.Transactions.View`; create / edit a Draft / the attachment `…Create`; submit
- * `…Submit`; approve and reject `…Approve` (also the `/approvals` queue); cancel `…Cancel`; reverse `…Reverse`. Scope is
- * 404, state 409.
+ * `…Submit`; approve and reject `…Approve` (also the `/approvals` queue); cancel `…Cancel`; reverse and review
+ * `…Reverse`. Scope is 404, state 409.
  */
 @Injectable({ providedIn: 'root' })
 export class TransactionsApiService {
@@ -84,6 +84,12 @@ export class TransactionsApiService {
   /** D-FIN-13: creates the Reversal document (PendingApproval, dated today) and returns its id. */
   reverse(id: string, reason: string) {
     return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/reverse`, { reason });
+  }
+
+  /** «تمت المراجعة»: clears a posted document's `needsReview` (204, idempotent). 409 for a Draft and for a loan
+   * collection, which has its own route (`LoansApiService.reviewCollection`). */
+  review(id: string) {
+    return this.http.post<void>(`/api/finance/transactions/${id}/review`, {});
   }
 
   /** Draft only; multipart `file` (PDF or image; the server checks the real content). */

@@ -36,6 +36,15 @@
 
 .banner {
   margin: 0 0 var(--s3);
+
+  // A note with a button beside its text («تمت المراجعة»); on a narrow window the button goes under it.
+  &--action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s2) var(--s3);
+  }
 }
 
 .linkbtn {

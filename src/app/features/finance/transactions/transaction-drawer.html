@@ -21,7 +21,12 @@
     <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
   } @else if (d(); as d) {
     @if (d.needsReview) {
-      <p class="note note--danger banner" data-testid="needs-review-banner">يحتاج مراجعة: {{ d.needsReviewReason || 'راجع المستند قبل ترحيله.' }}</p>
+      <p class="note note--danger banner banner--action" data-testid="needs-review-banner">
+        <span>يحتاج مراجعة: {{ d.needsReviewReason || (waiting() ? 'راجع المستند قبل ترحيله.' : 'راجع المستند.') }}</span>
+        @if (reviewStep()) {
+          <ams-button variant="secondary" size="sm" [disabled]="busy()" data-testid="tx-review" (click)="review()">تمت المراجعة</ams-button>
+        }
+      </p>
     }
     @if (d.lockedBy) {
       <p class="note note--warning banner" data-testid="tx-locked-by">

@@ -57,8 +57,8 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
  * FRD register (RegisterC): saved views above the list («تحتاج إجراء» = `needsAction=true`, «كل الحركات», «إيرادات
  * الشهر», «مصروفات الشهر», plus the user's own, each counted under the same header fund), «الفلاتر» for today's filter
  * bar, the columns الحركة (the statement as the title) · الطرف والحساب · المبلغ (signed) · الحالة · الخطوة التالية.
- * «ترحيل» and «أكمل البيانات» open the record window (its «ماذا بعد؟» shows before the post); «طباعة الإيصال» opens it
- * and prints the voucher from there.
+ * «ترحيل» and «أكمل البيانات» open the record window (its «ماذا بعد؟» shows before the post), and so does «مراجعة» on a
+ * posted document that is flagged; «طباعة الإيصال» opens it and prints the voucher from there.
  *
  * W9 (prototype v3.5 `vFTx`) — «الحركات المالية»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
  * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with

@@ -60,8 +60,8 @@ interface GoLink {
  * - action tiles: «قبض» / «صرف» / «تحويل» (`Finance.Transactions.Create`, the register tab open) open the side create
  *   window here; «تسوية» (`Finance.Entries.Create`) opens the entry form on its tab (`?new=1`);
  * - «قائمة عملك»: the register's «تحتاج إجراء» documents (`GET /transactions?needsAction=true`, `…View`); «ترحيل» asks a
- *   centred confirm with the «ماذا بعد؟» lines from one `GET /accounts` (`…Accounts.View`); «أكمل البيانات» / «فتح» open
- *   the record window here. Accounts not reconciled for 30 days (the dashboard): «ابدأ التسوية» / «ابدأ الجرد»
+ *   centred confirm with the «ماذا بعد؟» lines from one `GET /accounts` (`…Accounts.View`); «أكمل البيانات» / «مراجعة» /
+ *   «فتح» open the record window here. Accounts not reconciled for 30 days (the dashboard): «ابدأ التسوية» / «ابدأ الجرد»
  *   (`Finance.Reconciliation.Prepare`). Late instalments (`GET /loans/dashboard` only with `Finance.Loans.View` and the
  *   loan fund in scope): «تحصيل قسط» (`Finance.Loans.Collect`). Every source and button is gated, so no 403;
  * - «الأرصدة الآن»: the dashboard's funds, then cash / bank. «اذهب إلى»: the Finance tabs the user may open.

@@ -1,13 +1,16 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
+import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanCollectionPage, LoanCollectionRow } from '@data/finance/models/loan.model';
 import { enumLabel, enumOptions } from '@util/enum-labels';
+import { ToastBus } from '@util/toast-bus';
 import { PagingQuery } from '@core/paging/paging-query';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -27,6 +30,7 @@ import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '
 import type { LoanDashboard } from '@data/finance/models/loan.model';
 import type { TransactionStatus } from '@data/finance/models/transaction.model';
 import { CollectDialog } from '../collect-dialog/collect-dialog';
+import { loanErrorMessage } from '../shared/loan-errors';
 import { collectionNextStep, type NextStep } from '../../shared/next-step';
 import { viewCounts } from '../../shared/view-counts';
 import { viewsKey } from '../../shared/views-key';
@@ -55,7 +59,8 @@ const COLUMNS: readonly TableColumn[] = [
  * FRD W6 (CollectionsC): tiles «محصل اليوم» (the approved collections dated today, one page of 200), «محصل هذا الشهر»
  * (the dashboard's month figure, «من» collected + still required), «مسودات تحصيل» (the drafts view's count); saved views
  * كل التحصيلات / هذا الشهر / مسودات / تحتاج مراجعة; «الخطوة التالية» «ترحيل» opens the document's window (it posts there,
- * after «ماذا بعد؟»); the head's «تحصيل قسط» opens the collection form in the side window.
+ * after «ماذا بعد؟»); the head's «تحصيل قسط» opens the collection form in the side window. A row flagged for review shows
+ * «تحتاج مراجعة» and, once posted and with `Finance.Loans.Manage`, «تمت المراجعة», which clears the flag in place.
  */
 @Component({
   selector: 'app-loan-collections',
@@ -215,6 +220,27 @@ export class LoanCollectionsPage {
   /** «ترحيل» opens the document's record window in the register, where it posts after «ماذا بعد؟». */
   protected act(row: LoanCollectionRow): void {
     void this.router.navigate(['/finance/transactions'], { queryParams: { tab: 'register', open: row.transactionId } });
+  }
+
+  // ─── «تمت المراجعة» ──────────────────────────────────────────────────────────────────────
+  private readonly loansApi = inject(LoansApiService);
+  private readonly toast = inject(ToastBus);
+  protected readonly canReview = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
+  /** The collection whose review is being saved. */
+  protected readonly reviewing = signal<string | null>(null);
+  protected async review(row: LoanCollectionRow): Promise<void> {
+    if (!this.canReview() || this.reviewing() !== null) return;
+    this.reviewing.set(row.transactionId);
+    try {
+      await firstValueFrom(this.loansApi.reviewCollection(row.transactionId));
+      this.toast.show('تمت مراجعة المستند', 'success');
+      this.result.reload();
+      this.counter.reload();
+    } catch (error: unknown) {
+      this.toast.show(loanErrorMessage(error, this.errorDisplay), 'danger');
+    } finally {
+      this.reviewing.set(null);
+    }
   }
 
   protected setCenter(value: string | null): void {

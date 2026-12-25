@@ -41,7 +41,7 @@ import { StartStep } from './steps/start-step';
     }
     @if (store.seesCost()) {
       <p class="meal" data-testid="line-meal-cost">
-        <span>{{ store.card()?.cost?.perServingEstimated ? 'تكلفة الوجبة التقديرية' : 'تكلفة الوجبة الفعلية' }}</span>
+        <span>{{ store.card()?.producedServings ? 'تكلفة الوجبة الفعلية' : 'تكلفة الوجبة التقديرية' }}</span>
         <strong>{{ money(store.mealCost()) }}</strong>
       </p>
     }

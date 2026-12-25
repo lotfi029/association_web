@@ -75,9 +75,11 @@ function orderState(r: MaterialRequestSummary): LineOrder['state'] | undefined {
   return !r.transferDocumentId && ['Submitted', 'PartiallyFulfilled'].includes(r.status) ? 'arrived' : undefined;
 }
 
+/** The one asked for first comes first (the API lists the newest first), so an order that starts later never takes the place
+ * of the one being received. */
 export function lineOrders(requests: readonly MaterialRequestSummary[]): readonly LineOrder[] {
   const orders = new Map<string, LineOrder>();
-  for (const r of requests) {
+  for (const r of [...requests].sort((a, b) => (a.submittedAtUtc ?? '').localeCompare(b.submittedAtUtc ?? ''))) {
     const state = orderState(r);
     if (r.purchaseOrderId && state) orders.set(r.purchaseOrderId, { id: r.purchaseOrderId, number: r.purchaseOrderNumber, state });
   }

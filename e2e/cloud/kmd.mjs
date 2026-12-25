@@ -1,5 +1,5 @@
-// «الصرف»: the hand-outs' live proof (association_docs#100), through the real /login. It writes KPROOF- hand-outs from a ready
-// batch of a KPROOF meal (at least 6 servings left) and deletes nothing.
+// «الصرف»: the hand-outs' live proof (association_docs#100), through the real /login. It makes one ready batch of a
+// KPROOF meal, writes KPROOF- hand-outs from it, and deletes nothing.
 //   1. Admin (desktop) and KitchenManager (phone): the window opened with a batch already chosen; families and sponsors have one
 //      picker a row and no written receiver, «عام» has one; «حفظ وصرف» is one save and one hand-out; delivering fewer asks why;
 //      the delivery proof is added, replaced and opened.
@@ -11,7 +11,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { readyBatch } from './klib.mjs';
+import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -24,14 +25,6 @@ writeFileSync(png, Buffer.from('89504e470d0a1a0a0000000d494844520000000100000001
 
 const isStep = (r, step) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith(`/${step}`);
 const isCreate = (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === HAND_OUTS;
-
-/** The batches that can be handed out now, read with the page's own session. */
-const readyBatches = (page) =>
-  page.evaluate(async () => {
-    const res = await fetch('/api/kitchen/meal-batches?status=Available', { headers: { Authorization: `Bearer ${await window.__amsAccessToken()}` } });
-    if (!res.ok) throw new Error(`meal-batches -> ${res.status}`);
-    return res.json();
-  });
 
 /** After one step: only the refusals asked for failed, no id, no Latin word, nothing wider than the screen. */
 async function clean(s, name, from, refused = 0) {
@@ -53,7 +46,7 @@ async function saveAndHandOut(page, receiver, servings) {
   await win.getByTestId('quick-second').click();
   const [created, handedOut] = await answers;
   await page.getByTestId('hand-out-window').waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   return { created: created.status(), handedOut };
 }
 
@@ -71,7 +64,7 @@ async function cancelWithReason(page) {
   const answer = page.waitForResponse((r) => isStep(r, 'cancel'));
   await ask.getByRole('button', { name: 'إلغاء الصرف' }).click();
   const res = await answer;
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   return { says, ok: res.ok() };
 }
 
@@ -87,6 +80,7 @@ async function walk(browser, role, batch, opts) {
   for (const [mode, picker] of [['Beneficiaries', 'الأسرة'], ['Sponsor', 'الكفيل أو المتبرع']]) {
     await win.locator(`[data-segment="${mode}"]`).click();
     await win.getByRole('button', { name: 'إضافة سطر' }).click();
+    await settled(page);
     const rows = await win.getByTestId('hand-out-row').count();
     const pickers = await win.getByLabel(picker, { exact: true }).count();
     const written = await win.getByLabel('المستلم', { exact: true }).count();
@@ -121,7 +115,7 @@ async function walk(browser, role, batch, opts) {
     const put = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().endsWith('/proof'));
     await page.getByTestId('hand-out-proof').locator('input[type="file"]').setInputFiles(png);
     const res = await put;
-    await page.waitForLoadState('networkidle');
+    await settled(page);
     proof.check(`${role}: the delivery proof is ${what}`, res.ok() && (await page.getByTestId('kmd-proof-open').count()) === 1, String(res.status()));
   }
   const tab = page.waitForEvent('popup');
@@ -147,7 +141,7 @@ async function refusedAndCancelled(browser, batch, more) {
   const again = page.waitForResponse((r) => isStep(r, 'dispatch'));
   await page.getByTestId('kmd-dispatch').click();
   await again;
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const drafts = s.net.slice(from).filter((c) => c.method === 'POST' && c.path === HAND_OUTS).length;
   proof.check('refused: «صرف» tries again with no second draft', drafts === 1, `${drafts} saved`);
   await clean(s, 'refused twice', from, 2);
@@ -185,13 +179,8 @@ async function cook(browser, batch) {
 
 const browser = await launch();
 try {
-  const admin = await login(browser, 'Admin');
-  const ready = await readyBatches(admin.page);
-  await admin.context.close();
-  // Only proof data is handed out.
-  const batch = ready.find((b) => b.mealNameAr?.includes('KPROOF') && b.remaining >= 6);
-  if (!batch) throw new Error('no ready batch of a KPROOF meal with 6 servings left: run the kitchen proof of the API first');
-  const more = ready.filter((b) => b.mealId === batch.mealId).reduce((n, b) => n + b.remaining, 0) + 1000;
+  const batch = await readyBatch(20);
+  const more = batch.remaining + 1000;
   // One after the other: they take from the same batch.
   for (const run of [
     () => walk(browser, 'Admin', batch),

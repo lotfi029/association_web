@@ -30,7 +30,8 @@ export const MANAGER = [...COOK, 'Kitchen.Production.Cancel', 'Kitchen.Productio
 
 export interface LineWorld {
   status: string;
-  orders: { id: string; number: string | null; status: string; requestStatus?: string }[];
+  /** As the API lists them: the newest request first. */
+  orders: { id: string; number: string | null; status: string; requestStatus?: string; submittedAtUtc?: string }[];
   /** What any of `orders` answers when it is read, over the fixture's own. */
   order: Record<string, unknown>;
   /** The draft purchase orders a purchase can be added to. */
@@ -138,7 +139,7 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
       return {
         line: line(w), ingredients: [], history: [],
         movements: w.retained ? [movement('Received', w.retained + 1), movement('Released', 1)] : [],
-        materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: o.requestStatus ?? 'Submitted', transferDocumentId: null, neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, lines: [] })),
+        materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: o.requestStatus ?? 'Submitted', transferDocumentId: null, neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, submittedAtUtc: o.submittedAtUtc ?? null, lines: [] })),
       };
     case `${LINE}/card`:
       return {

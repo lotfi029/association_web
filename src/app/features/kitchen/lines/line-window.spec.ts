@@ -137,6 +137,11 @@ describe('KitchenLineWindow', () => {
       await open({ status: 'Produced', runCount: 1 });
       expect(text(byId('line-meal-cost'))).toBe('تكلفة الوجبة الفعلية18.50 ج.م.');
     });
+
+    it('with nothing produced and nothing to estimate from, the cost of one meal is still not «الفعلية»', async () => {
+      await open({ cost: { perServingEstimated: false, totalPerServing: null, estTotalPerServing: null } });
+      expect(text(byId('line-meal-cost'))).toBe('تكلفة الوجبة التقديرية—');
+    });
   });
 
   describe('«الآن»: what it says, its one button and what the button does', () => {

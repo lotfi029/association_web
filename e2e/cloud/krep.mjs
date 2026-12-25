@@ -8,7 +8,7 @@
 //   6. The old address of the insights opens the report, and «المطبخ» still shows what waits with no insight on it.
 //   node e2e/cloud/krep.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { foreignDates, latinWords, launch, log, login, Proof, tokenClaims, visibleGuids, visit } from './login.mjs';
+import { foreignDates, latinWords, launch, log, login, Proof, settled, tokenClaims, visibleGuids, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -81,9 +81,10 @@ async function names(s, name) {
     const text = (await button.innerText()).trim();
     await button.click();
     const opened = await page
-      .waitForFunction(() => !!document.querySelector('[role="dialog"]') || !document.querySelector('[data-report-view]'), null, { timeout: 15000 })
+      // One on screen: the bell's list is a hidden dialog of every page.
+      .waitForFunction(() => [...document.querySelectorAll('[role="dialog"]')].some((d) => d.checkVisibility()) || !document.querySelector('[data-report-view]'), null, { timeout: 15000 })
       .then(() => true, () => false);
-    await page.waitForLoadState('networkidle');
+    await settled(page);
     const bad = net.slice(from).filter((c) => c.status >= 400).map((c) => `${c.method} ${c.path} ${c.status}`);
     proof.check(`${name}: «${text}» opens its record`, opened && !bad.length, JSON.stringify({ at: at(page), bad }));
   }
@@ -98,7 +99,7 @@ async function period(s, name) {
   const answer = page.waitForResponse((r) => isOverview(r));
   await page.locator('[data-testid="report-preset"] [data-segment="last30"]').click();
   const body = await (await answer).json();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   page.off('request', note);
   proof.check(`${name}: a ready period is one request, by week`, asked.length === 1 && asked[0].get('groupBy') === 'week', String(asked.length));
   const day = (iso) => iso.split('-').reverse().join('/');

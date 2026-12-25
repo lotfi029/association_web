@@ -81,6 +81,7 @@ export async function login(browser, role, { viewport = { width: 1440, height: 9
   const context = await browser.newContext({ viewport, deviceScaleFactor, locale: 'ar-EG', isMobile: touch, hasTouch: touch });
   await trackAccessToken(context);
   const page = await context.newPage();
+  watchCalls(page);
   const net = [];
   page.on('response', (res) => {
     const url = new URL(res.url());
@@ -226,6 +227,36 @@ export async function latinWords(page, root = 'body', { allow = [] } = {}) {
   return [...new Set(words)].filter((w) => !allow.includes(w));
 }
 
+/** Each signed-in page → its /api/ calls still on their way, and when one last began or ended. */
+const calls = new WeakMap();
+function watchCalls(page) {
+  const state = { open: new Set(), at: Date.now() };
+  calls.set(page, state);
+  page.on('request', (r) => {
+    // The page is left: what it asked for is dropped with it.
+    if (r.isNavigationRequest() && r.frame() === page.mainFrame()) state.open.clear();
+    if (!new URL(r.url()).pathname.startsWith('/api/')) return;
+    state.open.add(r);
+    state.at = Date.now();
+  });
+  for (const over of ['requestfinished', 'requestfailed']) page.on(over, (r) => state.open.delete(r) && (state.at = Date.now()));
+}
+
+/**
+ * Waits, after a click or typing, until no /api/ call is on its way and none has begun for `quiet` ms (longer than the 300 ms a
+ * search box waits). `waitForLoadState('networkidle')` does not: it is reached once per navigation, so in the same page it
+ * answers at once, before the click's own calls.
+ */
+export async function settled(page, { quiet = 400, timeout = 20000 } = {}) {
+  const state = calls.get(page);
+  if (!state) throw new Error('settled: this page was not opened by login()');
+  const from = Date.now();
+  while (state.open.size || Date.now() - Math.max(state.at, from) < quiet) {
+    if (Date.now() - from > timeout) throw new Error(`still loading after ${timeout / 1000} s: ${[...state.open].map((r) => `${r.method()} ${new URL(r.url()).pathname}`).join(', ')}`);
+    await sleep(50);
+  }
+}
+
 /** Navigates within the SPA and waits for the network to settle. */
 export async function visit(page, path) {
   await page.goto(`${WEB_URL}${path}`);
@@ -254,10 +285,18 @@ export async function collectNav(page) {
   });
 }
 
-/** The signed-in user's permissions and roles, decoded in memory from the page's own token (never written anywhere). */
+/**
+ * The signed-in user's permissions and roles, decoded in memory from the page's own token (never written anywhere). The browser
+ * may drop the sign-in's answer as the page moves on, before it is read; the page is then opened again, which asks for a new
+ * token. It never answers "no permission" for a token it does not have.
+ */
 export async function tokenClaims(page) {
-  const access = await page.evaluate(() => window.__amsAccessToken());
-  if (!access) return { permissions: [], roles: [] };
+  let access = await page.evaluate(() => window.__amsAccessToken());
+  for (let again = 0; !access && again < 3; again++) {
+    await page.reload({ waitUntil: 'networkidle' });
+    access = await page.evaluate(() => window.__amsAccessToken());
+  }
+  if (!access) throw new Error('tokenClaims: the page has no access token');
   const payload = JSON.parse(Buffer.from(access.split('.')[1], 'base64url').toString('utf8'));
   const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
   return { permissions: arr(payload.permissions), roles: arr(payload.roles ?? payload.role) };

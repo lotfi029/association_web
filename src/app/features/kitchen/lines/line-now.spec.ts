@@ -106,6 +106,13 @@ describe('lineOrders: the purchase orders a line still waits for', () => {
     expect(orders[0].number).toBe('N-a');
   });
 
+  it('the one asked for first comes first: the API lists the newest first', () => {
+    const at = (id: string, submittedAtUtc: string) => ({ ...request(id, 'InProgress'), submittedAtUtc });
+    const orders = lineOrders([at('newest', '2026-12-25T10:00:00Z'), at('oldest', '2026-12-24T08:00:00Z'), at('middle', '2026-12-25T09:00:00Z')]);
+    expect(orders.map((o) => o.id)).toEqual(['oldest', 'middle', 'newest']);
+    expect(lineNow(facts({ orders })).order?.id).toBe('oldest');
+  });
+
   it('a received order is waited for until the API has given its goods to the line', () => {
     const received = (status: string, over: Partial<MaterialRequestSummary> = {}) => lineOrders([{ ...request('a', 'Received'), status, transferDocumentId: null, ...over }]);
     expect(received('Submitted').map((o) => o.state)).toEqual(['arrived']);

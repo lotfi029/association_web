@@ -9,7 +9,8 @@
 //   Every step: no failed call, no visible id, no Latin word, nothing wider than the screen.
 //   node e2e/cloud/krc.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { must } from './api.mjs';
+import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -18,6 +19,7 @@ const TAG = `KPROOF-وجبة ${Date.now().toString(36).toUpperCase()}`;
 const LIST = '/kitchen/production?tab=meals';
 const VERSIONS = '/api/kitchen/recipe-versions/';
 
+/** The answer of a call. What it wrote is read from the API: the browser may drop an answer's body. */
 const answers = (page, method, test) => page.waitForResponse((r) => r.request().method() === method && test(new URL(r.url()).pathname));
 const versionInAddress = (page) => new URL(page.url()).searchParams.get('version');
 
@@ -36,7 +38,7 @@ async function press(page, testId, method, test) {
   const answer = answers(page, method, test);
   await page.getByTestId(testId).click();
   const res = await answer;
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   return res;
 }
 
@@ -51,7 +53,8 @@ async function walk(browser, role, opts) {
   await create.getByLabel('مدة الصلاحية', { exact: true }).fill('24');
   const made = answers(page, 'POST', (p) => p === '/api/kitchen/meals');
   await create.getByRole('button', { name: 'إنشاء الوجبة' }).click();
-  const mealId = (await (await made).json()).id;
+  await made;
+  const [{ id: mealId }] = (await must('Admin', 'GET', `/api/kitchen/meals?search=${encodeURIComponent(name)}`)).filter((m) => m.nameAr === name);
   const win = page.getByTestId('kmeal-window');
   await win.getByText('لا وصفة لهذه الوجبة بعد').waitFor();
   await clean(s, 'new meal', from);
@@ -91,10 +94,11 @@ async function walk(browser, role, opts) {
   await clean(s, 'current and frozen', from);
 
   from = s.net.length;
-  const copied = await press(page, 'kversion-copy', 'POST', (p) => p.endsWith('/recipe-versions'));
-  const copy = (await copied.json()).id;
+  await press(page, 'kversion-copy', 'POST', (p) => p.endsWith('/recipe-versions'));
+  const { versions } = await must('Admin', 'GET', `/api/kitchen/meals/${mealId}`);
+  const copy = versions.find((v) => v.version === 2 && !v.isFrozen)?.id;
   await page.getByTestId('kversion-save').waitFor();
-  proof.check(`${role}: «نسخة جديدة» copies it into one that can be edited`, versionInAddress(page) === copy && (await row.count()) === 1);
+  proof.check(`${role}: «نسخة جديدة» copies it into one that can be edited`, !!copy && versionInAddress(page) === copy && (await row.count()) === 1, `${versions.length} versions`);
   await clean(s, 'copied', from);
 
   from = s.net.length;
@@ -118,7 +122,7 @@ async function find(page, name) {
   await page.getByTestId('kmeal-search').fill(name);
   const row = page.locator('[data-row-id]');
   await row.first().waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   return row;
 }
 
@@ -134,6 +138,7 @@ async function inTheList(browser, { mealId, name }) {
   proof.check('the meal is stopped', (await press(page, 'kmeal-active', 'PUT', (p) => p === `/api/kitchen/meals/${mealId}/active`)).ok());
   await page.getByTestId('drawer-close').click();
   await page.getByTestId('ready-off').click();
+  await settled(page);
   proof.check('a stopped meal is under «موقوفة»', (await row.count()) === 1 && (await row.innerText()).includes('موقوفة'));
   await clean(s, 'the list', from);
   await s.context.close();

@@ -272,6 +272,19 @@ describe('buying and receiving inside a line', () => {
       expect(control('المستلم', row('أرز')!)!.value).toBe('4');
     });
 
+    it('the order bought for the rest does not take the place of the one being received', async () => {
+      const first = { ...onTheWay[0], submittedAtUtc: '2026-12-25T09:00:00Z' };
+      await open({ orders: [first], toBuy: 2 });
+      await type(control('المستلم', row('أرز')!), '4');
+      await click(byId('line-buy-rest'));
+      w.orders = [{ id: 'po2', number: 'PO_2', status: 'InProgress', submittedAtUtc: '2026-12-25T10:00:00Z' }, first];
+      w.read['/api/inventory/purchase-orders/po2'] = () => ({ id: 'po2', number: 'PO_2', status: 'InProgress', toKitchen: true, kitchenLineId: 'l1', lines: [orderLine({ id: 'pl2', productId: 'i2', productNameAr: 'زيت' })] });
+      await click(byId('line-main'));
+      expect([step(), main()]).toEqual(['receive', 'استلام']);
+      expect(row('زيت')).toBeNull();
+      expect(control('المستلم', row('أرز')!)!.value).toBe('4');
+    });
+
     it('a receipt that has not reached the line yet is waited for, never offered to be bought again', async () => {
       await open({ toBuy: 5, orders: [{ id: 'po1', number: 'PO_1', status: 'Received', requestStatus: 'Submitted' }] });
       expect([step(), main()]).toEqual(['ordering', null]);

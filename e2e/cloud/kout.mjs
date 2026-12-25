@@ -1,5 +1,5 @@
-// «الصادر»: the live proof of returns and write-offs in one list (association_docs#98), through the real /login. It takes 0.001 of
-// one KPROOF item of the kitchen store three times (two write-offs and a return), and deletes nothing.
+// «الصادر»: the live proof of returns and write-offs in one list (association_docs#98), through the real /login. It puts one
+// KPROOF item in the kitchen store, takes 0.001 of it three times (two write-offs and a return), and deletes nothing.
 //   1. Cook (phone): «صادر جديد» offers a write-off only; the draft is saved, waits, and the cook has no «تأكيد».
 //   2. KitchenManager (desktop): the ready lists count both reads; the draft is confirmed from its row, a second from its window;
 //      a return goes to a main warehouse.
@@ -7,7 +7,8 @@
 //   Every step: no failed call, no visible id, no Latin word, nothing wider than the screen.
 //   node e2e/cloud/kout.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { kitchenItem } from './klib.mjs';
+import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -44,11 +45,10 @@ async function save(page, form, item, end) {
   const answer = page.waitForResponse((r) => isPost(r, end));
   await form.getByTestId('dialog-save').click();
   const res = await answer;
-  const { id } = await res.json();
   await form.waitFor({ state: 'detached' });
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   await page.getByTestId('material-out-window').waitFor();
-  return { ok: res.ok(), id };
+  return { ok: res.ok(), id: new URL(page.url()).searchParams.get('open') };
 }
 
 async function writeOffDraft(s, item) {
@@ -85,9 +85,12 @@ async function cook(browser, item) {
   await page.getByTestId('material-out-new').click();
   const form = page.getByTestId('material-out-create');
   await form.waitFor();
-  await page.waitForLoadState('networkidle');
-  const choices = (await form.getByRole('radio').count()) + (await form.getByLabel('إلى المخزن', { exact: true }).count());
-  proof.check('Cook: a write-off is all there is to make', choices === 0, String(choices));
+  await settled(page);
+  // By its name: on a phone the window has another choice, its height.
+  const kinds = form.getByRole('region', { name: 'النوع', exact: true });
+  const choices = (await kinds.getByRole('radio').count()) + (await form.getByLabel('إلى المخزن', { exact: true }).count());
+  const only = await kinds.innerText();
+  proof.check('Cook: a write-off is all there is to make', choices === 0 && only.includes('إتلاف') && !only.includes('مرتجع'), `${choices} choices: ${only.replace(/\s+/g, ' ')}`);
   const id = await writeOffDraft(s, item);
   proof.check('Cook: the draft has no «تأكيد»', (await page.getByTestId('material-out-confirm').count()) === 0);
   await clean(s, 'a draft', from);
@@ -114,19 +117,19 @@ async function manager(browser, item, draftId) {
   let answer = page.waitForResponse((r) => isPost(r, `/write-offs/${draftId}/confirm`));
   await page.getByTestId(`material-out-confirm-${draft.number}`).click();
   await answer;
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   proof.check('KitchenManager: a draft is confirmed from its row', (await statusOf(page, draftId)) === 'Confirmed');
   await clean(s, 'confirmed from its row', from);
 
   from = s.net.length;
   await visit(page, `${OUT}&part=write-offs&new=1`);
   await page.getByTestId('material-out-create').waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const second = await writeOffDraft(s, item);
   answer = page.waitForResponse((r) => isPost(r, `/write-offs/${second}/confirm`));
   await page.getByTestId('material-out-confirm').click();
   await answer;
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   proof.check('KitchenManager: a draft is confirmed from its window', (await statusOf(page, second)) === 'Confirmed');
   await clean(s, 'confirmed from its window', from);
 
@@ -137,7 +140,7 @@ async function manager(browser, item, draftId) {
   await form.waitFor();
   proof.check('KitchenManager: the kind comes first', (await form.getByLabel('الصنف', { exact: true }).count()) === 0);
   await form.getByText('مرتجع', { exact: true }).click();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const warehouse = form.getByLabel('إلى المخزن', { exact: true });
   await warehouse.selectOption(await warehouse.locator('option:not([disabled])').first().getAttribute('value'));
   await form.getByLabel('السبب', { exact: true }).fill('KPROOF مرتجع تجربة');
@@ -150,12 +153,7 @@ async function manager(browser, item, draftId) {
 
 const browser = await launch();
 try {
-  const first = await login(browser, 'KitchenManager');
-  const store = await read(first.page, '/api/kitchen/store');
-  await first.context.close();
-  // Only proof data leaves the store.
-  const item = store.items.find((i) => i.itemNameAr?.includes('KPROOF') && i.shared >= 0.01);
-  if (!item) throw new Error('no KPROOF item with a shared balance in the kitchen store: run the kitchen proof of the API first');
+  const item = await kitchenItem('ملح', 1);
   const draftId = await cook(browser, item);
   await manager(browser, item, draftId);
 } catch (e) {

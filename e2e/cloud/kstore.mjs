@@ -1,5 +1,6 @@
 // «المخزن»: the live proof of the kitchen's store with what is on the way (association_docs#96), through the real /login.
-// Nothing is saved: «إرجاع للمخزن» opens the line, and the line is closed again.
+// It makes one KPROOF line that was produced with materials left on it; the pages save nothing: «إرجاع للمخزن» opens the line,
+// and the line is closed again.
 //   1. KitchenManager (desktop) and Cook (phone): one row per item of the store's read; the ready lists count what the reads
 //      hold, and an item that is only on the way is not in «لا مشترك منها»; the cook's value is «—».
 //   2. An item opens its figures and movements in one side window.
@@ -9,7 +10,8 @@
 //   Every step: no failed call, no visible id, no Latin word, nothing wider than the screen.
 //   node e2e/cloud/kstore.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { kitchenLine } from './klib.mjs';
+import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -72,6 +74,7 @@ async function walk(browser, role, device) {
   const onlyOnTheWay = store.items.filter((i) => i.qty === 0 && i.attributed === 0 && i.inTransit > 0);
   if (onlyOnTheWay.length) {
     await page.getByTestId('ready-none-shared').click();
+    await settled(page);
     const shown = await page.locator(ROW).evaluateAll((els) => els.map((e) => e.getAttribute('data-row-id')));
     proof.check(`${role}: an item only on the way is not one with nothing shared`, onlyOnTheWay.every((i) => !shown.includes(i.itemId)));
     await page.getByTestId('ready-all').click();
@@ -81,35 +84,32 @@ async function walk(browser, role, device) {
     from = s.net.length;
     await page.locator(ROW).first().click();
     await page.getByTestId('store-item-window').waitFor();
-    await page.waitForLoadState('networkidle');
+    await settled(page);
     proof.check(`${role}: an item opens in one window, kept in the address`, (await page.getByRole('dialog').count()) === 1 && new URL(page.url()).searchParams.has('item'), page.url());
     await clean(s, 'an item', from);
     await page.getByTestId('drawer-close').click();
   }
 
-  const mine = leftovers.filter((l) => l.warehouseId === store.storeWarehouseId);
-  if (mine.length) {
-    from = s.net.length;
-    await page.getByTestId('ready-leftovers').click();
-    await page.getByTestId('store-return').first().click();
-    // Held by several lines: the item's window asks which.
-    const which = page.getByTestId('store-item-left').getByRole('button', { name: 'إرجاع للمخزن' }).first();
-    await page.getByTestId('line-step').or(which).first().waitFor();
-    if (await which.count()) await which.click();
-    await page.getByTestId('line-leftovers').waitFor();
-    proof.check(`${role}: «إرجاع للمخزن» opens the line on its rows, with no window on top`, (await page.getByRole('dialog').count()) === 1);
-    await page.waitForLoadState('networkidle');
-    await clean(s, 'a line to return from', from);
-  } else log(`${role}: nothing is left on a closed line of this warehouse: the return is not walked`);
+  from = s.net.length;
+  await page.getByTestId('ready-leftovers').click();
+  await page.getByTestId('store-return').first().click();
+  // Held by several lines: the item's window asks which.
+  const which = page.getByTestId('store-item-left').getByRole('button', { name: 'إرجاع للمخزن' }).first();
+  await page.getByTestId('line-step').or(which).first().waitFor();
+  if (await which.count()) await which.click();
+  await page.getByTestId('line-leftovers').waitFor();
+  proof.check(`${role}: «إرجاع للمخزن» opens the line on its rows, with no window on top`, (await page.getByRole('dialog').count()) === 1);
+  await settled(page);
+  await clean(s, 'a line to return from', from);
 
-  const choice = page.getByLabel('مخزن المطبخ', { exact: true });
+  const choice = page.getByRole('combobox', { name: 'مخزن المطبخ', exact: true });
   await visit(page, TAB);
   proof.check(`${role}: the choice of warehouse shows only with more than one`, (await choice.count()) === (warehouses.length > 1 ? 1 : 0), String(warehouses.length));
   const other = warehouses.find((w) => !w.isDefault);
   if (other) {
     from = s.net.length;
     await choice.selectOption(other.warehouseId);
-    await page.waitForLoadState('networkidle');
+    await settled(page);
     await lists(s, await read(page, `/api/kitchen/store?warehouseId=${other.warehouseId}`), leftovers, 'another warehouse');
     await clean(s, 'another warehouse', from);
   }
@@ -123,6 +123,7 @@ async function walk(browser, role, device) {
 
 const browser = await launch();
 try {
+  await kitchenLine('Produced', { name: 'بند له متبقٍ', finish: 9, bought: true });
   await walk(browser, 'KitchenManager');
   await walk(browser, 'Cook', PHONE);
 } catch (e) {

@@ -11,7 +11,7 @@
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kbuy.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -69,7 +69,7 @@ const row = (page, item) => page.getByRole('group', { name: item.nameAr }).filte
 const main = (page) => page.locator(MAIN);
 const label = async (page) => (await main(page).innerText()).trim();
 const settle = async (page, ms = 400) => {
-  await page.waitForLoadState('networkidle').catch(() => {});
+  await settled(page);
   await page.waitForTimeout(ms);
 };
 /** Clicks and waits for the call it makes; the request as sent and the answer. */

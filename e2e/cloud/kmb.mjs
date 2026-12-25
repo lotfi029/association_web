@@ -1,5 +1,5 @@
 // «الوجبات الجاهزة» and «الهدر»: the live proof of ready meals and their waste (association_docs#99), through the real /login. It
-// takes servings from one ready batch of a KPROOF meal (at least 4 left), records KPROOF waste, and deletes nothing.
+// makes one ready batch of a KPROOF meal, takes servings from it, records KPROOF waste, and deletes nothing.
 //   1. Admin (desktop): the ready lists, soonest first; «صرف» opens a hand-out with the meal, what is left and the exact batch;
 //      one serving moves to a warehouse and back, inside the batch's window; its page shows the same record.
 //   2. Cook (phone): «صرف» fills the meal and what is left but names no batch; «هدر جديد» refuses more than is left, then records one.
@@ -7,7 +7,8 @@
 //   Every step: no failed call, no visible id, no Latin word, nothing wider than the screen.
 //   node e2e/cloud/kmb.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { readyBatch } from './klib.mjs';
+import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -45,7 +46,7 @@ async function handOutFrom(s, batch, exact) {
   await page.getByTestId('kmb-give').click();
   const form = page.getByTestId('hand-out-create');
   await form.waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const { remaining } = await batchNow(page, batch.id);
   const meal = await form.getByLabel('الوجبة', { exact: true }).inputValue();
   const servings = Number(await form.getByLabel('الحصص', { exact: true }).inputValue());
@@ -62,7 +63,7 @@ async function moveOne(s, batch, button, end, change) {
   await page.getByTestId(button).click();
   const section = page.getByTestId('meal-batch-move');
   await section.waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   await section.getByLabel('عدد الحصص', { exact: true }).fill('1');
   const warehouse = section.getByLabel('المخزن', { exact: true });
   await warehouse.selectOption(await warehouse.locator('option:not([disabled])').first().getAttribute('value'));
@@ -70,13 +71,13 @@ async function moveOne(s, batch, button, end, change) {
   await page.getByTestId('kmb-move-save').click();
   const res = await answer;
   await section.waitFor({ state: 'detached' });
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const after = await batchNow(page, batch.id);
   proof.check(`${s.role}: ${end}: one serving moved`, res.ok() && after.inWarehouse - before.inWarehouse === change, JSON.stringify({ status: res.status(), before: before.inWarehouse, after: after.inWarehouse }));
   await clean(s, `moved ${end}`, from);
 }
 
-async function admin(browser, batch, movable) {
+async function admin(browser, batch) {
   const s = await login(browser, 'Admin');
   const { page } = s;
   let from = s.net.length;
@@ -89,13 +90,9 @@ async function admin(browser, batch, movable) {
   for (const list of ['soon', 'all', 'ready']) await page.getByTestId(`ready-${list}`).click();
   await clean(s, 'the ready lists', from);
 
-  if (movable) {
-    await visit(page, `${READY}&open=${batch.id}`);
-    await moveOne(s, batch, 'kmb-move-out', '/meals/to-warehouse', 1);
-    await moveOne(s, batch, 'kmb-move-back', '/meals/from-warehouse', -1);
-  } else {
-    log('the line has several batches: the two moves are left out, because they could take from another one');
-  }
+  await visit(page, `${READY}&open=${batch.id}`);
+  await moveOne(s, batch, 'kmb-move-out', '/meals/to-warehouse', 1);
+  await moveOne(s, batch, 'kmb-move-back', '/meals/from-warehouse', -1);
 
   from = s.net.length;
   await visit(page, `/kitchen/meal-batches/${batch.id}`);
@@ -147,7 +144,7 @@ async function cook(browser, batch) {
   await form.getByTestId('dialog-save').click();
   const res = await answer;
   await form.waitFor({ state: 'detached' });
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   const after = await batchNow(page, batch.id);
   proof.check('Cook: one serving is recorded as waste', res.status() === 201 && after.remaining === before.remaining - 1, `${res.status()} ${before.remaining} -> ${after.remaining}`);
   await clean(s, 'waste recorded', from);
@@ -156,15 +153,10 @@ async function cook(browser, batch) {
 
 const browser = await launch();
 try {
-  const first = await login(browser, 'Admin');
-  const ready = await read(first.page, '/api/kitchen/meal-batches?status=Available');
-  // Only proof data is moved or wasted.
-  const batch = ready.find((b) => b.mealNameAr?.includes('KPROOF') && b.remaining >= 4);
-  const ofLine = batch ? await read(first.page, `/api/kitchen/meal-batches?lineId=${batch.lineId}`) : [];
-  await first.context.close();
-  if (!batch) throw new Error('no ready batch of a KPROOF meal with 4 servings left: run the kitchen proof of the API first');
+  // The only batch of its line, so the two moves cannot take from another one.
+  const batch = await readyBatch(8);
   // One after the other: they take from the same batch.
-  for (const run of [() => admin(browser, batch, ofLine.length === 1), () => cook(browser, batch)]) {
+  for (const run of [() => admin(browser, batch), () => cook(browser, batch)]) {
     await run().catch((e) => {
       proof.fail(`aborted: ${e.message.split('\n')[0]}`);
       log(e.stack);

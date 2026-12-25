@@ -12,7 +12,7 @@
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/knew.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -52,7 +52,7 @@ async function stockedMeal() {
   }
   return undefined;
 }
-const linesNamed = async (nameAr) => (await must('Admin', 'GET', `${LINES}?page=1&pageSize=200`)).filter((l) => l.nameAr === nameAr);
+const linesNamed = async (nameAr) => (await must('Admin', 'GET', `${LINES}?page=0&pageSize=200`)).filter((l) => l.nameAr === nameAr);
 
 // ─── the page ───────────────────────────────────────────────────────────────────────────────────────────────────────
 const form = (page) => page.locator(id('line-create'));
@@ -60,7 +60,7 @@ const press = (page, testId) => page.locator(`${id(testId)} button`).filter({ vi
 const row = (page, item) => page.getByRole('group', { name: item.nameAr }).filter({ visible: true });
 const settle = async (page, ms = 600) => {
   await page.waitForTimeout(ms); // the check waits for the typing to stop
-  await page.waitForLoadState('networkidle').catch(() => {});
+  await settled(page);
   await page.waitForTimeout(200);
 };
 /** Every write but the sign-in and the POSTs that only read. */
@@ -157,7 +157,7 @@ async function manager(browser, d) {
   await fill(page, d.mealId, 10);
   await details(page, nameAr, 'manager');
   await proof.axe(s, 'a new line with its details');
-  await proof.sweep(s, 'knew-window', { drawer: id('line-create') });
+  await proof.sweep(s, 'knew-window', { drawer: `${id('line-create')} ${id('drawer-window')}` });
   await shot(page, 'manager-new');
 
   // The line is made and its activation refused: the window is the line, and says so.

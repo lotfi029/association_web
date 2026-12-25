@@ -93,6 +93,29 @@ describe('ams-saved-views (FRD)', () => {
     expect(JSON.parse(localStorage.getItem('ams.views.emp-1.ftx.register')!)).toEqual([]);
   });
 
+  it("an own view's menu closes on Escape (focus back on its button) and on a press outside", async () => {
+    localStorage.setItem('ams.views.emp-1.ftx.register', JSON.stringify([{ id: 'own-1', label: 'خاصتي', query: 'status=Draft' }]));
+    const f = TestBed.createComponent(Host);
+    const el: HTMLElement = f.nativeElement;
+    document.body.append(el);
+    await settle(f);
+    const more = el.querySelector<HTMLButtonElement>('.ams-views__more')!;
+    more.click();
+    await settle(f);
+    expect(el.querySelector('.ams-views__menu')).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle(f);
+    expect(el.querySelector('.ams-views__menu')).toBeNull();
+    expect(document.activeElement).toBe(more);
+    more.click();
+    await settle(f);
+    expect(el.querySelector('.ams-views__menu')).not.toBeNull();
+    document.body.click();
+    await settle(f);
+    expect(el.querySelector('.ams-views__menu')).toBeNull();
+    el.remove();
+  });
+
   it('without a key nothing can be saved', async () => {
     const f = TestBed.createComponent(Host);
     f.componentInstance.key.set(null);

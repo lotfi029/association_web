@@ -1,7 +1,9 @@
-import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
+import { useFixedPopup } from '@ui/overlay/fixed-popup';
+import { useOverlay } from '@ui/overlay/overlay-stack';
 import { readJson, writeJson } from '@util/safe-storage';
 
 /** One view: a name and the list filters it stands for, as a query string (`status=Draft&type=Income`). */
@@ -14,6 +16,7 @@ export interface SavedView {
 }
 
 const MAX_OWN = 12;
+const OPEN_MENU_BUTTON = '.ams-views__more[aria-expanded="true"]';
 
 /** The query string in one order (keys sorted, empty values dropped), so the same filters always compare equal. */
 export function normalizeViewQuery(query: string): string {
@@ -35,7 +38,8 @@ export function viewFilters(query: string): Record<string, string> {
  *   The user's views are stored in the browser under `storageKey` (the caller builds it per employee:
  *   `ams.views.<employeeId>.<page>.<tab>`), as `{ id, label, query }` only: filter query strings, never a token, a
  *   name or an amount. Without a key (no user yet) nothing is saved and the button is hidden.
- * - A user's own view has a menu: rename, delete.
+ * - A user's own view has a menu: rename, delete. It is placed on the screen (`useFixedPopup`), because the row scrolls
+ *   sideways and would cut it off. Escape or a press outside closes it.
  * - `picked` gives the chosen view's query; `viewsChanged` gives every view (fixed and own) when that list differs
  *   from what the page already has (it starts from `views`), so the page can count the own views too.
  */
@@ -158,12 +162,10 @@ export function viewFilters(query: string): Record<string, string> {
       cursor: pointer;
     }
     .ams-views__menu {
-      position: absolute;
-      top: 100%;
-      inset-inline-end: 0;
-      z-index: 20;
+      position: fixed;
+      top: 0;
+      z-index: 90;
       display: grid;
-      min-width: 140px;
       padding: var(--s1);
       background: var(--surface);
       border: 1px solid var(--border);
@@ -180,6 +182,11 @@ export function viewFilters(query: string): Record<string, string> {
       cursor: pointer;
       color: var(--text);
     }
+    @media (max-width: 560px) {
+      .ams-views__menu button {
+        min-height: 44px;
+      }
+    }
     .ams-views__menu button:hover {
       background: var(--row-hover);
     }
@@ -194,6 +201,10 @@ export function viewFilters(query: string): Record<string, string> {
       font-size: var(--fs-sm);
     }
   `,
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'onEscape()',
+  },
 })
 export class AmsSavedViews {
   /** The page's fixed views, in order. */
@@ -222,7 +233,11 @@ export class AmsSavedViews {
   protected readonly nameError = signal<string | null>(null);
   protected readonly menuFor = signal<string | null>(null);
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly overlay = useOverlay(() => this.menuFor() !== null, 'saved-view-menu');
+
   constructor() {
+    useFixedPopup(() => this.menuFor() !== null, OPEN_MENU_BUTTON, '.ams-views__menu', 160);
     effect(() => {
       const key = this.storageKey();
       this.views();
@@ -249,6 +264,23 @@ export class AmsSavedViews {
     this.menuFor.update((open) => (open === id ? null : id));
   }
 
+  protected onEscape(): void {
+    if (this.menuFor() === null || !this.overlay.isTop()) return;
+    this.focusMenuButton();
+    this.menuFor.set(null);
+  }
+
+  protected onDocumentClick(event: Event): void {
+    if (this.menuFor() === null) return;
+    const part = event.target instanceof Element ? event.target.closest('.ams-views__more, .ams-views__menu') : null;
+    if (!part || !this.host.nativeElement.contains(part)) this.menuFor.set(null);
+  }
+
+  /** The menu is about to go: focus moves to its button, so the name dialog also hands focus back there. */
+  private focusMenuButton(): void {
+    this.host.nativeElement.querySelector<HTMLElement>(OPEN_MENU_BUTTON)?.focus();
+  }
+
   protected startSave(): void {
     this.menuFor.set(null);
     this.renaming.set(null);
@@ -258,6 +290,7 @@ export class AmsSavedViews {
   }
 
   protected startRename(view: SavedView): void {
+    this.focusMenuButton();
     this.menuFor.set(null);
     this.renaming.set(view.id);
     this.name.set(view.label);

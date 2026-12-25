@@ -5,7 +5,6 @@ import type {
   CreateLinePurchaseOrderRequest,
   CreateProductionExtraCommand,
   CreateProductionLineCommand,
-  KitchenBoard,
   KitchenStoreItemMovements,
   KitchenStoreView,
   KitchenTransferItem,
@@ -115,10 +114,6 @@ export class KitchenProductionApiService {
   /** K-R0: the status chips' counts over the list's own filters, its status filter left out. */
   lineFacets(filters: LineFilters = {}) {
     return this.http.get<ProductionLineFacets>(`${this.base}/production-lines/facets`, { params: query({ ...filters }) });
-  }
-  /** K-R0 (dashboard B): the production board of one day (default today); every line, no warehouse filter (KL). */
-  board(date: string | null = null, search: string | null = null) {
-    return this.http.get<KitchenBoard>(`${this.base}/board`, { params: query({ date, search }) });
   }
   /** KL-A3: what a new line needs, what the store and its warehouse hold, and the estimate (Production.Create). */
   linePreview(mealId: string, servings: number, recipeVersionId: string | null, warehouseId: string | null) {

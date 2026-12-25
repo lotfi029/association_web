@@ -25,7 +25,7 @@ describe('IA (D1)', () => {
       ['kmeals', 'الوجبات', '/kitchen/meals'],
       ['ksetup', 'الإعدادات', '/kitchen/setup'],
     ]);
-    expect(listed('ktoday')).toEqual(['now نظرة عامة', 'board اللوحة التشغيلية']);
+    expect(listed('ktoday')).toEqual(['now نظرة عامة']);
     expect(listed('kprod')).toEqual(['lines بنود الإنتاج', 'meals الوجبات والوصفات']);
     expect(listed('ksupply')).toEqual(['store المخزن', 'purchase-orders أوامر الشراء', 'returns الصادر']);
     expect(listed('kmeals')).toEqual(['batches الوجبات الجاهزة', 'distributions الصرف', 'waste الهدر']);

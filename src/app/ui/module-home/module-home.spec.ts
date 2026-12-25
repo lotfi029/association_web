@@ -63,4 +63,33 @@ describe('AmsModuleHome', () => {
     el.querySelector<HTMLElement>('[data-testid="load-retry"] button')!.click();
     expect(host.said).toEqual(['retry']);
   });
+
+  it('a page may name its tasks, count them, put its quick buttons before them and a note under them', () => {
+    @Component({
+      imports: [AmsModuleHome],
+      template: `
+        <ams-module-home heading="المطبخ" tasksHeading="بانتظار قرارك" [tasksCount]="7" figuresHeading="أرقام اليوم" [tasks]="[]" emptyText="لا شيء ينتظر قرارك الآن">
+          <button homeQuick type="button" id="quick">بند جديد</button>
+          <p homeNotes id="note">المعروض أهم 5.</p>
+        </ams-module-home>
+      `,
+    })
+    class Named {}
+    const fixture = TestBed.createComponent(Named);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const tasks = el.querySelector('[data-testid="home-tasks"]')!;
+    expect([...el.querySelectorAll('h2')].map((h) => h.textContent)).toEqual(['بانتظار قرارك', 'أرقام اليوم']);
+    expect(tasks.querySelector('.ams-card__head [data-testid="home-tasks-count"]')!.textContent).toBe('7');
+    expect(tasks.querySelector('#note')).not.toBeNull();
+    // Quick buttons, then the tasks.
+    expect(el.querySelector('#quick')!.compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tasks.contains(el.querySelector('#quick'))).toBe(false);
+  });
+
+  it('counts nothing unless the page gives a count, and names what failed', () => {
+    const { el } = setup((h) => h.failed.set(true));
+    expect(el.querySelector('[data-testid="home-tasks-count"]')).toBeNull();
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain('تعذّر تحميل المطلوب الآن.');
+  });
 });

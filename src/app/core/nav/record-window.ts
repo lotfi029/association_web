@@ -36,7 +36,7 @@ export interface RecordWindow {
 export const RECORD_WINDOW = new InjectionToken<RecordWindow>('RECORD_WINDOW');
 
 /** The permissions that open the record from its own list. */
-function viewAnyOf(ref: RecordRef): readonly Permission[] {
+export function recordAnyOf(ref: RecordRef): readonly Permission[] {
   switch (ref.kind) {
     case 'document':
       return tabAnyOf('docs', ref.tab);
@@ -63,5 +63,5 @@ function viewAnyOf(ref: RecordRef): readonly Permission[] {
 export function injectRecordOpener(): (ref: RecordRef | null | undefined, changed: () => void) => (() => void) | undefined {
   const window = inject(RECORD_WINDOW);
   const permissions = inject(PermissionService);
-  return (ref, changed) => (ref && viewAnyOf(ref).some((p) => permissions.has(p)) ? () => window.open(ref, changed) : undefined);
+  return (ref, changed) => (ref && recordAnyOf(ref).some((p) => permissions.has(p)) ? () => window.open(ref, changed) : undefined);
 }

@@ -19,7 +19,8 @@ const id = (t) => `[data-testid="${t}"]`;
 
 /** An old address → the page it opens, its tab and, behind the tab's switch, the list. */
 const OLD = [
-  ['/kitchen?tab=today', '/kitchen', 'board'],
+  ['/kitchen?tab=today', '/kitchen/production', 'lines'],
+  ['/kitchen?tab=board', '/kitchen/production', 'lines'],
   ['/kitchen/dashboard', '/kitchen', null],
   ['/kitchen/lines', '/kitchen/production', 'lines'],
   ['/kitchen/production?tab=runs', '/kitchen/production', 'lines', 'runs'],
@@ -91,7 +92,8 @@ async function menu(browser, role) {
         const strip = await hubTabs(page);
         const waits = await page.$$eval('.hub [role="tab"]', (els) => els.filter((e) => e.querySelector('.ams-tabs__count')).map((e) => e.getAttribute('data-tab-id')));
         const listed = strip.filter((x) => !(extra.includes(x) && waits.includes(x)));
-        proof.check(`${role}: «${at.label}» lists the role's tabs`, JSON.stringify(listed) === JSON.stringify(tabs), strip.join(' '));
+        // A page of one tab («المطبخ») has no strip.
+        proof.check(`${role}: «${at.label}» lists the role's tabs`, JSON.stringify(listed) === JSON.stringify(at.tabs.length > 1 ? tabs : []), strip.join(' '));
       }
       const bad = net.slice(before).filter((c) => c.status >= 400).map((c) => `${c.method} ${c.path} → ${c.status}`);
       const latin = await latinWords(page, 'main');

@@ -239,6 +239,8 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   // open is about the line, so it stays on the page that opens it.
   { from: '/kitchen', to: '/reports', query: { m: 'kitchen', r: 'overview' }, when: (q) => q['tab'] === 'home' && !q['open'], drop: ['tab'] },
   { from: '/kitchen', to: '/kitchen', when: (q) => q['tab'] === 'home', drop: ['tab'] },
+  // association_docs#103: the production board is gone; the lines open on their list «اليوم».
+  { from: '/kitchen', to: '/kitchen/production', query: { tab: 'lines' }, when: (q) => q['tab'] === 'board' || q['tab'] === 'today' },
   { from: '/kitchen/staff', to: '/kitchen' },
   { from: '/kitchen/deliveries', to: '/kitchen/supply', query: { tab: 'transfers' } },
   { from: '/kitchen/stock', to: '/kitchen/supply', query: { tab: 'store' } },

@@ -1,8 +1,8 @@
 // Linux cloud container only. association_docs#93 live proof: a new production line that buys what it lacks.
-// - Cook, phone: `?new=1` opens the window; the check follows the servings; what is short is filled as
+// - Cook, phone: the kitchen home's «بند إنتاج جديد» opens the window; the check follows the servings; what is short is filled as
 //   a purchase; a double «إنشاء وشراء المواد» is three calls and one line, and the window becomes that line, waiting to
 //   receive.
-// - KitchenManager, desktop: the fund and the warehouse come filled under «المزيد من التفاصيل», or are asked for
+// - KitchenManager, desktop: `?new=1`; the fund and the warehouse come filled under «المزيد من التفاصيل», or are asked for
 //   beside the meal when the settings have no default. With the activation refused (answered here, not by the API) the
 //   window is the new line, says in words what is missing, and «تفعيل» goes on with the same line.
 // - The same manager, with a meal whose materials are all in (the first such meal; none = said, not walked): one button,
@@ -109,7 +109,8 @@ async function cook(browser, d) {
   const { page } = s;
   const from = s.net.length;
   const nameAr = `KPROOF-KNEW بند الطباخ ${run}`;
-  await visit(page, '/kitchen/production?tab=lines&new=1');
+  await visit(page, '/kitchen');
+  await page.locator('[data-tile="line"]').click();
   await form(page).waitFor({ timeout: 15000 });
 
   await fill(page, d.mealId, 4);

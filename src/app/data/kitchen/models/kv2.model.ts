@@ -755,35 +755,6 @@ export interface ProductionLineFacets {
 }
 
 /** Production/ProductionContracts.cs */
-export interface KitchenBoardCard {
-  readonly line: ProductionLineSummary;
-  readonly lane: string;
-  readonly coveragePercent: number | null;
-  readonly missingItems: number;
-  readonly status: string;
-}
-
-/** Production/ProductionContracts.cs */
-export interface KitchenBoardBatch {
-  readonly id: string;
-  readonly number: string;
-  readonly mealId: string;
-  readonly mealNameAr: string | null;
-  readonly remaining: number;
-  readonly useByUtc: string;
-  readonly hoursLeft: number;
-}
-
-/** Production/ProductionContracts.cs */
-export interface KitchenBoard {
-  readonly date: string;
-  readonly cards: readonly KitchenBoardCard[];
-  readonly expiringBatches: readonly KitchenBoardBatch[];
-  readonly plannedServings: number;
-  readonly producedServings: number;
-}
-
-/** Production/ProductionContracts.cs */
 export interface SupplyWarehouse {
   readonly warehouseId: string;
   readonly warehouseNameAr: string;

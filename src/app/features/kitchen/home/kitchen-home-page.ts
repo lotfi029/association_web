@@ -1,338 +1,296 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { money, number } from '@core/format/format';
+import { number } from '@core/format/format';
 import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
-import { KitchenPermissions } from '@core/permissions/permissions';
+import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
+import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { KitchenHomeApiService } from '@data/kitchen/kitchen-home-api';
+import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenDecision } from '@data/kitchen/models/kv2.model';
+import { mayStartKitchenOrder } from '@data/kitchen/purchase-order-start';
+import { type ActionTile, AmsActionTiles } from '@ui/action-tiles/action-tiles';
+import type { AttentionAction, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsButton } from '@ui/button/button';
-import { AmsTrend } from '@ui/chart/trend';
-import { addDays, cairoHour, formatDateRange, todayCairo } from '@util/date';
+import { AmsLoadError } from '@ui/load-state/load-state';
+import { AmsModuleHome } from '@ui/module-home/module-home';
+import { AmsStatCard, type StatTone } from '@ui/stat-card/stat-card';
+import { isolate, longDateCairo, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { readJson, writeJson } from '@util/safe-storage';
 import { ToastBus } from '@util/toast-bus';
 import { lineAddress } from '../lines/line-address';
+import type { LineActionId } from '../lines/line-now';
 import { KitchenLineWindow } from '../lines/line-window';
+import { decisionStep, type DecisionStep, type DraftOrder, mayOpenLine, mayReadOrder } from './decision-step';
+import { isPostponed, postpone, type Postponed, postponedFrom, postponedKey } from './postponed';
 
-/** A link the page can follow: a route and its query, or null when the caller can't open it. */
-interface Target {
+interface Address {
   readonly path: string;
-  readonly query: Record<string, string> | null;
+  readonly query: Record<string, string>;
 }
 
-/** One button on a decision card. */
-interface DecisionButton {
-  readonly id: string;
-  readonly label: string;
-  readonly primary: boolean;
+interface QuickButton extends Address {
+  readonly tile: ActionTile;
+  readonly permission: Permission;
 }
 
-/** A KPI tile: the figure, its comparison and which way is good. */
-interface HomeTile {
+interface Figure {
   readonly key: string;
   readonly label: string;
-  readonly value: string;
-  readonly change: number | null;
-  readonly goodWhen: 'up' | 'down';
-  readonly against: string;
-  readonly detail: string | null;
-  readonly tone: 'warn' | 'danger' | null;
+  /** `null` = not read (yet, or the read failed). */
+  readonly value: string | null;
+  readonly unit: string;
+  readonly caption: string;
+  readonly tone: StatTone;
+  readonly to: Address | null;
 }
 
-/** A quick action in the header. */
-interface QuickAction {
-  readonly key: string;
-  readonly label: string;
-  readonly target: Target;
-}
+const { Production, MealDistributions, MealWaste, Purchases } = KitchenPermissions;
 
-const ACTION_LABELS: Record<string, string> = {
-  distribute: 'صرف',
-  waste: 'هدر',
-  buy: 'شراء المواد',
-  openLine: 'فتح البند',
-  finish: 'إنهاء الإنتاج',
-  returnLeftover: 'إرجاع للمخزن',
-  receive: 'استلام',
-  openPurchaseOrder: 'فتح أمر الشراء',
-  remind: 'نسخ تذكير',
-};
-
-const POSTPONE_PREFIX = 'ams.kitchen.home.postponed.';
-const NARROW_DECISIONS = 3;
+/** Each opens a window that has its own address, on the page that owns it. */
+const QUICK: readonly QuickButton[] = [
+  { tile: { id: 'line', icon: 'chef', title: 'بند إنتاج جديد', line: 'وجبة بعدد حصص وتاريخ', tone: 'none' }, permission: Production.Create, path: '/kitchen/production', query: { tab: 'lines', new: '1' } },
+  { tile: { id: 'hand-out', icon: 'utensils', title: 'صرف وجبات', line: 'من الوجبات الجاهزة', tone: 'none' }, permission: MealDistributions.Create, path: '/kitchen/meals', query: { tab: 'distributions', new: '1' } },
+  { tile: { id: 'order', icon: 'truck', title: 'أمر شراء جديد', line: 'مواد لمخازن المطبخ', tone: 'none' }, permission: Purchases.Manage, path: '/kitchen/supply', query: { tab: 'purchase-orders', new: '1' } },
+  { tile: { id: 'waste', icon: 'trash', title: 'هدر جديد', line: 'حصص تلفت أو لم تُصرف', tone: 'none' }, permission: MealWaste.Create, path: '/kitchen/meals', query: { tab: 'waste', new: '1' } },
+];
 
 /**
- * «المطبخ»: what waits for a decision (`GET /api/kitchen/decisions`), the last seven days' figures and the ways on. The insights
- * that were here are the report «ملخص المطبخ» (association_docs#102); the figures still come from its read
- * (`GET /api/kitchen/reports/overview`). The new home (association_docs#103) replaces this page. Money is «—» when the API sends null
- * (no `Kitchen.Costing.View`).
+ * «المطبخ» (association_docs#103): four quick buttons, then «بانتظار قرارك» as one list, then four figures of today. A decision
+ * (`GET /api/kitchen/decisions`, most urgent first, 20 at most) has one button: it opens the right window at its step, or starts
+ * a draft order from the row. «تأجيل للغد» is this browser's own (`postponed.ts`). A line's window opens here (`?open=<id>`).
  */
 @Component({
   selector: 'app-kitchen-home-page',
-  imports: [RouterLink, AmsButton, AmsTrend, KitchenLineWindow],
-  templateUrl: './kitchen-home-page.html',
-  styleUrl: './kitchen-home-page.scss',
+  imports: [AmsActionTiles, AmsButton, AmsLoadError, AmsModuleHome, AmsStatCard, KitchenLineWindow],
+  template: `
+    <ams-module-home
+      heading="المطبخ"
+      [subheading]="day()"
+      tasksHeading="بانتظار قرارك"
+      [tasksCount]="waiting()"
+      [tasks]="tasks()"
+      [loading]="decisions.isLoading()"
+      [failed]="!!decisions.error()"
+      failedText="تعذّر تحميل ما ينتظر قرارك."
+      [emptyText]="emptyText()"
+      figuresHeading="أرقام اليوم"
+      (acted)="act($event.item.id, $event.action)"
+      (retried)="reread()"
+    >
+      @if (quick().length) {
+        <ams-action-tiles homeQuick label="إضافة سريعة" [tiles]="quick()" (picked)="add($event)" />
+      }
+      @if (shown().length && unsent() > 0) {
+        <span homeNotes data-testid="home-more">المعروض أهم {{ number(shown().length) }} من {{ number(waiting()) }}. يظهر الباقي بعد إنجاز المعروض.</span>
+      }
+      @if (hidden() > 0) {
+        <ams-button homeNotes variant="ghost" size="sm" (click)="keep({})" data-testid="home-postponed">إظهار المؤجلة ({{ number(hidden()) }})</ams-button>
+      }
+      @for (f of figures(); track f.key) {
+        <ams-stat-card [label]="f.label" [value]="f.value" [unit]="f.unit" [caption]="f.caption" [tone]="f.tone" [link]="f.to?.path ?? null" [linkQuery]="f.to?.query ?? null" [attr.data-testid]="'home-figure-' + f.key" />
+      }
+      @if (home.error() || facets.error()) {
+        <ams-load-error class="wide" [compact]="true" message="تعذّر تحميل بعض الأرقام." (retried)="rereadFigures()" data-testid="home-figures-failed" />
+      }
+    </ams-module-home>
+
+    <app-kitchen-line-window [lineId]="openLine()" [tab]="line.tab()" [run]="line.run()" [startAction]="startWith()" (tabChange)="line.moveTo($event)" (closed)="closeLine()" />
+  `,
+  styles: `
+    .wide { grid-column: 1 / -1; }
+  `,
 })
 export class KitchenHomePage {
   private readonly api = inject(KitchenHomeApiService);
+  private readonly production = inject(KitchenProductionApiService);
+  private readonly orders = inject(PurchaseOrdersApiService);
+  private readonly orderWindow = inject(PURCHASE_ORDER_WINDOW);
   private readonly permissions = inject(PermissionService);
   private readonly errors = inject(ErrorDisplayService);
-  private readonly router = inject(Router);
   private readonly toast = inject(ToastBus);
-  private readonly poWindow = inject(PURCHASE_ORDER_WINDOW);
-
+  private readonly router = inject(Router);
   protected readonly number = number;
+  private readonly has = (p: string): boolean => this.permissions.has(p);
 
-  private readonly has = (p: string) => this.permissions.has(p);
+  /** Cairo's; read again with the page, which may stay open past midnight. */
+  private readonly today = signal(todayCairo());
+  protected readonly day = computed(() => (this.today() ? longDateCairo() : ''));
 
-  protected readonly today = todayCairo();
-
-  /** The week the figures are for, today in it. */
-  private readonly from = addDays(this.today, -6);
-  protected readonly report = safeRxResource({ params: () => true, stream: () => this.api.overview(this.from, this.today, 'day') });
-  protected readonly decisionsRead = safeRxResource({ params: () => true, stream: () => this.api.decisions() });
-
-  protected readonly data = computed(() => (this.report.hasValue() ? (this.report.value() ?? null) : null));
-  protected readonly errorText = computed(() => {
-    const e = this.report.error();
-    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر تحميل أرقام المطبخ.';
-  });
-  protected readonly decisionsError = computed(() => {
-    const e = this.decisionsRead.error();
-    if (!e) return null;
-    return e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر تحميل القرارات.';
+  // ─── the reads ───
+  protected readonly decisions = safeRxResource({ params: () => true, stream: () => this.api.decisions() });
+  protected readonly home = safeRxResource({ params: () => this.today(), stream: ({ params }) => this.api.home(params, params, 'day') });
+  protected readonly facets = safeRxResource({ params: () => (this.has(Production.View) ? true : undefined), stream: () => this.production.lineFacets() });
+  /** Which draft orders this person may start: a decision does not say who raised its order. */
+  private readonly drafts = safeRxResource({
+    params: () => (mayReadOrder(this.has) && this.decisions.value()?.items.some((d) => d.kind === 'PoAwaitingSend') ? true : undefined),
+    stream: () => this.orders.list({ status: 'Draft', kitchen: 'true' }),
   });
 
-  // ─── header ──────────────────────────────────────────────────────────────────────────────
-  protected readonly greeting = computed(() => (cairoHour() < 12 ? 'صباح الخير' : 'مساء الخير'));
-  protected readonly rangeLabel = formatDateRange(this.from, this.today);
-
-  protected readonly quickActions = computed<readonly QuickAction[]>(() => {
-    const items: { key: string; label: string; path: string; tab: string; query: Record<string, string>; perm?: string }[] = [
-      { key: 'line', label: 'بند إنتاج', path: '/kitchen/production', tab: 'lines', query: { tab: 'lines', new: '1' }, perm: KitchenPermissions.Production.Create },
-      { key: 'board', label: 'اللوحة التشغيلية', path: '/kitchen', tab: 'board', query: { tab: 'board' } },
-      { key: 'summary', label: 'ملخص المطبخ', path: '/reports', tab: 'kitchen', query: { m: 'kitchen', r: 'overview' } },
-      { key: 'reports', label: 'كل تقارير المطبخ', path: '/reports', tab: 'kitchen', query: { m: 'kitchen' }, perm: KitchenPermissions.Reports.View },
-      { key: 'distribute', label: 'صرف وجبات', path: '/kitchen/meals', tab: 'distributions', query: { tab: 'distributions', new: '1' }, perm: KitchenPermissions.MealDistributions.Create },
-      { key: 'waste', label: 'هدر وجبات', path: '/kitchen/meals', tab: 'waste', query: { tab: 'waste', new: '1' }, perm: KitchenPermissions.MealWaste.Create },
-      { key: 'store', label: 'مخزن المطبخ', path: '/kitchen/supply', tab: 'store', query: { tab: 'store' } },
-    ];
-    return items
-      .filter((i) => (!i.perm || this.has(i.perm)) && canOpen(i.path, this.has, i.tab))
-      .map((i) => ({ key: i.key, label: i.label, target: { path: i.path, query: i.query } }));
-  });
-
-  // ─── KPIs ────────────────────────────────────────────────────────────────────────────────
-  protected readonly tiles = computed<readonly HomeTile[]>(() => {
-    const r = this.data();
-    if (!r) return [];
-    const k = r.home.kpis;
-    const prev = 'عن الفترة السابقة';
-    const p = r.production;
-    const c = r.cost;
-    const m = r.meals;
-    const tiles: HomeTile[] = [
-      { key: 'produced', label: 'أُنتج (حصص)', value: number(k.producedInPeriod.value), change: k.producedInPeriod.changePercent, goodWhen: 'up', against: prev, detail: `مطلوب ${number(p.planned)}`, tone: null },
-      {
-        key: 'plan',
-        label: 'تنفيذ المطلوب',
-        value: this.percent(p.planPercent),
-        change: null,
-        goodWhen: 'up',
-        against: '',
-        detail: p.lateCount > 0 ? `${number(p.lateCount)} بند متأخر` : 'لا بنود متأخرة',
-        tone: p.lateCount > 0 ? 'warn' : null,
-      },
-      { key: 'distributed', label: 'صُرف (حصص)', value: number(k.distributedInPeriod.value), change: k.distributedInPeriod.changePercent, goodWhen: 'up', against: prev, detail: `${this.percent(p.distributedPercent)} من المنتج`, tone: null },
-    ];
-    if (c) {
-      tiles.push({
-        key: 'cost',
-        label: 'تكلفة الوجبة',
-        value: money(c.perMeal),
-        change: c.changePercent,
-        goodWhen: 'down',
-        against: prev,
-        detail: c.target !== null ? `الهدف ${money(c.target)}` : null,
-        tone: c.perMeal !== null && c.target !== null && c.perMeal > c.target ? 'warn' : null,
-      });
-    }
-    tiles.push(
-      {
-        key: 'onHand',
-        label: 'وجبات جاهزة (حصص)',
-        value: number(m.onHand),
-        change: null,
-        goodWhen: 'up',
-        against: '',
-        detail: m.expiring > 0 ? `${number(m.expiring)} حصة تنتهي خلال 24 ساعة` : null,
-        tone: m.expiring > 0 ? 'warn' : null,
-      },
-      {
-        key: 'wasted',
-        label: 'هدر الوجبات (حصص)',
-        value: number(m.wasted),
-        change: null,
-        goodWhen: 'down',
-        against: '',
-        detail: m.expiredNotWrittenOff > 0 ? `${number(m.expiredNotWrittenOff)} حصة منتهية لم تُسجّل هدرًا` : null,
-        tone: m.expiredNotWrittenOff > 0 ? 'danger' : null,
-      },
-    );
-    return tiles;
-  });
-
-  protected percent(v: number | null): string {
-    return v === null ? '—' : `${number(v)}%`;
+  /** Something may have been done: what waits and every figure. */
+  protected reread(): void {
+    this.today.set(todayCairo());
+    this.decisions.reload();
+    this.drafts.reload();
+    this.rereadFigures();
+  }
+  protected rereadFigures(): void {
+    this.home.reload();
+    this.facets.reload();
   }
 
-  // ─── decisions ───────────────────────────────────────────────────────────────────────────
-  private readonly storageKey = computed(() => {
-    const id = this.permissions.employeeId();
-    return id ? POSTPONE_PREFIX + id : null;
-  });
-  /** decision key → the day it shows again (ISO). */
-  private readonly postponed = signal<Record<string, string>>({});
-
-  constructor() {
-    effect(() => {
-      const key = this.storageKey();
-      untracked(() => this.postponed.set(key ? readJson<Record<string, string>>(key, {}) : {}));
-    });
+  // ─── the quick buttons ───
+  private readonly quickButtons = computed(() => QUICK.filter((q) => this.has(q.permission) && canOpen(q.path, this.has, q.query['tab'])));
+  protected readonly quick = computed(() => this.quickButtons().map((q) => q.tile));
+  protected add(id: string): void {
+    const button = this.quickButtons().find((q) => q.tile.id === id);
+    if (button) this.go(button);
   }
-
-  protected readonly decisions = computed<readonly KitchenDecision[]>(() => {
-    const read = this.decisionsRead.hasValue() ? this.decisionsRead.value() : null;
-    if (!read) return [];
-    const hidden = this.postponed();
-    return read.items.filter((d) => !(hidden[d.key] && hidden[d.key] > this.today));
-  });
-  protected readonly decisionsTotal = computed(() => {
-    const read = this.decisionsRead.hasValue() ? this.decisionsRead.value() : null;
-    if (!read) return 0;
-    return Math.max(0, read.total - (read.items.length - this.decisions().length));
-  });
-  protected readonly decisionsLoaded = computed(() => this.decisionsRead.hasValue());
-  protected readonly postponedCount = computed(() => {
-    const read = this.decisionsRead.hasValue() ? this.decisionsRead.value() : null;
-    return read ? read.items.length - this.decisions().length : 0;
-  });
-
-  /** On a narrow screen three decisions show until «عرض الباقي». */
-  protected readonly showAll = signal(false);
-  protected readonly narrowLimit = NARROW_DECISIONS;
-
-  protected buttons(d: KitchenDecision): readonly DecisionButton[] {
-    const out: DecisionButton[] = [];
-    d.actions.forEach((a) => {
-      if (this.actionAllowed(d, a)) out.push({ id: a, label: ACTION_LABELS[a] ?? a, primary: out.length === 0 });
-    });
-    if (d.kind === 'PoAwaitingFinance') out.push({ id: 'remind', label: ACTION_LABELS['remind'], primary: false });
-    return out;
-  }
-
-  private actionAllowed(d: KitchenDecision, action: string): boolean {
-    switch (action) {
-      case 'openLine':
-      case 'buy':
-      case 'finish':
-      case 'returnLeftover':
-        return !!d.entityId && canOpen('/kitchen/production', this.has, 'lines');
-      case 'receive':
-      case 'openPurchaseOrder':
-        return !!d.entityId && canOpen('/kitchen/supply', this.has, 'purchase-orders');
-      case 'distribute':
-        return canOpen('/kitchen/meals', this.has, 'distributions');
-      case 'waste':
-        return canOpen('/kitchen/meals', this.has, 'waste');
-      default:
-        return false;
-    }
-  }
-
-  protected severityTone(d: KitchenDecision): string {
-    return d.severity === 'Danger' ? 'is-danger' : d.severity === 'Warning' ? 'is-warn' : 'is-info';
-  }
-
-  protected act(d: KitchenDecision, action: string): void {
-    const id = d.entityId;
-    switch (action) {
-      case 'openLine':
-        return this.openLine(id, null);
-      case 'buy':
-        return this.openLine(id, 'purchase');
-      case 'finish':
-        return this.openLine(id, 'finish');
-      case 'returnLeftover':
-        return this.openLine(id, 'return-leftover');
-      case 'receive':
-      case 'openPurchaseOrder':
-        if (id) this.poWindow.open(id, { changed: () => this.reloadAll(), closed: () => this.reloadAll() });
-        return;
-      case 'distribute':
-        return this.go('/kitchen/meals', { tab: 'distributions', new: '1' });
-      case 'waste':
-        return this.go('/kitchen/meals', id ? { tab: 'waste', new: '1', batch: id } : { tab: 'waste', new: '1' });
-      case 'remind':
-        return this.copy(`تذكير: ${d.titleAr}${d.entityNumber ? ' (' + d.entityNumber + ')' : ''} — ${d.detailAr}`);
-    }
-  }
-
-  private copy(text: string): void {
-    const done = () => this.toast.show('نُسخ النص — ألصقه في رسالتك.', 'success');
-    const fail = () => this.toast.show('تعذّر النسخ تلقائيًا.', 'danger');
-    try {
-      const p = navigator.clipboard?.writeText(text);
-      if (p) p.then(done, fail);
-      else fail();
-    } catch {
-      fail();
-    }
-  }
-
-  protected postpone(d: KitchenDecision): void {
-    const key = this.storageKey();
-    const until = addDays(this.today, 1);
-    const next: Record<string, string> = {};
-    for (const [k, v] of Object.entries(this.postponed())) if (v > this.today) next[k] = v;
-    next[d.key] = until;
-    this.postponed.set(next);
-    if (key) writeJson(key, next);
-    this.toast.show('أُجّل حتى الغد.', 'info');
-  }
-
-  protected restorePostponed(): void {
-    const key = this.storageKey();
-    this.postponed.set({});
-    if (key) writeJson(key, {});
-  }
-
-  // ─── the line's record window ────────────────────────────────────────────────────────────
-  protected readonly line = lineAddress();
-  protected readonly openAction = signal<string | null>(null);
-
-  private openLine(id: string | null, action: string | null): void {
-    if (!id) return;
-    this.openAction.set(action);
-    this.line.show(id);
-  }
-  protected close(): void {
-    this.line.close();
-    this.openAction.set(null);
-    this.reloadAll();
-  }
-
-  protected reloadAll(): void {
-    this.report.reload();
-    this.decisionsRead.reload();
-  }
-
-  // ─── helpers ─────────────────────────────────────────────────────────────────────────────
-  private go(path: string, query: Record<string, string>): void {
+  private go({ path, query }: { readonly path: string; readonly query: Readonly<Record<string, string>> }): void {
     void this.router.navigate([path], { queryParams: query });
   }
+
+  // ─── postponed to tomorrow ───
+  private readonly storageKey = computed(() => {
+    const id = this.permissions.employeeId();
+    return id ? postponedKey(id) : null;
+  });
+  private readonly postponed = linkedSignal<Postponed>(() => {
+    const key = this.storageKey();
+    return key ? postponedFrom(readJson<unknown>(key, null)) : {};
+  });
+  protected keep(postponed: Postponed): void {
+    this.postponed.set(postponed);
+    const key = this.storageKey();
+    if (key) writeJson(key, postponed);
+  }
+
+  // ─── what waits ───
+  protected readonly shown = computed(() => (this.decisions.value()?.items ?? []).filter((d) => !isPostponed(this.postponed(), d.key, this.today())));
+  protected readonly hidden = computed(() => (this.decisions.value()?.items.length ?? 0) - this.shown().length);
+  /** The API counts every decision and sends the 20 most urgent. */
+  protected readonly unsent = computed(() => {
+    const read = this.decisions.value();
+    return read ? Math.max(0, read.total - read.items.length) : 0;
+  });
+  /** The postponed ones aside; not said when they are all there is, for that is not «nothing waits». */
+  protected readonly waiting = computed(() => {
+    if (!this.decisions.value()) return null;
+    const count = this.shown().length + this.unsent();
+    return count === 0 && this.hidden() > 0 ? null : count;
+  });
+  protected readonly emptyText = computed(() => {
+    if (this.unsent() > 0) return `أجّلت كل المعروض، وما زال ${number(this.unsent())} غيره ينتظر.`;
+    return this.hidden() > 0 ? 'كل ما ينتظرك مؤجل إلى الغد.' : 'لا شيء ينتظر قرارك الآن.';
+  });
+
+  private readonly steps = computed(() => new Map(this.shown().map((d) => [d.key, decisionStep(d, this.has, this.draftOf(d))] as const)));
+  private draftOf(d: KitchenDecision): DraftOrder {
+    if (this.drafts.error()) return 'other';
+    const drafts = this.drafts.value();
+    if (!drafts) return mayReadOrder(this.has) ? 'unknown' : 'other';
+    return drafts.some((o) => o.id === d.entityId && mayStartKitchenOrder(o, this.has)) ? 'startable' : 'other';
+  }
+
+  protected readonly tasks = computed<readonly AttentionItem[]>(() => this.shown().map((d) => this.task(d, this.steps().get(d.key) ?? null)));
+  private task(d: KitchenDecision, step: DecisionStep | null): AttentionItem {
+    // A line's detail has its name only; an order's and a batch's have the number already.
+    const numbered = !d.entityNumber || d.detailAr.includes(d.entityNumber);
+    const later: AttentionAction = { id: 'later', label: 'تأجيل للغد', variant: 'secondary' };
+    return {
+      id: d.key,
+      title: d.titleAr,
+      meta: numbered ? d.detailAr : `${d.detailAr} · ${isolate(d.entityNumber!)}`,
+      ...(d.severity === 'Danger' ? { tag: 'عاجل', tagTone: 'danger' as const } : {}),
+      actions: step ? [{ id: 'step', label: step.label, variant: 'primary' }, later] : [later],
+      // One order at a time, and none from a row that is being read again.
+      busy: step?.do === 'start' && (this.starting() || this.decisions.isLoading()),
+      problem: this.refused()?.key === d.key ? this.refused()!.text : null,
+    };
+  }
+
+  protected act(key: string, action: string): void {
+    const d = this.shown().find((x) => x.key === key);
+    if (!d) return;
+    if (action === 'later') {
+      this.today.set(todayCairo());
+      this.keep(postpone(this.postponed(), key, this.today()));
+      this.toast.show('أُجّل حتى الغد.', 'info');
+      return;
+    }
+    const step = this.steps().get(key);
+    switch (step?.do) {
+      case 'line':
+        this.startWith.set(step.action);
+        return this.line.show(step.id);
+      case 'order':
+        return this.orderWindow.open(step.id, { changed: () => this.reread(), closed: () => this.reread() });
+      case 'start':
+        return void this.start(d, step.id);
+      case 'go':
+        return this.go(step);
+    }
+  }
+
+  // ─── «بدء التنفيذ» from the row ───
+  private readonly starting = signal(false);
+  /** The last start the server refused, said on its row. */
+  private readonly refused = signal<{ readonly key: string; readonly text: string } | null>(null);
+  private async start(d: KitchenDecision, orderId: string): Promise<void> {
+    if (this.starting()) return;
+    this.starting.set(true);
+    this.refused.set(null);
+    try {
+      await firstValueFrom(this.orders.send(orderId));
+      this.toast.show(d.entityNumber ? `بدأ تنفيذ أمر الشراء ${isolate(d.entityNumber)}.` : 'بدأ تنفيذ أمر الشراء.', 'success');
+      this.reread();
+    } catch (error: unknown) {
+      this.refused.set({ key: d.key, text: error instanceof HttpErrorResponse ? this.errors.refusalFor(error) : 'حدث خطأ.' });
+    } finally {
+      this.starting.set(false);
+    }
+  }
+
+  // ─── the line's window ───
+  protected readonly line = lineAddress();
+  protected readonly startWith = signal<LineActionId | null>(null);
+  /** An address may name a line to someone who may not read lines. */
+  protected readonly openLine = computed(() => (mayOpenLine(this.has) ? this.line.id() : null));
+  protected closeLine(): void {
+    this.line.close();
+    this.startWith.set(null);
+    this.reread();
+  }
+
+  // ─── the figures ───
+  protected readonly figures = computed<readonly Figure[]>(() => {
+    const home = this.home.value();
+    const kpis = home?.kpis;
+    const ready = home?.readyMeals;
+    const byStatus = this.facets.value()?.facets['status'];
+    const expiring = ready?.batchesExpiring ?? 0;
+    const list = (path: string, tab: string, more: Record<string, string> = {}): Address | null => (canOpen(path, this.has, tab) ? { path, query: { tab, ...more } } : null);
+    return [
+      {
+        key: 'today',
+        label: 'حصص اليوم',
+        value: kpis ? number(kpis.producedToday.value) : null,
+        unit: kpis ? `من ${number(kpis.plannedToday.value)}` : '',
+        caption: 'المنتج من المخطط',
+        tone: 'neutral',
+        to: list('/kitchen/production', 'lines'),
+      },
+      // The count of lines is a read of the lines: without it there is no figure to show.
+      ...(this.has(Production.View)
+        ? [{ key: 'waiting', label: 'بنود تنتظر المواد', value: byStatus ? number(byStatus['AwaitingMaterials'] ?? 0) : null, unit: '', caption: 'لا يبدأ إنتاجها بعد', tone: 'neutral', to: list('/kitchen/production', 'lines', { list: 'waiting' }) } as const]
+        : []),
+      { key: 'ready', label: 'وجبات جاهزة', value: ready ? number(ready.servingsOnHand) : null, unit: '', caption: 'حصص متاحة للصرف', tone: 'neutral', to: list('/kitchen/meals', 'batches') },
+      { key: 'expiring', label: 'تنتهي خلال 24 ساعة', value: ready ? number(expiring) : null, unit: '', caption: 'دفعات تحتاج الصرف', tone: expiring > 0 ? 'warning' : 'neutral', to: list('/kitchen/meals', 'batches', { list: 'soon' }) },
+    ];
+  });
 }

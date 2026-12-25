@@ -6,6 +6,7 @@ import { PagingQuery } from '@core/paging/paging-query';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { listParam } from '@core/router/list-param';
 import { KitchenMealsOutApiService } from '@data/kitchen/kitchen-meals-out-api.service';
 import type { MealBatchSummary } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
@@ -131,7 +132,8 @@ export class MealBatchesList {
   protected readonly ready = canBeHandedOut;
   protected readonly canHandOut = computed(() => this.permissions.has(KitchenPermissions.MealDistributions.Create));
 
-  protected readonly list = signal<ListKey>('ready');
+  /** `?list=` names it: the home's figures open their own. */
+  protected readonly list = listParam(LISTS.map((l) => l.key), 'ready');
   protected readonly search = signal('');
   protected readonly mealId = signal('');
   protected readonly hours = signal('');

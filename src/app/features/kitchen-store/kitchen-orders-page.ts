@@ -14,6 +14,7 @@ import { openOnNewParam } from '@core/router/new-param';
 import { OPEN_PURCHASE_ORDER_STATUSES, type PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import type { MaterialRequestSummary } from '@data/kitchen/models/kv2.model';
+import { mayStartKitchenOrder } from '@data/kitchen/purchase-order-start';
 import { kitchenOrderStores } from '@data/kitchen/purchase-order-stores';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -143,13 +144,8 @@ export class KitchenOrdersPage {
   }
 
   // ─── the next button ───
-  /** As in the window (`canStart`): who manages the kitchen's orders, or the kitchen for a draft it raised itself. */
   protected canStart(o: PurchaseOrderSummary): boolean {
-    if (o.status !== 'Draft' || o.lineCount === 0) return false;
-    return (
-      (o.toKitchen && this.permissions.has(KitchenPermissions.Purchases.Manage)) ||
-      (o.source !== 'Manual' && this.permissions.has(KitchenPermissions.MaterialRequests.Submit))
-    );
+    return mayStartKitchenOrder(o, (p) => this.permissions.has(p));
   }
   protected canReceive(o: PurchaseOrderSummary): boolean {
     return (o.status === 'InProgress' || o.status === 'PartiallyReceived') && o.toKitchen && this.permissions.has(KitchenPermissions.Purchases.Receive);

@@ -224,8 +224,10 @@ describe('legacy routes (D1)', () => {
     // «المطبخ»
     ['/kitchen', 'ktoday.now'],
     ['/kitchen?tab=home', 'reports.kitchen'],
-    ['/kitchen?tab=today', 'ktoday.board/today'],
-    ['/kitchen?tab=board', 'ktoday.board'],
+    ['/kitchen?tab=now', 'ktoday.now'],
+    // association_docs#103: the board is gone; its addresses open the lines, on their first list «اليوم».
+    ['/kitchen?tab=today', 'kprod.lines'],
+    ['/kitchen?tab=board', 'kprod.lines'],
     ['/kitchen/dashboard', 'ktoday.now'],
     // «الإنتاج»: the lines, the runs behind their switch, and the meals that moved here from the setup page
     ['/kitchen/production?tab=lines', 'kprod.lines'],
@@ -281,6 +283,12 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/kitchen?tab=home&open=l1&at=cost')).toBe('/kitchen?open=l1&at=cost');
     expect(legacyUrl('/kitchen')).toBe('/kitchen');
     expect(legacyUrl('/kitchen?tab=now')).toBe('/kitchen?tab=now');
+  });
+
+  it('an old address of the board with a line open opens that line', () => {
+    expect(legacyUrl('/kitchen?tab=board')).toBe('/kitchen/production?tab=lines');
+    expect(legacyUrl('/kitchen?tab=today&open=l1&at=cost')).toBe('/kitchen/production?tab=lines&open=l1&at=cost');
+    expect(legacyUrl('/kitchen?open=l1&at=cost')).toBe('/kitchen?open=l1&at=cost');
   });
 
   it('#88: a stored link to the meals keeps the rest of its address', () => {

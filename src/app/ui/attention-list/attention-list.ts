@@ -26,6 +26,10 @@ export interface AttentionItem {
   /** FRD: the row's amount, already formatted by the page («—» when hidden), shown `dir="ltr"` before the actions. */
   readonly figure?: string | null;
   readonly figureTone?: 'in' | 'out' | null;
+  /** Why the row's action was refused, said on the row itself. */
+  readonly problem?: string | null;
+  /** This row's action is in flight or not ready: its buttons disable. For more than one row at a time; else `[busy]`. */
+  readonly busy?: boolean;
 }
 
 /**
@@ -54,6 +58,9 @@ export interface AttentionItem {
               }
             </div>
             <span class="ams-attention__meta">{{ item.meta }}</span>
+            @if (item.problem) {
+              <span class="ams-attention__problem" role="alert">{{ item.problem }}</span>
+            }
           </div>
           @if (item.figure) {
             <span class="ams-attention__figure" dir="ltr" [class]="item.figureTone ? 'ams-attention__figure ams-attention__figure--' + item.figureTone : 'ams-attention__figure'" data-testid="attention-figure">{{ item.figure }}</span>
@@ -65,7 +72,7 @@ export interface AttentionItem {
                   type="button"
                   class="ams-attention__btn"
                   [class]="'ams-attention__btn--' + action.variant"
-                  [disabled]="busy() === item.id"
+                  [disabled]="item.busy || busy() === item.id"
                   (click)="acted.emit({ item, action: action.id })"
                 >
                   {{ action.label }}

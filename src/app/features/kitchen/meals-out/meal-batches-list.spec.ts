@@ -88,6 +88,12 @@ describe('MealBatchesList: «الوجبات الجاهزة»', () => {
     expect(page.buttons()).not.toContain('صرف وجبات');
   });
 
+  it('nor has who may not open the hand-outs', async () => {
+    await open(COOK.filter((p) => p !== 'Kitchen.MealDistributions.View'));
+    expect(rows().map(([, button]) => button)).toEqual(['', '']);
+    expect(page.buttons()).not.toContain('صرف وجبات');
+  });
+
   it('«تصفية» narrows by meal and by hours, at the API', async () => {
     await open(COOK);
     await page.press('تصفية');

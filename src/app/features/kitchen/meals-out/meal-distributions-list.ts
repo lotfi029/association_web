@@ -22,6 +22,7 @@ import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { enumLabel } from '@util/enum-labels';
+import { isolate } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { matchesSearch } from '../shared/kitchen-list-shell';
@@ -110,10 +111,10 @@ const MODES: readonly FieldOption[] = ['Beneficiaries', 'Sponsor', 'Bulk'].map((
     <ams-dialog [(open)]="filtersOpen" title="تصفية" [showSave]="false" testId="kmd-filters">
       <ams-field label="النوع" kind="select" [optional]="true" emptyLabel="كل الأنواع" [options]="modes" [value]="mode()" (valueChange)="mode.set($event ?? '')" />
     </ams-dialog>
-    <app-hand-out-create (saved)="onSaved($event)" />
+    <app-hand-out-create (saved)="onSaved($event)" (unsure)="handOuts.reload()" />
     <app-hand-out-window [handOutId]="drawer.id()" [refusal]="refusal()" (closed)="refusal.set(null); drawer.close()" (changed)="handOuts.reload()" (deleted)="onDeleted()" />
   `,
-  styleUrl: './hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class MealDistributionsList {
   private readonly api = inject(KitchenMealsOutApiService);
@@ -207,8 +208,11 @@ export class MealDistributionsList {
       this.toast.show('صُرفت الوجبات. بقي التسليم.', 'success');
       this.handOuts.reload();
     } catch (e) {
-      this.refusal.set({ id: d.id, text: e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الصرف.' });
-      this.drawer.open(d.id);
+      const text = e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الصرف.';
+      this.refusal.set({ id: d.id, text });
+      // Its own window says why, unless another hand-out is open there now.
+      if (!this.drawer.id() || this.drawer.id() === d.id) this.drawer.open(d.id);
+      else this.toast.show(`${isolate(d.number)}: ${text}`, 'danger');
     } finally {
       this.busy.set(false);
     }

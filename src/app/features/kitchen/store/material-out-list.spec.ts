@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { KitchenReturnSummary, MaterialWriteOffSummary } from '@data/kitchen/models/kv2.model';
 import { reader, refusal, screen, words } from '../meals-out/hand-out.fixture';
 import { CONFIRMS, COOK, idAt, item, MANAGER, materialReturn, outProviders, RETURNS, SEES_LINES, SEES_RETURNS, SEES_WRITE_OFFS, WRITE_OFFS, writeOff } from './material-out.fixture';
+import { ToastBus } from '@util/toast-bus';
 import { MaterialOutList } from './material-out-list';
 
 const DRAFT = writeOff({ id: idAt('2026-12-24T09:00:00Z', 1), number: 'KMW_000009' });
@@ -192,6 +193,30 @@ describe('MaterialOutList: «الصادر»', () => {
       expect(url()).toContain(`open=${DRAFT.id}`);
       expect(words(root().querySelector('.foot'))).toContain('الرصيد المشترك من طماطم لا يكفي.');
       expect(page.buttons()).toContain('تأكيد الإتلاف');
+    });
+
+    it('refused on its row while another record is open, that one stays open and nothing is said in it', async () => {
+      await open(MANAGER, `&open=${BACK.id}`);
+      await page.press('تأكيد');
+      const why = refusal('Stock.Insufficient', 'الرصيد المشترك من طماطم لا يكفي.');
+      confirmation().flush(why.body, why.options);
+      await settle();
+      expect(url()).toContain(`open=${BACK.id}`);
+      expect(words(root())).not.toContain('الرصيد المشترك من طماطم لا يكفي.');
+      const [toast] = TestBed.inject(ToastBus).messages();
+      expect(toast).toMatchObject({ kind: 'danger' });
+      expect(toast.text).toContain(DRAFT.number);
+      expect(toast.text).toContain('الرصيد المشترك من طماطم لا يكفي.');
+    });
+
+    it('the question about cancelling a draft goes when another record is opened', async () => {
+      await open(COOK, `&open=${DRAFT.id}`);
+      await page.press('إلغاء المسودة');
+      const asked = page.buttons().filter((b) => b === 'إلغاء المسودة').length;
+      await harness.navigateByUrl(`/kitchen/supply?tab=returns&open=${idAt('2026-12-25T09:00:00Z', 5)}`);
+      await settle();
+      expect(asked).toBe(2);
+      expect(page.buttons()).not.toContain('إلغاء المسودة');
     });
 
     it('a cook sees the draft and may cancel it, but not confirm it', async () => {

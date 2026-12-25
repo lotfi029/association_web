@@ -110,6 +110,34 @@ describe('the meal: its window and its page', () => {
     expect(offered()).toContain('حفظ الوصفة');
   });
 
+  it('an answer that comes after another meal was opened changes nothing on it', async () => {
+    const OTHER = '0193a000-0000-7000-8000-000000000002';
+    const list = async (id: string): Promise<void> => {
+      await t.harness.navigateByUrl(`/list?open=${id}`);
+      await settle();
+      t.http.match((r) => r.method === 'GET' && (r.url === MEALS || r.url === CATEGORIES)).forEach((r) => !r.cancelled && r.flush([]));
+      t.http.match(`${MEALS}/${id}`).forEach((r) => !r.cancelled && r.flush(mealDetail([version()], { id })));
+      await settle();
+      t.http.match(`${VERSIONS}/${V2}`).forEach((r) => !r.cancelled && r.flush(recipe()));
+      await settle();
+    };
+    for (const refused of [true, false]) {
+      await go(MANAGER, `/list?open=${MEAL_ID}`);
+      await list(MEAL_ID);
+      await page.press('نسخة جديدة');
+      const late = t.http.expectOne({ method: 'POST', url: `${ONE}/recipe-versions` });
+      await list(OTHER);
+      await page.press('تعديل البيانات');
+      const why = refusal('Meal.Inactive', 'الوجبة موقوفة.');
+      if (refused) late.flush(why.body, why.options);
+      else late.flush({ id: V3 });
+      await settle();
+      expect(words(root())).not.toContain('الوجبة موقوفة.');
+      expect(url()).toBe(`/list?open=${OTHER}`);
+      expect(page.buttons()).toContain('حفظ البيانات');
+    }
+  });
+
   it('who may only read is told that it is frozen, and is not sent to make a new version', async () => {
     await open(COOK);
     expect(words(page.byId('recipe-frozen'))).toContain('مجمّدة');

@@ -224,7 +224,7 @@ export class LineOtherCostRows {
   protected async add(): Promise<void> {
     const wrong = costError(this.adding());
     if (wrong) return this.edits.refuse(NEW_ROW, wrong);
-    await this.edits.send(NEW_ROW, this.api.addLineOtherCost(this.store.id()!, bodyOf(this.adding())), 'أُضيفت التكلفة، وسُجّل لها مصروف مسودة في «الحسابات».');
+    await this.edits.send(NEW_ROW, this.api.addLineOtherCost(this.store.id()!, bodyOf(this.adding())), 'أُضيفت التكلفة، وسُجّل لها مصروف مسودة في «الحسابات».', 'المبلغ أُضيف إلى البند');
   }
 
   private readonly names = safeRxResource({

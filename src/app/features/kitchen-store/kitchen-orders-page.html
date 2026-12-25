@@ -56,7 +56,7 @@
     />
   </ams-list-frame>
 
-  <app-new-kitchen-order [open]="creating()" [stores]="stores()" (closed)="creating.set(false)" (created)="onCreated($event)" />
+  <app-new-kitchen-order (unsure)="orders.reload()" [open]="creating()" [stores]="stores()" (closed)="creating.set(false)" (created)="onCreated($event)" />
   <app-purchase-order-drawer
     side="kitchen"
     [open]="drawer.id() !== null"

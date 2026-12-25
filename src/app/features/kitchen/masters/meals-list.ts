@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, EMPTY, firstValueFrom, mergeMap, Subject } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeMade, noAnswer } from '@core/errors/lost-answer';
 import { money, number } from '@core/format/format';
 import { clientPage } from '@core/paging/client-page';
 import { PagingQuery } from '@core/paging/paging-query';
@@ -280,7 +281,9 @@ export class MealsList {
       this.meals.reload();
       this.drawer.open(id);
     } catch (e) {
-      this.createError.set(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر حفظ الوجبة.');
+      const unsure = noAnswer(e);
+      this.createError.set(unsure ? mayBeMade('سجل الوجبة', 'قائمة الوجبات') : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر حفظ الوجبة.');
+      if (unsure) this.reread();
     } finally {
       this.creating.set(false);
     }

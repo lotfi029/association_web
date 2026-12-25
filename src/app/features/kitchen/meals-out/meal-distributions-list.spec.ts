@@ -5,6 +5,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MealDistributionSummary } from '@data/kitchen/models/kv2.model';
 import { BATCHES, COOK, handOut, handOutLine, handOutProviders, HAND_OUTS, HAND_OUT_ID, MANAGER, mealBatch, reader, refusal, screen, VIEW, words } from './hand-out.fixture';
+import { ToastBus } from '@util/toast-bus';
 import { MealDistributionsList } from './meal-distributions-list';
 
 const DRAFT = handOut({ id: HAND_OUT_ID, number: 'KMD_000001' });
@@ -89,6 +90,22 @@ describe('MealDistributionsList: «الصرف»', () => {
     expect(words(page.byId('hand-out-refused'))).toContain('الحصص المتاحة لا تكفي: عدس بالخضار.');
   });
 
+  it('refused while another hand-out is open, that one stays open and nothing is said in it', async () => {
+    await open(COOK, '?open=out');
+    http.expectOne(`${HAND_OUTS}/out`).flush(OUT);
+    await settle();
+    await page.press('صرف');
+    const why = refusal('MealDistribution.InsufficientStock', 'الحصص المتاحة لا تكفي: عدس بالخضار.');
+    http.expectOne(`${HAND_OUTS}/${HAND_OUT_ID}/dispatch`).flush(why.body, why.options);
+    await settle();
+    expect(url()).toBe('/x?open=out');
+    expect(words(root())).not.toContain('الحصص المتاحة لا تكفي');
+    const [toast] = TestBed.inject(ToastBus).messages();
+    expect(toast).toMatchObject({ kind: 'danger' });
+    expect(toast.text).toContain('KMD_000001');
+    expect(toast.text).toContain('الحصص المتاحة لا تكفي: عدس بالخضار.');
+  });
+
   it('«تسليم» on a row opens its window at the delivery', async () => {
     await open(COOK);
     await page.press('تسليم');
@@ -136,6 +153,20 @@ describe('MealDistributionsList: «الصرف»', () => {
     await list([DRAFT]);
     expect(rows()).toEqual([['مسجد الرحمة', 'صرف']]);
     expect(page.all('[role="dialog"]')).toEqual([]);
+  });
+
+  it('no answer to a new hand-out: it may have been made, so this is said and the list is read again', async () => {
+    await open(COOK, '?new=1', []);
+    await page.press('عام');
+    await page.type(page.field('المستلم'), 'مسجد الرحمة');
+    await page.type(page.field('الوجبة'), 'm1');
+    await page.type(page.field('الحصص'), '5');
+    await page.press('حفظ وصرف');
+    http.expectOne({ method: 'POST', url: HAND_OUTS }).error(new ProgressEvent('error'));
+    await list([DRAFT]);
+    http.expectNone((r) => r.url.endsWith('/dispatch'));
+    expect(words(page.all('[role="dialog"] [role="alert"]')[0])).toBe('انقطع الاتصال قبل وصول الرد، وقد يكون الصرف أُنشئ. راجع قائمة الصرف قبل المحاولة مرة أخرى.');
+    expect(page.field('الحصص').value).toBe('5');
   });
 
   it('`?new=1&meal=…&batch=…` opens a new hand-out with them chosen, once', async () => {

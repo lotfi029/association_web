@@ -222,6 +222,7 @@
             hint="ابحث بالاسم"
             [options]="productOptions()"
             [loading]="productSearching()"
+            [failure]="productSearchFailure()"
             [value]="lineProductId()"
             [selectedLabel]="productLabel()"
             (valueChange)="lineProductId.set($event)"
@@ -376,6 +377,7 @@
 
 <ams-reason-dialog
   #cancelDialog
+  [(open)]="cancelOpen"
   title="إلغاء أمر الشراء"
   fieldLabel="سبب الإلغاء"
   description="لا يُلغى أمر له استلامات."
@@ -383,6 +385,7 @@
 />
 <ams-reason-dialog
   #closeDialog
+  [(open)]="closeOpen"
   title="إغلاق بما استُلم"
   fieldLabel="السبب"
   description="يُغلق الأمر بالكميات المستلمة ولا يُنتظر الباقي."

@@ -35,7 +35,8 @@
 }
 <p class="ams-receive__total">
   <span>إجمالي الفاتورة</span>
-  <strong>{{ money()(total()) }}</strong>
+  @let sum = total();
+  <strong>{{ sum === null ? '—' : money()(sum) }}</strong>
 </p>
 <div class="ams-receive__more">
   <ams-field data-testid="receive-notes" label="ملاحظات الاستلام (اختياري)" [disabled]="disabled()" [value]="notes()" (valueChange)="notes.set($event)" />

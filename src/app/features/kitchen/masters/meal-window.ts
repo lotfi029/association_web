@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -19,6 +19,7 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { enumLabel } from '@util/enum-labels';
+import { RecordCalls } from '@util/record-calls';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenDeleteDialog } from '../shared/kitchen-delete-dialog';
@@ -216,6 +217,7 @@ export class MealWindow {
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
   private readonly versionParam = drawerParam('version');
+  private readonly destroyed = inject(DestroyRef);
 
   readonly mealId = input<string | null>(null);
   /** Rendered on the meal's own page (inside `amsDrawerPage`). */
@@ -254,7 +256,9 @@ export class MealWindow {
     return e instanceof HttpErrorResponse && (e.status === 404 || e.status === 400);
   });
 
-  private readonly busy = signal(false);
+  /** The calls of the meal and version on screen: an answer that comes after another was opened is written nowhere on it. */
+  private readonly calls = new RecordCalls(computed(() => `${this.mealId()} ${this.activeId()}`));
+  private readonly busy = this.calls.busy;
   protected readonly working = computed(() => this.busy() || !!this.recipe()?.busy());
   /** A change is on its way: nobody leaves. A read is nothing to wait for. */
   private readonly saving = computed(() => this.busy() || !!this.recipe()?.saving());
@@ -289,24 +293,25 @@ export class MealWindow {
     return r?.at === place ? r.text : null;
   }
 
-  /** Runs one call. What is shown is read again whatever the answer, because a lost answer may still have been done. */
+  /** Runs one call; its value when it went through and what it was made for is still on screen. What is shown is read again
+   * whatever the answer, because a lost answer may still have been done. */
   private async run<T>(at: Place, call: Observable<T>, done: string): Promise<{ readonly value: T } | null> {
     if (this.working()) return null;
-    this.busy.set(true);
-    this.refusal.set(null);
-    try {
-      const value = await firstValueFrom(call);
-      this.toast.show(done, 'success');
-      return { value };
-    } catch (e) {
-      this.refusal.set({ at, text: e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الحفظ.' });
-      return null;
-    } finally {
-      this.busy.set(false);
-      this.detail.reload();
-      this.recipe()?.reload();
-      this.changed.emit();
-    }
+    const made = await this.calls.run(async (here) => {
+      this.refusal.set(null);
+      try {
+        const value = await firstValueFrom(call);
+        this.toast.show(done, 'success');
+        return here() ? { value } : null;
+      } catch (e) {
+        if (here()) this.refusal.set({ at, text: e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الحفظ.' });
+        return null;
+      }
+    });
+    this.detail.reload();
+    this.recipe()?.reload();
+    if (!this.destroyed.destroyed) this.changed.emit();
+    return made;
   }
 
   // ─── the recipe versions ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -361,8 +366,9 @@ export class MealWindow {
 
   protected async freeze(v: RecipeVersionSummary): Promise<void> {
     if (!this.savedFirst('recipe')) return;
+    const here = this.calls.watch();
     await this.run('recipe', this.api.freezeVersion(v.id), 'جُمّدت النسخة.');
-    this.freezing.set(false);
+    if (here()) this.freezing.set(false);
   }
 
   protected afterVersionDelete(): void {

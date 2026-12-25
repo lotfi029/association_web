@@ -5,14 +5,16 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
+import { type CreateAddress, mayCreate } from '@core/nav/create-type-rules';
+import { CREATE_TYPES, type CreateTypeId } from '@core/nav/create-types';
 import { canOpen } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
-import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
+import { KitchenPermissions } from '@core/permissions/permissions';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { KitchenHomeApiService } from '@data/kitchen/kitchen-home-api';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { KitchenDecision } from '@data/kitchen/models/kv2.model';
-import { mayStartKitchenOrder } from '@data/kitchen/purchase-order-start';
+import { injectMayStartOrder } from '@data/kitchen/purchase-order-start';
 import { type ActionTile, AmsActionTiles } from '@ui/action-tiles/action-tiles';
 import type { AttentionAction, AttentionItem } from '@ui/attention-list/attention-list';
 import { AmsButton } from '@ui/button/button';
@@ -34,9 +36,9 @@ interface Address {
   readonly query: Record<string, string>;
 }
 
-interface QuickButton extends Address {
+interface QuickButton {
   readonly tile: ActionTile;
-  readonly permission: Permission;
+  readonly create: CreateAddress;
 }
 
 interface Figure {
@@ -50,14 +52,18 @@ interface Figure {
   readonly to: Address | null;
 }
 
-const { Production, MealDistributions, MealWaste, Purchases } = KitchenPermissions;
+const { Production, Purchases } = KitchenPermissions;
 
-/** Each opens a window that has its own address, on the page that owns it. */
+const typeOf = (id: CreateTypeId): CreateAddress => CREATE_TYPES.find((t) => t.id === id)!;
+/** Not among the app's create types: «أمر شراء» there is the inventory's, with its own permission and page. */
+const KITCHEN_ORDER: CreateAddress = { permission: Purchases.Manage, path: '/kitchen/supply', query: { tab: 'purchase-orders', new: '1' } };
+
+/** Each opens a window that has its own address, on the page that owns it. The words are the kitchen's own. */
 const QUICK: readonly QuickButton[] = [
-  { tile: { id: 'line', icon: 'chef', title: 'بند إنتاج جديد', line: 'وجبة بعدد حصص وتاريخ', tone: 'none' }, permission: Production.Create, path: '/kitchen/production', query: { tab: 'lines', new: '1' } },
-  { tile: { id: 'hand-out', icon: 'utensils', title: 'صرف وجبات', line: 'من الوجبات الجاهزة', tone: 'none' }, permission: MealDistributions.Create, path: '/kitchen/meals', query: { tab: 'distributions', new: '1' } },
-  { tile: { id: 'order', icon: 'truck', title: 'أمر شراء جديد', line: 'مواد لمخازن المطبخ', tone: 'none' }, permission: Purchases.Manage, path: '/kitchen/supply', query: { tab: 'purchase-orders', new: '1' } },
-  { tile: { id: 'waste', icon: 'trash', title: 'هدر جديد', line: 'حصص تلفت أو لم تُصرف', tone: 'none' }, permission: MealWaste.Create, path: '/kitchen/meals', query: { tab: 'waste', new: '1' } },
+  { tile: { id: 'line', icon: 'chef', title: 'بند إنتاج جديد', line: 'وجبة بعدد حصص وتاريخ', tone: 'none' }, create: typeOf('production-line') },
+  { tile: { id: 'hand-out', icon: 'utensils', title: 'صرف وجبات', line: 'من الوجبات الجاهزة', tone: 'none' }, create: typeOf('meal-distribution') },
+  { tile: { id: 'order', icon: 'truck', title: 'أمر شراء جديد', line: 'مواد لمخازن المطبخ', tone: 'none' }, create: KITCHEN_ORDER },
+  { tile: { id: 'waste', icon: 'trash', title: 'هدر جديد', line: 'حصص تلفت أو لم تُصرف', tone: 'none' }, create: typeOf('meal-waste') },
 ];
 
 /**
@@ -117,6 +123,7 @@ export class KitchenHomePage {
   private readonly router = inject(Router);
   protected readonly number = number;
   private readonly has = (p: string): boolean => this.permissions.has(p);
+  private readonly startable = injectMayStartOrder();
 
   /** Cairo's; read again with the page, which may stay open past midnight. */
   private readonly today = signal(todayCairo());
@@ -145,11 +152,11 @@ export class KitchenHomePage {
   }
 
   // ─── the quick buttons ───
-  private readonly quickButtons = computed(() => QUICK.filter((q) => this.has(q.permission) && canOpen(q.path, this.has, q.query['tab'])));
+  private readonly quickButtons = computed(() => QUICK.filter((q) => mayCreate(q.create, this.has)));
   protected readonly quick = computed(() => this.quickButtons().map((q) => q.tile));
   protected add(id: string): void {
     const button = this.quickButtons().find((q) => q.tile.id === id);
-    if (button) this.go(button);
+    if (button) this.go(button.create);
   }
   private go({ path, query }: { readonly path: string; readonly query: Readonly<Record<string, string>> }): void {
     void this.router.navigate([path], { queryParams: query });
@@ -194,7 +201,7 @@ export class KitchenHomePage {
     if (this.drafts.error()) return 'other';
     const drafts = this.drafts.value();
     if (!drafts) return mayReadOrder(this.has) ? 'unknown' : 'other';
-    return drafts.some((o) => o.id === d.entityId && mayStartKitchenOrder(o, this.has)) ? 'startable' : 'other';
+    return drafts.some((o) => o.id === d.entityId && this.startable(o)) ? 'startable' : 'other';
   }
 
   protected readonly tasks = computed<readonly AttentionItem[]>(() => this.shown().map((d) => this.task(d, this.steps().get(d.key) ?? null)));

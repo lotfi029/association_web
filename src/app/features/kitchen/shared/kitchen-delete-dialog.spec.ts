@@ -1,5 +1,5 @@
 import { HttpTestingController } from '@angular/common/http/testing';
-import { Component, viewChild } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -14,10 +14,11 @@ const preview = (over: object = {}) => ({
 
 @Component({
   imports: [KitchenDeleteDialog],
-  template: `<app-kitchen-delete-dialog kind="run" id="r1" label="التشغيلة" (deleted)="told = told + 1" />`,
+  template: `<app-kitchen-delete-dialog kind="run" [id]="id()" label="التشغيلة" (deleted)="told = told + 1" />`,
 })
 class Host {
   readonly dialog = viewChild.required(KitchenDeleteDialog);
+  readonly id = signal('r1');
   told = 0;
 }
 
@@ -80,6 +81,34 @@ describe('KitchenDeleteDialog', () => {
     expect(fixture.componentInstance.told).toBe(0);
     await page.press('حذف');
     expect(deletes()[0].request.body).toEqual({ reason: 'تجربة', token: 't2' });
+  });
+
+  it('another record under it closes it: what was asked about one is never done to the other', async () => {
+    http.expectOne(`${RUN}/delete-preview`).flush(preview());
+    await settle();
+    await page.type(page.field('سبب الحذف'), 'تجربة');
+    fixture.componentInstance.id.set('r2');
+    await settle();
+    expect(shown()).toBeNull();
+    expect(deletes()).toEqual([]);
+  });
+
+  it('an answer that comes after another record was opened closes nothing there', async () => {
+    http.expectOne(`${RUN}/delete-preview`).flush(preview());
+    await settle();
+    await page.type(page.field('سبب الحذف'), 'تجربة');
+    await page.press('حذف');
+    const [late] = deletes();
+    fixture.componentInstance.id.set('r2');
+    await settle();
+    void fixture.componentInstance.dialog().start();
+    await settle();
+    http.expectOne('/api/kitchen/production-runs/r2/delete-preview').flush(preview({ id: 'r2', number: 'KPR_2', token: 't2' }));
+    await settle();
+    late.flush({ logId: 'g1', entity: 'ProductionRun', number: 'KPR_1', rowCount: 3, cancelledDocuments: [] });
+    await settle();
+    expect(words(shown())).toContain('KPR_2');
+    expect(fixture.componentInstance.told).toBe(0);
   });
 
   it('a record that cannot be deleted says why, and offers no «حذف»', async () => {

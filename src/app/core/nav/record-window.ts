@@ -2,7 +2,7 @@ import { InjectionToken, inject } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { Permission } from '@core/permissions/permissions';
 import { tabAnyOf } from './ia';
-import { recordPageAnyOf } from './record-pages';
+import { PURCHASE_ORDER_READ, recordPageAnyOf } from './record-pages';
 
 /** A record that has a side window of its own; a stock document also names its type's tab on «المستندات». */
 export type RecordRef =
@@ -46,7 +46,7 @@ export function recordAnyOf(ref: RecordRef): readonly Permission[] {
       return tabAnyOf('kprod', 'lines');
     // Who the API's read of the order lets in: the kitchen's own tab also opens with `Kitchen.Store.View`, which that read refuses.
     case 'kitchenPurchaseOrder':
-      return ['Inventory.PurchaseOrders.View', 'Kitchen.Purchases.Receive', 'Kitchen.Purchases.Manage', 'Kitchen.MaterialRequests.Submit'];
+      return PURCHASE_ORDER_READ;
     case 'mealBatch':
       return tabAnyOf('kmeals', 'batches');
     case 'meal':

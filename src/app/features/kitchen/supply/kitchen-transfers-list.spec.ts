@@ -95,6 +95,29 @@ describe('KitchenTransfersList: receiving an old transfer', () => {
     expect(words(windows()[0])).toContain('استُلم التحويل من قبل.');
   });
 
+  it('a quantity of three decimals is received as typed', async () => {
+    await open([SEES, RECEIVES], [transfer({ lines: [sent({ sentQty: 1.005 }), sent({ documentLineId: 'd2', itemId: 'i2', sentQty: 20 })] })]);
+    await page.type(page.field('المستلَم', 1), '16.1');
+    await page.type(page.field('سبب النقص'), 'انسكب');
+    await page.press('تأكيد الاستلام');
+    expect(http.expectOne((r) => r.method === 'POST').request.body.lines).toEqual([{ documentLineId: 'd1', receivedQty: 1.005 }, { documentLineId: 'd2', receivedQty: 16.1 }]);
+  });
+
+  it('a refusal that comes after another transfer was opened is not said on it', async () => {
+    await open([SEES, RECEIVES], [transfer(), transfer({ documentId: 't2', number: 'ST_000032' })]);
+    await page.press('تأكيد الاستلام');
+    const late = http.expectOne((r) => r.method === 'POST');
+    await harness.navigateByUrl('/kitchen/supply?open=t2');
+    await settle();
+    await page.type(page.field('المستلَم'), '4');
+    const { body, options } = refusal('Transfer.Received', 'استُلم التحويل من قبل.');
+    late.flush(body, options);
+    await settle();
+    expect(words(windows()[0])).toContain('ST_000032');
+    expect(words(windows()[0])).not.toContain('استُلم التحويل من قبل.');
+    expect(page.field('المستلَم').value).toBe('4');
+  });
+
   it('who may not receive reads it only', async () => {
     await open([SEES]);
     expect(words(windows()[0])).toContain('بصل');

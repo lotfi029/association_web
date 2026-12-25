@@ -73,6 +73,25 @@ describe('PurchaseOrderDrawer on the inventory side stays as it was', () => {
     });
   });
 
+  it('the total of a receipt is «—» while an item that arrived has no price; one that did not arrive hides nothing', async () => {
+    const { settle } = await openOrderWindow({
+      side: 'inventory', held: [MANAGE, KITCHEN_RECEIVE],
+      order: order({ status: 'InProgress', lines: [orderLine({ estimatedUnitCost: 30 }), orderLine({ id: 'l2', productId: 'p2', productNameAr: 'زيت', quantity: 2, estimatedUnitCost: null })] }),
+    });
+    button('استلام في المطبخ')!.click();
+    await settle();
+    const dialog = document.querySelector('.ams-dialog')!;
+    const total = () => [...dialog.querySelectorAll('p')].find((p) => p.textContent!.includes('إجمالي الفاتورة'))!.querySelector('strong')!.textContent!.trim();
+    expect(total()).toBe('—');
+    type(control('كمية زيت', dialog), '0');
+    await settle();
+    expect(total()).toContain('150');
+    type(control('كمية زيت', dialog), '2');
+    type(control('سعر زيت', dialog), '10');
+    await settle();
+    expect(total()).toContain('170');
+  });
+
   it('closing short and cancelling ask for a reason', async () => {
     const { http, settle } = await openOrderWindow({ side: 'inventory', held: [MANAGE], order: order({ status: 'PartiallyReceived' }) });
     expect(actions()).toEqual(['إغلاق بما استُلم', 'طباعة التقرير']);

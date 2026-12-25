@@ -3,6 +3,7 @@ import { number } from '@core/format/format';
 import type { KitchenStoreItem } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { hasThreeDecimals } from '@util/quantity';
 
 /** One editable row of a kitchen return / write-off: an item from the kitchen store and its quantity (3 decimals). */
 export interface StoreItemLine {
@@ -12,7 +13,7 @@ export interface StoreItemLine {
 
 /** The 3-decimal rule every kitchen material quantity follows (API: quantities take 3 decimals). */
 export function validQty(q: number | null | undefined): q is number {
-  return q !== null && q !== undefined && Number.isFinite(q) && q > 0 && Math.round(q * 1000) === q * 1000;
+  return q !== null && q !== undefined && q > 0 && hasThreeDecimals(q);
 }
 
 /**
@@ -37,7 +38,7 @@ export function validQty(q: number | null | undefined): q is number {
     </ul>
     <ams-button variant="secondary" (click)="add()">إضافة صنف</ams-button>
   `,
-  styleUrl: '../meals-out/hand-out.scss',
+  styleUrl: '../shared/kitchen-records.scss',
 })
 export class StoreItemLines {
   readonly storeItems = input<readonly KitchenStoreItem[]>([]);

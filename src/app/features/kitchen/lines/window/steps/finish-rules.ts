@@ -1,5 +1,6 @@
 import { number } from '@core/format/format';
 import type { RunPreviewItem } from '@data/kitchen/models/kv2.model';
+import { hasThreeDecimals } from '@util/quantity';
 
 /** One material as it is typed about: what was used of it, what was wasted, and why it differs from its plan. */
 export interface FinishRow {
@@ -20,7 +21,6 @@ export interface FinishProblem {
 const VARIANCE_PERCENT = 10;
 /** Quantities are the store's: three decimals. Whole thousandths compare exactly, as the API's decimals do. */
 const thousandths = (value: number): number => Math.round(value * 1000);
-const isQuantity = (value: number): boolean => Math.abs(value * 1000 - thousandths(value)) < 1e-6;
 
 /** API `FinishProductionLineHandler`: more than 10% away from the plan, either way. An item with no plan never needs one. */
 export function needsReason(planned: number, used: number | null): boolean {
@@ -43,7 +43,7 @@ export function finishProblem(servings: number, max: number, rows: readonly Fini
     if (used === null) return refuse('used', `اكتب ما استُهلك من «${name}»، أو صفرًا.`);
     for (const [field, value] of [['used', used], ['wasted', wasted ?? 0]] as const) {
       if (value < 0) return refuse(field, 'الكمية لا تكون سالبة.');
-      if (!isQuantity(value)) return refuse(field, 'الكمية بثلاثة أرقام عشرية على الأكثر.');
+      if (!hasThreeDecimals(value)) return refuse(field, 'الكمية بثلاثة أرقام عشرية على الأكثر.');
     }
     const taken = thousandths(used) + thousandths(wasted ?? 0);
     if (taken > thousandths(item.available)) {

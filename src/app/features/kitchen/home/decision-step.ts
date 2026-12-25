@@ -3,6 +3,7 @@ import { recordAnyOf } from '@core/nav/record-window';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import type { KitchenDecision } from '@data/kitchen/models/kv2.model';
 import type { LineActionId } from '../lines/line-now';
+import { mayHandOut, mayWaste } from '../shared/kitchen-doors';
 
 /** What the one button of a decision does. */
 export type DecisionStep =
@@ -20,7 +21,7 @@ export type DraftOrder = 'startable' | 'other' | 'unknown';
 
 type Has = (permission: string) => boolean;
 
-const { Production, MaterialRequests, Purchases, MealDistributions, MealWaste, Stock } = KitchenPermissions;
+const { Production, MaterialRequests, Purchases } = KitchenPermissions;
 
 /** The read of the order itself, narrower than the tab that lists it. */
 export const mayReadOrder = (has: Has): boolean => recordAnyOf({ kind: 'kitchenPurchaseOrder', id: '' }).some(has);
@@ -29,12 +30,11 @@ export const mayOpenLine = (has: Has): boolean => canOpen('/kitchen/production',
 /** The API's action codes (`GetKitchenDecisions`), each to its step, or null when this person may not take it. */
 const STEPS: Readonly<Record<string, (id: string, has: Has) => DecisionStep | null>> = {
   distribute: (id, has) =>
-    has(MealDistributions.Create) && canOpen('/kitchen/meals', has, 'distributions')
+    mayHandOut(has)
       ? { do: 'go', label: 'صرف', path: '/kitchen/meals', query: { tab: 'distributions', new: '1', batch: id } }
       : null,
   waste: (id, has) =>
-    // The waste window picks from the batches, which are a read of their own.
-    has(MealWaste.Create) && has(Stock.View) && canOpen('/kitchen/meals', has, 'waste')
+    mayWaste(has)
       ? { do: 'go', label: 'هدر', path: '/kitchen/meals', query: { tab: 'waste', new: '1', batch: id } }
       : null,
   buy: (id, has) => (has(MaterialRequests.Submit) ? line('شراء المواد', id, 'purchase', has) : null),

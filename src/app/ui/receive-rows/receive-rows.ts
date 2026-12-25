@@ -78,7 +78,12 @@ export class AmsReceiveRows {
       };
     }),
   );
-  protected readonly total = computed(() => round(this.entries().reduce((sum, e) => sum + (e.qty ?? 0) * (e.rate ?? 0), 0), 2));
+  /** Null while something that arrived has no price: the invoice is then not known. */
+  protected readonly total = computed(() => {
+    const arrived = this.entries().filter((e) => e.qty);
+    if (arrived.some((e) => e.rate === null)) return null;
+    return round(arrived.reduce((sum, e) => sum + e.qty! * e.rate!, 0), 2);
+  });
 
   protected edit(rowId: string, change: Typed): void {
     this.typed.update((all) => ({ ...all, [rowId]: { ...all[rowId], ...change } }));

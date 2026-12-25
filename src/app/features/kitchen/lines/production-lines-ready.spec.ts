@@ -219,6 +219,13 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
     expect(lines.filter((l) => buttonOf(l.id)).map((l) => l.id)).toEqual(['l1', 'l6']);
   });
 
+  it('«صرف» is not there for who may not open the hand-outs', async () => {
+    batches = [{ lineId: 'l8', remaining: 12 }];
+    await open(SEEDED_COOK.filter((p) => p !== 'Kitchen.MealDistributions.View'));
+    await page.press('الكل 9');
+    expect(needs('l8')).toEqual(['وجبات جاهزة للصرف', null]);
+  });
+
   it('asks once for the whole list, never for each line, and only for what a line on screen depends on', async () => {
     await open();
     const others = () => reads.filter((r) => !r.startsWith(`${LINES}?`) && !r.includes('/facets') && /production-lines|material-requests|meal-batches/.test(r)).sort();

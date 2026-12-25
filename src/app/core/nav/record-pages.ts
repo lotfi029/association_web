@@ -36,6 +36,9 @@ export function recordPageLink(kind: RecordPageKind, id: string | null | undefin
  * order numbers all use this one list, so they never drift. */
 export const KITCHEN_PO_PAGE_READ = ['Kitchen.Purchases.Receive', 'Kitchen.Purchases.Manage', 'Kitchen.MaterialRequests.Submit'] as const;
 
+/** Who the API's reads of the purchase orders let in, one and all: the inventory's readers and the kitchen's. */
+export const PURCHASE_ORDER_READ: readonly Permission[] = ['Inventory.PurchaseOrders.View', ...KITCHEN_PO_PAGE_READ];
+
 /** A purchase order's page on the kitchen side, for a caller who may open it; else null. */
 export function kitchenOrderPageLink(id: string, has: (permission: string) => boolean): string | null {
   return KITCHEN_PO_PAGE_READ.some((p) => has(p)) ? `/kitchen/supply/purchase-orders/${id}` : null;

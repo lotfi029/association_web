@@ -143,7 +143,13 @@ const SUPPLY: Readonly<Record<string, string>> = { Transfer: 'تحويل', Purch
               @for (r of d.materialRequests; track r.id) {
                 @let rs = requestStatus(r.status);
                 <tr>
-                  <td><a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a></td>
+                  <td>
+                    @if (store.canOpenRequests()) {
+                      <a routerLink="/kitchen/supply" [queryParams]="{ tab: 'material-requests', open: r.id }" dir="ltr">{{ r.number }}</a>
+                    } @else {
+                      <bdi dir="ltr">{{ r.number }}</bdi>
+                    }
+                  </td>
                   <td><ams-pill [variant]="rs.variant">{{ rs.label }}</ams-pill></td>
                   <td dir="ltr">{{ r.transferDocumentNumber ?? '—' }}</td>
                   <td dir="ltr">{{ r.purchaseOrderNumber ?? '—' }}</td>

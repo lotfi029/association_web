@@ -40,7 +40,7 @@ export function orderProviders(held: readonly string[]) {
         resolveSuppliers: () => undefined, resolveItems: () => undefined,
       },
     },
-    { provide: ScopeStore, useValue: { canOperateWarehouse: () => true } },
+    { provide: ScopeStore, useValue: { canOperateWarehouse: () => true, ensureWarehouseScopeLoaded: () => undefined } },
   ];
 }
 

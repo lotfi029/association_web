@@ -41,7 +41,9 @@
       label="إضافة صنف"
       placeholder="ابحث عن صنف…"
       [disabled]="disabled()"
-      [options]="productOptions()"
+      [options]="products.options()"
+      [loading]="products.searching()"
+      [failure]="products.failure()"
       (searchChanged)="searchProducts($event)"
       (valueChange)="add($event)"
     />

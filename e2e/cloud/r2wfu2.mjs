@@ -25,12 +25,11 @@ async function collect(loanId, account, amount) {
     notes: 'KPROOF',
   });
   await submitIfDraft('LoansOfficer', r.transactionId);
-  await must('FinanceManager', 'POST', `/api/finance/transactions/${r.transactionId}/approve`, {});
   return r;
 }
 
 try {
-  // ─── data: one loan of this run, four approved collections (one 1,300 ≠ the installment), one reversed ───────────
+  // ─── data: one loan of this run, three posted collections (one 1,300 ≠ the installment), one reversed ───────────
   const world = await loanWorld(TAG);
   const account = await fundedAccount(TAG, { label: 'خزينة التحصيل', amount: 30000 });
   const name = `KPROOF-مستفيد تحصيلات ${TAG}`;
@@ -71,7 +70,6 @@ try {
     )
   ).id;
   await submitIfDraft('FinanceManager', rev);
-  await must('Admin', 'POST', `/api/finance/transactions/${rev}/approve`, {});
   log(
     `data ${TAG}: loan ${loan.number}, collections ${cs.map((c) => c.number).join(', ')} (last reversed)`,
   );

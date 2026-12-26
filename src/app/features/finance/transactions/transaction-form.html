@@ -1,12 +1,14 @@
 <div class="formgrid" data-testid="transaction-form">
   @if (type() === 'Transfer') {
     <app-account-picker
+      data-field="fromAccountId"
       label="من حساب"
       [selectedLabel]="accountLabel(value().fromAccountId)"
       [value]="value().fromAccountId"
       (valueChange)="set('fromAccountId', $event)"
     />
     <app-account-picker
+      data-field="toAccountId"
       label="إلى حساب"
       hint="خزينة↔بنك، بنك↔بنك، خزينة↔خزينة؛ بين صندوقين = تمويل."
       [selectedLabel]="accountLabel(value().toAccountId)"
@@ -15,6 +17,7 @@
     />
   } @else {
     <app-account-picker
+      data-field="accountId"
       label="الحساب"
       [fundId]="accountFundId()"
       [selectedLabel]="accountLabel(value().accountId)"
@@ -23,15 +26,17 @@
     />
     @if (!settling()) {
     <ams-field
+      data-field="categoryId"
       label="البند"
       kind="select"
       [options]="categoryOptions()"
       [value]="value().categoryId ?? ''"
-      (valueChange)="set('categoryId', $any($event))"
+      (valueChange)="setCategory($any($event))"
     />
     }
   }
   <ams-field
+    data-field="amount"
     label="المبلغ"
     kind="number"
     [step]="0.01"
@@ -41,7 +46,7 @@
     [value]="$any(value().amount)"
     (valueChange)="set('amount', $any($event))"
   />
-  <ams-field label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $any($event) ?? '')" />
+  <ams-field data-field="date" label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $any($event) ?? '')" />
   <!-- FW: the quick window (compact) asks the required fields; payment method and the party come with «المزيد». -->
   @if (!compact()) {
     <ams-field

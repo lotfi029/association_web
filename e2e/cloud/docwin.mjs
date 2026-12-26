@@ -13,6 +13,8 @@
 //   5  a draft: what is missing, «إكمال» goes to the first field and becomes «ترحيل» once all is filled; one main button
 //   6  print, the file (added, then under a step of the timeline and downloaded), the receipt and the loan links, the page
 //   7  the kitchen-only accountant opens a general-fund document: no figure at all (desktop)
+//   8  a draft with something typed and not saved: the X, Escape, a click outside and a link of its page ask first; staying
+//      keeps the text, leaving saves nothing; no «فتح كصفحة» meanwhile. Nothing typed, or saved: no question
 //   Every session: no failed call (≥ 400) but the refusals asked for, no GUID, no Latin outside dir="ltr", no foreign date,
 //   nothing scrolls sideways, no serious axe finding.
 //   Not proved: a starting balance. It is a line of the account's ledger with no document, so there is nothing to open.
@@ -334,6 +336,78 @@ async function fileAndPage(s, name, id, refused) {
   await clean(s, `${name} page`, refused);
 }
 
+/** 8: leaving with something typed. The draft goes on to `fileAndPage`. */
+async function unsaved(s, name, id, refused) {
+  const { page } = s;
+  const label = `${name} unsaved`;
+  const question = page.getByRole('dialog', { name: 'تغييرات لم تُحفظ' });
+  const answer = async (button) => {
+    await question.getByRole('button', { name: button, exact: true }).click();
+    await question.waitFor({ state: 'detached' });
+  };
+  const notes = tid(page, 'transaction-form').getByLabel('البيان', { exact: true });
+  const isOpen = async () => new URL(page.url()).searchParams.get('open') === id && (await tid(page, 'tx-path').count()) === 1;
+  const closed = () => proof.until(`${label}: the window is closed, with no question left`, async () => !new URL(page.url()).searchParams.has('open') && (await tid(page, 'drawer-window').count()) === 0);
+  const before = (await read(id)).notes;
+  const typed = `${before} معدّل`;
+  const ways = [
+    ['the X', () => tid(win(page), 'drawer-close').click()],
+    ['Escape', () => page.keyboard.press('Escape')],
+    // The top right corner is outside the window at both widths.
+    ['a click outside', () => page.mouse.click(page.viewportSize().width - 8, 8)],
+  ];
+
+  for (const [way, go] of ways) {
+    await openDoc(page, id);
+    await go();
+    await closed();
+  }
+  proof.check(`${label}: nothing typed, nothing asked`, (await question.count()) === 0, '');
+
+  await openDoc(page, id);
+  proof.check(`${label}: «فتح كصفحة» is offered before anything is typed`, (await tid(page, 'drawer-page-link').count()) === 1, '');
+  await notes.fill(typed);
+  await proof.until(`${label}: and not while something is typed`, async () => (await tid(page, 'drawer-page-link').count()) === 0);
+  for (const [way, go] of ways) {
+    await go();
+    await question.waitFor({ timeout: 10000 });
+    if (way === 'the X') await proof.axe(s, `${label} question`);
+    await answer('متابعة التعديل');
+    proof.check(`${label}: ${way} asks, and staying keeps the text`, (await isOpen()) && (await notes.inputValue()) === typed, page.url());
+  }
+  const mark = s.net.length;
+  await ways[0][1]();
+  await answer('تجاهل التغييرات');
+  await closed();
+  proof.check(`${label}: leaving saved nothing`, !s.net.slice(mark).some((c) => c.method === 'PUT') && (await read(id)).notes === before, '');
+
+  await openDoc(page, id);
+  await notes.fill(typed);
+  await tid(page, 'tx-save').click();
+  await proof.until(`${label}: «حفظ المسودة» saved it`, async () => (await read(id)).notes === typed);
+  await settled(page);
+  await ways[0][1]();
+  await closed();
+  await clean(s, label, refused);
+
+  const at = `/finance/transactions/${id}`;
+  await visit(page, at);
+  await tid(page, 'tx-path').waitFor({ timeout: 15000 });
+  await settled(page);
+  await notes.fill(before);
+  const back = page.locator('app-detail-page nav.crumbs a');
+  await back.click();
+  await question.waitFor({ timeout: 10000 });
+  await answer('متابعة التعديل');
+  proof.check(`${label}: its page asks, and staying keeps the text`, new URL(page.url()).pathname === at && (await notes.inputValue()) === before, page.url());
+  await back.click();
+  await answer('تجاهل التغييرات');
+  await page.waitForURL((u) => u.pathname === '/finance/transactions');
+  await settled(page);
+  proof.check(`${label}: leaving the page saved nothing`, (await read(id)).notes === typed, '');
+  await clean(s, `${label} page`, refused);
+}
+
 /** 7: a document of a fund the caller may not see. */
 async function hiddenFund(browser, id) {
   const role = 'KitchenAccountant';
@@ -356,6 +430,7 @@ async function walk(s, name, d) {
     await reverse(s, name, d.mine[name].pay);
     if (name === 'desktop') refused.push(await refusedByBalance(s, d.ids.spent));
     await incompleteDraft(s, name, d, refused);
+    await unsaved(s, name, d.mine[name].draft, refused);
     await fileAndPage(s, name, d.mine[name].draft, refused);
   } catch (e) {
     proof.fail(`${name} threw: ${e.stack ?? e}`);

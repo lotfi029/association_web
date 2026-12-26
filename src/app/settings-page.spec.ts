@@ -39,8 +39,6 @@ const LETTERHEAD = {
   registrationYear: '2014',
   address: null,
   phone: '0861234567',
-  hasCustomLogo: true,
-  logoId: 'l1',
   isSaved: true,
   updatedAtUtc: null,
   signInLine1: 'سطر محفوظ',

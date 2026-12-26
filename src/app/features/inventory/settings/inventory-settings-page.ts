@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { SettingsPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions } from '@core/permissions/permissions';
 import { InventorySettingsApiService } from '@data/inventory/inventory-settings-api.service';
 import { INVENTORY_SETTING_KEYS, InventorySettingItem } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -104,7 +104,7 @@ export class InventorySettingsPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
-  protected readonly SettingsPermissions = SettingsPermissions;
+  protected readonly InventoryPermissions = InventoryPermissions;
   protected readonly referenceStore = inject(ReferenceStore);
 
   protected readonly settings = safeHttpResource<readonly InventorySettingItem[]>(() => '/api/inventory/settings');

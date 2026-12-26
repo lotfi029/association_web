@@ -31,7 +31,7 @@ describe('IA (D1)', () => {
     expect(tabs('ftx')).toEqual(['register الحركات', 'entries التسويات البسيطة', 'open المستحقات المفتوحة', 'parties حسابات الكفلاء والمستفيدين']);
     expect(tabs('facc')).toEqual(['accounts الخزائن والحسابات', 'reconciliations الجرد والمطابقة']);
     expect(tabs('ffund')).toEqual(['funds الصناديق']);
-    expect(tabs('floan')).toEqual(['dashboard اللوحة', 'loans المستفيدون والقروض', 'collections التحصيلات', 'setup أنواع التمويل والإعدادات']);
+    expect(tabs('floan')).toEqual(['dashboard المطلوب الآن', 'loans القروض', 'collections التحصيلات', 'setup أنواع التمويل والإعدادات']);
     expect(tabs('fset')).toEqual(['categories بنود الإيرادات والمصروفات', 'settings إعدادات الحسابات']);
     expect(fin.pages.flatMap((p) => p.tabs.flatMap((t) => (t.badgeKeys ?? []).map((key) => `${p.id}.${t.id} ${key}`)))).toEqual(['ftx.register fRev', 'floan.dashboard lnLate']);
   });

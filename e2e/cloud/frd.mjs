@@ -667,7 +667,7 @@ async function parties() {
   await r.context.close();
 }
 
-// W6 loans: the dashboard (four tiles, the late and centre tables, no chart), the list's views = X-Total-Count and its next
+// W6 loans: «ملخص القروض» (four tiles, the centre table, no chart), the list's views = X-Total-Count and its next
 // step, the window band and the paid run collapsed, collections' views and tiles, the collection form in the side window.
 async function loans() {
   const LOAN_FUND = fin.FUND.loan();
@@ -698,26 +698,25 @@ async function loans() {
   const s = await login(browser, 'Admin');
   const { page } = s;
   let mark = s.net.length;
-  await visit(page, '/finance/loans?tab=dashboard');
+  await visit(page, '/finance/loans?tab=loans&summary=center');
   await settle(page);
   await tid(page, 'dash-overall').waitFor();
-  await clean(s, 'loans dashboard', mark);
+  await clean(s, 'loans summary', mark);
   const dash = await must('Admin', 'GET', '/api/finance/loans/dashboard');
-  proof.check('dashboard: four tiles', (await tid(page, 'dash-overall').locator('ams-stat-card').count()) === 4, '');
-  proof.check('dashboard: «إجمالي المحصل» = the API', num(await tid(page, 'k-collected').innerText().then((t) => t.split('\n').find((l) => /\d/.test(l)) ?? t)) === dash.overall.collected, `${dash.overall.collected}`);
-  proof.check('dashboard: the late table = topLate', (await tid(page, 'dash-top-late').locator('tbody tr:not(:has(.empty))').count()) === dash.topLate.length, `${dash.topLate.length}`);
-  proof.check('dashboard: the centre table = byCenter, «الإنجاز» a percentage', (await tid(page, 'dash-centers').locator('tbody tr').count()) === dash.byCenter.length
-    && (await tid(page, 'dash-centers-total').innerText()).includes('٪'), `${dash.byCenter.length}`);
-  proof.check('dashboard: no chart', (await page.locator('main svg:not(.ams-icon):not([aria-hidden="true"]), main canvas, .bars, .hbars, [data-testid="dash-months"]').count()) === 0, '');
-  await page.screenshot({ path: join(OUT, 'frd-loans-dashboard.png') });
+  proof.check('summary: four tiles', (await tid(page, 'dash-overall').locator('ams-stat-card').count()) === 4, '');
+  proof.check('summary: «إجمالي المحصل» = the API', num(await tid(page, 'k-collected').innerText().then((t) => t.split('\n').find((l) => /\d/.test(l)) ?? t)) === dash.overall.collected, `${dash.overall.collected}`);
+  proof.check('summary: the centre table = byCenter, «الإنجاز» a percentage', (await tid(page, 'dash-groups').locator('tbody tr').count()) === dash.byCenter.length
+    && (await tid(page, 'dash-groups-total').innerText()).includes('٪'), `${dash.byCenter.length}`);
+  proof.check('summary: no chart', (await page.locator('main svg:not(.ams-icon):not([aria-hidden="true"]), main canvas, .bars, .hbars, [data-testid="dash-months"]').count()) === 0, '');
+  await page.screenshot({ path: join(OUT, 'frd-loans-summary.png') });
 
-  // the list: views = X-Total-Count; the Active row offers «تحصيل قسط», the Draft «أكمل القرض».
+  // the list: views = X-Total-Count; the Active row offers «تحصيل قسط», the Draft «صرف القرض».
   mark = s.net.length;
   await visit(page, '/finance/loans?tab=loans');
   await settle(page);
   await tid(page, 'saved-views').waitFor();
   await clean(s, 'loans list', mark);
-  const VIEWS = { all: '', regular: 'status=Regular', late: 'status=Late', drafts: 'lifecycle=Draft', paid: 'status=Paid' };
+  const VIEWS = { open: 'lifecycle=Active', late: 'status=Late', paid: 'status=Paid', all: '' };
   for (const [id, q] of Object.entries(VIEWS)) {
     const chip = page.locator(`[data-view="${id}"]`);
     await chip.click();
@@ -735,7 +734,7 @@ async function loans() {
   await page.locator('.filters input[placeholder^="الاسم أو الرقم القومي"]').fill(`KPROOF-FRD مستفيد 2 ${TAG}`);
   await page.waitForTimeout(700);
   await settle(page);
-  proof.check('the Draft loan offers «أكمل القرض»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="open"]').innerText().catch(() => '')).includes('أكمل القرض'), '');
+  proof.check('the Draft loan offers «صرف القرض»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="payout"]').innerText().catch(() => '')).includes('صرف القرض'), '');
 
   // the window: the band and the paid run as one row.
   mark = s.net.length;

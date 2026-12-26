@@ -42,7 +42,7 @@ const BLOCKING: Readonly<Record<string, string>> = {
 };
 
 /**
- * R2W4 (G4-B, prototype `lncol`): the one collection form (plan §4 rule 2) — every «تحصيل» button opens it: the dashboard
+ * R2W4 (G4-B, prototype `lncol`): the one collection form (plan §4 rule 2) — every «تحصيل» button opens it: «المطلوب الآن»
  * worklist, the loans list, the loan page, and the page action «تحصيل قسط» (which adds the borrower picker: national ID,
  * name or phone, the village beside each name).
  * Fields: amount (the row's amount this month, else the next installment), date (≤ today), account (the loan-fund

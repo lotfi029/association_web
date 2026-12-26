@@ -24,8 +24,8 @@
 
 <ams-card [flush]="true">
   <div class="filters" data-testid="collections-filters">
-    <ams-phone-filters>
     <ams-date-range [from]="from() ?? ''" [to]="to() ?? ''" (fromChange)="from.set($event || null)" (toChange)="to.set($event || null)" />
+    <ams-phone-filters>
     <ams-field
       label="الحالة"
       kind="select"

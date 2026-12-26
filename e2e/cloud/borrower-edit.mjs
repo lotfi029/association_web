@@ -1,6 +1,6 @@
 // «تعديل المستفيد» live web proof, through the real /login. KPROOF- data through the API in node; nothing is deleted.
 // Admin (holds Finance.Loans.Manage), on a desktop and then on a phone, each with its own borrowers:
-//   1. dashboard - a late borrower with no phone: «تعديل المستفيد» opens the window, the phone is saved, the row offers «اتصال».
+//   1. «المطلوب الآن» - a late borrower with no phone: «تعديل المستفيد» opens the window, the phone is saved, the row offers «اتصال».
 //   2. window    - the loan window: Escape closes only the borrower's window and the focus goes back to its button; a new phone
 //                  shows in the loan window after the save. The loan's own page opens the same window over it.
 //   3. refusals  - a national ID already used is refused under its field (the one expected 409); «إيقاف» asks, stops, and keeps
@@ -66,7 +66,7 @@ async function ready(page) {
 }
 
 // ─── data ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-/** An existing loan with late installments (no payout, no account), for a new borrower with no phone. */
+/** An existing, activated loan with late installments (no payout, no account), for a new borrower with no phone. */
 async function lateLoan(world, name) {
   const { id } = await must('Admin', 'POST', '/api/finance/loans/opening', {
     borrowerId: null,
@@ -74,6 +74,8 @@ async function lateLoan(world, name) {
     productId: world.product, projectId: world.project, registrationDate: daysAgo(100), executionDateOverride: null, guarantor: null, notes: 'KPROOF',
     collectedToDate: 0, asOfDate: today(),
   });
+  // «المطلوب الآن» counts it late once it is activated; before that it only waits.
+  await must('Admin', 'POST', `/api/finance/loans/${id}/activate`, {});
   const { loan } = await must('Admin', 'GET', `/api/finance/loans/${id}`);
   return { id, number: loan.number, borrower: loan.borrowerId, name };
 }

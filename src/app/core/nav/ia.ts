@@ -634,42 +634,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         tabParam: 'tab',
         // NOAPP: the approvals queue is gone; an old `?tab=approvals` link lands on the register.
         tabAliases: { approvals: 'register' },
-        // D7 (FinOverview «تسجيل حركة»): the register's three «جديد» buttons.
-        actionsLabel: 'تسجيل حركة',
-        actions: [
-          {
-            id: 'income',
-            label: 'قبض',
-            detail: 'تبرع أو إيراد يدخل حسابًا',
-            tab: 'register',
-            permission: 'Finance.Transactions.Create',
-            query: { kind: 'Income' },
-          },
-          {
-            id: 'expense',
-            label: 'صرف',
-            detail: 'مصروف يُدفع من حساب',
-            tab: 'register',
-            permission: 'Finance.Transactions.Create',
-            query: { kind: 'Expense' },
-          },
-          {
-            id: 'transfer',
-            label: 'تحويل',
-            detail: 'بين حسابين أو صندوقين',
-            tab: 'register',
-            permission: 'Finance.Transactions.Create',
-            query: { kind: 'Transfer' },
-          },
-          // R2W6 (G6-A): an entry moves no money — its form opens with the question «هل دخلت أو خرجت فلوس…؟».
-          {
-            id: 'entry',
-            label: 'تسوية بسيطة',
-            detail: 'بلا حركة فلوس (فاتورة لم تُدفع، مستحق لنا…)',
-            tab: 'entries',
-            permission: 'Finance.Entries.Create',
-          },
-        ],
+        // No header button: the list has its own three, «قبض», «صرف» and «تحويل».
         tabs: [
           tab('register', 'الحركات', ['Finance.Transactions.View'], 'fund', {
             badgeKeys: ['fRev'],

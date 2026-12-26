@@ -54,29 +54,33 @@
     (rowClicked)="openRow($event.id)"
   >
     <ng-template amsCellTemplate="title" let-row>
-      <span class="frd-title">
-        <b>{{ title(row) }}</b>
-        @if (row.party?.nameAr && row.party.nameAr !== title(row)) {
-          <span class="sub" data-testid="tx-row-party">لحساب {{ row.party.nameAr }}</span>
-        }
-        <span class="sub"><span dir="ltr">{{ row.number }}</span> · {{ formatDate(row.date) }}</span>
-        @if (row.notes?.trim(); as notes) {
-          <span class="sub sub--one" [title]="notes">{{ notes }}</span>
-        }
-      </span>
-      <span class="cellpills">
-        @if (row.isSystemGenerated) {
-          <ams-pill variant="info">آلي</ams-pill>
-        }
-        <app-transaction-links [doc]="row" />
-        @if (row.needsReview) {
-          <ams-pill variant="warning">مراجعة</ams-pill>
-        }
-      </span>
+      <div class="tx-cell">
+        <span class="frd-title">
+          <b>{{ title(row) }}</b>
+          @if (row.party?.nameAr && row.party.nameAr !== title(row)) {
+            <span class="sub" data-testid="tx-row-party">لحساب {{ row.party.nameAr }}</span>
+          }
+          <span class="sub"><span dir="ltr">{{ row.number }}</span> · {{ formatDate(row.date) }}</span>
+          @if (row.notes?.trim(); as notes) {
+            <span class="sub sub--one" [title]="notes">{{ notes }}</span>
+          }
+        </span>
+        <span class="cellpills">
+          @if (row.isSystemGenerated) {
+            <ams-pill variant="info">آلي</ams-pill>
+          }
+          <app-transaction-links [doc]="row" />
+          @if (row.needsReview) {
+            <ams-pill variant="warning">مراجعة</ams-pill>
+          }
+        </span>
+      </div>
     </ng-template>
     <ng-template amsCellTemplate="place" let-row>
-      <span>{{ fundCell(row, toFundName(row)) }}</span>
-      <span class="sub">{{ accountCell(row) }}</span>
+      <div class="tx-cell">
+        <span>{{ fundCell(row, toFundName(row)) }}</span>
+        <span class="sub">{{ accountCell(row) }}</span>
+      </div>
     </ng-template>
     <ng-template amsCellTemplate="amount" let-row>
       @if (amountUnset(row)) {

@@ -303,12 +303,13 @@ async function buttons(s, name) {
   }
   for (const [i, label] of labels.entries()) {
     await three.nth(i).click();
-    const kind = tid(page, 'tx-kind-switch').locator('.kind-switch__btn--on');
-    await kind.waitFor({ timeout: 10000 });
+    const form = tid(page, 'transaction-form');
+    await form.waitFor({ timeout: 10000 });
     await settled(page);
-    proof.check(`${name}: «${label}» opens the create window on its kind`, flat(await kind.innerText()) === label, '');
-    await tid(page, 'transaction-create').locator('[data-testid="dialog-cancel"] button').click();
-    await kind.waitFor({ state: 'detached', timeout: 10000 });
+    const title = flat(await tid(page, 'drawer-window').locator('h2').first().innerText());
+    proof.check(`${name}: «${label}» opens its own create window`, title === `${label} جديد`, title);
+    await tid(page, 'dialog-cancel').locator('button').click();
+    await form.waitFor({ state: 'detached', timeout: 10000 });
   }
   await clean(s, `${name} buttons`);
 }

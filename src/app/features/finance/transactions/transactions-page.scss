@@ -13,6 +13,11 @@
   margin-bottom: var(--s3);
 }
 
+// The table's cells have no space above and below: two or three lines would touch the row's edges.
+.tx-cell {
+  padding-block: var(--s2);
+}
+
 .cellpills {
   display: inline-flex;
   flex-wrap: wrap;
@@ -49,6 +54,10 @@
 
 // The frame fixes them at the bottom of a phone: the three share its width.
 @include bp.bp-phone {
+  .tx-cell {
+    padding-block: 0;
+  }
+
   .tx-create {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -55,7 +55,8 @@ import type { TransactionLinks } from '@data/finance/models/transaction.model';
       border: 1px solid var(--border);
       border-radius: var(--r-pill);
       font-size: 12px;
-      white-space: nowrap;
+      /* A long borrower's name wraps: it must not make a list wider than its place. */
+      overflow-wrap: anywhere;
     }
   `,
 })

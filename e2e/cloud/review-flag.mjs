@@ -139,7 +139,7 @@ async function clerk(browser, width, d) {
   await openFlagged(page, d.number);
   const next = rowIn(page, 'transactions-table', d.id).locator('[data-next="open"]');
   proof.check(`clerk ${width.name}: the row offers «مراجعة»`, (await next.count()) === 1 && (await next.innerText()).trim() === 'مراجعة', '');
-  await next.click();
+  await next.locator('button').click();
   const banner = tid(page, 'needs-review-banner');
   await banner.waitFor({ timeout: 10000 });
   await settled(page);
@@ -178,7 +178,7 @@ async function fromWindow(s, width, d) {
   const row = rowIn(page, 'transactions-table', d.id);
   const next = row.locator('[data-next]');
   proof.check(`${label}: under «تحتاج مراجعة» with «مراجعة»`, (await next.count()) === 1 && (await next.innerText()).trim() === 'مراجعة', (await row.allInnerTexts()).join(' ').replace(/\s+/g, ' '));
-  await next.click();
+  await next.locator('button').click();
   const banner = tid(page, 'needs-review-banner');
   await banner.waitFor({ timeout: 10000 });
   await tid(page, 'history-toggle').click();

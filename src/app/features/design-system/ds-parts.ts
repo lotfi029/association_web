@@ -11,6 +11,7 @@ import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField } from '@ui/field/field';
+import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
@@ -74,6 +75,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsFacetChips,
     AmsFacetPanel,
     AmsField,
+    AmsFundNote,
     AmsKpiRow,
     AmsMenuButton,
     AmsNeedChips,
@@ -158,6 +160,8 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <ams-kpi-row [items]="kpis" />
 
       <ams-effect-box sentence="سيُصرف المبلغ من الخزينة." [figures]="effect" />
+      <ams-fund-note [fund]="fund" [money]="asMoney" />
+      <ams-fund-note [fund]="shortFund" [money]="asMoney" />
     </section>
 
     <section class="panel" data-testid="ds-small">
@@ -196,6 +200,9 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
 })
 export class DsParts {
   protected readonly toast = inject(ToastBus);
+
+  protected readonly fund = { fundNameAr: 'الزكاة', balance: 1200, waiting: 300, missing: 0, enough: true };
+  protected readonly shortFund = { ...this.fund, missing: 450, enough: false };
 
   protected readonly segments = [
     { value: 'all', label: 'الكل', count: 8 },

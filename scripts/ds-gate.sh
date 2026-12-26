@@ -23,7 +23,7 @@ FILES=(
   src/app/features/inventory/reports src/app/features/finance/reports
   # Shared parts.
   src/app/ui/{need-chips,record-top,module-home,settings-card,list-frame,load-state}
-  src/app/ui/{report-shell,pager,table,field,card,brand-mark,pin-button,drawer,receive-rows,entry-row}
+  src/app/ui/{report-shell,pager,table,field,card,brand-mark,pin-button,drawer,receive-rows,entry-row,fund-note}
 )
 INCLUDE=(--include=*.ts --include=*.html --include=*.scss)
 COMMENT='^[^:]+:[0-9]+:\s*(//|\*|/\*|<!--)'

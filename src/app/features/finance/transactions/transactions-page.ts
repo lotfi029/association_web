@@ -1,6 +1,6 @@
-import { PagingQuery } from '@core/paging/paging-query';
+import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { monthStartCairo, todayCairo } from '@util/date';
@@ -44,6 +44,7 @@ import { PartyPicker, type PickedParty } from '../shared/party-picker';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'title', label: 'الحركة' },
+  { key: 'source', label: 'المصدر' },
   { key: 'party', label: 'الطرف والحساب' },
   { key: 'amount', label: 'المبلغ', numeric: true },
   { key: 'status', label: 'الحالة' },
@@ -52,20 +53,21 @@ const COLUMNS: readonly TableColumn[] = [
 
 const TYPES = ['Income', 'Expense', 'Transfer', 'Adjustment', 'Reversal'] as const;
 const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled'] as const;
+const SOURCES = enumOptions('transactionSource').map((o) => o.value);
 
 /**
  * FRD register (RegisterC): saved views above the list («تحتاج إجراء» = `needsAction=true`, «كل الحركات», «قبض
  * الشهر», «صرف الشهر», plus the user's own, each counted under the same header fund), «الفلاتر» for today's filter
- * bar, the columns الحركة (the statement as the title) · الطرف والحساب · المبلغ (signed) · الحالة · الخطوة التالية.
+ * bar, the columns الحركة (the statement as the title) · المصدر · الطرف والحساب · المبلغ (signed) · الحالة · الخطوة التالية.
  * «ترحيل» and «أكمل البيانات» open the record window (its «ماذا بعد؟» shows before the post), and so does «مراجعة» on a
  * posted document that is flagged; «طباعة المستند» opens it and prints the voucher from there.
  *
- * W9 (prototype v3.5 `vFTx`) — «الحركات»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
+ * W9 (prototype v3.5 `vFTx`) — «الحركات»: `GET /transactions?type&status&source&fundId&accountId&categoryId&from&to&
  * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with
  * «كل الصناديق» a fund filter is offered. The account filter searches the accounts lookup (capped at 50, hence a search-select); the category filter lists the categories lookup. The chip
  * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-paged-table`, `PagingQuery`). Rows open the drawer
  * (`?open=`, deep-linkable); «قبض / صرف / تحويل» (`…Create`) open the new-document drawer. Initial filters may come
- * from the URL (`?type=&status=&needsReview=true&accountId=&categoryId=`) for the dashboard's links.
+ * from the URL (`?type=&status=&source=&needsReview=true&accountId=&categoryId=`) for the dashboard's links.
  */
 @Component({
   selector: 'app-transactions-page',
@@ -100,6 +102,7 @@ export class TransactionsPage {
   protected readonly types = TYPES;
   protected readonly enumLabel = enumLabel;
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('transactionStatus')];
+  protected readonly sourceOptions: readonly FieldOption[] = [{ value: '', label: 'كل المصادر' }, ...enumOptions('transactionSource')];
 
   protected readonly canCreate = computed(() => this.permissions.has(FinancePermissions.Transactions.Create));
   protected readonly showFilters = signal(false);
@@ -107,6 +110,7 @@ export class TransactionsPage {
   // ─── filters ─────────────────────────────────────────────────────────────────────────────
   protected readonly type = signal('');
   protected readonly status = signal('');
+  protected readonly source = signal('');
   protected readonly fundFilter = signal('');
   protected readonly accountId = signal('');
   protected readonly categoryId = signal('');
@@ -122,7 +126,7 @@ export class TransactionsPage {
   private readonly search = signal('');
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.fundId(), this.accountId(), this.categoryId(), this.from(), this.to(), this.needsReview(), this.needsAction(), this.search(), this.partyType(), this.partyId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.source(), this.fundId(), this.accountId(), this.categoryId(), this.from(), this.to(), this.needsReview(), this.needsAction(), this.search(), this.partyType(), this.partyId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
 
   constructor() {
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
@@ -148,6 +152,7 @@ export class TransactionsPage {
     };
     this.type.set(pick('type', TYPES));
     this.status.set(pick('status', STATUSES));
+    this.source.set(pick('source', SOURCES));
     this.needsReview.set(q.get('needsReview') === 'true');
     this.needsAction.set(q.get('needsAction') === 'true');
     this.from.set(pick('from'));
@@ -155,7 +160,7 @@ export class TransactionsPage {
     // FRD home search: `?search=` lands in the register's search box.
     this.searchText.set(pick('search'));
     this.search.set(pick('search'));
-    if ([...q.keys].some((k) => ['status', 'accountId', 'categoryId', 'partyType', 'needsReview'].includes(k))) this.showFilters.set(true);
+    if ([...q.keys].some((k) => ['status', 'source', 'accountId', 'categoryId', 'partyType', 'needsReview'].includes(k))) this.showFilters.set(true);
     this.accountId.set(pick('accountId'));
     this.categoryId.set(pick('categoryId'));
     const partyType = pick('partyType', ['Sponsor', 'Family', 'Association']) as PartyType | '';
@@ -164,12 +169,26 @@ export class TransactionsPage {
       this.partyType.set(partyType);
       this.partyId.set(partyType === 'Association' ? null : partyId);
     }
+    this.keepInAddress();
+  }
+
+  /** The source and the party stay in the address, so a reload keeps them. One write for both, back on page 1: a second
+   * navigation cancels the one before it, and this effect runs after the pager's own (it is made after it). */
+  private keepInAddress(): void {
+    const route = inject(ActivatedRoute);
+    let kept: string | undefined;
+    effect(() => {
+      const filters = { source: this.source() || null, partyType: this.partyType(), partyId: this.partyId() };
+      const previous = kept;
+      kept = JSON.stringify(filters);
+      if (previous === undefined || previous === kept) return;
+      untracked(() => void this.router.navigate([], { relativeTo: route, queryParams: { ...filters, [PAGE_PARAM]: null }, queryParamsHandling: 'merge', replaceUrl: true }));
+    });
   }
 
   protected setParty(p: PickedParty | null): void {
     this.partyType.set(p?.type ?? null);
     this.partyId.set(p?.id ?? null);
-    void this.router.navigate([], { queryParams: { partyType: p?.type ?? null, partyId: p?.id ?? null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   /** The header fund wins; with «كل الصناديق» (or no fund selector) the page's own fund filter applies. */
@@ -215,7 +234,7 @@ export class TransactionsPage {
   }
 
   protected clearFilters(): void {
-    for (const s of [this.type, this.status, this.fundFilter, this.accountId, this.categoryId, this.from, this.to, this.searchText, this.search]) s.set('');
+    for (const s of [this.type, this.status, this.source, this.fundFilter, this.accountId, this.categoryId, this.from, this.to, this.searchText, this.search]) s.set('');
     this.needsReview.set(false);
     this.needsAction.set(false);
     this.setParty(null);
@@ -235,6 +254,7 @@ export class TransactionsPage {
       new URLSearchParams({
         type: this.type(),
         status: this.status(),
+        source: this.source(),
         fundId: this.headerAll() ? this.fundFilter() : '',
         accountId: this.accountId(),
         categoryId: this.categoryId(),
@@ -267,6 +287,7 @@ export class TransactionsPage {
     };
     this.type.set(pick('type', TYPES));
     this.status.set(pick('status', STATUSES));
+    this.source.set(pick('source', SOURCES));
     this.fundFilter.set(this.headerAll() ? pick('fundId') : '');
     this.accountId.set(pick('accountId'));
     this.categoryId.set(pick('categoryId'));
@@ -289,6 +310,7 @@ export class TransactionsPage {
       params: TransactionsApiService.params({
         type: this.type(),
         status: this.status(),
+        source: this.source(),
         fundId: this.fundId(),
         accountId: this.accountId(),
         categoryId: this.categoryId(),
@@ -329,6 +351,8 @@ export class TransactionsPage {
     switch (key) {
       case 'title':
         return `${this.rowTitle(row)} · ${row.number} · ${formatDateOnly(row.date)}`;
+      case 'source':
+        return enumLabel('transactionSource', row.source);
       case 'party':
         return `${row.counterpartyNameAr ?? row.party?.nameAr ?? '—'}${row.party?.nameAr && row.counterpartyNameAr && row.party.nameAr !== row.counterpartyNameAr ? ` (لحساب ${row.party.nameAr})` : ''} · ${accountCell(row)} · ${fundCell(row, this.toFundName(row))}`;
       case 'amount':

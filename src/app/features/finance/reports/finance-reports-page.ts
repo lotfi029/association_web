@@ -253,6 +253,8 @@ export class FinanceReportsPage {
         return list(enumOptions('transactionType'), 'كل الأنواع');
       case 'transactionStatus':
         return list(enumOptions('transactionStatus'), 'كل الحالات');
+      case 'transactionSource':
+        return list(enumOptions('transactionSource'), 'كل المصادر');
       case 'partyType':
         // PTY P6: empty = the API's default (sponsors).
         return [{ value: '', label: enumLabel('partyType', 'Sponsor') }, ...enumOptions('partyType').filter((o) => o.value !== 'Sponsor')];

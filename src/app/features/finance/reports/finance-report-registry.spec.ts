@@ -75,7 +75,7 @@ describe('FINANCE_REPORTS requires', () => {
 
 /** The keys the server takes (it refuses any other with 400), written out here and not read from the columns. */
 describe('FINANCE_REPORTS the server sorts', () => {
-  it('the register by each of its columns, the account statement by its date only', () => {
+  it('the register by each of its columns but «المصدر», the account statement by its date only', () => {
     const sorted = FINANCE_REPORTS.filter((r) => r.sortKeys);
     expect(Object.fromEntries(sorted.map((r) => [r.key, r.sortKeys]))).toEqual({
       account: ['date'],

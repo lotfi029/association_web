@@ -30,6 +30,7 @@ export class TransactionsApiService {
     };
     set('type', filters.type);
     set('status', filters.status);
+    set('source', filters.source);
     set('fundId', filters.fundId);
     set('accountId', filters.accountId);
     set('categoryId', filters.categoryId);

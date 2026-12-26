@@ -32,6 +32,7 @@
       <ams-phone-filters>
         <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="type()" (valueChange)="setFilter(type, $any($event))" />
         <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="setFilter(status, $any($event))" />
+        <ams-field label="المصدر" kind="select" data-testid="source-filter" [options]="sourceOptions" [value]="source()" (valueChange)="setFilter(source, $any($event))" />
         @if (headerAll() && fundScope.funds().length > 1) {
           <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundFilter()" (valueChange)="setFund($any($event))" />
         }

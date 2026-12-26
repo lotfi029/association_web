@@ -53,7 +53,7 @@ const doc = (over: object = {}) => ({
 });
 
 const transaction = (over: object = {}) => ({
-  id: 't1', number: 'EXP-2026-0007', type: 'Expense', status: 'Draft', date: '2026-12-02', notes: 'كهرباء المقر', counterpartyNameAr: null,
+  id: 't1', number: 'EXP-2026-0007', type: 'Expense', source: 'Manual', status: 'Draft', date: '2026-12-02', notes: 'كهرباء المقر', counterpartyNameAr: null,
   isSystemGenerated: false, createdBy: ME, createdAtUtc: '2026-12-21T09:00:00Z', ...over,
 });
 const entry = (over: object = {}) => ({

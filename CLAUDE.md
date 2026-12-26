@@ -111,3 +111,5 @@ with the matching API change.
 - Data created for a proof uses the `KPROOF-` prefix. Never delete data (BR-007).
 - e2e proofs live in `e2e/cloud/*.mjs`. They check for no failed call, no GUID and no Latin text, and use
   `AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium` in the cloud. While building, run only the feature's proof.
+- To run a proof away from the dev database, use the API repo's test stack, `scripts/kproof/stack/stack.sh`; see
+  `association_docs/operations/development.md`.

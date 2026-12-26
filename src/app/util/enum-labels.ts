@@ -672,6 +672,8 @@ export const ENUM_LABELS = {
   },
   partyStatus: { Active: 'نشط', Closed: 'مغلق' },
   partyDirection: { In: 'وارد', Out: 'صادر' },
+  /** What named a family on a document it received money by (`GET /api/finance/families/{id}/payments`; web-only words). */
+  familyPaymentSource: { Direct: 'صرف مباشر', Need: 'احتياج', Sponsorship: 'كفالة', Loan: 'قرض حسن' },
   /** The execute body's `choice` (decision 12). */
   chargeChoice: { Own: 'من رصيده', AssociationPaysRest: 'الباقي من أموال الجمعية' },
   /** An SPN payment's / order's state in Finance (`financeState` on the SPN lists) - twin of the API's SponsorshipDocumentState labels. */

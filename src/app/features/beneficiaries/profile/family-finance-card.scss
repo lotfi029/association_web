@@ -1,0 +1,64 @@
+.figs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: var(--s3);
+  margin: var(--s4) 0;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+  }
+  dt {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+  dd {
+    margin: 0;
+    color: var(--text-strong);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.pays {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-desc);
+
+  th,
+  td {
+    padding: var(--s3) var(--s2);
+    border-bottom: 1px solid var(--border);
+    text-align: start;
+    font-weight: 400;
+  }
+  thead th {
+    color: var(--text-3);
+    font-size: var(--fs-sm);
+  }
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  tbody th {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+// It holds the row's hidden words (`.sr-only`), so they never widen the page.
+.amount {
+  position: relative;
+  white-space: nowrap;
+}
+.is-out {
+  color: var(--text-3);
+}
+.is-reversed {
+  text-decoration: line-through;
+}

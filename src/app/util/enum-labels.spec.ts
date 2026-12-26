@@ -51,6 +51,7 @@ describe('the finance words (twin of the API\'s FinanceEnumLabels.cs)', () => {
     expect(ENUM_LABELS.entryStatus).toMatchObject({ Pending: 'بانتظار الترحيل', Approved: `${posted}ة` });
     expect(ENUM_LABELS.financeState).toMatchObject({ Waiting: 'بانتظار الترحيل', Posted: posted });
     expect(ENUM_LABELS.needDocStatus).toMatchObject({ Submitted: posted, PendingApproval: 'بانتظار الترحيل', Posted: posted, Approved: posted });
+    expect(ENUM_LABELS.familyPaymentSource).toEqual({ Direct: 'صرف مباشر', Need: 'احتياج', Sponsorship: 'كفالة', Loan: 'قرض حسن' });
     // A category's direction keeps its own words.
     expect(ENUM_LABELS.categoryDirection).toEqual({ Income: 'إيراد', Expense: 'مصروف' });
   });

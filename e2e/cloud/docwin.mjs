@@ -2,7 +2,7 @@
 //   Needs the API's half of the ticket (`reverseBlocked`, and `post` on the reversal).
 //   Data: KPROOF-DW {tag} through the API (UTF-8 from node; nothing deleted). Shared: a receipt, two transfers (one fund, two
 //   funds), a posted cash-count difference, a loan's payout with a collection on it, a reversal. One of each for each width:
-//   a payment to reverse, a full draft, and the draft a supplier's receipt leaves with no account and no amount.
+//   a payment to reverse, a full draft, and the draft a supplier's receipt leaves with no account.
 //   1  each kind opens in the one window: the path's words (from, through, to), the amount, the one line under it; the path is
 //      the first thing in the window, the timeline comes before the full history, which still opens from its button
 //   2  on a phone, at the height the window opens at (half): the header is one line and the whole path is on screen (measured)
@@ -112,7 +112,7 @@ async function makeData() {
   ids.spent = await income(spent, 100);
   await expense(spent, 100);
 
-  // A supplier's receipt with no price: the system's draft, no account, no amount.
+  // A supplier's receipt: the system's draft, with no account. (Inventory refuses a line with no price, so it has an amount.)
   const f = await chain();
   const product = await f.product('DW');
   const mine = {};
@@ -168,8 +168,8 @@ async function kinds(s, name, d) {
   }
   await page.screenshot({ path: join(OUT, `docwin-${name}.png`) });
   await tid(page, 'history-toggle').click();
-  const rows = await tid(page, 'transaction-history').locator('tbody tr').count();
   const { length } = await must('Admin', 'GET', `${T}/${d.ids.reversal}/history`);
+  const rows = await readUntil(() => tid(page, 'transaction-history').locator('tbody tr').count(), (n) => n === length);
   proof.check(`${name}: the full history still lists every change`, rows === length && length > 0, `${rows}/${length}`);
 }
 
@@ -242,7 +242,7 @@ async function refusals(s, name, d) {
     await clean(s, `${name} ${what} refused`);
   }
   // Still on the payout: the loan opens from it.
-  const link = tid(s.page, 'tx-loan-link');
+  const link = s.page.locator('.ams-drawer [data-testid="tx-loan-link"]'); // the list behind the window has these links too
   proof.check(`${name}: the payout leads to its loan`, (await link.getAttribute('href')) === `/finance/loans/${d.loan}`, '');
 }
 
@@ -271,7 +271,7 @@ async function incompleteDraft(s, name, d, refused) {
   const t = await read(incomplete);
   const missing = [!t.accountId && 'الحساب', !t.categoryId && 'البند', !(t.amount > 0) && 'المبلغ'].filter(Boolean);
   const said = async () => (await tid(page, 'submit-blocked').locator('li').allInnerTexts()).map(flat);
-  proof.check(`${label}: lists what is missing`, missing.length > 1 && (await said()).join('|') === missing.join('|'), (await said()).join('، '));
+  proof.check(`${label}: lists what is missing`, missing.includes('الحساب') && (await said()).join('|') === missing.join('|'), (await said()).join('، '));
   proof.check(`${label}: one main button, «إكمال»`, (await mainButtons(page)).map(flat).join('|') === 'إكمال', (await mainButtons(page)).join('|'));
   if (name === 'phone') await pathOnScreen(page, label);
   proof.check(`${label}: the receipt opens from it`, (await tid(page, 'tx-receipt-link').getAttribute('href')) === `/inventory/documents/${receipt}`, '');

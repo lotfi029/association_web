@@ -19,6 +19,7 @@ import { PermissionsPage } from '@features/permissions/page/permissions-page';
 // The chunks «التقارير» loads, loaded with this file: a test then times no download, only the page.
 import '@features/finance/categories/categories-list';
 import '@features/finance/funds/funds-list';
+import '@features/finance/loans/setup/loan-types-section';
 import '@features/finance/reports/finance-report-registry';
 import '@features/finance/settings/finance-settings-page';
 import '@features/inventory/reports/report-registry';
@@ -141,9 +142,9 @@ describe('detailRoutes (SFW)', () => {
 
 /** #67, #101: «الإعدادات» and the kitchen's settings ask before an unsaved card is left, also when just the section in the address changes. */
 describe('hubRoutes: leaving an unsaved card', () => {
-  it('is asked on «الإعدادات» and the kitchen\'s, and every section has its screen', () => {
+  it('is asked on «الإعدادات», the kitchen\'s and the finance ones, and every section has its screen', () => {
     const route = (path: string): Route => hubRoutes().find((r) => r.path === path)!;
-    for (const path of ['settings', 'kitchen/setup']) {
+    for (const path of ['settings', 'kitchen/setup', 'finance/settings']) {
       expect(route(path).canDeactivate, path).toEqual([leaveGuard]);
       expect(route(path).runGuardsAndResolvers, path).toBe('paramsOrQueryParamsChange');
     }
@@ -181,6 +182,7 @@ describe('the finance routes', () => {
   const FUNDS = 'app-funds-list-page';
   const CATEGORIES = 'app-categories-list-page';
   const SETTINGS = 'app-finance-settings-page';
+  const LOAN_TYPES = 'app-loan-types-section';
 
   it.each([
     // Who holds everything: the first choice of the redirect.
@@ -189,9 +191,15 @@ describe('the finance routes', () => {
     [null, '/finance/settings?tab=funds', '/finance/funds', FUNDS],
     [null, '/finance/settings?new=1', '/finance/funds?new=1', FUNDS],
     [null, '/settings?s=funds', '/finance/funds', FUNDS],
+    [null, '/finance/categories', '/finance/settings?tab=categories', CATEGORIES],
+    [null, '/settings?s=categories', '/finance/settings?tab=categories', CATEGORIES],
+    [null, '/settings?s=finance', '/finance/settings?tab=settings', SETTINGS],
+    [null, '/finance/loans?tab=setup', '/finance/settings?tab=loan-types', LOAN_TYPES],
     // One permission only: the bare address opens the tab that is theirs, and never refuses them.
     [['Settings.View'], '/finance/settings', '/finance/settings?tab=settings', SETTINGS],
     [['Finance.Categories.View'], '/finance/settings', '/finance/settings?tab=categories', CATEGORIES],
+    [['Finance.Loans.View'], '/finance/settings', '/finance/settings?tab=loan-types', LOAN_TYPES],
+    [['Finance.Loans.View'], '/finance/loans?tab=setup', '/finance/settings?tab=loan-types', LOAN_TYPES],
     [['Finance.Funds.View'], '/finance/funds', '/finance/funds', FUNDS],
     [['Finance.Funds.View'], '/finance/settings?tab=funds', '/finance/funds', FUNDS],
   ] as const)('a holder of %j: %s opens %s', async (held, from, to, screen) => {

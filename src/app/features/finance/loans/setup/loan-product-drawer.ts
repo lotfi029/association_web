@@ -63,7 +63,7 @@ export type ProductDrawerMode = { readonly kind: 'new' } | { readonly kind: 'edi
     </ng-template>
     @if (mode()?.kind === 'new') {
       <!-- FW: a new type is a floating window - the four figures and the computed preview; notes under «المزيد». -->
-      <ams-quick-create [open]="true" (openChange)="$event || closed.emit()" [title]="title()" saveLabel="حفظ النوع" [busy]="busy()" testId="product-quick" (saved)="save()">
+      <ams-quick-create [open]="true" (openChange)="$event || closed.emit()" [title]="title()" saveLabel="حفظ النوع" [busy]="busy()" [dirty]="typed()" testId="product-quick" (saved)="save()">
         <ng-container [ngTemplateOutlet]="form" />
         <div qcDetails><ng-container [ngTemplateOutlet]="notesField" /></div>
       </ams-quick-create>
@@ -112,7 +112,7 @@ export class LoanProductDrawer {
   protected readonly ratePercent = signal<number | null>(0);
   protected readonly months = signal<number | null>(12);
   protected readonly notes = signal('');
-  protected readonly busy = signal(false);
+  readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly locked = signal(false);
 
@@ -122,6 +122,10 @@ export class LoanProductDrawer {
   });
   protected readonly terms = computed(() => productTerms(this.amount(), this.ratePercent() === null ? null : Number(this.ratePercent()) / 100, this.months()));
   protected readonly valid = computed(() => this.name().trim().length > 0 && this.terms() !== null);
+  private readonly values = computed(() => JSON.stringify([this.name().trim(), this.amount(), this.ratePercent(), this.months(), this.notes().trim()]));
+  private readonly start = signal('');
+  /** The form is open and no longer holds what it opened with: its section asks before it is left. */
+  readonly typed = computed(() => this.mode() !== null && this.values() !== this.start());
 
   constructor() {
     effect(() => {
@@ -135,6 +139,7 @@ export class LoanProductDrawer {
         this.ratePercent.set(p ? Math.round(p.discountRate * 10000) / 100 : 0);
         this.months.set(p?.months ?? 12);
         this.notes.set(p?.notes ?? '');
+        this.start.set(this.values());
         if (m?.kind === 'edit' && m.product.isLocked) {
           this.locked.set(true);
           this.error.set('النوع مستخدم في قروض — انسخه نوعًا جديدًا.');

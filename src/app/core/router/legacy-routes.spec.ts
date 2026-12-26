@@ -184,6 +184,8 @@ describe('legacy routes (D1)', () => {
     ['/settings?s=finance', '/finance/settings?tab=settings'],
     ['/finance/categories', '/finance/settings?tab=categories'],
     ['/finance/categories?open=c1', '/finance/settings?open=c1&tab=categories'],
+    ['/finance/loans?tab=setup', '/finance/settings?tab=loan-types'],
+    ['/finance/settings?tab=projects&new=1', '/finance/settings?tab=projects&new=1'],
   ])('the funds and the finance settings: %s → %s, and it stays there', (from, to) => {
     expect(legacyUrl(from)).toBe(to);
     expect(legacyUrl(to)).toBe(to);
@@ -258,7 +260,8 @@ describe('legacy routes (D1)', () => {
     ['/finance/loans?tab=loans&status=Late', 'floan.loans'],
     ['/finance/loans?tab=pending', 'floan.loans/pending'],
     ['/finance/loans?tab=collections', 'floan.collections'],
-    ['/finance/loans?tab=setup', 'floan.setup'],
+    // Its setup is among the module's settings.
+    ['/finance/loans?tab=setup', 'fset.loan-types'],
   ])('the loans page: %s opens %s', (url, place) => {
     expect(opens(url)).toBe(place);
   });

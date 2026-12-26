@@ -27,6 +27,13 @@ export interface SidebarGroupLinks {
   /** The work that waits in the module. */
   readonly badge: number | null;
   readonly pages: readonly SidebarPageLink[];
+  /** The module's pages the menu does not list (`IaPage.unlisted`): on one of them the module is still the current one. */
+  readonly unlisted?: readonly string[];
+}
+
+/** The page is one of the module's, listed or not. */
+export function holdsPage(group: SidebarGroupLinks, pageId: string | null): boolean {
+  return pageId !== null && (group.pages.some((p) => p.id === pageId) || !!group.unlisted?.includes(pageId));
 }
 
 /** UIA-S: at most this many pinned pages. */
@@ -118,7 +125,7 @@ export class AppSidebar {
 
   protected readonly activeGroupId = computed(() => {
     const id = this.activePageId();
-    return this.modules().find((g) => g.pages.some((p) => p.id === id))?.id ?? null;
+    return this.modules().find((g) => holdsPage(g, id))?.id ?? null;
   });
 
   protected readonly initials = computed(() =>
@@ -200,9 +207,10 @@ export class AppSidebar {
     return this.toggled()[id] ?? false;
   }
 
-  /** The current page's module, while its pages are not listed: the button is what says where the person is. */
+  /** The current page's module, while that page is not listed: the button is what says where the person is. */
   protected marksCurrent(id: string): boolean {
-    return this.activeGroupId() === id && (this.railActive() || !this.isOpen(id));
+    if (this.activeGroupId() !== id) return false;
+    return this.railActive() || !this.isOpen(id) || !this.modules().some((g) => g.pages.some((p) => p.id === this.activePageId()));
   }
 
   protected toggle(id: string): void {

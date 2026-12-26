@@ -316,6 +316,8 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/settings', to: '/finance/funds', when: (q) => q['s'] === 'funds', drop: ['s'] },
   { from: '/settings', to: '/finance/settings', query: { tab: 'categories' }, when: (q) => q['s'] === 'categories', drop: ['s'] },
   { from: '/settings', to: '/finance/settings', query: { tab: 'settings' }, when: (q) => q['s'] === 'finance', drop: ['s'] },
+  // association_docs#156: the loan setup left the loans page for `fset`; its one page began with the types.
+  { from: '/finance/loans', to: '/finance/settings', query: { tab: 'loan-types' }, when: (q) => q['tab'] === 'setup' },
   // The funds were the first tab of `fset`: an address with no tab that opens a record or a form is one of theirs. The bare
   // address names its tab, so that a category opened from there never reads as a fund's link.
   { from: '/finance/settings', to: '/finance/funds', when: (q) => q['tab'] === 'funds', drop: ['tab'] },

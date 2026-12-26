@@ -119,7 +119,7 @@ function windows(d) {
     { key: 'entry-form', list: '/finance/transactions?tab=entries', button: 'تسوية جديدة', page: null },
     { key: 'loan-create', firstHeight: 75, list: '/finance/loans?tab=loans&new=1', page: null },
     // The product drawer is its edit form («تعديل»); a new product is the quick-create window (not a record window).
-    { key: 'loan-product', list: '/finance/loans?tab=setup', button: 'تعديل', page: null },
+    { key: 'loan-product', list: '/finance/settings?tab=loan-types', button: 'تعديل', page: null },
   ].filter((w) => !ONLY || ONLY.includes(w.key));
 }
 

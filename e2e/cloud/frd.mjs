@@ -785,7 +785,7 @@ async function settingsAndReports() {
   const s = await login(browser, 'Admin');
   const { page } = s;
   let mark = s.net.length;
-  for (const [old, tab] of [['/settings?s=categories', 'categories'], ['/settings?s=finance', 'settings'], ['/finance/settings', 'categories']]) {
+  for (const [old, tab] of [['/settings?s=categories', 'categories'], ['/settings?s=finance', 'settings'], ['/finance/settings', 'categories'], ['/finance/loans?tab=setup', 'loan-types']]) {
     await visit(page, old);
     await settle(page);
     const url = new URL(page.url());
@@ -826,7 +826,7 @@ async function phone() {
   const PAGES = [
     '/finance', '/finance/transactions?tab=register', '/finance/transactions?tab=entries', '/finance/transactions?tab=open',
     '/finance/transactions?tab=parties', '/finance/accounts?tab=accounts', '/finance/accounts?tab=reconciliations',
-    '/finance/loans?tab=dashboard', '/finance/loans?tab=loans', '/finance/loans?tab=collections', '/finance/loans?tab=setup',
+    '/finance/loans?tab=dashboard', '/finance/loans?tab=loans', '/finance/loans?tab=collections', '/finance/settings?tab=loan-types', '/finance/settings?tab=projects', '/finance/settings?tab=centers',
     '/finance/funds', '/finance/settings?tab=categories', '/finance/settings?tab=settings', '/reports?m=finance',
   ];
   for (const width of [1440, 820, 390]) {

@@ -196,7 +196,7 @@ if (want('finance')) {
     await sweep(s, [
       ['account', '/finance/accounts?tab=accounts', 'حساب جديد', ['الاسم', 'النوع', 'الصندوق'], 'الرصيد الافتتاحي'],
       ['income', '/finance/transactions?tab=register&new=1&kind=Income', null, ['الحساب', 'البند', 'المبلغ', 'التاريخ'], 'طريقة الدفع'],
-      ['loan type', '/finance/loans?tab=setup', '[data-testid="product-new"]', ['اسم التمويل', 'قيمة التمويل', 'نسبة الخصم', 'فترة السداد'], 'ملاحظات'],
+      ['loan type', '/finance/settings?tab=loan-types', '[data-testid="product-new"]', ['اسم التمويل', 'قيمة التمويل', 'نسبة الخصم', 'فترة السداد'], 'ملاحظات'],
     ]);
     // «جرد خزينة» is one window from start to end (accwin.mjs), not a create window: its fields, then its notes.
     await visit(s.page, '/finance/accounts?tab=reconciliations');

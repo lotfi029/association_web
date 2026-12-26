@@ -48,8 +48,8 @@ try {
   const creator = has(hrClaims, 'HR.Employees.Create') ? hr : adm;
   numbers.creator = creator.role;
   await visit(creator.page, '/employees');
-  proof.check(`${creator.role}: employees render as a card grid with four counts`,
-    (await creator.page.locator('[data-testid="employees-grid"]').count()) === 1 && (await creator.page.locator('.kpis .kpi').count()) === 4);
+  proof.check(`${creator.role}: employees render as a table with three counts that filter`,
+    (await creator.page.locator('[data-testid="employees-table"]').count()) === 1 && (await creator.page.locator('ams-stat-card button[aria-pressed]').count()) === 3);
   await creator.page.getByRole('button', { name: 'موظف جديد' }).click();
   const d = creator.page.locator('[role="dialog"]:has(.qc)');
   await d.waitFor();
@@ -77,8 +77,8 @@ try {
 
   // a card opens the profile
   await visit(hr.page, '/employees');
-  await hr.page.locator('input[placeholder="بحث بالاسم أو الرقم الوظيفي…"]').fill(numbers.employee);
-  const card = hr.page.locator(`[data-testid="employee-card-${numbers.employee}"]`);
+  await hr.page.locator('[data-testid="employees-search"]').fill(numbers.employee);
+  const card = hr.page.locator(`[data-testid="employee-open-${numbers.employee}"]`);
   await card.waitFor({ timeout: 10000 });
   await card.click();
   await hr.page.waitForURL(new RegExp(`/employees/${empId}$`));

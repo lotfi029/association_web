@@ -1,4 +1,5 @@
-/** `EmployeeListItem` (`Hr.Contracts/Employees/EmployeeContracts.cs:5-11`), wire shape. */
+/** `EmployeeListItem` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape. `roleNamesAr` is null for who may not read a
+ * person's roles, and empty for a person who holds none. */
 export interface EmployeeListItem {
   readonly id: string;
   readonly employeeNumber: string;
@@ -6,6 +7,7 @@ export interface EmployeeListItem {
   readonly departmentNameAr: string;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
+  readonly roleNamesAr: readonly string[] | null;
 }
 
 export interface EmployeeListPage {
@@ -13,8 +15,8 @@ export interface EmployeeListPage {
   readonly totalCount: number;
 }
 
-/** `DepartmentSummary` (`Hr.Contracts/Departments/DepartmentContracts.cs:5-6`), wire shape —
- * `GET /api/departments/lookup` returns a bare array of these. */
+/** `DepartmentLookupItem` (`Hr.Contracts/Departments/DepartmentContracts.cs`), wire shape — `GET /api/departments/lookup`
+ * returns a bare array of these. `employeeCount` is null for a department outside the caller's scope. */
 export interface DepartmentSummary {
   readonly id: string;
   readonly code: string;
@@ -22,6 +24,7 @@ export interface DepartmentSummary {
   readonly managerId: string | null;
   readonly managerName: string | null;
   readonly isActive: boolean;
+  readonly employeeCount: number | null;
 }
 
 /** `CreateEmployeeCommand` (`EmployeeContracts.cs:94-108`) — no `employeeNumber`, the server

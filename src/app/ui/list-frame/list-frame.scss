@@ -103,6 +103,14 @@
   scrollbar-width: none;
 }
 
+.ams-list__ready--wrap {
+  flex-wrap: wrap;
+
+  @include bp.bp-phone {
+    flex-wrap: nowrap;
+  }
+}
+
 .ams-list__pick {
   height: 38px;
   padding: 0 var(--s3);
@@ -143,6 +151,11 @@
     margin: var(--s1) 0 0;
     color: var(--text-2);
     font-size: var(--fs-body);
+  }
+
+  ams-button {
+    display: inline-block;
+    margin-top: var(--s3);
   }
 }
 

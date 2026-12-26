@@ -308,11 +308,12 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
 /** The pages whose forms, confirmations and reasons open in the side window, never centred: BRD, then the kitchen
- * (association_docs#88), then the finance pages. */
+ * (association_docs#88), then the finance pages, then «الموظفون» («الأقسام» stays centred, the owner's word). */
 const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
   ...['bens', 'bneeds', 'spn', 'bset'],
   ...['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup'],
   ...['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset'],
+  ...['emps'],
 ]);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */

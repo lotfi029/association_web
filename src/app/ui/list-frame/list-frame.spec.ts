@@ -26,7 +26,12 @@ import { AmsListFrame, ReadyList } from './list-frame';
       (filtersOpened)="said.push('filters')"
       (listPicked)="said.push('list ' + $event)"
       (retried)="said.push('retry')"
+      [listsLabel]="'الأقسام'"
+      [listsWrap]="true"
+      [canShowAll]="narrowed()"
+      (allShown)="said.push('all')"
     >
+      <p id="figures" listFigures>الأرقام</p>
       @if (summary()) {
         <span listSummary id="summary">{{ summary() }}</span>
       }
@@ -52,6 +57,7 @@ class Host {
   readonly summary = signal('');
   readonly max = signal<number | null>(null);
   readonly own = signal(false);
+  readonly narrowed = signal(false);
   readonly said: string[] = [];
 }
 
@@ -120,6 +126,23 @@ describe('AmsListFrame', () => {
     const { by } = setup((h) => h.rows.set(0));
     expect(by('items-none')!.querySelector('strong')!.textContent).toBe('لا يوجد صنف بهذا الاسم.');
     expect(by('items-none')!.querySelector('p')!.textContent).toBe('جرّب جزءًا أقصر منه.');
+  });
+
+  it('an empty list that something narrows offers «عرض الكل»', () => {
+    const { host, by } = setup((h) => {
+      h.rows.set(0);
+      h.narrowed.set(true);
+    });
+    by('items-show-all')!.querySelector('button')!.click();
+    expect(host.said).toEqual(['all']);
+    expect(setup((h) => h.rows.set(0)).by('items-show-all')).toBeNull();
+  });
+
+  it('the figures stand between the title and the search; the lists take their own name', () => {
+    const { el } = setup();
+    expect(el.querySelector('#figures')!.previousElementSibling!.matches('.ams-list__head')).toBe(true);
+    expect(el.querySelector('#figures')!.nextElementSibling!.matches('.ams-list__find')).toBe(true);
+    expect(el.querySelector('.ams-list__ready')!.getAttribute('aria-label')).toBe('الأقسام');
   });
 
   it('one line under the title, and a limit on the search, only when the page gives them', () => {

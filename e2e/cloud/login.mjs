@@ -318,7 +318,7 @@ export async function visit(page, path) {
 /** association_docs#162: opens the first employee's profile from «الموظفون» and returns its «الصلاحيات الخاصة» card. */
 export async function openOverrides(page) {
   await visit(page, '/employees');
-  await page.locator('[data-testid="employees-grid"] a[data-testid^="employee-card-"]').first().click();
+  await page.locator('[data-testid="employees-table"] a[data-testid^="employee-open-"]').first().click();
   const card = page.locator('.overrides-card');
   await card.getByLabel('الموظف', { exact: true }).waitFor({ timeout: 15000 });
   await page.waitForLoadState('networkidle');

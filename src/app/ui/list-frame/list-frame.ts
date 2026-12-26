@@ -1,5 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
+import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsFitRows } from '@ui/fit-rows/fit-rows';
 import { AmsIcon } from '@ui/icon/icon';
@@ -19,7 +20,7 @@ export interface ReadyList<TKey extends string = string> {
  * lists, then one card with the rows and the pager. The frame also shows the one look for loading, failure (always with
  * «إعادة المحاولة») and an empty list. Every part is optional except the title; the page keeps its data, rows and windows.
  *
- * Slots: `[listSummary]` one line under the title, `[listCreate]` the one create button (fixed at the bottom on a phone),
+ * Slots: `[listSummary]` one line under the title, `[listFigures]` the page's figures above the search, `[listCreate]` the one create button (fixed at the bottom on a phone),
  * `[listActions]` other buttons, `[listChosen]` the chosen filters, the default slot the rows (`styles/_list.scss`),
  * `[listPager]` the pager, or what else stays under the rows.
  * A page whose rows are in groups sets `ownCards`: it brings a card for each group, and the frame only spaces them. While it has
@@ -27,7 +28,7 @@ export interface ReadyList<TKey extends string = string> {
  */
 @Component({
   selector: 'ams-list-frame',
-  imports: [AmsCard, AmsFitRows, AmsIcon, AmsLoadError, AmsLoading, NgTemplateOutlet],
+  imports: [AmsButton, AmsCard, AmsFitRows, AmsIcon, AmsLoadError, AmsLoading, NgTemplateOutlet],
   template: `
     <header class="ams-list__head">
       <div>
@@ -39,6 +40,8 @@ export interface ReadyList<TKey extends string = string> {
         <div class="ams-list__create"><ng-content select="[listCreate]" /></div>
       </div>
     </header>
+
+    <ng-content select="[listFigures]" />
 
     @if (searchLabel() || hasFilters()) {
       <div class="ams-list__find">
@@ -69,7 +72,7 @@ export interface ReadyList<TKey extends string = string> {
     }
 
     @if (lists().length) {
-      <div class="ams-list__ready" role="group" aria-label="قوائم جاهزة">
+      <div class="ams-list__ready" [class.ams-list__ready--wrap]="listsWrap()" role="group" [attr.aria-label]="listsLabel()">
         @for (l of lists(); track l.key) {
           <button type="button" class="ams-list__pick" [class.is-on]="l.on" [attr.aria-pressed]="l.on" (click)="listPicked.emit(l.key)" [attr.data-testid]="'ready-' + l.key">
             {{ l.label }} <span class="ams-list__n" dir="ltr">{{ l.count ?? '—' }}</span>
@@ -100,6 +103,9 @@ export interface ReadyList<TKey extends string = string> {
                 <strong>{{ emptyTitle() }}</strong>
                 @if (emptyHint()) {
                   <p>{{ emptyHint() }}</p>
+                }
+                @if (canShowAll()) {
+                  <ams-button (click)="allShown.emit()" [attr.data-testid]="testId() + '-show-all'">عرض الكل</ams-button>
                 }
               </div>
             }
@@ -134,6 +140,9 @@ export class AmsListFrame<TKey extends string = string> {
   /** How many filters are set (the number on «تصفية»). */
   readonly filtersChosen = input(0);
   readonly lists = input<readonly ReadyList<TKey>[]>([]);
+  readonly listsLabel = input('قوائم جاهزة');
+  /** Lists that may be many (the departments) go on to a second line instead of scrolling; a phone still scrolls them. */
+  readonly listsWrap = input(false);
 
   /** The page brings its own cards: with rows on screen the frame draws no card and doesn't measure how many fit. Loading,
    * failure and an empty list keep the frame's one card. */
@@ -145,6 +154,8 @@ export class AmsListFrame<TKey extends string = string> {
   readonly errorMessage = input('تعذّر تحميل القائمة.');
   readonly emptyTitle = input('لا توجد نتائج.');
   readonly emptyHint = input('');
+  /** Something narrows the empty list: it offers «عرض الكل», and the page clears its search and filters on `allShown`. */
+  readonly canShowAll = input(false);
   /** For `amsFitRows`: one row's height, and what stays under the rows. */
   readonly rowHeight = input(76);
   readonly reserve = input(130);
@@ -153,6 +164,7 @@ export class AmsListFrame<TKey extends string = string> {
   readonly filtersOpened = output<void>();
   readonly listPicked = output<TKey>();
   readonly retried = output<void>();
+  readonly allShown = output<void>();
   readonly fitRows = output<number>();
 
   protected readonly inputValue = inputValue;

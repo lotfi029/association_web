@@ -52,7 +52,7 @@ with the matching API change.
   only in the modules that have not moved to the side window yet (next point). Every design must be responsive at every width. Dashboards have no charts.
   - BRD (Beneficiaries redesign, owner 2026-12-23): in «الأسر والكفالات» nothing is centred. Its routes provide
     `AMS_WINDOW_PLACEMENT` = `'side'` (`app.pages.ts`), so every dialog, quick form, step form, confirmation and reason
-    there opens in the side window with no change at its use. The kitchen and the finance pages, and their records' pages,
+    there opens in the side window with no change at its use. The kitchen and the finance pages, their records' pages and «الموظفون»
     use the same switch (`SIDE_WINDOW_PAGES`); the other modules follow later. Proofs: `e2e/cloud/brd.mjs`,
     `kmenu.mjs`, `fin-menu.mjs`.
   - BRD: the family file (`/beneficiaries/<id>/<tab>`) has five tabs: `now`, `members`, `living`, `aid`, `records`

@@ -66,9 +66,8 @@ try {
       proof.check('Admin: permission matrix module headings are Arabic', heads.length > 0 && heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));
       await proof.step(s, `permissions matrix (${total})`);
 
-      // HR regression + N5 sweep on the three HR pages and a finance placeholder. /employees is a card grid since
-      // HR-REDESIGN, so its sweep checks the grid instead of a table.
-      for (const [path, table] of [['/employees', '[data-testid="employees-grid"]'], ['/departments', null], ['/roles', null], ['/finance/dashboard', null]]) {
+      // HR regression + N5 sweep on the three HR pages and a finance placeholder. /employees names its table.
+      for (const [path, table] of [['/employees', '[data-testid="employees-table"]'], ['/departments', null], ['/roles', null], ['/finance/dashboard', null]]) {
         await visit(s.page, path);
         await proof.step(s, `HR regression / sweep ${path}`, { expectUrl: path });
         await proof.sweep(s, `w0-admin${path.replaceAll('/', '-')}`, table ? { table } : {});

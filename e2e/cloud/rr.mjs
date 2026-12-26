@@ -102,7 +102,7 @@ async function walk(s, role, view, name) {
 async function hrPicksRole(s, name) {
   const { page: pg } = s;
   await visit(pg, '/employees');
-  await pg.locator('[data-testid="employees-grid"] a[data-testid^="employee-card-"]').first().click();
+  await pg.locator('[data-testid="employees-table"] a[data-testid^="employee-open-"]').first().click();
   await pg.locator('[data-testid="emp-assign-role"]').click();
   const window = pg.getByRole('dialog', { name: 'إسناد دور' });
   await window.waitFor();

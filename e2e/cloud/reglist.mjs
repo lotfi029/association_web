@@ -265,7 +265,7 @@ async function rows(s, name, d) {
     ['the payment', pay, [payee, pay.number, 'صرف', 'إدخال يدوي', pay.fundNameAr, cash, `−${figure(pay.amount)}`, date, 'مُرحّل']],
     ['the receipt', income, [donor, income.number, 'قبض', 'إدخال يدوي', income.fundNameAr, cash, `+${figure(income.amount)}`, date, 'مُرحّل', 'طباعة المستند']],
     ['the draft', draft, [donor, draft.number, 'قبض', `+${figure(draft.amount)}`, 'مسودة', 'ترحيل']],
-    ['the transfer', move, ['—', move.number, 'تحويل', `${move.fundNameAr} ← ${move.toFundNameAr}`, `${cash} ← ${kitchen}`, figure(move.amount), date]],
+    ['the transfer', move, [`من ${move.fundNameAr} إلى ${move.toFundNameAr}`, move.number, 'تحويل', `${move.fundNameAr} ← ${move.toFundNameAr}`, `${cash} ← ${kitchen}`, figure(move.amount), date]],
   ];
   for (const [what, doc, words] of list) {
     await visit(page, `${PAGE}&search=${doc.number}`);

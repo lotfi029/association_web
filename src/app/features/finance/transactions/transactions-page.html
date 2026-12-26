@@ -55,8 +55,8 @@
   >
     <ng-template amsCellTemplate="title" let-row>
       <span class="frd-title">
-        <b>{{ partyName(row) }}</b>
-        @if (row.party?.nameAr && row.party.nameAr !== partyName(row)) {
+        <b>{{ title(row) }}</b>
+        @if (row.party?.nameAr && row.party.nameAr !== title(row)) {
           <span class="sub" data-testid="tx-row-party">لحساب {{ row.party.nameAr }}</span>
         }
         <span class="sub"><span dir="ltr">{{ row.number }}</span> · {{ formatDate(row.date) }}</span>

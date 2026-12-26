@@ -38,7 +38,7 @@ import { NO_FILTERS, TYPES, filterParams, filtersToView, readFilters, viewToFilt
 import { TransactionCreateDrawer } from './transaction-create-drawer';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType } from './transaction-form';
-import { accountCell, fundCell, fundParam, statusPill } from './transaction-labels';
+import { accountCell, fundCell, fundParam, rowTitle, statusPill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { PartyPicker, type PickedParty } from '../shared/party-picker';
@@ -81,7 +81,7 @@ interface ChosenFilter {
  *   (`register-filters.ts`), so a reload, a link from another page and an old saved view give the same list.
  * - The header fund is the `fundId`; with «كل الصناديق» the window offers a fund of its own, from the user's funds only.
  *   Each count follows the header fund, as its list does.
- * - A row: the other party with the number, the date and the statement; the type; the source; the fund over the account (both
+ * - A row: the other party (a transfer: from and to) with the number, the date and the statement; the type; the source; the fund over the account (both
  *   sides of a transfer); the signed amount; the status; «الخطوة التالية». «ترحيل», «أكمل البيانات» and «مراجعة» open the record's
  *   window (`?open=`), as the row does; «طباعة المستند» opens it and prints the voucher from there. A card per row on a phone.
  * - «قبض / صرف / تحويل» (`…Create`) open the new-document drawer.
@@ -319,8 +319,7 @@ export class TransactionsPage {
   });
 
   protected readonly rowId = (row: TransactionSummary) => row.id;
-  /** The other party, as the row's API gives it: «—» when there is none or the caller may not see it. */
-  protected readonly partyName = (row: TransactionSummary): string => row.counterpartyNameAr || row.party?.nameAr || row.borrowerName || '—';
+  protected readonly title = (row: TransactionSummary): string => rowTitle(row, this.toFundName(row));
   /** An API from before `toFundNameAr` leaves it out: the name is looked up among the user's funds then. */
   protected readonly toFundName = (row: TransactionSummary): string | null =>
     row.toFundNameAr ?? (row.toFundNameAr === undefined && row.toFundId ? (this.financeNames.funds().get(row.toFundId)?.nameAr ?? null) : null);
@@ -338,7 +337,7 @@ export class TransactionsPage {
   protected readonly cellText = (row: TransactionSummary, key: string): string => {
     switch (key) {
       case 'title':
-        return `${this.partyName(row)} · ${row.number} · ${formatDateOnly(row.date)}`;
+        return `${this.title(row)} · ${row.number} · ${formatDateOnly(row.date)}`;
       case 'type':
         return enumLabel('transactionType', row.type);
       case 'source':

@@ -21,6 +21,18 @@ export function fundCell(row: TransactionSummary, toFundName: string | null): st
   return row.isInterFund ? `${fund} ← ${toFundName ?? '—'}` : fund;
 }
 
+/** The row's title: the other party; without one, what a transfer moved between, else the category. «—» when the row has none. */
+export function rowTitle(row: TransactionSummary, toFundName: string | null): string {
+  const party = row.counterpartyNameAr || row.party?.nameAr || row.borrowerName;
+  if (party) return party;
+  if (row.type === 'Transfer') {
+    const [from, to] = row.isInterFund ? [row.fundNameAr, toFundName] : [row.fromAccountNameAr, row.toAccountNameAr];
+    return from || to ? `من ${from || '—'} إلى ${to || '—'}` : '—';
+  }
+  if (!row.categoryNameAr) return '—';
+  return row.type === 'Adjustment' && row.accountNameAr ? `${row.categoryNameAr} في ${row.accountNameAr}` : row.categoryNameAr;
+}
+
 /** Local Arabic for the audit rows of the history (`shared.audit_logs` action names and the document's columns) — not
  * in `util/enum-labels.ts` (W9 may not edit it; reported for W12). An unknown column is only counted, never shown. */
 const AUDIT_ACTION: Readonly<Record<string, string>> = { Create: 'إنشاء', Insert: 'إنشاء', Update: 'تعديل', Delete: 'حذف' };

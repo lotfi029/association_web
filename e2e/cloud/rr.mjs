@@ -37,11 +37,11 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const page = (id) => IA_PAGES.find((p) => p.id === id);
 const address = (p, t) => (!t ? p.path : p.tabFromPath ? `${p.path}/${t.id}` : `${p.path}?${p.tabParam}=${t.id}`);
 
-/** The visible, enabled buttons of the page's own area that would change data. */
+/** The visible, enabled buttons of the page's own area that would change data. A name over a number is a counter tile, a filter. */
 const changers = async (pg) => {
   const names = await pg.$$eval('main button, main a[role="button"], main a.ams-btn', (els) =>
     els.filter((e) => e.offsetParent && !e.disabled).map((e) => (e.innerText || e.getAttribute('aria-label') || '').replace(/[\u2066-\u2069]/g, '').trim()));
-  return [...new Set(names.filter((n) => CHANGES.test(n)))];
+  return [...new Set(names.filter((n) => CHANGES.test(n) && !/\n\s*[\d,.]+$/.test(n)))];
 };
 
 async function walk(s, role, view, name) {

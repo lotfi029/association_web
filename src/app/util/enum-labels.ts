@@ -28,7 +28,7 @@ export const ENUM_LABELS = {
     'HR.Employees': 'الموظفون',
     'Identity.Roles': 'الأدوار',
     'Identity.Audit': 'سجل التغييرات',
-    'Settings.Settings': 'الإعدادات العامة',
+    'Settings.Settings': 'الجمعية والأمان',
     // INV3-W0: the API catalog's new entities (Inventory.Batches is gone with the batches).
     'Inventory.Adjustments': 'اعتماد التسويات',
     'Inventory.Beneficiaries': 'المستفيدون',
@@ -58,6 +58,8 @@ export const ENUM_LABELS = {
     'Inventory.Transactions': 'سجل الحركات',
     'Inventory.Units': 'الوحدات',
     'Inventory.Warehouses': 'المخازن',
+    // RR: each module's own settings.
+    'Inventory.Settings': 'إعدادات المخزون',
     'Kitchen.Costing': 'تكلفة الوجبة',
     'Kitchen.Extras': 'المواد الإضافية',
     'Kitchen.Dashboard': 'لوحة المطبخ',
@@ -87,6 +89,7 @@ export const ENUM_LABELS = {
     // R2W0: Finance rev. 2
     'Finance.Loans': 'القرض الحسن',
     'Finance.Entries': 'التسويات البسيطة',
+    'Finance.Settings': 'إعدادات الحسابات',
     // SPN: the sponsorship engine (`Beneficiaries.*`).
     'Beneficiaries.Sponsorships': 'الكفالات',
     'Beneficiaries.SponsorNeeds': 'احتياجات الكفالة',
@@ -94,6 +97,7 @@ export const ENUM_LABELS = {
     'Beneficiaries.Needs': 'الاحتياجات المالية',
     'Beneficiaries.SponsorPayments': 'دفعات الكفلاء',
     'Beneficiaries.SponsorOrders': 'أوامر صرف الكفالات',
+    'Beneficiaries.Settings': 'قوائم الأسر والاحتياجات',
   },
   /** W6 (SE-W W3): `LinkedRequestItem.purpose` (SE-A2 F2). */
   requestPurpose: {

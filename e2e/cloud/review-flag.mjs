@@ -1,4 +1,4 @@
-// «تمت المراجعة»: the way out of «تحتاج إجراء» for a posted document that is flagged for review. Live web proof, through
+// «تمت المراجعة»: the way out of «تحتاج مراجعة» for a posted document that is flagged for review. Live web proof, through
 // the real /login. A loan collection whose amount differs from the installment posts at once and flagged; nothing else
 // about it is waiting.
 //   Data: KPROOF-REVIEW {tag} through the API (UTF-8 from node; nothing deleted): one paid-out loan (installment 900) and
@@ -6,7 +6,7 @@
 //   1  kproof.frdclerk (no role; Transactions.View, neither Loans.Manage nor Transactions.Reverse), desktop and phone: the
 //      register's row offers «مراجعة», the window shows the note and no «تمت المراجعة»
 //   2  Admin, desktop: the finance home offers «مراجعة» on a flagged posted document, never «ترحيل», and it opens the window
-//   3  Admin, desktop and phone, the register: the collection is under «تحتاج إجراء» with «مراجعة»; its window's «تمت
+//   3  Admin, desktop and phone, the register: the collection is under «تحتاج مراجعة» with «مراجعة»; its window's «تمت
 //      المراجعة» calls the loans' route, the note goes, the open history is read again, the row leaves the view and the
 //      view's count follows
 //   4  Admin, desktop and phone, the collections tab: the row shows «تحتاج مراجعة»; «تمت المراجعة» on it clears it in place,
@@ -61,12 +61,12 @@ async function pressReviewed(page, button, label) {
 /** The review calls a session made since `from`. */
 const reviewCalls = (s, from) => s.net.slice(from).filter((c) => c.method === 'POST' && c.path.endsWith('/review')).map((c) => `${c.status} ${c.path}`);
 
-/** The register on «تحتاج إجراء», searched for one document. */
-async function openNeedsAction(page, number) {
+/** The register on «تحتاج مراجعة», searched for one document. */
+async function openFlagged(page, number) {
   await visit(page, '/finance/transactions?tab=register');
-  await page.locator('[data-view="action"]').click();
+  await page.locator('[data-view="review"]').click();
   await settled(page);
-  await page.locator('.frd-tools__search input').fill(number);
+  await tid(page, 'register-search').fill(number);
   await settled(page);
 }
 
@@ -136,7 +136,7 @@ async function clerk(browser, width, d) {
   const { permissions } = await tokenClaims(page);
   const extra = ['Finance.Loans.Manage', 'Finance.Transactions.Reverse'].filter((p) => permissions.includes(p));
   proof.check(`clerk ${width.name}: may read documents, may not review`, permissions.includes('Finance.Transactions.View') && extra.length === 0, extra.join(', '));
-  await openNeedsAction(page, d.number);
+  await openFlagged(page, d.number);
   const next = rowIn(page, 'transactions-table', d.id).locator('[data-next="open"]');
   proof.check(`clerk ${width.name}: the row offers «مراجعة»`, (await next.count()) === 1 && (await next.innerText()).trim() === 'مراجعة', '');
   await next.click();
@@ -174,10 +174,10 @@ async function home(s) {
 async function fromWindow(s, width, d) {
   const { page } = s;
   const label = `window ${width.name}`;
-  await openNeedsAction(page, d.number);
+  await openFlagged(page, d.number);
   const row = rowIn(page, 'transactions-table', d.id);
   const next = row.locator('[data-next]');
-  proof.check(`${label}: under «تحتاج إجراء» with «مراجعة»`, (await next.count()) === 1 && (await next.innerText()).trim() === 'مراجعة', (await row.allInnerTexts()).join(' ').replace(/\s+/g, ' '));
+  proof.check(`${label}: under «تحتاج مراجعة» with «مراجعة»`, (await next.count()) === 1 && (await next.innerText()).trim() === 'مراجعة', (await row.allInnerTexts()).join(' ').replace(/\s+/g, ' '));
   await next.click();
   const banner = tid(page, 'needs-review-banner');
   await banner.waitFor({ timeout: 10000 });
@@ -196,9 +196,9 @@ async function fromWindow(s, width, d) {
 
   await tid(page, 'drawer-close').click();
   await proof.until(`${label}: the row left the view`, async () => (await row.count()) === 0);
-  const { totalCount } = await must('Admin', 'GET', '/api/finance/transactions?needsAction=true&page=1&size=1');
-  const shown = await readUntil(() => viewCount(page, 'action'), (n) => n === totalCount);
-  proof.check(`${label}: «تحتاج إجراء» counts what is left`, shown === totalCount, `chip ${shown}, API ${totalCount}`);
+  const { totalCount } = await must('Admin', 'GET', '/api/finance/transactions?needsAction=true&needsReview=true&page=1&size=1');
+  const shown = await readUntil(() => viewCount(page, 'review'), (n) => n === totalCount);
+  proof.check(`${label}: «تحتاج مراجعة» counts what is left`, shown === totalCount, `chip ${shown}, API ${totalCount}`);
   await clean(s, `${label} after`);
 }
 

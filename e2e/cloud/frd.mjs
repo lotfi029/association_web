@@ -144,8 +144,7 @@ async function register() {
   await clean(s, 'register opens', s.net.findIndex((c) => c.path.startsWith('/api/auth/login')) + 1);
 
   // 1. counts: each fixed view's chip = the list's totalCount for the same query (Admin: «كل الصناديق», no fundId).
-  const monthStart = `${today.slice(0, 8)}01`;
-  const VIEWS = { action: 'needsAction=true', all: '', monthIn: `from=${monthStart}&to=${today}&type=Income`, monthOut: `from=${monthStart}&to=${today}&type=Expense` };
+  const VIEWS = { waiting: 'status=Draft', all: '', in: 'type=Income', out: 'type=Expense', move: 'type=Transfer', review: 'needsAction=true&needsReview=true' };
   for (const [id, q] of Object.entries(VIEWS)) {
     const chip = page.locator(`[data-view="${id}"]`);
     await chip.click();
@@ -160,7 +159,7 @@ async function register() {
   const mark0 = s.net.length;
   await page.locator('[data-view="all"]').click();
   await settle(page);
-  await page.locator('.frd-tools__search input').fill(TAG);
+  await tid(page, 'register-search').fill(TAG);
   await page.waitForTimeout(700);
   await settle(page);
   await tid(page, 'view-save').click();
@@ -178,7 +177,7 @@ async function register() {
   proof.check('the saved view survives a reload', (await own.count()) === 1, '');
   await own.click();
   await settle(page);
-  proof.check('picking it sets the search', new URL(page.url()).searchParams.get('search') === TAG || (await page.locator('.frd-tools__search input').inputValue()) === TAG, page.url());
+  proof.check('picking it sets the search', new URL(page.url()).searchParams.get('search') === TAG || (await tid(page, 'register-search').inputValue()) === TAG, page.url());
   await clean(s, 'saved view', mark0);
 
   // 3. create window: «صرف» → «ترحيل الآن»; the balance moves by what «ماذا بعد؟» showed.

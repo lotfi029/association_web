@@ -59,9 +59,9 @@ const PAGES = [
   ['report «الأرصدة»', '/reports?m=finance&r=balances'],
   ['report «الإيرادات والمصروفات»', '/reports?m=finance&r=ie'],
 ];
-// FRD (W1 / W3): the register's and the entries' filters sit behind «الفلاتر»; open them when the page has the toggle.
+// The register's filters sit in the window behind «تصفية», the entries' behind «الفلاتر»; open them when the page has the button.
 async function openFilters(page) {
-  const toggle = page.locator('[data-testid="filters-toggle"]').first();
+  const toggle = page.locator('[data-testid="filters-toggle"], [data-testid="filters-open"]').first();
   if (!(await toggle.count()) || (await page.locator('input[data-date]:visible').count())) return;
   await toggle.click();
   await page.locator('input[data-date]:visible').first().waitFor({ timeout: 5000 }).catch(() => {});

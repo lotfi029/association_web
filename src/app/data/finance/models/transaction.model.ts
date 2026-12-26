@@ -23,6 +23,8 @@ export interface TransactionSummary extends TransactionLinks {
   readonly fundId: string;
   readonly fundNameAr: string;
   readonly toFundId: string | null;
+  /** The other fund of a transfer between funds; null elsewhere and when the caller can't see it, absent from an older API. */
+  readonly toFundNameAr?: string | null;
   readonly isInterFund: boolean;
   readonly accountId: string | null;
   readonly accountNameAr: string | null;

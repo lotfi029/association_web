@@ -2,13 +2,6 @@ import type { PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
 import type { TransactionHistoryItem, TransactionSummary } from '@data/finance/models/transaction.model';
 
-/** Prototype `ftP` / `FTT`: the document type as a coloured pill. */
-export function typePill(type: string): { readonly variant: PillVariant; readonly label: string } {
-  const variant: PillVariant =
-    type === 'Income' ? 'success' : type === 'Expense' ? 'danger' : type === 'Transfer' ? 'info' : type === 'Reversal' ? 'archived' : 'warning';
-  return { variant, label: enumLabel('transactionType', type) };
-}
-
 /** Prototype `fsP` / `FST`: the status as a pill. */
 export function statusPill(status: string): { readonly variant: PillVariant; readonly label: string } {
   const variant: PillVariant =
@@ -16,15 +9,16 @@ export function statusPill(status: string): { readonly variant: PillVariant; rea
   return { variant, label: enumLabel('transactionStatus', status) };
 }
 
-/** The register's «الحساب / الصندوق» cell: the account (or «من ← إلى» for a transfer), «لم يُحدد» for a draft without one. */
+/** The register row's account (or «من ← إلى» for a transfer): «لم يُحدد» on a draft without one, «—» for a name not given. */
 export function accountCell(row: TransactionSummary): string {
   if (row.type === 'Transfer') return `${row.fromAccountNameAr ?? '—'} ← ${row.toAccountNameAr ?? '—'}`;
-  return row.accountNameAr ?? 'لم يُحدد';
+  return row.accountNameAr ?? (row.accountId ? '—' : 'لم يُحدد');
 }
 
-/** The fund line under it (the two funds of an inter-fund transfer). */
+/** The row's fund, or both funds of a transfer between funds. */
 export function fundCell(row: TransactionSummary, toFundName: string | null): string {
-  return row.isInterFund && toFundName ? `${row.fundNameAr} ← ${toFundName}` : row.fundNameAr;
+  const fund = row.fundNameAr || '—';
+  return row.isInterFund ? `${fund} ← ${toFundName ?? '—'}` : fund;
 }
 
 /** Local Arabic for the audit rows of the history (`shared.audit_logs` action names and the document's columns) — not

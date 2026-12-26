@@ -4,7 +4,7 @@
 //   with the API whatever the count, and a source with no document is said plainly as NOT PROVEN.
 //   1  the register's row says «إدخال يدوي» / «القرض الحسن», and so does the document's window
 //   2  each of the six sources: the rows all have it, the total is the API's, the address keeps it, no document of another source
-//   3  a reload keeps the source; so does choosing one on page 2 (back on page 1); «مسح التصفية» and the view «كل الحركات» clear it
+//   3  a reload keeps the source; so does choosing one on page 2 (back on page 1); «مسح التصفية» and the list «الكل» clear it
 //   4  a saved view keeps the source (desktop)
 //   5  «سجل المستندات»: the column after «يحتاج مراجعة», the filter, the total = the API's; the CSV asks for the source and says it
 //   6  the table is no wider than its place at 1100 and 1440, and the page never scrolls sideways
@@ -38,9 +38,10 @@ const column = (page, scope, label) =>
     const text = (e) => (e?.textContent ?? '').replace(/[↕↑↓]/g, '').replace(/\s+/g, ' ').trim();
     const heads = [...root.querySelectorAll('thead th')].map(text);
     if (heads.length) return [...root.querySelectorAll('tbody tr')].map((r) => text(r.children[heads.indexOf(title)]));
+    // A report's card, or the documents list's (a term and what it says).
     return [...root.querySelectorAll('.ams-table-card:not(.ams-table-card--footer)')].map((card) => {
-      const field = [...card.querySelectorAll('.ams-table-card__field')].find((f) => text(f.querySelector('.ams-table-card__label')) === title);
-      return field ? text(field.querySelector('.ams-table-card__value')) : 'لا خانة';
+      const field = [...card.querySelectorAll('.ams-table-card__field, .ams-stack-field')].find((f) => text(f.querySelector('.ams-table-card__label, dt')) === title);
+      return field ? text(field.querySelector('.ams-table-card__value, dd')) : 'لا خانة';
     });
   }, label);
 
@@ -68,17 +69,19 @@ async function clean(s, label) {
   await proof.step(s, label);
 }
 
-/** Runs `act` on the register's filters: open on the page, or in the phone's sheet, which is closed after it. */
-async function inFilters(s, phone, act) {
+/** Runs `act` on the register's filters, in their window, which is closed after it. */
+async function inFilters(s, act) {
   const { page } = s;
-  if (!(await tid(page, 'register-filters').count())) await tid(page, 'filters-toggle').click();
+  await tid(page, 'filters-open').click();
   await tid(page, 'register-filters').waitFor();
-  if (phone) await tid(page, 'register-filters').locator('[data-testid="phone-filters-open"]').click();
+  await settled(page);
   await act(tid(page, 'source-filter').locator('select'));
-  if (phone) await tid(page, 'phone-filters-done').click();
+  await settled(page);
+  await tid(page, 'register-filters-window').locator('[data-testid="dialog-cancel"] button').click();
+  await tid(page, 'register-filters').waitFor({ state: 'detached' });
   await settled(page);
 }
-const choose = (s, phone, source) => inFilters(s, phone, (select) => select.selectOption(source));
+const choose = (s, source) => inFilters(s, (select) => select.selectOption(source));
 
 // ─── data ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** One document of each of the two sources made here: { Manual, Loans, collection }, as the API gives them. */
@@ -115,18 +118,18 @@ async function rowAndWindow(s, name, source, d) {
 }
 
 /** 2: every source against the API, under the fund the page itself asks for. */
-async function everySource(s, name, phone) {
+async function everySource(s, name) {
   const { page } = s;
   await visit(page, '/finance/transactions?tab=register');
   await settled(page);
-  await inFilters(s, phone, async (select) => {
+  await inFilters(s, async (select) => {
     const options = (await select.locator('option').allTextContents()).map(flat).join('|');
     proof.check(`${name}: the filter offers the six sources`, options === OPTIONS, options);
   });
   const all = await shownTotal(page);
   let sum = 0;
   for (const [source, label] of Object.entries(SOURCES)) {
-    await choose(s, phone, source);
+    await choose(s, source);
     const sent = lastList(s);
     const fund = sent.get('fundId');
     const { totalCount } = await must('Admin', 'GET', `/api/finance/transactions?source=${source}&page=1&size=1${fund ? `&fundId=${fund}` : ''}`);
@@ -146,9 +149,9 @@ async function everySource(s, name, phone) {
 }
 
 /** 3: the address after a reload, a choice made on page 2, and the two ways to clear. */
-async function address(s, name, phone) {
+async function address(s, name) {
   const { page } = s;
-  await choose(s, phone, 'Loans');
+  await choose(s, 'Loans');
   await page.reload();
   await page.waitForLoadState('networkidle');
   await settled(page);
@@ -156,30 +159,28 @@ async function address(s, name, phone) {
   proof.check(`${name}: a reload keeps the source`, params(page).get('source') === 'Loans' && said.length === 1 && said[0] === SOURCES.Loans, `${page.url()} ${said.join('، ')}`);
   await page.screenshot({ path: join(OUT, `src1-register-${name}.png`) });
 
-  await inFilters(s, phone, () => undefined);
-  await tid(page, 'register-filters').locator('xpath=..').getByRole('button', { name: 'مسح التصفية' }).click();
-  await settled(page);
+  await inFilters(s, () => tid(page, 'register-filters-window').getByRole('button', { name: 'مسح التصفية' }).click());
   proof.check(`${name}: «مسح التصفية» clears it`, !params(page).has('source') && !lastList(s).has('source'), page.url());
 
   await visit(page, '/finance/transactions?tab=register&page=2');
   await settled(page);
   if (params(page).get('page') === '2') {
-    await choose(s, phone, 'Loans');
+    await choose(s, 'Loans');
     proof.check(`${name}: chosen on page 2, it stays in the address, on page 1`, params(page).get('source') === 'Loans' && !params(page).has('page') && lastList(s).get('page') === '1', page.url());
   } else {
     log(`NOT PROVEN ${name}: the register has one page, so a choice made on page 2 was not seen`);
-    await choose(s, phone, 'Loans');
+    await choose(s, 'Loans');
   }
   await page.locator('[data-view="all"]').click();
   await settled(page);
-  proof.check(`${name}: the view «كل الحركات» clears it`, !params(page).has('source') && !lastList(s).has('source'), page.url());
+  proof.check(`${name}: the list «الكل» clears it`, !params(page).has('source') && !lastList(s).has('source'), page.url());
   await clean(s, `${name} address`);
 }
 
 /** 4: a view of one's own. It lives in this session's browser only. */
 async function savedView(s, name) {
   const { page } = s;
-  await choose(s, false, 'Manual');
+  await choose(s, 'Manual');
   await tid(page, 'view-save').click();
   await tid(page, 'view-name-dialog').locator('input').first().fill(`KPROOF-عرض ${TAG}`);
   await tid(page, 'view-name-dialog').locator('[data-testid="dialog-save"]').click();
@@ -252,8 +253,8 @@ async function walk(s, docs, name) {
   try {
     await rowAndWindow(s, name, 'Manual', docs.Manual);
     await rowAndWindow(s, name, 'Loans', docs.Loans);
-    await everySource(s, name, phone);
-    await address(s, name, phone);
+    await everySource(s, name);
+    await address(s, name);
     if (!phone) await savedView(s, name);
     await register(s, name, phone);
     if (!phone) await widths(s, name);

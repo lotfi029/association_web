@@ -1,83 +1,103 @@
 import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { map, of } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
-import { monthStartCairo, todayCairo } from '@util/date';
-import { RouterLink } from '@angular/router';
-import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
+import { AmsSavedViews, type SavedView } from '@ui/saved-views/saved-views';
 import { signedMoney, rowSign } from '../shared/effect';
 import { transactionNextStep, type NextStep } from '../shared/next-step';
 import { viewCounts } from '../shared/view-counts';
 import { viewsKey } from '../shared/views-key';
 import type { CreatedTransaction } from './transaction-create-drawer';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import type { CategoryLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
+import { PartyAccountsApiService } from '@data/finance/party-accounts-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
+import { PHONE_QUERY, mediaSignal } from '@util/media';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
+import type { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsDateRange } from '@ui/field/date-range';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { AccountPicker } from './account-picker';
+import { NO_FILTERS, TYPES, filterParams, filtersToView, readFilters, viewToFilters, type RegisterFilters } from './register-filters';
 import { TransactionCreateDrawer } from './transaction-create-drawer';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType } from './transaction-form';
-import { accountCell, fundCell, fundParam, statusPill, typePill } from './transaction-labels';
+import { accountCell, fundCell, fundParam, statusPill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
-import { safeHttpResource } from '@util/safe-resource';
-import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
-import type { PartyType } from '@data/finance/models/party-account.model';
+import { safeHttpResource, safeRxResource } from '@util/safe-resource';
 import { PartyPicker, type PickedParty } from '../shared/party-picker';
 
+/** `stackRole`: the place of each in a phone's card. */
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'title', label: 'الحركة' },
+  { key: 'title', label: 'المستند', stackRole: 'main' },
+  { key: 'type', label: 'النوع' },
   { key: 'source', label: 'المصدر' },
-  { key: 'party', label: 'الطرف والحساب' },
-  { key: 'amount', label: 'المبلغ', numeric: true },
-  { key: 'status', label: 'الحالة' },
-  { key: 'next', label: 'الخطوة التالية' },
+  { key: 'place', label: 'الصندوق والحساب', stackRole: 'wide' },
+  { key: 'amount', label: 'المبلغ (ج.م)', numeric: true },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+  { key: 'next', label: 'الخطوة التالية', stackRole: 'action' },
 ];
 
-const TYPES = ['Income', 'Expense', 'Transfer', 'Adjustment', 'Reversal'] as const;
-const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled'] as const;
-const SOURCES = enumOptions('transactionSource').map((o) => o.value);
+/** The ready lists. The last one holds the flagged documents of the old «تحتاج إجراء» that are not closed. */
+const VIEWS: readonly SavedView[] = [
+  { id: 'all', label: 'الكل', query: '' },
+  { id: 'waiting', label: 'تنتظر الترحيل', query: 'status=Draft' },
+  { id: 'in', label: 'قبض', query: 'type=Income' },
+  { id: 'out', label: 'صرف', query: 'type=Expense' },
+  { id: 'move', label: 'تحويل', query: 'type=Transfer' },
+  { id: 'review', label: 'تحتاج مراجعة', query: 'needsAction=true&needsReview=true' },
+];
+
+/** One filter in use, as its chip says it. `key`: a filter, or `party` for the two of the party. */
+interface ChosenFilter {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+  readonly text: string;
+}
 
 /**
- * FRD register (RegisterC): saved views above the list («تحتاج إجراء» = `needsAction=true`, «كل الحركات», «قبض
- * الشهر», «صرف الشهر», plus the user's own, each counted under the same header fund), «الفلاتر» for today's filter
- * bar, the columns الحركة (the statement as the title) · المصدر · الطرف والحساب · المبلغ (signed) · الحالة · الخطوة التالية.
- * «ترحيل» and «أكمل البيانات» open the record window (its «ماذا بعد؟» shows before the post), and so does «مراجعة» on a
- * posted document that is flagged; «طباعة المستند» opens it and prints the voucher from there.
+ * «الحركات» on the shared list layout (`ams-list-frame`): one search (a name, a number or an amount), the ready lists with
+ * their counts and the user's own saved views in one row, the filters in the side window «تصفية», and the rows.
  *
- * W9 (prototype v3.5 `vFTx`) — «الحركات»: `GET /transactions?type&status&source&fundId&accountId&categoryId&from&to&
- * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with
- * «كل الصناديق» a fund filter is offered. The account filter searches the accounts lookup (capped at 50, hence a search-select); the category filter lists the categories lookup. The chip
- * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-paged-table`, `PagingQuery`). Rows open the drawer
- * (`?open=`, deep-linkable); «قبض / صرف / تحويل» (`…Create`) open the new-document drawer. Initial filters may come
- * from the URL (`?type=&status=&source=&needsReview=true&accountId=&categoryId=`) for the dashboard's links.
+ * - `GET /transactions?type&status&source&fundId&accountId&categoryId&from&to&needsReview&needsAction&search&partyType&
+ *   partyId&page&size` (`Finance.Transactions.View`, the route's gate). Every filter stays in the address under these names
+ *   (`register-filters.ts`), so a reload, a link from another page and an old saved view give the same list.
+ * - The header fund is the `fundId`; with «كل الصناديق» the window offers a fund of its own, from the user's funds only.
+ *   Each count follows the header fund, as its list does.
+ * - A row: the other party with the number, the date and the statement; the type; the source; the fund over the account (both
+ *   sides of a transfer); the signed amount; the status; «الخطوة التالية». «ترحيل», «أكمل البيانات» and «مراجعة» open the record's
+ *   window (`?open=`), as the row does; «طباعة المستند» opens it and prints the voucher from there. A card per row on a phone.
+ * - «قبض / صرف / تحويل» (`…Create`) open the new-document drawer.
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [AmsPhoneFilters, PartyPicker, AmsSavedViews, RouterLink,
+  imports: [
+    PartyPicker,
+    AmsSavedViews,
     TransactionLinksChips,
     AmsButton,
-    AmsCard,
-    AmsEmpty,
+    AmsDialog,
+    AmsFacetChips,
     AmsDateRange,
     AmsField,
+    AmsListFrame,
     AmsPagedTable,
     AmsPill,
     AmsCellTemplateDirective,
@@ -86,54 +106,47 @@ const SOURCES = enumOptions('transactionSource').map((o) => o.value);
     AccountPicker,
   ],
   templateUrl: './transactions-page.html',
-  styleUrls: ['../shared/finance.scss', './transactions.scss'],
+  styleUrls: ['../shared/finance.scss', './transactions-page.scss'],
 })
 export class TransactionsPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly financeNames = inject(FinanceNamesStore);
+  private readonly parties = inject(PartyAccountsApiService);
   protected readonly fundScope = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
   protected readonly columns = COLUMNS;
-  protected readonly money = money;
-  protected readonly typePill = typePill;
   protected readonly statusPill = statusPill;
   protected readonly drawer = drawerParam();
-  protected readonly types = TYPES;
-  protected readonly enumLabel = enumLabel;
+  protected readonly phone = mediaSignal(PHONE_QUERY);
+  protected readonly typeOptions: readonly FieldOption[] = [{ value: '', label: 'كل الأنواع' }, ...TYPES.map((t) => ({ value: t, label: enumLabel('transactionType', t) }))];
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...enumOptions('transactionStatus')];
   protected readonly sourceOptions: readonly FieldOption[] = [{ value: '', label: 'كل المصادر' }, ...enumOptions('transactionSource')];
 
   protected readonly canCreate = computed(() => this.permissions.has(FinancePermissions.Transactions.Create));
-  protected readonly showFilters = signal(false);
+  /** The «تصفية» side window. */
+  protected readonly filtersOpen = signal(false);
 
   // ─── filters ─────────────────────────────────────────────────────────────────────────────
-  protected readonly type = signal('');
-  protected readonly status = signal('');
-  protected readonly source = signal('');
-  protected readonly fundFilter = signal('');
-  protected readonly accountId = signal('');
-  protected readonly categoryId = signal('');
-  protected readonly from = signal('');
-  protected readonly to = signal('');
-  protected readonly needsReview = signal(false);
-  /** FRD-A2: Draft or PendingApproval, or needs review («تحتاج إجراء»). */
-  protected readonly needsAction = signal(false);
+  protected readonly filters = signal<RegisterFilters>(NO_FILTERS);
+  /** What is in the search box; `filters().search` is what is searched for once the typing stops. */
   protected readonly searchText = signal('');
-  /** PTY P6: the party filter (`partyType` + `partyId` in the URL; the association has no id). */
-  protected readonly partyType = signal<PartyType | null>(null);
-  protected readonly partyId = signal<string | null>(null);
-  private readonly search = signal('');
-  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The header fund wins; with «كل الصناديق» (or no fund selector) the page's own fund filter applies. */
+  private readonly headerAll = computed(() => this.fundScope.fundIdParam() === null);
+  protected readonly fundId = computed(() => this.fundScope.fundIdParam() ?? (this.filters().fundId || null));
+  /** The filters that are the page's own: without its fund while the header names one. */
+  private readonly ownFilters = computed<RegisterFilters>(() => (this.headerAll() ? this.filters() : { ...this.filters(), fundId: '' }));
   /** UIA-P: page and size in the URL (1-based on the wire, `size`); a filter change goes back to page 1. */
-  protected readonly paging = new PagingQuery(() => [this.type(), this.status(), this.source(), this.fundId(), this.accountId(), this.categoryId(), this.from(), this.to(), this.needsReview(), this.needsAction(), this.search(), this.partyType(), this.partyId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
+  protected readonly paging = new PagingQuery(() => [this.filters(), this.fundId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
 
   constructor() {
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
     // R2W6: `&settles=<entryId>` (from «المستحقات المفتوحة») opens it in settles mode — an expense pays a WeOwe entry,
     // an income collects an OwedToUs one.
-    const kind = inject(ActivatedRoute).snapshot.queryParamMap.get('kind');
-    const settles = inject(ActivatedRoute).snapshot.queryParamMap.get('settles');
+    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const kind = query.get('kind');
+    const settles = query.get('settles');
     openOnNewParam(
       () => this.canCreate(),
       () => true,
@@ -145,129 +158,127 @@ export class TransactionsPage {
       ['kind', 'settles'],
     );
     this.fundScope.ensureLoaded();
-    const q = inject(ActivatedRoute).snapshot.queryParamMap;
-    const pick = (key: string, allowed?: readonly string[]) => {
-      const v = q.get(key) ?? '';
-      return allowed && !allowed.includes(v) ? '' : v;
-    };
-    this.type.set(pick('type', TYPES));
-    this.status.set(pick('status', STATUSES));
-    this.source.set(pick('source', SOURCES));
-    this.needsReview.set(q.get('needsReview') === 'true');
-    this.needsAction.set(q.get('needsAction') === 'true');
-    this.from.set(pick('from'));
-    this.to.set(pick('to'));
-    // FRD home search: `?search=` lands in the register's search box.
-    this.searchText.set(pick('search'));
-    this.search.set(pick('search'));
-    if ([...q.keys].some((k) => ['status', 'source', 'accountId', 'categoryId', 'partyType', 'needsReview'].includes(k))) this.showFilters.set(true);
-    this.accountId.set(pick('accountId'));
-    this.categoryId.set(pick('categoryId'));
-    const partyType = pick('partyType', ['Sponsor', 'Family', 'Association']) as PartyType | '';
-    const partyId = pick('partyId');
-    if (partyType === 'Association' || (partyType && partyId)) {
-      this.partyType.set(partyType);
-      this.partyId.set(partyType === 'Association' ? null : partyId);
-    }
+    this.show(readFilters((key) => query.get(key)));
     this.keepInAddress();
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
   }
 
-  /** The source and the party stay in the address, so a reload keeps them. One write for both, back on page 1: a second
-   * navigation cancels the one before it, and this effect runs after the pager's own (it is made after it). */
+  /** Every filter stays in the address, so a reload or a shared link gives the same list. One write for all of them, back on
+   * page 1: a second navigation cancels the one before it, and this effect runs after the pager's own (it is made after it). */
   private keepInAddress(): void {
     const route = inject(ActivatedRoute);
-    let kept: string | undefined;
+    let kept = JSON.stringify(filterParams(this.filters()));
     effect(() => {
-      const filters = { source: this.source() || null, partyType: this.partyType(), partyId: this.partyId() };
+      const params = filterParams(this.ownFilters());
       const previous = kept;
-      kept = JSON.stringify(filters);
-      if (previous === undefined || previous === kept) return;
-      untracked(() => void this.router.navigate([], { relativeTo: route, queryParams: { ...filters, [PAGE_PARAM]: null }, queryParamsHandling: 'merge', replaceUrl: true }));
+      kept = JSON.stringify(params);
+      if (previous === kept) return;
+      untracked(() => void this.router.navigate([], { relativeTo: route, queryParams: { ...params, [PAGE_PARAM]: null }, queryParamsHandling: 'merge', replaceUrl: true }));
     });
   }
 
-  protected setParty(p: PickedParty | null): void {
-    this.partyType.set(p?.type ?? null);
-    this.partyId.set(p?.id ?? null);
+  /** Puts a whole set of filters on the page; a search still being typed is dropped. */
+  private show(filters: RegisterFilters): void {
+    clearTimeout(this.searchTimer);
+    this.searchText.set(filters.search);
+    this.filters.set(filters);
   }
 
-  /** The header fund wins; with «كل الصناديق» (or no fund selector) the page's own fund filter applies. */
-  protected readonly headerAll = computed(() => this.fundScope.fundIdParam() === null);
-  protected readonly fundId = computed(() => this.fundScope.fundIdParam() ?? (this.fundFilter() || null));
+  private change(changes: Partial<RegisterFilters>): void {
+    this.filters.update((f) => ({ ...f, ...changes }));
+  }
+
+  protected setFilter(key: 'type' | 'status' | 'source' | 'accountId' | 'categoryId' | 'from' | 'to', value: string | null): void {
+    this.change({ [key]: value ?? '' });
+  }
+
+  protected setFund(value: string | null): void {
+    this.change({ fundId: value ?? '', accountId: '', categoryId: '' });
+  }
+
+  protected setParty(p: PickedParty | null): void {
+    this.change({ partyType: p?.type ?? null, partyId: p?.id ?? null });
+  }
+
+  protected onSearch(value: string): void {
+    this.searchText.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.change({ search: value.trim() }), 300);
+  }
+
+  /** Everything but the search, which stays written in its box. */
+  protected clearFilters(): void {
+    this.change({ ...NO_FILTERS, search: this.filters().search });
+  }
+
   protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل الصناديق' },
     ...this.fundScope.funds().map((f) => ({ value: f.id, label: f.nameAr })),
   ]);
 
   private readonly categoryLookup = safeHttpResource<readonly CategoryLookupItem[]>(() => {
-    if (!this.fundScope.ready()) return undefined;
-    const fundId = this.fundId();
-    return { url: '/api/finance/lookups/categories', params: fundParam(fundId) };
+    if (!this.fundScope.ready() || !this.filtersOpen()) return undefined;
+    return { url: '/api/finance/lookups/categories', params: fundParam(this.fundId()) };
   });
   protected readonly categoryOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'كل البنود' },
     ...(safeValue(this.categoryLookup) ?? []).map((c) => ({ value: c.id, label: `${c.nameAr} (${enumLabel('categoryDirection', c.direction)})` })),
   ]);
 
-  protected setFilter(target: { set(value: string): void }, value: string | null): void {
-    target.set(value ?? '');
+  // ─── the filters in use, by name ─────────────────────────────────────────────────────────
+  /** The chosen account's name, null while it is loading. */
+  protected readonly accountName = computed(() => {
+    const id = this.filters().accountId;
+    return id ? (this.financeNames.accounts().get(id)?.nameAr ?? null) : null;
+  });
+  private readonly party = safeRxResource({
+    params: () => {
+      const { partyType: type, partyId: id } = this.filters();
+      return type && id ? { type, id } : undefined;
+    },
+    stream: ({ params }) => (params ? this.parties.byParty(params.type, params.id).pipe(map((d) => d.nameAr)) : of(null)),
+  });
+
+  /** Nothing on a ready list: its button says what is on. The search is in its own box. */
+  protected readonly chosen = computed<readonly ChosenFilter[]>(() => {
+    if (VIEWS.some((v) => filtersToView(viewToFilters(v.query)) === this.currentQuery())) return [];
+    const f = this.ownFilters();
+    const out: ChosenFilter[] = [];
+    const add = (key: string, label: string, value: string, text: () => string | null | undefined): void => {
+      if (value) out.push({ key, label, value, text: text() ?? '—' });
+    };
+    add('source', 'المصدر', f.source, () => enumLabel('transactionSource', f.source));
+    add('fundId', 'الصندوق', f.fundId, () => this.fundScope.funds().find((x) => x.id === f.fundId)?.nameAr);
+    add('accountId', 'الحساب', f.accountId, () => this.accountName());
+    add('categoryId', 'البند', f.categoryId, () => this.financeNames.categories().get(f.categoryId)?.nameAr);
+    add('type', 'النوع', f.type, () => enumLabel('transactionType', f.type));
+    add('status', 'الحالة', f.status, () => enumLabel('transactionStatus', f.status));
+    add('from', 'من تاريخ', f.from, () => formatDateOnly(f.from));
+    add('to', 'إلى تاريخ', f.to, () => formatDateOnly(f.to));
+    add('party', 'الطرف', f.partyType ?? '', () => (f.partyId ? safeValue(this.party) : enumLabel('partyType', f.partyType)));
+    add('needsAction', 'المطلوب', f.needsAction ? 'true' : '', () => 'تحتاج إجراء');
+    add('needsReview', 'المراجعة', f.needsReview ? 'true' : '', () => 'تحتاج مراجعة');
+    return out;
+  });
+  protected readonly chosenGroups = computed<readonly FacetGroup[]>(() => this.chosen().map((c) => ({ key: c.key, label: c.label, options: [{ value: c.value, label: c.text }] })));
+  protected readonly chosenSelection = computed<FacetSelection>(() => Object.fromEntries(this.chosen().map((c) => [c.key, [c.value]])));
+
+  /** A chip was taken off, or all of them: only the filters `kept` names stay. */
+  protected keepChosen(kept: FacetSelection): void {
+    const off = new Set(this.chosen().map((c) => c.key).filter((key) => !kept[key]?.length));
+    const gone = (key: string): boolean => off.has(key) || (off.has('party') && (key === 'partyType' || key === 'partyId'));
+    this.change(Object.fromEntries(Object.entries(NO_FILTERS).filter(([key]) => gone(key))));
   }
 
-  protected setFund(value: string | null): void {
-    this.fundFilter.set(value ?? '');
-    this.accountId.set('');
-    this.categoryId.set('');
-  }
-
-  protected toggleNeedsReview(): void {
-    this.needsReview.update((v) => !v);
-  }
-
-  protected readonly typeOptions: readonly FieldOption[] = [{ value: '', label: 'كل الأنواع' }, ...TYPES.map((t) => ({ value: t, label: enumLabel('transactionType', t) }))];
-
-  protected onSearch(value: string | null): void {
-    this.searchText.set(value ?? '');
-    if (this.searchTimer !== null) clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => {
-      this.search.set(this.searchText().trim());
-    }, 300);
-  }
-
-  protected clearFilters(): void {
-    for (const s of [this.type, this.status, this.source, this.fundFilter, this.accountId, this.categoryId, this.from, this.to, this.searchText, this.search]) s.set('');
-    this.needsReview.set(false);
-    this.needsAction.set(false);
-    this.setParty(null);
-  }
+  protected readonly emptyHint = computed(() =>
+    this.filters().search || this.chosen().length ? 'غيّر البحث أو امسح التصفية.' : 'اختر قائمة جاهزة أخرى.',
+  );
 
   // ─── saved views (FRD) ───────────────────────────────────────────────────────────────────
-  protected readonly views: readonly SavedView[] = [
-    { id: 'action', label: 'تحتاج إجراء', query: 'needsAction=true' },
-    { id: 'all', label: 'كل الحركات', query: '' },
-    { id: 'monthIn', label: 'قبض الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}&type=Income` },
-    { id: 'monthOut', label: 'صرف الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}&type=Expense` },
-  ];
+  protected readonly views = VIEWS;
   protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'ftx', 'register'));
   /** The list's filters as a view query string (paging and the header fund are not part of a view). */
-  protected readonly currentQuery = computed(() =>
-    normalizeViewQuery(
-      new URLSearchParams({
-        type: this.type(),
-        status: this.status(),
-        source: this.source(),
-        fundId: this.headerAll() ? this.fundFilter() : '',
-        accountId: this.accountId(),
-        categoryId: this.categoryId(),
-        from: this.from(),
-        to: this.to(),
-        needsReview: this.needsReview() ? 'true' : '',
-        needsAction: this.needsAction() ? 'true' : '',
-        search: this.search(),
-        partyType: this.partyType() ?? '',
-        partyId: this.partyId() ?? '',
-      }).toString(),
-    ),
-  );
+  protected readonly currentQuery = computed(() => filtersToView(this.ownFilters()));
   private readonly allViews = signal<readonly SavedView[]>(this.views);
   protected onViewsChanged(views: readonly SavedView[]): void {
     this.allViews.set(views);
@@ -280,47 +291,21 @@ export class TransactionsPage {
   protected readonly viewCountsMap = this.counter.counts;
 
   protected pickView(query: string): void {
-    const f = viewFilters(query);
-    const pick = (key: string, allowed?: readonly string[]) => {
-      const v = f[key] ?? '';
-      return allowed && !allowed.includes(v) ? '' : v;
-    };
-    this.type.set(pick('type', TYPES));
-    this.status.set(pick('status', STATUSES));
-    this.source.set(pick('source', SOURCES));
-    this.fundFilter.set(this.headerAll() ? pick('fundId') : '');
-    this.accountId.set(pick('accountId'));
-    this.categoryId.set(pick('categoryId'));
-    this.from.set(pick('from'));
-    this.to.set(pick('to'));
-    this.needsReview.set(f['needsReview'] === 'true');
-    this.needsAction.set(f['needsAction'] === 'true');
-    this.searchText.set(pick('search'));
-    this.search.set(pick('search'));
-    const partyType = pick('partyType', ['Sponsor', 'Family', 'Association']) as PartyType | '';
-    this.partyType.set(partyType || null);
-    this.partyId.set(partyType && partyType !== 'Association' ? pick('partyId') || null : null);
+    const filters = viewToFilters(query);
+    this.show(this.headerAll() ? filters : { ...filters, fundId: '' });
   }
 
   // ─── the register ────────────────────────────────────────────────────────────────────────
   protected readonly register = safeHttpResource<TransactionPage>(() => {
     if (!this.fundScope.ready()) return undefined;
+    const f = this.filters();
     return {
       url: '/api/finance/transactions',
       params: TransactionsApiService.params({
-        type: this.type(),
-        status: this.status(),
-        source: this.source(),
+        ...f,
         fundId: this.fundId(),
-        accountId: this.accountId(),
-        categoryId: this.categoryId(),
-        from: this.from(),
-        to: this.to(),
-        needsReview: this.needsReview() ? true : null,
-        needsAction: this.needsAction() ? true : null,
-        search: this.search(),
-        partyType: this.partyType(),
-        partyId: this.partyId(),
+        needsReview: f.needsReview || null,
+        needsAction: f.needsAction || null,
         page: this.paging.page(),
         size: this.paging.pageSize(),
       }),
@@ -334,14 +319,17 @@ export class TransactionsPage {
   });
 
   protected readonly rowId = (row: TransactionSummary) => row.id;
+  /** The other party, as the row's API gives it: «—» when there is none or the caller may not see it. */
+  protected readonly partyName = (row: TransactionSummary): string => row.counterpartyNameAr || row.party?.nameAr || row.borrowerName || '—';
+  /** An API from before `toFundNameAr` leaves it out: the name is looked up among the user's funds then. */
   protected readonly toFundName = (row: TransactionSummary): string | null =>
-    row.toFundId ? (this.financeNames.funds().get(row.toFundId)?.nameAr ?? null) : null;
+    row.toFundNameAr ?? (row.toFundNameAr === undefined && row.toFundId ? (this.financeNames.funds().get(row.toFundId)?.nameAr ?? null) : null);
   protected readonly accountCell = accountCell;
   protected readonly formatDate = formatDateOnly;
   protected readonly fundCell = fundCell;
-  /** The row's title: its statement («البيان»), else the type and number. */
-  protected readonly rowTitle = (row: TransactionSummary): string => row.notes?.trim() || `${enumLabel('transactionType', row.type)} ${row.number}`;
-  protected readonly rowAmount = (row: TransactionSummary): string => (row.amount > 0 ? signedMoney(row.amount, rowSign(row.type)) : 'لم يُحدَّد');
+  /** A draft with no amount yet; a null is an amount the caller may not see («—»). */
+  protected readonly amountUnset = (row: TransactionSummary): boolean => row.amount !== null && !(row.amount > 0);
+  protected readonly rowAmount = (row: TransactionSummary): string => (this.amountUnset(row) ? 'لم يُحدَّد' : signedMoney(row.amount, rowSign(row.type)));
   protected readonly rowTone = (row: TransactionSummary): string => {
     const sign = rowSign(row.type);
     return sign > 0 ? 'in' : sign < 0 ? 'out' : 'move';
@@ -350,11 +338,13 @@ export class TransactionsPage {
   protected readonly cellText = (row: TransactionSummary, key: string): string => {
     switch (key) {
       case 'title':
-        return `${this.rowTitle(row)} · ${row.number} · ${formatDateOnly(row.date)}`;
+        return `${this.partyName(row)} · ${row.number} · ${formatDateOnly(row.date)}`;
+      case 'type':
+        return enumLabel('transactionType', row.type);
       case 'source':
         return enumLabel('transactionSource', row.source);
-      case 'party':
-        return `${row.counterpartyNameAr ?? row.party?.nameAr ?? '—'}${row.party?.nameAr && row.counterpartyNameAr && row.party.nameAr !== row.counterpartyNameAr ? ` (لحساب ${row.party.nameAr})` : ''} · ${accountCell(row)} · ${fundCell(row, this.toFundName(row))}`;
+      case 'place':
+        return `${fundCell(row, this.toFundName(row))} · ${accountCell(row)}`;
       case 'amount':
         return this.rowAmount(row);
       case 'status':

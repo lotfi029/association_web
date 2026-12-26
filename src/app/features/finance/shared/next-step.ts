@@ -150,21 +150,58 @@ export interface AccountStepRow {
   readonly lastReconciledOn?: string | null;
 }
 
-/** «تحتاج جردًا أو مطابقة»: never reconciled, or last reconciled more than 30 days before `today` (Cairo, `YYYY-MM-DD`). */
+/** A cash box is counted every week; a bank account is checked every month. */
+const COUNT_DAYS = 7;
+const BANK_CHECK_DAYS = 30;
+
+/** «تحتاج جردًا أو مطابقة»: never checked; a cash box last counted 7 days ago or more; a bank account last checked more
+ * than 30 days ago. `today` is a Cairo date (`YYYY-MM-DD`). */
 export function needsReconciliation(row: AccountStepRow, today: string): boolean {
   if (!row.isActive) return false;
   if (!row.lastReconciledOn) return true;
-  return row.lastReconciledOn < addDays(today, -30);
+  return row.type === 'Cash' ? row.lastReconciledOn <= addDays(today, -COUNT_DAYS) : row.lastReconciledOn < addDays(today, -BANK_CHECK_DAYS);
+}
+
+/** An account the finance home asks to check (the dashboard's `StaleAccount`). */
+export interface AccountToCheck {
+  readonly accountId: string;
+  readonly number: string;
+  readonly nameAr: string;
+  readonly type: string;
+  readonly lastReconciled: string | null;
+}
+
+/** What the finance home lists. The dashboard waits 30 days for every account, so the cash boxes come from the accounts
+ * list, by the rule above; without it (no `Finance.Accounts.View`, or not read yet) the dashboard's own rows stay. */
+export function accountsToCheck(
+  dashboard: readonly AccountToCheck[],
+  accounts: readonly (AccountStepRow & { readonly id: string; readonly number: string; readonly nameAr: string })[] | undefined,
+  today: string,
+): readonly AccountToCheck[] {
+  if (!accounts) return dashboard;
+  const boxes = accounts
+    .filter((a) => a.type === 'Cash' && needsReconciliation(a, today))
+    .map((a) => ({ accountId: a.id, number: a.number, nameAr: a.nameAr, type: a.type, lastReconciled: a.lastReconciledOn ?? null }));
+  return [...boxes, ...dashboard.filter((a) => a.type !== 'Cash')];
+}
+
+/** «جُردت اليوم» / «طوبقت حتى اليوم»: the API takes no second check of a day, so there is nothing to offer until tomorrow;
+ * null when the last check is older, or there is none. */
+export function checkedToday(row: Pick<AccountStepRow, 'type' | 'lastReconciledOn'>, today: string): string | null {
+  if (!row.lastReconciledOn || row.lastReconciledOn < today) return null;
+  return row.type === 'Cash' ? 'جُردت اليوم' : 'طوبقت حتى اليوم';
 }
 
 /**
- * An account: an active safe → «ابدأ الجرد», an active bank → «ابدأ المطابقة» (`Finance.Reconciliation.Prepare`, opening
- * the reconciliation create for it); `urgent` when it needs reconciling. An inactive account has nothing.
+ * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`Finance.Reconciliation.Prepare`,
+ * and `…View`: the window reads the check it makes); `urgent` when it needs one. An inactive account, or
+ * one already checked today, has nothing.
  */
 export function accountNextStep(row: AccountStepRow, has: Has, today: string): (NextStep & { readonly urgent: boolean }) | null {
-  if (!row.isActive || !has(FinancePermissions.Reconciliation.Prepare)) return null;
+  if (!row.isActive || !has(FinancePermissions.Reconciliation.Prepare) || !has(FinancePermissions.Reconciliation.View)) return null;
+  if (checkedToday(row, today)) return null;
   return {
-    label: row.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ المطابقة',
+    label: row.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك',
     action: 'reconcile',
     permission: FinancePermissions.Reconciliation.Prepare,
     urgent: needsReconciliation(row, today),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { accountNextStep, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, reviewRoute, transactionNextStep, type EntryStepRow, type ReviewRow, type TransactionStepRow } from './next-step';
+import { accountNextStep, accountsToCheck, checkedToday, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, reviewRoute, transactionNextStep, type EntryStepRow, type ReviewRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({
@@ -118,9 +118,9 @@ describe('entryNextStep (FRD)', () => {
 
 describe('accountNextStep (FRD)', () => {
   const today = '2026-12-19';
-  it('a safe is counted, a bank reconciled; urgent past 30 days or never', () => {
-    expect(accountNextStep({ type: 'Cash', isActive: true, lastReconciledOn: '2026-12-10' }, ALL, today)).toEqual({ label: 'ابدأ الجرد', action: 'reconcile', permission: FinancePermissions.Reconciliation.Prepare, urgent: false });
-    expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: null }, ALL, today)?.label).toBe('ابدأ المطابقة');
+  it('a safe is counted, a bank reconciled; a bank is urgent past 30 days or never', () => {
+    expect(accountNextStep({ type: 'Cash', isActive: true, lastReconciledOn: '2026-12-15' }, ALL, today)).toEqual({ label: 'جرد خزينة', action: 'reconcile', permission: FinancePermissions.Reconciliation.Prepare, urgent: false });
+    expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: null }, ALL, today)?.label).toBe('مطابقة بنك');
     expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: null }, ALL, today)?.urgent).toBe(true);
     expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: '2026-11-18' }, ALL, today)?.urgent).toBe(true);
     expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: '2026-11-19' }, ALL, today)?.urgent).toBe(false);
@@ -128,7 +128,38 @@ describe('accountNextStep (FRD)', () => {
   it('an inactive account, or no Reconciliation.Prepare, has nothing', () => {
     expect(accountNextStep({ type: 'Cash', isActive: false }, ALL, today)).toBeNull();
     expect(accountNextStep({ type: 'Cash', isActive: true }, (p) => p !== FinancePermissions.Reconciliation.Prepare, today)).toBeNull();
+    expect(accountNextStep({ type: 'Cash', isActive: true }, (p) => p !== FinancePermissions.Reconciliation.View, today)).toBeNull();
     expect(needsReconciliation({ type: 'Cash', isActive: false, lastReconciledOn: null }, today)).toBe(false);
+  });
+  it('an account already checked today offers nothing: the API takes no second check of the day', () => {
+    const at = (type: string, lastReconciledOn: string | null) => ({ type, isActive: true, lastReconciledOn });
+    for (const type of ['Cash', 'Bank']) {
+      expect(accountNextStep(at(type, today), ALL, today)).toBeNull();
+      expect(accountNextStep(at(type, '2026-12-18'), ALL, today)).not.toBeNull();
+    }
+    expect(checkedToday(at('Cash', today), today)).toBe('جُردت اليوم');
+    expect(checkedToday(at('Bank', today), today)).toBe('طوبقت حتى اليوم');
+    expect(checkedToday(at('Cash', '2026-12-18'), today)).toBeNull();
+    expect(checkedToday(at('Cash', null), today)).toBeNull();
+  });
+  it('a cash box is due from the seventh day after its last count, or when it was never counted', () => {
+    const due = (lastReconciledOn: string | null, day = today) => needsReconciliation({ type: 'Cash', isActive: true, lastReconciledOn }, day);
+    expect(due(today)).toBe(false);
+    expect(due('2026-12-13')).toBe(false);
+    expect(due('2026-12-12')).toBe(true);
+    expect(due(null)).toBe(true);
+    // Over the end of a year.
+    expect(due('2026-12-28', '2027-01-03')).toBe(false);
+    expect(due('2026-12-27', '2027-01-03')).toBe(true);
+  });
+  it('the home takes the cash boxes from the accounts list and the banks from the dashboard', () => {
+    const listed = (accountId: string, type: string) => ({ accountId, number: accountId, nameAr: accountId, type, lastReconciled: null });
+    const account = (id: string, type: string, lastReconciledOn: string | null) => ({ id, number: id, nameAr: id, type, isActive: true, lastReconciledOn });
+    const dashboard = [listed('old-box', 'Cash'), listed('bank', 'Bank')];
+    const accounts = [account('week-box', 'Cash', '2026-12-10'), account('fresh-box', 'Cash', '2026-12-18'), account('new-bank', 'Bank', null)];
+    const rows = accountsToCheck(dashboard, accounts, today);
+    expect(rows.map((a) => [a.accountId, a.lastReconciled])).toEqual([['week-box', '2026-12-10'], ['bank', null]]);
+    expect(accountsToCheck(dashboard, undefined, today)).toBe(dashboard);
   });
 });
 

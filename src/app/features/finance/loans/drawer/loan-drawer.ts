@@ -1,4 +1,5 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, output, signal, untracked, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { formatDateOnly, formatInstantCairo, todayCairo } from '@core/date/date';
@@ -7,69 +8,60 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
-import { LoanSetupStore } from '@data/finance/loan-setup.store';
 import { LoansApiService } from '@data/finance/loans-api.service';
-import type { LoanDetail, LoanInstallmentItem } from '@data/finance/models/loan.model';
-import type { DrawerChip } from '@ui/drawer/drawer';
-import type { BorrowerDetail, LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
-import { enumLabel, enumOptions } from '@util/enum-labels';
+import type { LoanDetail, LoanInstallmentItem, LoanWriteOffItem } from '@data/finance/models/loan.model';
+import type { BorrowerDetail } from '@data/finance/models/loan-setup.model';
+import { enumLabel } from '@util/enum-labels';
 import { telHref, waHref } from '@util/phone';
+import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
-import { AmsField, FieldOption } from '@ui/field/field';
-import { AmsMeter } from '@ui/meter/meter';
+import { AMS_DRAWER_PAGE, AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
-import { NOT_IN_SCOPE, safeValue } from '../../shared/finance-errors';
-import { loanErrorMessage } from '../shared/loan-errors';
-import { checkPill, displayStatusPill, installmentPill, loanStatusPill, percent } from '../shared/loan-view';
+import { NOT_IN_SCOPE, problemCode, safeValue } from '../../shared/finance-errors';
 import { BorrowerEdit } from '../borrower/borrower-edit';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
-import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
-import { LoanSetupHint } from '../start/loan-setup-hint';
-import { safeHttpResource } from '@util/safe-resource';
+import { loanErrorMessage } from '../shared/loan-errors';
+import { checkPill, displayStatusPill, installmentPill, loanStatusPill, percent } from '../shared/loan-view';
+import { inOrder, liveWriteOff, loanBox, loanMain, loanMenu, mayReverseWriteOff, type LoanMenuId } from '../shared/loan-window';
+import { LoanAction, type LoanActionKind } from './loan-action';
+import { LoanSheet } from './loan-sheet';
 
-const TABS: readonly DrawerTab[] = [
-  { id: 'summary', label: 'ملخص' },
-  { id: 'schedule', label: 'الأقساط' },
-  { id: 'payments', label: 'المدفوعات' },
-  { id: 'contacts', label: 'التواصل' },
-  { id: 'actions', label: 'الإجراءات' },
-];
-
-/**
- * R2W2 (G5-B, prototype `lnstmt`): one loan — `GET /api/finance/loans/{id}` (`Finance.Loans.View`; a 404 reads
- * «غير موجود أو خارج صناديقك», R3). Rendered as an overlay from the loans list (`?open=`) and inline as the loan page
- * (`/finance/loans/:id`, `detail()`).
- * - Header: the borrower, the display + lifecycle pills, the number, «قرض متزامن»; chips to the borrower's other loans
- *   (`GET /borrowers/{borrowerId}`).
- * - KPI strip: remaining, late, first unpaid, the payment ratio meter. Every figure is the API's (rule 1).
- * - Tabs: «ملخص» (terms, dates, guarantor, the sheet's three figure rows), «الأقساط» (the schedule with its states),
- *   «المدفوعات» (collection order, the check, review flag, document link, reversed), «التواصل», «الإجراءات».
- * - «طباعة الكشف»: the sheet layout (G5-A) in `ams-print-page` (A4, the letterhead with the logo).
- * The actions by permission × lifecycle are added by R2W3 (payout, cancel, approve, edit), R2W4 (collect) and R2W5
- * (write-off, contacts).
- */
-/** One line of the collapsed schedule: an installment, or a run of paid ones. */
+/** One line of the folded schedule: an installment, or a run of paid ones. */
 type ScheduleRow =
   | { readonly kind: 'one'; readonly key: string; readonly item: LoanInstallmentItem }
   | { readonly kind: 'run'; readonly key: string; readonly first: LoanInstallmentItem; readonly last: LoanInstallmentItem; readonly amount: number; readonly paid: number; readonly count: number };
 
+/**
+ * One loan in one window (`?open=`), and the same content as its page (`/finance/loans/:id`, `AMS_DRAWER_PAGE`):
+ * `GET /api/finance/loans/{id}` (`Finance.Loans.View`; a 404 reads «غير موجود أو خارج صناديقك», R3).
+ * - From the top: what is late or comes next (`loanBox`); «القرض» = «سُدّد» + «الباقي» (+ what was written off, which the box
+ *   says); the installments, each run of paid ones folded into one row; the collections; the loan's data; the contacts; the
+ *   write-offs. Every figure is the API's.
+ * - One main button by the loan's state (`loanMain`), and everything else under «…» (`loanMenu`), each gated like its call.
+ * - An action that asks for something is asked here (`LoanAction`), in the place of the content, with its own button and
+ *   «رجوع»; closing with something typed asks first. «تحصيل قسط» and «تعديل المستفيد» are windows over this one.
+ * - The loan is read again after every call, a refused one too, and the buttons are off until it is.
+ */
 @Component({
   selector: 'app-loan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsMeter, AmsPill, AmsPrintPage, AmsReasonDialog, BorrowerEdit, CollectDialog, LoanSetupHint, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsLeaveConfirm, AmsMenuButton, AmsPill, AmsReasonDialog, BorrowerEdit, CollectDialog, LoanAction, LoanSheet, NgTemplateOutlet, RouterLink],
   templateUrl: './loan-drawer.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-drawer.scss'],
 })
 export class LoanDrawer {
   private readonly api = inject(LoansApiService);
   private readonly readiness = inject(LoanReadinessStore);
-  private readonly store = inject(LoanSetupStore);
   private readonly toast = inject(ToastBus);
   private readonly errorDisplay = inject(ErrorDisplayService);
-  protected readonly permissions = inject(PermissionService);
+  private readonly permissions = inject(PermissionService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** On the loan's page there is no window header: the content says the name. */
+  protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
   protected readonly money = money;
   protected readonly percent = percent;
   protected readonly formatDateOnly = formatDateOnly;
@@ -81,14 +73,16 @@ export class LoanDrawer {
   protected readonly checkPill = checkPill;
   protected readonly telHref = telHref;
   protected readonly waHref = waHref;
-  protected readonly tabs = TABS;
 
   readonly loanId = input<string | null>(null);
+  /** What to say on opening (a loan just registered whose payout was refused). */
+  readonly notice = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
 
-  protected readonly activeTabId = signal('summary');
-  protected readonly canViewTransactions = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
+  private readonly has = (p: string): boolean => this.permissions.has(p);
+  protected readonly canViewTransactions = computed(() => this.has(FinancePermissions.Transactions.View));
+  protected readonly canViewEntries = computed(() => this.has(FinancePermissions.Entries.View));
 
   protected readonly detail = safeHttpResource<LoanDetail>(() => {
     const id = this.loanId();
@@ -99,14 +93,18 @@ export class LoanDrawer {
     const e = this.detail.error();
     return e ? loanErrorMessage(e, this.errorDisplay) : null;
   });
+  protected readonly box = computed(() => {
+    const d = this.loaded();
+    return d ? loanBox(d, todayCairo()) : null;
+  });
+
   /**
    * FRD W6 (LoanWinC): the schedule with each run of two or more paid installments as one row («1–6», the dates' span, the
    * run's sums); «عرض كل الأقساط» lists every installment again.
    */
   protected readonly scheduleExpanded = signal(false);
+  private readonly schedule = computed(() => inOrder(this.loaded()?.schedule ?? []));
   protected readonly scheduleRows = computed(() => {
-    // The API's schedule is not in installment order: sort by the installment number first.
-    const items = [...(this.loaded()?.schedule ?? [])].sort((a, b) => a.seqNo - b.seqNo);
     const out: ScheduleRow[] = [];
     let run: LoanInstallmentItem[] = [];
     const flush = (): void => {
@@ -117,7 +115,7 @@ export class LoanDrawer {
       }
       run = [];
     };
-    for (const i of items) {
+    for (const i of this.schedule()) {
       if (i.state === 'Paid') run.push(i);
       else {
         flush();
@@ -127,12 +125,9 @@ export class LoanDrawer {
     flush();
     return out;
   });
-  protected readonly hasPaidRuns = computed(() => {
-    const items = [...(this.loaded()?.schedule ?? [])].sort((a, b) => a.seqNo - b.seqNo);
-    return items.some((i, n) => i.state === 'Paid' && items[n + 1]?.state === 'Paid');
-  });
+  protected readonly hasPaidRuns = computed(() => this.schedule().some((i, n, all) => i.state === 'Paid' && all[n + 1]?.state === 'Paid'));
 
-  /** FRD W6: the window band - the display status and the funding type as chips, «قرض حسن · <number>» as the meta. */
+  // ─── the header ─────────────────────────────────────────────────────────────────────────────
   protected readonly chips = computed<readonly DrawerChip[]>(() => {
     const d = this.loaded();
     if (!d) return [];
@@ -160,255 +155,172 @@ export class LoanDrawer {
     return d && b ? b.loans.filter((l) => l.id !== d.loan.id) : [];
   });
 
-  // ─── actions (R2W3): by permission × lifecycle; each call is gated like its button ─────────────────────────
-  protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Loans.Manage));
-  /** NOAPP: «تفعيل» (`POST /{id}/activate`) — Loans.Manage or Loans.Setup. */
-  protected readonly canActivate = computed(() => this.permissions.hasAny([FinancePermissions.Loans.Manage, FinancePermissions.Loans.Setup]));
+  // ─── the buttons ────────────────────────────────────────────────────────────────────────────
+  protected readonly main = computed(() => {
+    const d = this.loaded();
+    return d ? loanMain(d.loan, this.has) : null;
+  });
+  protected readonly menu = computed(() => {
+    const d = this.loaded();
+    return d ? loanMenu(d, this.has) : [];
+  });
+  /** The write-off that may be reversed here, if any. */
+  protected readonly reversible = computed(() => {
+    const d = this.loaded();
+    return d && mayReverseWriteOff(d, this.has) ? liveWriteOff(d) : null;
+  });
+
+  private readonly calling = signal(false);
+  /** A call runs, or the loan is being read again after one. */
+  protected readonly busy = computed(() => this.calling() || this.detail.isLoading());
+  protected readonly error = signal<string | null>(null);
+  /** The refusal is about an old write-off that waits in «التسويات البسيطة»: the way there. */
+  protected readonly toEntries = signal(false);
+
+  private readonly asked = signal<LoanActionKind | null>(null);
+  /** The action asked in the window, while the loan still takes it. */
+  protected readonly panel = computed<LoanActionKind | null>(() => {
+    const asked = this.asked();
+    const allowed =
+      asked === 'payout' ? this.main()?.action === 'payout' : asked === 'reverse' ? this.reversible() !== null : this.menu().some((m) => m.id === asked);
+    return allowed ? asked : null;
+  });
+  private readonly action = viewChild(LoanAction);
+  protected readonly saveLabel = computed(() => this.action()?.saveLabel() ?? 'حفظ');
+  protected readonly typed = computed(() => this.panel() !== null && (this.action()?.dirty() ?? false));
+
+  private readonly cancelDialog = viewChild.required(AmsReasonDialog);
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
   /** «تعديل المستفيد»: the borrower's id while its window is open over this one. */
   protected readonly borrowerEdit = signal<string | null>(null);
-  protected readonly busy = signal(false);
-  protected readonly actionError = signal<string | null>(null);
-  protected readonly panel = signal<'payout' | 'edit' | 'opening' | 'writeoff' | 'contact' | null>(
-    null,
-  );
-  protected readonly cancelOpen = signal(false);
-
-  private has(...statuses: readonly string[]): LoanDetail | null {
-    const d = this.loaded();
-    return d && statuses.includes(d.loan.status) ? d : null;
-  }
-  protected readonly mayPayout = computed(() => this.canManage() && !!this.has('Draft'));
-  protected readonly mayCancel = computed(
-    () => this.canManage() && !!this.has('Draft', 'AwaitingApproval', 'PayoutPending'),
-  );
-  protected readonly mayActivate = computed(
-    () => this.canActivate() && !!this.has('AwaitingApproval'),
-  );
-  /** The plain edit is for a normal loan; an opening loan answers it 409 `Loan.InvalidTransition` (R2-FIX-1 I-1). */
-  protected readonly mayEdit = computed(
-    () =>
-      this.canManage() &&
-      !this.loaded()?.loan.isOpeningBalance &&
-      !!this.has('Draft', 'AwaitingApproval'),
-  );
-  /** R2W-FU4 (I-1): «تعديل البيانات الافتتاحية» (`PUT /{id}/opening`, Loans.Setup). The API alone knows the lock (a
-   * collection or a write-off) — the web never guesses it: 409 `Loan.OpeningLocked` reads «… لا يمكن التعديل». */
-  protected readonly mayEditOpening = computed(
-    () =>
-      this.permissions.has(FinancePermissions.Loans.Setup) &&
-      !!this.loaded()?.loan.isOpeningBalance &&
-      !!this.has('Active', 'AwaitingApproval'),
-  );
-  // R2W5: write-off (Active, Loans.WriteOff — a Draft entry, «ترحيل» posts it (NOAPP)) and the contact log (Loans.Collect)
-  protected readonly mayWriteOff = computed(() => this.permissions.has(FinancePermissions.Loans.WriteOff) && !!this.has('Active'));
-  protected readonly mayContact = computed(() => this.permissions.has(FinancePermissions.Loans.Collect) && !!this.loaded());
-  protected readonly writeOffReason = signal('');
-  protected readonly writeOffFile = signal<File | null>(null);
-  protected onWriteOffFile(event: Event): void {
-    this.writeOffFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
-  }
-  protected async requestWriteOff(): Promise<void> {
-    const d = this.has('Active');
-    if (!d || !this.mayWriteOff() || !this.writeOffReason().trim()) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.requestWriteOff(d.loan.id, this.writeOffReason().trim(), this.writeOffFile()));
-      this.toast.show('سُجّل الإعفاء كمسودة — رحّله من «التسويات البسيطة»', 'success');
-      this.panel.set(null);
-      this.writeOffReason.set('');
-      this.writeOffFile.set(null);
-    });
-  }
-  protected readonly reasonOptions = enumOptions('contactReason');
-  protected readonly outcomeOptions = enumOptions('contactOutcome');
-  protected readonly contactReason = signal<string | null>(null);
-  protected readonly contactOutcome = signal<string | null>(null);
-  protected readonly contactFollowUp = signal('');
-  protected readonly contactNote = signal('');
-  protected async addContact(): Promise<void> {
-    const d = this.loaded();
-    if (!d || !this.mayContact() || !this.contactReason() || !this.contactOutcome()) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.addContact(d.loan.id, { reason: this.contactReason()!, outcome: this.contactOutcome()!, followUpOn: this.contactFollowUp() || null, note: this.contactNote().trim() || null }));
-      this.toast.show('سُجّل التواصل', 'success');
-      this.panel.set(null);
-      this.contactReason.set(null);
-      this.contactOutcome.set(null);
-      this.contactFollowUp.set('');
-      this.contactNote.set('');
-    });
-  }
-  protected readonly mayCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect) && !!this.has('Active'));
-  /** R2W4: the one collection dialog (G4-B). */
   protected readonly collect = signal<CollectRequest | null>(null);
-  protected openCollect(): void {
-    const d = this.has('Active');
-    if (d && this.mayCollect()) this.collect.set({ loanId: d.loan.id, prefillAmount: d.loan.figures.amountThisMonth || null });
-  }
-  protected onCollected(): void {
-    this.collect.set(null);
-    this.reload();
+
+  protected ask(kind: LoanActionKind): void {
+    this.say(null);
+    this.asked.set(kind);
   }
 
-  // payout
-  protected readonly accounts = safeHttpResource<readonly LoanAccountLookupItem[]>(() => (this.panel() === 'payout' ? '/api/finance/loans/lookups/accounts' : undefined));
-  protected readonly accountOptions = computed<readonly FieldOption[]>(() => (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` })));
-  /** LD-4 / C-9: an empty account picker shows the ① sentence from the readiness lines, never the access message. */
-  protected readonly hints = injectLoanSetupHints();
-  protected readonly accountEmpty = computed(() => this.accounts.hasValue() && this.accountOptions().length === 0);
-  protected readonly payoutAccount = signal<string | null>(null);
-  protected readonly payoutDate = signal(todayCairo());
-  protected readonly payoutReference = signal('');
-
-  protected async requestPayout(): Promise<void> {
-    const d = this.has('Draft');
-    if (!d || !this.canManage() || !this.payoutAccount()) return;
-    await this.run(async () => {
-      const doc = await firstValueFrom(this.api.payout(d.loan.id, { accountId: this.payoutAccount()!, date: this.payoutDate() || null, method: null, reference: this.payoutReference().trim() || null }));
-      this.toast.show(`صُرف القرض ورُحّل المستند ${doc.number}`, 'success');
-      this.panel.set(null);
-    });
-  }
-
-  protected async cancelLoan(reason: string): Promise<void> {
-    const d = this.has('Draft', 'AwaitingApproval', 'PayoutPending');
-    if (!d || !this.canManage()) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.cancel(d.loan.id, reason));
-      this.toast.show('أُلغي القرض', 'success');
-    });
-  }
-
-  protected async activate(): Promise<void> {
-    const d = this.has('AwaitingApproval');
-    if (!d || !this.canActivate()) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.activate(d.loan.id));
-      this.toast.show('فُعّل القرض', 'success');
-    });
-  }
-
-  // edit (Draft / AwaitingApproval): project, dates, guarantor, notes
-  protected readonly projectOptions = computed<readonly FieldOption[]>(() => this.store.activeProjects().map((p) => ({ value: p.id, label: p.nameAr })));
-  protected readonly editProject = signal<string | null>(null);
-  protected readonly editRegistration = signal('');
-  protected readonly editOverride = signal('');
-  protected readonly editGuarantor = signal('');
-  protected readonly editGuarantorNid = signal('');
-  protected readonly editGuarantorPhone = signal('');
-  protected readonly editNotes = signal('');
-
-  // opening figures (I-1): project, dates, guarantor, notes + what was collected before the system and its date
-  protected readonly editCollected = signal('');
-  protected readonly editAsOf = signal('');
-
-  protected openEditOpening(): void {
+  protected async pressMain(): Promise<void> {
     const d = this.loaded();
-    if (!d || !this.mayEditOpening()) return;
-    void this.store.ensureLoaded();
-    this.editProject.set(d.loan.projectId);
-    this.editRegistration.set(d.loan.registrationDate);
-    this.editOverride.set(d.loan.executionDateOverride ?? '');
-    this.editGuarantor.set(d.loan.guarantorName ?? '');
-    this.editGuarantorNid.set(d.loan.guarantorNationalId ?? '');
-    this.editGuarantorPhone.set(d.loan.guarantorPhone ?? '');
-    this.editNotes.set(d.notes ?? '');
-    this.editCollected.set(String(d.openingCollected));
-    this.editAsOf.set(d.openingAsOfDate ?? '');
-    this.panel.set('opening');
-  }
-
-  protected async saveOpening(): Promise<void> {
-    const d = this.loaded();
-    const collected = Number(this.editCollected().replace(/,/g, ''));
-    if (
-      !d ||
-      !this.mayEditOpening() ||
-      !this.editProject() ||
-      !this.editRegistration() ||
-      !this.editAsOf() ||
-      !Number.isFinite(collected)
-    )
-      return;
-    await this.run(async () => {
-      await firstValueFrom(
-        this.api.updateOpening(d.loan.id, {
-          projectId: this.editProject()!,
-          registrationDate: this.editRegistration(),
-          executionDateOverride: this.editOverride() || null,
-          guarantor: this.editGuarantor().trim()
-            ? {
-                name: this.editGuarantor().trim(),
-                nationalId: this.editGuarantorNid().trim() || null,
-                phone: this.editGuarantorPhone().trim() || null,
-              }
-            : null,
-          notes: this.editNotes().trim() || null,
-          collectedToDate: collected,
-          asOfDate: this.editAsOf(),
-        }),
-      );
-      this.toast.show('حُفظت البيانات الافتتاحية', 'success');
-      this.panel.set(null);
-    });
-  }
-
-  protected openEdit(): void {
-    const d = this.has('Draft', 'AwaitingApproval');
-    if (!d) return;
-    void this.store.ensureLoaded();
-    this.editProject.set(d.loan.projectId);
-    this.editRegistration.set(d.loan.registrationDate);
-    this.editOverride.set(d.loan.executionDateOverride ?? '');
-    this.editGuarantor.set(d.loan.guarantorName ?? '');
-    this.editGuarantorNid.set(d.loan.guarantorNationalId ?? '');
-    this.editGuarantorPhone.set(d.loan.guarantorPhone ?? '');
-    this.editNotes.set(d.notes ?? '');
-    this.panel.set('edit');
-  }
-
-  protected async saveEdit(): Promise<void> {
-    const d = this.has('Draft', 'AwaitingApproval');
-    if (!d || !this.canManage() || !this.editProject() || !this.editRegistration()) return;
-    await this.run(async () => {
-      await firstValueFrom(
-        this.api.update(d.loan.id, {
-          projectId: this.editProject()!,
-          registrationDate: this.editRegistration(),
-          executionDateOverride: this.editOverride() || null,
-          guarantor: this.editGuarantor().trim() ? { name: this.editGuarantor().trim(), nationalId: this.editGuarantorNid().trim() || null, phone: this.editGuarantorPhone().trim() || null } : null,
-          notes: this.editNotes().trim() || null,
-        }),
-      );
-      this.toast.show('حُفظ القرض', 'success');
-      this.panel.set(null);
-    });
-  }
-
-  private async run(action: () => Promise<void>): Promise<void> {
-    this.busy.set(true);
-    this.actionError.set(null);
-    try {
-      await action();
-      this.reload();
-    } catch (error: unknown) {
-      this.actionError.set(loanErrorMessage(error, this.errorDisplay));
-    } finally {
-      this.busy.set(false);
+    const main = this.main();
+    if (!d || !main || this.busy()) return;
+    switch (main.action) {
+      case 'payout':
+        this.ask('payout');
+        break;
+      case 'collect':
+        this.collect.set({ loanId: d.loan.id });
+        break;
+      case 'post':
+        await this.run(async () => {
+          await firstValueFrom(this.api.postPayout(d.loan.id));
+          return `صُرف القرض ورُحّل المستند ${d.payoutNumber ?? ''}`.trim();
+        });
+        break;
+      case 'activate':
+        await this.run(async () => {
+          await firstValueFrom(this.api.activate(d.loan.id));
+          return 'فُعّل القرض';
+        });
+        break;
     }
+  }
+
+  protected async choose(id: string): Promise<void> {
+    const d = this.loaded();
+    if (!d || this.busy()) return;
+    switch (id as LoanMenuId) {
+      case 'borrower':
+        this.borrowerEdit.set(d.loan.borrowerId);
+        break;
+      case 'print':
+        window.print();
+        break;
+      case 'cancel': {
+        const reason = await this.cancelDialog().request();
+        if (!reason) return;
+        await this.run(async () => {
+          await firstValueFrom(this.api.cancel(d.loan.id, reason));
+          return 'أُلغي القرض';
+        });
+        break;
+      }
+      default:
+        this.ask(id as LoanActionKind);
+    }
+  }
+
+  /** The action's own button. A refused one stays open with everything typed. */
+  protected async save(): Promise<void> {
+    const action = this.action();
+    if (!action || this.busy()) return;
+    const problem = action.problem();
+    this.say(problem);
+    if (problem) return;
+    if (await this.run(() => action.send())) this.showLoan();
+  }
+
+  /** `call` answers with what to say once it is done. True when it went through. */
+  private async run(call: () => Promise<string>): Promise<boolean> {
+    if (this.busy()) return false;
+    this.calling.set(true);
+    this.say(null);
+    try {
+      this.toast.show(await call(), 'success');
+      return true;
+    } catch (error: unknown) {
+      this.say(loanErrorMessage(error, this.errorDisplay));
+      this.toEntries.set(problemCode(error) === 'Loan.WriteOffDraftWaiting');
+      return false;
+    } finally {
+      this.reload();
+      this.calling.set(false);
+    }
+  }
+
+  private say(message: string | null): void {
+    this.error.set(message);
+    this.toEntries.set(false);
+  }
+
+  // ─── leaving an action, or the window ───────────────────────────────────────────────────────
+  private mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.calling(), changed: this.typed() });
+  }
+
+  protected async back(): Promise<void> {
+    if (!(await this.mayLeave())) return;
+    this.say(null);
+    this.showLoan();
+  }
+
+  protected async close(): Promise<void> {
+    if (await this.mayLeave()) this.closed.emit();
+  }
+
+  /** Back to the loan's content; its button had the focus, so it goes to the first one that is there now. */
+  private showLoan(): void {
+    this.asked.set(null);
+    afterNextRender(() => this.host.querySelector<HTMLElement>('[data-testid="loan-actions"] button:not(:disabled), [data-testid="drawer-close"]')?.focus(), { injector: this.injector });
   }
 
   constructor() {
     effect(() => {
       this.loanId();
       untracked(() => {
-        this.activeTabId.set('summary');
-        this.panel.set(null);
-        this.actionError.set(null);
+        this.asked.set(null);
+        this.scheduleExpanded.set(false);
         this.borrowerEdit.set(null);
-        this.payoutAccount.set(null);
-        this.payoutDate.set(todayCairo());
+        this.collect.set(null);
+        this.say(this.notice());
       });
     });
+  }
+
+  protected onCollected(): void {
+    this.collect.set(null);
+    this.say(null);
+    this.reload();
   }
 
   protected reload(): void {
@@ -419,7 +331,13 @@ export class LoanDrawer {
     this.changed.emit();
   }
 
-  protected print(): void {
-    window.print();
+  protected async download(w: LoanWriteOffItem): Promise<void> {
+    const d = this.loaded();
+    if (!d || !w.hasAttachment) return;
+    try {
+      await this.api.downloadWriteOffFile(d.loan.id, w.id, w.attachmentFileName ?? 'مستند الإعفاء');
+    } catch (error: unknown) {
+      this.say(loanErrorMessage(error, this.errorDisplay));
+    }
   }
 }

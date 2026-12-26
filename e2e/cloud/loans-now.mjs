@@ -147,15 +147,15 @@ async function paths(browser, size, options) {
 
   // 2. the waiting loans
   await row(d.draft).locator('[data-next="payout"] button').click();
-  await tid(page, 'loan-payout').waitFor({ timeout: 10000 });
+  await page.locator('[data-testid="loan-main"][data-main="payout"]').waitFor({ timeout: 10000 });
   proof.check(`${size}: «صرف القرض» opens the loan's window`, new URL(page.url()).searchParams.get('open') === d.draft.id, '');
   await settled(page);
   await page.keyboard.press('Escape');
   await tid(page, 'drawer-window').waitFor({ state: 'detached', timeout: 10000 });
   await row(d.waiting).locator('[data-next="activate"] button').click();
-  await tid(page, 'loan-activate').waitFor({ timeout: 10000 });
+  await page.locator('[data-testid="loan-main"][data-main="activate"]').waitFor({ timeout: 10000 });
   await settled(page);
-  await press(page, 'loan-activate');
+  await press(page, 'loan-main');
   await settled(page);
   await page.keyboard.press('Escape');
   await tid(page, 'drawer-window').waitFor({ state: 'detached', timeout: 10000 });

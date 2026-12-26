@@ -268,9 +268,14 @@ ams-card + ams-empty {
   }
 }
 
-// FRD account window: two figures side by side in the band.
+// The account window: its two figures side by side, over its movements and its details.
 .acc-figures {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s5);
+  gap: var(--s2) var(--s6);
+  margin-block-end: var(--s4);
+
+  .tx-figure {
+    justify-items: start;
+  }
 }

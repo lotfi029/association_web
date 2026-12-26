@@ -13,7 +13,7 @@ import AxeBuilder from '@axe-core/playwright';
 // D1 (design v2): the app's own IA table and old-URL map, read through Node's type stripping — one source for the app
 // and the proofs.
 import { CREATE_TYPES, USUAL_CREATE_IDS } from '../../src/app/core/nav/create-types.ts';
-import { canOpen, IA_GROUPS, IA_HOME, pageAllowed } from '../../src/app/core/nav/ia.ts';
+import { canOpen, IA_GROUPS, IA_HOME, pageAllowed, pageInMenu } from '../../src/app/core/nav/ia.ts';
 import { legacyTarget, legacyUrl } from '../../src/app/core/router/legacy-map.ts';
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -55,6 +55,22 @@ export const ROLES = {
   DraftsFirst: 'kproof.draftsfirst@local',
   DraftsSecond: 'kproof.draftssecond@local',
   DraftsBuyer: 'kproof.draftsbuyer@local',
+  // The funds (no role, grants only) - created by e2e/cloud/fundwin.mjs: who edits and stops a fund but reads no document and no
+  // access list, and who gives access and reads the documents but edits nothing.
+  FundKeeper: 'kproof.fundkeeper@local',
+  FundGate: 'kproof.fundgate@local',
+  // The accounts reader (no role; Accounts, Reconciliation, Reports and Funds .View, on every fund): sees the accounts and
+  // their checks and changes nothing - created by e2e/cloud/accwin.mjs.
+  AccountsReader: 'kproof.accountsreader@local',
+  // The finance home (no role, grants only) - created by e2e/cloud/finhome.mjs: two who use one fund each and no loans, and one
+  // who sees the loans and no documents.
+  FinHomeDesk: 'kproof.finhomedesk@local',
+  FinHomePhone: 'kproof.finhomephone@local',
+  FinHomeLoans: 'kproof.finhomeloans@local',
+  // The finance settings (no role, grants only) - created by e2e/cloud/finset.mjs: who may open the categories and no other section
+  // of them, and who may open none.
+  FinsetCategories: 'kproof.finsetcategories@local',
+  FinsetNone: 'kproof.finsetnone@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -384,14 +400,14 @@ export function prototypeMods() {
 
 /**
  * D1: the v2 nav a permission set must see, from the app's own IA (`core/nav/ia.ts`) — the shape `collectNav` returns:
- * { home: ['home'], <group>: [page ids whose any tab is allowed], root: [reports / settings when allowed] }.
+ * { home: ['home'], <group>: [page ids whose any tab is allowed, an `unlisted` page aside], root: [reports / settings when allowed] }.
  */
 export function expectedNav(permissions) {
   const held = new Set(permissions);
   const has = (p) => held.has(p);
   const out = { home: [IA_HOME.id] };
   for (const g of IA_GROUPS) {
-    const ids = g.pages.filter((p) => pageAllowed(p, has)).map((p) => p.id);
+    const ids = g.pages.filter((p) => pageInMenu(p, has)).map((p) => p.id);
     if (ids.length) out[g.id ?? 'root'] = ids;
   }
   return out;

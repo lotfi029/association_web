@@ -1,0 +1,38 @@
+<!-- G5-A: the printable sheet («طباعة الكشف») — hidden on screen, the only thing on paper. -->
+@let d = detail();
+<ams-print-page title="كشف حساب مستفيد" [subtitle]="d.loan.number + ' · ' + d.loan.borrowerName" [signatures]="['توقيع المستفيد', 'توقيع المسؤول']">
+  <div class="print-only loan-sheet" data-testid="loan-sheet">
+    <p><b>{{ d.loan.borrowerName }}</b> — {{ displayStatusPill(d.loan.figures.displayStatus).label }} · {{ d.loan.productNameAr }} · {{ d.loan.centerNameAr }} — {{ d.loan.villageNameAr }} · <span dir="ltr">{{ d.loan.phone ?? '' }}</span></p>
+    <table>
+      <tbody>
+        <tr><th scope="row">الرقم القومي</th><td dir="ltr">{{ d.loan.nationalId }}</td><th scope="row">اسم المشروع</th><td>{{ d.loan.projectNameAr }}</td><th scope="row">قيمة التمويل</th><td>{{ money(d.loan.amount) }}</td></tr>
+        <tr><th scope="row">نسبة الخصم</th><td>{{ percent(d.loan.discountRate) }}</td><th scope="row">صافي المستحق</th><td>{{ money(d.loan.netDue) }}</td><th scope="row">تاريخ التنفيذ</th><td>{{ formatDateOnly(d.loan.executionDate) }}</td></tr>
+        <tr><th scope="row">القسط المقرر</th><td>{{ money(d.loan.installmentAmount) }}</td><th scope="row">عدد الأقساط</th><td>{{ d.loan.installmentCount }}</td><th scope="row">الأقساط المحصلة</th><td>{{ d.loan.figures.paidCount }}</td></tr>
+        <tr><th scope="row">الأقساط المتبقية</th><td>{{ d.loan.figures.remainingCount }}</td><th scope="row">المبلغ المحصل</th><td>{{ money(d.loan.figures.collected) }}</td><th scope="row">الرصيد المتبقي</th><td>{{ money(d.loan.figures.remaining) }}</td></tr>
+        <tr><th scope="row">أقساط متأخرة</th><td>{{ d.loan.figures.late }}</td><th scope="row">المطلوب هذا الشهر</th><td>{{ money(d.loan.figures.amountThisMonth) }}</td><th scope="row">أول قسط غير مدفوع</th><td>{{ formatDateOnly(d.loan.figures.firstUnpaid) }}</td></tr>
+      </tbody>
+    </table>
+    <p>نسبة السداد: {{ percent(d.loan.figures.paymentRatio) }}</p>
+    @if (d.openingLine) {
+      <p data-testid="loan-sheet-opening">قرض قائم — {{ d.openingLine }}</p>
+    }
+    <h3>سجل الأقساط المدفوعة</h3>
+    <table>
+      <thead><tr><th scope="col">رقم</th><th scope="col">تاريخ التحصيل</th><th scope="col">المدفوع</th><th scope="col">المقرر</th><th scope="col">التحقق</th></tr></thead>
+      <tbody>
+        @for (p of d.payments; track p.transactionId) {
+          <tr><td>{{ p.index }}</td><td>{{ formatDateOnly(p.date) }}</td><td>{{ money(p.amount) }}</td><td>{{ money(p.scheduled) }}</td><td>{{ checkPill(p.check).label }}</td></tr>
+        }
+      </tbody>
+    </table>
+    <h3>جدول الأقساط الكامل</h3>
+    <table>
+      <thead><tr><th scope="col">القسط</th><th scope="col">تاريخ الاستحقاق</th><th scope="col">المبلغ</th><th scope="col">المدفوع</th><th scope="col">الحالة</th></tr></thead>
+      <tbody>
+        @for (i of schedule(); track i.seqNo) {
+          <tr><td>{{ i.seqNo }}</td><td>{{ formatDateOnly(i.dueDate) }}</td><td>{{ money(i.amount) }}</td><td>{{ money(i.paidAmount) }}</td><td>{{ installmentPill(i.state).label }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</ams-print-page>

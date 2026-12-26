@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import type { FundDocument, FundSummary } from '@data/finance/models/fund.model';
+import { documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, fundsTotal, otherFund, partNote, waitingText } from './fund-view';
+
+const fund = (patch: Partial<FundSummary> = {}): FundSummary => ({
+  id: 'F1', code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: null, balance: 100, cashBalance: 40, bankBalance: 60, accountCount: 2, ...patch,
+});
+const doc = (patch: Partial<FundDocument> = {}): FundDocument => ({
+  id: 'd1', number: 'EXP_0001', type: 'Expense', status: 'Approved', date: '2026-12-20', amount: 50, effect: -50, accountNameAr: 'الخزينة', toAccountNameAr: null,
+  categoryNameAr: 'كهرباء', counterpartyAr: 'شركة الكهرباء', notes: 'فاتورة ديسمبر', source: 'Manual', needsReview: false, otherFundNameAr: null, ...patch,
+});
+/** Without the mark that keeps the minus in front of the digits. */
+const plain = (text: string) => text.replace(/\u200e/g, '');
+
+describe('a fund below zero', () => {
+  it('is marked in words, beside its state', () => {
+    expect(fundPills(fund({ balance: -0.01 }))).toEqual([{ variant: 'danger', label: 'تحت الصفر' }]);
+    expect(fundPills(fund({ balance: 0 }))).toEqual([{ variant: 'success', label: 'نشط' }]);
+    expect(fundPills(fund({ isActive: false, balance: 0 }))).toEqual([{ variant: 'archived', label: 'موقوف' }]);
+    expect(fundPills(fund({ isActive: false, balance: -5 })).map((p) => p.label)).toEqual(['موقوف', 'تحت الصفر']);
+  });
+
+  it('a part alone below zero is no alarm, and says the other part covers it', () => {
+    const f = fund({ balance: 100, cashBalance: -20, bankBalance: 120 });
+    expect(fundPills(f).map((p) => p.label)).toEqual(['نشط']);
+    expect(partNote(f.cashBalance, f.balance)).toBe('بالسالب، ويغطيه الجزء الآخر');
+    expect(partNote(f.bankBalance, f.balance)).toBeNull();
+    expect(partNote(-20, -5)).toBe('بالسالب');
+    expect(fundFigures(f).map((k) => [k.key, plain(k.value), k.tone ?? null, k.detail ?? null])).toEqual([
+      ['balance', '100.00 ج.م.', null, null],
+      ['bank', '120.00 ج.م.', null, null],
+      ['cash', '-20.00 ج.م.', null, 'بالسالب، ويغطيه الجزء الآخر'],
+    ]);
+    expect(fundFigures(fund({ balance: -5 }))[0]).toMatchObject({ tone: 'danger', detail: 'تحت الصفر' });
+  });
+});
+
+describe('what waits to post on a fund', () => {
+  it.each([
+    [undefined, undefined, undefined, null],
+    [0, 0, 0, null],
+    [100, 0, 1, 'داخل 100.00 ج.م.'],
+    [0, 30, 1, 'خارج 30.00 ج.م.'],
+    [100, 30, 2, 'داخل 100.00 ج.م. / خارج 30.00 ج.م.'],
+    // A transfer inside the fund, or a draft with no amount yet, still waits.
+    [0, 0, 2, 'مستندات لا تغيّر رصيده: 2'],
+  ])('in %s, out %s, %s documents: %s', (waitingIn, waitingOut, waitingCount, text) => expect(waitingText(fund({ waitingIn, waitingOut, waitingCount }))).toBe(text));
+});
+
+describe('stopping a fund', () => {
+  it('never the general fund, nor a system one', () => {
+    expect(fundStop(fund({ kind: 'General', isSystem: true, balance: 0 }))).toEqual({ kind: 'never', message: 'صندوق الخير العام لا يُوقف أبدًا.' });
+    expect(fundStop(fund({ kind: 'Kitchen', isSystem: true, balance: 0 })).kind).toBe('never');
+  });
+
+  it('another only at zero with nothing waiting, and says why until then', () => {
+    expect(fundStop(fund({ balance: 0 }))).toEqual({ kind: 'ready' });
+    expect(fundStop(fund({ balance: 0, waitingCount: 1 }))).toMatchObject({ kind: 'blocked', message: expect.stringContaining('ينتظر الترحيل') });
+    for (const balance of [0.01, -0.01]) {
+      expect(fundStop(fund({ balance }))).toMatchObject({ kind: 'blocked', message: expect.stringContaining('يتوقف الصندوق حين يصبح رصيده صفرًا') });
+    }
+  });
+});
+
+it('the total adds the funds to the piaster', () => {
+  const funds = [fund({ balance: 0.1, bankBalance: 0.1, cashBalance: 0 }), fund({ balance: 0.2, bankBalance: 0.5, cashBalance: -0.3 })];
+  expect(fundsTotal(funds)).toEqual({ balance: 0.3, bank: 0.6, cash: -0.3 });
+});
+
+describe('a document of a fund', () => {
+  it('says its effect in words and in sign', () => {
+    expect(documentEffect(doc())).toEqual({ words: 'خرج من الصندوق', figure: '−50.00', tone: 'out' });
+    expect(documentEffect(doc({ effect: 50 }))).toEqual({ words: 'دخل الصندوق', figure: '+50.00', tone: 'in' });
+    expect(documentEffect(doc({ type: 'Transfer', effect: 0 }))).toEqual({ words: 'لا يغيّر الرصيد', figure: null, tone: 'move' });
+  });
+
+  it('has no effect while it is not posted: it waits, or it never will', () => {
+    for (const status of ['Draft', 'PendingApproval'] as const) {
+      expect(documentEffect(doc({ status, effect: null }))).toEqual({ words: 'ينتظر الترحيل', figure: null, tone: 'waiting' });
+    }
+    expect(documentEffect(doc({ status: 'Cancelled', effect: null }))).toEqual({ words: '—', figure: null, tone: 'move' });
+  });
+
+  it('names the other fund of a transfer, by the way the money went', () => {
+    const transfer = { type: 'Transfer', otherFundNameAr: 'صندوق المطبخ' } as const;
+    expect(otherFund(doc({ ...transfer, effect: -60 }))).toBe('إلى صندوق المطبخ');
+    expect(otherFund(doc({ ...transfer, effect: 60 }))).toBe('من صندوق المطبخ');
+    expect(otherFund(doc({ ...transfer, status: 'Draft', effect: null }))).toBe('الصندوق الآخر: صندوق المطبخ');
+    expect(otherFund(doc())).toBeNull();
+  });
+
+  it('is titled by who, else its statement, else its category, else its type', () => {
+    expect(documentTitle(doc())).toBe('شركة الكهرباء');
+    expect(documentTitle(doc({ counterpartyAr: ' ' }))).toBe('فاتورة ديسمبر');
+    expect(documentTitle(doc({ counterpartyAr: null, notes: null }))).toBe('كهرباء');
+    expect(documentTitle(doc({ counterpartyAr: null, notes: null, categoryNameAr: null }))).toBe('صرف');
+  });
+
+  it('names the account it used, or both of a transfer', () => {
+    expect(documentAccounts(doc())).toBe('الخزينة');
+    expect(documentAccounts(doc({ toAccountNameAr: 'البنك' }))).toBe('الخزينة ← البنك');
+    expect(documentAccounts(doc({ accountNameAr: null }))).toBe('لم يُحدَّد');
+  });
+});

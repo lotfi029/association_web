@@ -1,0 +1,65 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// «الحركات»: the frame is `ams-list-frame`; here only the three buttons, the lists' row, the cells and the «تصفية» window.
+.tx-create {
+  display: flex;
+  gap: var(--s2);
+}
+
+.tx-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+}
+
+// The table's cells have no space above and below: two or three lines would touch the row's edges.
+.tx-cell {
+  padding-block: var(--s2);
+}
+
+.cellpills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  align-items: center;
+}
+
+.sub {
+  display: block;
+  font-size: var(--fs-label);
+  font-weight: 400;
+  color: var(--text-3);
+
+  // The statement: one line here, whole in the document's window.
+  &--one {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+}
+
+.tx-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: var(--s3);
+
+  &__wide {
+    grid-column: 1 / -1;
+  }
+}
+
+// The frame fixes them at the bottom of a phone: the three share its width.
+@include bp.bp-phone {
+  .tx-cell {
+    padding-block: 0;
+  }
+
+  .tx-create {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -1,88 +1,105 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Router, RouterLink } from '@angular/router';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { number } from '@core/format/format';
+import { money, number } from '@core/format/format';
+import { IA_PAGES, tabAllowed } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { IA_PAGES, tabAllowed } from '@core/nav/ia';
 import { drawerParam } from '@core/router/drawer-param';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import type { FinanceDashboard } from '@data/finance/models/finance-dashboard.model';
 import type { LoanDashboard } from '@data/finance/models/loan.model';
-import type { TransactionSummary } from '@data/finance/models/transaction.model';
-import { AmsActionTiles, type ActionTile } from '@ui/action-tiles/action-tiles';
+import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
+import { TransactionsApiService } from '@data/finance/transactions-api.service';
+import { FinanceNamesStore } from '@data/reference/finance-names.store';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { AmsAttentionList, type AttentionItem } from '@ui/attention-list/attention-list';
+import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
-import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
-import { AmsEffectBox } from '@ui/effect-box/effect-box';
-import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField } from '@ui/field/field';
-import { AmsIcon } from '@ui/icon/icon';
-import { addDays, formatDateOnly, longDateCairo, todayCairo } from '@util/date';
+import { AmsIcon, type IconName } from '@ui/icon/icon';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { countAr, daysAgo, formatDateOnly, longDateCairo, todayCairo } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
-import { accountBalances, documentLegs, effectLines, plainMoney, rowSign, signedMoney } from '../shared/effect';
+import { FundDrawer } from '../funds/fund-drawer';
+import { CollectDialog, type CollectRequest } from '../loans/collect-dialog/collect-dialog';
+import { LoanDrawer } from '../loans/drawer/loan-drawer';
+import { LOAN_READINESS_ERROR } from '../loans/shared/loan-view';
+import { lateSince } from '../loans/shared/loans-now';
+import { ReconciliationDrawer, type CheckAccount, type CheckStart } from '../reconciliations/reconciliation-drawer';
+import { accountBalances, rowSign, signedMoney } from '../shared/effect';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
-import { transactionNextStep } from '../shared/next-step';
-import { CreatedTransaction, TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
+import { accountsToCheck, type AccountToCheck } from '../shared/next-step';
+import { WAITING_VIEW, filterParams, viewToFilters } from '../transactions/register-filters';
+import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import type { EditableTransactionType } from '../transactions/transaction-form';
+import { accountCell, rowTitle } from '../transactions/transaction-labels';
+import { docStep, fundsBelowZero, lateLoans, missingOf, moneyNow, oldestCheck } from './home-view';
 
-/** «قائمة عملك» shows at most this many rows; «كل الحركات» opens the rest. */
-const QUEUE_ROWS = 6;
-/** The waiting documents read for the queue (the register's «تحتاج إجراء» view, newest first). */
-const QUEUE_DOCS = 5;
+/** Each list shows this many rows; its link opens the rest. */
+const ROWS = 5;
+const WAITING = viewToFilters(WAITING_VIEW);
 
-/**
- * «قائمة عملك»: each kind that has work keeps a row (the first stale account, the late-loans row), documents fill the
- * rest, and any rows left go to more accounts. Shown in the order documents → accounts → loans.
- */
-export function fairQueue<T>(docs: readonly T[], accounts: readonly T[], loans: readonly T[], max: number): T[] {
-  const reserved = (accounts.length ? 1 : 0) + (loans.length ? 1 : 0);
-  const shownDocs = docs.slice(0, Math.max(0, max - reserved));
-  const shownLoans = loans.slice(0, Math.max(0, max - shownDocs.length));
-  const shownAccounts = accounts.slice(0, Math.max(0, max - shownDocs.length - shownLoans.length));
-  return [...shownDocs, ...shownAccounts, ...shownLoans];
-}
-
-interface GoLink {
-  readonly id: string;
+type QuickId = EditableTransactionType | 'collect';
+interface QuickButton {
+  readonly id: QuickId;
+  readonly icon: IconName;
   readonly label: string;
-  readonly path: string;
-  readonly query: Readonly<Record<string, string>>;
 }
+const DOCUMENTS: readonly QuickButton[] = [
+  { id: 'Income', icon: 'arrowDown', label: 'قبض' },
+  { id: 'Expense', icon: 'arrowUp', label: 'صرف' },
+  { id: 'Transfer', icon: 'repeat', label: 'تحويل' },
+];
+const COLLECT: QuickButton = { id: 'collect', icon: 'handCoins', label: 'تحصيل قسط' };
+
+/** What a list shows now. */
+type ListState = 'loading' | 'failed' | 'none' | 'rows';
 
 /**
- * FRD home (HomeC / PhoneC) «ماذا تريد أن تسجّل؟», `/finance` (`Finance.Dashboard.View`):
- * - action tiles: «قبض» / «صرف» / «تحويل» (`Finance.Transactions.Create`, the register tab open) open the side create
- *   window here; «تسوية بسيطة» (`Finance.Entries.Create`) opens the entry form on its tab (`?new=1`);
- * - «قائمة عملك»: the register's «تحتاج إجراء» documents (`GET /transactions?needsAction=true`, `…View`); «ترحيل» asks a
- *   confirm in a side window with the «ماذا بعد؟» lines from one `GET /accounts` (`…Accounts.View`); «أكمل البيانات» / «مراجعة» /
- *   «فتح» open the record window here. Accounts not reconciled for 30 days (the dashboard): «ابدأ المطابقة» / «ابدأ الجرد»
- *   (`Finance.Reconciliation.Prepare`). Late instalments (`GET /loans/dashboard` only with `Finance.Loans.View` and the
- *   loan fund in scope): «تحصيل قسط» (`Finance.Loans.Collect`). Every source and button is gated, so no 403;
- * - «الأرصدة الآن»: the dashboard's funds, then cash / bank. «اذهب إلى»: the Finance tabs the user may open.
- * NOAPP: the pending-approvals metric is gone. The search box opens the register with `?search=`.
+ * «الحسابات» (`/finance`, `Finance.Dashboard.View`), layout «ب»: the money, then the work. No charts and no period.
+ *
+ * - The band: «في البنك» and «نقدًا في الخزائن», never added up. Both are the dashboard's totals: the sum of the movements
+ *   of every fund in the person's scope, by the kind of account they are on (`FundBalances` on the API), as the total line of
+ *   «الصناديق». The accounts list gives an account's whole balance, so its sum would hold the money of a fund the person may
+ *   not see when two funds share an account. The header fund narrows the pages behind and not these figures, which then say so.
+ * - In the band: the cash box not counted for 7 days and the bank account not checked for 30 (`accountsToCheck`), the oldest
+ *   by name, each with its button (`Finance.Reconciliation.Prepare`); and the quick buttons, «قبض» / «صرف» / «تحويل»
+ *   (`…Transactions.Create`) and «تحصيل قسط» (`…Loans.Collect` with the loan fund in scope).
+ * - A fund whose whole balance is below zero, with its window (`Finance.Funds.View`).
+ * - «قائمة عملك», two lists whose headings are their figures; one the person may not see is absent:
+ *   - the waiting documents: the register's own «تنتظر الترحيل» (`WAITING_VIEW` with the header fund, `…Transactions.View`).
+ *     Each has one button (`docStep`, choice 10): «ترحيل» posts at once, and a refusal opens the document with the server's
+ *     sentence; «إكمال» opens it at the first missing field;
+ *   - the late borrowers: `GET /loans/dashboard` (`…Loans.View` with the loan fund in scope: the readiness read decides).
+ * - Every window opens over this page, and every figure and list is read again after it saves.
  */
 @Component({
   selector: 'app-finance-dashboard-page',
-  imports: [RouterLink, AmsActionTiles, AmsAttentionList, AmsCard, AmsConfirmDialog, AmsEffectBox, AmsEmpty, AmsField, AmsIcon, TransactionCreateDrawer, TransactionDrawer],
+  imports: [
+    AmsAttentionList, AmsButton, AmsCard, AmsIcon, AmsLoadError, AmsLoading, CollectDialog, FundDrawer, LoanDrawer, ReconciliationDrawer, RouterLink,
+    TransactionCreateDrawer, TransactionDrawer,
+  ],
   templateUrl: './finance-dashboard-page.html',
-  styleUrls: ['../shared/finance.scss', './finance-dashboard-page.scss'],
+  styleUrl: './finance-dashboard-page.scss',
 })
 export class FinanceDashboardPage {
-  private readonly http = inject(HttpClient);
-  private readonly router = inject(Router);
+  private readonly api = inject(TransactionsApiService);
   private readonly toast = inject(ToastBus);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly permissions = inject(PermissionService);
   private readonly loanReadiness = inject(LoanReadinessStore);
-  protected readonly plainMoney = plainMoney;
+  private readonly financeNames = inject(FinanceNamesStore);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly fundScope = inject(FundScopeStore);
+  protected readonly money = money;
   protected readonly number = number;
   protected readonly today = longDateCairo(true);
+  protected readonly readinessError = LOAN_READINESS_ERROR;
   protected readonly drawer = drawerParam();
 
   private readonly has = (p: string): boolean => this.permissions.has(p);
@@ -91,210 +108,257 @@ export class FinanceDashboardPage {
     return !!t && tabAllowed(t, this.has);
   }
   protected readonly canRegister = computed(() => this.tabOpen('ftx', 'register'));
+  protected readonly canAccounts = computed(() => this.tabOpen('facc', 'accounts'));
+  protected readonly canFunds = computed(() => this.tabOpen('ffund', 'funds'));
+  /** Who may count a box or check a bank account. */
+  private readonly canCheck = computed(() => this.tabOpen('facc', 'reconciliations') && this.has(FinancePermissions.Reconciliation.Prepare));
+  private readonly canCollect = computed(() => this.tabOpen('floan', 'loans') && this.has(FinancePermissions.Loans.Collect) && this.loanReadiness.state() === 'ok');
+
+  constructor() {
+    this.fundScope.ensureLoaded();
+    this.keepFocus('home-docs-h', () => this.docs());
+    this.keepFocus('home-late-h', () => safeValue(this.loans));
+  }
 
   // ─── sources ─────────────────────────────────────────────────────────────────────────────────────────────────────
   protected readonly dashboard = safeHttpResource<FinanceDashboard>(() => '/api/finance/dashboard');
-  protected readonly errorMessage = computed(() => {
+  protected readonly dashboardError = computed(() => {
     const error = this.dashboard.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
-  private readonly waiting = safeHttpResource<{ readonly items: readonly TransactionSummary[]; readonly totalCount: number }>(() =>
-    this.canRegister() ? { url: '/api/finance/transactions', params: { needsAction: true, page: 1, size: QUEUE_DOCS } } : undefined,
+  protected readonly waiting = safeHttpResource<TransactionPage>(() =>
+    this.canRegister() && this.fundScope.ready()
+      ? {
+          url: '/api/finance/transactions',
+          params: TransactionsApiService.params({ ...WAITING, needsReview: null, needsAction: null, fundId: this.fundScope.fundIdParam(), page: 1, size: ROWS }),
+        }
+      : undefined,
   );
-  /** Late instalments: only with Loans.View and the loan fund in scope (the readiness read decides; never a 403). */
-  private readonly loans = safeHttpResource<LoanDashboard>(() =>
-    this.has(FinancePermissions.Loans.View) && this.loanReadiness.state() === 'ok' ? '/api/finance/loans/dashboard' : undefined,
-  );
-  /** One accounts list for every «ترحيل» confirm on the page. */
-  private readonly balances = accountBalances(
+  protected readonly loans = safeHttpResource<LoanDashboard>(() => (this.canLoans() && this.loanReadiness.state() === 'ok' ? '/api/finance/loans/dashboard' : undefined));
+  /** The accounts to count or check, for the reminders and the window they open. */
+  private readonly accounts = accountBalances(
     () => null,
-    () => this.has(FinancePermissions.Accounts.View) && this.has(FinancePermissions.Transactions.Submit),
+    () => this.canCheck(),
   );
 
-  // ─── «ماذا تريد أن تسجّل؟» ───────────────────────────────────────────────────────────────────────────────────────
-  protected readonly tiles = computed<readonly ActionTile[]>(() => {
-    const tiles: ActionTile[] = [];
-    if (this.canRegister() && this.has(FinancePermissions.Transactions.Create)) {
-      tiles.push(
-        { id: 'Income', icon: 'arrowDown', title: 'قبض', line: 'تبرع، زكاة، كفالة، أو أي مال يدخل حسابًا.', tone: 'in' },
-        { id: 'Expense', icon: 'arrowUp', title: 'صرف', line: 'فاتورة، شراء، صرف كفالة لأسرة.', tone: 'out' },
-        { id: 'Transfer', icon: 'repeat', title: 'تحويل', line: 'إيداع نقدية في البنك، أو نقل بين صندوقين.', tone: 'move' },
-      );
-    }
-    if (this.tabOpen('ftx', 'entries') && this.has(FinancePermissions.Entries.Create)) {
-      tiles.push({ id: 'entry', icon: 'scale', title: 'تسوية بسيطة', line: 'بلا حركة فلوس: فاتورة لم تُدفع بعد، أو مستحق لنا.', tone: 'none' });
-    }
-    return tiles;
-  });
-  protected readonly newType = signal<EditableTransactionType | null>(null);
-  protected pickTile(id: string): void {
-    if (id === 'entry') {
-      void this.router.navigate(['/finance/transactions'], { queryParams: { tab: 'entries', new: '1' } });
-      return;
-    }
-    this.drawer.close();
-    this.newType.set(id as EditableTransactionType);
+  // ─── the money ───────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly moneyNow = computed(() => moneyNow(safeValue(this.dashboard)));
+  protected readonly banksText = computed(() => this.across(countAr(this.moneyNow()?.banks ?? 0, 'حساب واحد', 'حسابان', 'حسابات', 'حسابًا')));
+  protected readonly boxesText = computed(() => this.across(countAr(this.moneyNow()?.boxes ?? 0, 'خزينة واحدة', 'خزينتان', 'خزائن', 'خزينة')));
+  /** The fund picked in the header, of several: the pages behind show that one only. */
+  private readonly headerFund = computed(() => (this.fundScope.funds().length > 1 ? this.fundScope.selectedFund() : null));
+  private across(count: string): string {
+    return this.headerFund() ? `${count} في كل صناديقك` : count;
   }
-  protected readonly createdError = signal<string | null>(null);
-  protected onCreated(created: CreatedTransaction): void {
-    this.newType.set(null);
-    this.refresh();
-    this.createdError.set(created.postError);
-    this.drawer.open(created.id);
-  }
+  protected readonly below = computed(() => fundsBelowZero(safeValue(this.dashboard)));
 
-  protected readonly searchText = signal('');
-  protected search(): void {
-    const text = this.searchText().trim();
-    void this.router.navigate(['/finance/transactions'], { queryParams: { tab: 'register', ...(text ? { search: text } : {}) } });
-  }
-
-  // ─── «قائمة عملك» ──────────────────────────────────────────────────────────────────────────────────────────────
-  private readonly docs = computed(() => safeValue(this.waiting)?.items ?? []);
-  private readonly stale = computed(() => {
+  private readonly due = computed<readonly AccountToCheck[]>(() => {
     const d = safeValue(this.dashboard);
-    return d && this.tabOpen('facc', 'reconciliations') && this.has(FinancePermissions.Reconciliation.Prepare) ? d.accountsNotReconciled : [];
+    const list = this.accounts.list;
+    // Until the accounts answer, the boxes due after 7 days are not known.
+    if (!d || !this.canCheck() || (list.isLoading() && !list.hasValue())) return [];
+    return accountsToCheck(d.accountsNotReconciled, safeValue(list), todayCairo());
   });
-  private readonly late = computed(() => safeValue(this.loans)?.topLate ?? []);
+  protected readonly boxDue = computed(() => {
+    const r = oldestCheck(this.due(), 'Cash');
+    if (!r) return null;
+    const last = r.account.lastReconciled;
+    return {
+      account: r.account,
+      text: last ? `آخر جرد ${formatDateOnly(last)}، ${daysAgo(last)}` : 'لم تُجرد من قبل',
+      more: r.more ? `و${countAr(r.more, 'خزينة أخرى', 'خزينتان أخريان', 'خزائن أخرى', 'خزينة أخرى')}` : null,
+    };
+  });
+  protected readonly bankDue = computed(() => {
+    const r = oldestCheck(this.due(), 'Bank');
+    if (!r) return null;
+    const last = r.account.lastReconciled;
+    return {
+      account: r.account,
+      text: last ? `آخر مطابقة ${formatDateOnly(last)}، ${daysAgo(last)}` : 'لم يُطابق من قبل',
+      more: r.more ? `و${countAr(r.more, 'حساب آخر', 'حسابان آخران', 'حسابات أخرى', 'حسابًا آخر')}` : null,
+    };
+  });
+  /** Where the other accounts due are: the accounts list says when each was last checked. */
+  protected readonly checksTab = computed(() => ({ tab: this.canAccounts() ? 'accounts' : 'reconciliations' }));
 
-  protected readonly queue = computed<readonly AttentionItem[]>(() => {
-    const docs: AttentionItem[] = [];
-    for (const t of this.docs()) {
-      const step = transactionNextStep(t, this.has);
-      const missing = step?.action === 'open';
+  // ─── the quick buttons ───────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly quick = computed<readonly QuickButton[]>(() => [
+    ...(this.canRegister() && this.has(FinancePermissions.Transactions.Create) ? DOCUMENTS : []),
+    ...(this.canCollect() ? [COLLECT] : []),
+  ]);
+  protected pickQuick(id: QuickId): void {
+    this.drawer.close();
+    if (id === 'collect') this.collect.set({ loanId: null });
+    else this.newType.set(id);
+  }
+
+  // ─── the waiting documents ───────────────────────────────────────────────────────────────────────────────────────
+  /** The register at the same view. */
+  protected readonly waitingLink = { tab: 'register', ...Object.fromEntries(Object.entries(filterParams(WAITING)).filter(([, v]) => v !== null)) };
+  private readonly docs = computed(() => safeValue(this.waiting)?.items ?? []);
+  protected readonly docsCount = computed(() => safeValue(this.waiting)?.totalCount ?? null);
+  protected readonly docsState = computed<ListState>(() => this.stateOf(this.waiting, this.docsCount()));
+  protected readonly docsNote = computed(() => {
+    const fund = this.headerFund();
+    return fund ? `مسودات لم يتحرك مالها، في ${fund.nameAr} فقط` : 'مسودات لم يتحرك مالها';
+  });
+  /** The documents being posted, and those just posted until the list is read again: no second press on either. */
+  private readonly pressed = signal<ReadonlySet<string>>(new Set());
+  protected readonly docRows = computed<readonly AttentionItem[]>(() =>
+    this.docs().map((t) => {
+      const missing = missingOf(t);
+      const step = docStep(t, this.has);
       const sign = rowSign(t.type);
-      docs.push({
-        id: `tx:${t.id}`,
-        icon: t.type === 'Income' ? 'arrowDown' : t.type === 'Transfer' ? 'repeat' : 'arrowUp',
-        title: `${t.status === 'Draft' ? 'مسودة' : enumLabel('transactionStatus', t.status)} ${enumLabel('transactionType', t.type)}: ${t.notes?.trim() || t.number}`,
-        meta: [
-          t.type === 'Transfer' ? `${t.fromAccountNameAr ?? '—'} ← ${t.toAccountNameAr ?? '—'}` : (t.accountNameAr ?? 'الحساب لم يُحدَّد'),
-          missing ? (t.needsReview ? 'تحتاج مراجعة' : 'تنقصها بيانات') : 'جاهزة للترحيل',
-        ].join(' · '),
-        figure: t.amount > 0 ? signedMoney(t.amount, sign) : 'لم يُحدَّد',
+      const account = t.type === 'Transfer' || t.accountId ? accountCell(t) : null;
+      const note = missing.length ? `ينقصه: ${missing.join('، ')}` : t.needsReview ? 'تحتاج مراجعة' : null;
+      return {
+        id: t.id,
+        title: rowTitle(t, t.toFundNameAr ?? null),
+        meta: [enumLabel('transactionType', t.type), formatDateOnly(t.date), account, note].filter(Boolean).join(' · '),
+        figure: missing.includes('المبلغ') ? 'لم يُحدَّد' : signedMoney(t.amount, sign),
         figureTone: t.amount > 0 && sign !== 0 ? (sign > 0 ? 'in' : 'out') : null,
-        actions: step
-          ? [...(step.action === 'post' ? [{ id: 'open', label: 'فتح', variant: 'secondary' as const }] : []), { id: step.action, label: step.label, variant: 'primary' as const }]
-          : [{ id: 'open', label: 'فتح', variant: 'secondary' as const }],
-      });
-    }
-    const accounts: AttentionItem[] = [];
-    for (const a of this.stale()) {
-      accounts.push({
-        id: `acc:${a.accountId}`,
-        icon: 'landmark',
-        title: `${a.nameAr} ${a.type === 'Cash' ? 'لم تُجرد' : 'لم يُطابق'} ${a.lastReconciled ? `منذ ${formatDateOnly(a.lastReconciled)}` : 'أبدًا'}`,
-        meta: `${enumLabel('accountType', a.type)} · ${a.number}`,
-        actions: [{ id: 'recon', label: a.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ المطابقة', variant: 'primary' }],
-      });
-    }
-    const loans: AttentionItem[] = [];
-    const late = this.late();
-    if (late.length) {
-      const oldest = late.map((l) => l.firstUnpaid).filter((d): d is string => !!d).sort()[0] ?? null;
-      const days = oldest ? daysSince(oldest) : 0;
-      const canCollect = this.tabOpen('floan', 'loans') && this.has(FinancePermissions.Loans.Collect);
-      loans.push({
-        id: 'loans',
-        icon: 'handCoins',
-        title: `${number(late.reduce((n, l) => n + l.late, 0))} أقساط قرض حسن متأخرة`,
-        meta: days > 0 ? `أقدمها منذ ${number(days)} يومًا · ${number(late.length)} مستفيدين` : `${number(late.length)} مستفيدين`,
-        actions: canCollect ? [{ id: 'collect', label: 'تحصيل قسط', variant: 'primary' }] : undefined,
-        link: this.tabOpen('floan', 'dashboard') ? '/finance/loans' : null,
-        linkQuery: { tab: 'dashboard' },
-      });
-    }
-    return fairQueue(docs, accounts, loans, QUEUE_ROWS);
-  });
-  protected readonly queueCount = computed(() => (safeValue(this.waiting)?.totalCount ?? 0) + this.stale().length + (this.late().length ? 1 : 0));
-
-  protected act(e: { item: AttentionItem; action: string }): void {
-    const [kind, id] = e.item.id.split(':');
-    if (kind === 'tx') {
-      const doc = this.docs().find((t) => t.id === id);
-      if (!doc) return;
-      // An adjustment or a reversal needs its detail (and the original) for «ماذا بعد؟»: the record window shows it.
-      if (e.action === 'post' && (doc.type === 'Income' || doc.type === 'Expense' || doc.type === 'Transfer')) this.confirming.set(doc);
-      else this.openDoc(doc.id);
-    } else if (kind === 'acc') {
-      void this.router.navigate(['/finance/accounts'], { queryParams: { tab: 'reconciliations', new: '1', account: id } });
-    } else if (e.action === 'collect') {
-      void this.router.navigate(['/finance/loans'], { queryParams: { tab: 'loans', new: '1', kind: 'collect' } });
-    }
-  }
-  protected openDoc(id: string): void {
-    this.createdError.set(null);
-    this.newType.set(null);
-    this.drawer.open(id);
+        busy: this.pressed().has(t.id),
+        actions: [{ id: step.action, label: step.label, variant: 'secondary' }],
+      };
+    }),
+  );
+  protected actDoc(id: string, action: string): void {
+    const doc = this.docs().find((t) => t.id === id);
+    if (!doc) return;
+    if (action === 'post') void this.post(doc);
+    else this.openDoc(id, { atMissing: action === 'complete' });
   }
 
-  // ─── «ترحيل» confirm ───────────────────────────────────────────────────────────────────────────────────────────
-  protected readonly confirming = signal<TransactionSummary | null>(null);
-  protected readonly posting = signal(false);
-  protected readonly confirmEffect = computed(() => {
-    const doc = this.confirming();
-    return doc ? effectLines(documentLegs(doc), doc.amount, this.balances.map()) : null;
-  });
-  protected readonly confirmTitle = computed(() => {
-    const doc = this.confirming();
-    return doc ? `ترحيل ${enumLabel('transactionType', doc.type)} ${doc.number}؟` : '';
-  });
-  protected async post(): Promise<void> {
-    const doc = this.confirming();
-    if (!doc || this.posting()) return;
-    this.posting.set(true);
+  /** «ترحيل»: one press, no question. */
+  private async post(doc: TransactionSummary): Promise<void> {
+    if (this.pressed().has(doc.id)) return;
+    this.pressed.update((ids) => new Set(ids).add(doc.id));
     try {
-      await firstValueFrom(this.http.post(`/api/finance/transactions/${doc.id}/submit`, null));
-      this.toast.show(`رُحِّل المستند ${doc.number}.`, 'success');
-      this.confirming.set(null);
+      await firstValueFrom(this.api.submit(doc.id));
+      this.toast.show(`رُحِّل ${enumLabel('transactionType', doc.type)} ${doc.number} بمبلغ ${money(doc.amount)}`, 'success');
+      this.focusAfter.set('home-docs-h');
     } catch (error) {
-      // The document stays a Draft: its window opens with the server's sentence.
-      this.confirming.set(null);
-      this.createdError.set(financeErrorMessage(error, this.errorDisplay));
-      this.drawer.open(doc.id);
+      // The document stays as it was: its window opens with the server's sentence.
+      this.pressed.update((ids) => new Set([...ids].filter((id) => id !== doc.id)));
+      this.openDoc(doc.id, { error: financeErrorMessage(error, this.errorDisplay) });
     } finally {
-      this.posting.set(false);
       this.refresh();
     }
   }
-  protected closeConfirm(): void {
-    if (!this.posting()) this.confirming.set(null);
+
+  // ─── the late borrowers ──────────────────────────────────────────────────────────────────────────────────────────
+  private readonly canLoans = computed(() => this.tabOpen('floan', 'dashboard') && this.has(FinancePermissions.Loans.View));
+  protected readonly showLate = computed(() => this.canLoans() && !['fundInactive', 'noAccess'].includes(this.loanReadiness.state()));
+  protected readonly lateCount = computed(() => safeValue(this.loans)?.month.lateBorrowers ?? null);
+  protected readonly lateState = computed<ListState>(() => (this.loanReadiness.state() === 'error' ? 'failed' : this.stateOf(this.loans, this.lateCount())));
+  /** The page behind lists loans: a borrower with two late loans is there twice. */
+  protected readonly lateNote = computed(() => {
+    const d = safeValue(this.loans);
+    const loans = d ? lateLoans(d) : 0;
+    return loans > (this.lateCount() ?? 0) ? `لهم ${countAr(loans, 'قرض متأخر واحد', 'قرضان متأخران', 'قروض متأخرة', 'قرضًا متأخرًا')}` : 'فات موعد قسط أو أكثر';
+  });
+  protected readonly lateRows = computed<readonly AttentionItem[]>(() => {
+    const d = safeValue(this.loans);
+    const collects = this.canCollect();
+    return (d?.topLate ?? []).slice(0, ROWS).map((l) => ({
+      id: l.loanId,
+      title: l.borrowerName,
+      meta: [
+        countAr(l.late, 'قسط متأخر واحد', 'قسطان متأخران', 'أقساط متأخرة', 'قسطًا متأخرًا'),
+        l.firstUnpaid ? lateSince(l.firstUnpaid, todayCairo()) : null,
+        `الباقي على القرض ${money(l.remaining)}`,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      actions: [collects ? { id: 'collect', label: 'تحصيل قسط', variant: 'secondary' } : { id: 'open', label: 'فتح', variant: 'secondary' }],
+    }));
+  });
+  protected actLate(loanId: string, action: string): void {
+    this.drawer.close();
+    if (action === 'collect') this.collect.set({ loanId });
+    else this.openLoan.set(loanId);
+  }
+  protected retryLate(): void {
+    if (this.loanReadiness.state() === 'error') this.loanReadiness.refresh();
+    else this.loans.reload();
   }
 
-  protected refresh(): void {
-    this.dashboard.reload();
-    this.waiting.reload();
-    this.balances.reload();
+  private stateOf(source: { error(): unknown }, count: number | null): ListState {
+    if (source.error()) return 'failed';
+    if (count === null) return 'loading';
+    return count === 0 ? 'none' : 'rows';
   }
-  protected closeDrawer(): void {
-    this.createdError.set(null);
+  /** Neither a document, a late borrower, a fund below zero nor a check waits for this person. */
+  protected readonly nothingWaits = computed(() => {
+    const lists = [...(this.canRegister() ? [this.docsState()] : []), ...(this.showLate() ? [this.lateState()] : [])];
+    const checksKnown = !this.canCheck() || !this.accounts.list.isLoading() || this.accounts.list.hasValue();
+    return this.dashboard.hasValue() && checksKnown && lists.every((s) => s === 'none') && this.below().length === 0 && this.due().length === 0;
+  });
+
+  // ─── the windows ─────────────────────────────────────────────────────────────────────────────────────────────────
+  protected readonly newType = signal<EditableTransactionType | null>(null);
+  protected readonly collect = signal<CollectRequest | null>(null);
+  protected readonly openLoan = signal<string | null>(null);
+  protected readonly openFund = signal<string | null>(null);
+  protected readonly check = signal<CheckStart | null>(null);
+  /** The accounts list; without it, the accounts the dashboard names. */
+  protected readonly checkAccounts = computed<readonly CheckAccount[]>(
+    () => safeValue(this.accounts.list) ?? this.due().map((a) => ({ id: a.accountId, number: a.number, nameAr: a.nameAr, type: a.type, lastReconciledOn: a.lastReconciled })),
+  );
+  protected startCheck(account: AccountToCheck): void {
+    this.drawer.close();
+    this.check.set({ kind: account.type === 'Cash' ? 'CashCount' : 'BankStatement', accountId: account.accountId });
+  }
+
+  /** The document's window: at its first missing field, or with why its posting was refused. */
+  protected readonly docAtMissing = signal(false);
+  protected readonly docError = signal<string | null>(null);
+  protected openDoc(id: string, { atMissing = false, error = null }: { readonly atMissing?: boolean; readonly error?: string | null } = {}): void {
+    this.docAtMissing.set(atMissing);
+    this.docError.set(error);
+    this.newType.set(null);
+    this.drawer.open(id);
+  }
+  protected closeDoc(): void {
+    this.docAtMissing.set(false);
+    this.docError.set(null);
     this.drawer.close();
   }
 
-  // ─── «الأرصدة الآن» and «اذهب إلى» ─────────────────────────────────────────────────────────────────────────────
-  protected readonly total = computed(() => (safeValue(this.dashboard)?.funds ?? []).reduce((n, f) => n + f.total, 0));
+  protected onCollected(): void {
+    this.collect.set(null);
+    this.focusAfter.set('home-late-h');
+    this.refresh();
+  }
+  /** A fund's name or state may have changed too. */
+  protected onFundChanged(): void {
+    this.fundScope.reload();
+    this.financeNames.invalidate();
+    this.refresh();
+  }
+  protected refresh(): void {
+    this.dashboard.reload();
+    this.waiting.reload();
+    this.loans.reload();
+    this.accounts.reload();
+  }
 
-  protected readonly goTo = computed<readonly GoLink[]>(() =>
-    (
-      [
-      { id: 'register', page: 'ftx', tab: 'register', label: 'الحركات', path: '/finance/transactions', query: { tab: 'register' } },
-      { id: 'entries', page: 'ftx', tab: 'entries', label: 'التسويات البسيطة والمستحقات', path: '/finance/transactions', query: { tab: 'entries' } },
-      { id: 'parties', page: 'ftx', tab: 'parties', label: 'حسابات الكفلاء والمستفيدين', path: '/finance/transactions', query: { tab: 'parties' } },
-      { id: 'accounts', page: 'facc', tab: 'accounts', label: 'الخزائن والبنوك', path: '/finance/accounts', query: { tab: 'accounts' } },
-      { id: 'funds', page: 'ffund', tab: 'funds', label: 'الصناديق', path: '/finance/funds', query: { tab: 'funds' } },
-      { id: 'loans', page: 'floan', tab: 'dashboard', label: 'القرض الحسن', path: '/finance/loans', query: { tab: 'dashboard' } },
-      { id: 'reports', page: 'reports', tab: 'finance', label: 'تقارير الحسابات', path: '/reports', query: { m: 'finance' } },
-      ] as readonly (GoLink & { readonly page: string; readonly tab: string })[]
-    )
-      .filter((g) => this.tabOpen(g.page, g.tab))
-      .map(({ id, label, path, query }) => ({ id, label, path, query })),
-  );
-}
-
-/** Whole days from `iso` (a Cairo date) to today. */
-function daysSince(iso: string): number {
-  const today = todayCairo();
-  let days = 0;
-  for (let d = iso; d < today && days < 3660; d = addDays(d, 1)) days++;
-  return days;
+  /** The heading of the list whose row was just pressed. The row goes when the list is read again, and the focus with it: it
+   * then goes to that heading, unless it is somewhere already. */
+  private readonly focusAfter = signal<string | null>(null);
+  private keepFocus(heading: string, list: () => unknown): void {
+    effect(() => {
+      list();
+      if (untracked(this.focusAfter) !== heading) return;
+      afterNextRender(
+        () => {
+          this.focusAfter.set(null);
+          if (document.activeElement && document.activeElement !== document.body) return;
+          (this.host.querySelector<HTMLElement>(`#${heading}`) ?? this.host.querySelector<HTMLElement>('#home-work-h'))?.focus();
+        },
+        { injector: this.injector },
+      );
+    });
+  }
 }

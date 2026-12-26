@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
-import { Component, inject, input, model, output, signal } from '@angular/core';
+import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
@@ -34,8 +34,8 @@ let reasonDialogIds = 0;
             <div cdkFocusInitial>
               <ams-field kind="textarea" [label]="fieldLabel()" [value]="text()" (valueChange)="text.set($any($event) ?? '')" />
             </div>
-            @if (touched() && !text().trim()) {
-              <span class="ams-reason-dialog__error" role="alert">هذا الحقل مطلوب.</span>
+            @if (touched() && problem(); as p) {
+              <span class="ams-reason-dialog__error" role="alert">{{ p }}</span>
             }
           </div>
           <div amsDrawerFoot class="ams-side-window__foot">
@@ -54,8 +54,8 @@ let reasonDialogIds = 0;
             <p class="ams-reason-dialog__desc">{{ description() }}</p>
           }
           <ams-field kind="textarea" [label]="fieldLabel()" [value]="text()" (valueChange)="text.set($any($event) ?? '')" />
-          @if (touched() && !text().trim()) {
-            <span class="ams-reason-dialog__error">هذا الحقل مطلوب.</span>
+          @if (touched() && problem(); as p) {
+            <span class="ams-reason-dialog__error">{{ p }}</span>
           }
           <div class="ams-reason-dialog__actions">
             <ams-button variant="secondary" (click)="onDismiss()">إلغاء</ams-button>
@@ -74,6 +74,8 @@ export class AmsReasonDialog {
   readonly description = input<string>('');
   readonly fieldLabel = input<string>('السبب');
   readonly confirmLabel = input<string>('تأكيد');
+  /** The longest reason the server keeps, when the caller knows it. */
+  readonly maxLength = input<number | null>(null);
 
   readonly confirmed = output<string>();
   readonly dismissed = output<void>();
@@ -89,6 +91,12 @@ export class AmsReasonDialog {
 
   protected readonly text = signal('');
   protected readonly touched = signal(false);
+  protected readonly problem = computed(() => {
+    const length = this.text().trim().length;
+    const max = this.maxLength();
+    if (!length) return 'هذا الحقل مطلوب.';
+    return max !== null && length > max ? `السبب ${max} حرف على الأكثر، وكتبت ${length}.` : null;
+  });
 
   private resolver: ((value: string | null) => void) | null = null;
 
@@ -106,7 +114,7 @@ export class AmsReasonDialog {
   protected onConfirm(): void {
     this.touched.set(true);
     const value = this.text().trim();
-    if (!value) return;
+    if (this.problem()) return;
     this.open.set(false);
     this.confirmed.emit(value);
     this.settle(value);

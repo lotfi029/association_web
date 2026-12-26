@@ -1,0 +1,73 @@
+@use '../../../../../styles/breakpoints' as bp;
+
+// The types table beside the section list, about 700px at a 1280px screen: a figure never breaks, but its label may go above
+// it, and the buttons and the marks take a second line. So no column asks for more than its longest figure or button.
+.types {
+  th,
+  td {
+    padding-inline: var(--s2);
+    vertical-align: top;
+  }
+
+  &__name {
+    overflow-wrap: anywhere;
+  }
+
+  &__wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1);
+  }
+}
+
+.facts {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--s1);
+  }
+
+  dt {
+    color: var(--text-2);
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+// The value, the discount and the months: one line under the name while there is room.
+.facts--terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s3);
+  margin-top: var(--s1);
+}
+
+// A phone's card: one «label: value» line for each figure, across the card.
+@include bp.bp-phone {
+  .facts {
+    display: grid;
+    flex: 1 1 100%;
+    gap: var(--s1);
+
+    div {
+      justify-content: space-between;
+      gap: var(--s2);
+    }
+
+    dt {
+      color: var(--text-3);
+    }
+  }
+
+  .types__wrap {
+    gap: var(--s2);
+  }
+}

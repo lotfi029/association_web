@@ -1,121 +1,133 @@
-<div class="pagehead pagehead--spaced frd-head">
-  <div>
-    <a class="frd-crumb" routerLink="/finance">› الحسابات</a>
-    <h1>الحركات</h1>
-  </div>
+<ams-list-frame
+  heading="الحركات"
+  testId="register"
+  searchLabel="ابحث في الحركات"
+  searchPlaceholder="ابحث بالاسم أو الرقم أو المبلغ"
+  [search]="searchText()"
+  [hasFilters]="true"
+  [filtersChosen]="chosen().length"
+  [loading]="register.isLoading()"
+  [failed]="listError() !== null"
+  [rowCount]="rows().length"
+  [errorMessage]="listError() ?? ''"
+  emptyTitle="لا شيء في هذه القائمة"
+  [emptyHint]="emptyHint()"
+  (searchTyped)="onSearch($event)"
+  (filtersOpened)="filtersOpen.set(true)"
+  (retried)="register.reload()"
+>
   @if (canCreate()) {
-    <div class="pagehead__actions" data-testid="register-actions">
-      <ams-button variant="secondary" (click)="openNew('Income')">قبض</ams-button>
+    <div listCreate class="tx-create" data-testid="register-actions">
+      <ams-button variant="primary" (click)="openNew('Income')">قبض</ams-button>
       <ams-button variant="secondary" (click)="openNew('Expense')">صرف</ams-button>
       <ams-button variant="secondary" (click)="openNew('Transfer')">تحويل</ams-button>
     </div>
   }
-</div>
 
-<ams-saved-views
-  [views]="views"
-  [counts]="viewCountsMap()"
-  [current]="currentQuery()"
-  [storageKey]="viewsStorage()"
-  (picked)="pickView($event)"
-  (viewsChanged)="onViewsChanged($event)"
-/>
+  <div listChosen class="tx-lists">
+    <ams-saved-views
+      [views]="views"
+      [counts]="viewCountsMap()"
+      [current]="currentQuery()"
+      [storageKey]="viewsStorage()"
+      (picked)="pickView($event)"
+      (viewsChanged)="onViewsChanged($event)"
+    />
+    @if (chosen().length > 0) {
+      <ams-facet-chips [groups]="chosenGroups()" [selected]="chosenSelection()" (selectedChange)="keepChosen($event)" />
+    }
+  </div>
 
-<div class="frd-tools">
-  <ams-field class="frd-tools__search" aria-label="بحث" placeholder="ابحث برقم المستند أو البيان أو المرجع" [value]="searchText()" (valueChange)="onSearch($any($event))" />
-  <ams-button variant="secondary" data-testid="filters-toggle" [attr.aria-expanded]="showFilters()" (click)="showFilters.set(!showFilters())"><span class="frd-tools__filters">الفلاتر</span></ams-button>
-</div>
-
-@if (showFilters()) {
-  <ams-card [flush]="true">
-    <div class="filters" data-testid="register-filters">
-      <ams-phone-filters>
-        <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="type()" (valueChange)="setFilter(type, $any($event))" />
-        <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="setFilter(status, $any($event))" />
-        @if (headerAll() && fundScope.funds().length > 1) {
-          <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="fundFilter()" (valueChange)="setFund($any($event))" />
-        }
-        <app-account-picker label="الحساب" [fundId]="fundId()" [value]="accountId() || null" (valueChange)="setFilter(accountId, $event)" />
-        <ams-field label="البند" kind="select" [options]="categoryOptions()" [value]="categoryId()" (valueChange)="setFilter(categoryId, $any($event))" />
-        <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFilter(from, $event)" (toChange)="setFilter(to, $event)" />
-        <app-party-picker [type]="partyType()" [partyId]="partyId()" (changed)="setParty($event)" />
-      </ams-phone-filters>
-    </div>
-    <div class="filters-foot">
-      <button type="button" class="chip" data-testid="needs-review-chip" [class.chip--on]="needsReview()" (click)="toggleNeedsReview()">تحتاج مراجعة</button>
-      <ams-button variant="ghost" size="sm" (click)="clearFilters()">مسح التصفية</ams-button>
-    </div>
-  </ams-card>
-}
-
-@if (register.isLoading() && !register.hasValue()) {
-  <div class="loading">جارٍ التحميل…</div>
-} @else if (listError(); as msg) {
-  <ams-empty [message]="msg" />
-} @else {
-  <ams-card [flush]="true">
-    @if (rows().length === 0) {
-      <ams-empty message="لا حركات بهذه التصفية." />
-    } @else {
-      <ams-paged-table
-        data-testid="transactions-table"
-        [columns]="columns"
-        [rows]="rows()"
-        [rowId]="rowId"
-        [cellText]="cellText"
-        [page]="paging.page()"
-        [pageSize]="paging.pageSize()"
-        [totalCount]="totalCount()"
-        (pageChanged)="paging.changed($event)"
-        (rowClicked)="openRow($event.id)"
-      >
-        <ng-template amsCellTemplate="title" let-row>
-          <span class="frd-title">
-            <b>{{ rowTitle(row) }}</b>
-            <span class="sub"><span dir="ltr">{{ row.number }}</span> · {{ formatDate(row.date) }}</span>
-          </span>
-          <span class="cellpills">
-            @if (row.isSystemGenerated) {
-              <ams-pill variant="info">آلي</ams-pill>
-            }
-            <app-transaction-links [doc]="row" />
-            @if (row.needsReview) {
-              <ams-pill variant="warning">مراجعة</ams-pill>
-            }
-          </span>
-        </ng-template>
-        <ng-template amsCellTemplate="party" let-row>
-          <span>{{ row.counterpartyNameAr || row.party?.nameAr || '—' }}</span>
-          @if (row.party?.nameAr && row.counterpartyNameAr && row.party.nameAr !== row.counterpartyNameAr) {
+  <ams-paged-table
+    data-testid="transactions-table"
+    label="الحركات"
+    [stack]="phone()"
+    [customizable]="!phone()"
+    [columns]="columns"
+    [rows]="rows()"
+    [rowId]="rowId"
+    [cellText]="cellText"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [totalCount]="totalCount()"
+    (pageChanged)="paging.changed($event)"
+    (rowClicked)="openRow($event.id)"
+  >
+    <ng-template amsCellTemplate="title" let-row>
+      <div class="tx-cell">
+        <span class="frd-title">
+          <b>{{ title(row) }}</b>
+          @if (row.party?.nameAr && row.party.nameAr !== title(row)) {
             <span class="sub" data-testid="tx-row-party">لحساب {{ row.party.nameAr }}</span>
           }
-          <span class="sub">{{ accountCell(row) }} · {{ fundCell(row, toFundName(row)) }}</span>
-        </ng-template>
-        <ng-template amsCellTemplate="amount" let-row>
-          @if (row.amount > 0) {
-            <span dir="ltr" class="frd-amount" [class]="'frd-amount frd-amount--' + rowTone(row)">{{ rowAmount(row) }}</span>
-          } @else {
-            <ams-pill variant="warning">لم يُحدَّد</ams-pill>
+          <span class="sub"><span dir="ltr">{{ row.number }}</span> · {{ formatDate(row.date) }}</span>
+          @if (row.notes?.trim(); as notes) {
+            <span class="sub sub--one" [title]="notes">{{ notes }}</span>
           }
-        </ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
-        </ng-template>
-        <ng-template amsCellTemplate="next" let-row>
-          @if (nextStep(row); as step) {
-            <ams-button size="sm" [variant]="step.action === 'post' ? 'primary' : 'secondary'" [attr.data-next]="step.action" (click)="act(row, step, $event)">{{ step.label }}</ams-button>
+        </span>
+        <span class="cellpills">
+          @if (row.isSystemGenerated) {
+            <ams-pill variant="info">آلي</ams-pill>
           }
-        </ng-template>
-      </ams-paged-table>
-    }
-  </ams-card>
-}
+          <app-transaction-links [doc]="row" />
+          @if (row.needsReview) {
+            <ams-pill variant="warning">مراجعة</ams-pill>
+          }
+        </span>
+      </div>
+    </ng-template>
+    <ng-template amsCellTemplate="place" let-row>
+      <div class="tx-cell">
+        <span>{{ fundCell(row, toFundName(row)) }}</span>
+        <span class="sub">{{ accountCell(row) }}</span>
+      </div>
+    </ng-template>
+    <ng-template amsCellTemplate="amount" let-row>
+      @if (amountUnset(row)) {
+        <ams-pill variant="warning">لم يُحدَّد</ams-pill>
+      } @else {
+        <span dir="ltr" [class]="'frd-amount frd-amount--' + rowTone(row)">{{ rowAmount(row) }}</span>
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="status" let-row>
+      <ams-pill [variant]="statusPill(row.status).variant">{{ statusPill(row.status).label }}</ams-pill>
+    </ng-template>
+    <ng-template amsCellTemplate="next" let-row>
+      @if (nextStep(row); as step) {
+        <ams-button size="sm" [variant]="step.action === 'post' ? 'primary' : 'secondary'" [attr.data-next]="step.action" (click)="act(row, step, $event)">{{ step.label }}</ams-button>
+      }
+    </ng-template>
+  </ams-paged-table>
+</ams-list-frame>
 
-<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (created)="onCreated($event)" />
+<ams-dialog [(open)]="filtersOpen" title="تصفية الحركات" size="md" [showSave]="false" [closeLabel]="'عرض الحركات (' + totalCount() + ')'" testId="register-filters-window">
+  @if (filtersOpen()) {
+    <div class="tx-filters" data-testid="register-filters">
+      <ams-field label="المصدر" kind="select" data-testid="source-filter" [options]="sourceOptions" [value]="filters().source" (valueChange)="setFilter('source', $any($event))" />
+      @if (fundScope.fundIdParam() !== null) {
+        <p class="note tx-filters__wide" data-testid="fund-from-header">الصندوق: {{ fundScope.selectedFund()?.nameAr ?? '—' }}، كما هو مختار أعلى الصفحة.</p>
+      } @else if (fundScope.funds().length > 1) {
+        <ams-field label="الصندوق" kind="select" data-testid="fund-filter" [options]="fundOptions()" [value]="filters().fundId" (valueChange)="setFund($any($event))" />
+      }
+      <app-account-picker label="الحساب" data-testid="account-filter" [fundId]="fundId()" [selectedLabel]="accountName()" [value]="filters().accountId || null" (valueChange)="setFilter('accountId', $event)" />
+      <ams-field label="البند" kind="select" data-testid="category-filter" [options]="categoryOptions()" [value]="filters().categoryId" (valueChange)="setFilter('categoryId', $any($event))" />
+      <ams-field label="النوع" kind="select" data-testid="type-filter" [options]="typeOptions" [value]="filters().type" (valueChange)="setFilter('type', $any($event))" />
+      <ams-field label="الحالة" kind="select" data-testid="status-filter" [options]="statusOptions" [value]="filters().status" (valueChange)="setFilter('status', $any($event))" />
+      <ams-date-range class="tx-filters__wide" data-testid="date-filter" fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="filters().from" [to]="filters().to" (fromChange)="setFilter('from', $event)" (toChange)="setFilter('to', $event)" />
+      <app-party-picker class="tx-filters__wide" [type]="filters().partyType" [partyId]="filters().partyId" (changed)="setParty($event)" />
+    </div>
+  }
+  <span amsDialogFooter>
+    @if (chosen().length > 0) {
+      <ams-button variant="ghost" data-testid="register-filters-clear" (click)="clearFilters()">مسح التصفية</ams-button>
+    }
+  </span>
+</ams-dialog>
+
+<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (changed)="onChanged()" />
 <app-transaction-drawer
   [transactionId]="drawer.id()"
   [print]="printFor() !== null && printFor() === drawer.id()"
-  [initialError]="createdError()"
   (closed)="closeDrawer()"
   (changed)="onChanged()"
   (printed)="printFor.set(null)"

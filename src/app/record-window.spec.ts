@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PURCHASE_ORDER_WINDOW, type PurchaseOrderWindowOptions } from '@core/kitchen/purchase-order-window';
-import type { RecordRef, RecordWindow } from '@core/nav/record-window';
+import { RECORD_WINDOW, type RecordRef, type RecordWindow } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ToastBus } from '@util/toast-bus';
 // The windows' own chunks, loaded with this file: a test then times no download, only the window.
@@ -45,6 +45,8 @@ describe('recordWindow', () => {
         provideHttpClient(),
         { provide: HttpBackend, useValue: { handle } },
         { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, employeeId: () => null } },
+        // As in the app: the account's window opens its documents through it.
+        { provide: RECORD_WINDOW, useFactory: recordWindow },
         { provide: PURCHASE_ORDER_WINDOW, useValue: { open: (id: string, options?: PurchaseOrderWindowOptions) => orders.push({ id, options }) } },
       ],
     });

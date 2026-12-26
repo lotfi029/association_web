@@ -195,10 +195,24 @@ if (want('finance')) {
   try {
     await sweep(s, [
       ['account', '/finance/accounts?tab=accounts', 'حساب جديد', ['الاسم', 'النوع', 'الصندوق'], 'الرصيد الافتتاحي'],
-      ['reconciliation', '/finance/accounts?tab=reconciliations', 'جرد خزينة', ['الخزينة', 'حتى تاريخ'], 'ملاحظات'],
       ['income', '/finance/transactions?tab=register&new=1&kind=Income', null, ['الحساب', 'البند', 'المبلغ', 'التاريخ'], 'طريقة الدفع'],
-      ['loan type', '/finance/loans?tab=setup', '[data-testid="product-new"]', ['اسم التمويل', 'قيمة التمويل', 'نسبة الخصم', 'فترة السداد'], 'ملاحظات'],
+      ['loan type', '/finance/settings?tab=loan-types', '[data-testid="product-new"]', ['اسم التمويل', 'قيمة التمويل', 'نسبة الخصم', 'فترة السداد'], 'ملاحظات'],
     ]);
+    // «جرد خزينة» is one window from start to end (accwin.mjs), not a create window: its fields, then its notes.
+    await visit(s.page, '/finance/accounts?tab=reconciliations');
+    await settle(s.page);
+    await s.page.getByRole('button', { name: 'جرد خزينة', exact: true }).click();
+    const w = await expectQuick(s, 'reconciliation', ['الخزينة', 'حتى تاريخ']);
+    const words = await latinWords(s.page, '[data-testid="reconciliation-create"]');
+    proof.check('reconciliation: its form is Arabic only', (await w.locator('[data-testid="reconciliation-create"]').count()) === 1 && words.length === 0, words.join(' '));
+    const notes = w.getByLabel('ملاحظات', { exact: true });
+    const before = await notes.count();
+    await w.locator('[data-testid="check-notes-toggle"]').click();
+    await notes.waitFor({ timeout: 5000 });
+    proof.check('reconciliation: «إضافة ملاحظات» shows «ملاحظات»', before === 0 && (await notes.count()) === 1, `before ${before}`);
+    await s.page.keyboard.press('Escape');
+    await w.waitFor({ state: 'detached', timeout: 5000 });
+    proof.check('reconciliation: closed', (await s.page.locator('[data-testid="reconciliation-create"]').count()) === 0, '');
     await proof.axe(s, 'finance windows').catch(() => {});
   } catch (e) {
     proof.fail(`Finance: ${e.message.split('\n')[0]}`);

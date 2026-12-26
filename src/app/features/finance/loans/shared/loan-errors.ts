@@ -1,4 +1,4 @@
-import type { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import type { ErrorDisplayService } from '@core/errors/error-display.service';
 import { financeErrorMessage, problemCode } from '../../shared/finance-errors';
 
@@ -31,6 +31,9 @@ export function loanErrorMessage(error: unknown, errorDisplay: ErrorDisplayServi
   const wayOut = code ? LOAN_WAY_OUT[code] : undefined;
   return wayOut ?? financeErrorMessage(error, errorDisplay);
 }
+
+/** The call has no answer of the API's own (the line dropped, or a gateway or server failure): it may have acted. */
+export const unanswered = (error: unknown): boolean => error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
 
 /** `409 Loan.NationalIdTaken` names the existing borrower in `extensions.borrowerId`. */
 export function takenBorrowerId(error: unknown): string | null {

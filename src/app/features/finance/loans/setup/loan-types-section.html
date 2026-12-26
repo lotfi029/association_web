@@ -1,0 +1,122 @@
+<ams-card [flush]="true" heading="أنواع التمويل" subheading="القيمة والخصم وعدد الأقساط. النوع المستخدم في قرض لا يُعدَّل، ويُنسخ نوعًا جديدًا." data-setup="types">
+  @if (canSetup()) {
+    <div amsCardActions class="create">
+      <ams-button variant="primary" data-testid="product-new" (click)="drawerMode.set({ kind: 'new' })">نوع تمويل جديد</ams-button>
+    </div>
+  }
+  @if (error(); as e) {
+    <p class="inline-error list-error" role="alert" data-testid="setup-error">{{ e }}</p>
+  }
+  @if (products.error()) {
+    <ams-load-error message="تعذّر تحميل أنواع التمويل." (retried)="products.reload()" />
+  } @else if (!products.hasValue()) {
+    <ams-loading />
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا أنواع تمويل بعد." />
+  } @else {
+    <div class="table-wrap">
+      <!-- Figures that go together share a cell, each with its own label: the table fits beside the section list. -->
+      <table class="lines types ams-cards-phone" data-testid="products-table">
+        <thead>
+          <tr>
+            <th scope="col">اسم التمويل</th>
+            <th scope="col">المستحق</th>
+            <th scope="col">المستفيدون والتحصيل</th>
+            <th scope="col">الحالة</th>
+            @if (canSetup()) {
+              <th scope="col"><span class="sr-only">إجراءات</span></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of rows(); track p.id) {
+            <tr [attr.data-product]="p.nameAr">
+              <td>
+                <strong class="types__name">{{ p.nameAr }}</strong>
+                <dl class="facts facts--terms">
+                  <div><dt>القيمة</dt><dd>{{ money(p.amount) }}</dd></div>
+                  <div><dt>الخصم</dt><dd>{{ percent(p.discountRate) }}</dd></div>
+                  <div><dt>الشهور</dt><dd>{{ p.months }}</dd></div>
+                </dl>
+              </td>
+              <td>
+                <dl class="facts">
+                  <div><dt>صافي المستحق</dt><dd>{{ money(p.netDue) }}</dd></div>
+                  <div><dt>القسط المقرر</dt><dd>{{ money(p.installment) }}</dd></div>
+                </dl>
+              </td>
+              <td>
+                <dl class="facts">
+                  <div><dt>المستفيدون</dt><dd>{{ p.borrowerCount }}</dd></div>
+                  <div><dt>المحصل</dt><dd>{{ money(p.collected) }}</dd></div>
+                  <div><dt>المتبقي</dt><dd>{{ money(p.remaining) }}</dd></div>
+                </dl>
+              </td>
+              <td>
+                <div class="types__wrap">
+                  @if (p.isLocked) {
+                    <ams-pill variant="neutral">🔒 مستخدم</ams-pill>
+                  }
+                  <ams-pill [variant]="p.isActive ? 'success' : 'archived'">{{ p.isActive ? 'نشط' : 'موقوف' }}</ams-pill>
+                </div>
+              </td>
+              @if (canSetup()) {
+                <td>
+                  <div class="types__wrap">
+                    <ams-button size="sm" variant="ghost" (click)="drawerMode.set({ kind: 'edit', product: p })">تعديل</ams-button>
+                    <ams-button size="sm" variant="ghost" (click)="drawerMode.set({ kind: 'copy', product: p })">نسخ كنوع جديد</ams-button>
+                    <ams-button size="sm" variant="ghost" [disabled]="busy()" (click)="toggle(p)">{{ p.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
+                  </div>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</ams-card>
+
+@if (days.form(); as form) {
+  <ams-settings-card
+    heading="أيام القرض"
+    hint="الصندوق الذي يصرف القروض: صندوق القرض الحسن. التحصيلات تعود لنفس الصندوق فيدور المال."
+    saveLabel="حفظ أيام القرض"
+    data-testid="loan-days"
+    [canEdit]="canSetup()"
+    [changed]="days.changed()"
+    [saving]="savingDays()"
+    [error]="daysError()"
+    (saved)="saveDays()"
+  >
+    <div class="formgrid">
+      <ams-field
+        label="عدد الأيام من التسجيل حتى التنفيذ"
+        kind="number"
+        hint="تاريخ التنفيذ = تاريخ التسجيل + هذا العدد (ما لم يُعدَّل يدويًا)."
+        [step]="1"
+        [minValue]="0"
+        [disabled]="!canSetup() || savingDays()"
+        [value]="form.daysToExecution"
+        (valueChange)="setDays('daysToExecution', $event)"
+      />
+      <ams-field
+        label="أيام السماح قبل اعتبار القسط متأخرًا"
+        kind="number"
+        hint="القسط الأول بعد شهر من التنفيذ، ثم شهريًا. بعد الاستحقاق + هذه الأيام يصبح «متأخر»."
+        [step]="1"
+        [minValue]="0"
+        [disabled]="!canSetup() || savingDays()"
+        [value]="form.lateGraceDays"
+        (valueChange)="setDays('lateGraceDays', $event)"
+      />
+    </div>
+  </ams-settings-card>
+} @else if (settings.error()) {
+  <ams-card heading="أيام القرض">
+    <ams-load-error message="تعذّر تحميل أيام القرض." (retried)="settings.reload()" />
+  </ams-card>
+}
+
+<app-loan-product-drawer [mode]="drawerMode()" (closed)="drawerMode.set(null)" (saved)="onSaved()" (copyRequested)="drawerMode.set({ kind: 'copy', product: $event })" />
+<ams-leave-confirm />

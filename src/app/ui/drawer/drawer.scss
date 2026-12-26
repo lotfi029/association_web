@@ -274,6 +274,28 @@
     }
   }
 
+  // `lineOnPhone`: the band is one line on the sheet, the title cut short beside the buttons.
+  &--sheet &__head--line {
+    flex-wrap: nowrap;
+    align-items: center;
+    padding-block-end: var(--s2);
+
+    .ams-drawer__titles {
+      order: 0;
+      flex-basis: 0;
+
+      h2 {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    ~ .ams-drawer__body {
+      padding-block-start: var(--s3);
+    }
+  }
+
   &__titles {
     flex: 1;
     min-width: 0;

@@ -17,7 +17,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
-import { safeValue } from '../shared/finance-errors';
+import { problemCode, safeValue } from '../shared/finance-errors';
 import { entryErrorMessage, entryStatusPill } from './entry-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
@@ -75,6 +75,8 @@ export class EntryDrawer {
   protected readonly reason = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** association_docs#140: the entry wrote a loan off, so it is reversed from the loan's window: the way there. */
+  protected readonly onLoan = signal(false);
 
   constructor() {
     effect(() => {
@@ -110,6 +112,7 @@ export class EntryDrawer {
   private async run(action: () => Promise<unknown>, done: string): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
+    this.onLoan.set(false);
     try {
       await action();
       this.toast.show(done, 'success');
@@ -119,6 +122,7 @@ export class EntryDrawer {
       this.changed.emit();
     } catch (error: unknown) {
       this.error.set(entryErrorMessage(error, this.errorDisplay));
+      this.onLoan.set(problemCode(error) === 'Entry.WriteOffOnLoan' && this.permissions.has(FinancePermissions.Loans.View));
     } finally {
       this.busy.set(false);
     }

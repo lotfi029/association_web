@@ -1,94 +1,49 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
-import { AmsEffectBox } from '@ui/effect-box/effect-box';
-import { accountBalances, documentLegs, effectLines } from '../shared/effect';
+import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
-import type { PaymentMethod } from '@data/finance/models/transaction.model';
-import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { EntriesApiService } from '@data/finance/entries-api.service';
 import type { EntryItem } from '@data/finance/models/entry.model';
-import { money } from '@core/format/format';
+import type { PaymentMethod, UpdateTransactionRequest } from '@data/finance/models/transaction.model';
+import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { ToastBus } from '@util/toast-bus';
+import { AmsEffectBox } from '@ui/effect-box/effect-box';
+import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
+import { accountBalances, documentLegs, effectLines } from '../shared/effect';
 import { isMoney, transactionErrorMessage } from '../shared/finance-errors';
-import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm } from './transaction-form';
+import { DocumentPress, type PressResult, type PressStep } from './document-press';
+import { type MissingField, missingFields } from './document-story';
+import { TransactionDrawer } from './transaction-drawer';
+import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm, focusFormField } from './transaction-form';
 
-/** What the create window hands back: the new Draft, and the submit's error when «ترحيل الآن» created it but could not post
- * it (the page then opens that Draft's record window with the message). */
-export interface CreatedTransaction {
-  readonly id: string;
-  readonly postError: string | null;
+const TITLES: Readonly<Record<EditableTransactionType, string>> = { Income: 'قبض جديد', Expense: 'صرف جديد', Transfer: 'تحويل جديد' };
+
+/** What a press could not do: what failed, the server's reason, and what is saved now. */
+interface Refusal {
+  readonly what: string;
+  readonly why: string | null;
+  readonly next: string | null;
 }
 
-const KINDS: readonly { readonly id: EditableTransactionType; readonly label: string }[] = [
-  { id: 'Income', label: 'قبض' },
-  { id: 'Expense', label: 'صرف' },
-  { id: 'Transfer', label: 'تحويل' },
-];
-const TITLES: Readonly<Record<EditableTransactionType, string>> = { Income: 'قبض', Expense: 'صرف', Transfer: 'تحويل' };
-
 /**
- * FRD create window (CreateC) — «قبض / صرف / تحويل» in the side window (`ams-quick-create placement="side"`): the type
- * switch at the top, the required fields first («المزيد من التفاصيل» shows the party, payment method and reference),
+ * «قبض», «صرف» or «تحويل» in one step, in the side window (`ams-quick-create placement="side"`): the short form with its file,
  * «ماذا بعد؟» from the chosen account's balance (one accounts call), and two actions:
- * - «ترحيل الآن» (`…Submit` too): `POST /incomes|/expenses|/transfers`, then `submit`. If the submit fails the Draft
- *   exists: `created` carries its id and the message, and the page opens its record window with it - nothing is lost.
- * - «حفظ كمسودة»: the create only.
- * `Finance.Transactions.Create` gates the window (the page only offers it then, and `create()` re-checks). Settles mode
- * (R2W6, `?settles=`) is kept: the entry's party and category are forced by the API.
+ * - «ترحيل» (`…Submit` too): `POST /incomes|/expenses|/transfers`, the file, then `submit`, as one press (`DocumentPress`).
+ *   Then this window gives way to the document's own (`app-transaction-drawer`), in the same place.
+ * - «حفظ كمسودة»: the same without the submit; the window closes. Without `…Submit` it is the main button.
+ * A press that fails keeps the window and everything typed, says why and what is saved; the next press goes on from there.
+ *
+ * `Finance.Transactions.Create` gates the window (the page only offers it then, and `send()` re-checks). Settles mode (R2W6,
+ * `?settles=`): the entry's fund, party and category are forced by the API, so an edit of that draft sends its own back.
  */
 @Component({
   selector: 'app-transaction-create-drawer',
-  imports: [AmsQuickCreate, TransactionForm, AmsEffectBox],
-  template: `
-    <ams-quick-create
-      placement="side"
-      formKey="tx"
-      [open]="type() !== null"
-      (openChange)="$event || closed.emit()"
-      [(detailed)]="detailed"
-      subtitle="حركة جديدة"
-      [title]="title()"
-      saveLabel="حفظ كمسودة"
-      [secondLabel]="canSubmit() ? 'ترحيل الآن' : null"
-      [busy]="busy()"
-      [dirty]="dirty()"
-      testId="transaction-create"
-      (saved)="create(false)"
-      (second)="create(true)"
-    >
-      @if (kind(); as t) {
-        @if (!settlesEntryId()) {
-          <div class="kind-switch" role="group" aria-label="نوع الحركة" data-testid="tx-kind-switch">
-            @for (k of kinds; track k.id) {
-              <button type="button" class="kind-switch__btn" [class.kind-switch__btn--on]="t === k.id" [attr.aria-pressed]="t === k.id" (click)="switchKind(k.id)">{{ k.label }}</button>
-            }
-          </div>
-        }
-        @if (settlesEntryId()) {
-          @if (settles(); as e) {
-            <div class="settles-banner" data-testid="settles-banner">
-              <strong>{{ t === 'Expense' ? 'يسدد' : 'يحصّل' }}: {{ e.number }} (المتبقي {{ money(e.openAmount ?? 0) }})</strong>
-              <span>الجهة: {{ e.partyName ?? '—' }} — البند يُحدد تلقائيًا ({{ t === 'Expense' ? 'سداد مستحقات' : 'تحصيل مستحقات' }}).</span>
-            </div>
-          } @else if (settlesError(); as msg) {
-            <p class="inline-error">{{ msg }}</p>
-          } @else {
-            <p class="hint">جارٍ تحميل المستحق…</p>
-          }
-        }
-        <app-transaction-form [type]="t" [fundId]="formFundId()" [settling]="settlesEntryId() !== null" [compact]="!detailed()" [(value)]="form" />
-        @if (effectView(); as e) {
-          <ams-effect-box [sentence]="e.sentence" [figures]="e.figures" />
-        }
-        @if (error(); as msg) {
-          <p class="inline-error" data-testid="transaction-create-error" role="alert">{{ msg }}</p>
-        }
-      }
-    </ams-quick-create>
-  `,
+  imports: [AmsQuickCreate, TransactionForm, AmsEffectBox, AmsFileDrop, TransactionDrawer],
+  templateUrl: './transaction-create-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
 export class TransactionCreateDrawer {
@@ -97,41 +52,55 @@ export class TransactionCreateDrawer {
   private readonly toast = inject(ToastBus);
   private readonly permissions = inject(PermissionService);
   private readonly entries = inject(EntriesApiService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  private readonly destroyed = inject(DestroyRef);
   protected readonly money = money;
-  protected readonly kinds = KINDS;
 
-  /** The type the window opens with (`null` = closed); the switch at the top changes it in place. */
+  /** The document to make (`null` = closed). */
   readonly type = input<EditableTransactionType | null>(null);
-  /** The header fund (`null` = every fund in scope). */
+  /** The header fund (`null` = every fund in scope): its accounts are offered first. */
   readonly fundId = input<string | null>(null);
   /** R2W6: the open entry this income / expense settles (`?settles=`), or `null`. */
   readonly settlesEntryId = input<string | null>(null);
+  /** The window, or the posted document's after it, was closed. */
   readonly closed = output<void>();
-  readonly created = output<CreatedTransaction>();
+  /** A document was made, posted or changed: what the page lists is old. */
+  readonly changed = output<void>();
 
-  protected readonly kind = signal<EditableTransactionType | null>(null);
-  protected readonly form = signal<TransactionFormValue>(emptyTransactionForm());
-  private readonly blank = signal(JSON.stringify(emptyTransactionForm()));
-  protected readonly dirty = computed(() => JSON.stringify(this.form()) !== this.blank());
-  protected readonly detailed = signal(false);
-  protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
-  protected readonly settles = signal<EntryItem | null>(null);
-  protected readonly settlesError = signal<string | null>(null);
-  protected readonly canSubmit = computed(() => this.permissions.has(FinancePermissions.Transactions.Submit));
-  /** A settlement's accounts come from the entry's own fund (`Entry.SettlementInvalid` otherwise). */
-  protected readonly formFundId = computed(() => this.settles()?.fundId ?? this.fundId());
+  /** The posted document, shown in its own window in the place of the form. */
+  protected readonly postedId = signal<string | null>(null);
+  protected readonly editing = computed(() => (this.postedId() ? null : this.type()));
   protected readonly title = computed(() => {
-    const t = this.kind();
+    const t = this.type();
     return t ? TITLES[t] : '';
   });
 
+  protected readonly form = signal<TransactionFormValue>(emptyTransactionForm());
+  protected readonly file = signal<File | null>(null);
+  private readonly fields = computed(() => JSON.stringify(this.form()));
+  /** The form as it opened. */
+  private readonly blank = signal(emptyTransactionForm());
+  private readonly document = signal(this.newDocument());
+  protected readonly busy = computed(() => this.document().running());
+  protected readonly dirty = computed(() => {
+    const doc = this.document();
+    return doc.id() ? doc.pending(this.fields(), this.file()) : this.fields() !== JSON.stringify(this.blank()) || this.file() !== null;
+  });
+  protected readonly discardText = computed(() => (this.document().id() ? `${this.draftName()} محفوظة وتبقى في «الحركات». تجاهل ما لم يُحفظ بعدها؟` : 'تجاهل التغييرات؟'));
+  protected readonly detailed = signal(false);
+  protected readonly refused = signal<Refusal | null>(null);
+  private readonly notice = viewChild<ElementRef<HTMLElement>>('notice');
+  protected readonly settles = signal<EntryItem | null>(null);
+  protected readonly settlesError = signal<string | null>(null);
+  protected readonly canSubmit = computed(() => this.permissions.has(FinancePermissions.Transactions.Submit));
+
   private readonly balances = accountBalances(
     () => null,
-    () => this.kind() !== null,
+    () => this.type() !== null,
   );
   protected readonly effectView = computed(() => {
-    const t = this.kind();
+    const t = this.type();
     if (!t) return null;
     const f = this.form();
     const names = this.balances.names();
@@ -150,11 +119,8 @@ export class TransactionCreateDrawer {
 
   constructor() {
     effect(() => {
-      const t = this.type();
-      untracked(() => {
-        this.kind.set(t);
-        this.reset();
-      });
+      this.type();
+      untracked(() => this.reset());
     });
     effect(() => {
       const id = this.settlesEntryId();
@@ -170,17 +136,11 @@ export class TransactionCreateDrawer {
   private reset(): void {
     const blank = emptyTransactionForm();
     this.form.set(blank);
-    this.blank.set(JSON.stringify(blank));
-    this.error.set(null);
-  }
-
-  /** The switch keeps what was typed that still applies (amount, date, statement, reference). */
-  protected switchKind(next: EditableTransactionType): void {
-    if (next === this.kind()) return;
-    const f = this.form();
-    this.kind.set(next);
-    this.form.set({ ...emptyTransactionForm(), date: f.date, amount: f.amount, notes: f.notes, reference: f.reference });
-    this.error.set(null);
+    this.blank.set(blank);
+    this.file.set(null);
+    this.refused.set(null);
+    this.postedId.set(null);
+    this.document.set(this.newDocument());
   }
 
   private async loadSettles(id: string): Promise<void> {
@@ -188,97 +148,150 @@ export class TransactionCreateDrawer {
       const entry = await firstValueFrom(this.entries.get(id));
       if (this.settlesEntryId() !== id) return;
       this.settles.set(entry);
-      this.form.update((f) => ({ ...f, amount: entry.openAmount, partyText: entry.partyName ?? '' }));
+      const forced = { amount: entry.openAmount, partyText: entry.partyName ?? '' };
+      this.form.update((f) => ({ ...f, ...forced }));
+      this.blank.update((f) => ({ ...f, ...forced }));
     } catch (error: unknown) {
       this.settlesError.set(transactionErrorMessage(error, this.errorDisplay).message);
     }
   }
 
-  protected async create(post: boolean): Promise<void> {
-    const type = this.kind();
-    const f = this.form();
-    if (!type || !this.permissions.has(FinancePermissions.Transactions.Create)) return;
+  // ─── one press ───────────────────────────────────────────────────────────────────────────
+  protected async send(post: boolean): Promise<void> {
+    const type = this.type();
+    if (!type || this.busy() || !this.permissions.has(FinancePermissions.Transactions.Create)) return;
     if (post && !this.canSubmit()) return;
+    if (this.settlesEntryId() && !this.settles()) return;
+    if (this.incomplete(type, post)) return;
+    this.refused.set(null);
+    const doc = this.document();
+    const result = await doc.press({ post, fields: this.fields(), file: this.file() });
+    if (!result || this.destroyed.destroyed) return;
+    // Before the balances are read again: the refusal names the balance it was refused for.
+    if (result.kind === 'failed') this.refuse(result, post);
+    if (doc.id()) {
+      this.balances.reload();
+      this.changed.emit();
+    }
+    if (result.kind === 'posted') {
+      this.toast.show('رُحّل المستند.', 'success');
+      this.postedId.set(result.id);
+    } else if (result.kind === 'draft') {
+      this.toast.show('حُفظ المستند مسودة.', 'success');
+      this.closed.emit();
+    }
+  }
+
+  /** What the API would refuse before it saves anything: an incomplete document cannot be kept, not even as a draft. */
+  private incomplete(type: EditableTransactionType, post: boolean): boolean {
+    const f = this.form();
+    const missing = missingFields({ ...f, type }).filter((m) => m.field !== 'categoryId' || !this.settlesEntryId());
+    let what: string | null = null;
+    let field: MissingField['field'] | undefined = missing[0]?.field;
+    if (missing.length) what = `ينقصه قبل ${post ? 'الترحيل' : 'الحفظ'}: ${missing.map((m) => m.label).join('، ')}.`;
+    else if (!isMoney(f.amount, false)) [what, field] = ['أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.', 'amount'];
+    else if (type === 'Transfer' && f.fromAccountId === f.toAccountId) [what, field] = ['التحويل يحتاج حسابين مختلفين.', 'toAccountId'];
+    if (!what) return false;
+    this.refused.set({ what, why: null, next: this.document().id() ? `${this.draftName()} محفوظة كما كانت.` : null });
+    focusFormField(this.host, field);
+    return true;
+  }
+
+  private refuse({ step, error, unsure }: Extract<PressResult, { kind: 'failed' }>, post: boolean): void {
+    const draft = `${this.draftName()} محفوظة`;
+    const again = post ? 'ترحيل' : 'حفظ كمسودة';
+    const said: Readonly<Record<PressStep, readonly [string, string | null]>> = {
+      create: ['لم يُحفظ المستند.', null],
+      save: ['لم تُحفظ تعديلاتك، ولم يُرحَّل المستند.', `${draft} كما كانت قبلها. ما كتبته باقٍ هنا.`],
+      file: ['لم يُرفع الملف، ولم يُرحَّل المستند.', `${draft} بلا الملف. اضغط «${again}» لنحاول مرة أخرى، أو اختر ملفًا آخر.`],
+      submit: unsure
+        ? ['انقطع الاتصال، ولا نعرف هل رُحّل المستند.', `${draft}. اضغط «${again}» لنتأكد أولًا: لن يُرحَّل مرتين.`]
+        : ['لم يُرحَّل المستند، ولم يتحرك مال.', `${draft}. عدّل ما تريد هنا ثم اضغط «ترحيل»، أو أغلق وأكملها لاحقًا.`],
+    };
+    const [what, next] = said[step];
+    this.refused.set({ what, why: this.reason(error), next });
+    // The pressed button was disabled while it ran, so the focus is nowhere: it goes to what happened.
+    afterNextRender(() => this.notice()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  private reason(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      // Every refusal has `errors`: one of a rule repeats its own code there, one of the fields names the fields.
+      const problem = this.errorDisplay.problemOf(error);
+      if (problem?.errors && !(problem.title in problem.errors)) return this.errorDisplay.refusalFor(error);
+    }
+    const f = this.form();
+    const account = this.type() === 'Transfer' ? f.fromAccountId : f.accountId;
+    const balance = account ? this.balances.map().get(account) : undefined;
+    return transactionErrorMessage(error, this.errorDisplay, { balance: balance === undefined ? null : money(balance) }).message;
+  }
+
+  private draftName(): string {
+    const number = this.document().number();
+    return number ? `المسودة ${number}` : 'المسودة';
+  }
+
+  protected leave(): void {
+    if (this.document().id()) this.toast.show(`بقيت ${this.draftName()} في «الحركات».`, 'success');
+    this.closed.emit();
+  }
+
+  // ─── its calls ───────────────────────────────────────────────────────────────────────────
+  private newDocument(): DocumentPress {
+    return new DocumentPress({
+      create: async () => (await firstValueFrom(this.create())).id,
+      save: async (id) => firstValueFrom(this.api.update(id, await this.edited(id))),
+      upload: (id, file) => firstValueFrom(this.api.uploadAttachment(id, file)),
+      removeFile: (id) => firstValueFrom(this.api.removeAttachment(id)),
+      submit: (id) => firstValueFrom(this.api.submit(id)),
+      read: (id) => firstValueFrom(this.api.get(id)),
+    });
+  }
+
+  private create() {
+    const f = this.form();
     const settlesEntryId = this.settlesEntryId();
-    if (settlesEntryId && !this.settles()) return;
-    const problem = validate(type, f, settlesEntryId !== null);
-    if (problem) {
-      this.error.set(problem);
-      return;
-    }
-    const amount = f.amount ?? 0;
-    const method = (f.paymentMethod as PaymentMethod | null) ?? null;
-    const reference = f.reference.trim() || null;
-    const notes = f.notes.trim() || null;
-    this.busy.set(true);
-    this.error.set(null);
-    let id: string;
-    try {
-      ({ id } = await firstValueFrom(
-        type === 'Transfer'
-          ? this.api.createTransfer({ date: f.date, amount, fromAccountId: f.fromAccountId ?? '', toAccountId: f.toAccountId ?? '', paymentMethod: method, reference, notes })
-          : type === 'Income'
-            ? this.api.createIncome({
-                date: f.date,
-                amount,
-                accountId: f.accountId ?? '',
-                categoryId: settlesEntryId ? NO_CATEGORY : (f.categoryId ?? ''),
-                paymentMethod: method,
-                sourceSupplierId: settlesEntryId ? null : f.supplierId,
-                sourceText: settlesEntryId ? null : f.partyText.trim() || null,
-                reference,
-                notes,
-                settlesEntryId,
-              })
-            : this.api.createExpense({
-                date: f.date,
-                amount,
-                accountId: f.accountId ?? '',
-                categoryId: settlesEntryId ? NO_CATEGORY : (f.categoryId ?? ''),
-                paymentMethod: method,
-                payeeSupplierId: settlesEntryId ? null : f.supplierId,
-                payeeFamilyId: settlesEntryId ? null : f.familyId,
-                payeeText: settlesEntryId ? null : f.partyText.trim() || null,
-                reference,
-                notes,
-                settlesEntryId,
-              }),
-      ));
-    } catch (error: unknown) {
-      this.error.set(transactionErrorMessage(error, this.errorDisplay).message);
-      this.busy.set(false);
-      return;
-    }
-    let postError: string | null = null;
-    if (post) {
-      try {
-        await firstValueFrom(this.api.submit(id));
-        this.toast.show('أُنشئت الحركة ورُحّلت.', 'success');
-      } catch (error: unknown) {
-        postError = transactionErrorMessage(error, this.errorDisplay).message;
-        this.toast.show('حُفظت المسودة ولم تُرحَّل.', 'danger');
-      }
-    } else {
-      this.toast.show('حُفظت المسودة.', 'success');
-    }
-    this.busy.set(false);
-    this.blank.set(JSON.stringify(this.form()));
-    this.created.emit({ id, postError });
+    const common = {
+      date: f.date,
+      amount: f.amount ?? 0,
+      paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null,
+      reference: f.reference.trim() || null,
+      notes: f.notes.trim() || null,
+    };
+    if (this.type() === 'Transfer') return this.api.createTransfer({ ...common, fromAccountId: f.fromAccountId ?? '', toAccountId: f.toAccountId ?? '' });
+    const line = { ...common, accountId: f.accountId ?? '', categoryId: settlesEntryId ? NO_CATEGORY : (f.categoryId ?? ''), settlesEntryId };
+    const supplierId = settlesEntryId ? null : f.supplierId;
+    const text = settlesEntryId ? null : f.partyText.trim() || null;
+    return this.type() === 'Income'
+      ? this.api.createIncome({ ...line, sourceSupplierId: supplierId, sourceText: text })
+      : this.api.createExpense({ ...line, payeeSupplierId: supplierId, payeeFamilyId: settlesEntryId ? null : f.familyId, payeeText: text });
+  }
+
+  /** The draft as the form has it now. A settlement keeps the category and the party the API gave it. */
+  private async edited(id: string): Promise<UpdateTransactionRequest> {
+    const f = this.form();
+    const income = this.type() === 'Income';
+    const expense = this.type() === 'Expense';
+    const text = f.partyText.trim() || null;
+    const forced = this.settlesEntryId() ? await firstValueFrom(this.api.get(id)) : null;
+    return {
+      date: f.date,
+      amount: f.amount ?? 0,
+      accountId: f.accountId,
+      categoryId: forced ? forced.categoryId : f.categoryId,
+      paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null,
+      sourceSupplierId: forced ? forced.sourceSupplierId : income ? f.supplierId : null,
+      sourceText: forced ? forced.sourceText : income ? text : null,
+      payeeSupplierId: forced ? forced.payeeSupplierId : expense ? f.supplierId : null,
+      payeeFamilyId: forced ? forced.payeeFamilyId : expense ? f.familyId : null,
+      payeeText: forced ? forced.payeeText : expense ? text : null,
+      reference: f.reference.trim() || null,
+      notes: f.notes.trim() || null,
+      fromAccountId: f.fromAccountId,
+      toAccountId: f.toAccountId,
+    };
   }
 }
 
 /** `CategoryId` is a non-nullable `Guid` on the command; with `SettlesEntryId` the API ignores it (forces its own). */
 const NO_CATEGORY = '00000000-0000-0000-0000-000000000000';
-
-function validate(type: EditableTransactionType, f: TransactionFormValue, settling: boolean): string | null {
-  if (type === 'Transfer') {
-    if (!f.fromAccountId || !f.toAccountId) return 'اختر حساب المصدر وحساب الوجهة.';
-    if (f.fromAccountId === f.toAccountId) return 'التحويل يحتاج حسابين مختلفين.';
-  } else {
-    if (!f.accountId) return 'اختر الحساب.';
-    if (!f.categoryId && !settling) return 'اختر البند.';
-  }
-  if (!f.date) return 'التاريخ مطلوب.';
-  if (!isMoney(f.amount, false)) return 'أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.';
-  return null;
-}

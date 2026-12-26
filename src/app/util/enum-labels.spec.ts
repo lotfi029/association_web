@@ -44,6 +44,10 @@ describe('the finance words (twin of the API\'s FinanceEnumLabels.cs)', () => {
     const posted = '\u0645\u064F\u0631\u062D\u0651\u0644';
     expect(ENUM_LABELS.transactionType).toEqual({ Income: 'قبض', Expense: 'صرف', Transfer: 'تحويل', Adjustment: 'تسوية فرق', Reversal: 'عكس' });
     expect(ENUM_LABELS.transactionStatus).toEqual({ Draft: 'مسودة', PendingApproval: 'بانتظار الترحيل', Approved: posted, Rejected: 'مرفوض', Cancelled: 'ملغي' });
+    // In the API's order too: the filters list them as they are declared.
+    expect(Object.entries(ENUM_LABELS.transactionSource)).toEqual([
+      ['Inventory', 'المخزن'], ['Kitchen', 'المطبخ'], ['Needs', 'احتياجات الأسر'], ['Sponsorships', 'الكفالات'], ['Loans', 'القرض الحسن'], ['Manual', 'إدخال يدوي'],
+    ]);
     expect(ENUM_LABELS.reconciliationKind).toEqual({ CashCount: 'جرد خزينة', BankStatement: 'مطابقة بنك' });
     expect(ENUM_LABELS.reconciliationStatus).toEqual({ Draft: 'مسودة', PendingApproval: 'بانتظار الترحيل', Approved: posted, Cancelled: 'ملغي' });
     expect(ENUM_LABELS.ledgerEntryType).toMatchObject({ Income: 'قبض', Expense: 'صرف', AdjustmentIn: 'تسوية فرق (زيادة)', AdjustmentOut: 'تسوية فرق (عجز)' });

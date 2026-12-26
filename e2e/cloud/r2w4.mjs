@@ -3,19 +3,19 @@
 // collections tab (r2-baseline); the dashboard worklist opener lands with the dashboard (R2W5).
 //   1. From a loans-list row: 900 → «✔ سليم» → «تحصيل» posts it at once (NOAPP): Approved, the remaining falls by 900
 //      (toast «حُصّل المبلغ ورُحّل المستند INC_…»).
-//   2. 1,200 → the warn chip + the server's coverage sentence (= the API preview) → posted at once, with needsReview.
+//   2. 1,200 → the warn chip + what it covers, one line for each installment (= the API preview) → posted at once, with needsReview.
 //   3. 99,999 → «حفظ» disabled, the remaining in the message. A future date → disabled.
 //   4. The page action «تحصيل قسط» with the borrower picker, searched by phone; the loan page's «تحصيل».
 import { must } from './api.mjs';
 import { launch, log, login, plainText, Proof, visit } from './login.mjs';
-import { approvalWords, field, fundedAccount, loanWorld, newTag, payOut, registerLoan, toasts, today } from './r2lib.mjs';
+import { approvalWords, COLLECT_SAVE, covered, field, fundedAccount, LOAN_MAIN, loanWorld, money, newTag, payOut, registerLoan, toasts, today } from './r2lib.mjs';
 
 const proof = new Proof('r2w4');
 const browser = await launch();
 const TAG = newTag('R2W4');
 const DLG = '[data-testid="collect-dialog"]';
 /** What the form is in, with all its text: the side window (with its title), or the page's own part on the loan page. */
-const WINDOW = `.ams-drawer:has(${DLG})`;
+const WINDOW = `${DLG} .ams-drawer`;
 const phone = `010${String(Date.now()).slice(-8)}`;
 
 async function setAmount(page, amount) {
@@ -45,12 +45,12 @@ try {
   await setAmount(lo.page, 900);
   const ok900 = (await lo.page.locator('[data-testid="collect-check"]').innerText()).trim();
   proof.check('900 → «✔ سليم»', ok900.includes('سليم'), ok900);
-  const saveText = (await lo.page.locator('[data-testid="collect-save"] button').innerText()).trim();
-  proof.check('the button reads «تحصيل»', saveText === 'تحصيل', saveText);
+  const saveText = (await lo.page.locator(`${COLLECT_SAVE} button`).innerText()).trim();
+  proof.check('the button says the amount', saveText === `تحصيل ${money(900)}`, saveText);
   const left900 = await approvalWords(lo.page, WINDOW);
   proof.check('the window (900): no «ينتظر الاعتماد» and no «كمسودة»', left900.length === 0, left900.join(' | '));
   await proof.step(lo, 'collect 900 (preview)');
-  await lo.page.click('[data-testid="collect-save"]');
+  await lo.page.click(COLLECT_SAVE);
   await lo.page.waitForSelector(DLG, { state: 'detached' });
   const toast1 = await toasts(lo.page);
   const d1 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan}`);
@@ -62,19 +62,23 @@ try {
 
   // ─── 2. 1,200: the warn chip + the server's sentence → needsReview ────────────────────────────────────────
   await visit(lo.page, `/finance/loans/${loan}`);
-  await lo.page.click('[data-testid="loan-collect"]');
+  await lo.page.click(LOAN_MAIN);
   await lo.page.waitForSelector(`${DLG} [data-testid="collect-preview"]`);
   await field(lo.page, DLG, 'أين وُضع المبلغ؟', account);
   await setAmount(lo.page, 1200);
   const warn = (await lo.page.locator('[data-testid="collect-check"]').innerText()).trim();
-  const sentence = (await lo.page.locator('[data-testid="collect-sentence"]').innerText()).trim();
+  const covers = await covered(lo.page);
   const api1200 = await must('LoansOfficer', 'GET', `/api/finance/loans/${loan}/collections/preview?amount=1200&date=${today()}`);
   proof.check('1,200 → «⚠ المبلغ يختلف عن القسط»', warn.includes('المبلغ يختلف عن القسط') && api1200.check === 'AmountDiffers', warn);
-  proof.check('the coverage sentence = the API preview\'s («… كاملًا و 300 من القسط …»)', sentence === api1200.sentence.trim() && /كاملًا و 300(\.00)? من القسط/.test(sentence), sentence);
+  proof.check(
+    'one line for each installment = the API preview\'s: the next one whole, and 300 of the 900 after it',
+    JSON.stringify(covers.map((c) => [c.seqNo, c.applied])) === JSON.stringify(api1200.coverage.map((c) => [c.seqNo, c.applied])) && covers.length === 2 && covers[1].text === `${money(300)} من ${money(900)}`,
+    JSON.stringify(covers),
+  );
   const left1200 = await approvalWords(lo.page, WINDOW);
   proof.check('the window (1,200): no «ينتظر الاعتماد» and no «كمسودة»', left1200.length === 0, left1200.join(' | '));
   await proof.step(lo, 'collect 1,200 (warn)');
-  await lo.page.click('[data-testid="collect-save"]');
+  await lo.page.click(COLLECT_SAVE);
   await lo.page.waitForSelector(DLG, { state: 'detached' });
   const toast2 = await toasts(lo.page);
   const d2 = await must('FinanceManager', 'GET', `/api/finance/loans/${loan}`);
@@ -85,21 +89,21 @@ try {
   await proof.step(lo, 'collect 1,200 saved (needs review)');
 
   // ─── 3. blocking: 99,999 and a future date ───────────────────────────────────────────────────────────
-  await lo.page.click('[data-testid="loan-collect"]');
+  await lo.page.click(LOAN_MAIN);
   await lo.page.waitForSelector(`${DLG} [data-testid="collect-preview"]`);
   await field(lo.page, DLG, 'أين وُضع المبلغ؟', account);
   await setAmount(lo.page, 99999);
   const block = (await lo.page.locator('[data-testid="collect-blocking"]').innerText()).trim();
   const api9 = await must('LoansOfficer', 'GET', `/api/finance/loans/${loan}/collections/preview?amount=99999&date=${today()}`);
   const left = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2 }).format(api9.remaining - api9.pendingCollections);
-  proof.check('99,999 → «حفظ» disabled, the remaining in the message', (await lo.page.locator('[data-testid="collect-save"] button').isDisabled()) && api9.check === 'Loan.Overpaid' && block.includes(left), `${block} (API ${api9.check}, ${left})`);
+  proof.check('99,999 → «حفظ» disabled, the remaining in the message', (await lo.page.locator(`${COLLECT_SAVE} button`).isDisabled()) && api9.check === 'Loan.Overpaid' && block.includes(left), `${block} (API ${api9.check}, ${left})`);
   await proof.step(lo, 'collect 99,999 (blocked)');
   await setAmount(lo.page, 900);
   const future = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
   await field(lo.page, DLG, 'تاريخ التحصيل', future);
   await lo.page.waitForTimeout(700);
   await lo.page.waitForLoadState('networkidle');
-  proof.check('a future date → «حفظ» disabled', await lo.page.locator('[data-testid="collect-save"] button').isDisabled(), (await lo.page.locator(`${DLG} [data-testid="collect-blocking"]`).allInnerTexts()).join(''));
+  proof.check('a future date → «حفظ» disabled', await lo.page.locator(`${COLLECT_SAVE} button`).isDisabled(), (await lo.page.locator(`${DLG} [data-testid="collect-blocking"]`).allInnerTexts()).join(''));
   await proof.step(lo, 'collect future date (blocked)');
   await proof.axe(lo, 'collect dialog');
   await lo.page.screenshot({ path: new URL('./out/r2w-collect-dialog-1440.png', import.meta.url).pathname });

@@ -1,16 +1,4 @@
-<div class="pagehead">
-  <div>
-    <h1>بنود الإيرادات والمصروفات</h1>
-    <p>تصنيف كل إيراد ومصروف. البند النظامي لا يُعطَّل (كفالات، مشتريات المطبخ، مشتريات المخزن، تسوية فرق).</p>
-  </div>
-  @if (canManage()) {
-    <div class="pagehead__actions">
-      <ams-button variant="primary" (click)="toggleCreate()">بند جديد</ams-button>
-    </div>
-  }
-</div>
-
-<ams-quick-create saveLabel="إنشاء البند" [(open)]="showCreate" title="بند جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
+<ams-quick-create saveLabel="إنشاء البند" [(open)]="showCreate" title="بند جديد" [busy]="creating()" [dirty]="createTyped()" [showMore]="true" (saved)="create()">
   <div class="formgrid" data-testid="category-create">
     <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
     <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
@@ -35,7 +23,16 @@
   </div>
 </ams-quick-create>
 
-<ams-card [flush]="true">
+<ams-card
+  [flush]="true"
+  heading="بنود الإيرادات والمصروفات"
+  subheading="تصنيف كل إيراد ومصروف. البند النظامي لا يُعطَّل (كفالات، مشتريات المطبخ، مشتريات المخزن، تسوية فرق)."
+>
+  @if (canManage()) {
+    <div amsCardActions class="create">
+      <ams-button variant="primary" data-testid="category-new" (click)="toggleCreate()">بند جديد</ams-button>
+    </div>
+  }
   <div class="filters">
     <ams-field label="النوع" kind="select" [options]="directionFilterOptions" [value]="directionFilter()" (valueChange)="directionFilter.set($any($event) ?? '')" />
     <ams-field label="ينطبق على" kind="select" [options]="appliesToFilterOptions" [value]="appliesToFilter()" (valueChange)="appliesToFilter.set($any($event) ?? '')" />
@@ -128,3 +125,4 @@
     <p class="note note--danger" data-testid="not-in-scope">غير موجود.</p>
   }
 </ams-drawer>
+<ams-leave-confirm />

@@ -8,6 +8,8 @@ import type { PartyType, TransactionParty, TransactionPartyLine } from './party-
  */
 export type TransactionType = 'Income' | 'Expense' | 'Transfer' | 'Adjustment' | 'Reversal';
 export type TransactionStatus = 'Draft' | 'PendingApproval' | 'Approved' | 'Rejected' | 'Cancelled';
+/** «المصدر»: the module a document came from; a reversal has its original's. */
+export type TransactionSource = 'Inventory' | 'Kitchen' | 'Needs' | 'Sponsorships' | 'Loans' | 'Manual';
 export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Cheque' | 'Card' | 'MobileWallet';
 
 /** `TransactionSummary` — one row of the register (`GET /transactions`) and of the approvals queue (`GET /approvals`). */
@@ -21,6 +23,8 @@ export interface TransactionSummary extends TransactionLinks {
   readonly fundId: string;
   readonly fundNameAr: string;
   readonly toFundId: string | null;
+  /** The other fund of a transfer between funds; null elsewhere and when the caller can't see it, absent from an older API. */
+  readonly toFundNameAr?: string | null;
   readonly isInterFund: boolean;
   readonly accountId: string | null;
   readonly accountNameAr: string | null;
@@ -38,6 +42,7 @@ export interface TransactionSummary extends TransactionLinks {
   readonly createdAtUtc: string;
   readonly approvedBy: string | null;
   readonly approvedAtUtc: string | null;
+  readonly source: TransactionSource;
   /** PTY: the sponsor (else the family) the document is about; absent = the association's only. */
   readonly party?: TransactionParty | null;
   /** FRD-A1: who the money came from or went to - the supplier, else the family, else the free text; null on transfers. */
@@ -132,12 +137,17 @@ export interface TransactionDetail extends TransactionLinks {
   readonly cancelledBy: string | null;
   readonly cancelledAtUtc: string | null;
   readonly cancelReason: string | null;
+  readonly source: TransactionSource;
+  /** Why a posted document can't be reversed now (`message` is the server's Arabic sentence); null when it can, or when it
+   * is not posted. Absent on an API from before the one-step reversal. */
+  readonly reverseBlocked?: { readonly code: string; readonly message: string } | null;
 }
 
-/** `GET /transactions` filters — all optional; `type`/`status` by name; `from`/`to` bound the document date, inclusive. */
+/** `GET /transactions` filters — all optional; `type`/`status`/`source` by name; `from`/`to` bound the document date, inclusive. */
 export interface TransactionFilters {
   readonly type?: string | null;
   readonly status?: string | null;
+  readonly source?: string | null;
   readonly fundId?: string | null;
   readonly accountId?: string | null;
   readonly categoryId?: string | null;

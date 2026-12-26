@@ -182,7 +182,7 @@ export class LoansNowPage {
     return loanNextStep(loan, (p) => this.permissions.has(p));
   }
   protected act(loan: LoanListItem, step: NextStep): void {
-    if (step.action === 'collect') this.collect.set({ loanId: loan.id, prefillAmount: loan.figures.amountThisMonth || null });
+    if (step.action === 'collect') this.collect.set({ loanId: loan.id });
     else this.drawer.open(loan.id);
   }
   protected readonly collect = signal<CollectRequest | null>(null);
@@ -194,9 +194,11 @@ export class LoansNowPage {
   protected newLoan(): void {
     void this.router.navigate(['/finance/loans'], { queryParams: { tab: 'loans', new: '1' } });
   }
-  protected onCollected(): void {
+  /** The loan's window then shows what the collection made of it. */
+  protected onCollected(loanId: string): void {
     this.collect.set(null);
     this.refresh();
+    this.drawer.open(loanId);
   }
   protected refresh(): void {
     this.readiness.refresh();

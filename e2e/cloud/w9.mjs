@@ -41,7 +41,7 @@ const statusOf = async (page) => text(drawer(page).locator('[data-testid="transa
 /** «صرف / تحويل» in the UI: fills the new-document drawer and creates the Draft; returns { id, number }. */
 async function createInUi(session, kind, fill) {
   const { page } = session;
-  await page.locator('.pagehead__actions').getByRole('button', { name: kind === 'Expense' ? 'صرف' : kind === 'Income' ? 'قبض' : 'تحويل', exact: true }).click();
+  await page.locator('[data-testid="register-actions"]').getByRole('button', { name: kind === 'Expense' ? 'صرف' : kind === 'Income' ? 'قبض' : 'تحويل', exact: true }).click();
   const form = drawer(page).locator('[data-testid="transaction-form"]');
   await form.waitFor({ timeout: 8000 });
   await fill(form);
@@ -124,13 +124,13 @@ try {
   await latin(as, 'the register');
   await proof.sweep(as, 'w9-acc-register', { table: true });
 
-  const chip = as.page.locator('[data-testid="needs-review-chip"]');
+  const chip = as.page.locator('[data-view="review"]');
   const [chipRes] = await Promise.all([
     as.page.waitForResponse((r) => r.url().includes('/api/finance/transactions?') && r.url().includes('needsReview=true') && !r.url().includes('size=1')),
     chip.click(),
   ]);
-  proof.check('W9 Accountant: the «تحتاج مراجعة» chip filters needsReview=true', chipRes.status() === 200, await text(chip));
-  await chip.click();
+  proof.check('W9 Accountant: the ready list «تحتاج مراجعة» asks for needsReview=true', chipRes.status() === 200, await text(chip));
+  await as.page.locator('[data-view="all"]').click();
 
   const exp1 = await createInUi(as, 'Expense', async (form) => {
     await pickAccount(form, 'الحساب', genName);

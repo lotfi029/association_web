@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AmsDrawer, DrawerChip } from './drawer';
 
 @Component({
@@ -26,6 +26,14 @@ class BandHost {
     { label: 'لم تُرحَّل بعد' },
   ]);
   readonly meta = signal<string | null>('EXP-1 · 18/12/2026');
+}
+
+@Component({
+  imports: [AmsDrawer],
+  template: `<ams-drawer sizeKey="line" [open]="true" title="شراء مواد" [chips]="chips" meta="EXP-1" [lineOnPhone]="true"><p>المحتوى</p></ams-drawer>`,
+})
+class LineHost {
+  readonly chips: readonly DrawerChip[] = [{ label: 'مُرحّل', tone: 'success' }];
 }
 
 /** FRD: the header band is opt-in - a caller with none of the new inputs renders exactly as before. */
@@ -57,5 +65,18 @@ describe('AmsDrawer header band (FRD)', () => {
     // the dialog is still named by the title
     const dialog = el.querySelector('[role="dialog"]')!;
     expect(el.querySelector('#' + dialog.getAttribute('aria-labelledby'))?.textContent).toBe('شراء مواد');
+  });
+
+  it('`lineOnPhone`: only the title on a phone, the whole band on a wider screen', () => {
+    const at = (width: number) => {
+      vi.stubGlobal('innerWidth', width);
+      const fixture = TestBed.createComponent(LineHost);
+      fixture.detectChanges();
+      const head = (fixture.nativeElement as HTMLElement).querySelector('.ams-drawer__head')!;
+      return { line: head.classList.contains('ams-drawer__head--line'), title: head.querySelector('h2')?.textContent, chips: head.querySelectorAll('.ams-pill').length, meta: !!head.querySelector('[data-testid="drawer-meta"]') };
+    };
+    expect(at(390)).toEqual({ line: true, title: 'شراء مواد', chips: 0, meta: false });
+    expect(at(1440)).toEqual({ line: false, title: 'شراء مواد', chips: 1, meta: true });
+    vi.unstubAllGlobals();
   });
 });

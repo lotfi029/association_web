@@ -160,12 +160,11 @@ export class DetailPage {
   protected readonly component = signal<Type<unknown> | null>(null);
   private readonly outlet = viewChild(NgComponentOutlet);
 
-  /** For a route with `leaveGuard`: the hosted drawer answers, when it is one that asks. */
+  /** For a route with `leaveGuard`: the record's window answers, when it is one that asks. */
   mayLeave(): boolean | Promise<boolean> {
-    const drawer = this.outlet()?.componentInstance as Partial<AsksBeforeLeaving> | null | undefined;
-    return drawer?.mayLeave?.() ?? true;
+    const record = this.outlet()?.componentInstance as Partial<AsksBeforeLeaving> | null | undefined;
+    return record?.mayLeave?.() ?? true;
   }
-
   protected readonly inputs = computed(() => ({
     ...(this.data.inputs ?? {}),
     [this.data.idInput]: this.id(),

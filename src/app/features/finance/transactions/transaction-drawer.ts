@@ -19,12 +19,13 @@ import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsEffectBox } from '@ui/effect-box/effect-box';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue, transactionErrorMessage } from '../shared/finance-errors';
 import { accountBalances, documentLegs, effectLines, type LegDoc } from '../shared/effect';
 import { isWaiting, reviewRoute } from '../shared/next-step';
-import { amountText, documentSteps, missingFields, moneyPath, reverseState } from './document-story';
+import { amountText, documentSteps, type MissingField, missingFields, moneyPath, reverseState } from './document-story';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm } from './transaction-form';
 import { auditLine, statusPill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
@@ -56,12 +57,13 @@ const REASON_MAX = 500;
  * - «ماذا بعد؟» before a post follows the document's legs (`shared/effect.ts`), with the balances of ONE accounts call.
  * - Kept: `lockedBy` (amount and fund read-only), the system-draft note, party lines, the attachment, the W9 way-out errors
  *   (`Finance.InsufficientBalance` adds the balance).
+ * - Something typed and not saved is asked about before the window or the page is left (`mayLeave`).
  * - `print` (the register's «طباعة المستند»): once loaded, the voucher prints from here.
  */
 @Component({
   selector: 'app-transaction-drawer',
   imports: [
-    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsIcon, AmsPill, AmsReasonDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
+    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsIcon, AmsLeaveConfirm, AmsPill, AmsReasonDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss', './transaction-drawer.scss'],
 })
@@ -75,8 +77,9 @@ export class TransactionDrawer {
   protected readonly permissions = inject(PermissionService);
   /** On the record's page there is no window header: the content says all of it. */
   protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
-  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
-  protected readonly pageLink = computed(() => recordPageLink('transaction', this.transactionId(), (p) => this.permissions.has(p)));
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4).
+   * Not while something typed is unsaved: the way there does not ask. */
+  protected readonly pageLink = computed(() => (this.typed() ? null : recordPageLink('transaction', this.transactionId(), (p) => this.permissions.has(p))));
   /** INV3-W5: the receipt opens on the inventory document page for a reader of purchase receipts. */
   protected readonly canOpenReceipt = computed(() => this.permissions.has(InventoryPermissions.StockEntries.View));
   protected readonly money = money;
@@ -170,12 +173,12 @@ export class TransactionDrawer {
   });
 
   /** What the waiting document still lacks before a post: the form's empty fields, else the document's own. */
-  protected readonly missing = computed<readonly string[]>(() => {
+  protected readonly missing = computed<readonly MissingField[]>(() => {
     const d = this.d();
     if (!d || !isWaiting(d.status)) return [];
     if (this.canEdit()) return missingFields({ ...this.form(), type: d.type });
     // A hidden amount is not a missing one.
-    return missingFields(d).filter((name) => name !== 'المبلغ' || d.amount !== null);
+    return missingFields(d).filter((m) => m.field !== 'amount' || d.amount !== null);
   });
   /** The one main button of a waiting document. */
   protected readonly main = computed<'complete' | 'post' | null>(() => {
@@ -229,6 +232,9 @@ export class TransactionDrawer {
   protected readonly form = signal<TransactionFormValue>(emptyTransactionForm());
   private readonly snapshot = signal('');
   protected readonly dirty = computed(() => this.canEdit() && JSON.stringify(this.form()) !== this.snapshot());
+  /** The saved values with what the form filled by itself: only what differs from these was typed. */
+  private readonly untouched = signal<TransactionFormValue>(emptyTransactionForm());
+  private readonly typed = computed(() => this.dirty() && JSON.stringify(this.form()) !== JSON.stringify(this.untouched()));
   /** The form is (re)filled from the document when another one opens, and after a save - never after a failed one. */
   private formFor: string | null = null;
   private resetForm = false;
@@ -329,14 +335,34 @@ export class TransactionDrawer {
       toAccountId: d.toAccountId,
     };
     this.form.set(value);
+    this.nothingToSave(value);
+  }
+
+  private nothingToSave(value: TransactionFormValue): void {
     this.snapshot.set(JSON.stringify(value));
+    this.untouched.set(value);
+  }
+
+  protected filledByForm(patch: Partial<TransactionFormValue>): void {
+    this.untouched.update((v) => ({ ...v, ...patch }));
+  }
+
+  // ─── leaving ─────────────────────────────────────────────────────────────────────────────
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** The page's `leaveGuard` asks here too. While a draft is being saved nobody leaves. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.busy() && this.canEdit(), changed: this.typed() });
+  }
+
+  protected async close(): Promise<void> {
+    if (await this.mayLeave()) this.closed.emit();
   }
 
   /** «إكمال»: goes to the first empty field. */
   protected complete(): void {
-    const labels = [...this.host.querySelectorAll<HTMLLabelElement>('[data-testid="transaction-form"] label')];
-    const field = labels.find((l) => l.textContent?.trim() === this.missing()[0])?.htmlFor;
-    if (field) document.getElementById(field)?.focus();
+    const field = this.missing()[0]?.field;
+    this.host.querySelector<HTMLElement>(`[data-testid="transaction-form"] [data-field="${field}"] :is(input, select)`)?.focus();
   }
 
   /** Client checks before the `PUT` (the server re-checks every one). */
@@ -375,6 +401,7 @@ export class TransactionDrawer {
     );
     // Saved: the next load refills the form from the server (a failed save keeps what was typed).
     this.resetForm = true;
+    this.nothingToSave(f);
   }
 
   /** «حفظ المسودة»: `PUT` only. */
@@ -447,6 +474,7 @@ export class TransactionDrawer {
     if (action === 'cancel') {
       await this.run(async () => {
         await firstValueFrom(this.api.cancel(d.id, reason));
+        this.nothingToSave(this.form());
         this.toast.show(`أُلغي ${d.number}.`, 'success');
       });
       return;

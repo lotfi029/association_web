@@ -184,6 +184,8 @@
         <ams-field class="formgrid__full" label="ملاحظات على المستفيد" kind="textarea" [optional]="true" [(value)]="newNotes" />
       }
     </div>
+    <!-- Another browser tab: what is typed here stays. -->
+    <p class="hint">أيام التنفيذ تُضبط في <a routerLink="/finance/settings" [queryParams]="{ tab: 'loan-types' }" target="_blank" data-testid="new-loan-days-link">أنواع التمويل</a>.</p>
   </fieldset>
 </ams-quick-create>
 <!-- Over this window. -->

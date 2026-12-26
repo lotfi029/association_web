@@ -85,7 +85,8 @@ try {
   const openingRow = ad.page.locator('[data-setting="Finance.Entries.OpeningBalancesUntil"]');
   await openingRow.waitFor({ timeout: 10000 });
   const settingsText = await ad.page.locator('body').innerText();
-  proof.check('«إعدادات الحسابات»: the rev. 2 keys in Arabic, none reads «إعداد آخر»', ['آخر تاريخ لأرصدة البداية', 'الحد الأدنى لقيمة الأصل الثابت', 'مهلة تأخر القسط (يوم)', 'أيام حتى تنفيذ القرض'].every((l) => settingsText.includes(l)) && !settingsText.includes('إعداد آخر'), '');
+  proof.check('«إعدادات الحسابات»: the rev. 2 keys in Arabic, none reads «إعداد آخر»', ['آخر تاريخ لأرصدة البداية', 'الحد الأدنى لقيمة الأصل الثابت'].every((l) => settingsText.includes(l)) && !settingsText.includes('إعداد آخر'), '');
+  proof.check('… the loan days are not set here: the list says where they are', (await ad.page.locator('[data-setting^="Finance.Loans."]').count()) === 0 && (await ad.page.locator('[data-testid="loan-days-link"]').count()) === 1, '');
   proof.check('… the opening-balances date reads «مقفلة» while it is (none)', (await openingRow.locator('[data-testid="date-setting-state"]').innerText()).includes('مقفلة'), '');
   await proof.axe(ad, 'settings › finance');
   await proof.step(ad, 'settings › finance (rev. 2 keys)');

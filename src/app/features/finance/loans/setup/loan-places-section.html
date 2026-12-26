@@ -1,0 +1,68 @@
+<ams-card [flush]="true" heading="المراكز والقرى" subheading="المستفيد يُسجَّل على قرية من هذه القائمة." data-setup="centers">
+  @if (canSetup()) {
+    <div amsCardActions class="create">
+      <ams-button variant="primary" data-testid="center-new" (click)="newCenter()">مركز جديد</ams-button>
+    </div>
+  }
+  @if (error(); as e) {
+    <p class="inline-error list-error" role="alert" data-testid="setup-error">{{ e }}</p>
+  }
+  @if (store.loaded() || store.centers().length) {
+    <div class="find">
+      <ams-field label="بحث" placeholder="ابحث باسم المركز أو القرية" [value]="search()" (valueChange)="search.set($event ?? '')" />
+    </div>
+    <div class="places">
+      @for (c of places(); track c.id) {
+        <section class="tree" [attr.data-center]="c.nameAr" [attr.aria-label]="c.nameAr">
+          <div class="tree__row">
+            <h3>{{ c.nameAr }}</h3>
+            <ams-pill [variant]="c.isActive ? 'success' : 'archived'">{{ c.isActive ? 'نشط' : 'موقوف' }}</ams-pill>
+            @if (canSetup()) {
+              <ams-button size="sm" variant="secondary" data-testid="village-new" (click)="openForm({ kind: 'village', id: null, centerId: c.id, saved: '' })">قرية جديدة</ams-button>
+              <ams-button size="sm" variant="ghost" (click)="openForm({ kind: 'center', id: c.id, saved: c.nameAr })">تعديل</ams-button>
+              <ams-button size="sm" variant="ghost" [disabled]="busy()" (click)="toggle('center', c.id, c.isActive)">{{ c.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
+            }
+          </div>
+          <ul class="tree__children">
+            @for (v of c.villages; track v.id) {
+              <li class="tree__row" [attr.data-village]="v.nameAr">
+                <span>{{ v.nameAr }}</span>
+                <ams-pill [variant]="v.isActive ? 'success' : 'archived'">{{ v.isActive ? 'نشطة' : 'موقوفة' }}</ams-pill>
+                @if (canSetup()) {
+                  <ams-button size="sm" variant="ghost" (click)="openForm({ kind: 'village', id: v.id, centerId: c.id, saved: v.nameAr })">تعديل</ams-button>
+                  <ams-button size="sm" variant="ghost" [disabled]="busy()" (click)="toggle('village', v.id, v.isActive)">{{ v.isActive ? 'إيقاف' : 'تفعيل' }}</ams-button>
+                }
+              </li>
+            } @empty {
+              <li class="muted">لا قرى في هذا المركز بعد.</li>
+            }
+          </ul>
+        </section>
+      } @empty {
+        <ams-empty [message]="store.centers().length ? 'لا نتائج للبحث.' : 'لا مراكز بعد.'" />
+      }
+    </div>
+  } @else if (failed()) {
+    <ams-load-error message="تعذّر تحميل المراكز والقرى." (retried)="load()" />
+  } @else {
+    <ams-loading />
+  }
+</ams-card>
+
+<ams-quick-create
+  [title]="title()"
+  [saveLabel]="form().kind === 'center' ? 'حفظ المركز' : 'حفظ القرية'"
+  formKey="loan-place"
+  testId="place-form"
+  [showMore]="false"
+  [(open)]="formOpen"
+  [busy]="busy()"
+  [dirty]="typed()"
+  (saved)="save()"
+>
+  <ams-field [label]="nameLabel()" [value]="name()" (valueChange)="name.set($event ?? '')" />
+  @if (formError(); as e) {
+    <p class="inline-error" role="alert">{{ e }}</p>
+  }
+</ams-quick-create>
+<ams-leave-confirm />

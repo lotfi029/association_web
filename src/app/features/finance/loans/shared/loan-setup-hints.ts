@@ -35,7 +35,11 @@ export interface LoanSetupHints {
   readonly byKey: Readonly<Record<LoanSetupKey, LoanSetupLine>>;
 }
 
-const SETUP_LINK: LoanSetupLink = { label: 'أنواع التمويل والإعدادات', path: '/finance/loans', query: { tab: 'setup' } };
+/** A section of «إعدادات الحسابات», with the form of a new one open. */
+const setupLink = (label: string, tab: string): LoanSetupLink => ({ label, path: '/finance/settings', query: { tab, new: '1' } });
+const TYPES_LINK = setupLink('أنواع التمويل', 'loan-types');
+const PLACES_LINK = setupLink('المراكز والقرى', 'centers');
+const PROJECTS_LINK = setupLink('المشروعات', 'projects');
 const ACCOUNTS_LINK: LoanSetupLink = { label: 'الخزائن والحسابات', path: '/finance/accounts', query: { tab: 'accounts' } };
 const INCOME_LINK: LoanSetupLink = { label: 'تسجيل قبض', path: '/finance/transactions', query: { tab: 'register', new: '1', kind: 'Income' } };
 
@@ -59,7 +63,7 @@ export function loanSetupHints(
   const accounts = r?.activeAccounts ?? 0;
   const available = r?.availableBalance ?? 0;
   const largest = r?.largestAccountAvailable ?? 0;
-  const setupOr = (todo: string, ask: string) => (can.loansSetup ? { text: todo, link: SETUP_LINK } : { text: ask, link: null });
+  const setupOr = (link: LoanSetupLink, todo: string, ask: string) => (can.loansSetup ? { text: todo, link } : { text: ask, link: null });
 
   const accountOk = accounts > 0;
   const account: LoanSetupLine = {
@@ -94,7 +98,7 @@ export function loanSetupHints(
     key: 'product',
     ok: productOk,
     title: 'نوع تمويل',
-    ...(productOk ? { text: `${r!.activeProducts} نوع نشط`, link: null } : setupOr('أضف نوع تمويل (القيمة والخصم وعدد الأقساط)', 'اطلب من المدير المالي إضافة نوع تمويل')),
+    ...(productOk ? { text: `${r!.activeProducts} نوع نشط`, link: null } : setupOr(TYPES_LINK, 'أضف نوع تمويل (القيمة والخصم وعدد الأقساط)', 'اطلب من المدير المالي إضافة نوع تمويل')),
   };
 
   const placeOk = (r?.centersWithActiveVillage ?? 0) > 0;
@@ -102,7 +106,7 @@ export function loanSetupHints(
     key: 'place',
     ok: placeOk,
     title: 'مركز به قرية',
-    ...(placeOk ? { text: `${r!.centersWithActiveVillage} مركز به قرى نشطة`, link: null } : setupOr('أضف مركزًا وقرية واحدة على الأقل فيه', 'اطلب من المدير المالي إضافة مركز وقرية')),
+    ...(placeOk ? { text: `${r!.centersWithActiveVillage} مركز به قرى نشطة`, link: null } : setupOr(PLACES_LINK, 'أضف مركزًا وقرية واحدة على الأقل فيه', 'اطلب من المدير المالي إضافة مركز وقرية')),
   };
 
   const projectOk = (r?.activeProjects ?? 0) > 0;
@@ -110,7 +114,7 @@ export function loanSetupHints(
     key: 'project',
     ok: projectOk,
     title: 'مشروع',
-    ...(projectOk ? { text: `${r!.activeProjects} مشروع نشط`, link: null } : setupOr('أضف مشروعًا (النشاط الذي يموّله القرض)', 'اطلب من المدير المالي إضافة مشروع')),
+    ...(projectOk ? { text: `${r!.activeProjects} مشروع نشط`, link: null } : setupOr(PROJECTS_LINK, 'أضف مشروعًا (النشاط الذي يموّله القرض)', 'اطلب من المدير المالي إضافة مشروع')),
   };
 
   const lines = [account, balance, product, place, project];

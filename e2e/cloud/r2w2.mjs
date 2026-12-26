@@ -38,7 +38,7 @@ try {
 
   // ─── 1. a new type: the live figures before save = the API after save ─────────────────────────────────────
   const fm = await login(browser, FM);
-  await visit(fm.page, '/finance/loans?tab=setup');
+  await visit(fm.page, '/finance/settings?tab=loan-types');
   await proof.step(fm, 'setup › types');
   await fm.page.click('[data-testid="product-new"]');
   const name = `KPROOF-${TAG} تمويل`;
@@ -65,7 +65,7 @@ try {
     newBorrower: { fullName: `KPROOF-مستفيد ${TAG}`, nationalId: `29${String(Date.now()).slice(-12)}`, phone: '01011112222', centerId: center, villageId: village, familyId: null, notes: null },
     productId: saved.id, projectId: project, registrationDate: new Date().toISOString().slice(0, 10), executionDateOverride: null, guarantor: null, notes: 'KPROOF',
   });
-  await visit(fm.page, '/finance/loans?tab=setup');
+  await visit(fm.page, '/finance/settings?tab=loan-types');
   await fm.page.locator(`tr[data-product="${name}"]`).getByRole('button', { name: 'تعديل' }).click();
   const lockedMsg = await text(fm.page, '[data-testid="product-error"]');
   proof.check('a used type → «النوع مستخدم في قروض — انسخه نوعًا جديدًا»', lockedMsg.includes('انسخه نوعًا جديدًا'), lockedMsg);
@@ -148,7 +148,7 @@ try {
   await visit(fm.page, '/finance/loans?tab=loans');
   await proof.sweep(fm, 'r2w2-loans-list', { table: '[data-testid="loans-table"]' });
   await proof.axe(fm, 'loans list');
-  await visit(fm.page, '/finance/loans?tab=setup');
+  await visit(fm.page, '/finance/settings?tab=loan-types');
   await proof.axe(fm, 'loan setup');
   await proof.sweep(fm, 'r2w2-setup');
   await fm.context.close();
@@ -170,7 +170,7 @@ try {
   await lo.page.waitForSelector('[data-testid="loans-table"]', { timeout: 10000 }).catch(() => null);
   proof.check('LoansOfficer with access → the loans list', (await lo.page.locator('[data-testid="loans-table"] tbody tr').count()) > 0, '');
   await proof.step(lo, 'LoansOfficer › loans (access)');
-  await visit(lo.page, '/finance/loans?tab=setup');
+  await visit(lo.page, '/finance/settings?tab=loan-types');
   proof.check('LoansOfficer: setup is read-only (no «نوع تمويل جديد»)', (await lo.page.locator('[data-testid="product-new"]').count()) === 0, '');
   await proof.step(lo, 'LoansOfficer › setup');
   await lo.context.close();

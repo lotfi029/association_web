@@ -6,7 +6,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { IdleEnd, IdleService } from '@core/auth/idle.service';
 import { writeSignOutNotice } from '@core/auth/sign-out-notice';
 import { TokenStore } from '@core/auth/token-store';
-import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageAllowed, pageForPath, pageLink, resolveTab } from '@core/nav/ia';
+import { IA_GROUPS, IA_HOME, IaPage, IaScope, pageForPath, pageInMenu, pageLink, resolveTab } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingLink, waitingTotal, waitingUnknown, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -21,7 +21,7 @@ import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsToast } from '@ui/toast/toast';
 import { roleLabel } from '@util/enum-labels';
 import { readJson, writeJson } from '@util/safe-storage';
-import { AppSidebar, clampSidebarWidth, MAX_PINS, mediaSignal, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
+import { AppSidebar, clampSidebarWidth, holdsPage, MAX_PINS, mediaSignal, SidebarGroupLinks, SidebarPageLink } from './app-sidebar';
 import { AppTopbar, BellItem } from './app-topbar';
 
 /**
@@ -197,7 +197,7 @@ export class Shell {
         icon: g.icon,
         path: g.pages[0].path,
         query: g.pages[0].query,
-        active: activeId !== null ? g.pages.some((p) => p.id === activeId) : g.id === chosen,
+        active: activeId !== null ? holdsPage(g, activeId) : g.id === chosen,
       }));
   });
 
@@ -239,7 +239,8 @@ export class Shell {
       label: g.label,
       icon: g.icon,
       badge: waitingTotal(this.waiting().filter((w) => w.group.id === g.id)) || null,
-      pages: g.pages.filter((p) => pageAllowed(p, this.has)).map((p) => this.link(p)),
+      pages: g.pages.filter((p) => pageInMenu(p, this.has)).map((p) => this.link(p)),
+      unlisted: g.pages.filter((p) => p.unlisted).map((p) => p.id),
     })).filter((g) => g.pages.length > 0),
   );
 
@@ -291,8 +292,8 @@ export class Shell {
     });
     // HR-REDESIGN (D4): the narrow menu follows the module of the page on screen.
     const followPage = (): void => {
-      const id = this.activePage()?.id;
-      const group = id ? this.groups().find((g) => g.id !== null && g.pages.some((p) => p.id === id)) : undefined;
+      const id = this.activePage()?.id ?? null;
+      const group = this.groups().find((g) => g.id !== null && holdsPage(g, id));
       if (group?.id) this.narrowModuleId.set(group.id);
     };
     effect(followPage);

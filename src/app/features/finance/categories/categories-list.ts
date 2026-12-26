@@ -1,9 +1,10 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { FinanceCategoriesApiService } from '@data/finance/finance-categories-api.service';
 import type { CategoryAppliesTo, CategoryDirection, FinanceCategorySummary } from '@data/finance/models/category.model';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
@@ -14,6 +15,7 @@ import { AmsCard } from '@ui/card/card';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -29,6 +31,7 @@ const COLUMNS: readonly TableColumn[] = [
 ];
 const TABS: readonly DrawerTab[] = [{ id: 'info', label: 'البند' }];
 const DIRECTIONS: readonly CategoryDirection[] = ['Income', 'Expense'];
+const NEW_CATEGORY = { code: '', nameAr: '', direction: 'Expense' as CategoryDirection, appliesTo: 'AnyFund' as CategoryAppliesTo, parentId: '' };
 
 /**
  * W8 (prototype v3.5 `vFCat`) — «بنود الإيرادات والمصروفات»: `GET /categories?direction&appliesTo&includeInactive=true`
@@ -39,11 +42,11 @@ const DIRECTIONS: readonly CategoryDirection[] = ['Income', 'Expense'];
  */
 @Component({
   selector: 'app-categories-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDrawer, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsDrawer, AmsEmpty, AmsField, AmsLeaveConfirm, AmsPill, AmsTable, AmsCellTemplateDirective],
   templateUrl: './categories-list.html',
-  styleUrl: '../shared/finance.scss',
+  styleUrls: ['../shared/finance.scss', './categories-list.scss'],
 })
-export class CategoriesListPage {
+export class CategoriesListPage implements AsksBeforeLeaving {
   private readonly api = inject(FinanceCategoriesApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -118,7 +121,8 @@ export class CategoriesListPage {
 
   // ─── new category ─────────────────────────────────────────────────────────────────────────
   protected readonly showCreate = signal(false);
-  protected readonly form = signal({ code: '', nameAr: '', direction: 'Expense' as CategoryDirection, appliesTo: 'AnyFund' as CategoryAppliesTo, parentId: '' });
+  protected readonly form = signal(NEW_CATEGORY);
+  protected readonly createTyped = computed(() => JSON.stringify(this.form()) !== JSON.stringify(NEW_CATEGORY));
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
 
@@ -127,7 +131,7 @@ export class CategoriesListPage {
       this.showCreate.set(false);
       return;
     }
-    this.form.set({ code: '', nameAr: '', direction: 'Expense', appliesTo: 'AnyFund', parentId: '' });
+    this.form.set(NEW_CATEGORY);
     this.createError.set(null);
     this.showCreate.set(true);
   }
@@ -151,6 +155,8 @@ export class CategoriesListPage {
       this.toast.show('أُنشئ البند.', 'success');
       this.showCreate.set(false);
       this.reload();
+      // Before the address changes: `mayLeave` keeps the page while a save runs.
+      this.creating.set(false);
       this.drawer.open(id);
     } catch (error: unknown) {
       this.createError.set(financeErrorMessage(error, this.errorDisplay));
@@ -209,6 +215,18 @@ export class CategoriesListPage {
       await firstValueFrom(this.api.setActive(c.id, !c.isActive));
       this.toast.show(c.isActive ? 'عُطّل البند.' : 'فُعّل البند.', 'success');
     });
+  }
+
+  private readonly editTyped = computed(() => {
+    const c = this.selected();
+    const f = this.editForm();
+    return this.editing() && !!c && (f.nameAr !== c.nameAr || f.appliesTo !== c.appliesTo || f.parentId !== (c.parentId ?? ''));
+  });
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** The route's `leaveGuard` asks here, about the open window. Closing an edit changes the address, so it asks too. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.creating() || this.busy(), changed: (this.showCreate() && this.createTyped()) || this.editTyped() });
   }
 
   private async run(action: () => Promise<void>): Promise<void> {

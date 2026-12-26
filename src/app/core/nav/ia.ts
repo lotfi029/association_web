@@ -114,6 +114,9 @@ export interface IaPage {
   readonly tabFromPath?: boolean;
   /** CAT: old tab ids that now mean another tab (a tab that was split or renamed), so stored links keep working. */
   readonly tabAliases?: Readonly<Record<string, string>>;
+  /** The module's own settings, off its menu: «إعدادات الوحدات» links to the page, and so does every page of the module
+   * (`HubPage`) for who may open one of its tabs. It keeps its address and guards. */
+  readonly unlisted?: true;
   readonly tabs: readonly IaTab[];
 }
 
@@ -746,14 +749,15 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('loans', 'القروض', ['Finance.Loans.View'], null),
           // R2W-FU2 (A-3): the collections register, `GET /loans/collections` (Loans.View).
           tab('collections', 'التحصيلات', ['Finance.Loans.View'], null),
-          tab('setup', 'أنواع التمويل والإعدادات', ['Finance.Loans.View'], null),
+          // The loan setup is on `fset` (legacy-map.ts sends the old `tab=setup` there).
         ],
       },
       // RAP (2026-12): the «الأصول الثابتة» and «الرواتب» pages left with fixed assets and payroll posting
       // (legacy-map.ts sends their old links to /finance).
       // FRD W7 (SettingsC): the Finance settings left `/settings` for a page of their own, with the same guards
       // (legacy-map.ts sends `/settings?s=categories|finance` here). Its bare address meant the funds, its first tab until they
-      // left for `ffund`, so the menu always names the tab (`requiresTab`).
+      // left for `ffund`, so a link always names the tab (`requiresTab`).
+      // association_docs#156: sections in a side list, with the loan setup among them, and off the menu.
       {
         id: 'fset',
         label: 'إعدادات الحسابات',
@@ -761,8 +765,14 @@ export const IA_GROUPS: readonly IaGroup[] = [
         path: '/finance/settings',
         tabParam: 'tab',
         requiresTab: true,
+        layout: 'side',
+        unlisted: true,
         tabs: [
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null),
+          // The loan setup's own gate. The loan days are set on the types, and nowhere else.
+          tab('loan-types', 'أنواع التمويل', ['Finance.Loans.View'], null),
+          tab('projects', 'المشروعات', ['Finance.Loans.View'], null),
+          tab('centers', 'المراكز والقرى', ['Finance.Loans.View'], null),
           tab('settings', 'إعدادات الحسابات', ['Settings.View'], null),
         ],
       },
@@ -856,9 +866,14 @@ export function tabAllowed(t: IaTab, has: (p: string) => boolean): boolean {
   return t.anyOf.some(has) && (t.allOf ?? []).every(has);
 }
 
-/** A page is in the person's menu when any of its tabs is theirs, an `unlisted` one aside; Home always is. */
+/** A page is the person's when any of its tabs is, an `unlisted` one aside; Home always is. */
 export function pageAllowed(page: IaPage, has: (p: string) => boolean): boolean {
   return page.tabs.length === 0 || page.tabs.some((t) => !t.unlisted && tabAllowed(t, has));
+}
+
+/** A page is in the person's menu when it is theirs and its module lists it. */
+export function pageInMenu(page: IaPage, has: (p: string) => boolean): boolean {
+  return !page.unlisted && pageAllowed(page, has);
 }
 
 /** The page owning a path (longest prefix wins, over `path` and `ownsPaths`), or null. */

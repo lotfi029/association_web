@@ -1,14 +1,8 @@
-<div class="pagehead">
-  <div>
-    <h1>إعدادات الحسابات</h1>
-    <p>
-      القيم الافتراضية لوحدة الحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة
-      الكفالة. التعديل إعدادًا إعدادًا.
-    </p>
-  </div>
-</div>
-
-<ams-card [flush]="true">
+<ams-card
+  [flush]="true"
+  heading="إعدادات الحسابات"
+  subheading="القيم الافتراضية لوحدة الحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة الكفالة. التعديل إعدادًا إعدادًا."
+>
   @if (settings.isLoading() && !settings.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (listError(); as msg) {
@@ -134,3 +128,7 @@
 @if (!canUpdate()) {
   <p class="hint">تعديل الإعدادات لمدير النظام.</p>
 }
+@if (canSeeLoanDays()) {
+  <p class="hint">أيام تنفيذ القرض ومهلة تأخر القسط في <a routerLink="/finance/settings" [queryParams]="{ tab: 'loan-types' }" data-testid="loan-days-link">أنواع التمويل</a>.</p>
+}
+<ams-leave-confirm />

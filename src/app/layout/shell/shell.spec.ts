@@ -278,6 +278,49 @@ describe('app-shell: the compact size', () => {
   });
 });
 
+describe('app-shell: a module\'s settings, off its menu', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  async function at(url: string) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', component: Blank }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, displayName: () => 'سارة', roles: () => [], employeeId: () => null } },
+      ],
+    });
+    const fixture = TestBed.createComponent(Shell);
+    await TestBed.inject(Router).navigateByUrl(url);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const marked = (selector: string) => [...el.querySelectorAll(selector)].filter((e) => e.hasAttribute('aria-current')).map((e) => e.getAttribute('data-nav-id') ?? e.getAttribute('data-mod-id') ?? e.getAttribute('data-mod-tab'));
+    return { el, marked };
+  }
+
+  it('the menu does not list the page, and the module is marked as the place the person is in', async () => {
+    const { el, marked } = await at('/finance/settings?tab=projects');
+    expect(el.querySelector('[data-nav-id="fset"]')).toBeNull();
+    expect(marked('[data-nav-id], [data-mod-id]')).toEqual(['fin']);
+    expect(marked('[data-mod-tab]')).toEqual(['fin']);
+  });
+
+  it('a listed page is marked itself, and its open module is not', async () => {
+    expect((await at('/finance/funds')).marked('[data-nav-id], [data-mod-id]')).toEqual(['ffund']);
+  });
+
+  it('phone: the menu lists that module\'s pages', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 900px)', addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const { el } = await at('/finance/settings?tab=projects');
+    expect([...el.querySelectorAll('[data-mod-id]')].map((m) => m.getAttribute('data-mod-id'))).toEqual(['fin']);
+  });
+});
+
 describe('app-shell: the phone\'s bar of modules', () => {
   afterEach(() => TestBed.resetTestingModule());
 

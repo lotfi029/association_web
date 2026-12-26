@@ -1,0 +1,40 @@
+@use '../../../../../styles/main-action';
+
+// A section of «إعدادات الحسابات» that is a list with its «… جديد» in the card's head, as in the other modules' settings.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+.find {
+  padding: 0 var(--s5) var(--s4);
+
+  > ams-field {
+    display: block;
+    max-width: 320px;
+  }
+}
+
+.rows {
+  overflow: clip;
+  border-radius: 0 0 calc(var(--r-card) - 1px) calc(var(--r-card) - 1px);
+}
+
+.places {
+  display: grid;
+  padding: 0 var(--s5) var(--s4);
+
+  h3 {
+    margin: 0;
+    font-size: var(--fs-desc);
+    color: var(--heading);
+  }
+}
+
+.list-error {
+  margin: 0;
+  padding: 0 var(--s5) var(--s3);
+}
+
+@include main-action.fixed-on-phone('.create');

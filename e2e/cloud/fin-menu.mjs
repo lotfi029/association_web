@@ -43,6 +43,7 @@ const OLD = [
   ['/finance/reports', '/reports', null, { query: { m: 'finance' } }],
   ['/finance/categories', '/finance/settings', 'categories', { record: 'category' }],
   ['/finance/loans?tab=pending', '/finance/loans', 'loans'],
+  ['/finance/loans?tab=setup', '/finance/settings', 'loan-types', { query: { tab: 'loan-types' } }],
   ['/settings?s=funds', '/finance/funds', 'funds', { record: 'fund', gone: ['s'] }],
   ['/settings?s=categories', '/finance/settings', 'categories', { record: 'category', gone: ['s'] }],
   ['/settings?s=finance', '/finance/settings', 'settings', { gone: ['s'] }],
@@ -219,7 +220,7 @@ async function windows(browser, draft) {
     ['a new account', '/finance/accounts?tab=accounts', button('حساب جديد'), 'account-create', 'إلغاء'],
     ['a new fund', '/finance/funds', button('صندوق جديد'), 'fund-create', 'إلغاء'],
     ['a new category', '/finance/settings?tab=categories', button('بند جديد'), 'category-create', 'إلغاء'],
-    ['a new loan type', '/finance/loans?tab=setup', () => tid(page, 'product-new').click(), 'product-quick', 'إلغاء'],
+    ['a new loan type', '/finance/settings?tab=loan-types', () => tid(page, 'product-new').click(), 'product-quick', 'إلغاء'],
     [
       'a party account', '/finance/transactions?tab=parties',
       () => tid(page, 'party-table').locator('tr', { has: tid(page, 'party-row-statement') }).first().locator('b').first().click(), 'party-account-window', 'إغلاق',

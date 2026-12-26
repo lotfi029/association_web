@@ -1,4 +1,4 @@
-import { NgComponentOutlet } from '@angular/common';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, Injector, runInInjectionContext, signal, Type, untracked, viewChildren } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -7,7 +7,8 @@ import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { waitingTotal, waitingWork } from '@core/nav/waiting-work';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { AsksBeforeLeaving } from '@core/router/leave-guard';
-import { IA_PAGES, IaPage, REPORT_CATEGORY_ICON, resolveTab, tabAllowed } from '@core/nav/ia';
+import { IA_GROUPS, IA_PAGES, IaPage, pageAllowed, pageLink, REPORT_CATEGORY_ICON, resolveTab, tabAllowed } from '@core/nav/ia';
+import { AmsIcon } from '@ui/icon/icon';
 import { AmsPageHeader } from '@ui/page-header/page-header';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
@@ -73,8 +74,14 @@ export interface HubRouteData {
  */
 @Component({
   selector: 'app-hub-page',
-  imports: [NgComponentOutlet, RouterLink, AmsMenuButton, AmsPageHeader, AmsTabs, HubSide],
+  imports: [NgComponentOutlet, NgTemplateOutlet, RouterLink, AmsIcon, AmsMenuButton, AmsPageHeader, AmsTabs, HubSide],
   template: `
+    <!-- The module's settings, off its menu (IaPage.unlisted): in the header, or above a page that has its own. -->
+    <ng-template #settingsLink>
+      @if (moduleSettings(); as m) {
+        <a class="hub__settings" [routerLink]="m.path" [queryParams]="m.query" data-testid="module-settings-link"><ams-icon name="settings" [size]="18" />{{ m.label }}</a>
+      }
+    </ng-template>
     @if (page(); as p) {
       @if (p.layout === 'catalog' && sideKey()) {
         <!-- UIA-R: a report, full width. The one h1 is the page's (read by a screen reader; the breadcrumb shows it). -->
@@ -130,6 +137,7 @@ export interface HubRouteData {
       <div class="hub" [attr.data-page-id]="p.id" [attr.data-tab-id]="activeTab()?.id ?? null">
         @if (multi()) {
           <ams-page-header [heading]="p.title ?? p.label" [subheading]="p.subtitle ?? ''">
+            <ng-container [ngTemplateOutlet]="settingsLink" />
             @if (actions().length) {
               <ams-menu-button [label]="p.actionsLabel ?? 'جديد'" [items]="actions()" />
             }
@@ -146,6 +154,8 @@ export interface HubRouteData {
               }
             </nav>
           }
+        } @else {
+          <ng-container [ngTemplateOutlet]="settingsLink" />
         }
         @if (component(); as c) {
           <div
@@ -191,6 +201,12 @@ export class HubPage implements AsksBeforeLeaving {
 
   private readonly has = (p: string) => this.permissions.has(p);
 
+  /** The settings page of this page's module, when the menu does not list it and the person may open one of its tabs. */
+  protected readonly moduleSettings = computed(() => {
+    const id = this.data.pageId;
+    const settings = IA_GROUPS.find((g) => g.pages.some((p) => p.id === id))?.pages.find((p) => p.unlisted);
+    return settings && settings.id !== id && pageAllowed(settings, this.has) ? { label: settings.label, ...pageLink(settings, this.has) } : null;
+  });
 
   protected readonly activeTab = computed(() => {
     const page = this.page();

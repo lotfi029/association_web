@@ -290,6 +290,23 @@ describe('NewLoan', () => {
     expect(done).toEqual([{ id: 'l1', notice: null }]);
   });
 
+  it('a loan of the borrower opens in its own tab, so the form is not lost', async () => {
+    others = [{ id: 'l0', number: 'LN_0', status: 'Active' }];
+    await open();
+    await search(NID);
+    const link = byId('new-loan-found')!.querySelector('a')!;
+    expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/finance/loans/l0', '_blank']);
+  });
+
+  it('a guarantor with no name is refused', async () => {
+    await open();
+    await search(NID);
+    fixture.componentInstance['guarantorPhone'].set('01012345678');
+    await press('quick-second');
+    expect(words(byId('new-loan-error'))).toBe(`${EMPTY}: اسم الضامن.`);
+    expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
+  });
+
   it('«قرض قائم»: what was collected is checked and previewed; registered with no payout', async () => {
     await open('opening');
     expect(byId('quick-second')).toBeNull();
@@ -299,6 +316,12 @@ describe('NewLoan', () => {
     await type('ما تم تحصيله حتى الآن', '10800');
     expect(words(byId('opening-collected-message'))).toContain('أقل من صافي المستحق');
     await press('dialog-save');
+    expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
+    for (const bad of ['-5', '10.005', 'x']) {
+      await type('ما تم تحصيله حتى الآن', bad);
+      expect(words(byId('opening-collected-message'))).toContain('غير سالب بمنزلتين عشريتين على الأكثر');
+      await press('dialog-save');
+    }
     expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
     await type('ما تم تحصيله حتى الآن', '3600');
     const rows = [...byId('new-loan-preview')!.querySelectorAll('tbody tr')];

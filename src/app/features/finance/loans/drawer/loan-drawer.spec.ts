@@ -29,6 +29,7 @@ describe('LoanDrawer', () => {
   let held: (p: string) => boolean;
   let answers: Record<string, () => Reply>;
   let closed: number;
+  let opening: boolean;
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const words = (e: Element | null | undefined): string => (e?.textContent ?? '').replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
@@ -64,10 +65,10 @@ describe('LoanDrawer', () => {
         id: 'l1', number: 'LN_1', borrowerId: 'b1', borrowerName: 'سعاد علي', nationalId: '29001011234567', phone: null, centerNameAr: 'مركز', villageNameAr: 'قرية', projectId: 'j1', projectNameAr: 'مشروع',
         productNameAr: 'تمويل', amount: 4000, discountRate: 0.1, discountAmount: 400, netDue: 3600, installmentCount: 4, installmentAmount: 900, lastInstallmentAmount: 900, registrationDate: '2026-05-01',
         executionDateOverride: null, executionDate: '2026-05-10', status, isConcurrent: false, writtenOffAmount: writtenOff, guarantorName: null, guarantorNationalId: null, guarantorPhone: null,
-        payoutTransactionId: 't1', isOpeningBalance: false, openingAsOfDate: null,
+        payoutTransactionId: 't1', isOpeningBalance: opening, openingAsOfDate: null,
         figures: { collected: 1800, remaining: 1800 - writtenOff, paidCount: paid, remainingCount: 2, paymentRatio: 0.5, dueToDate: 4, late: 2, requiredThisMonth: 2, amountThisMonth: 1800, paidThisMonth: 0, firstUnpaid: '2026-08-10', lastInstallmentDate: '2026-09-10', displayStatus: 'Late' },
       },
-      payoutNumber: 'EXP_7', cancelReason: null, notes: null, schedule: schedule(paid), payments: [], contacts: [], writeOffs, openingCollected: 0, openingAsOfDate: null, openingLine: null,
+      payoutNumber: 'EXP_7', cancelReason: null, notes: null, schedule: schedule(paid), payments: [], contacts: [], writeOffs, openingCollected: 0, openingAsOfDate: opening ? '2026-06-01' : null, openingLine: null,
     };
   };
 
@@ -80,6 +81,7 @@ describe('LoanDrawer', () => {
     held = () => true;
     answers = {};
     closed = 0;
+    opening = false;
     const handle = (req: HttpRequest<unknown>): Reply => {
       const call = `${req.method} ${req.url}`;
       calls.push(call);
@@ -167,12 +169,12 @@ describe('LoanDrawer', () => {
   });
 
   it('an old write-off that waits: the refusal leads to «التسويات البسيطة», and what was typed stays', async () => {
-    answers[`POST ${LOAN}/write-off`] = () => throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Loan.WriteOffDraftWaiting', status: 409, detail: 'x' } }));
+    answers[`POST ${LOAN}/write-off`] = () => throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Loan.WriteOffDraftWaiting', status: 409, detail: 'نص الخادم عن الإعفاء القديم.' } }));
     await open();
     await choose('writeoff');
     await write('وفاة');
     await press('loan-writeoff-save');
-    expect(words(byId('loan-action-error'))).toContain('«التسويات البسيطة»');
+    expect(words(byId('loan-action-error'))).toBe('نص الخادم عن الإعفاء القديم. افتح «التسويات البسيطة»');
     expect(byId('loan-to-entries')?.getAttribute('href')).toBe('/finance/transactions?tab=entries');
     expect(byId('drawer-window')!.querySelector('textarea')!.value).toBe('وفاة');
   });
@@ -193,6 +195,41 @@ describe('LoanDrawer', () => {
     await open();
     expect(byId('loan-writeoffs')).not.toBeNull();
     expect(byId('loan-writeoff-reverse')).toBeNull();
+  });
+
+  const fill = async (label: string, value: string): Promise<void> => {
+    const own = [...root().querySelectorAll('label')].find((l) => words(l) === label)!;
+    const input = root().querySelector<HTMLInputElement>(`#${own.htmlFor}`)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    await settle();
+  };
+
+  it.each([
+    ['الرقم القومي للضامن', '29001011234567'],
+    ['تليفون الضامن', '01012345678'],
+  ])('a guarantor with «%s» and no name is not dropped: the edit is refused', async (label, value) => {
+    status = 'Draft';
+    answers[`PUT ${LOAN}`] = () => ok(null);
+    await open();
+    await choose('edit');
+    await fill(label, value);
+    await press('loan-edit-save');
+    expect([posts(), words(byId('loan-action-error'))]).toEqual([[], 'ينقصه قبل الحفظ: اسم الضامن.']);
+    await fill('اسم الضامن', 'سامي');
+    await press('loan-edit-save');
+    expect(sent).toEqual([expect.objectContaining({ guarantor: expect.objectContaining({ name: 'سامي' }) })]);
+    expect(JSON.stringify(sent)).toContain(value);
+  });
+
+  it.each(['-5', '10.005', ''])('the opening figures: collected so far «%s» is not money, and is refused', async (bad) => {
+    opening = true;
+    await open();
+    await choose('opening');
+    await fill('ما تم تحصيله حتى الآن', bad);
+    await press('loan-opening-save');
+    expect(posts()).toEqual([]);
+    expect(words(byId('loan-action-error'))).toContain('غير سالب بمنزلتين عشريتين على الأكثر');
   });
 
   it('closing with something typed asks first', async () => {

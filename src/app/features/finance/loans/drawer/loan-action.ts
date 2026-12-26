@@ -10,7 +10,8 @@ import { enumOptions } from '@util/enum-labels';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { safeHttpResource } from '@util/safe-resource';
-import { safeValue } from '../../shared/finance-errors';
+import { isMoney, safeValue } from '../../shared/finance-errors';
+import { readGuarantor } from '../shared/guarantor';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { liveWriteOff } from '../shared/loan-window';
 import { LoanSetupHint } from '../start/loan-setup-hint';
@@ -132,8 +133,9 @@ export class LoanAction implements OnInit {
       case 'opening':
         if (!this.project()) return 'اختر المشروع.';
         if (!this.registration()) return 'أدخل تاريخ التسجيل.';
+        if (this.typedGuarantor().nameless) return 'ينقصه قبل الحفظ: اسم الضامن.';
         if (this.kind() === 'edit') return null;
-        if (this.collected().trim() === '' || !Number.isFinite(this.collectedAmount())) return 'أدخل ما تم تحصيله (صفر إن لم يُحصّل شيء).';
+        if (this.collected().trim() === '' || !isMoney(this.collectedAmount())) return 'أدخل ما تم تحصيله: مبلغ غير سالب بمنزلتين عشريتين على الأكثر (صفر إن لم يُحصّل شيء).';
         return this.asOf() ? null : 'أدخل «حتى تاريخ».';
       case 'contact':
         return this.contactReason() && this.contactOutcome() ? null : 'اختر سبب التواصل ونتيجته.';
@@ -175,13 +177,16 @@ export class LoanAction implements OnInit {
     return Number(this.collected().replace(/,/g, ''));
   }
 
+  private typedGuarantor(): ReturnType<typeof readGuarantor> {
+    return readGuarantor(this.guarantor(), this.guarantorNid(), this.guarantorPhone());
+  }
+
   private edited(): { projectId: string; registrationDate: string; executionDateOverride: string | null; guarantor: GuarantorInput | null; notes: string | null } {
-    const name = this.guarantor().trim();
     return {
       projectId: this.project()!,
       registrationDate: this.registration(),
       executionDateOverride: this.override() || null,
-      guarantor: name ? { name, nationalId: this.guarantorNid().trim() || null, phone: this.guarantorPhone().trim() || null } : null,
+      guarantor: this.typedGuarantor().guarantor,
       notes: this.notes().trim() || null,
     };
   }

@@ -19,9 +19,10 @@ import { AmsButton } from '@ui/button/button';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { problemCode, safeValue } from '../../shared/finance-errors';
+import { isMoney, problemCode, safeValue } from '../../shared/finance-errors';
 import { BorrowerEdit } from '../borrower/borrower-edit';
 import { BorrowerPicker } from '../shared/borrower-picker';
+import { readGuarantor } from '../shared/guarantor';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { loanErrorMessage, takenBorrowerId, unanswered } from '../shared/loan-errors';
 import { loanStatusPill, percent } from '../shared/loan-view';
@@ -213,8 +214,7 @@ export class NewLoan {
   protected readonly collectedMessage = computed(() => {
     const p = this.product();
     const n = this.collected();
-    if (this.collectedText().trim() === '' || !Number.isFinite(n)) return 'أدخل المبلغ (صفر إن لم يُحصّل شيء).';
-    if (n < 0) return 'المبلغ لا يكون سالبًا.';
+    if (this.collectedText().trim() === '' || !isMoney(n)) return 'أدخل مبلغًا غير سالب بمنزلتين عشريتين على الأكثر (صفر إن لم يُحصّل شيء).';
     if (p && n >= p.netDue) return `يجب أن يكون أقل من صافي المستحق (${money(p.netDue)}) — القرض المسدد بالكامل لا يُدخل.`;
     return '';
   });
@@ -280,7 +280,7 @@ export class NewLoan {
       !this.registrationDate() && 'تاريخ التسجيل',
       pay && !this.payoutAccount() && 'الحساب',
       pay && !this.payoutDate() && 'تاريخ الصرف',
-      (this.guarantorNid().trim() || this.guarantorPhone().trim()) && !this.guarantorName().trim() && 'اسم الضامن',
+      this.typedGuarantor().nameless && 'اسم الضامن',
     ].filter((name) => typeof name === 'string' && name !== '');
     if (missing.length) return `ينقصه قبل ${pay ? 'الصرف' : 'التسجيل'}: ${missing.join('، ')}.`;
     if (!this.opening()) return null;
@@ -389,9 +389,12 @@ export class NewLoan {
     return this.opening() ? { collectedToDate: this.collected(), asOfDate: this.asOfDate() } : null;
   }
 
+  private typedGuarantor(): ReturnType<typeof readGuarantor> {
+    return readGuarantor(this.guarantorName(), this.guarantorNid(), this.guarantorPhone());
+  }
+
   private command(): RegisterLoanCommand {
     const f = this.found();
-    const guarantor = this.guarantorName().trim();
     return {
       borrowerId: f ? f.borrower.id : null,
       newBorrower: f
@@ -409,7 +412,7 @@ export class NewLoan {
       projectId: this.projectId()!,
       registrationDate: this.registrationDate(),
       executionDateOverride: this.executionOverride() || null,
-      guarantor: guarantor ? { name: guarantor, nationalId: this.guarantorNid().trim() || null, phone: this.guarantorPhone().trim() || null } : null,
+      guarantor: this.typedGuarantor().guarantor,
       notes: this.notes().trim() || null,
     };
   }

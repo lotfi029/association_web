@@ -4,8 +4,8 @@
 //     the parties tab (KPIs, facets window, paging); a sponsor's account window; a move; an over-move showing the server
 //     sentence and «المتاح»; the limit edit; the statement (print, CSV); the confirm-payment window with an account;
 //     the execute window - «رفض التنفيذ» offers no execute, «الباقي من أموال الجمعية» + reason + account executes;
-//     the register filtered by the sponsor + the drawer's party lines; the three reports; the sponsor and family cards
-//     → the statement.
+//     the register filtered by the sponsor + the drawer's party lines; the three reports; the sponsor card → the statement;
+//     the family card (its documents, never the party accounts: fmo1.mjs) and the family's own statement on the Finance tab.
 //   Money reader 2 (FinanceManager): the parties tab and a report.
 //   Sponsorship-only reader (PtyReader = kproof.ptyreader, no role, only Beneficiaries.Sponsorships.View), desktop and
 //   phone 390: amounts «—» (never 0.00), no move / limit / CSV buttons, the sponsor card's «كشف الحساب» link.
@@ -393,7 +393,7 @@ try {
     await clean(admin, `report ${r}`, from);
   }
 
-  // The sponsor card and the family card → the statement.
+  // The sponsor card → the statement; the family card, and the family's statement.
   from = admin.net.length;
   await visit(ap, `/sponsors/${sponsor}`);
   await ap.getByTestId('sponsor-statement-link').click();
@@ -401,11 +401,25 @@ try {
   await settle(ap);
   await clean(admin, 'sponsor card → statement', from);
   from = admin.net.length;
+  // FMO-1: the family card reads the documents that name the family (two executed orders: 300 + 80), not its party account.
   await visit(ap, `/beneficiaries/${family}/money`);
-  await ap.getByTestId('family-statement-link').click();
+  const familyCard = ap.getByTestId('family-finance-card');
+  await familyCard.getByTestId('family-finance-received').waitFor();
+  await settle(ap);
+  const received = await familyCard.getByTestId('family-finance-received').textContent();
+  proof.check('family card: it received 380', /380\.00/.test(received ?? ''), received ?? '');
+  const partyCalls = admin.net.slice(from).filter((r) => r.path.includes('/party-accounts')).map((r) => r.path);
+  proof.check('family card: no party-accounts call and no link to a party account', partyCalls.length === 0
+    && (await familyCard.locator('a[href*="tab=parties"]').count()) === 0, partyCalls.join(' | '));
+  await clean(admin, 'family card', from);
+  // The family's party account itself still works: its statement opens on the Finance tab.
+  from = admin.net.length;
+  const familyParty = lib.sql1(`select "Id" from fin."PartyAccounts" where "PartyType" = 2 and "PartyId" = '${family}'`);
+  proof.check('the family has a party account', !!familyParty, familyParty);
+  await visit(ap, `/finance/transactions?tab=parties&open=${familyParty}&view=statement`);
   await dialog(ap, 'party-statement-window').waitFor();
   await settle(ap);
-  await clean(admin, 'family card → statement', from);
+  await clean(admin, 'family statement on the Finance tab', from);
   await admin.context.close();
 
   // ─── FinanceManager: another money reader ───────────────────────────────────────────────────────────────────────

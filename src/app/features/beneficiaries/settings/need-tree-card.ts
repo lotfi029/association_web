@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { BeneficiariesPermissions, SettingsPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import type { SocialStatusSummary } from '@data/beneficiaries/models/beneficiary.model';
 import { NEED_TARGET_LABELS, type NeedCategoryNode, type NeedCategoryRequest, type NeedTarget } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
@@ -159,7 +159,7 @@ export class NeedTreeCard {
   private readonly permissions = inject(PermissionService);
 
   protected readonly maxLevel = MAX_LEVEL;
-  protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
+  protected readonly canUpdate = computed(() => this.permissions.has(BeneficiariesPermissions.Settings.Manage));
   protected readonly canHealth = computed(() => this.permissions.has(BeneficiariesPermissions.Members.Health));
   protected readonly targetOptions: readonly FieldOption[] = (Object.entries(NEED_TARGET_LABELS) as [NeedTarget, string][]).map(([value, label]) => ({ value, label }));
 

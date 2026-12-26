@@ -8,7 +8,7 @@ import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions, SettingsPermissions } from '@core/permissions/permissions';
+import { FinancePermissions } from '@core/permissions/permissions';
 import { ReconciliationsApiService } from '@data/finance/reconciliations-api.service';
 import { DEFAULT_CASH_DENOMINATIONS } from '@data/finance/models/reconciliation.model';
 import type { ReconciliationCandidate, ReconciliationDetail } from '@data/finance/models/reconciliation.model';
@@ -51,7 +51,7 @@ interface Figure {
  *   (`…Prepare`). 409 `Reconciliation.SnapshotChanged` (or a live preview that no longer matches the snapshot) shows the
  *   banner with «إعادة إلى المسودة».
  * - Approved: the reason, the adjustment and the period-lock note.
- * The denominations come from `Finance.CashDenominations` for a caller holding `Settings.View`, else the server default.
+ * The denominations come from `Finance.CashDenominations` for a caller holding `Finance.Settings.Manage`, else the server default.
  * People are not named (the finance employee lookup is not open to every reconciliation role) — only the times.
  */
 @Component({
@@ -132,9 +132,9 @@ export class ReconciliationDrawer {
   });
   protected readonly candidateRows = computed(() => safeValue(this.candidates) ?? []);
 
-  /** `Finance.CashDenominations` — only with `Settings.View` (never a 403); otherwise the server default list. */
+  /** `Finance.CashDenominations` — only with `Finance.Settings.Manage` (never a 403); otherwise the server default list. */
   private readonly settings = safeHttpResource<readonly FinanceSettingItem[]>(() =>
-    this.isCash() && this.editable() && this.permissions.has(SettingsPermissions.View) ? '/api/finance/settings' : undefined,
+    this.isCash() && this.editable() && this.permissions.has(FinancePermissions.Settings.Manage) ? '/api/finance/settings' : undefined,
   );
   protected readonly denominations = computed<readonly number[]>(() => {
     const raw = safeValue(this.settings)?.find((s) => s.key === DENOMINATIONS_KEY)?.value;

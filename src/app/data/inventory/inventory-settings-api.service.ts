@@ -14,12 +14,12 @@ import type { InventorySettingItem } from './models/inventory.model';
 export class InventorySettingsApiService {
   private readonly http = inject(HttpClient);
 
-  /** `Settings.View`. */
+  /** `Inventory.Settings.Manage`. */
   list() {
     return this.http.get<readonly InventorySettingItem[]>('/api/inventory/settings');
   }
 
-  /** `Settings.Update`. `key` is the route param (e.g. `Inventory.RequireDistributionProof`). */
+  /** `Inventory.Settings.Manage`. `key` is the route param (e.g. `Inventory.RequireDistributionProof`). */
   update(key: string, value: string) {
     return this.http.put<void>(`/api/inventory/settings/${encodeURIComponent(key)}`, { value });
   }

@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions, SettingsPermissions } from '@core/permissions/permissions';
+import { FinancePermissions } from '@core/permissions/permissions';
 import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
 import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
 import { FINANCE_SETTING_KEYS, FINANCE_SETTING_NO_DATE, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
@@ -116,9 +116,9 @@ const EXTENSIONS: readonly { readonly value: string; readonly label: string }[] 
 ];
 
 /**
- * W8 — «إعدادات الحسابات» (`/finance/settings`, the borrowed `Settings.View` / `Settings.Update`): `GET /api/finance/settings`
+ * W8 — «إعدادات الحسابات» (`/finance/settings`, `Finance.Settings.Manage`): `GET /api/finance/settings`
  * and one `PUT /settings/{key} {value}` per row (no bulk update), mirroring the Inventory settings page. Each row carries
- * `data-setting="<key>"`; the save button shows only with `Settings.Update`.
+ * `data-setting="<key>"`; the save button shows only with `Finance.Settings.Manage`.
  */
 @Component({
   selector: 'app-finance-settings-page',
@@ -131,7 +131,7 @@ export class FinanceSettingsPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
-  protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
+  protected readonly canUpdate = computed(() => this.permissions.has(FinancePermissions.Settings.Manage));
   protected readonly boolOptions = BOOL_OPTIONS;
   protected readonly extensions = EXTENSIONS;
   protected readonly noDate = FINANCE_SETTING_NO_DATE;

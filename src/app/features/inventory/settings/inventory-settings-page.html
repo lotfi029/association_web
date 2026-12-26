@@ -27,7 +27,7 @@
             }
           </div>
           <div class="row__actions">
-            @if (permissions.has(SettingsPermissions.Update)) {
+            @if (permissions.has(InventoryPermissions.Settings.Manage)) {
               <ams-button variant="secondary" size="sm" [disabled]="!isDirty(item) || savingKey() === item.key" (click)="save(item)">
                 حفظ
               </ams-button>

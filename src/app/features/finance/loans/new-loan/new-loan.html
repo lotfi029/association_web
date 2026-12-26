@@ -1,0 +1,192 @@
+<ams-quick-create
+  formKey="loan"
+  [open]="open()"
+  (openChange)="$event || closed.emit()"
+  [(detailed)]="detailed"
+  [title]="opening() ? 'قرض قائم' : 'قرض جديد'"
+  [subtitle]="opening() ? 'بدأ قبل النظام، فلا يُصرف من هنا' : 'من صندوق القرض الحسن'"
+  [saveLabel]="opening() ? 'تسجيل القرض القائم' : 'حفظ بلا صرف'"
+  [secondLabel]="opening() ? null : 'تسجيل وصرف'"
+  [busy]="busy()"
+  [dirty]="dirty()"
+  testId="new-loan"
+  (saved)="send(false)"
+  (second)="send(true)"
+>
+  @if (open()) {
+    <fieldset class="ln-form" [disabled]="busy()">
+      <section data-testid="new-loan-borrower" aria-label="المستفيد">
+        <h3 class="ln-h">المستفيد</h3>
+        @if (found(); as f) {
+          <div class="note" data-testid="new-loan-found">
+            <p class="found">
+              <b>{{ f.borrower.fullName }}</b> — {{ f.borrower.centerNameAr }} — {{ f.borrower.villageNameAr }} · <span dir="ltr">{{ f.borrower.phone ?? '' }}</span>
+              @if (!f.borrower.isActive) {
+                <ams-pill variant="archived">غير نشط</ams-pill>
+              }
+              <ams-button size="sm" variant="ghost" data-testid="new-loan-change" (click)="forget()">تغيير</ams-button>
+            </p>
+            <div class="chips">
+              @for (l of f.loans; track l.id) {
+                <a class="chip-link" [routerLink]="['/finance/loans', l.id]"><span dir="ltr">{{ l.number }}</span> · {{ loanStatusPill(l.status).label }}</a>
+              } @empty {
+                <span class="muted">لا قروض سابقة.</span>
+              }
+            </div>
+            @if (concurrent()) {
+              <p data-testid="new-loan-concurrent"><ams-pill variant="warning">قرض متزامن</ams-pill> على المستفيد قرض آخر لم يكتمل سداده.</p>
+            }
+            @if (!f.borrower.isActive) {
+              @if (canManage()) {
+                <p class="inline-error" data-testid="new-loan-inactive">المستفيد غير نشط ولا يأخذ قرضًا جديدًا — فعّله من «تعديل المستفيد» ثم أكمل.</p>
+                <ams-button size="sm" data-testid="new-loan-edit-borrower" (click)="borrowerEdit.set(f.borrower.id)">تعديل المستفيد</ams-button>
+              } @else {
+                <p class="inline-error" data-testid="new-loan-inactive">المستفيد غير نشط ولا يأخذ قرضًا جديدًا — اطلب تفعيله ممن يدير القروض.</p>
+              }
+            }
+          </div>
+        } @else {
+          <app-borrower-picker (picked)="pick($event.id)" (typing)="onTyping($event)" (missed)="onMissed($event)" />
+          @if (nidMessage(); as m) {
+            <p class="inline-error" data-testid="nid-message">{{ m }}</p>
+          } @else if (nobody()) {
+            <p class="hint" data-testid="new-loan-nobody">لا مستفيد بهذا الاسم أو الرقم. اكتب الرقم القومي كاملًا لتسجيل مستفيد جديد.</p>
+          }
+          @if (newNid(); as nid) {
+            <p class="note" data-testid="new-loan-new">مستفيد جديد بالرقم القومي <span dir="ltr">{{ nid }}</span>، ويُسجَّل مع القرض.</p>
+            <div class="formgrid" data-testid="new-loan-new-borrower">
+              <ams-field label="الاسم" hint="الاسم رباعي كما في البطاقة" [(value)]="newName" />
+              <ams-field label="تليفون" hint="للتواصل والواتساب من هاتف الموظف" [optional]="true" [(value)]="newPhone" />
+              <ams-field label="المركز" kind="select" hint="من قائمة الإعدادات" [options]="centerOptions()" [value]="newCenter() ?? ''" (valueChange)="setCenter($any($event))" />
+              <ams-field label="القرية" kind="select" hint="تظهر قرى المركز المختار فقط" [options]="villageOptions()" [value]="newVillage() ?? ''" (valueChange)="newVillage.set($any($event))" />
+              @if (placeEmpty()) {
+                <app-loan-setup-hint [line]="hints().byKey.place" />
+              }
+            </div>
+          }
+        }
+      </section>
+
+      <section data-testid="new-loan-terms-form" aria-label="التمويل">
+        <h3 class="ln-h">التمويل</h3>
+        <div class="formgrid">
+          <ams-field label="نوع التمويل" kind="select" hint="القيمة والخصم وعدد الأقساط تُنسخ من النوع ولا تتغير بعد ذلك" [options]="productOptions()" [value]="productId() ?? ''" (valueChange)="productId.set($any($event))" />
+          <ams-field label="اسم المشروع" kind="select" hint="النشاط الذي يموّله القرض" [options]="projectOptions()" [value]="projectId() ?? ''" (valueChange)="projectId.set($any($event))" />
+          @if (productEmpty()) {
+            <app-loan-setup-hint [line]="hints().byKey.product" />
+          }
+          @if (projectEmpty()) {
+            <app-loan-setup-hint [line]="hints().byKey.project" />
+          }
+          <ams-field label="تاريخ التسجيل" kind="date" hint="تاريخ تقديم الطلب" [(value)]="registrationDate" />
+        </div>
+        @if (product(); as p) {
+          <dl class="deflist" data-testid="new-loan-terms">
+            <dt>قيمة التمويل</dt>
+            <dd class="num">{{ money(p.amount) }}</dd>
+            <dt>نسبة الخصم</dt>
+            <dd class="num">{{ percent(p.discountRate) }}</dd>
+            <dt>صافي المستحق</dt>
+            <dd class="num">{{ money(p.netDue) }}</dd>
+            <dt>الأقساط</dt>
+            <dd class="num" data-testid="new-loan-installment">{{ p.months }} × {{ money(p.installment) }}</dd>
+            <dt>القسط الأخير</dt>
+            <dd class="num">{{ money(p.lastInstallment) }}</dd>
+            <dt>تاريخ التنفيذ</dt>
+            <dd>{{ formatDateOnly(executionDate()) }}</dd>
+          </dl>
+        }
+      </section>
+
+      @if (opening()) {
+        <section data-testid="new-loan-opening" aria-label="ما تم تحصيله حتى الآن">
+          <h3 class="ln-h">ما تم تحصيله قبل النظام</h3>
+          <div class="formgrid">
+            <ams-field
+              label="ما تم تحصيله حتى الآن"
+              hint="إجمالي ما دفعه المستفيد قبل النظام — صفر أو أكثر وأقل من صافي المستحق"
+              [value]="collectedText()"
+              (valueChange)="collectedText.set($any($event) ?? '')"
+            />
+            <ams-field label="حتى تاريخ" kind="date" hint="لا يسبق تاريخ التنفيذ ولا يتجاوز اليوم — التحصيلات بعده تُسجل في النظام" [(value)]="asOfDate" />
+          </div>
+          @if (collectedText() !== '' && collectedMessage(); as m) {
+            <p class="inline-error" data-testid="opening-collected-message">{{ m }}</p>
+          }
+          @if (product() && asOfMessage(); as m) {
+            <p class="inline-error" data-testid="opening-asof-message">{{ m }}</p>
+          }
+          @if (preview().length && product(); as p) {
+            <p class="sentence" data-testid="new-loan-sentence">
+              حُصّل <b class="num">{{ money(collected()) }}</b> من <b class="num">{{ money(p.netDue) }}</b> حتى {{ formatDateOnly(asOfDate()) }}، ويبقى <b class="num">{{ money(p.netDue - collected()) }}</b>.
+            </p>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="الأقساط كما ستبدأ">
+              <table class="lines" data-testid="new-loan-preview">
+                <caption class="muted">
+                  الأقساط كما ستبدأ ({{ previewPaidCount() }} مدفوع) — التواريخ تُحسب عند الحفظ من تاريخ التنفيذ.
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">القسط</th>
+                    <th scope="col">القيمة</th>
+                    <th scope="col">المدفوع</th>
+                    <th scope="col">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of preview(); track r.seqNo) {
+                    <tr [attr.data-seq]="r.seqNo">
+                      <td class="num">{{ r.seqNo }}</td>
+                      <td class="num">{{ money(r.amount) }}</td>
+                      <td class="num">{{ money(r.paid) }}</td>
+                      <td>{{ r.paid >= r.amount ? 'مدفوع' : r.paid > 0 ? 'جزئي' : '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      } @else {
+        <section data-testid="new-loan-payout" aria-label="الصرف">
+          <h3 class="ln-h">الصرف</h3>
+          <div class="formgrid">
+            <ams-field label="الحساب" kind="select" hint="حسابات صندوق القرض الحسن المتاحة لك" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
+            <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
+            @if (accountEmpty()) {
+              <app-loan-setup-hint [line]="hints().byKey.account" />
+            }
+          </div>
+          @if (product() && borrowerName(); as name) {
+            <p class="sentence" data-testid="new-loan-sentence">
+              يُصرف <b class="num">{{ money(product()!.amount) }}</b> لـ <b>{{ name }}</b> من <b>صندوق القرض الحسن</b>، ويسدد <b class="num">{{ product()!.months }}</b> قسطًا ×
+              <b class="num">{{ money(product()!.installment) }}</b> بإجمالي <b class="num">{{ money(product()!.netDue) }}</b
+              >، والخصم <b class="num">{{ money(product()!.amount - product()!.netDue) }}</b> منحة من الجمعية.
+            </p>
+          }
+          <p class="hint">«تسجيل وصرف» يُخرج المال ويرحّل مستنده فورًا. «حفظ بلا صرف» يسجّل القرض، ومستند صرفه ينتظر الترحيل إن اخترت الحساب.</p>
+        </section>
+      }
+    </fieldset>
+    @if (error(); as e) {
+      <p #notice class="note note--danger" role="alert" tabindex="-1" data-testid="new-loan-error">{{ e }}</p>
+    }
+  }
+
+  <fieldset qcDetails class="ln-form" [disabled]="busy()" data-testid="new-loan-details">
+    <div class="formgrid">
+      <ams-field label="تعديل تاريخ التنفيذ (اختياري)" kind="date" [hint]="'فارغ = التسجيل + ' + daysToExecution() + ' يوم (من الإعدادات)'" [optional]="true" [(value)]="executionOverride" />
+      <ams-field label="اسم الضامن" [optional]="true" [(value)]="guarantorName" />
+      <ams-field label="الرقم القومي للضامن" [optional]="true" [(value)]="guarantorNid" />
+      <ams-field label="تليفون الضامن" [optional]="true" [(value)]="guarantorPhone" />
+      <ams-field class="formgrid__full" label="ملاحظات" kind="textarea" [optional]="true" [(value)]="notes" />
+      @if (newNid()) {
+        <ams-field class="formgrid__full" label="ملاحظات على المستفيد" kind="textarea" [optional]="true" [(value)]="newNotes" />
+      }
+    </div>
+  </fieldset>
+</ams-quick-create>
+<!-- Over this window. -->
+<div class="over">
+  <app-borrower-edit [borrowerId]="open() ? borrowerEdit() : null" (closed)="onBorrowerClosed()" (saved)="rereadFound()" />
+</div>

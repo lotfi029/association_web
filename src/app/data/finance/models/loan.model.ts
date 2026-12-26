@@ -95,6 +95,29 @@ export interface LoanContactItem {
   readonly contactedAtUtc: string;
 }
 
+/** One write-off of a loan; its file is at `GET /loans/{id}/write-offs/{writeOffId}/attachment`. */
+export interface LoanWriteOffItem {
+  readonly id: string;
+  readonly date: string;
+  readonly amount: number;
+  readonly reason: string;
+  readonly hasAttachment: boolean;
+  readonly attachmentFileName: string | null;
+  readonly writtenOffBy: string;
+  readonly writtenOffByName: string;
+  readonly writtenOffAtUtc: string;
+  /** Null while the write-off stands. */
+  readonly reversal: LoanWriteOffReversalItem | null;
+}
+
+export interface LoanWriteOffReversalItem {
+  readonly date: string;
+  readonly reason: string;
+  readonly reversedBy: string;
+  readonly reversedByName: string;
+  readonly reversedAtUtc: string;
+}
+
 /** `GET /loans/{id}` (= `/statement`). */
 export interface LoanDetail {
   readonly loan: LoanListItem;
@@ -104,6 +127,8 @@ export interface LoanDetail {
   readonly schedule: readonly LoanInstallmentItem[];
   readonly payments: readonly LoanPaymentItem[];
   readonly contacts: readonly LoanContactItem[];
+  /** Newest first; empty when the loan was never written off. */
+  readonly writeOffs: readonly LoanWriteOffItem[];
   /** I-1: the collected-before-the-system figure, its date, and the server's line «محصّل قبل البدء — … حتى …». */
   readonly openingCollected: number;
   readonly openingAsOfDate: string | null;
@@ -189,6 +214,8 @@ export interface PayoutRequest {
   readonly date: string | null;
   readonly method: string | null;
   readonly reference: string | null;
+  /** The document is made but waits as a Draft, and the loan is PayoutPending; without it, it is posted at once. */
+  readonly asDraft?: boolean;
 }
 
 export interface LoanDocumentResult {

@@ -146,6 +146,7 @@
   }
 </ams-card>
 
+<app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected($event)" />
+<!-- After the collection window: that one gives the focus back to its opener first. -->
 <app-loan-drawer [loanId]="drawer.id()" (closed)="drawer.close()" (changed)="refresh()" />
-<app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />
 <app-borrower-edit [borrowerId]="borrowerEdit()" (closed)="borrowerEdit.set(null)" (saved)="loans.reload()" />

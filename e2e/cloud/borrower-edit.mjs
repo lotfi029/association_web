@@ -5,17 +5,17 @@
 //                  shows in the loan window after the save. The loan's own page opens the same window over it.
 //   3. refusals  - a national ID already used is refused under its field (the one expected 409); «إيقاف» asks, stops, and keeps
 //                  what is typed; «تفعيل»; closing asks «تجاهل التغييرات؟».
-//   4. wizard    - the national ID of a stopped borrower: the note's button opens the window over the wizard, «تفعيل», Escape, and
-//                  the wizard goes on to a registered loan.
+//   4. new loan  - the national ID of a stopped borrower: no loan is registered; the note's button opens the window over the new
+//                  loan's, «تفعيل», Escape, and the window goes on to a registered loan.
 // LoansReader (no role, only Finance.Loans.View): no edit button on the dashboard or in the loan window.
 // Every step: no failed call but the expected 409s, no GUID, no Latin text; on the phone every button of the window is 44px.
 //
 //   AMS_TEST_PASSWORD=… [AMS_CHROMIUM_PATH=…] node e2e/cloud/borrower-edit.mjs
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { client, must, tokenFor } from './api.mjs';
+import { must } from './api.mjs';
 import { latinWords, launch, log, login, Proof, readUntil, settled, visit } from './login.mjs';
-import { field, loanWorld, newTag, nid, today } from './r2lib.mjs';
+import { ensureLoansReader, field, fillTerms, loanMenu, loanMenuIds, loanWorld, newTag, nid, pickBorrower, pressNewLoan, today } from './r2lib.mjs';
 
 const proof = new Proof('borrower-edit');
 const browser = await launch();
@@ -87,32 +87,9 @@ async function stoppedBorrower(world, name) {
 }
 const borrowerNow = async (id) => (await must('Admin', 'GET', `/api/finance/borrowers/${id}`)).borrower;
 
-/** The user with no role and only `Finance.Loans.View`, on the loan fund's access list (KPROOF; created once, never deleted). */
 async function ensureReader() {
-  const admin = await tokenFor('Admin');
-  const user = { email: 'kproof.loansreader@local', nationalId: '29001010199966' };
-  let emp = await client.findEmployee(admin, user);
-  if (!emp) {
-    const department = (await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive);
-    if (!department) throw new Error('no active department');
-    await must('Admin', 'POST', '/api/employees', {
-      firstNameAr: 'KPROOF-BED', lastNameAr: 'قارئ القروض', nationalId: user.nationalId, departmentId: department.id, hireDate: '2026-01-01',
-      notes: 'KPROOF borrower-edit: Finance.Loans.View only, no role', email: user.email,
-    });
-    emp = await client.findEmployee(admin, user);
-  }
-  await client.ensureUserLogin(admin, emp.id, emp.userName ?? 'kproof.loansreader', { grant: !emp.hasSystemAccess });
-  const permission = 'Finance.Loans.View';
-  const map = await must('Admin', 'GET', `/api/employees/${emp.id}/permissions/map`);
-  if (map.permissions.find((p) => p.permission === permission)?.overrideState !== 'Granted') {
-    await must('Admin', 'POST', `/api/employees/${emp.id}/permissions/grant`, { permission, reason: 'KPROOF borrower-edit: the loans reader', expiresAt: null });
-  }
-  const roles = await must('Admin', 'GET', `/api/employees/${emp.id}/roles`);
-  proof.check('the loans reader has no role', roles.length === 0, roles.map((r) => r.name).join(', '));
-  // The list is replaced by the PUT, so its members are sent back with the reader added.
-  const fund = (await must('Admin', 'GET', '/api/finance/funds')).find((f) => f.kind === 'Loan' && f.isActive);
-  const members = (await must('Admin', 'GET', `/api/finance/funds/${fund.id}/access`)).map((a) => a.employeeId);
-  if (!members.includes(emp.id)) await must('Admin', 'PUT', `/api/finance/funds/${fund.id}/access`, { employeeIds: [...members, emp.id] });
+  const roles = await ensureLoansReader();
+  proof.check('the loans reader has no role', roles.length === 0, roles.join(', '));
 }
 
 // ─── the four paths, on one screen size ─────────────────────────────────────────────────────────────────────────────
@@ -152,15 +129,15 @@ async function paths(size, options, world) {
   // 2. the loan window, and the loan's page
   mark = s.net.length;
   await visit(page, `/finance/loans?tab=loans&open=${late.id}`);
-  await tid(page, 'loan-edit-borrower').waitFor({ timeout: 10000 });
+  await tid(page, 'loan-more').waitFor({ timeout: 10000 });
   await settled(page);
-  await press(page, 'loan-edit-borrower');
+  await loanMenu(page, 'borrower');
   await ready(page);
   proof.check(`${size}: the borrower's window is over the loan's`, (await windows(page)) === 2, `${await windows(page)}`);
   await page.keyboard.press('Escape');
   await proof.until(`${size}: Escape closes the top window only`, async () => (await windows(page)) === 1 && (await tid(page, 'loan-head').count()) === 1);
-  await proof.until(`${size}: the focus is back on «تعديل المستفيد»`, async () => (await focused(page)) === 'loan-edit-borrower', () => focused(page));
-  await press(page, 'loan-edit-borrower');
+  await proof.until(`${size}: the focus is back on «المزيد»`, async () => (await focused(page)) === 'loan-more', () => focused(page));
+  await loanMenu(page, 'borrower');
   await ready(page);
   await field(page, EDIT, 'تليفون', '01022222222');
   await press(page, 'borrower-save');
@@ -170,9 +147,9 @@ async function paths(size, options, world) {
 
   mark = s.net.length;
   await visit(page, `/finance/loans/${late.id}`);
-  await tid(page, 'loan-edit-borrower').waitFor({ timeout: 10000 });
+  await tid(page, 'loan-more').waitFor({ timeout: 10000 });
   await settled(page);
-  await press(page, 'loan-edit-borrower');
+  await loanMenu(page, 'borrower');
   await ready(page);
   proof.check(`${size}: on the loan's page it is a window over the page`, (await windows(page)) === 1, `${await windows(page)}`);
   await clean(s, `${size}: over the loan's page`, mark);
@@ -206,46 +183,35 @@ async function paths(size, options, world) {
   await proof.until(`${size}: closed after «تجاهل»`, async () => (await windows(page)) === 0);
   await clean(s, `${size}: refused, stopped, started`, mark, [`409 PUT /api/finance/borrowers/${late.borrower}`]);
 
-  // 4. the wizard. Its search leaves a stopped borrower out, so the note comes with the refused registration.
+  // 4. the new loan's window. Its search leaves a stopped borrower out, so the note comes with the refused registration.
   mark = s.net.length;
   await visit(page, '/finance/loans?tab=loans&new=1');
-  const step1 = '[data-testid="wizard-step-borrower"]';
-  await field(page, step1, 'الرقم القومي', stopped.nationalId);
-  await press(page, 'wizard-lookup');
-  await page.locator('[data-testid="wizard-new-borrower"], [data-testid="wizard-found"]').first().waitFor({ timeout: 10000 });
-  const refused = (await tid(page, 'wizard-found').count()) === 0;
-  const funding = async () => {
-    await press(page, 'wizard-next');
-    await field(page, '[data-testid="wizard-step-funding"]', 'نوع التمويل', world.product);
-    await field(page, '[data-testid="wizard-step-funding"]', 'اسم المشروع', world.project);
-    await press(page, 'wizard-next');
-    await press(page, 'wizard-save');
-  };
-  if (refused) {
-    const fresh = '[data-testid="wizard-new-borrower"]';
-    await field(page, fresh, 'الاسم', `KPROOF-آخر ${TAG}`);
-    await field(page, fresh, 'المركز', world.center);
-    await field(page, fresh, 'القرية', world.village);
-    await funding();
-  }
-  await tid(page, 'wizard-edit-borrower').waitFor({ timeout: 10000 });
-  proof.check(`${size}: the note no longer names a list that does not exist`, !(await tid(page, 'wizard-found').innerText()).includes('قائمة المستفيدين'), '');
-  proof.check(`${size}: the wizard cannot go on with a stopped borrower`, await tid(page, 'wizard-next').locator('button').isDisabled(), '');
-  await press(page, 'wizard-edit-borrower');
+  await tid(page, 'new-loan-borrower').waitFor({ timeout: 10000 });
+  const refused = (await pickBorrower(page, world, stopped.nationalId, { name: `KPROOF-آخر ${TAG}` })) === 'new';
+  await fillTerms(page, world);
+  if (refused) await pressNewLoan(page, { opens: false });
+  await tid(page, 'new-loan-edit-borrower').waitFor({ timeout: 10000 });
+  proof.check(`${size}: the note no longer names a list that does not exist`, !(await tid(page, 'new-loan-found').innerText()).includes('قائمة المستفيدين'), '');
+  await settled(page);
+  const posts = () => s.net.filter((r) => r.method === 'POST').length;
+  const before = posts();
+  await pressNewLoan(page, { opens: false });
+  await proof.until(`${size}: a stopped borrower is registered no loan`, async () => (await tid(page, 'new-loan-error').innerText()).includes('غير نشط') && posts() === before, () => tid(page, 'new-loan-error').innerText());
+  await press(page, 'new-loan-edit-borrower');
   await ready(page);
-  proof.check(`${size}: the borrower's window is over the wizard`, (await windows(page)) === 2, `${await windows(page)}`);
+  proof.check(`${size}: the borrower's window is over the new loan's`, (await windows(page)) === 2, `${await windows(page)}`);
   await press(page, 'borrower-toggle');
   await settled(page);
-  await proof.until(`${size}: started from the wizard`, async () => (await borrowerNow(stopped.id)).isActive);
+  await proof.until(`${size}: started from the new loan's window`, async () => (await borrowerNow(stopped.id)).isActive);
   await page.keyboard.press('Escape');
-  await proof.until(`${size}: Escape leaves the wizard open`, async () => (await windows(page)) === 1 && (await page.locator(step1).count()) === 1);
-  await proof.until(`${size}: the note is gone and the focus is on «التالي»`, async () => (await tid(page, 'wizard-inactive').count()) === 0 && (await focused(page)) === 'wizard-next', () => focused(page));
-  await clean(s, `${size}: started over the wizard`, mark, refused ? ['409 POST /api/finance/loans'] : []);
+  await proof.until(`${size}: Escape leaves the new loan's window open`, async () => (await windows(page)) === 1 && (await tid(page, 'new-loan-borrower').count()) === 1);
+  await proof.until(`${size}: the note is gone and the focus is on «تسجيل وصرف»`, async () => (await tid(page, 'new-loan-inactive').count()) === 0 && (await focused(page)) === 'quick-second', () => focused(page));
+  await clean(s, `${size}: started over the new loan`, mark, refused ? ['409 POST /api/finance/loans'] : []);
   mark = s.net.length;
-  await funding();
-  await tid(page, 'wizard-payout').waitFor({ timeout: 10000 });
-  proof.check(`${size}: the wizard went on and registered the loan`, (await must('Admin', 'GET', `/api/finance/borrowers/${stopped.id}`)).loans.length === 1, '');
-  await clean(s, `${size}: the wizard went on`, mark);
+  await pressNewLoan(page);
+  proof.check(`${size}: the window went on and registered the loan`, (await must('Admin', 'GET', `/api/finance/borrowers/${stopped.id}`)).loans.length === 1, '');
+  await settled(page);
+  await clean(s, `${size}: the new loan went on`, mark);
   await s.context.close();
 }
 
@@ -265,8 +231,8 @@ async function reader(world) {
   await visit(page, `/finance/loans?tab=loans&open=${late.id}`);
   await tid(page, 'loan-head').waitFor({ timeout: 10000 });
   await settled(page);
-  const edits = await readUntil(() => tid(page, 'loan-edit-borrower').count(), (n) => n > 0, 500);
-  proof.check('reader: the loan window has no «تعديل المستفيد»', edits === 0, `${edits}`);
+  const items = await readUntil(() => loanMenuIds(page), (ids) => ids.length > 1, 500);
+  proof.check('reader: the loan window has no «تعديل المستفيد»', items.join() === 'print', items.join(', '));
   await clean(s, 'reader: loan window', mark);
   await s.context.close();
 }

@@ -1,19 +1,21 @@
-@if (request()) {
-  <ams-drawer [open]="true" [title]="windowTitle()" sizeKey="collect-create" initialSize="m" [pageLink]="null" (closed)="closed.emit()">
-    <div class="collect" data-testid="collect-dialog">
-
+<ams-quick-create
+  formKey="collect"
+  [open]="request() !== null"
+  (openChange)="$event || closed.emit()"
+  [title]="windowTitle()"
+  [saveLabel]="saveLabel()"
+  [saveDisabled]="!canSave()"
+  [showMore]="false"
+  [busy]="busy()"
+  [dirty]="dirty()"
+  testId="collect-dialog"
+  (saved)="save()"
+>
+  @if (request()) {
+    <fieldset class="ln-form" [disabled]="busy()">
       @if (picking() && !loanId()) {
         <section data-testid="collect-picker" aria-label="اختيار المستفيد">
-          <ams-field label="الرقم القومي أو الاسم أو التليفون" hint="ابدأ الكتابة واختر من القائمة — تظهر القرية بجانب الاسم لتجنب تشابه الأسماء" [value]="query()" (valueChange)="onQuery($any($event))" />
-          <ul class="picker">
-            @for (b of hits(); track b.id) {
-              <li>
-                <button type="button" class="picker__item" (click)="pickBorrower(b)">
-                  <b>{{ b.fullName }}</b> — {{ b.villageNameAr }} · <span dir="ltr">{{ b.nationalId }}</span>
-                </button>
-              </li>
-            }
-          </ul>
+          <app-borrower-picker (picked)="pickBorrower($event)" (typing)="error.set(null)" (missed)="error.set('لا مستفيد بهذا الاسم أو الرقم.')" />
           @if (pickedBorrower() && borrowerLoans().length > 1) {
             <p class="muted">للمستفيد أكثر من قرض نشط — اختر القرض:</p>
             <ul class="picker">
@@ -27,13 +29,19 @@
         </section>
       }
 
+      @if (loanError(); as e) {
+        <p class="inline-error" role="alert" data-testid="collect-loan-error">{{ e }}</p>
+      }
       @if (loaded(); as d) {
-        <p class="muted">{{ d.loan.centerNameAr }} — {{ d.loan.villageNameAr }} · <span dir="ltr">{{ d.loan.number }}</span> · المتبقي {{ money(d.loan.figures.remaining) }}</p>
+        <p class="muted">{{ d.loan.centerNameAr }} — {{ d.loan.villageNameAr }} · <span dir="ltr">{{ d.loan.number }}</span> · الباقي على القرض {{ money(d.loan.figures.remaining) }}</p>
+        @if (late(); as l) {
+          <p class="ln-box ln-box--danger" data-testid="collect-late"><strong>{{ l.title }}</strong> <span>{{ l.text }}</span></p>
+        }
         <div class="formgrid">
           <ams-field
             label="قيمة القسط المدفوع"
             kind="number"
-            hint="اكتب المبلغ المستلم كما هو — لو أكثر أو أقل من القسط يوزَّع على الأقدم أولًا"
+            hint="اكتب المبلغ المستلم كما هو، ويُوزَّع على الأقدم أولًا"
             [minValue]="0"
             [(value)]="amount"
           />
@@ -77,21 +85,22 @@
         </div>
 
         @if (shownPreview(); as p) {
-          <section class="preview" data-testid="collect-preview" aria-label="محسوب تلقائيًا">
-            <dl class="deflist">
-              <dt>القسط المقرر</dt>
-              <dd class="num">{{ money(p.scheduledInstallment) }}</dd>
-              <dt>رقم القسط</dt>
-              <dd class="num">{{ p.nextInstallmentNo }}</dd>
-              <dt>أقساط متبقية بعد الدفع</dt>
-              <dd class="num">{{ p.installmentsLeftAfter }}</dd>
-              <dt>المتبقي بعده</dt>
-              <dd class="num" data-testid="collect-remaining-after">{{ money(p.remainingAfter) }}</dd>
-            </dl>
+          <section class="preview" data-testid="collect-preview" aria-label="ما يغطيه المبلغ" aria-live="polite">
             @if (blocking(); as b) {
               <p class="status status--bad" data-testid="collect-blocking">⚠ {{ b }} — <b>لا يمكن الحفظ</b></p>
             } @else {
-              <p class="sentence" data-testid="collect-sentence">{{ p.sentence }}</p>
+              <h3>ما يغطيه</h3>
+              @if (coverage().length) {
+                <dl class="deflist" data-testid="collect-coverage">
+                  @for (c of coverage(); track c.seqNo) {
+                    <dt [attr.data-seq]="c.seqNo">{{ c.label }}</dt>
+                    <dd class="num">{{ c.text }}</dd>
+                  }
+                </dl>
+              } @else {
+                <p data-testid="collect-sentence">{{ p.sentence }}</p>
+              }
+              <p class="muted">يبقى على القرض <b class="num" data-testid="collect-remaining-after">{{ money(p.remainingAfter) }}</b>، وعدد الأقساط الباقية <span class="num">{{ p.installmentsLeftAfter }}</span>.</p>
               @if (p.check === 'AmountDiffers') {
                 <p class="status status--warn" data-testid="collect-check">
                   <ams-pill variant="warning">⚠ المبلغ يختلف عن القسط</ams-pill> يُحفظ ويظهر في «تحتاج مراجعة»
@@ -103,14 +112,9 @@
           </section>
         }
       }
-
-      @if (error(); as e) {
-        <p class="inline-error" role="alert" data-testid="collect-error">{{ e }}</p>
-      }
-      <div class="form-actions">
-        <ams-button variant="ghost" (click)="closed.emit()">إلغاء</ams-button>
-        <ams-button variant="primary" data-testid="collect-save" [disabled]="busy() || !canSave()" (click)="save()">تحصيل</ams-button>
-      </div>
-    </div>
-  </ams-drawer>
-}
+    </fieldset>
+    @if (error(); as e) {
+      <p class="inline-error" role="alert" data-testid="collect-error">{{ e }}</p>
+    }
+  }
+</ams-quick-create>

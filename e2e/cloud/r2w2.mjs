@@ -103,14 +103,14 @@ try {
   proof.check('CSV downloads with Arabic headers', csv.includes('رقم القرض') && csv.includes('صافي المستحق') && csv.includes(fin11.number), `${download.suggestedFilename()} ${csv.length} bytes`);
   await proof.step(fm, 'loans › CSV');
 
-  // ─── 5. the loan page = the API; 5 tabs; print ───────────────────────────────────────────────────────
+  // ─── 5. the loan page = the API; its sections; print ───────────────────────────────────────────────────────
   const d = await must(FM, 'GET', `/api/finance/loans/${fin11.id}`);
   await visit(fm.page, `/finance/loans/${fin11.id}`);
   await fm.page.waitForSelector('[data-testid="loan-figures"]');
   const shown = {
     net: await text(fm.page, '[data-testid="fig-net"]'),
-    collected: await text(fm.page, '[data-testid="fig-collected"]'),
-    remaining: await text(fm.page, '[data-testid="fig-remaining"]'),
+    collected: await text(fm.page, '[data-testid="kpi-collected"]'),
+    remaining: await text(fm.page, '[data-testid="kpi-remaining"]'),
     paid: await text(fm.page, '[data-testid="fig-paid-count"]'),
     late: await text(fm.page, '[data-testid="fig-late"]'),
     month: await text(fm.page, '[data-testid="fig-month"]'),
@@ -126,10 +126,9 @@ try {
     kpiRemaining: money(d.loan.figures.remaining),
   };
   proof.check(`the loan page's figures = GET /loans/{id} (${d.loan.number})`, JSON.stringify(shown) === JSON.stringify(want), `shown ${JSON.stringify(shown)} want ${JSON.stringify(want)}`);
-  await proof.step(fm, 'loan page › ملخص');
-  for (const [label, sel, count] of [['الأقساط', '[data-testid="loan-schedule"] tbody tr', d.schedule.length], ['المدفوعات', '[data-testid="loan-payments"] tbody tr', d.payments.length], ['التواصل', '[data-testid="loan-contacts"] li', Math.max(1, d.contacts.length)], ['الإجراءات', '[data-testid="loan-actions-log"] dt', 3]]) {
-    await fm.page.getByRole('tab', { name: label, exact: true }).click();
-    await fm.page.waitForTimeout(250);
+  await proof.step(fm, 'loan page');
+  if (await fm.page.locator('[data-testid="schedule-expand"]').count()) await fm.page.click('[data-testid="schedule-expand"]');
+  for (const [label, sel, count] of [['الأقساط', '[data-testid="loan-schedule"] tbody tr', d.schedule.length], ['التحصيلات', '[data-testid="loan-payments"] tbody tr', d.payments.length], ['التواصل', '[data-testid="loan-contacts"] li', Math.max(1, d.contacts.length)], ['الإعفاء', '[data-testid="loan-writeoffs"] li', d.writeOffs.length]]) {
     const n = await fm.page.locator(sel).count();
     proof.check(`loan page › «${label}» rows = the API's`, n === count, `${n} vs ${count}`);
     await proof.step(fm, `loan page › ${label}`);

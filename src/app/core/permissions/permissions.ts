@@ -405,7 +405,7 @@ export const FinancePermissions = {
     Manage: 'Finance.Loans.Manage',
     /** Collect installments and log contacts. */
     Collect: 'Finance.Loans.Collect',
-    /** Request a write-off of the remaining balance (dangerous). */
+    /** Write off the remaining balance, at once (dangerous; the call asks for `Manage` too). */
     WriteOff: 'Finance.Loans.WriteOff',
     /** Loan settings, centers, villages, projects and funding types. */
     Setup: 'Finance.Loans.Setup',

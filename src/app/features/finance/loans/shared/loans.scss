@@ -79,15 +79,80 @@
   gap: var(--s2);
 }
 
-.ratio {
-  display: flex;
-  align-items: center;
+// A form of a loan window: one switch turns all of it off while a press runs.
+.ln-form {
+  display: grid;
   gap: var(--s3);
-  margin: var(--s2) 0 var(--s4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 
-  > ams-meter {
-    flex: 1;
-    min-width: 0;
+.ln-h {
+  margin: var(--s4) 0 var(--s2);
+  font-size: var(--fs-desc);
+  color: var(--heading);
+
+  .ln-form & {
+    margin-top: 0;
+  }
+}
+
+// What the window says first: what is late, what comes next, what a press will do.
+.ln-box {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+  color: var(--text-strong);
+  overflow-wrap: anywhere;
+
+  strong {
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+
+  &--danger {
+    border-color: var(--danger-bd);
+    background: var(--danger-bg);
+
+    strong {
+      color: var(--danger);
+    }
+  }
+
+  &--info {
+    border-color: var(--band-bd);
+    background: var(--band-bg);
+  }
+
+  &--success {
+    border-color: var(--success-bd);
+    background: var(--success-bg);
+  }
+}
+
+// The borrowers a search found.
+.picker {
+  list-style: none;
+  margin: var(--s2) 0;
+  padding: 0;
+
+  &__item {
+    width: 100%;
+    margin-bottom: var(--s1);
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-input);
+    background: var(--surface);
+    font: inherit;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
   }
 }
 

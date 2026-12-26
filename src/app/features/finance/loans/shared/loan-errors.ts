@@ -1,4 +1,4 @@
-import type { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import type { ErrorDisplayService } from '@core/errors/error-display.service';
 import { financeErrorMessage, problemCode } from '../../shared/finance-errors';
 
@@ -16,6 +16,7 @@ export const LOAN_WAY_OUT: Readonly<Record<string, string>> = {
   'Loan.NeedsManagerApproval': 'للمستفيد قرض آخر قائم — يلزم موافقة المدير قبل الصرف.',
   'Loan.SelfApproval': 'لا يوافق على القرض من سجّله — يوافق مدير آخر.',
   'Loan.WriteOffStale': 'الرصيد تغيّر — يجب إعادة الطلب.',
+  'Loan.WriteOffDraftWaiting': 'على القرض إعفاء قديم ما زال مسودة — رحّله أو ألغِه من «التسويات البسيطة» أولًا.',
   // R2W-FU4 (I-1, R2-FIX-2): existing loans.
   'Loan.OpeningLocked': 'سُجّل عليه تحصيل أو إعفاء — لا يمكن التعديل.',
   'Loan.ReverseWriteOffFirst': 'القرض معفى — اعكس الإعفاء أولًا ثم اعكس التحصيل.',
@@ -31,6 +32,9 @@ export function loanErrorMessage(error: unknown, errorDisplay: ErrorDisplayServi
   const wayOut = code ? LOAN_WAY_OUT[code] : undefined;
   return wayOut ?? financeErrorMessage(error, errorDisplay);
 }
+
+/** The call has no answer of the API's own (the line dropped, or a gateway or server failure): it may have acted. */
+export const unanswered = (error: unknown): boolean => error instanceof HttpErrorResponse && (error.status === 0 || error.status >= 500);
 
 /** `409 Loan.NationalIdTaken` names the existing borrower in `extensions.borrowerId`. */
 export function takenBorrowerId(error: unknown): string | null {

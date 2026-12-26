@@ -1,14 +1,19 @@
-// R2W4 (G4-B) → FRD W6: the quick collection form, now in the side window (ams-drawer; a bottom sheet on a phone).
-.collect {
-  display: grid;
-  gap: var(--s3);
-}
-
+// What the amount covers, and the check, under the collection form.
 .preview {
-  margin-top: var(--s2);
   padding: var(--s3) var(--s4);
   border: 1px solid var(--border);
   border-radius: var(--r-input);
+
+  h3 {
+    margin: 0;
+    font-size: var(--fs-body);
+    color: var(--heading);
+  }
+
+  .deflist {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    margin: var(--s2) 0;
+  }
 }
 
 .status {
@@ -20,23 +25,5 @@
 
   &--warn {
     color: var(--warning);
-  }
-}
-
-.picker {
-  list-style: none;
-  margin: var(--s2) 0;
-  padding: 0;
-
-  &__item {
-    width: 100%;
-    text-align: start;
-    padding: var(--s2) var(--s3);
-    border: 1px solid var(--border);
-    border-radius: var(--r-input);
-    background: var(--surface);
-    margin-bottom: var(--s1);
-    font: inherit;
-    color: inherit;
   }
 }

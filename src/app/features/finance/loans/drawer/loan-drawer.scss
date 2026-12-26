@@ -1,26 +1,37 @@
-// R2W2 (G5-B): the loan page's KPI strip and the sheet's three figure rows. Grid children are `minmax(0, 1fr)` so the
-// boxes wrap at 390px without a page scroll.
-.kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--s3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-input);
-  background: var(--surface);
+@use '../../../../../styles/breakpoints' as bp;
 
-  &__label {
-    font-size: 12px;
-    color: var(--text-3);
+// The status and the number are in the window's header on a wider screen; a phone's header is one line.
+.ln-head__band {
+  display: contents;
+
+  &--window {
+    display: none;
+  }
+}
+
+.ln-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+  margin: var(--s3) 0 var(--s4);
+
+  > div {
+    padding: var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-input);
   }
 
-  &__value {
-    font-size: 18px;
-    color: var(--heading);
+  dt {
+    font-size: var(--fs-label);
+    color: var(--text-2);
+  }
 
-    &--danger {
-      color: var(--danger);
-    }
+  dd {
+    margin: 0;
+    font-size: var(--fs-card);
+    font-weight: 700;
+    color: var(--heading);
+    overflow-wrap: anywhere;
   }
 }
 
@@ -29,46 +40,7 @@
   align-items: center;
 }
 
-.sheet-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  margin-top: var(--s3);
-}
-
-.sheet-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
-  gap: var(--s2);
-}
-
-.box {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-input);
-
-  span {
-    font-size: 12px;
-    color: var(--text-3);
-  }
-
-  .ok {
-    color: var(--success);
-  }
-
-  .warn {
-    color: var(--warning);
-  }
-
-  .bad {
-    color: var(--danger);
-  }
-}
-
-.contact-log {
+.ln-log {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -76,17 +48,40 @@
   li {
     padding: var(--s2) 0;
     border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
   }
 }
 
+.undone,
 tr.reversed td {
   text-decoration: line-through;
   color: var(--text-3);
 }
 
-.panel {
-  margin: var(--s3) 0;
-  padding: var(--s3) var(--s4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-input);
+.ln-foot__line {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+@include bp.bp-phone {
+  .ln-head__band--window {
+    display: contents;
+  }
+
+  .ln-figures {
+    > div {
+      padding: var(--s2);
+    }
+
+    dd {
+      font-size: var(--fs-body);
+    }
+  }
+
+  // The five columns fit a phone.
+  .ln-schedule th,
+  .ln-schedule td {
+    padding-inline: var(--s1);
+    font-size: var(--fs-label);
+  }
 }

@@ -741,8 +741,6 @@ async function loans() {
   await visit(page, `/finance/loans?tab=loans&open=${active}`);
   await settle(page);
   await tid(page, 'loan-head').waitFor();
-  await page.getByRole('tab', { name: 'الأقساط', exact: true }).click();
-  await page.waitForTimeout(300);
   const run = tid(page, 'schedule-paid-run');
   proof.check(`the window: the ${paidN} paid installments are one row «1–${paidN}»`, paidN >= 2 && (await run.count()) === 1 && (await run.innerText()).includes(`1–${paidN}`), (await run.innerText().catch(() => '')).replace(/\s+/g, ' '));
   proof.check(`…and ${13 - paidN} rows in all (1 run + ${12 - paidN})`, (await tid(page, 'loan-schedule').locator('tbody tr').count()) === 13 - paidN, '');
@@ -775,7 +773,7 @@ async function loans() {
   }
   await tid(page, 'collections-collect').click();
   await tid(page, 'collect-dialog').waitFor();
-  proof.check('«تحصيل قسط» opens the collection form in the side window', (await page.locator('ams-drawer [data-testid="collect-dialog"]').count()) === 1, '');
+  proof.check('«تحصيل قسط» opens the collection form in the side window', (await page.locator('[data-testid="collect-dialog"] [data-testid="drawer-window"]').count()) === 1, '');
   await page.screenshot({ path: join(OUT, 'frd-collect-side.png') });
   await page.keyboard.press('Escape');
   await clean(s, 'collect side window', mark);

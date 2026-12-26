@@ -1,0 +1,13 @@
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  margin: 0 0 var(--s2);
+}
+
+// The borrower's window opens above this one (`ams-quick-create` is at 72), under its own confirmation (74).
+.over {
+  display: contents;
+  --drawer-z: 73;
+}

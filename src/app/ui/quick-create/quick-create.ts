@@ -60,7 +60,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
             @if (secondLabel()) {
               <ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
             }
-            <ams-button [variant]="secondLabel() ? 'secondary' : 'primary'" [disabled]="busy()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button>
+            <ams-button [variant]="secondLabel() ? 'secondary' : 'primary'" [disabled]="busy() || saveDisabled()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button>
             <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إلغاء</ams-button>
             @if (showMore() && !detailed()) {
               <span class="qc__more">
@@ -80,7 +80,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
       [dirty]="dirty()"
       [testId]="testId()"
       [saveLabel]="saveLabel()"
-      (saved)="saved.emit()"
+      (saved)="onSave()"
       (closed)="closed.emit()"
     >
       <ng-container [ngTemplateOutlet]="fields" />
@@ -162,6 +162,8 @@ export class AmsQuickCreate {
   readonly dirty = input(false);
   readonly testId = input<string | null>(null);
   readonly saveLabel = input('حفظ');
+  /** The save button is off for now (an amount whose check has not answered yet, or that the server refuses). */
+  readonly saveDisabled = input(false);
   readonly moreLabel = input('المزيد من التفاصيل');
   /** Off when the entity has no field beyond the required ones. */
   readonly showMore = input(true);
@@ -201,7 +203,7 @@ export class AmsQuickCreate {
   }
 
   protected onSave(): void {
-    if (this.busy()) return;
+    if (this.busy() || this.saveDisabled()) return;
     this.saved.emit();
   }
 

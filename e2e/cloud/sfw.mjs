@@ -105,7 +105,7 @@ async function ensureStoreReader() {
 function windows(d) {
   return [
     // A loan row opens the loan page (G5-B); the loan window is the list's `?open=` deep link.
-    { key: 'loan', list: `/finance/loans?tab=loans&open=${d.loan}`, page: `/finance/loans/${d.loan}` },
+    { key: 'loan', firstHeight: 75, list: `/finance/loans?tab=loans&open=${d.loan}`, page: `/finance/loans/${d.loan}` },
     { key: 'po', list: '/inventory/purchase-orders', row: d.po, page: `/inventory/purchase-orders/${d.po}` },
     { key: 'po-kitchen', sizeKey: 'po', firstHeight: 75, list: '/kitchen/supply?tab=purchase-orders', row: d.kpo, page: `/kitchen/supply/purchase-orders/${d.kpo}` },
     { key: 'supplier', list: '/suppliers', row: d.supplier, page: `/suppliers/${d.supplier}` },
@@ -117,7 +117,7 @@ function windows(d) {
     { key: 'recon', list: '/finance/accounts?tab=reconciliations', row: d.recon, page: `/finance/reconciliations/${d.recon}` },
     { key: 'fin-category', list: '/settings?s=categories', row: d.category, page: null },
     { key: 'entry-form', list: '/finance/transactions?tab=entries', button: 'تسوية جديدة', page: null },
-    { key: 'loan-wizard', list: '/finance/loans?tab=loans&new=1', page: null, initial: WIN.l },
+    { key: 'loan-create', firstHeight: 75, list: '/finance/loans?tab=loans&new=1', page: null },
     // The product drawer is its edit form («تعديل»); a new product is the quick-create window (not a record window).
     { key: 'loan-product', list: '/finance/loans?tab=setup', button: 'تعديل', page: null },
   ].filter((w) => !ONLY || ONLY.includes(w.key));

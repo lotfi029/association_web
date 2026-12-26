@@ -30,9 +30,9 @@ function optionsWith(rows: readonly { readonly id: string; readonly nameAr: stri
 }
 
 /**
- * «تعديل المستفيد»: one loan borrower in the side window, opened over the loans dashboard, the loan window and the loan
- * wizard by a holder of `Finance.Loans.Manage`. `GET /borrowers/{id}`, `PUT /borrowers/{id}` (the fields of the wizard's
- * new-borrower step; `familyId` goes back as it was read) and `POST /borrowers/{id}/status`.
+ * «تعديل المستفيد»: one loan borrower in the side window, opened over the loans dashboard, the loan's window and the new
+ * loan's by a holder of `Finance.Loans.Manage`. `GET /borrowers/{id}`, `PUT /borrowers/{id}` (the fields of a new loan's
+ * new borrower; `familyId` goes back as it was read) and `POST /borrowers/{id}/status`.
  * - `saved`: the borrower changed, by a save or by «إيقاف» / «تفعيل»: the opener reads its data again. A save also emits
  *   `closed`; a change of status leaves the window open with everything typed.
  * - Closing with unsaved changes asks «تجاهل التغييرات؟» in the footer, like the finance create windows (`ams-quick-create`).

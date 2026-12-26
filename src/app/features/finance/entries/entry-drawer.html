@@ -174,7 +174,12 @@
           </section>
         }
         @if (error(); as msg) {
-          <p class="inline-error" data-testid="entry-action-error">{{ msg }}</p>
+          <p class="inline-error" data-testid="entry-action-error">
+            {{ msg }}
+            @if (onLoan() && e.loanId) {
+              <a [routerLink]="['/finance/loans', e.loanId]" data-testid="entry-to-loan">افتح القرض</a>
+            }
+          </p>
         }
       </div>
     }

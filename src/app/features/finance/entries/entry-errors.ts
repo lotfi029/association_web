@@ -15,6 +15,7 @@ export const ENTRY_WAY_OUT: Readonly<Record<string, string>> = {
   'Entry.AttachmentRequired': 'هذه التسوية تحتاج مستندًا — أرفق صورة المستند ثم رحّلها.',
   'Entry.CategoryMismatch': 'النوع المختار لا يناسب هذه الخانة أو الصندوق — اختر نوعًا آخر.',
   'Entry.RetypeExceedsOriginal': 'المبلغ أكبر مما تبقى من العملية الأصلية بلا تصحيح — أدخل مبلغًا أقل.',
+  'Entry.WriteOffOnLoan': 'هذه التسوية أعفت قرضًا — اعكس الإعفاء من نافذة القرض نفسه.',
   'Entry.NotPermitted': 'هذا القالب للمدير المالي فقط.',
   'Finance.PeriodReconciled': 'الفترة مقفلة بجرد أو مطابقة — اختر تاريخًا بعدها، أو اعكس ثم سجّل من جديد.',
   'Finance.SystemCategory': 'هذا النوع خاص بالنظام (قروض أو سداد مستحقات) — اختر نوعًا عاديًا.',

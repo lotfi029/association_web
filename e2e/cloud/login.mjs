@@ -55,6 +55,9 @@ export const ROLES = {
   DraftsFirst: 'kproof.draftsfirst@local',
   DraftsSecond: 'kproof.draftssecond@local',
   DraftsBuyer: 'kproof.draftsbuyer@local',
+  // The accounts reader (no role; Accounts, Reconciliation, Reports and Funds .View, on every fund): sees the accounts and
+  // their checks and changes nothing - created by e2e/cloud/accwin.mjs.
+  AccountsReader: 'kproof.accountsreader@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

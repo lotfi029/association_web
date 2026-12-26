@@ -54,6 +54,8 @@ export interface ReconciliationCandidate {
   readonly transactionId: string | null;
   readonly transactionNumber: string | null;
   readonly cleared: boolean;
+  /** The movement's document is of a fund the caller may not see: no id and no number. An older API does not send it. */
+  readonly otherFund?: boolean;
 }
 
 /** `ReconciliationDetail` — the `Preview*` figures are computed now (a Draft's live numbers); the stored

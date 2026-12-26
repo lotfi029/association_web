@@ -20,13 +20,13 @@ import { AmsEffectBox } from '@ui/effect-box/effect-box';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
-import { addDays, formatDateOnly, longDateCairo, todayCairo } from '@util/date';
+import { addDays, daysAgo, formatDateOnly, longDateCairo, todayCairo } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { accountBalances, documentLegs, effectLines, plainMoney, rowSign, signedMoney } from '../shared/effect';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
-import { transactionNextStep } from '../shared/next-step';
+import { accountsToCheck, transactionNextStep } from '../shared/next-step';
 import { CreatedTransaction, TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import type { EditableTransactionType } from '../transactions/transaction-form';
@@ -61,8 +61,8 @@ interface GoLink {
  *   window here; «تسوية بسيطة» (`Finance.Entries.Create`) opens the entry form on its tab (`?new=1`);
  * - «قائمة عملك»: the register's «تحتاج إجراء» documents (`GET /transactions?needsAction=true`, `…View`); «ترحيل» asks a
  *   confirm in a side window with the «ماذا بعد؟» lines from one `GET /accounts` (`…Accounts.View`); «أكمل البيانات» / «مراجعة» /
- *   «فتح» open the record window here. Accounts not reconciled for 30 days (the dashboard): «ابدأ المطابقة» / «ابدأ الجرد»
- *   (`Finance.Reconciliation.Prepare`). Late instalments (`GET /loans/dashboard` only with `Finance.Loans.View` and the
+ *   «فتح» open the record window here. Cash boxes not counted for 7 days (the same accounts list) and banks not checked for
+ *   30 (the dashboard), `accountsToCheck`: «جرد خزينة» / «مطابقة بنك» (`Finance.Reconciliation.Prepare`). Late instalments (`GET /loans/dashboard` only with `Finance.Loans.View` and the
  *   loan fund in scope): «تحصيل قسط» (`Finance.Loans.Collect`). Every source and button is gated, so no 403;
  * - «الأرصدة الآن»: the dashboard's funds, then cash / bank. «اذهب إلى»: the Finance tabs the user may open.
  * NOAPP: the pending-approvals metric is gone. The search box opens the register with `?search=`.
@@ -105,10 +105,12 @@ export class FinanceDashboardPage {
   private readonly loans = safeHttpResource<LoanDashboard>(() =>
     this.has(FinancePermissions.Loans.View) && this.loanReadiness.state() === 'ok' ? '/api/finance/loans/dashboard' : undefined,
   );
-  /** One accounts list for every «ترحيل» confirm on the page. */
+  /** Who may count a box or check a bank account. */
+  private readonly canCheck = computed(() => this.tabOpen('facc', 'reconciliations') && this.has(FinancePermissions.Reconciliation.Prepare));
+  /** One accounts list: every «ترحيل» confirm on the page, and the cash boxes to count. */
   private readonly balances = accountBalances(
     () => null,
-    () => this.has(FinancePermissions.Accounts.View) && this.has(FinancePermissions.Transactions.Submit),
+    () => this.has(FinancePermissions.Accounts.View) && (this.has(FinancePermissions.Transactions.Submit) || this.canCheck()),
   );
 
   // ─── «ماذا تريد أن تسجّل؟» ───────────────────────────────────────────────────────────────────────────────────────
@@ -153,7 +155,7 @@ export class FinanceDashboardPage {
   private readonly docs = computed(() => safeValue(this.waiting)?.items ?? []);
   private readonly stale = computed(() => {
     const d = safeValue(this.dashboard);
-    return d && this.tabOpen('facc', 'reconciliations') && this.has(FinancePermissions.Reconciliation.Prepare) ? d.accountsNotReconciled : [];
+    return d && this.canCheck() ? accountsToCheck(d.accountsNotReconciled, safeValue(this.balances.list), todayCairo()) : [];
   });
   private readonly late = computed(() => safeValue(this.loans)?.topLate ?? []);
 
@@ -183,9 +185,9 @@ export class FinanceDashboardPage {
       accounts.push({
         id: `acc:${a.accountId}`,
         icon: 'landmark',
-        title: `${a.nameAr} ${a.type === 'Cash' ? 'لم تُجرد' : 'لم يُطابق'} ${a.lastReconciled ? `منذ ${formatDateOnly(a.lastReconciled)}` : 'أبدًا'}`,
-        meta: `${enumLabel('accountType', a.type)} · ${a.number}`,
-        actions: [{ id: 'recon', label: a.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ المطابقة', variant: 'primary' }],
+        title: `${a.nameAr} ${a.type === 'Cash' ? 'لم تُجرد' : 'لم يُطابق'} ${a.lastReconciled ? daysAgo(a.lastReconciled) : 'من قبل'}`,
+        meta: [enumLabel('accountType', a.type), a.number, ...(a.lastReconciled ? [`${a.type === 'Cash' ? 'آخر جرد' : 'آخر مطابقة'} ${formatDateOnly(a.lastReconciled)}`] : [])].join(' · '),
+        actions: [{ id: 'recon', label: a.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك', variant: 'primary' }],
       });
     }
     const loans: AttentionItem[] = [];

@@ -1,19 +1,7 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="account" [open]="accountId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
-  @if (detail.value(); as v) {
-    <div amsDrawerFigure class="acc-figures" data-testid="account-figures">
-      <div class="tx-figure">
-        <span class="tx-figure__label">الرصيد</span>
-        <b class="tx-figure__num" dir="ltr">{{ money(v.balance) }}</b>
-      </div>
-      <div class="tx-figure" data-testid="account-after-drafts">
-        <span class="tx-figure__label">بعد ترحيل المسودات</span>
-        <b class="tx-figure__num" dir="ltr">{{ afterDrafts() === null ? '—' : money(afterDrafts()!) }}</b>
-      </div>
-    </div>
-  }
+<ams-drawer [pageLink]="pageLink()" sizeKey="account" [open]="accountId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs()" [(activeTabId)]="activeTabId" [lineOnPhone]="true" [tallOnPhone]="true" (closed)="closed.emit()">
   @if (canReconcile() && detail.value(); as v) {
     <div amsDrawerFoot class="tx-foot">
-      <ams-button variant="primary" data-testid="account-reconcile" (click)="reconcile()">{{ v.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ المطابقة' }}</ams-button>
+      <ams-button variant="primary" data-testid="account-reconcile" (click)="reconcile()">{{ v.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك' }}</ams-button>
     </div>
   }
   @if (detail.isLoading() && !detail.hasValue()) {
@@ -21,7 +9,19 @@
   } @else if (detailError(); as msg) {
     <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
   } @else if (detail.value(); as d) {
-    @if (!editing()) {
+    <div class="acc-figures" data-testid="account-figures">
+      <div class="tx-figure" data-testid="account-balance">
+        <span class="tx-figure__label">الرصيد</span>
+        <b class="tx-figure__num" dir="ltr">{{ money(d.balance) }}</b>
+      </div>
+      <div class="tx-figure" data-testid="account-after-drafts">
+        <span class="tx-figure__label">بعد ترحيل المسودات</span>
+        <b class="tx-figure__num" dir="ltr">{{ money(afterDrafts()) }}</b>
+      </div>
+    </div>
+    @if (activeTabId() === 'moves') {
+      <app-account-movements [accountId]="d.id" (changed)="onDocumentChanged()" />
+    } @else if (!editing()) {
       <dl class="deflist" data-testid="account-detail">
         <dt>الرقم</dt>
         <dd>{{ d.number }}</dd>
@@ -46,8 +46,8 @@
         <dd>{{ d.custodianNameAr || '—' }}</dd>
         <dt>الرصيد الافتتاحي</dt>
         <dd>{{ money(d.openingBalance) }} في {{ formatDateOnly(d.openingDate) }}</dd>
-        <dt>الرصيد الحالي</dt>
-        <dd class="num" data-testid="account-balance"><b>{{ money(d.balance) }}</b></dd>
+        <dt>{{ d.type === 'Cash' ? 'آخر جرد' : 'آخر مطابقة' }}</dt>
+        <dd data-testid="account-last-check">{{ d.lastReconciledOn ? formatDateOnly(d.lastReconciledOn) : d.lastReconciledOn === null ? (d.type === 'Cash' ? 'لم تُجرد من قبل' : 'لم يُطابق من قبل') : '—' }}</dd>
         <dt>ملاحظات</dt>
         <dd>{{ d.notes || '—' }}</dd>
         <dt>أُنشئ في</dt>

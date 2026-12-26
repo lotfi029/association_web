@@ -1,0 +1,30 @@
+// «البنوك» and «الخزائن», one under the other, each with its total.
+.acc-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s6);
+}
+
+.acc-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s2);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s1) var(--s3);
+
+    h2 {
+      font-size: var(--fs-card);
+      color: var(--heading);
+    }
+
+    strong {
+      font-size: var(--fs-card);
+      color: var(--heading);
+    }
+  }
+}

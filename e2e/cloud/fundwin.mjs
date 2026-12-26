@@ -10,7 +10,10 @@
 //      The search; the dates (desktop); a row opens the document's window over the fund, and closing it comes back
 //   3  «فتح كصفحة»: the same figures and documents, a document's window over the page, and Back to the list
 //   4  the old links open the fund here
-//   5  «الإعدادات»: the name and the notes are saved; someone is added to the list of who may use it, and removed
+//   5  «الإعدادات»: closing with a typed name asks first (✕, Escape, and on the fund's page the way back to the list), and
+//      «فتح كصفحة» is not offered meanwhile; the name and the notes are saved, and closing right after does not ask; two people
+//      are added to the list of who may use it, then removed one straight after the other while the list is read slowly: the
+//      buttons wait for it, and neither comes back
 //   6  stopping: refused with money, the reason said before any call; the API's own refusal shows in the window (a draft made
 //      meanwhile); done at zero; started again. The general fund has no such button
 //   7  who lacks a permission sees no tab and no button for it, and no call is refused: FundKeeper (no documents, no list of who
@@ -266,8 +269,52 @@ async function oldLinks(s, name, d) {
   await clean(s, `${name} old links`);
 }
 
+const question = (page) => tid(page, 'drawer-window').filter({ hasText: 'تغييرات لم تُحفظ' });
+const answer = (page, text) => question(page).getByRole('button', { name: text, exact: true }).click();
+
+/** 5: a typed name is never lost without a question: in the window, then on the page. Nothing is saved here. */
+async function typed(s, name, d) {
+  const { page } = s;
+  const label = `${name} typed`;
+  const input = tid(page, 'fund-form').locator('input');
+  const text = `${d.names.a} لم يُحفظ`;
+  const isOpen = () => new URL(page.url()).searchParams.get('open') === d.a;
+  await openFund(page, d.a);
+  await openSettings(page);
+  proof.check(`${label}: with nothing typed the page is offered`, (await tid(page, 'drawer-page-link').count()) === 1);
+  await input.fill(text);
+  await proof.until(`${label}: and not while a name is typed`, async () => (await tid(page, 'drawer-page-link').count()) === 0);
+  for (const [way, leave] of [['✕', () => tid(page, 'drawer-close').first().click()], ['Escape', () => page.keyboard.press('Escape')]]) {
+    await leave();
+    await question(page).waitFor({ timeout: 10000 });
+    await settled(page);
+    if (way === '✕') {
+      await page.screenshot({ path: join(OUT, `fundwin-leave-${name}.png`) });
+      await proof.axe(s, `${label} question`);
+      await clean(s, `${label} question`);
+    }
+    await answer(page, 'متابعة التعديل');
+    await proof.until(`${label}: ${way} asks, and staying keeps the window and the name`, async () => (await question(page).count()) === 0 && isOpen() && (await input.inputValue()) === text);
+  }
+  await tid(page, 'drawer-close').first().click();
+  await answer(page, 'تجاهل التغييرات');
+  await proof.until(`${label}: leaving closes the window`, async () => (await windows(page)) === 0 && !isOpen());
+
+  await openFund(page, d.a, `/finance/funds/${d.a}`);
+  await openSettings(page);
+  await input.fill(text);
+  const back = page.locator('app-detail-page .crumbs a');
+  await back.click();
+  await answer(page, 'متابعة التعديل');
+  await proof.until(`${label}: the page asks too, and staying keeps the name`, async () => (await question(page).count()) === 0 && new URL(page.url()).pathname === `/finance/funds/${d.a}` && (await input.inputValue()) === text);
+  await back.click();
+  await answer(page, 'تجاهل التغييرات');
+  await page.locator('app-funds-list-page').waitFor({ timeout: 15000 });
+  proof.check(`${label}: leaving goes where it was going, and nothing was saved`, new URL(page.url()).pathname === '/finance/funds' && (await fund(d.a)).nameAr === d.names.a, page.url());
+}
+
 /** 5: the name, the notes and who may use the fund. */
-async function settings(s, name, d, person) {
+async function settings(s, name, d, people) {
   const { page } = s;
   const label = `${name} settings`;
   await openFund(page, d.a);
@@ -283,20 +330,41 @@ async function settings(s, name, d, person) {
   const saved = await fund(d.a);
   proof.check(`${label}: the name and the notes are saved`, saved.nameAr === renamed && saved.notes === `KPROOF ملاحظة ${TAG}`, `${saved.nameAr} / ${saved.notes}`);
   await proof.until(`${label}: the list behind has the new name`, async () => flat(await page.locator(`[data-row-id="${d.a}"]`).first().innerText()).includes(flat(renamed)));
+  await tid(page, 'drawer-close').first().click();
+  await proof.until(`${label}: closing after a save does not ask`, async () => (await windows(page)) === 0);
+  await openFund(page, d.a);
+  await openSettings(page);
 
   const picker = page.locator('app-finance-employee-picker');
-  await picker.locator('.ams-entity-picker__input').fill(person.employeeNumber);
-  await picker.locator('[role="option"]', { hasText: person.employeeNumber }).first().click();
-  await tid(page, 'fund-settings').getByRole('button', { name: 'إضافة', exact: true }).click();
-  const row = tid(page, 'fund-access').locator('tr', { hasText: person.employeeNumber });
-  await row.waitFor({ timeout: 10000 });
-  await settled(page);
-  const access = async () => (await must('Admin', 'GET', `${F}/${d.a}/access`)).some((a) => a.employeeId === person.id);
-  proof.check(`${label}: someone is added to who may use it`, await access(), flat(await row.innerText()));
+  const row = (person) => tid(page, 'fund-access').locator('tr', { hasText: person.employeeNumber });
+  const removal = (person) => row(person).getByRole('button', { name: 'إزالة' });
+  const access = async () => (await must('Admin', 'GET', `${F}/${d.a}/access`)).map((a) => a.employeeId);
+  for (const person of people) {
+    await picker.locator('.ams-entity-picker__input').fill(person.employeeNumber);
+    await picker.locator('[role="option"]', { hasText: person.employeeNumber }).first().click();
+    await tid(page, 'fund-settings').getByRole('button', { name: 'إضافة', exact: true }).click();
+    await row(person).waitFor({ timeout: 10000 });
+    await settled(page);
+  }
+  const added = await access();
+  proof.check(`${label}: two people are added to who may use it`, people.every((p) => added.includes(p.id)), `${added.length} on the list`);
   await clean(s, `${label} access`);
-  await row.getByRole('button', { name: 'إزالة' }).click();
+
+  // The list is read slowly, so the second removal is pressed while the first one's list is still on its way.
+  const [first, second] = people;
+  const reads = (url) => url.pathname === `${F}/${d.a}/access`;
+  await page.route(reads, async (route) => {
+    if (route.request().method() === 'GET') await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await removal(first).click();
+  await proof.until(`${label}: after a removal the other button waits for the list`, async () => (await row(first).count()) === 0 && (await removal(second).isDisabled()));
+  await removal(second).click();
+  await proof.until(`${label}: the second removal goes through`, async () => (await row(second).count()) === 0);
   await settled(page);
-  await proof.until(`${label}: and removed`, async () => (await row.count()) === 0 && !(await access()));
+  await page.unroute(reads);
+  const left = await access();
+  proof.check(`${label}: both are gone, and the first did not come back`, people.every((p) => !left.includes(p.id)), `${left.length} on the list`);
 }
 
 /** 6: stopping. Returns the one refusal asked for. */
@@ -367,13 +435,14 @@ async function reader(browser, role, id, has) {
   }
 }
 
-async function walk(s, name, d, person, general) {
+async function walk(s, name, d, people, general) {
   try {
     await list(s, name, d);
     await fundWindow(s, name, d);
     await fundPage(s, name, d);
     await oldLinks(s, name, d);
-    await settings(s, name, d, person);
+    await typed(s, name, d);
+    await settings(s, name, d, people);
     await stopping(s, name, d, general);
   } catch (e) {
     proof.fail(`${name} threw: ${e.stack ?? e}`);
@@ -388,12 +457,13 @@ try {
   await tokenFor('Admin');
   const fin = await finlib();
   const base = ['Finance.Funds.View', 'Finance.Funds.AllFunds'];
-  await ensureGrantedUser({ email: 'kproof.fundkeeper@local', userName: 'kproof.fundkeeper', nationalId: '29001010199951', lastNameAr: 'أمين الصناديق', grants: [...base, 'Finance.Funds.Manage'] });
+  const keeper = await ensureGrantedUser({ email: 'kproof.fundkeeper@local', userName: 'kproof.fundkeeper', nationalId: '29001010199951', lastNameAr: 'أمين الصناديق', grants: [...base, 'Finance.Funds.Manage'] });
   const gate = await ensureGrantedUser({
     email: 'kproof.fundgate@local', userName: 'kproof.fundgate', nationalId: '29001010199952', lastNameAr: 'مسؤول الوصول', grants: [...base, 'Finance.Funds.AssignAccess', 'Finance.Transactions.View'],
   });
   for (const role of ['FundKeeper', 'FundGate', 'Accountant']) await tokenFor(role);
-  const person = await must('Admin', 'GET', `/api/employees/${gate.id}`);
+  const people = [];
+  for (const { id } of [gate, keeper]) people.push(await must('Admin', 'GET', `/api/employees/${id}`));
   const data = {};
   for (const { name } of WIDTHS) data[name] = await makeFunds(fin, name);
   log(`data ${TAG}: two funds for each width`);
@@ -401,7 +471,7 @@ try {
 
   const sessions = [];
   for (const { name, options } of WIDTHS) sessions.push([await login(browser, 'Admin', options), name]);
-  await Promise.all(sessions.map(([s, name]) => walk(s, name, data[name], person, fin.FUND.general())));
+  await Promise.all(sessions.map(([s, name]) => walk(s, name, data[name], people, fin.FUND.general())));
 
   await reader(browser, 'FundKeeper', data.desktop.a, { documents: false, edit: true, access: false });
   await reader(browser, 'FundGate', data.desktop.a, { documents: true, edit: false, access: true });

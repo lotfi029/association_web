@@ -178,6 +178,48 @@ describe('the finance routes', () => {
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
   });
 
+  const FUND = { id: ID, code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: null, balance: 0, cashBalance: 0, bankBalance: 0, accountCount: 0 };
+  const handle = (req: { url: string }) => of(new HttpResponse({ body: req.url === `/api/finance/funds/${ID}` ? FUND : [] }));
+
+  it('a fund\'s page asks before a typed name is left, and stays or goes by the answer', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([...detailRoutes(), { path: 'home', children: [] }]),
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle } },
+        { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(`/finance/funds/${ID}`);
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const found = <T extends Element>(find: () => T | null | undefined): Promise<T> =>
+      vi.waitFor(
+        () => {
+          harness.detectChanges();
+          const it = find();
+          expect(it).toBeTruthy();
+          return it!;
+        },
+        { timeout: 4000, interval: 20 },
+      );
+    const button = (name: string) => found(() => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name));
+    (await found(() => el.querySelector<HTMLElement>('#tab-fund-settings'))).click();
+    const name = await found(() => el.querySelector<HTMLInputElement>('[data-testid="fund-form"] input'));
+    name.value = 'صندوق المدارس';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    harness.detectChanges();
+
+    const stays = router.navigateByUrl('/home');
+    (await button('متابعة التعديل')).click();
+    expect(await stays).toBe(false);
+    expect(router.url).toBe(`/finance/funds/${ID}`);
+    const goes = router.navigateByUrl('/home');
+    (await button('تجاهل التغييرات')).click();
+    expect(await goes).toBe(true);
+    expect(router.url).toBe('/home');
+  });
+
   const FUNDS = 'app-funds-list-page';
   const CATEGORIES = 'app-categories-list-page';
   const SETTINGS = 'app-finance-settings-page';
@@ -231,7 +273,7 @@ describe('the finance routes', () => {
       providers: [
         provideRouter([...LEGACY_ROUTES, ...hubRoutes(), { path: 'not-authorized', children: [] }]),
         provideHttpClient(),
-        { provide: HttpBackend, useValue: { handle: () => of(new HttpResponse({ body: [] })) } },
+        { provide: HttpBackend, useValue: { handle } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has, hasAny: (ps: readonly string[]) => ps.some(has) } },
         { provide: NavBadgeService, useValue: { count: () => null } },
       ],

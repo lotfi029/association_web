@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { recordPageLink } from '@core/nav/record-pages';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
@@ -20,6 +20,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField } from '@ui/field/field';
 import { AmsKpiRow } from '@ui/kpi-row/kpi-row';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
@@ -53,7 +54,7 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-fund-drawer',
   imports: [
-    AmsButton, AmsDateRange, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLoadError, AmsLoading, AmsPager, AmsPhoneFilters, AmsPill, AmsTabs,
+    AmsButton, AmsDateRange, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPager, AmsPhoneFilters, AmsPill, AmsTabs,
     FinanceEmployeePicker, NgTemplateOutlet, TransactionDrawer,
   ],
   templateUrl: './fund-drawer.html',
@@ -65,8 +66,9 @@ export class FundDrawer {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
-  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
-  protected readonly pageLink = computed(() => recordPageLink('fund', this.fundId(), (p) => this.permissions.has(p)));
+  /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4).
+   * Not while something is typed: the way there does not ask. */
+  protected readonly pageLink = computed(() => (this.dirty() ? null : recordPageLink('fund', this.fundId(), (p) => this.permissions.has(p))));
   /** On the record's page there is no window header: the content says all of it. */
   protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
   protected readonly number = number;
@@ -246,8 +248,21 @@ export class FundDrawer {
     await this.run('form', async () => {
       await firstValueFrom(this.api.update(d.id, { nameAr: f.nameAr.trim(), notes: f.notes.trim() || null }));
       this.refillForm = true;
+      // What was saved is what the form is compared with from now on, not only once the fund is read again.
+      if (this.loadedId() === d.id) this.detail.value.update((now) => now && { ...now, nameAr: f.nameAr.trim(), notes: f.notes.trim() || null });
       this.toast.show('حُفظ الصندوق.', 'success');
     });
+  }
+
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** Asks about a typed name or notes; on the fund's page the route's `leaveGuard` asks here. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.busy(), changed: this.dirty() });
+  }
+
+  protected async close(): Promise<void> {
+    if (await this.mayLeave()) this.closed.emit();
   }
 
   // ─── «الإعدادات»: active or stopped ──────────────────────────────────────────────────────
@@ -274,6 +289,8 @@ export class FundDrawer {
   protected readonly newEmployee = signal<FinanceEmployeeLookupItem | null>(null);
   protected readonly accessRows = computed(() => safeValue(this.access) ?? []);
   protected readonly accessIds = computed(() => this.accessRows().map((a) => a.employeeId));
+  /** Every change sends the whole list, so none is made until the list the last one left has been read. */
+  protected readonly accessHeld = computed(() => this.busy() || this.access.isLoading());
 
   protected grantorName(id: string): string {
     return this.grantors().get(id)?.fullNameAr ?? '—';
@@ -301,9 +318,13 @@ export class FundDrawer {
   }
 
   private async putAccess(fundId: string, employeeIds: readonly string[], message: string): Promise<void> {
+    if (this.accessHeld()) return;
     await this.run('access', async () => {
       await firstValueFrom(this.api.setAccess(fundId, [...new Set(employeeIds)]));
       this.toast.show(message, 'success');
+      if (this.loadedId() !== fundId) return;
+      // Setting the rows also drops a read asked for before the save, which would bring the old list back.
+      this.access.value.update((rows) => rows?.filter((r) => employeeIds.includes(r.employeeId)));
       this.access.reload();
     });
   }

@@ -171,6 +171,55 @@ export interface KitchenFinanceReport {
   readonly fundingReversed?: number;
 }
 
+/** `opening + net + other = closing` and `net = income − expense`. `other` is every other movement: transfers, loans, count
+ * differences, starting balances, and a reversed document and its reversal, each on its own date. */
+export interface SummaryFigures {
+  readonly opening: number;
+  readonly income: number;
+  readonly expense: number;
+  readonly net: number;
+  readonly other: number;
+  readonly closing: number;
+}
+
+export interface SummaryFund extends SummaryFigures {
+  readonly fundId: string;
+  readonly fundNameAr: string;
+}
+
+/** `opening` and `closing` are the part of the funds shown, not the account's own balance. */
+export interface SummaryAccount {
+  readonly accountId: string;
+  readonly number: string;
+  readonly nameAr: string;
+  readonly type: string;
+  readonly opening: number;
+  readonly closing: number;
+}
+
+/** `required`: the installments due in the period; `collected`: the collections dated in it; `difference` = required −
+ * collected, below zero when more was collected. */
+export interface SummaryLoans {
+  readonly required: number;
+  readonly collected: number;
+  readonly difference: number;
+}
+
+/** `GET /reports/summary?from&to&fundId`. `loans` is null when the caller may not see the loan fund's figures, or asked for
+ * another fund. */
+export interface SummaryReport {
+  readonly from: string;
+  readonly to: string;
+  readonly funds: readonly SummaryFund[];
+  readonly total: SummaryFigures;
+  readonly accounts: readonly SummaryAccount[];
+  readonly cashOpening: number;
+  readonly cashClosing: number;
+  readonly bankOpening: number;
+  readonly bankClosing: number;
+  readonly loans: SummaryLoans | null;
+}
+
 export interface RegisterRow {
   readonly id: string;
   readonly number: string;

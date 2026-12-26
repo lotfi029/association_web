@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
+import { type DateRangePreset, datePresetRange, formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { XlsxExportInfo } from '@core/http/download';
 import { reportCategory } from '@core/nav/ia';
@@ -14,10 +14,12 @@ import { ReportQuery } from '@core/report/report-query';
 import { FinanceReportParams, FinanceReportsApiService } from '@data/finance/finance-reports-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel, enumOptions } from '@util/enum-labels';
+import { PRESET_LABELS } from '@ui/field/date-range';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
 import type { ReportCellVm, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { AmsSegmented } from '@ui/segmented/segmented';
 import type { SortValue } from '@util/sort-rows';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
 import {
@@ -70,7 +72,7 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
  */
 @Component({
   selector: 'app-finance-reports-page',
-  imports: [AmsReportShell],
+  imports: [AmsReportShell, AmsSegmented],
   template: `
     <ams-report-shell
       [vm]="vm()"
@@ -88,7 +90,11 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       [readAll]="readAll"
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
-    />
+    >
+      @if (periods().length > 0) {
+        <ams-segmented reportPeriod label="الفترة" [options]="periods()" [value]="period()" (valueChange)="pickPeriod($event)" data-testid="report-preset" />
+      }
+    </ams-report-shell>
   `,
 })
 export class FinanceReportsPage {
@@ -126,6 +132,23 @@ export class FinanceReportsPage {
 
   constructor() {
     this.fundScope.ensureLoaded();
+  }
+
+  // ─── the ready periods of a report that names some («ملخص الحسابات») ───────────────────────────────────────────────
+  protected readonly periods = computed(() => (this.report().periods ?? []).map((value) => ({ value, label: PRESET_LABELS[value] })));
+  /** The ready period on screen; '' for dates of the person's own. */
+  protected readonly period = computed(() => {
+    const { from, to } = this.query.values();
+    return this.periods().find(({ value }) => {
+      const range = datePresetRange(value, todayCairo());
+      return range.from === from && range.to === to;
+    })?.value ?? '';
+  });
+  protected pickPeriod(value: string): void {
+    const range = datePresetRange(value as DateRangePreset, todayCairo());
+    // One write to the address, so the report is asked for once.
+    this.query.type('from', range.from);
+    this.query.set('to', range.to);
   }
 
   private hasKind(kind: FinanceReportFilterDef['kind']): boolean {

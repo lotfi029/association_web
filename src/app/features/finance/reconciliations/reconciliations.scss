@@ -18,7 +18,8 @@
   > .formgrid,
   > .note,
   > .banner,
-  > .hint {
+  > .hint,
+  > .inline-error {
     margin: 0;
   }
 
@@ -236,6 +237,13 @@
   color: var(--text);
   font: inherit;
   text-align: end;
+
+  // A finger's height, and 16px so the phone does not zoom in on each box.
+  @include bp.bp-phone {
+    width: 128px;
+    height: 44px;
+    font-size: 16px;
+  }
 }
 
 .lines tfoot td {

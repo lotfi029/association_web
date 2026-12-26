@@ -15,23 +15,32 @@
   } @else if (starting()) {
     @if (canPrepare()) {
       <div class="check" data-testid="reconciliation-create">
-        @if (!isCash()) {
+        @if (!isCash() && !checkedToday()) {
           <p class="lock" role="note" data-testid="lock-sentence">{{ lock() }}</p>
         }
         <div class="formgrid">
           <ams-field [label]="words().account" kind="select" [options]="accountOptions()" [disabled]="busy()" [value]="accountId()" (valueChange)="setAccount($event)" />
-          <ams-field [label]="words().date" kind="date" [hint]="dateHint()" [disabled]="busy()" [value]="date()" (valueChange)="setDate($event)" />
+          @if (!checkedToday()) {
+            <ams-field [label]="words().date" kind="date" [hint]="dateHint()" [disabled]="busy()" [value]="date()" (valueChange)="setDate($event)" />
+          }
         </div>
+        @if (dateProblem(); as msg) {
+          <p class="inline-error" role="alert" data-testid="date-problem">{{ msg }}</p>
+        }
         @if (accountOptions().length === 0) {
           <p class="hint">لا {{ isCash() ? 'خزائن' : 'حسابات بنكية' }} نشطة في هذا النطاق.</p>
         }
-        <ng-container [ngTemplateOutlet]="figures" />
-        @if (mustBegin()) {
-          <p class="hint">{{ isCash() ? 'اضغط «متابعة» لنحسب الفرق عن المسجَّل حتى هذا التاريخ.' : 'بعد «متابعة» تظهر حركات الحساب حتى هذا التاريخ، ونحسب الفرق.' }}</p>
-        }
-        <button type="button" class="linkbtn" [attr.aria-expanded]="showNotes()" data-testid="check-notes-toggle" (click)="showNotes.set(!showNotes())">{{ showNotes() ? 'إخفاء الملاحظات' : 'إضافة ملاحظات' }}</button>
-        @if (showNotes()) {
-          <ams-field label="ملاحظات" [disabled]="busy()" [value]="notes()" (valueChange)="notes.set($event)" />
+        @if (checkedToday(); as text) {
+          <p class="note" role="status" data-testid="checked-today">{{ text }}</p>
+        } @else {
+          <ng-container [ngTemplateOutlet]="figures" />
+          @if (mustBegin()) {
+            <p class="hint">{{ isCash() ? 'اضغط «متابعة» لنحسب الفرق عن المسجَّل حتى هذا التاريخ.' : 'بعد «متابعة» تظهر حركات الحساب حتى هذا التاريخ، ونحسب الفرق.' }}</p>
+          }
+          <button type="button" class="linkbtn" [attr.aria-expanded]="showNotes()" data-testid="check-notes-toggle" (click)="showNotes.set(!showNotes())">{{ showNotes() ? 'إخفاء الملاحظات' : 'إضافة ملاحظات' }}</button>
+          @if (showNotes()) {
+            <ams-field label="ملاحظات" [disabled]="busy()" [value]="notes()" (valueChange)="setNotes($event)" data-testid="check-notes" />
+          }
         }
       </div>
     }
@@ -85,7 +94,7 @@
           @if (rec.cashCount.length > 0 && !isAmountOnly(rec.cashCount)) {
             <h3 class="sechead">العد بالفئات</h3>
             <div class="table-wrap" tabindex="0" role="region" aria-label="العد بالفئات">
-              <table class="lines" data-testid="cash-count">
+              <table class="lines ams-cards-phone" data-testid="cash-count">
                 <thead>
                   <tr>
                     <th scope="col">الفئة</th>
@@ -96,9 +105,9 @@
                 <tbody>
                   @for (line of rec.cashCount; track line.denomination) {
                     <tr>
-                      <td class="num">{{ money(line.denomination) }}</td>
-                      <td class="num">{{ number(line.count) }}</td>
-                      <td class="num">{{ money(line.total) }}</td>
+                      <td class="num" data-label="الفئة">{{ money(line.denomination) }}</td>
+                      <td class="num" data-label="العدد">{{ number(line.count) }}</td>
+                      <td class="num" data-label="القيمة">{{ money(line.total) }}</td>
                     </tr>
                   }
                 </tbody>
@@ -159,17 +168,22 @@
       @if (error(); as msg) {
         <p class="inline-error check__foot-line" role="alert" data-testid="reconciliation-error">{{ msg }}</p>
       }
-      @if (confirmingDiscard()) {
-        <p class="check__foot-line" role="alert" data-testid="dialog-discard">لم يُحفظ ما كتبته. اضغط «تجاهل» لتخرج دون حفظه.</p>
+      @if (askingText(); as text) {
+        <p class="check__foot-line" role="alert" data-testid="dialog-discard">{{ text }}</p>
       }
       @if (editing()) {
-        <ams-button variant="primary" [disabled]="locked() || searching()" data-testid="check-save" (click)="mustBegin() ? begin() : finish()">{{ saveLabel() }}</ams-button>
-        @if (!mustBegin()) {
-          <ams-button variant="secondary" [disabled]="locked() || searching()" data-testid="check-later" (click)="saveLater()">حفظ وإكمال لاحقًا</ams-button>
+        @if (!checkedToday()) {
+          <ams-button variant="primary" [disabled]="locked() || searching()" data-testid="check-save" (click)="mustBegin() ? begin() : finish()">{{ saveLabel() }}</ams-button>
+          @if (!mustBegin()) {
+            <ams-button variant="secondary" [disabled]="locked() || searching()" data-testid="check-later" (click)="saveLater()">حفظ وإكمال لاحقًا</ams-button>
+          }
         }
         @if (starting()) {
-          <ams-button [variant]="confirmingDiscard() ? 'danger' : 'ghost'" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">{{ confirmingDiscard() ? 'تجاهل' : 'إلغاء' }}</ams-button>
+          <ams-button [variant]="asking() === 'close' ? 'danger' : 'ghost'" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">{{ asking() === 'close' ? 'تجاهل' : 'إلغاء' }}</ams-button>
         } @else {
+          @if (asking() === 'close') {
+            <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إغلاق</ams-button>
+          }
           <span class="tx-foot__far">
             <ams-button variant="danger" [disabled]="locked()" data-testid="check-cancel" (click)="cancel()">{{ words().cancel }}</ams-button>
           </span>
@@ -193,7 +207,7 @@
     <ng-container [ngTemplateOutlet]="bookBox" />
     @if (byDenomination()) {
       <div class="table-wrap" tabindex="0" role="region" aria-label="العد بالفئات">
-        <table class="lines" data-testid="cash-count">
+        <table class="lines ams-cards-phone" data-testid="cash-count">
           <thead>
             <tr>
               <th scope="col">الفئة</th>
@@ -204,8 +218,8 @@
           <tbody>
             @for (den of denominations(); track den) {
               <tr [attr.data-denomination]="den">
-                <td class="num">{{ money(den) }}</td>
-                <td class="num">
+                <td class="num" data-label="الفئة">{{ money(den) }}</td>
+                <td class="num" data-label="العدد">
                   <input
                     #box
                     class="count-input"
@@ -219,7 +233,7 @@
                     (input)="setCount(den, box.value)"
                   />
                 </td>
-                <td class="num">{{ money(den * countOf(den)) }}</td>
+                <td class="num" data-label="القيمة">{{ money(den * countOf(den)) }}</td>
               </tr>
             }
           </tbody>
@@ -227,7 +241,7 @@
             <tr>
               <td>الإجمالي</td>
               <td></td>
-              <td class="num" data-testid="count-total">{{ money(countTotal()) }}</td>
+              <td class="num" data-label="القيمة" data-testid="count-total">{{ money(countTotal()) }}</td>
             </tr>
           </tfoot>
         </table>

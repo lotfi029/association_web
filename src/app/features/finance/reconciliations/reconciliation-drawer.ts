@@ -1,5 +1,5 @@
 import type { DrawerChip } from '@ui/drawer/drawer';
-import { reconciliationResult } from '../shared/next-step';
+import { checkedToday, reconciliationResult } from '../shared/next-step';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -65,8 +65,9 @@ interface Figure {
  * - A count needs nothing saved to show its difference: it is made, filled and submitted by the one press at the end, or left
  *   open by «حفظ وإكمال لاحقًا». A bank check is made by «متابعة», because its movements are read from the check.
  * - `reconciliationId`: the check of that id. A Draft is the same form (`…Prepare`); its unsaved values are saved when the
- *   window closes. Before the submit the server's own difference is read and must be the one on screen: a movement posted
- *   meanwhile stops the press, and nothing is posted for a figure nobody saw.
+ *   window closes, except a reason, which the API takes only with the submit: the window says so first (`asking`).
+ *   Before the submit the server's own difference is read and must be the one on screen: a movement posted meanwhile stops
+ *   the press, and nothing is posted for a figure nobody saw.
  * - Every press runs alone (`locked`), and the id of a check made here is kept (`made`), so a second try never makes another.
  *   A failed step keeps everything typed.
  * - PendingApproval (left from before NOAPP): «ترحيل الفرق», «إعادة إلى المسودة» and «إلغاء». 409 `SnapshotChanged`, or a
@@ -113,7 +114,7 @@ export class ReconciliationDrawer {
   protected readonly starting = computed(() => this.id() === null && this.start() !== null);
   /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4).
    * Not while something typed is unsaved: the page would open without it. */
-  protected readonly pageLink = computed(() => (this.unsaved() ? null : recordPageLink('reconciliation', this.id(), (p) => this.permissions.has(p))));
+  protected readonly pageLink = computed(() => (this.unsaved() || this.unkept() ? null : recordPageLink('reconciliation', this.id(), (p) => this.permissions.has(p))));
 
   protected readonly canPrepare = computed(() => this.permissions.has(FinancePermissions.Reconciliation.Prepare));
   protected readonly canOpenTransactions = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
@@ -122,7 +123,14 @@ export class ReconciliationDrawer {
   protected readonly reasonError = signal<string | null>(null);
   /** Set by a 409 `Reconciliation.SnapshotChanged`; cleared by «إعادة إلى المسودة». */
   protected readonly snapshotChanged = signal(false);
-  protected readonly confirmingDiscard = signal(false);
+  /** The press that waits for a second one, because something typed would be lost by it. */
+  protected readonly asking = signal<'close' | 'later' | null>(null);
+  protected readonly askingText = computed(() => {
+    const press = this.asking();
+    if (!press) return null;
+    if (press === 'close' && this.starting()) return 'لم يُحفظ ما كتبته. اضغط «تجاهل» لتخرج دون حفظه.';
+    return `سبب الفرق لا يُحفظ إلا مع «${this.words().save}»، وستكتبه من جديد حين تكمل. اضغط «${press === 'later' ? 'حفظ وإكمال لاحقًا' : 'إغلاق'}» مرة أخرى للمتابعة دونه.`;
+  });
 
   protected readonly detail = safeHttpResource<ReconciliationDetail>(() => {
     const id = this.id();
@@ -176,6 +184,19 @@ export class ReconciliationDrawer {
       .map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` }));
   });
   protected readonly account = computed(() => this.accounts().find((a) => a.id === this.accountId()) ?? null);
+  /** «جُردت اليوم» / «طوبقت حتى اليوم»: no day is left to check, so nothing is asked. */
+  protected readonly checkedToday = computed(() => {
+    const account = this.starting() ? this.account() : null;
+    return account ? checkedToday(account, this.today()) : null;
+  });
+  /** A day the API refuses, said as soon as it is chosen: after today, or not after the last check. */
+  protected readonly dateProblem = computed(() => {
+    if (!this.starting() || this.checkedToday() || !this.date()) return null;
+    if (this.date() > this.today()) return 'التاريخ لا يكون بعد اليوم.';
+    const first = firstOpenDay(this.account()?.lastReconciledOn);
+    if (!first || this.date() >= first) return null;
+    return `اختر تاريخًا بعد آخر ${this.words().name} (${formatDateOnly(this.account()?.lastReconciledOn)}).`;
+  });
   protected readonly dateHint = computed(() => {
     const first = firstOpenDay(this.account()?.lastReconciledOn);
     const name = this.words().name;
@@ -233,8 +254,12 @@ export class ReconciliationDrawer {
   private readonly statementDirty = signal(false);
   private readonly ticksDirty = signal(false);
   private readonly reasonDirty = signal(false);
-  /** The API keeps a reason only with the submit, so a typed reason alone is nothing to save. */
+  /** What closing an open check saves. */
   private readonly unsaved = computed(() => this.countDirty() || this.statementDirty() || this.ticksDirty());
+  /** The API keeps a reason only with the submit. One hidden because there is no difference is not missed. */
+  private readonly reasonTyped = computed(() => this.editing() && this.reasonDirty() && this.reason().trim() !== '' && this.difference() !== 0);
+  /** What no save on closing keeps: the reason, and the date and the notes of a check not made yet. */
+  private readonly unkept = computed(() => this.reasonTyped() || (this.starting() && (this.date() !== this.today() || this.notes().trim() !== '')));
   /** The ticks were saved from this window. */
   private ticksSaved = false;
   /** The save on closing failed once: closing again leaves without it. */
@@ -288,7 +313,7 @@ export class ReconciliationDrawer {
         this.error.set(null);
         this.reasonError.set(null);
         this.snapshotChanged.set(false);
-        this.confirmingDiscard.set(false);
+        this.asking.set(null);
       });
     });
     effect(() => {
@@ -413,17 +438,23 @@ export class ReconciliationDrawer {
   private touch(dirty: { set(value: boolean): void }): void {
     dirty.set(true);
     this.leaveAnyway = false;
-    this.confirmingDiscard.set(false);
+    this.asking.set(null);
     this.error.set(null);
   }
 
   protected setAccount(id: string | null): void {
     this.accountId.set(id ?? '');
+    this.asking.set(null);
     this.error.set(null);
   }
   protected setDate(value: string): void {
     this.date.set(value);
+    this.asking.set(null);
     this.error.set(null);
+  }
+  protected setNotes(value: string): void {
+    this.notes.set(value);
+    this.asking.set(null);
   }
   protected setAmount(value: number | null): void {
     this.amount.set(value);
@@ -460,7 +491,7 @@ export class ReconciliationDrawer {
   }
   protected setReason(value: string): void {
     this.reason.set(value);
-    this.reasonDirty.set(true);
+    this.touch(this.reasonDirty);
     this.reasonError.set(null);
   }
 
@@ -486,7 +517,8 @@ export class ReconciliationDrawer {
     if (this.starting()) {
       if (!this.accountId()) return `اختر ${this.words().account}.`;
       if (!this.date()) return `${this.words().date} مطلوب.`;
-      if (this.date() > this.today()) return 'التاريخ لا يكون بعد اليوم.';
+      const refused = this.checkedToday() ?? this.dateProblem();
+      if (refused) return refused;
     }
     if (this.typed() === null) return this.isCash() ? 'اكتب المبلغ الذي عددته.' : 'اكتب رصيد كشف البنك.';
     return this.valueProblem();
@@ -583,6 +615,10 @@ export class ReconciliationDrawer {
   /** «حفظ وإكمال لاحقًا»: the check stays open, and opens again where it was left. */
   protected async saveLater(): Promise<void> {
     if (this.locked() || this.searching() || this.refuse(this.starting() ? this.problem() : this.valueProblem())) return;
+    if (this.reasonTyped() && this.asking() !== 'later') {
+      this.asking.set('later');
+      return;
+    }
     let other = false;
     const saved = await this.run(async () => {
       const check = await this.ensure();
@@ -597,11 +633,12 @@ export class ReconciliationDrawer {
     this.closed.emit();
   }
 
-  /** ✕, Escape and «إلغاء»: an open check keeps what was typed; one that was never made asks first. */
+  /** ✕, Escape and «إلغاء»: an open check keeps what was typed; one that was never made asks first, and so does a
+   * reason, which nothing here can keep. */
   protected async requestClose(): Promise<void> {
     if (this.busy()) return;
-    if (this.starting() && this.unsaved() && !this.confirmingDiscard()) {
-      this.confirmingDiscard.set(true);
+    if ((this.unkept() || (this.starting() && this.unsaved())) && this.asking() !== 'close' && !this.leaveAnyway) {
+      this.asking.set('close');
       return;
     }
     const id = this.id();
@@ -663,6 +700,7 @@ export class ReconciliationDrawer {
   private async run(action: () => Promise<void>): Promise<boolean> {
     if (this.busy()) return false;
     this.busy.set(true);
+    this.asking.set(null);
     this.error.set(null);
     this.reasonError.set(null);
     let done = true;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { accountNextStep, accountsToCheck, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, reviewRoute, transactionNextStep, type EntryStepRow, type ReviewRow, type TransactionStepRow } from './next-step';
+import { accountNextStep, accountsToCheck, checkedToday, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, reviewRoute, transactionNextStep, type EntryStepRow, type ReviewRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({
@@ -130,6 +130,17 @@ describe('accountNextStep (FRD)', () => {
     expect(accountNextStep({ type: 'Cash', isActive: true }, (p) => p !== FinancePermissions.Reconciliation.Prepare, today)).toBeNull();
     expect(accountNextStep({ type: 'Cash', isActive: true }, (p) => p !== FinancePermissions.Reconciliation.View, today)).toBeNull();
     expect(needsReconciliation({ type: 'Cash', isActive: false, lastReconciledOn: null }, today)).toBe(false);
+  });
+  it('an account already checked today offers nothing: the API takes no second check of the day', () => {
+    const at = (type: string, lastReconciledOn: string | null) => ({ type, isActive: true, lastReconciledOn });
+    for (const type of ['Cash', 'Bank']) {
+      expect(accountNextStep(at(type, today), ALL, today)).toBeNull();
+      expect(accountNextStep(at(type, '2026-12-18'), ALL, today)).not.toBeNull();
+    }
+    expect(checkedToday(at('Cash', today), today)).toBe('جُردت اليوم');
+    expect(checkedToday(at('Bank', today), today)).toBe('طوبقت حتى اليوم');
+    expect(checkedToday(at('Cash', '2026-12-18'), today)).toBeNull();
+    expect(checkedToday(at('Cash', null), today)).toBeNull();
   });
   it('a cash box is due from the seventh day after its last count, or when it was never counted', () => {
     const due = (lastReconciledOn: string | null, day = today) => needsReconciliation({ type: 'Cash', isActive: true, lastReconciledOn }, day);

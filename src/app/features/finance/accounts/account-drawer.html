@@ -3,6 +3,10 @@
     <div amsDrawerFoot class="tx-foot">
       <ams-button variant="primary" data-testid="account-reconcile" (click)="reconcile()">{{ v.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك' }}</ams-button>
     </div>
+  } @else if (checkedToday(); as text) {
+    <div amsDrawerFoot class="tx-foot">
+      <span class="muted" data-testid="account-checked-today">{{ text }}</span>
+    </div>
   }
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>

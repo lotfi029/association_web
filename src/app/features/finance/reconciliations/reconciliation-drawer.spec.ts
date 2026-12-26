@@ -6,7 +6,8 @@ import { Observable, delay, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
-import { todayCairo } from '@util/date';
+import { addDays, dateInputText, todayCairo } from '@util/date';
+import { ToastBus } from '@util/toast-bus';
 import { type CheckAccount, type CheckStart, ReconciliationDrawer } from './reconciliation-drawer';
 
 const API = '/api/finance/reconciliations';
@@ -18,12 +19,12 @@ const ACCOUNTS: readonly CheckAccount[] = [
 
 @Component({
   imports: [ReconciliationDrawer],
-  template: `<app-reconciliation-drawer [reconciliationId]="id()" [start]="start()" [accounts]="accounts" (closed)="close()" />`,
+  template: `<app-reconciliation-drawer [reconciliationId]="id()" [start]="start()" [accounts]="accounts()" (closed)="close()" />`,
 })
 class Host {
   readonly id = signal<string | null>(null);
   readonly start = signal<CheckStart | null>(null);
-  readonly accounts = ACCOUNTS;
+  readonly accounts = signal(ACCOUNTS);
   closes = 0;
   close(): void {
     this.closes++;
@@ -149,8 +150,9 @@ describe('ReconciliationDrawer: a count and a bank check in one window', () => {
     });
   });
 
-  const show = async (open: { start?: CheckStart; id?: string }) => {
+  const show = async (open: { start?: CheckStart; id?: string }, accounts = ACCOUNTS) => {
     const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.accounts.set(accounts);
     const el = fixture.nativeElement as HTMLElement;
     document.body.append(el);
     const settle = async () => {
@@ -180,6 +182,12 @@ describe('ReconciliationDrawer: a count and a bank check in one window', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await settle();
     };
+    const typeDate = async (iso: string) => {
+      const input = el.querySelector<HTMLInputElement>('input[data-date]')!;
+      input.value = dateInputText(iso);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    };
     const box = (entry: string) => el.querySelector<HTMLInputElement>(`[data-entry="${entry}"] input`)!;
     const tick = async (entry: string) => {
       box(entry).click();
@@ -189,7 +197,7 @@ describe('ReconciliationDrawer: a count and a bank check in one window', () => {
       by('drawer-close')!.click();
       await settle();
     };
-    return { host, el, settle, reopen, by, text, button, press, type, box, tick, close };
+    return { host, el, settle, reopen, by, text, button, press, type, typeDate, box, tick, close };
   };
   const count: CheckStart = { kind: 'CashCount', accountId: 'box' };
   const bank: CheckStart = { kind: 'BankStatement', accountId: 'bank' };
@@ -324,6 +332,115 @@ describe('ReconciliationDrawer: a count and a bank check in one window', () => {
     await w.close();
     expect(w.host.closes).toBe(2);
     expect(api.checks[0]).toMatchObject({ status: 'Draft', counted: 640 });
+  });
+
+  const lastChecked = (lastReconciledOn: string) => ACCOUNTS.map((a) => ({ ...a, lastReconciledOn }));
+
+  it('an account checked today says so, and asks for no figure', async () => {
+    const w = await show({ start: count }, lastChecked(TODAY));
+    expect(w.text('checked-today')).toBe('جُردت اليوم');
+    expect(w.by('check-typed')).toBeNull();
+    expect(w.by('check-save')).toBeNull();
+    await w.reopen({ start: bank });
+    expect(w.text('checked-today')).toBe('طوبقت حتى اليوم');
+    expect(w.by('check-typed')).toBeNull();
+    await w.close();
+    expect(w.host.closes).toBe(1);
+    expect(api.calls).toEqual([]);
+  });
+
+  it('a date up to the last check, or after today, is refused as it is typed', async () => {
+    const w = await show({ start: bank }, lastChecked(addDays(TODAY, -3)));
+    for (const [days, refused] of [[-3, true], [-2, false], [1, true], [0, false]] as const) {
+      await w.typeDate(addDays(TODAY, days));
+      expect(w.by('date-problem') !== null, `${days}`).toBe(refused);
+    }
+    await w.typeDate(addDays(TODAY, -3));
+    await w.type('check-typed', '10');
+    await w.press('check-save');
+    expect(api.calls).toEqual([]);
+  });
+
+  it('a date the newly picked account does not take is said at once, and nothing is made', async () => {
+    const w = await show({ start: count }, [...ACCOUNTS, { ...ACCOUNTS[0], id: 'box2', lastReconciledOn: addDays(TODAY, -1) }]);
+    await w.typeDate(addDays(TODAY, -4));
+    expect(w.by('date-problem')).toBeNull();
+    const select = w.el.querySelector('select')!;
+    select.value = 'box2';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await w.settle();
+    expect(w.text('date-problem')).toContain('بعد آخر جرد');
+    await w.type('check-typed', '10');
+    await w.press('check-save');
+    expect(api.calls).toEqual([]);
+  });
+
+  it('closing a new check asks first when only its date or its notes were written', async () => {
+    const w = await show({ start: count });
+    await w.typeDate(addDays(TODAY, -1));
+    await w.close();
+    expect(w.host.closes).toBe(0);
+    expect(w.by('dialog-discard')).not.toBeNull();
+    await w.close();
+    expect(w.host.closes).toBe(1);
+
+    await w.reopen({ start: count });
+    w.by('check-notes-toggle')!.click();
+    await w.settle();
+    await w.type('check-notes', 'ملاحظة');
+    await w.close();
+    expect(w.host.closes).toBe(1);
+    expect(w.by('dialog-discard')).not.toBeNull();
+    await w.press('dialog-cancel');
+    expect(w.host.closes).toBe(2);
+
+    await w.reopen({ start: count });
+    await w.close();
+    expect(w.host.closes).toBe(3);
+  });
+
+  it('closing an open check with a reason typed says it is not kept, then saves the count and leaves', async () => {
+    api.open({ counted: 900, lines: [{ denomination: 1, count: 900 }] });
+    const w = await show({ start: count });
+    await w.type('check-reason', 'فكة');
+    await w.close();
+    expect(w.host.closes).toBe(0);
+    expect(w.text('dialog-discard')).toContain('ستكتبه من جديد');
+    // Typing again is not a yes.
+    await w.type('check-typed', '800');
+    await w.close();
+    expect(w.host.closes).toBe(0);
+    expect(api.calls).toEqual([]);
+    await w.press('dialog-cancel');
+    expect(w.host.closes).toBe(1);
+    expect(api.checks[0]).toMatchObject({ status: 'Draft', counted: 800, reason: null });
+  });
+
+  it('«حفظ وإكمال لاحقًا» with a reason typed says it must be written again before it saves', async () => {
+    const w = await show({ start: count });
+    await w.type('check-typed', '800');
+    await w.type('check-reason', 'فكة');
+    await w.press('check-later');
+    expect(w.host.closes).toBe(0);
+    expect(api.calls).toEqual([]);
+    expect(w.text('dialog-discard')).toContain('ستكتبه من جديد');
+    await w.press('check-later');
+    expect(w.host.closes).toBe(1);
+    expect(api.checks[0]).toMatchObject({ status: 'Draft', counted: 800, reason: null });
+    expect(TestBed.inject(ToastBus).messages().at(-1)?.text).toContain('بقي الجرد مفتوحًا');
+  });
+
+  it('both tables of a count are cards on a phone: every cell of a row has its label', async () => {
+    const labels = (w: Awaited<ReturnType<typeof show>>) => {
+      expect(w.by('cash-count')!.classList.contains('ams-cards-phone')).toBe(true);
+      return [...w.by('cash-count')!.querySelectorAll('tbody tr:first-child td')].map((c) => c.getAttribute('data-label'));
+    };
+    const typing = await show({ start: count });
+    typing.by('count-switch')!.click();
+    await typing.settle();
+    expect(labels(typing)).toEqual(['الفئة', 'العدد', 'القيمة']);
+    api.open({ status: 'Approved', counted: 400, lines: [{ denomination: 200, count: 2 }] });
+    expect(labels(await show({ id: 'r1' }))).toEqual(['الفئة', 'العدد', 'القيمة']);
   });
 
   it('a bank check: every box ticked, the difference follows the ticks, the unticked one is not cleared', async () => {

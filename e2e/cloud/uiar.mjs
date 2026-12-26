@@ -1,10 +1,12 @@
 // UIA-R live proof: the Reports catalog and the shared report shell, through the real /login, zero 403, no GUID.
-// Data: the ledger needs more than two pages of movements and the balances two accounts to sort. Where there are fewer, one
-// KPROOF- donation receipt and two KPROOF- cash accounts are added, once, and stay (BR-007). Otherwise nothing is written.
+// Data: the ledger needs more than two pages of movements, the balances two accounts to sort, and the paged reports whose
+// order is checked more than one page. Where there is less, KPROOF- data is added once and stays (BR-007): donation receipts,
+// cash accounts, items in the kitchen warehouse, draft incomes. Otherwise nothing is written.
 //   node e2e/cloud/uiar.mjs
 import { fileURLToPath } from 'node:url';
 import { must } from './api.mjs';
-import { latinWords, launch, log, login, Proof, readUntil, settled, visit } from './login.mjs';
+import { kitchenItem } from './klib.mjs';
+import { failedCalls, latinWords, launch, log, login, Proof, readUntil, settled, visit } from './login.mjs';
 
 const proof = new Proof('uiar');
 const browser = await launch();
@@ -42,31 +44,84 @@ const nameOpens = async (page) => {
 
 const cairoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 const list = (data) => (Array.isArray(data) ? data : data.items);
+const ordered = (figures, turn) => figures.every((n, i) => i === 0 || turn * (n - figures[i - 1]) >= 0);
 
-/** Movements enough for a third page at 20 rows a page: one donation receipt, a line for each. */
-async function seedLedger() {
-  const wanted = 45;
-  const { totalCount } = await must('Admin', 'GET', '/api/inventory/reports/stock-ledger?page=0&pageSize=1');
-  if (totalCount >= wanted) return;
-  const find = async (path, name, body) => list(await must('Admin', 'GET', path)).find((x) => x.nameAr === name) ?? must('Admin', 'POST', path, { nameAr: name, ...body });
+/** One paged report of each module and the figure it is sorted by: where its rows come from, and what names a row on screen. */
+const PER_PAGE = 5;
+const PAGED = [
+  {
+    m: 'inventory', r: 'stock-balance', key: 'qty', label: 'الرصيد', filters: {},
+    api: '/api/inventory/reports/stock-balance', first: 0, size: 'pageSize', rows: (d) => d.rows, name: (x) => x.code ?? x.nameAr, figure: (x) => Number(x.qty.toFixed(3)),
+  },
+  {
+    m: 'kitchen', r: 'store-stock', key: 'qty', label: 'الرصيد', filters: {},
+    api: '/api/kitchen/reports/store-stock', first: 0, size: 'pageSize', rows: (d) => d, name: (x) => x.itemNameAr ?? '—', figure: (x) => Number(x.qty.toFixed(3)),
+  },
+  {
+    m: 'finance', r: 'register', key: 'amount', label: 'المبلغ', filters: { from: `${cairoToday().slice(0, 8)}01`, to: cairoToday(), fundId: '' },
+    api: '/api/finance/reports/register', first: 1, size: 'size', rows: (d) => d.rows, name: (x) => x.number, figure: (x) => Number(x.amount.toFixed(2)),
+  },
+];
+const addressOf = (report) => `/reports?m=${report.m}&r=${report.r}&pageSize=${PER_PAGE}${Object.entries(report.filters).map(([k, v]) => `&f.${k}=${v}`).join('')}`;
+/** Every row of a report from the API, a page after a page, in the server's order for `sort` ('' = the report's own). */
+async function everyRow(report, sort = '') {
+  const all = [];
+  for (let page = report.first; ; page++) {
+    const set = Object.entries({ ...report.filters, sort, page, [report.size]: 200 }).filter(([, v]) => v !== '');
+    const rows = report.rows(await must('Admin', 'GET', `${report.api}?${new URLSearchParams(set)}`));
+    all.push(...rows);
+    if (rows.length < 200) return all;
+  }
+}
+const named = (report, rows) => rows.map((x) => `${report.name(x).replace(/\s+/g, ' ').trim()} ${report.figure(x)}`);
+/** The rows on screen, a table's or a phone's cards: the code (or the name) of each and its figure under `label`. */
+const rowsShown = (page, label) =>
+  page.locator('[data-testid="report-view"]').evaluate((view, wanted) => {
+    const plain = (e) => (e?.textContent ?? '').replace(/[\u200e\u200f\u2066-\u2069↕↑↓]/g, '').replace(/\s+/g, ' ').trim();
+    const at = [...view.querySelectorAll('th')].findIndex((h) => plain(h) === wanted);
+    const line = (first, figure) => `${plain(first?.querySelector('.ams-name__code') ?? first)} ${Number(plain(figure).replace(/,/g, '').match(/-?\d+(\.\d+)?/)?.[0])}`;
+    const cards = [...view.querySelectorAll('.ams-table-card:not(.ams-table-card--footer)')].map((card) => {
+      const fields = [...card.querySelectorAll('.ams-table-card__field')];
+      const value = (field) => field?.querySelector('.ams-table-card__value');
+      return line(value(fields[0]), value(fields.find((f) => plain(f.querySelector('.ams-table-card__label')) === wanted)));
+    });
+    return cards.length ? cards : [...view.querySelectorAll('tbody tr')].map((tr) => line(tr.cells[0], tr.cells[at]));
+  }, label);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The KPROOF- record called `name` in a list, made when it is not there. */
+const find = async (path, name, body) => list(await must('Admin', 'GET', path)).find((x) => x.nameAr === name) ?? must('Admin', 'POST', path, { nameAr: name, ...body });
+/** One donation receipt into a main warehouse: a line for each [item name, quantity]. */
+async function receive(wanted) {
   const unit = await find('/api/inventory/uoms', 'KPROOF-UIAR وحدة', { symbol: null, allowsFractions: true });
   const group = await find('/api/inventory/item-groups', 'KPROOF-UIAR قسم', { parentId: null });
-  const item = await find('/api/inventory/items', 'KPROOF-UIAR صنف', { code: null, itemGroupId: group.id, stockUomId: unit.id, attributeIds: null, description: null });
+  const items = new Map();
+  for (const name of new Set(wanted.map(([name]) => name))) {
+    items.set(name, await find('/api/inventory/items', name, { code: null, itemGroupId: group.id, stockUomId: unit.id, attributeIds: null, description: null }));
+  }
   const donor = await find('/api/suppliers', 'KPROOF-UIAR متبرع', { supplierType: 'DonorOrganisation' });
-  const mine = await must('Admin', 'GET', '/api/inventory/warehouses/mine');
-  const warehouse = mine.warehouses.find((w) => w.isActive);
+  const active = (await must('Admin', 'GET', '/api/inventory/warehouses/mine')).warehouses.filter((w) => w.isActive);
+  const warehouse = active.find((w) => !w.isKitchenStore) ?? active[0];
   if (!warehouse) throw new Error('no warehouse to receive into');
   const header = {
     postingDate: cairoToday(), sourceWarehouseId: null, targetWarehouseId: warehouse.id, receiptKind: 'Donation', supplierId: donor.id, issueTo: null,
     familyId: null, beneficiaryId: null, purchaseOrderId: null, reason: null, referenceNumber: null, notes: 'KPROOF-UIAR',
   };
-  const lines = Array.from({ length: wanted - totalCount }, (_, i) => ({
-    itemId: item.id, uomId: null, qty: i + 1, rate: 10, countedQty: null, returnAgainstLineId: null, purchaseOrderLineId: null,
+  const lines = wanted.map(([name, qty]) => ({
+    itemId: items.get(name).id, uomId: null, qty, rate: 10, countedQty: null, returnAgainstLineId: null, purchaseOrderLineId: null,
     serialNumbers: null, autoNumber: false, unitIds: null, notes: null,
   }));
   const receipt = await must('Admin', 'POST', '/api/inventory/purchase-receipts', { header, lines });
   await must('Admin', 'POST', `/api/inventory/purchase-receipts/${receipt.id}/submit`, {});
-  log(`the ledger had ${totalCount} movements: a KPROOF- receipt of ${lines.length} lines added`);
+}
+
+/** Movements enough for a third page at 20 rows a page. */
+async function seedLedger() {
+  const wanted = 45;
+  const { totalCount } = await must('Admin', 'GET', '/api/inventory/reports/stock-ledger?page=0&pageSize=1');
+  if (totalCount >= wanted) return;
+  await receive(Array.from({ length: wanted - totalCount }, (_, i) => ['KPROOF-UIAR صنف', i + 1]));
+  log(`the ledger had ${totalCount} movements: a KPROOF- receipt of ${wanted - totalCount} lines added`);
 }
 
 /** Two accounts with different balances in the first fund the report lists, or there is nothing to sort. */
@@ -83,8 +138,38 @@ async function seedBalances() {
   log('two KPROOF- cash accounts added to the first fund');
 }
 
+/** More than one page of rows with different figures in each report of `PAGED`. */
+async function seedPaged() {
+  const enough = async (report) => new Set((await everyRow(report)).map(report.figure)).size > PER_PAGE;
+  const [balance, store, register] = PAGED;
+  // No figure is in the order the rows are made, so a sort has rows to move.
+  const figures = [40, 3, 12.5, 25, 7, 18, 5];
+  if (!(await enough(balance))) {
+    await receive(figures.map((qty, i) => [`KPROOF-UIAR ترتيب ${i + 1}`, qty]));
+    log(`a KPROOF- receipt of ${figures.length} items added to the balance`);
+  }
+  if (!(await enough(store))) {
+    for (const qty of figures) await kitchenItem('ترتيب', qty);
+    log(`${figures.length} KPROOF- items added to the kitchen warehouse`);
+  }
+  if (await enough(register)) return;
+  const fund = list(await must('Admin', 'GET', '/api/finance/funds')).find((f) => f.kind === 'General' && f.isActive);
+  const category = list(await must('Admin', 'GET', '/api/finance/categories')).find((c) => c.code === 'DONATIONS');
+  const account = await must('Admin', 'POST', '/api/finance/accounts', {
+    nameAr: 'KPROOF-UIAR خزنة المسودات', type: 'Cash', fundId: fund.id, bankName: null, bankBranch: null, accountNumber: null, iban: null, custodianEmployeeId: null, openingBalance: 0, openingDate: cairoToday(), notes: 'KPROOF-UIAR',
+  });
+  for (const amount of figures) {
+    await must('Admin', 'POST', '/api/finance/incomes', {
+      date: cairoToday(), amount, accountId: account.id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF', reference: null, notes: 'KPROOF-UIAR', kitchenId: null, seasonId: null,
+    });
+  }
+  log(`${figures.length} KPROOF- draft incomes added to the register`);
+}
+
 try {
   await seedLedger();
+  // Before the balances: it may add an account to another fund, which then lists first.
+  await seedPaged();
   await seedBalances();
   // ─── each role sees only its own modules in the catalog ───────────────────────────────────────────────────────────
   for (const [role, want] of [
@@ -126,9 +211,11 @@ try {
       const low = await footer(sk.page).locator('button, input').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.textContent.trim() || e.tagName));
       proof.check('Storekeeper (phone): every control of the footer is at least 44px tall', low.length === 0, low.join(', '));
     }
-    // OP-76: a paged report keeps plain titles (a phone has none), the movement comes first with its number under it, and
-    // its name opens the stock document in the side window for the one narrow role that reads it
-    proof.check(`Storekeeper (${where}): the ledger, a paged report, has nothing to sort by`, (await sorters(sk.page).count()) === 0 && (await sk.page.locator('th[aria-sort]').count()) === 0, '');
+    // The ledger sorts by its date only, since each row carries the balance after it (a phone has no titles). The movement
+    // comes first with its number under it, and its name opens the stock document in the side window for the one narrow role
+    // that reads it
+    const dated = (await sorters(sk.page).allInnerTexts()).map((t) => t.replace(/[↕↑↓]/, '').trim()).join();
+    proof.check(`Storekeeper (${where}): ${where === 'desktop' ? 'the ledger sorts by its date and by nothing else' : 'the ledger has no title to press'}`, dated === (where === 'desktop' ? 'التاريخ' : ''), dated);
     if (where === 'desktop') {
       const head = (await sk.page.locator('[data-testid="report-view"] th').first().innerText()).trim();
       proof.check('Storekeeper: the movement is the first column, its number under its name, left to right', head === 'الحركة' && (await sk.page.locator('tbody tr td:first-child .ams-name bdi[dir="ltr"]').count()) > 0, head);
@@ -173,7 +260,6 @@ try {
   });
   proof.check('the mark of a title not in use reads at 4.5:1 or more', contrast >= 4.5, contrast.toFixed(2));
   const figures = async () => (await first.locator('tbody tr td:last-child').allInnerTexts()).map((t) => Number(t.replace(/,/g, '').match(/-?\d+(\.\d+)?/)?.[0]));
-  const ordered = (list, turn) => list.every((n, i) => i === 0 || turn * (n - list[i - 1]) >= 0);
   const balance = first.locator('th button', { hasText: 'الرصيد' });
   await balance.click();
   await p.waitForURL(/[?&]sort=balance\b/);
@@ -193,10 +279,55 @@ try {
   proof.check('the account\'s name opens it in the side window, Escape closes it', account.opened && account.closed, JSON.stringify(account));
   await proof.axe(s, 'report › sorted (balances)');
   await proof.sweep(s, 'uiar-report-sorted', { table: true });
-  await visit(p, '/reports?m=finance&r=register&sort=amount');
-  await p.locator('[data-testid="report-view"]').waitFor({ timeout: 20000 });
-  proof.check('the register, a paged report, keeps plain titles though the address names a sort', (await sorters(p).count()) === 0 && (await sortedBy(p)).length === 0, '');
   await proof.step(s, 'reports › sort and name', { expectUrl: '/reports' });
+
+  // ─── a paged report of each module: the server sorts all of its rows, and the page shows them in that order ─────────
+  for (const report of PAGED) {
+    const { r, key, label } = report;
+    await visit(p, `${addressOf(report)}&page=2`);
+    await p.locator('[data-testid="report-view"] tbody tr').first().waitFor({ timeout: 20000 });
+    for (const [sort, turn, says] of [[key, 1, `ascending ${label}↑`], [`-${key}`, -1, `descending ${label}↓`]]) {
+      const all = await everyRow(report, sort);
+      proof.check(`${r}: the server gives more than one page, all in the order of «${label}» (${sort})`, all.length > PER_PAGE && ordered(all.map(report.figure), turn), `${all.length} rows`);
+      const from = s.net.length;
+      await p.locator('[data-testid="report-view"] th button', { hasText: label }).click();
+      await p.waitForURL((url) => url.searchParams.get('sort') === sort);
+      const wanted = named(report, all.slice(0, PER_PAGE));
+      const shown = await readUntil(() => rowsShown(p, label), (rows) => same(rows, wanted));
+      proof.check(`${r}: «${label}» pressed on page 2 (${sort}) shows the server's first rows on page 1, and says so`, same(shown, wanted) && !params(p).page && (await sortedBy(p)).join() === says, `${shown.join(' | ')} · ${(await sortedBy(p)).join()}`);
+      await settled(p);
+      const asked = s.net.slice(from).filter((c) => c.path.startsWith(`${report.api}?`)).map((c) => new URLSearchParams(c.path.split('?')[1]));
+      proof.check(`${r}: one press is one request, of page 1 (${sort})`, asked.length === 1 && asked[0].get('sort') === sort && asked[0].get('page') === String(report.first), asked.join(' ; '));
+      // The next page goes on in the same order; the second press then starts from page 2 again.
+      const next = named(report, all.slice(PER_PAGE, 2 * PER_PAGE));
+      await step(p, 'التالي').click();
+      await p.waitForURL(/[?&]page=2\b/);
+      const after = await readUntil(() => rowsShown(p, label), (rows) => same(rows, next));
+      proof.check(`${r}: page 2 goes on in the same order (${sort})`, same(after, next), after.join(' | '));
+    }
+    await proof.axe(s, `report › sorted by the server (${r})`);
+    await proof.step(s, `reports › ${r} sorted by the server`, { expectUrl: '/reports' });
+  }
+  await visit(p, '/reports?m=finance&r=register&sort=gone');
+  await p.locator('[data-testid="report-view"] tbody tr').first().waitFor({ timeout: 20000 });
+  proof.check('an address that names a column the register does not have: its own order, and nothing refused', (await sorters(p).count()) === (await p.locator('[data-testid="report-view"] th').count()) && (await sortedBy(p)).length === 0 && failedCalls(s.net).length === 0, failedCalls(s.net).join(', '));
+  await proof.step(s, 'reports › an unknown sort', { expectUrl: '/reports' });
+
+  // a phone shows cards and has no titles: the address carries the sort, and the cards follow it
+  {
+    const phone = await login(browser, 'Admin', { viewport: { width: 390, height: 844 } });
+    for (const report of PAGED) {
+      const sort = `-${report.key}`;
+      const wanted = named(report, (await everyRow(report, sort)).slice(0, PER_PAGE));
+      await visit(phone.page, `${addressOf(report)}&sort=${sort}`);
+      await phone.page.locator('[data-testid="report-view"] .ams-table-card').first().waitFor({ timeout: 20000 });
+      const shown = await readUntil(() => rowsShown(phone.page, report.label), (rows) => same(rows, wanted));
+      proof.check(`${report.r} (phone): the cards are the server's first rows (${sort}), with no title to press`, same(shown, wanted) && (await sorters(phone.page).count()) === 0, shown.join(' | '));
+      await proof.step(phone, `reports › ${report.r} sorted (phone)`, { expectUrl: '/reports' });
+    }
+    proof.check('phone: no call failed', failedCalls(phone.net).length === 0, failedCalls(phone.net).join(', '));
+    await phone.context.close();
+  }
 
   // ─── catalog: search, module buttons, badges, Arabic only, axe ──────────────────────────────────────────────────────
   await visit(p, '/reports');

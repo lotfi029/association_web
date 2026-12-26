@@ -121,6 +121,8 @@ export interface FinanceReportDef {
   readonly filters: readonly FinanceReportFilterDef[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
   readonly paged?: boolean;
+  /** The columns the endpoint of a paged report sorts by (`sort`); its files and the paper follow the same sort. */
+  readonly sortKeys?: readonly string[];
   /** A paged report that opens with metrics: the rows that fit the window leave room for them while they load. */
   readonly hasMetrics?: boolean;
   /** The most rows the endpoint gives in one page when it is not the usual 500; it refuses more. */
@@ -232,6 +234,23 @@ function movementView(r: MovementReport): FinanceReportView {
   };
 }
 
+const REGISTER_COLUMNS: readonly FinanceReportColumn[] = [
+  { key: 'name', label: 'المستند' },
+  { key: 'status', label: 'الحالة' },
+  { key: 'date', label: 'التاريخ' },
+  { key: 'amount', label: 'المبلغ', numeric: true },
+  { key: 'fund', label: 'الصندوق' },
+  { key: 'account', label: 'الحساب' },
+  { key: 'category', label: 'البند' },
+  { key: 'system', label: 'آلي' },
+  { key: 'review', label: 'يحتاج مراجعة' },
+  { key: 'created', label: 'أنشأه' },
+  { key: 'submitted', label: 'أرسله' },
+  { key: 'approved', label: 'اعتمده' },
+  { key: 'rejected', label: 'رفضه' },
+  { key: 'cancelled', label: 'ألغاه' },
+];
+
 // ─── the reports ───────────────────────────────────────────────────────────────────────────────────────────────────
 export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
   {
@@ -294,6 +313,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     paged: true,
     hasMetrics: true,
     maxPageSize: 200,
+    // Not by another column: each row carries the balance after it.
+    sortKeys: ['date'],
     totalCount: (data) => (data as AccountStatement).totalCount,
     view: (data) => {
       const r = data as AccountStatement;
@@ -487,6 +508,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     paged: true,
     hasMetrics: true,
     maxPageSize: 200,
+    // The five person columns sort by their time: the names are not in the finance database.
+    sortKeys: REGISTER_COLUMNS.map((c) => c.key),
     totalCount: (data) => (data as RegisterPage).totalCount,
     view: (data) => {
       const r = data as RegisterPage;
@@ -495,22 +518,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         metrics: [{ label: 'المستندات', value: number(r.totalCount) }],
         tables: [
           {
-            columns: [
-              { key: 'name', label: 'المستند' },
-              { key: 'status', label: 'الحالة' },
-              { key: 'date', label: 'التاريخ' },
-              { key: 'amount', label: 'المبلغ', numeric: true },
-              { key: 'fund', label: 'الصندوق' },
-              { key: 'account', label: 'الحساب' },
-              { key: 'category', label: 'البند' },
-              { key: 'system', label: 'آلي' },
-              { key: 'review', label: 'يحتاج مراجعة' },
-              { key: 'created', label: 'أنشأه' },
-              { key: 'submitted', label: 'أرسله' },
-              { key: 'approved', label: 'اعتمده' },
-              { key: 'rejected', label: 'رفضه' },
-              { key: 'cancelled', label: 'ألغاه' },
-            ],
+            columns: REGISTER_COLUMNS,
             rows: r.rows.map((x) => ({
               name: { text: enumLabel('transactionType', x.type), code: x.number, record: { kind: 'transaction', id: x.id } },
               status: pill(statusPill(x.status)),

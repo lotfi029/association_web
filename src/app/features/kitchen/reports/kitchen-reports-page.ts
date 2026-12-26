@@ -19,7 +19,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
-import { reportCell } from '@ui/report-shell/report-column';
+import { reportCell, sortKeysOf } from '@ui/report-shell/report-column';
 import type { ReportFilterVm, ReportSectionVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { safeRxResource } from '@util/safe-resource';
@@ -91,6 +91,7 @@ export class KitchenReportsPage {
     defaultFor: (param) => this.filter(param)?.default?.() ?? '',
     varies: (param) => !!this.filter(param)?.default,
     total: () => this.totalCount(),
+    sortKeys: () => sortKeysOf(this.report(), (p) => this.permissions.has(p)),
   });
   private filter(param: string) {
     return this.report()?.filters.find((f) => f.param === param);
@@ -235,13 +236,10 @@ export class KitchenReportsPage {
     return def.requires.every((p) => !!applied[p]) && !this.problem();
   });
 
+  /** The filters, the page and the sort, for the rows on screen, the files and the paper alike (those set their own page). */
   private requestParams(def: KitchenReportDef): Record<string, string | number> {
     const applied = this.query.applied();
-    const params: Record<string, string | number> = {};
-    if (def.columns) {
-      const page = this.query.wirePage();
-      for (const [k, v] of Object.entries(page)) params[k] = v;
-    }
+    const params: Record<string, string | number> = def.columns ? { ...this.query.wirePage(), ...this.query.wireSort() } : {};
     for (const f of def.filters) {
       const raw = applied[f.param];
       if (raw) params[f.param] = f.kind === 'number' ? Math.max(0, Math.trunc(Number(raw)) || 0) : raw; // the API binds whole numbers (int?)

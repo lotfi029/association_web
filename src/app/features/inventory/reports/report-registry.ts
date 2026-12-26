@@ -18,7 +18,7 @@ import type {
   RetirementSummary,
 } from '@data/inventory/models/lending.model';
 import type { ReferenceStore } from '@data/reference/reference-store';
-import type { ReportColumn } from '@ui/report-shell/report-column';
+import type { ReportColumn, ServerSort } from '@ui/report-shell/report-column';
 import { docStatusPill } from '@ui/status-flow/status-flow';
 import { enumLabel } from '@util/enum-labels';
 import { DOC_TABS, isDocType } from '../documents/shared/document-rules';
@@ -86,6 +86,8 @@ export interface ReportDef {
   readonly printable?: boolean;
   readonly filters: readonly ReportFilterDef[];
   readonly columns: readonly ReportColumnDef<unknown>[];
+  /** What the endpoint takes in `sort` (a paged report); its files and the paper follow the same sort. */
+  readonly serverSort?: ServerSort;
   fetch(
     api: InventoryReportsApiService,
     params: Record<string, unknown>,
@@ -144,6 +146,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'belowMinimum', label: 'تحت الحد الأدنى فقط', kind: 'checkbox' },
       { param: 'asOf', label: 'في تاريخ', kind: 'date' },
     ],
+    serverSort: 'columns',
     columns: [
       {
         key: 'name',
@@ -204,6 +207,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'from', label: 'من تاريخ', kind: 'date' },
       { param: 'to', label: 'إلى تاريخ', kind: 'date' },
     ],
+    serverSort: ['date'],
     columns: [
       {
         key: 'voucher',
@@ -269,6 +273,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
     serverCsv: 'low-stock',
     purchaseOrder: true,
     filters: [{ param: 'warehouseId', label: 'المخزن', kind: 'warehouse' }],
+    serverSort: 'columns',
     columns: [
       { key: 'item', label: 'الصنف', value: (r: LowStockRow) => r.itemNameAr, code: (r: LowStockRow) => r.itemCode },
       { key: 'warehouse', label: 'المخزن', value: (r: LowStockRow) => r.warehouseNameAr },
@@ -311,6 +316,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'from', label: 'من تاريخ', kind: 'date' },
       { param: 'to', label: 'إلى تاريخ', kind: 'date' },
     ],
+    serverSort: 'columns',
     columns: [
       {
         key: 'family',
@@ -352,6 +358,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'from', label: 'من تاريخ', kind: 'date' },
       { param: 'to', label: 'إلى تاريخ', kind: 'date' },
     ],
+    serverSort: 'columns',
     columns: [
       {
         key: 'supplier',
@@ -402,6 +409,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'supplierId', label: 'المتبرع', kind: 'supplier' },
       { param: 'familyId', label: 'المستفيد', kind: 'beneficiary' },
     ],
+    serverSort: 'columns',
     columns: [
       {
         key: 'family',
@@ -409,6 +417,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
         value: (r: LendingSummary, c) => beneficiaryName(c, r.familyId),
         code: (r: LendingSummary) => r.number,
         codeLabel: 'رقم الإعارة',
+        needs: 'Inventory.Beneficiaries.View',
       },
       {
         key: 'lentOn',
@@ -593,6 +602,7 @@ export const INVENTORY_REPORTS: readonly ReportDef[] = [
       { param: 'to', label: 'إلى تاريخ', kind: 'date' },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
     ],
+    serverSort: 'columns',
     columns: [
       {
         key: 'warehouse',

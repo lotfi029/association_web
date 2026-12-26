@@ -145,16 +145,74 @@ describe('FinanceReportsPage', () => {
       expect(opened).toEqual([{ kind: 'account', id: 'a2' }]);
     });
 
-    it('the register has the document first, its state in a pill, and plain titles', async () => {
-      const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', createdAtUtc: '2026-12-01T10:00:00Z' };
+    const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', createdAtUtc: '2026-12-01T10:00:00Z' };
+    const sorting = (el: Element) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
+
+    it('the register has the document first, its state in a pill, and every title sorts, who did it included', async () => {
       answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc], totalCount: 1 }) : null);
       const { el, settle } = await open('r=register');
       await settle();
       expect(names(el)[1]).toBe('TX-1');
       expect(el.querySelector('tbody .ams-pill--success')).not.toBeNull();
-      expect(el.querySelector('th button')).toBeNull();
+      expect(sorting(el)).toEqual(['المستند', 'الحالة', 'التاريخ', 'المبلغ', 'الصندوق', 'الحساب', 'البند', 'آلي', 'يحتاج مراجعة', 'أنشأه', 'أرسله', 'اعتمده', 'رفضه', 'ألغاه']);
       el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
       expect(opened).toEqual([{ kind: 'transaction', id: 't1' }]);
+    });
+
+    it('a pressed title of the register is one request, from page 1, and the rows stay as they come', async () => {
+      // The amounts are not in order: rows sorted again here would show.
+      const rows = [{ ...doc, number: 'TX-1', amount: 5 }, { ...doc, number: 'TX-2', amount: 9 }, { ...doc, number: 'TX-3', amount: 1 }];
+      answer = (req) => (req.url.endsWith('/register') ? ok({ rows: req.params.has('sort') ? [...rows].reverse() : rows, totalCount: 60 }) : null);
+      const { el, settle } = await open('r=register&page=2&pageSize=20');
+      await settle();
+      await press(el, 'المبلغ', settle);
+      await settle();
+      expect(address()).toMatchObject({ pageSize: '20', sort: 'amount' });
+      expect(address()['page']).toBeUndefined();
+      expect([...el.querySelectorAll('tbody .ams-name__code')].map((c) => c.textContent)).toEqual(['TX-3', 'TX-2', 'TX-1']);
+      expect(reportCalls('register').map((c) => `${c.params.get('page')} ${c.params.get('sort')}`)).toEqual(['2 null', '1 amount']);
+    });
+
+    it('the account statement sorts by its date only: each row carries the balance after it', async () => {
+      const row = { entryType: 'Income', number: 'TX-1', transactionId: 't1', date: '2026-12-01', amount: 5, running: 5 };
+      answer = (req) => (req.url.endsWith('/account-statement') ? ok({ rows: [row], totalCount: 1, nameAr: 'خزينة', number: 'AC-1', type: 'Cash', from: '2026-12-01', to: '2026-12-20', opening: 0, closing: 5 }) : null);
+      const { harness, el, settle } = await open('r=account&f.accountId=A1&f.from=2026-12-01&f.to=2026-12-20&sort=-date');
+      await settle();
+      expect(sorting(el)).toEqual(['التاريخ']);
+      await harness.navigateByUrl('/reports?m=finance&r=account&f.accountId=A1&f.from=2026-12-01&f.to=2026-12-20&sort=running');
+      await settle();
+      expect(reportCalls('account-statement').map((c) => c.params.get('sort'))).toEqual(['-date', null]);
+    });
+
+    it('the CSV, the Excel sheet and the paper of the register ask for the sort of the screen', async () => {
+      const real = [URL.createObjectURL, URL.revokeObjectURL] as const;
+      let files = 0;
+      URL.createObjectURL = () => (files++, 'blob:x');
+      URL.revokeObjectURL = () => undefined;
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      try {
+        answer = (req) => {
+          if (!req.url.endsWith('/register')) return null;
+          if (req.params.has('format')) return of(new HttpResponse({ body: new Blob(['x']) }));
+          // Two pages on screen, so the paper has to ask for the rest.
+          return ok({ rows: Array.from({ length: Math.min(6, Number(req.params.get('size'))) }, () => doc), totalCount: 6 });
+        };
+        const { settle, button } = await open('r=register&pageSize=5&sort=-created');
+        await settle();
+        const sorts = async (action: string, done: () => void) => {
+          const before = reportCalls('register').length;
+          button(action).click();
+          await vi.waitFor(done);
+          await settle();
+          return reportCalls('register').slice(before).map((c) => `${c.params.get('format')} ${c.params.get('sort')}`);
+        };
+        expect(await sorts('تصدير CSV', () => expect(files).toBe(1))).toEqual(['csv -created']);
+        expect(await sorts('تصدير Excel', () => expect(files).toBe(2))).toEqual(['xlsx -created']);
+        expect(await sorts('طباعة', () => expect(print).toHaveBeenCalled())).toEqual(['null -created']);
+      } finally {
+        click.mockRestore();
+        [URL.createObjectURL, URL.revokeObjectURL] = real;
+      }
     });
 
     it('a table that is a calculation keeps its order: its titles are plain', async () => {

@@ -45,6 +45,12 @@
     display: none !important;
   }
 
+  // These two are words of the report as well as buttons: a column's title, and the name that opens a row's record.
+  .ams-print .ams-sort,
+  .ams-print .ams-name__open {
+    display: inline !important;
+  }
+
   .ams-print table {
     width: 100%;
     border-collapse: collapse;

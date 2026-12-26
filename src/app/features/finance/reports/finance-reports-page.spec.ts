@@ -4,7 +4,8 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
+import { datePresetRange, todayCairo } from '@core/date/date';
+import { RECORD_WINDOW,RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { TYPING_DELAY_MS } from '@core/report/report-query';
 import { shown } from '@util/shown.fixture';
@@ -104,6 +105,26 @@ describe('FinanceReportsPage', () => {
     expect(address()).toMatchObject({ 'f.type': 'Income', 'f.fundId': '' });
     expect(address()['f.from']).toMatch(/^\d{4}-\d{2}-01$/);
     expect(address()['f.accountId']).toBeUndefined();
+  });
+
+  it('a ready period of the summary is one request and stays marked; other dates mark none; no other report has them', async () => {
+    const { harness, el, settle } = await open('r=summary');
+    const marked = () => [...el.querySelectorAll('[data-testid="report-preset"] [aria-checked="true"]')].map((b) => b.getAttribute('data-segment'));
+    expect(marked()).toEqual(['thisMonth']);
+    const before = reportCalls('summary').length;
+    el.querySelector<HTMLButtonElement>('[data-testid="report-preset"] [data-segment="lastMonth"]')!.click();
+    await settle();
+    await settle();
+    const { from, to } = datePresetRange('lastMonth', todayCairo());
+    expect(address()).toMatchObject({ 'f.from': from, 'f.to': to });
+    expect(reportCalls('summary').slice(before).map((c) => [c.params.get('from'), c.params.get('to')])).toEqual([[from, to]]);
+    expect(marked()).toEqual(['lastMonth']);
+    await harness.navigateByUrl('/reports?m=finance&r=summary&f.from=2026-01-05&f.to=2026-01-09');
+    await settle();
+    expect(marked()).toEqual([]);
+    await harness.navigateByUrl('/reports?m=finance&r=cash');
+    await settle();
+    expect(el.querySelector('[data-testid="report-preset"]')).toBeNull();
   });
 
   it('a paged report asks once for the rows the window holds, and offers at most the 200 its endpoint gives', async () => {

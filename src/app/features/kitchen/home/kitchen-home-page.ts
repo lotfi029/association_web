@@ -278,6 +278,8 @@ export class KitchenHomePage {
   protected readonly figures = computed<readonly Figure[]>(() => {
     const home = this.home.value();
     const kpis = home?.kpis;
+    // Of today's lines, as the list it opens; `producedToday` counts other days' lines too.
+    const made = kpis?.producedOfPlannedToday;
     const ready = home?.readyMeals;
     const byStatus = this.facets.value()?.facets['status'];
     const expiring = ready?.batchesExpiring ?? 0;
@@ -286,8 +288,8 @@ export class KitchenHomePage {
       {
         key: 'today',
         label: 'حصص اليوم',
-        value: kpis ? number(kpis.producedToday.value) : null,
-        unit: kpis ? `من ${number(kpis.plannedToday.value)}` : '',
+        value: made ? number(made.value) : null,
+        unit: kpis && made ? `من ${number(kpis.plannedToday.value)}` : '',
         caption: 'المنتج من المخطط',
         tone: 'neutral',
         to: list('/kitchen/production', 'lines'),

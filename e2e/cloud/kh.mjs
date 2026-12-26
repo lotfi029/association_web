@@ -5,7 +5,7 @@
 //   2. The rows are the API's, in its order, and the badge is its total; a page of more than it sent says so.
 //   3. A decision's button opens a window, here or on the page that owns it; an order that may be started is only looked at.
 //   4. «تأجيل للغد» hides a row, a reload keeps it hidden, and «إظهار المؤجلة» brings it back.
-//   5. Each figure is the API's, and the list it opens counts the same.
+//   5. Each figure is the API's, and the list it opens counts the same; «حصص اليوم» is the sum of its list's lines.
 //   6. The board's old addresses open the lines on «اليوم»; `tab=now` opens the home, and a line's address its window.
 //   Every step: no failed call, no visible id, no foreign date, no Latin word, nothing wider than the screen.
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kh.mjs [shots dir]
@@ -38,6 +38,15 @@ const read = (page, path) =>
     if (!res.ok) throw new Error(`${url} -> ${res.status}`);
     return res.json();
   }, path);
+/** Every line of the list «اليوم»: planned for today, the cancelled ones left out. */
+async function todaysLines(page) {
+  const [size, all] = [100, []];
+  for (let at = 0; ; at++) {
+    const rows = await read(page, `/api/kitchen/production-lines?from=${today}&to=${today}&status=Draft,AwaitingMaterials,Ready,InProduction,Produced&page=${at}&pageSize=${size}`);
+    all.push(...rows);
+    if (rows.length < size) return all;
+  }
+}
 /** Reads until `ok` holds, or 15 s have passed; answers the last value read, which the check then judges. */
 async function until(get, ok) {
   const end = Date.now() + 15000;
@@ -129,13 +138,19 @@ async function walk(browser, role, device) {
   const figures = await read(page, `/api/kitchen/home?from=${today}&to=${today}&groupBy=day`);
   const lines = permissions.includes('Kitchen.Production.View') ? await read(page, '/api/kitchen/production-lines/facets') : null;
   const api = {
-    today: figures.kpis.producedToday.value,
+    today: figures.kpis.producedOfPlannedToday?.value ?? null,
     ...(lines ? { waiting: lines.facets.status.AwaitingMaterials ?? 0 } : {}),
     ready: figures.readyMeals.servingsOnHand,
     expiring: figures.readyMeals.batchesExpiring,
   };
   const shown = await page.$$eval('[data-testid^="home-figure-"]', (els) => els.map((e) => [e.getAttribute('data-testid').slice('home-figure-'.length), e.querySelector('b').textContent.trim()]));
   proof.check(`${who}: the figures are the API's`, same(shown.map(([k, v]) => [k, digits(v)]), Object.entries(api)), JSON.stringify(shown));
+  if (lines) {
+    const planned = await todaysLines(page);
+    const sum = (key) => planned.reduce((n, l) => n + l[key], 0);
+    proof.check(`${who}: «حصص اليوم» is what the lines of its list made`, sum('producedServings') === api.today, `${sum('producedServings')} / ${api.today}`);
+    proof.check(`${who}: … out of what they planned`, sum('plannedServings') === figures.kpis.plannedToday.value, `${sum('plannedServings')} / ${figures.kpis.plannedToday.value}`);
+  }
   const LISTS = { today: 'today', waiting: 'waiting', ready: 'ready', expiring: 'soon' };
   for (const [key] of shown) {
     await home();

@@ -1554,7 +1554,10 @@ export interface KitchenHomeKpi {
 /** Reports/HomeContracts.cs */
 export interface KitchenHomeKpis {
   readonly plannedToday: KitchenHomeKpi;
+  /** What ended today, whatever day it was planned for. */
   readonly producedToday: KitchenHomeKpi;
+  /** What the lines planned for today made, the cancelled ones left out. An older API does not send it. */
+  readonly producedOfPlannedToday?: KitchenHomeKpi | null;
   readonly distributedToday: KitchenHomeKpi;
   readonly plannedInPeriod: KitchenHomeKpi;
   readonly producedInPeriod: KitchenHomeKpi;

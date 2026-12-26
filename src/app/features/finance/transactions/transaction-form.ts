@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { money } from '@core/format/format';
@@ -11,6 +11,7 @@ import type {
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';
 import { AccountPicker } from './account-picker';
+import type { MissingField } from './document-story';
 import { fundParam } from './transaction-labels';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -59,11 +60,9 @@ export function emptyTransactionForm(): TransactionFormValue {
   };
 }
 
-/** Puts the focus in the form's field with this label (`missingFields` names the fields by their labels). */
-export function focusFormField(root: HTMLElement, label: string | undefined): void {
-  const labels = [...root.querySelectorAll<HTMLLabelElement>('[data-testid="transaction-form"] label')];
-  const field = labels.find((l) => l.textContent?.trim() === label)?.htmlFor;
-  if (field) document.getElementById(field)?.focus();
+/** Puts the focus in one field of the form, by its key (`missingFields`). */
+export function focusFormField(root: HTMLElement, field: MissingField['field'] | undefined): void {
+  root.querySelector<HTMLElement>(`[data-testid="transaction-form"] [data-field="${field}"] :is(input, select)`)?.focus();
 }
 
 /** Who the money comes from, or goes to: one of these, never two (the API refuses a supplier and a family together). */
@@ -132,6 +131,8 @@ export class TransactionForm {
   readonly amountLocked = input(false);
   /** Made from needs: the payee is the need's family. */
   readonly payeeLocked = input(false);
+  /** What the form changed by itself, with nothing typed: the only category there is, a payment method the account refuses. */
+  readonly filled = output<Partial<TransactionFormValue>>();
 
   protected readonly today = todayCairo();
   protected readonly money = money;
@@ -244,13 +245,22 @@ export class TransactionForm {
         const v = this.value();
         const patch: Partial<TransactionFormValue> = {};
         if (v.paymentMethod && !(METHODS_BY_ACCOUNT[account.type] ?? []).includes(v.paymentMethod)) patch.paymentMethod = null;
-        if (Object.keys(patch).length) this.value.update((f) => ({ ...f, ...patch }));
+        if (!Object.keys(patch).length) return;
+        this.value.update((f) => ({ ...f, ...patch }));
+        this.filled.emit(patch);
       });
     });
   }
 
   protected set<K extends keyof TransactionFormValue>(key: K, value: TransactionFormValue[K]): void {
     this.value.update((f) => ({ ...f, [key]: value }));
+  }
+
+  /** The select picks the only category there is by itself (`ams-field`). */
+  protected setCategory(categoryId: string | null): void {
+    const byItself = !this.value().categoryId && this.categoryOptions().length === 1;
+    this.set('categoryId', categoryId);
+    if (byItself) this.filled.emit({ categoryId });
   }
 
   // ─── source / payee ──────────────────────────────────────────────────────────────────────

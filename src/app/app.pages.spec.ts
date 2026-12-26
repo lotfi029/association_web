@@ -6,7 +6,7 @@ import { provideRouter, Route, Router, UrlSegment } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { tabAnyOf } from '@core/nav/ia';
+import { canOpen, tabAnyOf } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { RECORD_PAGES, RecordPageKind, recordPageAnyOf, recordPageLink } from '@core/nav/record-pages';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -74,6 +74,26 @@ describe('detailRoutes (SFW)', () => {
     expect(run(['Kitchen.Store.View'])).toBe(false);
     for (const p of KITCHEN_PO_PAGE_READ) expect(run([p])).toBe(true);
     expect(run(['Inventory.PurchaseOrders.View'])).toBe(false);
+  });
+
+  it('«أكمل ما بدأته»: where a draft is continued opens with no more than the permission its list is read with', () => {
+    for (const [prefix, permission] of [
+      ['kitchen/lines', 'Kitchen.Production.View'],
+      ['inventory/purchase-orders', 'Inventory.PurchaseOrders.View'],
+      ['finance/loans', 'Finance.Loans.View'],
+      ['kitchen/meal-distributions', 'Kitchen.MealDistributions.View'],
+    ]) {
+      expect(canMatch(match(`${prefix}/${ID}`)!, [permission]), prefix).toBe(true);
+      expect(canMatch(match(`${prefix}/${ID}`)!, []), prefix).toBe(false);
+    }
+    for (const [path, tab, permission] of [
+      ['/finance/transactions', 'register', 'Finance.Transactions.View'],
+      ['/finance/transactions', 'entries', 'Finance.Entries.View'],
+      ['/finance/accounts', 'reconciliations', 'Finance.Reconciliation.View'],
+      ['/inventory/lending', 'lendings', 'Inventory.Lending.View'],
+    ]) {
+      expect(canOpen(path, (p) => p === permission, tab), tab).toBe(true);
+    }
   });
 
   /** Every permission in the catalog (the leaves of the module objects). */

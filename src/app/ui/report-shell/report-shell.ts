@@ -5,6 +5,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -56,7 +57,7 @@ export interface ReportExportInfo {
 
 /** One press of «طباعة» on a paged report: reading, then the whole tables on screen until the paper has them. */
 interface PrintRun {
-  /** The report and filters it was pressed on; the run is void on any other. */
+  /** The report, filters and order it was pressed on; the run is void on any other. */
   readonly view: string;
   readonly progress?: { readonly loaded: number; readonly total: number };
   readonly tables?: readonly ReportTableVm[];
@@ -161,15 +162,27 @@ export class AmsReportShell {
     });
   });
 
+  /** The columns the server sorts a paged report by; null for one that is not paged (the browser sorts it) or not sorted. */
+  protected readonly serverSort = computed(() => (this.vm().totalCount === undefined ? null : this.query().sortKeys()));
+  /** A title was pressed and the server's rows are on their way: the table goes meanwhile, and the focus with it. */
+  private titlePressed = false;
+
+  protected sortBy(table: number, key: string): void {
+    this.titlePressed = !!this.serverSort();
+    this.query().sortBy(table, key);
+  }
+
   protected sortIn(first: number): ReportSortVm | null {
     const sort = this.inCards() ? null : this.query().sort();
     return sort && { ...sort, table: sort.table - first };
   }
 
-  /** The last known count of the report and filters on screen: another page or size keeps the footer, and the focus in it,
-   * while its rows load. */
+  /** The report and the filters on screen. */
+  private readonly filterKey = computed(() => JSON.stringify([this.vm().key, this.query().applied()]));
+  /** The last known count of the report and filters on screen: another page, size or order keeps the footer, and the focus in
+   * it, while its rows load. */
   private readonly knownTotal = linkedSignal<{ readonly view: string; readonly total: number | null }, { readonly view: string; readonly total: number }>({
-    source: () => ({ view: this.viewKey(), total: this.status() === 'ready' ? (this.vm().totalCount ?? 0) : null }),
+    source: () => ({ view: this.filterKey(), total: this.status() === 'ready' ? (this.vm().totalCount ?? 0) : null }),
     computation: ({ view, total }, previous) => ({ view, total: total ?? (previous?.value.view === view ? previous.value.total : 0) }),
   });
   /** What the footer pages through; 0 (no footer) for a report that is not paged, that has no rows or that did not run. */
@@ -223,7 +236,9 @@ export class AmsReportShell {
   private readonly printedAt = signal('');
   private readonly printRun = signal<PrintRun | null>(null);
   private runs = 0;
-  private readonly viewKey = computed(() => JSON.stringify([this.vm().key, this.query().applied()]));
+  /** What a print is of: the report, its filters and its order. A sort just pressed is in `sort` before the request has it, so
+   * both count: neither rows asked for before it nor rows of the old order reach the paper. */
+  private readonly viewKey = computed(() => JSON.stringify([this.filterKey(), this.query().sort(), this.query().wireSort()]));
   private readonly currentRun = computed(() => {
     const run = this.printRun();
     return run?.view === this.viewKey() ? run : null;
@@ -247,6 +262,12 @@ export class AmsReportShell {
     inject(DestroyRef).onDestroy(() => {
       this.runs++;
       this.cards.removeEventListener('change', onCards);
+    });
+    afterRenderEffect(() => {
+      if (this.status() !== 'ready' || !this.titlePressed) return;
+      this.titlePressed = false;
+      // Not taken from a control the user moved to meanwhile.
+      if (document.activeElement === document.body) this.host.querySelector<HTMLElement>('.ams-sort--on')?.focus();
     });
   }
 

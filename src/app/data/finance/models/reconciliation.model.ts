@@ -27,6 +27,8 @@ export interface ReconciliationSummary {
   readonly difference: number | null;
   readonly adjustmentTransactionId: string | null;
   readonly createdAtUtc: string;
+  /** Who prepared it. */
+  readonly createdBy?: string | null;
 }
 
 export interface ReconciliationPage {

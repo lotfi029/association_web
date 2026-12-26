@@ -56,6 +56,8 @@ export interface LoanListItem {
   /** I-1: an existing loan entered with what was collected before the system (`POST /loans/opening`). */
   readonly isOpeningBalance: boolean;
   readonly openingAsOfDate: string | null;
+  readonly createdBy?: string | null;
+  readonly createdAtUtc?: string | null;
 }
 
 export interface LoanInstallmentItem {
@@ -119,6 +121,8 @@ export interface LoanListFilters {
   /** The stored lifecycle (LoanStatus). */
   readonly lifecycle?: string | null;
   readonly search?: string | null;
+  /** Only what the caller created. */
+  readonly createdByMe?: boolean | null;
   /** 0-based (`PagingQuery.params()`). */
   readonly page?: number | null;
   readonly pageSize?: number | null;

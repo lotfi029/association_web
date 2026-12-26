@@ -2,20 +2,22 @@
 //   1. Signed out: the panel says what the public read answers (#80), asked without a token, and the name only when that
 //      read fails; empty fields and wrong details are said with the fields; the eye; the Caps Lock note; the busy button; the server's sentence for an account that may not sign in.
 //   2. Admin and the storekeeper sign in with Enter; the dark panel is nowhere inside the app.
-//   3. The forced change of password, opened by hand: no rules stated, the refusal with its field.
+//   3. The change of password, opened by hand: the saved rules are stated before the first try, and the refusal is under
+//      them with its field. Signed out, the page stays where it is, reads no rules and states none.
 // Only one real wrong sign-in is sent (a user that does not exist, so no account is locked). Every other refusal is
 // answered here by the page's own network, and no password is ever changed.
 //   node e2e/cloud/sign-in.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { latinDigits } from '../../src/app/util/date.ts';
-import { latinWords, launch, log, login, plainText, Proof, retryAfterS, ROLES, readUntil, visit, WEB_URL } from './login.mjs';
+import { failedCalls, latinWords, launch, log, login, plainText, Proof, retryAfterS, ROLES, readUntil, visit, WEB_URL } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const proof = new Proof('sign-in');
 const USER = 'اسم المستخدم أو البريد الإلكتروني';
 const PASSWORD = 'كلمة المرور';
+const NEXT = 'كلمة المرور الجديدة';
 const REQUIRED = 'هذا الحقل مطلوب.';
 const PANEL = '[data-testid="sign-in-panel"]';
 const PUBLIC = '**/api/organization/sign-in';
@@ -38,6 +40,18 @@ const shot = async (page, name) => (shots ? page.screenshot({ path: join(shots, 
 const told = (page, label) =>
   field(page, label).evaluate((el) => (el.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => document.getElementById(id)?.textContent.trim()).join(' '));
 const refusal = (code, sentence) => ({ status: 400, contentType: 'application/problem+json', body: JSON.stringify({ title: code, status: 400, detail: sentence, errors: { [code]: [sentence] } }) });
+/** The hint names every saved rule that is on, none that is off, and no other number. */
+const statesRules = (said, r) => {
+  const kinds = { 'حرف كبير': r.requireUppercase, 'حرف صغير': r.requireLowercase, 'رقم': r.requireDigit, 'رمز': r.requireSymbol };
+  // One and two are said by the noun alone («آخر كلمة مرور»، «آخر كلمتي مرور»).
+  const numbers = [r.minLength, r.historyCount].filter((n) => n > 2).join(' ');
+  return (
+    said.includes('على الأقل') &&
+    Object.entries(kinds).every(([word, on]) => said.includes(word) === on) &&
+    said.includes('ولا يمكن تكرار آخر') === r.historyCount > 0 &&
+    (said.match(/\d+/g) ?? []).join(' ') === numbers
+  );
+};
 const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 async function signedOut(browser, size) {
@@ -135,36 +149,47 @@ async function signedOut(browser, size) {
     await proof.axe({ page, role: 'signed-out' }, '/login refused');
     await shot(page, 'sign-in-refused');
   }
+
+  const asked = [];
+  page.on('request', (r) => asked.push(new URL(r.url()).pathname));
+  const landed = await visit(page, '/change-password');
+  proof.check(name('/change-password stays where it is'), landed === '/change-password', landed);
+  proof.check(name('/change-password reads no rules and states none'), !asked.includes('/api/auth/password-rules') && (await told(page, NEXT)) === '');
   await context.close();
 }
 
-async function signedIn(browser, role, size) {
+/** `saved`: the rules as the settings page reads them; the first person, who may read them there, returns them for the next. */
+async function signedIn(browser, role, size, saved) {
   const s = await login(browser, role, { viewport: SIZES[size] });
   const { page } = s;
   await proof.step(s, `sign in (${size})`, { expectUrl: '/home' });
   proof.check(`${role}: no dark panel inside the app`, (await page.locator(PANEL).count()) === 0);
 
   await page.route('**/api/auth/change-password', (route) => route.fulfill(refusal('Auth.PasswordRequiresDigit', 'يجب أن تحتوي كلمة المرور على رقم.')));
+  saved ??= await page.evaluate(async () => (await fetch('/api/settings/password-policy', { headers: { Authorization: `Bearer ${await window.__amsAccessToken()}` } })).json());
   await visit(page, '/change-password');
   proof.check(`${role}: the change of password has the panel`, await page.locator(PANEL).isVisible());
-  proof.check(`${role}: it states no rules`, (await told(page, 'كلمة المرور الجديدة')) === '');
+  const rules = await readUntil(() => told(page, NEXT));
+  proof.check(`${role}: it states the saved rules before the first try (${size})`, statesRules(rules, saved), `${rules} | ${JSON.stringify(saved)}`);
+  proof.check(`${role}: no failed call`, failedCalls(s.net).length === 0, failedCalls(s.net).join(', '));
   proof.check(`${role}: no side scroll (${size})`, await noSideScroll(page));
   await field(page, 'كلمة المرور الحالية').fill('kproof');
-  await field(page, 'كلمة المرور الجديدة').fill('kproof');
-  await field(page, 'كلمة المرور الجديدة').press('Enter');
+  await field(page, NEXT).fill('kproof');
+  await field(page, NEXT).press('Enter');
   await page.getByText('يجب أن تحتوي كلمة المرور على رقم.').waitFor();
-  await proof.until(`${role}: the refusal is with the new password`, async () => (await told(page, 'كلمة المرور الجديدة')) === 'يجب أن تحتوي كلمة المرور على رقم.');
+  await proof.until(`${role}: the refusal is with the new password, under the rules`, async () => (await told(page, NEXT)) === `${rules} يجب أن تحتوي كلمة المرور على رقم.`);
   await proof.axe(s, `/change-password ${size}`);
   await shot(page, `change-password-${size}`);
   await s.context.close();
+  return saved;
 }
 
 const browser = await launch();
 try {
   log(`as ${ROLES.Admin} and ${ROLES.Storekeeper}`);
   for (const size of Object.keys(SIZES)) await signedOut(browser, size);
-  await signedIn(browser, 'Admin', 'desktop');
-  await signedIn(browser, 'Storekeeper', 'phone');
+  const saved = await signedIn(browser, 'Admin', 'desktop');
+  await signedIn(browser, 'Storekeeper', 'phone', saved);
 } catch (error) {
   proof.fail(`aborted: ${error?.stack ?? error}`);
 } finally {

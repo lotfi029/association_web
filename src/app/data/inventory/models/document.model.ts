@@ -184,6 +184,8 @@ export interface DocumentListQuery {
   /** INV3-W AF-5: PR receipts against one purchase order; Purchase or Donation. */
   readonly purchaseOrderId?: string;
   readonly receiptKind?: ReceiptKind;
+  /** Only what the caller created. */
+  readonly createdByMe?: boolean;
   /** 0-based on the wire. */
   readonly page?: number;
   readonly pageSize?: number;

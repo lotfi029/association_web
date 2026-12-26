@@ -69,6 +69,8 @@ export interface EntryFilters {
   readonly to?: string | null;
   /** FRD-A5: only the entries with an open amount left (the rows of `GET /entries/open`, both sides). */
   readonly open?: boolean | null;
+  /** Only what the caller created. */
+  readonly createdByMe?: boolean | null;
   /** 0-based. */
   readonly page?: number | null;
   readonly pageSize?: number | null;

@@ -19,8 +19,6 @@ export interface OrganizationLetterhead {
   readonly registrationYear: string | null;
   readonly address: string | null;
   readonly phone: string | null;
-  readonly hasCustomLogo: boolean;
-  readonly logoId: string | null;
   readonly isSaved: boolean;
   readonly updatedAtUtc: string | null;
   /** The two lines about the association on the sign-in panel; saved by `saveSignInText` only. */
@@ -42,8 +40,8 @@ export interface OrganizationLetterheadUpdate {
 
 /**
  * LH: the saved letterhead (API `## LH`), read once per session by anyone signed in - the print header of every page
- * (`ams-print-page`, through `AMS_PRINT_LETTERHEAD`) and «بيانات الجمعية». The logo is fixed (association_docs#67): the web
- * always prints the built-in one, whatever `hasCustomLogo` says.
+ * (`ams-print-page`, through `AMS_PRINT_LETTERHEAD`) and «بيانات الجمعية». The logo is fixed and is not
+ * part of what is saved: every page prints the built-in one.
  */
 @Injectable({ providedIn: 'root' })
 export class OrganizationLetterheadStore {

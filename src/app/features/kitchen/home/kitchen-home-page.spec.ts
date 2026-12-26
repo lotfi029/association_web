@@ -48,10 +48,12 @@ const LEFT: Sent = { kind: 'LineLeftovers', severity: 'Info', titleAr: 'مواد
 const NEW_KIND: Sent = { kind: 'SomethingNew', severity: 'Info', titleAr: 'شيء جديد', detailAr: 'لم يُعرف بعد', key: 'SomethingNew:x', entityId: 'x', entityNumber: null, actions: ['dance'] };
 
 const order = (id: string, source: string, over: object = {}) => ({ id, number: `PO_${id}`, status: 'Draft', lineCount: 1, source, toKitchen: true, ...over });
-const home = (producedToday: number, plannedToday: number, servingsOnHand: number, batchesExpiring: number) => {
-  const kpi = (value: number) => ({ value, previous: null, changePercent: null });
-  return { kpis: { producedToday: kpi(producedToday), plannedToday: kpi(plannedToday) }, readyMeals: { servingsOnHand, batchesExpiring } };
-};
+const kpi = (value: number) => ({ value, previous: null, changePercent: null });
+/** What ended today (`producedToday`) is always another number: a line of another day ended too. */
+const home = (producedOfPlannedToday: number, plannedToday: number, servingsOnHand: number, batchesExpiring: number) => ({
+  kpis: { producedToday: kpi(producedOfPlannedToday + 35), producedOfPlannedToday: kpi(producedOfPlannedToday), plannedToday: kpi(plannedToday) },
+  readyMeals: { servingsOnHand, batchesExpiring },
+});
 
 @Component({ template: '' })
 class Elsewhere {}
@@ -369,6 +371,21 @@ describe('KitchenHomePage', () => {
     expect(figures()).toEqual([['حصص اليوم', '410 من 500'], ['بنود تنتظر المواد', '3'], ['وجبات جاهزة', '77'], ['تنتهي خلال 24 ساعة', '2']]);
     expect(figureLinks()).toEqual(['/kitchen/production?tab=lines', '/kitchen/production?tab=lines&list=waiting', '/kitchen/meals?tab=batches', '/kitchen/meals?tab=batches&list=soon']);
     expect(reads.filter((r) => r.startsWith(HOME))).toEqual([`${HOME}?from=${TODAY}&to=${TODAY}&groupBy=day`]);
+  });
+
+  it('«حصص اليوم» counts what the lines planned today made, not what ended today', async () => {
+    answers[HOME] = { ...home(0, 500, 77, 2), kpis: { producedToday: kpi(60), producedOfPlannedToday: kpi(0), plannedToday: kpi(500) } };
+    await open();
+    expect(figures()[0]).toEqual(['حصص اليوم', '0 من 500']);
+    expect(words(page.all('ams-stat-card')[0])).toContain('المنتج من المخطط');
+  });
+
+  it.each([['does not send', {}], ['sends as null', { producedOfPlannedToday: null }]])('«حصص اليوم» is «—» when the API %s its figure, and the others still show', async (_, sent) => {
+    answers[HOME] = { ...home(0, 500, 77, 2), kpis: { producedToday: kpi(60), plannedToday: kpi(500), ...sent } };
+    await open();
+    expect(figures()).toEqual([['حصص اليوم', '—'], ['بنود تنتظر المواد', '3'], ['وجبات جاهزة', '77'], ['تنتهي خلال 24 ساعة', '2']]);
+    expect(figureLinks()[0]).toBe('/kitchen/production?tab=lines');
+    expect(page.byId('home-figures-failed')).toBeNull();
   });
 
   it('a status with no line is 0; a figure that failed is «—», never 0, and can be tried again', async () => {

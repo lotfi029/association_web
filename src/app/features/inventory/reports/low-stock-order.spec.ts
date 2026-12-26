@@ -331,6 +331,24 @@ describe('«أمر شراء» from the low-stock report', () => {
       expect(dialog()).toBeNull();
     });
 
+    it.each([
+      ['the report\'s own order', '', 'عدس'],
+      ['a sorted report', '&sort=-shortfall', 'ملح'],
+    ])('%s: the same rows ticked, and the same orders with the same lines', async (_, sort, onTop) => {
+      rows = [row('i1', 'عدس'), row('i2', 'أرز', SECOND), row('i3', 'سكر'), row('i4', 'زيت'), row('i5', 'ملح')];
+      const own = levels;
+      levels = (item) => (item === 'i3' ? ok([{ warehouseId: 'w1', onOrder: 6, minimum: 10, uomId: 'kg', uomNameAr: 'كجم' }]) : own(item));
+      // The server's sort turns the rows round.
+      answer = (req) => (req.url.endsWith('/low-stock') && req.params.has('sort') ? of(new HttpResponse({ body: [...rows].reverse(), headers: new HttpHeaders({ 'X-Total-Count': '5' }) })) : null);
+      const { el, press, dialog } = await open(`r=low-stock${sort}`);
+      expect(el.querySelector('tbody td')!.textContent).toContain(onTop);
+      await press('أمر شراء');
+      const listed = [...dialog()!.querySelectorAll('[data-order-item]')].map((r) => `${['عدس', 'أرز', 'سكر', 'زيت', 'ملح'].find((n) => r.textContent!.includes(n))} ${r.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked}`);
+      expect(listed).toEqual(['عدس true', 'سكر false', 'زيت true', 'ملح true', 'أرز true']);
+      await press('إنشاء أوامر الشراء');
+      expect(posted()).toEqual([header('w1'), line('po1', 'i1', 6), line('po1', 'i4', 6), line('po1', 'i5', 6), header('w2'), line('po2', 'i2', 6)]);
+    });
+
     it('two warehouses: one order each, listed as links that open them over the list', async () => {
       kitchenStores = ['k1'];
       rows = [row('i1', 'عدس'), row('i2', 'أرز', KITCHEN)];

@@ -22,7 +22,7 @@ import type {
   WriteOffReportRow,
 } from '@data/kitchen/models/kv2.model';
 import type { FieldOption } from '@ui/field/field';
-import type { ReportColumn } from '@ui/report-shell/report-column';
+import type { ReportColumn, ServerSort } from '@ui/report-shell/report-column';
 import type { ReportMetricVm } from '@ui/report-shell/report-view-model';
 import { type EnumKind, enumLabel } from '@util/enum-labels';
 import { type SortValue, timeOf } from '@util/sort-rows';
@@ -48,7 +48,8 @@ export interface KitchenReportFilterDef {
 }
 
 export interface KitchenReportColumnDef<TRow> extends ReportColumn<TRow, KitchenReportCtx, RecordRef> {
-  /** What the column sorts by when it is not its text: a figure or a time (only a report that is not paged sorts). */
+  /** What the column sorts by when it is not its text: a figure or a time (in a report that is not paged; the server sorts
+   * the others). */
   sort?(row: TRow): SortValue;
 }
 
@@ -97,6 +98,8 @@ export interface KitchenReportDef {
   readonly route: string;
   readonly filters: readonly KitchenReportFilterDef[];
   readonly columns?: readonly KitchenReportColumnDef<unknown>[];
+  /** What the endpoint of a row report takes in `sort`; its files and the paper follow the same sort. */
+  readonly serverSort?: ServerSort;
   readonly tables?: readonly KitchenReportTableDef[];
   readonly sections?: readonly KitchenReportSectionDef[];
   /** The days the figures cover, when the API may shorten what was asked (a day that has not come). */
@@ -107,6 +110,8 @@ export interface KitchenReportDef {
 }
 
 const REPORTS_VIEW = 'Kitchen.Reports.View';
+/** Without it the API gives no money at all, not even its order. */
+const COSTING_VIEW = 'Kitchen.Costing.View';
 
 const COMMON_FILTERS: readonly KitchenReportFilterDef[] = [
   { param: 'fundId', label: 'الصندوق', kind: 'fund' },
@@ -138,19 +143,20 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'production-cost',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'meal', label: 'الوجبة', value: (r: ProductionCostRow) => meal(r.mealNameAr), code: (r: ProductionCostRow) => r.number, record: line },
       status('kitchenLineStatus'),
       { key: 'date', label: 'التاريخ المخطط', value: (r: ProductionCostRow) => formatDateOnly(r.plannedDate) },
       { key: 'servings', label: 'الحصص (منتج / مخطط)', value: (r: ProductionCostRow) => `${number(r.producedServings)} / ${number(r.plannedServings)}` },
-      { key: 'est', label: 'التكلفة التقديرية', value: (r: ProductionCostRow) => money(r.estCost) },
-      { key: 'actual', label: 'التكلفة الفعلية', value: (r: ProductionCostRow) => money(r.actualCost) },
-      { key: 'per', label: 'تكلفة الحصة', value: (r: ProductionCostRow) => money(r.actualPerServing) },
-      { key: 'estPer', label: 'تقدير الحصة', value: (r: ProductionCostRow) => money(r.estPerServing) },
-      { key: 'waste', label: 'الهدر', value: (r: ProductionCostRow) => money(r.wasteCost) },
-      { key: 'extras', label: 'مواد إضافية', value: (r: ProductionCostRow) => money(r.extrasCost) },
-      { key: 'overhead', label: 'إضافية على المصاريف', value: (r: ProductionCostRow) => money(r.overheadExtras) },
-      { key: 'variance', label: 'فرق الحصة', value: (r: ProductionCostRow) => money(r.variance) },
+      { key: 'est', label: 'التكلفة التقديرية', value: (r: ProductionCostRow) => money(r.estCost), needs: COSTING_VIEW },
+      { key: 'actual', label: 'التكلفة الفعلية', value: (r: ProductionCostRow) => money(r.actualCost), needs: COSTING_VIEW },
+      { key: 'per', label: 'تكلفة الحصة', value: (r: ProductionCostRow) => money(r.actualPerServing), needs: COSTING_VIEW },
+      { key: 'estPer', label: 'تقدير الحصة', value: (r: ProductionCostRow) => money(r.estPerServing), needs: COSTING_VIEW },
+      { key: 'waste', label: 'الهدر', value: (r: ProductionCostRow) => money(r.wasteCost), needs: COSTING_VIEW },
+      { key: 'extras', label: 'مواد إضافية', value: (r: ProductionCostRow) => money(r.extrasCost), needs: COSTING_VIEW },
+      { key: 'overhead', label: 'إضافية على المصاريف', value: (r: ProductionCostRow) => money(r.overheadExtras), needs: COSTING_VIEW },
+      { key: 'variance', label: 'فرق الحصة', value: (r: ProductionCostRow) => money(r.variance), needs: COSTING_VIEW },
     ],
   },
   {
@@ -162,6 +168,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'materials',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'meal', label: 'الوجبة', value: (r: MaterialsReconciliationRow) => meal(r.mealNameAr), code: (r: MaterialsReconciliationRow) => r.lineNumber, record: line },
       { key: 'item', label: 'الصنف', value: (r: MaterialsReconciliationRow) => r.itemNameAr ?? '—' },
@@ -185,6 +192,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'production-time',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'meal', label: 'الوجبة', value: (r: ProductionTimeRow) => meal(r.mealNameAr), code: (r: ProductionTimeRow) => r.number, record: line },
       status('kitchenLineStatus'),
@@ -208,15 +216,16 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'cost-per-serving',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'meal', label: 'الوجبة', value: (r: CostPerServingRow) => meal(r.mealNameAr) },
       { key: 'lines', label: 'البنود', value: (r: CostPerServingRow) => number(r.lines) },
       { key: 'servings', label: 'الحصص', value: (r: CostPerServingRow) => number(r.servings) },
-      { key: 'min', label: 'الأدنى', value: (r: CostPerServingRow) => money(r.min) },
-      { key: 'avg', label: 'المتوسط', value: (r: CostPerServingRow) => money(r.average) },
-      { key: 'max', label: 'الأعلى', value: (r: CostPerServingRow) => money(r.max) },
-      { key: 'est', label: 'تقدير الوصفة', value: (r: CostPerServingRow) => money(r.estimate) },
-      { key: 'variance', label: 'الفرق', value: (r: CostPerServingRow) => money(r.variance) },
+      { key: 'min', label: 'الأدنى', value: (r: CostPerServingRow) => money(r.min), needs: COSTING_VIEW },
+      { key: 'avg', label: 'المتوسط', value: (r: CostPerServingRow) => money(r.average), needs: COSTING_VIEW },
+      { key: 'max', label: 'الأعلى', value: (r: CostPerServingRow) => money(r.max), needs: COSTING_VIEW },
+      { key: 'est', label: 'تقدير الوصفة', value: (r: CostPerServingRow) => money(r.estimate), needs: COSTING_VIEW },
+      { key: 'variance', label: 'الفرق', value: (r: CostPerServingRow) => money(r.variance), needs: COSTING_VIEW },
     ],
   },
   {
@@ -228,6 +237,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'transfers',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'item', label: 'الصنف', value: (r: TransferReportRow) => r.itemNameAr ?? '—', code: (r: TransferReportRow) => r.number },
       status('kitchenTransferStatus'),
@@ -235,7 +245,7 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
       { key: 'sent', label: 'المرسل', value: (r: TransferReportRow) => number(r.sent) },
       { key: 'received', label: 'المستلم', value: (r: TransferReportRow) => number(r.received) },
       { key: 'loss', label: 'فاقد النقل', value: (r: TransferReportRow) => number(r.transitLoss) },
-      { key: 'lossValue', label: 'قيمة الفاقد', value: (r: TransferReportRow) => money(r.transitLossValue) },
+      { key: 'lossValue', label: 'قيمة الفاقد', value: (r: TransferReportRow) => money(r.transitLossValue), needs: COSTING_VIEW },
       { key: 'reason', label: 'سبب النقص', value: (r: TransferReportRow) => r.shortfallReason || '—' },
       { key: 'at', label: 'وقت الاستلام', value: (r: TransferReportRow) => formatInstantCairo(r.receivedAtUtc) },
     ],
@@ -339,6 +349,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'meal-waste',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'meal', label: 'الوجبة', value: (r: MealWasteReportRow) => meal(r.mealNameAr), code: (r: MealWasteReportRow) => r.number },
       { key: 'date', label: 'التاريخ', value: (r: MealWasteReportRow) => formatDateOnly(r.date) },
@@ -346,7 +357,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
       { key: 'line', label: 'البند', value: (r: MealWasteReportRow) => text(r.lineNumber) },
       { key: 'qty', label: 'الحصص', value: (r: MealWasteReportRow) => number(r.quantity) },
       { key: 'reason', label: 'السبب', value: (r: MealWasteReportRow) => enumLabel('mealWasteReason', r.reason) },
-      { key: 'value', label: 'القيمة', value: (r: MealWasteReportRow) => money(r.value) },
+      { key: 'value', label: 'القيمة', value: (r: MealWasteReportRow) => money(r.value), needs: COSTING_VIEW },
     ],
   },
   {
@@ -358,6 +369,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'write-offs',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'item', label: 'الصنف', value: (r: WriteOffReportRow) => text(r.itemNameAr), code: (r: WriteOffReportRow) => r.number },
       { key: 'date', label: 'التاريخ', value: (r: WriteOffReportRow) => formatDateOnly(r.date) },
@@ -365,7 +377,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
       { key: 'reason', label: 'السبب', value: (r: WriteOffReportRow) => enumLabel('materialWriteOffReason', r.reason) },
       status('kitchenDocumentStatus'),
       { key: 'qty', label: 'الكمية', value: (r: WriteOffReportRow) => number(r.qty) },
-      { key: 'value', label: 'القيمة', value: (r: WriteOffReportRow) => money(r.value) },
+      { key: 'value', label: 'القيمة', value: (r: WriteOffReportRow) => money(r.value), needs: COSTING_VIEW },
     ],
   },
   {
@@ -377,13 +389,14 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'returns',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'item', label: 'الصنف', value: (r: ReturnReportRow) => text(r.itemNameAr), code: (r: ReturnReportRow) => r.number },
       { key: 'date', label: 'التاريخ', value: (r: ReturnReportRow) => formatDateOnly(r.date) },
       { key: 'line', label: 'البند', value: (r: ReturnReportRow) => text(r.lineNumber) },
       status('kitchenDocumentStatus'),
       { key: 'qty', label: 'الكمية', value: (r: ReturnReportRow) => number(r.qty) },
-      { key: 'value', label: 'القيمة', value: (r: ReturnReportRow) => money(r.value) },
+      { key: 'value', label: 'القيمة', value: (r: ReturnReportRow) => money(r.value), needs: COSTING_VIEW },
       { key: 'doc', label: 'مستند التحويل', value: (r: ReturnReportRow) => text(r.documentNumber) },
     ],
   },
@@ -396,14 +409,15 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'store-stock',
     filters: [],
+    serverSort: 'columns',
     columns: [
       { key: 'item', label: 'الصنف', value: (r: StoreStockReportRow) => text(r.itemNameAr) },
       { key: 'store', label: 'المخزن', value: (r: StoreStockReportRow) => text(r.storeNameAr) },
       { key: 'qty', label: 'الرصيد', value: (r: StoreStockReportRow) => number(r.qty) },
       { key: 'attributed', label: 'المحتجز للبنود', value: (r: StoreStockReportRow) => number(r.attributed) },
       { key: 'shared', label: 'المشترك', value: (r: StoreStockReportRow) => number(r.shared) },
-      { key: 'rate', label: 'السعر', value: (r: StoreStockReportRow) => money(r.rate) },
-      { key: 'value', label: 'القيمة', value: (r: StoreStockReportRow) => money(r.value) },
+      { key: 'rate', label: 'السعر', value: (r: StoreStockReportRow) => money(r.rate), needs: COSTING_VIEW },
+      { key: 'value', label: 'القيمة', value: (r: StoreStockReportRow) => money(r.value), needs: COSTING_VIEW },
     ],
   },
   {
@@ -415,6 +429,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'extras',
     filters: COMMON_FILTERS,
+    serverSort: 'columns',
     columns: [
       { key: 'item', label: 'الصنف', value: (r: ExtraReportRow) => text(r.itemNameAr), code: (r: ExtraReportRow) => r.number },
       { key: 'date', label: 'التاريخ', value: (r: ExtraReportRow) => formatDateOnly(r.date) },
@@ -425,7 +440,7 @@ const KITCHEN_REPORTS_ADDED: readonly KitchenReportDef[] = [
       { key: 'reason', label: 'السبب', value: (r: ExtraReportRow) => enumLabel('extraReason', r.reason) },
       { key: 'charge', label: 'التحميل', value: (r: ExtraReportRow) => enumLabel('extraCharge', r.charge) },
       status('extraStatus'),
-      { key: 'value', label: 'القيمة التقديرية', value: (r: ExtraReportRow) => money(r.estimatedValue) },
+      { key: 'value', label: 'القيمة التقديرية', value: (r: ExtraReportRow) => money(r.estimatedValue), needs: COSTING_VIEW },
     ],
   },
 ];

@@ -121,6 +121,7 @@ export class FinanceReportsPage {
     firstPage: 1,
     total: () => this.totalCount(),
     maxPageSize: () => this.report().maxPageSize,
+    sortKeys: () => this.report().sortKeys,
   });
 
   constructor() {
@@ -163,7 +164,8 @@ export class FinanceReportsPage {
       const value = applied[f.param];
       if (value) params[f.param] = value;
     }
-    if (def.paged) Object.assign(params, pageParams(def, this.query.page(), this.query.pageSize()));
+    // The files and the paper start from these params too, so they follow the sort.
+    if (def.paged) Object.assign(params, pageParams(def, this.query.page(), this.query.pageSize()), this.query.wireSort());
     return { def, params };
   });
 

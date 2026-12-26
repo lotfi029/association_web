@@ -18,6 +18,10 @@ function fakeQuery(initial: Record<string, string>) {
     sort,
     sortBy: (table: number, key: string) =>
       sort.update((s) => ({ table, key, descending: s?.table === table && s.key === key && !s.descending })),
+    sortKeys: signal<readonly string[] | null>(null),
+    /** The sort in the address, which may come after the one pressed. */
+    sent: signal<Readonly<Record<string, string>>>({}),
+    wireSort: () => query.sent(),
     applied,
     values: computed(() => ({ ...applied(), ...typed() })),
     setParams: computed(() => Object.entries(applied()).filter(([, v]) => !!v).map(([p]) => p)),
@@ -546,6 +550,83 @@ describe('ams-report-shell (UIA-R)', () => {
       expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
     });
 
+    describe('of a paged report the server sorts', () => {
+      /** The server sorts by the name only; the rows come in an order of its own. */
+      const served = (over: Partial<ReportViewModel> = {}) =>
+        setup((h) => {
+          h.query.sortKeys.set(['name']);
+          h.model.set(vm({ totalCount: 120, tables: [table], ...over }));
+        });
+      const marks = (el: HTMLElement) => [...el.querySelectorAll('th')].map((h) => `${h.textContent!.trim()} ${h.getAttribute('aria-sort')}`);
+
+      it('the titles it sorts by show ↕, then ↑, then ↓; the others stay plain and the rows stay as they came', async () => {
+        const { el, render } = served();
+        expect(marks(el)).toEqual(['الصنف↕ none', 'المبلغ null']);
+        expect(title(el, 'المبلغ').querySelector('button')).toBeNull();
+        title(el, 'الصنف').querySelector('button')!.click();
+        await render();
+        expect(marks(el)).toEqual(['الصنف↑ ascending', 'المبلغ null']);
+        expect(names(el)).toEqual(['زيت', 'أرز', 'سكر']);
+        title(el, 'الصنف').querySelector('button')!.click();
+        await render();
+        expect(marks(el)).toEqual(['الصنف↓ descending', 'المبلغ null']);
+        expect(names(el)).toEqual(['زيت', 'أرز', 'سكر']);
+      });
+
+      it('needs nothing to order by in the browser, and a column it does not sort by is not marked', async () => {
+        const { el, host, render } = served({ tables: [{ ...table, sortValue: undefined }] });
+        expect(marks(el)).toEqual(['الصنف↕ none', 'المبلغ null']);
+        host.query.sort.set({ table: 0, key: 'amount', descending: false });
+        await render();
+        expect(marks(el)).toEqual(['الصنف↕ none', 'المبلغ null']);
+      });
+
+      it('only its first table sorts: the server is asked for one order', () => {
+        const { el } = served({ tables: [table, table] });
+        expect(marks(el)).toEqual(['الصنف↕ none', 'المبلغ null', 'الصنف null', 'المبلغ null']);
+      });
+
+      it('cards show the server\'s order', async () => {
+        const real = window.matchMedia;
+        window.matchMedia = ((q: string) => ({ matches: q.includes('1080'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+        try {
+          const { el, host, render } = served();
+          host.query.sort.set({ table: 0, key: 'name', descending: false });
+          await render();
+          expect([...el.querySelectorAll('.ams-table-card__field:first-child .ams-table-card__value')].map((c) => c.textContent!.trim())).toEqual(['زيت', 'أرز', 'سكر', 'الإجمالي']);
+        } finally {
+          window.matchMedia = real;
+        }
+      });
+
+      it('while the new order loads the footer stays, and the focus comes back to the title pressed', async () => {
+        const { el, host, render } = served();
+        const pressed = title(el, 'الصنف').querySelector('button')!;
+        pressed.focus();
+        pressed.click();
+        host.status.set('loading');
+        host.model.update((m) => ({ ...m, totalCount: 0 }));
+        await render();
+        expect(el.querySelector('[data-testid="list-pager"]')!.textContent).toContain('من 120');
+        expect(el.querySelector('th')).toBeNull();
+        host.model.update((m) => ({ ...m, totalCount: 120 }));
+        host.status.set('ready');
+        await render();
+        expect(document.activeElement).toBe(title(el, 'الصنف').querySelector('button'));
+      });
+
+      it('the focus is left where the user moved it meanwhile', async () => {
+        const { el, host, render, control } = served();
+        title(el, 'الصنف').querySelector('button')!.click();
+        host.status.set('loading');
+        await render();
+        control('name').focus();
+        host.status.set('ready');
+        await render();
+        expect(document.activeElement).toBe(control('name'));
+      });
+    });
+
     it('a table that gives nothing to order by keeps plain titles', () => {
       const { el } = setup((h) => h.model.set(vm({ totalCount: undefined })));
       expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
@@ -716,6 +797,34 @@ describe('ams-report-shell (UIA-R)', () => {
         expect(print).not.toHaveBeenCalled();
         fixture.destroy();
       }
+    });
+
+    it('another order meanwhile stops the reading and prints nothing, pressed or only now in the address', async () => {
+      for (const change of [(h: Host) => h.query.sortBy(0, 'item'), (h: Host) => h.query.sent.set({ sort: 'item' })]) {
+        const { host, render, button, progress, finish, bodyRows, fixture } = paged();
+        host.query.sortKeys.set(['item']);
+        button('طباعة')!.click();
+        change(host);
+        await render();
+        expect(progress(3)).toBe(false);
+        expect(button('طباعة')!.disabled).toBe(false);
+        await finish(whole);
+        expect(bodyRows().length).toBe(3);
+        expect(print).not.toHaveBeenCalled();
+        fixture.destroy();
+      }
+    });
+
+    it('prints the rows the server sorted in the order they were read', async () => {
+      const { host, button, finish, bodyRows } = paged();
+      host.query.sortKeys.set(['item']);
+      host.query.sort.set({ table: 0, key: 'item', descending: false });
+      let onPaper: string[] = [];
+      print.mockImplementation(() => void (onPaper = bodyRows()));
+      button('طباعة')!.click();
+      const sortValue = (row: unknown) => (row as { item: string }).item;
+      await finish({ ...whole, tables: [{ columns: COLUMNS, rows: rows(5).reverse(), sortValue }] });
+      expect(onPaper).toEqual(['صف 5', 'صف 4', 'صف 3', 'صف 2', 'صف 1']);
     });
 
     it('another page chosen meanwhile cancels it: no progress again, nothing printed', async () => {

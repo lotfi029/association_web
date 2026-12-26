@@ -10,6 +10,7 @@ import type {
   UpdatePurchaseOrderHeaderRequest,
   UpdatePurchaseOrderLineRequest,
 } from './models/purchase-order.model';
+import { toParams } from './query-params';
 
 /**
  * W5 (KS-W2 W8). `Inventory.Infrastructure/Endpoints/PurchaseOrderEndpoints.cs`: reads `Inventory.PurchaseOrders.View`
@@ -26,6 +27,11 @@ export class PurchaseOrdersApiService {
     return this.http.get<readonly PurchaseOrderSummary[]>('/api/inventory/purchase-orders', {
       params,
     });
+  }
+
+  /** One page of the list (0-based, `X-Total-Count`); `createdByMe` = only what the caller created. */
+  listPage(filters: PurchaseOrderFilters & { readonly createdByMe?: boolean; readonly page: number; readonly pageSize: number }) {
+    return this.http.get<readonly PurchaseOrderSummary[]>('/api/inventory/purchase-orders', { params: toParams(filters), observe: 'response' });
   }
 
   get(id: string) {

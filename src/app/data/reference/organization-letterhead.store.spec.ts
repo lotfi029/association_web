@@ -15,8 +15,6 @@ const SAVED: OrganizationLetterhead = {
   registrationYear: '2014',
   address: 'المنيا',
   phone: '0861234567',
-  hasCustomLogo: true,
-  logoId: 'l1',
   isSaved: true,
   updatedAtUtc: null,
   signInLine1: null,
@@ -37,7 +35,7 @@ describe('OrganizationLetterheadStore', () => {
     await tick();
   });
 
-  it('prints the built-in logo even when the server holds an uploaded one, and does not ask for that one', () => {
+  it('prints the built-in logo, and asks the server for no picture', () => {
     expect(store.print().logoUrl).toBe(DEFAULT_LETTERHEAD_LOGO);
     expect(store.print().arabicLines).toContain('جمعية رواد');
     http.verify();

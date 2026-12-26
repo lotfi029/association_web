@@ -31,7 +31,8 @@ export class KitchenMealsOutApiService {
     return this.http.get<MealBatchSummary>(`${this.base}/meal-batches/${id}`);
   }
 
-  distributions(filters: { readonly status?: string | null; readonly mode?: string | null; readonly supplierId?: string | null } = {}) {
+  /** The newest 500, with no pages; `createdByMe` = only what the caller created. */
+  distributions(filters: { readonly status?: string | null; readonly mode?: string | null; readonly supplierId?: string | null; readonly createdByMe?: boolean } = {}) {
     return this.http.get<readonly MealDistributionSummary[]>(`${this.base}/meal-distributions`, { params: query(filters) });
   }
   distribution(id: string) {

@@ -386,7 +386,7 @@ async function review(browser, d) {
     const b = await box(page);
     const height = Math.round((b.height / 844) * 100);
     // A fresh login context: nothing is remembered yet, so the phone's first height.
-    const expected = 50;
+    const expected = w.firstHeight ?? 50;
     proof.check('fix 1: desktop → phone with the window open: a bottom sheet', near(b.x, 0, 1) && near(b.width, 390, 1), JSON.stringify(b));
     proof.check(`fix 1: the sheet is ${expected} dvh`, near(height, expected, 2), `${height}`);
     proof.check('fix 1: the grip turned horizontal', (await grip(page).getAttribute('aria-orientation')) === 'horizontal');

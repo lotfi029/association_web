@@ -16,24 +16,24 @@ const SEGMENT: Readonly<Record<FamilyLookupKind, string>> = {
 
 /**
  * FAM-W1. The four family lookups (association_api `Endpoints/FamilyLookupEndpoints.cs`): the admin routes
- * (`Settings.View` / `Settings.Update`, the settings cards only) and the pickers (`Inventory.Beneficiaries.View`, every
+ * (`Beneficiaries.Settings.Manage`, the settings cards only) and the pickers (`Inventory.Beneficiaries.View`, every
  * family / member form). The health picker is only ever read with `Members.Health`.
  */
 @Injectable({ providedIn: 'root' })
 export class FamilyLookupsApiService {
   private readonly http = inject(HttpClient);
 
-  /** Admin list (`Settings.View`). */
+  /** Admin list (`Beneficiaries.Settings.Manage`). */
   list(kind: FamilyLookupKind, includeInactive = true) {
     return this.http.get<readonly FamilyLookupItem[]>(`/api/${SEGMENT[kind]}`, { params: { includeInactive } });
   }
 
-  /** `Settings.Update`. */
+  /** `Beneficiaries.Settings.Manage`. */
   create(kind: FamilyLookupKind, command: CreateBeneficiaryLookupCommand) {
     return this.http.post<{ id: string }>(`/api/${SEGMENT[kind]}`, command);
   }
 
-  /** `Settings.Update` — deactivate with `isActive: false`. */
+  /** `Beneficiaries.Settings.Manage` — deactivate with `isActive: false`. */
   update(kind: FamilyLookupKind, id: string, request: UpdateBeneficiaryLookupRequest) {
     return this.http.put<void>(`/api/${SEGMENT[kind]}/${id}`, request);
   }

@@ -1,5 +1,5 @@
 /**
- * The 167 permission strings the API checks (Needs journey: + Beneficiaries.Needs.ViewMoney; NWF N1: + Inventory.Beneficiaries.Needs.Delete; RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 170 permission strings the API checks (RR roles redesign: + Beneficiaries.Settings.Manage, Inventory.Settings.Manage, Finance.Settings.Manage; Needs journey: + Beneficiaries.Needs.ViewMoney; NWF N1: + Inventory.Beneficiaries.Needs.Delete; RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -18,11 +18,8 @@
  * - `BeneficiariesPermissions`: `Beneficiaries.Contracts/Beneficiaries/BeneficiariesPermissions.cs`
  *   (9 constants since FAM, same `Inventory.`-prefixed carry-over).
  * - `KitchenPermissions`: `Kitchen.Contracts/KitchenPermissions.cs` (71 constants since KV2; KW0 added the 18).
- * `Settings.View`/`Settings.Update` are reused as-is by Inventory's and Beneficiaries' own
- * `BorrowedSettingsPermissions` (contribution kinds, social statuses, case types) — the API's own
- * "on loan" pattern for a small lookup with no dedicated permission group. They are not
- * re-declared here a second time: `SettingsPermissions.View`/`.Update` already cover them, so the
- * mirror stays at exactly 184 rather than 186.
+ * RR: `Settings.View`/`Settings.Update` are only the association's details and the password policy. Each module's own
+ * settings (beneficiary lists, inventory settings, finance settings) have one permission: `<Module>.Settings.Manage`.
  *
  * Two things worth writing where the next reader finds them:
  *
@@ -76,7 +73,7 @@ export const IdentityPermissions = {
  * H1's resolution of an FR gap: job-title/contract-type admin CRUD is gated on these two bare
  * strings rather than a dedicated lookup permission — "gate under Settings.View/Settings.Update
  * rather than invent a permission string mid-phase." (HR-REDESIGN: job titles, contract types and the leave policy
- * are gone; these still gate the other settings pages.)
+ * are gone; RR: these gate «بيانات الجمعية» and «كلمة المرور» only.)
  */
 export const SettingsPermissions = {
   View: 'Settings.View',
@@ -176,6 +173,10 @@ export const InventoryPermissions = {
   Retirement: {
     Request: 'Inventory.Retirement.Request',
   },
+  /** RR: read and change the inventory settings. */
+  Settings: {
+    Manage: 'Inventory.Settings.Manage',
+  },
 } as const;
 
 /**
@@ -248,6 +249,10 @@ export const BeneficiariesPermissions = {
     Prepare: 'Beneficiaries.SponsorOrders.Prepare',
     /** PTY decision 12: «الباقي من أموال الجمعية» - the association's money in the order's fund pays what the sponsors can't. */
     ChargeAssociation: 'Beneficiaries.SponsorOrders.ChargeAssociation',
+  },
+  /** RR: read and change the module's own lists, the needs tree included. */
+  Settings: {
+    Manage: 'Beneficiaries.Settings.Manage',
   },
 } as const;
 
@@ -358,7 +363,6 @@ export const KitchenPermissions = {
  * W0 (web chain). Mirrored verbatim from `Finance.Contracts/FinancePermissions.cs` — 39 constants (23 + R2W0's 16)
  * (`FinancePermissionSource.ExpectedCount`). Every non-View action is implied by its group's View;
  * `Funds.AllFunds` is the only dangerous one: it bypasses fund scope (out-of-scope is 404, never 403).
- * Finance settings borrow `Settings.View` / `Settings.Update` (`SettingsPermissions`).
  */
 export const FinancePermissions = {
   Funds: {
@@ -416,6 +420,10 @@ export const FinancePermissions = {
     Create: 'Finance.Entries.Create',
     /** E5 forgive and E6 free entry (dangerous). */
     Free: 'Finance.Entries.Free',
+  },
+  /** RR: read and change the finance settings. */
+  Settings: {
+    Manage: 'Finance.Settings.Manage',
   },
   // RAP (2026-12): the Assets and Payroll groups (6 permissions) left with fixed assets and payroll posting.
 } as const;

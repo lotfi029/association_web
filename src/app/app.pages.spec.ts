@@ -190,7 +190,7 @@ describe('the finance routes', () => {
     [null, '/finance/settings?new=1', '/finance/funds?new=1', FUNDS],
     [null, '/settings?s=funds', '/finance/funds', FUNDS],
     // One permission only: the bare address opens the tab that is theirs, and never refuses them.
-    [['Settings.View'], '/finance/settings', '/finance/settings?tab=settings', SETTINGS],
+    [['Finance.Settings.Manage'], '/finance/settings', '/finance/settings?tab=settings', SETTINGS],
     [['Finance.Categories.View'], '/finance/settings', '/finance/settings?tab=categories', CATEGORIES],
     [['Finance.Funds.View'], '/finance/funds', '/finance/funds', FUNDS],
     [['Finance.Funds.View'], '/finance/settings?tab=funds', '/finance/funds', FUNDS],

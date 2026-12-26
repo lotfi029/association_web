@@ -102,7 +102,7 @@ export interface UpdateBeneficiaryLookupRequest {
   readonly isActive: boolean;
 }
 
-/** BS-A2: `GET /api/beneficiary-priorities` (`Settings.View`) — `PrioritySummary`. */
+/** BS-A2: `GET /api/beneficiary-priorities` (`Beneficiaries.Settings.Manage`) — `PrioritySummary`. */
 export interface PrioritySummary {
   readonly id: string;
   readonly nameAr: string;
@@ -115,7 +115,7 @@ export interface PrioritySummary {
 /** BS-A2: the role-safe picker echo (`/api/families/lookups/priorities`, `Inventory.Beneficiaries.View`). */
 export type PriorityLookupItem = PrioritySummary;
 
-/** `POST /api/beneficiary-priorities` (`Settings.Update`). */
+/** `POST /api/beneficiary-priorities` (`Beneficiaries.Settings.Manage`). */
 export interface CreatePriorityCommand {
   readonly nameAr: string;
   readonly rank: number;
@@ -194,8 +194,8 @@ export interface BeneficiaryUsage {
 }
 
 /**
- * FAM-W1: the four family lookups — `/api/{education,work,health,income}-statuses` (admin, `Settings.View` /
- * `Settings.Update`, rename + activate on the same body, never a delete) and their role-safe pickers
+ * FAM-W1: the four family lookups — `/api/{education,work,health,income}-statuses` (admin, `Beneficiaries.Settings.Manage`,
+ * rename + activate on the same body, never a delete) and their role-safe pickers
  * `/api/families/lookups/{…}-statuses` (`Inventory.Beneficiaries.View`). One shape for all four
  * (`EducationStatusSummary` … `IncomeStatusLookupItem`).
  */

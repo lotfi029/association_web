@@ -228,7 +228,7 @@ export class SpnOrderWindow {
     await this.load();
     const state = this.detail()?.order.financeState;
     const kind = this.detail()?.order.kind;
-    this.toast.show(kind !== 'Cash' ? 'نُفّذ الأمر.' : state === 'Posted' ? 'نُفّذ الأمر ورُحّل المصروف.' : 'نُفّذ الأمر — المصروف بانتظار الترحيل.', 'success');
+    this.toast.show(kind !== 'Cash' ? 'نُفّذ الأمر.' : state === 'Posted' ? 'نُفّذ الأمر ورُحّل مستند الصرف.' : 'نُفّذ الأمر — مستند الصرف بانتظار الترحيل.', 'success');
   }
 
   protected run(call: Observable<unknown>, done: string, after?: () => void): void {

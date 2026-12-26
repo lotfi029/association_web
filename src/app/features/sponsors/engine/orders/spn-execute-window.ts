@@ -69,8 +69,8 @@ import { httpError } from '../spn-shared';
         }
 
         @if (c.canPost && c.accounts.length > 0 && !refused()) {
-          <ams-field label="ترحيل المصروف الآن من الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="accountId.set($any($event) ?? '')" data-testid="execute-account" />
-          <p class="exec-note">بلا حساب: يصل المصروف إلى المالية مسودة «بانتظار الترحيل».</p>
+          <ams-field label="ترحيل مستند الصرف الآن من الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="accountId.set($any($event) ?? '')" data-testid="execute-account" />
+          <p class="exec-note">بلا حساب: يصل مستند الصرف إلى المالية مسودة «بانتظار الترحيل».</p>
         }
 
         @if (error(); as msg) {

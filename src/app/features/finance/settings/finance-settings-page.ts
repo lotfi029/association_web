@@ -74,7 +74,7 @@ const SETTING_TEXT: Record<string, SettingText> = {
   },
   [FINANCE_SETTING_KEYS.CashDenominations]: {
     label: 'فئات النقدية في الجرد',
-    group: 'التسويات',
+    group: 'الجرد والمطابقة',
     description: 'فئات العملة في جرد الخزينة، مفصولة بفاصلة (مثل 200,100,50). تُرتَّب من الأكبر للأصغر.',
     editor: 'text',
     order: 6,
@@ -96,7 +96,7 @@ const SETTING_TEXT: Record<string, SettingText> = {
   [FINANCE_SETTING_KEYS.EntriesOpeningBalancesUntil]: {
     label: 'آخر تاريخ لأرصدة البداية',
     group: 'التسويات البسيطة',
-    description: 'تسويات «أرصدة البداية» تُقبل بتاريخ حتى هذا اليوم فقط. «مقفلة» ترفض كل أرصدة البداية.',
+    description: 'التسويات البسيطة من قالب «أرصدة البداية» تُقبل بتاريخ حتى هذا اليوم فقط. «مقفلة» ترفض كل أرصدة البداية.',
     editor: 'date',
     order: 10,
   },

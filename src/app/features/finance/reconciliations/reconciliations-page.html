@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>الجرد والمطابقة</h1>
-    <p>جرد الخزينة بعدّ النقدية بالفئات، أو مطابقة الحساب البنكي مع كشف البنك. الفرق يحتاج سببًا ويُرحَّل تسوية، ثم تُقفل الفترة.</p>
+    <p>جرد الخزينة بعدّ النقدية بالفئات، أو مطابقة الحساب البنكي مع كشف البنك. الفرق يحتاج سببًا ويُرحَّل «تسوية فرق»، ثم تُقفل الفترة.</p>
   </div>
   @if (canPrepare()) {
     <div class="pagehead__actions">
@@ -15,9 +15,9 @@
   placement="side"
   formKey="recon"
   [(open)]="showCreate"
-  [title]="form().kind === 'CashCount' ? 'جرد خزينة جديد' : 'مطابقة كشف بنك جديدة'"
+  [title]="form().kind === 'CashCount' ? 'جرد خزينة جديد' : 'مطابقة بنك جديدة'"
   subtitle="تُنشأ مسودة ثم تُدخل العد أو رصيد الكشف"
-  saveLabel="إنشاء التسوية"
+  [saveLabel]="form().kind === 'CashCount' ? 'إنشاء الجرد' : 'إنشاء المطابقة'"
   [busy]="creating()"
   (saved)="create()"
 >
@@ -32,7 +32,7 @@
     <ams-field
       label="حتى تاريخ"
       kind="date"
-      hint="لا يكون بعد اليوم، ولا قبل آخر تسوية معتمدة للحساب."
+      [hint]="form().kind === 'CashCount' ? 'لا يكون بعد اليوم، ولا قبل آخر جرد مُرحّل للخزينة.' : 'لا يكون بعد اليوم، ولا قبل آخر مطابقة مُرحّلة للحساب.'"
       [value]="form().asOfDate"
       (valueChange)="setField('asOfDate', $any($event) ?? '')"
     />
@@ -44,7 +44,7 @@
     <p class="inline-error" data-testid="create-error">{{ msg }}</p>
   }
   @if (openExistingId()) {
-    <ams-button variant="secondary" size="sm" (click)="openExisting()">فتح التسوية المفتوحة</ams-button>
+    <ams-button variant="secondary" size="sm" (click)="openExisting()">{{ form().kind === 'CashCount' ? 'فتح الجرد المفتوح' : 'فتح المطابقة المفتوحة' }}</ams-button>
   }
   <div qcDetails class="formgrid">
     <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
@@ -104,7 +104,7 @@
         </ng-template>
       </ams-table>
     } @else {
-      <ams-empty message="لا تسويات." />
+      <ams-empty message="لا جرد ولا مطابقة." />
     }
     <ams-pager
       [page]="paging.page()"

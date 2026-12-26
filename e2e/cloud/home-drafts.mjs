@@ -63,7 +63,7 @@ const KINDS = {
   },
   entry: {
     path: '/api/finance/entries', views: ['Finance.Entries.View'], first: 0, size: 'pageSize',
-    row: (r) => dated(r.isSystemGenerated ? null : r.createdBy, r.date), title: () => 'تسوية مالية', href: (d) => `/finance/transactions?tab=entries&open=${d}`, inside: WINDOW,
+    row: (r) => dated(r.isSystemGenerated ? null : r.createdBy, r.date), title: () => 'تسوية بسيطة', href: (d) => `/finance/transactions?tab=entries&open=${d}`, inside: WINDOW,
   },
   line: {
     path: '/api/kitchen/production-lines', views: ['Kitchen.Production.View'], first: 0, size: 'pageSize',
@@ -80,7 +80,7 @@ const KINDS = {
   },
   reconciliation: {
     path: '/api/finance/reconciliations', views: ['Finance.Reconciliation.View'], first: 1, size: 'size', row: (r) => created(r, r.createdBy),
-    title: (r) => `${r.kind === 'CashCount' ? 'جرد نقدية' : 'كشف حساب بنكي'}: ${r.accountNameAr}`, href: (d) => `/finance/accounts?tab=reconciliations&open=${d}`, inside: WINDOW,
+    title: (r) => `${r.kind === 'CashCount' ? 'جرد خزينة' : 'مطابقة بنك'}: ${r.accountNameAr}`, href: (d) => `/finance/accounts?tab=reconciliations&open=${d}`, inside: WINDOW,
   },
   distribution: {
     path: '/api/kitchen/meal-distributions', views: ['Kitchen.MealDistributions.View'], first: null, row: (r) => created(r, r.createdByEmployeeId),

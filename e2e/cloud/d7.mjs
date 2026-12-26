@@ -7,7 +7,7 @@ process.exit(0);
 // API (Node fetch, UTF-8).
 //   1. FinOverview — «الحسابات»: the cash / bank stat cards = the dashboard read, the fund cards, «تحتاج انتباهك» (each
 //      row only linking to a tab the role may open), «تسجيل حركة» only with Finance.Transactions.Create.
-//   2. «تسجيل حركة › مصروف» opens the register's «مصروف جديد» drawer (`new` / `kind` dropped from the URL).
+//   2. «تسجيل حركة › صرف» opens the register's «صرف» drawer (`new` / `kind` dropped from the URL).
 //   3. (removed 2026-12-19) The old Finance sponsorship page (/finance/sponsorships/:id) and its API are gone since the
 //      sponsorship engine rebuild (SPN). The old URLs redirect to /sponsorships (legacy-routes.spec.ts, the ng test gate);
 //      the SPN screens are proved by spn-sweep.mjs and pty.mjs. Porting part 3 to /api/spn would only repeat them.
@@ -72,14 +72,14 @@ try {
     await latin(s, '«الحسابات»');
     if (role === 'FinanceManager') await shoot(s, 'd7-finance-overview');
 
-    // ─── 2. «تسجيل حركة › مصروف» ───────────────────────────────────────────────────────────────────────────────────
+    // ─── 2. «تسجيل حركة › صرف» ───────────────────────────────────────────────────────────────────────────────────
     if (role === 'Accountant' && menu) {
       await s.page.locator('.pagehead ams-menu-button button').click();
       await s.page.locator('.pagehead ams-menu-button [data-action-id="expense"]').click();
       await s.page.waitForURL((u) => u.pathname === '/finance/transactions' && !u.searchParams.has('new') && !u.searchParams.has('kind'), { timeout: 15000 });
       // The create is a floating window now (ams-quick-create, testId transaction-create), no longer a side drawer.
       const dh = await s.page.locator('[data-testid="transaction-create"] [id^="ams-dialog-title-"]').first().innerText({ timeout: 10000 }).catch(() => '');
-      proof.check('Accountant «تسجيل حركة › مصروف» → the «مصروف جديد» window (`new`, `kind` dropped)', dh.trim() === 'مصروف جديد', dh);
+      proof.check('Accountant «تسجيل حركة › صرف» → the «صرف» window (`new`, `kind` dropped)', dh.trim() === 'صرف', dh);
       await proof.step(s, 'new expense from the overview');
       await s.page.keyboard.press('Escape');
     }

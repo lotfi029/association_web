@@ -642,7 +642,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         actions: [
           {
             id: 'income',
-            label: 'إيراد',
+            label: 'قبض',
             detail: 'تبرع أو إيراد يدخل حسابًا',
             tab: 'register',
             permission: 'Finance.Transactions.Create',
@@ -650,8 +650,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
           },
           {
             id: 'expense',
-            label: 'مصروف',
-            detail: 'صرف من حساب',
+            label: 'صرف',
+            detail: 'مصروف يُدفع من حساب',
             tab: 'register',
             permission: 'Finance.Transactions.Create',
             query: { kind: 'Expense' },
@@ -667,7 +667,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
           // R2W6 (G6-A): an entry moves no money — its form opens with the question «هل دخلت أو خرجت فلوس…؟».
           {
             id: 'entry',
-            label: 'تسوية جديدة',
+            label: 'تسوية بسيطة',
             detail: 'بلا حركة فلوس (فاتورة لم تُدفع، مستحق لنا…)',
             tab: 'entries',
             permission: 'Finance.Entries.Create',
@@ -677,8 +677,8 @@ export const IA_GROUPS: readonly IaGroup[] = [
           tab('register', 'الحركات', ['Finance.Transactions.View'], 'fund', {
             badgeKeys: ['fRev'],
           }),
-          // R2W6 (G6-A): simple entries and open amounts. Label «التسويات البسيطة», not «التسويات» (C17: a count or a bank
-          // match on `facc` is a «تسوية» too).
+          // R2W6 (G6-A): simple entries and open amounts. Label «التسويات البسيطة», not «التسويات» (C17: the difference of a
+          // count or a bank match on `facc` is a «تسوية فرق»).
           tab('entries', 'التسويات البسيطة', ['Finance.Entries.View'], 'fund'),
           tab('open', 'المستحقات المفتوحة', ['Finance.Entries.View'], 'fund'),
           // PTY P6: every sponsor, family and the association's money. The API's own any-of gate (amounts null without

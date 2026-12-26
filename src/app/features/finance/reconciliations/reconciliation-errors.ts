@@ -9,7 +9,7 @@ import { financeErrorMessage } from '../shared/finance-errors';
 export const RECONCILIATION_CODES = {
   /** 409 on approve: the account moved since submit → the banner with «إعادة إلى المسودة». */
   SnapshotChanged: 'Reconciliation.SnapshotChanged',
-  /** 409 on create: the account already has a Draft or PendingApproval one → «فتح التسوية المفتوحة». */
+  /** 409 on create: the account already has a Draft or PendingApproval one → «فتح الجرد المفتوح» / «فتح المطابقة المفتوحة». */
   OpenExists: 'Reconciliation.OpenExists',
   /** 400 on submit: a non-zero difference without a reason → the reason field is focused and marked. */
   ReasonRequired: 'Reconciliation.ReasonRequired',
@@ -21,10 +21,10 @@ export type ReconciliationCode = (typeof RECONCILIATION_CODES)[keyof typeof RECO
 
 /** Fallback Arabic text for the handled codes, used only when the server sent no `detail`. */
 const FALLBACK: Readonly<Record<ReconciliationCode, string>> = {
-  'Reconciliation.SnapshotChanged': 'تغيّرت حركات الحساب منذ إرسال التسوية. أعدها إلى المسودة وأرسلها من جديد.',
-  'Reconciliation.OpenExists': 'توجد تسوية مفتوحة لهذا الحساب.',
+  'Reconciliation.SnapshotChanged': 'تغيّرت حركات الحساب منذ الإرسال. أعد الجرد أو المطابقة إلى المسودة ثم أرسل من جديد.',
+  'Reconciliation.OpenExists': 'يوجد جرد أو مطابقة لم تكتمل لهذا الحساب.',
   'Reconciliation.ReasonRequired': 'الفرق غير صفر: اكتب سبب الفرق.',
-  'Finance.InsufficientBalance': 'رصيد الحساب لا يكفي لترحيل تسوية العجز.',
+  'Finance.InsufficientBalance': 'رصيد الحساب لا يكفي لترحيل تسوية فرق (عجز).',
 };
 
 /** The handled code of `error`, or null. */

@@ -85,7 +85,7 @@ describe('FINANCE_REPORTS the server sorts', () => {
   });
 });
 
-/** FRD review R6: «من الحركات المعتمدة فقط» is left off exactly the reports that list drafts or every state. */
+/** FRD review R6: «من الحركات المُرحّلة فقط» is left off exactly the reports that list drafts or every state. */
 describe('FINANCE_REPORTS allStates', () => {
   it('marks the documents register and the kitchen report, and only them', () => {
     expect(FINANCE_REPORTS.filter((r) => r.allStates).map((r) => r.key).sort()).toEqual(['kitchen', 'register']);

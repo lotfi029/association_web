@@ -2,7 +2,7 @@
   <div>
     <a class="frd-crumb" routerLink="/finance">› الحسابات</a>
     <h1>القرض الحسن</h1>
-    <p>صندوق القرض الحسن{{ monthLabel() ? ' · ' + monthLabel() : '' }} — من القروض والتحصيلات المعتمدة.</p>
+    <p>صندوق القرض الحسن{{ monthLabel() ? ' · ' + monthLabel() : '' }} — من القروض والتحصيلات المُرحّلة.</p>
   </div>
   @if (canCollect() && readiness.state() === 'ok') {
     <div class="pagehead__actions">

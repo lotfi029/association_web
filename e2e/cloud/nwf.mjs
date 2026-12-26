@@ -421,7 +421,7 @@ try {
     await visit(page, `/beneficiaries/${fam}/needs?open=${paid4.id}`);
     await inner(page, 'need-undo-open').click();
     await page.getByTestId('undo-needs').waitFor({ timeout: 10000 });
-    proof.check('undo: the document and the need are named first', plainText(await page.getByTestId('undo-needs').innerText()).includes(paid4.number) && plainText(await page.getByTestId('undo-documents').innerText()).includes('مصروف مالي'));
+    proof.check('undo: the document and the need are named first', plainText(await page.getByTestId('undo-needs').innerText()).includes(paid4.number) && /:\s*صرف\s+EXP_/.test(plainText(await page.getByTestId('undo-documents').innerText())));
     await proof.step(admin, 'undo dialog');
     await proof.axe(admin, 'undo dialog');
     await dialogSave().click();

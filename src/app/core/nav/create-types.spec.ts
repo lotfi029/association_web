@@ -16,7 +16,7 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
     const names = groupedCreateTypes(CREATE_TYPES).map((g) => [g.label, g.types.map((t) => t.short)]);
     expect(names).toEqual([
       ['المخزون', ['استلام', 'صرف', 'تحويل', 'تسوية', 'إعارة', 'أمر شراء', 'رصيد أول المدة']],
-      ['الحسابات', ['إيراد', 'مصروف', 'تحويل', 'تسوية', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة']],
+      ['الحسابات', ['قبض', 'صرف', 'تحويل', 'تسوية بسيطة', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة']],
       ['المطبخ', ['بند إنتاج', 'صرف وجبات', 'هدر وجبات', 'مرتجع للمخزن', 'إتلاف مواد']],
       ['الأشخاص', ['أسرة جديدة', 'موظف جديد']],
     ]);
@@ -127,7 +127,7 @@ describe('who sees a type', () => {
 
 describe('the six usual types', () => {
   it('are the first six of the owner’s list for who may create everything', () => {
-    expect(usualCreateTypes(CREATE_TYPES).map((t) => t.label)).toEqual(['صرف أصناف', 'مصروف', 'بند إنتاج', 'استلام أصناف', 'إيراد', 'صرف وجبات']);
+    expect(usualCreateTypes(CREATE_TYPES).map((t) => t.label)).toEqual(['صرف أصناف', 'صرف', 'بند إنتاج', 'استلام أصناف', 'قبض', 'صرف وجبات']);
   });
 
   it('are fewer for who may create fewer, never filled with other types', () => {
@@ -154,6 +154,14 @@ describe('the search', () => {
     expect(found('اسره')).toContain('family');
     expect(found('خزينه')).toEqual(['cash-count']);
     expect(found('عينى')).toEqual(['stock-receipt']);
+  });
+
+  it('finds the finance documents by their names and by the older words', () => {
+    expect(found('قبض')).toEqual(['income']);
+    expect(found('إيراد')).toEqual(['income']);
+    expect(found('صرف')).toContain('expense');
+    expect(found('مصروف')).toEqual(['expense']);
+    expect(found('تسوية بسيطة')).toEqual(['entry']);
   });
 
   it('finds nothing for a name no document has, and everything for spaces', () => {

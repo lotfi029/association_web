@@ -37,7 +37,7 @@ export interface LoanSetupHints {
 
 const SETUP_LINK: LoanSetupLink = { label: 'أنواع التمويل والإعدادات', path: '/finance/loans', query: { tab: 'setup' } };
 const ACCOUNTS_LINK: LoanSetupLink = { label: 'الخزائن والحسابات', path: '/finance/accounts', query: { tab: 'accounts' } };
-const INCOME_LINK: LoanSetupLink = { label: 'تسجيل إيراد', path: '/finance/transactions', query: { tab: 'register', new: '1', kind: 'Income' } };
+const INCOME_LINK: LoanSetupLink = { label: 'تسجيل قبض', path: '/finance/transactions', query: { tab: 'register', new: '1', kind: 'Income' } };
 
 /**
  * LOAN-DELIVERY (review §2.3, LD-4): the five readiness lines, one source for the «ابدأ هنا» panel, the list banner and
@@ -76,7 +76,7 @@ export function loanSetupHints(
   const coversSmallest = minProductAmount === null || largest >= minProductAmount;
   const balanceOk = available > 0 && coversSmallest;
   const fundIt = can.transactionsCreate
-    ? { text: 'سجّل إيرادًا بالبند «تبرعات للقرض الحسن» في حساب الصندوق، أو أدخل رصيدًا افتتاحيًا للحساب', link: INCOME_LINK }
+    ? { text: 'سجّل قبضًا بالبند «تبرعات للقرض الحسن» في حساب الصندوق، أو أدخل رصيدًا افتتاحيًا للحساب', link: INCOME_LINK }
     : { text: 'اطلب من المدير المالي تسجيل تبرع لصندوق القرض الحسن', link: null };
   const balance: LoanSetupLine = {
     key: 'balance',

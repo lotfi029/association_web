@@ -269,17 +269,17 @@ export const ENUM_LABELS = {
   },
   /** prototype `FTT` */
   transactionType: {
-    Income: 'إيراد',
-    Expense: 'مصروف',
+    Income: 'قبض',
+    Expense: 'صرف',
     Transfer: 'تحويل',
-    Adjustment: 'تسوية',
+    Adjustment: 'تسوية فرق',
     Reversal: 'عكس',
   },
   /** prototype `FST` */
   transactionStatus: {
     Draft: 'مسودة',
-    PendingApproval: 'بانتظار الاعتماد',
-    Approved: 'معتمد',
+    PendingApproval: 'بانتظار الترحيل',
+    Approved: 'مُرحّل',
     Rejected: 'مرفوض',
     Cancelled: 'ملغي',
   },
@@ -294,12 +294,12 @@ export const ENUM_LABELS = {
   /** prototype `FLT` */
   ledgerEntryType: {
     Opening: 'رصيد افتتاحي',
-    Income: 'إيراد',
-    Expense: 'مصروف',
+    Income: 'قبض',
+    Expense: 'صرف',
     TransferOut: 'تحويل صادر',
     TransferIn: 'تحويل وارد',
-    AdjustmentIn: 'تسوية بالزيادة',
-    AdjustmentOut: 'تسوية بالعجز',
+    AdjustmentIn: 'تسوية فرق (زيادة)',
+    AdjustmentOut: 'تسوية فرق (عجز)',
     ReversalIn: 'عكس (وارد)',
     ReversalOut: 'عكس (صادر)',
   },
@@ -339,7 +339,7 @@ export const ENUM_LABELS = {
   /** N4 `NeedMadeDocument.status`: a stock issue, lending, purchase order or expense status (the window's «المستندات»). */
   needDocStatus: {
     Draft: 'مسودة',
-    Submitted: 'مُرحَّل',
+    Submitted: 'مُرحّل',
     InTransit: 'في الطريق',
     Cancelled: 'ملغى',
     Active: 'لدى المستفيد',
@@ -350,8 +350,8 @@ export const ENUM_LABELS = {
     Received: 'مستلم',
     ClosedShort: 'مغلق ناقصًا',
     PendingApproval: 'بانتظار الترحيل',
-    Posted: 'مُرحَّل',
-    Approved: 'مُرحَّل',
+    Posted: 'مُرحّل',
+    Approved: 'مُرحّل',
     Reversed: 'معكوس',
     Rejected: 'مرفوض',
   },
@@ -389,18 +389,18 @@ export const ENUM_LABELS = {
     delivered: 'سُلّم',
   },
   spnChangeKind: { Added: 'إضافة', CostChanged: 'تغيّر التكلفة', AmountChanged: 'تغيّر المبلغ' },
-  reconciliationKind: { CashCount: 'جرد نقدية', BankStatement: 'كشف حساب بنكي' },
+  reconciliationKind: { CashCount: 'جرد خزينة', BankStatement: 'مطابقة بنك' },
   reconciliationStatus: {
     Draft: 'مسودة',
-    PendingApproval: 'بانتظار الاعتماد',
-    Approved: 'معتمدة',
-    Cancelled: 'ملغاة',
+    PendingApproval: 'بانتظار الترحيل',
+    Approved: 'مُرحّل',
+    Cancelled: 'ملغي',
   },
   /** FRD: derived states shown as pills - not API enums, so `FinanceEnumLabels.cs` has no twin. An approved
    * reconciliation with a difference / without one; a document that still waits to be posted. */
   frdState: {
     WithDifference: 'بفرق',
-    Matched: 'مطابقة',
+    Matched: 'بلا فرق',
     NotPosted: 'لم تُرحَّل بعد',
   },
   // ─── R2W0 Finance rev. 2 — copied verbatim from association_api `FinanceEnumLabels.cs:79-147` (the API wording wins) ─
@@ -416,7 +416,7 @@ export const ENUM_LABELS = {
   loanStatus: {
     Draft: 'مسودة',
     AwaitingApproval: 'بانتظار موافقة المدير',
-    PayoutPending: 'بانتظار اعتماد الصرف',
+    PayoutPending: 'بانتظار ترحيل الصرف',
     Active: 'نشط',
     Paid: 'مسدد',
     WrittenOff: 'معفى',
@@ -466,8 +466,8 @@ export const ENUM_LABELS = {
   },
   entryStatus: {
     Draft: 'مسودة',
-    Pending: 'بانتظار الاعتماد',
-    Approved: 'معتمدة',
+    Pending: 'بانتظار الترحيل',
+    Approved: 'مُرحّلة',
     Rejected: 'مرفوضة',
     Cancelled: 'ملغاة',
     Reversed: 'معكوسة',
@@ -642,7 +642,7 @@ export const ENUM_LABELS = {
   kitchenOtherCostPayment: {
     Recording: 'قيد التسجيل',
     Draft: 'مسودة',
-    PendingApproval: 'بانتظار الاعتماد',
+    PendingApproval: 'بانتظار الترحيل',
     Approved: 'مدفوع',
     Rejected: 'مرفوض',
     Cancelled: 'ملغي',
@@ -675,7 +675,7 @@ export const ENUM_LABELS = {
   /** The execute body's `choice` (decision 12). */
   chargeChoice: { Own: 'من رصيده', AssociationPaysRest: 'الباقي من أموال الجمعية' },
   /** An SPN payment's / order's state in Finance (`financeState` on the SPN lists) - twin of the API's SponsorshipDocumentState labels. */
-  financeState: { Waiting: 'بانتظار الترحيل', Posted: 'مرحّل', Rejected: 'مرفوض في المالية', Cancelled: 'أُلغي في المالية', Reversed: 'معكوس' },
+  financeState: { Waiting: 'بانتظار الترحيل', Posted: 'مُرحّل', Rejected: 'مرفوض في المالية', Cancelled: 'أُلغي في المالية', Reversed: 'معكوس' },
 } as const satisfies Record<string, Record<string, string>>;
 
 export type EnumKind = keyof typeof ENUM_LABELS;

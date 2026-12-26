@@ -54,17 +54,17 @@ const TYPES = ['Income', 'Expense', 'Transfer', 'Adjustment', 'Reversal'] as con
 const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled'] as const;
 
 /**
- * FRD register (RegisterC): saved views above the list («تحتاج إجراء» = `needsAction=true`, «كل الحركات», «إيرادات
- * الشهر», «مصروفات الشهر», plus the user's own, each counted under the same header fund), «الفلاتر» for today's filter
+ * FRD register (RegisterC): saved views above the list («تحتاج إجراء» = `needsAction=true`, «كل الحركات», «قبض
+ * الشهر», «صرف الشهر», plus the user's own, each counted under the same header fund), «الفلاتر» for today's filter
  * bar, the columns الحركة (the statement as the title) · الطرف والحساب · المبلغ (signed) · الحالة · الخطوة التالية.
  * «ترحيل» and «أكمل البيانات» open the record window (its «ماذا بعد؟» shows before the post), and so does «مراجعة» on a
- * posted document that is flagged; «طباعة الإيصال» opens it and prints the voucher from there.
+ * posted document that is flagged; «طباعة المستند» opens it and prints the voucher from there.
  *
  * W9 (prototype v3.5 `vFTx`) — «الحركات»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
  * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with
  * «كل الصناديق» a fund filter is offered. The account filter searches the accounts lookup (capped at 50, hence a search-select); the category filter lists the categories lookup. The chip
  * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-paged-table`, `PagingQuery`). Rows open the drawer
- * (`?open=`, deep-linkable); «إيراد / مصروف / تحويل» (`…Create`) open the new-document drawer. Initial filters may come
+ * (`?open=`, deep-linkable); «قبض / صرف / تحويل» (`…Create`) open the new-document drawer. Initial filters may come
  * from the URL (`?type=&status=&needsReview=true&accountId=&categoryId=`) for the dashboard's links.
  */
 @Component({
@@ -225,8 +225,8 @@ export class TransactionsPage {
   protected readonly views: readonly SavedView[] = [
     { id: 'action', label: 'تحتاج إجراء', query: 'needsAction=true' },
     { id: 'all', label: 'كل الحركات', query: '' },
-    { id: 'monthIn', label: 'إيرادات الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}&type=Income` },
-    { id: 'monthOut', label: 'مصروفات الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}&type=Expense` },
+    { id: 'monthIn', label: 'قبض الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}&type=Income` },
+    { id: 'monthOut', label: 'صرف الشهر', query: `from=${monthStartCairo()}&to=${todayCairo()}&type=Expense` },
   ];
   protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'ftx', 'register'));
   /** The list's filters as a view query string (paging and the header fund are not part of a view). */

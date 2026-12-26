@@ -6,17 +6,17 @@ import { AmsPrintPage } from '@ui/print-page/print-page';
 import { enumLabel } from '@util/enum-labels';
 
 const TITLES: Readonly<Record<string, string>> = {
-  Income: 'سند قبض',
-  Expense: 'سند صرف',
-  Transfer: 'سند تحويل',
-  Adjustment: 'سند تسوية',
-  Reversal: 'سند عكس',
+  Income: 'قبض',
+  Expense: 'صرف',
+  Transfer: 'تحويل',
+  Adjustment: 'تسوية فرق',
+  Reversal: 'عكس',
 };
 
 /**
- * FRD print voucher («سند قبض / صرف / تحويل»): `ams-print-page` (the saved letterhead, the title and the number line)
+ * FRD print voucher («قبض» / «صرف» / «تحويل»): `ams-print-page` (the saved letterhead, the title and the number line)
  * around the document's fields and the signature lines. Only on paper (`print-only`): the record window renders it and
- * «طباعة» / «طباعة الإيصال» call `window.print()`. No new data: the window's `TransactionDetail`.
+ * «طباعة» / «طباعة المستند» call `window.print()`. No new data: the window's `TransactionDetail`.
  */
 @Component({
   selector: 'app-transaction-print',
@@ -99,7 +99,7 @@ export class TransactionPrint {
   protected readonly enumLabel = enumLabel;
   protected readonly formatDateOnly = formatDateOnly;
   protected readonly formatInstantCairo = formatInstantCairo;
-  protected readonly title = computed(() => TITLES[this.doc()?.type ?? ''] ?? 'سند');
+  protected readonly title = computed(() => TITLES[this.doc()?.type ?? ''] ?? 'مستند');
   protected readonly subtitle = computed(() => {
     const d = this.doc();
     return d ? `${d.number} · ${formatDateOnly(d.date)}` : '';

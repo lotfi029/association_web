@@ -165,10 +165,10 @@ describe('HomeDrafts', () => {
     await answer('documents', [doc()]);
     expect(text(links()[0])).toBe('صرف لاستخدام داخلي: نظافة المقر SI-2026-0001 · 20/12/2026');
     await answer('transactions', [transaction()]);
-    expect(text(links()[0])).toBe('مصروف: كهرباء المقر EXP-2026-0007 · 21/12/2026');
+    expect(text(links()[0])).toBe('صرف: كهرباء المقر EXP-2026-0007 · 21/12/2026');
     expect(links()[0].getAttribute('href')).toBe('/finance/transactions?tab=register&open=t1');
     await answer('entries', [entry()]);
-    expect(text(links()[0])).toBe('تسوية مالية: فاتورة صيانة ENT-2026-0003 · 22/12/2026');
+    expect(text(links()[0])).toBe('تسوية بسيطة: فاتورة صيانة ENT-2026-0003 · 22/12/2026');
     expect(links()[0].getAttribute('href')).toBe('/finance/transactions?tab=entries&open=e1');
     await answer('lines', [line()]);
     expect(text(links()[0])).toBe('بند إنتاج: أرز بالدجاج PL-2026-0009 · 23/12/2026');
@@ -184,7 +184,7 @@ describe('HomeDrafts', () => {
     expect(text(links()[0])).toBe('قرض حسن: منى حسن LN_000005 · 21/12/2026');
     expect(links()[0].getAttribute('href')).toBe('/finance/loans/n1');
     await answer('reconciliations', [reconciliation()]);
-    expect(text(links()[0])).toBe('جرد نقدية: خزينة المقر REC_000008 · 22/12/2026');
+    expect(text(links()[0])).toBe('جرد خزينة: خزينة المقر REC_000008 · 22/12/2026');
     expect(links()[0].getAttribute('href')).toBe('/finance/accounts?tab=reconciliations&open=r1');
     await answer('distributions', [distribution()]);
     expect(text(links()[0])).toBe('صرف وجبات: أسرة أحمد سيد وأسرة أخرى KMD_000212 · 23/12/2026');
@@ -202,7 +202,7 @@ describe('HomeDrafts', () => {
     TestBed.resetTestingModule();
     await show('reconciliations');
     await answer('reconciliations', [reconciliation({ kind: 'BankStatement', accountNameAr: 'بنك مصر' })]);
-    expect(text(links()[0].querySelector('b'))).toBe('كشف حساب بنكي: بنك مصر');
+    expect(text(links()[0].querySelector('b'))).toBe('مطابقة بنك: بنك مصر');
     TestBed.resetTestingModule();
     await show('distributions');
     await answer('distributions', [

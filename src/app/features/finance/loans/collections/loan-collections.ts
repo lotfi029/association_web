@@ -36,7 +36,7 @@ import { viewCounts } from '../../shared/view-counts';
 import { viewsKey } from '../../shared/views-key';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'رقم السند' },
+  { key: 'number', label: 'رقم المستند' },
   { key: 'date', label: 'التاريخ' },
   { key: 'borrower', label: 'المستفيد' },
   { key: 'loan', label: 'رقم القرض' },

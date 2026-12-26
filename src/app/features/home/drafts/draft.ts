@@ -102,7 +102,7 @@ export const entryDraft = (e: EntryItem): Draft => ({
   icon: 'wallet',
   day: e.date,
   at: 0,
-  title: () => named('تسوية مالية', e.description),
+  title: () => named('تسوية بسيطة', e.description),
   path: '/finance/transactions',
   query: { tab: 'entries', open: e.id },
 });

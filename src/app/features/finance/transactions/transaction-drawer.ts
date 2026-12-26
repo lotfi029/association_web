@@ -47,7 +47,7 @@ type ReasonAction = 'cancel' | 'reverse';
  * - «عرض سجل التغييرات» shows the history in place (`GET /transactions/{id}/history`).
  * - Kept: `lockedBy` (amount and fund read-only), the system-draft note, party lines, reversal links, the attachment,
  *   the W9 way-out errors (`Finance.InsufficientBalance` adds the balance).
- * - `print` (the register's «طباعة الإيصال»): once loaded, the voucher prints from here.
+ * - `print` (the register's «طباعة المستند»): once loaded, the voucher prints from here.
  */
 @Component({
   selector: 'app-transaction-drawer',
@@ -75,7 +75,7 @@ export class TransactionDrawer {
   protected readonly auditLine = auditLine;
 
   readonly transactionId = input<string | null>(null);
-  /** FRD: print the voucher once the document is loaded (the register's «طباعة الإيصال»). */
+  /** FRD: print the voucher once the document is loaded (the register's «طباعة المستند»). */
   readonly print = input(false);
   /** FRD: an error to show on opening (a create whose «ترحيل الآن» failed opens its Draft here with the message). */
   readonly initialError = input<string | null>(null);
@@ -270,7 +270,7 @@ export class TransactionDrawer {
         }
       });
     });
-    // «طباعة الإيصال» (FRD correction 6): tracked, so a request for the record already open prints too; the guard
+    // «طباعة المستند» (FRD correction 6): tracked, so a request for the record already open prints too; the guard
     // resets when the request ends, so each request prints once and a reload never prints by itself.
     effect(() => {
       const wanted = this.print();

@@ -87,7 +87,7 @@
           @if (row.lastReconciledOn) {
             {{ formatDateOnly(row.lastReconciledOn) }}
           } @else if (row.lastReconciledOn === null) {
-            <ams-pill variant="warning">لم يُسوَّ</ams-pill>
+            <ams-pill variant="warning">لا يوجد</ams-pill>
           } @else {
             —
           }

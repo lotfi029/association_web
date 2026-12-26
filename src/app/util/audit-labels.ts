@@ -115,7 +115,7 @@ const ENTITIES: Readonly<Record<string, string>> = {
   TransactionCategory: 'بند إيرادات ومصروفات',
   SimpleEntry: 'تسوية بسيطة',
   Sponsorship: 'كفالة',
-  Reconciliation: 'تسوية حساب',
+  Reconciliation: 'جرد أو مطابقة',
   PartyAccount: 'حساب كافل أو مستفيد',
   PartyPocketLimit: 'حد صرف',
   Loan: 'قرض',

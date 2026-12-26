@@ -128,7 +128,7 @@ export function docTypeAr(t: string | null): string {
     case 'PurchaseOrder':
       return 'أمر شراء';
     case 'Expense':
-      return 'مصروف مالي';
+      return 'صرف';
     default:
       return 'مستند';
   }

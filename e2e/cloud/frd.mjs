@@ -6,10 +6,10 @@
 //                user and survives a reload; «ترحيل الآن» from the create window and «ترحيل» from the record window post a
 //                KPROOF document and the balance moves by exactly what «ماذا بعد؟» showed (a transfer's two lines too);
 //                a PendingApproval row offers «ترحيل», a system draft with no account «أكمل البيانات» (the list answer is
-//                patched in the browser: NOAPP left no way to make either through the API); «طباعة الإيصال» opens the
+//                patched in the browser: NOAPP left no way to make either through the API); «طباعة المستند» opens the
 //                record window and prints from there.
 //     home     - Admin: the four tiles open their forms; a queued Draft's «ترحيل» confirm shows «ماذا بعد؟» and the balance
-//                moves by it; «ابدأ التسوية» opens the reconciliation create for that account; «اذهب إلى»; no chart.
+//                moves by it; «ابدأ المطابقة» opens the reconciliation create for that account; «اذهب إلى»; no chart.
 //                The one-fund kitchen accountant: home with no 403. kproof.frdclerk (no role, no Loans.View - the Accountant
 //                role holds it, so the kitchen accountant can't prove this): no loan row, no loans call, no 403.
 //                kproof.ptyreader: /finance and the register land on /not-authorized with no 403.
@@ -18,9 +18,9 @@
 //                the balance by 150; the open-amounts tiles and totals equal the rows.
 //     accounts - tiles = the accounts list; each view's count = its rows; «بعد ترحيل المسودات» = balance + pendingIn −
 //                pendingOut after a KPROOF draft; «ابدأ الجرد» on a safe opens the cash-count create for it (side window);
-//                reconciliations: «مسودات» = the API's totalCount, «بفرق» / «مطابقة» = the approved rows by difference.
+//                reconciliations: «مسودات» = the API's totalCount, «بفرق» / «بلا فرق» = the approved rows by difference.
 //     settings - the moved settings tabs redirect to /finance/settings and /finance/funds; the fund page opens; the report catalog's four
-//                groups in order; a report says «من الحركات المعتمدة فقط».
+//                groups in order; a report says «من الحركات المُرحّلة فقط».
 //     phone    - every Finance page at 1440, 820 and 390: no failed call, Arabic only, nothing scrolls sideways; at 390 a list
 //                is cards (no visible table header outside the analytics), the tiles two to a row, and the record window
 //                and the create window open as the bottom sheet.
@@ -258,7 +258,7 @@ async function register() {
   proof.check('a system draft with no account offers «أكمل البيانات»', (await rows.nth(1).locator('[data-next="open"]').count()) === 1 && second.includes('لم يُحدَّد'), second.replace(/\s+/g, ' '));
   await page.unroute('**/api/finance/transactions?*');
 
-  // 7. «طباعة الإيصال» opens the record window and prints from there.
+  // 7. «طباعة المستند» opens the record window and prints from there.
   await visit(page, `/finance/transactions?tab=register&search=${encodeURIComponent(`تبرع ${TAG}`)}`);
   await settle(page);
   mark = s.net.length;
@@ -308,7 +308,7 @@ async function home() {
   const draft = (await must('Admin', 'POST', '/api/finance/expenses', {
     date: today, amount: 75, accountId: cash, categoryId: fin.categoryId('GENERAL-EXP'), paymentMethod: null, payeeSupplierId: null,
     payeeFamilyId: null, payeeText: null, reference: null, notes: `KPROOF-FRD صرف منتظر ${TAG}` }, [201])).id;
-  // An account opened 40 days ago and never reconciled: the dashboard's «لم تُسوَّ منذ 30 يومًا».
+  // An account opened 40 days ago and never reconciled: the dashboard's «بلا جرد أو مطابقة منذ 30 يومًا».
   const old = new Date(`${today}T00:00:00Z`);
   old.setUTCDate(old.getUTCDate() - 40);
   const staleName = `KPROOF-FRD بنك قديم ${TAG}`;
@@ -336,7 +336,7 @@ async function home() {
   }
   await page.locator('[data-tile="entry"]').click();
   await page.waitForURL(/tab=entries/);
-  proof.check('tile «تسوية» opens the entries form', new URL(page.url()).searchParams.get('tab') === 'entries', page.url());
+  proof.check('tile «تسوية بسيطة» opens the entries form', new URL(page.url()).searchParams.get('tab') === 'entries', page.url());
   await visit(page, '/finance');
   await settle(page);
 
@@ -363,18 +363,18 @@ async function home() {
   if ((dash.topLate ?? []).length) {
     proof.check('queue: the late-loans row is listed', (await page.locator('[data-attention-id="loans"]').count()) === 1, '');
   } else log('queue: no late loan on this database - the late-loans row is not checked');
-  // «ابدأ التسوية / الجرد» on the first account listed (the queue keeps one; ours may be behind older ones) → the
+  // «ابدأ المطابقة / الجرد» on the first account listed (the queue keeps one; ours may be behind older ones) → the
   // reconciliation create for that account.
   const acc = page.locator('[data-attention-id^="acc:"]').first();
   if (await acc.count()) {
-    const name = (await acc.locator('b').first().innerText()).replace(/ لم يُسوَّ.*$/, '');
+    const name = (await acc.locator('b').first().innerText()).replace(/ (لم تُجرد|لم يُطابق) .*$/, '');
     mark = s.net.length;
     await acc.locator('button').first().click();
     await page.waitForURL(/tab=reconciliations/);
     await settle(page);
     const select = page.locator('[data-testid="reconciliation-create"] select').first();
     const picked = await select.evaluate((el) => el.selectedOptions[0]?.textContent ?? '').catch(() => '');
-    proof.check('«ابدأ التسوية» opens the bank-statement create for that account', picked.includes(name), `${name} → ${picked}`);
+    proof.check('«ابدأ المطابقة / الجرد» opens the create for that account', picked.includes(name), `${name} → ${picked}`);
     await clean(s, 'start reconciliation', mark);
   } else proof.fail('queue: no account to reconcile listed');
   await s.context.close();
@@ -506,7 +506,7 @@ async function accounts() {
   const limit = new Date(`${today}T00:00:00Z`);
   limit.setUTCDate(limit.getUTCDate() - 30);
   const stale = active.filter((a) => !a.lastReconciledOn || a.lastReconciledOn < limit.toISOString().slice(0, 10));
-  proof.check('«لم تُسوَّ منذ 30 يومًا» tile', (await tile('stale')) === stale.length, `${await tile('stale')} / ${stale.length}`);
+  proof.check('«بلا جرد أو مطابقة منذ 30 يومًا» tile', (await tile('stale')) === stale.length, `${await tile('stale')} / ${stale.length}`);
   const expected = { all: list.length, cash: list.filter((a) => a.type === 'Cash').length, bank: list.filter((a) => a.type === 'Bank').length, stale: stale.length, inactive: list.filter((a) => !a.isActive).length };
   for (const [id, n] of Object.entries(expected)) {
     const chip = page.locator(`[data-view="${id}"]`);
@@ -571,7 +571,7 @@ async function accounts() {
     const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
     proof.check(`reconciliations view «${id}» count`, shown === n, `chip ${shown}, api ${n}`);
   }
-  proof.check('the KPROOF matched statement counts in «مطابقة»', expect.matched >= 1, `${expect.matched}`);
+  proof.check('the KPROOF matched statement counts in «بلا فرق»', expect.matched >= 1, `${expect.matched}`);
   await clean(s, 'reconciliations views', mark);
 
   // The header fund narrows the chips and the list alike (the reconciliations API takes no fund: FRD-R3 counts the
@@ -819,7 +819,7 @@ async function settingsAndReports() {
   proof.check('the finance catalog lists the four groups in order', groups.join('|') === 'الصناديق والحسابات|الإيرادات والمصروفات|الكفلاء والمستفيدون|القرض الحسن', groups.join('|'));
   await visit(page, '/reports?m=finance&r=balances');
   await settle(page);
-  proof.check('a report says «من الحركات المعتمدة فقط»', (await tid(page, 'report-basis').innerText().catch(() => '')).trim() === 'من الحركات المعتمدة فقط', '');
+  proof.check('a report says «من الحركات المُرحّلة فقط»', (await tid(page, 'report-basis').innerText().catch(() => '')).trim() === 'من الحركات المُرحّلة فقط', '');
   await clean(s, 'reports', mark);
   await page.screenshot({ path: join(OUT, 'frd-report.png') });
   await s.context.close();

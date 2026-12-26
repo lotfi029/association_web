@@ -38,10 +38,10 @@ const res = (page, method, suffix) => page.waitForResponse((r) => r.request().me
 const detailNumber = async (page) => text(drawer(page).locator('[data-testid="transaction-detail"] dd').first());
 const statusOf = async (page) => text(drawer(page).locator('[data-testid="transaction-status"]'));
 
-/** «مصروف / تحويل» in the UI: fills the new-document drawer and creates the Draft; returns { id, number }. */
+/** «صرف / تحويل» in the UI: fills the new-document drawer and creates the Draft; returns { id, number }. */
 async function createInUi(session, kind, fill) {
   const { page } = session;
-  await page.locator('.pagehead__actions').getByRole('button', { name: kind === 'Expense' ? 'مصروف' : kind === 'Income' ? 'إيراد' : 'تحويل', exact: true }).click();
+  await page.locator('.pagehead__actions').getByRole('button', { name: kind === 'Expense' ? 'صرف' : kind === 'Income' ? 'قبض' : 'تحويل', exact: true }).click();
   const form = drawer(page).locator('[data-testid="transaction-form"]');
   await form.waitFor({ timeout: 8000 });
   await fill(form);
@@ -140,7 +140,7 @@ try {
     await field(form, 'ملاحظات').locator('input').fill('KPROOF W9: مصروف تجريبي');
   });
   numbers.expenseSubmitted = exp1.number;
-  proof.check('W9 Accountant: «مصروف» → a Draft EXP_', exp1.number.startsWith('EXP_') && (await statusOf(as.page)) === 'مسودة', exp1.number);
+  proof.check('W9 Accountant: «صرف» → a Draft EXP_', exp1.number.startsWith('EXP_') && (await statusOf(as.page)) === 'مسودة', exp1.number);
   await proof.step(as, `W9 expense ${exp1.number} created`);
   await latin(as, 'the transaction drawer');
   await proof.sweep(as, 'w9-acc-draft', { drawer: '.ams-drawer' });
@@ -152,12 +152,12 @@ try {
   await drawer(as.page).locator('[data-testid="transaction-attachment"]', { hasText: 'kproof-w9.png' }).waitFor({ timeout: 8000 });
   proof.check('W9 Accountant: attachment uploaded on the Draft (hasAttachment)', upRes.status() === 204 && (await fin.txn(acc, exp1.id)).hasAttachment, `PUT ${upRes.status()}`);
   const [subRes] = await Promise.all([res(as.page, 'POST', `/api/finance/transactions/${exp1.id}/submit`), drawer(as.page).getByRole('button', { name: 'إرسال للاعتماد', exact: true }).click()]);
-  await drawer(as.page).locator('[data-testid="transaction-status"]', { hasText: 'بانتظار الاعتماد' }).waitFor({ timeout: 8000 });
+  await drawer(as.page).locator('[data-testid="transaction-status"]', { hasText: 'بانتظار الترحيل' }).waitFor({ timeout: 8000 });
   proof.check('W9 Accountant: «إرسال للاعتماد» → PendingApproval', subRes.status() === 204, `${exp1.number} submit ${subRes.status()}`);
   await drawer(as.page).getByRole('tab', { name: 'السجل' }).click();
   const hist = drawer(as.page).locator('[data-testid="transaction-history"]');
-  await hist.locator('td', { hasText: 'بانتظار الاعتماد' }).first().waitFor({ timeout: 8000 });
-  proof.check('W9 Accountant: the history tab lists the status change', (await text(hist)).includes('مسودة ← بانتظار الاعتماد'), (await text(hist)).slice(0, 160));
+  await hist.locator('td', { hasText: 'بانتظار الترحيل' }).first().waitFor({ timeout: 8000 });
+  proof.check('W9 Accountant: the history tab lists the status change', (await text(hist)).includes('مسودة ← بانتظار الترحيل'), (await text(hist)).slice(0, 160));
   await proof.step(as, `W9 expense ${exp1.number} submitted + history`);
   await latin(as, 'the history tab');
   await proof.sweep(as, 'w9-acc-history', { drawer: '.ams-drawer' });

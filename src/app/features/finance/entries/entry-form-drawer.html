@@ -31,7 +31,7 @@
           @if (moved() === 'yes') {
             <div class="money-question__yes" data-testid="moved-yes-panel">
               <p>
-                ← لا تستخدم تسوية. سجّل حركة (إيراد / مصروف / تحويل) — حتى مصاريف البنك وفوائده.
+                ← لا تستخدم تسوية. سجّل حركة (قبض / صرف / تحويل) — حتى مصاريف البنك وفوائده.
               </p>
               <div class="card-actions">
                 <a
@@ -39,14 +39,14 @@
                   routerLink="/finance/transactions"
                   [queryParams]="{ tab: 'register', new: 1, kind: 'Income' }"
                   data-testid="moved-income"
-                  >إيراد</a
+                  >قبض</a
                 >
                 <a
                   class="btn-link"
                   routerLink="/finance/transactions"
                   [queryParams]="{ tab: 'register', new: 1, kind: 'Expense' }"
                   data-testid="moved-expense"
-                  >مصروف</a
+                  >صرف</a
                 >
                 <a
                   class="btn-link"
@@ -155,7 +155,7 @@
               <ams-field
                 label="في ماذا؟ (نوع الصرف)"
                 kind="select"
-                hint="ⓘ نفس الأنواع في «صرفت مبلغًا»"
+                hint="ⓘ نفس الأنواع في «صرف»"
                 [options]="categoryOptions('ExpenseType')"
                 [value]="state().toCategoryId ?? ''"
                 (valueChange)="set('toCategoryId', $any($event) || null)"
@@ -165,8 +165,8 @@
               @if (canSearchRelated()) {
                 <div class="picker-wrap">
                   <ams-entity-picker
-                    label="العملية المعتمدة"
-                    hint="ⓘ اختر العملية التي سُجلت بنوع خطأ (إيراد أو مصروف معتمد)"
+                    label="العملية المُرحّلة"
+                    hint="ⓘ اختر العملية التي سُجلت بنوع خطأ (قبض أو صرف مُرحّل)"
                     placeholder="ابحث برقم العملية…"
                     [loading]="relatedLoading()"
                     [options]="relatedOptions()"
@@ -176,7 +176,7 @@
                     (searchChanged)="searchRelated($event)"
                   />
                   <span class="ams-fgroup__hint"
-                    >ⓘ اختر العملية التي سُجلت بنوع خطأ (إيراد أو مصروف معتمد)</span
+                    >ⓘ اختر العملية التي سُجلت بنوع خطأ (قبض أو صرف مُرحّل)</span
                   >
                 </div>
               }

@@ -116,7 +116,7 @@ export interface FinanceReportDef {
   /** UIA-R: «طباعة» is offered (default true). */
   readonly printable?: boolean;
   /** FRD review R6: the report lists documents in every state (drafts included), so the shell does not say «من الحركات
-   * المعتمدة فقط». Every other report reads approved (or posted) money only. */
+   * المُرحّلة فقط». Every other report reads approved (or posted) money only. */
   readonly allStates?: true;
   readonly filters: readonly FinanceReportFilterDef[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
@@ -246,7 +246,7 @@ const REGISTER_COLUMNS: readonly FinanceReportColumn[] = [
   { key: 'review', label: 'يحتاج مراجعة' },
   { key: 'created', label: 'أنشأه' },
   { key: 'submitted', label: 'أرسله' },
-  { key: 'approved', label: 'اعتمده' },
+  { key: 'approved', label: 'رحّله' },
   { key: 'rejected', label: 'رفضه' },
   { key: 'cancelled', label: 'ألغاه' },
 ];
@@ -258,7 +258,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'fund-statement',
     label: 'كشف الصندوق',
-    description: 'رصيد أول الفترة والإيرادات والمصروفات والتحويلات والتسويات والعكس حتى رصيد آخر الفترة، مع حركة كل حساب — من الحركات المعتمدة في صناديق نطاقك.',
+    description: 'رصيد أول الفترة والإيرادات والمصروفات والتحويلات وتسويات الفروق والعكس حتى رصيد آخر الفترة، مع حركة كل حساب — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: ['fundId', 'from', 'to'],
     filters: [{ param: 'fundId', label: 'الصندوق', kind: 'fund', required: true, defaultValue: 'headerFund' }, FROM, TO],
     view: (data) => {
@@ -272,8 +272,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
         ['تحويلات صادرة', r.transfersOut],
         ['منها بين الصناديق — وارد', r.interFundIn],
         ['منها بين الصناديق — صادر', r.interFundOut],
-        ['تسويات بالزيادة', r.adjustmentsIn],
-        ['تسويات بالعجز', r.adjustmentsOut],
+        ['تسويات الفروق (زيادة)', r.adjustmentsIn],
+        ['تسويات الفروق (عجز)', r.adjustmentsOut],
         ['عكس وارد', r.reversalsIn],
         ['عكس صادر', r.reversalsOut],
         ['الرصيد الختامي', r.closing],
@@ -298,7 +298,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
           categoryTable('المصروفات حسب البند', r.expenseByCategory),
           { title: 'حركة الحسابات', columns: MOVEMENT_COLUMNS, rows: movementRows(r.accounts), empty: 'لا حسابات في الصندوق.' },
         ],
-        notes: ['رصيد أول الفترة + الإيرادات − المصروفات + الوارد − الصادر ± التسويات ± العكس = رصيد آخر الفترة = مجموع السجل حتى التاريخ.'],
+        notes: ['رصيد أول الفترة + الإيرادات − المصروفات + الوارد − الصادر ± تسويات الفروق ± العكس = رصيد آخر الفترة = مجموع السجل حتى التاريخ.'],
       };
     },
   },
@@ -307,7 +307,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'account-statement',
     label: 'كشف حساب',
-    description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة — من الحركات المعتمدة في صناديق نطاقك.',
+    description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: ['accountId', 'from', 'to'],
     filters: [{ param: 'accountId', label: 'الحساب', kind: 'account', required: true }, FROM, TO],
     paged: true,
@@ -361,7 +361,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'balances',
     label: 'الأرصدة في تاريخ',
-    description: 'رصيد كل حساب في تاريخ محدد، مجمّعًا حسب الصندوق والنوع — من الحركات المعتمدة في صناديق نطاقك.',
+    description: 'رصيد كل حساب في تاريخ محدد، مجمّعًا حسب الصندوق والنوع — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }, FUND_OPTIONAL],
     view: (data) => {
@@ -397,7 +397,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'cash-movement',
     label: 'حركة النقدية',
-    description: 'حركة الخزائن النقدية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المعتمدة في صناديق نطاقك.',
+    description: 'حركة الخزائن النقدية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => movementView(data as MovementReport),
@@ -407,7 +407,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'bank-movement',
     label: 'حركة البنوك',
-    description: 'حركة الحسابات البنكية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المعتمدة في صناديق نطاقك.',
+    description: 'حركة الحسابات البنكية في الفترة: رصيد أول الفترة والوارد والصادر ورصيد آخرها — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     view: (data) => movementView(data as MovementReport),
@@ -417,7 +417,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الإيرادات والمصروفات',
     path: 'income-expense',
     label: 'الإيرادات والمصروفات',
-    description: 'الإيرادات والمصروفات المعتمدة حسب البند والشهر، وما عُكس منها — من الحركات المعتمدة في صناديق نطاقك.',
+    description: 'الإيرادات والمصروفات المُرحّلة حسب البند والشهر، وما عُكس منها — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: ['from', 'to'],
     filters: [
       FROM,
@@ -456,7 +456,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
           groupTable('حسب الصندوق', 'الصندوق', 'fund', r.byFund),
           groupTable('حسب الحساب', 'الحساب', 'account', r.byAccount),
         ],
-        notes: ['التحويلات بين الحسابات والصناديق والتسويات لا تظهر هنا — ليست إيرادًا ولا مصروفًا.'],
+        notes: ['التحويلات بين الحسابات والصناديق وتسويات الفروق لا تظهر هنا — ليست إيرادًا ولا مصروفًا.'],
       };
     },
   },
@@ -465,7 +465,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الإيرادات والمصروفات',
     path: 'kitchen',
     label: 'تقرير صندوق الإنتاج',
-    description: 'تمويل صندوق واحد ومصروفاته حسب البند، والمسودات الآلية المفتوحة — صندوق المطبخ إن لم تختر صندوقًا، من الحركات المعتمدة في صناديق نطاقك.',
+    description: 'تمويل صندوق واحد ومصروفاته حسب البند، والمسودات الآلية المفتوحة — صندوق المطبخ إن لم تختر صندوقًا، من الحركات المُرحّلة في صناديق نطاقك.',
     allStates: true,
     requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
@@ -493,7 +493,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'register',
     label: 'سجل المستندات',
-    description: 'كل مستند بأي حالة، ومن أنشأه وأرسله واعتمده أو رفضه أو ألغاه ومتى.',
+    description: 'كل مستند بأي حالة، ومن أنشأه وأرسله ورحّله أو رفضه أو ألغاه ومتى.',
     allStates: true,
     requires: [],
     filters: [
@@ -549,7 +549,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'position',
     label: 'ما نملكه وما علينا',
-    description: 'النقدية والقروض لدى المستفيدين والمستحقات لنا وعلينا، لكل صندوق في تاريخ — من الحركات المعتمدة في صناديق نطاقك.',
+    description: 'النقدية والقروض لدى المستفيدين والمستحقات لنا وعلينا، لكل صندوق في تاريخ — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }],
     view: (data, context) => {
@@ -641,7 +641,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               line('− صرف القروض', s.payouts),
               line('+ إيرادات أخرى', s.otherIncome),
               line('− مصروفات أخرى من صندوق القرض', s.otherExpenses),
-              line('± تحويلات وتسويات', s.transfersAndAdjustments),
+              line('± تحويلات وتسويات الفروق', s.transfersAndAdjustments),
               line('± عكس مستندات', s.reversals),
             ],
             footer: { item: 'رصيد آخر المدة', amount: money(s.closingCash) },
@@ -684,7 +684,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الكفلاء والمستفيدون',
     path: 'party-balances',
     label: 'أرصدة الكفلاء',
-    description: 'رصيد كل جيب لكل كفيل (أو أسرة، أو الجمعية) في تاريخ — من الحركات المرحّلة في صناديق نطاقك.',
+    description: 'رصيد كل جيب لكل كفيل (أو أسرة، أو الجمعية) في تاريخ — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: [],
     filters: [
       { param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' },

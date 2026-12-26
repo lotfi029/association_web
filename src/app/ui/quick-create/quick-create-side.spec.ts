@@ -6,7 +6,7 @@ import { AmsQuickCreate } from './quick-create';
 
 @Component({
   imports: [AmsQuickCreate],
-  template: `<ams-quick-create placement="side" formKey="tx" [(open)]="open" title="صرف مصروف" saveLabel="حفظ كمسودة" [secondLabel]="second()" [dirty]="dirty()" testId="qc-side" (saved)="saves = saves + 1" (second)="seconds = seconds + 1" (closed)="closes = closes + 1">
+  template: `<ams-quick-create placement="side" formKey="tx" [(open)]="open" title="صرف" saveLabel="حفظ كمسودة" [secondLabel]="second()" [dirty]="dirty()" testId="qc-side" (saved)="saves = saves + 1" (second)="seconds = seconds + 1" (closed)="closes = closes + 1">
     <input id="amount" aria-label="المبلغ" />
   </ams-quick-create>`,
 })
@@ -55,7 +55,7 @@ describe('ams-quick-create side placement (FRD)', () => {
     expect(document.querySelector('.ams-dialog')).toBeNull();
     expect(document.querySelector('[data-testid="drawer-page-link"]')).toBeNull();
     expect(win!.querySelector('#amount')).not.toBeNull();
-    expect(win!.querySelector('h2')?.textContent).toBe('صرف مصروف');
+    expect(win!.querySelector('h2')?.textContent).toBe('صرف');
   });
 
   it('remembers its size under <formKey>-create', async () => {

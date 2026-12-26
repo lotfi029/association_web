@@ -27,7 +27,7 @@ const KINDS: readonly { readonly id: EditableTransactionType; readonly label: st
   { id: 'Expense', label: 'صرف' },
   { id: 'Transfer', label: 'تحويل' },
 ];
-const TITLES: Readonly<Record<EditableTransactionType, string>> = { Income: 'قبض تبرع أو إيراد', Expense: 'صرف مصروف', Transfer: 'تحويل بين حسابين' };
+const TITLES: Readonly<Record<EditableTransactionType, string>> = { Income: 'قبض', Expense: 'صرف', Transfer: 'تحويل' };
 
 /**
  * FRD create window (CreateC) — «قبض / صرف / تحويل» in the side window (`ams-quick-create placement="side"`): the type

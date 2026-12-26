@@ -1,6 +1,6 @@
 /**
  * W8 (Finance 1). `/api/finance/settings` — read verbatim from `Finance.Contracts/Settings/FinanceSettingContracts.cs`
- * (`FinanceSettingItem`), under the borrowed `Settings.View` / `Settings.Update` (`BorrowedSettingsPermissions.cs`).
+ * (`FinanceSettingItem`), under `Finance.Settings.Manage`.
  * `value` is a plain string (bools as `true`/`false`); `description` is English on the wire and is never rendered.
  */
 export interface FinanceSettingItem {

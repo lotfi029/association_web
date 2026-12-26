@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { IA_GROUPS, MODULE_SETTINGS_PAGES, pageAllowed, tabAllowed } from '@core/nav/ia';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsCard } from '@ui/card/card';
+import { AmsEmpty } from '@ui/empty/empty';
 import { AmsIcon } from '@ui/icon/icon';
 
 /** How many of a page's sections its line names. */
@@ -14,7 +15,7 @@ const NAMED = 4;
  */
 @Component({
   selector: 'app-module-settings-page',
-  imports: [RouterLink, AmsCard, AmsIcon],
+  imports: [RouterLink, AmsCard, AmsEmpty, AmsIcon],
   template: `
     <p class="ms-intro">لكل وحدة إعداداتها داخلها. من هنا تصل إليها مباشرة.</p>
     <ams-card [flush]="true">
@@ -30,6 +31,8 @@ const NAMED = 4;
               <ams-icon name="chevronL" [size]="18" />
             </a>
           </li>
+        } @empty {
+          <li><ams-empty message="لا توجد وحدة يمكنك فتح إعداداتها." /></li>
         }
       </ul>
     </ams-card>

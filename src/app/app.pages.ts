@@ -599,6 +599,7 @@ export function detailRoutes(): Route[] {
         drawer: () => import('@features/finance/transactions/transaction-drawer').then((m) => m.TransactionDrawer),
       }),
       providers: SIDE_WINDOWS,
+      canDeactivate: [leaveGuard],
     },
     {
       ...record('entry', {

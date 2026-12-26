@@ -81,19 +81,25 @@ export interface PostingFields {
   readonly toAccountId: string | null;
 }
 
-/** What a post still asks for, each by the label of its field in the form (the same rules as `lacksPostingData`). */
-export function missingFields(f: PostingFields): readonly string[] {
-  const out: string[] = [];
+/** A field a post still asks for: its key (`data-field` in the form) and what it is called. */
+export interface MissingField {
+  readonly field: Exclude<keyof PostingFields, 'type'>;
+  readonly label: string;
+}
+
+/** What a post still asks for (the same rules as `lacksPostingData`). */
+export function missingFields(f: PostingFields): readonly MissingField[] {
+  const out: MissingField[] = [];
   if (f.type === 'Transfer') {
-    if (!f.fromAccountId) out.push('من حساب');
-    if (!f.toAccountId) out.push('إلى حساب');
+    if (!f.fromAccountId) out.push({ field: 'fromAccountId', label: 'من حساب' });
+    if (!f.toAccountId) out.push({ field: 'toAccountId', label: 'إلى حساب' });
   }
   if (f.type === 'Income' || f.type === 'Expense') {
-    if (!f.accountId) out.push('الحساب');
-    if (!f.categoryId) out.push('البند');
+    if (!f.accountId) out.push({ field: 'accountId', label: 'الحساب' });
+    if (!f.categoryId) out.push({ field: 'categoryId', label: 'البند' });
   }
-  if (!f.amount || f.amount <= 0) out.push('المبلغ');
-  if (!f.date) out.push('التاريخ');
+  if (!f.amount || f.amount <= 0) out.push({ field: 'amount', label: 'المبلغ' });
+  if (!f.date) out.push({ field: 'date', label: 'التاريخ' });
   return out;
 }
 

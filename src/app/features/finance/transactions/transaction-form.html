@@ -1,5 +1,6 @@
 <ng-template #amount>
   <ams-field
+    data-field="amount"
     label="المبلغ"
     kind="number"
     [step]="0.01"
@@ -14,13 +15,14 @@
 <div class="formgrid" data-testid="transaction-form">
   @if (type() === 'Transfer') {
     <div>
-      <app-account-picker label="من حساب" [selectedLabel]="accountLabel(value().fromAccountId)" [value]="value().fromAccountId" (picked)="pickFrom($event)" />
+      <app-account-picker data-field="fromAccountId" label="من حساب" [selectedLabel]="accountLabel(value().fromAccountId)" [value]="value().fromAccountId" (picked)="pickFrom($event)" />
       @if (creating() && fromAccount(); as a) {
         <p class="tx-fund__hint" data-testid="tx-fund-from">الصندوق: {{ a.fundNameAr }}</p>
       }
     </div>
     <div>
       <app-account-picker
+        data-field="toAccountId"
         label="إلى حساب"
         hint="خزينة↔بنك، بنك↔بنك، خزينة↔خزينة؛ بين صندوقين = تمويل."
         [selectedLabel]="accountLabel(value().toAccountId)"
@@ -38,6 +40,7 @@
   } @else {
     <ng-container [ngTemplateOutlet]="amount" />
     <app-account-picker
+      data-field="accountId"
       label="الحساب"
       [fundId]="accountFundId()"
       [firstFundId]="offeredFirst()"
@@ -57,15 +60,16 @@
     }
     @if (!settling()) {
       <ams-field
+        data-field="categoryId"
         label="البند"
         kind="select"
         [options]="categoryOptions()"
         [value]="value().categoryId ?? ''"
-        (valueChange)="set('categoryId', $any($event))"
+        (valueChange)="setCategory($any($event))"
       />
     }
   }
-  <ams-field label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $any($event) ?? '')" />
+  <ams-field data-field="date" label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $any($event) ?? '')" />
 
   @if (payeeLocked()) {
     <ams-field label="المستفيد" data-testid="tx-payee-locked" [disabled]="true" [value]="value().beneficiaryLabel ?? '—'" />

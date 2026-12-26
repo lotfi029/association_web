@@ -16,7 +16,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { accountBalances, documentLegs, effectLines } from '../shared/effect';
 import { isMoney, transactionErrorMessage } from '../shared/finance-errors';
 import { DocumentPress, type PressResult, type PressStep } from './document-press';
-import { missingFields } from './document-story';
+import { type MissingField, missingFields } from './document-story';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm, focusFormField } from './transaction-form';
 
@@ -185,12 +185,12 @@ export class TransactionCreateDrawer {
   /** What the API would refuse before it saves anything: an incomplete document cannot be kept, not even as a draft. */
   private incomplete(type: EditableTransactionType, post: boolean): boolean {
     const f = this.form();
-    const missing = missingFields({ ...f, type }).filter((name) => name !== 'البند' || !this.settlesEntryId());
+    const missing = missingFields({ ...f, type }).filter((m) => m.field !== 'categoryId' || !this.settlesEntryId());
     let what: string | null = null;
-    let field = missing[0];
-    if (missing.length) what = `ينقصه قبل ${post ? 'الترحيل' : 'الحفظ'}: ${missing.join('، ')}.`;
-    else if (!isMoney(f.amount, false)) [what, field] = ['أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.', 'المبلغ'];
-    else if (type === 'Transfer' && f.fromAccountId === f.toAccountId) [what, field] = ['التحويل يحتاج حسابين مختلفين.', 'إلى حساب'];
+    let field: MissingField['field'] | undefined = missing[0]?.field;
+    if (missing.length) what = `ينقصه قبل ${post ? 'الترحيل' : 'الحفظ'}: ${missing.map((m) => m.label).join('، ')}.`;
+    else if (!isMoney(f.amount, false)) [what, field] = ['أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.', 'amount'];
+    else if (type === 'Transfer' && f.fromAccountId === f.toAccountId) [what, field] = ['التحويل يحتاج حسابين مختلفين.', 'toAccountId'];
     if (!what) return false;
     this.refused.set({ what, why: null, next: this.document().id() ? `${this.draftName()} محفوظة كما كانت.` : null });
     focusFormField(this.host, field);

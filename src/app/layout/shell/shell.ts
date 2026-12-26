@@ -256,7 +256,7 @@ export class Shell {
   /** OP-71: the person's pinned pages, kept on the server. */
   protected readonly pins = inject(PinStore).list('menuPins', { canOpen: (id) => this.pinnable().has(id), limit: MAX_PINS });
 
-  /** «المثبّتة»: two pages with one name («نظرة عامة») each say their module. */
+  /** «المثبّتة»: two pages with one name («الإعدادات») each say their module. */
   protected readonly pinned = computed<readonly SidebarPageLink[]>(() => {
     const pins = this.pins.ids().flatMap((id) => this.pinnable().get(id) ?? []);
     return pins.map(({ page, module }) => (pins.filter((p) => p.page.label === page.label).length > 1 ? { ...page, module } : page));

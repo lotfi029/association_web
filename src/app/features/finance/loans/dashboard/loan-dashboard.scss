@@ -26,6 +26,11 @@
     border-radius: var(--r-input);
     box-shadow: var(--shadow-modal);
 
+    // On a phone its button may stand at either side of the card: the list keeps to the button's width.
+    @media (max-width: 560px) {
+      min-width: 100%;
+    }
+
     button {
       padding: var(--s2) var(--s3);
       border: 0;

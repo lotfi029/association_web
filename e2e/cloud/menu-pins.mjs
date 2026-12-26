@@ -101,10 +101,10 @@ async function desk(browser, role, pages) {
 }
 
 async function sameName(browser) {
-  await savePins('Admin', ['invov', 'fov']);
+  await savePins('Admin', ['bset', 'ksetup']);
   const s = await login(browser, 'Admin');
   await visit(s.page, '/home');
-  proof.check('Admin: two pages named «نظرة عامة» each say their module', eq(await pinNames(s.page), ['نظرة عامة · المخزون', 'نظرة عامة · الحسابات']), (await pinNames(s.page)).join(' | '));
+  proof.check('Admin: two pages named «الإعدادات» each say their module', eq(await pinNames(s.page), ['الإعدادات · الأسر والكفالات', 'الإعدادات · المطبخ']), (await pinNames(s.page)).join(' | '));
   await s.context.close();
 }
 

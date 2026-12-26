@@ -1,4 +1,4 @@
-// D1 (design v2) — the new information architecture as plain data: 25 nav items (Home, five module groups, Reports,
+// D1 (design v2) — the new information architecture as plain data: the nav items (Home, five module groups, Reports,
 // Settings) and, per page, the tabs that host today's screens (docs/DESIGN-V2-PLAN.md §1.2, D-4).
 //
 // This file is deliberately import-free at runtime (`import type` only): the app reads it through `nav.config.ts` /
@@ -620,8 +620,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
     pages: [
       {
         id: 'fov',
-        label: 'نظرة عامة',
-        title: 'الحسابات — نظرة عامة',
+        label: 'الحسابات',
         icon: 'dashboard',
         path: '/finance',
         tabParam: 'tab',
@@ -629,7 +628,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       },
       {
         id: 'ftx',
-        label: 'الحركات المالية',
+        label: 'الحركات',
         icon: 'repeat',
         path: '/finance/transactions',
         tabParam: 'tab',
@@ -672,17 +671,37 @@ export const IA_GROUPS: readonly IaGroup[] = [
           },
         ],
         tabs: [
-          tab('register', 'الحركات المالية', ['Finance.Transactions.View'], 'fund', {
+          tab('register', 'الحركات', ['Finance.Transactions.View'], 'fund', {
             badgeKeys: ['fRev'],
           }),
-          // R2W6 (G6-A): simple entries and open amounts. Label «التسويات البسيطة», not «التسويات» (C17: `facc` already
-          // has «التسويات والجرد»).
+          // R2W6 (G6-A): simple entries and open amounts. Label «التسويات البسيطة», not «التسويات» (C17: a count or a bank
+          // match on `facc` is a «تسوية» too).
           tab('entries', 'التسويات البسيطة', ['Finance.Entries.View'], 'fund'),
           tab('open', 'المستحقات المفتوحة', ['Finance.Entries.View'], 'fund'),
           // PTY P6: every sponsor, family and the association's money. The API's own any-of gate (amounts null without
           // Finance.Transactions.View); org-wide list, so no fund scope here. A sponsorship-only reader opens `ftx` through it.
           tab('parties', 'حسابات الكفلاء والمستفيدين', ['Finance.Transactions.View', 'Beneficiaries.Sponsorships.View'], null),
         ],
+      },
+      {
+        id: 'facc',
+        label: 'الخزائن والبنوك',
+        icon: 'landmark',
+        path: '/finance/accounts',
+        tabParam: 'tab',
+        tabs: [
+          tab('accounts', 'الخزائن والحسابات', ['Finance.Accounts.View'], 'fund'),
+          tab('reconciliations', 'الجرد والمطابقة', ['Finance.Reconciliation.View'], 'fund'),
+        ],
+      },
+      {
+        // The funds left `fset` for a page of their own (legacy-map.ts sends the old addresses here).
+        id: 'ffund',
+        label: 'الصناديق',
+        icon: 'banknote',
+        path: '/finance/funds',
+        tabParam: 'tab',
+        tabs: [tab('funds', 'الصناديق', ['Finance.Funds.View'], null)],
       },
       {
         // R2W2–R2W5 (G1-B): one workspace with tabs. `scope: null` — loans are always the loan fund, scoped by FundAccess
@@ -731,27 +750,17 @@ export const IA_GROUPS: readonly IaGroup[] = [
       },
       // RAP (2026-12): the «الأصول الثابتة» and «الرواتب» pages left with fixed assets and payroll posting
       // (legacy-map.ts sends their old links to /finance).
-      {
-        id: 'facc',
-        label: 'الخزائن والبنوك',
-        icon: 'landmark',
-        path: '/finance/accounts',
-        tabParam: 'tab',
-        tabs: [
-          tab('accounts', 'الخزائن والحسابات', ['Finance.Accounts.View'], 'fund'),
-          tab('reconciliations', 'التسويات والجرد', ['Finance.Reconciliation.View'], 'fund'),
-        ],
-      },
       // FRD W7 (SettingsC): the Finance settings left `/settings` for a page of their own, with the same guards
-      // (legacy-map.ts sends `/settings?s=funds|categories|finance` here).
+      // (legacy-map.ts sends `/settings?s=categories|finance` here). Its bare address meant the funds, its first tab until they
+      // left for `ffund`, so the menu always names the tab (`requiresTab`).
       {
         id: 'fset',
         label: 'إعدادات الحسابات',
         icon: 'settings',
         path: '/finance/settings',
         tabParam: 'tab',
+        requiresTab: true,
         tabs: [
-          tab('funds', 'الصناديق', ['Finance.Funds.View'], null),
           tab('categories', 'بنود الإيرادات والمصروفات', ['Finance.Categories.View'], null),
           tab('settings', 'إعدادات الحسابات', ['Settings.View'], null),
         ],
@@ -789,7 +798,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         // HR-REDESIGN: the password-policy, HR lookups and leave-policy sections are gone (legacy-map.ts sends their
         // old links to Home).
         tabs: [
-          // FRD W7: «الصناديق», «بنود الإيرادات والمصروفات» and «إعدادات الحسابات» moved to `fset` (/finance/settings).
+          // FRD W7: «بنود الإيرادات والمصروفات» and «إعدادات الحسابات» are on `fset` (/finance/settings), «الصناديق» on `ffund`.
           // LH: the official letterhead printed on every export and printed page.
           tab('letterhead', 'بيانات الجمعية', ['Settings.View'], null),
           // FIX-I4: the Security.Password* settings (the HR-REDESIGN page's routes and permissions are not restored).

@@ -12,7 +12,7 @@
         <button type="button" class="tb__retry" (click)="scopeStore.ensureWarehouseScopeLoaded()">تعذّر تحميل النطاق — إعادة المحاولة</button>
       } @else {
         <label class="tb__scope" for="app-shell-warehouse-scope">
-          المخزن
+          <span class="tb__scope-name">المخزن</span>
           <select id="app-shell-warehouse-scope" (change)="onWarehouse($event)">
             @if (scopeStore.warehouseScope().hasAll) {
               <option value="all" [selected]="scopeStore.selectedWarehouseId() === null">كل المخازن</option>
@@ -30,7 +30,7 @@
           <button type="button" class="tb__retry" (click)="fundScope.reload()">تعذّر تحميل النطاق — إعادة المحاولة</button>
         } @else {
           <label class="tb__scope" for="app-shell-fund-scope">
-            الصندوق
+            <span class="tb__scope-name">الصندوق</span>
             <select id="app-shell-fund-scope" (change)="onFund($event)">
               @if (fundScope.hasAll()) {
                 <option value="all" [selected]="fundScope.selectedFundId() === null">كل الصناديق</option>

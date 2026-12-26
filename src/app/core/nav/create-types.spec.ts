@@ -104,7 +104,7 @@ describe('who sees a type', () => {
   });
 
   it('needs the very tab, not only another tab of the page', () => {
-    // «الحركات المالية» opens through the simple entries; the register, where an income is made, stays closed.
+    // «الحركات» opens through the simple entries; the register, where an income is made, stays closed.
     expect(ids(allowedCreateTypes(holder('Finance.Transactions.Create', 'Finance.Entries.View')))).toEqual([]);
     expect(ids(allowedCreateTypes(holder('HR.Employees.Create', 'HR.Employees.AssignPermissions')))).toEqual([]);
   });

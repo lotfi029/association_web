@@ -105,7 +105,7 @@ try {
   );
   await proof.step(lo, 'collections › page 1');
   proof.check(
-    'LoansOfficer (no Transactions.View): the document number is text, not a link to «الحركات المالية»',
+    'LoansOfficer (no Transactions.View): the document number is text, not a link to «الحركات»',
     (await lo.page.locator('a[data-testid="collection-doc"]').count()) === 0 && (await lo.page.locator('[data-testid="collection-doc"]').count()) > 0,
     '',
   );
@@ -219,7 +219,7 @@ try {
     timeout: 10000,
   });
   proof.check(
-    'the document link opens it on «الحركات المالية» (`?open=`)',
+    'the document link opens it on «الحركات» (`?open=`)',
     fm.page.url().includes(`open=${cs[0].transactionId}`),
     fm.page.url(),
   );

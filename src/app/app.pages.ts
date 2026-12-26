@@ -222,9 +222,12 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
       ),
   },
 
-  // FRD W7: «إعدادات الحسابات» (/finance/settings) - the three tabs moved from /settings.
-  fset: {
+  // The funds: a page of their own (/finance/funds).
+  ffund: {
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
+  },
+  // FRD W7: «إعدادات الحسابات» (/finance/settings) - the tabs moved from /settings.
+  fset: {
     categories: () =>
       import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
     settings: () =>
@@ -305,8 +308,12 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
 /** The pages whose forms, confirmations and reasons open in the side window, never centred: BRD, then the kitchen
- * (association_docs#88). */
-const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set(['bens', 'bneeds', 'spn', 'bset', 'ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup']);
+ * (association_docs#88), then the finance pages. */
+const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
+  ...['bens', 'bneeds', 'spn', 'bset'],
+  ...['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup'],
+  ...['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset'],
+]);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */
 const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup']);
@@ -525,16 +532,19 @@ export function detailRoutes(): Route[] {
       loadComponent: () => import('@features/kitchen/meals-out/meal-distribution-page').then((m) => m.MealDistributionPage),
     },
     // R2W2 (G5-B): the loan page — `LoanDrawer` inline (R3: the loan fund is FundAccess-scoped, a 404 reads «… صناديقك»).
-    detail('finance/loans', {
-      title: 'قرض حسن',
-      pageId: 'floan',
-      tabId: 'loans',
-      read: (id) => `/api/finance/loans/${id}`,
-      numberKey: 'loan.number',
-      idInput: 'loanId',
-      missingText: 'غير موجود أو خارج صناديقك.',
-      drawer: () => import('@features/finance/loans/drawer/loan-drawer').then((m) => m.LoanDrawer),
-    }),
+    {
+      ...detail('finance/loans', {
+        title: 'قرض حسن',
+        pageId: 'floan',
+        tabId: 'loans',
+        read: (id) => `/api/finance/loans/${id}`,
+        numberKey: 'loan.number',
+        idInput: 'loanId',
+        missingText: 'غير موجود أو خارج صناديقك.',
+        drawer: () => import('@features/finance/loans/drawer/loan-drawer').then((m) => m.LoanDrawer),
+      }),
+      providers: SIDE_WINDOWS,
+    },
     // SFW (side floating window): full size is the record's page — the pages «فتح كصفحة» opens, each under its list's
     // module path and guarded like that list (R2). The PO has one page per side (each side's drawer opens its own).
     record('poInventory', {
@@ -578,46 +588,61 @@ export function detailRoutes(): Route[] {
       idInput: 'warehouseId',
       drawer: () => import('@features/inventory/warehouses/drawer/warehouse-drawer').then((m) => m.WarehouseDrawer),
     }),
-    record('transaction', {
-      title: 'حركة مالية',
-      read: (id) => `/api/finance/transactions/${id}`,
-      numberKey: 'number',
-      idInput: 'transactionId',
-      missingText: FUND_MISSING,
-      drawer: () => import('@features/finance/transactions/transaction-drawer').then((m) => m.TransactionDrawer),
-    }),
-    record('entry', {
-      title: 'تسوية بسيطة',
-      read: (id) => `/api/finance/entries/${id}`,
-      numberKey: 'number',
-      idInput: 'entryId',
-      missingText: FUND_MISSING,
-      drawer: () => import('@features/finance/entries/entry-drawer').then((m) => m.EntryDrawer),
-    }),
-    record('account', {
-      title: 'خزينة أو حساب',
-      read: (id) => `/api/finance/accounts/${id}`,
-      numberKey: 'nameAr',
-      idInput: 'accountId',
-      missingText: FUND_MISSING,
-      drawer: () => import('@features/finance/accounts/account-drawer').then((m) => m.AccountDrawer),
-    }),
-    record('fund', {
-      title: 'صندوق',
-      read: (id) => `/api/finance/funds/${id}`,
-      numberKey: 'nameAr',
-      idInput: 'fundId',
-      missingText: FUND_MISSING,
-      drawer: () => import('@features/finance/funds/fund-drawer').then((m) => m.FundDrawer),
-    }),
-    record('reconciliation', {
-      title: 'تسوية أو جرد',
-      read: (id) => `/api/finance/reconciliations/${id}`,
-      numberKey: 'number',
-      idInput: 'reconciliationId',
-      missingText: FUND_MISSING,
-      drawer: () => import('@features/finance/reconciliations/reconciliation-drawer').then((m) => m.ReconciliationDrawer),
-    }),
+    {
+      ...record('transaction', {
+        title: 'حركة مالية',
+        read: (id) => `/api/finance/transactions/${id}`,
+        numberKey: 'number',
+        idInput: 'transactionId',
+        missingText: FUND_MISSING,
+        drawer: () => import('@features/finance/transactions/transaction-drawer').then((m) => m.TransactionDrawer),
+      }),
+      providers: SIDE_WINDOWS,
+    },
+    {
+      ...record('entry', {
+        title: 'تسوية بسيطة',
+        read: (id) => `/api/finance/entries/${id}`,
+        numberKey: 'number',
+        idInput: 'entryId',
+        missingText: FUND_MISSING,
+        drawer: () => import('@features/finance/entries/entry-drawer').then((m) => m.EntryDrawer),
+      }),
+      providers: SIDE_WINDOWS,
+    },
+    {
+      ...record('account', {
+        title: 'خزينة أو حساب',
+        read: (id) => `/api/finance/accounts/${id}`,
+        numberKey: 'nameAr',
+        idInput: 'accountId',
+        missingText: FUND_MISSING,
+        drawer: () => import('@features/finance/accounts/account-drawer').then((m) => m.AccountDrawer),
+      }),
+      providers: SIDE_WINDOWS,
+    },
+    {
+      ...record('fund', {
+        title: 'صندوق',
+        read: (id) => `/api/finance/funds/${id}`,
+        numberKey: 'nameAr',
+        idInput: 'fundId',
+        missingText: FUND_MISSING,
+        drawer: () => import('@features/finance/funds/fund-drawer').then((m) => m.FundDrawer),
+      }),
+      providers: SIDE_WINDOWS,
+    },
+    {
+      ...record('reconciliation', {
+        title: 'تسوية أو جرد',
+        read: (id) => `/api/finance/reconciliations/${id}`,
+        numberKey: 'number',
+        idInput: 'reconciliationId',
+        missingText: FUND_MISSING,
+        drawer: () => import('@features/finance/reconciliations/reconciliation-drawer').then((m) => m.ReconciliationDrawer),
+      }),
+      providers: SIDE_WINDOWS,
+    },
     // RAP (2026-12): the payroll month's page is gone; legacy-map.ts sends /finance/payroll/:id to /finance.
     // INV3-W2: one page for every V3 document - a new one (`?type=` + the create window's prefills) and a document by id.
     // WD4: the INV2 entry and count pages' ids are gone with the data (P1), so their URLs land on the list.

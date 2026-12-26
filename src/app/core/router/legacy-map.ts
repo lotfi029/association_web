@@ -17,6 +17,9 @@ export interface LegacyRule {
   readonly query?: Readonly<Record<string, string>>;
   /** Applies only when this predicate on the incoming query holds (the one shared path, `/kitchen/meals`). */
   readonly when?: (query: Readonly<Record<string, string>>) => boolean;
+  /** The `tab` of `query` is only the first choice: a person who may not open it lands on the page's first tab they may
+   * (`legacy-routes.ts`; without it the page would refuse them the tab the redirect named). */
+  readonly orFirstAllowedTab?: true;
   /** Incoming query parameters that named the old screen and mean nothing on the new one (RD2: the old `s` section). */
   readonly drop?: readonly string[];
 }
@@ -307,12 +310,17 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/finance/approvals', to: '/finance/transactions', query: { tab: 'register' } },
   { from: '/finance/reconciliations', to: '/finance/accounts', query: { tab: 'reconciliations' } },
   { from: '/finance/reports', to: '/reports', query: { m: 'finance' } },
-  // FRD W7: the Finance settings are a page again (`fset`, /finance/settings); the old /settings sections land there.
-  { from: '/finance/funds', to: '/finance/settings', query: { tab: 'funds' } },
+  // FRD W7: the Finance settings are a page again (`fset`, /finance/settings); the old /settings sections land there. The
+  // funds have a page of their own, /finance/funds.
   { from: '/finance/categories', to: '/finance/settings', query: { tab: 'categories' } },
-  { from: '/settings', to: '/finance/settings', query: { tab: 'funds' }, when: (q) => q['s'] === 'funds', drop: ['s'] },
+  { from: '/settings', to: '/finance/funds', when: (q) => q['s'] === 'funds', drop: ['s'] },
   { from: '/settings', to: '/finance/settings', query: { tab: 'categories' }, when: (q) => q['s'] === 'categories', drop: ['s'] },
   { from: '/settings', to: '/finance/settings', query: { tab: 'settings' }, when: (q) => q['s'] === 'finance', drop: ['s'] },
+  // The funds were the first tab of `fset`: an address with no tab that opens a record or a form is one of theirs. The bare
+  // address names its tab, so that a category opened from there never reads as a fund's link.
+  { from: '/finance/settings', to: '/finance/funds', when: (q) => q['tab'] === 'funds', drop: ['tab'] },
+  { from: '/finance/settings', to: '/finance/funds', when: (q) => !q['tab'] && (!!q['open'] || !!q['new']), drop: ['tab'] },
+  { from: '/finance/settings', to: '/finance/settings', query: { tab: 'categories' }, when: (q) => !q['tab'], orFirstAllowedTab: true },
   // SPN: the old Finance sponsorships and programs are gone (their records too) - land on the engine's list.
   { from: '/finance/sponsorships', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },
   { from: '/finance/sponsorships/:id', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },

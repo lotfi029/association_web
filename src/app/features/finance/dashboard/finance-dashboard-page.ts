@@ -60,7 +60,7 @@ interface GoLink {
  * - action tiles: «قبض» / «صرف» / «تحويل» (`Finance.Transactions.Create`, the register tab open) open the side create
  *   window here; «تسوية» (`Finance.Entries.Create`) opens the entry form on its tab (`?new=1`);
  * - «قائمة عملك»: the register's «تحتاج إجراء» documents (`GET /transactions?needsAction=true`, `…View`); «ترحيل» asks a
- *   centred confirm with the «ماذا بعد؟» lines from one `GET /accounts` (`…Accounts.View`); «أكمل البيانات» / «مراجعة» /
+ *   confirm in a side window with the «ماذا بعد؟» lines from one `GET /accounts` (`…Accounts.View`); «أكمل البيانات» / «مراجعة» /
  *   «فتح» open the record window here. Accounts not reconciled for 30 days (the dashboard): «ابدأ التسوية» / «ابدأ الجرد»
  *   (`Finance.Reconciliation.Prepare`). Late instalments (`GET /loans/dashboard` only with `Finance.Loans.View` and the
  *   loan fund in scope): «تحصيل قسط» (`Finance.Loans.Collect`). Every source and button is gated, so no 403;
@@ -277,10 +277,11 @@ export class FinanceDashboardPage {
   protected readonly goTo = computed<readonly GoLink[]>(() =>
     (
       [
-      { id: 'register', page: 'ftx', tab: 'register', label: 'الحركات المالية', path: '/finance/transactions', query: { tab: 'register' } },
+      { id: 'register', page: 'ftx', tab: 'register', label: 'الحركات', path: '/finance/transactions', query: { tab: 'register' } },
       { id: 'entries', page: 'ftx', tab: 'entries', label: 'التسويات والمستحقات', path: '/finance/transactions', query: { tab: 'entries' } },
       { id: 'parties', page: 'ftx', tab: 'parties', label: 'حسابات الكفلاء والمستفيدين', path: '/finance/transactions', query: { tab: 'parties' } },
       { id: 'accounts', page: 'facc', tab: 'accounts', label: 'الخزائن والبنوك', path: '/finance/accounts', query: { tab: 'accounts' } },
+      { id: 'funds', page: 'ffund', tab: 'funds', label: 'الصناديق', path: '/finance/funds', query: { tab: 'funds' } },
       { id: 'loans', page: 'floan', tab: 'dashboard', label: 'القرض الحسن', path: '/finance/loans', query: { tab: 'dashboard' } },
       { id: 'reports', page: 'reports', tab: 'finance', label: 'تقارير الحسابات', path: '/reports', query: { m: 'finance' } },
       ] as readonly (GoLink & { readonly page: string; readonly tab: string })[]

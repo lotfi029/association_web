@@ -54,7 +54,7 @@ async function createInUi(session, kind, fill) {
 }
 
 async function reason(page, textValue, confirm) {
-  const dialog = page.locator('.ams-reason-dialog');
+  const dialog = page.getByTestId('reason-window');
   await dialog.waitFor({ timeout: 8000 });
   await dialog.locator('textarea').fill(textValue);
   await dialog.getByRole('button', { name: confirm, exact: true }).click();
@@ -120,7 +120,7 @@ try {
   const as = await login(browser, 'Accountant');
   await visit(as.page, '/finance/transactions');
   await as.page.locator('[data-testid="transactions-table"]').waitFor({ timeout: 10000 });
-  await proof.step(as, 'W9 register «الحركات المالية»', { expectUrl: '/finance/transactions' });
+  await proof.step(as, 'W9 register «الحركات»', { expectUrl: '/finance/transactions' });
   await latin(as, 'the register');
   await proof.sweep(as, 'w9-acc-register', { table: true });
 

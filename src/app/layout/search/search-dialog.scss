@@ -4,6 +4,11 @@
   display: block;
   flex: 1;
   min-width: 0;
+
+  // The whole button, however little room the scope picker leaves.
+  @include bp.bp-phone {
+    min-width: 44px;
+  }
 }
 
 // The topbar field (artboard Topbar): looks like an input, opens the dialog.
@@ -37,7 +42,7 @@
   }
 
   @include bp.bp-phone {
-    width: 38px;
+    width: 44px;
     padding: 0;
     justify-content: center;
 

@@ -152,6 +152,19 @@
     font-size: 16px;
   }
 
+  /* A document's links in a card or a window: a long borrower's name goes to a second line, never past the screen. */
+  :root .tx-link.tx-link {
+    display: inline-block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* A long pill in a card wraps too. */
+  :root .ams-table-card .ams-pill.ams-pill,
+  :root table.ams-cards-phone .ams-pill.ams-pill {
+    white-space: normal;
+  }
+
   /* A record's page: its main button is fixed above the module bar (`ams-record-top`), so the page's end clears both,
      with the two lines a disabled button's reason may take. */
   :root .app-shell__content:has(.ams-top__main:not(:empty)) {
@@ -179,15 +192,18 @@
       display: none;
     }
 
+    // minmax(0, …): a card is as wide as the screen leaves it, never as wide as its longest cell.
     tbody,
     tfoot {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--s2);
       padding: var(--s2);
     }
 
     tr {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--s1);
       padding: var(--s3);
       border: 1px solid var(--border);
@@ -205,6 +221,13 @@
       border: 0;
       text-align: start;
       white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    // The title and the actions: what does not fit goes to the next line.
+    td:not([data-label]),
+    th:not([data-label]) {
+      flex-wrap: wrap;
     }
 
     td[data-label]::before,
@@ -212,6 +235,7 @@
       content: attr(data-label);
       color: var(--text-3);
       font-weight: 400;
+      overflow-wrap: normal; // a label breaks between words only
     }
 
     td:empty {

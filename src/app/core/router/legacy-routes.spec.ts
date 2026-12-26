@@ -62,9 +62,9 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/kitchen-staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
   '/kitchen/staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
   // FRD W7: the Finance sections left Settings for `fset`, so the bare Settings URL opens «بيانات الجمعية والترويسة»;
-  // the old /finance/settings path is that page again and opens on its first tab, «الصناديق».
+  // the old /finance/settings path is that page again and opens on its first tab, «بنود الإيرادات والمصروفات».
   '/settings': ['Settings.View'],
-  '/finance/settings': ['Finance.Funds.View'],
+  '/finance/settings': ['Finance.Categories.View'],
   // PNK (production without kitchens): kitchen stores are ordinary warehouses now, kitchens became the production
   // settings and seasons are gone - each old list lands on a page with its own guard.
   '/inventory/kitchen-stores': ['Inventory.PurchaseOrders.View'],
@@ -75,6 +75,8 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
 /** HR-REDESIGN (D1): screens that were deleted - their old URLs land on Home. */
 const REMOVED = ['/leaves', '/lookups'];
 const expectedAnyOf = (old: OldRoute) => [...(INV3_REGATED[old.path] ?? old.anyOf ?? [])].sort();
+/** With a record open, the guard of the page that record is on: the first tab of /finance/settings was the funds. */
+const expectedAnyOfOpen = (old: OldRoute) => (old.path === '/finance/settings' ? ['Finance.Funds.View'] : expectedAnyOf(old));
 
 const sample = (path: string) =>
   path.replace(/:(\w+)/g, (_, name: string) => (name === 'key' ? 'current-stock' : `x-${name}`));
@@ -129,7 +131,7 @@ describe('legacy routes (D1)', () => {
     it(`${old.path}?open=… keeps the deep link`, () => {
       const { query, tab } = landing(old, { open: 'abc' });
       expect(query['open']).toBe(OPEN_DROPPED.includes(old.path) ? undefined : 'abc');
-      expect([...tab.anyOf].sort()).toEqual(expectedAnyOf(old));
+      expect([...tab.anyOf].sort()).toEqual(expectedAnyOfOpen(old));
     });
   }
 
@@ -146,7 +148,7 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/beneficiaries/lookups')).toBe('/beneficiaries/settings/gov');
     // FRD W7: the Finance sections moved to «إعدادات الحسابات».
     expect(legacyUrl('/settings?s=finance')).toBe('/finance/settings?tab=settings');
-    expect(legacyUrl('/settings?s=funds')).toBe('/finance/settings?tab=funds');
+    expect(legacyUrl('/settings?s=funds')).toBe('/finance/funds');
     expect(legacyUrl('/settings?s=categories')).toBe('/finance/settings?tab=categories');
     // J5 (D-5): inventory setup lives in «إعداد المخزون».
     expect(legacyUrl('/settings?s=warehouses')).toBe('/inventory/setup?tab=warehouses');
@@ -158,6 +160,33 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/inventory/setup?tab=warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/inventory/warehouses')).toBe('/inventory/setup?tab=warehouses');
     expect(legacyUrl('/inventory/items?tab=items')).toBe('/inventory/items?tab=items');
+  });
+
+  it.each([
+    // The funds: a page of their own.
+    ['/finance/funds', '/finance/funds'],
+    ['/finance/funds?open=f1', '/finance/funds?open=f1'],
+    ['/finance/funds/f1', '/finance/funds/f1'],
+    ['/settings?s=funds', '/finance/funds'],
+    ['/settings?s=funds&open=f1', '/finance/funds?open=f1'],
+    ['/finance/settings?tab=funds', '/finance/funds'],
+    ['/finance/settings?tab=funds&open=f1', '/finance/funds?open=f1'],
+    ['/finance/settings?tab=funds&new=1', '/finance/funds?new=1'],
+    // No tab, but a record or a form: the first tab was the funds.
+    ['/finance/settings?open=f1', '/finance/funds?open=f1'],
+    ['/finance/settings?new=1', '/finance/funds?new=1'],
+    // The bare address names its tab; with a tab it is left alone, a category open or not.
+    ['/finance/settings', '/finance/settings?tab=categories'],
+    ['/finance/settings?tab=categories', '/finance/settings?tab=categories'],
+    ['/finance/settings?tab=categories&open=c1', '/finance/settings?tab=categories&open=c1'],
+    ['/finance/settings?tab=settings', '/finance/settings?tab=settings'],
+    ['/settings?s=categories&open=c1', '/finance/settings?open=c1&tab=categories'],
+    ['/settings?s=finance', '/finance/settings?tab=settings'],
+    ['/finance/categories', '/finance/settings?tab=categories'],
+    ['/finance/categories?open=c1', '/finance/settings?open=c1&tab=categories'],
+  ])('the funds and the finance settings: %s → %s, and it stays there', (from, to) => {
+    expect(legacyUrl(from)).toBe(to);
+    expect(legacyUrl(to)).toBe(to);
   });
 
   it('carries every other query parameter (filters, a request to issue from, report filters)', () => {

@@ -48,12 +48,13 @@ with the matching API change.
 - **Overlays.** Every drawer or dialog has `role="dialog" aria-modal`, traps focus and returns it to the opener, and
   registers Escape through `useOverlay`.
 - **Owner UI preference:** records open in the floating side window (`ams-drawer`, SFW): it floats with a gap, sits left
-  of the sidebar, resizes and becomes the bottom sheet on a phone. Only confirm and reason dialogs are centred
-  (`ams-dialog`). Every design must be responsive at every width. Dashboards have no charts.
+  of the sidebar, resizes and becomes the bottom sheet on a phone. Confirm and reason dialogs (`ams-dialog`) are centred
+  only in the modules that have not moved to the side window yet (next point). Every design must be responsive at every width. Dashboards have no charts.
   - BRD (Beneficiaries redesign, owner 2026-12-23): in «الأسر والكفالات» nothing is centred. Its routes provide
     `AMS_WINDOW_PLACEMENT` = `'side'` (`app.pages.ts`), so every dialog, quick form, step form, confirmation and reason
-    there opens in the side window with no change at its use. The other modules follow later with the same switch.
-    Proof: `e2e/cloud/brd.mjs`.
+    there opens in the side window with no change at its use. The kitchen and the finance pages, and their records' pages,
+    use the same switch (`SIDE_WINDOW_PAGES`); the other modules follow later. Proofs: `e2e/cloud/brd.mjs`,
+    `kmenu.mjs`, `fin-menu.mjs`.
   - BRD: the family file (`/beneficiaries/<id>/<tab>`) has five tabs: `now`, `members`, `living`, `aid`, `records`
     (`profile/profile-text.ts`). The eleven old tabs are sections of these five and each old address (`/money`,
     `/lendings`, `/history`, …) still opens its section, so link to a section by its id. A new section joins one of the
@@ -70,8 +71,10 @@ with the matching API change.
   - A window that shows a document made for needs shows the need chip (`ui/need-chips`); a hidden need reads
     «احتياج محجوب» and is never a link.
 - **Every create opens a window** (`ui/quick-create`). It shows the required fields first, and «المزيد من التفاصيل»
-  shows the rest. Finance creates (FRD) use `placement="side"` with a `formKey`, so they open in the side window;
-  elsewhere the centred placement stays the default.
+  shows the rest. It opens where its route says (`AMS_WINDOW_PLACEMENT`: at the side in the modules above, else centred);
+  some finance creates (FRD) also name `placement="side"` with a `formKey`.
+- **Finance menu:** «الحسابات» (`fov`), «الحركات» (`ftx`), «الخزائن والبنوك» (`facc`), «الصناديق» (`ffund`), «القرض الحسن»
+  (`floan`), and «إعدادات الحسابات» (`fset`: the categories and the settings) until it moves. Proof: `e2e/cloud/fin-menu.mjs`.
 - **Finance (FRD, direction C).** Lists lead with saved views (`ui/saved-views`, stored at
   `ams.views.<employeeId>.<page>.<tab>`) whose counts use the list's own fund and scope (`shared/view-counts.ts`), and a
   «الخطوة التالية» column from the pure `shared/next-step.ts`, each button gated like its call. «ماذا بعد؟» comes from
@@ -87,8 +90,9 @@ with the matching API change.
 
 - **Screens.** `/finance/transactions?tab=parties` (`features/finance/party-accounts/`): the list with facets and KPI tiles, the
   account window (pockets, statement, waiting lines, move between pockets, close). The three party reports sit on the
-  finance reports page. The register filters by party; the transaction drawer shows the document's party lines. Funds,
-  categories and the finance settings are on `/finance/settings` (`fset`); the old `/settings?s=…` links redirect there.
+  finance reports page. The register filters by party; the transaction drawer shows the document's party lines. The funds
+  are on `/finance/funds` (`ffund`), the categories and the finance settings on `/finance/settings` (`fset`); the old
+  `/settings?s=…` links redirect there, and an old `/finance/settings` link to a fund goes to `/finance/funds`.
 - **The tab is any-of.** `parties` opens with `Finance.Transactions.View` **or** `Beneficiaries.Sponsorships.View`; the
   page guard is the union of its tabs' any-of. Every action (move, close, statement CSV) is gated like its button.
 - **«—», never 0.** A sponsorship-only reader gets every amount null from the API: tiles, balances, pockets, statement

@@ -67,7 +67,7 @@ interface CreateForm {
 }
 
 /**
- * W11 (prototype v3.5 `vFRec`) — «التسويات والجرد»: `GET /reconciliations?accountId&status&page&size`
+ * W11 (prototype v3.5 `vFRec`) — «الجرد والمطابقة»: `GET /reconciliations?accountId&status&page&size`
  * (`Finance.Reconciliation.View`), filtered by the header fund on the rows' `fundId` (the endpoint takes no `fundId`).
  * «جرد خزينة» / «مطابقة بنك» (`…Prepare`): `POST /reconciliations {accountId, kind, asOfDate, notes}` — a cash count on a
  * cash box, a bank statement on a bank account, an as-of date not after today. 409 `Reconciliation.OpenExists` offers

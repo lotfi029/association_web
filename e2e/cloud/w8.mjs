@@ -154,11 +154,11 @@ try {
 
   // ─── Admin: finance settings (borrowed Settings.View / Settings.Update) ───────────────────────────────
   const adm = await login(browser, 'Admin');
-  await visit(adm.page, '/finance/settings');
-  const row = adm.page.locator('[data-setting="Finance.RequireDifferentApprover"]');
+  await visit(adm.page, '/finance/settings?tab=settings');
+  const row = adm.page.locator('[data-setting="Finance.CashDenominations"]');
   await row.waitFor({ timeout: 8000 });
-  proof.check('W8 Admin: the settings list RequireDifferentApprover with an Arabic label', (await text(row)).length > 0, await text(row));
-  await proof.step(adm, 'W8 finance settings', { expectUrl: '/finance/settings' });
+  proof.check('W8 Admin: the settings list the cash denominations with an Arabic label', (await text(row)).length > 0, await text(row));
+  await proof.step(adm, 'W8 finance settings', { expectUrl: '/finance/settings?tab=settings' });
   await latin(adm, 'the finance settings');
   await proof.sweep(adm, 'w8-admin-settings', {});
 

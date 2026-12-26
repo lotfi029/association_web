@@ -87,7 +87,7 @@ export class LoanCollectionsPage {
   protected readonly statusPill = statusPill;
   protected readonly columns = COLUMNS;
   private readonly permissions = inject(PermissionService);
-  /** The document link opens «الحركات المالية» — only for a role that may read it (the LoansOfficer sees the number). */
+  /** The document link opens «الحركات» — only for a role that may read it (the LoansOfficer sees the number). */
   protected readonly canViewTransactions = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
 
   protected readonly from = signal<string | null>(null);

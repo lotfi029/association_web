@@ -40,10 +40,12 @@ describe('IA (D1)', () => {
     const menu = (...held: string[]) => ['ffund', 'fset'].filter((id) => pageAllowed(page(id), holder(...held)));
     expect(menu('Finance.Funds.View')).toEqual(['ffund']);
     expect(menu('Finance.Categories.View')).toEqual(['fset']);
-    expect(menu('Settings.View')).toEqual(['fset']);
+    expect(menu('Finance.Settings.Manage')).toEqual(['fset']);
+    // RR: the app-wide settings permission no longer opens a module's settings.
+    expect(menu('Settings.View')).toEqual([]);
     expect(pageLink(page('ffund'), holder('Finance.Funds.View'))).toEqual({ path: '/finance/funds', query: null });
     expect(pageLink(page('fset'), holder('Finance.Categories.View'))).toEqual({ path: '/finance/settings', query: { tab: 'categories' } });
-    expect(pageLink(page('fset'), holder('Settings.View'))).toEqual({ path: '/finance/settings', query: { tab: 'settings' } });
+    expect(pageLink(page('fset'), holder('Finance.Settings.Manage'))).toEqual({ path: '/finance/settings', query: { tab: 'settings' } });
     expect(pageForPath('/finance/funds/abc')?.id).toBe('ffund');
   });
 
@@ -223,15 +225,16 @@ describe('IA (D2)', () => {
     ]);
     // The owner's rule (2026-12-24): opening one module's settings does not bring «الإعدادات» to the menu.
     const opened = (...held: string[]) => page('settings').tabs.filter((t) => tabAllowed(t, holder(...held))).map((t) => t.id);
-    const others = MODULE_SETTINGS_PAGES.flatMap((id) => page(id).tabs.flatMap((t) => t.anyOf)).filter((p) => p !== 'Settings.View');
+    const others = MODULE_SETTINGS_PAGES.flatMap((id) => page(id).tabs.flatMap((t) => t.anyOf));
+    expect(others).not.toContain('Settings.View');
     expect(opened(...others)).toEqual([]);
     expect(opened('Settings.View')).toEqual(['letterhead', 'password-policy', 'modules']);
     expect(opened('Identity.Audit.View')).toEqual(['audit']);
     expect(page('bset').tabFromPath).toBe(true);
-    // BRD: one flat list - the fourteen lists under Settings.View, then the period types under the engine's own gate.
+    // BRD: one flat list - the fourteen lists under the module's own settings permission (RR), then the period types under the engine's own gate.
     const bset = page('bset').tabs;
     expect(bset.some((t) => !!t.group)).toBe(false);
-    expect(bset.slice(0, 14).every((t) => t.anyOf.join() === 'Settings.View')).toBe(true);
+    expect(bset.slice(0, 14).every((t) => t.anyOf.join() === 'Beneficiaries.Settings.Manage')).toBe(true);
     expect(bset.slice(14).map((t) => [t.id, t.anyOf.join()])).toEqual([['periods', 'Beneficiaries.Sponsorships.Settings']]);
     expect(IA_PAGES.filter((p) => p.layout === 'catalog').map((p) => p.id)).toEqual(['reports']);
     // UIA-R: each report category's icon is the sidebar icon of its module.
@@ -248,7 +251,7 @@ describe('IA (D2)', () => {
   it('knows the whole permission catalog', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
-    expect(catalog.size).toBe(167); // Needs journey: + Beneficiaries.Needs.ViewMoney. NWF N1: + Inventory.Beneficiaries.Needs.Delete. RAP: − 6 Finance.Assets.* / Finance.Payroll.*. PTY P6: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation (the live API catalog, 171). PO-6S: + Kitchen.Purchases.Manage. NOAPP: − the 10 Approve permissions (no approval engine). KLF: − Kitchen.Destinations.View / Manage, − Kitchen.Masters.Delete. KL: − Warehouses.AssignKeeper / OperateAll, − Stock.ViewAllWarehouses, − Kitchen.Extras.Approve. PNK: − 9 (kitchens, seasons and production requests removed). KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
+    expect(catalog.size).toBe(170); // Needs journey: + Beneficiaries.Needs.ViewMoney. NWF N1: + Inventory.Beneficiaries.Needs.Delete. RAP: − 6 Finance.Assets.* / Finance.Payroll.*. PTY P6: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation (the live API catalog, 171). PO-6S: + Kitchen.Purchases.Manage. NOAPP: − the 10 Approve permissions (no approval engine). KLF: − Kitchen.Destinations.View / Manage, − Kitchen.Masters.Delete. KL: − Warehouses.AssignKeeper / OperateAll, − Stock.ViewAllWarehouses, − Kitchen.Extras.Approve. PNK: − 9 (kitchens, seasons and production requests removed). KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll. KPC: − 4 Kitchen permissions that gated nothing. KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve. KD-3/KD-4: + Inventory.PurchaseOrders.FinanceApprove, Kitchen.Purchases.Approve / Receive. SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine (the API catalog, 204). SE-1: + 5 Finance.Programs. FIX-I3: + Identity.Audit.View. HR-REDESIGN: − 16 HR / Identity permissions. KW0: the API catalog on kitchen-v2 (+18 Kitchen Delete / Destinations / OverrideBatch). INV3-W0: the live catalog on API inv-v3 (+9, −2 Batches). INV2-S7: + 6 StockEntries + 3 StockCounts; INV2-S8: − 29 old document permissions = the API catalog (188). LR W1: + Inventory.Lending.View/Manage, Inventory.Retirement.Request/Approve. FC W4: the API catalog at 7f00945 (+ Inventory.Beneficiaries.Export)
   });
 });
 

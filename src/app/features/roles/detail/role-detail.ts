@@ -25,9 +25,8 @@ import { safeHttpResource } from '@util/safe-resource';
 
 /** Every permission string this client knows, flattened at runtime from the same nested
  * constants the guards/directives use — the fallback catalog when `/api/permissions/catalog`
- * 403s for a caller who holds `Identity.Roles.Update` but not `HR.Employees.AssignPermissions`
- * (the catalog's own gate). `labelAr` is the permission string itself — there is no real Arabic
- * label available without the real catalog; better than an empty tab. */
+ * fails (since RR its gate takes `Identity.Roles.View` too, the page's own permission). `labelAr` is the permission string
+ * itself — there is no real Arabic label available without the real catalog; better than an empty tab. */
 function fallbackCatalog(): readonly PermissionMatrixEntry[] {
   const all = [
     ...Object.values(HrPermissions.Employees),

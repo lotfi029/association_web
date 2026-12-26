@@ -83,9 +83,10 @@ export class TransactionsApiService {
     return this.http.post<void>(`/api/finance/transactions/${id}/cancel`, { reason });
   }
 
-  /** D-FIN-13: creates the Reversal document (PendingApproval, dated today) and returns its id. */
+  /** D-FIN-13: creates the Reversal document, dated today, and posts it in the same call, or nothing is made (`…Submit`
+   * too). Returns its id. An API from before the one-step reversal ignores `post` and leaves a Draft. */
   reverse(id: string, reason: string) {
-    return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/reverse`, { reason });
+    return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/reverse`, { reason, post: true });
   }
 
   /** «تمت المراجعة»: clears a posted document's `needsReview` (204, idempotent). 409 for a Draft and for a loan

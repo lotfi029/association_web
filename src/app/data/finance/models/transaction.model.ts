@@ -136,6 +136,9 @@ export interface TransactionDetail extends TransactionLinks {
   readonly cancelledAtUtc: string | null;
   readonly cancelReason: string | null;
   readonly source: TransactionSource;
+  /** Why a posted document can't be reversed now (`message` is the server's Arabic sentence); null when it can, or when it
+   * is not posted. Absent on an API from before the one-step reversal. */
+  readonly reverseBlocked?: { readonly code: string; readonly message: string } | null;
 }
 
 /** `GET /transactions` filters — all optional; `type`/`status`/`source` by name; `from`/`to` bound the document date, inclusive. */

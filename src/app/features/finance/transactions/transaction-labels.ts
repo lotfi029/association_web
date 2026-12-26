@@ -42,6 +42,7 @@ const AUDIT_COLUMN: Readonly<Record<string, string>> = {
   SourceText: 'المصدر',
   PayeeSupplierId: 'المستفيد',
   PayeeBeneficiaryId: 'الأسرة',
+  PayeeFamilyId: 'الأسرة',
   PayeeText: 'المستفيد',
   Reference: 'المرجع',
   Notes: 'الملاحظات',
@@ -70,17 +71,26 @@ export function auditLine(item: TransactionHistoryItem): string {
     return `${from} ← ${enumLabel('transactionStatus', item.toStatus)}`;
   }
   const action = AUDIT_ACTION[item.auditAction ?? ''] ?? 'تعديل';
-  let columns: string[] = [];
+  const names = changedColumnNames(item);
+  return names ? `${action}: ${names}` : action;
+}
+
+/** The columns an audit row changed, by their stored names. */
+export function changedColumns(item: TransactionHistoryItem): readonly string[] {
   try {
     const parsed: unknown = item.changedColumns ? JSON.parse(item.changedColumns) : [];
-    if (Array.isArray(parsed)) columns = parsed.filter((c): c is string => typeof c === 'string');
+    return Array.isArray(parsed) ? parsed.filter((c): c is string => typeof c === 'string') : [];
   } catch {
-    columns = [];
+    return [];
   }
+}
+
+/** The same in Arabic («المبلغ، الحساب»), the unknown ones only counted; null when there is none. */
+export function changedColumnNames(item: TransactionHistoryItem): string | null {
+  const columns = changedColumns(item);
   const named = [...new Set(columns.map((c) => AUDIT_COLUMN[c]).filter((c): c is string => !!c))];
   const others = columns.filter((c) => !AUDIT_COLUMN[c]).length;
-  const parts = others ? [...named, `${others} حقل آخر`] : named;
-  return parts.length ? `${action}: ${parts.join('، ')}` : action;
+  return (others ? [...named, `${others} حقل آخر`] : named).join('، ') || null;
 }
 
 /** `{ fundId }` for a lookup's query, or no parameter at all. */

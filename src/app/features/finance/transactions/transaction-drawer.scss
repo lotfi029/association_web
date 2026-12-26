@@ -1,0 +1,197 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// The document window: the path of the money (from, through, to), the one line under it, and the timeline.
+.tx-path {
+  display: grid;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--band-bd);
+  border-radius: var(--r-card);
+  background: var(--band-bg);
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s1) var(--s3);
+  }
+
+  &__doc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s2);
+    margin-inline-end: auto;
+    font-size: var(--fs-sm);
+    color: var(--text-strong);
+
+    // The window's header says it on a wider screen.
+    &--window {
+      display: none;
+    }
+  }
+
+  &__amount {
+    font-size: var(--fs-kpi);
+    line-height: 1.3;
+    color: var(--heading);
+  }
+
+  &__stops {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--s2);
+    align-items: center;
+  }
+
+  &__stop {
+    display: grid;
+    align-content: center;
+    align-self: stretch;
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--accent-bd);
+    border-radius: var(--r-input);
+    background: var(--surface);
+    overflow-wrap: anywhere;
+  }
+
+  &__what {
+    font-size: var(--fs-label);
+    color: var(--text-2);
+  }
+
+  &__arrow {
+    color: var(--accent-fg);
+  }
+}
+
+.tx-line {
+  margin: var(--s3) 0;
+  color: var(--text-strong);
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+
+.tx-note {
+  margin: 0 0 var(--s3);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+
+  // The window's title is the same text, in full on a wider screen.
+  &--window {
+    display: none;
+  }
+}
+
+.tx-missing {
+  margin: var(--s1) 0 0;
+  padding-inline-start: var(--s5);
+}
+
+.tx-steps {
+  margin: var(--s4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-step {
+  position: relative;
+  display: grid;
+  gap: var(--s1);
+  padding-block-end: var(--s4);
+  padding-inline-start: var(--s5);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block-start: var(--s1);
+    inset-inline-start: 0;
+    width: var(--s3);
+    height: var(--s3);
+    border-radius: var(--r-pill);
+    background: var(--accent);
+  }
+
+  // The line from this step to the next.
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-block: var(--s5) 0;
+    inset-inline-start: calc(var(--s3) / 2 - 1px);
+    width: 2px;
+    background: var(--accent-bd);
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s1);
+  }
+
+  &__who {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+
+  &__note {
+    margin: 0;
+    color: var(--text-strong);
+    overflow-wrap: anywhere;
+  }
+
+  &__file {
+    padding: var(--s1) var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-input);
+  }
+
+  &__file-name {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.tx-history-toggle {
+  margin-block: var(--s2) var(--s3);
+}
+
+.tx-foot__line {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.tx-foot__why {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-strong);
+}
+
+@include bp.bp-phone {
+  .tx-path {
+    gap: var(--s2);
+    padding: var(--s3);
+
+    &__doc--window {
+      display: flex;
+    }
+
+    &__amount {
+      font-size: var(--fs-card);
+    }
+
+    &__stops {
+      gap: var(--s1);
+    }
+
+    &__stop {
+      padding: var(--s1) var(--s2);
+      font-size: var(--fs-sm);
+    }
+  }
+
+  .tx-note--window {
+    display: block;
+  }
+}

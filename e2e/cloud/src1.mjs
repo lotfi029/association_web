@@ -106,10 +106,11 @@ async function rowAndWindow(s, name, source, d) {
   proof.check(`${name}: the row of ${d.number} says «${SOURCES[source]}»`, said.length > 0 && said.every((t) => t === SOURCES[source]), said.join('، '));
   await clean(s, `${name} row ${source}`);
   await page.locator(`${REGISTER} [data-row-id="${d.id}"] .frd-title`).click();
-  const meta = tid(page, 'drawer-meta').first();
-  await meta.waitFor({ timeout: 10000 });
+  // Ticket 148: the source is in the one line under the path of the money, at every width.
+  const line = tid(page, 'transaction-detail');
+  await line.waitFor({ timeout: 10000 });
   await settled(page);
-  proof.check(`${name}: its window says it too`, flat(await meta.innerText()).includes(`المصدر: ${SOURCES[source]}`), flat(await meta.innerText()));
+  proof.check(`${name}: its window says it too`, flat(await line.innerText()).includes(`المصدر: ${SOURCES[source]}`), flat(await line.innerText()));
   await clean(s, `${name} window ${source}`);
 }
 

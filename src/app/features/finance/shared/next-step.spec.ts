@@ -149,14 +149,21 @@ describe('reconciliationNextStep (FRD)', () => {
 
 describe('loanNextStep (FRD)', () => {
   const only = (p: string) => (q: string) => q === p;
-  it('a Draft (or a pre-NOAPP waiting loan) is completed; an Active one is collected; the rest has nothing', () => {
-    for (const status of ['Draft', 'AwaitingApproval', 'PayoutPending']) expect(loanNextStep({ status }, ALL)?.action).toBe('open');
+  it('a Draft is paid out, a waiting one is activated, an old unposted payout is completed; an Active one is collected; the rest has nothing', () => {
+    expect(loanNextStep({ status: 'Draft' }, ALL)).toEqual({ label: 'صرف القرض', action: 'payout', permission: FinancePermissions.Loans.Manage });
+    expect(loanNextStep({ status: 'AwaitingApproval' }, ALL)).toEqual({ label: 'تفعيل القرض', action: 'activate', permission: FinancePermissions.Loans.Manage });
+    expect(loanNextStep({ status: 'PayoutPending' }, ALL)).toEqual({ label: 'أكمل القرض', action: 'open', permission: FinancePermissions.Loans.Manage });
     expect(loanNextStep({ status: 'Active' }, ALL)).toEqual({ label: 'تحصيل قسط', action: 'collect', permission: FinancePermissions.Loans.Collect });
     for (const status of ['Paid', 'WrittenOff', 'Cancelled']) expect(loanNextStep({ status }, ALL)).toBeNull();
   });
   it('each step needs its permission', () => {
     expect(loanNextStep({ status: 'Draft' }, only(FinancePermissions.Loans.Collect))).toBeNull();
     expect(loanNextStep({ status: 'Active' }, only(FinancePermissions.Loans.Manage))).toBeNull();
+  });
+  it('«تفعيل القرض» is for Loans.Manage or Loans.Setup, as its call is', () => {
+    expect(loanNextStep({ status: 'AwaitingApproval' }, only(FinancePermissions.Loans.Setup))?.permission).toBe(FinancePermissions.Loans.Setup);
+    expect(loanNextStep({ status: 'AwaitingApproval' }, only(FinancePermissions.Loans.Collect))).toBeNull();
+    expect(loanNextStep({ status: 'Draft' }, only(FinancePermissions.Loans.Setup))).toBeNull();
   });
 });
 

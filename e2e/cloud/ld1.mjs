@@ -182,7 +182,7 @@ try {
   lo = await login(browser, 'LoansOfficer');
   await visit(lo.page, '/finance/loans?tab=dashboard');
   await settle(lo.page);
-  proof.check('officer, FundAccess granted, signed in again: the dashboard opens (KPIs, no message)', (await count(lo.page, 'no-loan-access')) === 0 && (await count(lo.page, 'dash-overall')) === 1, '');
+  proof.check('officer, FundAccess granted, signed in again: «المطلوب الآن» opens (its rows, no message)', (await count(lo.page, 'no-loan-access')) === 0 && (await count(lo.page, 'worklist')) + (await count(lo.page, 'now-empty')) === 1, '');
   await proof.step(lo, 'FundAccess → workspace');
 
   // ─── 4. Wizard: register 12,000 and request the payout; the FinanceManager approves ───────────────────────────────
@@ -274,8 +274,8 @@ try {
     await settle(a.page);
     const colRow = a.page.locator('[data-testid="collections-table"] tr', { hasText: payment.number });
     proof.check('«التحصيلات»: the 900 collection is listed', (await colRow.count()) >= 1 && (await colRow.first().innerText()).includes('900'), payment.number);
-    // the dashboard + fund summary
-    await visit(a.page, '/finance/loans?tab=dashboard');
+    // «ملخص القروض» + the fund summary
+    await visit(a.page, '/finance/loans?tab=loans&summary=center');
     await a.page.waitForSelector('[data-testid="k-collected"]');
     await settle(a.page);
     const dash = await must('Admin', 'GET', '/api/finance/loans/dashboard');

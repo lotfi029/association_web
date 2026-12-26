@@ -1,0 +1,151 @@
+<div class="pagehead">
+  <div>
+    <a class="frd-crumb" routerLink="/finance">› الحسابات</a>
+    <h1>المطلوب الآن</h1>
+    <p>المتأخر والمستحق خلال 7 أيام، الأكثر تأخرًا أولًا، ثم القروض التي تنتظر الصرف أو التفعيل. الاتصال والواتساب من هاتفك — النظام لا يرسل رسائل.</p>
+  </div>
+  @if (readiness.state() === 'ok' && (canCollect() || canManage())) {
+    <div class="pagehead__actions">
+      @if (canCollect()) {
+        <ams-button variant="primary" data-testid="dash-collect" (click)="collectAny()">تحصيل قسط</ams-button>
+      }
+      @if (canManage()) {
+        <ams-button variant="secondary" data-testid="now-new-loan" (click)="newLoan()">قرض جديد</ams-button>
+      }
+    </div>
+  }
+</div>
+
+<app-loan-start-panel [hints]="hints()" />
+
+<ams-saved-views [views]="views" [counts]="counts()" [current]="currentQuery()" (picked)="pickView($event)" />
+
+<ams-card [flush]="true">
+  <div class="filters" data-testid="dash-filters">
+    <ams-phone-filters>
+    <ams-field label="المركز" kind="select" [options]="centerOptions()" [value]="centerId() ?? ''" (valueChange)="setCenter($any($event))" />
+    <ams-field label="القرية" kind="select" [options]="villageOptions()" [value]="villageId() ?? ''" (valueChange)="setVillage($any($event))" />
+    </ams-phone-filters>
+    <ams-field label="بحث" placeholder="الاسم أو الرقم القومي أو التليفون أو رقم القرض" [value]="searchText()" (valueChange)="searchText.set($any($event) ?? '')" />
+  </div>
+</ams-card>
+
+@if (readiness.state() === 'error') {
+  <p class="note" role="status" data-testid="loan-readiness-error">{{ readinessError }}</p>
+}
+<ams-card [flush]="true">
+  @if (blocked(); as b) {
+    <p class="note" [attr.data-testid]="b.testId">{{ b.text }}</p>
+  } @else if (listError(); as msg) {
+    <ams-empty [message]="msg" />
+  } @else if (readiness.state() === 'loading' || !loans.hasValue()) {
+    <div class="loading">جارٍ التحميل…</div>
+  } @else if (rows().length === 0) {
+    <ams-empty message="لا شيء مطلوب بهذه التصفية." data-testid="now-empty" />
+  } @else {
+    <div class="table-wrap" tabindex="0" role="region" aria-label="المطلوب الآن">
+      <table class="lines ams-cards-phone" data-testid="worklist">
+        <thead>
+          <tr>
+            <th scope="col">المستفيد</th>
+            <th scope="col">المركز — القرية</th>
+            <th scope="col">نوع التمويل</th>
+            <th scope="col" class="num">المطلوب</th>
+            <th scope="col">الموعد</th>
+            <th scope="col" class="num">مدفوع الشهر</th>
+            <th scope="col" class="num">الباقي على القرض</th>
+            <th scope="col">الحالة</th>
+            <th scope="col">تواصل</th>
+            <th scope="col" aria-label="الخطوة التالية"></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of pageRows(); track r.loan.id) {
+            @let need = required(r.loan);
+            <tr [attr.data-loan]="r.loan.number" [attr.data-group]="r.group">
+              <td>
+                <div class="frd-title">
+                  <a [routerLink]="[]" [queryParams]="{ open: r.loan.id }" queryParamsHandling="merge" [replaceUrl]="true" data-testid="now-open">{{ r.loan.borrowerName }}</a>
+                  <span class="frd-title__sub" dir="ltr">{{ r.loan.number }} · {{ r.loan.nationalId }}</span>
+                </div>
+              </td>
+              <td data-label="المركز — القرية">{{ r.loan.centerNameAr }} — {{ r.loan.villageNameAr }}</td>
+              <td data-label="نوع التمويل">{{ r.loan.productNameAr }}</td>
+              <td class="num" data-label="المطلوب">
+                <div class="frd-title">
+                  <b data-testid="now-required">{{ money(need.amount) }}</b>
+                  <span class="frd-title__sub">{{ need.note }}</span>
+                </div>
+              </td>
+              <td data-label="الموعد">
+                <div class="frd-title">
+                  <span [class.bad]="r.group === 'late'" data-testid="now-due">{{ due(r.loan) }}</span>
+                  @if (r.group === 'late') {
+                    <span class="frd-title__sub">{{ formatDateOnly(r.loan.figures.firstUnpaid) }}</span>
+                  }
+                </div>
+              </td>
+              <td class="num" data-label="مدفوع الشهر">{{ r.group === 'wait' ? '—' : money(r.loan.figures.paidThisMonth) }}</td>
+              <td class="num" data-label="الباقي على القرض">{{ money(r.loan.figures.remaining) }}</td>
+              <td data-label="الحالة">
+                <span class="chips">
+                  <ams-pill [variant]="pill(r).variant">{{ pill(r).label }}</ams-pill>
+                  @if (r.group === 'wait' && r.loan.isOpeningBalance) {
+                    <ams-pill variant="neutral" data-testid="now-opening">قرض قائم</ams-pill>
+                  }
+                </span>
+              </td>
+              <td>
+                <span class="chips">
+                  @if (telHref(r.loan.phone); as tel) {
+                    <a class="chip-link" [href]="tel" data-testid="tel-link">اتصال</a>
+                    @if (waHref(r.loan.phone); as wa) {
+                      <a class="chip-link" [href]="wa" target="_blank" rel="noopener" data-testid="wa-link">واتساب</a>
+                    }
+                  } @else {
+                    <span class="muted">لا يوجد رقم</span>
+                    @if (canManage()) {
+                      <ams-button size="sm" variant="ghost" data-testid="worklist-edit-borrower" (click)="borrowerEdit.set(r.loan.borrowerId)">تعديل المستفيد</ams-button>
+                    }
+                  }
+                  @if (canCollect() && r.group !== 'wait') {
+                    <span class="contact" [class.contact--open]="contactMenu() === r.loan.id">
+                      <ams-button size="sm" variant="ghost" data-testid="contact-toggle" (click)="contactMenu.set(contactMenu() === r.loan.id ? null : r.loan.id)">نتيجة التواصل</ams-button>
+                      @if (contactMenu() === r.loan.id) {
+                        <span class="contact__menu" role="group" aria-label="نتيجة التواصل">
+                          @for (o of outcomes; track o.value) {
+                            <button type="button" [attr.data-outcome]="o.value" (click)="contact(r, o.value)">{{ o.label }}</button>
+                          }
+                        </span>
+                      }
+                    </span>
+                  }
+                  @if (lastContact()[r.loan.id]; as lc) {
+                    <span class="muted" data-testid="last-contact">آخر تواصل: {{ lc }}</span>
+                  }
+                </span>
+              </td>
+              <td>
+                @if (nextStep(r.loan); as step) {
+                  <ams-button
+                    size="sm"
+                    [variant]="step.action === 'collect' ? 'primary' : 'secondary'"
+                    [attr.data-testid]="step.action === 'collect' ? 'worklist-collect' : 'worklist-next'"
+                    [attr.data-next]="step.action"
+                    (click)="act(r.loan, step)"
+                    >{{ step.label }}</ams-button
+                  >
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <ams-pager [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="rows().length" (pageChanged)="paging.changed($event)" />
+  }
+</ams-card>
+
+<app-loan-drawer [loanId]="drawer.id()" (closed)="drawer.close()" (changed)="refresh()" />
+<app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />
+<app-borrower-edit [borrowerId]="borrowerEdit()" (closed)="borrowerEdit.set(null)" (saved)="loans.reload()" />

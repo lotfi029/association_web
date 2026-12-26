@@ -51,7 +51,7 @@ async function ensureNoFundOfficer() {
   if (access !== '0') throw new Error(`${LO_EMAIL} has fund access (${access}) — this proof needs a LoansOfficer without it`);
 }
 
-/** Polls the page for `ms` and records what it showed: the access message, the start panel, the dashboard KPIs. */
+/** Polls the page for `ms` and records what it showed: the access message, the start panel, the rows of «المطلوب الآن». */
 async function watchLoanTab(page, ms) {
   return page.evaluate(async (ms) => {
     const seen = { access: false, panel: false, dashboard: false, firstSettled: null };
@@ -59,7 +59,7 @@ async function watchLoanTab(page, ms) {
     while (Date.now() < end) {
       const access = !!document.querySelector('[data-testid="no-loan-access"]');
       const panel = !!document.querySelector('app-loan-start-panel li');
-      const dashboard = !!document.querySelector('[data-testid="dash-overall"]');
+      const dashboard = !!document.querySelector('[data-testid="worklist"], [data-testid="now-empty"]');
       seen.access ||= access;
       seen.panel ||= panel;
       seen.dashboard ||= dashboard;
@@ -129,7 +129,7 @@ try {
     proof.check('WEB-5c: the previous user\'s workspace is covered by the opaque session notice', covered.notice && covered.opaque, JSON.stringify(covered));
     await Promise.all([t1.waitForEvent('load'), t1.getByRole('alertdialog').getByRole('button', { name: 'حسنًا' }).click()]);
     await sleep(4000);
-    const snap = await t1.evaluate(() => ({ access: !!document.querySelector('[data-testid="no-loan-access"]'), dashboard: !!document.querySelector('[data-testid="dash-overall"]'), panel: !!document.querySelector('app-loan-start-panel li'), path: location.pathname }));
+    const snap = await t1.evaluate(() => ({ access: !!document.querySelector('[data-testid="no-loan-access"]'), dashboard: !!document.querySelector('[data-testid="worklist"], [data-testid="now-empty"]'), panel: !!document.querySelector('app-loan-start-panel li'), path: location.pathname }));
     proof.check('WEB-5c: a tab whose user changed elsewhere no longer shows the previous user\'s loan workspace', !snap.dashboard && !snap.panel, JSON.stringify(snap));
     await ctx.close();
   }

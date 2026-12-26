@@ -204,15 +204,19 @@ export interface LoanStepRow {
 }
 
 /**
- * A loan's next step: a Draft (or one left AwaitingApproval / PayoutPending from before NOAPP) is completed and paid out
- * from its page («أكمل القرض», Loans.Manage); an Active loan takes a collection («تحصيل قسط», Loans.Collect); a paid,
- * written-off or cancelled loan has none.
+ * A loan's next step: a Draft is paid out («صرف القرض», Loans.Manage); an existing loan, or one left AwaitingApproval from
+ * before NOAPP, is activated («تفعيل القرض», Loans.Manage or Loans.Setup, as its call); a payout left unposted is looked
+ * at («أكمل القرض», Loans.Manage). The three open the loan's window, whose own button does it. An Active loan takes a
+ * collection («تحصيل قسط», Loans.Collect); a paid, written-off or cancelled loan has none.
  */
 export function loanNextStep(row: LoanStepRow, has: Has): NextStep | null {
   const L = FinancePermissions.Loans;
-  if (row.status === 'Draft' || row.status === 'AwaitingApproval' || row.status === 'PayoutPending') {
-    return has(L.Manage) ? { label: 'أكمل القرض', action: 'open', permission: L.Manage } : null;
+  if (row.status === 'Draft') return has(L.Manage) ? { label: 'صرف القرض', action: 'payout', permission: L.Manage } : null;
+  if (row.status === 'AwaitingApproval') {
+    const permission = [L.Manage, L.Setup].find((p) => has(p));
+    return permission ? { label: 'تفعيل القرض', action: 'activate', permission } : null;
   }
+  if (row.status === 'PayoutPending') return has(L.Manage) ? { label: 'أكمل القرض', action: 'open', permission: L.Manage } : null;
   if (row.status === 'Active') return has(L.Collect) ? { label: 'تحصيل قسط', action: 'collect', permission: L.Collect } : null;
   return null;
 }

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -141,14 +141,15 @@ export class AccountsListPage {
   // ─── «جرد خزينة» / «مطابقة بنك» ─────────────────────────────────────────────────────────────────
   /** `?check=<account>`: the window over this list, so a reload opens the same check again. */
   protected readonly check = drawerParam('check');
-  protected readonly start = computed<CheckStart | null>(
-    () => {
-      const row = this.all().find((a) => a.id === this.check.id());
+  protected readonly start = linkedSignal<AccountSummary | undefined, CheckStart | null>({
+    source: () => this.all().find((a) => a.id === this.check.id()),
+    computation: (row, previous) => {
+      // The list is read again after each step: the same account is the same window, also once its count is finished and a
+      // new one is no longer offered.
+      if (row && previous?.value?.accountId === row.id) return previous.value;
       return row && this.nextStep(row) ? { kind: row.type === 'Cash' ? 'CashCount' : 'BankStatement', accountId: row.id } : null;
     },
-    // The list is read again after each step: the same account is the same window.
-    { equal: (a, b) => a?.accountId === b?.accountId && a?.kind === b?.kind },
-  );
+  });
   protected isDue(row: AccountSummary): boolean {
     return needsReconciliation(row, this.today);
   }
@@ -208,7 +209,8 @@ export class AccountsListPage {
   // ─── «الخطوة التالية» ──────────────────────────────────────────────────────────────────────
   private readonly has = (p: string): boolean => this.permissions.has(p);
   protected nextStep(row: AccountSummary): (NextStep & { readonly urgent: boolean }) | null {
-    return accountNextStep(row, this.has, this.today);
+    // Today as it is now: a list left open over midnight offers the new day's check.
+    return accountNextStep(row, this.has, todayCairo());
   }
   protected reconcile(row: AccountSummary, event: Event): void {
     event.stopPropagation();

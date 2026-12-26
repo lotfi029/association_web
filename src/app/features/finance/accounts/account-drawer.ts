@@ -19,7 +19,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { NOT_IN_SCOPE, activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
-import { accountNextStep } from '../shared/next-step';
+import { accountNextStep, checkedToday } from '../shared/next-step';
 import { safeHttpResource } from '@util/safe-resource';
 import { AccountMovements } from './account-movements';
 
@@ -107,6 +107,11 @@ export class AccountDrawer {
   protected readonly canReconcile = computed(() => {
     const d = safeValue(this.detail);
     return !!d && accountNextStep(d, (p) => this.permissions.has(p), todayCairo()) !== null;
+  });
+  /** «جُردت اليوم» / «طوبقت حتى اليوم», in the button's place. */
+  protected readonly checkedToday = computed(() => {
+    const d = safeValue(this.detail);
+    return d ? checkedToday(d, todayCairo()) : null;
   });
   protected reconcile(): void {
     const id = this.accountId();

@@ -185,12 +185,21 @@ export function accountsToCheck(
   return [...boxes, ...dashboard.filter((a) => a.type !== 'Cash')];
 }
 
+/** «جُردت اليوم» / «طوبقت حتى اليوم»: the API takes no second check of a day, so there is nothing to offer until tomorrow;
+ * null when the last check is older, or there is none. */
+export function checkedToday(row: Pick<AccountStepRow, 'type' | 'lastReconciledOn'>, today: string): string | null {
+  if (!row.lastReconciledOn || row.lastReconciledOn < today) return null;
+  return row.type === 'Cash' ? 'جُردت اليوم' : 'طوبقت حتى اليوم';
+}
+
 /**
  * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`Finance.Reconciliation.Prepare`,
- * and `…View`: the window reads the check it makes); `urgent` when it needs one. An inactive account has nothing.
+ * and `…View`: the window reads the check it makes); `urgent` when it needs one. An inactive account, or
+ * one already checked today, has nothing.
  */
 export function accountNextStep(row: AccountStepRow, has: Has, today: string): (NextStep & { readonly urgent: boolean }) | null {
   if (!row.isActive || !has(FinancePermissions.Reconciliation.Prepare) || !has(FinancePermissions.Reconciliation.View)) return null;
+  if (checkedToday(row, today)) return null;
   return {
     label: row.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك',
     action: 'reconcile',

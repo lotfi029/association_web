@@ -15,7 +15,11 @@
 //   7  an account's window: every movement, two pages, the first row's running balance = the balance; a row opens its document
 //   8  an account opened, edited and stopped; one with money in it is refused with the API's sentence
 //   9  a check cancelled; the old addresses of a check and of an account still open them
-//   10 a user who may only read: no button that changes anything, no failed call
+//   10 an account checked today: no button on its row, «جُردت اليوم» / «طوبقت حتى اليوم» in its window, and neither the old
+//      address of its count nor the general «جرد خزينة» leads to a form for it
+//   11 a day the API refuses is said before any figure; a date, a note or a reason is not dropped without asking
+//   12 the count by denomination: a card per denomination on the phone, each box a finger high
+//   13 a user who may only read: no button that changes anything, no failed call
 //   Every session: no failed call (≥ 400) but the refusals asked for, no GUID, no Latin outside dir="ltr", no foreign date,
 //   nothing scrolls sideways, no serious axe finding; on the phone the main button is on screen at the bottom.
 //   Not proved here: a movement of a fund the user may not see. An account whose movements belong to two funds can't be made
@@ -224,6 +228,91 @@ async function evenCount(s, name, id) {
   await clean(s, label);
   await tid(page, 'drawer-close').click();
   await proof.until(`${label}: the list behind shows today's count`, async () => flat(await page.locator(`[data-row-id="${id}"]`).innerText()).includes(shownDate(today())), async () => flat(await page.locator(`[data-row-id="${id}"]`).innerText()));
+  await checkedToday(s, label, id, 'جُردت اليوم');
+}
+
+/** 10 */
+async function checkedToday(s, label, id, said) {
+  const { page } = s;
+  await visit(page, '/finance/accounts?tab=accounts');
+  const row = page.locator(`[data-row-id="${id}"]`);
+  await row.waitFor({ timeout: 15000 });
+  await settled(page);
+  proof.check(`${label}: checked today, its row offers no other`, (await row.locator('[data-next="reconcile"]').count()) === 0, '');
+  await visit(page, `/finance/accounts?tab=accounts&check=${id}`);
+  await row.waitFor({ timeout: 15000 });
+  await settled(page);
+  proof.check(`${label}: the address of its check, loaded again, opens nothing`, (await tid(page, 'drawer-window').count()) === 0, '');
+  await visit(page, `/finance/accounts?tab=accounts&open=${id}`);
+  await tid(page, 'account-checked-today').waitFor({ timeout: 15000 });
+  await settled(page);
+  proof.check(`${label}: its window says «${said}», with no button`, (await words(page, 'account-checked-today')) === said && (await tid(page, 'account-reconcile').count()) === 0, await words(page, 'account-checked-today'));
+  await proof.axe(s, `${label}, checked today`);
+  await clean(s, `${label}, checked today`);
+  await visit(page, '/finance/accounts?tab=reconciliations');
+  await page.locator('main').getByRole('button', { name: said.startsWith('جُردت') ? 'جرد خزينة' : 'مطابقة بنك', exact: true }).click();
+  await tid(page, 'reconciliation-create').locator('select').selectOption(id);
+  await tid(page, 'checked-today').waitFor({ timeout: 10000 });
+  await settled(page);
+  proof.check(`${label}: picked for a new check, it says so and asks for no figure`, (await words(page, 'checked-today')) === said && (await tid(page, 'check-typed').count()) === 0 && (await tid(page, 'check-save').count()) === 0, await words(page, 'checked-today'));
+  await clean(s, `${label}, picked again`);
+}
+
+/** 11, on the box counted 6 days ago; nothing is made. */
+async function refusedDays(s, name, id) {
+  const { page } = s;
+  const label = `${name} a day that can't be counted`;
+  const mark = s.net.length;
+  await openCheck(page, id);
+  const form = tid(page, 'reconciliation-create');
+  for (const [n, text] of [[-6, 'بعد آخر جرد'], [1, 'بعد اليوم']]) {
+    await fillDate(form, day(n));
+    await proof.until(`${label}: ${n} is refused with no figure typed`, async () => (await tid(page, 'date-problem').count()) === 1 && (await words(page, 'date-problem')).includes(text) && (await typed(page).inputValue()) === '');
+  }
+  await fillDate(form, day(-5));
+  await proof.until(`${label}: the day after the last count is taken`, async () => (await tid(page, 'date-problem').count()) === 0);
+  await proof.axe(s, label);
+  await tid(page, 'drawer-close').click();
+  await tid(page, 'dialog-discard').waitFor({ timeout: 5000 });
+  proof.check(`${label}: ✕ asks before it drops the date`, (await tid(page, 'drawer-window').count()) === 1, '');
+  await clean(s, label);
+  await press(page, 'dialog-cancel');
+  await proof.until(`${label}: the second press leaves`, async () => (await tid(page, 'drawer-window').count()) === 0);
+
+  await openCheck(page, id);
+  await tid(page, 'check-notes-toggle').click();
+  await tid(page, 'check-notes').locator('input').fill('KPROOF');
+  await tid(page, 'drawer-close').click();
+  await tid(page, 'dialog-discard').waitFor({ timeout: 5000 });
+  proof.check(`${label}: ✕ asks before it drops the notes`, (await tid(page, 'drawer-window').count()) === 1, '');
+  await press(page, 'dialog-cancel');
+  await proof.until(`${label}: the notes are left on the second press`, async () => (await tid(page, 'drawer-window').count()) === 0);
+  proof.check(`${label}: nothing was made`, posts(s, mark).length === 0, posts(s, mark).join(', '));
+}
+
+/** 12 */
+async function byDenomination(s, name, id) {
+  const { page } = s;
+  const label = `${name} a count by denomination`;
+  await openCheck(page, id);
+  await tid(page, 'count-switch').click();
+  const row = tid(page, 'cash-count').locator('[data-denomination="200"]');
+  await row.locator('input').fill('5');
+  await proof.until(`${label}: the total follows`, async () => (await words(page, 'count-total')).includes(figure(1000)));
+  const m = await row.evaluate((tr) => {
+    const [cells, input] = [[...tr.cells], tr.querySelector('input')];
+    const box = input.getBoundingClientRect();
+    return {
+      stacked: cells.every((c, i) => i === 0 || c.getBoundingClientRect().top >= cells[i - 1].getBoundingClientRect().bottom),
+      labels: cells.map((c) => c.dataset.label).join('|'),
+      height: box.height, font: parseFloat(getComputedStyle(input).fontSize), inside: box.left >= 0 && box.right <= window.innerWidth,
+    };
+  });
+  proof.check(`${label}: every cell has its label`, m.labels === 'الفئة|العدد|القيمة', m.labels);
+  proof.check(`${label}: ${name === 'phone' ? 'a card, its box 44px high in 16px type' : 'a table'}`, name === 'phone' ? m.stacked && m.height >= 44 && m.font >= 16 && m.inside : !m.stacked, JSON.stringify(m));
+  await proof.axe(s, label);
+  await page.screenshot({ path: join(OUT, `accwin-denominations-${name}.png`) });
+  await clean(s, label);
 }
 
 /** 4 */
@@ -257,6 +346,11 @@ async function leftCount(s, name, id, other) {
   const label = `${name} a count left half way`;
   await openCheck(page, id);
   await typed(page).fill('880');
+  await tid(page, 'check-reason').locator('input').fill(`KPROOF يُنسى ${TAG}`);
+  const mark = s.net.length;
+  await press(page, 'check-later');
+  await tid(page, 'dialog-discard').waitFor({ timeout: 5000 });
+  proof.check(`${label}: it says the reason must be written again, before it saves`, (await words(page, 'dialog-discard')).includes('ستكتبه من جديد') && posts(s, mark).length === 0, await words(page, 'dialog-discard'));
   await press(page, 'check-later');
   await proof.until(`${label}: the window closes`, async () => (await tid(page, 'drawer-window').count()) === 0);
   await settled(page);
@@ -264,19 +358,24 @@ async function leftCount(s, name, id, other) {
   proof.check(`${label}: it is open, with the count`, open?.status === 'Draft' && open.countedBalance === 880, JSON.stringify(open));
   await openCheck(page, id);
   proof.check(`${label}: opened again, it goes on`, (await typed(page).inputValue()) === '880' && (await words(page, 'check-started')).includes('بواسطتك'), await words(page, 'check-started'));
+  proof.check(`${label}: with no reason, as it said`, (await tid(page, 'check-reason').locator('input').inputValue()) === '', '');
+  await tid(page, 'check-reason').locator('input').fill('KPROOF');
+  await tid(page, 'drawer-close').click();
+  await tid(page, 'dialog-discard').waitFor({ timeout: 5000 });
+  proof.check(`${label}: ✕ asks before it drops a reason`, (await tid(page, 'drawer-window').count()) === 1, '');
   await clean(s, label);
 
   await openCheck(other.page, id);
   const said = await readUntil(() => words(other.page, 'check-started'), (t) => t.includes('بواسطة') && t.includes('منذ'));
   proof.check(`${label}: another user sees whose it is, since when, and the same count`, said.includes('بواسطة') && said.includes('منذ') && (await typed(other.page).inputValue()) === '880', said);
   await proof.axe(other, label);
-  const mark = other.net.length;
+  const otherMark = other.net.length;
   await tid(other.page, 'check-reason').locator('input').fill(`KPROOF ${TAG}`);
   await press(other.page, 'check-save');
   await tid(other.page, 'approved-detail').waitFor({ timeout: 15000 });
   await settled(other.page);
   const checks = await checksOf(id);
-  proof.check(`${label}: the same check is ended, none is made`, checks.length === 1 && checks[0].id === open.id && checks[0].status === 'Approved' && posts(other, mark).join('|') === `${R}/{id}/submit`, posts(other, mark).join(', '));
+  proof.check(`${label}: the same check is ended, none is made`, checks.length === 1 && checks[0].id === open.id && checks[0].status === 'Approved' && posts(other, otherMark).join('|') === `${R}/{id}/submit`, posts(other, otherMark).join(', '));
   await clean(other, `${label}, the other user`);
 }
 
@@ -341,6 +440,7 @@ async function bankCheck(s, name, mine) {
   const all = await checksOf(mine.bank);
   proof.check(`${label}: two checks, both approved`, all.length === 2 && all.every((c) => c.status === 'Approved'), all.map((c) => c.status).join(', '));
   await clean(s, `${label}, the next one`);
+  await checkedToday(s, label, mine.bank, 'طوبقت حتى اليوم');
 }
 
 /** 7 */
@@ -456,7 +556,7 @@ async function cancelAndOldLinks(s, name, mine, refused) {
   await clean(s, `${name} an account's page`, refused);
 }
 
-/** 10 */
+/** 13 */
 async function reader(browser, d, { name, options }) {
   const s = await login(browser, READER, options);
   const { page } = s;
@@ -498,6 +598,8 @@ async function walk(s, name, d, other) {
     }
   };
   await part('even', () => evenCount(s, name, mine.even));
+  await part('days', () => refusedDays(s, name, d.fresh));
+  await part('denominations', () => byDenomination(s, name, mine.short));
   await part('short', () => shortCount(s, name, mine.short));
   await part('left', () => leftCount(s, name, mine.left, other));
   await part('bank', () => bankCheck(s, name, mine));

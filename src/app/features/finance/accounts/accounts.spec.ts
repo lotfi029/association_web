@@ -1,6 +1,7 @@
 import { HttpBackend, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
 import { type Type, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { NEVER, of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { addDays, todayCairo } from '@util/date';
 import { AccountDrawer } from './account-drawer';
 import { AccountsListPage } from './accounts-list';
+import { ReconciliationDrawer } from '../reconciliations/reconciliation-drawer';
 
 const TODAY = todayCairo();
 const account = (id: string, type: string, balance: number, lastReconciledOn: string | null) => ({
@@ -25,19 +27,21 @@ const move = (ledgerEntryId: string, patch: object) => ({
 });
 
 describe('«الخزائن والبنوك»', () => {
+  let accounts: ReturnType<typeof account>[];
   let calls: HttpRequest<unknown>[];
   let opened: RecordRef[];
   let held: (permission: string) => boolean;
 
   beforeEach(() => {
+    accounts = ACCOUNTS;
     calls = [];
     opened = [];
     held = () => true;
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     const handle = (req: HttpRequest<unknown>) => {
       calls.push(req);
-      if (req.url === '/api/finance/accounts') return of(new HttpResponse({ body: ACCOUNTS }));
-      if (req.url === '/api/finance/accounts/box') return of(new HttpResponse({ body: ACCOUNTS[2] }));
+      if (req.url === '/api/finance/accounts') return of(new HttpResponse({ body: accounts }));
+      if (req.url === '/api/finance/accounts/box') return of(new HttpResponse({ body: accounts[2] }));
       if (req.url === '/api/finance/reports/account-statement') {
         const rows = [move('1', {}), move('2', { otherFund: true, transactionId: null, number: null, categoryNameAr: null, counterpartyAr: 'حركة من صندوق آخر' })];
         return of(new HttpResponse({ body: { opening: 0, closing: 300, rows, totalCount: 45, page: 1, pageSize: 20 } }));
@@ -70,7 +74,7 @@ describe('«الخزائن والبنوك»', () => {
       fixture.detectChanges();
     };
     await settle();
-    return { el, settle, text: (selector: string) => el.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null };
+    return { fixture, el, settle, text: (selector: string) => el.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null };
   };
 
   it('two groups, each with its total', async () => {
@@ -95,6 +99,30 @@ describe('«الخزائن والبنوك»', () => {
     await settle();
     expect(TestBed.inject(Router).url).toContain('check=box');
     expect(el.querySelector('[data-testid="reconciliation-create"]')).not.toBeNull();
+  });
+
+  const countedToday = () => ACCOUNTS.map((a) => (a.id === 'box' ? { ...a, lastReconciledOn: TODAY } : a));
+
+  it('a box counted today has no button, its window says so, and the address of its count opens nothing', async () => {
+    accounts = countedToday();
+    await TestBed.inject(Router).navigateByUrl('/?check=box');
+    const list = await show(AccountsListPage);
+    expect(list.el.querySelectorAll('[data-group="Cash"] [data-next="reconcile"]')).toHaveLength(1);
+    expect(list.el.querySelector('[data-testid="drawer-window"]')).toBeNull();
+    const { el, text } = await show(AccountDrawer, { accountId: 'box' });
+    expect(el.querySelector('[data-testid="account-reconcile"]')).toBeNull();
+    expect(text('[data-testid="account-checked-today"]')).toBe('جُردت اليوم');
+  });
+
+  it('the count that was just finished stays on screen when the list behind is read again', async () => {
+    const { fixture, el, settle } = await show(AccountsListPage);
+    el.querySelector<HTMLButtonElement>('[data-group="Cash"] [data-next="reconcile"] button')!.click();
+    await settle();
+    accounts = countedToday();
+    fixture.debugElement.query(By.directive(ReconciliationDrawer)).componentInstance.changed.emit();
+    await settle();
+    expect(el.querySelectorAll('[data-group="Cash"] [data-next="reconcile"]')).toHaveLength(1);
+    expect(el.querySelector('[data-testid="drawer-window"]')).not.toBeNull();
   });
 
   it('the window opens on the balance and every movement; a row opens its document, another fund\'s opens nothing', async () => {

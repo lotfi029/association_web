@@ -33,7 +33,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { AccountPicker } from './account-picker';
-import { NO_FILTERS, TYPES, filterParams, filtersToView, readFilters, viewToFilters, type RegisterFilters } from './register-filters';
+import { NO_FILTERS, TYPES, WAITING_VIEW, filterParams, filtersToView, readFilters, viewToFilters, type RegisterFilters } from './register-filters';
 import { TransactionCreateDrawer } from './transaction-create-drawer';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType } from './transaction-form';
@@ -56,7 +56,7 @@ const COLUMNS: readonly TableColumn[] = [
 /** The ready lists. The last one holds the flagged documents of the old «تحتاج إجراء» that are not closed. */
 const VIEWS: readonly SavedView[] = [
   { id: 'all', label: 'الكل', query: '' },
-  { id: 'waiting', label: 'تنتظر الترحيل', query: 'status=Draft' },
+  { id: 'waiting', label: 'تنتظر الترحيل', query: WAITING_VIEW },
   { id: 'in', label: 'قبض', query: 'type=Income' },
   { id: 'out', label: 'صرف', query: 'type=Expense' },
   { id: 'move', label: 'تحويل', query: 'type=Transfer' },

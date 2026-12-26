@@ -5,7 +5,7 @@
 //   the entries of its fund, so none touches the general fund. Each width has its own accounts.
 //   First, one width after the other (they read the whole list, so nothing else may change it):
 //   1  the two groups and their totals = the API's accounts; each box and bank that is due is marked, and no other
-//   2  the finance home counts the cash boxes not counted for 7 days, and its first account row is one of them
+//   2  the finance home names the cash box not counted for longest, and says how many more were not counted for 7 days
 //   Then both widths at once, each on its own accounts:
 //   3  «جرد خزينة» with no difference, pressed twice at once: one check, one submit, no reason asked
 //   4  «جرد خزينة» with a difference: said in words while typing, no save without a reason, dated on the count's day
@@ -173,22 +173,17 @@ async function groups(s, name, d) {
 async function home(s, name) {
   const { page } = s;
   await visit(page, '/finance');
-  await tid(page, 'home-queue').waitFor({ timeout: 15000 });
+  await tid(page, 'home-cash-due').waitFor({ timeout: 15000 });
   await settled(page);
-  const [list, dashboard, waiting, loans] = await Promise.all([
-    must('Admin', 'GET', ACC),
-    must('Admin', 'GET', '/api/finance/dashboard'),
-    must('Admin', 'GET', `${T}?needsAction=true&page=1&size=1`),
-    must('Admin', 'GET', '/api/finance/loans/dashboard'),
-  ]);
-  const boxes = list.filter((a) => a.type === 'Cash' && isDue(a)).map((a) => a.id);
-  const banks = dashboard.accountsNotReconciled.filter((a) => a.type !== 'Cash').length;
-  const want = waiting.totalCount + boxes.length + banks + ((loans.topLate ?? []).length ? 1 : 0);
-  const count = Number(flat(await page.locator('#home-queue-h .num').innerText()).replace(/\D/g, ''));
-  proof.check(`${name} home: the count holds the ${boxes.length} boxes not counted for 7 days`, count === want, `${count} / ${want}`);
-  const first = page.locator('[data-attention-id^="acc:"]').first();
-  const id = (await first.getAttribute('data-attention-id'))?.slice(4);
-  proof.check(`${name} home: a box to count is listed, with its button`, boxes.includes(id) && flat(await first.innerText()).includes('لم تُجرد') && (await first.getByRole('button', { name: 'جرد خزينة', exact: true }).count()) === 1, flat(await first.innerText()));
+  const boxes = (await must('Admin', 'GET', ACC)).filter((a) => a.type === 'Cash' && isDue(a));
+  const said = await words(page, 'home-cash-due');
+  // Never counted comes first; else the one counted longest ago.
+  const first = boxes.map((a) => a.lastReconciledOn ?? '').sort()[0];
+  const oldest = boxes.filter((a) => (a.lastReconciledOn ?? '') === first);
+  proof.check(`${name} home: the box not counted for longest is named, with its button`, oldest.some((a) => said.includes(flat(a.nameAr))) && said.includes(first ? 'آخر جرد' : 'لم تُجرد من قبل') && (await tid(page, 'home-cash-due').getByRole('button', { name: /^جرد خزينة/ }).count()) === 1, said);
+  const more = boxes.length - 1;
+  const others = more === 0 ? '' : more === 1 ? 'وخزينة أخرى' : more === 2 ? 'وخزينتان أخريان' : `و${more} `;
+  proof.check(`${name} home: it says how many more of the ${boxes.length} boxes due there are`, said.includes(others) && (more > 0 || !said.includes('أخرى')), said);
   await proof.axe(s, `${name} home`);
   await clean(s, `${name} home`);
 }

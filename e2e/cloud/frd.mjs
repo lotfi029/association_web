@@ -8,10 +8,10 @@
 //                a PendingApproval row offers «ترحيل», a system draft with no account «أكمل البيانات» (the list answer is
 //                patched in the browser: NOAPP left no way to make either through the API); «طباعة المستند» opens the
 //                record window and prints from there.
-//     home     - Admin: the four tiles open their forms; a queued Draft's «ترحيل» confirm shows «ماذا بعد؟» and the balance
-//                moves by it; «جرد خزينة» / «مطابقة بنك» opens the window for that account; «اذهب إلى»; no chart.
+//     home     - Admin: the quick buttons open their windows; a waiting Draft's «ترحيل» posts at once and the balance moves
+//                by it; «مطابقة بنك» opens the window for the account it names; no chart. (All of it: finhome.mjs.)
 //                The one-fund kitchen accountant: home with no 403. kproof.frdclerk (no role, no Loans.View - the Accountant
-//                role holds it, so the kitchen accountant can't prove this): no loan row, no loans call, no 403.
+//                role holds it, so the kitchen accountant can't prove this): no late borrowers, no loans call, no 403.
 //                kproof.ptyreader: /finance and the register land on /not-authorized with no 403.
 //     entries  - the five views' counts = the list's X-Total-Count under the same fund; a KPROOF bill (400) shows «سجّل الدفع»;
 //                paying 150 from the side window (settles mode, «ترحيل») leaves 250 open, «مدفوع جزئيًا», and moves
@@ -31,7 +31,7 @@ import { join } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { api, client, must, tokenFor } from './api.mjs';
 import { lib, finlib } from './chain.mjs';
-import { latinWords, launch, log, login, Proof, visit } from './login.mjs';
+import { collectNav, latinWords, launch, log, login, Proof, visit } from './login.mjs';
 
 const proof = new Proof('frd');
 const browser = await launch();
@@ -315,66 +315,60 @@ async function home() {
   let mark = s.net.length;
   await visit(page, '/finance');
   await settle(page);
-  await tid(page, 'home-queue').waitFor();
+  await tid(page, 'home-docs').waitFor();
   await clean(s, 'home opens', mark);
   await page.screenshot({ path: join(OUT, 'frd-home.png') });
-  proof.check('home: four tiles', (await page.locator('[data-tile]').count()) === 4, '');
+  proof.check('home: four quick buttons', (await page.locator('[data-quick]').count()) === 4, '');
   proof.check('home: no chart element', (await page.locator('canvas, ams-chart, .ams-chart, [data-chart]').count()) === 0, '');
   proof.check('home: no pending-approvals metric', !(await page.locator('main').innerText()).includes('تنتظر الاعتماد'), '');
-  const go = await tid(page, 'home-go').locator('[data-go]').count();
-  proof.check('home: «اذهب إلى» lists the seven Finance places', go === 7, `${go}`);
+  // «اذهب إلى» left the home: the menu holds the same places.
+  const { hrefs } = await collectNav(page);
+  const gone = ['ftx', 'facc', 'ffund', 'floan', 'reports'].filter((id) => !hrefs[id]);
+  proof.check('home: the menu holds every Finance place', gone.length === 0, gone.join(', '));
 
-  for (const [tile, label] of [['Income', 'قبض'], ['Expense', 'صرف'], ['Transfer', 'تحويل']]) {
-    await page.locator(`[data-tile="${tile}"]`).click();
+  for (const [button, label] of [['Income', 'قبض'], ['Expense', 'صرف'], ['Transfer', 'تحويل']]) {
+    await page.locator(`[data-quick="${button}"] button`).click();
     await tid(page, 'transaction-create').waitFor();
     const on = await tid(page, 'drawer-window').locator('h2').first().innerText();
-    proof.check(`tile «${label}» opens the side create window on «${label}»`, on.trim() === `${label} جديد`, on);
+    proof.check(`button «${label}» opens the side create window on «${label}»`, on.trim() === `${label} جديد`, on);
     await tid(page, 'dialog-cancel').click();
     await page.waitForTimeout(300);
   }
-  await page.locator('[data-tile="entry"]').click();
-  await page.waitForURL(/tab=entries/);
-  proof.check('tile «تسوية بسيطة» opens the entries form', new URL(page.url()).searchParams.get('tab') === 'entries', page.url());
+  // «تسوية بسيطة» left the home too: its address still opens the form.
+  await visit(page, '/finance/transactions?tab=entries&new=1');
+  await tid(page, 'moved-yes').waitFor({ timeout: 15000 });
+  proof.check('«تسوية بسيطة» opens the entries form', new URL(page.url()).searchParams.get('tab') === 'entries', page.url());
   await visit(page, '/finance');
   await settle(page);
 
-  // the queue: the Draft's «ترحيل» confirm, then the balance moves by «ماذا بعد؟».
+  // The Draft's «ترحيل» posts at once (choice 10), and the balance moves.
   mark = s.net.length;
-  const row = page.locator(`[data-attention-id="tx:${draft}"]`);
-  proof.check('queue: the waiting Draft is listed', (await row.count()) === 1, '');
-  await row.locator('button', { hasText: 'ترحيل' }).click();
-  const dialog = tid(page, 'confirm-window');
-  await dialog.waitFor();
-  await page.waitForTimeout(500);
-  const figs = await effectFigures(dialog);
+  const row = page.locator(`[data-attention-id="${draft}"]`);
+  proof.check('home: the waiting Draft is listed', (await row.count()) === 1, '');
   const before = fin.balanceOf(cash);
-  proof.check('queue confirm: «ماذا بعد؟» = balance − 75', figs.length === 1 && balanceFrom(figs[0]) === before - 75, `${figs.join(' | ')} (balance ${before})`);
-  await dialog.locator('ams-button', { hasText: 'ترحيل' }).click();
+  await row.locator('button', { hasText: 'ترحيل' }).click();
+  await row.waitFor({ state: 'detached', timeout: 15000 });
   await settle(page);
-  proof.check('queue confirm: posted, the balance moved by 75', fin.balanceOf(cash) === before - 75 && (await fin.txn(admin, draft)).status === 'Approved', `${fin.balanceOf(cash)}`);
-  proof.check('queue: the posted Draft left the queue', (await page.locator(`[data-attention-id="tx:${draft}"]`).count()) === 0, '');
-  await clean(s, 'queue posts', mark);
+  proof.check('home «ترحيل»: no question is asked', (await tid(page, 'confirm-window').count()) === 0, '');
+  proof.check('home «ترحيل»: posted, the balance moved by 75', fin.balanceOf(cash) === before - 75 && (await fin.txn(admin, draft)).status === 'Approved', `${fin.balanceOf(cash)}`);
+  await clean(s, 'home posts', mark);
 
-  // The queue keeps a row for each kind that has work: an unreconciled account (ours is one) and, with late loans, the
-  // late-loans row, however many documents wait.
   const dash = await must('Admin', 'GET', '/api/finance/loans/dashboard');
-  if ((dash.topLate ?? []).length) {
-    proof.check('queue: the late-loans row is listed', (await page.locator('[data-attention-id="loans"]').count()) === 1, '');
-  } else log('queue: no late loan on this database - the late-loans row is not checked');
-  // «مطابقة بنك» / «جرد خزينة» on the first account listed (the queue keeps one; ours may be behind older ones) → the
-  // reconciliation create for that account.
-  const acc = page.locator('[data-attention-id^="acc:"]').first();
-  if (await acc.count()) {
-    const name = (await acc.locator('b').first().innerText()).replace(/ (لم تُجرد|لم يُطابق) .*$/, '');
+  const lateSaid = Number((await tid(page, 'home-late-count').innerText()).replace(/\D/g, ''));
+  proof.check('home: the late borrowers are counted', lateSaid === dash.month.lateBorrowers, `${lateSaid} / ${dash.month.lateBorrowers}`);
+  // «مطابقة بنك» on the account the reminder names (ours, or one that waited longer) opens the window for that account.
+  const due = tid(page, 'home-bank-due');
+  if (await due.count()) {
+    const name = (await due.locator('span').first().innerText()).split(':')[0].trim();
     mark = s.net.length;
-    await acc.locator('button').first().click();
-    await page.waitForURL(/tab=reconciliations/);
+    await due.locator('button').click();
+    await tid(page, 'drawer-window').waitFor({ timeout: 15000 });
     await settle(page);
     // A new check, or the one already open on it: the window's title names the account either way.
     const picked = await page.locator('[data-testid="drawer-window"] h2').first().innerText().catch(() => '');
-    proof.check('«مطابقة بنك» / «جرد خزينة» opens the window for that account', picked.includes(name), `${name} → ${picked}`);
+    proof.check('«مطابقة بنك» opens the window for that account, on the home', picked.includes(name) && new URL(page.url()).pathname === '/finance', `${name} → ${picked}`);
     await clean(s, 'start reconciliation', mark);
-  } else proof.fail('queue: no account to reconcile listed');
+  } else proof.fail('home: no bank account to check is named');
   await s.context.close();
 
   // the one-fund kitchen accountant ────────────────────────────────────────────────────────────────────────────────
@@ -397,10 +391,10 @@ async function home() {
   mark = fc.net.length;
   await visit(fc.page, '/finance');
   await settle(fc.page);
-  proof.check('clerk: no loan row', (await fc.page.locator('[data-attention-id="loans"]').count()) === 0, '');
+  proof.check('clerk: no late borrowers', (await tid(fc.page, 'home-late').count()) === 0 && (await tid(fc.page, 'home-docs').count()) === 1, '');
   proof.check('clerk: no loans call', !fc.net.slice(mark).some((c) => c.path.includes('/loans')), fc.net.slice(mark).filter((c) => c.path.includes('/loans')).map((c) => c.path).join(', '));
-  proof.check('clerk: no reconciliation row (no Reconciliation.Prepare)', (await fc.page.locator('[data-attention-id^="acc:"]').count()) === 0, '');
-  proof.check('clerk: three tiles (no entry create)', (await fc.page.locator('[data-tile]').count()) === 3, '');
+  proof.check('clerk: no count reminder (no Reconciliation.Prepare)', (await fc.page.locator('[data-testid="home-cash-due"], [data-testid="home-bank-due"]').count()) === 0, '');
+  proof.check('clerk: three quick buttons (no collection)', (await fc.page.locator('[data-quick]').count()) === 3, '');
   await clean(fc, 'home: clerk without loans', mark);
   await fc.context.close();
 

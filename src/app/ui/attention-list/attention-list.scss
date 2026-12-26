@@ -52,18 +52,15 @@
   b {
     font-size: var(--fs-body);
     font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 }
 
 .ams-attention__meta {
   font-size: var(--fs-sm);
   color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .ams-attention__pill {
@@ -123,7 +120,9 @@
   flex: none;
 
   @include bp.bp-phone {
-    margin-inline-start: calc(40px + var(--s4));
+    .ams-attention__tile ~ & {
+      margin-inline-start: calc(40px + var(--s4));
+    }
   }
 }
 
@@ -138,8 +137,13 @@
   font-weight: 500;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   text-decoration: none;
   flex: none;
+
+  @include bp.bp-narrow {
+    min-height: 44px;
+  }
 
   &:hover:not(:disabled) {
     background: var(--muted);
@@ -196,6 +200,17 @@
   color: var(--danger);
 }
 
+// On a phone a row with no tile is its text, then its amount beside one wide button.
+.ams-attention:not(.ams-attention--boxed) .ams-attention__text:first-child ~ .ams-attention__actions {
+  @include bp.bp-phone {
+    flex: 1;
+
+    .ams-attention__btn {
+      flex: 1;
+    }
+  }
+}
+
 // DS: one warning box for each task; the texts wrap instead of being cut, and the buttons have the normal size.
 .ams-attention--boxed {
   display: grid;
@@ -219,13 +234,11 @@
 
     b {
       font-size: var(--fs-search);
-      white-space: normal;
     }
   }
 
   .ams-attention__meta {
     font-size: var(--fs-body);
-    white-space: normal;
   }
 
   .ams-attention__actions {
@@ -236,9 +249,5 @@
     height: 38px;
     padding: 0 var(--s4);
     font-size: var(--fs-body);
-
-    @include bp.bp-narrow {
-      height: 44px;
-    }
   }
 }

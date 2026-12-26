@@ -23,10 +23,11 @@ const draft = (patch: Partial<TransactionDetail> = {}) => doc({ status: 'Draft',
 
 @Component({
   imports: [TransactionDrawer],
-  template: `<app-transaction-drawer [transactionId]="id()" (changed)="changes = changes + 1" (openOther)="opened = $event" />`,
+  template: `<app-transaction-drawer [transactionId]="id()" [atMissing]="atMissing()" (changed)="changes = changes + 1" (openOther)="opened = $event" />`,
 })
 class WindowHost {
   readonly id = signal<string | null>('d1');
+  readonly atMissing = signal(false);
   changes = 0;
   opened: string | null = null;
 }
@@ -139,6 +140,22 @@ describe('TransactionDrawer', () => {
     expect(text('tx-reverse-blocked')).toBe('تم عكس هذه الحركة بالفعل.');
     by('reversed-by-link')!.click();
     expect(host.opened).toBe('r1');
+  });
+
+  it('opened at the question, the focus is on the first empty field; opened otherwise, it is not', async () => {
+    docs['d2'] = draft({ id: 'd2', categoryId: null, categoryNameAr: null, amount: 0 });
+    const { host, el, settle } = await open(WindowHost);
+    const field = () => el.querySelector<HTMLLabelElement>(`label[for="${document.activeElement?.id}"]`)?.textContent?.trim();
+    host.id.set('d2');
+    await settle();
+    expect(field()).toBeUndefined();
+    host.id.set(null);
+    await settle();
+    host.atMissing.set(true);
+    host.id.set('d2');
+    await settle();
+    expect(field()).toBe('البند');
+    expect(posts()).toEqual([]);
   });
 
   it('a refused reversal shows the server’s own sentence and changes nothing', async () => {

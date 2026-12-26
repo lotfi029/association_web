@@ -45,6 +45,9 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
 const SOURCES = enumOptions('transactionSource').map((o) => o.value);
 const PARTY_TYPES: readonly PartyType[] = ['Sponsor', 'Family', 'Association'];
 
+/** «تنتظر الترحيل»: the view of the waiting documents. The finance home lists and counts with the same query. */
+export const WAITING_VIEW = 'status=Draft';
+
 /** The filters `get` names (an address's or a view's parameters). */
 export function readFilters(get: (key: string) => string | null | undefined): RegisterFilters {
   const text = (key: string): string => get(key) ?? '';

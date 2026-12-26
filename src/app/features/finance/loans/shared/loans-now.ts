@@ -58,6 +58,9 @@ export function requiredNow(loan: NowLoan): { readonly amount: number; readonly 
   return { amount: Math.min(f.remaining, next), note: 'القسط القادم' };
 }
 
+/** How long a loan is late: from its oldest unpaid installment. */
+export const lateSince = (firstUnpaid: string, today: string): string => `متأخر منذ ${countAr(inclusiveDayCount(firstUnpaid, today) - 1, 'يوم', 'يومين', 'أيام', 'يومًا')}`;
+
 /** «الموعد»: how long it is late, when it is due, or what a waiting loan waits for. */
 export function dueText(loan: NowLoan, today: string): string {
   if (loan.status === 'Draft') return 'لم يُصرف بعد';
@@ -65,7 +68,7 @@ export function dueText(loan: NowLoan, today: string): string {
   if (loan.status === 'PayoutPending') return 'الصرف لم يُرحَّل';
   const due = loan.figures.firstUnpaid;
   if (!due) return '—';
-  if (loan.figures.late > 0) return `متأخر منذ ${countAr(inclusiveDayCount(due, today) - 1, 'يوم', 'يومين', 'أيام', 'يومًا')}`;
+  if (loan.figures.late > 0) return lateSince(due, today);
   if (due === today) return 'يستحق اليوم';
   return `${due < today ? 'استحق' : 'يستحق'} ${formatDateOnly(due)}`;
 }

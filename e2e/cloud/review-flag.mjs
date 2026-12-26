@@ -5,7 +5,7 @@
 //   four collections of 500, two for each width.
 //   1  kproof.frdclerk (no role; Transactions.View, neither Loans.Manage nor Transactions.Reverse), desktop and phone: the
 //      register's row offers «مراجعة», the window shows the note and no «تمت المراجعة»
-//   2  Admin, desktop: the finance home offers «مراجعة» on a flagged posted document, never «ترحيل», and it opens the window
+//   2  Admin, desktop: the finance home lists the waiting documents only, so the flagged posted one is not there
 //   3  Admin, desktop and phone, the register: the collection is under «تحتاج مراجعة» with «مراجعة»; its window's «تمت
 //      المراجعة» calls the loans' route, the note goes, the open history is read again, the row leaves the view and the
 //      view's count follows
@@ -149,25 +149,16 @@ async function clerk(browser, width, d) {
   await s.context.close();
 }
 
-/** 2: the finance home. Its queue reads the 5 newest documents and may show 4 of them. */
-async function home(s) {
+/** 2: the finance home lists what waits to post, so a flagged document that is posted is not on it. */
+async function home(s, d) {
   const { page } = s;
-  const newest = (await must('Admin', 'GET', '/api/finance/transactions?needsAction=true&page=1&size=5')).items.slice(0, 4);
-  const d = newest.find((t) => t.status === 'Approved' && t.needsReview);
-  if (!d) {
-    log('home: no flagged posted document among the 4 newest - the home row is not checked');
-    return;
-  }
   await visit(page, '/finance');
+  await tid(page, 'home-docs').waitFor({ timeout: 15000 });
   await settled(page);
-  const row = page.locator(`[data-attention-id="tx:${d.id}"]`);
-  const text = (await row.innerText()).replace(/\s+/g, ' ');
-  const buttons = (await row.locator('button').allInnerTexts()).map((t) => t.trim());
-  proof.check('home: a flagged posted document offers «مراجعة» only', buttons.join('|') === 'مراجعة' && text.includes('تحتاج مراجعة'), text);
-  await row.locator('button').click();
-  await tid(page, 'needs-review-banner').waitFor({ timeout: 10000 });
-  await settled(page);
-  await clean(s, 'home opens the flagged document');
+  proof.check('home: a flagged posted document is not among the waiting ones', (await page.locator(`[data-attention-id="${d.id}"]`).count()) === 0, d.number);
+  const { totalCount } = await must('Admin', 'GET', '/api/finance/transactions?status=Draft&page=1&size=1');
+  proof.check('home: its figure is the drafts alone', Number((await tid(page, 'home-docs-count').innerText()).replace(/\D/g, '')) === totalCount, `${totalCount}`);
+  await clean(s, 'home');
 }
 
 /** 3: cleared from the document's window. */
@@ -233,7 +224,7 @@ try {
     const [first, second] = docs.slice(i * 2, i * 2 + 2);
     await clerk(browser, width, first);
     const s = await login(browser, 'Admin', width.options);
-    if (width.name === 'desktop') await home(s);
+    if (width.name === 'desktop') await home(s, first);
     await fromWindow(s, width, first);
     await fromCollections(s, width, second);
     await s.context.close();

@@ -1,5 +1,5 @@
 import { PrintOnce } from '../shared/print-once';
-import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { recordPageLink } from '@core/nav/record-pages';
@@ -56,6 +56,7 @@ const REASON_MAX = 500;
  * - «ماذا بعد؟» before a post follows the document's legs (`shared/effect.ts`), with the balances of ONE accounts call.
  * - Kept: `lockedBy` (amount and fund read-only), the system-draft note, party lines, the attachment, the W9 way-out errors
  *   (`Finance.InsufficientBalance` adds the balance).
+ * - `atMissing`: opened by «إكمال», it starts at the first empty field.
  * - `print` (the register's «طباعة المستند»): once loaded, the voucher prints from here.
  */
 @Component({
@@ -72,6 +73,7 @@ export class TransactionDrawer {
   private readonly toast = inject(ToastBus);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   protected readonly permissions = inject(PermissionService);
   /** On the record's page there is no window header: the content says all of it. */
   protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
@@ -92,6 +94,8 @@ export class TransactionDrawer {
   readonly print = input(false);
   /** FRD: an error to show on opening (a «ترحيل» that failed on the finance home opens its document here with the message). */
   readonly initialError = input<string | null>(null);
+  /** Open at the question: the focus goes to the first empty field once the draft is loaded (the finance home's «إكمال»). */
+  readonly atMissing = input(false);
   readonly closed = output<void>();
   readonly changed = output<void>();
   /** A reversal link: the page opens that document (`?open=`). */
@@ -284,6 +288,7 @@ export class TransactionDrawer {
         if (!d) return;
         if (d.id !== this.formFor || this.resetForm) {
           this.fillForm(d);
+          if (this.atMissing() && d.id !== this.formFor && this.canEdit()) afterNextRender(() => this.complete(), { injector: this.injector });
           this.formFor = d.id;
           this.resetForm = false;
         }

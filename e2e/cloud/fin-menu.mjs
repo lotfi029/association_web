@@ -18,6 +18,7 @@ import { IA_GROUPS, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { LEGACY_RULES, legacyRuleFor } from '../../src/app/core/router/legacy-map.ts';
 import { must } from './api.mjs';
 import { expectedNav, latinWords, launch, log, login, Proof, readUntil, settled, tokenClaims, visit } from './login.mjs';
+import { loanMenu } from './r2lib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -214,6 +215,15 @@ async function windows(browser, draft) {
   const s = await login(browser, 'Admin');
   const { page } = s;
   const button = (name) => () => page.locator('main').getByRole('button', { name, exact: true }).first().click();
+  // The one confirmation left in the finance pages: «إيقاف» of an active borrower (the home's «ترحيل» asks nothing).
+  let loan = null;
+  for (const l of await must('Admin', 'GET', '/api/finance/loans?lifecycle=Active&page=0&pageSize=20')) {
+    if ((await must('Admin', 'GET', `/api/finance/borrowers/${l.borrowerId}`)).borrower.isActive) {
+      loan = l;
+      break;
+    }
+  }
+  if (!loan) notProven('a confirmation at the side: no loan of an active borrower');
   // [name, address, how it opens, its content, the button that cancels it]
   const list = [
     ['a new account', '/finance/accounts?tab=accounts', button('حساب جديد'), 'account-create', 'إلغاء'],
@@ -224,7 +234,12 @@ async function windows(browser, draft) {
       'a party account', '/finance/transactions?tab=parties',
       () => tid(page, 'party-table').locator('tr', { has: tid(page, 'party-row-statement') }).first().locator('b').first().click(), 'party-account-window', 'إغلاق',
     ],
-    ['a confirmation', '/finance', () => page.locator(`[data-attention-id="tx:${draft}"]`).getByRole('button', { name: 'ترحيل', exact: true }).click(), 'confirm-window', 'رجوع'],
+    ...(loan
+      ? [['a confirmation', `/finance/loans?tab=loans&open=${loan.id}`, async () => {
+          await loanMenu(page, 'borrower');
+          await tid(page, 'borrower-toggle').locator('button').click();
+        }, 'confirm-window', 'رجوع']]
+      : []),
     ['a reason', `/finance/transactions?tab=register&open=${draft}`, () => tid(page, 'tx-cancel').click(), 'reason-window', 'إلغاء'],
   ];
   for (const [name, address, open, content, cancel] of list) {

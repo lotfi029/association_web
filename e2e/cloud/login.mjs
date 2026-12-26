@@ -62,6 +62,11 @@ export const ROLES = {
   // The accounts reader (no role; Accounts, Reconciliation, Reports and Funds .View, on every fund): sees the accounts and
   // their checks and changes nothing - created by e2e/cloud/accwin.mjs.
   AccountsReader: 'kproof.accountsreader@local',
+  // The finance home (no role, grants only) - created by e2e/cloud/finhome.mjs: two who use one fund each and no loans, and one
+  // who sees the loans and no documents.
+  FinHomeDesk: 'kproof.finhomedesk@local',
+  FinHomePhone: 'kproof.finhomephone@local',
+  FinHomeLoans: 'kproof.finhomeloans@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

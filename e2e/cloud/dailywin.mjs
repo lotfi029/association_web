@@ -226,7 +226,7 @@ async function onePress(s, name, d) {
   const { sponsor, family } = d.parties;
   const cases = [
     {
-      kind: 'Income', amount: 700, rows: 1, moved: 700, opener: page.locator('[data-tile="Income"]'), at: '/finance',
+      kind: 'Income', amount: 700, rows: 1, moved: 700, opener: page.locator('[data-quick="Income"] button'), at: '/finance',
       fill: async () => {
         await account(page, d.cash.name);
         await category(page, 'DONATIONS');
@@ -497,7 +497,7 @@ async function everyDoor(s, name, allowed) {
     },
     'the finance home': async (kind) => {
       await visit(page, '/finance');
-      await page.locator(`[data-tile="${kind}"]`).click();
+      await page.locator(`[data-quick="${kind}"] button`).click();
     },
     'the register': async (kind) => {
       await visit(page, REGISTER);

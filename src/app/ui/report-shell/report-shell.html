@@ -150,8 +150,9 @@
         <ams-table-group
           [tables]="wholeTables() ?? v.tables"
           [sortable]="v.totalCount === undefined"
+          [serverSort]="serverSort()"
           [sort]="inCards() ? null : query().sort()"
-          (sortChanged)="query().sortBy($event.table, $event.key)"
+          (sortChanged)="sortBy($event.table, $event.key)"
         />
       }
       @for (s of sections(); track s.key) {

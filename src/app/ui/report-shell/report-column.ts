@@ -15,6 +15,21 @@ export interface ReportColumn<TRow, TCtx, TRef> {
   tone?(row: TRow): PillVariant | null;
   /** The cell is a document's number. */
   readonly ltr?: boolean;
+  /** The permission without which the server keeps the column's values back: its title does not sort then. */
+  readonly needs?: string;
+}
+
+/** The columns the endpoint of a paged report sorts by, under the same keys: every one, or those named. */
+export type ServerSort = 'columns' | readonly string[];
+
+/** The keys this person may sort `report` by; undefined when its server does not sort it. */
+export function sortKeysOf(
+  report: { readonly serverSort?: ServerSort; readonly columns?: readonly { readonly key: string; readonly needs?: string }[] } | undefined,
+  has: (permission: string) => boolean,
+): readonly string[] | undefined {
+  const sorts = report?.serverSort;
+  if (!sorts) return undefined;
+  return (report.columns ?? []).filter((c) => (sorts === 'columns' || sorts.includes(c.key)) && (!c.needs || has(c.needs))).map((c) => c.key);
 }
 
 /** One cell of `column` as the shell draws it; `opens` answers what opens the record, if this person may. */

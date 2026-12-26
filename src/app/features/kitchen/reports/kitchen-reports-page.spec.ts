@@ -17,8 +17,10 @@ describe('KitchenReportsPage', () => {
   let calls: HttpRequest<unknown>[];
   let print: ReturnType<typeof vi.spyOn>;
   let opened: RecordRef[];
+  let denied: readonly string[];
 
   beforeEach(() => {
+    denied = [];
     answer = () => null;
     calls = [];
     opened = [];
@@ -34,7 +36,7 @@ describe('KitchenReportsPage', () => {
         provideHttpClient(),
         { provide: HttpBackend, useValue: { handle } },
         { provide: RECORD_WINDOW, useValue: { open: (ref: RecordRef) => opened.push(ref) } },
-        { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, employeeId: () => null } },
+        { provide: PermissionService, useValue: { has: (p: string) => !denied.includes(p), hasAny: () => true, employeeId: () => null } },
       ],
     });
   });
@@ -116,7 +118,7 @@ describe('KitchenReportsPage', () => {
     answer = (req) => (req.url.endsWith('/production-cost') ? of(new HttpResponse({ body: [line], headers: new HttpHeaders({ 'X-Total-Count': '1' }) })) : null);
     const { el, settle } = await open('r=production-cost');
     await settle();
-    expect([...el.querySelectorAll('th')].slice(0, 2).map((h) => h.textContent!.trim())).toEqual(['الوجبة', 'الحالة']);
+    expect([...el.querySelectorAll('th')].slice(0, 2).map((h) => h.textContent!.replace('↕', '').trim())).toEqual(['الوجبة', 'الحالة']);
     expect([...el.querySelectorAll('tbody .ams-name > *')].map((x) => x.textContent)).toEqual(['أرز ودجاج', 'PL-1']);
     expect(el.querySelector('tbody ams-pill')!.textContent!.trim()).not.toBe('—');
     el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
@@ -137,6 +139,72 @@ describe('KitchenReportsPage', () => {
     expect(await press('المتبقي')).toEqual(['B-3', 'B-2', 'B-1']);
     expect(await press('صالحة حتى')).toEqual(['B-3', 'B-1', 'B-2']);
     expect(address()['sort']).toBe('useBy');
+  });
+
+  describe('the store stock, a row report, sorted by the server', () => {
+    /** The rows as the server gives them, whatever the sort. */
+    const stock = (req: HttpRequest<unknown>) => {
+      if (req.url === '/api/exports/xlsx') return of(new HttpResponse({ body: new Blob(['x']) }));
+      if (!req.url.endsWith('/store-stock')) return null;
+      if (req.params.has('format')) return of(new HttpResponse({ body: new Blob(['x']) }));
+      const names = req.params.get('sort') === 'qty' ? ['سكر', 'أرز'] : ['أرز', 'سكر'];
+      const body = names.map((itemNameAr, i) => ({ itemNameAr, storeNameAr: 'مخزن', qty: 9 - i, attributed: 0, shared: 0, rate: null, value: null }));
+      return of(new HttpResponse({ body, headers: new HttpHeaders({ 'X-Total-Count': '60' }) }));
+    };
+    const titles = (el: HTMLElement) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
+    const sent = () => calls.filter((c) => c.url.endsWith('/store-stock')).map((c) => c.params.get('sort'));
+
+    it('a pressed title is one request, from page 1, and the rows stay as they come', async () => {
+      answer = stock;
+      const { el, settle } = await open('r=store-stock&page=2&pageSize=20');
+      await settle();
+      expect(titles(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'المحتجز للبنود', 'المشترك', 'السعر', 'القيمة']);
+      [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes('الرصيد'))!.click();
+      await settle();
+      await settle();
+      expect(address()).toEqual({ m: 'kitchen', r: 'store-stock', pageSize: '20', sort: 'qty' });
+      expect([...el.querySelectorAll('tbody td:first-child')].map((c) => c.textContent!.trim())).toEqual(['سكر', 'أرز']);
+      expect(calls.filter((c) => c.url.endsWith('/store-stock')).map((c) => `${c.params.get('page')} ${c.params.get('sort')}`)).toEqual(['1 null', '0 qty']);
+    });
+
+    it('for who does not see the money its titles are plain, and an address that names one sends no sort', async () => {
+      denied = ['Kitchen.Costing.View'];
+      answer = stock;
+      const { el, settle } = await open('r=store-stock&sort=-value');
+      await settle();
+      expect(titles(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'المحتجز للبنود', 'المشترك']);
+      expect(el.querySelectorAll('th').length).toBe(7);
+      expect(sent()).toEqual([null]);
+    });
+
+    it('the CSV, the Excel sheet and the paper ask for the sort of the screen', async () => {
+      const real = [URL.createObjectURL, URL.revokeObjectURL] as const;
+      let files = 0;
+      URL.createObjectURL = () => (files++, 'blob:x');
+      URL.revokeObjectURL = () => undefined;
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      try {
+        answer = stock;
+        const { el, settle } = await open('r=store-stock&sort=-value');
+        await settle();
+        const press = async (text: string, done: () => void) => {
+          const before = sent().length;
+          [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === text)!.click();
+          await vi.waitFor(done);
+          await settle();
+          return [...new Set(sent().slice(before))];
+        };
+        expect(await press('تصدير CSV', () => expect(files).toBe(1))).toEqual(['-value']);
+        expect(await press('تصدير Excel', () => expect(files).toBe(2))).toEqual(['-value']);
+        const before = sent().length;
+        [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'طباعة')!.click();
+        await vi.waitFor(() => expect(sent().length).toBeGreaterThan(before));
+        expect(new Set(sent())).toEqual(new Set(['-value']));
+      } finally {
+        click.mockRestore();
+        [URL.createObjectURL, URL.revokeObjectURL] = real;
+      }
+    });
   });
 
   it('prints every row of a paged report, 200 at a time from page 0', async () => {

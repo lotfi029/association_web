@@ -1,5 +1,45 @@
 import { describe, expect, it } from 'vitest';
+import { sortKeysOf } from '@ui/report-shell/report-column';
 import { KITCHEN_REPORT_GROUPS, KITCHEN_REPORTS, mayRunKitchenReport } from './report-registry';
+
+/** The keys the server takes (it refuses any other with 400), written out here and not read from the columns. */
+describe('KITCHEN_REPORTS the server sorts', () => {
+  const keys = (has: (permission: string) => boolean) =>
+    Object.fromEntries(KITCHEN_REPORTS.map((r) => [r.key, sortKeysOf(r, has)] as const).filter(([, k]) => k));
+
+  it('every row report, by each of its columns', () => {
+    expect(keys(() => true)).toEqual({
+      'production-cost': ['meal', 'status', 'date', 'servings', 'est', 'actual', 'per', 'estPer', 'waste', 'extras', 'overhead', 'variance'],
+      materials: ['meal', 'item', 'planned', 'received', 'shared', 'returned', 'net', 'consumed', 'wasted', 'released', 'retained'],
+      'production-time': ['meal', 'status', 'planned', 'ready', 'first', 'last', 'runs', 'hours', 'produced', 'perHour', 'delay'],
+      'cost-per-serving': ['meal', 'lines', 'servings', 'min', 'avg', 'max', 'est', 'variance'],
+      transfers: ['item', 'status', 'line', 'sent', 'received', 'loss', 'lossValue', 'reason', 'at'],
+      'meal-waste': ['meal', 'date', 'batch', 'line', 'qty', 'reason', 'value'],
+      'write-offs': ['item', 'date', 'line', 'reason', 'status', 'qty', 'value'],
+      returns: ['item', 'date', 'line', 'status', 'qty', 'value', 'doc'],
+      'store-stock': ['item', 'store', 'qty', 'attributed', 'shared', 'rate', 'value'],
+      extras: ['item', 'date', 'line', 'meal', 'kind', 'qty', 'reason', 'charge', 'status', 'value'],
+    });
+  });
+
+  it('the money columns only for who sees the money', () => {
+    const all = keys(() => true);
+    const without = keys((p) => p !== 'Kitchen.Costing.View');
+    const hidden = Object.fromEntries(Object.entries(all).map(([r, k]) => [r, k!.filter((x) => !without[r]!.includes(x))]));
+    expect(hidden).toEqual({
+      'production-cost': ['est', 'actual', 'per', 'estPer', 'waste', 'extras', 'overhead', 'variance'],
+      materials: [],
+      'production-time': [],
+      'cost-per-serving': ['min', 'avg', 'max', 'est', 'variance'],
+      transfers: ['lossValue'],
+      'meal-waste': ['value'],
+      'write-offs': ['value'],
+      returns: ['value'],
+      'store-stock': ['rate', 'value'],
+      extras: ['value'],
+    });
+  });
+});
 
 /** UIA-R [W5]: `requires` is static and equals the filters marked required; every report is a row report or a table set. */
 describe('KITCHEN_REPORTS', () => {

@@ -170,13 +170,63 @@ describe('InventoryReportsPage', () => {
       expect(calls.filter((c) => c.url.endsWith('/by-donor')).length).toBe(1);
     });
 
-    it('a paged report keeps plain titles, though the address names a sort', async () => {
-      answer = (req) => (req.url.endsWith('/low-stock') ? ok([{ itemCode: 'A-1', itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 1, minQty: 2, shortfall: 1 }], 40) : null);
-      const { el, settle } = await open('r=low-stock&sort=qty');
+    /** The titles that can be pressed. */
+    const sorting = (el: HTMLElement) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
+
+    it('a paged report asks the server for the order of a pressed title, from page 1, and shows the rows as they come', async () => {
+      // The figures are not in order: rows sorted again here would show.
+      const served: Record<string, readonly string[]> = { '': ['عدس', 'أرز', 'سكر'], qty: ['سكر', 'عدس', 'أرز'], '-qty': ['أرز', 'سكر', 'عدس'] };
+      const qty: Record<string, number> = { عدس: 9, أرز: 1, سكر: 5 };
+      answer = (req) =>
+        req.url.endsWith('/low-stock')
+          ? ok(served[req.params.get('sort') ?? ''].map((itemNameAr) => ({ itemCode: null, itemNameAr, warehouseNameAr: 'مخزن', qty: qty[itemNameAr], minQty: 10, shortfall: 1 })), 60)
+          : null;
+      const { el, settle } = await open('r=low-stock&page=2&pageSize=20');
       await settle();
-      expect(titles(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'الحد الأدنى', 'العجز', 'الحالة']);
-      expect(el.querySelector('th button, th[aria-sort]')).toBeNull();
-      expect(el.querySelector('tbody .ams-name__code')!.textContent).toBe('A-1');
+      expect(sorting(el)).toEqual(['الصنف', 'المخزن', 'الرصيد', 'الحد الأدنى', 'العجز', 'الحالة']);
+      expect(first(el)).toEqual(served['']);
+      const press = async () => {
+        [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes('الرصيد'))!.click();
+        await settle();
+        await settle();
+      };
+      await press();
+      expect(address()).toEqual({ m: 'inventory', r: 'low-stock', pageSize: '20', sort: 'qty' });
+      expect(first(el)).toEqual(served['qty']);
+      await press();
+      expect(address()['sort']).toBe('-qty');
+      expect(first(el)).toEqual(served['-qty']);
+      const asked = calls.filter((c) => c.url.endsWith('/low-stock')).map((c) => `${c.params.get('page')} ${c.params.get('sort')}`);
+      expect(asked).toEqual(['1 null', '0 qty', '0 -qty']);
+    });
+
+    it('the ledger sorts by its date only: each row carries the balance after it', async () => {
+      const row = { postingDate: '2026-12-01', voucherNo: 'PR-7', voucherType: 'KitchenUse', voucherTypeAr: 'استهلاك', itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 1 };
+      answer = (req) => (req.url.endsWith('/stock-ledger') ? body({ rows: [row], totalCount: 1, openingQty: null, openingValue: null }) : null);
+      const { harness, el, settle } = await open('r=stock-ledger&sort=-date');
+      await settle();
+      expect(sorting(el)).toEqual(['التاريخ']);
+      await harness.navigateByUrl('/reports?m=inventory&r=stock-ledger&sort=qty');
+      await settle();
+      expect(calls.filter((c) => c.url.endsWith('/stock-ledger')).map((c) => c.params.get('sort'))).toEqual(['-date', null]);
+    });
+
+    it('the family of a lending sorts for who may read the families; for another its title is plain and its sort is not sent', async () => {
+      answer = (req) => (req.url === '/api/inventory/lendings' ? ok([{ number: 'ع-1', familyId: 'f1', periodTypeAr: 'شهر', statusAr: 'مفتوحة', openUnitCount: 1, unitCount: 1, daysOut: 3 }], 1) : ok([], 0));
+      const sent = () => calls.filter((c) => c.url === '/api/inventory/lendings').map((c) => c.params.get('sort'));
+      denied = [BeneficiariesPermissions.Beneficiaries.View];
+      const { harness, el, settle } = await open('r=lendings&sort=family');
+      await settle();
+      expect(titles(el)).toContain('المستفيد');
+      expect(sorting(el)).toEqual(['تاريخ الإعارة', 'المدة', 'الإرجاع المتوقع', 'الانتهاء الفعلي', 'الأيام', 'الأجهزة', 'الحالة']);
+      expect(sent()).toEqual([null]);
+      denied = [];
+      await harness.navigateByUrl('/reports?m=inventory&r=retirements');
+      await harness.navigateByUrl('/reports?m=inventory&r=lendings&sort=family');
+      await settle();
+      await settle();
+      expect(sorting(el)[0]).toBe('المستفيد');
+      expect(sent().at(-1)).toBe('family');
     });
 
     it('low stock says in a pill whether the item ran out or is only under its minimum', async () => {
@@ -241,6 +291,66 @@ describe('InventoryReportsPage', () => {
         click.mockRestore();
         [URL.createObjectURL, URL.revokeObjectURL] = real;
       }
+    });
+  });
+
+  describe('a sorted report on paper and in a file', () => {
+    const real = [URL.createObjectURL, URL.revokeObjectURL] as const;
+    let files: Blob[];
+    let click: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      files = [];
+      URL.createObjectURL = (b: Blob | MediaSource) => (files.push(b as Blob), 'blob:x');
+      URL.revokeObjectURL = () => undefined;
+      click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      click.mockRestore();
+      [URL.createObjectURL, URL.revokeObjectURL] = real;
+    });
+    /** `total` rows, each good for the three reports below; a file for a `format`. */
+    const report = (url: string, total: number) => (req: HttpRequest<unknown>): Reply => {
+      if (req.url === '/api/exports/xlsx' || req.params.has('format')) return of(new HttpResponse({ body: new Blob(['x']) }));
+      if (req.url !== url) return ok([], 0);
+      const [page, size] = [Number(req.params.get('page')), Number(req.params.get('pageSize'))];
+      const all = Array.from({ length: total }, (_, i) => ({ number: `ع-${i + 1}`, itemNameAr: 'عدس', warehouseNameAr: 'مخزن', qty: 1, minQty: 2, shortfall: 1, reasonAr: 'تلف', statusAr: 'مفتوحة', daysOut: null, lines: 1, totalValue: 1 }));
+      return ok(all.slice(page * size, page * size + size), total);
+    };
+
+    // The first file is the server's own; the two others are built here from the pages.
+    it.each([
+      ['low-stock', '/api/inventory/reports/low-stock', '-shortfall'],
+      ['lendings', '/api/inventory/lendings', '-lentOn'],
+      ['retirements', '/api/inventory/retirement-requests', 'value'],
+    ])('%s: the CSV, the Excel sheet and the paper ask for the sort of the screen', async (key, url, sort) => {
+      answer = report(url, 25);
+      const { settle, button } = await open(`r=${key}&sort=${sort}`);
+      await settle();
+      const sorts = async (action: string, done: () => void) => {
+        const before = calls.length;
+        button(action).click();
+        await vi.waitFor(done);
+        await settle();
+        return [...new Set(calls.slice(before).filter((c) => c.url === url).map((c) => c.params.get('sort')))];
+      };
+      expect(await sorts('تصدير CSV', () => expect(files.length).toBe(1))).toEqual([sort]);
+      expect(await sorts('تصدير Excel', () => expect(files.length).toBe(2))).toEqual([sort]);
+      expect(await sorts('طباعة', () => expect(print).toHaveBeenCalled())).toEqual([sort]);
+    });
+
+    it('a title pressed while a file is built from the pages does not mix two orders in it', async () => {
+      const lendings = report('/api/inventory/lendings', 250);
+      const exported = () => calls.filter((c) => c.url === '/api/inventory/lendings' && c.params.get('pageSize') === '200');
+      answer = (req) => (req.params.get('pageSize') === '200' ? lendings(req)!.pipe(delay(40)) : lendings(req));
+      const { el, settle, button } = await open('r=lendings&sort=lentOn');
+      await settle();
+      button('تصدير CSV').click();
+      await vi.waitFor(() => expect(exported().length).toBe(1));
+      [...el.querySelectorAll<HTMLElement>('th button')].find((b) => b.textContent!.includes('تاريخ الإعارة'))!.click();
+      await settle();
+      expect(address()['sort']).toBe('-lentOn');
+      await vi.waitFor(() => expect(files.length).toBe(1));
+      expect(exported().map((c) => `${c.params.get('page')} ${c.params.get('sort')}`)).toEqual(['0 lentOn', '1 lentOn']);
     });
   });
 

@@ -73,6 +73,18 @@ describe('FINANCE_REPORTS requires', () => {
   });
 });
 
+/** The keys the server takes (it refuses any other with 400), written out here and not read from the columns. */
+describe('FINANCE_REPORTS the server sorts', () => {
+  it('the register by each of its columns, the account statement by its date only', () => {
+    const sorted = FINANCE_REPORTS.filter((r) => r.sortKeys);
+    expect(Object.fromEntries(sorted.map((r) => [r.key, r.sortKeys]))).toEqual({
+      account: ['date'],
+      register: ['name', 'status', 'date', 'amount', 'fund', 'account', 'category', 'system', 'review', 'created', 'submitted', 'approved', 'rejected', 'cancelled'],
+    });
+    expect(FINANCE_REPORTS.filter((r) => r.paged)).toEqual(sorted);
+  });
+});
+
 /** FRD review R6: «من الحركات المعتمدة فقط» is left off exactly the reports that list drafts or every state. */
 describe('FINANCE_REPORTS allStates', () => {
   it('marks the documents register and the kitchen report, and only them', () => {

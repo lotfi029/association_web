@@ -29,7 +29,8 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
 /**
  * UIA-R: one or several titled `ams-table`s, each with its own totals row and empty text — a report's body (finance's
  * statements show up to four). Replaces the finance screen's own `table.lines`, so every report table has the same
- * density, numeric alignment and card mode on a phone. It holds every row of a `sortable` report, so it orders them itself.
+ * density, numeric alignment and card mode on a phone. It holds every row of a `sortable` report, so it orders them itself;
+ * a page of rows the server sorted (`serverSort`) it never orders again.
  */
 @Component({
   selector: 'ams-table-group',
@@ -142,6 +143,8 @@ export class AmsTableGroup {
 
   /** The tables hold the whole report, so their titles sort it. */
   readonly sortable = input(false);
+  /** The columns the server sorts the first table's rows by: only their titles sort, and the rows stay as they came. */
+  readonly serverSort = input<readonly string[] | null>(null);
   /** The tables sit under a section's title of their own (`ReportSectionVm`). */
   readonly nested = input(false);
   readonly sort = input<ReportSortVm | null>(null);
@@ -153,13 +156,15 @@ export class AmsTableGroup {
     this.tables().map((t, table) => {
       const cellOf = t.cell ?? textCell;
       const cell = (r: IndexedRow, key: string) => cellOf(r.row, key);
-      const valueOf = this.sortable() ? t.sortValue : undefined;
+      const served = table === 0 ? this.serverSort() : null;
+      const valueOf = this.sortable() && !served ? t.sortValue : undefined;
+      const sorts = (key: string) => (served ? served.includes(key) : !!valueOf);
       const asked = this.sort();
-      const sort = valueOf && asked?.table === table && t.columns.some((c) => c.key === asked.key) ? asked : null;
+      const sort = asked?.table === table && t.columns.some((c) => c.key === asked.key && sorts(c.key)) ? asked : null;
       const rows = t.rows.map((row, i) => ({ i, row }));
       return {
         title: t.title || null,
-        columns: valueOf ? t.columns.map((c) => ({ ...c, sortable: true })) : t.columns,
+        columns: t.columns.map((c) => (sorts(c.key) ? { ...c, sortable: true } : c)),
         rows: valueOf && sort ? sortRows(rows, (r) => valueOf(r.row, sort.key), sort.descending) : rows,
         cell,
         cellText: (r: IndexedRow, key: string) => cell(r, key).text,

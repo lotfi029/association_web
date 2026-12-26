@@ -20,7 +20,7 @@ import { AmsIcon } from '@ui/icon/icon';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
-import { reportCell } from '@ui/report-shell/report-column';
+import { reportCell, sortKeysOf } from '@ui/report-shell/report-column';
 import type {
   ReportCellVm,
   ReportFilterKind,
@@ -94,7 +94,7 @@ function shellKind(kind: ReportFilterDef['kind']): ReportFilterKind {
       }
     </ams-report-shell>
     @if (ordering.offered() && ordering.open()) {
-      <app-low-stock-order [stores]="ordering.stores()" [readAll]="readAll" (closed)="ordering.open.set(false)" />
+      <app-low-stock-order [stores]="ordering.stores()" [readAll]="readToOrder" (closed)="ordering.open.set(false)" />
     }
   `,
 })
@@ -191,6 +191,7 @@ export class InventoryReportsPage {
     // CAT: a `defaultOn` checkbox is on until the user turns it off.
     defaultFor: (param) =>
       this.report()?.filters.find((f) => f.param === param)?.defaultOn ? 'true' : '',
+    sortKeys: () => sortKeysOf(this.report(), (p) => this.permissions.has(p)),
   });
 
   private readonly filterVms = computed<readonly ReportFilterVm[]>(() =>
@@ -229,10 +230,13 @@ export class InventoryReportsPage {
     return def.requires.every((p) => !!applied[p]);
   });
 
+  /** The filters and the sort, for the rows on screen (`paged`), the files and the paper alike. */
   private buildRequestParams(def: ReportDef, paged: boolean): Record<string, unknown> {
     const applied = this.query.applied();
-    const params: Record<string, unknown> =
-      paged && !def.notPaged ? { ...this.query.wirePage() } : {};
+    const params: Record<string, unknown> = {
+      ...(paged && !def.notPaged ? this.query.wirePage() : {}),
+      ...this.query.wireSort(),
+    };
     for (const f of def.filters) {
       const raw = applied[f.param];
       if (f.defaultOn) params[f.param] = raw === 'true';
@@ -351,21 +355,26 @@ export class InventoryReportsPage {
     };
   });
 
-  /** Every row for the paper, with their names: the store has only asked for the ones on screen. */
-  protected readonly readAll = readAllRows(
-    () => {
-      const def = this.report();
-      if (!def || !this.canRun()) return null;
-      const params = this.buildRequestParams(def, false);
-      return {
-        table: this.vm().tables[0],
-        firstPage: 0,
-        fetchPage: (page, pageSize) => firstValueFrom(def.fetch(this.api, { ...params, page, pageSize })),
-        ready: (rows) => this.referenceStore.loadNames(this.nameIds(rows)),
-      };
-    },
-    (error) => this.messageOf(error),
-  );
+  /** Every row, with their names: the store has only asked for the ones on screen. */
+  private readonly reader = (order: { readonly sort?: undefined } = {}) =>
+    readAllRows(
+      () => {
+        const def = this.report();
+        if (!def || !this.canRun()) return null;
+        const params = { ...this.buildRequestParams(def, false), ...order };
+        return {
+          table: this.vm().tables[0],
+          firstPage: 0,
+          fetchPage: (page, pageSize) => firstValueFrom(def.fetch(this.api, { ...params, page, pageSize })),
+          ready: (rows) => this.referenceStore.loadNames(this.nameIds(rows)),
+        };
+      },
+      (error) => this.messageOf(error),
+    );
+  /** For the paper, in the order on screen. */
+  protected readonly readAll = this.reader();
+  /** For «أمر شراء», in the report's own order: how the screen is sorted must not change the orders it makes. */
+  protected readonly readToOrder = this.reader({ sort: undefined });
 
   /** «أمر شراء», on the report that starts purchase orders. */
   protected readonly ordering = lowStockOrdering({
@@ -424,20 +433,16 @@ export class InventoryReportsPage {
         return;
       }
       const rows: unknown[] = [];
+      // Read once: a title pressed or a filter changed meanwhile must not reach the pages still to come.
+      const params = this.buildRequestParams(def, false);
       if (def.notPaged) {
-        const data = await firstValueFrom(def.fetch(this.api, this.buildRequestParams(def, false)));
+        const data = await firstValueFrom(def.fetch(this.api, params));
         rows.push(...data.items);
       } else {
         let page = 0;
         let total = Infinity;
         while (rows.length < total) {
-          const params = {
-            ...this.buildRequestParams(def, false),
-            page,
-            pageSize: 5000,
-            export: true,
-          };
-          const data = await firstValueFrom(def.fetch(this.api, params));
+          const data = await firstValueFrom(def.fetch(this.api, { ...params, page, pageSize: 5000, export: true }));
           const pageRows = data.items;
           total = data.totalCount;
           rows.push(...pageRows);

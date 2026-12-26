@@ -346,4 +346,39 @@ describe('ReportQuery', () => {
       expect(address()).toEqual({ sort: '-amount' });
     });
   });
+
+  describe('the sort the server does', () => {
+    const sortKeys = () => (report() === 'r1' ? ['name', 'amount'] : report() === 'r2' ? ['date'] : undefined);
+
+    it('is sent as the address names it, by a column the report sorts by', async () => {
+      const { query } = await create('/?sort=-amount', { sortKeys });
+      expect(query.sortKeys()).toEqual(['name', 'amount']);
+      expect(query.wireSort()).toEqual({ sort: '-amount' });
+      report.set('r2');
+      expect(query.wireSort()).toEqual({});
+    });
+
+    it('is not sent for a column the report does not know, another table, or an address that names none', async () => {
+      for (const text of ['gone', '-gone', '2.amount', '-', '']) {
+        const { query, scope } = await create(`/?sort=${text}`, { sortKeys });
+        expect(query.wireSort(), text).toEqual({});
+        scope.destroy();
+      }
+    });
+
+    it('is never sent for a report that does not say the server sorts it', async () => {
+      const { query } = await create('/?sort=amount');
+      expect(query.sortKeys()).toBeNull();
+      expect(query.wireSort()).toEqual({});
+    });
+
+    it('changes together with the page, so one press is one request', async () => {
+      const { query } = await create('/?page=3&pageSize=20&sort=name', { sortKeys });
+      query.sortBy(0, 'amount');
+      expect(query.sort()?.key).toBe('amount');
+      expect([query.wireSort(), query.page()]).toEqual([{ sort: 'name' }, 3]);
+      await settle();
+      expect([query.wireSort(), query.page()]).toEqual([{ sort: 'amount' }, 1]);
+    });
+  });
 });

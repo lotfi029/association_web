@@ -3,7 +3,7 @@
 //   Data: KPROOF-FRD {tag} through the API as Admin (UTF-8 from node; nothing deleted).
 //   Parts (run all, or name them: `node e2e/cloud/frd.mjs register home …`):
 //     register - saved views: every fixed view's count = the list's totalCount under the same fund; a saved view is keyed per
-//                user and survives a reload; «ترحيل الآن» from the create window and «ترحيل» from the record window post a
+//                user and survives a reload; «ترحيل» from the create window and «ترحيل» from the record window post a
 //                KPROOF document and the balance moves by exactly what «ماذا بعد؟» showed (a transfer's two lines too);
 //                a PendingApproval row offers «ترحيل», a system draft with no account «أكمل البيانات» (the list answer is
 //                patched in the browser: NOAPP left no way to make either through the API); «طباعة المستند» opens the
@@ -14,7 +14,7 @@
 //                role holds it, so the kitchen accountant can't prove this): no loan row, no loans call, no 403.
 //                kproof.ptyreader: /finance and the register land on /not-authorized with no 403.
 //     entries  - the five views' counts = the list's X-Total-Count under the same fund; a KPROOF bill (400) shows «سجّل الدفع»;
-//                paying 150 from the side window (settles mode, «ترحيل الآن») leaves 250 open, «مدفوع جزئيًا», and moves
+//                paying 150 from the side window (settles mode, «ترحيل») leaves 250 open, «مدفوع جزئيًا», and moves
 //                the balance by 150; the open-amounts tiles and totals equal the rows.
 //     accounts - tiles = the accounts list; each view's count = its rows; «بعد ترحيل المسودات» = balance + pendingIn −
 //                pendingOut after a KPROOF draft; «ابدأ الجرد» on a safe opens the cash-count create for it (side window);
@@ -181,7 +181,7 @@ async function register() {
   proof.check('picking it sets the search', new URL(page.url()).searchParams.get('search') === TAG || (await page.locator('.frd-tools__search input').inputValue()) === TAG, page.url());
   await clean(s, 'saved view', mark0);
 
-  // 3. create window: «صرف» → «ترحيل الآن»; the balance moves by what «ماذا بعد؟» showed.
+  // 3. create window: «صرف» → «ترحيل»; the balance moves by what «ماذا بعد؟» showed.
   let mark = s.net.length;
   await page.locator('[data-testid="register-actions"] ams-button', { hasText: 'صرف' }).click();
   const create = tid(page, 'transaction-create');
@@ -327,10 +327,9 @@ async function home() {
 
   for (const [tile, label] of [['Income', 'قبض'], ['Expense', 'صرف'], ['Transfer', 'تحويل']]) {
     await page.locator(`[data-tile="${tile}"]`).click();
-    const sw = tid(page, 'tx-kind-switch');
-    await sw.waitFor();
-    const on = await sw.locator('[aria-pressed="true"]').innerText();
-    proof.check(`tile «${label}» opens the side create window on «${label}»`, on.trim() === label, on);
+    await tid(page, 'transaction-create').waitFor();
+    const on = await tid(page, 'drawer-window').locator('h2').first().innerText();
+    proof.check(`tile «${label}» opens the side create window on «${label}»`, on.trim() === `${label} جديد`, on);
     await tid(page, 'dialog-cancel').click();
     await page.waitForTimeout(300);
   }
@@ -460,6 +459,10 @@ async function entries() {
   const open = Number(lib.sql1(`select coalesce("OpenAmount", -1) from fin."SimpleEntries" where "Id" = '${bill}'`));
   proof.check('paying 150 leaves 250 open', open === 250, `${open}`);
   proof.check('…and the balance moved by 150', fin.balanceOf(cash) === before - 150, `${before} → ${fin.balanceOf(cash)}`);
+  // The posted document stands in the window's place.
+  await tid(page, 'tx-path').waitFor();
+  await tid(page, 'drawer-close').click();
+  await settle(page);
   await page.locator('[data-view="all"]').click();
   await settle(page);
   const after = tid(page, 'entries-table').locator('tbody tr', { hasText: `KPROOF-FRD فاتورة ${TAG}` }).first();

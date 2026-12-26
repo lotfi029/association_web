@@ -164,10 +164,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
         icon: 'user',
         path: '/employees',
         tabParam: 'tab',
-        tabs: [
-          tab('list', 'الموظفون', ['HR.Employees.View'], null),
-          tab('permissions', 'صلاحيات الموظف', ['HR.Employees.AssignPermissions'], null),
-        ],
+        tabs: [tab('list', 'الموظفون', ['HR.Employees.View'], null)],
       },
       {
         id: 'org',

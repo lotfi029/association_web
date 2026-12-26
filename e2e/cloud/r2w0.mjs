@@ -4,7 +4,7 @@
 //      permissions; the LoansOfficer sees only Home + «القرض الحسن»; every new page × tab opens (its placeholder) with
 //      zero 403 and no /not-authorized bounce.
 //   2. Admin: the per-employee permission matrix lists the catalog of 200, the rev. 2 module headings in Arabic.
-import { collectNav, expectedNav, hubTabs, launch, login, Proof, tabSel, tokenClaims, visit } from './login.mjs';
+import { collectNav, expectedNav, hubTabs, launch, login, openOverrides, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 
 const proof = new Proof('r2w0');
 const browser = await launch();
@@ -46,15 +46,14 @@ try {
 
   // Admin: the permission matrix = 195 rows (INV3: was 200)
   const s = await login(browser, 'Admin');
-  await visit(s.page, '/permissions');
-  const select = s.page.getByLabel('الموظف');
+  const select = (await openOverrides(s.page)).getByLabel('الموظف', { exact: true });
   const values = await select.locator('option').evaluateAll((opts) => opts.map((o) => o.value).filter(Boolean));
   await select.selectOption(values[values.length - 1]);
   await s.page.waitForLoadState('networkidle');
   await s.page.waitForSelector('.ams-pm__row');
   const rows = await s.page.locator('.ams-pm__row').count();
   const text = await s.page.locator('body').innerText();
-  proof.check('Admin: /permissions matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows`);
+  proof.check('Admin: «الصلاحيات الخاصة» matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows`);
   for (const label of ['القرض الحسن', 'التسويات البسيطة']) { // RAP (2026-12): − «الأصول الثابتة», «ترحيل الرواتب»
     proof.check(`Admin: the matrix names «${label}»`, text.includes(label), '');
   }

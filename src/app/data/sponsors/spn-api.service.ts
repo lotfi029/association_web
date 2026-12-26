@@ -17,7 +17,6 @@ import type {
   SpnExportFormat,
   SpnFamilyReport,
   SpnFundItem,
-  SpnFundMoney,
   SpnInventoryRate,
   SpnItemRef,
   SpnMemberInput,
@@ -262,10 +261,6 @@ export class SpnApiService {
 
   sponsorshipMoney(id: string): Observable<SpnSponsorshipMoney> {
     return this.http.get<SpnSponsorshipMoney>(`${BASE}/sponsorships/${id}/money`);
-  }
-
-  fundMoney(fundId: string): Observable<SpnFundMoney> {
-    return this.http.get<SpnFundMoney>(`${BASE}/funds/${fundId}/money`);
   }
 
   memberStatement(memberId: string, from: string | null, to: string | null): Observable<SpnMemberStatement> {

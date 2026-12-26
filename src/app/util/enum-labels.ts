@@ -184,6 +184,10 @@ export const ENUM_LABELS = {
     Accountant: 'محاسب',
     FinanceManager: 'مدير مالي',
     LoansOfficer: 'مسؤول القروض',
+    Auditor: 'مراجع داخلي',
+    BeneficiaryOfficer: 'باحث اجتماعي',
+    BeneficiariesManager: 'مدير شؤون المستفيدين',
+    SponsorshipOfficer: 'مسؤول الكفالات',
   },
   /** KS-W1 (D8): HR `EmploymentStatus` as sent in `RoleMember.employmentStatus`. */
   employmentStatus: {

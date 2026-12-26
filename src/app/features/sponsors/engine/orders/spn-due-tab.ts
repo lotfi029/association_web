@@ -39,6 +39,7 @@ export function lateDaysText(days: number): string {
 /**
  * SPN «المستحق» (`GET /api/spn/due`): what the sponsorships owe their beneficiaries in a date range, with who funds each row.
  * Picking rows of ONE sponsorship and ONE kind prepares a disbursement order (`POST /api/spn/orders`). A held row can't be picked.
+ * association_docs#138: nothing here says what the fund has - its check needs a saved order, whose window opens next and says it.
  * BRD: with `now` it is the «كفالات حان صرفها» card of «المطلوب الآن» - everything due up to today, no filters, the
  * sponsorship's name opening its window (`sponsorshipPicked`); the order is prepared the same way.
  */
@@ -115,14 +116,6 @@ export function lateDaysText(days: number): string {
 
     <ams-dialog [(open)]="orderOpen" title="إعداد أمر صرف" size="sm" saveLabel="إعداد" [busy]="busy()" (saved)="createOrder()" testId="spn-order-create">
       <p>{{ selected().size }} بندًا من كفالة <span dir="ltr">{{ pickedSponsorship() }}</span> — {{ money(selectedTotal()) }}</p>
-      @if (pickedFund(); as fm) {
-        <p class="muted" data-testid="spn-order-fund">
-          رصيد صندوق «{{ fm.fundNameAr }}» الآن: {{ money(fm.balance) }}
-          @if (first()?.kind === 'Cash' && fm.balance < selectedTotal()) {
-            <span class="late-value"> — لا يكفي لهذا الأمر الآن، ويُرفض التنفيذ إن بقي كذلك.</span>
-          }
-        </p>
-      }
       <ams-field kind="textarea" label="ملاحظات (اختياري)" [(value)]="notes" />
       <p class="muted">يُعتمد الأمر من شخص آخر، ثم يُنفّذ بعد التحقق من رصيد الصندوق.</p>
       @if (error()) {
@@ -246,23 +239,7 @@ export class SpnDueTab {
     return row.day > this.today ? formatDateOnly(row.day) : lateDaysText(this.lateDays(row));
   }
 
-  /** «رصيد الصندوق»: the chosen fund's balance now (`GET /api/spn/funds/{id}/money`). */
-  private readonly fundMoney = safeRxResource({
-    params: () => (this.fundId() ? { id: this.fundId() as string } : undefined),
-    stream: ({ params }) => this.api.fundMoney(params.id),
-  });
-  /** The fund of the picked rows, read when the order window opens. */
-  private readonly orderFundId = signal<string | null>(null);
-  private readonly orderFund = safeRxResource({
-    params: () => (this.orderFundId() ? { id: this.orderFundId() as string } : undefined),
-    stream: ({ params }) => this.api.fundMoney(params.id),
-  });
-  protected readonly pickedFund = computed(() => (this.orderFundId() ? this.orderFund.value() : undefined));
-
   protected openOrder(): void {
-    const id = this.first()?.fundId ?? null;
-    if (id && id === this.orderFundId()) this.orderFund.reload();
-    else this.orderFundId.set(id);
     this.error.set('');
     this.orderOpen.set(true);
   }
@@ -270,13 +247,11 @@ export class SpnDueTab {
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const d = this.due.value();
     if (!d) return [];
-    const fm = this.fundMoney.value();
     return [
       { key: 'total', label: 'إجمالي المستحق', value: money(d.total) },
       { key: 'cash', label: 'منه نقدي', value: money(d.cashTotal) },
       { key: 'held', label: 'معلّق (بلا تمويل)', value: money(d.heldTotal), tone: d.heldTotal > 0 ? 'warn' : null },
       { key: 'rows', label: 'البنود', value: String(d.rows.length) },
-      ...(fm ? [{ key: 'fund', label: 'رصيد الصندوق', value: money(fm.balance) }] : []),
     ];
   });
 

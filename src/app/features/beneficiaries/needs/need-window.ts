@@ -14,6 +14,7 @@ import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { ATTACHMENT_EXTENSIONS, ATTACHMENT_MAX_MB } from '@data/beneficiaries/models/beneficiary.model';
 import type { NeedDetail, NeedDocument, NeedDto } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { fundCheck } from '@data/finance/fund-check';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
@@ -23,6 +24,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsRecordTop } from '@ui/record-top/record-top';
@@ -56,7 +58,7 @@ import { NeedUndo } from './need-undo';
  */
 @Component({
   selector: 'app-need-window',
-  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsPill, AmsReasonDialog, AmsRecordTop, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsConfirmDialog, AmsDate, AmsDialog, AmsDrawer, AmsField, AmsFileDrop, AmsFundNote, AmsPill, AmsReasonDialog, AmsRecordTop, AmsStockLevels, NeedPressWindow, NeedRelated, NeedReturn, NeedUndo, NgTemplateOutlet, RouterLink],
   template: `
     <!-- The need's one main button, then the others: together in the window's footer, each in its place at the page's top. -->
     <ng-template #mainAction let-n>
@@ -191,6 +193,9 @@ import { NeedUndo } from './need-undo';
                 }
               }
             </dl>
+            @if (fund(); as f) {
+              <ams-fund-note [fund]="f" [money]="fmtMoney" />
+            }
             @if (n.missing.length && n.status === 'Draft') {
               <p class="note note--warning" data-testid="need-missing">بيانات ناقصة: {{ n.missing.join('، ') }}</p>
             }
@@ -365,6 +370,11 @@ export class NeedWindow {
     return id ? `/api/needs/${id}` : undefined;
   });
   protected readonly need = computed(() => (this.detail.hasValue() ? this.detail.value().need : null));
+  /** association_docs#138: does the fund cover a money need that is still a draft? A warning only. */
+  protected readonly fund = fundCheck(() => {
+    const n = this.need();
+    return n?.kind === 'Finance' && n.status === 'Draft' ? { url: `/api/needs/${n.id}`, record: n } : null;
+  });
   protected readonly documents = computed(() => (this.detail.hasValue() ? this.detail.value().documents : []));
   protected readonly madeDocuments = computed(() => (this.detail.hasValue() ? (this.detail.value().madeDocuments ?? []) : []));
   protected readonly openOrders = computed(() => (this.detail.hasValue() ? (this.detail.value().stock?.openOrderNumbers ?? []) : []));

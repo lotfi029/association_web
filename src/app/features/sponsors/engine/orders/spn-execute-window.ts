@@ -4,11 +4,13 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import type { FundCheck } from '@data/finance/models/fund-check.model';
 import type { SpnExecuteCheck } from '@data/sponsors/models/spn.model';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
 import { enumLabel } from '@util/enum-labels';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { httpError } from '../spn-shared';
 
 /**
@@ -22,7 +24,7 @@ import { httpError } from '../spn-shared';
  */
 @Component({
   selector: 'app-spn-execute-window',
-  imports: [AmsDialog, AmsField],
+  imports: [AmsDialog, AmsField, AmsFundNote],
   template: `
     <ams-dialog
       [open]="orderId() !== null"
@@ -43,6 +45,9 @@ import { httpError } from '../spn-shared';
           <dt>أموال الكفلاء المتاحة</dt><dd>{{ money(c.sponsorsAvailable) }}</dd>
           <dt>العجز</dt><dd [class.late-value]="c.shortfall > 0" data-testid="spn-execute-shortfall">{{ money(c.shortfall) }}</dd>
         </dl>
+        @if (fund(); as f) {
+          <ams-fund-note [fund]="f" [money]="money" />
+        }
 
         @if (c.shortfall > 0) {
           <fieldset class="exec-choice" data-testid="spn-execute-choice">
@@ -98,6 +103,8 @@ export class SpnExecuteWindow {
   protected readonly choiceLabel = enumLabel('chargeChoice', 'AssociationPaysRest');
 
   readonly orderId = input<string | null>(null);
+  /** association_docs#138: the order's fund check, read by the order's window. */
+  readonly fund = input<FundCheck | null>(null);
   readonly closed = output<void>();
   readonly executed = output<void>();
 

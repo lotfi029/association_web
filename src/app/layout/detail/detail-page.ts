@@ -1,11 +1,12 @@
 import { NgComponentOutlet } from '@angular/common';
-import { Component, computed, inject, signal, Type } from '@angular/core';
+import { Component, computed, inject, signal, Type, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { IA_PAGES, tabAllowed } from '@core/nav/ia';
 import { Permission } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
 import { AmsIcon } from '@ui/icon/icon';
 import { safeHttpResource } from '@util/safe-resource';
@@ -157,6 +158,13 @@ export class DetailPage {
   });
 
   protected readonly component = signal<Type<unknown> | null>(null);
+  private readonly outlet = viewChild(NgComponentOutlet);
+
+  /** For a route with `leaveGuard`: the record's window answers, when it is one that asks. */
+  mayLeave(): boolean | Promise<boolean> {
+    const record = this.outlet()?.componentInstance as Partial<AsksBeforeLeaving> | null | undefined;
+    return record?.mayLeave?.() ?? true;
+  }
   protected readonly inputs = computed(() => ({
     ...(this.data.inputs ?? {}),
     [this.data.idInput]: this.id(),

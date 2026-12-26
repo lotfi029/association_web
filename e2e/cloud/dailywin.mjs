@@ -77,6 +77,7 @@ const category = (page, code) => group(page, 'البند').locator('select').sel
 const attach = (page, name) => tid(page, 'tx-new-file').locator('input[type="file"]').setInputFiles({ name, mimeType: 'image/png', buffer: PNG });
 async function party(page, kind, name) {
   await tid(page, 'tx-party').locator(`[data-segment="${kind}"]`).click();
+  await page.waitForTimeout(150); // the box of the new choice replaces the last one at the next frame
   await pick(tid(page, 'tx-party'), name);
 }
 async function expense(page, d, { from = d.cash, amount = 40, notes }) {

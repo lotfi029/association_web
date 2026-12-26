@@ -14,7 +14,7 @@
 import { must } from './api.mjs';
 import { sql1 } from './crlib.mjs'; // INV3-W: existing KPROOF kitchen data (the produce chain needs a kitchen issue - WD3)
 import {
-  axeCheck, collectNav, expectedCreate, expectedNav, hubTabs, launch, legacyUrl, log, login, Proof, tabSel, ROLES, tokenClaims, visit, WEB_URL,
+  axeCheck, collectNav, expectedCreate, expectedNav, hubTabs, launch, legacyUrl, log, login, openOverrides, Proof, tabSel, ROLES, tokenClaims, visit, WEB_URL,
 } from './login.mjs';
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { legacyTarget } from '../../src/app/core/router/legacy-map.ts';
@@ -207,9 +207,8 @@ try {
   await proof.step(hr, 'N4 old HR kitchen staff URL');
   await hr.context.close();
   // overrides, Inventory kitchen-store + POs, catalogue — Admin holds them all
-  await visit(adm.page, '/employees?tab=permissions');
-  const overrides = await adm.page.getByLabel('الموظف', { exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
-  reach.push(['per-employee overrides', 'Admin', '/employees?tab=permissions', overrides]);
+  const overrides = await openOverrides(adm.page).then(() => true, () => false);
+  reach.push(['per-employee overrides', 'Admin', '/employees/<id>', overrides]);
   await proof.step(adm, 'N4 overrides');
   const im = await login(browser, 'InventoryManager');
   const imClaims = await tokenClaims(im.page);

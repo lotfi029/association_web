@@ -36,12 +36,14 @@ const BEN_SETTINGS_SEARCH: HubRouteData['sideSearch'] = {
 const DOCUMENTS_LIST: Loader = () =>
   import('@features/inventory/documents/list/documents-list').then((m) => m.DocumentsListPage);
 
+/** «الصلاحيات الخاصة» of «ملف الموظف»: the per-employee overrides screen, a section there and not a tab. */
+const EMPLOYEE_OVERRIDES: Loader = () =>
+  import('@features/permissions/page/permissions-page').then((m) => m.PermissionsPage);
+
 const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // HR
   emps: {
     list: () => import('@features/employees/list/employees-list').then((m) => m.EmployeesListPage),
-    permissions: () =>
-      import('@features/permissions/page/permissions-page').then((m) => m.PermissionsPage),
   },
   org: {
     departments: () =>
@@ -436,7 +438,7 @@ export function detailRoutes(): Route[] {
         import('@features/employees/profile/employee-profile-page').then(
           (m) => m.EmployeeProfilePage,
         ),
-      data: { overrides: LOADERS['emps']['permissions'] },
+      data: { overrides: EMPLOYEE_OVERRIDES },
     },
     // RD2 (redesign v2, P10): the household's page is /beneficiaries/<guid>[/<tab>]; an old /families/<guid> link lands
     // there (the query - `section`, `returnUrl` - is kept).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IA_PAGES, IaPage, IaTab } from '@core/nav/ia';
+import { IA_PAGES, IaPage, IaTab, resolveTab } from '@core/nav/ia';
 import { legacyTarget, legacyUrl, LEGACY_RULES } from './legacy-map';
 import { OLD_ROUTES, OldRoute } from './legacy-routes.fixture';
 
@@ -55,6 +55,8 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   '/kitchen/dashboard': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
   // #102: «ملخص المطبخ» sits beside the kitchen reports with a guard of its own, so the tab opens for its readers too.
   '/kitchen/reports/:key': ['Kitchen.Dashboard.View', 'Kitchen.Production.View', 'Kitchen.Reports.View'],
+  // association_docs#162: the tab «صلاحيات الموظف» is gone - the old URL opens the list the profiles open from.
+  '/permissions': ['HR.Employees.View'],
   // KST: kitchen staff are gone - the old staff URLs land on the kitchen's «اليوم» (the production board). The
   // password-policy section is gone (HR-REDESIGN), so the bare Settings URL opens its first remaining section.
   '/kitchen-staff': ['Kitchen.Dashboard.View', 'Kitchen.Production.View'],
@@ -356,6 +358,13 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl('/reports?m=inventory&r=stock-balance')).toBe(
       '/reports?m=inventory&r=stock-balance',
     );
+  });
+
+  it('«الموظفون» has no permissions tab, and both of its old addresses open the list', () => {
+    const page = IA_PAGES.find((p) => p.id === 'emps')!;
+    expect(page.tabs.map((t) => t.id)).toEqual(['list']);
+    expect(legacyUrl('/permissions')).toBe('/employees');
+    expect(resolveTab(page, 'permissions', () => true)?.id).toBe('list');
   });
 
   it('leaves current URLs alone', () => {

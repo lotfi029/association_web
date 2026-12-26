@@ -3,7 +3,7 @@
 // replaced prototype v3.5's `MODS`), the landing route is «الرئيسية» (N2), every nav page — and every tab it shows —
 // opens with zero 403, zero 5xx, zero visible GUID and no /not-authorized bounce. Admin: the permission matrix shows the 165-permission catalog, the R1 supplier lookup
 // resolves names for a Kitchen role, the HR regression pages render, and the N5 responsive sweep passes.
-import { collectNav, expectedNav, hubTabs, launch, log, login, Proof, tabSel, tokenClaims, visit } from './login.mjs';
+import { collectNav, expectedNav, hubTabs, launch, log, login, openOverrides, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 import { api } from './api.mjs';
 
 const ROLES = ['Admin', 'HR', 'InventoryManager', 'Storekeeper', 'KitchenManager', 'Cook', 'Accountant', 'KitchenAccountant', 'FinanceManager'];
@@ -50,8 +50,7 @@ try {
 
     if (role === 'Admin') {
       // The per-employee permission matrix lists the whole catalog
-      await visit(s.page, '/permissions');
-      const select = s.page.getByLabel('الموظف');
+      const select = (await openOverrides(s.page)).getByLabel('الموظف', { exact: true });
       const values = await select.locator('option').evaluateAll((opts) => opts.map((o) => o.value).filter(Boolean));
       await select.selectOption(values[values.length - 1]);
       await s.page.waitForLoadState('networkidle');
@@ -61,7 +60,7 @@ try {
       const heads = await s.page.locator('.ams-pm__module-name').allInnerTexts();
       const catalog = await api('Admin', 'GET', '/api/permissions/catalog');
       const total = catalog.data?.length;
-      proof.check('Admin: /permissions matrix rows = the live catalog', !!total && rows === total, `${rows} rows, catalog ${total}; modules ${heads.join(' / ')}`);
+      proof.check('Admin: «الصلاحيات الخاصة» matrix rows = the live catalog', !!total && rows === total, `${rows} rows, catalog ${total}; modules ${heads.join(' / ')}`);
       // The catalog itself is pinned: 165 (CLAUDE.md, the four count files). A matrix that agrees with a grown catalog fails here.
       proof.check('Admin: the permission catalog is 165', total === 165, `${total}`);
       proof.check('Admin: permission matrix module headings are Arabic', heads.length > 0 && heads.every((h) => !/[A-Za-z]/.test(h)), heads.join(' / '));

@@ -107,9 +107,16 @@ export async function login(browser, role, { viewport = { width: 1440, height: 9
  * SEC-3: the access token lives only in the app's memory and the refresh token in an HttpOnly cookie, so a script can't
  * read either from storage. This keeps the latest access token the context's own /api/auth/login and /refresh answers
  * carried (node side, never written anywhere) and exposes it to page code as `await window.__amsAccessToken()`.
+ * The browser can drop an answer's body before it is read, so then the token the app itself sends is used. With neither, the
+ * call fails and says why: a null token would only show as an empty 401 later.
  */
 export async function trackAccessToken(context) {
   let latest = null;
+  let sent = null;
+  let lost = 'no sign-in was answered yet';
+  context.on('request', (req) => {
+    if (new URL(req.url()).pathname.startsWith('/api/')) sent = /^Bearer (.+)$/.exec(req.headers().authorization ?? '')?.[1] ?? sent;
+  });
   let pending = Promise.resolve();
   context.on('response', (res) => {
     const path = new URL(res.url()).pathname;
@@ -119,11 +126,16 @@ export async function trackAccessToken(context) {
       .then((body) => {
         if (body?.accessToken) latest = body.accessToken;
       })
-      .catch(() => undefined);
+      .catch((e) => {
+        latest = sent = null; // the next request carries the new one
+        lost = `the answer of ${path} could not be read: ${e.message}`;
+      });
   });
   await context.exposeFunction('__amsAccessToken', async () => {
     await pending;
-    return latest;
+    const token = latest ?? sent;
+    if (!token) throw new Error(`no access token: ${lost}`);
+    return token;
   });
 }
 

@@ -38,6 +38,7 @@ export type FinanceReportFilterKind =
   | 'category'
   | 'transactionType'
   | 'transactionStatus'
+  | 'transactionSource'
   /** PTY P6: Sponsor / Family / Association (empty = the API's default, Sponsor). */
   | 'partyType';
 
@@ -244,6 +245,7 @@ const REGISTER_COLUMNS: readonly FinanceReportColumn[] = [
   { key: 'category', label: 'البند' },
   { key: 'system', label: 'آلي' },
   { key: 'review', label: 'يحتاج مراجعة' },
+  { key: 'source', label: 'المصدر' },
   { key: 'created', label: 'أنشأه' },
   { key: 'submitted', label: 'أرسله' },
   { key: 'approved', label: 'رحّله' },
@@ -501,6 +503,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       { param: 'to', label: 'إلى تاريخ', kind: 'date', defaultValue: 'today' },
       { param: 'type', label: 'النوع', kind: 'transactionType' },
       { param: 'status', label: 'الحالة', kind: 'transactionStatus' },
+      { param: 'source', label: 'المصدر', kind: 'transactionSource' },
       FUND_OPTIONAL,
       { param: 'accountId', label: 'الحساب', kind: 'account' },
       { param: 'categoryId', label: 'البند', kind: 'category' },
@@ -509,7 +512,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     hasMetrics: true,
     maxPageSize: 200,
     // The five person columns sort by their time: the names are not in the finance database.
-    sortKeys: REGISTER_COLUMNS.map((c) => c.key),
+    // The server does not sort by the source (it refuses the key).
+    sortKeys: REGISTER_COLUMNS.map((c) => c.key).filter((key) => key !== 'source'),
     totalCount: (data) => (data as RegisterPage).totalCount,
     view: (data) => {
       const r = data as RegisterPage;
@@ -529,6 +533,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               category: text(x.categoryNameAr),
               system: yesNo(x.isSystemGenerated),
               review: yesNo(x.needsReview),
+              source: enumLabel('transactionSource', x.source),
               created: x.createdByAr ? who(x.createdByAr, x.createdAtUtc) : `النظام · ${formatInstantCairo(x.createdAtUtc)}`,
               submitted: who(x.submittedByAr, x.submittedAtUtc),
               approved: who(x.approvedByAr, x.approvedAtUtc),

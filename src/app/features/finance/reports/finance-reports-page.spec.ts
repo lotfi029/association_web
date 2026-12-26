@@ -145,10 +145,10 @@ describe('FinanceReportsPage', () => {
       expect(opened).toEqual([{ kind: 'account', id: 'a2' }]);
     });
 
-    const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', createdAtUtc: '2026-12-01T10:00:00Z' };
+    const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', source: 'Kitchen', createdAtUtc: '2026-12-01T10:00:00Z' };
     const sorting = (el: Element) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
 
-    it('the register has the document first, its state in a pill, and every title sorts, who did it included', async () => {
+    it('the register has the document first, its state in a pill, and every title but «المصدر» sorts, who did it included', async () => {
       answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc], totalCount: 1 }) : null);
       const { el, settle } = await open('r=register');
       await settle();
@@ -157,6 +157,23 @@ describe('FinanceReportsPage', () => {
       expect(sorting(el)).toEqual(['المستند', 'الحالة', 'التاريخ', 'المبلغ', 'الصندوق', 'الحساب', 'البند', 'آلي', 'يحتاج مراجعة', 'أنشأه', 'أرسله', 'رحّله', 'رفضه', 'ألغاه']);
       el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
       expect(opened).toEqual([{ kind: 'transaction', id: 't1' }]);
+    });
+
+    it('the register says where each document came from and asks for one source; an API that does not send it shows «—»', async () => {
+      answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc, { ...doc, id: 't2', number: 'TX-2', source: undefined }], totalCount: 2 }) : null);
+      const { el, settle } = await open('r=register');
+      await settle();
+      const titles = [...el.querySelectorAll('thead th')].map((t) => t.textContent!.replace(/[↕↑↓]/, '').trim());
+      const at = titles.indexOf('المصدر');
+      expect(titles[at - 1]).toBe('يحتاج مراجعة');
+      expect([...el.querySelectorAll('tbody tr')].map((r) => r.children[at].textContent!.trim())).toEqual(['المطبخ', '—']);
+      const source = el.querySelector<HTMLSelectElement>('[data-filter="source"] select')!;
+      expect([...source.options].map((o) => o.textContent!.trim())).toEqual(['كل المصادر', 'المخزن', 'المطبخ', 'احتياجات الأسر', 'الكفالات', 'القرض الحسن', 'إدخال يدوي']);
+      source.value = 'Loans';
+      source.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+      expect(address()['f.source']).toBe('Loans');
+      expect(reportCalls('register').at(-1)!.params.get('source')).toBe('Loans');
     });
 
     it('a pressed title of the register is one request, from page 1, and the rows stay as they come', async () => {

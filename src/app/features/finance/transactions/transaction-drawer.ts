@@ -192,7 +192,7 @@ export class TransactionDrawer {
     if (!d) return null;
     const account = d.type === 'Transfer' ? `${d.fromAccountNameAr ?? '—'} ← ${d.toAccountNameAr ?? '—'}` : (d.accountNameAr ?? 'الحساب لم يُحدَّد');
     const by = d.createdByNameAr ? `أنشأها ${d.createdByNameAr}` : d.isSystemGenerated ? 'آلي' : null;
-    return [d.number, formatDateOnly(d.date), account, by].filter(Boolean).join(' · ');
+    return [d.number, formatDateOnly(d.date), `المصدر: ${enumLabel('transactionSource', d.source)}`, account, by].filter(Boolean).join(' · ');
   });
   protected readonly figure = computed(() => {
     const d = this.d();

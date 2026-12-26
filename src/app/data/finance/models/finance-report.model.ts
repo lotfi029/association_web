@@ -193,9 +193,10 @@ export interface RegisterRow {
   readonly rejectedAtUtc: string | null;
   readonly cancelledByAr: string | null;
   readonly cancelledAtUtc: string | null;
+  readonly source: string;
 }
 
-/** `GET /reports/register?from&to&type&status&fundId&accountId&categoryId&page&size` (paged). */
+/** `GET /reports/register?from&to&type&status&source&fundId&accountId&categoryId&page&size` (paged). */
 export interface RegisterPage {
   readonly rows: readonly RegisterRow[];
   readonly totalCount: number;

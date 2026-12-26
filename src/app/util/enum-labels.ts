@@ -283,6 +283,15 @@ export const ENUM_LABELS = {
     Rejected: 'مرفوض',
     Cancelled: 'ملغي',
   },
+  /** «المصدر»: the module a finance document came from. */
+  transactionSource: {
+    Inventory: 'المخزن',
+    Kitchen: 'المطبخ',
+    Needs: 'احتياجات الأسر',
+    Sponsorships: 'الكفالات',
+    Loans: 'القرض الحسن',
+    Manual: 'إدخال يدوي',
+  },
   /** prototype `PM` */
   paymentMethod: {
     Cash: 'نقدًا',

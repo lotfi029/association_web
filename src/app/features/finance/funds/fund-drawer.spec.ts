@@ -1,0 +1,217 @@
+import { HttpBackend, HttpErrorResponse, HttpHeaders, HttpRequest, HttpResponse, provideHttpClient } from '@angular/common/http';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { NEVER, Observable, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PermissionService } from '@core/permissions/permission.service';
+import type { FundDocument, FundSummary } from '@data/finance/models/fund.model';
+import { AmsDrawerPage } from '@ui/drawer/drawer-page';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { FundDrawer } from './fund-drawer';
+
+const API = '/api/finance/funds';
+
+const fund = (patch: Partial<FundSummary> = {}): FundSummary => ({
+  id: 'f1', code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: 'ملاحظة', balance: 100, cashBalance: -20, bankBalance: 120, accountCount: 2,
+  waitingIn: 0, waitingOut: 75, waitingCount: 1, ...patch,
+});
+const DOCUMENTS: readonly FundDocument[] = [
+  {
+    id: 'd1', number: 'TRF_0001', type: 'Transfer', status: 'Approved', date: '2026-12-20', amount: 60, effect: -60, accountNameAr: 'الخزينة', toAccountNameAr: 'خزينة المطبخ',
+    categoryNameAr: null, counterpartyAr: null, notes: 'تمويل المطبخ', source: 'Manual', needsReview: false, otherFundNameAr: 'صندوق المطبخ',
+  },
+  {
+    id: 'd2', number: 'EXP_0002', type: 'Expense', status: 'Draft', date: '2026-12-21', amount: 75, effect: null, accountNameAr: null, toAccountNameAr: null,
+    categoryNameAr: 'كهرباء', counterpartyAr: 'شركة الكهرباء', notes: null, source: 'Manual', needsReview: false, otherFundNameAr: null,
+  },
+];
+
+@Component({ imports: [FundDrawer], template: `<app-fund-drawer [fundId]="id()" (closed)="closes = closes + 1" (changed)="changes = changes + 1" />` })
+class WindowHost {
+  readonly id = signal<string | null>('f1');
+  closes = 0;
+  changes = 0;
+}
+
+@Component({ imports: [FundDrawer, AmsDrawerPage], template: `<div amsDrawerPage><app-fund-drawer fundId="f1" /></div>` })
+class PageHost {}
+
+/** A fund's window and page over the real HTTP client; only the wire is faked. */
+describe('FundDrawer', () => {
+  let calls: HttpRequest<unknown>[];
+  let shown: FundSummary;
+  let without: readonly string[];
+  let onWrite: () => Observable<HttpResponse<unknown>>;
+
+  beforeEach(() => {
+    calls = [];
+    shown = fund();
+    without = [];
+    onWrite = () => of(new HttpResponse({ status: 204 }));
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+    const handle = (req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> => {
+      calls.push(req);
+      if (req.method !== 'GET') return onWrite();
+      if (req.url === `${API}/f1`) return of(new HttpResponse({ body: shown }));
+      if (req.url === `${API}/f1/documents`) return of(new HttpResponse({ body: DOCUMENTS, headers: new HttpHeaders({ 'X-Total-Count': '45' }) }));
+      if (req.url === `${API}/f1/access`) return of(new HttpResponse({ body: [] }));
+      return NEVER;
+    };
+    const has = (p: string) => !without.includes(p);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle } },
+        { provide: AMS_WINDOW_PLACEMENT, useValue: 'side' },
+        { provide: PermissionService, useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has), employeeId: () => 'me' } },
+      ],
+    });
+  });
+
+  const open = async <T>(host: new () => T) => {
+    const fixture = TestBed.createComponent(host);
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.append(el);
+    const settle = async () => {
+      for (let i = 0; i < 4; i++) {
+        fixture.detectChanges();
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      fixture.detectChanges();
+    };
+    await settle();
+    const by = (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const text = (root: Element | null) => root?.textContent?.replace(/[\u200e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim() ?? null;
+    const button = (id: string) => by(id)?.querySelector('button') ?? null;
+    const click = async (target: HTMLElement | null) => {
+      target!.click();
+      await settle();
+    };
+    const tabNames = () => [...el.querySelectorAll('[role="tab"]')].map(text);
+    const settings = () => click(el.querySelector<HTMLElement>('#tab-fund-settings'));
+    const type = async (scope: string, value: string) => {
+      const input = el.querySelector<HTMLInputElement>(`${scope} input`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    };
+    return { host: fixture.componentInstance, el, settle, by, text, button, click, tabNames, settings, type };
+  };
+  const asked = (end: string) => calls.filter((c) => c.method === 'GET' && c.url.endsWith(end));
+  const writes = () => calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.url, c.body]);
+
+  it.each([['the window', WindowHost], ['the page', PageHost]] as const)('%s: the figures first, then the documents with their effect', async (_, host) => {
+    const { el, by, text, tabNames } = await open<unknown>(host);
+    expect([...el.querySelectorAll('[data-kpi]')].map((k) => [k.getAttribute('data-kpi'), text(k.querySelector('.ams-kpi__value'))])).toEqual([
+      ['balance', '100.00 ج.م.'], ['bank', '120.00 ج.م.'], ['cash', '-20.00 ج.م.'],
+    ]);
+    expect(text(by('fund-figures'))).toContain('بالسالب، ويغطيه الجزء الآخر');
+    expect(text(by('fund-waiting'))).toBe('ينتظر الترحيل: خارج 75.00 ج.م.');
+    expect(tabNames()).toEqual(['المستندات', 'الإعدادات']);
+    const at = (id: string) => [...el.querySelectorAll('[data-testid]')].indexOf(by(id)!);
+    expect(at('fund-figures')).toBeLessThan(at('fund-documents'));
+    expect(asked('/documents').map((c) => c.params.toString())).toEqual(['page=0&size=20']);
+
+    const [transfer, waiting] = [...el.querySelectorAll('.fund-doc')];
+    expect(text(transfer)).toContain('إلى صندوق المطبخ');
+    expect(text(transfer)).toContain('الخزينة ← خزينة المطبخ');
+    expect(text(transfer.querySelector('[data-testid="fund-doc-effect"]'))).toMatch(/−60\.00 ?خرج من الصندوق/);
+    expect(text(waiting.querySelector('[data-testid="fund-doc-effect"]'))).toBe('ينتظر الترحيل');
+  });
+
+  it('a row opens the document over the fund, from the page too, and closing it comes back', async () => {
+    for (const host of [WindowHost, PageHost]) {
+      calls = [];
+      const { el, click } = await open<unknown>(host);
+      const windows = () => el.querySelectorAll('[role="dialog"]').length;
+      const before = windows();
+      await click(el.querySelector<HTMLElement>('[data-testid="fund-doc-open"]'));
+      expect(calls.some((c) => c.url === '/api/finance/transactions/d1')).toBe(true);
+      expect(windows()).toBe(before + 1);
+      await click([...el.querySelectorAll<HTMLElement>('[data-testid="drawer-close"]')].at(-1)!);
+      expect(windows()).toBe(before);
+      expect(el.querySelectorAll('.fund-doc').length).toBe(2);
+      el.remove();
+    }
+  });
+
+  it('the search goes to the API from its first page, and the pager asks by the API\'s own count', async () => {
+    const { el, click, type, settle } = await open(WindowHost);
+    await click(el.querySelector<HTMLElement>('[aria-label="الصفحة 3"]'));
+    expect(asked('/documents').at(-1)!.params.get('page')).toBe('2');
+    await type('.frd-tools__search', ' كهرباء ');
+    await new Promise((r) => setTimeout(r, 320));
+    await settle();
+    expect(asked('/documents').at(-1)!.params.toString()).toBe(new URLSearchParams({ page: '0', size: '20' }).toString() + `&search=${encodeURIComponent('كهرباء')}`);
+  });
+
+  it('without Finance.Transactions.View there is no documents tab and no call for them', async () => {
+    without = ['Finance.Transactions.View'];
+    const { by, tabNames } = await open(WindowHost);
+    expect(tabNames()).toEqual([]);
+    expect(by('fund-settings')).not.toBeNull();
+    expect(asked('/documents')).toEqual([]);
+  });
+
+  it('without Funds.Manage and Funds.AssignAccess the settings are read-only, and nothing is asked that is refused', async () => {
+    without = ['Finance.Funds.Manage', 'Finance.Funds.AssignAccess'];
+    shown = fund({ balance: 0, waitingOut: 0, waitingCount: 0 });
+    const { by, text, settings } = await open(WindowHost);
+    await settings();
+    expect(text(by('fund-settings'))).toContain('ملاحظة');
+    expect(by('fund-settings')!.querySelectorAll('button, input, textarea').length).toBe(0);
+    expect(asked('/access')).toEqual([]);
+  });
+
+  it('saves the name and the notes, and a reload of the figures keeps what is being typed', async () => {
+    const { host, by, button, click, settings, type } = await open(WindowHost);
+    await settings();
+    expect(button('fund-save')!.disabled).toBe(true);
+    await type('[data-testid="fund-form"]', 'صندوق المدارس');
+    onWrite = () => {
+      shown = fund({ nameAr: 'صندوق المدارس' });
+      return of(new HttpResponse({ status: 204 }));
+    };
+    await click(button('fund-save'));
+    expect(writes()).toEqual([['PUT', `${API}/f1`, { nameAr: 'صندوق المدارس', notes: 'ملاحظة' }]]);
+    expect(host.changes).toBe(1);
+    expect(by('fund-form')!.querySelector('input')!.value).toBe('صندوق المدارس');
+    expect(button('fund-save')!.disabled).toBe(true);
+  });
+
+  it('a fund with money says why it can\'t stop and sends nothing; the general fund has no such button', async () => {
+    const first = await open(WindowHost);
+    await first.settings();
+    expect(first.button('fund-stop')!.disabled).toBe(true);
+    expect(first.text(first.by('fund-stop-blocked'))).toContain('يتوقف الصندوق حين يصبح رصيده صفرًا');
+    await first.click(first.button('fund-stop'));
+    expect(writes()).toEqual([]);
+    first.el.remove();
+
+    shown = fund({ kind: 'General', isSystem: true, balance: 0 });
+    const general = await open(WindowHost);
+    await general.settings();
+    expect(general.by('fund-stop')).toBeNull();
+    expect(general.text(general.by('fund-never-stops'))).toBe('صندوق الخير العام لا يُوقف أبدًا.');
+  });
+
+  it('at zero it stops; a refusal of the API shows in the window with the server\'s words', async () => {
+    shown = fund({ balance: 0, waitingOut: 0, waitingCount: 0 });
+    onWrite = () => throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Finance.FundNotEmpty', status: 409, detail: 'لا يمكن إيقاف الصندوق إلا ورصيده صفر.' } }));
+    const { by, text, button, click, settings } = await open(WindowHost);
+    await settings();
+    await click(button('fund-stop'));
+    expect(writes()).toEqual([['POST', `${API}/f1/status`, { isActive: false }]]);
+    expect(text(by('fund-error'))).toBe('لا يمكن إيقاف الصندوق إلا ورصيده صفر.');
+    onWrite = () => {
+      shown = fund({ balance: 0, waitingOut: 0, waitingCount: 0, isActive: false });
+      return of(new HttpResponse({ status: 204 }));
+    };
+    await click(button('fund-stop'));
+    expect(by('fund-error')).toBeNull();
+    expect(by('fund-stop')).toBeNull();
+    expect(text(button('fund-start'))).toBe('تشغيل الصندوق');
+  });
+});

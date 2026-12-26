@@ -55,6 +55,10 @@ export const ROLES = {
   DraftsFirst: 'kproof.draftsfirst@local',
   DraftsSecond: 'kproof.draftssecond@local',
   DraftsBuyer: 'kproof.draftsbuyer@local',
+  // The funds (no role, grants only) - created by e2e/cloud/fundwin.mjs: who edits and stops a fund but reads no document and no
+  // access list, and who gives access and reads the documents but edits nothing.
+  FundKeeper: 'kproof.fundkeeper@local',
+  FundGate: 'kproof.fundgate@local',
 };
 
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;

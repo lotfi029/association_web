@@ -1,7 +1,8 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { recordPageLink } from '@core/nav/record-pages';
-import { formatInstantCairo } from '@core/date/date';
+import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -9,28 +10,54 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import { FundsApiService } from '@data/finance/funds-api.service';
 import type { FinanceEmployeeLookupItem } from '@data/finance/models/finance-lookup.model';
-import type { FundAccessItem, FundSummary } from '@data/finance/models/fund.model';
+import type { FundAccessItem, FundDocument, FundSummary } from '@data/finance/models/fund.model';
 import { enumLabel } from '@util/enum-labels';
+import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
-import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
+import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
+import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField } from '@ui/field/field';
+import { AmsKpiRow } from '@ui/kpi-row/kpi-row';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPager } from '@ui/pager/pager';
+import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
+import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
-import { NOT_IN_SCOPE, activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { NOT_IN_SCOPE, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { TransactionDrawer } from '../transactions/transaction-drawer';
+import { statusPill } from '../transactions/transaction-labels';
+import { documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, otherFund, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
+type FundTab = 'docs' | 'settings';
+/** The part of «الإعدادات» a refused call belongs to: its message stands under the button that was pressed. */
+type SettingsPart = 'form' | 'status' | 'access';
+
+const PAGE_SIZE = 20;
+
 /**
- * W8 (prototype v3.5 `ffund` drawer) — one fund. «الصندوق»: code, kind, balances, notes, status; edit (`Funds.Manage`: name
- * and notes) and «تعطيل الصندوق» / «تفعيل الصندوق» (never for a system fund).
- * «صلاحية الوصول» (`Funds.AssignAccess` only): `GET /funds/{id}/access`, and every add / remove is one
- * `PUT /funds/{id}/access` with the whole new list (it replaces the list, D-FIN-19). A 404 reads «غير موجود أو خارج صناديقك».
+ * One fund, the same in its side window and on its page (`AMS_DRAWER_PAGE`): its balance with the bank and the cash part and
+ * what waits to post, then two tabs. A 404 reads «غير موجود أو خارج صناديقك».
+ *
+ * - «المستندات» (`Finance.Transactions.View`; without it there is no tab and no call): `GET /funds/{id}/documents`, each
+ *   with what it did to this fund and the account it used. A row opens the document's own window over this one, and
+ *   closing that comes back here.
+ * - «الإعدادات»: the name and the notes, and active or stopped (`Funds.Manage`; `fundStop`: the general fund never stops,
+ *   another only at zero with nothing waiting, and the reason stands beside the button before anything is sent); who may use the fund
+ *   (`Funds.AssignAccess`): every add / remove is one `PUT /funds/{id}/access` with the whole new list (it replaces the
+ *   list, D-FIN-19).
  */
 @Component({
   selector: 'app-fund-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, FinanceEmployeePicker],
+  imports: [
+    AmsButton, AmsDateRange, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLoadError, AmsLoading, AmsPager, AmsPhoneFilters, AmsPill, AmsTabs,
+    FinanceEmployeePicker, NgTemplateOutlet, TransactionDrawer,
+  ],
   templateUrl: './fund-drawer.html',
-  styleUrl: '../shared/finance.scss',
+  styleUrls: ['../shared/finance.scss', './fund.scss'],
 })
 export class FundDrawer {
   private readonly api = inject(FundsApiService);
@@ -40,11 +67,21 @@ export class FundDrawer {
   protected readonly permissions = inject(PermissionService);
   /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
   protected readonly pageLink = computed(() => recordPageLink('fund', this.fundId(), (p) => this.permissions.has(p)));
-  protected readonly money = money;
+  /** On the record's page there is no window header: the content says all of it. */
+  protected readonly onPage = inject(AMS_DRAWER_PAGE, { optional: true }) !== null;
   protected readonly number = number;
   protected readonly enumLabel = enumLabel;
-  protected readonly activePill = activePill;
+  protected readonly statusPill = statusPill;
+  protected readonly formatDateOnly = formatDateOnly;
   protected readonly formatInstantCairo = formatInstantCairo;
+  protected readonly fundPills = fundPills;
+  protected readonly fundFigures = fundFigures;
+  protected readonly fundStop = fundStop;
+  protected readonly waitingText = waitingText;
+  protected readonly documentTitle = documentTitle;
+  protected readonly documentAccounts = documentAccounts;
+  protected readonly documentEffect = documentEffect;
+  protected readonly otherFund = otherFund;
 
   readonly fundId = input<string | null>(null);
   readonly closed = output<void>();
@@ -52,17 +89,15 @@ export class FundDrawer {
 
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Funds.Manage));
   protected readonly canAssign = computed(() => this.permissions.has(FinancePermissions.Funds.AssignAccess));
-  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
-    this.canAssign()
-      ? [
-          { id: 'info', label: 'الصندوق' },
-          { id: 'access', label: 'صلاحية الوصول' },
-        ]
-      : [{ id: 'info', label: 'الصندوق' }],
-  );
-  protected readonly activeTabId = signal('info');
+  private readonly canReadDocuments = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
+  protected readonly tabs = computed<readonly TabItem[]>(() => [
+    ...(this.canReadDocuments() ? [{ id: 'docs', label: 'المستندات' }] : []),
+    { id: 'settings', label: 'الإعدادات' },
+  ]);
+  protected readonly activeTab = signal('docs');
+  protected readonly tab = computed<FundTab>(() => (this.canReadDocuments() && this.activeTab() === 'docs' ? 'docs' : 'settings'));
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly error = signal<{ readonly part: SettingsPart; readonly message: string } | null>(null);
 
   protected readonly detail = safeHttpResource<FundSummary>(() => {
     const id = this.fundId();
@@ -72,23 +107,40 @@ export class FundDrawer {
     const error = this.detail.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
-  protected readonly title = computed(() => safeValue(this.detail)?.nameAr ?? (this.detail.error() ? NOT_IN_SCOPE : ''));
-
-  protected readonly access = safeHttpResource<readonly FundAccessItem[]>(() => {
-    const id = this.fundId();
-    return id && this.canAssign() && this.activeTabId() === 'access' ? `/api/finance/funds/${id}/access` : undefined;
+  protected readonly d = computed(() => safeValue(this.detail));
+  /** The fund once read: a refused one asks for nothing more. */
+  private readonly loadedId = computed(() => this.d()?.id ?? null);
+  protected readonly title = computed(() => this.d()?.nameAr ?? (this.detail.error() ? NOT_IN_SCOPE : ''));
+  protected readonly chips = computed<readonly DrawerChip[]>(() => {
+    const d = this.d();
+    return d ? fundPills(d).map((p) => ({ label: p.label, tone: p.variant })) : [];
   });
-  /** `grantedBy` ids → names, through the same employee lookup (`?ids=` resolves inactive employees too). */
-  private readonly grantors = signal<ReadonlyMap<string, FinanceEmployeeLookupItem>>(new Map());
+  protected readonly meta = computed(() => {
+    const d = this.d();
+    return d ? enumLabel('fundKind', d.kind) : null;
+  });
 
   constructor() {
     effect(() => {
       this.fundId();
       untracked(() => {
-        this.activeTabId.set('info');
+        this.activeTab.set('docs');
+        this.stopSearchTimer();
+        for (const filter of [this.searchText, this.search, this.from, this.to]) filter.set('');
+        this.page.set(1);
+        this.documentId.set(null);
         this.error.set(null);
-        this.editing.set(false);
         this.newEmployee.set(null);
+        this.formFor = null;
+      });
+    });
+    effect(() => {
+      const d = this.d();
+      untracked(() => {
+        if (!d || (d.id === this.formFor && !this.refillForm)) return;
+        this.form.set({ nameAr: d.nameAr, notes: d.notes ?? '' });
+        this.formFor = d.id;
+        this.refillForm = false;
       });
     });
     effect(() => {
@@ -105,62 +157,133 @@ export class FundDrawer {
         })
         .catch(() => undefined);
     });
+    inject(DestroyRef).onDestroy(() => this.stopSearchTimer());
   }
 
-  protected grantorName(id: string): string {
-    return this.grantors().get(id)?.fullNameAr ?? '—';
+  // ─── «المستندات» ─────────────────────────────────────────────────────────────────────────
+  protected readonly searchText = signal('');
+  private readonly search = signal('');
+  private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  protected readonly from = signal('');
+  protected readonly to = signal('');
+  protected readonly page = signal(1);
+  protected readonly pageSize = PAGE_SIZE;
+  protected readonly filtered = computed(() => !!(this.search() || this.from() || this.to()));
+  /** The document whose window is open over the fund. */
+  protected readonly documentId = signal<string | null>(null);
+
+  protected readonly documents = safeHttpResource<readonly FundDocument[]>(() => {
+    const id = this.loadedId();
+    if (!id || this.tab() !== 'docs') return undefined;
+    return {
+      url: `/api/finance/funds/${id}/documents`,
+      params: FundsApiService.documentParams({ search: this.search(), from: this.from(), to: this.to(), page: this.page(), size: PAGE_SIZE }),
+    };
+  });
+  protected readonly documentRows = computed(() => safeValue(this.documents) ?? []);
+  protected readonly documentsTotal = computed(() => totalCount(this.documents.headers(), this.documentRows().length));
+  protected readonly documentsError = computed(() => {
+    const error = this.documents.error();
+    return error ? financeErrorMessage(error, this.errorDisplay) : null;
+  });
+
+  protected onSearch(value: string | null): void {
+    this.searchText.set(value ?? '');
+    this.stopSearchTimer();
+    this.searchTimer = setTimeout(() => {
+      this.search.set(this.searchText().trim());
+      this.page.set(1);
+    }, 300);
   }
 
-  // ─── info: edit + status ──────────────────────────────────────────────────────────────────
-  protected readonly editing = signal(false);
+  private stopSearchTimer(): void {
+    if (this.searchTimer !== null) clearTimeout(this.searchTimer);
+    this.searchTimer = null;
+  }
+
+  protected setDate(target: { set(value: string): void }, value: string): void {
+    target.set(value);
+    this.page.set(1);
+  }
+
+  /** The line under the title: what the title does not say. A waiting document has no effect yet, so its amount is here. */
+  protected documentNote(r: FundDocument): string {
+    const title = documentTitle(r);
+    const amount = documentEffect(r).tone === 'waiting' && r.amount > 0 ? `المبلغ ${money(r.amount)}` : null;
+    return [amount, r.categoryNameAr, r.notes?.trim(), r.source ? enumLabel('transactionSource', r.source) : null].filter((part) => part && part !== title).join(' · ');
+  }
+
+  /** Something was done in the document's window: the fund's figures and its documents may differ. */
+  protected onDocumentChanged(): void {
+    this.detail.reload();
+    this.documents.reload();
+    this.changed.emit();
+  }
+
+  // ─── «الإعدادات»: the name and the notes ─────────────────────────────────────────────────
   protected readonly form = signal({ nameAr: '', notes: '' });
-
-  protected startEdit(): void {
-    const d = safeValue(this.detail);
-    if (!d) return;
-    this.form.set({ nameAr: d.nameAr, notes: d.notes ?? '' });
-    this.error.set(null);
-    this.editing.set(true);
-  }
+  /** The form is filled when another fund opens and after its own save, never by another part's reload: it may hold edits. */
+  private formFor: string | null = null;
+  private refillForm = false;
+  protected readonly dirty = computed(() => {
+    const d = this.d();
+    const f = this.form();
+    return !!d && (f.nameAr.trim() !== d.nameAr || f.notes.trim() !== (d.notes ?? ''));
+  });
 
   protected setField(key: 'nameAr' | 'notes', value: string): void {
     this.form.update((f) => ({ ...f, [key]: value }));
   }
 
   protected async save(): Promise<void> {
-    const d = safeValue(this.detail);
+    const d = this.d();
     const f = this.form();
     if (!d) return;
     if (!f.nameAr.trim()) {
-      this.error.set('الاسم مطلوب.');
+      this.error.set({ part: 'form', message: 'الاسم مطلوب.' });
       return;
     }
-    await this.run(async () => {
+    await this.run('form', async () => {
       await firstValueFrom(this.api.update(d.id, { nameAr: f.nameAr.trim(), notes: f.notes.trim() || null }));
+      this.refillForm = true;
       this.toast.show('حُفظ الصندوق.', 'success');
-      this.editing.set(false);
     });
   }
 
-  protected async toggleActive(): Promise<void> {
-    const d = safeValue(this.detail);
-    if (!d) return;
-    await this.run(async () => {
-      await firstValueFrom(this.api.setActive(d.id, !d.isActive));
-      this.toast.show(d.isActive ? 'عُطّل الصندوق.' : 'فُعّل الصندوق.', 'success');
+  // ─── «الإعدادات»: active or stopped ──────────────────────────────────────────────────────
+  protected async setActive(isActive: boolean): Promise<void> {
+    const d = this.d();
+    if (!d || (!isActive && fundStop(d).kind !== 'ready')) return;
+    await this.run('status', async () => {
+      await firstValueFrom(this.api.setActive(d.id, isActive));
+      this.toast.show(isActive ? 'شُغّل الصندوق.' : 'أُوقف الصندوق.', 'success');
     });
   }
 
-  // ─── access ───────────────────────────────────────────────────────────────────────────────
+  // ─── «الإعدادات»: who may use the fund ───────────────────────────────────────────────────
+  protected readonly access = safeHttpResource<readonly FundAccessItem[]>(() => {
+    const id = this.loadedId();
+    return id && this.canAssign() && this.tab() === 'settings' ? `/api/finance/funds/${id}/access` : undefined;
+  });
+  protected readonly accessError = computed(() => {
+    const error = this.access.error();
+    return error ? financeErrorMessage(error, this.errorDisplay) : null;
+  });
+  /** `grantedBy` ids → names, through the same employee lookup (`?ids=` resolves inactive employees too). */
+  private readonly grantors = signal<ReadonlyMap<string, FinanceEmployeeLookupItem>>(new Map());
   protected readonly newEmployee = signal<FinanceEmployeeLookupItem | null>(null);
   protected readonly accessRows = computed(() => safeValue(this.access) ?? []);
   protected readonly accessIds = computed(() => this.accessRows().map((a) => a.employeeId));
 
+  protected grantorName(id: string): string {
+    return this.grantors().get(id)?.fullNameAr ?? '—';
+  }
+
   protected async addAccess(): Promise<void> {
-    const d = safeValue(this.detail);
+    const d = this.d();
     const employee = this.newEmployee();
     if (!d || !employee) {
-      this.error.set('اختر الموظف.');
+      this.error.set({ part: 'access', message: 'اختر الموظف.' });
       return;
     }
     await this.putAccess(d.id, [...this.accessIds(), employee.id], `أُضيف ${employee.fullNameAr} إلى المصرّح لهم.`);
@@ -168,7 +291,7 @@ export class FundDrawer {
   }
 
   protected async removeAccess(item: FundAccessItem): Promise<void> {
-    const d = safeValue(this.detail);
+    const d = this.d();
     if (!d) return;
     await this.putAccess(
       d.id,
@@ -178,14 +301,14 @@ export class FundDrawer {
   }
 
   private async putAccess(fundId: string, employeeIds: readonly string[], message: string): Promise<void> {
-    await this.run(async () => {
+    await this.run('access', async () => {
       await firstValueFrom(this.api.setAccess(fundId, [...new Set(employeeIds)]));
       this.toast.show(message, 'success');
       this.access.reload();
     });
   }
 
-  private async run(action: () => Promise<void>): Promise<void> {
+  private async run(part: SettingsPart, action: () => Promise<void>): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -193,7 +316,7 @@ export class FundDrawer {
       this.detail.reload();
       this.changed.emit();
     } catch (error: unknown) {
-      this.error.set(financeErrorMessage(error, this.errorDisplay));
+      this.error.set({ part, message: financeErrorMessage(error, this.errorDisplay) });
     } finally {
       this.busy.set(false);
     }

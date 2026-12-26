@@ -50,25 +50,37 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
       'stock-adjustment': ['docs', 'sa'],
       'opening-balance': ['docs', 'ob'],
       lending: ['lend', 'lending'],
-      income: ['ftx', 'income'],
-      expense: ['ftx', 'expense'],
-      'money-transfer': ['ftx', 'transfer'],
-      entry: ['ftx', 'entry'],
       'loan-collection': ['floan', 'collect'],
       loan: ['floan', 'loan'],
       'meal-distribution': ['kmeals', 'distribution'],
       'meal-waste': ['kmeals', 'waste'],
     };
-    // The one screen whose own button takes a second permission the header menu does not know.
-    const WIDER: Readonly<Record<string, readonly string[]>> = { entry: ['Finance.Entries.Free'] };
     for (const [id, [pageId, actionId]] of Object.entries(ACTIONS)) {
       const page = IA_PAGES.find((p) => p.id === pageId)!;
       const action = page.actions!.find((a) => a.id === actionId)!;
       const type = byId(id);
-      expect([type.permission].flat(), id).toEqual([action.permission, ...(WIDER[id] ?? [])]);
+      expect([type.permission].flat(), id).toEqual([action.permission]);
       expect(type.also, id).toBeUndefined();
       expect(type.path, id).toBe(page.path);
       expect(type.query, id).toEqual({ [page.tabParam]: action.tab, new: '1', ...action.query });
+    }
+  });
+
+  it('opens the windows of «الحركات», whose create buttons are in its lists, not in the page header', () => {
+    const page = IA_PAGES.find((p) => p.id === 'ftx')!;
+    const WINDOWS: Readonly<Record<string, readonly [permissions: readonly string[], query: Readonly<Record<string, string>>]>> = {
+      income: [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Income' }],
+      expense: [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Expense' }],
+      'money-transfer': [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Transfer' }],
+      entry: [['Finance.Entries.Create', 'Finance.Entries.Free'], { tab: 'entries', new: '1' }],
+    };
+    expect(page.actions).toBeUndefined();
+    for (const [id, [permissions, query]] of Object.entries(WINDOWS)) {
+      const type = byId(id);
+      expect([type.permission].flat(), id).toEqual(permissions);
+      expect(type.also, id).toBeUndefined();
+      expect(type.path, id).toBe(page.path);
+      expect(type.query, id).toEqual(query);
     }
   });
 });

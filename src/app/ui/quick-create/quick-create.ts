@@ -52,7 +52,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
           <div amsDrawerFoot class="qc-side__foot">
             @if (confirmingDiscard()) {
               <div class="qc-side__discard" role="alert" data-testid="dialog-discard">
-                <span>تجاهل التغييرات؟</span>
+                <span>{{ discardText() }}</span>
                 <ams-button variant="danger" size="sm" (click)="close()">تجاهل</ams-button>
                 <ams-button variant="secondary" size="sm" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
               </div>
@@ -176,6 +176,8 @@ export class AmsQuickCreate {
   readonly formKey = input('form');
   /** FRD: a second primary action next to save («ترحيل الآن»); none = absent. */
   readonly secondLabel = input<string | null>(null);
+  /** What the side window asks before it drops unsaved edits (a form that already saved a draft says that it stays). */
+  readonly discardText = input('تجاهل التغييرات؟');
 
   readonly saved = output<void>();
   readonly more = output<void>();

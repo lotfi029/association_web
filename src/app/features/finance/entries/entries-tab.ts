@@ -33,7 +33,7 @@ import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '
 import { entryNextStep, entrySettleState, type NextStep } from '../shared/next-step';
 import { viewCounts } from '../shared/view-counts';
 import { viewsKey } from '../shared/views-key';
-import { CreatedTransaction, TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
+import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'title', label: 'التسوية' },
@@ -210,12 +210,6 @@ export class EntriesTab {
   protected closeSettle(): void {
     this.settleType.set(null);
     this.settleEntryId.set(null);
-  }
-  protected onSettled(created: CreatedTransaction): void {
-    this.closeSettle();
-    this.reload();
-    // A post that failed leaves a Draft: its record window (on the register) shows why.
-    if (created.postError) void this.router.navigate(['/finance/transactions'], { queryParams: { tab: 'register', open: created.id } });
   }
 
   constructor() {

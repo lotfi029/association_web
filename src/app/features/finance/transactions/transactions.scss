@@ -1,33 +1,5 @@
-// W9: the transaction register, drawers and the approvals inbox — on top of `../shared/finance.scss`. Grids are
-// `minmax(0, 1fr)`; nothing here widens the page at 390px.
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  padding: var(--s3) var(--s4) 0;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-2);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-
-  &--on {
-    border-color: var(--warning-bd);
-    background: var(--warning-bg);
-    color: var(--text);
-    font-weight: 600;
-  }
-}
-
+// W9: the document's windows (its record and its forms), on top of `../shared/finance.scss`. Grids are `minmax(0, 1fr)`; nothing
+// here widens the page at 390px.
 .note--warning {
   color: var(--text);
   background: var(--warning-bg);
@@ -63,19 +35,6 @@
   font-weight: 600;
 }
 
-.cellpills {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-}
-
-.sub {
-  display: block;
-  font-size: 12px;
-  color: var(--text-3);
-}
-
 .attach {
   display: flex;
   flex-wrap: wrap;
@@ -83,13 +42,6 @@
   align-items: center;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.filters-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  padding: 0 var(--s4) var(--s3);
 }
 
 // The shared file drop's own hint lists the extensions in Latin outside a `dir="ltr"` span; the drawer states them
@@ -146,34 +98,77 @@
   color: var(--text-3);
 }
 
-// FRD create window: the type switch at the top (قبض / صرف / تحويل).
-.kind-switch {
-  display: flex;
+// A new document: its fund, shown and never asked, and the one choice of who the party is.
+.tx-fund,
+.tx-party {
+  display: grid;
   gap: var(--s1);
-  padding: var(--s1);
-  background: var(--th-bg);
-  border-radius: var(--r-btn);
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+}
 
-  &__btn {
-    flex: 1;
-    height: 40px;
-    border: 1px solid transparent;
-    border-radius: var(--r-btn);
-    background: none;
-    font: inherit;
+.tx-party {
+  gap: var(--s2);
+
+  > :last-child {
+    width: 100%;
+  }
+}
+
+.tx-fund__label {
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tx-fund__hint {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.tx-between {
+  margin-block-end: 0;
+}
+
+// The create window's fields: one press disables them all.
+.tx-new {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.tx-file {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: var(--fs-label);
+    font-weight: 600;
+  }
+
+  .hint {
+    margin: 0;
     color: var(--text-2);
-    cursor: pointer;
+  }
+}
 
-    &--on {
-      background: var(--surface);
-      border-color: var(--border-card);
-      color: var(--heading);
-      font-weight: 700;
-    }
+// What a press could not do: what failed, why, and what is saved now.
+.tx-refused {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  background: var(--danger-bg);
+  border-inline-start: 3px solid var(--danger);
+  color: var(--text);
 
-    &:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-    }
+  strong {
+    color: var(--danger);
   }
 }

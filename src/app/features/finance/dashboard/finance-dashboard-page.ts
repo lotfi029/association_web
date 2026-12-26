@@ -27,7 +27,7 @@ import { ToastBus } from '@util/toast-bus';
 import { accountBalances, documentLegs, effectLines, plainMoney, rowSign, signedMoney } from '../shared/effect';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { transactionNextStep } from '../shared/next-step';
-import { CreatedTransaction, TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
+import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import type { EditableTransactionType } from '../transactions/transaction-form';
 
@@ -136,12 +136,6 @@ export class FinanceDashboardPage {
     this.newType.set(id as EditableTransactionType);
   }
   protected readonly createdError = signal<string | null>(null);
-  protected onCreated(created: CreatedTransaction): void {
-    this.newType.set(null);
-    this.refresh();
-    this.createdError.set(created.postError);
-    this.drawer.open(created.id);
-  }
 
   protected readonly searchText = signal('');
   protected search(): void {

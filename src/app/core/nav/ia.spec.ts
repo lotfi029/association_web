@@ -70,7 +70,7 @@ describe('IA (D1)', () => {
     expect(MODULE_SETTINGS_PAGES).toContain('fset');
     expect(pageForPath('/finance/settings')?.id).toBe('fset');
     // Each section keeps the gate it had: the categories' own, the loans', the settings'.
-    expect(page('fset').tabs.map((t) => t.anyOf.join())).toEqual(['Finance.Categories.View', 'Finance.Loans.View', 'Finance.Loans.View', 'Finance.Loans.View', 'Settings.View']);
+    expect(page('fset').tabs.map((t) => t.anyOf.join())).toEqual(['Finance.Categories.View', 'Finance.Loans.View', 'Finance.Loans.View', 'Finance.Loans.View', 'Finance.Settings.Manage']);
     // Off the menu is not out of reach.
     expect(canOpen('/finance/settings', holder('Finance.Categories.View'), 'categories')).toBe(true);
     expect(pageInMenu(page('ksetup'), holder('Kitchen.Meals.View'))).toBe(true);

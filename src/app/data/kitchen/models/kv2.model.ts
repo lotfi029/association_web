@@ -523,6 +523,8 @@ export interface MealDistributionSummary {
   readonly delivered: number | null;
   readonly lines: readonly MealDistributionLineItem[];
   readonly proofFileName: string | null;
+  readonly createdByEmployeeId?: string | null;
+  readonly createdAtUtc?: string | null;
 }
 
 /** MealsOut/MealOutContracts.cs */

@@ -40,6 +40,8 @@ export interface PurchaseOrderSummary {
   readonly receivedQuantity: number;
   readonly createdAtUtc: string;
   readonly toKitchen: boolean;
+  /** Null on an order the system raised from the kitchen. */
+  readonly createdByEmployeeId?: string | null;
 }
 
 export interface PurchaseOrderDetail {

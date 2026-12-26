@@ -49,6 +49,8 @@ export interface LineFilters {
   readonly from?: string | null;
   readonly to?: string | null;
   readonly search?: string | null;
+  /** Only what the caller created. */
+  readonly createdByMe?: boolean | null;
   readonly page?: number | null;
   readonly pageSize?: number | null;
 }

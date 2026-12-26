@@ -1,0 +1,73 @@
+<ams-drawer sizeKey="loan-summary" initialSize="l" title="ملخص القروض" [open]="tab() !== null" (closed)="param.close()">
+  <div class="stack" data-testid="loan-summary-window">
+    @if (d(); as d) {
+      <div class="kpis" data-testid="dash-overall">
+        <ams-stat-card label="إجمالي التمويل" [value]="money(d.overall.funding)" [caption]="d.overall.borrowers + ' مستفيدًا'" data-testid="k-funding" />
+        <ams-stat-card label="إجمالي المحصل" [value]="money(d.overall.collected)" tone="success" data-testid="k-collected" />
+        <ams-stat-card label="الرصيد المتبقي لدى المستفيدين" [value]="money(d.overall.remaining)" data-testid="k-remaining" />
+        <ams-stat-card label="عملاء متأخرون" [value]="d.month.lateBorrowers" [tone]="d.month.lateBorrowers ? 'danger' : 'neutral'" caption="عليهم أقساط فائتة" data-testid="k-late" />
+      </div>
+    }
+    <ams-tabs label="أقسام الملخص" idPrefix="lnsum-" [tabs]="tabs" [active]="tab() ?? 'center'" (activeChange)="param.open($event)" />
+    @if (tab() === 'fund') {
+      <app-loan-fund-summary />
+    } @else if (error(); as msg) {
+      <ams-empty [message]="msg" />
+    } @else if (d(); as d) {
+      @if (centerId()) {
+        <p class="hint" data-testid="summary-filtered">الأرقام للمركز والقرية المختارين في القائمة.</p>
+      }
+      <div class="table-wrap" tabindex="0" role="region" aria-label="ملخص القروض">
+        <table class="lines ams-cards-phone" data-testid="dash-groups">
+          <thead>
+            <tr>
+              <th scope="col">الاسم</th>
+              <th scope="col" class="num">القروض</th>
+              <th scope="col" class="num">التمويل</th>
+              <th scope="col" class="num">المستحق</th>
+              <th scope="col" class="num">المحصل</th>
+              <th scope="col" class="num">المتبقي</th>
+              <th scope="col" class="num">الإنجاز</th>
+              <th scope="col" class="num">مطلوب الشهر</th>
+              <th scope="col" class="num">متأخرة</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (g of groups(); track g.id) {
+              <tr>
+                <td>{{ g.nameAr }}</td>
+                <td class="num" data-label="القروض">{{ g.count }}</td>
+                <td class="num" data-label="التمويل">{{ money(g.funding) }}</td>
+                <td class="num" data-label="المستحق">{{ money(g.netDue) }}</td>
+                <td class="num" data-label="المحصل">{{ money(g.collected) }}</td>
+                <td class="num" data-label="المتبقي">{{ money(g.remaining) }}</td>
+                <td class="num" data-label="الإنجاز"><span dir="ltr">{{ percent(g.collectionRate) }}</span></td>
+                <td class="num" data-label="مطلوب الشهر">{{ money(g.requiredThisMonth) }}</td>
+                <td class="num" data-label="متأخرة" [class.bad]="g.late > 0">{{ g.late }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="empty">لا بيانات.</td></tr>
+            }
+          </tbody>
+          @if (groups().length > 0) {
+            <tfoot>
+              <tr data-testid="dash-groups-total">
+                <th scope="row">الإجمالي</th>
+                <td class="num" data-label="القروض">{{ counts().loans }}</td>
+                <td class="num" data-label="التمويل">{{ money(d.overall.funding) }}</td>
+                <td class="num" data-label="المستحق">{{ money(d.overall.netDue) }}</td>
+                <td class="num" data-label="المحصل">{{ money(d.overall.collected) }}</td>
+                <td class="num" data-label="المتبقي">{{ money(d.overall.remaining) }}</td>
+                <td class="num" data-label="الإنجاز"><span dir="ltr">{{ percent(d.overall.collectionRate) }}</span></td>
+                <td class="num" data-label="مطلوب الشهر">{{ money(d.month.amountRequired) }}</td>
+                <td class="num" data-label="متأخرة">{{ counts().late }}</td>
+              </tr>
+            </tfoot>
+          }
+        </table>
+      </div>
+    } @else {
+      <div class="loading">جارٍ التحميل…</div>
+    }
+  </div>
+</ams-drawer>

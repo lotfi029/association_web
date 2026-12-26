@@ -14,7 +14,7 @@ export type LoanReadinessState = 'loading' | 'error' | 'fundInactive' | 'noAcces
  * (never an inference from an empty `/loans/lookups/accounts`), plus the active funding types
  * (`GET /loans/lookups/products`) whose smallest amount the «ابدأ هنا» balance line compares against (C-3).
  *
- * C-4, no timer: `refresh()` re-reads both. It is called on entry to «اللوحة» and «المستفيدون والقروض», by
+ * C-4, no timer: `refresh()` re-reads both. It is called on entry to «المطلوب الآن» and «القروض», by
  * `LoanSetupStore.reload()` and the setup page's funding-type saves, by the loan drawer after any action (payout
  * included), and by the collect dialog after a save.
  */

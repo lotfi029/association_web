@@ -9,7 +9,7 @@ import { safeHttpResource } from '@util/safe-resource';
  * R2W5 / R2W8: «صندوق القرض» — `GET /api/finance/loans/fund-summary?from&to` (`Finance.Loans.View`): the cash identity
  * (opening + donations + collections − payouts + other income − other expenses ± transfers/adjustments ± reversals =
  * closing), then outstanding with borrowers, grants, write-offs and the donors. Every figure is the API's; «مصروفات أخرى
- * من صندوق القرض» is its own line (R10). Used on the loan dashboard and as a Reports-hub entry.
+ * من صندوق القرض» is its own line (R10). Used in «ملخص القروض».
  */
 @Component({
   selector: 'app-loan-fund-summary',
@@ -72,7 +72,7 @@ import { safeHttpResource } from '@util/safe-resource';
 })
 export class LoanFundSummaryView {
   protected readonly money = money;
-  /** Show the from / to pickers (the report); the dashboard shows the API's default period. */
+  /** Show the from / to pickers (the report); the summary shows the API's default period. */
   readonly withDates = input(false);
   protected readonly from = signal('');
   protected readonly to = signal('');

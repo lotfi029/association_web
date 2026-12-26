@@ -203,7 +203,7 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Finance rev. 2 (R2W0–R2W8, R2W-FU)
   floan: {
     dashboard: () =>
-      import('@features/finance/loans/dashboard/loan-dashboard').then((m) => m.LoanDashboardPage),
+      import('@features/finance/loans/now/loans-now-page').then((m) => m.LoansNowPage),
     loans: () => import('@features/finance/loans/list/loans-list').then((m) => m.LoansListPage),
     collections: () =>
       import('@features/finance/loans/collections/loan-collections').then(

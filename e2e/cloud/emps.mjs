@@ -1,7 +1,7 @@
 // «الموظفون» as a table (association_docs#173), live: the Admin, HR and a department manager, each on a desktop and a phone,
 // through the real /login. For each: the columns they may see, the three counts and the departments' counts (= the API), a count
 // that filters and is removed above the list, the search by national number, «تصفية» in the side window, an empty result with
-// «عرض الكل», a row that opens the person's page, and no failed call, no GUID, Arabic only, axe, every width.
+// «عرض الكل», a row that opens the person at the side (more in empwin.mjs), and no failed call, no GUID, Arabic only, axe, every width.
 //   node e2e/cloud/emps.mjs [role...]      Makes one lasting department (KPEMPS) with two people, managed by kproof.manager.
 import { must } from './api.mjs';
 import { failedCalls, latinWords, launch, log, login, Proof, ROLES, settled, visibleGuids, visit } from './login.mjs';
@@ -99,9 +99,10 @@ async function walk(s, role, view) {
   if (!phone && role === 'Admin') await proof.sweep(s, 'employees', { table: '[data-testid="employees-table"]' });
 
   await pg.locator(first).first().click({ position: { x: 4, y: 4 } });
-  await pg.waitForURL(/\/employees\/[0-9a-f-]{36}$/);
+  await pg.waitForURL(/\/employees\?open=[0-9a-f-]{36}$/);
+  await pg.locator('[data-testid="drawer-window"] [data-testid="employee-record"]').waitFor();
   await settled(pg);
-  check("a row opens the person's page", (await pg.locator('[data-testid="employee-profile"]').count()) === 1);
+  check('a row opens the person at the side', true);
   const failed = failedCalls(s.net);
   check('no refused or failed call', failed.length === 0, failed.join(' | '));
 }

@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, inject, input, linkedSignal, output, signal, Type, untracked } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -9,8 +11,11 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDialog } from '@ui/dialog/dialog';
+import { AmsDrawer, type DrawerChip, type DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { AmsRecordTop } from '@ui/record-top/record-top';
 import { EmployeeApiService } from '../services/employee-api.service';
 import {
   DepartmentSummary,
@@ -22,48 +27,154 @@ import {
 } from '../models/employee.model';
 import { safeHttpResource } from '@util/safe-resource';
 
+/** Route data of the pages that open a person: the lazy «الصلاحيات الخاصة» screen (app-root supplies it - a feature may not
+ * import another). */
+export interface EmployeeRecordRouteData {
+  readonly overrides: () => Promise<Type<unknown>>;
+}
+
 type EditDialog = 'info' | 'identity' | 'status' | 'grant' | 'reset' | 'role' | null;
+type RecordTab = 'file' | 'access' | 'exceptions';
+
+const ACCOUNT_ACTIONS = [
+  HrPermissions.Employees.ChangeStatus,
+  HrPermissions.Employees.GrantAccess,
+  HrPermissions.Employees.RevokeAccess,
+  HrPermissions.Employees.ResetPassword,
+  HrPermissions.Employees.Unlock,
+  HrPermissions.Employees.AssignRoles,
+  HrPermissions.Employees.AssignPermissions,
+] as const;
 
 /**
- * HR-REDESIGN (design B): «ملف الموظف» as cards - a side card (initials, name, number, status, department and the
- * actions) beside the sections «البيانات الشخصية», «العمل», «الدخول للنظام», «الأدوار» and «المطابخ». Every edit opens a
- * floating window (`ams-dialog`, a bottom sheet on a phone) - never an inline form or a side panel. It replaces the old
- * employee drawer and its tabs. EmployeeNumber / NationalId keep their own window behind `HR.Employees.UpdateIdentity`
- * (stacked with `.Update` on the API).
+ * An employee (association_docs#174): the side window of «الموظفون» (`?open=<id>`), and with `inPage` the page
+ * `/employees/:id` - one body, so the two never differ. Three tabs: «الملف», «الدخول والأدوار», and «الصلاحيات الخاصة» for who
+ * may manage exceptions. A button shows only when the reader may use it: the permission, not their own file, and
+ * `mayManage` from the API (a person who holds what the reader lacks); in the last two cases a line says why. A person
+ * outside the reader's scope is the API's 404 and reads «غير موجود أو خارج نطاقك».
  */
 @Component({
-  selector: 'app-employee-profile-body',
-  imports: [AmsButton, AmsConfirmDialog, AmsDialog, AmsField, AmsPill],
-  templateUrl: './employee-profile-body.html',
-  styleUrl: './employee-profile-body.scss',
+  selector: 'app-employee-record',
+  imports: [AmsButton, AmsConfirmDialog, AmsDialog, AmsDrawer, AmsField, AmsIcon, AmsPill, AmsRecordTop, NgComponentOutlet, NgTemplateOutlet],
+  templateUrl: './employee-record.html',
+  styleUrl: './employee-record.scss',
 })
-export class EmployeeProfileBody {
+export class EmployeeRecord {
   private readonly api = inject(EmployeeApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly loadOverrides = (inject(ActivatedRoute).snapshot.data as Partial<EmployeeRecordRouteData>).overrides;
   protected readonly permissions = inject(PermissionService);
   protected readonly HrPermissions = HrPermissions;
   protected readonly IdentityPermissions = IdentityPermissions;
   protected readonly formatDateOnly = formatDateOnly;
 
-  readonly detail = input.required<EmployeeDetail>();
-  readonly saved = output<void>();
+  /** Null closes the window. */
+  readonly employeeId = input<string | null>(null);
+  readonly inPage = input(false);
+  /** The tab to open first; an unknown one, or one the reader may not see, is «الملف». */
+  readonly startTab = input<string | null>(null);
+  readonly closed = output<void>();
+  /** The person changed, so the list under the window is read again. */
+  readonly changed = output<void>();
 
-  protected readonly initials = computed(() => {
-    const d = this.detail();
-    return `${d.firstNameAr.charAt(0)}${d.lastNameAr.charAt(0)}`;
+  protected readonly record = safeHttpResource<EmployeeDetail>(() => {
+    const id = this.employeeId();
+    return id ? `/api/employees/${id}` : undefined;
+  });
+  protected readonly person = computed(() => (this.record.hasValue() ? this.record.value() : undefined));
+  /** For the windows, which open only once the person is read. */
+  private readonly detail = computed(() => this.person()!);
+  protected readonly missing = computed(() => {
+    const status = (this.record.error() as { status?: number } | undefined)?.status;
+    return status === 404 || status === 403;
   });
 
+  // ---- the header ----
+  protected readonly name = computed(() => {
+    const d = this.person();
+    return d ? `${d.firstNameAr} ${d.lastNameAr}` : '';
+  });
+  protected readonly chips = computed<readonly DrawerChip[]>(() => {
+    const d = this.person();
+    return d ? [{ label: this.statusLabel(d.employmentStatus), tone: this.statusVariant(d.employmentStatus) }] : [];
+  });
+  protected readonly meta = computed(() => {
+    const d = this.person();
+    return d ? `${d.employeeNumber} · ${d.departmentNameAr}` : null;
+  });
+
+  // ---- the tabs ----
+  private readonly mayExceptions = computed(() => this.permissions.has(HrPermissions.Employees.AssignPermissions));
+  protected readonly tabs = computed<readonly DrawerTab[]>(() =>
+    this.person()
+      ? [
+          { id: 'file' satisfies RecordTab, label: 'الملف' },
+          { id: 'access' satisfies RecordTab, label: 'الدخول والأدوار' },
+          ...(this.mayExceptions() ? [{ id: 'exceptions' satisfies RecordTab, label: 'الصلاحيات الخاصة' }] : []),
+        ]
+      : [],
+  );
+  /** Another person starts at their own first tab. */
+  private readonly picked = linkedSignal<string | null, string | null>({
+    source: () => this.employeeId(),
+    computation: () => untracked(() => this.startTab()),
+  });
+  protected readonly tab = computed(() => this.tabs().find((t) => t.id === this.picked())?.id ?? 'file');
+  protected pickTab(id: string): void {
+    this.picked.set(id);
+  }
+  protected readonly pageLink = computed(() => {
+    const id = this.employeeId();
+    return id ? `/employees/${id}${this.tab() === 'file' ? '' : `?tab=${this.tab()}`}` : null;
+  });
+
+  /** The exceptions screen, read when its tab is first opened; it then stays, so what was marked in it is not lost when the
+   * reader looks at another tab. */
+  protected readonly overrides = signal<Type<unknown> | null>(null);
+  protected readonly exceptionsFor = signal<string | null>(null);
+
+  // ---- who may do what ----
+  protected readonly isSelf = computed(() => !!this.person() && this.permissions.employeeId() === this.person()?.id);
+  /** Holds something the reader lacks, so the API refuses changes to their sign-in and roles. */
+  protected readonly above = computed(() => this.person()?.mayManage === false && !this.isSelf());
+  protected readonly saysAbove = computed(() => this.above() && ACCOUNT_ACTIONS.some((p) => this.permissions.has(p)));
   protected readonly canUpdate = computed(() => this.permissions.has(HrPermissions.Employees.Update));
   protected readonly canIdentity = computed(
     () => this.canUpdate() && this.permissions.has(HrPermissions.Employees.UpdateIdentity),
   );
-  protected readonly canStatus = computed(() => this.permissions.has(HrPermissions.Employees.ChangeStatus));
-  protected readonly isSelf = computed(() => this.permissions.employeeId() === this.detail().id);
-  protected readonly canAssignRoles = computed(() => this.permissions.has(HrPermissions.Employees.AssignRoles));
-  protected readonly canPickRoles = computed(
-    () => this.canAssignRoles() && !this.isSelf() && this.permissions.has(IdentityPermissions.Roles.View),
+  protected readonly canStatus = computed(
+    () => this.permissions.has(HrPermissions.Employees.ChangeStatus) && !this.isSelf() && !this.above(),
   );
+  protected readonly canAssignRoles = computed(() => this.permissions.has(HrPermissions.Employees.AssignRoles));
+  protected readonly canChangeRoles = computed(() => this.canAssignRoles() && !this.isSelf() && !this.above());
+  protected readonly canPickRoles = computed(() => this.canChangeRoles() && this.permissions.has(IdentityPermissions.Roles.View));
+  protected mayAccount(permission: (typeof ACCOUNT_ACTIONS)[number]): boolean {
+    return this.permissions.has(permission) && !this.above();
+  }
+
+  constructor() {
+    // Another person: no window, password or refusal of the last one stays.
+    effect(() => {
+      this.employeeId();
+      untracked(() => {
+        this.dialog.set(null);
+        this.error.set(null);
+        this.generatedPassword.set(null);
+        this.confirmRevoke.set(false);
+        this.roleToRemove.set(null);
+      });
+    });
+    effect(() => {
+      const id = this.employeeId();
+      if (this.tab() !== 'exceptions') {
+        if (untracked(this.exceptionsFor) !== id) this.exceptionsFor.set(null);
+        return;
+      }
+      this.exceptionsFor.set(id);
+      if (!untracked(this.overrides)) void this.loadOverrides?.().then((c) => this.overrides.set(c));
+    });
+  }
 
   protected readonly dialog = signal<EditDialog>(null);
   protected readonly busy = signal(false);
@@ -74,14 +185,14 @@ export class EmployeeProfileBody {
     this.dialog() === 'info' ? '/api/departments/lookup' : undefined,
   );
   protected readonly departmentOptions = computed<readonly FieldOption[]>(() => {
-    const current = this.detail().departmentId;
+    const current = this.person()?.departmentId;
     return (this.departments.value() ?? [])
       .filter((d) => d.isActive || d.id === current)
       .map((d) => ({ value: d.id, label: d.nameAr }));
   });
 
   protected readonly assignedRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() =>
-    this.canAssignRoles() ? `/api/employees/${this.detail().id}/roles` : undefined,
+    this.canAssignRoles() && this.person() ? `/api/employees/${this.employeeId()}/roles` : undefined,
   );
   protected readonly allRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() =>
     this.dialog() === 'role' && this.canPickRoles() ? '/api/roles' : undefined,
@@ -153,6 +264,11 @@ export class EmployeeProfileBody {
     this.dialog.set(which);
   }
 
+  private reread(): void {
+    this.record.reload();
+    this.changed.emit();
+  }
+
   protected close(): void {
     this.dialog.set(null);
   }
@@ -166,7 +282,7 @@ export class EmployeeProfileBody {
       if (!keepOpen) this.dialog.set(null);
       this.assignedRoles.reload();
       this.toast.show(success, 'success');
-      this.saved.emit();
+      this.reread();
       return true;
     } catch (e: unknown) {
       this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.');
@@ -231,7 +347,7 @@ export class EmployeeProfileBody {
     try {
       const result = await firstValueFrom(this.api.grantAccessWithGeneratedPassword(this.detail().id));
       this.generatedPassword.set(result.password);
-      this.saved.emit();
+      this.reread();
     } catch (e: unknown) {
       this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.');
     } finally {

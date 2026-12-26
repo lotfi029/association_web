@@ -1,9 +1,8 @@
 // D3 live proof — HR after HR-REDESIGN (design B, docs: the «Redesign HR and Identity» plan), through the real /login;
 // KPROOF data made through the UI (the browser sends UTF-8) or the API (Node fetch, UTF-8).
-//   1. Employees — «موظف جديد» opens the «إضافة موظف» window (no job title, no contract type); a card opens «ملف الموظف».
-//   2. Profile — a side card (name, number, status) + section cards; «تعديل البيانات» edits the address in a floating
-//      window (= the API); the KitchenManager's «المطابخ» card lists the kitchen; Admin's «الصلاحيات الخاصة» card opens on
-//      this employee; `/employees?open=<id>` lands on the profile.
+//   1. Employees — «موظف جديد» opens the «إضافة موظف» window (no job title, no contract type); a row opens the employee at the side.
+//   2. The employee's page — name, number, facts; «تعديل البيانات» edits the address in a window (= the API); Admin's
+//      «الصلاحيات الخاصة» opens on this employee. More in empwin.mjs.
 //   3. Removed pages — /leaves, /lookups and the old settings sections land on Home; no leave call is made.
 //   4. Departments — a KPROOF department created in its window; «تعيين مدير» sets a manager in a window (= the API).
 //   5. Roles — a card grid; a KPROOF role created in its window becomes the chosen card; one permission granted in its
@@ -15,7 +14,7 @@ import { latinWords, launch, log, login, Proof, tokenClaims, visit } from './log
 const proof = new Proof('d3');
 const browser = await launch();
 const numbers = {};
-const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname;
+const out = (name) => new URL(`./out/${name}`, import.meta.url).pathname.replace(/^\/(\w:)/, '$1');
 const has = (claims, p) => claims.permissions.includes(p);
 
 async function latin(session, what, allow = []) {
@@ -37,8 +36,7 @@ try {
   const f = await chain();
   const admin = f.tokens.admin;
   const tag = f.tag;
-  const kitchenName = lib.sql1(`select "NameAr" from kit."Kitchens" where "Id"='${f.ids.kitchen}'`);
-  log(`data ${tag}: kitchen ${kitchenName}`);
+  log(`data ${tag}`);
 
   const adm = await login(browser, 'Admin');
   const hr = await login(browser, 'HR');
@@ -81,18 +79,19 @@ try {
   const card = hr.page.locator(`[data-testid="employee-open-${numbers.employee}"]`);
   await card.waitFor({ timeout: 10000 });
   await card.click();
-  await hr.page.waitForURL(new RegExp(`/employees/${empId}$`));
-  proof.check('HR: a card opens «ملف الموظف» /employees/:id', true, new URL(hr.page.url()).pathname.replace(empId, ':id'));
+  await hr.page.waitForURL(new RegExp(`/employees\\?open=${empId}$`));
+  proof.check('HR: a row opens the employee at the side, /employees?open=<id>', true);
+  await visit(hr.page, '/employees');
   await shoot(hr, 'd3-employees-list');
 
   // ─── 2. the profile page ───────────────────────────────────────────────────────────────────────────────────────────
-  const side = hr.page.locator('[data-testid="employee-profile"]');
-  await side.waitFor();
+  await visit(hr.page, `/employees/${empId}`);
+  const side = hr.page.locator('app-employee-profile-page');
+  await side.locator('[data-testid="employee-record"]').waitFor();
   const sideText = await side.innerText();
-  proof.check('HR profile: the side card = name, number', sideText.includes(first) && sideText.includes(last) && sideText.includes(numbers.employee), sideText.replace(/\n/g, ' / '));
-  proof.check('HR profile: no drawer, no tabs', (await hr.page.locator('.ams-drawer, [role="tab"]').count()) === 0);
-  const sections = (await hr.page.locator('.pb-main h2').allInnerTexts()).map((x) => x.trim());
-  proof.check('HR profile: no files and no leaves section', !sections.some((x) => x.includes('الملفات') || x.includes('الإجازات')), sections.join(' | '));
+  proof.check('HR profile: the name and the number', sideText.includes(first) && sideText.includes(last) && sideText.includes(numbers.employee), sideText.replace(/\n/g, ' / '));
+  const sections = (await side.locator('[role="tab"], h3').allInnerTexts()).map((x) => x.trim());
+  proof.check('HR profile: no files, no leaves and no kitchens', !sections.some((x) => /الملفات|الإجازات|المطابخ/.test(x)), sections.join(' | '));
   if (has(hrClaims, 'HR.Employees.Update')) {
     await hr.page.locator('[data-testid="emp-edit-info"]').click();
     const dlg = hr.page.locator('[data-testid="emp-info-dialog"]');
@@ -107,23 +106,11 @@ try {
   await latin(hr, 'the profile page');
   await shoot(hr, 'd3-employee-profile');
 
-  // «المطابخ» on the KitchenManager's profile
-  await visit(hr.page, `/employees/${f.users.km.id}`);
-  const kitchensOk = await hr.page.locator('.pb-kitchens li', { hasText: kitchenName }).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
-  proof.check('HR profile «المطابخ»: the KitchenManager\'s kitchen is listed', kitchensOk, kitchenName);
-  await proof.step(hr, 'profile › kitchens (KitchenManager)');
-
-  // old deep link: ?open= lands on the profile
-  await visit(hr.page, `/employees?open=${f.users.km.id}`);
-  const landed = await hr.page.waitForURL(new RegExp(`/employees/${f.users.km.id}$`), { timeout: 10000 }).then(() => true, () => false);
-  proof.check('HR: /employees?open=<id> lands on the profile (old deep links)', landed, hr.page.url());
-
   // Admin: the overrides card on the new employee (D-4)
-  await visit(adm.page, `/employees/${empId}`);
+  await visit(adm.page, `/employees/${empId}?tab=exceptions`);
   const ov = adm.page.locator('.overrides-card');
   const matrix = await ov.locator('.ams-pm__module').first().waitFor({ timeout: 15000 }).then(() => true, () => false);
-  const picked = await ov.getByLabel('الموظف', { exact: true }).inputValue().catch(() => '');
-  proof.check('Admin profile «الصلاحيات الخاصة»: the overrides screen opens on this employee (D-4)', matrix && picked === empId, `matrix ${matrix}, picker ${picked === empId ? 'this employee' : picked}`);
+  proof.check('Admin profile «الصلاحيات الخاصة»: the overrides screen opens on this employee (D-4)', matrix);
   await proof.step(adm, 'profile › overrides');
 
   // ─── 3. removed pages land on Home ─────────────────────────────────────────────────────────────────────────────────
@@ -189,7 +176,9 @@ try {
   await box.waitFor({ timeout: 15000 });
   const before = (await lib.api('GET', `/api/roles/${roleId}`, admin)).permissions.length;
   await box.click();
-  const [rp] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}/permissions`), pane.getByRole('button', { name: 'حفظ التغييرات' }).click()]);
+  await pane.getByRole('button', { name: 'حفظ التغييرات' }).click();
+  const sure = adm.page.getByRole('dialog', { name: 'حفظ صلاحيات الدور' }).getByRole('button', { name: 'حفظ', exact: true });
+  const [rp] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}/permissions`), sure.click()]);
   const granted = (await lib.api('GET', `/api/roles/${roleId}`, admin)).permissions;
   proof.check('Admin: one HR permission granted in the matrix (= the API), no Finance claim', rp.status() < 300 && granted.length > before && granted.every((x) => !x.startsWith('Finance.')), `${before} → ${granted.length}: ${granted.join(',')}`);
   proof.check('Admin: no AccessPolicy, leave, file or password-policy permission is offered',

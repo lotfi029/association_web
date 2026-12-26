@@ -61,8 +61,7 @@ export const EMPLOYMENT_STATUS_LABELS_AR: Record<EmploymentStatus, string> = {
 export const EMPLOYEES_MAX_PAGE_SIZE = 200;
 export const EMPLOYEES_DEFAULT_PAGE_SIZE = 20;
 
-/** `EmployeeDetail` (`Hr.Contracts/Employees/EmployeeContracts.cs:23-48`), wire shape — all 24
- * properties, read verbatim (HR-REDESIGN: no job title, contract type or profile image). */
+/** `EmployeeDetail` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape, read verbatim (HR-REDESIGN: no job title, contract type or profile image). */
 export interface EmployeeDetail {
   readonly id: string;
   readonly employeeNumber: string;
@@ -82,6 +81,8 @@ export interface EmployeeDetail {
   readonly notes: string | null;
   readonly lockoutEnd: string | null;
   readonly address: string | null;
+  /** False when the person holds a permission the reader lacks: the API then refuses changes to their sign-in and roles. */
+  readonly mayManage: boolean;
 }
 
 /** `UpdateEmployeeRequest` body (`EmployeeEndpoints.cs:79-82`) — no id, no nationalId, no

@@ -1,0 +1,281 @@
+@let d = person();
+<!-- «تعديل البيانات» and «تغيير الحالة»: in the window's footer, or at the top of the page. -->
+<ng-template #mainAction>
+  @if (canUpdate()) {
+    <ams-button variant="primary" (click)="open('info')" data-testid="emp-edit-info">تعديل البيانات</ams-button>
+  }
+</ng-template>
+<ng-template #otherActions>
+  @if (canStatus()) {
+    <ams-button variant="secondary" (click)="open('status')" data-testid="emp-change-status">تغيير الحالة</ams-button>
+  }
+</ng-template>
+<ng-template #changeNumber>
+  @if (canIdentity()) {
+    <button type="button" class="rec-link" (click)="open('identity')">تغيير<span class="sr-only"> الرقم الوظيفي أو القومي</span></button>
+  }
+</ng-template>
+
+@if (inPage()) {
+  <ams-record-top [heading]="name()" backLabel="الموظفون" backLink="/employees">
+    @if (d) {
+      <ams-pill recordStatus [variant]="statusVariant(d.employmentStatus)">{{ statusLabel(d.employmentStatus) }}</ams-pill>
+    }
+    @if (d) {
+      <span recordMeta>{{ meta() }}</span>
+    }
+    @if (d) {
+      <ng-container recordMain [ngTemplateOutlet]="mainAction" />
+    }
+    @if (d) {
+      <ng-container recordActions [ngTemplateOutlet]="otherActions" />
+    }
+  </ams-record-top>
+}
+
+<ams-drawer
+  sizeKey="employee"
+  [open]="!!employeeId()"
+  [title]="name() || 'ملف الموظف'"
+  [chips]="chips()"
+  [meta]="meta()"
+  [fullOnPhone]="true"
+  [pageLink]="pageLink()"
+  [tabs]="tabs()"
+  [activeTabId]="tab()"
+  (activeTabIdChange)="pickTab($event)"
+  (closed)="closed.emit()"
+>
+  @if (d) {
+    <div class="rec" data-testid="employee-record">
+      @switch (tab()) {
+        @case ('file') {
+          <section>
+            <h3>البيانات الشخصية</h3>
+            <dl class="rec-facts">
+              <div><dt>الاسم</dt><dd>{{ name() }}</dd></div>
+              <div><dt>الرقم القومي</dt><dd><bdi dir="ltr">{{ d.nationalId }}</bdi><ng-container [ngTemplateOutlet]="changeNumber" /></dd></div>
+              <div><dt>تاريخ الميلاد</dt><dd>{{ d.dateOfBirth ? formatDateOnly(d.dateOfBirth) : '—' }}</dd></div>
+              <div><dt>البريد الإلكتروني</dt><dd><bdi dir="ltr">{{ d.email || '—' }}</bdi></dd></div>
+              <div><dt>الهاتف</dt><dd><bdi dir="ltr">{{ d.phoneNumber || '—' }}</bdi></dd></div>
+              <div><dt>العنوان</dt><dd>{{ d.address || '—' }}</dd></div>
+            </dl>
+          </section>
+          <section>
+            <h3>العمل</h3>
+            <dl class="rec-facts">
+              <div><dt>الرقم الوظيفي</dt><dd><bdi dir="ltr">{{ d.employeeNumber }}</bdi><ng-container [ngTemplateOutlet]="changeNumber" /></dd></div>
+              <div><dt>القسم</dt><dd>{{ d.departmentNameAr }}</dd></div>
+              <div><dt>تاريخ التعيين</dt><dd>{{ formatDateOnly(d.hireDate) }}</dd></div>
+              <div><dt>الحالة الوظيفية</dt><dd>{{ statusLabel(d.employmentStatus) }}</dd></div>
+              @if (d.terminationDate) {
+                <div><dt>تاريخ انتهاء الخدمة</dt><dd>{{ formatDateOnly(d.terminationDate) }}</dd></div>
+              }
+              <div><dt>ملاحظات</dt><dd>{{ d.notes || '—' }}</dd></div>
+            </dl>
+          </section>
+        }
+        @case ('access') {
+          <ng-container [ngTemplateOutlet]="why" />
+          <section>
+            <h3>الدخول للنظام</h3>
+            <dl class="rec-facts">
+              <div>
+                <dt>حالة الدخول</dt>
+                <dd><ams-pill [variant]="d.hasSystemAccess ? 'success' : 'neutral'">{{ d.hasSystemAccess ? 'مفعّل' : 'بلا دخول' }}</ams-pill></dd>
+              </div>
+              <div><dt>تغيير كلمة المرور مطلوب</dt><dd>{{ d.mustChangePassword ? 'نعم' : 'لا' }}</dd></div>
+              @if (isLocked(d)) {
+                <div><dt>القفل</dt><dd><ams-pill variant="danger">الحساب مقفل</ams-pill></dd></div>
+              }
+            </dl>
+
+            @if (generatedPassword(); as pw) {
+              <div class="rec-generated" role="status">
+                <p>كلمة المرور المُولّدة (تُعرض مرة واحدة فقط):</p>
+                <code dir="ltr">{{ pw }}</code>
+              </div>
+            }
+            @if (!dialog() && error(); as msg) {
+              <p class="rec-error" role="alert">{{ msg }}</p>
+            }
+
+            <div class="rec-actions">
+              @if (!d.hasSystemAccess) {
+                @if (mayAccount(HrPermissions.Employees.GrantAccess)) {
+                  <ams-button variant="primary" [disabled]="busy()" (click)="open('grant')">منح الدخول بكلمة مرور</ams-button>
+                  <ams-button variant="secondary" [disabled]="busy()" (click)="grantGenerated()">منح مع توليد كلمة مرور</ams-button>
+                }
+              } @else {
+                @if (isLocked(d) && mayAccount(HrPermissions.Employees.Unlock)) {
+                  <ams-button variant="primary" [disabled]="busy()" (click)="unlock()">إلغاء القفل</ams-button>
+                }
+                @if (mayAccount(HrPermissions.Employees.ResetPassword)) {
+                  <ams-button variant="secondary" [disabled]="busy()" (click)="open('reset')" data-testid="emp-reset-password">إعادة تعيين كلمة المرور</ams-button>
+                }
+                @if (mayAccount(HrPermissions.Employees.RevokeAccess) && !isSelf()) {
+                  <ams-button variant="danger" [disabled]="busy()" (click)="confirmRevoke.set(true)">إلغاء صلاحية الدخول</ams-button>
+                }
+              }
+            </div>
+          </section>
+
+          @if (canAssignRoles()) {
+            <section>
+              <h3>الأدوار</h3>
+              @if (assignedRoles.isLoading() && !assignedRoles.hasValue()) {
+                <p class="rec-note">جارٍ التحميل…</p>
+              } @else if (assignedRoles.error()) {
+                <p class="rec-error" role="alert">تعذّر تحميل الأدوار.</p>
+              } @else if ((assignedRoles.value() ?? []).length === 0) {
+                <p class="rec-note">لا توجد أدوار مسندة.</p>
+              } @else {
+                <ul class="rec-roles">
+                  @for (role of assignedRoles.value() ?? []; track role.id) {
+                    <li>
+                      <div>
+                        <strong>{{ roleName(role) }}</strong>
+                        @if (role.description) {
+                          <span>{{ role.description }}</span>
+                        }
+                      </div>
+                      @if (canChangeRoles()) {
+                        <button type="button" class="rec-x" [disabled]="busy()" (click)="roleToRemove.set(role)" [attr.aria-label]="'إزالة دور ' + roleName(role)" [attr.title]="'إزالة دور ' + roleName(role)">
+                          <ams-icon name="x" [size]="18" />
+                        </button>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+              @if (canPickRoles()) {
+                <div class="rec-actions">
+                  <ams-button variant="secondary" (click)="open('role')" data-testid="emp-assign-role">إسناد دور</ams-button>
+                </div>
+              } @else if (canChangeRoles()) {
+                <p class="rec-note">إسناد دور جديد يتطلب صلاحية عرض الأدوار.</p>
+              }
+            </section>
+          }
+        }
+        @case ('exceptions') {
+          <ng-container [ngTemplateOutlet]="why" />
+        }
+      }
+      <!-- Stays while another tab is open, so what was marked in it is not lost. -->
+      @if (exceptionsFor(); as id) {
+        <section class="overrides-card" [hidden]="tab() !== 'exceptions'" data-testid="employee-exceptions">
+          @if (overrides(); as screen) {
+            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, readOnly: above() }" />
+          } @else {
+            <p class="rec-note">جارٍ التحميل…</p>
+          }
+        </section>
+      }
+    </div>
+  } @else if (missing()) {
+    <p class="rec-missing" role="status" data-testid="employee-missing">غير موجود أو خارج نطاقك.</p>
+  } @else if (record.error()) {
+    <p class="rec-missing" role="alert">تعذّر تحميل بيانات الموظف.</p>
+  } @else {
+    <p class="rec-missing" role="status">جارٍ التحميل…</p>
+  }
+
+  @if (d && !inPage() && (canUpdate() || canStatus())) {
+    <div amsDrawerFoot class="rec-foot">
+      <ng-container [ngTemplateOutlet]="mainAction" />
+      <ng-container [ngTemplateOutlet]="otherActions" />
+    </div>
+  }
+</ams-drawer>
+
+<!-- Why the buttons are missing. -->
+<ng-template #why>
+  @if (isSelf()) {
+    <p class="rec-why" role="note" data-testid="employee-why">هذا ملفك. لا يمكنك تغيير أدوارك أو صلاحياتك بنفسك.</p>
+  } @else if (saysAbove()) {
+    <p class="rec-why rec-why--warn" role="note" data-testid="employee-why">هذا الموظف يملك صلاحيات لا تملكها، فلا يمكنك تغيير دخوله أو أدواره أو صلاحياته. اطلب ذلك من مدير النظام.</p>
+  }
+</ng-template>
+
+<!-- ---- floating windows ---- -->
+<ams-dialog [open]="dialog() === 'info'" (openChange)="!$event && close()" title="تعديل البيانات" size="md" saveLabel="حفظ" [busy]="busy()" testId="emp-info-dialog" (saved)="saveInfo()">
+  <div class="rec-form">
+    <ams-field label="الاسم الأول" [value]="infoForm().firstNameAr" (valueChange)="setInfo('firstNameAr', $event)" />
+    <ams-field label="اسم العائلة" [value]="infoForm().lastNameAr" (valueChange)="setInfo('lastNameAr', $event)" />
+    <ams-field label="القسم" kind="select" [options]="departmentOptions()" [value]="infoForm().departmentId" (valueChange)="setInfo('departmentId', $any($event) ?? '')" />
+    <ams-field label="تاريخ التعيين" kind="date" [value]="infoForm().hireDate" (valueChange)="setInfo('hireDate', $event)" />
+    <ams-field label="تاريخ الميلاد" kind="date" [value]="infoForm().dateOfBirth" (valueChange)="setInfo('dateOfBirth', $event)" />
+    <ams-field label="البريد الإلكتروني" kind="email" [value]="infoForm().email" (valueChange)="setInfo('email', $event)" />
+    <ams-field label="الهاتف" [value]="infoForm().phoneNumber" (valueChange)="setInfo('phoneNumber', $event)" />
+    <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="setInfo('address', $event)" />
+    <div class="rec-form__wide">
+      <ams-field label="ملاحظات" kind="textarea" [value]="infoForm().notes" (valueChange)="setInfo('notes', $event)" />
+    </div>
+  </div>
+  @if (error(); as msg) {
+    <p class="rec-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'identity'" (openChange)="!$event && close()" title="الرقم الوظيفي والرقم القومي" saveLabel="حفظ" [busy]="busy()" (saved)="saveIdentity()">
+  <ams-field label="الرقم الوظيفي" [value]="identityForm().employeeNumber" (valueChange)="identityForm.set({ ...identityForm(), employeeNumber: $event })" />
+  <ams-field label="الرقم القومي" [value]="identityForm().nationalId" (valueChange)="identityForm.set({ ...identityForm(), nationalId: $event })" />
+  @if (error(); as msg) {
+    <p class="rec-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'status'" (openChange)="!$event && close()" title="تغيير الحالة الوظيفية" saveLabel="حفظ" [busy]="busy()" (saved)="saveStatus()">
+  <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusForm().status" (valueChange)="statusForm.set({ ...statusForm(), status: $any($event) })" />
+  @if (statusForm().status === 'Terminated') {
+    <ams-field label="تاريخ انتهاء الخدمة" kind="date" [value]="statusForm().terminationDate" (valueChange)="statusForm.set({ ...statusForm(), terminationDate: $event })" />
+  }
+  @if (error(); as msg) {
+    <p class="rec-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'grant'" (openChange)="!$event && close()" title="منح صلاحية الدخول" saveLabel="منح" [busy]="busy()" (saved)="saveGrant()">
+  <ams-field label="كلمة مرور أولية" kind="password" [value]="password()" (valueChange)="password.set($event)" />
+  <p class="rec-note">سيُطلب من الموظف تغييرها عند أول دخول.</p>
+  @if (error(); as msg) {
+    <p class="rec-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'reset'" (openChange)="!$event && close()" title="إعادة تعيين كلمة المرور" saveLabel="إعادة التعيين" [busy]="busy()" (saved)="saveReset()">
+  <ams-field label="كلمة مرور جديدة" kind="password" [value]="password()" (valueChange)="password.set($event)" />
+  @if (error(); as msg) {
+    <p class="rec-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-dialog [open]="dialog() === 'role'" (openChange)="!$event && close()" title="إسناد دور" saveLabel="إسناد" [busy]="busy()" (saved)="saveRole()">
+  <ams-field label="الدور" kind="select" [options]="roleOptions()" [value]="roleToAssign()" (valueChange)="roleToAssign.set($any($event) ?? '')" />
+  @if (error(); as msg) {
+    <p class="rec-error" role="alert">{{ msg }}</p>
+  }
+</ams-dialog>
+
+<ams-confirm-dialog
+  [open]="confirmRevoke()"
+  (openChange)="confirmRevoke.set($event)"
+  title="إلغاء صلاحية الدخول"
+  description="لن يتمكن الموظف من الدخول للنظام حتى تُمنح له الصلاحية من جديد."
+  confirmLabel="إلغاء الدخول"
+  [busy]="busy()"
+  (confirmed)="revoke()"
+  (dismissed)="confirmRevoke.set(false)"
+/>
+
+<ams-confirm-dialog
+  [open]="roleToRemove() !== null"
+  (openChange)="!$event && roleToRemove.set(null)"
+  title="إزالة الدور"
+  [description]="roleToRemove() ? 'إزالة دور «' + roleName(roleToRemove()!) + '» من هذا الموظف؟' : ''"
+  confirmLabel="إزالة"
+  [busy]="busy()"
+  (confirmed)="removeRole()"
+  (dismissed)="roleToRemove.set(null)"
+/>

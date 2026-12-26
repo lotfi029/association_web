@@ -50,12 +50,7 @@ try {
 
     if (role === 'Admin') {
       // The per-employee permission matrix lists the whole catalog
-      const select = (await openOverrides(s.page)).getByLabel('الموظف', { exact: true });
-      const values = await select.locator('option').evaluateAll((opts) => opts.map((o) => o.value).filter(Boolean));
-      await select.selectOption(values[values.length - 1]);
-      await s.page.waitForLoadState('networkidle');
-      // The matrix opens with every module collapsed (`[hidden]` bodies): the rows are rendered, not visible.
-      await s.page.waitForSelector('.ams-pm__row', { state: 'attached' });
+      await openOverrides(s.page);
       const rows = await s.page.locator('.ams-pm__row').count();
       const heads = await s.page.locator('.ams-pm__module-name').allInnerTexts();
       const catalog = await api('Admin', 'GET', '/api/permissions/catalog');

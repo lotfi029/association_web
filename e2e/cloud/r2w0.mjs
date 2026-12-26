@@ -46,11 +46,7 @@ try {
 
   // Admin: the permission matrix = 195 rows (INV3: was 200)
   const s = await login(browser, 'Admin');
-  const select = (await openOverrides(s.page)).getByLabel('الموظف', { exact: true });
-  const values = await select.locator('option').evaluateAll((opts) => opts.map((o) => o.value).filter(Boolean));
-  await select.selectOption(values[values.length - 1]);
-  await s.page.waitForLoadState('networkidle');
-  await s.page.waitForSelector('.ams-pm__row');
+  await openOverrides(s.page);
   const rows = await s.page.locator('.ams-pm__row').count();
   const text = await s.page.locator('body').innerText();
   proof.check('Admin: «الصلاحيات الخاصة» matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows`);

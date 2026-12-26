@@ -1,10 +1,11 @@
-import { Component, computed, effect, inject, linkedSignal, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { debounceTime, map } from 'rxjs';
+import { Component, computed, inject, linkedSignal, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { debounceTime } from 'rxjs';
 import { PagingQuery } from '@core/paging/paging-query';
 import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
+import { drawerParam } from '@core/router/drawer-param';
 import { openOnNewParam } from '@core/router/new-param';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
@@ -20,6 +21,7 @@ import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/
 import { countAr } from '@util/date';
 import { safeHttpResource } from '@util/safe-resource';
 import { EmployeeCreateForm } from '../create/employee-create-form';
+import { EmployeeRecord } from '../record/employee-record';
 import {
   DepartmentSummary,
   EMPLOYEES_DEFAULT_PAGE_SIZE,
@@ -61,9 +63,9 @@ const STATUS_TONES: Record<EmploymentStatus, PillVariant> = { Active: 'success',
 
 /**
  * «الموظفون» (association_docs#173): three counts that filter, the departments with their people, a search and «تصفية», then
- * the employees in a table with their roles, sign-in and status (cards on a phone). A row opens the person's page
- * (`/employees/:id`); an older `?open=<id>` link lands there too. The roles show only to who may read a person's roles: the API
- * sends them to nobody else.
+ * the employees in a table with their roles, sign-in and status (cards on a phone). A row opens the person
+ * in the side window (`?open=<id>`), whose full-page icon opens `/employees/:id`. The roles show only to who may read a
+ * person's roles: the API sends them to nobody else.
  */
 @Component({
   selector: 'app-employees-list-page',
@@ -81,14 +83,15 @@ const STATUS_TONES: Record<EmploymentStatus, PillVariant> = { Active: 'success',
     AmsStatCard,
     AmsTable,
     EmployeeCreateForm,
+    EmployeeRecord,
   ],
   templateUrl: './employees-list.html',
   styleUrl: './employees-list.scss',
 })
 export class EmployeesListPage {
   private readonly permissions = inject(PermissionService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+  /** The open person, in the address (`?open=<id>`), so the link can be sent. */
+  protected readonly opened = drawerParam();
 
   protected readonly canCreate = computed(() => this.permissions.has(HrPermissions.Employees.Create));
   private readonly canReadRoles = computed(
@@ -179,12 +182,6 @@ export class EmployeesListPage {
       .pipe(debounceTime(300), takeUntilDestroyed())
       .subscribe((text) => this.search.set(text.trim()));
 
-    /** An older `?open=<id>` deep link (the drawer era) opens the person's page. */
-    const openParam = toSignal(this.route.queryParamMap.pipe(map((p) => p.get('open'))), { initialValue: this.route.snapshot.queryParamMap.get('open') });
-    effect(() => {
-      const id = openParam();
-      if (id) void this.router.navigate(['/employees', id], { replaceUrl: true });
-    });
     openOnNewParam(() => this.canCreate(), () => true, () => this.showCreateForm.set(true));
   }
 
@@ -234,10 +231,6 @@ export class EmployeesListPage {
   /** A count that is on gives the whole list back. */
   protected pickFigure(figure: { readonly on: boolean; readonly filters: Filters }): void {
     this.filters.set(figure.on ? NO_FILTERS : figure.filters);
-  }
-
-  protected open(e: EmployeeListItem): void {
-    void this.router.navigate(['/employees', e.id]);
   }
 
   protected readonly rowId = (e: EmployeeListItem): string => e.id;

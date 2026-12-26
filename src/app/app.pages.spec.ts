@@ -13,7 +13,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, IdentityPermissions, InventoryPermissions, KitchenPermissions, SettingsPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { leaveGuard } from '@core/router/leave-guard';
 import { LEGACY_ROUTES } from '@core/router/legacy-routes';
-import type { EmployeeProfileRouteData } from '@features/employees/profile/employee-profile-page';
+import type { EmployeeRecordRouteData } from '@features/employees/record/employee-record';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 import { PermissionsPage } from '@features/permissions/page/permissions-page';
 // The chunks «التقارير» loads, loaded with this file: a test then times no download, only the page.
@@ -248,7 +248,7 @@ describe('«الموظفون» without the permissions tab', () => {
   it('the profile still brings the overrides screen', async () => {
     const segments = ['employees', ID].map((p) => new UrlSegment(p, {}));
     const profile = detailRoutes().find((r) => r.matcher?.(segments, {} as never, {} as never));
-    const { overrides } = profile!.data as EmployeeProfileRouteData;
+    const { overrides } = profile!.data as EmployeeRecordRouteData;
     expect(await overrides()).toBe(PermissionsPage);
   });
 

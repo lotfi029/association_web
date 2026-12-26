@@ -36,7 +36,7 @@ const BEN_SETTINGS_SEARCH: HubRouteData['sideSearch'] = {
 const DOCUMENTS_LIST: Loader = () =>
   import('@features/inventory/documents/list/documents-list').then((m) => m.DocumentsListPage);
 
-/** «الصلاحيات الخاصة» of «ملف الموظف»: the per-employee overrides screen, a section there and not a tab. */
+/** «الصلاحيات الخاصة» of an employee: the per-employee overrides screen, a tab of their window and of their page. */
 const EMPLOYEE_OVERRIDES: Loader = () =>
   import('@features/permissions/page/permissions-page').then((m) => m.PermissionsPage);
 
@@ -344,7 +344,9 @@ function hubRouteAt(page: IaPage, path: string): Route {
       ? { sideEntries: REPORT_ENTRIES, sideParam: 'r', sideLinks: REPORT_LINKS }
       : page.id === 'bset'
         ? { sideSearch: BEN_SETTINGS_SEARCH }
-        : {};
+        : page.id === 'emps'
+          ? { overrides: EMPLOYEE_OVERRIDES }
+          : {};
   const data: HubRouteData & { context?: string } = {
     pageId: page.id,
     loaders,
@@ -441,6 +443,7 @@ export function detailRoutes(): Route[] {
   return [
     {
       matcher: idMatcher('employees'),
+      providers: SIDE_WINDOWS,
       canMatch: [permissionGuard('HR.Employees.View')],
       loadComponent: () =>
         import('@features/employees/profile/employee-profile-page').then(

@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>الصناديق</h1>
-    <p>الصندوق العام وصندوق المطبخ صندوقان نظاميان لا يُعطَّلان. أموال المطبخ منفصلة؛ تمويله يتم بتحويل بين الحسابات.</p>
+    <p>رصيد كل صندوق، وما منه في البنك وما منه نقدًا. الصناديق النظامية لا تُوقف، وغيرها يتوقف حين يصبح رصيده صفرًا.</p>
   </div>
   @if (permissions.has(FinancePermissions.Funds.Manage)) {
     <div class="pagehead__actions">
@@ -31,19 +31,42 @@
   } @else if (rows().length === 0) {
     <ams-empty message="لا صناديق في نطاقك." />
   } @else {
-    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-table label="الصناديق" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [footer]="totals()" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="name" let-row>
-        {{ row.nameAr }}
-        @if (row.isSystem) {
-          <ams-pill variant="archived">نظامي</ams-pill>
-        }
+        <span class="frd-title">
+          <b>{{ row.nameAr }}</b>
+          <span class="frd-title__sub"><bdi dir="ltr">{{ row.code }}</bdi> · {{ enumLabel('fundKind', row.kind) }}</span>
+        </span>
+      </ng-template>
+      <ng-template amsCellTemplate="balance" let-row>
+        <strong class="fund-balance" [class.fund-balance--below]="row.balance < 0" data-testid="fund-row-balance">{{ money(row.balance) }}</strong>
+      </ng-template>
+      <ng-template amsCellTemplate="bank" let-row>
+        <span class="fund-part">
+          {{ money(row.bankBalance) }}
+          @if (partNote(row.bankBalance, row.balance); as note) {
+            <small>{{ note }}</small>
+          }
+        </span>
+      </ng-template>
+      <ng-template amsCellTemplate="cash" let-row>
+        <span class="fund-part">
+          {{ money(row.cashBalance) }}
+          @if (partNote(row.cashBalance, row.balance); as note) {
+            <small>{{ note }}</small>
+          }
+        </span>
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="activePill(row.isActive).variant">{{ activePill(row.isActive).label }}</ams-pill>
+        <span class="fund-pills">
+          @for (p of fundPills(row); track p.label) {
+            <ams-pill [variant]="p.variant">{{ p.label }}</ams-pill>
+          }
+        </span>
       </ng-template>
     </ams-table>
   }
 </ams-card>
-<p class="hint">صلاحية «كل الصناديق» تتجاوز قائمة المصرّح لهم. لمحاسب يرى صندوق المطبخ فقط: اسحب منه «كل الصناديق» وأضفه في «صلاحية الوصول» لصندوق المطبخ.</p>
+<p class="hint">صلاحية «كل الصناديق» تتجاوز قائمة المصرّح لهم. لمحاسب يرى صندوق المطبخ فقط: اسحب منه «كل الصناديق» وأضفه إلى «من يستخدم الصندوق» في إعدادات صندوق المطبخ.</p>
 
 <app-fund-drawer [fundId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

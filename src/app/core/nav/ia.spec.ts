@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as catalogModule from '@core/permissions/permissions';
-import { IA_GROUPS, IA_PAGES, MODULE_SETTINGS_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageLink, resolveTab, tabAllowed } from './ia';
+import { IA_GROUPS, IA_PAGES, MODULE_SETTINGS_PAGES, REPORT_CATEGORY_ICON, canOpen, pageAllowed, pageForPath, pageInMenu, pageLink, resolveTab, tabAllowed } from './ia';
 
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
 const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
@@ -31,22 +31,50 @@ describe('IA (D1)', () => {
     expect(tabs('ftx')).toEqual(['register الحركات', 'entries التسويات البسيطة', 'open المستحقات المفتوحة', 'parties حسابات الكفلاء والمستفيدين']);
     expect(tabs('facc')).toEqual(['accounts الخزائن والحسابات', 'reconciliations الجرد والمطابقة']);
     expect(tabs('ffund')).toEqual(['funds الصناديق']);
-    expect(tabs('floan')).toEqual(['dashboard اللوحة', 'loans المستفيدون والقروض', 'collections التحصيلات', 'setup أنواع التمويل والإعدادات']);
-    expect(tabs('fset')).toEqual(['categories بنود الإيرادات والمصروفات', 'settings إعدادات الحسابات']);
+    expect(tabs('floan')).toEqual(['dashboard المطلوب الآن', 'loans القروض', 'collections التحصيلات']);
+    expect(tabs('fset')).toEqual([
+      'categories بنود الإيرادات والمصروفات',
+      'loan-types أنواع التمويل',
+      'projects المشروعات',
+      'centers المراكز والقرى',
+      'settings إعدادات الحسابات',
+    ]);
     expect(fin.pages.flatMap((p) => p.tabs.flatMap((t) => (t.badgeKeys ?? []).map((key) => `${p.id}.${t.id} ${key}`)))).toEqual(['ftx.register fRev', 'floan.dashboard lnLate']);
   });
 
   it('the funds and the finance settings: each page for who may open one of its tabs, linked with the first of them', () => {
-    const menu = (...held: string[]) => ['ffund', 'fset'].filter((id) => pageAllowed(page(id), holder(...held)));
-    expect(menu('Finance.Funds.View')).toEqual(['ffund']);
-    expect(menu('Finance.Categories.View')).toEqual(['fset']);
-    expect(menu('Finance.Settings.Manage')).toEqual(['fset']);
+    const opens = (...held: string[]) => ['ffund', 'fset'].filter((id) => pageAllowed(page(id), holder(...held)));
+    expect(opens('Finance.Funds.View')).toEqual(['ffund']);
+    expect(opens('Finance.Categories.View')).toEqual(['fset']);
+    expect(opens('Finance.Loans.View')).toEqual(['fset']);
+    expect(opens('Finance.Settings.Manage')).toEqual(['fset']);
     // RR: the app-wide settings permission no longer opens a module's settings.
-    expect(menu('Settings.View')).toEqual([]);
+    expect(opens('Settings.View')).toEqual([]);
     expect(pageLink(page('ffund'), holder('Finance.Funds.View'))).toEqual({ path: '/finance/funds', query: null });
     expect(pageLink(page('fset'), holder('Finance.Categories.View'))).toEqual({ path: '/finance/settings', query: { tab: 'categories' } });
     expect(pageLink(page('fset'), holder('Finance.Settings.Manage'))).toEqual({ path: '/finance/settings', query: { tab: 'settings' } });
+    expect(pageLink(page('fset'), holder('Finance.Loans.View'))).toEqual({ path: '/finance/settings', query: { tab: 'loan-types' } });
     expect(pageForPath('/finance/funds/abc')?.id).toBe('ffund');
+  });
+
+  it('the finance settings are off the menu, for everybody; no other page is, and «إعدادات الوحدات» links to it', () => {
+    const everything = () => true;
+    expect(IA_PAGES.filter((p) => p.unlisted).map((p) => p.id)).toEqual(['fset']);
+    expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.filter((p) => pageInMenu(p, everything)).map((p) => p.label)).toEqual([
+      'الحسابات',
+      'الحركات',
+      'الخزائن والبنوك',
+      'الصناديق',
+      'القرض الحسن',
+    ]);
+    expect(MODULE_SETTINGS_PAGES).toContain('fset');
+    expect(pageForPath('/finance/settings')?.id).toBe('fset');
+    // Each section keeps the gate it had: the categories' own, the loans', the settings'.
+    expect(page('fset').tabs.map((t) => t.anyOf.join())).toEqual(['Finance.Categories.View', 'Finance.Loans.View', 'Finance.Loans.View', 'Finance.Loans.View', 'Finance.Settings.Manage']);
+    // Off the menu is not out of reach.
+    expect(canOpen('/finance/settings', holder('Finance.Categories.View'), 'categories')).toBe(true);
+    expect(pageInMenu(page('ksetup'), holder('Kitchen.Meals.View'))).toBe(true);
+    expect(pageInMenu(page('ksetup'), holder())).toBe(false);
   });
 
   it('association_docs#88: the five kitchen pages and their tabs; the page ids stay, a pin on the server holds them', () => {
@@ -215,7 +243,7 @@ describe('IA (D1)', () => {
 /** D2 (design v2): the side-list hubs and the permission catalog (what Home can create: `create-types.spec.ts`). */
 describe('IA (D2)', () => {
   it('lays out Settings as a side list and Reports as a catalog (UIA-R); the modules\' own settings are one section of links (#67)', () => {
-    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'ksetup', 'settings']);
+    expect(IA_PAGES.filter((p) => p.layout === 'side').map((p) => p.id)).toEqual(['bset', 'ksetup', 'fset', 'settings']);
     // RD2 (A4): the beneficiaries' settings moved out of the main hub into the module; «إعدادات الوحدات» links to them.
     expect(page('settings').tabs.map((t) => [t.id, t.label])).toEqual([
       ['letterhead', 'بيانات الجمعية'],
@@ -261,7 +289,7 @@ describe('IA (D4)', () => {
     const flat = (o: unknown): string[] => (typeof o === 'string' ? [o] : Object.values(o as object).flatMap(flat));
     const catalog = new Set(flat(catalogModule));
     const withActions = IA_PAGES.filter((p) => p.actions?.length);
-    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'spn', 'kmeals', 'ftx', 'floan']);
+    expect(withActions.map((p) => p.id)).toEqual(['docs', 'lend', 'spn', 'kmeals', 'floan']);
     for (const p of withActions) {
       for (const a of p.actions!) {
         expect(p.tabs.some((t) => t.id === a.tab), a.id).toBe(true);

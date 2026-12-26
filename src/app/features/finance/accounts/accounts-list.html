@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>الخزائن والبنوك</h1>
-    <p>كل حساب (خزينة أو بنك) يتبع صندوقًا واحدًا. الرصيد يُحسب من سجل الحركات ولا يُعدَّل يدويًا، ولا يقل عن صفر.</p>
+    <p>كل حساب (خزينة أو بنك) يتبع صندوقًا واحدًا. الرصيد يُحسب من سجل الحركات ولا يُعدَّل يدويًا، ولا يقل عن صفر. وتواريخ الحساب حتى آخر جرد أو مطابقة مقفلة.</p>
   </div>
   @if (canCreate() && fundOptions().length > 0) {
     <div class="pagehead__actions">
@@ -48,8 +48,6 @@
   </div>
 </ams-quick-create>
 
-<ams-kpi-row [items]="tiles()" label="الخزائن والبنوك" data-testid="accounts-tiles" />
-
 <ams-saved-views
   [views]="views"
   [counts]="viewCountsMap()"
@@ -68,41 +66,45 @@
 } @else if (listError(); as msg) {
   <ams-empty [message]="msg" />
 } @else {
-  <ams-card [flush]="true">
-    @if (rows().length === 0) {
-      <ams-empty message="لا حسابات بهذا العرض." />
-    } @else {
-      <ams-table data-testid="accounts-table" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
-        <ng-template amsCellTemplate="name" let-row>
-          <div class="frd-title">
-            <b>{{ row.nameAr }}</b>
-            <span class="frd-title__sub"><span dir="ltr">{{ row.number }}</span>@if (row.type === 'Bank' && row.bankName) { · {{ row.bankName }} }</span>
-          </div>
-        </ng-template>
-        <ng-template amsCellTemplate="type" let-row>
-          <ams-pill [variant]="row.type === 'Cash' ? 'accent' : 'info'">{{ row.type === 'Cash' ? 'خزينة' : 'بنك' }}</ams-pill>
-        </ng-template>
-        <ng-template amsCellTemplate="balance" let-row><span class="num" dir="ltr">{{ money(row.balance) }}</span></ng-template>
-        <ng-template amsCellTemplate="reconciled" let-row>
-          @if (row.lastReconciledOn) {
-            {{ formatDateOnly(row.lastReconciledOn) }}
-          } @else if (row.lastReconciledOn === null) {
-            <ams-pill variant="warning">لا يوجد</ams-pill>
-          } @else {
-            —
-          }
-        </ng-template>
-        <ng-template amsCellTemplate="status" let-row>
-          <ams-pill [variant]="activePill(row.isActive).variant">{{ activePill(row.isActive).label }}</ams-pill>
-        </ng-template>
-        <ng-template amsCellTemplate="next" let-row>
-          @if (nextStep(row); as step) {
-            <ams-button size="sm" [variant]="step.urgent ? 'primary' : 'secondary'" data-next="reconcile" (click)="reconcile(row, $event)">{{ step.label }}</ams-button>
-          }
-        </ng-template>
-      </ams-table>
+  <div class="acc-groups" data-testid="accounts-table">
+    @for (g of groups(); track g.type) {
+      <section class="acc-group" [attr.data-group]="g.type" [attr.aria-label]="g.title">
+        <div class="acc-group__head">
+          <h2>{{ g.title }}</h2>
+          <span class="muted">الإجمالي <strong class="num" data-testid="group-total">{{ money(g.total) }}</strong></span>
+        </div>
+        <ams-card [flush]="true">
+          <ams-table [label]="g.title" [columns]="g.columns" [rows]="g.rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+            <ng-template amsCellTemplate="name" let-row>
+              <div class="frd-title">
+                <b>{{ row.nameAr }}</b>
+                <span class="frd-title__sub"><span dir="ltr">{{ row.number }}</span>@if (row.type === 'Bank' && row.bankName) { · {{ row.bankName }} }</span>
+              </div>
+              @if (!row.isActive) {
+                <ams-pill [variant]="activePill(row.isActive).variant">{{ activePill(row.isActive).label }}</ams-pill>
+              }
+            </ng-template>
+            <ng-template amsCellTemplate="balance" let-row><strong class="num" dir="ltr">{{ money(row.balance) }}</strong></ng-template>
+            <ng-template amsCellTemplate="reconciled" let-row>
+              @if (isDue(row) && row.lastReconciledOn !== undefined) {
+                <ams-pill variant="warning" data-testid="account-due">{{ lastCheck(row) }}</ams-pill>
+              } @else {
+                {{ lastCheck(row) }}
+              }
+            </ng-template>
+            <ng-template amsCellTemplate="next" let-row>
+              @if (nextStep(row); as step) {
+                <ams-button size="sm" [variant]="step.urgent ? 'primary' : 'secondary'" data-next="reconcile" (click)="reconcile(row, $event)">{{ step.label }}</ams-button>
+              }
+            </ng-template>
+          </ams-table>
+        </ams-card>
+      </section>
+    } @empty {
+      <ams-card [flush]="true"><ams-empty message="لا حسابات بهذا العرض." /></ams-card>
     }
-  </ams-card>
+  </div>
 }
 
 <app-account-drawer [accountId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />
+<app-reconciliation-drawer [start]="start()" [accounts]="accounts.value() ?? []" (closed)="check.close()" (changed)="onChanged()" />

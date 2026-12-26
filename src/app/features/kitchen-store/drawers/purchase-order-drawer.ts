@@ -27,12 +27,14 @@ import {
   KitchenPermissions,
   SuppliersPermissions,
 } from '@core/permissions/permissions';
+import { fundCheck } from '@data/finance/fund-check';
 import { ItemsApiService } from '@data/inventory/items-api.service';
 import type { ResolvableUom } from '@data/inventory/models/item.model';
-import type {
-  PurchaseOrderDetail,
-  PurchaseOrderMoney,
-  PurchaseOrderLineDetail,
+import {
+  OPEN_PURCHASE_ORDER_STATUSES,
+  type PurchaseOrderDetail,
+  type PurchaseOrderMoney,
+  type PurchaseOrderLineDetail,
 } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { DocumentsApiService } from '@data/inventory/documents-api.service';
@@ -53,6 +55,7 @@ import { PurchaseReceipts } from '@data/kitchen/purchase-receipts';
 import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
 import { AmsEntityPicker } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsFundNote } from '@ui/fund-note/fund-note';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
@@ -98,6 +101,7 @@ const RECEIVED = 'الاستلام سُجّل';
     AmsDrawer,
     AmsEntityPicker,
     AmsField,
+    AmsFundNote,
     AmsNeedChips,
     AmsPrintPage,
     AmsReasonDialog,
@@ -493,6 +497,27 @@ export class PurchaseOrderDrawer {
     const id = this.currentId();
     return this.open() && id && this.canSeeMoney() ? `/api/inventory/purchase-orders/${id}/money` : undefined;
   });
+  /** The order's money is read again each time the order was. */
+  private moneyOf: PurchaseOrderDetail | undefined;
+  private readonly rereadMoney = effect(() => {
+    const d = this.detail.value();
+    const again = !!d && this.moneyOf?.id === d.id;
+    this.moneyOf = d;
+    if (again) untracked(() => this.moneyRes.reload());
+  });
+  /** association_docs#138: does the order's fund cover what remains to receive? A warning only. An order without a fund
+   * has nothing to check. */
+  protected readonly fund = fundCheck(() => {
+    const d = this.detail.value();
+    return d?.fundId && OPEN_PURCHASE_ORDER_STATUSES.includes(d.status) ? { url: `/api/inventory/purchase-orders/${d.id}`, record: d } : null;
+  });
+  /** The window's own note: for whoever has no figure of the fund in «المال والمالية», which shows the balance and what waits
+   * itself and only takes what is missing from the check. */
+  protected readonly fundNote = computed(() => {
+    const m = this.moneyRes.value();
+    if (this.canSeeMoney() && (m ? m.fundBalance !== null : this.moneyRes.isLoading())) return null;
+    return this.fund();
+  });
   protected moneyDocType(type: string): string {
     return type === 'Income' ? 'مرتجع مشتريات' : 'استلام';
   }
@@ -621,7 +646,6 @@ export class PurchaseOrderDrawer {
         if (here()) (this.receiveOpen() ? this.receiveError : this.error).set(this.receiptRefusal(error, sent));
       }
     });
-    if (this.canSeeMoney()) this.moneyRes.reload();
   }
 
   // ─── association_docs#97: the kitchen's one window ──────────────────────────────────────────
@@ -660,7 +684,6 @@ export class PurchaseOrderDrawer {
       if (here()) rows.reset();
       this.reread(here);
     }, (error) => this.receiptRefusal(error, sent));
-    if (this.canSeeMoney()) this.moneyRes.reload();
   }
 
   // ─── receive against the PO (INV3-W2b: the purchase receipt document) ───────────────────────

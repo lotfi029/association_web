@@ -1,6 +1,6 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { CreateFundCommand, FundAccessItem, FundSummary, UpdateFundRequest } from './models/fund.model';
+import type { CreateFundCommand, FundAccessItem, FundDocumentFilters, FundSummary, UpdateFundRequest } from './models/fund.model';
 
 /**
  * W8. `/api/finance/funds` — `Finance.Infrastructure/Endpoints/FundAccountCategoryEndpoints.cs` (`MapFunds`). Reads
@@ -9,6 +9,13 @@ import type { CreateFundCommand, FundAccessItem, FundSummary, UpdateFundRequest 
 @Injectable({ providedIn: 'root' })
 export class FundsApiService {
   private readonly http = inject(HttpClient);
+
+  /** The query string of `GET /funds/{id}/documents` (`Finance.Transactions.View`; its first page is 0). */
+  static documentParams(filters: FundDocumentFilters): HttpParams {
+    let params = new HttpParams().set('page', filters.page - 1).set('size', filters.size);
+    for (const key of ['from', 'to', 'search'] as const) if (filters[key].trim()) params = params.set(key, filters[key].trim());
+    return params;
+  }
 
   list(includeInactive = false) {
     return this.http.get<readonly FundSummary[]>('/api/finance/funds', { params: { includeInactive } });

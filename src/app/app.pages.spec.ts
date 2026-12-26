@@ -19,6 +19,7 @@ import { PermissionsPage } from '@features/permissions/page/permissions-page';
 // The chunks «التقارير» loads, loaded with this file: a test then times no download, only the page.
 import '@features/finance/categories/categories-list';
 import '@features/finance/funds/funds-list';
+import '@features/finance/loans/setup/loan-types-section';
 import '@features/finance/reports/finance-report-registry';
 import '@features/finance/settings/finance-settings-page';
 import '@features/inventory/reports/report-registry';
@@ -141,9 +142,9 @@ describe('detailRoutes (SFW)', () => {
 
 /** #67, #101: «الإعدادات» and the kitchen's settings ask before an unsaved card is left, also when just the section in the address changes. */
 describe('hubRoutes: leaving an unsaved card', () => {
-  it('is asked on «الإعدادات» and the kitchen\'s, and every section has its screen', () => {
+  it('is asked on «الإعدادات», the kitchen\'s and the finance ones, and every section has its screen', () => {
     const route = (path: string): Route => hubRoutes().find((r) => r.path === path)!;
-    for (const path of ['settings', 'kitchen/setup']) {
+    for (const path of ['settings', 'kitchen/setup', 'finance/settings']) {
       expect(route(path).canDeactivate, path).toEqual([leaveGuard]);
       expect(route(path).runGuardsAndResolvers, path).toBe('paramsOrQueryParamsChange');
     }
@@ -178,9 +179,86 @@ describe('the finance routes', () => {
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
   });
 
+  const FUND = { id: ID, code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: null, balance: 0, cashBalance: 0, bankBalance: 0, accountCount: 0 };
+  const bodies = (url: string): unknown => (url === `/api/finance/funds/${ID}` ? FUND : []);
+  const handle = (req: { url: string }) => of(new HttpResponse({ body: bodies(req.url) }));
+
+  it('a fund\'s page asks before a typed name is left, and stays or goes by the answer', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([...detailRoutes(), { path: 'home', children: [] }]),
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle } },
+        { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(`/finance/funds/${ID}`);
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const found = <T extends Element>(find: () => T | null | undefined): Promise<T> =>
+      vi.waitFor(
+        () => {
+          harness.detectChanges();
+          const it = find();
+          expect(it).toBeTruthy();
+          return it!;
+        },
+        { timeout: 4000, interval: 20 },
+      );
+    const button = (name: string) => found(() => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name));
+    (await found(() => el.querySelector<HTMLElement>('#tab-fund-settings'))).click();
+    const name = await found(() => el.querySelector<HTMLInputElement>('[data-testid="fund-form"] input'));
+    name.value = 'صندوق المدارس';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    harness.detectChanges();
+
+    const stays = router.navigateByUrl('/home');
+    (await button('متابعة التعديل')).click();
+    expect(await stays).toBe(false);
+    expect(router.url).toBe(`/finance/funds/${ID}`);
+    const goes = router.navigateByUrl('/home');
+    (await button('تجاهل التغييرات')).click();
+    expect(await goes).toBe(true);
+    expect(router.url).toBe('/home');
+  });
+
+  it('a money document\'s page asks before something typed is left', async () => {
+    const doc = { id: ID, number: 'EXP_0001', type: 'Expense', status: 'Draft', date: '2026-12-20', amount: 5, accountId: 'a', accountNameAr: 'الخزينة', categoryId: 'c', createdBy: 'sara', isSystemGenerated: false, hasAttachment: false };
+    const { harness, el } = await start(`/finance/transactions/${ID}`, null, (url) => (url === `/api/finance/transactions/${ID}` ? doc : []));
+    const router = TestBed.inject(Router);
+    const until = (check: () => void) =>
+      vi.waitFor(
+        () => {
+          harness.detectChanges();
+          check();
+        },
+        { timeout: 4000, interval: 20 },
+      );
+    const reference = () => [...el.querySelectorAll('label')].find((l) => l.textContent?.trim() === 'المرجع');
+    await until(() => expect(reference()).toBeDefined());
+    const input = el.querySelector<HTMLInputElement>(`#${reference()!.htmlFor}`)!;
+    const question = () => el.querySelector('[data-testid="confirm-window"]');
+    const answer = async (label: string) => {
+      await until(() => expect(question()?.textContent).toContain('تغييرات لم تُحفظ'));
+      [...question()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click();
+    };
+    input.value = 'م-1';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    harness.detectChanges();
+
+    const stays = router.navigateByUrl('/not-authorized');
+    await answer('متابعة التعديل');
+    expect(await stays).toBe(false);
+    expect([router.url, input.value]).toEqual([`/finance/transactions/${ID}`, 'م-1']);
+    const leaves = router.navigateByUrl('/not-authorized');
+    await answer('تجاهل التغييرات');
+    expect(await leaves).toBe(true);
+  });
+
   const FUNDS = 'app-funds-list-page';
   const CATEGORIES = 'app-categories-list-page';
   const SETTINGS = 'app-finance-settings-page';
+  const LOAN_TYPES = 'app-loan-types-section';
 
   it.each([
     // Who holds everything: the first choice of the redirect.
@@ -189,9 +267,15 @@ describe('the finance routes', () => {
     [null, '/finance/settings?tab=funds', '/finance/funds', FUNDS],
     [null, '/finance/settings?new=1', '/finance/funds?new=1', FUNDS],
     [null, '/settings?s=funds', '/finance/funds', FUNDS],
+    [null, '/finance/categories', '/finance/settings?tab=categories', CATEGORIES],
+    [null, '/settings?s=categories', '/finance/settings?tab=categories', CATEGORIES],
+    [null, '/settings?s=finance', '/finance/settings?tab=settings', SETTINGS],
+    [null, '/finance/loans?tab=setup', '/finance/settings?tab=loan-types', LOAN_TYPES],
     // One permission only: the bare address opens the tab that is theirs, and never refuses them.
     [['Finance.Settings.Manage'], '/finance/settings', '/finance/settings?tab=settings', SETTINGS],
     [['Finance.Categories.View'], '/finance/settings', '/finance/settings?tab=categories', CATEGORIES],
+    [['Finance.Loans.View'], '/finance/settings', '/finance/settings?tab=loan-types', LOAN_TYPES],
+    [['Finance.Loans.View'], '/finance/loans?tab=setup', '/finance/settings?tab=loan-types', LOAN_TYPES],
     [['Finance.Funds.View'], '/finance/funds', '/finance/funds', FUNDS],
     [['Finance.Funds.View'], '/finance/settings?tab=funds', '/finance/funds', FUNDS],
   ] as const)('a holder of %j: %s opens %s', async (held, from, to, screen) => {
@@ -225,13 +309,13 @@ describe('the finance routes', () => {
     }
   });
 
-  async function start(url: string, held: readonly string[] | null) {
+  async function start(url: string, held: readonly string[] | null, body: (url: string) => unknown = bodies) {
     const has = (p: string) => held === null || held.includes(p);
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([...LEGACY_ROUTES, ...hubRoutes(), { path: 'not-authorized', children: [] }]),
+        provideRouter([...LEGACY_ROUTES, ...detailRoutes(), ...hubRoutes(), { path: 'not-authorized', children: [] }]),
         provideHttpClient(),
-        { provide: HttpBackend, useValue: { handle: () => of(new HttpResponse({ body: [] })) } },
+        { provide: HttpBackend, useValue: { handle: (req: { url: string }) => of(new HttpResponse({ body: body(req.url) })) } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has, hasAny: (ps: readonly string[]) => ps.some(has) } },
         { provide: NavBadgeService, useValue: { count: () => null } },
       ],

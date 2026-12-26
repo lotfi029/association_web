@@ -107,7 +107,7 @@
         <div class="living">
           <section id="family-money" class="part" aria-label="الدخل والمصروفات">
             <app-family-money-tab [family]="b" [readOnly]="!!merged()" (changed)="onSaved()" />
-            <!-- PTY P6: the family's party account (received this year, last movement, «كشف الحساب»); the card gates itself. -->
+            <!-- The money the family received, from the documents that name it; the card gates itself. -->
             <app-family-finance-card [familyId]="b.id" />
           </section>
           <div class="living__side">

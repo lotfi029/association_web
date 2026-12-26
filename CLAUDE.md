@@ -74,7 +74,9 @@ with the matching API change.
   shows the rest. It opens where its route says (`AMS_WINDOW_PLACEMENT`: at the side in the modules above, else centred);
   some finance creates (FRD) also name `placement="side"` with a `formKey`.
 - **Finance menu:** «الحسابات» (`fov`), «الحركات» (`ftx`), «الخزائن والبنوك» (`facc`), «الصناديق» (`ffund`), «القرض الحسن»
-  (`floan`), and «إعدادات الحسابات» (`fset`: the categories and the settings) until it moves. Proof: `e2e/cloud/fin-menu.mjs`.
+  (`floan`). Proof: `e2e/cloud/fin-menu.mjs`. «إعدادات الحسابات» (`fset`, `/finance/settings`) is off the menu (`IaPage.unlisted`):
+  «إعدادات الوحدات» and a link on every finance page (`HubPage`) open it. Its sections are the categories, the loan types with
+  the loan days (set there only), the projects, the centres and villages, and the settings. Proof: `e2e/cloud/finset.mjs`.
 - **Finance (FRD, direction C).** Lists lead with saved views (`ui/saved-views`, stored at
   `ams.views.<employeeId>.<page>.<tab>`) whose counts use the list's own fund and scope (`shared/view-counts.ts`), and a
   «الخطوة التالية» column from the pure `shared/next-step.ts`, each button gated like its call. «ماذا بعد؟» comes from
@@ -91,7 +93,7 @@ with the matching API change.
 - **Screens.** `/finance/transactions?tab=parties` (`features/finance/party-accounts/`): the list with facets and KPI tiles, the
   account window (pockets, statement, waiting lines, move between pockets, close). The three party reports sit on the
   finance reports page. The register filters by party; the transaction drawer shows the document's party lines. The funds
-  are on `/finance/funds` (`ffund`), the categories and the finance settings on `/finance/settings` (`fset`); the old
+  are on `/finance/funds` (`ffund`), the categories, the loan setup and the finance settings on `/finance/settings` (`fset`); the old
   `/settings?s=…` links redirect there, and an old `/finance/settings` link to a fund goes to `/finance/funds`.
 - **The tab is any-of.** `parties` opens with `Finance.Transactions.View` **or** `Beneficiaries.Sponsorships.View`; the
   page guard is the union of its tabs' any-of. Every action (move, close, statement CSV) is gated like its button.
@@ -111,3 +113,5 @@ with the matching API change.
 - Data created for a proof uses the `KPROOF-` prefix. Never delete data (BR-007).
 - e2e proofs live in `e2e/cloud/*.mjs`. They check for no failed call, no GUID and no Latin text, and use
   `AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium` in the cloud. While building, run only the feature's proof.
+- To run a proof away from the dev database, use the API repo's test stack, `scripts/kproof/stack/stack.sh`; see
+  `association_docs/operations/development.md`.

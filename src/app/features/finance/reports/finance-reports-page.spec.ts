@@ -4,7 +4,8 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
+import { datePresetRange, todayCairo } from '@core/date/date';
+import { RECORD_WINDOW,RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { TYPING_DELAY_MS } from '@core/report/report-query';
 import { shown } from '@util/shown.fixture';
@@ -106,6 +107,26 @@ describe('FinanceReportsPage', () => {
     expect(address()['f.accountId']).toBeUndefined();
   });
 
+  it('a ready period of the summary is one request and stays marked; other dates mark none; no other report has them', async () => {
+    const { harness, el, settle } = await open('r=summary');
+    const marked = () => [...el.querySelectorAll('[data-testid="report-preset"] [aria-checked="true"]')].map((b) => b.getAttribute('data-segment'));
+    expect(marked()).toEqual(['thisMonth']);
+    const before = reportCalls('summary').length;
+    el.querySelector<HTMLButtonElement>('[data-testid="report-preset"] [data-segment="lastMonth"]')!.click();
+    await settle();
+    await settle();
+    const { from, to } = datePresetRange('lastMonth', todayCairo());
+    expect(address()).toMatchObject({ 'f.from': from, 'f.to': to });
+    expect(reportCalls('summary').slice(before).map((c) => [c.params.get('from'), c.params.get('to')])).toEqual([[from, to]]);
+    expect(marked()).toEqual(['lastMonth']);
+    await harness.navigateByUrl('/reports?m=finance&r=summary&f.from=2026-01-05&f.to=2026-01-09');
+    await settle();
+    expect(marked()).toEqual([]);
+    await harness.navigateByUrl('/reports?m=finance&r=cash');
+    await settle();
+    expect(el.querySelector('[data-testid="report-preset"]')).toBeNull();
+  });
+
   it('a paged report asks once for the rows the window holds, and offers at most the 200 its endpoint gives', async () => {
     answer = (req) => (/register|account-statement/.test(req.url) ? ok({ rows: [], totalCount: 450 }) : null);
     const { harness, el, settle } = await open('r=fund');
@@ -145,10 +166,10 @@ describe('FinanceReportsPage', () => {
       expect(opened).toEqual([{ kind: 'account', id: 'a2' }]);
     });
 
-    const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', createdAtUtc: '2026-12-01T10:00:00Z' };
+    const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', source: 'Kitchen', createdAtUtc: '2026-12-01T10:00:00Z' };
     const sorting = (el: Element) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
 
-    it('the register has the document first, its state in a pill, and every title sorts, who did it included', async () => {
+    it('the register has the document first, its state in a pill, and every title but «المصدر» sorts, who did it included', async () => {
       answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc], totalCount: 1 }) : null);
       const { el, settle } = await open('r=register');
       await settle();
@@ -157,6 +178,23 @@ describe('FinanceReportsPage', () => {
       expect(sorting(el)).toEqual(['المستند', 'الحالة', 'التاريخ', 'المبلغ', 'الصندوق', 'الحساب', 'البند', 'آلي', 'يحتاج مراجعة', 'أنشأه', 'أرسله', 'رحّله', 'رفضه', 'ألغاه']);
       el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
       expect(opened).toEqual([{ kind: 'transaction', id: 't1' }]);
+    });
+
+    it('the register says where each document came from and asks for one source; an API that does not send it shows «—»', async () => {
+      answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc, { ...doc, id: 't2', number: 'TX-2', source: undefined }], totalCount: 2 }) : null);
+      const { el, settle } = await open('r=register');
+      await settle();
+      const titles = [...el.querySelectorAll('thead th')].map((t) => t.textContent!.replace(/[↕↑↓]/, '').trim());
+      const at = titles.indexOf('المصدر');
+      expect(titles[at - 1]).toBe('يحتاج مراجعة');
+      expect([...el.querySelectorAll('tbody tr')].map((r) => r.children[at].textContent!.trim())).toEqual(['المطبخ', '—']);
+      const source = el.querySelector<HTMLSelectElement>('[data-filter="source"] select')!;
+      expect([...source.options].map((o) => o.textContent!.trim())).toEqual(['كل المصادر', 'المخزن', 'المطبخ', 'احتياجات الأسر', 'الكفالات', 'القرض الحسن', 'إدخال يدوي']);
+      source.value = 'Loans';
+      source.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+      expect(address()['f.source']).toBe('Loans');
+      expect(reportCalls('register').at(-1)!.params.get('source')).toBe('Loans');
     });
 
     it('a pressed title of the register is one request, from page 1, and the rows stay as they come', async () => {

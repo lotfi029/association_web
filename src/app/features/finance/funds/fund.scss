@@ -1,0 +1,134 @@
+@use '../../../../styles/breakpoints' as bp;
+
+// The funds list and a fund's window or page, on top of `../shared/finance.scss`.
+
+// ─── the list ────────────────────────────────────────────────────────────────────────────────────────────────────
+.fund-balance {
+  font-family: var(--font-num);
+  font-size: var(--fs-card);
+  color: var(--heading);
+
+  &--below {
+    color: var(--danger);
+  }
+}
+
+.fund-part {
+  display: inline-grid;
+  justify-items: end;
+
+  small {
+    font-size: var(--fs-label);
+    color: var(--text-2);
+  }
+}
+
+.fund-pills,
+.fund-doc__pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+// ─── the window and the page ─────────────────────────────────────────────────────────────────────────────────────
+.fund-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-block-end: var(--s3);
+
+  // The window's header says it on a wider screen.
+  &--window {
+    display: none;
+  }
+}
+
+.fund-waiting {
+  margin: var(--s3) 0 0;
+  color: var(--text-strong);
+}
+
+.fund-below {
+  margin: var(--s3) 0 0;
+}
+
+.fund-tabs {
+  margin-block: var(--s4) var(--s3);
+}
+
+.fund-doc {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--row-hover);
+  }
+
+  td {
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  &__open {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--heading);
+    font: inherit;
+    font-size: var(--fs-body);
+    font-weight: 700;
+    text-align: start;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  &__other {
+    color: var(--text-strong);
+  }
+}
+
+.fund-effect {
+  display: grid;
+  gap: var(--s1);
+  justify-items: start;
+
+  &__waiting {
+    color: var(--warning);
+  }
+}
+
+.fund-settings h3 {
+  margin: var(--s5) 0 var(--s2);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  color: var(--heading);
+
+  &:first-child {
+    margin-block-start: 0;
+  }
+}
+
+.fund-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+.fund-add {
+  margin-block-start: var(--s3);
+}
+
+@include bp.bp-phone {
+  .fund-state--window {
+    display: flex;
+  }
+
+  .fund-doc__open {
+    min-height: 44px;
+  }
+
+  .fund-effect {
+    justify-items: end;
+  }
+}

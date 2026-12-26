@@ -203,14 +203,12 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // Finance rev. 2 (R2W0–R2W8, R2W-FU)
   floan: {
     dashboard: () =>
-      import('@features/finance/loans/dashboard/loan-dashboard').then((m) => m.LoanDashboardPage),
+      import('@features/finance/loans/now/loans-now-page').then((m) => m.LoansNowPage),
     loans: () => import('@features/finance/loans/list/loans-list').then((m) => m.LoansListPage),
     collections: () =>
       import('@features/finance/loans/collections/loan-collections').then(
         (m) => m.LoanCollectionsPage,
       ),
-    setup: () =>
-      import('@features/finance/loans/setup/loan-setup-page').then((m) => m.LoanSetupPage),
   },
   // RAP (2026-12): the fasset and fpay loaders left with fixed assets and payroll posting.
   facc: {
@@ -226,10 +224,13 @@ const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   ffund: {
     funds: () => import('@features/finance/funds/funds-list').then((m) => m.FundsListPage),
   },
-  // FRD W7: «إعدادات الحسابات» (/finance/settings) - the tabs moved from /settings.
+  // «إعدادات الحسابات» (/finance/settings): the categories, the loan setup and the finance settings.
   fset: {
     categories: () =>
       import('@features/finance/categories/categories-list').then((m) => m.CategoriesListPage),
+    'loan-types': () => import('@features/finance/loans/setup/loan-types-section').then((m) => m.LoanTypesSection),
+    projects: () => import('@features/finance/loans/setup/loan-projects-section').then((m) => m.LoanProjectsSection),
+    centers: () => import('@features/finance/loans/setup/loan-places-section').then((m) => m.LoanPlacesSection),
     settings: () =>
       import('@features/finance/settings/finance-settings-page').then((m) => m.FinanceSettingsPage),
   },
@@ -316,7 +317,7 @@ const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
 ]);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */
-const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup']);
+const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup', 'fset']);
 
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];
@@ -598,6 +599,7 @@ export function detailRoutes(): Route[] {
         drawer: () => import('@features/finance/transactions/transaction-drawer').then((m) => m.TransactionDrawer),
       }),
       providers: SIDE_WINDOWS,
+      canDeactivate: [leaveGuard],
     },
     {
       ...record('entry', {
@@ -630,6 +632,7 @@ export function detailRoutes(): Route[] {
         missingText: FUND_MISSING,
         drawer: () => import('@features/finance/funds/fund-drawer').then((m) => m.FundDrawer),
       }),
+      canDeactivate: [leaveGuard],
       providers: SIDE_WINDOWS,
     },
     {

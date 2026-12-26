@@ -1,0 +1,39 @@
+// «المطلوب الآن»: the row's contact menu.
+.bad {
+  color: var(--danger);
+}
+
+.contact {
+  display: inline-block;
+
+  // Placed on the screen by `useFixedPopup`: the table's own scroller would cut it off.
+  &__menu {
+    position: fixed;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-input);
+    box-shadow: var(--shadow-modal);
+
+    button {
+      padding: var(--s2) var(--s3);
+      border: 0;
+      background: transparent;
+      text-align: start;
+      font: inherit;
+      color: inherit;
+
+      @media (max-width: 560px) {
+        min-height: 44px;
+      }
+
+      &:hover,
+      &:focus-visible {
+        background: var(--muted);
+      }
+    }
+  }
+}

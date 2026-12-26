@@ -184,6 +184,10 @@ export const ENUM_LABELS = {
     Accountant: 'محاسب',
     FinanceManager: 'مدير مالي',
     LoansOfficer: 'مسؤول القروض',
+    Auditor: 'مراجع داخلي',
+    BeneficiaryOfficer: 'باحث اجتماعي',
+    BeneficiariesManager: 'مدير شؤون المستفيدين',
+    SponsorshipOfficer: 'مسؤول الكفالات',
   },
   /** KS-W1 (D8): HR `EmploymentStatus` as sent in `RoleMember.employmentStatus`. */
   employmentStatus: {
@@ -286,6 +290,15 @@ export const ENUM_LABELS = {
     Approved: 'مُرحّل',
     Rejected: 'مرفوض',
     Cancelled: 'ملغي',
+  },
+  /** «المصدر»: the module a finance document came from. */
+  transactionSource: {
+    Inventory: 'المخزن',
+    Kitchen: 'المطبخ',
+    Needs: 'احتياجات الأسر',
+    Sponsorships: 'الكفالات',
+    Loans: 'القرض الحسن',
+    Manual: 'إدخال يدوي',
   },
   /** prototype `PM` */
   paymentMethod: {
@@ -676,6 +689,8 @@ export const ENUM_LABELS = {
   },
   partyStatus: { Active: 'نشط', Closed: 'مغلق' },
   partyDirection: { In: 'وارد', Out: 'صادر' },
+  /** What named a family on a document it received money by (`GET /api/finance/families/{id}/payments`; web-only words). */
+  familyPaymentSource: { Direct: 'صرف مباشر', Need: 'احتياج', Sponsorship: 'كفالة', Loan: 'قرض حسن' },
   /** The execute body's `choice` (decision 12). */
   chargeChoice: { Own: 'من رصيده', AssociationPaysRest: 'الباقي من أموال الجمعية' },
   /** An SPN payment's / order's state in Finance (`financeState` on the SPN lists) - twin of the API's SponsorshipDocumentState labels. */

@@ -77,9 +77,9 @@ try {
       await s.page.locator('.pagehead ams-menu-button button').click();
       await s.page.locator('.pagehead ams-menu-button [data-action-id="expense"]').click();
       await s.page.waitForURL((u) => u.pathname === '/finance/transactions' && !u.searchParams.has('new') && !u.searchParams.has('kind'), { timeout: 15000 });
-      // The create is a floating window now (ams-quick-create, testId transaction-create), no longer a side drawer.
-      const dh = await s.page.locator('[data-testid="transaction-create"] [id^="ams-dialog-title-"]').first().innerText({ timeout: 10000 }).catch(() => '');
-      proof.check('Accountant «تسجيل حركة › صرف» → the «صرف» window (`new`, `kind` dropped)', dh.trim() === 'صرف', dh);
+      // The create is the side window (ams-quick-create, testId transaction-create on its body).
+      const dh = await s.page.locator('[data-testid="drawer-window"]:has([data-testid="transaction-create"]) h2').first().innerText({ timeout: 10000 }).catch(() => '');
+      proof.check('Accountant «تسجيل حركة › صرف» → the «صرف» window (`new`, `kind` dropped)', dh.trim() === 'صرف جديد', dh);
       await proof.step(s, 'new expense from the overview');
       await s.page.keyboard.press('Escape');
     }

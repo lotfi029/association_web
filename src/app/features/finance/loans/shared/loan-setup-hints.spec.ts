@@ -78,11 +78,11 @@ describe('loanSetupHints (LOAN-DELIVERY LD-4)', () => {
     expect(run({ availableBalance: 0, largestAccountAvailable: 0, activeProducts: 0 }, null).byKey.balance.ok).toBe(false);
   });
 
-  it('③ ④ ⑤ each ⚠️ → the setup link with Loans.Setup', () => {
+  it('③ ④ ⑤ each ⚠️ → its own section of the settings, ready to add, with Loans.Setup', () => {
     const h = run({ activeProducts: 0, centersWithActiveVillage: 0, activeProjects: 0 });
-    for (const key of ['product', 'place', 'project'] as const) {
+    for (const [key, label, tab] of [['product', 'أنواع التمويل', 'loan-types'], ['place', 'المراكز والقرى', 'centers'], ['project', 'المشروعات', 'projects']] as const) {
       expect(h.byKey[key].ok).toBe(false);
-      expect(h.byKey[key].link).toEqual({ label: 'أنواع التمويل والإعدادات', path: '/finance/loans', query: { tab: 'setup' } });
+      expect(h.byKey[key].link).toEqual({ label, path: '/finance/settings', query: { tab, new: '1' } });
     }
   });
 

@@ -188,6 +188,8 @@ describe('legacy routes (D1)', () => {
     ['/settings?s=finance', '/finance/settings?tab=settings'],
     ['/finance/categories', '/finance/settings?tab=categories'],
     ['/finance/categories?open=c1', '/finance/settings?open=c1&tab=categories'],
+    ['/finance/loans?tab=setup', '/finance/settings?tab=loan-types'],
+    ['/finance/settings?tab=projects&new=1', '/finance/settings?tab=projects&new=1'],
   ])('the funds and the finance settings: %s → %s, and it stays there', (from, to) => {
     expect(legacyUrl(from)).toBe(to);
     expect(legacyUrl(to)).toBe(to);
@@ -254,6 +256,19 @@ describe('legacy routes (D1)', () => {
     const part = asked !== id ? asked : at.searchParams.get('part');
     return `${page.id}.${tab?.id ?? 'NO SUCH TAB'}${part ? `/${part}` : ''}`;
   };
+
+  // «القرض الحسن»: three lists; «المطلوب الآن» kept the id of the board it replaced.
+  it.each([
+    ['/finance/loans', 'floan.dashboard'],
+    ['/finance/loans?tab=dashboard&center=c1&village=v1', 'floan.dashboard'],
+    ['/finance/loans?tab=loans&status=Late', 'floan.loans'],
+    ['/finance/loans?tab=pending', 'floan.loans/pending'],
+    ['/finance/loans?tab=collections', 'floan.collections'],
+    // Its setup is among the module's settings.
+    ['/finance/loans?tab=setup', 'fset.loan-types'],
+  ])('the loans page: %s opens %s', (url, place) => {
+    expect(opens(url)).toBe(place);
+  });
 
   it.each([
     // «المطبخ»

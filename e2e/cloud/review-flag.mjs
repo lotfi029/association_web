@@ -1,12 +1,12 @@
-// «تمت المراجعة»: the way out of «تحتاج إجراء» for a posted document that is flagged for review. Live web proof, through
+// «تمت المراجعة»: the way out of «تحتاج مراجعة» for a posted document that is flagged for review. Live web proof, through
 // the real /login. A loan collection whose amount differs from the installment posts at once and flagged; nothing else
 // about it is waiting.
 //   Data: KPROOF-REVIEW {tag} through the API (UTF-8 from node; nothing deleted): one paid-out loan (installment 900) and
 //   four collections of 500, two for each width.
 //   1  kproof.frdclerk (no role; Transactions.View, neither Loans.Manage nor Transactions.Reverse), desktop and phone: the
 //      register's row offers «مراجعة», the window shows the note and no «تمت المراجعة»
-//   2  Admin, desktop: the finance home offers «مراجعة» on a flagged posted document, never «ترحيل», and it opens the window
-//   3  Admin, desktop and phone, the register: the collection is under «تحتاج إجراء» with «مراجعة»; its window's «تمت
+//   2  Admin, desktop: the finance home lists the waiting documents only, so the flagged posted one is not there
+//   3  Admin, desktop and phone, the register: the collection is under «تحتاج مراجعة» with «مراجعة»; its window's «تمت
 //      المراجعة» calls the loans' route, the note goes, the open history is read again, the row leaves the view and the
 //      view's count follows
 //   4  Admin, desktop and phone, the collections tab: the row shows «تحتاج مراجعة»; «تمت المراجعة» on it clears it in place,
@@ -61,12 +61,12 @@ async function pressReviewed(page, button, label) {
 /** The review calls a session made since `from`. */
 const reviewCalls = (s, from) => s.net.slice(from).filter((c) => c.method === 'POST' && c.path.endsWith('/review')).map((c) => `${c.status} ${c.path}`);
 
-/** The register on «تحتاج إجراء», searched for one document. */
-async function openNeedsAction(page, number) {
+/** The register on «تحتاج مراجعة», searched for one document. */
+async function openFlagged(page, number) {
   await visit(page, '/finance/transactions?tab=register');
-  await page.locator('[data-view="action"]').click();
+  await page.locator('[data-view="review"]').click();
   await settled(page);
-  await page.locator('.frd-tools__search input').fill(number);
+  await tid(page, 'register-search').fill(number);
   await settled(page);
 }
 
@@ -136,10 +136,10 @@ async function clerk(browser, width, d) {
   const { permissions } = await tokenClaims(page);
   const extra = ['Finance.Loans.Manage', 'Finance.Transactions.Reverse'].filter((p) => permissions.includes(p));
   proof.check(`clerk ${width.name}: may read documents, may not review`, permissions.includes('Finance.Transactions.View') && extra.length === 0, extra.join(', '));
-  await openNeedsAction(page, d.number);
+  await openFlagged(page, d.number);
   const next = rowIn(page, 'transactions-table', d.id).locator('[data-next="open"]');
   proof.check(`clerk ${width.name}: the row offers «مراجعة»`, (await next.count()) === 1 && (await next.innerText()).trim() === 'مراجعة', '');
-  await next.click();
+  await next.locator('button').click();
   const banner = tid(page, 'needs-review-banner');
   await banner.waitFor({ timeout: 10000 });
   await settled(page);
@@ -149,36 +149,27 @@ async function clerk(browser, width, d) {
   await s.context.close();
 }
 
-/** 2: the finance home. Its queue reads the 5 newest documents and may show 4 of them. */
-async function home(s) {
+/** 2: the finance home lists what waits to post, so a flagged document that is posted is not on it. */
+async function home(s, d) {
   const { page } = s;
-  const newest = (await must('Admin', 'GET', '/api/finance/transactions?needsAction=true&page=1&size=5')).items.slice(0, 4);
-  const d = newest.find((t) => t.status === 'Approved' && t.needsReview);
-  if (!d) {
-    log('home: no flagged posted document among the 4 newest - the home row is not checked');
-    return;
-  }
   await visit(page, '/finance');
+  await tid(page, 'home-docs').waitFor({ timeout: 15000 });
   await settled(page);
-  const row = page.locator(`[data-attention-id="tx:${d.id}"]`);
-  const text = (await row.innerText()).replace(/\s+/g, ' ');
-  const buttons = (await row.locator('button').allInnerTexts()).map((t) => t.trim());
-  proof.check('home: a flagged posted document offers «مراجعة» only', buttons.join('|') === 'مراجعة' && text.includes('تحتاج مراجعة'), text);
-  await row.locator('button').click();
-  await tid(page, 'needs-review-banner').waitFor({ timeout: 10000 });
-  await settled(page);
-  await clean(s, 'home opens the flagged document');
+  proof.check('home: a flagged posted document is not among the waiting ones', (await page.locator(`[data-attention-id="${d.id}"]`).count()) === 0, d.number);
+  const { totalCount } = await must('Admin', 'GET', '/api/finance/transactions?status=Draft&page=1&size=1');
+  proof.check('home: its figure is the drafts alone', Number((await tid(page, 'home-docs-count').innerText()).replace(/\D/g, '')) === totalCount, `${totalCount}`);
+  await clean(s, 'home');
 }
 
 /** 3: cleared from the document's window. */
 async function fromWindow(s, width, d) {
   const { page } = s;
   const label = `window ${width.name}`;
-  await openNeedsAction(page, d.number);
+  await openFlagged(page, d.number);
   const row = rowIn(page, 'transactions-table', d.id);
   const next = row.locator('[data-next]');
-  proof.check(`${label}: under «تحتاج إجراء» with «مراجعة»`, (await next.count()) === 1 && (await next.innerText()).trim() === 'مراجعة', (await row.allInnerTexts()).join(' ').replace(/\s+/g, ' '));
-  await next.click();
+  proof.check(`${label}: under «تحتاج مراجعة» with «مراجعة»`, (await next.count()) === 1 && (await next.innerText()).trim() === 'مراجعة', (await row.allInnerTexts()).join(' ').replace(/\s+/g, ' '));
+  await next.locator('button').click();
   const banner = tid(page, 'needs-review-banner');
   await banner.waitFor({ timeout: 10000 });
   await tid(page, 'history-toggle').click();
@@ -196,9 +187,9 @@ async function fromWindow(s, width, d) {
 
   await tid(page, 'drawer-close').click();
   await proof.until(`${label}: the row left the view`, async () => (await row.count()) === 0);
-  const { totalCount } = await must('Admin', 'GET', '/api/finance/transactions?needsAction=true&page=1&size=1');
-  const shown = await readUntil(() => viewCount(page, 'action'), (n) => n === totalCount);
-  proof.check(`${label}: «تحتاج إجراء» counts what is left`, shown === totalCount, `chip ${shown}, API ${totalCount}`);
+  const { totalCount } = await must('Admin', 'GET', '/api/finance/transactions?needsAction=true&needsReview=true&page=1&size=1');
+  const shown = await readUntil(() => viewCount(page, 'review'), (n) => n === totalCount);
+  proof.check(`${label}: «تحتاج مراجعة» counts what is left`, shown === totalCount, `chip ${shown}, API ${totalCount}`);
   await clean(s, `${label} after`);
 }
 
@@ -233,7 +224,7 @@ try {
     const [first, second] = docs.slice(i * 2, i * 2 + 2);
     await clerk(browser, width, first);
     const s = await login(browser, 'Admin', width.options);
-    if (width.name === 'desktop') await home(s);
+    if (width.name === 'desktop') await home(s, first);
     await fromWindow(s, width, first);
     await fromCollections(s, width, second);
     await s.context.close();

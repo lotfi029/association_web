@@ -1,4 +1,4 @@
-import { formatDateOnly, formatInstantCairo } from '@core/date/date';
+import { type DateRangePreset, formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { money, number } from '@core/format/format';
 import type { RecordRef } from '@core/nav/record-window';
 import type { LoanFundSummary } from '@data/finance/models/loan.model';
@@ -14,6 +14,10 @@ import type {
   KitchenFinanceReport,
   MovementReport,
   RegisterPage,
+  SummaryAccount,
+  SummaryFigures,
+  SummaryLoans,
+  SummaryReport,
 } from '@data/finance/models/finance-report.model';
 import type { PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
@@ -38,6 +42,7 @@ export type FinanceReportFilterKind =
   | 'category'
   | 'transactionType'
   | 'transactionStatus'
+  | 'transactionSource'
   /** PTY P6: Sponsor / Family / Association (empty = the API's default, Sponsor). */
   | 'partyType';
 
@@ -119,6 +124,8 @@ export interface FinanceReportDef {
    * المُرحّلة فقط». Every other report reads approved (or posted) money only. */
   readonly allStates?: true;
   readonly filters: readonly FinanceReportFilterDef[];
+  /** The ready periods above the filters; each sets `from` and `to`. */
+  readonly periods?: readonly DateRangePreset[];
   /** `page`/`size` paging (account statement, register): ≤ 200 on screen, one ≤ 5000 page for the CSV. */
   readonly paged?: boolean;
   /** The columns the endpoint of a paged report sorts by (`sort`); its files and the paper follow the same sort. */
@@ -244,6 +251,7 @@ const REGISTER_COLUMNS: readonly FinanceReportColumn[] = [
   { key: 'category', label: 'البند' },
   { key: 'system', label: 'آلي' },
   { key: 'review', label: 'يحتاج مراجعة' },
+  { key: 'source', label: 'المصدر' },
   { key: 'created', label: 'أنشأه' },
   { key: 'submitted', label: 'أرسله' },
   { key: 'approved', label: 'رحّله' },
@@ -251,8 +259,103 @@ const REGISTER_COLUMNS: readonly FinanceReportColumn[] = [
   { key: 'cancelled', label: 'ألغاه' },
 ];
 
+// ─── «ملخص الحسابات» ───────────────────────────────────────────────────────────────────────────────────────────────
+const summaryFigures = (f: SummaryFigures) => ({
+  opening: amount(f.opening),
+  income: amount(f.income),
+  expense: amount(f.expense),
+  net: amount(f.net),
+  other: amount(f.other),
+  closing: amount(f.closing),
+});
+
+function summaryAccounts(place: string, accounts: readonly SummaryAccount[], opening: number, closing: number): FinanceReportTable {
+  return {
+    title: `أرصدة البنك والخزائن: ${place}`,
+    columns: [
+      { key: 'name', label: 'الحساب' },
+      { key: 'type', label: 'النوع' },
+      { key: 'opening', label: 'أول الفترة', numeric: true },
+      { key: 'closing', label: 'آخر الفترة', numeric: true },
+    ],
+    rows: accounts.map((a) => ({ name: accountCell(a), type: enumLabel('accountType', a.type), opening: amount(a.opening), closing: amount(a.closing) })),
+    footer: { name: `إجمالي ${place}`, opening: money(opening), closing: money(closing) },
+    empty: 'لا حسابات من هذا النوع في النطاق.',
+  };
+}
+
+function summaryLoans(loans: SummaryLoans): FinanceReportTable {
+  // Not «متأخر»: an installment of the period may not be due yet, and what was collected may be of an earlier one.
+  const way = loans.difference > 0 ? ' (المحصَّل أقل من المطلوب)' : loans.difference < 0 ? ' (المحصَّل أكثر من المطلوب)' : '';
+  return {
+    title: 'القرض الحسن: المحصَّل من المطلوب',
+    fixedOrder: true,
+    columns: [
+      { key: 'item', label: 'البيان' },
+      { key: 'amount', label: 'القيمة', numeric: true },
+    ],
+    rows: [
+      { item: 'المطلوب في الفترة', amount: money(loans.required) },
+      { item: 'المحصَّل', amount: money(loans.collected) },
+      { item: `الفرق${way}`, amount: money(loans.difference) },
+    ],
+  };
+}
+
 // ─── the reports ───────────────────────────────────────────────────────────────────────────────────────────────────
 export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
+  {
+    // association_docs#141: `GET /reports/summary`. First on purpose: the manager judges the month from it.
+    key: 'summary',
+    group: 'الصناديق والحسابات',
+    path: 'summary',
+    label: 'ملخص الحسابات',
+    description: 'ما دخل وما خرج والصافي لكل صندوق في الفترة، وأرصدة البنك والخزائن، والمحصَّل من القروض مقارنًا بالمطلوب — من الحركات المُرحّلة في صناديق نطاقك.',
+    requires: ['from', 'to'],
+    filters: [FROM, TO, FUND_OPTIONAL],
+    periods: ['thisMonth', 'lastMonth', 'yearStart'],
+    view: (data) => {
+      const r = data as SummaryReport;
+      const accountsOf = (type: string) => r.accounts.filter((a) => a.type === type);
+      return {
+        metrics: [],
+        tables: [
+          {
+            title: 'الدخل والمصروف بحسب الصندوق',
+            columns: [
+              { key: 'fund', label: 'الصندوق' },
+              { key: 'opening', label: 'أول الفترة', numeric: true },
+              { key: 'income', label: 'دخل', numeric: true },
+              { key: 'expense', label: 'مصروف', numeric: true },
+              { key: 'net', label: 'الصافي', numeric: true },
+              { key: 'other', label: 'تحويلات وقروض وفروق', numeric: true },
+              { key: 'closing', label: 'آخر الفترة', numeric: true },
+            ],
+            rows: r.funds.map((f) => ({ fund: fundCell(f.fundId, f.fundNameAr), ...summaryFigures(f) })),
+            footer: {
+              fund: 'الإجمالي',
+              opening: money(r.total.opening),
+              income: money(r.total.income),
+              expense: money(r.total.expense),
+              net: money(r.total.net),
+              other: money(r.total.other),
+              closing: money(r.total.closing),
+            },
+            empty: 'لا صناديق في نطاقك.',
+          },
+          summaryAccounts('البنك', accountsOf('Bank'), r.bankOpening, r.bankClosing),
+          summaryAccounts('الخزائن', accountsOf('Cash'), r.cashOpening, r.cashClosing),
+          ...(r.loans ? [summaryLoans(r.loans)] : []),
+        ],
+        notes: [
+          `الأرصدة في نهاية يوم ${formatDateOnly(r.to)}، وأول الفترة هو الرصيد قبل يوم ${formatDateOnly(r.from)}. ورصيد كل حساب هنا هو نصيب الصناديق المعروضة منه.`,
+          'التحويل بين الصناديق والقروض وفروق الجرد ليست دخلًا ولا مصروفًا، والمستند المعكوس خارج الدخل والمصروف هو وعكسه، حتى لو عُكس بعد الفترة.',
+          'أول الفترة + الصافي + «تحويلات وقروض وفروق» = آخر الفترة. وفي هذا العمود أيضًا الأرصدة الافتتاحية، والمستند المعكوس وعكسه كلٌّ في يومه.',
+          ...(r.loans ? ['المطلوب من القروض هو الأقساط المستحقة في الفترة، والمحصَّل هو كل ما حُصِّل فيها ولو عن قسط من فترة أخرى.'] : []),
+        ],
+      };
+    },
+  },
   {
     key: 'fund',
     group: 'الصناديق والحسابات',
@@ -501,6 +604,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       { param: 'to', label: 'إلى تاريخ', kind: 'date', defaultValue: 'today' },
       { param: 'type', label: 'النوع', kind: 'transactionType' },
       { param: 'status', label: 'الحالة', kind: 'transactionStatus' },
+      { param: 'source', label: 'المصدر', kind: 'transactionSource' },
       FUND_OPTIONAL,
       { param: 'accountId', label: 'الحساب', kind: 'account' },
       { param: 'categoryId', label: 'البند', kind: 'category' },
@@ -509,7 +613,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     hasMetrics: true,
     maxPageSize: 200,
     // The five person columns sort by their time: the names are not in the finance database.
-    sortKeys: REGISTER_COLUMNS.map((c) => c.key),
+    // The server does not sort by the source (it refuses the key).
+    sortKeys: REGISTER_COLUMNS.map((c) => c.key).filter((key) => key !== 'source'),
     totalCount: (data) => (data as RegisterPage).totalCount,
     view: (data) => {
       const r = data as RegisterPage;
@@ -529,6 +634,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               category: text(x.categoryNameAr),
               system: yesNo(x.isSystemGenerated),
               review: yesNo(x.needsReview),
+              source: enumLabel('transactionSource', x.source),
               created: x.createdByAr ? who(x.createdByAr, x.createdAtUtc) : `النظام · ${formatInstantCairo(x.createdAtUtc)}`,
               submitted: who(x.submittedByAr, x.submittedAtUtc),
               approved: who(x.approvedByAr, x.approvedAtUtc),

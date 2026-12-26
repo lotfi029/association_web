@@ -32,13 +32,16 @@ export interface AttentionItem {
   readonly busy?: boolean;
 }
 
+let lists = 0;
+
 /**
  * Design v2 «بحاجة إلى إجراء» row list (Main / InvOverview / KitToday / FinOverview): a 40px accent icon tile, a bold
  * title with an optional status pill, a --text-2 meta line, then either inline actions (approve / reject) or an
  * «فتح» link. Rows are separated by a 1px --border rule, 16/24 padding. The list itself is data-free.
  *
  * DS: `[boxed]` is the approved look of the tasks on a module home and on a record's «الآن»: a warning box for each task,
- * no icon, full-size buttons. The row look goes when the last page that uses it moves over.
+ * no icon, full-size buttons. The row look is the finance home's two lists (approved layout «ب»): long texts wrap, and the
+ * buttons are 44px tall on a touch width.
  */
 @Component({
   selector: 'ams-attention-list',
@@ -52,7 +55,7 @@ export interface AttentionItem {
           }
           <div class="ams-attention__text">
             <div class="ams-attention__title">
-              <b>{{ item.title }}</b>
+              <b [id]="titleId(item)">{{ item.title }}</b>
               @if (item.tag) {
                 <span class="ams-attention__pill" [class]="'ams-attention__pill--' + (item.tagTone ?? 'accent')">{{ item.tag }}</span>
               }
@@ -73,6 +76,7 @@ export interface AttentionItem {
                   class="ams-attention__btn"
                   [class]="'ams-attention__btn--' + action.variant"
                   [disabled]="item.busy || busy() === item.id"
+                  [attr.aria-describedby]="titleId(item)"
                   (click)="acted.emit({ item, action: action.id })"
                 >
                   {{ action.label }}
@@ -97,4 +101,10 @@ export class AmsAttentionList {
   /** The id of an item whose action is in flight — its buttons disable. */
   readonly busy = input<string | null>(null);
   readonly acted = output<{ item: AttentionItem; action: string }>();
+
+  /** A row's button is described by its title, so «ترحيل» says of what. */
+  private readonly listId = `ams-attention-${++lists}`;
+  protected titleId(item: AttentionItem): string {
+    return `${this.listId}-${item.id}`;
+  }
 }

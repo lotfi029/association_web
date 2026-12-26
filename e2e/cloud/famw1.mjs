@@ -330,13 +330,13 @@ try {
 
   const acc = await login(browser, 'Accountant');
   await visit(acc.page, '/finance/transactions?tab=register&new=1&kind=Expense');
-  // FW: the payee is optional, so it is under «المزيد من التفاصيل» in the create window.
-  await acc.page.locator('[data-testid="quick-more"] button').click();
-  const payee = acc.page.getByLabel('صرف لمستفيد (اختياري)');
+  // The payee is a supplier, a family or another name: one of them at a time.
+  await acc.page.locator('[data-testid="tx-party"] [data-segment="family"]').click();
+  const payee = acc.page.locator('[data-testid="tx-party"]').getByLabel('الأسرة', { exact: true });
   await payee.waitFor({ timeout: 10000 });
   await payee.fill(`${TAG} أسرة أ`);
   await acc.page.getByRole('option', { name: new RegExp(`${TAG} أسرة أ`) }).first().waitFor({ timeout: 10000 });
-  proof.check('9c. Accountant expense: «صرف لمستفيد» finds the family', true);
+  proof.check('9c. Accountant expense: «أسرة» finds the family', true);
   await proof.step(acc, 'payee picker');
 
   // ─── E3 (FAM-W3a): a reload of the SAME family keeps an open dialog and what was typed ─────────────────────────────

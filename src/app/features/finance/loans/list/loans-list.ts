@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatDateOnly } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
@@ -25,7 +25,8 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { LoanDrawer } from '../drawer/loan-drawer';
-import { LoanWizard } from '../wizard/loan-wizard';
+import { LoanSummaryWindow } from '../summary/loan-summary-window';
+import { NewLoan, type NewLoanResult } from '../new-loan/new-loan';
 import { injectLoanSetupHints } from '../shared/inject-loan-setup-hints';
 import { CollectDialog, CollectRequest } from '../collect-dialog/collect-dialog';
 import { LOAN_FUND_INACTIVE, LOAN_READINESS_ERROR, NO_LOAN_FUND_ACCESS, displayStatusPill, loanStatusPill, percent } from '../shared/loan-view';
@@ -75,25 +76,26 @@ function storedColumns(): readonly string[] {
 }
 
 /**
- * R2W2 (G1-B tab «المستفيدون والقروض», prototype `lnlist`): `GET /api/finance/loans?centerId&villageId&projectId&
+ * R2W2 (G1-B), the tab «القروض» (prototype `lnlist`): `GET /api/finance/loans?centerId&villageId&projectId&
  * productId&status&lifecycle&search&page&pageSize` (`Finance.Loans.View`), server paging (`PagingQuery`, 0-based,
  * `X-Total-Count`). The village filter follows the center. CSV (`?format=csv`) needs `Finance.Reports.Export`.
- * A row opens the loan page (`/finance/loans/:id`, G5-B); `?open=<id>` opens its drawer here.
+ * A row opens the loan's window here (`?open=<id>`), which has «فتح كصفحة». «ملخص القروض» (`?summary=`) sums the loans up by
+ * centre, village and project.
  * No access to the loan fund → the access message (R3) instead of an empty list.
  */
 @Component({
   selector: 'app-loans-list',
-  imports: [AmsPhoneFilters, AmsSavedViews, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanWizard, CollectDialog, RouterLink],
+  imports: [AmsPhoneFilters, AmsSavedViews, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective, LoanDrawer, LoanSummaryWindow, NewLoan, CollectDialog, RouterLink],
   templateUrl: './loans-list.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss'],
 })
 export class LoansListPage {
   private readonly api = inject(LoansApiService);
-  private readonly router = inject(Router);
   private readonly errorDisplay = inject(ErrorDisplayService);
   protected readonly store = inject(LoanSetupStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly drawer = drawerParam();
+  protected readonly summary = drawerParam('summary');
   protected readonly money = money;
   protected readonly displayStatusPill = displayStatusPill;
   protected readonly loanStatusPill = loanStatusPill;
@@ -103,9 +105,11 @@ export class LoansListPage {
   protected readonly canCollect = computed(() => this.permissions.has(FinancePermissions.Loans.Collect));
   /** R2W4: the collection dialog (G4-B) — a row's «تحصيل», or the page action with the borrower picker. */
   protected readonly collect = signal<CollectRequest | null>(null);
-  /** R2W3: the register wizard (G3-B); R2W-FU4: `opening` = «قرض قائم» (I-1, Loans.Setup). */
-  protected readonly wizardOpen = signal(false);
-  protected readonly wizardMode = signal<'new' | 'opening'>('new');
+  /** The window of a new loan; `opening` = «قرض قائم» (I-1, Loans.Setup). */
+  protected readonly newOpen = signal(false);
+  protected readonly newMode = signal<'new' | 'opening'>('new');
+  /** What the loan's window says first, for a loan registered here and not paid out. */
+  protected readonly notice = signal<string | null>(null);
   protected readonly canSetup = computed(() =>
     this.permissions.has(FinancePermissions.Loans.Setup),
   );
@@ -168,7 +172,7 @@ export class LoansListPage {
   protected readonly shown = signal<readonly string[]>(storedColumns());
   protected readonly columns = computed(() => [
     ...ALL_COLUMNS.filter((c) => this.shown().includes(c.key)),
-    ...(this.canCollect() || this.canManage() ? [{ key: 'act', label: 'الخطوة التالية' } as TableColumn] : []),
+    ...(this.canCollect() || this.canManage() || this.canSetup() ? [{ key: 'act', label: 'الخطوة التالية' } as TableColumn] : []),
   ]);
   protected readonly chooserOpen = signal(false);
   protected toggleColumn(key: string): void {
@@ -182,14 +186,16 @@ export class LoansListPage {
     }
   }
 
-  // ─── FRD saved views (LoansC): كل القروض، منتظمة، متأخرة، مسودات، مسددة + the user's own ─────────────────
+  // ─── the ready lists: مفتوحة، متأخرة، مسدَّدة، الكل + the user's own ─────────────────────────────────────────
+  // The API takes one `lifecycle`, so «مفتوحة» is the active loans; what waits for its payout or «تفعيل القرض» is a list of
+  // «المطلوب الآن», named under the filters. The page opens on «الكل», so a loan just registered is in it.
   protected readonly views: readonly SavedView[] = [
-    { id: 'all', label: 'كل القروض', query: '' },
-    { id: 'regular', label: 'منتظمة', query: 'status=Regular' },
+    { id: 'open', label: 'مفتوحة', query: 'lifecycle=Active' },
     { id: 'late', label: 'متأخرة', query: 'status=Late' },
-    { id: 'drafts', label: 'مسودات', query: 'lifecycle=Draft' },
-    { id: 'paid', label: 'مسددة', query: 'status=Paid' },
+    { id: 'paid', label: 'مسدَّدة', query: 'status=Paid' },
+    { id: 'all', label: 'الكل', query: '' },
   ];
+  protected readonly openView = computed(() => this.currentQuery() === 'lifecycle=Active');
   protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'floan', 'loans'));
   protected readonly currentQuery = computed(() => {
     const f = this.filters();
@@ -233,10 +239,10 @@ export class LoansListPage {
   constructor() {
     void this.store.ensureLoaded();
     this.readiness.refresh();
-    // FRD: the dashboard's «كل المتأخرين» lands here with `?status=Late`.
+    // An old link to the late loans lands here with `?status=Late`.
     const initial = inject(ActivatedRoute).snapshot.queryParamMap.get('status');
     if (initial && ['NotStarted', 'Regular', 'Late', 'Paid', 'WrittenOff', 'Cancelled'].includes(initial)) this.status.set(initial);
-    // «قرض جديد» (`?new=1`) opens the wizard; `kind=collect` is the collection dialog (R2W4).
+    // «قرض جديد» (`?new=1`) opens its window; `kind=collect` is the collection dialog (R2W4).
     // R2W-FU4: `mode=opening` is «قرض قائم» (Loans.Setup).
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
     const kind = query.get('kind');
@@ -251,24 +257,42 @@ export class LoansListPage {
       openOnNewParam(
         () => this.canSetup(),
         () => true,
-        () => this.openWizard('opening'),
+        () => this.openNew('opening'),
         ['mode'],
       );
     else
       openOnNewParam(
         () => this.canManage(),
         () => true,
-        () => this.openWizard('new'),
+        () => this.openNew('new'),
         ['kind'],
       );
   }
 
-  protected openWizard(mode: 'new' | 'opening'): void {
-    this.wizardMode.set(mode);
-    this.wizardOpen.set(true);
+  protected openNew(mode: 'new' | 'opening'): void {
+    this.newMode.set(mode);
+    this.newOpen.set(true);
   }
 
-  protected onWizardSaved(): void {
+  /** The new loan's window gives way to the loan's own, which says why it was not paid out. */
+  protected onRegistered({ id, notice }: NewLoanResult): void {
+    this.newOpen.set(false);
+    this.refresh();
+    this.notice.set(notice);
+    this.drawer.open(id);
+  }
+
+  protected closeLoan(): void {
+    this.notice.set(null);
+    this.drawer.close();
+  }
+
+  protected onLoanChanged(): void {
+    this.loans.reload();
+    this.counter.reload();
+  }
+
+  private refresh(): void {
     this.loans.reload();
     this.counter.reload();
     this.readiness.refresh();
@@ -276,14 +300,14 @@ export class LoansListPage {
 
   protected openCollect(row: LoanListItem, event: Event): void {
     event.stopPropagation();
-    if (this.canCollect() && row.status === 'Active') this.collect.set({ loanId: row.id, prefillAmount: row.figures.amountThisMonth || null });
+    if (this.canCollect() && row.status === 'Active') this.collect.set({ loanId: row.id });
   }
 
-  protected onCollected(): void {
+  /** The loan's window then shows what the collection made of it. */
+  protected onCollected(loanId: string): void {
     this.collect.set(null);
-    this.loans.reload();
-    this.counter.reload();
-    this.readiness.refresh();
+    this.refresh();
+    this.drawer.open(loanId);
   }
 
   protected setCenter(value: string | null): void {
@@ -317,7 +341,7 @@ export class LoansListPage {
   }
 
   protected open(row: LoanListItem): void {
-    void this.router.navigate(['/finance/loans', row.id]);
+    this.drawer.open(row.id);
   }
 
   protected readonly rowId = (row: LoanListItem) => row.id;

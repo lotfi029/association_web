@@ -7,6 +7,8 @@
 // - InventoryManager (store, need, sponsorship) and KitchenManager (kitchen), without Finance.Transactions.View: only «يكفي» /
 //   «لا يكفي الآن», and none of the fund's figures anywhere in the page. The start dialog and the execute window say the same.
 // - Removing an item from an order reads the check again (desktop).
+// - Before a sponsorship's order exists there is nothing to check: the due tab and the window that prepares the order show no
+//   balance to anyone and never ask the engine's own reader (`/api/spn/funds/{id}/money`). No order is prepared there.
 // - The read fails (aborted): no note, no error, one try, and the main button works.
 //   Every window: the main button is enabled and can be reached, no side scroll on the phone, no failed call, no GUID, no Latin;
 //   axe 0 serious; the 390/768/1100/1440 sweep of one window.
@@ -16,7 +18,7 @@
 import { mkdirSync } from 'node:fs';
 import { must, tokenFor } from './api.mjs';
 import { finlib, lib } from './chain.mjs';
-import { failedCalls, latinWords, launch, log, login, plainText, Proof, readUntil, settled, tokenClaims, visit } from './login.mjs';
+import { failedCalls, fillDate, latinWords, launch, log, login, plainText, Proof, readUntil, settled, tokenClaims, visit } from './login.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -42,6 +44,8 @@ const full = (kind, fits) => (fits ? line : `${line} ينقصه ${MISSING[kind]}
 const bare = (fits) => `رصيد صندوق ${FUND} ${fits ? 'يكفي.' : 'لا يكفي الآن.'}`;
 /** Every figure that would give the balance away, as the app writes it and as it is stored. */
 const SECRETS = [BALANCE, '1237.25', WAITING, '724.75', '837.25', ...Object.values(MISSING)];
+/** What the engine's own reader calls the fund's balance: the sponsor's 400 and 800, posted or not. */
+const ENGINE_BALANCE = '1,200.00';
 
 // ─── data (Admin through the API; the same shapes as the API's own proof, fck1) ─────────────────────────────────────
 async function seed() {
@@ -94,8 +98,9 @@ async function seed() {
     beneficiaryId: null, categoryId, kind: 'Finance', itemId: null, quantity: null, warehouseId: null, receiverName: null, receiverNationalId: null, receiverPhone: null,
     periodType: null, amount, accountId: cash, expenseCategoryId: fin.categoryId('NEED-AID'), description: NOTES, priority: null, neededBy: null, notes: null }, [201])).id;
 
-  // A sponsorship of 400 a month with three months due: 400 paid and posted, 800 paid and still a Draft income.
-  const start = lib.sql1(`select ((now() at time zone 'Africa/Cairo')::date - interval '2 month')::date`);
+  // A sponsorship of 400 a month with four months due: 400 paid and posted, 800 paid and still a Draft income. The last month
+  // stays out of the orders, for the window that prepares one.
+  const start = lib.sql1(`select ((now() at time zone 'Africa/Cairo')::date - interval '3 month')::date`);
   const monthly = lib.sql1(`select "Id" from spn."DurationTypes" where "Unit" = 3 and "Every" = 1 and "IsActive" limit 1`);
   const sponsor = (await admin('POST', '/api/suppliers', {
     nameAr: `KPROOF-FCW كافل ${TAG}`, supplierType: 'DonorIndividual', phone: null, email: null, address: null, contactPerson: null, taxNumber: null, notes: 'KPROOF' })).id;
@@ -119,7 +124,7 @@ async function seed() {
   await fin.postSpnPayment(token, await pay(HELD.paid), cash);
   await pay(800);
   const dues = (await admin('GET', `/api/spn/due?sponsorshipId=${sponsorship}`)).rows;
-  if (dues.length !== 3) throw new Error(`three months should be due, ${dues.length} are`);
+  if (dues.length !== 4) throw new Error(`four months should be due, ${dues.length} are`);
   const cashOrder = async (rows) => (await admin('POST', '/api/spn/orders', {
     sponsorshipId: sponsorship, kind: 'Cash', rows: rows.map((r) => ({ assignmentId: r.assignmentId, day: r.day })), notes: NOTES }, [201])).id;
 
@@ -129,7 +134,9 @@ async function seed() {
     store: { fits: await order(store, [50]), short: await order(store, [150]) },
     kitchen: { fits: await order(kitchen, [30]), short: await order(kitchen, [90]) },
     need: { fits: await need(200), short: await need(1200) },
-    spn: { fits: await cashOrder(dues.slice(0, 1)), short: await cashOrder(dues.slice(1)) },
+    spn: { fits: await cashOrder(dues.slice(0, 1)), short: await cashOrder(dues.slice(1, 3)) },
+    /** The due row that no order holds, found on the due tab by its fund and its day. */
+    due: { fundId, day: dues[3].day, need: dues[3].needNumber },
     /** 500 of one item and 1,000 of the other: short, until the second is removed. */
     changing: await order(store, [50, 100]),
   };
@@ -168,12 +175,12 @@ async function usable(s, label, main) {
 }
 
 /** None of the fund's figures, in what is read on the page and in its markup. */
-async function noFigure(s, label) {
+async function noFigure(s, label, figures = SECRETS) {
   const text = plainText(await s.page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll('input, textarea')].map((e) => e.value)].join('\n')));
   const html = await s.page.content();
   /** The whole figure, not the end of a longer one in the list behind the window. */
   const holds = (where, figure) => new RegExp(`(?<![\\d.,])${figure.replace('.', '\\.')}(?!\\d)`).test(where);
-  const found = SECRETS.filter((f) => holds(text, f) || (f.includes(',') && holds(html, f)));
+  const found = figures.filter((f) => holds(text, f) || (f.includes(',') && holds(html, f)));
   proof.check(`${label}: no figure of the fund in the page`, found.length === 0, found.join(', '));
 }
 
@@ -249,6 +256,37 @@ async function changes(s, data) {
   await clean(s, `${s.name}: the changed order`);
 }
 
+/** The due tab and the window that prepares an order: no balance for anyone, and the engine's own reader is never asked. */
+async function prepares(s, data) {
+  const label = `${s.name}: the due tab`;
+  const from = s.net.length;
+  await visit(s.page, '/sponsorships?tab=due');
+  await s.page.getByLabel('الصندوق', { exact: true }).selectOption(data.due.fundId);
+  await fillDate(s.page.getByLabel('من تاريخ', { exact: true }), data.due.day);
+  await settled(s.page);
+  const pick = s.page.getByRole('checkbox', { name: `اختيار ${data.due.need}`, exact: true });
+  await pick.waitFor({ timeout: 15000 });
+  const tiles = await s.page.locator('[data-kpi]').evaluateAll((els) => els.map((e) => e.getAttribute('data-kpi')));
+  proof.check(`${label}: no tile of the fund's balance`, tiles.length > 0 && !tiles.includes('fund'), tiles.join(', '));
+  await noFigure(s, label, [...SECRETS, ENGINE_BALANCE]);
+  await pick.check();
+  await s.page.getByTestId('spn-due-order').locator('button').click();
+  const dialog = s.page.getByTestId('spn-order-create').first();
+  const save = dialog.getByTestId('dialog-save').locator('button');
+  await save.waitFor({ timeout: 15000 });
+  await settled(s.page);
+  const text = plainText(await dialog.innerText()).replace(/\s+/g, ' ');
+  proof.check(`${label}: the window says the order's own total and nothing of the fund`, text.includes('400.00') && !text.includes(FUND) && (await notesIn(dialog)).length === 0, text);
+  await noFigure(s, `${label}: the window`, [...SECRETS, ENGINE_BALANCE]);
+  await usable(s, `${label}: the window`, save);
+  await proof.axe(s, `${label}: the window`);
+  await shot(s, 'spn-prepare');
+  await clean(s, `${label}: the window`);
+  const old = s.net.slice(from).filter((c) => /^\/api\/spn\/funds\/[^/]+\/money/.test(c.path));
+  proof.check(`${label}: the engine's own reader is not asked`, old.length === 0, `${old.length} calls`);
+  await s.page.keyboard.press('Escape');
+}
+
 async function walk(browser, data, { role, kinds, phone }) {
   const s = await login(browser, role, phone ? { viewport: PHONE, touch: true } : {});
   s.name = `${role} ${phone ? 'phone' : 'desktop'}`;
@@ -265,6 +303,7 @@ async function walk(browser, data, { role, kinds, phone }) {
       await proof.sweep(s, 'fundcheck-store', { drawer: '[data-testid="drawer-window"]' });
       await changes(s, data);
     }
+    if (kind === 'spn') await prepares(s, data);
     if (!s.sees) await withoutAnswer(s, data, kind);
   }
   const failed = failedCalls(s.net);

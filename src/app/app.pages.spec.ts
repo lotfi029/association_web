@@ -272,7 +272,7 @@ describe('the finance routes', () => {
     [null, '/settings?s=finance', '/finance/settings?tab=settings', SETTINGS],
     [null, '/finance/loans?tab=setup', '/finance/settings?tab=loan-types', LOAN_TYPES],
     // One permission only: the bare address opens the tab that is theirs, and never refuses them.
-    [['Settings.View'], '/finance/settings', '/finance/settings?tab=settings', SETTINGS],
+    [['Finance.Settings.Manage'], '/finance/settings', '/finance/settings?tab=settings', SETTINGS],
     [['Finance.Categories.View'], '/finance/settings', '/finance/settings?tab=categories', CATEGORIES],
     [['Finance.Loans.View'], '/finance/settings', '/finance/settings?tab=loan-types', LOAN_TYPES],
     [['Finance.Loans.View'], '/finance/loans?tab=setup', '/finance/settings?tab=loan-types', LOAN_TYPES],

@@ -3,7 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { type Observable, firstValueFrom, map, of } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { SettingsPermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { BeneficiaryLookupsApiService } from '@data/beneficiaries/beneficiary-lookups-api.service';
 import { CaseDataApiService } from '@data/beneficiaries/case-data-api.service';
 import { FamilyLookupsApiService } from '@data/beneficiaries/family-lookups-api.service';
@@ -50,7 +50,7 @@ const EMPTY: Draft = { nameAr: '', code: '', rank: null, colorToken: 'warning', 
  * RD2 (redesign v2, A4/A6, plan §3.1): one lookup section of «إعدادات المستفيدين والكفلاء» - search, a parent filter
  * where relevant (centres by governorate, villages by centre), a table (الاسم · الحالة مفعّل/معطّل · an extra column),
  * create and «تعديل» (or a press on the row) in the side window, «تعطيل / تفعيل». NEVER a delete. Each section saves through the SAME
- * API as the old Settings → الأسر cards (`/api/<lookup>`), under `Settings.View` / `Settings.Update`. «مستخدم في» is not
+ * API as the old Settings → الأسر cards (`/api/<lookup>`), under `Beneficiaries.Settings.Manage`. «مستخدم في» is not
  * shown: no lookup read returns a usage count (S5, an open question).
  */
 @Component({
@@ -72,7 +72,7 @@ export class LookupSection {
 
   protected readonly toneOptions: readonly FieldOption[] = PRIORITY_TONE_OPTIONS.map((o) => ({ value: o.value, label: o.label }));
   protected readonly priorityVariant = priorityVariant;
-  protected readonly canUpdate = computed(() => this.permissions.has(SettingsPermissions.Update));
+  protected readonly canUpdate = computed(() => this.permissions.has(BeneficiariesPermissions.Settings.Manage));
   protected readonly isPriority = computed(() => this.section().source.kind === 'priority');
   protected readonly hasCode = computed(() => this.caseKind() === 'governorates');
   protected readonly caseKind = computed(() => {

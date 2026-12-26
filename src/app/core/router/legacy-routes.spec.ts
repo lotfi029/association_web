@@ -64,6 +64,10 @@ const INV3_REGATED: Readonly<Record<string, readonly string[]>> = {
   // FRD W7: the Finance sections left Settings for `fset`, so the bare Settings URL opens «بيانات الجمعية والترويسة»;
   // the old /finance/settings path is that page again and opens on its first tab, «بنود الإيرادات والمصروفات».
   '/settings': ['Settings.View'],
+  // RR (roles redesign): each module's own settings have a permission of their own.
+  '/beneficiaries/lookups': ['Beneficiaries.Settings.Manage'],
+  '/inventory/settings': ['Inventory.Settings.Manage'],
+  '/inventory/contribution-kinds': ['Inventory.Settings.Manage'],
   '/finance/settings': ['Finance.Categories.View'],
   // PNK (production without kitchens): kitchen stores are ordinary warehouses now, kitchens became the production
   // settings and seasons are gone - each old list lands on a page with its own guard.

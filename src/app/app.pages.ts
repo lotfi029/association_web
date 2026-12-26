@@ -632,6 +632,7 @@ export function detailRoutes(): Route[] {
         missingText: FUND_MISSING,
         drawer: () => import('@features/finance/funds/fund-drawer').then((m) => m.FundDrawer),
       }),
+      canDeactivate: [leaveGuard],
       providers: SIDE_WINDOWS,
     },
     {

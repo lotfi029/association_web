@@ -179,6 +179,49 @@ describe('the finance routes', () => {
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
   });
 
+  const FUND = { id: ID, code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: null, balance: 0, cashBalance: 0, bankBalance: 0, accountCount: 0 };
+  const bodies = (url: string): unknown => (url === `/api/finance/funds/${ID}` ? FUND : []);
+  const handle = (req: { url: string }) => of(new HttpResponse({ body: bodies(req.url) }));
+
+  it('a fund\'s page asks before a typed name is left, and stays or goes by the answer', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([...detailRoutes(), { path: 'home', children: [] }]),
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle } },
+        { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(`/finance/funds/${ID}`);
+    const el = harness.fixture.nativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const found = <T extends Element>(find: () => T | null | undefined): Promise<T> =>
+      vi.waitFor(
+        () => {
+          harness.detectChanges();
+          const it = find();
+          expect(it).toBeTruthy();
+          return it!;
+        },
+        { timeout: 4000, interval: 20 },
+      );
+    const button = (name: string) => found(() => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name));
+    (await found(() => el.querySelector<HTMLElement>('#tab-fund-settings'))).click();
+    const name = await found(() => el.querySelector<HTMLInputElement>('[data-testid="fund-form"] input'));
+    name.value = 'صندوق المدارس';
+    name.dispatchEvent(new Event('input', { bubbles: true }));
+    harness.detectChanges();
+
+    const stays = router.navigateByUrl('/home');
+    (await button('متابعة التعديل')).click();
+    expect(await stays).toBe(false);
+    expect(router.url).toBe(`/finance/funds/${ID}`);
+    const goes = router.navigateByUrl('/home');
+    (await button('تجاهل التغييرات')).click();
+    expect(await goes).toBe(true);
+    expect(router.url).toBe('/home');
+  });
+
   it('a money document\'s page asks before something typed is left', async () => {
     const doc = { id: ID, number: 'EXP_0001', type: 'Expense', status: 'Draft', date: '2026-12-20', amount: 5, accountId: 'a', accountNameAr: 'الخزينة', categoryId: 'c', createdBy: 'sara', isSystemGenerated: false, hasAttachment: false };
     const { harness, el } = await start(`/finance/transactions/${ID}`, null, (url) => (url === `/api/finance/transactions/${ID}` ? doc : []));
@@ -266,7 +309,7 @@ describe('the finance routes', () => {
     }
   });
 
-  async function start(url: string, held: readonly string[] | null, body: (url: string) => unknown = () => []) {
+  async function start(url: string, held: readonly string[] | null, body: (url: string) => unknown = bodies) {
     const has = (p: string) => held === null || held.includes(p);
     TestBed.configureTestingModule({
       providers: [

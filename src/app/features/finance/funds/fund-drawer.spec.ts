@@ -2,10 +2,10 @@ import { HttpBackend, HttpErrorResponse, HttpHeaders, HttpRequest, HttpResponse,
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
-import type { FundDocument, FundSummary } from '@data/finance/models/fund.model';
+import type { FundAccessItem, FundDocument, FundSummary } from '@data/finance/models/fund.model';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { FundDrawer } from './fund-drawer';
@@ -26,6 +26,9 @@ const DOCUMENTS: readonly FundDocument[] = [
     categoryNameAr: 'كهرباء', counterpartyAr: 'شركة الكهرباء', notes: null, source: 'Manual', needsReview: false, otherFundNameAr: null,
   },
 ];
+const person = (id: string): FundAccessItem => ({
+  employeeId: id, employeeNumber: `EMP-${id}`, fullNameAr: `موظف ${id}`, isActive: true, grantedAtUtc: '2026-12-20T10:00:00Z', grantedBy: 'g1',
+});
 
 @Component({ imports: [FundDrawer], template: `<app-fund-drawer [fundId]="id()" (closed)="closes = closes + 1" (changed)="changes = changes + 1" />` })
 class WindowHost {
@@ -43,19 +46,23 @@ describe('FundDrawer', () => {
   let shown: FundSummary;
   let without: readonly string[];
   let onWrite: () => Observable<HttpResponse<unknown>>;
+  let onFund: () => Observable<HttpResponse<unknown>>;
+  let onAccess: () => Observable<HttpResponse<unknown>>;
 
   beforeEach(() => {
     calls = [];
     shown = fund();
     without = [];
     onWrite = () => of(new HttpResponse({ status: 204 }));
+    onFund = () => of(new HttpResponse({ body: shown }));
+    onAccess = () => of(new HttpResponse({ body: [] }));
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     const handle = (req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> => {
       calls.push(req);
       if (req.method !== 'GET') return onWrite();
-      if (req.url === `${API}/f1`) return of(new HttpResponse({ body: shown }));
+      if (req.url === `${API}/f1`) return onFund();
       if (req.url === `${API}/f1/documents`) return of(new HttpResponse({ body: DOCUMENTS, headers: new HttpHeaders({ 'X-Total-Count': '45' }) }));
-      if (req.url === `${API}/f1/access`) return of(new HttpResponse({ body: [] }));
+      if (req.url === `${API}/f1/access`) return onAccess();
       return NEVER;
     };
     const has = (p: string) => !without.includes(p);
@@ -213,5 +220,105 @@ describe('FundDrawer', () => {
     expect(by('fund-error')).toBeNull();
     expect(by('fund-stop')).toBeNull();
     expect(text(button('fund-start'))).toBe('تشغيل الصندوق');
+  });
+
+  const buttonNamed = (el: HTMLElement, name: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name) ?? null;
+
+  it('closing asks about a typed name or notes, and only then', async () => {
+    const { host, el, by, click, settle, settings, type } = await open(WindowHost);
+    await settings();
+    const close = () => click(by('drawer-close'));
+    expect(by('drawer-page-link')).not.toBeNull();
+    await type('[data-testid="fund-form"]', 'صندوق المدارس');
+    expect(by('drawer-page-link')).toBeNull();
+    await close();
+    expect(host.closes).toBe(0);
+    await click(buttonNamed(el, 'متابعة التعديل'));
+    expect(host.closes).toBe(0);
+    expect(by('fund-form')!.querySelector('input')!.value).toBe('صندوق المدارس');
+    // Typed back to what is saved: nothing to lose.
+    await type('[data-testid="fund-form"]', 'صندوق التعليم');
+    expect(by('drawer-page-link')).not.toBeNull();
+    await close();
+    expect(host.closes).toBe(1);
+
+    // The notes, from the other tab too.
+    const notes = by('fund-form')!.querySelector('textarea')!;
+    notes.value = 'ملاحظة أخرى';
+    notes.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    await click(el.querySelector<HTMLElement>('#tab-fund-docs'));
+    await close();
+    expect(host.closes).toBe(1);
+    await click(buttonNamed(el, 'تجاهل التغييرات'));
+    expect(host.closes).toBe(2);
+    expect(buttonNamed(el, 'تجاهل التغييرات')).toBeNull();
+  });
+
+  it('right after a save nothing is unsaved, though the fund is still being read', async () => {
+    const { host, by, button, click, settings, type } = await open(WindowHost);
+    await settings();
+    await type('[data-testid="fund-form"]', 'صندوق المدارس');
+    onFund = () => NEVER;
+    await click(button('fund-save'));
+    expect(button('fund-save')!.disabled).toBe(true);
+    await click(by('drawer-close'));
+    expect(host.closes).toBe(1);
+  });
+
+  it('removing two people one after the other never gives the first one access again', async () => {
+    onAccess = () => of(new HttpResponse({ body: ['a', 'b', 'c'].map(person) }));
+    const { by, text, click, settle, settings } = await open(WindowHost);
+    await settings();
+    const remove = (id: string) => [...by('fund-access')!.querySelectorAll('tbody tr')].find((r) => text(r)!.includes(`EMP-${id}`))?.querySelector('button') ?? null;
+    const read = new Subject<HttpResponse<unknown>>();
+    onAccess = () => read;
+    await click(remove('a'));
+    await click(remove('b'));
+    expect(writes()).toEqual([['PUT', `${API}/f1/access`, { employeeIds: ['b', 'c'] }]]);
+    expect(remove('a')).toBeNull();
+    expect(remove('b')!.disabled).toBe(true);
+
+    // The answer is the base of the next change: someone else added «d» meanwhile.
+    read.next(new HttpResponse({ body: ['b', 'c', 'd'].map(person) }));
+    read.complete();
+    await settle();
+    expect(remove('b')!.disabled).toBe(false);
+    await click(remove('b'));
+    expect(writes().at(-1)).toEqual(['PUT', `${API}/f1/access`, { employeeIds: ['c', 'd'] }]);
+  });
+
+  it('a list asked for before the save was done is not taken for the new one', async () => {
+    onAccess = () => of(new HttpResponse({ body: ['a', 'b'].map(person) }));
+    const { el, by, text, click, settle, settings } = await open(WindowHost);
+    await settings();
+    const saved = new Subject<HttpResponse<unknown>>();
+    const old = new Subject<HttpResponse<unknown>>();
+    onWrite = () => saved;
+    await click(by('fund-access')!.querySelector('tbody button'));
+    // Away and back while the save runs.
+    await click(el.querySelector<HTMLElement>('#tab-fund-docs'));
+    onAccess = () => old;
+    await settings();
+    onAccess = () => of(new HttpResponse({ body: [person('b')] }));
+    saved.next(new HttpResponse({ status: 204 }));
+    saved.complete();
+    await settle();
+    old.next(new HttpResponse({ body: ['a', 'b'].map(person) }));
+    old.complete();
+    await settle();
+    const rows = text(by('fund-access')!.querySelector('tbody'));
+    expect(rows).not.toContain('EMP-a');
+    expect(rows).toContain('EMP-b');
+  });
+
+  it('a list that could not be read after a save offers a retry, not the old list', async () => {
+    onAccess = () => of(new HttpResponse({ body: ['a', 'b'].map(person) }));
+    const { el, by, click, settings } = await open(WindowHost);
+    await settings();
+    onAccess = () => throwError(() => new HttpErrorResponse({ status: 500 }));
+    await click(by('fund-access')!.querySelector('tbody button'));
+    expect(by('fund-access')).toBeNull();
+    expect(el.querySelector('ams-load-error')).not.toBeNull();
   });
 });

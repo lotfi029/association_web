@@ -18,11 +18,12 @@ const openSum = (items: readonly LoanInstallmentItem[]): number => round2(items.
  * left of that many, the oldest first. The only place it is worked out. */
 export const lateAmount = (d: LoanDetail): number => openSum(unpaid(d).slice(0, d.loan.figures.late));
 
-/** Choice 15: what a collection suggests - the late amount, else this month's, else what is left of the next installment. */
-export function suggestedAmount(d: LoanDetail): number | null {
+/** Choice 15: what a collection suggests - the late amount, else what is unpaid of the installments due up to `today`, else
+ * what is left of the next one. Never the API's `amountThisMonth`: it counts whole installments, though part is paid. */
+export function suggestedAmount(d: LoanDetail, today: string): number | null {
   const open = unpaid(d);
   if (open.length === 0) return null;
-  return lateAmount(d) || d.loan.figures.amountThisMonth || openSum(open.slice(0, 1));
+  return lateAmount(d) || openSum(open.filter((i) => i.dueDate <= today)) || openSum(open.slice(0, 1));
 }
 
 export interface LoanBox {

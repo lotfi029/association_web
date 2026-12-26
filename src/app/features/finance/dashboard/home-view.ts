@@ -29,7 +29,9 @@ export function fundsBelowZero(d: FinanceDashboard | undefined): readonly Financ
 
 /** What a waiting document still lacks before a post, by the names of its fields; a hidden amount is not a missing one. */
 export function missingOf(row: PostingFields): readonly string[] {
-  return missingFields(row).filter((name) => name !== 'المبلغ' || row.amount !== null);
+  return missingFields(row)
+    .filter((m) => m.field !== 'amount' || row.amount !== null)
+    .map((m) => m.label);
 }
 
 export interface DocStep {

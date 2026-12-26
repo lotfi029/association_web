@@ -43,11 +43,18 @@ describe('what «تحصيل قسط» suggests', () => {
   it('the late amount: what is left of the late installments, oldest first', () => {
     const d = loan({ paid: [900, 300, 0, 0], late: 2, month: 1800 });
     expect(lateAmount(d)).toBe(1500);
-    expect(suggestedAmount(d)).toBe(1500);
+    expect(suggestedAmount(d, TODAY)).toBe(1500);
   });
-  it('nothing late: this month\'s amount', () => expect(suggestedAmount(loan({ paid: [900, 900, 0, 0], month: 900 }))).toBe(900));
-  it('nothing this month either: what is left of the next installment', () => expect(suggestedAmount(loan({ paid: [900, 900, 900, 250] }))).toBe(650));
-  it('nothing left: no suggestion', () => expect(suggestedAmount(loan({ paid: [900, 900, 900, 900] }))).toBeNull());
+  it('nothing late (the grace days): what is unpaid of the installments due up to today', () => {
+    expect(suggestedAmount(loan({ paid: [900, 300, 0, 0], month: 1800 }), TODAY)).toBe(1500);
+    expect(suggestedAmount(loan({ paid: [900, 900, 300, 0], month: 900 }), DUE[2])).toBe(600);
+  });
+  it('nothing due yet: what is left of the next installment, not the whole one the API counts for the month', () => {
+    const d = loan({ paid: [900, 900, 900, 250], month: 900 });
+    expect(suggestedAmount(d, TODAY)).toBe(650);
+    expect(plainText(loanBox(d, TODAY).title)).toBe('القسط التالي 650.00 ج.م.');
+  });
+  it('nothing left: no suggestion', () => expect(suggestedAmount(loan({ paid: [900, 900, 900, 900] }), TODAY)).toBeNull());
   it('piastres add up', () => {
     const d = loan({ late: 2 });
     expect(lateAmount({ ...d, schedule: d.schedule.map((i) => ({ ...i, amount: 100.1 })) })).toBe(200.2);

@@ -17,6 +17,8 @@ import { firstValueFrom } from 'rxjs';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { hasCode } from '@core/errors/api-error';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, noAnswer, SAFE_TO_REPEAT, wasDone } from '@core/errors/lost-answer';
+import { RequestKey, savedBefore } from '@core/errors/request-key';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import {
@@ -54,7 +56,7 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsPrintPage } from '@ui/print-page/print-page';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
-import { AmsReceiveRows, type ReceiveRow } from '@ui/receive-rows/receive-rows';
+import { AmsReceiveRows, type ReceiveEntry, type ReceiveRow } from '@ui/receive-rows/receive-rows';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsSupplierLookupPicker } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { canOpenPurchaseOrderPage, purchaseOrderPageLink } from '../po-page';
@@ -67,6 +69,9 @@ export interface PoStoreOption {
   readonly id: string;
   readonly nameAr: string;
 }
+
+/** What may have happened when no answer came to a receipt. */
+const RECEIVED = 'الاستلام سُجّل';
 
 /**
  * W5 (KS-W2 W8, prototype v3.5 `pur` drawer) — one purchase order, from either module. New (`poId` null): store,
@@ -252,6 +257,20 @@ export class PurchaseOrderDrawer {
         this.lineQty.set(null);
         this.financeOpen.set(false);
         this.receiveOpen.set(false);
+        this.startReceipt();
+      });
+    });
+    // The order shows the receipt whose answer was lost: the next one is a receipt of its own.
+    effect(() => {
+      const [sent, d] = [this.unseenReceipt(), this.detail.value()];
+      if (!sent || !d || this.settling() || !this.receipts.shows(sent.request, sent.before, d.lines)) return;
+      untracked(() => {
+        this.startReceipt();
+        this.receiveRowsPart()?.reset();
+        this.receiveOpen.set(false);
+        // A refusal of another step stays where it is.
+        if ([null, SAFE_TO_REPEAT].includes(this.error())) this.error.set(wasDone(RECEIVED));
+        else this.toast.show(wasDone(RECEIVED), 'info');
       });
     });
   }
@@ -520,9 +539,40 @@ export class PurchaseOrderDrawer {
     return Math.round(total * 100) / 100;
   });
 
+  // ─── one receipt ──────────────────────────────────────────────────────────────────────────
+  private readonly receiptOnce = new RequestKey();
+  /** A receipt whose answer was lost, and the order's lines as it was sent, until the order shows it. */
+  private readonly unseenReceipt = signal<{ readonly request: ReceiveEntry['request']; readonly before: PurchaseOrderDetail['lines'] } | null>(null);
+  private startReceipt(): void {
+    this.receiptOnce.renew();
+    this.unseenReceipt.set(null);
+  }
+  /** Sends it with its one-time number. When it may have been made, the order and the list behind it are read again. */
+  private async sendReceipt(d: PurchaseOrderDetail, entry: ReceiveEntry, here: () => boolean): Promise<void> {
+    const sent = this.receiptOnce.number;
+    try {
+      const receipt = await firstValueFrom(this.receiptOnce.send((key) => this.receipts.send(d.id, entry, key)));
+      if (here()) this.unseenReceipt.set(null);
+      this.toast.show(this.receipts.doneText(receipt), 'success');
+    } catch (error: unknown) {
+      const lost = noAnswer(error);
+      if (lost && (!here() || this.destroyed.destroyed)) this.toast.show(mayBeDone(RECEIVED), 'danger');
+      else if (lost && this.receiptOnce.holds(sent)) this.unseenReceipt.set({ request: entry.request, before: d.lines });
+      else if (savedBefore(error) && here()) this.unseenReceipt.set(null);
+      if (lost || savedBefore(error)) this.reread(here);
+      throw error;
+    }
+  }
+  /** `sent` is the number it went with: closed and opened again, the window holds another one. */
+  private receiptRefusal(error: unknown, sent: string): string {
+    if (noAnswer(error)) return this.receiptOnce.holds(sent) ? SAFE_TO_REPEAT : mayBeDone(RECEIVED);
+    return this.refusal(error);
+  }
+
   protected startKitchenReceive(): void {
     const d = this.detail.value();
     if (!d) return;
+    this.startReceipt();
     const open = d.lines.filter((l) => this.remaining(l) > 0);
     this.receiveQty.set(Object.fromEntries(open.map((l) => [l.id, this.remaining(l)])));
     this.receiveRate.set(Object.fromEntries(open.map((l) => [l.id, l.estimatedUnitCost ?? null])));
@@ -559,17 +609,16 @@ export class PurchaseOrderDrawer {
       });
     }
     if (!lines.length) return this.receiveError.set('أدخل كمية صنف واحد على الأقل.');
+    const sent = this.receiptOnce.number;
     await this.calls.run(async (here) => {
       this.receiveError.set(null);
       try {
-        const res = await firstValueFrom(
-          this.receipts.send(d.id, { request: { lines, notes: this.receiveNotes().trim() || null }, invoice: this.receiveFile() }),
-        );
-        this.toast.show(this.receipts.doneText(res), 'success');
+        const entry = { request: { lines, notes: this.receiveNotes().trim() || null }, invoice: this.receiveFile() };
+        await this.sendReceipt(d, entry, here);
         if (here()) this.receiveOpen.set(false);
         this.reread(here);
       } catch (error: unknown) {
-        if (here()) this.receiveError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+        if (here()) (this.receiveOpen() ? this.receiveError : this.error).set(this.receiptRefusal(error, sent));
       }
     });
     if (this.canSeeMoney()) this.moneyRes.reload();
@@ -605,12 +654,12 @@ export class PurchaseOrderDrawer {
     this.error.set(null);
     const entry = rows?.read();
     if (!d || !rows || !entry) return;
+    const sent = this.receiptOnce.number;
     await this.run(async (here) => {
-      const receipt = await firstValueFrom(this.receipts.send(d.id, entry));
-      this.toast.show(this.receipts.doneText(receipt), 'success');
+      await this.sendReceipt(d, entry, here);
       if (here()) rows.reset();
       this.reread(here);
-    });
+    }, (error) => this.receiptRefusal(error, sent));
     if (this.canSeeMoney()) this.moneyRes.reload();
   }
 
@@ -631,7 +680,9 @@ export class PurchaseOrderDrawer {
     window.print();
   }
 
-  private async run(action: (here: () => boolean) => Promise<void>): Promise<void> {
+  private readonly refusal = (error: unknown): string => (error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
+
+  private async run(action: (here: () => boolean) => Promise<void>, wordsOf = this.refusal): Promise<void> {
     await this.calls.run(async (here) => {
       this.error.set(null);
       this.draftReceipts.set([]);
@@ -639,9 +690,7 @@ export class PurchaseOrderDrawer {
         await action(here);
       } catch (error: unknown) {
         if (!here()) return;
-        this.error.set(
-          error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.',
-        );
+        this.error.set(wordsOf(error));
         const d = this.detail.value();
         if (d && hasCode(error, 'PurchaseOrder.HasDraftReceipts')) await this.loadDraftReceipts(d, here);
         if (here()) this.detail.reload();

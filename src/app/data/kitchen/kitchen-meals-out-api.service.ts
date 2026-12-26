@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { query, type Created } from './kitchen-http';
+import { once, query, type Created } from './kitchen-http';
 import type {
   CreateMealDistributionCommand,
   CreateMealWasteCommand,
@@ -64,7 +64,7 @@ export class KitchenMealsOutApiService {
   waste(filters: { readonly mealBatchId?: string | null; readonly lineId?: string | null } = {}) {
     return this.http.get<readonly MealWasteSummary[]>(`${this.base}/meal-waste`, { params: query(filters) });
   }
-  createWaste(command: CreateMealWasteCommand) {
-    return this.http.post<Created>(`${this.base}/meal-waste`, command);
+  createWaste(command: CreateMealWasteCommand, key: string) {
+    return this.http.post<Created>(`${this.base}/meal-waste`, command, once(key));
   }
 }

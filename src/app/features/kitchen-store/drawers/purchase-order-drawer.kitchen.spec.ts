@@ -1,11 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ToastBus } from '@util/toast-bus';
 import { ORDER_ID, ORDER_URL, button, control, openOrderWindow, order, orderLine, refusal, type } from './order-window.fixture';
 
 const MANAGE = 'Kitchen.Purchases.Manage';
 const RECEIVE = 'Kitchen.Purchases.Receive';
 const SUBMIT = 'Kitchen.MaterialRequests.Submit';
 const RECEIPT = `/api/kitchen/purchase-orders/${ORDER_ID}/receive`;
+
+const SAFE = 'انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
+const SAVED = 'حُفظ هذا الطلب من قبل، ولم يتكرر. راجع السجل، ثم أعد الطلب إذا أردت طلبًا جديدًا.';
+const MADE = 'انقطع الاتصال قبل وصول الرد، ثم تبيّن أن الاستلام سُجّل. لا حاجة إلى إعادة المحاولة.';
+const MAYBE = 'انقطع الاتصال قبل وصول الرد، وقد يكون الاستلام سُجّل. راجع حالته قبل المحاولة مرة أخرى.';
+const ALREADY = [{ title: 'Kitchen.RequestAlreadySaved', detail: SAVED, status: 409 }, { status: 409, statusText: 'Conflict' }] as const;
 
 /** association_docs#97: on the kitchen side every step happens inside the order's one window. */
 describe('PurchaseOrderDrawer on the kitchen side', () => {
@@ -105,6 +112,143 @@ describe('PurchaseOrderDrawer on the kitchen side', () => {
     await settle();
     expect(alert()).toBe('المخزن مقفل للجرد.');
     expect(quantity.value).toBe('4');
+  });
+
+  describe('the one-time number of a receipt', () => {
+    const rice = (receivedQuantity = 0) => [orderLine({ estimatedUnitCost: 30, receivedQuantity })];
+    const opened = () => kitchen([RECEIVE], { status: 'InProgress', lines: rice() });
+    type Shown = Awaited<ReturnType<typeof opened>>;
+    const receive = ({ http }: Shown) => {
+      button('استلام')!.click();
+      const request = http.expectOne(RECEIPT);
+      return { request, number: request.request.headers.get('Idempotency-Key') };
+    };
+    const reread = async ({ http, settle }: Shown, receivedQuantity: number) => {
+      await settle();
+      http.expectOne(ORDER_URL).flush(order({ status: receivedQuantity ? 'PartiallyReceived' : 'InProgress', lines: rice(receivedQuantity) }));
+      await settle();
+      await settle();
+    };
+    const quantity = () => control('المستلم', windows()[0]);
+
+    it('is kept after a lost answer and after a refusal, and is new after a success', async () => {
+      const shown = await opened();
+      const changed = vi.fn();
+      shown.fixture.componentInstance.changed.subscribe(changed);
+      type(quantity(), '2');
+      await shown.settle();
+      const first = receive(shown);
+      expect(first.number).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+      first.request.error(new ProgressEvent('error'));
+      await reread(shown, 0);
+      expect([alert(), quantity().value, changed.mock.calls.length]).toEqual([SAFE, '2', 1]);
+      const second = receive(shown);
+      expect(second.request.request.body).toEqual(first.request.request.body);
+      second.request.flush(...refusal('المخزن مقفل للجرد.'));
+      await reread(shown, 0);
+      const third = receive(shown);
+      third.request.flush({ documentId: 'd1', number: 'PR_000009', lines: [] });
+      await reread(shown, 2);
+      expect([second.number, third.number]).toEqual([first.number, first.number]);
+      expect(receive(shown).number).not.toBe(first.number);
+    });
+
+    it('is spent once the order shows the receipt: the same quantity again is a receipt of its own', async () => {
+      const shown = await opened();
+      type(quantity(), '2');
+      await shown.settle();
+      const first = receive(shown);
+      first.request.error(new ProgressEvent('error'));
+      await reread(shown, 2);
+      expect([alert(), quantity().value]).toEqual([MADE, '3']);
+      type(quantity(), '2');
+      await shown.settle();
+      expect(receive(shown).number).not.toBe(first.number);
+    });
+
+    it('a number that was used: the server\'s words, the order read again, what was typed kept, and a new number for a new press', async () => {
+      const shown = await opened();
+      type(quantity(), '2');
+      await shown.settle();
+      const first = receive(shown);
+      first.request.flush(...ALREADY);
+      await reread(shown, 2);
+      expect([alert(), quantity().value]).toEqual([SAVED, '2']);
+      shown.http.expectNone(RECEIPT);
+      expect(receive(shown).number).not.toBe(first.number);
+    });
+
+    it('closed and opened again, the window has a new one', async () => {
+      const shown = await opened();
+      const first = receive(shown);
+      first.request.error(new ProgressEvent('error'));
+      await reread(shown, 0);
+      shown.fixture.componentRef.setInput('open', false);
+      await shown.settle();
+      shown.fixture.componentRef.setInput('open', true);
+      await reread(shown, 0);
+      expect(receive(shown).number).not.toBe(first.number);
+    });
+  });
+
+  describe('a receipt whose answer is lost', () => {
+    const lines = (rice: number, oil: number) => [
+      orderLine({ estimatedUnitCost: 30, receivedQuantity: rice }),
+      orderLine({ id: 'l2', productNameAr: 'زيت', quantity: 2, estimatedUnitCost: 80, receivedQuantity: oil }),
+    ];
+    const toasts = () => TestBed.inject(ToastBus).messages().map((m) => [m.kind, m.text]);
+    const oil = () => control('المستلم', windows()[0].querySelector('[role="group"][aria-label="زيت"]')!);
+    const send = ({ http }: Awaited<ReturnType<typeof kitchen>>) => {
+      button('استلام')!.click();
+      const request = http.expectOne(RECEIPT);
+      return { request, number: request.request.headers.get('Idempotency-Key') };
+    };
+    const read = async ({ http, settle }: Awaited<ReturnType<typeof kitchen>>, rice: number, oilNow: number) => {
+      await settle();
+      http.match(ORDER_URL).filter((r) => !r.cancelled).forEach((r) => r.flush(order({ status: 'PartiallyReceived', lines: lines(rice, oilNow) })));
+      await settle();
+      await settle();
+    };
+
+    it('what someone else received is not taken for it, also after a refusal; it is, once each line has what was sent', async () => {
+      const shown = await kitchen([RECEIVE], { status: 'InProgress', lines: lines(0, 0) });
+      type(control('المستلم', windows()[0].querySelector('[role="group"][aria-label="أرز"]')!), '');
+      await shown.settle();
+      const first = send(shown);
+      first.request.error(new ProgressEvent('error'));
+      await read(shown, 3, 0);
+      expect([alert(), oil().value]).toEqual([SAFE, '2']);
+      const second = send(shown);
+      expect(second.number).toBe(first.number);
+      second.request.flush(...refusal('المخزن مقفل للجرد.'));
+      await read(shown, 3, 2);
+      type(control('المستلم', windows()[0]), '1');
+      await shown.settle();
+      expect(send(shown).number).not.toBe(first.number);
+    });
+
+    it('after the window was closed, a toast says what may have happened', async () => {
+      const shown = await kitchen([RECEIVE], { status: 'InProgress', lines: lines(0, 0) });
+      const { request } = send(shown);
+      shown.fixture.componentRef.setInput('open', false);
+      await shown.settle();
+      request.error(new ProgressEvent('error'));
+      await shown.settle();
+      expect(toasts()).toEqual([['danger', MAYBE]]);
+    });
+
+    it('after the window was closed and opened again, nothing says that pressing again is safe', async () => {
+      const shown = await kitchen([RECEIVE], { status: 'InProgress', lines: lines(0, 0) });
+      const first = send(shown);
+      shown.fixture.componentRef.setInput('open', false);
+      await shown.settle();
+      shown.fixture.componentRef.setInput('open', true);
+      await read(shown, 0, 0);
+      first.request.error(new ProgressEvent('error'));
+      await read(shown, 0, 0);
+      expect(alert()).toBe(MAYBE);
+      expect(send(shown).number).not.toBe(first.number);
+    });
   });
 
   it('shows no rows to who may not receive, and to nobody for a store outside the kitchen', async () => {

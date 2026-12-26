@@ -179,7 +179,7 @@ export class LineOtherCostRows {
   protected readonly enumLabel = enumLabel;
 
   protected readonly costs = lineRead((id) => this.api.lineOtherCosts(id), () => true);
-  protected readonly edits = new RowEdits<CostDraft>();
+  protected readonly edits = new RowEdits<CostDraft>({ once: 'other-cost', rows: () => this.costs.value() });
 
   protected readonly canManage = computed(() => this.store.has(KitchenPermissions.Costing.Manage));
   /** A cancelled line takes no cost and no change; a cost is paid from the line's fund. */
@@ -224,7 +224,9 @@ export class LineOtherCostRows {
   protected async add(): Promise<void> {
     const wrong = costError(this.adding());
     if (wrong) return this.edits.refuse(NEW_ROW, wrong);
-    await this.edits.send(NEW_ROW, this.api.addLineOtherCost(this.store.id()!, bodyOf(this.adding())), 'أُضيفت التكلفة، وسُجّل لها مصروف مسودة في «الحسابات».', 'المبلغ أُضيف إلى البند');
+    const [lineId, body] = [this.store.id()!, bodyOf(this.adding())];
+    const { nameAr, unitAmount, quantity } = body;
+    await this.edits.add((key) => this.api.addLineOtherCost(lineId, body, key), { nameAr, unitAmount, quantity }, 'أُضيفت التكلفة، وسُجّل لها مصروف مسودة في «الحسابات».', 'المبلغ أُضيف إلى البند');
   }
 
   private readonly names = safeRxResource({

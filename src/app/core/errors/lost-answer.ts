@@ -11,3 +11,10 @@ export const mayBeMade = (record: string, list: string): string => `${NO_ANSWER}
 
 /** The same for a step of a record that is already there: `done` is what may have happened («الصرف تم»). */
 export const mayBeDone = (done: string): string => `${NO_ANSWER}، وقد يكون ${done}. راجع حالته قبل المحاولة مرة أخرى.`;
+
+/** Said instead of the two above where the request carries its one-time number (`RequestKey`), while the window that holds it
+ * is open: the same press never does it twice. */
+export const SAFE_TO_REPEAT = `${NO_ANSWER}. أعد المحاولة، ولن يتكرر الطلب.`;
+
+/** Takes the place of `SAFE_TO_REPEAT` once the step is seen to be done: the next press would be a new one. */
+export const wasDone = (done: string): string => `${NO_ANSWER}، ثم تبيّن أن ${done}. لا حاجة إلى إعادة المحاولة.`;

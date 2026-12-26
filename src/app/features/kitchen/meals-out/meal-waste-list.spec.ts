@@ -191,7 +191,7 @@ describe('MealWasteList: «الهدر»', () => {
       expect(words(page.byId('meal-waste-batch'))).toContain('بقي 10 حصة');
     });
 
-    it('no answer: it may have been recorded, so this is said and the list is read again', async () => {
+    it('no answer: recording it again is safe, so this is said and the list is read again', async () => {
       await start();
       await page.type(page.field('الدفعة'), 'b1');
       await page.type(page.field('السبب'), 'Spoiled');
@@ -199,9 +199,90 @@ describe('MealWasteList: «الهدر»', () => {
       await page.press('حفظ الهدر');
       sent().flush(null, { status: 504, statusText: 'Gateway Timeout' });
       await settle();
-      expect(refused()).toBe('انقطع الاتصال قبل وصول الرد، وقد يكون الهدر أُنشئ. راجع قائمة الهدر قبل المحاولة مرة أخرى.');
+      expect(refused()).toBe('انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.');
       http.expectOne((r) => r.method === 'GET' && r.url === WASTE);
       expect(page.field('عدد الحصص').value).toBe('4');
+    });
+
+    describe('its one-time number', () => {
+      const fill = async (quantity = '4') => {
+        await page.type(page.field('الدفعة'), 'b1');
+        await page.type(page.field('السبب'), 'Spoiled');
+        await page.type(page.field('عدد الحصص'), quantity);
+      };
+      /** Presses save; the request, with its number. */
+      const save = async () => {
+        await page.press('حفظ الهدر');
+        const request = sent();
+        return { request, number: request.request.headers.get('Idempotency-Key') };
+      };
+      const lose = async (request: ReturnType<typeof sent>, left: readonly MealBatchSummary[] = [mealBatch(), EXPIRED]) => {
+        request.error(new ProgressEvent('error'));
+        await settle();
+        http.expectOne((r) => r.method === 'GET' && r.url === WASTE).flush([]);
+        await flushBatches(left);
+      };
+
+      it('is kept after a lost answer and after a refusal, and is new after a success', async () => {
+        await start();
+        await fill();
+        const first = await save();
+        expect(first.number).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+        await lose(first.request);
+        const second = await save();
+        expect(second.request.request.body).toEqual(first.request.request.body);
+        const why = refusal('MealWaste.InsufficientStock', 'لا يكفي.');
+        second.request.flush(why.body, why.options);
+        await settle();
+        await flushBatches([mealBatch(), EXPIRED]);
+        const third = await save();
+        third.request.flush({ id: 'new' });
+        await settle();
+        expect([second.number, third.number]).toEqual([first.number, first.number]);
+        await page.press('هدر جديد');
+        await flushBatches([mealBatch(), EXPIRED]);
+        await fill();
+        expect((await save()).number).not.toBe(first.number);
+      });
+
+      it('the same press goes again even when the batch now has less left than was wasted', async () => {
+        await start();
+        await fill('62');
+        const first = await save();
+        await lose(first.request, [mealBatch({ remaining: 0, status: 'Depleted' }), EXPIRED]);
+        const second = await save();
+        expect([second.number, second.request.request.body]).toEqual([first.number, first.request.request.body]);
+        second.request.flush({ id: 'new' });
+        await settle();
+        expect(page.byId('meal-waste-create')).toBeNull();
+      });
+
+      it('a number that was used: the server\'s words, the list read again, what was typed kept, and a new number for a new press', async () => {
+        await start();
+        await fill();
+        const first = await save();
+        const why = refusal('Kitchen.RequestAlreadySaved', 'حُفظ هذا الطلب من قبل، ولم يتكرر. راجع السجل، ثم أعد الطلب إذا أردت طلبًا جديدًا.');
+        first.request.flush(why.body, why.options);
+        await settle();
+        http.expectOne((r) => r.method === 'GET' && r.url === WASTE).flush([mealWaste({ id: 'new', quantity: 4 })]);
+        await flushBatches([mealBatch({ remaining: 58 }), EXPIRED]);
+        expect([refused(), page.field('عدد الحصص').value]).toEqual(['حُفظ هذا الطلب من قبل، ولم يتكرر. راجع السجل، ثم أعد الطلب إذا أردت طلبًا جديدًا.', '4']);
+        http.expectNone({ method: 'POST', url: WASTE });
+        expect((await save()).number).not.toBe(first.number);
+      });
+
+      it('closed and opened again, the window has a new one', async () => {
+        await start();
+        await fill();
+        const first = await save();
+        await lose(first.request);
+        await page.press('إلغاء');
+        await page.press('تجاهل');
+        await page.press('هدر جديد');
+        await flushBatches([mealBatch(), EXPIRED]);
+        await fill();
+        expect((await save()).number).not.toBe(first.number);
+      });
     });
 
     it('`?new=1&batch=…` opens it with the batch chosen, once', async () => {

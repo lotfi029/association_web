@@ -2,12 +2,13 @@
 // makes one ready batch of a KPROOF meal, takes servings from it, records KPROOF waste, and deletes nothing.
 //   1. Admin (desktop): the ready lists, soonest first; «صرف» opens a hand-out with the meal, what is left and the exact batch;
 //      one serving moves to a warehouse and back, inside the batch's window; its page shows the same record.
-//   2. Cook (phone): «صرف» fills the meal and what is left but names no batch; «هدر جديد» refuses more than is left, then records one.
+//   2. Cook (phone): «صرف» fills the meal and what is left but names no batch; «هدر جديد» refuses more than is left, then records one;
+//      the answer about another is lost, it is pressed again, and is recorded once.
 //   3. Admin: a record made by the expiry job or by a hand-out says so (checked only when there is one).
 //   Every step: no failed call, no visible id, no Latin word, nothing wider than the screen.
 //   node e2e/cloud/kmb.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { readyBatch } from './klib.mjs';
+import { loseAnswer, readyBatch, SAFE_TO_REPEAT } from './klib.mjs';
 import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -148,6 +149,26 @@ async function cook(browser, batch) {
   const after = await batchNow(page, batch.id);
   proof.check('Cook: one serving is recorded as waste', res.status() === 201 && after.remaining === before.remaining - 1, `${res.status()} ${before.remaining} -> ${after.remaining}`);
   await clean(s, 'waste recorded', from);
+
+  from = s.net.length;
+  await visit(page, `${WASTE}&new=1&batch=${batch.id}`);
+  await page.getByTestId('meal-waste-batch').waitFor();
+  await form.getByLabel('السبب', { exact: true }).selectOption('Other');
+  await form.getByLabel('عدد الحصص', { exact: true }).fill('1');
+  await form.getByTestId('quick-more').click();
+  await form.getByLabel('ملاحظات', { exact: true }).fill('KPROOF هدر انقطع رده');
+  const lost = await loseAnswer(page, '/api/kitchen/meal-waste');
+  await form.getByTestId('dialog-save').click();
+  const said = await form.getByText(SAFE_TO_REPEAT).waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await settled(page);
+  proof.check('Cook: a lost answer: the window says that pressing again is safe', said);
+  await form.getByTestId('dialog-save').click();
+  await form.waitFor({ state: 'detached' });
+  await settled(page);
+  const left = (await batchNow(page, batch.id)).remaining;
+  const records = (await read(page, `/api/kitchen/meal-waste?mealBatchId=${batch.id}`)).filter((w) => w.notes === 'KPROOF هدر انقطع رده');
+  proof.check('Cook: a lost answer: pressed again, there is one record', lost.once() && records.length === 1 && left === after.remaining - 1, `${lost.told()}, records ${records.length}, ${after.remaining} -> ${left}`);
+  await clean(s, 'a lost answer', from);
   await s.context.close();
 }
 

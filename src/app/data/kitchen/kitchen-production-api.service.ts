@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { query, type Created } from './kitchen-http';
+import { once, query, type Created } from './kitchen-http';
 import type {
   CreateLinePurchaseOrderRequest,
   CreateProductionExtraCommand,
@@ -69,15 +69,15 @@ export class KitchenProductionApiService {
     return this.http.put<ProductionSettings>(`${this.base}/settings`, request);
   }
   /** Buy what a line lacks - a new PO, or items appended to `purchaseOrderId` (a Draft PO). */
-  createLinePurchaseOrder(lineId: string, request: CreateLinePurchaseOrderRequest) {
-    return this.http.post<RequestPurchaseResult>(`${this.base}/production-lines/${lineId}/purchase-order`, request);
+  createLinePurchaseOrder(lineId: string, request: CreateLinePurchaseOrderRequest, key: string) {
+    return this.http.post<RequestPurchaseResult>(`${this.base}/production-lines/${lineId}/purchase-order`, request, once(key));
   }
   /** A line's other costs, each with its expense's payment status. Money null without `Kitchen.Costing.View`. */
   lineOtherCosts(lineId: string) {
     return this.http.get<readonly LineOtherCost[]>(`${this.base}/production-lines/${lineId}/other-costs`);
   }
-  addLineOtherCost(lineId: string, request: LineOtherCostRequest) {
-    return this.http.post<Created>(`${this.base}/production-lines/${lineId}/other-costs`, request);
+  addLineOtherCost(lineId: string, request: LineOtherCostRequest, key: string) {
+    return this.http.post<Created>(`${this.base}/production-lines/${lineId}/other-costs`, request, once(key));
   }
   updateLineOtherCost(lineId: string, costId: string, request: LineOtherCostRequest) {
     return this.http.put<void>(`${this.base}/production-lines/${lineId}/other-costs/${costId}`, request);
@@ -90,13 +90,13 @@ export class KitchenProductionApiService {
     return this.http.get<readonly string[]>(`${this.base}/other-cost-names`, { params: query({ search }) });
   }
   /** The kitchen receives a purchase order - real prices per line and an optional invoice file. */
-  receivePurchase(purchaseOrderId: string, request: ReceivePurchaseRequest, invoice: File | null = null) {
+  receivePurchase(purchaseOrderId: string, request: ReceivePurchaseRequest, invoice: File | null, key: string) {
     const url = `${this.base}/purchase-orders/${purchaseOrderId}/receive`;
-    if (!invoice) return this.http.post<ReceiveTransferResult>(url, request);
+    if (!invoice) return this.http.post<ReceiveTransferResult>(url, request, once(key));
     const form = new FormData();
     form.append('payload', JSON.stringify(request));
     form.append('file', invoice, invoice.name);
-    return this.http.post<ReceiveTransferResult>(url, form);
+    return this.http.post<ReceiveTransferResult>(url, form, once(key));
   }
 
   // ─── lines ────────────────────────────────────────────────────────────────────────────────
@@ -218,8 +218,8 @@ export class KitchenProductionApiService {
   previewExtra(lineId: string, itemId: string, quantity: number) {
     return this.http.get<ProductionExtraPreview>(`${this.base}/extras/preview`, { params: query({ lineId, itemId, quantity }) });
   }
-  createExtra(command: CreateProductionExtraCommand) {
-    return this.http.post<ProductionExtraCreated>(`${this.base}/extras`, command);
+  createExtra(command: CreateProductionExtraCommand, key: string) {
+    return this.http.post<ProductionExtraCreated>(`${this.base}/extras`, command, once(key));
   }
   /** KL-A1: an extra is edited in place until its line is produced (no approval step). */
   editExtra(id: string, request: EditProductionExtraRequest) {

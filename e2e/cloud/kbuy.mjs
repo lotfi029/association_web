@@ -5,12 +5,15 @@
 //   refused in words with no call; a partial receipt leaves the rest open; the rest makes the line ready.
 // - KitchenManager, desktop: a draft order raised for one of two items shows «بدء التنفيذ» here; once started its rows come
 //   first and the other item under them as still short, bought without leaving; a receipt with the supplier's invoice.
+// - Cook, desktop: the answer about a purchase is lost, and the API finishes only after the window has read again: pressing
+//   again makes no second order.
 //   Every step: no failed call, no GUID, no foreign date, no Latin UI text; axe 0 serious; the width sweep of the window.
-// Data: KPROOF-KBUY items, one meal and two lines (new each run) in the first active kitchen warehouse, left as they end
+// Data: KPROOF-KBUY items, one meal and three lines (new each run) in the first active kitchen warehouse, left as they end
 // (BR-007).
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kbuy.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
+import { loseAnswer, SAFE_TO_REPEAT } from './klib.mjs';
 import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -50,7 +53,7 @@ async function seed() {
     await must('Admin', 'POST', `${LINES}/${made.id}/activate`, {});
     return made.id;
   };
-  return { rice, oil, cookLine: await line('بند الطباخ'), managerLine: await line('بند المدير') };
+  return { rice, oil, cookLine: await line('بند الطباخ'), managerLine: await line('بند المدير'), lostLine: await line('بند انقطع رده') };
 }
 /** The line's newest purchase order, once it is in `status`; the API makes and starts it a moment after it answers. */
 async function orderIn(lineId, status) {
@@ -215,11 +218,34 @@ async function manager(browser, d) {
   await s.context.close();
 }
 
+// ─── an answer that is lost ────────────────────────────────────────────────────────────────────────────────────────
+async function lostAnswer(browser, d) {
+  const s = await login(browser, 'Cook');
+  const { page } = s;
+  const from = s.net.length;
+  const line = `${LINES}/${d.lostLine}`;
+  await visit(page, `/kitchen/production?tab=lines&open=${d.lostLine}`);
+  await row(page, d.rice).waitFor({ timeout: 15000 });
+  await settle(page);
+  const lost = await loseAnswer(page, `${line}/purchase-order`, [line, `${line}/materials`]);
+  await main(page).click();
+  const said = await page.locator(id('drawer-window')).getByText(SAFE_TO_REPEAT).filter({ visible: true }).waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await settle(page);
+  proof.check('a lost answer: the window says that pressing again is safe', said && (await label(page)) === 'شراء المواد');
+  await sends(page, 'POST', `${line}/purchase-order`, () => main(page).click());
+  await step(page, 'receive').waitFor({ timeout: 25000 });
+  const { materialRequests } = await must('Admin', 'GET', line);
+  const orders = new Set(materialRequests.map((r) => r.purchaseOrderId));
+  proof.check('a lost answer: pressed again, there is one order', lost.once() && materialRequests.length === 1 && orders.size === 1, `${lost.told()}, requests ${materialRequests.length}, orders ${orders.size}`);
+  await clean(s, 'a lost answer', from);
+  await s.context.close();
+}
+
 const browser = await launch();
 try {
   const d = await seed();
-  // Two lines, two sessions: neither waits for the other.
-  for (const r of await Promise.allSettled([cook(browser, d), manager(browser, d)])) {
+  // Three lines, three sessions: none waits for another.
+  for (const r of await Promise.allSettled([cook(browser, d), manager(browser, d), lostAnswer(browser, d)])) {
     if (r.status === 'rejected') {
       proof.fail(`aborted: ${String(r.reason?.message ?? r.reason).split('\n')[0]}`);
       log(r.reason?.stack ?? '');

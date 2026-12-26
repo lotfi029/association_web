@@ -271,6 +271,17 @@ export class KitchenPurchaseRows {
     };
   }
 
+  /** How much of each item the rows buy, in its stock unit; null when a unit's factor is not known. */
+  stock(): ReadonlyMap<string, number> | null {
+    const total = new Map<string, number>();
+    for (const { itemId, uomId, quantity } of this.entries()) {
+      const factor = uomId ? this.units(itemId).find((u) => u.uomId === uomId)?.factor : 1;
+      if (!factor) return null;
+      total.set(itemId, (total.get(itemId) ?? 0) + (quantity ?? 0) * factor);
+    }
+    return total;
+  }
+
   /** Forgets everything typed, added, removed and chosen. */
   reset(): void {
     this.typed.set({});

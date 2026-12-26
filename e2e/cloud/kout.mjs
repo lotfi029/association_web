@@ -1,13 +1,14 @@
 // «الصادر»: the live proof of returns and write-offs in one list (association_docs#98), through the real /login. It puts one
-// KPROOF item in the kitchen store, takes 0.001 of it three times (two write-offs and a return), and deletes nothing.
+// KPROOF item in the kitchen store, takes 0.001 of it four times (two write-offs and two returns), and deletes nothing.
 //   1. Cook (phone): «صادر جديد» offers a write-off only; the draft is saved, waits, and the cook has no «تأكيد».
 //   2. KitchenManager (desktop): the ready lists count both reads; a draft is confirmed from its row, a second from its window,
-//      each after the question in the window, and nothing is sent before the answer; a return goes to a main warehouse.
+//      each after the question in the window, and nothing is sent before the answer; a return goes to a main warehouse; one
+//      whose answer is lost is pressed again, and is made once.
 //   3. Both: the old addresses open the list on their kind.
 //   Every step: no failed call, no visible id, no Latin word, nothing wider than the screen.
 //   node e2e/cloud/kout.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
-import { kitchenItem } from './klib.mjs';
+import { kitchenItem, loseAnswer, SAFE_TO_REPEAT } from './klib.mjs';
 import { latinWords, launch, log, login, Proof, settled, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -36,6 +37,14 @@ async function clean(s, name, from) {
   proof.check(`${s.role}: ${name}: clean`, !bad.length && !latin.length && wide <= 0, JSON.stringify({ bad: bad.map((c) => `${c.method} ${c.path} ${c.status}`), latin, wide }));
   await proof.step(s, name);
   if (shots) await s.page.screenshot({ path: `${shots}/kout-${s.role}-${name.replace(/\s+/g, '-')}.png` });
+}
+
+/** Picks a warehouse that is not one of the kitchen's own: the API takes no return from a store to itself. */
+async function toMainWarehouse(page, form) {
+  const own = new Set((await read(page, '/api/kitchen/warehouses')).map((w) => w.warehouseId));
+  const select = form.getByLabel('إلى المخزن', { exact: true });
+  const values = await select.locator('option:not([disabled])').evaluateAll((all) => all.map((o) => o.value));
+  await select.selectOption(values.find((id) => id && !own.has(id)));
 }
 
 /** Fills the item row and saves; answers with the new record's id once its window is open. */
@@ -123,6 +132,32 @@ async function cook(browser, item) {
   return id;
 }
 
+/** The API makes the return and its answer is lost: the same press makes no second one. */
+async function lostReturn(s, item) {
+  const { page } = s;
+  const from = s.net.length;
+  const reason = `KPROOF مرتجع انقطع رده ${item.nameAr.split(' ').at(-1)}`;
+  await visit(page, `${OUT}&part=returns&new=1`);
+  const form = page.getByTestId('material-out-create');
+  await form.waitFor();
+  await settled(page);
+  await toMainWarehouse(page, form);
+  await form.getByLabel('السبب', { exact: true }).fill(reason);
+  await form.getByLabel('الصنف', { exact: true }).selectOption(item.itemId);
+  await form.getByLabel('الكمية', { exact: true }).fill(QTY);
+  const lost = await loseAnswer(page, '/api/kitchen/returns');
+  await form.getByTestId('dialog-save').click();
+  const said = await form.getByText(SAFE_TO_REPEAT).waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await settled(page);
+  proof.check('KitchenManager: a lost answer: the window says that pressing again is safe', said);
+  await form.getByTestId('dialog-save').click();
+  await form.waitFor({ state: 'detached' });
+  await settled(page);
+  const made = (await read(page, '/api/kitchen/returns')).filter((r) => r.reason === reason);
+  proof.check('KitchenManager: a lost answer: pressed again, there is one return', lost.once() && made.length === 1, `${lost.told()}, returns ${made.length}`);
+  await clean(s, 'a lost answer', from);
+}
+
 async function manager(browser, item, draftId) {
   const s = await login(browser, 'KitchenManager');
   const { page } = s;
@@ -157,12 +192,12 @@ async function manager(browser, item, draftId) {
   proof.check('KitchenManager: the kind comes first', (await form.getByLabel('الصنف', { exact: true }).count()) === 0);
   await form.getByText('مرتجع', { exact: true }).click();
   await settled(page);
-  const warehouse = form.getByLabel('إلى المخزن', { exact: true });
-  await warehouse.selectOption(await warehouse.locator('option:not([disabled])').first().getAttribute('value'));
+  await toMainWarehouse(page, form);
   await form.getByLabel('السبب', { exact: true }).fill('KPROOF مرتجع تجربة');
   const { ok } = await save(page, form, item, '/returns');
   proof.check('KitchenManager: a return goes to a main warehouse', ok);
   await clean(s, 'a return', from);
+  await lostReturn(s, item);
   await oldAddresses(s);
   await s.context.close();
 }

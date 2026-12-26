@@ -182,7 +182,20 @@ export class LineExtraRows {
   protected readonly seesList = computed(() => this.store.has(KitchenPermissions.Extras.View));
   protected readonly extras = lineRead((lineId) => this.api.extras({ lineId }), () => this.on() && this.seesList());
 
-  protected readonly edits = new RowEdits<ExtraDraft>();
+  protected readonly edits = new RowEdits<ExtraDraft, ProductLookupItem>({
+    once: 'extra',
+    rows: () => this.extras.value(),
+    beside: {
+      get: () => this.item()!,
+      put: (item) => {
+        this.item.set(item);
+        if (item) return;
+        this.products.clear();
+        this.preview.set(null);
+        this.adds.update((n) => n + 1);
+      },
+    },
+  });
   protected readonly rows = computed(() => {
     const [edit, remove] = [this.store.has(KitchenPermissions.Extras.Create), this.store.has(KitchenPermissions.Extras.Cancel)];
     return (this.extras.value() ?? [])
@@ -253,11 +266,7 @@ export class LineExtraRows {
     // Only what was changed is sent: the API has its own default for the rest.
     const typed = this.edits.draft(NEW_ROW);
     const command = { lineId: this.store.id()!, ...asked, kind: typed.kind ?? null, reasonCategory: typed.reason ?? null, reasonText: typed.text?.trim() || null, charge: typed.charge ?? null };
-    if (!(await this.edits.send(NEW_ROW, this.api.createExtra(command), 'أُضيفت المادة إلى البند.', 'الصنف أُضيف إلى البند'))) return;
-    this.item.set(null);
-    this.products.clear();
-    this.preview.set(null);
-    this.adds.update((n) => n + 1);
+    await this.edits.add((key) => this.api.createExtra(command, key), asked, 'أُضيفت المادة إلى البند.', 'الصنف أُضيف إلى البند');
   }
 
   protected readonly preview = signal<ProductionExtraPreview | null>(null);

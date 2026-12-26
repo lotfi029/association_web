@@ -72,7 +72,7 @@ interface Figure {
  *   A failed step keeps everything typed.
  * - PendingApproval (left from before NOAPP): «ترحيل الفرق», «إعادة إلى المسودة» and «إلغاء». 409 `SnapshotChanged`, or a
  *   preview that no longer matches the snapshot, shows the banner. Approved: the reason, the adjustment and the lock.
- * - The denominations come from `Finance.CashDenominations` for a caller holding `Settings.View`, else the server default.
+ * - The denominations come from `Finance.CashDenominations` for a caller holding `Finance.Settings.Manage`, else the server default.
  *   Who started an open check is named only for a caller of the finance employee lookup.
  */
 @Component({

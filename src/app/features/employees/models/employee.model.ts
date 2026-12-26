@@ -56,6 +56,14 @@ export const EMPLOYMENT_STATUS_LABELS_AR: Record<EmploymentStatus, string> = {
   Terminated: 'منتهي الخدمة',
 };
 
+/** The statuses that can follow each one: the same moves as `Employee.ChangeStatus` in the API, which refuses any other. */
+export const NEXT_STATUSES: Record<EmploymentStatus, readonly EmploymentStatus[]> = {
+  Active: ['Inactive', 'Suspended', 'Terminated'],
+  Inactive: ['Active', 'Terminated'],
+  Suspended: ['Active', 'Terminated'],
+  Terminated: [],
+};
+
 /** `GetEmployeesValidator` bounds — page is zero-based, pageSize 1..200 (default 50). Mirrored
  * here so the UI offers a sane limit instead of a 400 (G6's rule). */
 export const EMPLOYEES_MAX_PAGE_SIZE = 200;

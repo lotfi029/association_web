@@ -94,11 +94,11 @@ try {
   proof.check('HR profile: no files, no leaves and no kitchens', !sections.some((x) => /الملفات|الإجازات|المطابخ/.test(x)), sections.join(' | '));
   if (has(hrClaims, 'HR.Employees.Update')) {
     await hr.page.locator('[data-testid="emp-edit-info"]').click();
-    const dlg = hr.page.locator('[data-testid="emp-info-dialog"]');
+    const dlg = hr.page.getByRole('dialog', { name: 'تعديل البيانات' });
     await dlg.waitFor();
     const address = `KPROOF-D3 عنوان ${tag}`;
     await dlg.getByLabel('العنوان').fill(address);
-    const [put] = await Promise.all([resp(hr.page, 'PUT', `/api/employees/${empId}`), dlg.getByRole('button', { name: 'حفظ', exact: true }).click()]);
+    const [put] = await Promise.all([resp(hr.page, 'PUT', `/api/employees/${empId}`), dlg.getByRole('button', { name: 'حفظ البيانات' }).click()]);
     const after = await lib.api('GET', `/api/employees/${empId}`, admin);
     proof.check('HR profile: an edit saved in the window = the API', put.status() < 300 && after.address === address, `${put.status()} → ${after.address}`);
   } else proof.fail('HR lacks HR.Employees.Update — the edit could not be proved');

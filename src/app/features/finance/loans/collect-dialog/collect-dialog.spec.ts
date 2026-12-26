@@ -124,6 +124,19 @@ describe('CollectDialog', () => {
     expect(sent).toEqual([]);
   });
 
+  it.each(['10.005', '0', '-5'])('an amount that is not money (%s) is refused here, and nothing is asked or sent', async (bad) => {
+    await open();
+    const asked = calls.length;
+    await type(bad);
+    expect(words(byId('collect-amount-message'))).toBe('أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.');
+    expect(save().disabled).toBe(true);
+    save().click();
+    await settle();
+    expect([calls.length, sent]).toEqual([asked, []]);
+    await type('10.05');
+    expect([byId('collect-amount-message'), save().disabled]).toEqual([null, false]);
+  });
+
   it('two quick presses collect once', async () => {
     await open();
     save().click();

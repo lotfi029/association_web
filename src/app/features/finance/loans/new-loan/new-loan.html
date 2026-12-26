@@ -28,7 +28,7 @@
             </p>
             <div class="chips">
               @for (l of f.loans; track l.id) {
-                <a class="chip-link" [routerLink]="['/finance/loans', l.id]"><span dir="ltr">{{ l.number }}</span> · {{ loanStatusPill(l.status).label }}</a>
+                <a class="chip-link" [routerLink]="['/finance/loans', l.id]" target="_blank"><span dir="ltr">{{ l.number }}</span> · {{ loanStatusPill(l.status).label }}</a>
               } @empty {
                 <span class="muted">لا قروض سابقة.</span>
               }

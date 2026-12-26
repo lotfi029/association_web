@@ -38,13 +38,19 @@
           <p class="ln-box ln-box--danger" data-testid="collect-late"><strong>{{ l.title }}</strong> <span>{{ l.text }}</span></p>
         }
         <div class="formgrid">
-          <ams-field
-            label="قيمة القسط المدفوع"
-            kind="number"
-            hint="اكتب المبلغ المستلم كما هو، ويُوزَّع على الأقدم أولًا"
-            [minValue]="0"
-            [(value)]="amount"
-          />
+          <div>
+            <ams-field
+              label="قيمة القسط المدفوع"
+              kind="number"
+              hint="اكتب المبلغ المستلم كما هو، ويُوزَّع على الأقدم أولًا"
+              [minValue]="0"
+              [invalidBy]="amountMessage() ? 'collect-amount-message' : null"
+              [(value)]="amount"
+            />
+            @if (amountMessage(); as m) {
+              <p class="inline-error" id="collect-amount-message" data-testid="collect-amount-message">{{ m }}</p>
+            }
+          </div>
           <div>
             <ams-field
               label="تاريخ التحصيل"

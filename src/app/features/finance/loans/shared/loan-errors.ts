@@ -16,7 +16,6 @@ export const LOAN_WAY_OUT: Readonly<Record<string, string>> = {
   'Loan.NeedsManagerApproval': 'للمستفيد قرض آخر قائم — يلزم موافقة المدير قبل الصرف.',
   'Loan.SelfApproval': 'لا يوافق على القرض من سجّله — يوافق مدير آخر.',
   'Loan.WriteOffStale': 'الرصيد تغيّر — يجب إعادة الطلب.',
-  'Loan.WriteOffDraftWaiting': 'على القرض إعفاء قديم ما زال مسودة — رحّله أو ألغِه من «التسويات البسيطة» أولًا.',
   // R2W-FU4 (I-1, R2-FIX-2): existing loans.
   'Loan.OpeningLocked': 'سُجّل عليه تحصيل أو إعفاء — لا يمكن التعديل.',
   'Loan.ReverseWriteOffFirst': 'القرض معفى — اعكس الإعفاء أولًا ثم اعكس التحصيل.',

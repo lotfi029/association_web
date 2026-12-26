@@ -15,7 +15,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { financeErrorMessage, problemCode, safeValue } from '../../shared/finance-errors';
+import { financeErrorMessage, isMoney, problemCode, safeValue } from '../../shared/finance-errors';
 import { BorrowerPicker } from '../shared/borrower-picker';
 import { loanErrorMessage, unanswered } from '../shared/loan-errors';
 import { coverageRows, loanBox, suggestedAmount } from '../shared/loan-window';
@@ -43,8 +43,8 @@ const BLOCKING: Readonly<Record<string, string>> = {
 /**
  * «تحصيل قسط»: the one collection form (`ams-quick-create`, at the side), behind every «تحصيل» button: «المطلوب الآن», the
  * loans list, the loan's window, and the page action, which adds the borrower picker.
- * - The amount starts at what the loan itself says is due (`suggestedAmount`: the late amount, else this month's, else the
- *   next installment), so every opener suggests the same. Date (≤ today); account (the loan-fund accounts of
+ * - The amount starts at what the loan itself says is due (`suggestedAmount`: the late amount, else what is unpaid up to today,
+ *   else what is left of the next installment), so every opener suggests the same. Date (≤ today); account (the loan-fund accounts of
  *   `/loans/lookups/accounts`: the last one this user collected into, kept in `localStorage`, else the only one); method; notes.
  * - The live preview `GET /loans/{id}/collections/preview` (300 ms) says what the amount covers, one line for each
  *   installment, what stays on the loan, and the check: «✔ سليم» or «⚠ المبلغ يختلف عن القسط». A blocking check
@@ -130,6 +130,9 @@ export class CollectDialog {
   protected readonly hints = injectLoanSetupHints();
   protected readonly accountEmpty = computed(() => this.accounts.hasValue() && this.accountOptions().length === 0);
   protected readonly amount = signal<number | null>(null);
+  protected readonly amountMessage = computed(() =>
+    this.amount() === null || isMoney(this.amount(), false) ? null : 'أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.',
+  );
   private readonly suggested = signal<number | null>(null);
   protected readonly date = signal(todayCairo());
   protected onDate(value: string | null): void {
@@ -190,7 +193,7 @@ export class CollectDialog {
       !!this.shownPreview() &&
       !this.blocking() &&
       !!this.accountId() &&
-      (this.amount() ?? 0) > 0 &&
+      isMoney(this.amount(), false) &&
       !!this.date() &&
       this.date() <= this.today &&
       !(this.minDate() && this.date() < this.minDate()!) &&
@@ -209,7 +212,7 @@ export class CollectDialog {
       if (!d) return;
       untracked(() => {
         if (this.suggested() !== null) return;
-        this.suggested.set(suggestedAmount(d));
+        this.suggested.set(suggestedAmount(d, this.today));
         this.amount.set(this.suggested());
       });
     });
@@ -219,7 +222,7 @@ export class CollectDialog {
       const date = this.date();
       untracked(() => {
         if (this.previewTimer !== null) clearTimeout(this.previewTimer);
-        if (!id || !amount || amount <= 0 || !date) {
+        if (!id || !isMoney(amount, false) || !date) {
           this.previewKey.set(null);
           return;
         }

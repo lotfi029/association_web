@@ -3,18 +3,20 @@
 // record (#140). Data: KPROOF-LW {tag} through the API (UTF-8 from node; nothing deleted), each width with its own loans.
 //   1  each state of a loan has its one main button, and the rest under «المزيد»; the three figures add up; no tabs; on a
 //      phone the main button is inside the screen, at the foot of the window
-//   2  «تسجيل وصرف»: one press registers one loan and posts one payout; its own window opens
+//   2  «تسجيل وصرف»: one press registers one loan and posts one payout; its own window opens; a loan of the picked borrower
+//      opens in a new tab and the form stays
 //   3  «حفظ بلا صرف»: the loan waits with one Draft «صرف», which is in the documents list; «صرف القرض» in the loan's window posts
 //      that same document
 //   4  a refused payout (an account with too little): one loan and one Draft, the reason in the loan's window; a second press is
 //      refused again and makes nothing; once the account has the money, the next press posts the same document
 //   5  collecting: the late amount is suggested, the same from the list; it covers the oldest first; another amount shows what it
 //      covers before it is saved; more than is left is refused with what is left; a double press collects once; the loan's
-//      window shows the new state
+//      window shows the new state; nothing late: what is left of the next installment is suggested; a third decimal is refused
 //   6  the write-off: its reason is asked in the window and required; closing with something typed asks first; it is written at
 //      once with its file, who and when; the file downloads; its reversal leaves the loan as it was
 //   7  «قرض قائم» through the window, «تعديل البيانات الافتتاحية», «تعديل», «تعديل المستفيد», a contact, print, and cancel: a
-//      Draft loan, and one whose payout waits (its document is cancelled with it)
+//      Draft loan, and one whose payout waits (its document is cancelled with it); a guarantor with no name, and a collected
+//      amount that is not money, are refused
 //   8  a user with only Finance.Loans.View: no main button, and «المزيد» only prints (desktop)
 //   Every session: no failed call but the refusals asked for, no GUID, no Latin outside dir="ltr", no foreign date, nothing scrolls
 //   sideways, no serious axe finding.
@@ -117,6 +119,8 @@ async function makeData(size) {
   const account = await fundedAccount(tag, { label: 'خزينة القروض', amount: 60000 });
   const poor = await fundedAccount(tag, { label: 'خزينة قليلة', amount: 100 });
   const late = await existing(world, 'متأخر', 100, { collected: 300 });
+  // Not late, nothing due yet, and part of the first installment is paid.
+  const partly = await existing(world, 'دُفع بعضه', 20, { collected: 300 });
   const waiting = await existing(world, 'قائم ينتظر', 40, { activate: false });
   const draft = (await registerLoan('Admin', world, { name: `KPROOF-لم يُصرف ${tag}` })).loan;
   // A loan of one small installment, paid whole.
@@ -124,7 +128,7 @@ async function makeData(size) {
   const paid = (await registerLoan('Admin', small, { name: `KPROOF-مسدد ${tag}` })).loan;
   await payOut('Admin', paid, account);
   await must('Admin', 'POST', `${LOANS}/${paid}/collections`, { date: today(), amount: 100, accountId: account, method: null, notes: 'KPROOF' });
-  return { world, account, poor, late, waiting, draft, paid };
+  return { world, account, poor, late, partly, waiting, draft, paid };
 }
 
 // ─── the steps ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -184,6 +188,24 @@ async function paidAtOnce(s, size, d) {
   proof.check(`${label}: one loan, paid out, with one posted document`, mine.length === 1 && mine[0].status === 'Active' && docs.length === 1 && docs[0].status === 'Approved', `${mine.length} loans, ${docs.map((x) => x.status)}`);
   proof.check(`${label}: two calls, though the button was pressed twice`, writes(s, mark).length === 2, writes(s, mark).join(', '));
   proof.check(`${label}: the loan's own window is open, and only it`, openId(page) === mine[0].id && (await tid(page, 'drawer-window').count()) === 1, page.url());
+  await clean(s, label);
+}
+
+/** 2b: a loan of the picked borrower opens in its own tab; the form keeps what was typed. */
+async function borrowersLoan(s, size, d) {
+  const { page } = s;
+  const label = `${size} the borrower's loans`;
+  const { loan } = await read(d.draft);
+  await visit(page, '/finance/loans?tab=loans&new=1');
+  await tid(page, 'new-loan-borrower').waitFor({ timeout: 15000 });
+  await pickBorrower(page, d.world, loan.nationalId);
+  await fillTerms(page, d.world);
+  await settled(page);
+  const [tab] = await Promise.all([s.context.waitForEvent('page', { timeout: 10000 }), tid(page, 'new-loan-found').locator('a').first().click()]);
+  await tab.waitForURL(`**/finance/loans/${loan.id}**`, { timeout: 15000 });
+  const project = page.locator('[data-testid="new-loan-terms-form"] .ams-fgroup:has(label:text-is("اسم المشروع")) select');
+  proof.check(`${label}: opened in a new tab, and the form is as it was`, (await tid(page, 'new-loan-found').count()) === 1 && (await project.inputValue()) === d.world.project, page.url());
+  await tab.close();
   await clean(s, label);
 }
 
@@ -318,6 +340,30 @@ async function collect(s, size, d, refused) {
   await clean(s, label, refused);
 }
 
+/** 5b: nothing is late: what is left of the next installment is suggested, and an amount that is not money is refused. */
+async function collectPartly(s, size, d, refused) {
+  const { page } = s;
+  const label = `${size} a partly paid installment`;
+  const { loan, schedule } = await read(d.partly);
+  const next = [...schedule].sort((a, b) => a.seqNo - b.seqNo).find((i) => i.paidAmount < i.amount);
+  const rest = next.amount - next.paidAmount;
+  proof.check(`${label}: data: not late, not due yet, partly paid`, loan.figures.late === 0 && next.dueDate > today() && next.paidAmount === 300, `${loan.figures.late} late, ${next.dueDate}, ${next.paidAmount}`);
+  await openLoan(page, d.partly);
+  proof.check(`${label}: the loan's window says what is left of it`, flat(await tid(page, 'loan-box').innerText()).includes(flat(money(rest))), flat(await tid(page, 'loan-box').innerText()));
+  await page.locator(`${LOAN_MAIN} button`).click();
+  await tid(page, 'collect-preview').waitFor({ timeout: 15000 });
+  await settled(page);
+  proof.check(`${label}: the collection window suggests the same`, Number(await amountField(page).inputValue()) === rest, await amountField(page).inputValue());
+
+  const mark = s.net.length;
+  await setAmount(page, '10.005');
+  const asked = s.net.slice(mark).filter((c) => c.path.includes('/collections')).length;
+  const said = (await tid(page, 'collect-amount-message').allInnerTexts()).map(flat).join(' ');
+  proof.check(`${label}: a third decimal is refused in the window, with no call`, said.includes('بمنزلتين عشريتين') && (await page.locator(`${COLLECT_SAVE} button`).isDisabled()) && asked === 0, `${said} (${asked} calls)`);
+  await proof.axe(s, label);
+  await clean(s, label, refused);
+}
+
 /** 6: the write-off and its reversal. */
 async function writeOff(s, size, d, refused) {
   const { page } = s;
@@ -383,6 +429,10 @@ async function theRest(s, size, d, refused) {
   await pickBorrower(page, d.world, nationalId, { name: `KPROOF-قائم ${d.world.tag}` });
   await fillTerms(page, d.world);
   await fillDate(page.locator('[data-testid="new-loan-terms-form"] ams-date-input'), daysAgo(90));
+  for (const bad of ['-5', '10.005']) {
+    await field(page, '[data-testid="new-loan-opening"]', 'ما تم تحصيله حتى الآن', bad);
+    await proof.until(`${label}: collected so far ${bad} is refused`, async () => flat(await tid(page, 'opening-collected-message').innerText()).includes('غير سالب بمنزلتين عشريتين'));
+  }
   await field(page, '[data-testid="new-loan-opening"]', 'ما تم تحصيله حتى الآن', 1800);
   await tid(page, 'new-loan-preview').waitFor({ timeout: 10000 });
   await proof.axe(s, label);
@@ -400,6 +450,12 @@ async function theRest(s, size, d, refused) {
   label = `${size} «تعديل البيانات الافتتاحية»`;
   await openLoan(page, d.waiting);
   await loanMenu(page, 'opening');
+  for (const bad of ['-5', '10.005']) {
+    const mark = s.net.length;
+    await field(page, '[data-testid="loan-opening-form"]', 'ما تم تحصيله حتى الآن', bad);
+    await tid(page, 'loan-opening-save').locator('button').click();
+    await proof.until(`${label}: ${bad} is refused, with no call`, async () => flat(await tid(page, 'loan-action-error').innerText()).includes('غير سالب بمنزلتين عشريتين') && writes(s, mark).length === 0);
+  }
   await field(page, '[data-testid="loan-opening-form"]', 'ما تم تحصيله حتى الآن', 450);
   await tid(page, 'loan-opening-save').locator('button').click();
   await tid(page, 'loan-opening-form').waitFor({ state: 'detached', timeout: 15000 });
@@ -411,10 +467,15 @@ async function theRest(s, size, d, refused) {
   label = `${size} an unpaid loan`;
   await openLoan(page, d.draft);
   await loanMenu(page, 'edit');
+  await field(page, '[data-testid="loan-edit-form"]', 'تليفون الضامن', '01044444444');
+  const mark = s.net.length;
+  await tid(page, 'loan-edit-save').locator('button').click();
+  await proof.until(`${label}: a guarantor's phone with no name is refused, with no call`, async () => flat(await tid(page, 'loan-action-error').innerText()).includes('اسم الضامن') && writes(s, mark).length === 0);
   await field(page, '[data-testid="loan-edit-form"]', 'اسم الضامن', `KPROOF ضامن ${TAG}`);
   await tid(page, 'loan-edit-save').locator('button').click();
   await tid(page, 'loan-edit-form').waitFor({ state: 'detached', timeout: 15000 });
-  proof.check(`${label}: «تعديل» saves`, (await read(d.draft)).loan.guarantorName === `KPROOF ضامن ${TAG}`, '');
+  const edited = (await read(d.draft)).loan;
+  proof.check(`${label}: «تعديل» saves`, edited.guarantorName === `KPROOF ضامن ${TAG}` && edited.guarantorPhone === '01044444444', `${edited.guarantorName} ${edited.guarantorPhone}`);
   await settled(page);
   await loanMenu(page, 'contact');
   await field(page, '[data-testid="loan-contact-form"]', 'سبب التواصل', 'Other');
@@ -473,9 +534,11 @@ async function walk(s, size, d) {
   try {
     await states(s, size, d);
     await paidAtOnce(s, size, d);
+    await borrowersLoan(s, size, d);
     await savedThenPaid(s, size, d);
     await refusedPayout(s, size, d, refused);
     await collect(s, size, d, refused);
+    await collectPartly(s, size, d, refused);
     await writeOff(s, size, d, refused);
     await theRest(s, size, d, refused);
   } catch (e) {

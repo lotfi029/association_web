@@ -52,19 +52,19 @@ export function problemCode(error: unknown): string | null {
  * appended by the caller (`transactionErrorMessage`'s `balance`).
  */
 export const TRANSACTION_WAY_OUT: Readonly<Record<string, string>> = {
-  'Finance.InsufficientBalance': 'رصيد الحساب لا يكفي لهذه الحركة — غذِّ الحساب بتحويل أو إيراد معتمد ثم أعد المحاولة، أو اختر حسابًا آخر في المسودة.',
-  'Finance.PeriodReconciled': 'الفترة مسوّاة — استخدم عكس الحركة، ثم سجّل القيد الصحيح بتاريخ بعد آخر تسوية معتمدة.',
+  'Finance.InsufficientBalance': 'رصيد الحساب لا يكفي لهذه الحركة — غذِّ الحساب بتحويل أو قبض مُرحّل ثم أعد المحاولة، أو اختر حسابًا آخر في المسودة.',
+  'Finance.PeriodReconciled': 'الفترة مقفلة بجرد أو مطابقة — استخدم عكس الحركة، ثم سجّل القيد الصحيح بتاريخ بعدها.',
   'Finance.SelfApproval': 'لا يمكن تنفيذ هذا الإجراء على مستند أنشأته أنت.',
-  'Finance.AlreadyReversed': 'هذا المستند معكوس بالفعل أو عليه مستند عكس قيد الاعتماد — افتح مستند العكس من الرابط في التفاصيل.',
+  'Finance.AlreadyReversed': 'هذا المستند معكوس بالفعل أو عليه مستند عكس بانتظار الترحيل — افتح مستند العكس من الرابط في التفاصيل.',
   'Finance.AccountRequired': 'اختر الحساب في المسودة ثم احفظها قبل الترحيل.',
   'Finance.AmountRequired': 'أدخل مبلغ المسودة (أكبر من صفر) ثم احفظها قبل الترحيل.',
   'Finance.CategoryRequired': 'اختر البند في المسودة ثم احفظها قبل الترحيل.',
   'Finance.KitchenOnlyOnKitchenFund': 'المطبخ والموسم لحركات صندوق المطبخ فقط — أزل المطبخ والموسم أو اختر حسابًا من صندوق المطبخ.',
   // R2W6: a settling income / expense (`settlesEntryId`).
   'Entry.OverSettled':
-    'المبلغ أكبر من المتبقي على المستحق (بعد السدادات التي تنتظر الاعتماد) — أدخل مبلغًا أقل.',
+    'المبلغ أكبر من المتبقي على المستحق (بعد السدادات التي تنتظر الترحيل) — أدخل مبلغًا أقل.',
   'Entry.SettlementInvalid':
-    'لا يمكن ربط هذا المستند بالمستحق — يجب أن يكون المستحق معتمدًا، والحساب من صندوقه.',
+    'لا يمكن ربط هذا المستند بالمستحق — يجب أن يكون المستحق مُرحّلًا، والحساب من صندوقه.',
   'Finance.SeasonNotOfKitchen':
     'الموسم المختار لا يتبع هذا المطبخ — اختر موسمًا من مواسم المطبخ نفسه أو أزل الموسم.',
   // R2W-FU4 (R2-FIX-2 F-3): reversing a collection of a written-off loan.

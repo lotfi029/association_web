@@ -35,14 +35,14 @@ describe('transactionNextStep (FRD)', () => {
     expect(transactionNextStep(row({ needsReview: true }), ALL)?.action).toBe('open');
   });
 
-  it('an approved income prints its receipt; other approved, rejected and cancelled rows have nothing', () => {
-    expect(transactionNextStep(row({ type: 'Income', status: 'Approved' }), ALL)?.label).toBe('طباعة الإيصال');
+  it('an approved income prints its document; other approved, rejected and cancelled rows have nothing', () => {
+    expect(transactionNextStep(row({ type: 'Income', status: 'Approved' }), ALL)?.label).toBe('طباعة المستند');
     expect(transactionNextStep(row({ status: 'Approved' }), ALL)).toBeNull();
     expect(transactionNextStep(row({ status: 'Cancelled' }), ALL)).toBeNull();
     expect(transactionNextStep(row({ status: 'Rejected' }), ALL)).toBeNull();
   });
 
-  it('an approved row flagged for review opens its window, never the receipt or a post', () => {
+  it('an approved row flagged for review opens its window, never the print or a post', () => {
     const review = { label: 'مراجعة', action: 'open', permission: FinancePermissions.Transactions.View };
     for (const type of ['Income', 'Expense', 'Transfer', 'Adjustment', 'Reversal'] as const) {
       expect(transactionNextStep(row({ type, status: 'Approved', needsReview: true }), ALL)).toEqual(review);
@@ -120,7 +120,7 @@ describe('accountNextStep (FRD)', () => {
   const today = '2026-12-19';
   it('a safe is counted, a bank reconciled; urgent past 30 days or never', () => {
     expect(accountNextStep({ type: 'Cash', isActive: true, lastReconciledOn: '2026-12-10' }, ALL, today)).toEqual({ label: 'ابدأ الجرد', action: 'reconcile', permission: FinancePermissions.Reconciliation.Prepare, urgent: false });
-    expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: null }, ALL, today)?.label).toBe('ابدأ التسوية');
+    expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: null }, ALL, today)?.label).toBe('ابدأ المطابقة');
     expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: null }, ALL, today)?.urgent).toBe(true);
     expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: '2026-11-18' }, ALL, today)?.urgent).toBe(true);
     expect(accountNextStep({ type: 'Bank', isActive: true, lastReconciledOn: '2026-11-19' }, ALL, today)?.urgent).toBe(false);
@@ -140,7 +140,7 @@ describe('reconciliationNextStep (FRD)', () => {
     expect(reconciliationNextStep({ kind: 'CashCount', status: 'Approved', difference: 0 }, ALL)).toBeNull();
     expect(reconciliationNextStep({ kind: 'CashCount', status: 'Draft', difference: null }, () => false)).toBeNull();
   });
-  it('derives «بفرق» / «مطابقة» on approved rows only', () => {
+  it('derives «بفرق» / «بلا فرق» on approved rows only', () => {
     expect(reconciliationResult({ kind: 'CashCount', status: 'Approved', difference: -35 })).toBe('WithDifference');
     expect(reconciliationResult({ kind: 'CashCount', status: 'Approved', difference: 0 })).toBe('Matched');
     expect(reconciliationResult({ kind: 'CashCount', status: 'Draft', difference: null })).toBeNull();

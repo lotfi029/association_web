@@ -34,10 +34,10 @@ import { httpError } from '../spn-shared';
         <p class="confirm-error" role="alert">{{ msg }}</p>
       } @else if (options(); as o) {
         @if (o.canPost && o.accounts.length > 0) {
-          <ams-field label="ترحيل الإيراد الآن إلى الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="accountId.set($any($event) ?? '')" data-testid="confirm-account" />
-          <p class="confirm-note">بلا حساب: يصل الإيراد إلى المالية مسودة «بانتظار الترحيل».</p>
+          <ams-field label="ترحيل مستند القبض الآن إلى الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="accountId.set($any($event) ?? '')" data-testid="confirm-account" />
+          <p class="confirm-note">بلا حساب: يصل مستند القبض إلى المالية مسودة «بانتظار الترحيل».</p>
         } @else {
-          <p class="confirm-note">يصل الإيراد إلى المالية مسودة «بانتظار الترحيل»، ويُرحَّل هناك.</p>
+          <p class="confirm-note">يصل مستند القبض إلى المالية مسودة «بانتظار الترحيل»، ويُرحَّل هناك.</p>
         }
         @if (error(); as msg) {
           <p class="confirm-error" role="alert" data-testid="confirm-error">{{ msg }}</p>

@@ -154,7 +154,7 @@ describe('FinanceReportsPage', () => {
       await settle();
       expect(names(el)[1]).toBe('TX-1');
       expect(el.querySelector('tbody .ams-pill--success')).not.toBeNull();
-      expect(sorting(el)).toEqual(['المستند', 'الحالة', 'التاريخ', 'المبلغ', 'الصندوق', 'الحساب', 'البند', 'آلي', 'يحتاج مراجعة', 'أنشأه', 'أرسله', 'اعتمده', 'رفضه', 'ألغاه']);
+      expect(sorting(el)).toEqual(['المستند', 'الحالة', 'التاريخ', 'المبلغ', 'الصندوق', 'الحساب', 'البند', 'آلي', 'يحتاج مراجعة', 'أنشأه', 'أرسله', 'رحّله', 'رفضه', 'ألغاه']);
       el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
       expect(opened).toEqual([{ kind: 'transaction', id: 't1' }]);
     });

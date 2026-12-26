@@ -13,7 +13,7 @@
   }
   @if (canReconcile() && detail.value(); as v) {
     <div amsDrawerFoot class="tx-foot">
-      <ams-button variant="primary" data-testid="account-reconcile" (click)="reconcile()">{{ v.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ التسوية' }}</ams-button>
+      <ams-button variant="primary" data-testid="account-reconcile" (click)="reconcile()">{{ v.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ المطابقة' }}</ams-button>
     </div>
   }
   @if (detail.isLoading() && !detail.hasValue()) {

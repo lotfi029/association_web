@@ -2,7 +2,7 @@
   <div>
     <a class="frd-crumb" routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }">› الحسابات › القرض الحسن</a>
     <h1>التحصيلات</h1>
-    <p>سجل سندات تحصيل القروض — الأحدث أولًا. السند يفتح المستند، والقرض يفتح صفحة القرض.</p>
+    <p>سجل تحصيلات القروض — الأحدث أولًا. رقم المستند يفتح المستند، والقرض يفتح صفحة القرض.</p>
   </div>
   @if (canCollect()) {
     <div class="pagehead__actions">
@@ -50,7 +50,7 @@
     </ams-phone-filters>
     <ams-field
       label="بحث"
-      placeholder="الاسم أو الرقم القومي أو رقم القرض أو رقم السند"
+      placeholder="الاسم أو الرقم القومي أو رقم القرض أو رقم المستند"
       [value]="searchText()"
       (valueChange)="onSearch($any($event))"
     />
@@ -77,7 +77,7 @@
   } @else if (total() === 0) {
     <ams-empty message="لا تحصيلات بهذه التصفية." />
   } @else {
-    <p class="muted collections-count" data-testid="collections-count">{{ total() }} سند</p>
+    <p class="muted collections-count" data-testid="collections-count">{{ total() }} مستند</p>
     <ams-paged-table [interactiveRows]="false"
       data-testid="collections-table"
       [columns]="columns"

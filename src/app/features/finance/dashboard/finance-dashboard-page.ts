@@ -58,10 +58,10 @@ interface GoLink {
 /**
  * FRD home (HomeC / PhoneC) «ماذا تريد أن تسجّل؟», `/finance` (`Finance.Dashboard.View`):
  * - action tiles: «قبض» / «صرف» / «تحويل» (`Finance.Transactions.Create`, the register tab open) open the side create
- *   window here; «تسوية» (`Finance.Entries.Create`) opens the entry form on its tab (`?new=1`);
+ *   window here; «تسوية بسيطة» (`Finance.Entries.Create`) opens the entry form on its tab (`?new=1`);
  * - «قائمة عملك»: the register's «تحتاج إجراء» documents (`GET /transactions?needsAction=true`, `…View`); «ترحيل» asks a
  *   confirm in a side window with the «ماذا بعد؟» lines from one `GET /accounts` (`…Accounts.View`); «أكمل البيانات» / «مراجعة» /
- *   «فتح» open the record window here. Accounts not reconciled for 30 days (the dashboard): «ابدأ التسوية» / «ابدأ الجرد»
+ *   «فتح» open the record window here. Accounts not reconciled for 30 days (the dashboard): «ابدأ المطابقة» / «ابدأ الجرد»
  *   (`Finance.Reconciliation.Prepare`). Late instalments (`GET /loans/dashboard` only with `Finance.Loans.View` and the
  *   loan fund in scope): «تحصيل قسط» (`Finance.Loans.Collect`). Every source and button is gated, so no 403;
  * - «الأرصدة الآن»: the dashboard's funds, then cash / bank. «اذهب إلى»: the Finance tabs the user may open.
@@ -116,13 +116,13 @@ export class FinanceDashboardPage {
     const tiles: ActionTile[] = [];
     if (this.canRegister() && this.has(FinancePermissions.Transactions.Create)) {
       tiles.push(
-        { id: 'Income', icon: 'arrowDown', title: 'قبض تبرع أو إيراد', line: 'تبرع، زكاة، كفالة، أو أي مال يدخل حسابًا.', tone: 'in' },
-        { id: 'Expense', icon: 'arrowUp', title: 'صرف مصروف', line: 'فاتورة، شراء، صرف كفالة لأسرة.', tone: 'out' },
-        { id: 'Transfer', icon: 'repeat', title: 'تحويل بين حسابين', line: 'إيداع نقدية في البنك، أو نقل بين صندوقين.', tone: 'move' },
+        { id: 'Income', icon: 'arrowDown', title: 'قبض', line: 'تبرع، زكاة، كفالة، أو أي مال يدخل حسابًا.', tone: 'in' },
+        { id: 'Expense', icon: 'arrowUp', title: 'صرف', line: 'فاتورة، شراء، صرف كفالة لأسرة.', tone: 'out' },
+        { id: 'Transfer', icon: 'repeat', title: 'تحويل', line: 'إيداع نقدية في البنك، أو نقل بين صندوقين.', tone: 'move' },
       );
     }
     if (this.tabOpen('ftx', 'entries') && this.has(FinancePermissions.Entries.Create)) {
-      tiles.push({ id: 'entry', icon: 'scale', title: 'تسوية بلا حركة فلوس', line: 'فاتورة لم تُدفع بعد، أو مستحق لنا.', tone: 'none' });
+      tiles.push({ id: 'entry', icon: 'scale', title: 'تسوية بسيطة', line: 'بلا حركة فلوس: فاتورة لم تُدفع بعد، أو مستحق لنا.', tone: 'none' });
     }
     return tiles;
   });
@@ -183,9 +183,9 @@ export class FinanceDashboardPage {
       accounts.push({
         id: `acc:${a.accountId}`,
         icon: 'landmark',
-        title: a.lastReconciled ? `${a.nameAr} لم يُسوَّ منذ ${formatDateOnly(a.lastReconciled)}` : `${a.nameAr} لم يُسوَّ أبدًا`,
+        title: `${a.nameAr} ${a.type === 'Cash' ? 'لم تُجرد' : 'لم يُطابق'} ${a.lastReconciled ? `منذ ${formatDateOnly(a.lastReconciled)}` : 'أبدًا'}`,
         meta: `${enumLabel('accountType', a.type)} · ${a.number}`,
-        actions: [{ id: 'recon', label: a.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ التسوية', variant: 'primary' }],
+        actions: [{ id: 'recon', label: a.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ المطابقة', variant: 'primary' }],
       });
     }
     const loans: AttentionItem[] = [];
@@ -278,7 +278,7 @@ export class FinanceDashboardPage {
     (
       [
       { id: 'register', page: 'ftx', tab: 'register', label: 'الحركات', path: '/finance/transactions', query: { tab: 'register' } },
-      { id: 'entries', page: 'ftx', tab: 'entries', label: 'التسويات والمستحقات', path: '/finance/transactions', query: { tab: 'entries' } },
+      { id: 'entries', page: 'ftx', tab: 'entries', label: 'التسويات البسيطة والمستحقات', path: '/finance/transactions', query: { tab: 'entries' } },
       { id: 'parties', page: 'ftx', tab: 'parties', label: 'حسابات الكفلاء والمستفيدين', path: '/finance/transactions', query: { tab: 'parties' } },
       { id: 'accounts', page: 'facc', tab: 'accounts', label: 'الخزائن والبنوك', path: '/finance/accounts', query: { tab: 'accounts' } },
       { id: 'funds', page: 'ffund', tab: 'funds', label: 'الصناديق', path: '/finance/funds', query: { tab: 'funds' } },

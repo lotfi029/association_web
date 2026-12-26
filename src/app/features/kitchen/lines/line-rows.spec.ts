@@ -395,9 +395,9 @@ describe('a line\'s materials and costs, edited in their rows', () => {
 
     it.each<[string, readonly string[], string | null]>([
       ['Draft', ['البيان والملاحظة', 'إزالة'], null],
-      ['PendingApproval', ['إزالة'], 'فلا تُعدَّل'],
+      ['PendingApproval', ['إزالة'], 'مستند صرفها بانتظار الترحيل في «الحسابات»، فلا تُعدَّل'],
       ['Approved', [], 'فلا تُعدَّل ولا تُزال'],
-      ['Recording', ['تحديث'], 'يُسجَّل مصروفها'],
+      ['Recording', ['تحديث'], 'يُسجَّل مستند صرفها'],
       ['Rejected', ['البيان والملاحظة', 'إرسال من جديد', 'إزالة'], 'لم يعد قائمًا'],
       ['Cancelled', ['البيان والملاحظة', 'إرسال من جديد', 'إزالة'], 'لم يعد قائمًا'],
       ['Reversed', ['البيان والملاحظة', 'إرسال من جديد', 'إزالة'], 'لم يعد قائمًا'],
@@ -414,8 +414,8 @@ describe('a line\'s materials and costs, edited in their rows', () => {
     });
 
     it.each([
-      ['Draft', 'يُلغى معها مصروفها'],
-      ['PendingApproval', 'يُلغى معها مصروفها'],
+      ['Draft', 'يُلغى معها مستند صرفها'],
+      ['PendingApproval', 'يُلغى معها مستند صرفها'],
       ['Rejected', 'لا يتغيّر فيها شيء'],
     ])('removing one whose expense is %s says what happens in «الحسابات»', async (paymentStatus, says) => {
       await open('cost', { costs: [cost({ paymentStatus })] });

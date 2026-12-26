@@ -274,13 +274,13 @@
         @if (m.fundBalance !== null) {
           <dt>رصيد الصندوق</dt>
           <dd>{{ money(m.fundBalance) }}</dd>
-          <dt>مصروفات تنتظر الترحيل</dt>
+          <dt>مستندات صرف بانتظار الترحيل</dt>
           <dd>{{ money(m.fundPendingExpenses ?? 0) }}</dd>
         }
       </dl>
       @if (m.exceedsBalance) {
         <p class="note note--danger" data-testid="po-money-warning">
-          المتبقي التقديري أكبر من رصيد الصندوق بعد المصروفات المنتظرة — راجع المالية قبل التنفيذ.
+          المتبقي التقديري أكبر من رصيد الصندوق بعد مستندات الصرف المنتظرة — راجع المالية قبل التنفيذ.
         </p>
       }
       @if (m.documents.length) {
@@ -413,7 +413,7 @@
     </dl>
     <p class="note">يبدأ تنفيذ الأمر الآن (قيد التنفيذ). بلا مورد يُسجَّل باسم «الجمعية». السعر الفعلي يُكتب عند الاستلام.</p>
     @if (canSeeMoney() && moneyRes.value()?.exceedsBalance) {
-      <p class="note note--danger">تنبيه: المتبقي التقديري أكبر من رصيد الصندوق بعد المصروفات المنتظرة.</p>
+      <p class="note note--danger">تنبيه: المتبقي التقديري أكبر من رصيد الصندوق بعد مستندات الصرف المنتظرة.</p>
     }
     @if (error(); as msg) {
       <p class="inline-error" role="alert">{{ msg }}</p>

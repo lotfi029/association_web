@@ -33,12 +33,12 @@ interface Payment {
 }
 const LOCKED = { edit: false, remove: false } as const;
 /** The expense is no longer there: a save sends a new one. */
-const GONE = { edit: true, remove: true, says: 'مصروفها في «الحسابات» لم يعد قائمًا. الحفظ يرسل مصروفًا جديدًا.' } as const;
+const GONE = { edit: true, remove: true, says: 'مستند صرفها في «الحسابات» لم يعد قائمًا. الحفظ يرسل مستند صرف جديدًا.' } as const;
 const PAYMENT: Readonly<Record<string, Payment>> = {
-  Recording: { variant: 'neutral', ...LOCKED, says: 'يُسجَّل مصروفها في «الحسابات» الآن، وتُعدَّل بعد لحظات.' },
+  Recording: { variant: 'neutral', ...LOCKED, says: 'يُسجَّل مستند صرفها في «الحسابات» الآن، وتُعدَّل بعد لحظات.' },
   Draft: { variant: 'info', edit: true, remove: true, says: null },
-  PendingApproval: { variant: 'warning', edit: false, remove: true, says: 'ينتظر مصروفها الاعتماد في «الحسابات»، فلا تُعدَّل، ويمكن إزالتها.' },
-  Approved: { variant: 'success', ...LOCKED, says: 'دُفع مصروفها في «الحسابات»، فلا تُعدَّل ولا تُزال.' },
+  PendingApproval: { variant: 'warning', edit: false, remove: true, says: 'مستند صرفها بانتظار الترحيل في «الحسابات»، فلا تُعدَّل، ويمكن إزالتها.' },
+  Approved: { variant: 'success', ...LOCKED, says: 'رُحّل مستند صرفها في «الحسابات»، فلا تُعدَّل ولا تُزال.' },
   Rejected: { variant: 'danger', ...GONE },
   Cancelled: { variant: 'archived', ...GONE },
   Reversed: { variant: 'danger', ...GONE },
@@ -66,7 +66,7 @@ const bodyOf = (c: CostDraft) => ({ nameAr: c.nameAr.trim(), unitAmount: c.unitA
   imports: [AmsButton, AmsCard, AmsField, AmsLoadError, AmsLoading, AmsPill],
   template: `
     <ams-card heading="تكاليف أخرى">
-      <p class="muted">عمالة وغاز وغيرها. تُضاف إلى تكلفة الوجبة، ويُسجَّل لكل منها مصروف على صندوق البند في «الحسابات».</p>
+      <p class="muted">عمالة وغاز وغيرها. تُضاف إلى تكلفة الوجبة، ويُسجَّل لكل منها مستند صرف على صندوق البند في «الحسابات».</p>
       @if (costs.hasValue()) {
         @for (r of rows(); track r.c.id) {
           <div class="row" role="group" [attr.aria-label]="r.c.nameAr" [attr.data-testid]="'other-cost-row-' + r.c.id">
@@ -164,7 +164,7 @@ const bodyOf = (c: CostDraft) => ({ nameAr: c.nameAr.trim(), unitAmount: c.unitA
           }
         </div>
       } @else if (canManage() && !store.line()?.fundId && store.status() !== 'Cancelled') {
-        <p class="note no-print" data-testid="other-cost-no-fund">اختر صندوق البند أولًا من «تعديل البيانات»: تُسجَّل كل تكلفة مصروفًا عليه.</p>
+        <p class="note no-print" data-testid="other-cost-no-fund">اختر صندوق البند أولًا من «تعديل البيانات»: يُسجَّل عليه مستند صرف لكل تكلفة.</p>
       }
     </ams-card>
   `,
@@ -202,16 +202,16 @@ export class LineOtherCostRows {
   protected async save(c: LineOtherCost, typed: CostDraft): Promise<void> {
     const wrong = costError(typed);
     if (wrong) return this.edits.refuse(c.id, wrong);
-    const follows = c.paymentStatus === 'Draft' ? 'حُفظت التكلفة، ويتبعها مصروفها في «الحسابات».' : 'حُفظت التكلفة، وأُرسل لها مصروف جديد إلى «الحسابات».';
+    const follows = c.paymentStatus === 'Draft' ? 'حُفظت التكلفة، ويتبعها مستند صرفها في «الحسابات».' : 'حُفظت التكلفة، وأُرسل لها مستند صرف جديد إلى «الحسابات».';
     await this.edits.send(c.id, this.api.updateLineOtherCost(this.store.id()!, c.id, bodyOf(typed)), follows);
   }
   protected removal(c: LineOtherCost): string {
     return EXPENSE_FOLLOWS.includes(c.paymentStatus)
-      ? 'تُزال التكلفة من البند، ويُلغى معها مصروفها في «الحسابات».'
-      : 'تُزال التكلفة من البند. مصروفها في «الحسابات» لم يعد قائمًا، فلا يتغيّر فيها شيء.';
+      ? 'تُزال التكلفة من البند، ويُلغى معها مستند صرفها في «الحسابات».'
+      : 'تُزال التكلفة من البند. مستند صرفها في «الحسابات» لم يعد قائمًا، فلا يتغيّر فيها شيء.';
   }
   protected async remove(c: LineOtherCost, reason: string): Promise<void> {
-    const done = EXPENSE_FOLLOWS.includes(c.paymentStatus) ? 'أُزيلت التكلفة، ويُلغى مصروفها في «الحسابات».' : 'أُزيلت التكلفة.';
+    const done = EXPENSE_FOLLOWS.includes(c.paymentStatus) ? 'أُزيلت التكلفة، ويُلغى مستند صرفها في «الحسابات».' : 'أُزيلت التكلفة.';
     await this.edits.send(c.id, this.api.removeLineOtherCost(this.store.id()!, c.id, reason.trim() || null), done);
   }
 
@@ -226,7 +226,7 @@ export class LineOtherCostRows {
     if (wrong) return this.edits.refuse(NEW_ROW, wrong);
     const [lineId, body] = [this.store.id()!, bodyOf(this.adding())];
     const { nameAr, unitAmount, quantity } = body;
-    await this.edits.add((key) => this.api.addLineOtherCost(lineId, body, key), { nameAr, unitAmount, quantity }, 'أُضيفت التكلفة، وسُجّل لها مصروف مسودة في «الحسابات».', 'المبلغ أُضيف إلى البند');
+    await this.edits.add((key) => this.api.addLineOtherCost(lineId, body, key), { nameAr, unitAmount, quantity }, 'أُضيفت التكلفة، وسُجّل لها مستند صرف مسودة في «الحسابات».', 'المبلغ أُضيف إلى البند');
   }
 
   private readonly names = safeRxResource({

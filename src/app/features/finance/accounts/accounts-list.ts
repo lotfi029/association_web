@@ -37,7 +37,7 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'type', label: 'النوع' },
   { key: 'fund', label: 'الصندوق' },
   { key: 'balance', label: 'الرصيد', numeric: true },
-  { key: 'reconciled', label: 'آخر تسوية' },
+  { key: 'reconciled', label: 'آخر جرد أو مطابقة' },
   { key: 'status', label: 'الحالة' },
   { key: 'next', label: 'الخطوة التالية' },
 ];
@@ -57,10 +57,10 @@ interface AccountForm {
 }
 
 /**
- * FRD (AccountsC): tiles (cash, bank, «لم تُسوَّ منذ 30 يومًا»), client-side views (the list is not paged) - «كل
- * الحسابات», «الخزائن», «البنوك», «تحتاج تسوية» (`lastReconciledOn` null or older than 30 days), «المعطّلة» - plus the
- * user's own (`ams.views.<employeeId>.facc.accounts`); search by name or number; one table with «آخر تسوية» and «الخطوة
- * التالية» («ابدأ الجرد» / «ابدأ التسوية», `Finance.Reconciliation.Prepare`, opening the reconciliation create for it).
+ * FRD (AccountsC): tiles (cash, bank, «بلا جرد أو مطابقة منذ 30 يومًا»), client-side views (the list is not paged) - «كل
+ * الحسابات», «الخزائن», «البنوك», «تحتاج جردًا أو مطابقة» (`lastReconciledOn` null or older than 30 days), «المعطّلة» - plus the
+ * user's own (`ams.views.<employeeId>.facc.accounts`); search by name or number; one table with «آخر جرد أو مطابقة» and «الخطوة
+ * التالية» («ابدأ الجرد» / «ابدأ المطابقة», `Finance.Reconciliation.Prepare`, opening the reconciliation create for it).
  * W8 (prototype v3.5 `vFAcc`) — «الخزائن والحسابات البنكية»: `GET /accounts?fundId&type` (`Finance.Accounts.View`) with the
  * header fund as `fundId`, grouped per fund; «حساب جديد» (`…Manage`): Cash/Bank, the opening balance and its date (create
  * only), bank fields for Bank, the custodian through the finance employee lookup. The drawer (`?open=`) shows the details;
@@ -133,7 +133,7 @@ export class AccountsListPage {
     return [
       { key: 'cash', label: 'النقدية في الخزائن', value: money(sum(cash)), detail: `${number(cash.length)} خزائن` },
       { key: 'bank', label: 'الأرصدة البنكية', value: money(sum(bank)), detail: `${number(bank.length)} حسابات` },
-      { key: 'stale', label: 'لم تُسوَّ منذ 30 يومًا', value: number(stale), tone: stale > 0 ? 'warn' : null },
+      { key: 'stale', label: 'بلا جرد أو مطابقة منذ 30 يومًا', value: number(stale), tone: stale > 0 ? 'warn' : null },
     ];
   });
 
@@ -142,7 +142,7 @@ export class AccountsListPage {
     { id: 'all', label: 'كل الحسابات', query: '' },
     { id: 'cash', label: 'الخزائن', query: 'type=Cash' },
     { id: 'bank', label: 'البنوك', query: 'type=Bank' },
-    { id: 'stale', label: 'تحتاج تسوية', query: 'stale=true' },
+    { id: 'stale', label: 'تحتاج جردًا أو مطابقة', query: 'stale=true' },
     { id: 'inactive', label: 'المعطّلة', query: 'inactive=true' },
   ];
   protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'facc', 'accounts'));
@@ -206,7 +206,7 @@ export class AccountsListPage {
       case 'balance':
         return money(row.balance);
       case 'reconciled':
-        return row.lastReconciledOn ? formatDateOnly(row.lastReconciledOn) : row.lastReconciledOn === null ? 'لم يُسوَّ' : '—';
+        return row.lastReconciledOn ? formatDateOnly(row.lastReconciledOn) : row.lastReconciledOn === null ? 'لا يوجد' : '—';
       case 'status':
         return activePill(row.isActive).label;
       case 'next':

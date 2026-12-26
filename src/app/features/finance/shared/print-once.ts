@@ -1,5 +1,5 @@
 /**
- * FRD correction 6: «طباعة الإيصال» prints a document once per request. `next(wanted, id)` answers whether to print now:
+ * FRD correction 6: «طباعة المستند» prints a document once per request. `next(wanted, id)` answers whether to print now:
  * a request prints when its document is loaded, a reload of the same document during the request never prints again,
  * and the end of the request (`wanted` false) arms the next one, for the same document too.
  */

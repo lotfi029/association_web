@@ -62,7 +62,7 @@
   <div class="add__head">
     <h2 id="home-create-h">ماذا تريد أن تضيف؟</h2>
     @if (!phone()) {
-      <ng-container [ngTemplateOutlet]="search" [ngTemplateOutletContext]="{ $implicit: 'اكتب اسم المستند: صرف، إيراد، هدر…' }" />
+      <ng-container [ngTemplateOutlet]="search" [ngTemplateOutletContext]="{ $implicit: 'اكتب اسم المستند: صرف، قبض، هدر…' }" />
       <button #toggle type="button" class="add__all" [attr.aria-expanded]="open()" (click)="setOpen(!open())" data-testid="home-create-all">
         {{ open() ? 'إغلاق القائمة' : 'كل الأنواع' }}
       </button>
@@ -130,7 +130,7 @@
       <div class="sheet__find">
         <!-- Inside the window: a screen reader hears nothing from the page behind it. -->
         <ng-container [ngTemplateOutlet]="spoken" />
-        <ng-container [ngTemplateOutlet]="search" [ngTemplateOutletContext]="{ $implicit: 'صرف، إيراد، هدر…' }" />
+        <ng-container [ngTemplateOutlet]="search" [ngTemplateOutletContext]="{ $implicit: 'صرف، قبض، هدر…' }" />
         <ams-tabs label="الوحدة" idPrefix="create-" [panels]="!searching()" [tabs]="groups()" [active]="searching() ? '' : tab().id" (activeChange)="pickTab($event)" />
       </div>
       @if (searching()) {

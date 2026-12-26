@@ -95,7 +95,7 @@
     }
     @if (panel() === 'writeoff') {
       <section class="panel" data-testid="loan-writeoff-form" aria-label="طلب إعفاء">
-        <p class="hint">يُعفى المستفيد من المتبقي ({{ money(d.loan.figures.remaining) }}) — تُنشأ تسوية إعفاء مسودة، وتُرحَّل من «التسويات»، وتُرفض إن تغيّر الرصيد قبل الترحيل.</p>
+        <p class="hint">يُعفى المستفيد من المتبقي ({{ money(d.loan.figures.remaining) }}) — تُنشأ بالإعفاء تسوية بسيطة مسودة، وتُرحَّل من «التسويات البسيطة»، وتُرفض إن تغيّر الرصيد قبل الترحيل.</p>
         <div class="formgrid">
           <ams-field label="السبب" kind="textarea" hint="إجباري — يظهر في التقارير" [(value)]="writeOffReason" />
           <div class="ams-fgroup">

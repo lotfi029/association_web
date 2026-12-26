@@ -590,7 +590,7 @@ export function detailRoutes(): Route[] {
     }),
     {
       ...record('transaction', {
-        title: 'حركة مالية',
+        title: 'مستند مالي',
         read: (id) => `/api/finance/transactions/${id}`,
         numberKey: 'number',
         idInput: 'transactionId',
@@ -634,7 +634,7 @@ export function detailRoutes(): Route[] {
     },
     {
       ...record('reconciliation', {
-        title: 'تسوية أو جرد',
+        title: 'جرد أو مطابقة',
         read: (id) => `/api/finance/reconciliations/${id}`,
         numberKey: 'number',
         idInput: 'reconciliationId',

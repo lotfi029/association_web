@@ -31,7 +31,7 @@ import { safeHttpResource } from '@util/safe-resource';
             <tr><th scope="row">− صرف القروض</th><td class="num" data-testid="fs-payouts">{{ money(s.payouts) }}</td></tr>
             <tr><th scope="row">+ إيرادات أخرى</th><td class="num">{{ money(s.otherIncome) }}</td></tr>
             <tr><th scope="row">− مصروفات أخرى من صندوق القرض</th><td class="num">{{ money(s.otherExpenses) }}</td></tr>
-            <tr><th scope="row">± تحويلات وتسويات</th><td class="num">{{ money(s.transfersAndAdjustments) }}</td></tr>
+            <tr><th scope="row">± تحويلات وتسويات الفروق</th><td class="num">{{ money(s.transfersAndAdjustments) }}</td></tr>
             <tr><th scope="row">± عكس مستندات</th><td class="num">{{ money(s.reversals) }}</td></tr>
             <tr class="total"><th scope="row">رصيد آخر المدة</th><td class="num" data-testid="fs-closing">{{ money(s.closingCash) }}</td></tr>
             <tr><th scope="row">لدى المستفيدين (متبقٍ)</th><td class="num" data-testid="fs-outstanding">{{ money(s.outstandingWithBorrowers) }}</td></tr>

@@ -107,11 +107,13 @@ const DEFAULT_STEPS = ['Draft', 'Confirmed'] as const;
 export class AmsStatusFlow {
   readonly steps = input<readonly string[]>(DEFAULT_STEPS);
   readonly current = input.required<string>();
+  /** A module's own words for its statuses; without it the shared ones. */
+  readonly labels = input<((status: string) => string) | null>(null);
 
   protected readonly currentIndex = computed(() => this.steps().indexOf(this.current()));
-  protected readonly currentInfo = computed(() => docStatusPill(this.current()));
+  protected readonly currentInfo = computed<DocStatusInfo>(() => ({ ...docStatusPill(this.current()), label: this.labelFor(this.current()) }));
 
   protected labelFor(status: string): string {
-    return docStatusPill(status).label;
+    return this.labels()?.(status) ?? docStatusPill(status).label;
   }
 }

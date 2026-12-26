@@ -78,7 +78,7 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       [status]="status()"
       [error]="resultError()"
       [blocked]="allowed() ? null : 'هذا التقرير لمن يملك صلاحية عرض القرض الحسن.'"
-      [basis]="report().allStates ? null : 'من الحركات المعتمدة فقط'"
+      [basis]="report().allStates ? null : 'من الحركات المُرحّلة فقط'"
       [moduleId]="category.id"
       [moduleLabel]="category.label"
       [icon]="category.icon"

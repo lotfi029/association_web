@@ -418,7 +418,7 @@ export class EntryFormDrawer {
     if (!input.date) return 'التاريخ مطلوب.';
     if (input.date > todayCairo()) return 'التاريخ لا يكون بعد اليوم.';
     if (!isMoney(input.amount, false)) return 'أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.';
-    if (this.template() === 'Retype' && !input.relatedTransactionId) return 'اختر العملية المعتمدة.';
+    if (this.template() === 'Retype' && !input.relatedTransactionId) return 'اختر العملية المُرحّلة.';
     if (this.needsParty() && !input.partySupplierId && !input.partyText) return 'اذكر الطرف (المورد أو الجهة).';
     const p = this.places();
     if ((TYPE_PLACES.has(p.from) && input.fromCategoryId === null && this.template() !== 'Retype' && this.template() !== 'Forgive') || (TYPE_PLACES.has(p.to) && input.toCategoryId === null && this.template() !== 'Forgive')) {

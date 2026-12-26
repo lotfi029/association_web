@@ -33,7 +33,7 @@ import { reconciliationPill } from './reconciliation-pill';
 import { RECONCILIATION_CODES, reconciliationCode, reconciliationErrorMessage } from './reconciliation-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
-/** «بفرق» / «مطابقة» read the approved reconciliations in one page this long; past it their counts show nothing. */
+/** «بفرق» / «بلا فرق» read the approved reconciliations in one page this long; past it their counts show nothing. */
 const DERIVED_MAX = 200;
 /** FRD review R3: a header fund's reconciliations, read in one page (GetReconciliationsValidator's maximum, 200). Past it
  * the fund's counts show nothing rather than a wrong number, like the derived views'. */
@@ -71,7 +71,7 @@ interface CreateForm {
  * (`Finance.Reconciliation.View`), filtered by the header fund on the rows' `fundId` (the endpoint takes no `fundId`).
  * «جرد خزينة» / «مطابقة بنك» (`…Prepare`): `POST /reconciliations {accountId, kind, asOfDate, notes}` — a cash count on a
  * cash box, a bank statement on a bank account, an as-of date not after today. 409 `Reconciliation.OpenExists` offers
- * «فتح التسوية المفتوحة». The drawer (`?open=`) is the editor and the workflow.
+ * «فتح الجرد المفتوح» / «فتح المطابقة المفتوحة». The drawer (`?open=`) is the editor and the workflow.
  */
 @Component({
   selector: 'app-reconciliations-page',
@@ -102,7 +102,7 @@ export class ReconciliationsPage {
 
   constructor() {
     this.fundScope.ensureLoaded();
-    // FRD «ابدأ التسوية» / «ابدأ الجرد» (home, accounts list): `?new=1&account=<id>` opens the create form for that
+    // FRD «ابدأ المطابقة» / «ابدأ الجرد» (home, accounts list): `?new=1&account=<id>` opens the create form for that
     // account, a cash count for a safe and a bank statement for a bank (Reconciliation.Prepare, the button's gate).
     const account = inject(ActivatedRoute).snapshot.queryParamMap.get('account');
     openOnNewParam(
@@ -198,10 +198,10 @@ export class ReconciliationsPage {
 
   // ─── saved views (FRD ReconC) ───────────────────────────────────────────────────────────────
   protected readonly views: readonly SavedView[] = [
-    { id: 'all', label: 'كل التسويات', query: '' },
+    { id: 'all', label: 'الكل', query: '' },
     { id: 'drafts', label: 'مسودات', query: 'status=Draft' },
     { id: 'diff', label: 'بفرق', query: 'result=WithDifference' },
-    { id: 'matched', label: 'مطابقة', query: 'result=Matched' },
+    { id: 'matched', label: 'بلا فرق', query: 'result=Matched' },
   ];
   protected readonly viewsStorage = computed(() => viewsKey(this.permissions.employeeId(), 'facc', 'reconciliations'));
   protected readonly currentQuery = computed(() =>
@@ -329,11 +329,11 @@ export class ReconciliationsPage {
   protected async create(): Promise<void> {
     const f = this.form();
     if (!f.accountId || !f.asOfDate) {
-      this.createError.set('الحساب وتاريخ التسوية مطلوبان.');
+      this.createError.set('الحساب والتاريخ مطلوبان.');
       return;
     }
     if (f.asOfDate > this.today) {
-      this.createError.set('تاريخ التسوية لا يكون بعد اليوم.');
+      this.createError.set('التاريخ لا يكون بعد اليوم.');
       return;
     }
     this.creating.set(true);
@@ -343,7 +343,7 @@ export class ReconciliationsPage {
       const { id } = await firstValueFrom(
         this.api.create({ accountId: f.accountId, kind: f.kind, asOfDate: f.asOfDate, notes: f.notes.trim() || null }),
       );
-      this.toast.show('أُنشئت التسوية كمسودة.', 'success');
+      this.toast.show(f.kind === 'CashCount' ? 'أُنشئ الجرد كمسودة.' : 'أُنشئت المطابقة كمسودة.', 'success');
       this.showCreate.set(false);
       this.onChanged();
       this.drawer.open(id);

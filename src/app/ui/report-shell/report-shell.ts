@@ -114,7 +114,7 @@ export class AmsReportShell {
   readonly exportError = input<string | null>(null);
   /** INV3-W5: hosted on another page's tab («الأرصدة والحركة») - no reports-hub breadcrumb. */
   readonly embedded = input(false);
-  /** FRD: the line under the description saying what the figures read («من الحركات المعتمدة فقط»); none when null. */
+  /** FRD: the line under the description saying what the figures read («من الحركات المُرحّلة فقط»); none when null. */
   readonly basis = input<string | null>(null);
   /** A paged report's whole rows, for the paper; without it «طباعة» prints the page on screen and says which it is. */
   readonly readAll = input<ReadAllRows | null>(null);

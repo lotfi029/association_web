@@ -130,7 +130,7 @@ try {
     (await ap.locator('.ams-toast-stack button').allTextContents()).join(' | '));
   await settle(ap);
   const pill = await ap.locator('tr', { hasText: sponsorName }).first().getByTestId('spn-payment-finance').textContent().catch(() => null);
-  proof.check('B: the payment row shows «مرحّل»', pill?.trim() === 'مرحّل', pill ?? 'no pill');
+  proof.check('B: the payment row shows «مُرحّل»', pill?.trim() === 'مُرحّل', pill ?? 'no pill');
 
   // Close-out B: an inactive sponsor's payment confirmed WITH an account stays a Draft - «بانتظار الترحيل».
   {
@@ -283,9 +283,9 @@ try {
   await settle(ap);
   const charged = lib.sql1(`select count(*) || ':' || coalesce(sum("Amount"), 0)::numeric(18,2) from spn."OrderCharges" where "OrderId" = '${order}'`);
   proof.check('executed: the sponsor paid 200 and the association 100', charged.endsWith(':300.00'), charged);
-  const toastExec = ap.locator('.ams-toast-stack button', { hasText: 'نُفّذ الأمر ورُحّل المصروف.' });
+  const toastExec = ap.locator('.ams-toast-stack button', { hasText: 'نُفّذ الأمر ورُحّل مستند الصرف.' });
   await toastExec.waitFor({ timeout: 10000 }).catch(() => {});
-  proof.check('B: the execute toast says «نُفّذ الأمر ورُحّل المصروف.»', (await toastExec.count()) === 1,
+  proof.check('B: the execute toast says «نُفّذ الأمر ورُحّل مستند الصرف.»', (await toastExec.count()) === 1,
     (await ap.locator('.ams-toast-stack button').allTextContents()).join(' | '));
   const posted = lib.sql1(`select "Status" from fin."FinancialTransactions" where "SourceSponsorshipDocumentId" = '${order}'`);
   proof.check('the expense was posted at once (Approved)', posted === '3', posted);

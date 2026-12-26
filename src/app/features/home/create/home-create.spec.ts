@@ -106,7 +106,7 @@ describe('HomeCreate', () => {
       // Under its group's title a type has its short name.
       expect([...el().querySelectorAll('h3 + ul')].map((list) => [...list.querySelectorAll('b')].map(text))).toEqual([
         ['استلام', 'صرف', 'تحويل', 'تسوية', 'إعارة', 'أمر شراء', 'رصيد أول المدة'],
-        ['إيراد', 'مصروف', 'تحويل', 'تسوية', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة'],
+        ['قبض', 'صرف', 'تحويل', 'تسوية بسيطة', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة'],
         ['بند إنتاج', 'صرف وجبات', 'هدر وجبات', 'مرتجع للمخزن', 'إتلاف مواد'],
         ['أسرة جديدة', 'موظف جديد'],
       ]);
@@ -221,7 +221,7 @@ describe('HomeCreate', () => {
       await press('كل الأنواع');
       expect(links()).toEqual(['loan', 'employee']);
       expect([...el().querySelectorAll('h3')].map(text)).toEqual(['الحسابات', 'الأشخاص']);
-      await type('إيراد');
+      await type('قبض');
       expect(links()).toEqual([]);
     });
   });

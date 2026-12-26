@@ -163,7 +163,7 @@ async function rows(browser, lineId) {
     await remove.click();
     await row.getByRole('button', { name: 'تأكيد الإزالة', exact: true }).waitFor();
     const says = await row.innerText();
-    proof.check('KitchenManager: removing it says what happens to its expense', says.includes('يُلغى معها مصروفها في «الحسابات»'), says);
+    proof.check('KitchenManager: removing it says what happens to its expense', says.includes('يُلغى معها مستند صرفها في «الحسابات»'), says);
     if (shots) await page.screenshot({ path: `${shots}/kline-rows-cost.png` });
     proof.check('KitchenManager: and it is removed there', (await press(row, 'تأكيد الإزالة', 'DELETE')) && (await page.locator('[data-testid^="other-cost-row-"]').count()) === 0);
   } else log('the line has no fund: its other costs are not walked');

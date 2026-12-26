@@ -46,7 +46,7 @@ export function lacksPostingData(row: TransactionStepRow): boolean {
  * - a Draft that needs review → «أكمل البيانات»;
  * - otherwise waiting → «ترحيل» (`…Submit`);
  * - approved and flagged for review → «مراجعة» (`…View`: opens the record, where `reviewRoute` clears the flag);
- * - an approved income → «طباعة الإيصال» (`…View`).
+ * - an approved income → «طباعة المستند» (`…View`).
  */
 export function transactionNextStep(row: TransactionStepRow, has: Has): NextStep | null {
   const step = transactionStep(row);
@@ -64,7 +64,7 @@ function transactionStep(row: TransactionStepRow): NextStep | null {
     return { label: 'مراجعة', action: 'open', permission: FinancePermissions.Transactions.View };
   }
   if (row.status === 'Approved' && row.type === 'Income') {
-    return { label: 'طباعة الإيصال', action: 'print', permission: FinancePermissions.Transactions.View };
+    return { label: 'طباعة المستند', action: 'print', permission: FinancePermissions.Transactions.View };
   }
   return null;
 }
@@ -134,7 +134,7 @@ function entryStep(row: EntryStepRow): NextStep | null {
   return null;
 }
 
-/** The settling state of an approved open-amount entry, shown in place of «معتمدة»: «مسوّاة» when nothing is left,
+/** The settling state of an approved open-amount entry, shown in place of «مُرحّلة»: «مسوّاة» when nothing is left,
  * «مدفوع جزئيًا» / «محصّل جزئيًا» when part is; null for every other row (its own status shows). */
 export function entrySettleState(row: EntryStepRow): { readonly label: string; readonly tone: 'success' | 'warning' } | null {
   if (row.status !== 'Approved' || row.openAmount === null) return null;
@@ -150,7 +150,7 @@ export interface AccountStepRow {
   readonly lastReconciledOn?: string | null;
 }
 
-/** «تحتاج تسوية»: never reconciled, or last reconciled more than 30 days before `today` (Cairo, `YYYY-MM-DD`). */
+/** «تحتاج جردًا أو مطابقة»: never reconciled, or last reconciled more than 30 days before `today` (Cairo, `YYYY-MM-DD`). */
 export function needsReconciliation(row: AccountStepRow, today: string): boolean {
   if (!row.isActive) return false;
   if (!row.lastReconciledOn) return true;
@@ -158,13 +158,13 @@ export function needsReconciliation(row: AccountStepRow, today: string): boolean
 }
 
 /**
- * An account: an active safe → «ابدأ الجرد», an active bank → «ابدأ التسوية» (`Finance.Reconciliation.Prepare`, opening
+ * An account: an active safe → «ابدأ الجرد», an active bank → «ابدأ المطابقة» (`Finance.Reconciliation.Prepare`, opening
  * the reconciliation create for it); `urgent` when it needs reconciling. An inactive account has nothing.
  */
 export function accountNextStep(row: AccountStepRow, has: Has, today: string): (NextStep & { readonly urgent: boolean }) | null {
   if (!row.isActive || !has(FinancePermissions.Reconciliation.Prepare)) return null;
   return {
-    label: row.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ التسوية',
+    label: row.type === 'Cash' ? 'ابدأ الجرد' : 'ابدأ المطابقة',
     action: 'reconcile',
     permission: FinancePermissions.Reconciliation.Prepare,
     urgent: needsReconciliation(row, today),
@@ -191,7 +191,7 @@ export function reconciliationNextStep(row: ReconciliationStepRow, has: Has): Ne
   return null;
 }
 
-/** An approved reconciliation reads «بفرق» or «مطابقة» (derived from `difference`); null for any other row. */
+/** An approved reconciliation reads «بفرق» or «بلا فرق» (derived from `difference`); null for any other row. */
 export function reconciliationResult(row: ReconciliationStepRow): 'WithDifference' | 'Matched' | null {
   if (row.status !== 'Approved' || row.difference === null) return null;
   return row.difference === 0 ? 'Matched' : 'WithDifference';

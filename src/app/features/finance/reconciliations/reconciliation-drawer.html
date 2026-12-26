@@ -1,4 +1,4 @@
-<ams-drawer [pageLink]="pageLink()" sizeKey="recon" [open]="reconciliationId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
+<ams-drawer [pageLink]="pageLink()" sizeKey="recon" [open]="reconciliationId() !== null" [title]="title()" [chips]="chips()" [meta]="meta()" [band]="true" [tabs]="tabs()" [(activeTabId)]="activeTabId" (closed)="closed.emit()">
   @if (d(); as v) {
     @if (v.difference !== null) {
       <div amsDrawerFigure class="tx-figure" data-testid="reconciliation-difference">
@@ -13,7 +13,7 @@
     <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
   } @else if (d(); as rec) {
     <div data-testid="reconciliation-detail">
-      <ams-status-flow [steps]="flowSteps" [current]="rec.status" />
+      <ams-status-flow [steps]="flowSteps" [current]="rec.status" [labels]="statusLabel" />
       <p class="hint">
         {{ rec.accountNameAr }} ({{ rec.accountNumber }}) · {{ enumLabel('accountType', rec.accountType) }} · حتى {{ formatDateOnly(rec.asOfDate) }} ·
         <ams-pill [variant]="pill(rec.status).variant">{{ pill(rec.status).label }}</ams-pill>
@@ -21,7 +21,7 @@
 
       @if (showBanner()) {
         <div class="banner" data-testid="snapshot-changed" role="alert">
-          <p>تغيّرت حركات الحساب منذ إرسال التسوية، فلا تُعتمد بلقطتها الحالية. أعدها إلى المسودة وراجع العد ثم أرسلها من جديد.</p>
+          <p>{{ isCash() ? 'تغيّرت حركات الخزينة منذ إرسال الجرد، فلا يُرحَّل بلقطته الحالية. أعده إلى المسودة وراجع العد ثم أرسله من جديد.' : 'تغيّرت حركات الحساب منذ إرسال المطابقة، فلا تُرحَّل بلقطتها الحالية. أعدها إلى المسودة وراجع الكشف ثم أرسلها من جديد.' }}</p>
           @if (canPrepare()) {
             <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="returnToDraft()">إعادة إلى المسودة</ams-button>
           }
@@ -180,7 +180,7 @@
         <dl class="deflist">
           <dt>السبب</dt>
           <dd>{{ rec.reason || '—' }}</dd>
-          <dt>أُرسلت في</dt>
+          <dt>{{ isCash() ? 'أُرسل في' : 'أُرسلت في' }}</dt>
           <dd>{{ formatInstantCairo(rec.submittedAtUtc) }}</dd>
         </dl>
         <div class="doc-actions">
@@ -194,7 +194,7 @@
         <dl class="deflist" data-testid="approved-detail">
           <dt>السبب</dt>
           <dd>{{ rec.reason || '—' }}</dd>
-          <dt>التسوية المرحّلة</dt>
+          <dt>تسوية فرق</dt>
           <dd data-testid="adjustment-number">
             @if (rec.adjustmentNumber) {
               @if (canOpenTransactions() && rec.adjustmentTransactionId) {
@@ -206,7 +206,7 @@
               لا فرق
             }
           </dd>
-          <dt>رُحّلت في</dt>
+          <dt>{{ isCash() ? 'رُحّل في' : 'رُحّلت في' }}</dt>
           <dd>{{ formatInstantCairo(rec.approvedAtUtc) }}</dd>
         </dl>
         <p class="note" data-testid="period-locked">الفترة حتى {{ formatDateOnly(rec.asOfDate) }} مقفلة لهذا الحساب: لا يُرحَّل مستند بتاريخ سابق عليه.</p>
@@ -214,7 +214,7 @@
         <dl class="deflist">
           <dt>سبب الإلغاء</dt>
           <dd>{{ rec.cancelReason || '—' }}</dd>
-          <dt>أُلغيت في</dt>
+          <dt>{{ isCash() ? 'أُلغي في' : 'أُلغيت في' }}</dt>
           <dd>{{ formatInstantCairo(rec.cancelledAtUtc) }}</dd>
         </dl>
       }
@@ -224,9 +224,9 @@
       @if (error(); as msg) {
         <p class="inline-error" data-testid="reconciliation-error">{{ msg }}</p>
       }
-      <p class="hint">الترحيل يعيد حساب رصيد السجل؛ إن تغيّر منذ الإعداد يلزم إعادتها إلى المسودة. الإلغاء يحرر الحركات المعلَّمة.</p>
+      <p class="hint">الترحيل يعيد حساب رصيد السجل؛ إن تغيّر منذ الإعداد تلزم الإعادة إلى المسودة. الإلغاء يحرر الحركات المعلَّمة.</p>
     </div>
   }
 </ams-drawer>
 
-<ams-reason-dialog #cancelDialog title="إلغاء التسوية" fieldLabel="سبب الإلغاء" confirmLabel="إلغاء التسوية" />
+<ams-reason-dialog #cancelDialog [title]="cancelLabel()" fieldLabel="سبب الإلغاء" [confirmLabel]="cancelLabel()" />

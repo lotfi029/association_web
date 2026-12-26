@@ -26,7 +26,8 @@ import { RECONCILIATION_CODES, reconciliationCode, reconciliationErrorMessage } 
 import { reconciliationPill } from './reconciliation-pill';
 import { safeHttpResource } from '@util/safe-resource';
 
-const TABS: readonly DrawerTab[] = [{ id: 'info', label: 'التسوية' }];
+/** The one tab, named by the kind once it is known. */
+const tabLabel = (kind: string | undefined): string => (kind === 'CashCount' ? 'الجرد' : kind === 'BankStatement' ? 'المطابقة' : 'جرد أو مطابقة');
 const DENOMINATIONS_KEY = 'Finance.CashDenominations';
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -66,7 +67,7 @@ export class ReconciliationDrawer {
   protected readonly permissions = inject(PermissionService);
   /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
   protected readonly pageLink = computed(() => recordPageLink('reconciliation', this.reconciliationId(), (p) => this.permissions.has(p)));
-  protected readonly tabs = TABS;
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => [{ id: 'info', label: tabLabel(this.d()?.kind) }]);
   protected readonly money = money;
   protected readonly number = number;
   protected readonly enumLabel = enumLabel;
@@ -104,7 +105,7 @@ export class ReconciliationDrawer {
     if (d) return `${enumLabel('reconciliationKind', d.kind)}: ${d.accountNameAr}`;
     return this.detail.error() ? NOT_IN_SCOPE : '';
   });
-  /** FRD band: kind and status (or «بفرق» / «مطابقة») chips, number · as-of date; the difference as the figure. */
+  /** FRD band: kind and status (or «بفرق» / «بلا فرق») chips, number · as-of date; the difference as the figure. */
   protected readonly chips = computed<readonly DrawerChip[]>(() => {
     const d = this.d();
     if (!d) return [];
@@ -119,6 +120,9 @@ export class ReconciliationDrawer {
     return d ? `${d.number} · حتى ${formatDateOnly(d.asOfDate)}` : '';
   });
   protected readonly isCash = computed(() => this.d()?.kind === 'CashCount');
+  protected readonly cancelLabel = computed(() => (this.isCash() ? 'إلغاء الجرد' : 'إلغاء المطابقة'));
+  /** The finance words of the step track (the shared status map has the other modules'). */
+  protected readonly statusLabel = (status: string): string => reconciliationPill(status).label;
   protected readonly editable = computed(() => this.d()?.status === 'Draft' && this.canPrepare());
 
   /** Bank statement only (the endpoint is 409 `WrongKind` on a cash count — never called then). */
@@ -350,7 +354,8 @@ export class ReconciliationDrawer {
   }
 
   private posted(adjustmentNumber: string | null): void {
-    this.toast.show(adjustmentNumber ? `رُحّلت التسوية ورُحّل الفرق في ${adjustmentNumber}.` : 'رُحّلت التسوية بلا فرق.', 'success');
+    const posted = this.isCash() ? 'رُحّل الجرد' : 'رُحّلت المطابقة';
+    this.toast.show(adjustmentNumber ? `${posted}، ورُحّل الفرق في ${adjustmentNumber}.` : `${posted} بلا فرق.`, 'success');
   }
 
   protected async returnToDraft(): Promise<void> {
@@ -359,7 +364,7 @@ export class ReconciliationDrawer {
     await this.run(async () => {
       await firstValueFrom(this.api.returnToDraft(d.id));
       this.snapshotChanged.set(false);
-      this.toast.show('أُعيدت التسوية إلى المسودة: راجع العد وأرسلها من جديد.', 'success');
+      this.toast.show(d.kind === 'CashCount' ? 'أُعيد الجرد إلى المسودة: راجع العد وأرسله من جديد.' : 'أُعيدت المطابقة إلى المسودة: راجع الكشف وأرسلها من جديد.', 'success');
     });
   }
 
@@ -370,7 +375,7 @@ export class ReconciliationDrawer {
     if (reason === null) return;
     await this.run(async () => {
       await firstValueFrom(this.api.cancel(d.id, reason));
-      this.toast.show('أُلغيت التسوية.', 'success');
+      this.toast.show(d.kind === 'CashCount' ? 'أُلغي الجرد.' : 'أُلغيت المطابقة.', 'success');
     });
   }
 

@@ -66,7 +66,7 @@ try {
   // FW: the create window asks the account and the date; the notes are under «المزيد من التفاصيل».
   await as.page.locator('[data-testid="quick-more"] button').click();
   await field(as.page.locator('[data-testid="quick-details"]'), 'ملاحظات').locator('input').fill(`KPROOF W11 ${tag}`);
-  const [created] = await Promise.all([as.page.waitForResponse(onPath('POST', R)), as.page.getByRole('button', { name: 'إنشاء التسوية' }).click()]);
+  const [created] = await Promise.all([as.page.waitForResponse(onPath('POST', R)), as.page.getByRole('button', { name: 'إنشاء الجرد' }).click()]);
   const recId = (await created.json()).id;
   numbers.reconciliation = (await lib.api('GET', `${R}/${recId}`, acc)).number;
   proof.check('W11 Accountant: «جرد خزينة» → POST 201, the drawer opens on the Draft', created.status() === 201, numbers.reconciliation);
@@ -99,15 +99,15 @@ try {
   await latin(as, 'the reconciliation drawer');
   await proof.sweep(as, 'w11-acc-reconciliation', { drawer: '.ams-drawer' });
 
-  // OpenExists: a second cash count on the same account → the Arabic 409 and «فتح التسوية المفتوحة»
+  // OpenExists: a second cash count on the same account → the Arabic 409 and «فتح الجرد المفتوح»
   await visit(as.page, '/finance/reconciliations');
   await as.page.getByRole('button', { name: 'جرد خزينة' }).click();
   await field(form, 'الخزينة').locator('select').selectOption(accountId);
-  const [dup] = await Promise.all([as.page.waitForResponse(onPath('POST', R)), as.page.getByRole('button', { name: 'إنشاء التسوية' }).click()]);
+  const [dup] = await Promise.all([as.page.waitForResponse(onPath('POST', R)), as.page.getByRole('button', { name: 'إنشاء الجرد' }).click()]);
   const dupBody = await dup.json();
-  await as.page.getByRole('button', { name: 'فتح التسوية المفتوحة' }).click();
+  await as.page.getByRole('button', { name: 'فتح الجرد المفتوح' }).click();
   await d.locator('[data-testid="reconciliation-detail"]').waitFor();
-  proof.check('W11 Accountant: a second count on the account → 409 Reconciliation.OpenExists «' + (dupBody.detail ?? '') + '», «فتح التسوية المفتوحة» opens it',
+  proof.check('W11 Accountant: a second count on the account → 409 Reconciliation.OpenExists «' + (dupBody.detail ?? '') + '», «فتح الجرد المفتوح» opens it',
     dup.status() === 409 && dupBody.title === 'Reconciliation.OpenExists' && new URL(as.page.url()).searchParams.get('open') === recId, `${dup.status()} ${dupBody.title}`);
   await proof.step(as, 'W11 OpenExists → open the existing one');
   await latin(as, 'the reconciliations list');
@@ -125,7 +125,7 @@ try {
   await as.page.getByRole('button', { name: 'مطابقة بنك' }).click();
   await field(form, 'الحساب البنكي').locator('select').selectOption(bankId);
   await field(form, 'حتى تاريخ').locator('input').fill(asOf);
-  const [bankCreated] = await Promise.all([as.page.waitForResponse(onPath('POST', R)), as.page.getByRole('button', { name: 'إنشاء التسوية' }).click()]);
+  const [bankCreated] = await Promise.all([as.page.waitForResponse(onPath('POST', R)), as.page.getByRole('button', { name: 'إنشاء المطابقة' }).click()]);
   const bankRecId = (await bankCreated.json()).id;
   numbers.bankReconciliation = (await lib.api('GET', `${R}/${bankRecId}`, acc)).number;
   const candidates = d.locator('[data-testid="candidates"]');

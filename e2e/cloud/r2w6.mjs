@@ -65,7 +65,7 @@ try {
   await yes.locator('[data-testid="moved-expense"]').click();
   await ac.page.waitForLoadState('networkidle');
   await ac.page.waitForTimeout(600);
-  proof.check('«مصروف» opens the expense drawer on the register', (await ac.page.locator('.ams-drawer').last().innerText()).includes('مصروف جديد'), ac.page.url());
+  proof.check('«صرف» opens the expense window on the register', (await ac.page.locator('[data-testid="drawer-window"]').last().locator('h2').first().innerText()).trim() === 'صرف', ac.page.url());
   await proof.step(ac, 'register › new expense (from «نعم»)');
   await openNewEntry(ac.page);
   const cards = await ac.page.locator('[data-testid="entry-templates"] [data-template]').evaluateAll((els) => els.map((e) => e.getAttribute('data-template')));

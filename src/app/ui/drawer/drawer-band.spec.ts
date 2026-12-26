@@ -21,7 +21,7 @@ class PlainHost {}
 })
 class BandHost {
   readonly chips = signal<readonly DrawerChip[]>([
-    { label: 'صرف مصروف', tone: 'danger' },
+    { label: 'صرف', tone: 'danger' },
     { label: 'مسودة', tone: 'warning' },
     { label: 'لم تُرحَّل بعد' },
   ]);
@@ -49,7 +49,7 @@ describe('AmsDrawer header band (FRD)', () => {
     const el: HTMLElement = fixture.nativeElement;
     const head = el.querySelector('.ams-drawer__head')!;
     expect(head.classList.contains('ams-drawer__head--band')).toBe(true);
-    expect([...head.querySelectorAll('.ams-pill')].map((p) => p.textContent?.trim())).toEqual(['صرف مصروف', 'مسودة', 'لم تُرحَّل بعد']);
+    expect([...head.querySelectorAll('.ams-pill')].map((p) => p.textContent?.trim())).toEqual(['صرف', 'مسودة', 'لم تُرحَّل بعد']);
     expect(head.querySelector('[data-testid="drawer-meta"]')?.textContent).toBe('EXP-1 · 18/12/2026');
     expect(head.querySelector('.ams-drawer__figure .fig')).not.toBeNull();
     expect(el.querySelector('.ams-drawer__foot .post')).not.toBeNull();

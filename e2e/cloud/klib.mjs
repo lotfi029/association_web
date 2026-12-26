@@ -101,6 +101,47 @@ export async function kitchenLine(status, { name = 'بند', servings = 10, fini
   return line;
 }
 
+/** What the page says when no answer came to a request that carries its one-time number. */
+export const SAFE_TO_REPEAT = 'أعد المحاولة، ولن يتكرر الطلب.';
+
+/**
+ * The next POST to `path` is done by the API, and its answer never reaches the page. Until the page sends it again, the reads
+ * of `late` (addresses) are answered as they were before it, as when the API finishes only after the window has read again.
+ * `once()` says whether both tries were made, the same and with the same number.
+ */
+export async function loseAnswer(page, path, late = []) {
+  const before = new Map();
+  for (const address of late) {
+    const json = await page.evaluate(async (url) => {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${await window.__amsAccessToken()}` } });
+      if (!res.ok) throw new Error(`${url} -> ${res.status}`);
+      return res.json();
+    }, address);
+    before.set(address.split('?')[0], json);
+  }
+  const tries = [];
+  await page.route(
+    (url) => url.pathname === path || before.has(url.pathname),
+    async (route) => {
+      const request = route.request();
+      const address = new URL(request.url()).pathname;
+      if (request.method() === 'POST' && address === path) {
+        tries.push({ number: request.headers()['idempotency-key'], body: request.postData() });
+        if (tries.length > 1) return route.continue();
+        const answer = await route.fetch();
+        tries[0].status = answer.status();
+        return route.abort('connectionreset');
+      }
+      if (request.method() === 'GET' && tries.length === 1 && before.has(address)) return route.fulfill({ json: before.get(address) });
+      return route.continue();
+    },
+  );
+  return {
+    once: () => tries.length === 2 && tries[0].status < 300 && !!tries[0].number && tries[0].number === tries[1].number && tries[0].body === tries[1].body,
+    told: () => JSON.stringify(tries.map(({ number, status }) => ({ number: number?.slice(0, 8), status }))),
+  };
+}
+
 /** A new batch of `servings` ready meals, the only one of its line and of its meal. */
 export async function readyBatch(servings) {
   const line = await kitchenLine('Produced', { servings });

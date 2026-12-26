@@ -1,4 +1,4 @@
-import { Component, computed, forwardRef, inject, viewChild } from '@angular/core';
+import { Component, computed, effect, forwardRef, inject, untracked, viewChild } from '@angular/core';
 import { money, number } from '@core/format/format';
 import { PurchaseReceipts } from '@data/kitchen/purchase-receipts';
 import { AmsButton } from '@ui/button/button';
@@ -67,16 +67,26 @@ export class ReceiveStep implements LineStep {
     return `${due ? `الموعد المطلوب ${formatDateOnly(due)}. ` : ''}اكتب ما وصل فعلًا وسعره في الفاتورة. ما لم يصل يبقى مفتوحًا في الأمر.`;
   });
 
+  constructor() {
+    // The order shows the receipt whose answer was lost: what was typed is in it.
+    effect(() => {
+      if (this.store.made()?.id.startsWith('receive ')) untracked(() => this.part()?.reset());
+    });
+  }
+
   async run(): Promise<void> {
     const [order, part] = [this.store.order(), this.part()];
     const entry = part?.read();
     if (!order || !part || !entry) return this.store.refusedHere();
-    const received = (o: typeof order) => o.lines.reduce((sum, l) => sum + l.receivedQuantity, 0);
-    await this.store.act(() => this.receipts.send(order.id, entry), (receipt) => this.receipts.doneText(receipt), 'الاستلام سُجّل', {
+    const once = `receive ${order.id}` as const;
+    await this.store.act(() => this.store.once(once).send((key) => this.receipts.send(order.id, entry, key)), (receipt) => this.receipts.doneText(receipt), 'الاستلام سُجّل', {
+      once,
       done: () => part.reset(),
       reread: () => {
         const now = this.store.order();
-        if (now?.id === order.id && received(now) > received(order)) part.reset();
+        if (now?.id === order.id) return this.receipts.shows(entry.request, order.lines, now.lines);
+        // Received whole, the order is no longer the step's: every line has all that was left of it.
+        return !!this.store.detail()?.materialRequests.some((r) => r.purchaseOrderId === order.id && r.purchaseOrderStatus === 'Received');
       },
     });
   }

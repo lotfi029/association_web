@@ -303,14 +303,119 @@ describe('MaterialOutCreate: «صادر جديد»', () => {
     });
   });
 
-  it('no answer: it may have been made, so this is said and the lists are read again', async () => {
+  describe('the one-time number of a return', () => {
+    const fill = async (): Promise<void> => {
+      await page.type(page.field('إلى المخزن'), 'wh1');
+      await fillItem(0, 'i1', '3');
+    };
+    /** Presses save; the request, with its number. */
+    const save = async () => {
+      await page.press('حفظ وإرجاع');
+      const request = http.expectOne({ method: 'POST', url: RETURNS });
+      return { request, number: request.request.headers.get('Idempotency-Key') };
+    };
+    const refuse = async (request: Awaited<ReturnType<typeof save>>['request'], code: string, detail: string): Promise<void> => {
+      const why = refusal(code, detail);
+      request.flush(why.body, why.options);
+      await settle();
+    };
+
+    it('is kept after a lost answer and after a refusal, and is new after a success', async () => {
+      await start(MANAGER, '&part=returns');
+      await fill();
+      const first = await save();
+      expect(first.number).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+      first.request.error(new ProgressEvent('error'));
+      await settle();
+      await answer();
+      const second = await save();
+      expect(second.request.request.body).toEqual(first.request.request.body);
+      await refuse(second.request, 'Stock.Insufficient', 'لا يكفي.');
+      await answer();
+      const third = await save();
+      third.request.flush(materialReturn());
+      await settle();
+      expect([second.number, third.number]).toEqual([first.number, first.number]);
+      await page.press('صادر جديد');
+      await answer();
+      if (!page.has('إلى المخزن')) await page.press('مرتجع');
+      await answer();
+      await fill();
+      expect((await save()).number).not.toBe(first.number);
+    });
+
+    it('a number that was used: the server\'s words, the lists read again, what was typed kept, and a new number for a new press', async () => {
+      await start(MANAGER, '&part=returns');
+      await fill();
+      const first = await save();
+      asked(RETURNS);
+      await refuse(first.request, 'Kitchen.RequestAlreadySaved', 'حُفظ هذا الطلب من قبل، ولم يتكرر. راجع السجل، ثم أعد الطلب إذا أردت طلبًا جديدًا.');
+      expect(asked(RETURNS)).toBe(1);
+      await answer();
+      expect(words(form())).toContain('حُفظ هذا الطلب من قبل، ولم يتكرر. راجع السجل، ثم أعد الطلب إذا أردت طلبًا جديدًا.');
+      expect(page.field('الكمية').value).toBe('3');
+      http.expectNone((r) => r.method === 'POST');
+      expect((await save()).number).not.toBe(first.number);
+    });
+
+    it('the same press goes again even when the store no longer holds what was returned', async () => {
+      await start(MANAGER, '&part=returns');
+      await fill();
+      // With a line chosen after the items, what its store holds is checked before anything is sent.
+      await page.type(page.field('البند'), 'pl1');
+      await answer();
+      const first = await save();
+      first.request.error(new ProgressEvent('error'));
+      await settle();
+      flush(STORE, { items: [] });
+      await answer();
+      expect(words(form())).toContain('«بصل» غير موجود');
+      const second = await save();
+      expect([second.number, second.request.request.body]).toEqual([first.number, first.request.request.body]);
+      await refuse(second.request, 'Stock.Insufficient', 'لا يكفي.');
+      flush(STORE, { items: [] });
+      await answer();
+      // Refused, it is no longer a request to repeat: the check is back.
+      await page.press('حفظ وإرجاع');
+      http.expectNone({ method: 'POST', url: RETURNS });
+    });
+
+    it('closed and opened again, the window has a new one', async () => {
+      await start(MANAGER, '&part=returns');
+      await fill();
+      const first = await save();
+      first.request.error(new ProgressEvent('error'));
+      await settle();
+      await answer();
+      await page.press('إلغاء');
+      await page.press('تجاهل');
+      await page.press('صادر جديد');
+      await answer();
+      await fill();
+      expect((await save()).number).not.toBe(first.number);
+    });
+
+    it('a write-off is a draft: it carries none, and keeps its warning', async () => {
+      await start(COOK);
+      await page.type(page.field('السبب'), 'Spoiled');
+      await fillItem(0, 'i1', '2');
+      await page.press('حفظ مسودة');
+      const draft = http.expectOne({ method: 'POST', url: WRITE_OFFS });
+      expect(draft.request.headers.has('Idempotency-Key')).toBe(false);
+      draft.error(new ProgressEvent('error'));
+      await settle();
+      expect(words(form())).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون الصادر أُنشئ. راجع قائمة الصادر قبل المحاولة مرة أخرى.');
+    });
+  });
+
+  it('no answer about a return: making it again is safe, so this is said and the lists are read again', async () => {
     await start(MANAGER, '&part=returns');
     await page.type(page.field('إلى المخزن'), 'wh1');
     await fillItem(0, 'i1', '3');
     await page.press('حفظ وإرجاع');
     http.expectOne({ method: 'POST', url: RETURNS }).error(new ProgressEvent('error'));
     await settle();
-    expect(words(form())).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون الصادر أُنشئ. راجع قائمة الصادر قبل المحاولة مرة أخرى.');
+    expect(words(form())).toContain('انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.');
     expect(asked(RETURNS)).toBe(1);
     expect(page.field('الكمية').value).toBe('3');
   });

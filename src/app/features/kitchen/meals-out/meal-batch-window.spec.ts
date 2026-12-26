@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { MealBatchSummary } from '@data/kitchen/models/kv2.model';
+import { ToastBus } from '@util/toast-bus';
 import { BATCHES, CONFIRM, COOK, handOutProviders, mealBatch, reader, refusal, screen, words } from './hand-out.fixture';
 import { MealBatchPage } from './meal-batch-page';
 import { MealBatchWindow } from './meal-batch-window';
@@ -168,6 +169,131 @@ describe('MealBatchWindow: one batch of ready meals', () => {
     await settle();
     expect(words(root().querySelector('.refusal'))).toBe('الرصيد في المخزن لا يكفي.');
     expect(page.field('عدد الحصص').value).toBe('30');
+  });
+
+  describe('the one-time number of a move', () => {
+    const refused = () => words(root().querySelector('.refusal'));
+    const save = async () => {
+      await page.press('تأكيد النقل');
+      const request = http.expectOne({ method: 'POST', url: `${MOVES}/to-warehouse` });
+      return { request, number: request.request.headers.get('Idempotency-Key') };
+    };
+    const reread = async (batch: MealBatchSummary) => {
+      await settle();
+      http.expectOne(`${BATCHES}/b1`).flush(batch);
+      await settle();
+    };
+
+    it('all that was left goes again as it was sent, with the same number, although nothing is left now', async () => {
+      await open(COOK);
+      await startMove('نقل إلى مخزن', [mealBatch()]);
+      await page.type(page.field('المخزن'), 'wh2');
+      const first = await save();
+      expect(first.number).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+      first.request.error(new ProgressEvent('error'));
+      await reread(mealBatch({ remaining: 0, inWarehouse: 62 }));
+      expect(refused()).toBe('انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.');
+      const second = await save();
+      expect([second.number, second.request.request.body]).toEqual([first.number, first.request.request.body]);
+    });
+
+    it('closed and opened again, the section has a new one', async () => {
+      await open(COOK);
+      await startMove('نقل إلى مخزن', [mealBatch()]);
+      await page.type(page.field('المخزن'), 'wh2');
+      const first = await save();
+      first.request.error(new ProgressEvent('error'));
+      await reread(mealBatch());
+      await page.press('رجوع');
+      await startMove('نقل إلى مخزن', [mealBatch()]);
+      await page.type(page.field('المخزن'), 'wh2');
+      expect((await save()).number).not.toBe(first.number);
+    });
+
+    it('is kept while the batch cannot be read, after a refusal too, and is new for the next move', async () => {
+      await open(COOK);
+      await startMove('نقل إلى مخزن', [mealBatch()]);
+      await page.type(page.field('المخزن'), 'wh2');
+      const first = await save();
+      first.request.error(new ProgressEvent('error'));
+      await settle();
+      http.expectOne(`${BATCHES}/b1`).flush(null, { status: 503, statusText: 'x' });
+      await settle();
+      expect(page.byId('meal-batch-move')).toBeNull();
+      await page.press('إعادة المحاولة');
+      await reread(mealBatch());
+      http.match((r) => r.url === WAREHOUSES).forEach((r) => r.flush(MAIN));
+      http.match((r) => r.url === BATCHES).forEach((r) => r.flush([mealBatch()]));
+      await settle();
+      await page.type(page.field('المخزن'), 'wh2');
+      const second = await save();
+      const why = refusal('Stock.Insufficient', 'لا يكفي.');
+      second.request.flush(why.body, why.options);
+      await reread(mealBatch());
+      const third = await save();
+      third.request.flush({});
+      await reread(mealBatch({ remaining: 50 }));
+      expect([second.number, third.number]).toEqual([first.number, first.number]);
+      await page.press('نقل إلى مخزن');
+      http.match((r) => r.url === WAREHOUSES).forEach((r) => r.flush(MAIN));
+      http.match((r) => r.url === BATCHES).forEach((r) => r.flush([mealBatch({ remaining: 50 })]));
+      await settle();
+      await page.type(page.field('المخزن'), 'wh2');
+      expect((await save()).number).not.toBe(first.number);
+    });
+
+    it('what was sent comes back when the batch can be read again, so moving the rest is not taken for it', async () => {
+      await open(COOK, mealBatch({ remaining: 10 }));
+      await startMove('نقل إلى مخزن', [mealBatch({ remaining: 10 })]);
+      await page.type(page.field('عدد الحصص'), '5');
+      await page.type(page.field('المخزن'), 'wh2');
+      await page.type(page.field('ملاحظات (اختياري)'), 'للفرع');
+      const first = await save();
+      first.request.error(new ProgressEvent('error'));
+      await settle();
+      http.expectOne(`${BATCHES}/b1`).flush(null, { status: 503, statusText: 'x' });
+      await settle();
+      await page.press('إعادة المحاولة');
+      await reread(mealBatch({ remaining: 5, inWarehouse: 5 }));
+      http.match((r) => r.url === WAREHOUSES).forEach((r) => r.flush(MAIN));
+      http.match((r) => r.url === BATCHES).forEach((r) => r.flush([mealBatch({ remaining: 5, inWarehouse: 5 })]));
+      await settle();
+      const shown = ['عدد الحصص', 'المخزن', 'ملاحظات (اختياري)'].map((label) => page.field(label).value);
+      expect([shown, refused()]).toEqual([['5', 'wh2', 'للفرع'], 'انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.']);
+      const second = await save();
+      expect([second.number, second.request.request.body]).toEqual([first.number, first.request.request.body]);
+    });
+
+    it.each([
+      ['نقل إلى مخزن', 'تأكيد النقل', 'to-warehouse', 'النقل تم'],
+      ['إرجاع للمطبخ', 'تأكيد الإرجاع', 'from-warehouse', 'الإرجاع تم'],
+    ])('«%s»: an answer lost after the window was closed is a toast', async (name, confirm, route, may) => {
+      const batch = mealBatch({ inWarehouse: 5 });
+      await open(COOK, batch);
+      await startMove(name, [batch]);
+      await page.type(page.field('المخزن'), 'wh2');
+      await page.press(confirm);
+      const sent = http.expectOne({ method: 'POST', url: `${MOVES}/${route}` });
+      fixture.componentRef.setInput('batchId', null);
+      await settle();
+      sent.error(new ProgressEvent('error'));
+      await settle();
+      expect(TestBed.inject(ToastBus).messages().map((m) => [m.kind, m.text])).toEqual([['danger', `انقطع الاتصال قبل وصول الرد، وقد يكون ${may}. راجع حالته قبل المحاولة مرة أخرى.`]]);
+    });
+
+    it('a number that was used: the server\'s words, the batch read again, what was typed kept, and a new number for a new press', async () => {
+      await open(COOK);
+      await startMove('نقل إلى مخزن', [mealBatch()]);
+      await page.type(page.field('عدد الحصص'), '20');
+      await page.type(page.field('المخزن'), 'wh2');
+      const first = await save();
+      const why = refusal('Kitchen.RequestAlreadySaved', 'حُفظ هذا الطلب من قبل، ولم يتكرر. راجع السجل، ثم أعد الطلب إذا أردت طلبًا جديدًا.');
+      first.request.flush(why.body, why.options);
+      await reread(mealBatch({ remaining: 42, inWarehouse: 20 }));
+      expect([refused(), page.field('عدد الحصص').value]).toEqual(['حُفظ هذا الطلب من قبل، ولم يتكرر. راجع السجل، ثم أعد الطلب إذا أردت طلبًا جديدًا.', '20']);
+      http.expectNone({ method: 'POST', url: `${MOVES}/to-warehouse` });
+      expect((await save()).number).not.toBe(first.number);
+    });
   });
 
   it('an answer that comes after another batch was opened changes nothing on it', async () => {

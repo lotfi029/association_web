@@ -37,7 +37,7 @@ import { LineStore } from './line-store';
         </table>
       </div>
       @if (store.moving(); as way) {
-        <app-kitchen-meal-move class="no-print" testId="line-move" [lineId]="store.id()!" [way]="way" [batches]="store.batches()" [answered]="reread" (closed)="store.moving.set(null)" />
+        <app-kitchen-meal-move class="no-print" testId="line-move" [lineId]="store.id()!" [way]="way" [once]="store.moveOnce(way)" [batches]="store.batches()" [answered]="reread" (closed)="store.moving.set(null)" />
       }
     </ams-card>
   `,

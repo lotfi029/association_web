@@ -2,14 +2,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { mayBeMade, noAnswer } from '@core/errors/lost-answer';
+import { mayBeMade, noAnswer, SAFE_TO_REPEAT } from '@core/errors/lost-answer';
+import { RequestKey, savedBefore } from '@core/errors/request-key';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
-import type { MaterialQtyInput } from '@data/kitchen/models/kv2.model';
+import type { CreateKitchenReturnCommand, MaterialQtyInput } from '@data/kitchen/models/kv2.model';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
@@ -131,7 +132,7 @@ export class MaterialOutCreate {
 
   readonly kinds = input<readonly OutKind[]>([]);
   readonly saved = output<MaterialOutSaved>();
-  /** No answer came about the record: it may be in the list now. */
+  /** No answer came about the record, or it was saved before: it may be in the list now. */
   readonly unsure = output<void>();
   private readonly destroyed = inject(DestroyRef);
 
@@ -139,6 +140,8 @@ export class MaterialOutCreate {
   protected readonly reasons = REASONS;
   protected readonly kindOptions = computed<readonly SegmentOption[]>(() => this.kinds().map((value) => ({ value, label: OUT_KIND_LABELS[value] })));
 
+  /** Of a return only: a write-off is a draft, and moves nothing. */
+  private readonly once = new RequestKey();
   protected readonly open = signal(false);
   protected readonly detailed = signal(false);
   protected readonly busy = signal(false);
@@ -209,6 +212,7 @@ export class MaterialOutCreate {
 
   /** Opens the window empty; on `kind` when it is given and may be made. */
   start(kind: OutKind | null = null): void {
+    this.once.renew();
     this.chosen.set(kind);
     this.lineId.set('');
     this.carried.set(new Map());
@@ -276,20 +280,26 @@ export class MaterialOutCreate {
     return null;
   }
 
+  private items(): MaterialQtyInput[] {
+    return this.lines().map((l) => ({ itemId: l.itemId, qty: l.qty ?? 0 }));
+  }
+  private returnCommand(): CreateKitchenReturnCommand {
+    return { lineId: this.lineId() || null, targetWarehouseId: this.warehouseId(), reason: this.returnReason().trim() || null, lines: this.items() };
+  }
+
   private async send(kind: OutKind): Promise<string> {
-    const lineId = this.lineId() || null;
-    const lines: MaterialQtyInput[] = this.lines().map((l) => ({ itemId: l.itemId, qty: l.qty ?? 0 }));
+    const command = this.returnCommand();
     const call =
       kind === 'return'
-        ? this.api.createReturn({ lineId, targetWarehouseId: this.warehouseId(), reason: this.returnReason().trim() || null, lines })
-        : this.api.createWriteOff({ lineId, reason: this.reason(), notes: this.notes().trim() || null, lines });
+        ? this.once.send((key) => this.api.createReturn(command, key), command)
+        : this.api.createWriteOff({ lineId: this.lineId() || null, reason: this.reason(), notes: this.notes().trim() || null, lines: this.items() });
     return (await firstValueFrom<{ readonly id: string }>(call)).id;
   }
 
   protected async save(): Promise<void> {
-    const missing = this.missing();
-    this.error.set(missing);
     const kind = this.kind();
+    const missing = kind === 'return' && this.once.repeats(this.returnCommand()) ? null : this.missing();
+    this.error.set(missing);
     if (missing || !kind || this.busy()) return;
     this.busy.set(true);
     try {
@@ -297,9 +307,9 @@ export class MaterialOutCreate {
       this.open.set(false);
       this.saved.emit({ id, kind });
     } catch (e) {
-      const unsure = noAnswer(e);
-      this.error.set(unsure ? mayBeMade('الصادر', 'قائمة الصادر') : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الحفظ.');
-      if (unsure && !this.destroyed.destroyed) this.unsure.emit();
+      const lost = kind === 'return' ? SAFE_TO_REPEAT : mayBeMade('الصادر', 'قائمة الصادر');
+      this.error.set(noAnswer(e) ? lost : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر الحفظ.');
+      if ((noAnswer(e) || savedBefore(e)) && !this.destroyed.destroyed) this.unsure.emit();
       // Someone else may have taken from the store: show what it holds now.
       this.store.reload();
     } finally {

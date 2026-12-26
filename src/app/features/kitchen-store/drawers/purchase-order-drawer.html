@@ -427,7 +427,7 @@
     size="lg"
     saveLabel="تأكيد الاستلام"
     testId="po-kitchen-receive-dialog"
-    [busy]="busy()"
+    [busy]="settling()"
     (saved)="kitchenReceive()"
   >
     <p class="note">اكتب الكمية المستلمة والسعر الفعلي من الفاتورة (مطلوب). علّم «تحديث سعر الصنف؟» ليصبح السعر آخر سعر معروف عند المورد.</p>

@@ -71,7 +71,11 @@ export class ReturnStep implements LineStep {
     const before = left();
     await this.store.act(() => this.api.returnLeftover(this.store.id()!, { items }), 'أُرجعت المواد للمخزن.', 'الإرجاع تم', {
       done: () => this.typed.set({}),
-      reread: () => left() < before && this.typed.set({}),
+      reread: () => {
+        if (left() >= before) return false;
+        this.typed.set({});
+        return true;
+      },
     });
   }
 

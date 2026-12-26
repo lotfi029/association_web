@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { query, type Created } from './kitchen-http';
+import { once, query, type Created } from './kitchen-http';
 import type {
   CreateKitchenReturnCommand,
   CreateMaterialWriteOffCommand,
@@ -44,12 +44,12 @@ export class KitchenRunsApiService {
   }
 
   /** «نقل إلى مخزن»: ready servings of the line into a warehouse as stock of the meal item. */
-  mealsToWarehouse(lineId: string, request: MoveMealsToWarehouseRequest) {
-    return this.http.post<MealStockMove>(`${this.base}/production-lines/${lineId}/meals/to-warehouse`, request);
+  mealsToWarehouse(lineId: string, request: MoveMealsToWarehouseRequest, key: string) {
+    return this.http.post<MealStockMove>(`${this.base}/production-lines/${lineId}/meals/to-warehouse`, request, once(key));
   }
   /** «إرجاع للمطبخ»: servings back from the warehouse into the line's batches. */
-  mealsFromWarehouse(lineId: string, request: MoveMealsToWarehouseRequest) {
-    return this.http.post<MealStockMove>(`${this.base}/production-lines/${lineId}/meals/from-warehouse`, request);
+  mealsFromWarehouse(lineId: string, request: MoveMealsToWarehouseRequest, key: string) {
+    return this.http.post<MealStockMove>(`${this.base}/production-lines/${lineId}/meals/from-warehouse`, request, once(key));
   }
 
   runs(filters: { readonly lineId?: string | null } = {}) {
@@ -63,8 +63,8 @@ export class KitchenRunsApiService {
     return this.http.get<readonly KitchenReturnSummary[]>(`${this.base}/returns`, { params: query(filters) });
   }
   /** To an active main warehouse (409 `KitchenStock.ReturnTargetInvalid`). */
-  createReturn(command: CreateKitchenReturnCommand) {
-    return this.http.post<KitchenReturnSummary>(`${this.base}/returns`, command);
+  createReturn(command: CreateKitchenReturnCommand, key: string) {
+    return this.http.post<KitchenReturnSummary>(`${this.base}/returns`, command, once(key));
   }
 
   writeOffs(filters: { readonly lineId?: string | null; readonly status?: string | null } = {}) {

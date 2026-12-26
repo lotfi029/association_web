@@ -49,8 +49,14 @@ export class PurchaseReceipts {
       }));
   }
 
-  send(orderId: string, entry: { readonly request: ReceivePurchaseRequest; readonly invoice: File | null }) {
-    return this.api.receivePurchase(orderId, entry.request, entry.invoice);
+  send(orderId: string, entry: { readonly request: ReceivePurchaseRequest; readonly invoice: File | null }, key: string) {
+    return this.api.receivePurchase(orderId, entry.request, entry.invoice, key);
+  }
+
+  /** The order shows a receipt that was sent: each of its lines has grown, since `before`, by all that was sent for it. */
+  shows({ lines }: ReceivePurchaseRequest, before: readonly OrderedLine[], now: readonly OrderedLine[]): boolean {
+    const received = (order: readonly OrderedLine[], id: string) => order.find((line) => line.id === id)?.receivedQuantity ?? 0;
+    return lines.every(({ purchaseOrderLineId: id, qty }) => received(now, id) - received(before, id) > qty - 0.0005);
   }
 
   doneText(receipt: ReceiveTransferResult): string {

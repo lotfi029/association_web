@@ -1,10 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { mayBeDone, noAnswer, SAFE_TO_REPEAT } from '@core/errors/lost-answer';
+import type { RequestKey } from '@core/errors/request-key';
 import { number } from '@core/format/format';
 import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { KitchenRunsApiService } from '@data/kitchen/kitchen-runs-api.service';
+import type { MoveMealsToWarehouseRequest } from '@data/kitchen/models/kv2.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsLoadError } from '@ui/load-state/load-state';
@@ -73,6 +76,8 @@ export class KitchenMealMove {
 
   readonly lineId = input.required<string>();
   readonly way = input.required<MealMoveWay>();
+  /** Its one-time number, held by the window that opened it: a read that failed takes this section away for a moment. */
+  readonly once = input.required<RequestKey>();
   /** The line's batches. */
   readonly batches = input.required<readonly MovableBatch[]>();
   /** The servings to begin with; none = all there is. */
@@ -104,25 +109,49 @@ export class KitchenMealMove {
     (this.warehouses.value() ?? []).filter((w) => w.isActive).map((w) => ({ value: w.id, label: w.nameAr })),
   );
 
+  constructor() {
+    // A move with no answer yet is shown as it was sent, also when a read that failed took this section away meanwhile: whatever
+    // is left now, the same press is the same request.
+    effect(() => {
+      const sent = this.once().unanswered() as MoveMealsToWarehouseRequest | null;
+      if (!sent) return;
+      untracked(() => {
+        this.typed.set(sent.quantity);
+        this.warehouseId.set(sent.warehouseId);
+        this.notes.set(sent.notes ?? '');
+        this.refusal.set(SAFE_TO_REPEAT);
+      });
+    });
+  }
+
   private readonly calls = new RecordCalls(this.key);
   protected readonly busy = this.calls.busy;
 
   protected async save(): Promise<void> {
     if (this.busy()) return;
-    const [lineId, way, quantity, warehouseId, answered] = [this.lineId(), this.way(), this.quantity(), this.warehouseId(), this.answered()];
-    if (!quantity || quantity < 1 || !Number.isInteger(quantity) || quantity > this.most()) {
-      return this.refusal.set(`أدخل عدد حصص صحيحًا من 1 إلى ${number(this.most())}.`);
+    const [lineId, way, quantity, once, answered] = [this.lineId(), this.way(), this.quantity() ?? 0, this.once(), this.answered()];
+    const request = { quantity, warehouseId: this.warehouseId() ?? '', notes: this.notes().trim() || null };
+    if (!once.repeats(request)) {
+      if (quantity < 1 || !Number.isInteger(quantity) || quantity > this.most()) {
+        return this.refusal.set(`أدخل عدد حصص صحيحًا من 1 إلى ${number(this.most())}.`);
+      }
+      if (!request.warehouseId) return this.refusal.set('اختر المخزن.');
     }
-    if (!warehouseId) return this.refusal.set('اختر المخزن.');
-    const request = { quantity, warehouseId, notes: this.notes().trim() || null };
+    const sent = once.number;
     await this.calls.run(async (here) => {
       this.refusal.set(null);
       try {
-        await firstValueFrom(way === 'out' ? this.api.mealsToWarehouse(lineId, request) : this.api.mealsFromWarehouse(lineId, request));
+        const call = (key: string) => (way === 'out' ? this.api.mealsToWarehouse(lineId, request, key) : this.api.mealsFromWarehouse(lineId, request, key));
+        await firstValueFrom(once.send(call, request));
         this.toast.show(way === 'out' ? 'نُقلت الحصص إلى المخزن.' : 'أُرجعت الحصص للمطبخ.', 'success');
         if (here() && !this.destroyed.destroyed) this.closed.emit();
       } catch (e) {
-        if (here()) this.refusal.set(e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر نقل الحصص.');
+        const lost = noAnswer(e);
+        if (lost && (!here() || this.destroyed.destroyed || !once.holds(sent))) {
+          return this.toast.show(mayBeDone(way === 'out' ? 'النقل تم' : 'الإرجاع تم'), 'danger');
+        }
+        if (!here()) return;
+        this.refusal.set(lost ? SAFE_TO_REPEAT : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر نقل الحصص.');
       }
     });
     answered();

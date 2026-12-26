@@ -3,7 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, ElementRef, Injector, afterNextRender, computed, inject, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom, switchMap, timer } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { mayBeMade, NO_ANSWER, noAnswer } from '@core/errors/lost-answer';
+import { mayBeMade, NO_ANSWER, noAnswer, SAFE_TO_REPEAT } from '@core/errors/lost-answer';
+import { RequestKey } from '@core/errors/request-key';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -19,6 +20,7 @@ import { countAr, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { KitchenPurchaseRows, type PurchaseEntry, type PurchaseFill, type PurchaseTarget } from './purchase-rows';
+import type { SentPurchase } from './sent-purchase';
 import type { LineArrival } from './window/line-store';
 
 /** The line that was made, and what its own window has to say of the steps after it (null = nothing). */
@@ -318,11 +320,12 @@ export class NewLine {
     const purchase = buying ? (this.rows()?.read() ?? null) : null;
     if (buying && !purchase) return this.showWhy();
     const draft = purchase && (this.rows()?.draft() ?? null);
+    const sent = { stock: this.rows()?.stock() ?? null, orderId: draft?.id ?? null, alreadyOrdered: draft?.orderedQuantity ?? 0 };
 
     this.busy.set(true);
     try {
       const { id } = await firstValueFrom(this.api.createLine(this.command()));
-      const arrival = purchase && (await this.complete(id, purchase, draft?.orderedQuantity ?? 0));
+      const arrival = purchase && (await this.complete(id, purchase, sent));
       this.finish({ id, arrival }, !purchase ? 'أُنشئ بند الإنتاج.' : draft ? 'أُنشئ البند وأُضيفت مواده إلى أمر الشراء.' : 'أُنشئ البند وأمر شراء مواده.');
     } catch (e) {
       const unsure = noAnswer(e);
@@ -338,18 +341,25 @@ export class NewLine {
   }
 
   /** The steps after the line: activate, then buy. It never throws, for the line is made. */
-  private async complete(id: string, purchase: PurchaseEntry, alreadyOrdered: number): Promise<LineArrival | null> {
+  private async complete(id: string, purchase: PurchaseEntry, sent: SentPurchase): Promise<LineArrival | null> {
     try {
       await firstValueFrom(this.api.activateLine(id));
     } catch (e) {
-      return { missing: `أُنشئ البند، ولم يكتمل تفعيله ولا شراء مواده: ${this.wordsOf(e)}`, joining: null };
+      return { lineId: id, missing: `أُنشئ البند، ولم يكتمل تفعيله ولا شراء مواده: ${this.wordsOf(e)}`, joining: null, purchase: null };
     }
+    // One purchase of one line: its number goes on to the line's own window when it is not known to be made.
+    const once = new RequestKey();
+    // Each item names the line, as the line's own window does: sent again from there it is the same request.
+    const items = purchase.items.map((item) => ({ ...item, lineId: id }));
     try {
-      const bought = await firstValueFrom(this.api.createLinePurchaseOrder(id, { lineIds: null, destinationWarehouseId: null, ...purchase }));
+      const bought = await firstValueFrom(once.send((key) => this.api.createLinePurchaseOrder(id, { lineIds: null, destinationWarehouseId: null, ...purchase, items }, key)));
       if (!bought.appended) return null;
-      return { missing: null, joining: { orderId: bought.purchaseOrderId, total: bought.lines.reduce((sum, l) => sum + l.quantity, alreadyOrdered) } };
+      return { lineId: id, missing: null, joining: { orderId: bought.purchaseOrderId, total: bought.lines.reduce((sum, l) => sum + l.quantity, sent.alreadyOrdered) }, purchase: null };
     } catch (e) {
-      return { missing: `أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${this.wordsOf(e)}`, joining: null };
+      // With this page gone no window holds the number, so nothing says that trying again is safe.
+      const why = noAnswer(e) && !this.gone ? SAFE_TO_REPEAT : this.wordsOf(e);
+      const done = purchase.purchaseOrderId ? 'طلب المواد أُضيف إلى أمر الشراء' : 'أمر الشراء أُنشئ';
+      return { lineId: id, missing: `أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${why}`, joining: null, purchase: { once, sent, done } };
     }
   }
 

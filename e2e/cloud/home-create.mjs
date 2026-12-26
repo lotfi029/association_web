@@ -39,9 +39,9 @@ const TITLES = {
   lending: 'إعارة جديدة',
   'purchase-order': 'أمر شراء يدوي',
   'opening-balance': 'رصيد أول المدة جديد',
-  income: 'قبض',
-  expense: 'صرف',
-  'money-transfer': 'تحويل',
+  income: 'قبض جديد',
+  expense: 'صرف جديد',
+  'money-transfer': 'تحويل جديد',
   entry: 'تسوية جديدة',
   'loan-collection': 'تحصيل قسط',
   loan: 'قرض جديد',
@@ -100,7 +100,7 @@ async function desk(browser, role) {
       const win = page.getByRole('dialog').last();
       await win.waitFor({ timeout: 12000 });
       const text = await win.innerText();
-      // The three money windows share a type switch that names all three, so only the heading tells which one is open.
+      // The three money windows ask much the same, so only the heading tells which one is open.
       const heading = (await win.locator('h2').first().innerText()).trim();
       const named = ['income', 'expense', 'money-transfer'].includes(t.id) ? heading === TITLES[t.id] : text.includes(TITLES[t.id]);
       proof.check(`${role}: «${t.label}» opens its window`, named, `${new URL(page.url()).pathname}: ${text.split('\n')[0]}`);

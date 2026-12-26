@@ -9,7 +9,6 @@ import { signedMoney, rowSign } from '../shared/effect';
 import { transactionNextStep, type NextStep } from '../shared/next-step';
 import { viewCounts } from '../shared/view-counts';
 import { viewsKey } from '../shared/views-key';
-import type { CreatedTransaction } from './transaction-create-drawer';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
@@ -360,7 +359,6 @@ export class TransactionsPage {
   protected readonly printFor = signal<string | null>(null);
   protected act(row: TransactionSummary, step: NextStep, event: Event): void {
     event.stopPropagation();
-    this.createdError.set(null);
     this.printFor.set(step.action === 'print' ? row.id : null);
     this.drawer.open(row.id);
   }
@@ -381,24 +379,12 @@ export class TransactionsPage {
     this.newType.set(type);
   }
 
-  /** A «ترحيل الآن» whose submit failed: its Draft's window opens with the message. */
-  protected readonly createdError = signal<string | null>(null);
-
-  protected onCreated(created: CreatedTransaction): void {
-    this.closeNew();
-    this.onChanged();
-    this.createdError.set(created.postError);
-    this.drawer.open(created.id);
-  }
-
   protected closeDrawer(): void {
-    this.createdError.set(null);
     this.printFor.set(null);
     this.drawer.close();
   }
 
   protected openRow(id: string): void {
-    this.createdError.set(null);
     this.printFor.set(null);
     this.drawer.open(id);
   }

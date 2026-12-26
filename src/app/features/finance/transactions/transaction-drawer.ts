@@ -25,7 +25,7 @@ import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue, transactionError
 import { accountBalances, documentLegs, effectLines, type LegDoc } from '../shared/effect';
 import { isWaiting, reviewRoute } from '../shared/next-step';
 import { amountText, documentSteps, missingFields, moneyPath, reverseState } from './document-story';
-import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm } from './transaction-form';
+import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm, focusFormField } from './transaction-form';
 import { auditLine, statusPill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
 import { TransactionPrint } from './transaction-print';
@@ -90,7 +90,7 @@ export class TransactionDrawer {
   readonly transactionId = input<string | null>(null);
   /** FRD: print the voucher once the document is loaded (the register's «طباعة المستند»). */
   readonly print = input(false);
-  /** FRD: an error to show on opening (a create whose «ترحيل الآن» failed opens its Draft here with the message). */
+  /** FRD: an error to show on opening (a «ترحيل» that failed on the finance home opens its document here with the message). */
   readonly initialError = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
@@ -334,9 +334,7 @@ export class TransactionDrawer {
 
   /** «إكمال»: goes to the first empty field. */
   protected complete(): void {
-    const labels = [...this.host.querySelectorAll<HTMLLabelElement>('[data-testid="transaction-form"] label')];
-    const field = labels.find((l) => l.textContent?.trim() === this.missing()[0])?.htmlFor;
-    if (field) document.getElementById(field)?.focus();
+    focusFormField(this.host, this.missing()[0]);
   }
 
   /** Client checks before the `PUT` (the server re-checks every one). */

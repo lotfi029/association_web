@@ -65,7 +65,7 @@ try {
   await yes.locator('[data-testid="moved-expense"]').click();
   await ac.page.waitForLoadState('networkidle');
   await ac.page.waitForTimeout(600);
-  proof.check('«صرف» opens the expense window on the register', (await ac.page.locator('[data-testid="drawer-window"]').last().locator('h2').first().innerText()).trim() === 'صرف', ac.page.url());
+  proof.check('«صرف» opens the expense window on the register', (await ac.page.locator('[data-testid="drawer-window"]').last().locator('h2').first().innerText()).trim() === 'صرف جديد', ac.page.url());
   await proof.step(ac, 'register › new expense (from «نعم»)');
   await openNewEntry(ac.page);
   const cards = await ac.page.locator('[data-testid="entry-templates"] [data-template]').evaluateAll((els) => els.map((e) => e.getAttribute('data-template')));
@@ -140,7 +140,7 @@ try {
   await pickAccount(settleDrawer, accountName);
   await amountInput.fill('2000');
   await proof.step(ac, 'register › settle drawer (2,000)');
-  await settleDrawer.locator('button:has-text("إنشاء المسودة")').click();
+  await settleDrawer.locator('button:has-text("حفظ كمسودة")').click();
   await ac.page.waitForTimeout(1500);
   const settle = (await must('Accountant', 'GET', `/api/finance/transactions?fundId=${general.id}&type=Expense&status=Draft&size=20`)).items.find((t) => t.amount === 2000 && t.categoryNameAr === 'سداد مستحقات');
   proof.check('the settlement Draft was created (category forced to «سداد مستحقات»)', !!settle, settle?.number);
@@ -156,7 +156,7 @@ try {
   await settleDrawer.locator('[data-testid="settles-banner"]').waitFor({ timeout: 10000 });
   await pickAccount(settleDrawer, accountName);
   await settleDrawer.locator('.ams-fgroup:has(label:text-is("المبلغ")) input').fill('1500');
-  await settleDrawer.locator('button:has-text("إنشاء المسودة")').click();
+  await settleDrawer.locator('button:has-text("حفظ كمسودة")').click();
   const over = settleDrawer.locator('[data-testid="transaction-create-error"]');
   await over.waitFor({ timeout: 10000 });
   proof.check('1,500 > 1,250 → the OverSettled message', (await over.innerText()).includes('المبلغ أكبر من المتبقي على المستحق'), await over.innerText());

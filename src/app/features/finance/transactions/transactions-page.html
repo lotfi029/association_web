@@ -120,11 +120,10 @@
   </span>
 </ams-dialog>
 
-<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (created)="onCreated($event)" />
+<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (changed)="onChanged()" />
 <app-transaction-drawer
   [transactionId]="drawer.id()"
   [print]="printFor() !== null && printFor() === drawer.id()"
-  [initialError]="createdError()"
   (closed)="closeDrawer()"
   (changed)="onChanged()"
   (printed)="printFor.set(null)"

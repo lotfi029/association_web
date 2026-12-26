@@ -91,4 +91,4 @@
   </ams-card>
 }
 
-<app-transaction-create-drawer [type]="settleType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settleEntryId()" (closed)="closeSettle()" (created)="onSettled($event)" />
+<app-transaction-create-drawer [type]="settleType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settleEntryId()" (closed)="closeSettle()" (changed)="reload()" />

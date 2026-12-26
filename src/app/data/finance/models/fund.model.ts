@@ -1,3 +1,5 @@
+import type { TransactionSource, TransactionStatus, TransactionType } from './transaction.model';
+
 /**
  * W8 (Finance 1). `/api/finance/funds` — read verbatim from
  * `Finance.Contracts/Funds/FundContracts.cs` and `Finance.Infrastructure/Endpoints/FundAccountCategoryEndpoints.cs`.
@@ -6,7 +8,8 @@
  */
 export type FundKind = 'General' | 'Kitchen' | 'Other';
 
-/** `FundSummary` — the balance is the sum of the fund's accounts (D-FIN-9), split into cash and bank. */
+/** `FundSummary` — the balance is the sum of the fund's own movements, split into cash and bank: one part may be below
+ * zero while the balance is not. */
 export interface FundSummary {
   readonly id: string;
   readonly code: string;
@@ -19,6 +22,43 @@ export interface FundSummary {
   readonly cashBalance: number;
   readonly bankBalance: number;
   readonly accountCount: number;
+  /** What the documents that wait to post would bring in and take out, and how many they are (also those that
+   * move nothing). Absent on an older API. */
+  readonly waitingIn?: number;
+  readonly waitingOut?: number;
+  readonly waitingCount?: number;
+}
+
+/** One document of the fund (`GET /funds/{id}/documents`, `Finance.Transactions.View`; `page` 0-based, `X-Total-Count`,
+ * newest first). `effect` is what it did to this fund, null while it is not posted. */
+export interface FundDocument {
+  readonly id: string;
+  readonly number: string;
+  readonly type: TransactionType;
+  readonly status: TransactionStatus;
+  readonly date: string;
+  readonly amount: number;
+  readonly effect: number | null;
+  readonly accountNameAr: string | null;
+  readonly toAccountNameAr: string | null;
+  readonly categoryNameAr: string | null;
+  readonly counterpartyAr: string | null;
+  readonly notes: string | null;
+  /** Null for a supplier's receipt or return: only the inventory knows whose it is. */
+  readonly source: TransactionSource | null;
+  readonly needsReview: boolean;
+  /** The other fund of a transfer between two funds; null too when the caller may not see it. */
+  readonly otherFundNameAr: string | null;
+}
+
+/** The filters of a fund's documents; `from` / `to` bound the document's date, inclusive. */
+export interface FundDocumentFilters {
+  readonly from: string;
+  readonly to: string;
+  readonly search: string;
+  /** 1-based, as the pager counts. */
+  readonly page: number;
+  readonly size: number;
 }
 
 /** `FundAccessItem` — one employee on the fund's access list (`GET /funds/{id}/access`, `Finance.Funds.AssignAccess`). */

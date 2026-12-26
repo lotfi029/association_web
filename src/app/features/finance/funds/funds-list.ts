@@ -18,30 +18,31 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { FundDrawer } from './fund-drawer';
+import { fundPills, fundsTotal, partNote, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'code', label: 'الكود' },
   { key: 'name', label: 'الصندوق' },
-  { key: 'kind', label: 'النوع' },
-  { key: 'accounts', label: 'الحسابات', numeric: true },
-  { key: 'cash', label: 'نقدية', numeric: true },
-  { key: 'bank', label: 'بنوك', numeric: true },
   { key: 'balance', label: 'الرصيد', numeric: true },
+  { key: 'bank', label: 'في البنك', numeric: true },
+  { key: 'cash', label: 'نقدًا', numeric: true },
+  { key: 'waiting', label: 'ينتظر الترحيل' },
+  { key: 'accounts', label: 'عدد الحسابات', numeric: true, visible: false },
   { key: 'status', label: 'الحالة' },
 ];
 
 /**
- * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, inactive included (`Finance.Funds.View`), «صندوق جديد»
- * (`…Manage`: code, name, notes — the kind is set by the server) and the fund drawer (`?open=`).
+ * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, stopped included (`Finance.Funds.View`), each with its
+ * balance, the bank and the cash part and what waits to post, a total line, «صندوق جديد» (`…Manage`: code, name, notes —
+ * the kind is set by the server) and the fund's window (`?open=`).
  */
 @Component({
   selector: 'app-funds-list-page',
   imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer],
   templateUrl: './funds-list.html',
-  styleUrl: '../shared/finance.scss',
+  styleUrls: ['../shared/finance.scss', './fund.scss'],
 })
 export class FundsListPage {
   private readonly api = inject(FundsApiService);
@@ -52,7 +53,10 @@ export class FundsListPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly FinancePermissions = FinancePermissions;
   protected readonly columns = COLUMNS;
-  protected readonly activePill = activePill;
+  protected readonly money = money;
+  protected readonly enumLabel = enumLabel;
+  protected readonly fundPills = fundPills;
+  protected readonly partNote = partNote;
   protected readonly drawer = drawerParam();
 
   protected readonly funds = safeHttpResource<readonly FundSummary[]>(() => '/api/finance/funds?includeInactive=true');
@@ -62,15 +66,18 @@ export class FundsListPage {
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
 
+  protected readonly totals = computed(() => {
+    const { balance, bank, cash } = fundsTotal(this.rows());
+    return { name: 'الإجمالي', balance: money(balance), bank: money(bank), cash: money(cash) };
+  });
+
   protected readonly rowId = (row: FundSummary) => row.id;
   protected readonly cellText = (row: FundSummary, key: string): string => {
     switch (key) {
-      case 'code':
-        return row.code;
       case 'name':
         return row.nameAr;
-      case 'kind':
-        return enumLabel('fundKind', row.kind);
+      case 'waiting':
+        return waitingText(row) ?? '';
       case 'accounts':
         return number(row.accountCount);
       case 'cash':
@@ -80,7 +87,7 @@ export class FundsListPage {
       case 'balance':
         return money(row.balance);
       case 'status':
-        return activePill(row.isActive).label;
+        return fundPills(row).map((p) => p.label).join('، ');
       default:
         return '';
     }

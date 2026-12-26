@@ -741,8 +741,9 @@ export const IA_GROUPS: readonly IaGroup[] = [
           },
         ],
         tabs: [
-          tab('dashboard', 'اللوحة', ['Finance.Loans.View'], null, { badgeKeys: ['lnLate'] }),
-          tab('loans', 'المستفيدون والقروض', ['Finance.Loans.View'], null),
+          // The officer's day; it keeps the id of the board it replaced, so every old link and the badge still land here.
+          tab('dashboard', 'المطلوب الآن', ['Finance.Loans.View'], null, { badgeKeys: ['lnLate'] }),
+          tab('loans', 'القروض', ['Finance.Loans.View'], null),
           // R2W-FU2 (A-3): the collections register, `GET /loans/collections` (Loans.View).
           tab('collections', 'التحصيلات', ['Finance.Loans.View'], null),
           tab('setup', 'أنواع التمويل والإعدادات', ['Finance.Loans.View'], null),

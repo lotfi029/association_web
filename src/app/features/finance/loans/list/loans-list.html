@@ -1,10 +1,19 @@
 <div class="pagehead">
   <div>
     <a class="frd-crumb" routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }">› الحسابات › القرض الحسن</a>
-    <h1>المستفيدون والقروض</h1>
+    <h1>القروض</h1>
     <p>كل أعمدة شيت «المستفيدين» — مع فلتر المركز والقرية والحالة والبحث. «المحصلة» تُعدّ بالمبلغ لا بعدد سطور التحصيل؛ ✎ = تاريخ تنفيذ معدّل يدويًا.</p>
   </div>
   <div class="pagehead__actions">
+    @if (canCollect() && readiness.state() === 'ok') {
+      <ams-button variant="primary" data-testid="loans-collect" (click)="collect.set({ loanId: null })">تحصيل قسط</ams-button>
+    }
+    @if (canManage() && readiness.state() === 'ok') {
+      <ams-button variant="secondary" data-testid="loans-new" (click)="openWizard('new')">قرض جديد</ams-button>
+    }
+    @if (readiness.state() === 'ok') {
+      <ams-button variant="secondary" data-testid="loans-summary" (click)="summary.open('center')">ملخص القروض</ams-button>
+    }
     <ams-button variant="ghost" data-testid="columns-toggle" (click)="chooserOpen.set(!chooserOpen())">الأعمدة ({{ shown().length }})</ams-button>
     @if (canExport()) {
       <ams-button variant="secondary" data-testid="loans-csv" [disabled]="exporting()" (click)="exportCsv()">تصدير CSV</ams-button>
@@ -48,9 +57,14 @@
   </div>
 </ams-card>
 
+@if (openView()) {
+  <p class="hint" data-testid="loans-waiting-hint">
+    «مفتوحة» هي القروض المصروفة التي لم تُسدَّد. <a routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard', show: 'wait' }" data-testid="loans-waiting-link">القروض التي تنتظر الصرف أو التفعيل</a>
+  </p>
+}
 @if (hints().show) {
   <p class="setup-banner" role="note" data-testid="loan-setup-banner">
-    إعداد القرض الحسن غير مكتمل — <a routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }" data-testid="loan-setup-banner-link">راجع «ابدأ هنا» في اللوحة</a>
+    إعداد القرض الحسن غير مكتمل — <a routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }" data-testid="loan-setup-banner-link">راجع «ابدأ هنا» في «المطلوب الآن»</a>
   </p>
 }
 @if (readiness.state() === 'error') {
@@ -108,7 +122,8 @@
   }
 </ams-card>
 
-<app-loan-drawer [loanId]="drawer.id()" (closed)="drawer.close()" (changed)="loans.reload()" />
+<app-loan-drawer [loanId]="drawer.id()" (closed)="drawer.close()" (changed)="onLoanChanged()" />
+<app-loan-summary-window [centerId]="centerId()" [villageId]="villageId()" />
 <app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected()" />
 <app-loan-wizard
   [open]="wizardOpen()"

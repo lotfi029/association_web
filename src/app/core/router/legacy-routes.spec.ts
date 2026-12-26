@@ -251,6 +251,18 @@ describe('legacy routes (D1)', () => {
     return `${page.id}.${tab?.id ?? 'NO SUCH TAB'}${part ? `/${part}` : ''}`;
   };
 
+  // «القرض الحسن»: three lists; «المطلوب الآن» kept the id of the board it replaced.
+  it.each([
+    ['/finance/loans', 'floan.dashboard'],
+    ['/finance/loans?tab=dashboard&center=c1&village=v1', 'floan.dashboard'],
+    ['/finance/loans?tab=loans&status=Late', 'floan.loans'],
+    ['/finance/loans?tab=pending', 'floan.loans/pending'],
+    ['/finance/loans?tab=collections', 'floan.collections'],
+    ['/finance/loans?tab=setup', 'floan.setup'],
+  ])('the loans page: %s opens %s', (url, place) => {
+    expect(opens(url)).toBe(place);
+  });
+
   it.each([
     // «المطبخ»
     ['/kitchen', 'ktoday.now'],

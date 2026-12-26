@@ -315,6 +315,16 @@ export async function visit(page, path) {
   return new URL(page.url()).pathname + new URL(page.url()).search;
 }
 
+/** association_docs#162: opens the first employee's profile from «الموظفون» and returns its «الصلاحيات الخاصة» card. */
+export async function openOverrides(page) {
+  await visit(page, '/employees');
+  await page.locator('[data-testid="employees-grid"] a[data-testid^="employee-card-"]').first().click();
+  const card = page.locator('.overrides-card');
+  await card.getByLabel('الموظف', { exact: true }).waitFor({ timeout: 15000 });
+  await page.waitForLoadState('networkidle');
+  return card;
+}
+
 /**
  * D1 (design v2): the sidebar's nav as rendered — { modules: [data-mod-id…], items: { home: ['home'], <group>: [nav ids],
  * root: [reports, settings] } }. Every group's links stay in the DOM (a collapsed group's are `hidden`), so nothing needs

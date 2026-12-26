@@ -13,7 +13,9 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions, FinancePermissions, HrPermissions, IdentityPermissions, InventoryPermissions, KitchenPermissions, SettingsPermissions, SuppliersPermissions } from '@core/permissions/permissions';
 import { leaveGuard } from '@core/router/leave-guard';
 import { LEGACY_ROUTES } from '@core/router/legacy-routes';
+import type { EmployeeProfileRouteData } from '@features/employees/profile/employee-profile-page';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
+import { PermissionsPage } from '@features/permissions/page/permissions-page';
 // The chunks «التقارير» loads, loaded with this file: a test then times no download, only the page.
 import '@features/finance/categories/categories-list';
 import '@features/finance/funds/funds-list';
@@ -237,6 +239,42 @@ describe('the finance routes', () => {
     const harness = await RouterTestingHarness.create(url);
     return { harness, el: harness.fixture.nativeElement as HTMLElement };
   }
+});
+
+/** association_docs#162: the tab «صلاحيات الموظف» is gone; «الصلاحيات الخاصة» inside «ملف الموظف» stays. */
+describe('«الموظفون» without the permissions tab', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('the profile still brings the overrides screen', async () => {
+    const segments = ['employees', ID].map((p) => new UrlSegment(p, {}));
+    const profile = detailRoutes().find((r) => r.matcher?.(segments, {} as never, {} as never));
+    const { overrides } = profile!.data as EmployeeProfileRouteData;
+    expect(await overrides()).toBe(PermissionsPage);
+  });
+
+  it.each(['/permissions', '/employees?tab=permissions'])('%s opens the employees list, with no tab strip', async (from) => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([...LEGACY_ROUTES, ...hubRoutes()]),
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle: () => of(new HttpResponse({ body: [] })) } },
+        { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
+        { provide: NavBadgeService, useValue: { count: () => null } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(from);
+    const el = harness.fixture.nativeElement as HTMLElement;
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(TestBed.inject(Router).url.split('?')[0]).toBe('/employees');
+        expect(el.querySelector('app-employees-list-page')).not.toBeNull();
+      },
+      { timeout: 4000, interval: 20 },
+    );
+    expect(el.querySelector('app-permissions-page')).toBeNull();
+    expect(el.querySelector('[role="tab"]')).toBeNull();
+  });
 });
 
 /** association_docs#88, through the real redirects and pages: no window is centred, and an old address opens its screen. */

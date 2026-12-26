@@ -19,6 +19,14 @@ class StubDrawer {
   readonly side = input<string>('');
 }
 
+@Component({ template: '' })
+class AskingDrawer {
+  readonly rowId = input<string | null>(null);
+  mayLeave(): boolean {
+    return false;
+  }
+}
+
 function setup(data: Partial<DetailRouteData>, held: readonly string[]) {
   const route = {
     snapshot: { data: { title: 'مورد', pageId: 'sups', tabId: 'list', numberKey: 'nameAr', idInput: 'rowId', read: () => '/api/list', drawer: () => Promise.resolve(StubDrawer), ...data }, paramMap: { get: () => ID } },
@@ -55,6 +63,16 @@ describe('DetailPage (SFW)', () => {
     http.expectOne(`/api/x/${ID}`).flush({ id: ID, nameAr: 'مورد الخضار' });
     await flushTicks(fixture);
     expect(el.querySelector('[data-testid="detail-number"]')?.textContent?.trim()).toBe('مورد الخضار');
+  });
+
+  it.each([
+    ['one that asks', AskingDrawer, false],
+    ['one that does not', StubDrawer, true],
+  ] as const)('leaving: the hosted record answers - %s', async (_, drawer, leaves) => {
+    const { fixture, http } = setup({ drawer: () => Promise.resolve(drawer) }, ['Inventory.Suppliers.View']);
+    http.expectOne('/api/list').flush([]);
+    await flushTicks(fixture);
+    expect(fixture.componentInstance.mayLeave()).toBe(leaves);
   });
 
   it('pick: reads the whole list and hands the matching row to the drawer', async () => {

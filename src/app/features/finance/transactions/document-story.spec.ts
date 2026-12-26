@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
-import { amountText, documentSteps, missingFields, moneyPath, reverseState } from './document-story';
+import { amountText, documentSteps, missingFields, moneyPath, type PostingFields, reverseState } from './document-story';
 
 const doc = (patch: Partial<TransactionDetail> = {}): TransactionDetail =>
   ({
@@ -65,10 +65,11 @@ describe('amountText', () => {
 
 describe('missingFields: what a post still asks for', () => {
   const full = { type: 'Expense', date: '2026-12-20', amount: 5, accountId: 'a', categoryId: 'c', fromAccountId: null, toAccountId: null } as const;
-  it('names each field as the form does', () => {
+  it('gives the key of each field, with its label beside it', () => {
+    const said = (f: PostingFields) => missingFields(f).map((m) => [m.field, m.label]);
     expect(missingFields(full)).toEqual([]);
-    expect(missingFields({ ...full, accountId: null, categoryId: null, amount: 0 })).toEqual(['الحساب', 'البند', 'المبلغ']);
-    expect(missingFields({ ...full, type: 'Transfer', categoryId: null, date: '' })).toEqual(['من حساب', 'إلى حساب', 'التاريخ']);
+    expect(said({ ...full, accountId: null, categoryId: null, amount: 0 })).toEqual([['accountId', 'الحساب'], ['categoryId', 'البند'], ['amount', 'المبلغ']]);
+    expect(said({ ...full, type: 'Transfer', categoryId: null, date: '' })).toEqual([['fromAccountId', 'من حساب'], ['toAccountId', 'إلى حساب'], ['date', 'التاريخ']]);
     expect(missingFields({ ...full, type: 'Reversal', accountId: null, categoryId: null })).toEqual([]);
   });
 });

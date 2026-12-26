@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { money } from '@core/format/format';
@@ -101,6 +101,8 @@ export class TransactionForm {
   readonly amountLocked = input(false);
   /** Made from needs: the payee is the need's family. */
   readonly payeeLocked = input(false);
+  /** What the form changed by itself, with nothing typed: the only category there is, a payment method the account refuses. */
+  readonly filled = output<Partial<TransactionFormValue>>();
 
   protected readonly today = todayCairo();
   protected readonly money = money;
@@ -166,13 +168,22 @@ export class TransactionForm {
         const v = this.value();
         const patch: Partial<TransactionFormValue> = {};
         if (v.paymentMethod && !(METHODS_BY_ACCOUNT[account.type] ?? []).includes(v.paymentMethod)) patch.paymentMethod = null;
-        if (Object.keys(patch).length) this.value.update((f) => ({ ...f, ...patch }));
+        if (!Object.keys(patch).length) return;
+        this.value.update((f) => ({ ...f, ...patch }));
+        this.filled.emit(patch);
       });
     });
   }
 
   protected set<K extends keyof TransactionFormValue>(key: K, value: TransactionFormValue[K]): void {
     this.value.update((f) => ({ ...f, [key]: value }));
+  }
+
+  /** The select picks the only category there is by itself (`ams-field`). */
+  protected setCategory(categoryId: string | null): void {
+    const byItself = !this.value().categoryId && this.categoryOptions().length === 1;
+    this.set('categoryId', categoryId);
+    if (byItself) this.filled.emit({ categoryId });
   }
 
   // ─── source / payee ──────────────────────────────────────────────────────────────────────

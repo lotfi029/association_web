@@ -2,7 +2,7 @@ import { HttpBackend, HttpErrorResponse, HttpRequest, HttpResponse, provideHttpC
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { TransactionDetail } from '@data/finance/models/transaction.model';
@@ -23,12 +23,17 @@ const draft = (patch: Partial<TransactionDetail> = {}) => doc({ status: 'Draft',
 
 @Component({
   imports: [TransactionDrawer],
-  template: `<app-transaction-drawer [transactionId]="id()" (changed)="changes = changes + 1" (openOther)="opened = $event" />`,
+  template: `<app-transaction-drawer [transactionId]="id()" (closed)="close()" (changed)="changes = changes + 1" (openOther)="opened = $event" />`,
 })
 class WindowHost {
   readonly id = signal<string | null>('d1');
   changes = 0;
+  closes = 0;
   opened: string | null = null;
+  close(): void {
+    this.closes++;
+    this.id.set(null);
+  }
 }
 
 @Component({ imports: [TransactionDrawer, AmsDrawerPage], template: `<div amsDrawerPage><app-transaction-drawer transactionId="d1" /></div>` })
@@ -40,8 +45,12 @@ describe('TransactionDrawer', () => {
   let docs: Record<string, TransactionDetail>;
   let held: (permission: string) => boolean;
   let onReverse: () => Observable<HttpResponse<unknown>>;
+  let onPut: () => Observable<HttpResponse<unknown>>;
+  let categories: readonly { id: string; nameAr: string }[] | null;
 
   beforeEach(() => {
+    onPut = () => of(new HttpResponse({ body: null }));
+    categories = null;
     calls = [];
     docs = { d1: doc() };
     held = () => true;
@@ -50,6 +59,8 @@ describe('TransactionDrawer', () => {
     const handle = (req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> => {
       calls.push(req);
       if (req.method === 'POST' && req.url.endsWith('/reverse')) return onReverse();
+      if (req.method === 'PUT') return onPut();
+      if (categories && req.url.endsWith('/lookups/categories')) return of(new HttpResponse({ body: categories }));
       if (req.url.endsWith('/history')) return of(new HttpResponse({ body: [] }));
       const found = docs[req.url.slice(API.length + 1)];
       return req.method === 'GET' && found ? of(new HttpResponse({ body: found })) : NEVER;
@@ -102,7 +113,29 @@ describe('TransactionDrawer', () => {
     };
     const stops = () => [...el.querySelectorAll('[data-testid="tx-path-stop"]')].map(words);
     const steps = () => [...el.querySelectorAll('.tx-step')].map((s) => s.getAttribute('data-step'));
-    return { host: fixture.componentInstance, el, settle, by, text, button, press, giveReason, stops, steps };
+    const type = async (label: string, value: string) => {
+      const field = [...el.querySelectorAll('label')].find((l) => l.textContent?.trim() === label)!.htmlFor;
+      const input = document.getElementById(field) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    };
+    const asks = () => by('confirm-window')?.textContent?.includes('تغييرات لم تُحفظ') ?? false;
+    const answer = async (label: string) => {
+      [...by('confirm-window')!.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!.click();
+      await settle();
+    };
+    /** The three ways out of the window. */
+    const ways: Record<string, () => void> = {
+      X: () => by('drawer-close')!.click(),
+      Escape: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+      outside: () => el.querySelector<HTMLElement>('.ams-scrim')!.click(),
+    };
+    const leave = async (way: string) => {
+      ways[way]();
+      await settle();
+    };
+    return { fixture, host: fixture.componentInstance, el, settle, by, text, button, press, giveReason, stops, steps, type, asks, answer, leave };
   };
   const posts = () => calls.filter((c) => c.method === 'POST');
 
@@ -189,6 +222,21 @@ describe('TransactionDrawer', () => {
     await first.press('tx-complete');
     expect(document.activeElement?.closest('app-account-picker')).not.toBeNull();
 
+    const lacks: [string, Partial<TransactionDetail>][] = [
+      ['categoryId', { categoryId: null }],
+      ['amount', { amount: 0 }],
+      ['date', { date: '' }],
+      ['toAccountId', { type: 'Transfer', fromAccountId: 'a', fromAccountNameAr: 'الخزينة', toAccountId: null }],
+    ];
+    for (const [field, patch] of lacks) {
+      docs['d1'] = draft(patch);
+      const one = await open(WindowHost);
+      await one.press('tx-complete');
+      expect(document.activeElement?.matches('input, select'), field).toBe(true);
+      expect(document.activeElement?.closest('[data-field]')?.getAttribute('data-field')).toBe(field);
+      one.fixture.destroy();
+    }
+
     docs['d1'] = draft();
     const full = await open(WindowHost);
     expect(full.by('submit-blocked')).toBeNull();
@@ -201,6 +249,74 @@ describe('TransactionDrawer', () => {
     const { button, text } = await open(WindowHost);
     expect(button('tx-complete')!.disabled).toBe(true);
     expect(text('tx-completed-by')).toBe('يكمله من أنشأه.');
+  });
+
+  it.each(['X', 'Escape', 'outside'])('typed and not saved: %s asks first; staying keeps the text, leaving closes', async (way) => {
+    docs['d1'] = draft();
+    const { host, by, type, asks, answer, leave } = await open(WindowHost);
+    expect(by('drawer-page-link')).not.toBeNull();
+    await type('المرجع', 'م-1');
+    expect(by('drawer-page-link')).toBeNull();
+    await leave(way);
+    expect([asks(), host.closes]).toEqual([true, 0]);
+    await answer('متابعة التعديل');
+    expect([asks(), host.closes]).toEqual([false, 0]);
+    expect(by('tx-save')).not.toBeNull();
+    await leave(way);
+    await answer('تجاهل التغييرات');
+    expect(host.closes).toBe(1);
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it.each(['X', 'Escape', 'outside'])('nothing typed: %s closes at once, also when the text was put back', async (way) => {
+    docs['d1'] = draft();
+    const { host, type, asks, leave } = await open(WindowHost);
+    await type('المرجع', 'م-1');
+    await type('المرجع', '');
+    await leave(way);
+    expect([asks(), host.closes]).toEqual([false, 1]);
+  });
+
+  it('what the form fills by itself is not something typed; what is typed after it is', async () => {
+    docs['d1'] = draft({ categoryId: null, categoryNameAr: null });
+    categories = [{ id: 'only', nameAr: 'كهرباء' }];
+    const { host, by, type, asks, answer, leave } = await open(WindowHost);
+    expect(by('tx-save')).not.toBeNull();
+    expect(by('drawer-page-link')).not.toBeNull();
+    await type('المرجع', 'م-1');
+    await leave('X');
+    expect([asks(), host.closes]).toEqual([true, 0]);
+    await answer('متابعة التعديل');
+    await type('المرجع', '');
+    await leave('X');
+    expect([asks(), host.closes]).toEqual([false, 1]);
+  });
+
+  it('after a save nothing is asked, even before the document is read again; while it is saved the window stays', async () => {
+    docs['d1'] = draft();
+    const answered = new Subject<HttpResponse<unknown>>();
+    onPut = () => answered;
+    const { host, press, type, asks, leave, settle } = await open(WindowHost);
+    await type('المرجع', 'م-1');
+    await press('tx-save');
+    await leave('X');
+    expect([asks(), host.closes]).toEqual([false, 0]);
+    delete docs['d1']; // the read after the save has no answer yet
+    answered.next(new HttpResponse({ body: null }));
+    answered.complete();
+    await settle();
+    await leave('X');
+    expect([asks(), host.closes]).toEqual([false, 1]);
+  });
+
+  it('a save that failed still asks', async () => {
+    docs['d1'] = draft();
+    onPut = () => throwError(() => new HttpErrorResponse({ status: 409, error: { status: 409, title: 'x', detail: 'لا.' } }));
+    const { host, press, type, asks, leave } = await open(WindowHost);
+    await type('المرجع', 'م-1');
+    await press('tx-save');
+    await leave('X');
+    expect([asks(), host.closes]).toEqual([true, 0]);
   });
 
   it('a document out of the caller’s funds shows no figure, and asks for nothing more', async () => {

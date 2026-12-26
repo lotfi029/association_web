@@ -15,7 +15,7 @@ import type {
   ResearchRequest,
 } from './models/case-data.model';
 
-/** The admin route per kind (`Settings.View` / `Settings.Update`); centres and villages filter by their parent. */
+/** The admin route per kind (`Beneficiaries.Settings.Manage`); centres and villages filter by their parent. */
 const ADMIN: Readonly<Record<CaseLookupKind, { readonly route: string; readonly parent: string | null }>> = {
   governorates: { route: 'governorates', parent: null },
   centers: { route: 'centers', parent: 'governorateId' },
@@ -33,7 +33,7 @@ const ADMIN: Readonly<Record<CaseLookupKind, { readonly route: string; readonly 
 export class CaseDataApiService {
   private readonly http = inject(HttpClient);
 
-  /** Settings list, inactive rows included (`Settings.View`). */
+  /** Settings list, inactive rows included (`Beneficiaries.Settings.Manage`). */
   adminList(kind: CaseLookupKind, parentId: string | null = null) {
     const { route, parent } = ADMIN[kind];
     const params: Record<string, string> = { includeInactive: 'true' };

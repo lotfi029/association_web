@@ -4,7 +4,7 @@ import type { FinanceSettingItem } from './models/finance-setting.model';
 
 /**
  * W8. `/api/finance/settings` — `Finance.Infrastructure/Endpoints/FinanceLookupAndSettingEndpoints.cs`, under the
- * borrowed `Settings.View` / `Settings.Update`. One `PUT /{key} {value}` per key (no bulk update).
+ * `Finance.Settings.Manage`. One `PUT /{key} {value}` per key (no bulk update).
  */
 @Injectable({ providedIn: 'root' })
 export class FinanceSettingsApiService {

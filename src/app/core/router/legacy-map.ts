@@ -60,7 +60,9 @@ const LENDING_HISTORY_REPORT_PARAMS = [
 
 export const LEGACY_RULES: readonly LegacyRule[] = [
   // HR
-  { from: '/permissions', to: '/employees', query: { tab: 'permissions' } },
+  // association_docs#162: the tab «صلاحيات الموظف» is gone; an employee's «الصلاحيات الخاصة» is in their profile, opened
+  // from the list.
+  { from: '/permissions', to: '/employees' },
   // HR-REDESIGN, then KST: kitchen staff are gone (every kitchen permission covers every kitchen) - the old links land on
   // the kitchen's «اليوم».
   { from: '/kitchen-staff', to: '/kitchen' },

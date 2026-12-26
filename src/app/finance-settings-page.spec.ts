@@ -30,8 +30,8 @@ const SETTINGS = '/api/finance/settings';
 
 const CATEGORIES_VIEW = 'Finance.Categories.View';
 const LOANS_VIEW = 'Finance.Loans.View';
-const SETTINGS_VIEW = 'Settings.View';
-const ADMIN = [CATEGORIES_VIEW, 'Finance.Categories.Manage', LOANS_VIEW, 'Finance.Loans.Setup', SETTINGS_VIEW, 'Settings.Update'];
+const SETTINGS_MANAGE = 'Finance.Settings.Manage';
+const ADMIN = [CATEGORIES_VIEW, 'Finance.Categories.Manage', LOANS_VIEW, 'Finance.Loans.Setup', SETTINGS_MANAGE];
 
 const ALL_SECTIONS = ['بنود الإيرادات والمصروفات', 'أنواع التمويل', 'المشروعات', 'المراكز والقرى', 'إعدادات الحسابات'];
 
@@ -116,7 +116,7 @@ describe('the finance settings', () => {
     it.each([
       [[CATEGORIES_VIEW], ['بنود الإيرادات والمصروفات']],
       [[LOANS_VIEW], ['أنواع التمويل', 'المشروعات', 'المراكز والقرى']],
-      [[SETTINGS_VIEW], ['إعدادات الحسابات']],
+      [[SETTINGS_MANAGE], ['إعدادات الحسابات']],
     ])('show only to who may open them: %s', async (held, seen) => {
       await open(held, '/finance/settings');
       expect(sections()).toEqual(seen);

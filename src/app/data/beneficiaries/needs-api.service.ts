@@ -32,7 +32,7 @@ const undoRoute = (kind: NeedKind): string => (kind === 'Finance' ? '/api/financ
 export class NeedsApiService {
   private readonly http = inject(HttpClient);
 
-  /** Settings (`Settings.View`): the whole tree, inactive nodes included. */
+  /** Settings (`Beneficiaries.Settings.Manage`): the whole tree, inactive nodes included. */
   tree() {
     return this.http.get<readonly NeedCategoryNode[]>('/api/need-categories/tree');
   }

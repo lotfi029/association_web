@@ -478,7 +478,7 @@ describe('«الإعدادات»', () => {
     const links = (): (string | null)[][] => all('[data-testid="module-settings"] a').map((a) => [text(a.querySelector('strong')), a.getAttribute('href')]);
 
     it('links to each module\'s own settings', async () => {
-      held = new Set(['Settings.View', 'Inventory.Warehouses.View', 'Kitchen.Settings.View', 'Finance.Funds.View']);
+      held = new Set(['Settings.View', 'Beneficiaries.Settings.Manage', 'Inventory.Warehouses.View', 'Kitchen.Settings.View', 'Finance.Settings.Manage']);
       await open('/settings?s=modules');
       expect(links()).toEqual([
         ['الأسر والكفالات', '/beneficiaries/settings'],
@@ -489,7 +489,7 @@ describe('«الإعدادات»', () => {
     });
 
     it('only to the ones the person may open, naming only what they would find there', async () => {
-      held = new Set(['Settings.View']);
+      held = new Set(['Settings.View', 'Beneficiaries.Settings.Manage', 'Inventory.Settings.Manage', 'Finance.Settings.Manage']);
       await open('/settings?s=modules');
       expect(links()).toEqual([
         ['الأسر والكفالات', '/beneficiaries/settings'],
@@ -499,6 +499,13 @@ describe('«الإعدادات»', () => {
       const inventory = text(root().querySelector('[data-module="invsetup"]'));
       expect(inventory).toContain('الإعدادات');
       expect(inventory).not.toContain('المخازن وأمناؤها');
+    });
+
+    it('RR: the app-wide settings permission alone opens no module, and the section says so', async () => {
+      held = new Set(['Settings.View']);
+      await open('/settings?s=modules');
+      expect(links()).toEqual([]);
+      expect(text(root().querySelector('[data-testid="module-settings"]'))).toContain('لا توجد وحدة يمكنك فتح إعداداتها.');
     });
   });
 });

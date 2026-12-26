@@ -57,8 +57,11 @@
 
       <dl class="ln-figures" data-testid="loan-kpis">
         <div><dt>القرض</dt><dd class="num" data-testid="kpi-amount">{{ money(d.loan.netDue) }}</dd></div>
-        <div><dt>سُدّد</dt><dd class="num" data-testid="kpi-collected">{{ money(d.loan.figures.collected) }}</dd></div>
-        <div><dt>الباقي</dt><dd class="num" data-testid="kpi-remaining">{{ money(d.loan.figures.remaining) }}</dd></div>
+        <!-- A cancelled loan was never paid out: nothing is owed. -->
+        @if (d.loan.status !== 'Cancelled') {
+          <div><dt>سُدّد</dt><dd class="num" data-testid="kpi-collected">{{ money(d.loan.figures.collected) }}</dd></div>
+          <div><dt>الباقي</dt><dd class="num" data-testid="kpi-remaining">{{ money(d.loan.figures.remaining) }}</dd></div>
+        }
       </dl>
 
       <section aria-label="الأقساط">
@@ -162,13 +165,13 @@
           <dt>القسط المقرر</dt>
           <dd class="num" data-testid="fig-installment">{{ money(d.loan.installmentAmount) }}</dd>
           <dt>القسط الأخير</dt>
-          <dd><span class="num">{{ money(d.loan.lastInstallmentAmount) }}</span> <span class="muted">في {{ formatDateOnly(d.loan.figures.lastInstallmentDate) }}</span></dd>
+          <dd><span class="num">{{ money(d.loan.lastInstallmentAmount) }}</span>&ngsp;<span class="muted">في {{ formatDateOnly(d.loan.figures.lastInstallmentDate) }}</span></dd>
           <dt>الأقساط المسدَّدة</dt>
           <dd><span class="num" data-testid="fig-paid-count">{{ d.loan.figures.paidCount }}</span> من <span class="num">{{ d.loan.installmentCount }}</span> ({{ percent(d.loan.figures.paymentRatio) }})</dd>
           <dt>أقساط متأخرة</dt>
-          <dd><span class="num" data-testid="fig-late">{{ d.loan.figures.late }}</span> <span class="muted">من {{ d.loan.figures.dueToDate }} مستحقة حتى اليوم</span></dd>
+          <dd><span class="num" data-testid="fig-late">{{ d.loan.figures.late }}</span>&ngsp;<span class="muted">من {{ d.loan.figures.dueToDate }} مستحقة حتى اليوم</span></dd>
           <dt>المطلوب هذا الشهر</dt>
-          <dd><span class="num" data-testid="fig-month">{{ money(d.loan.figures.amountThisMonth) }}</span> <span class="muted">والمدفوع فيه {{ money(d.loan.figures.paidThisMonth) }}</span></dd>
+          <dd><span class="num" data-testid="fig-month">{{ money(d.loan.figures.amountThisMonth) }}</span>&ngsp;<span class="muted">والمدفوع فيه {{ money(d.loan.figures.paidThisMonth) }}</span></dd>
           <dt>مستند الصرف</dt>
           <dd>
             @if (d.loan.isOpeningBalance) {

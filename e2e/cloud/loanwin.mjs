@@ -52,7 +52,7 @@ const daysAgo = (n) => {
   return d.toISOString().slice(0, 10);
 };
 /** The loan's payout documents: each carries the loan's number as its reference. */
-const payouts = (number) => must('Admin', 'GET', `/api/finance/transactions?search=${number}&type=Expense&page=0&pageSize=20`);
+const payouts = async (number) => (await must('Admin', 'GET', `/api/finance/transactions?search=${number}&type=Expense&page=1&pageSize=20`)).items;
 const loansOf = (nationalId) => must('Admin', 'GET', `${LOANS}?search=${nationalId}&page=0&pageSize=20`);
 /** The calls that wrote something since `mark`. */
 const writes = (s, mark) => s.net.slice(mark).filter((c) => c.method !== 'GET' && c.path.startsWith('/api/finance/')).map((c) => `${c.status} ${c.method} ${c.path}`);
@@ -74,7 +74,8 @@ async function openLoan(page, id) {
   await settled(page);
 }
 const openId = (page) => new URL(page.url()).searchParams.get('open');
-const mainText = async (page) => ((await tid(page, 'loan-main').count()) ? flat(await tid(page, 'loan-main').innerText()) : null);
+// Read at once: the button may go between a count and a read.
+const mainText = async (page) => (await tid(page, 'loan-main').allInnerTexts()).map(flat)[0] ?? null;
 const mainIs = (page, action) => page.locator(`${LOAN_MAIN}[data-main="${action}"] button:not([disabled])`).waitFor({ timeout: 15000 });
 
 /** The main button of the window on top is on the screen, at the foot of its window. */

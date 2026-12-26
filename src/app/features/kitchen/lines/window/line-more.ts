@@ -30,7 +30,7 @@ export class LineMore {
       case 'meals-out':
       case 'meals-back':
         store.goTo('log');
-        return store.moving.set(id === 'meals-out' ? 'out' : 'back');
+        return store.openMove(id === 'meals-out' ? 'out' : 'back');
       case 'print':
         return window.print();
       case 'cancel':

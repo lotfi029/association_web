@@ -20,6 +20,7 @@
       <ams-field
         kind="number"
         label="سعر الوحدة (اختياري)"
+        [hint]="row.tooSmall ? 'السعر أقل من 0.01 ج.م. اكتبه، أو اتركه فارغًا.' : ''"
         [minValue]="0"
         [step]="0.01"
         [disabled]="disabled()"
@@ -28,12 +29,19 @@
         (valueChange)="edit(row.key, { unitPrice: $event })"
       />
       <ams-button variant="ghost" size="sm" [disabled]="disabled()" [aria-label]="'إزالة ' + row.nameAr" (click)="remove(row.key)">إزالة</ams-button>
+      @if (problem(); as p) {
+        @if (p.key === row.key) {
+          <p class="problem" role="alert" [id]="problemId">{{ p.text }}</p>
+        }
+      }
     </div>
   } @empty {
     <p class="muted">لا ينقص البند شيء. أضف صنفًا إن أردت الشراء.</p>
   }
   @if (problem(); as p) {
-    <p class="problem" role="alert" [id]="problemId">{{ p.text }}</p>
+    @if (!p.key) {
+      <p class="problem" role="alert">{{ p.text }}</p>
+    }
   }
   @for (n of [picks()]; track n) {
     <ams-entity-picker

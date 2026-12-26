@@ -1,7 +1,8 @@
 import { Component, computed, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsPill } from '@ui/pill/pill';
-import type { ReportCellVm, ReportSortVm, ReportTableVm } from '@ui/report-shell/report-view-model';
+import type { ReportCellVm, ReportLinkVm, ReportSortVm, ReportTableVm } from '@ui/report-shell/report-view-model';
 import { sortRows } from '@util/sort-rows';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from './table';
 /** One row of a group table, wrapped with its position so two identical rows still get distinct ids. */
@@ -19,6 +20,7 @@ interface GroupTable {
   readonly sort: ReportSortVm | null;
   readonly footer: Readonly<Record<string, string>> | null;
   readonly empty: string;
+  readonly link: ReportLinkVm | null;
 }
 
 const textCell = (row: unknown, key: string): ReportCellVm => {
@@ -34,7 +36,7 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
  */
 @Component({
   selector: 'ams-table-group',
-  imports: [AmsCellTemplateDirective, AmsEmpty, AmsPill, AmsTable],
+  imports: [AmsCellTemplateDirective, AmsEmpty, AmsPill, AmsTable, RouterLink],
   template: `
     @for (t of groups(); track $index) {
       <div class="ams-table-group__item">
@@ -76,6 +78,9 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
           }
           <ams-empty amsTableEmpty [message]="t.empty" />
         </ams-table>
+        @if (t.link; as link) {
+          <p class="ams-table-group__link no-print"><a [routerLink]="link.path" [queryParams]="link.query">{{ link.label }}</a></p>
+        }
       </div>
     }
   `,
@@ -97,6 +102,16 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
       font-size: var(--fs-body);
       font-weight: 700;
       color: var(--heading);
+    }
+    .ams-table-group__link {
+      margin: 0;
+      padding: var(--s3) var(--s5);
+      font-size: var(--fs-sm);
+    }
+    .ams-table-group__link a {
+      color: var(--accent-fg);
+      text-decoration: underline;
+      text-underline-offset: 3px;
     }
     .ams-name {
       display: inline-flex;
@@ -128,6 +143,11 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
     }
     @media screen and (max-width: 560px) {
       .ams-name__open {
+        min-height: 44px;
+      }
+      .ams-table-group__link a {
+        display: inline-flex;
+        align-items: center;
         min-height: 44px;
       }
     }
@@ -171,6 +191,7 @@ export class AmsTableGroup {
         sort,
         footer: t.footer ?? null,
         empty: t.empty ?? 'لا توجد بيانات مطابقة.',
+        link: t.link ?? null,
       };
     }),
   );

@@ -12,6 +12,7 @@ const LINE = '/api/kitchen/production-lines/l1';
 const EXTRAS = '/api/kitchen/extras';
 const COSTS = `${LINE}/other-costs`;
 const lost = (done: string) => `انقطع الاتصال قبل وصول الرد، وقد يكون ${done}. راجع حالته قبل المحاولة مرة أخرى.`;
+const SAFE = 'انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
 
 const extra = (over: Partial<ProductionExtraSummary> = {}): ProductionExtraSummary => ({
   id: 'x1', number: 'KXR_000001', lineId: 'l1', lineNumber: 'KPO_0001', mealId: 'm1', mealNameAr: 'أرز بالدجاج', itemId: 'i2', itemNameAr: 'بهارات', kind: 'OutsideRecipe',
@@ -165,14 +166,14 @@ describe('a line\'s materials and costs, edited in their rows', () => {
       expect(words(page.byId('extra-add'))).toContain('ملح');
     });
 
-    it.each([0, 504])('an answer lost with %i says the item may be in, and keeps what was typed until the next change', async (status) => {
+    it.each([0, 504])('an answer lost with %i says that adding again is safe, and keeps what was typed until the next change', async (status) => {
       await open('materials', { lose: { [`POST ${EXTRAS}`]: status } });
       await pickSalt();
       await add().type(add().field('الكمية (كجم)'), '2');
       w.extras = [extra({ id: 'x9', itemNameAr: 'ملح' })];
       await add().press('إضافة');
       const said = () => words(page.byId('extra-add')!.querySelector('[role="alert"]'));
-      expect(said()).toBe(lost('الصنف أُضيف إلى البند'));
+      expect(said()).toBe(SAFE);
       // «الآن» prints with the card from any tab: the sentence is not part of it.
       expect(page.all('[role="alert"]').filter((a) => !a.closest('[data-testid="extra-add"]') && !a.classList.contains('no-print'))).toEqual([]);
       expect(page.byId('extra-row-x9')).not.toBeNull();
@@ -188,7 +189,7 @@ describe('a line\'s materials and costs, edited in their rows', () => {
       w.lose[`GET ${LINE}`] = 0;
       await add().press('إضافة');
       expect(page.byId('extra-add')).toBeNull();
-      expect(page.all('[role="alert"]').map(words)).toContain(lost('الصنف أُضيف إلى البند'));
+      expect(page.all('[role="alert"]').map(words)).toContain(SAFE);
     });
 
     it('an answer lost after the line was left is a toast', async () => {
@@ -350,13 +351,13 @@ describe('a line\'s materials and costs, edited in their rows', () => {
       expect(words(page.byId('other-cost-row-c1'))).toContain('150.00 ج.م.');
     });
 
-    it.each([0, 504])('an answer lost with %i says the cost may be in, and keeps what was typed', async (status) => {
+    it.each([0, 504])('an answer lost with %i says that adding again is safe, and keeps what was typed', async (status) => {
       await open('cost', { lose: { [`POST ${COSTS}`]: status } });
       await add().type(add().field('البيان'), 'غاز');
       await add().type(add().field('المبلغ'), '20');
       w.costs = [cost()];
       await add().press('إضافة');
-      expect(words(page.byId('other-cost-add')!.querySelector('[role="alert"]'))).toBe(lost('المبلغ أُضيف إلى البند'));
+      expect(words(page.byId('other-cost-add')!.querySelector('[role="alert"]'))).toBe(SAFE);
       expect(page.byId('other-cost-row-c1')).not.toBeNull();
       expect(add().field('المبلغ').value).toBe('20');
       expect(sent().length).toBe(1);

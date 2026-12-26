@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, output, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { mayBeMade, noAnswer } from '@core/errors/lost-answer';
+import { noAnswer, SAFE_TO_REPEAT } from '@core/errors/lost-answer';
+import { RequestKey, savedBefore } from '@core/errors/request-key';
 import { number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -58,7 +59,7 @@ export class MealWasteCreate {
   private readonly permissions = inject(PermissionService);
 
   readonly saved = output<void>();
-  /** No answer came about the waste: it may be in the list now. */
+  /** No answer came about the waste, or it was saved before: it may be in the list now. */
   readonly unsure = output<void>();
   private readonly destroyed = inject(DestroyRef);
 
@@ -66,6 +67,7 @@ export class MealWasteCreate {
   protected readonly number = number;
   protected readonly seesBatches = computed(() => this.permissions.has(KitchenPermissions.Stock.View));
 
+  private readonly once = new RequestKey();
   protected readonly open = signal(false);
   protected readonly busy = signal(false);
   protected readonly touched = signal(false);
@@ -92,6 +94,7 @@ export class MealWasteCreate {
 
   /** Opens the window empty, or with a batch already chosen. */
   start(batchId: string | null = null): void {
+    this.once.renew();
     this.batchId.set(batchId ?? '');
     this.quantity.set(null);
     this.reason.set('');
@@ -122,20 +125,18 @@ export class MealWasteCreate {
   }
 
   protected async save(): Promise<void> {
-    const missing = this.missing();
+    const request = { mealBatchId: this.batchId(), quantity: this.quantity() ?? 0, reason: this.reason(), notes: this.notes().trim() || null, lineId: null };
+    const missing = this.once.repeats(request) ? null : this.missing();
     this.error.set(missing);
     if (missing || this.busy()) return;
     this.busy.set(true);
     try {
-      await firstValueFrom(
-        this.api.createWaste({ mealBatchId: this.batchId(), quantity: this.quantity() ?? 0, reason: this.reason(), notes: this.notes().trim() || null, lineId: null }),
-      );
+      await firstValueFrom(this.once.send((key) => this.api.createWaste(request, key), request));
       this.open.set(false);
       this.saved.emit();
     } catch (e) {
-      const unsure = noAnswer(e);
-      this.error.set(unsure ? mayBeMade('الهدر', 'قائمة الهدر') : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر تسجيل الهدر.');
-      if (unsure && !this.destroyed.destroyed) this.unsure.emit();
+      this.error.set(noAnswer(e) ? SAFE_TO_REPEAT : e instanceof HttpErrorResponse ? this.errors.refusalFor(e) : 'تعذّر تسجيل الهدر.');
+      if ((noAnswer(e) || savedBefore(e)) && !this.destroyed.destroyed) this.unsure.emit();
       // Someone else may have taken from the batch: show what is left now.
       this.batches.reload();
     } finally {

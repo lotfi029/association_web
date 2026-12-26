@@ -332,6 +332,7 @@ const SECTIONS: readonly KitchenReportSectionDef[] = [
       {
         title: 'دفعات وجبات انتهت أو تقترب من الانتهاء',
         empty: 'لا دفعات تحتاج متابعة.',
+        link: { report: 'expiry', label: 'اختر عدد الساعات في تقرير «صلاحية الوجبات»' },
         rows: (d: Overview) => d.meals.batches,
         columns: [
           {

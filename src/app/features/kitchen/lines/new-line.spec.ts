@@ -9,7 +9,7 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { todayCairo } from '@util/date';
 import { ToastBus } from '@util/toast-bus';
 import { reader, screen, words } from '../meals-out/hand-out.fixture';
-import { COOK as LINE_COOK, MANAGER as LINE_MANAGER, lineProviders, newWorld, writes, type LineWorld } from './line.fixture';
+import { COOK as LINE_COOK, MANAGER as LINE_MANAGER, lineProviders, newWorld, record, writes, type LineWorld } from './line.fixture';
 import { ProductionLinesList } from './production-lines-list';
 
 const LINES = '/api/kitchen/production-lines';
@@ -85,7 +85,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
     const answer = (req: HttpRequest<unknown>): Observable<unknown> => {
       const key = `${req.method} ${req.url}`;
       if (lost.includes(key)) {
-        w.calls.push({ method: req.method, url: req.url, body: req.body });
+        record(w, req);
         return throwError(() => new HttpErrorResponse({ status: 0 }));
       }
       if (!w.refuse[key]) {
@@ -154,7 +154,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
     it('asks for the meal, the servings and the date only, the rest under «المزيد من التفاصيل» filled from the defaults', async () => {
       await open();
       expect([page.has('الوجبة'), page.has('عدد الحصص'), page.has('تاريخ الإنتاج')]).toEqual([true, true, true]);
-      const rest = ['اسم البند (اختياري)', 'الراعي (اختياري)', 'الصندوق', 'المخزن', 'ملاحظات (اختياري)'];
+      const rest = ['اسم البند (اختياري)', 'الكفيل (اختياري)', 'الصندوق', 'المخزن', 'ملاحظات (اختياري)'];
       expect(rest.filter(page.has)).toEqual([]);
       await more();
       expect(rest.filter(page.has)).toEqual(rest);
@@ -322,7 +322,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
       expect(posts()).toEqual([`POST ${LINES}`, `POST ${ACTIVATE}`, `POST ${BUY}`]);
       expect(writes(w)[2].body).toEqual({
         lineIds: null, destinationWarehouseId: null, fundId: 'f1', supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: null, sendForApproval: true,
-        items: [{ itemId: 'i1', quantity: 3.9, uomId: null, unitPrice: 31.5, lineId: null }],
+        items: [{ itemId: 'i1', quantity: 3.9, uomId: null, unitPrice: 31.5, lineId: 'l1' }],
       });
       expect([form(), page.all('[role="dialog"]').length, url()]).toEqual([null, 1, '/lines?tab=lines&open=l1']);
       expect(words(page.all('.ams-drawer h2')[0])).toBe('غداء الجمعة');
@@ -387,6 +387,103 @@ describe('NewLine: a new line that buys what it lacks', () => {
       expect(posts()).toEqual([`POST ${LINES}`, `POST ${ACTIVATE}`, `POST ${BUY}`, `POST ${BUY}`]);
     });
 
+    describe('the one-time number of the purchase', () => {
+      const SAFE = 'انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
+      const numbers = () => w.numbers.filter((n) => n.call === `POST ${BUY}`).map((n) => n.number);
+
+      it('goes on to the line\'s own window when its answer was lost, and is the first the purchase there uses', async () => {
+        await open(COOK, { toBuy: 3.9 });
+        lost = [`POST ${BUY}`];
+        await buyAll();
+        expect([page.byId('line-step')!.dataset['step'], alerts()]).toEqual(['buy', [`أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${SAFE}`]]);
+        await pressMain('شراء المواد');
+        lost = [];
+        await pressMain('شراء المواد');
+        const sent = numbers();
+        expect(sent[0]).toMatch(/^[0-9a-f-]{36}$/);
+        expect(sent).toEqual([sent[0], sent[0], sent[0]]);
+        const [first, second] = writes(w).filter((c) => c.url === BUY);
+        expect(second.body).toEqual(first.body);
+        // It went through: buying again on purpose is a request of its own.
+        await pressMain('شراء المواد');
+        expect(numbers()[3]).not.toBe(sent[0]);
+      });
+
+      it('is kept after a refusal', async () => {
+        await open(COOK, { toBuy: 3.9, refuse: { [`POST ${BUY}`]: 'المورد موقوف.' } });
+        await buyAll();
+        w.refuse = {};
+        await pressMain('شراء المواد');
+        const [first, second] = numbers();
+        expect(second).toBe(first);
+      });
+
+      it('is spent once the line shows the order, so buying more there is not taken for a repeat', async () => {
+        await open(COOK, { toBuy: 2 });
+        lost = [`POST ${BUY}`];
+        w.orders = [{ id: 'po1', number: 'PO_1', status: 'InProgress', lines: [{ purchaseQty: 3.9 }] }];
+        await buyAll();
+        expect(alerts()).toEqual(['انقطع الاتصال قبل وصول الرد، ثم تبيّن أن أمر الشراء أُنشئ. لا حاجة إلى إعادة المحاولة.']);
+        lost = [];
+        page.byId('line-buy-rest')!.querySelector('button')!.click();
+        await settle();
+        await pressMain('شراء المواد');
+        const [first, second] = numbers();
+        expect(second).not.toBe(first);
+      });
+
+      it('is not spent by a purchase that someone else made for the line', async () => {
+        await open(COOK, { toBuy: 2 });
+        lost = [`POST ${BUY}`];
+        w.orders = [{ id: 'po1', number: 'PO_1', status: 'InProgress', lines: [{ purchaseQty: 1 }] }];
+        await buyAll();
+        expect(alerts()).toEqual([`أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: ${SAFE}`]);
+      });
+
+      it('what the new line had to say is said once: not with the same line opened again, nor on another', async () => {
+        await open(COOK, { toBuy: 3.9 });
+        lost = [`POST ${BUY}`];
+        await buyAll();
+        for (const id of ['l2', 'l1']) {
+          // The address changes without the window's own button.
+          await TestBed.inject(Router).navigateByUrl(`/lines?tab=lines&open=${id}`);
+          await settle();
+          expect([id, alerts()]).toEqual([id, []]);
+        }
+      });
+
+      it('does not come back with the same line opened again, nor go to another new line', async () => {
+        await open(COOK, { toBuy: 3.9 });
+        lost = [`POST ${BUY}`];
+        await buyAll();
+        // The browser's own «back» closes the window without its button.
+        await TestBed.inject(Router).navigateByUrl('/lines?tab=lines');
+        await settle();
+        await TestBed.inject(Router).navigateByUrl('/lines?tab=lines&open=l1');
+        await settle();
+        lost = [];
+        await pressMain('شراء المواد');
+        page.byId('drawer-close')!.click();
+        await settle();
+        await page.press('بند إنتاج جديد');
+        await buyAll();
+        expect(new Set(numbers()).size).toBe(3);
+      });
+
+      it('with the page left, what is said asks for no other try', async () => {
+        const gate = (gates[`POST ${BUY}`] = new Subject<void>());
+        const toast = vi.spyOn(ToastBus.prototype, 'show');
+        await open();
+        lost = [`POST ${BUY}`];
+        await buyAll();
+        harness.fixture.destroy();
+        gate.next();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(toast.mock.calls).toEqual([['أُنشئ البند وفُعّل، ولم يكتمل شراء مواده: انقطع الاتصال قبل وصول الرد.', 'danger']]);
+        toast.mockRestore();
+      });
+    });
+
     it('the reason goes with its line: closed and opened again, the line does not repeat it', async () => {
       await open(COOK, { refuse: { [`POST ${ACTIVATE}`]: 'لا مكونات في الوصفة.' } });
       await buyAll();
@@ -440,6 +537,37 @@ describe('NewLine: a new line that buys what it lacks', () => {
       await page.press('إنشاء وإضافة إلى أمر الشراء');
       expect(writes(w)[2].body).toMatchObject({ purchaseOrderId: 'po7', sendForApproval: false });
       expect([page.byId('line-step')!.dataset['step'], page.byId('line-main')]).toEqual(['start-order', null]);
+    });
+
+    it('the same when the answer was lost and the line shows that they were added', async () => {
+      const draft = { id: 'po7', number: 'PO_7', supplierId: null, supplierNameAr: null, orderedQuantity: 5 };
+      await open(COOK, { drafts: [draft] });
+      lost = [`POST ${BUY}`];
+      await fill();
+      page.byId('purchase-more')!.querySelector('button')!.click();
+      await settle();
+      await page.type(page.field('أمر الشراء'), 'po7');
+      w.orders = [{ id: 'po7', number: 'PO_7', status: 'Draft', lines: [{ purchaseQty: 3.9 }] }];
+      await page.press('إنشاء وإضافة إلى أمر الشراء');
+      expect(alerts()).toEqual(['انقطع الاتصال قبل وصول الرد، ثم تبيّن أن طلب المواد أُضيف إلى أمر الشراء. لا حاجة إلى إعادة المحاولة.']);
+      expect([page.byId('line-step')!.dataset['step'], page.byId('line-main')]).toEqual(['start-order', null]);
+    });
+
+    it('the draft order it joined is waited for once, not each time the line is opened', async () => {
+      const draft = { id: 'po7', number: 'PO_7', supplierId: null, supplierNameAr: null, orderedQuantity: 5 };
+      await open(COOK, { drafts: [draft], reply: { [`POST ${BUY}`]: { purchaseOrderId: 'po7', appended: true } } });
+      await fill();
+      page.byId('purchase-more')!.querySelector('button')!.click();
+      await settle();
+      await page.type(page.field('أمر الشراء'), 'po7');
+      w.orders = [{ id: 'po7', number: 'PO_7', status: 'Draft' }];
+      await page.press('إنشاء وإضافة إلى أمر الشراء');
+      expect(page.byId('line-main')).toBeNull();
+      await TestBed.inject(Router).navigateByUrl('/lines?tab=lines');
+      await settle();
+      await TestBed.inject(Router).navigateByUrl('/lines?tab=lines&open=l1');
+      await settle();
+      expect(words(page.byId('line-main'))).toBe('بدء التنفيذ');
     });
 
     it('left while the calls go on, they finish, and what is missing is still said', async () => {

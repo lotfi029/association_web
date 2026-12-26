@@ -8,10 +8,11 @@
 //      parts. Then «صرف» opens a hand-out with the line's meal chosen.
 //   4. Before the Cook makes the desktop line, the KitchenManager edits its materials and costs in their rows (association_docs#90):
 //      an extra and another cost are added, the extra is changed, both are removed, with no second window; it ends «جاهز» again.
+//      The first answer about the extra is lost: adding it again adds no second one.
 //   AMS_TEST_PASSWORD=… AMS_CHROMIUM_PATH=/opt/pw-browsers/chromium node e2e/cloud/kline.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { must } from './api.mjs';
-import { kitchenLine } from './klib.mjs';
+import { kitchenLine, loseAnswer, SAFE_TO_REPEAT } from './klib.mjs';
 import { latinWords, launch, log, login, Proof, settled, tokenClaims, visit } from './login.mjs';
 
 const shots = process.argv[2];
@@ -124,7 +125,15 @@ async function rows(browser, lineId) {
   await add.getByLabel('الصنف', { exact: true }).fill(item);
   await add.getByRole('option').first().click();
   await add.getByLabel(/^الكمية/).fill('0.001');
+  // The API adds it, its answer is lost, and the list does not show it until the row is sent again.
+  const lost = await loseAnswer(page, '/api/kitchen/extras', [`/api/kitchen/extras?lineId=${lineId}`]);
+  await add.getByRole('button', { name: 'إضافة', exact: true }).click();
+  const said = await add.getByText(SAFE_TO_REPEAT).waitFor({ timeout: 15000 }).then(() => true, () => false);
+  await settled(page);
+  proof.check('KitchenManager: a lost answer: the row says that adding again is safe', said);
   proof.check('KitchenManager: an extra is added in its row', (await press(add, 'إضافة', 'POST')) && (await oneWindow()));
+  const added = await page.locator('[data-testid^="extra-row-"]').count();
+  proof.check('KitchenManager: a lost answer: added again, there is one extra', lost.once() && added === 1, `${lost.told()}, extras ${added}`);
   const extra = page.locator('[data-testid^="extra-row-"]').first();
   await extra.getByLabel(/^الكمية/).fill('0.002');
   proof.check('KitchenManager: and changed there', await press(extra, 'حفظ', 'PUT'));

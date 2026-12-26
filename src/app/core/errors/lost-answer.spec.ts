@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
-import { mayBeDone, mayBeMade, noAnswer } from './lost-answer';
+import { mayBeDone, mayBeMade, noAnswer, SAFE_TO_REPEAT, wasDone } from './lost-answer';
 
 describe('an answer that never came', () => {
   it.each([
@@ -21,5 +21,10 @@ describe('an answer that never came', () => {
   it('says what may have been made, and where to look', () => {
     expect(mayBeMade('البند', 'قائمة البنود')).toBe('انقطع الاتصال قبل وصول الرد، وقد يكون البند أُنشئ. راجع قائمة البنود قبل المحاولة مرة أخرى.');
     expect(mayBeDone('الصرف تم')).toBe('انقطع الاتصال قبل وصول الرد، وقد يكون الصرف تم. راجع حالته قبل المحاولة مرة أخرى.');
+  });
+
+  it('says that pressing again is safe where the request carries its number, and that it is not needed once the step is seen', () => {
+    expect(SAFE_TO_REPEAT).toBe('انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.');
+    expect(wasDone('الاستلام سُجّل')).toBe('انقطع الاتصال قبل وصول الرد، ثم تبيّن أن الاستلام سُجّل. لا حاجة إلى إعادة المحاولة.');
   });
 });

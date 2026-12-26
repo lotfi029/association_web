@@ -214,6 +214,17 @@ describe('ams-report-shell (UIA-R)', () => {
     });
   });
 
+  it('a table may lead to another report, on screen and not on paper', () => {
+    const table = { title: 'الدفعات', columns: COLUMNS, rows: rows(1) };
+    const { el } = setup((h) =>
+      h.model.set(vm({ tables: [table], sections: [{ key: 's', title: 'قسم', tables: [{ ...table, link: { label: 'كل الدفعات', path: '/reports', query: { m: 'kitchen', r: 'expiry' } } }] }] })),
+    );
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('.ams-table-group__link a')];
+    expect(links.map((a) => [a.textContent!.trim(), a.getAttribute('href')])).toEqual([['كل الدفعات', '/reports?m=kitchen&r=expiry']]);
+    expect(links[0].closest('[data-report-section]')).not.toBeNull();
+    expect(links[0].closest('.no-print')).not.toBeNull();
+  });
+
   it('a document number is written from left to right, whether it opens its record or not', () => {
     const cell = (row: unknown, key: string) => ({ text: 'PO_7', ltr: true, open: key === 'a' ? () => undefined : undefined });
     const { el } = setup((h) => h.model.set(vm({ tables: [{ columns: [{ key: 'a', label: 'الأمر' }, { key: 'b', label: 'البند' }], rows: [{}], cell }] })));

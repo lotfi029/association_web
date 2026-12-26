@@ -31,7 +31,7 @@ export const MANAGER = [...COOK, 'Kitchen.Production.Cancel', 'Kitchen.Productio
 export interface LineWorld {
   status: string;
   /** As the API lists them: the newest request first. */
-  orders: { id: string; number: string | null; status: string; requestStatus?: string; submittedAtUtc?: string; lines?: { purchaseQty: number }[] }[];
+  orders: { id: string; number: string | null; status: string; requestStatus?: string; submittedAtUtc?: string; lines?: { itemId?: string; purchaseQty: number }[] }[];
   /** What any of `orders` answers when it is read, over the fixture's own. */
   order: Record<string, unknown>;
   /** The draft purchase orders a purchase can be added to. */
@@ -54,6 +54,8 @@ export interface LineWorld {
   held: readonly string[];
   /** `METHOD url` → the server's sentence it refuses with. */
   refuse: Record<string, string>;
+  /** `METHOD url` → the error code of that refusal (`Kitchen.Refused` when none is named). */
+  codes: Record<string, string>;
   /** `METHOD url` → the status its answer is lost with: 0, or a proxy's own. Whether the API did it is what the world says next. */
   lose: Record<string, number>;
   /** `METHOD url` → what a write answers (nothing named answers `{}`). */
@@ -66,6 +68,8 @@ export interface LineWorld {
   items: ReadonlyMap<string, { readonly id: string; readonly unitNameAr: string }>;
   /** Every write, and the reads, in order. */
   calls: { readonly method: string; readonly url: string; readonly body: unknown }[];
+  /** The one-time number of each write, in order; null when it carried none. */
+  numbers: { readonly call: string; readonly number: string | null }[];
   /** The purchase orders opened in their window. */
   opened: { readonly id: string; readonly options?: PurchaseOrderWindowOptions }[];
 }
@@ -88,12 +92,14 @@ export const newWorld = (over: Partial<LineWorld> = {}): LineWorld => ({
   runCount: 0,
   held: MANAGER,
   refuse: {},
+  codes: {},
   lose: {},
   reply: {},
   read: {},
   hold: {},
   items: new Map(),
   calls: [],
+  numbers: [],
   opened: [],
   ...over,
 });
@@ -148,7 +154,7 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
       return {
         line: line(w, shown), ingredients: [], history: [],
         movements: w.retained ? [movement('Received', w.retained + 1), movement('Released', 1)] : [],
-        materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: o.requestStatus ?? 'Submitted', transferDocumentId: null, neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, submittedAtUtc: o.submittedAtUtc ?? null, lines: o.lines ?? [] })),
+        materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: o.requestStatus ?? 'Submitted', transferDocumentId: null, neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, submittedAtUtc: o.submittedAtUtc ?? null, lines: (o.lines ?? []).map((l) => ({ itemId: 'i1', ...l })) })),
       };
     case `${LINE}/card`:
       return {
@@ -204,6 +210,12 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
   }
 }
 
+/** Writes down a request as it reaches the API. */
+export function record(w: LineWorld, req: HttpRequest<unknown>): void {
+  w.calls.push({ method: req.method, url: req.url, body: req.body });
+  if (req.method !== 'GET') w.numbers.push({ call: `${req.method} ${req.url}`, number: req.headers.get('Idempotency-Key') });
+}
+
 export function lineProviders(w: LineWorld): (Provider | EnvironmentProviders)[] {
   const suppliers = new Map([['s1', { id: 's1', nameAr: 'محسن كريم' }]]);
   return [
@@ -212,12 +224,12 @@ export function lineProviders(w: LineWorld): (Provider | EnvironmentProviders)[]
       provide: HttpBackend,
       useValue: {
         handle: (req: HttpRequest<unknown>) => {
-          w.calls.push({ method: req.method, url: req.url, body: req.body });
+          record(w, req);
           const key = `${req.method} ${req.url}`;
           const answered = defer(() => {
             if (key in w.lose) return throwError(() => new HttpErrorResponse({ status: w.lose[key] }));
             const detail = w.refuse[key];
-            if (detail) return throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Kitchen.Refused', status: 409, detail } }));
+            if (detail) return throwError(() => new HttpErrorResponse({ status: 409, error: { title: w.codes[key] ?? 'Kitchen.Refused', status: 409, detail } }));
             return of(new HttpResponse({ body: req.method === 'GET' ? (w.read[req.url]?.(req.params) ?? answer(w, req)) : (w.reply[key] ?? {}) }));
           });
           return w.hold[key]?.pipe(take(1), switchMap(() => answered)) ?? answered;
@@ -284,6 +296,10 @@ export async function openLine(world: Partial<LineWorld>, inputs: Record<string,
     /** Moves the window to another line (`null` closes it). */
     show: async (lineId: string | null) => {
       fixture.componentRef.setInput('lineId', lineId);
+      await settle();
+    },
+    set: async (input: string, value: unknown) => {
+      fixture.componentRef.setInput(input, value);
       await settle();
     },
     /** What is said about a field that was refused. */

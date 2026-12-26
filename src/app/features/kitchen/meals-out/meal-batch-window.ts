@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { formatInstantCairo } from '@core/date/date';
+import { RequestKey } from '@core/errors/request-key';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
@@ -46,10 +47,10 @@ import { canBeHandedOut, handOutQuery, wasteQuery } from './meal-batch';
           <ams-button variant="secondary" (click)="go(wasteQuery(b))" data-testid="kmb-waste">هدر</ams-button>
         }
         @if (canMove() && ready(b)) {
-          <ams-button variant="secondary" (click)="move.set('out')" data-testid="kmb-move-out">نقل إلى مخزن</ams-button>
+          <ams-button variant="secondary" (click)="openMove('out')" data-testid="kmb-move-out">نقل إلى مخزن</ams-button>
         }
         @if (canMove() && b.inWarehouse > 0) {
-          <ams-button variant="secondary" (click)="move.set('back')" data-testid="kmb-move-back">إرجاع للمطبخ</ams-button>
+          <ams-button variant="secondary" (click)="openMove('back')" data-testid="kmb-move-back">إرجاع للمطبخ</ams-button>
         }
         @if (canDelete) {
           <ams-button variant="ghost" (click)="deleteDialog().start()" data-testid="kmb-delete">حذف</ams-button>
@@ -89,6 +90,7 @@ import { canBeHandedOut, handOutQuery, wasteQuery } from './meal-batch';
               testId="kmb-move"
               [lineId]="b.lineId"
               [way]="m"
+              [once]="moveOnce"
               [batches]="lineBatches()"
               [servings]="m === 'out' ? b.remaining : b.inWarehouse"
               [answered]="moveAnswered"
@@ -117,7 +119,7 @@ import { canBeHandedOut, handOutQuery, wasteQuery } from './meal-batch';
               }
             </dd>
             @if (b.sponsorSupplierId; as sponsor) {
-              <dt>الراعي</dt>
+              <dt>الكفيل</dt>
               <dd>{{ sponsorName(sponsor) }}</dd>
             }
             <dt>تكلفة الحصة</dt>
@@ -233,6 +235,12 @@ export class MealBatchWindow {
   // ─── «نقل إلى مخزن» / «إرجاع للمطبخ» ─────────────────────────────────────────────────────────────────────────────────
   /** The way asked for; another batch has none open. */
   protected readonly move = linkedSignal<string | null, MealMoveWay | null>({ source: this.batchId, computation: () => null });
+  protected readonly moveOnce = new RequestKey();
+  /** Each move opened has a one-time number of its own. */
+  protected openMove(way: MealMoveWay): void {
+    this.moveOnce.renew();
+    this.move.set(way);
+  }
   private readonly lineBatchesRead = safeRxResource({
     params: () => (this.move() ? this.b()?.lineId : undefined),
     stream: ({ params }) => this.api.batches({ lineId: params }),

@@ -8,6 +8,9 @@ export function query(params: Readonly<Record<string, string | number | boolean 
   return out;
 }
 
+/** The header of a step that the API does once for each number: `key` comes from the window's `RequestKey`. */
+export const once = (key: string) => ({ headers: { 'Idempotency-Key': key } });
+
 export interface Created {
   readonly id: string;
 }

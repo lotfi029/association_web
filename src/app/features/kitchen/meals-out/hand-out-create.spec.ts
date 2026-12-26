@@ -72,7 +72,9 @@ describe('HandOutCreate: a new hand-out', () => {
     await mode('كفلاء ومتبرعون');
     expect(page.has('الأسرة')).toBe(false);
     expect(page.has('المستلم')).toBe(false);
-    await page.choose('الكفيل أو المتبرع', 0);
+    await page.press('حفظ مسودة');
+    expect(words(root().querySelector('[role="alert"]'))).toBe('اختر الكفيل في كل سطر.');
+    await page.choose('الكفيل', 0);
     expect(words(root())).toContain('أحمد سالم');
     await page.type(page.field('الوجبة'), 'm1');
     await page.type(page.field('الحصص'), '6');

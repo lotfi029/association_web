@@ -131,6 +131,7 @@ describe('the kitchen summary report', () => {
     const has = (p: string) => held.includes(p);
     const handle = (req: HttpRequest<unknown>) => {
       calls.push(req);
+      if (req.url === '/api/kitchen/reports/expiry') return of(new HttpResponse({ body: { withinHours: 24, batches: [], losses: [] } }));
       return req.url === OVERVIEW || req.url === '/api/exports/xlsx' ? answer(req) : of(new HttpResponse({ body: [] }));
     };
     TestBed.configureTestingModule({
@@ -277,6 +278,47 @@ describe('the kitchen summary report', () => {
     expect(names).toContain('PO-1');
     expect(names).not.toContain('PL-5');
     expect(names).not.toContain('كشري');
+  });
+
+  describe('the link from the expiring batches to «صلاحية الوجبات»', () => {
+    const TABLE = 'دفعات وجبات انتهت أو تقترب من الانتهاء';
+    const links = (el: HTMLElement) => [...el.querySelectorAll<HTMLAnchorElement>('[data-report-view] .ams-table-group__link a')];
+
+    it('opens that report, where the reader chooses the hours', async () => {
+      const { el, section, settle } = await open([DASHBOARD, REPORTS]);
+      expect(links(el).map(text)).toEqual(['اختر عدد الساعات في تقرير «صلاحية الوجبات»']);
+      const [link] = links(el);
+      expect(section('held').contains(link)).toBe(true);
+      expect(text(link.closest('.ams-table-group__item')!.querySelector('.ams-table-group__title'))).toBe(TABLE);
+      // click() is replaced above, for the downloads.
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      await settle();
+      await settle();
+      expect(address()).toEqual({ m: 'kitchen', r: 'expiry' });
+      expect(text(el.querySelector('h2'))).toBe('صلاحية الوجبات');
+      expect(el.querySelector('[data-filter="withinHours"]')).not.toBeNull();
+    });
+
+    it('is there with no batch in the table too', async () => {
+      answer = () => of(new HttpResponse({ body: overview({ meals: { ...overview().meals, batches: [] } }) }));
+      expect(links((await open([DASHBOARD, REPORTS])).el).length).toBe(1);
+    });
+
+    it.each([[[DASHBOARD]], [[PRODUCTION]]])('a holder of %j may not open that report, and sees no link', async (held) => {
+      const { el } = await open(held);
+      expect(text(el)).toContain(TABLE);
+      expect(links(el)).toEqual([]);
+    });
+
+    it('is not printed and not exported', async () => {
+      const { el, press, settle } = await open([DASHBOARD, REPORTS, EXPORT]);
+      expect(links(el)[0].closest('.no-print')).not.toBeNull();
+      await press('تصدير Excel');
+      await settle();
+      const sent = calls.find((c) => c.url === '/api/exports/xlsx')!.body as { csv: string };
+      expect(sent.csv).toContain(TABLE);
+      expect(sent.csv).not.toContain('صلاحية الوجبات');
+    });
   });
 
   it('a ready period is one request, by its own unit, and stays in the address', async () => {

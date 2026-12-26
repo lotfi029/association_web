@@ -127,6 +127,14 @@ describe('buying and receiving inside a line', () => {
       expect(writes(w)).toEqual([]);
     });
 
+    it('a price with more than two decimals is refused in its row, and nothing is sent', async () => {
+      await open({ toBuy: 3 });
+      await type(control('سعر الوحدة (اختياري)', row('أرز')!), '31.505');
+      await click(byId('line-main'));
+      expect(text(row('أرز')!.querySelector('[role="alert"]'))).toBe('اكتب سعر «أرز» برقمين بعد العلامة العشرية على الأكثر.');
+      expect(writes(w)).toEqual([]);
+    });
+
     it('without Kitchen.MaterialRequests.Submit it says what is short, with no field and no button', async () => {
       await open({ toBuy: 3, held: [VIEW, RECEIVE] });
       expect(main()).toBeNull();

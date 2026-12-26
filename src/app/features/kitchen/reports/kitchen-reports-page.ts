@@ -20,7 +20,7 @@ import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
 import { reportCell, sortKeysOf } from '@ui/report-shell/report-column';
-import type { ReportFilterVm, ReportSectionVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import type { ReportFilterVm, ReportLinkVm, ReportSectionVm, ReportTableVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { safeRxResource } from '@util/safe-resource';
 import { OVERVIEW_PRESETS, OVERVIEW_REPORT, type OverviewPreset, overviewRange } from './overview-report';
@@ -304,7 +304,15 @@ export class KitchenReportsPage {
       rows: body ? t.rows(body) : [],
       footer: body ? t.footer?.(body) : undefined,
       empty: t.empty ?? 'لا توجد بيانات مطابقة.',
+      link: this.linkVm(t.link),
     };
+  }
+
+  /** None for who may not run the report it leads to. */
+  private linkVm(link: KitchenReportTableDef['link']): ReportLinkVm | undefined {
+    const def = link && findKitchenReport(link.report);
+    if (!def || !mayRunKitchenReport(def, (p) => this.permissions.has(p))) return undefined;
+    return { label: link.label, path: '/reports', query: { m: this.category.id, r: def.key } };
   }
 
   private readonly sections = computed<readonly ReportSectionVm[]>(() => {

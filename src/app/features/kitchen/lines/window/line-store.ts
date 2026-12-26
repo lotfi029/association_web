@@ -2,7 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { firstValueFrom, forkJoin, interval, of, take, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
-import { mayBeDone, noAnswer } from '@core/errors/lost-answer';
+import { mayBeDone, noAnswer, SAFE_TO_REPEAT, wasDone } from '@core/errors/lost-answer';
+import { RequestKey, savedBefore } from '@core/errors/request-key';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions, type Permission } from '@core/permissions/permissions';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
@@ -21,6 +22,7 @@ import { kitchenPill } from '../../shared/kitchen-pill';
 import { type MealMoveWay, servingsToMove } from '../../shared/meal-move';
 import { mayHandOut, mayOpenBatches, mayOpenMaterialRequests } from '../../shared/kitchen-doors';
 import { BUY_ACTION, heldNow, lineNow, lineOrders, lineStatus, mayTake } from '../line-now';
+import { madeByPurchase, type SentPurchase } from '../sent-purchase';
 
 export type LineTabId = 'now' | 'materials' | 'cost' | 'log';
 
@@ -40,16 +42,49 @@ export interface AfterAct<T> {
   readonly done?: (answer: T) => void;
   /** The call was refused, or its answer was lost. */
   readonly refused?: () => void;
-  /** Its answer was lost, and the line has been read again since: if the line shows that it was made, what was sent must not stay ready to send. */
-  readonly reread?: () => void;
+  /** Its answer was lost, and the line has been read again since: true when the line shows that this very request was made, and
+   * what was sent then must not stay ready to send. Asked again after each read until then. */
+  readonly reread?: () => boolean;
+  /** The step whose one-time number it is sent with: pressing again is safe while the line still holds that number. */
+  readonly once?: OnceId;
+}
+
+/** The steps the API does once for each number; every order received has its own. */
+export type OnceId = 'buy' | 'extra' | 'other-cost' | 'meals-out' | 'meals-back' | `receive ${string}`;
+
+/** A step whose answer was lost. */
+interface LostStep {
+  readonly made: () => boolean;
+  readonly done: string;
+}
+/** A step as it is sent, with its number. */
+export interface NumberedStep {
+  readonly id: OnceId;
+  readonly number: string;
+}
+
+/** An added row whose answer was lost. */
+export interface SentRow {
+  /** The rows there were as it was sent; null when the caller may not read them. */
+  readonly known: ReadonlySet<string> | null;
+  /** What it has in the list, once it is there. */
+  readonly like: Readonly<Record<string, unknown>>;
+  /** What may have happened («الصنف أُضيف إلى البند»). */
+  readonly done: string;
+  /** The row as it was typed, for when it is built again. */
+  readonly typed: unknown;
 }
 
 /** What the window that made the line has to say as it opens on it. */
 export interface LineArrival {
+  readonly lineId: string;
   /** What is still missing, in words: a step after the line was refused. */
   readonly missing: string | null;
   /** The draft order its items were sent to join. */
   readonly joining: { readonly orderId: string; readonly total: number } | null;
+  /** The purchase that did not go through, or whose answer was lost: its number, for the line's own purchase to go on with, what
+   * was sent, and what may have happened. */
+  readonly purchase: { readonly once: RequestKey; readonly sent: SentPurchase; readonly done: string } | null;
 }
 
 export type LineMenuId = 'purchase' | 'edit' | 'extra' | 'other-cost' | 'meals-out' | 'meals-back' | 'print' | 'cancel' | 'delete';
@@ -80,18 +115,82 @@ export class LineStore {
   private readonly shown = signal<string | null>(null);
   readonly id = this.shown.asReadonly();
   /** Opens a line, with nothing of the last one left open. `startWith` is a card's button: the step it names is run once,
-   * when the line has loaded and still waits for it. `arrival` is said once, where a refused step says why. */
+   * when the line has loaded and still waits for it. `arrival` is said once, on its own line, where a refused step says why: shown
+   * again, or with another line, it brings nothing. */
   show(id: string | null, run: string | null, startWith: string | null, arrival: LineArrival | null = null): void {
+    const opened = id !== this.id();
+    const brought = arrival && arrival.lineId === id && arrival !== this.arrived ? arrival : null;
     this.shown.set(id);
     this.run.set(run);
     this.startWith.set(startWith);
-    this.joining.set(arrival?.joining ?? null);
+    if (opened) this.joining.set(brought?.joining ?? null);
     this.editing.set(false);
     this.buying.set(false);
     this.moving.set(null);
-    this.failure.set(arrival?.missing ?? null);
-    this.afterReread.set(null);
+    this.failure.set(brought?.missing ?? null);
     this.asking.set(null);
+    if (opened) this.startNumbers(brought);
+  }
+
+  // ─── the one-time numbers ───────────────────────────────────────────────────────────────────
+  private readonly numbers = new Map<OnceId, RequestKey>();
+  /** The number of a step of this line, from the moment the line is opened. It is kept here and not in the step's own part,
+   * which is built again after a read that failed. */
+  once(id: OnceId): RequestKey {
+    let key = this.numbers.get(id);
+    if (!key) this.numbers.set(id, (key = new RequestKey()));
+    return key;
+  }
+  /** The added rows whose answer was lost, until a read shows them. */
+  readonly sentRows = signal<Readonly<Partial<Record<OnceId, SentRow>>>>({});
+  /** The arrival that was shown. */
+  private arrived: LineArrival | null = null;
+  private startNumbers(arrival: LineArrival | null): void {
+    for (const key of this.numbers.values()) key.renew();
+    this.sentRows.set({});
+    this.lostSteps.set(new Map());
+    this.lost = null;
+    if (!arrival) return;
+    this.arrived = arrival;
+    const { purchase, missing } = arrival;
+    if (!purchase) return;
+    const { once, sent, done } = purchase;
+    this.numbers.set('buy', once);
+    this.lost = missing ? { id: 'buy', sentence: missing } : null;
+    this.watch('buy', { made: () => this.shows(sent, new Set()), done });
+  }
+
+  /** The line shows a purchase that was sent. Items added to a draft are waited for there, as after an answer. */
+  shows(sent: SentPurchase, known: ReadonlySet<string>): boolean {
+    const made = madeByPurchase(sent, known, this.detail()?.materialRequests ?? []);
+    if (made && sent.orderId) this.itemsSentTo(sent.orderId, made.lines.reduce((sum, l) => sum + l.purchaseQty, sent.alreadyOrdered));
+    return !!made;
+  }
+
+  /** The steps whose answer was lost, each watched by itself until a read shows that it was made, or it is sent again. The one
+   * without a number is under null. */
+  private readonly lostSteps = signal<ReadonlyMap<OnceId | null, LostStep>>(new Map());
+  private watch(id: OnceId | null, step: LostStep | null): void {
+    this.lostSteps.update((all) => {
+      const next = new Map(all);
+      if (step) next.set(id, step);
+      else next.delete(id);
+      return next;
+    });
+  }
+  /** The last step that a read showed to be made: its part starts over. */
+  readonly made = signal<{ readonly id: OnceId } | null>(null);
+  /** Once the line shows that a step was made, its number is spent: the next press is a step of its own. */
+  private settle(id: OnceId | null, { made, done }: LostStep): void {
+    if (!made()) return;
+    this.watch(id, null);
+    if (!id) return;
+    this.once(id).renew();
+    this.made.set({ id });
+    if (this.sayDone(id, done)) return;
+    // Another sentence has the line, or another tab hides it.
+    if (this.failure() === null && this.tab() === 'now') this.sayOf(id, wasDone(done));
+    else this.toast.show(wasDone(done), 'info');
   }
 
   // One read, so a step is never worked out from the new status and the old materials or meals.
@@ -236,6 +335,14 @@ export class LineStore {
   readonly editing = signal(false);
   readonly buying = signal(false);
   readonly moving = signal<MealMoveWay | null>(null);
+  moveOnce(way: MealMoveWay): RequestKey {
+    return this.once(way === 'out' ? 'meals-out' : 'meals-back');
+  }
+  /** Opened again after it was closed, the section starts over; asked for while it is open, it stays as it is. */
+  openMove(way: MealMoveWay): void {
+    if (this.moving() !== way) this.moveOnce(way).renew();
+    this.moving.set(way);
+  }
 
   /** The shell's part of moving to a tab: the address. */
   tabMoved: (tab: string) => void = () => undefined;
@@ -258,16 +365,31 @@ export class LineStore {
   readonly asking = linkedSignal<string, string | null>({ source: () => this.now().step, computation: () => null });
   /** The server's sentence for the last refused action, or what may have happened when its answer was lost. */
   readonly failure = signal<string | null>(null);
-  /** The last sentence said about a lost answer: it stays through the reads that follow, until the next action. */
-  private lost: string | null = null;
-  private readonly afterReread = signal<(() => void) | null>(null);
-  /** `done` is what may have happened («البند فُعّل»). Said on the line, or as a toast when it was left; true when it is still on screen. */
-  sayLost(done: string, here: () => boolean): boolean {
-    const sentence = mayBeDone(done);
+  /** The last sentence said about a lost answer, and the step it is about: it stays through the reads that follow, until the
+   * next action. */
+  private lost: { readonly id: OnceId | null; readonly sentence: string } | null = null;
+  private sayOf(id: OnceId | null, sentence: string): void {
+    this.lost = { id, sentence };
+    this.failure.set(sentence);
+  }
+  /** The line still holds the number the step was sent with: it was not closed and opened again meanwhile. */
+  holds(step: NumberedStep | null): step is NumberedStep {
+    return !!step && this.once(step.id).holds(step.number);
+  }
+  /** `done` is what may have happened («البند فُعّل»). Said on the line, or as a toast when it was left or its tab is not the
+   * one open; true when the line is still on screen. Pressing again is safe only while the line `holds` the step's number. */
+  sayLost(done: string, here: () => boolean, step: NumberedStep | null): boolean {
     const onScreen = here() && !this.destroyed.destroyed;
-    if (onScreen) this.failure.set((this.lost = sentence));
-    else this.toast.show(sentence, 'danger');
+    const safe = this.holds(step);
+    if (onScreen) this.sayOf(step?.id ?? null, safe ? SAFE_TO_REPEAT : mayBeDone(done));
+    if (!onScreen || (!safe && this.tab() !== 'now')) this.toast.show(mayBeDone(done), 'danger');
     return onScreen;
+  }
+  /** What was lost is seen to be done: the line no longer asks to press again. False when it says something else by now. */
+  sayDone(id: OnceId, done: string): boolean {
+    const own = this.lost?.id === id && this.failure() === this.lost.sentence;
+    if (own) this.sayOf(id, wasDone(done));
+    return own;
   }
   /** Grows each time a step refuses its own rows, so «الآن» brings the reason into view. */
   readonly refusals = signal(0);
@@ -282,37 +404,45 @@ export class LineStore {
   }
   runStep(): void {
     if (this.settling()) return;
-    if (this.failure() === this.lost) this.failure.set(null);
+    if (this.failure() === this.lost?.sentence) this.failure.set(null);
     void this.step()?.run();
   }
 
   /** Makes the call, then reads the line again. A refusal shows where `failure` is shown. With no answer the call may have
-   * been made: `lost` says what may have happened (`mayBeDone`), and the line is read again to show it. */
+   * been made: `lost` says what may have happened (`mayBeDone`), and the line is read again to show it. It is read again too
+   * when the API says that the step was saved before. */
   async act<T>(
     call: () => Observable<T>,
     success: string | ((answer: T) => string),
     lost: string,
     after: AfterAct<T> = {},
   ): Promise<void> {
+    const { once, reread } = after;
+    const step = once ? { id: once, number: this.once(once).number } : null;
+    const watched = !!step || !!reread;
     await this.calls.run(async (here) => {
       this.failure.set(null);
-      this.afterReread.set(null);
       try {
         const answer = await firstValueFrom(call(), { defaultValue: null as T });
         this.toast.show(typeof success === 'string' ? success : success(answer), 'success');
         if (!here()) return;
+        if (watched) this.watch(once ?? null, null);
         after.done?.(answer);
         this.reload();
       } catch (e) {
         if (noAnswer(e)) {
-          if (!this.sayLost(lost, here)) return;
-          this.afterReread.set(after.reread ?? null);
+          if (!this.sayLost(lost, here, step)) return;
+          if (reread && (!step || this.holds(step))) this.watch(once ?? null, { made: reread, done: lost });
           this.reload();
         } else {
           if (!here()) return;
           this.failure.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.');
+          if (savedBefore(e)) {
+            if (watched) this.watch(once ?? null, null);
+            this.reload();
+          }
           // The server said no: someone else may have started or received the order.
-          if (e instanceof HttpErrorResponse) this.orderRead.reload();
+          else if (e instanceof HttpErrorResponse) this.orderRead.reload();
         }
         after.refused?.();
       }
@@ -344,12 +474,9 @@ export class LineStore {
     });
     // Waits for a read that went through: a line that could not be read says nothing about what was made.
     effect(() => {
-      const then = this.afterReread();
-      if (!then || !this.line() || this.settling()) return;
-      untracked(() => {
-        this.afterReread.set(null);
-        then();
-      });
+      const lost = this.lostSteps();
+      if (!lost.size || !this.line() || this.settling()) return;
+      untracked(() => lost.forEach((step, id) => this.settle(id, step)));
     });
     // What the API finishes a moment after it answers: a new order, a receipt on its way to the line, items joining a draft.
     const unfinished = computed(() => this.now().step === 'ordering' || this.stillJoining());
@@ -370,7 +497,7 @@ export class LineStore {
   }
 
   sponsorName(id: string | null | undefined): string {
-    return id ? (this.reference.suppliers().get(id)?.nameAr ?? '—') : 'بلا راعٍ';
+    return id ? (this.reference.suppliers().get(id)?.nameAr ?? '—') : 'بلا كفيل';
   }
   employeeName(id: string | null): string {
     return id ? (this.reference.employeeNames().get(id)?.fullNameAr ?? '—') : 'النظام';

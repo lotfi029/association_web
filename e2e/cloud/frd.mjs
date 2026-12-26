@@ -9,15 +9,15 @@
 //                patched in the browser: NOAPP left no way to make either through the API); «طباعة المستند» opens the
 //                record window and prints from there.
 //     home     - Admin: the four tiles open their forms; a queued Draft's «ترحيل» confirm shows «ماذا بعد؟» and the balance
-//                moves by it; «ابدأ المطابقة» opens the reconciliation create for that account; «اذهب إلى»; no chart.
+//                moves by it; «جرد خزينة» / «مطابقة بنك» opens the window for that account; «اذهب إلى»; no chart.
 //                The one-fund kitchen accountant: home with no 403. kproof.frdclerk (no role, no Loans.View - the Accountant
 //                role holds it, so the kitchen accountant can't prove this): no loan row, no loans call, no 403.
 //                kproof.ptyreader: /finance and the register land on /not-authorized with no 403.
 //     entries  - the five views' counts = the list's X-Total-Count under the same fund; a KPROOF bill (400) shows «سجّل الدفع»;
 //                paying 150 from the side window (settles mode, «ترحيل») leaves 250 open, «مدفوع جزئيًا», and moves
 //                the balance by 150; the open-amounts tiles and totals equal the rows.
-//     accounts - tiles = the accounts list; each view's count = its rows; «بعد ترحيل المسودات» = balance + pendingIn −
-//                pendingOut after a KPROOF draft; «ابدأ الجرد» on a safe opens the cash-count create for it (side window);
+//     accounts - the two groups' totals = the accounts list; each view's count = its rows; «بعد ترحيل المسودات» = balance + pendingIn −
+//                pendingOut after a KPROOF draft; «جرد خزينة» on a safe opens the count's window for it, at the side;
 //                reconciliations: «مسودات» = the API's totalCount, «بفرق» / «بلا فرق» = the approved rows by difference.
 //     settings - the moved settings tabs redirect to /finance/settings and /finance/funds; the fund page opens; the report catalog's four
 //                groups in order; a report says «من الحركات المُرحّلة فقط».
@@ -361,7 +361,7 @@ async function home() {
   if ((dash.topLate ?? []).length) {
     proof.check('queue: the late-loans row is listed', (await page.locator('[data-attention-id="loans"]').count()) === 1, '');
   } else log('queue: no late loan on this database - the late-loans row is not checked');
-  // «ابدأ المطابقة / الجرد» on the first account listed (the queue keeps one; ours may be behind older ones) → the
+  // «مطابقة بنك» / «جرد خزينة» on the first account listed (the queue keeps one; ours may be behind older ones) → the
   // reconciliation create for that account.
   const acc = page.locator('[data-attention-id^="acc:"]').first();
   if (await acc.count()) {
@@ -370,9 +370,9 @@ async function home() {
     await acc.locator('button').first().click();
     await page.waitForURL(/tab=reconciliations/);
     await settle(page);
-    const select = page.locator('[data-testid="reconciliation-create"] select').first();
-    const picked = await select.evaluate((el) => el.selectedOptions[0]?.textContent ?? '').catch(() => '');
-    proof.check('«ابدأ المطابقة / الجرد» opens the create for that account', picked.includes(name), `${name} → ${picked}`);
+    // A new check, or the one already open on it: the window's title names the account either way.
+    const picked = await page.locator('[data-testid="drawer-window"] h2').first().innerText().catch(() => '');
+    proof.check('«مطابقة بنك» / «جرد خزينة» opens the window for that account', picked.includes(name), `${name} → ${picked}`);
     await clean(s, 'start reconciliation', mark);
   } else proof.fail('queue: no account to reconcile listed');
   await s.context.close();
@@ -502,13 +502,17 @@ async function accounts() {
   const list = (await must('Admin', 'GET', '/api/finance/accounts'));
   const active = list.filter((a) => a.isActive);
   const sum = (rows) => Math.round(rows.reduce((t, r) => t + r.balance, 0) * 100) / 100;
-  const tile = async (key) => num(await page.locator(`[data-kpi="${key}"] .ams-kpi__value`).innerText());
-  proof.check('«النقدية في الخزائن» tile = the active safes', (await tile('cash')) === sum(active.filter((a) => a.type === 'Cash')), `${await tile('cash')}`);
-  proof.check('«الأرصدة البنكية» tile = the active banks', (await tile('bank')) === sum(active.filter((a) => a.type === 'Bank')), `${await tile('bank')}`);
-  const limit = new Date(`${today}T00:00:00Z`);
-  limit.setUTCDate(limit.getUTCDate() - 30);
-  const stale = active.filter((a) => !a.lastReconciledOn || a.lastReconciledOn < limit.toISOString().slice(0, 10));
-  proof.check('«بلا جرد أو مطابقة منذ 30 يومًا» tile', (await tile('stale')) === stale.length, `${await tile('stale')} / ${stale.length}`);
+  const total = async (type) => num(await page.locator(`[data-group="${type}"] [data-testid="group-total"]`).innerText());
+  proof.check('«الخزائن» total = the safes', (await total('Cash')) === sum(list.filter((a) => a.type === 'Cash')), `${await total('Cash')}`);
+  proof.check('«البنوك» total = the banks', (await total('Bank')) === sum(list.filter((a) => a.type === 'Bank')), `${await total('Bank')}`);
+  // A cash box is due from the 7th day after its last count, a bank past 30 days; the view's count and rows are below.
+  const daysAgo = (n) => {
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+  };
+  const stale = active.filter((a) => !a.lastReconciledOn || (a.type === 'Cash' ? a.lastReconciledOn <= daysAgo(7) : a.lastReconciledOn < daysAgo(30)));
+  proof.check('each due account is marked, and no other', (await tid(page, 'account-due').count()) === stale.length, `${await tid(page, 'account-due').count()} / ${stale.length}`);
   const expected = { all: list.length, cash: list.filter((a) => a.type === 'Cash').length, bank: list.filter((a) => a.type === 'Bank').length, stale: stale.length, inactive: list.filter((a) => !a.isActive).length };
   for (const [id, n] of Object.entries(expected)) {
     const chip = page.locator(`[data-view="${id}"]`);
@@ -530,20 +534,20 @@ async function accounts() {
   await clean(s, 'account window', mark);
   await page.screenshot({ path: join(OUT, 'frd-account-window.png') });
 
-  // «ابدأ الجرد» on the safe's row → the cash-count create for it, in the side window.
+  // «جرد خزينة» on the safe's row → the count's window for it, at the side, over the same list.
   await visit(page, `/finance/accounts?tab=accounts`);
   await settle(page);
   await page.locator('.frd-tools__search input').fill(cashName);
   await page.waitForTimeout(300);
   mark = s.net.length;
   await tid(page, 'accounts-table').locator('tbody tr', { hasText: cashName }).locator('[data-next="reconcile"]').click();
-  await page.waitForURL(/tab=reconciliations/);
+  await page.waitForURL(/check=/);
   await settle(page);
   const create = tid(page, 'reconciliation-create');
   await create.waitFor();
   const picked = await create.locator('select').first().evaluate((el) => el.selectedOptions[0]?.textContent ?? '');
-  proof.check('«ابدأ الجرد» opens the cash count for that safe', picked.includes(cashName), picked);
-  proof.check('…in the side window', (await page.locator('ams-drawer .qc-side [data-testid="reconciliation-create"], .qc-side [data-testid="reconciliation-create"]').count()) >= 1, '');
+  proof.check('«جرد خزينة» opens the cash count for that safe', picked.includes(cashName), picked);
+  proof.check('…in the side window', (await page.locator('[data-testid="drawer-window"] [data-testid="reconciliation-create"]').count()) === 1, '');
   await tid(page, 'dialog-cancel').click();
   await clean(s, 'start cash count', mark);
 

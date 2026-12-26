@@ -112,9 +112,9 @@ function windows(d) {
     { key: 'warehouse', list: '/inventory/setup?tab=warehouses', row: d.warehouse, page: `/inventory/warehouses/${d.warehouse}` },
     { key: 'tx', list: '/finance/transactions?tab=register', row: d.tx, page: `/finance/transactions/${d.tx}` },
     { key: 'entry', list: '/finance/transactions?tab=entries', row: d.entry, page: `/finance/entries/${d.entry}` },
-    { key: 'account', list: '/finance/accounts?tab=accounts', row: d.account, page: `/finance/accounts/${d.account}` },
+    { key: 'account', firstHeight: 75, list: '/finance/accounts?tab=accounts', row: d.account, page: `/finance/accounts/${d.account}` },
     { key: 'fund', list: '/settings?s=funds', row: d.fund, page: `/finance/funds/${d.fund}` },
-    { key: 'recon', list: '/finance/accounts?tab=reconciliations', row: d.recon, page: `/finance/reconciliations/${d.recon}` },
+    { key: 'recon', firstHeight: 75, list: '/finance/accounts?tab=reconciliations', row: d.recon, page: `/finance/reconciliations/${d.recon}` },
     { key: 'fin-category', list: '/settings?s=categories', row: d.category, page: null },
     { key: 'entry-form', list: '/finance/transactions?tab=entries', button: 'تسوية جديدة', page: null },
     { key: 'loan-create', firstHeight: 75, list: '/finance/loans?tab=loans&new=1', page: null },
@@ -386,7 +386,7 @@ async function review(browser, d) {
     const b = await box(page);
     const height = Math.round((b.height / 844) * 100);
     // A fresh login context: nothing is remembered yet, so the phone's first height.
-    const expected = 50;
+    const expected = w.firstHeight ?? 50;
     proof.check('fix 1: desktop → phone with the window open: a bottom sheet', near(b.x, 0, 1) && near(b.width, 390, 1), JSON.stringify(b));
     proof.check(`fix 1: the sheet is ${expected} dvh`, near(height, expected, 2), `${height}`);
     proof.check('fix 1: the grip turned horizontal', (await grip(page).getAttribute('aria-orientation')) === 'horizontal');

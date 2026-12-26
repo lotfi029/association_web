@@ -8,6 +8,161 @@
   gap: var(--s2);
 }
 
+// «جرد خزينة» / «مطابقة بنك»: one column, from what is typed to the difference.
+.check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+
+  // The grid's gap is the rhythm: no block brings its own.
+  > .formgrid,
+  > .note,
+  > .banner,
+  > .hint {
+    margin: 0;
+  }
+
+  .linkbtn {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent-fg);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  &__line {
+    margin: 0;
+    color: var(--text-strong);
+    overflow-wrap: anywhere;
+  }
+}
+
+.check__foot-line {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.lock {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warning-bd);
+  border-radius: var(--r-input);
+  background: var(--warning-bg);
+  color: var(--text);
+  line-height: 1.7;
+}
+
+.book {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1) var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  background: var(--subsurface);
+
+  strong {
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+}
+
+.diff {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--band-bd);
+  border-radius: var(--r-input);
+  background: var(--band-bg);
+
+  &__text {
+    font-size: var(--fs-card);
+    color: var(--heading);
+  }
+
+  &--short {
+    border-color: var(--warning-bd);
+    background: var(--warning-bg);
+  }
+
+  &--even {
+    border-color: var(--success-bd);
+    background: var(--success-bg);
+    color: var(--success);
+  }
+}
+
+// The movements of a bank check, each with its box.
+.ticks {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-input);
+  list-style: none;
+
+  li:not(:last-child) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--s2);
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    min-height: 44px;
+    padding: var(--s1) var(--s3);
+
+    input {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+  }
+
+  &__text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__mark {
+    flex: none;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+
+  &__in {
+    color: var(--tone-in);
+  }
+
+  &__out {
+    color: var(--tone-out);
+  }
+
+  &__more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    margin-block-start: var(--s2);
+  }
+}
+
 .statgrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -86,8 +241,4 @@
 .lines tfoot td {
   font-weight: 600;
   border-bottom: 0;
-}
-
-.check-cell {
-  width: 36px;
 }

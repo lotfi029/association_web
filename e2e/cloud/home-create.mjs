@@ -45,7 +45,7 @@ const TITLES = {
   entry: 'تسوية جديدة',
   'loan-collection': 'تحصيل قسط',
   loan: 'قرض جديد',
-  'cash-count': 'جرد خزينة جديد',
+  'cash-count': 'جرد خزينة',
   'production-line': 'بند إنتاج جديد',
   'meal-distribution': 'صرف وجبات',
   'meal-waste': 'هدر وجبات',

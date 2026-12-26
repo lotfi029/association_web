@@ -64,6 +64,9 @@ export interface AccountStatementRow {
   readonly categoryNameAr: string | null;
   readonly counterpartyAr: string | null;
   readonly reference: string | null;
+  /** The document is of a fund the caller may not see: only the type, the date, the amount and the balance are sent, and
+   * `counterpartyAr` says so. An older API does not send it. */
+  readonly otherFund?: boolean;
 }
 
 /** `GET /reports/account-statement?accountId&from&to&page&size` (paged, size ≤ 200; ≤ 5000 with csv). */

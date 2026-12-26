@@ -93,7 +93,7 @@ try {
   await proof.step(s, 'needs tree sponsorable root');
 
   // Finance settings: the switch day row.
-  await visit(s.page, '/finance/settings');
+  await visit(s.page, '/finance/settings?tab=settings');
   await s.page.locator('[data-setting="Finance.Sponsorships.MonthSwitchDay"]').waitFor({ timeout: 15000 });
   proof.check('Finance settings: «يوم الانتقال للشهر التالي»', (await s.page.locator('[data-setting="Finance.Sponsorships.MonthSwitchDay"]').innerText()).includes('يوم الانتقال للشهر التالي'));
 

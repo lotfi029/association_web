@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { AppTopbar, BellItem } from './app-topbar';
 
 const LINES: readonly BellItem[] = [
@@ -49,6 +50,16 @@ describe('app-topbar', () => {
     expect([bell.getAttribute('aria-haspopup'), bell.getAttribute('aria-expanded'), list.hidden]).toEqual(['dialog', 'false', true]);
     open();
     expect(bell.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('the fund picker is named «الصندوق», by the words a phone hides', () => {
+    const fundScope = { canRead: () => true, error: () => null, hasAll: () => true, funds: () => [], selectedFundId: () => null };
+    TestBed.overrideProvider(FundScopeStore, { useValue: fundScope });
+    const fixture = TestBed.createComponent(AppTopbar);
+    fixture.componentRef.setInput('scope', 'fund');
+    fixture.detectChanges();
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('#app-shell-fund-scope')!;
+    expect([...select.labels].map((l) => l.querySelector('.tb__scope-name')?.textContent)).toEqual(['الصندوق']);
   });
 
   it('the bell says the sum of its lines', () => {

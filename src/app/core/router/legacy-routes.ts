@@ -1,6 +1,8 @@
 import { inject } from '@angular/core';
 import { Route, Router, UrlSegment, UrlTree } from '@angular/router';
-import { LEGACY_RULES, legacyTarget } from './legacy-map';
+import { pageForPath, resolveTab } from '@core/nav/ia';
+import { PermissionService } from '@core/permissions/permission.service';
+import { LEGACY_RULES, legacyTarget, type LegacyTarget } from './legacy-map';
 
 /**
  * D1 (design v2, D-1): the redirect routes for every pre-v2 URL, built from `legacy-map.ts`. Mounted at the top of
@@ -29,7 +31,7 @@ export const LEGACY_ROUTES: Route[] = LEGACY_RULES.map((rule): Route => {
           const query = stringQuery(original?.queryParams ?? {});
           if (originalPath !== rule.from || !rule.when!(query)) return false;
           const target = legacyTarget('/' + segments.map((s) => s.path).join('/'), query)!;
-          return router.createUrlTree([target.path], { queryParams: target.query });
+          return router.createUrlTree([target.path], { queryParams: rule.orFirstAllowedTab ? allowedTab(target) : target.query });
         },
       ],
     };
@@ -45,6 +47,15 @@ export const LEGACY_ROUTES: Route[] = LEGACY_RULES.map((rule): Route => {
     },
   };
 });
+
+/** `LegacyRule.orFirstAllowedTab`: the query with a tab this person may open. With none, it stays as it is and the page's
+ * own guard answers. */
+function allowedTab(target: LegacyTarget): Readonly<Record<string, string>> {
+  const permissions = inject(PermissionService);
+  const page = pageForPath(target.path);
+  const tab = page && resolveTab(page, target.query[page.tabParam] ?? null, (p) => permissions.has(p));
+  return tab ? { ...target.query, [page.tabParam]: tab.id } : target.query;
+}
 
 function stringQuery(query: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};

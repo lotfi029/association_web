@@ -56,10 +56,28 @@
     color: var(--text);
   }
 
+  // A phone: the picker gives way, so the search button beside it keeps its width. Its name is only read out.
   @include bp.bp-phone {
+    position: relative;
+    flex: 0 1 auto;
+    min-width: 0;
+
     select {
+      flex: 1 1 auto;
+      min-width: 0;
       max-width: 120px;
+      text-overflow: ellipsis;
     }
+  }
+}
+
+.tb__scope-name {
+  @include bp.bp-phone {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

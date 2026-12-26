@@ -81,9 +81,9 @@ export const ENUM_LABELS = {
     'Finance.Categories': 'بنود الإيرادات والمصروفات',
     'Finance.Dashboard': 'لوحة الحسابات',
     'Finance.Funds': 'الصناديق',
-    'Finance.Reconciliation': 'التسويات والجرد',
+    'Finance.Reconciliation': 'الجرد والمطابقة',
     'Finance.Reports': 'التقارير المالية',
-    'Finance.Transactions': 'الحركات المالية',
+    'Finance.Transactions': 'الحركات',
     // R2W0: Finance rev. 2
     'Finance.Loans': 'القرض الحسن',
     'Finance.Entries': 'التسويات البسيطة',

@@ -2,7 +2,7 @@
 // KPROOF-R2W-FU3 data through the API in node (own loan and collection); the payroll document and the settlement are read
 // from earlier runs (an old payroll posting, R2W6 settlements) and never acted on. Nothing is deleted.
 //   1. FinanceManager «الاعتمادات» (`fAppr`): this run's pending collection shows «قرض LN_… · borrower» → the loan page.
-//   2. «الحركات المالية»: a payroll-made document's drawer shows «من ترحيل الرواتب» as plain text (RAP 2026-12: the
+//   2. «الحركات»: a payroll-made document's drawer shows «من ترحيل الرواتب» as plain text (RAP 2026-12: the
 //      payroll sheet page is gone).
 //   3. A settlement document (`settlesEntryId`) shows «سداد مستحق» → the entry's drawer on «التسويات البسيطة».
 //   4. No category-kind badge is left (`data-testid="kind-badge"` count 0).

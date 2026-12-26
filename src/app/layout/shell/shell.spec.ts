@@ -233,12 +233,16 @@ describe('app-shell: «المثبّتة»', () => {
   });
 
   it('two pinned pages with one name each show their module; alone, a page shows only its name', () => {
-    const { http, render, pinned, pinButton } = openPinned(['invov', 'docs', 'fov']);
-    expect(pinned()).toEqual(['نظرة عامة · المخزون', 'المستندات', 'نظرة عامة · الحسابات']);
-    pinButton('fov').click();
+    const { http, render, pinned, pinButton } = openPinned(['bset', 'docs', 'ksetup']);
+    expect(pinned()).toEqual(['الإعدادات · الأسر والكفالات', 'المستندات', 'الإعدادات · المطبخ']);
+    pinButton('ksetup').click();
     render();
-    expect(pinned()).toEqual(['نظرة عامة', 'المستندات']);
+    expect(pinned()).toEqual(['الإعدادات', 'المستندات']);
     http.expectOne(PREFERENCES);
+  });
+
+  it('a pin of a finance page keeps its place under the page\'s new name; the first page of the module is no more «نظرة عامة»', () => {
+    expect(openPinned(['invov', 'fov', 'ftx', 'facc', 'ffund']).pinned()).toEqual(['نظرة عامة', 'الحسابات', 'الحركات', 'الخزائن والبنوك', 'الصناديق']);
   });
 
   it('a pinned page the person may no longer open is not shown', () => {

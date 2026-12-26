@@ -6,7 +6,7 @@ import { provideRouter, Route, Router, UrlSegment } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canOpen, tabAnyOf } from '@core/nav/ia';
+import { canOpen, IA_GROUPS, tabAnyOf } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { RECORD_PAGES, RecordPageKind, recordPageAnyOf, recordPageLink } from '@core/nav/record-pages';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -15,7 +15,10 @@ import { leaveGuard } from '@core/router/leave-guard';
 import { LEGACY_ROUTES } from '@core/router/legacy-routes';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
 // The chunks «التقارير» loads, loaded with this file: a test then times no download, only the page.
+import '@features/finance/categories/categories-list';
+import '@features/finance/funds/funds-list';
 import '@features/finance/reports/finance-report-registry';
+import '@features/finance/settings/finance-settings-page';
 import '@features/inventory/reports/report-registry';
 import '@features/kitchen/reports/report-registry';
 import '@features/kitchen/lines/production-lines-list';
@@ -50,7 +53,7 @@ describe('detailRoutes (SFW)', () => {
     ['finance/transactions', 'ftx'],
     ['finance/entries', 'ftx'],
     ['finance/accounts', 'facc'],
-    ['finance/funds', 'fset'],
+    ['finance/funds', 'ffund'],
     ['finance/reconciliations', 'facc'],
   ])('/%s/<guid> is a detail page of %s', (prefix, pageId) => {
     const route = match(`${prefix}/${ID}`);
@@ -147,6 +150,95 @@ describe('hubRoutes: leaving an unsaved card', () => {
   });
 });
 
+/** A route that opens the forms, confirmations and reasons of its screens at the side. */
+const side = (route: Route | undefined): boolean =>
+  (route?.providers ?? []).some((p) => (p as { provide?: unknown; useValue?: unknown }).provide === AMS_WINDOW_PLACEMENT && (p as { useValue?: unknown }).useValue === 'side');
+/** The page of a record: `<prefix>/<guid>`. */
+const recordRoute = (prefix: string): Route | undefined => {
+  const segments = `${prefix}/${ID}`.split('/').map((p) => new UrlSegment(p, {}));
+  return detailRoutes().find((r) => r.matcher?.(segments, {} as never, {} as never));
+};
+
+/** The finance pages, through the real redirects: no window is centred, and an old address opens its screen. */
+describe('the finance routes', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+  });
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('windows open at the side on every page of the group and on every finance record\'s page', () => {
+    const paths = IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.path.slice(1));
+    expect(paths.length).toBe(6);
+    expect(paths.filter((path) => !side(hubRoutes().find((r) => r.path === path)))).toEqual([]);
+    const records = ['finance/loans', ...Object.values(RECORD_PAGES).map((p) => p.prefix).filter((prefix) => prefix.startsWith('finance/'))];
+    expect([...records].sort()).toEqual(['finance/accounts', 'finance/entries', 'finance/funds', 'finance/loans', 'finance/reconciliations', 'finance/transactions']);
+    expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
+  });
+
+  const FUNDS = 'app-funds-list-page';
+  const CATEGORIES = 'app-categories-list-page';
+  const SETTINGS = 'app-finance-settings-page';
+
+  it.each([
+    // Who holds everything: the first choice of the redirect.
+    [null, '/finance/settings', '/finance/settings?tab=categories', CATEGORIES],
+    [null, '/finance/settings?tab=settings', '/finance/settings?tab=settings', SETTINGS],
+    [null, '/finance/settings?tab=funds', '/finance/funds', FUNDS],
+    [null, '/finance/settings?new=1', '/finance/funds?new=1', FUNDS],
+    [null, '/settings?s=funds', '/finance/funds', FUNDS],
+    // One permission only: the bare address opens the tab that is theirs, and never refuses them.
+    [['Settings.View'], '/finance/settings', '/finance/settings?tab=settings', SETTINGS],
+    [['Finance.Categories.View'], '/finance/settings', '/finance/settings?tab=categories', CATEGORIES],
+    [['Finance.Funds.View'], '/finance/funds', '/finance/funds', FUNDS],
+    [['Finance.Funds.View'], '/finance/settings?tab=funds', '/finance/funds', FUNDS],
+  ] as const)('a holder of %j: %s opens %s', async (held, from, to, screen) => {
+    const { harness, el } = await start(from, held);
+    await vi.waitFor(
+      () => {
+        harness.detectChanges();
+        expect(TestBed.inject(Router).url).toBe(to);
+        expect(el.querySelector(screen)).not.toBeNull();
+      },
+      { timeout: 4000, interval: 20 },
+    );
+  });
+
+  it('a fund and a category open from an old address in their own window, on the page that lists them', async () => {
+    for (const [from, to] of [
+      [`/finance/settings?open=${ID}`, `/finance/funds?open=${ID}`],
+      [`/finance/settings?tab=funds&open=${ID}`, `/finance/funds?open=${ID}`],
+      [`/settings?s=categories&open=${ID}`, `/finance/settings?open=${ID}&tab=categories`],
+    ]) {
+      const { harness, el } = await start(from, null);
+      await vi.waitFor(
+        () => {
+          harness.detectChanges();
+          expect(TestBed.inject(Router).url).toBe(to);
+          expect(el.querySelector('.ams-drawer[role="dialog"]')).not.toBeNull();
+        },
+        { timeout: 4000, interval: 20 },
+      );
+      TestBed.resetTestingModule();
+    }
+  });
+
+  async function start(url: string, held: readonly string[] | null) {
+    const has = (p: string) => held === null || held.includes(p);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([...LEGACY_ROUTES, ...hubRoutes(), { path: 'not-authorized', children: [] }]),
+        provideHttpClient(),
+        { provide: HttpBackend, useValue: { handle: () => of(new HttpResponse({ body: [] })) } },
+        { provide: PermissionService, useValue: { employeeId: signal('sara'), has, hasAny: (ps: readonly string[]) => ps.some(has) } },
+        { provide: NavBadgeService, useValue: { count: () => null } },
+      ],
+    });
+    const harness = await RouterTestingHarness.create(url);
+    return { harness, el: harness.fixture.nativeElement as HTMLElement };
+  }
+});
+
 /** association_docs#88, through the real redirects and pages: no window is centred, and an old address opens its screen. */
 describe('the kitchen routes', () => {
   beforeEach(() => {
@@ -154,13 +246,6 @@ describe('the kitchen routes', () => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
   });
   afterEach(() => TestBed.resetTestingModule());
-
-  const side = (route: Route | undefined): boolean =>
-    (route?.providers ?? []).some((p) => (p as { provide?: unknown; useValue?: unknown }).provide === AMS_WINDOW_PLACEMENT && (p as { useValue?: unknown }).useValue === 'side');
-  const recordRoute = (prefix: string): Route | undefined => {
-    const segments = `${prefix}/${ID}`.split('/').map((p) => new UrlSegment(p, {}));
-    return detailRoutes().find((r) => r.matcher?.(segments, {} as never, {} as never));
-  };
 
   it('windows open at the side on the five pages and every kitchen record\'s page, and not on the inventory\'s', () => {
     const pages = hubRoutes().filter((r) => /^kitchen(\/|$)/.test(r.path!));

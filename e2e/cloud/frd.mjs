@@ -19,7 +19,7 @@
 //     accounts - tiles = the accounts list; each view's count = its rows; «بعد ترحيل المسودات» = balance + pendingIn −
 //                pendingOut after a KPROOF draft; «ابدأ الجرد» on a safe opens the cash-count create for it (side window);
 //                reconciliations: «مسودات» = the API's totalCount, «بفرق» / «مطابقة» = the approved rows by difference.
-//     settings - the moved settings tabs redirect to /finance/settings; the fund page opens; the report catalog's four
+//     settings - the moved settings tabs redirect to /finance/settings and /finance/funds; the fund page opens; the report catalog's four
 //                groups in order; a report says «من الحركات المعتمدة فقط».
 //     phone    - every Finance page at 1440, 820 and 390: no failed call, Arabic only, nothing scrolls sideways; at 390 a list
 //                is cards (no visible table header outside the analytics), the tiles two to a row, and the record window
@@ -323,7 +323,7 @@ async function home() {
   proof.check('home: no chart element', (await page.locator('canvas, ams-chart, .ams-chart, [data-chart]').count()) === 0, '');
   proof.check('home: no pending-approvals metric', !(await page.locator('main').innerText()).includes('تنتظر الاعتماد'), '');
   const go = await tid(page, 'home-go').locator('[data-go]').count();
-  proof.check('home: «اذهب إلى» lists the six Finance places', go === 6, `${go}`);
+  proof.check('home: «اذهب إلى» lists the seven Finance places', go === 7, `${go}`);
 
   for (const [tile, label] of [['Income', 'قبض'], ['Expense', 'صرف'], ['Transfer', 'تحويل']]) {
     await page.locator(`[data-tile="${tile}"]`).click();
@@ -345,7 +345,7 @@ async function home() {
   const row = page.locator(`[data-attention-id="tx:${draft}"]`);
   proof.check('queue: the waiting Draft is listed', (await row.count()) === 1, '');
   await row.locator('button', { hasText: 'ترحيل' }).click();
-  const dialog = page.locator('.ams-confirm-dialog');
+  const dialog = tid(page, 'confirm-window');
   await dialog.waitFor();
   await page.waitForTimeout(500);
   const figs = await effectFigures(dialog);
@@ -788,11 +788,17 @@ async function settingsAndReports() {
   const s = await login(browser, 'Admin');
   const { page } = s;
   let mark = s.net.length;
-  for (const [old, tab] of [['/settings?s=funds', 'funds'], ['/settings?s=categories', 'categories'], ['/settings?s=finance', 'settings'], ['/finance/funds', 'funds']]) {
+  for (const [old, tab] of [['/settings?s=categories', 'categories'], ['/settings?s=finance', 'settings'], ['/finance/settings', 'categories']]) {
     await visit(page, old);
     await settle(page);
     const url = new URL(page.url());
     proof.check(`${old} → /finance/settings?tab=${tab}`, url.pathname === '/finance/settings' && url.searchParams.get('tab') === tab, page.url());
+  }
+  for (const old of ['/settings?s=funds', '/finance/settings?tab=funds', '/finance/funds']) {
+    await visit(page, old);
+    await settle(page);
+    const url = new URL(page.url());
+    proof.check(`${old} → /finance/funds`, url.pathname === '/finance/funds' && !url.search && (await page.locator('app-funds-list-page').count()) === 1, page.url());
   }
   await clean(s, 'settings redirects', mark);
   await visit(page, '/settings');
@@ -803,7 +809,7 @@ async function settingsAndReports() {
   mark = s.net.length;
   await visit(page, `/finance/funds/${GEN}`);
   await settle(page);
-  proof.check('the fund page opens (its list tab is fset/funds)', page.url().includes(`/finance/funds/${GEN}`) && !page.url().includes('not-authorized'), page.url());
+  proof.check('the fund page opens (its list tab is ffund/funds)', page.url().includes(`/finance/funds/${GEN}`) && !page.url().includes('not-authorized'), page.url());
   await clean(s, 'fund page', mark);
 
   mark = s.net.length;
@@ -824,7 +830,7 @@ async function phone() {
     '/finance', '/finance/transactions?tab=register', '/finance/transactions?tab=entries', '/finance/transactions?tab=open',
     '/finance/transactions?tab=parties', '/finance/accounts?tab=accounts', '/finance/accounts?tab=reconciliations',
     '/finance/loans?tab=dashboard', '/finance/loans?tab=loans', '/finance/loans?tab=collections', '/finance/loans?tab=setup',
-    '/finance/settings?tab=funds', '/finance/settings?tab=categories', '/finance/settings?tab=settings', '/reports?m=finance',
+    '/finance/funds', '/finance/settings?tab=categories', '/finance/settings?tab=settings', '/reports?m=finance',
   ];
   for (const width of [1440, 820, 390]) {
     const s = await login(browser, 'Admin', { viewport: { width, height: width === 390 ? 844 : 900 } });

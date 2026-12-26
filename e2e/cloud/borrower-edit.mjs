@@ -184,7 +184,7 @@ async function paths(size, options, world) {
   proof.check(`${size}: a used national ID is refused under its field`, (await nidGroup.locator('[data-field-error]').innerText()).trim().length > 0 && (await tid(page, 'borrower-error').count()) === 0, await nidGroup.locator('[data-field-error]').innerText());
 
   await press(page, 'borrower-toggle');
-  const dialog = page.locator('.ams-confirm-dialog');
+  const dialog = tid(page, 'confirm-window');
   await dialog.waitFor({ timeout: 10000 });
   proof.check(`${size}: «إيقاف» asks and says what it does`, /قرضًا جديدًا/.test(await dialog.innerText()) && /تحصيلها/.test(await dialog.innerText()), '');
   proof.check(`${size}: nothing is stopped before the answer`, (await borrowerNow(late.borrower)).isActive, '');

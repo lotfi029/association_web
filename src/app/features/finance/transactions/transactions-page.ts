@@ -60,7 +60,7 @@ const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled
  * «ترحيل» and «أكمل البيانات» open the record window (its «ماذا بعد؟» shows before the post), and so does «مراجعة» on a
  * posted document that is flagged; «طباعة الإيصال» opens it and prints the voucher from there.
  *
- * W9 (prototype v3.5 `vFTx`) — «الحركات المالية»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
+ * W9 (prototype v3.5 `vFTx`) — «الحركات»: `GET /transactions?type&status&fundId&accountId&categoryId&from&to&
  * needsReview&search&page&size` (`Finance.Transactions.View`, the route's gate). The header fund is the `fundId`; with
  * «كل الصناديق» a fund filter is offered. The account filter searches the accounts lookup (capped at 50, hence a search-select); the category filter lists the categories lookup. The chip
  * «تحتاج مراجعة» toggles `needsReview` and shows the count. Server paging (`ams-paged-table`, `PagingQuery`). Rows open the drawer

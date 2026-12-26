@@ -5,15 +5,46 @@ import { IA_GROUPS, IA_PAGES, MODULE_SETTINGS_PAGES, REPORT_CATEGORY_ICON, canOp
 const holder = (...perms: string[]) => (p: string) => perms.includes(p);
 const page = (id: string) => IA_PAGES.find((p) => p.id === id)!;
 
-/** D1 (design v2): the IA table — 25 nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
+/** D1 (design v2): the IA table — the nav items, page = union of tabs (N3), tab = its old guard, tab resolution. */
 describe('IA (D1)', () => {
   it('has the design sidebar: Home + 27 module pages in 5 groups + Reports + Settings = 33 (LR: + الإعارة; R2W0: +3 Finance; RD2: + قائمة الانتظار, الكفلاء والمتبرعون, إعدادات الوحدة; INV2-S7: + حركات المخزون; INV2-S8: − المستندات + الجرد + أوامر الشراء = 34; INV3-W2: − حركات المخزون − الجرد − طلبات المطابخ + المستندات = 32; KW0: − الإنتاج − المواد − الوجبات والوصفات + تخطيط الموسم + طلبات الإنتاج + بنود الإنتاج + التوريد والشراء + الوجبات والوصفات + سجل الحذف = 35; J5: + إعداد المخزون = 36; K-R1: kitchen 10 → 6 pages)', () => {
-    expect(IA_PAGES.length).toBe(28); // BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
+    expect(IA_PAGES.length).toBe(29); // + الصناديق (fin). BRD: − قائمة الانتظار − الكفلاء والمتبرعون. NWF N5: + الاحتياجات. FRD W7: + إعدادات الحسابات. KPW-1: − التخطيط; HR-REDESIGN: − الإجازات; K-R1: − 4 kitchen pages; RAP: − الأصول − الرواتب
     expect(IA_GROUPS.filter((g) => g.id).map((g) => g.id)).toEqual(['hr', 'inv', 'bensup', 'kit', 'fin']);
-    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(28);
+    expect(new Set(IA_PAGES.map((p) => p.id)).size).toBe(29);
     expect(IA_GROUPS.find((g) => g.id === 'bensup')!.pages.map((p) => p.label)).toEqual(['الأسر', 'الاحتياجات', 'الكفالات', 'الإعدادات']);
     expect(IA_GROUPS.find((g) => g.id === 'inv')!.pages.map((p) => p.id)).toEqual(['invov', 'docs', 'invpo', 'lend', 'stock', 'items', 'invsetup', 'sups']);
-    expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'floan', 'facc', 'fset']);
+    expect(IA_GROUPS.find((g) => g.id === 'fin')!.pages.map((p) => p.id)).toEqual(['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset']);
+  });
+
+  it('the finance pages and their tabs, in the order of the menu; the page ids stay, a pin and the saved views hold them', () => {
+    const fin = IA_GROUPS.find((g) => g.id === 'fin')!;
+    expect(fin.pages.map((p) => [p.id, p.title ?? p.label, p.path])).toEqual([
+      ['fov', 'الحسابات', '/finance'],
+      ['ftx', 'الحركات', '/finance/transactions'],
+      ['facc', 'الخزائن والبنوك', '/finance/accounts'],
+      ['ffund', 'الصناديق', '/finance/funds'],
+      ['floan', 'القرض الحسن', '/finance/loans'],
+      ['fset', 'إعدادات الحسابات', '/finance/settings'],
+    ]);
+    const tabs = (id: string) => page(id).tabs.map((t) => `${t.id} ${t.label}`);
+    expect(tabs('fov')).toEqual(['overview نظرة عامة']);
+    expect(tabs('ftx')).toEqual(['register الحركات', 'entries التسويات البسيطة', 'open المستحقات المفتوحة', 'parties حسابات الكفلاء والمستفيدين']);
+    expect(tabs('facc')).toEqual(['accounts الخزائن والحسابات', 'reconciliations الجرد والمطابقة']);
+    expect(tabs('ffund')).toEqual(['funds الصناديق']);
+    expect(tabs('floan')).toEqual(['dashboard اللوحة', 'loans المستفيدون والقروض', 'collections التحصيلات', 'setup أنواع التمويل والإعدادات']);
+    expect(tabs('fset')).toEqual(['categories بنود الإيرادات والمصروفات', 'settings إعدادات الحسابات']);
+    expect(fin.pages.flatMap((p) => p.tabs.flatMap((t) => (t.badgeKeys ?? []).map((key) => `${p.id}.${t.id} ${key}`)))).toEqual(['ftx.register fRev', 'floan.dashboard lnLate']);
+  });
+
+  it('the funds and the finance settings: each page for who may open one of its tabs, linked with the first of them', () => {
+    const menu = (...held: string[]) => ['ffund', 'fset'].filter((id) => pageAllowed(page(id), holder(...held)));
+    expect(menu('Finance.Funds.View')).toEqual(['ffund']);
+    expect(menu('Finance.Categories.View')).toEqual(['fset']);
+    expect(menu('Settings.View')).toEqual(['fset']);
+    expect(pageLink(page('ffund'), holder('Finance.Funds.View'))).toEqual({ path: '/finance/funds', query: null });
+    expect(pageLink(page('fset'), holder('Finance.Categories.View'))).toEqual({ path: '/finance/settings', query: { tab: 'categories' } });
+    expect(pageLink(page('fset'), holder('Settings.View'))).toEqual({ path: '/finance/settings', query: { tab: 'settings' } });
+    expect(pageForPath('/finance/funds/abc')?.id).toBe('ffund');
   });
 
   it('association_docs#88: the five kitchen pages and their tabs; the page ids stay, a pin on the server holds them', () => {
@@ -207,9 +238,10 @@ describe('IA (D2)', () => {
     expect(page('reports').tabs.map((t) => REPORT_CATEGORY_ICON[t.id])).toEqual(['package', 'chef', 'wallet']);
     expect(page('settings').tabs.some((t) => !!t.group)).toBe(false);
     const accountant = holder('Finance.Funds.View', 'Finance.Categories.View');
-    // FRD W7: the Finance sections are the `fset` page now, reached from the module.
+    // FRD W7: the Finance sections are pages of the module: `fset`, and `ffund` for the funds.
     expect(pageAllowed(page('settings'), accountant)).toBe(false);
-    expect(page('fset').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds', 'categories']);
+    expect(page('fset').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['categories']);
+    expect(page('ffund').tabs.filter((t) => tabAllowed(t, accountant)).map((t) => t.id)).toEqual(['funds']);
     expect(pageAllowed(page('settings'), holder('HR.Employees.View'))).toBe(false);
   });
 

@@ -12,7 +12,7 @@ interface TotalCountPage {
 
 /**
  * W11 (prototype v3.5 `fBadge`). The Finance nav badges, same shape as `kitchenBadgeSources`:
- * - `fRev` on «الحركات المالية»: the prototype's «Draft && system-generated» = the automatic drafts marked for review —
+ * - `fRev` on «الحركات»: the prototype's «Draft && system-generated» = the automatic drafts marked for review —
  *   `GET /transactions?status=Draft&needsReview=true&size=1` → `totalCount` (`Finance.Transactions.View`).
  * (SPN: the old `fOver` sponsorship badge is gone with the Finance sponsorships.)
  * Both are fund-scoped server-side. Invalidated after transaction writes

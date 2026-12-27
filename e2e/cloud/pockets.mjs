@@ -172,6 +172,9 @@ async function walk(s, size, w) {
   label = `${size} order`;
   // The order is larger than the pocket: its row says «معلّق» and is prepared all the same.
   await visit(page, '/sponsorships?tab=due');
+  const lookup = page.locator('app-spn-due-tab ams-entity-picker').first();
+  await lookup.locator('input').first().fill(w.main.nameAr);
+  await lookup.locator('[role="option"]', { hasText: w.main.nameAr }).first().click();
   const pick = page.getByRole('checkbox', { name: `اختيار ${w.due.needNumber}`, exact: true });
   await pick.waitFor({ timeout: 15000 });
   await settled(page);

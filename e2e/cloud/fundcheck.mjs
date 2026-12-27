@@ -271,6 +271,11 @@ async function prepares(s, data) {
   await visit(s.page, '/sponsorships?tab=due');
   await fillDate(s.page.getByLabel('من تاريخ', { exact: true }), data.due.day);
   await settled(s.page);
+  // Its own program: the list has pages.
+  const lookup = s.page.locator('app-spn-due-tab ams-entity-picker').first();
+  await lookup.locator('input').first().fill(PROGRAM);
+  await lookup.locator('[role="option"]', { hasText: PROGRAM }).first().click();
+  await settled(s.page);
   const pick = s.page.getByRole('checkbox', { name: `اختيار ${data.due.need}`, exact: true });
   await pick.waitFor({ timeout: 15000 });
   const tiles = await s.page.locator('[data-kpi]').evaluateAll((els) => els.map((e) => e.getAttribute('data-kpi')));

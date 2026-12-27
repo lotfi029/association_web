@@ -40,7 +40,8 @@ const OUT = join(import.meta.dirname, 'out');
 mkdirSync(OUT, { recursive: true });
 const fin = await finlib();
 const today = lib.today();
-const PARTS = process.argv.slice(2);
+// `stack.sh walk` passes the screenshots' folder, which is no part.
+const PARTS = process.argv.slice(2).filter((a) => !a.includes('/'));
 const want = (part) => PARTS.length === 0 || PARTS.includes(part);
 
 const tid = (scope, id) => scope.locator(`[data-testid="${id}"]`);

@@ -67,7 +67,7 @@ async function seed() {
     borrowerId, newBorrower: null, productId: world.product, projectId: world.project, registrationDate: today(), executionDateOverride: null, guarantor: null, notes: 'KPROOF' })).id;
   await payOut('FinanceManager', loan, loanCash);
 
-  // One order for both families, in a fund of its own, whose sponsor paid enough. A has two lines in it.
+  // One order for both families, from its program's pocket, whose sponsor paid enough. A has two lines in it.
   const monthly = lib.sql1('select "Id" from spn."DurationTypes" where "Unit" = 3 and "Every" = 1 and "IsActive" limit 1');
   const supplierId = (await admin('POST', '/api/suppliers', { nameAr: `KPROOF-FMO كافل ${TAG}`, supplierType: 'DonorIndividual',
     phone: `0104${Math.floor(Math.random() * 9e6) + 1e6}`, email: null, address: null, contactPerson: null, taxNumber: null, notes: 'KPROOF' })).id;
@@ -76,7 +76,6 @@ async function seed() {
     sponsor: { supplierId, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today(), endDate: null, notes: null } })).id;
   const fundId = lib.sql1(`select "FundId" from spn."Sponsorships" where "Id" = '${sp}'`);
   await lib.waitFor(() => lib.sql1(`select 1 from fin."Funds" where "Id" = '${fundId}' and "IsActive"`), 'the fund of the sponsorship');
-  const spnCash = await fin.createAccount(token, { nameAr: `KPROOF-FMO خزينة الكفالة ${TAG}`, fundId });
   const needs = [];
   for (const [fam, amount] of [[A, 100], [A, 30], [B, 150]]) {
     const id = (await admin('POST', `/api/spn/families/${fam}/needs`, {
@@ -90,11 +89,11 @@ async function seed() {
   for (const needId of needs) await admin('POST', `/api/spn/sponsorships/${sp}/assignments`, { needId, memberId: null, fromDate: today() });
   const memberId = (await admin('GET', `/api/spn/sponsorships/${sp}`)).members[0].id;
   const paid = (await admin('POST', `/api/spn/sponsorships/${sp}/payments`, { memberId, amount: 280, paidOn: today(), reference: `KPROOF ${TAG}`, notes: null })).id;
-  await admin('POST', `/api/spn/payments/${paid}/confirm`, { accountId: spnCash });
+  await admin('POST', `/api/spn/payments/${paid}/confirm`, { accountId: cash });
   const due = (await admin('GET', `/api/spn/due?sponsorshipId=${sp}`)).rows.filter((r) => needs.includes(r.needId));
   const orderId = (await admin('POST', '/api/spn/orders', { sponsorshipId: sp, kind: 'Cash',
     rows: due.map((r) => ({ assignmentId: r.assignmentId, day: r.day })), notes: `KPROOF ${TAG}` })).id;
-  await admin('POST', `/api/spn/orders/${orderId}/execute`, { choice: 'Own', reason: null, accountId: spnCash });
+  await admin('POST', `/api/spn/orders/${orderId}/execute`, { accountId: cash });
   const order = await lib.waitFor(() => lib.sql1(`select "Id" from fin."FinancialTransactions" where "SourceSponsorshipDocumentId" = '${orderId}' and "Status" = 3`), 'the posted document of the order');
 
   // The two readers of the family page: no role, only these grants.

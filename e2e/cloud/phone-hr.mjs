@@ -15,7 +15,7 @@ try {
   await page.screenshot({ path: `${DIR}/${W}-departments.png`, fullPage: true });
   await visit(page, '/roles');
   await page.screenshot({ path: `${DIR}/${W}-roles.png`, fullPage: true });
-  const first = page.locator('a[href^="/roles/"]').first();
+  const first = page.locator('[data-row-id]').first();
   if (await first.count()) {
     await first.click();
     await page.waitForTimeout(1500);

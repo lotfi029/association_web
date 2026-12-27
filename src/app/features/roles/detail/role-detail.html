@@ -1,35 +1,25 @@
-@if (detail.isLoading() && !detail.hasValue()) {
-  <div class="rd-state">جارٍ التحميل…</div>
-} @else if (detail.error()) {
-  <div class="rd-state rd-state--error">تعذّر تحميل بيانات الدور.</div>
-} @else if (detail.value(); as d) {
+<ams-record-top [heading]="heading()" backLabel="الأدوار والصلاحيات" backLink="/roles">
+  @if (kind(); as k) {
+    <ams-pill recordStatus [variant]="k.tone!">{{ k.label }}</ams-pill>
+  }
+  @if (detail.value(); as d) {
+    <span recordMeta>{{ d.description || 'لا يوجد وصف' }}</span>
+  }
+  @if (detail.hasValue() && canUpdate()) {
+    <ams-button recordActions variant="secondary" data-testid="role-edit" (click)="startEditInfo()">تعديل الاسم والوصف</ams-button>
+  }
+  @if (canDelete()) {
+    <ams-button recordActions variant="danger" data-testid="role-delete" (click)="deleteError.set(null); confirmDelete.set(true)">حذف الدور</ams-button>
+  }
+</ams-record-top>
+
+@if (detail.value(); as d) {
   <div class="rd" data-testid="role-detail">
-    <ams-card [heading]="roleLabel(d.name, d.nameAr)" [subheading]="d.description || 'لا يوجد وصف.'">
-      <div amsCardActions class="rd-actions">
-        @if (d.isSystemRole) {
-          <ams-pill variant="archived">نظامي</ams-pill>
-        }
-        @if (permissions.has(IdentityPermissions.Roles.Update)) {
-          <ams-button variant="secondary" size="sm" data-testid="role-edit" (click)="startEditInfo()">تعديل</ams-button>
-        }
-        @if (!d.isSystemRole && permissions.has(IdentityPermissions.Roles.Delete)) {
-          <ams-button variant="danger" size="sm" data-testid="role-delete" (click)="deleteError.set(null); confirmDelete.set(true)">حذف الدور</ams-button>
-        }
-      </div>
-      <dl class="rd-facts">
-        <div>
-          <dt>رمز الدور</dt>
-          <dd dir="ltr">{{ d.name }}</dd>
-        </div>
-        <div>
-          <dt>الصلاحيات</dt>
-          <dd>{{ d.permissions.length }}</dd>
-        </div>
-        <div>
-          <dt>الأعضاء</dt>
-          <dd>{{ members.hasValue() ? (members.value() ?? []).length : '—' }}</dd>
-        </div>
-      </dl>
+    @if (!canUpdate()) {
+      <p class="rd-only-reads" role="note" data-testid="role-read-only">للعرض فقط. تعديل الأدوار لمدير النظام.</p>
+    }
+    <ams-card heading="بيانات الدور">
+      <app-role-facts [role]="d" [memberCount]="members.value()?.length ?? null" />
     </ams-card>
 
     <ams-card heading="الصلاحيات" subheading="ما يستطيع أعضاء هذا الدور فعله.">
@@ -43,13 +33,13 @@
         mode="boolean"
         [catalog]="catalog()"
         [rows]="permissionRows()"
-        [readOnly]="!permissions.has(IdentityPermissions.Roles.Update)"
+        [readOnly]="!canUpdate()"
         (stateChanged)="onPermissionChanged($event)"
       />
       @if (permissionsError(); as msg) {
         <p class="rd-error">{{ msg }}</p>
       }
-      @if (permissionsDirty() && permissions.has(IdentityPermissions.Roles.Update)) {
+      @if (permissionsDirty() && canUpdate()) {
         <div class="rd-save">
           <span>لديك تغييرات غير محفوظة.</span>
           <ams-button variant="primary" size="sm" [disabled]="savingPermissions()" (click)="askSavePermissions()">حفظ التغييرات</ams-button>
@@ -60,26 +50,7 @@
 
     <!-- Read-only: roles are assigned from the employee's own profile (HR.Employees.AssignRoles). -->
     <ams-card heading="الأعضاء" subheading="يُسنَد الدور من ملف الموظف نفسه.">
-      @if (members.isLoading() && !members.hasValue()) {
-        <div class="rd-state">جارٍ التحميل…</div>
-      } @else if ((members.value() ?? []).length === 0) {
-        <ams-empty message="لا يوجد أعضاء لهذا الدور." />
-      } @else {
-        <ul class="rd-members">
-          @for (m of members.value() ?? []; track m.employeeId) {
-            <li>
-              <span class="rd-avatar" aria-hidden="true">{{ m.firstNameAr.charAt(0) }}{{ m.lastNameAr.charAt(0) }}</span>
-              <span class="rd-member">
-                <b>{{ m.firstNameAr }} {{ m.lastNameAr }}</b>
-                <small>{{ m.employeeNumber }} · {{ enumLabel('employmentStatus', m.employmentStatus) }}</small>
-              </span>
-              @if (m.hasSystemAccess) {
-                <ams-pill variant="success">لديه دخول</ams-pill>
-              }
-            </li>
-          }
-        </ul>
-      }
+      <app-role-members [members]="members.value()" [failed]="!!members.error()" (retried)="members.reload()" />
     </ams-card>
   </div>
 
@@ -143,4 +114,10 @@
     [busy]="deleting()"
     (confirmed)="deleteRole()"
   />
+} @else if (missing()) {
+  <p class="rd-state" role="status" data-testid="role-missing">هذا الدور غير موجود.</p>
+} @else if (detail.error()) {
+  <ams-load-error message="تعذّر تحميل بيانات الدور." (retried)="detail.reload()" />
+} @else {
+  <ams-loading />
 }

@@ -1,7 +1,7 @@
 # DEPLOY-WEB: gates and the production image (api repo docs/DEPLOY-HOSTINGER.md).
 #   push to master / workflow_dispatch: gates, then build AND push ghcr.io/lotfi029/ams-web:<full sha> + latest
 #                                        then deploy that sha to the VPS (job `deploy`)
-#   pull_request into master:           gates, then build the image with push: false (nothing published)
+#   pull_request, whatever its base:    gates, then build the image with push: false (nothing published)
 # The VPS deploys by the FULL sha (./deploy.sh <api-sha> <web-sha>), never latest. GHCR auth = GITHUB_TOKEN.
 name: release
 
@@ -9,7 +9,6 @@ on:
   push:
     branches: [master]
   pull_request:
-    branches: [master]
   workflow_dispatch:
 
 permissions:

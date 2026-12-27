@@ -147,7 +147,7 @@ async function register() {
     await settle(page);
     const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
     const r = await api('Admin', 'GET', `/api/finance/transactions?${q}${q ? '&' : ''}page=1&size=1`);
-    const listed = num((await page.locator('ams-pager, [data-testid="pager-total"]').first().innerText().catch(() => '')) || 'NaN');
+    const listed = num((await page.locator('ams-pager, [data-testid="pager-total"]').first().innerText({ timeout: 2000 }).catch(() => '')) || 'NaN');
     proof.check(`view «${id}» count = the list's totalCount`, shown === r.data.totalCount, `chip ${shown}, list ${r.data.totalCount}${Number.isNaN(listed) ? '' : `, pager ${listed}`} (${q || 'all'})`);
   }
 
@@ -382,7 +382,7 @@ async function home() {
   mark = fc.net.length;
   await visit(fc.page, '/finance');
   await settle(fc.page);
-  proof.check('clerk: no late borrowers', (await tid(fc.page, 'home-late').count()) === 0 && (await tid(fc.page, 'home-docs').count()) === 1, '');
+  proof.check('clerk: no late borrowers', (await tid(fc.page, 'home-late').count()) === 0 && (await fc.page.locator('[data-testid="home-docs"], [data-testid="home-clear"]').count()) === 1, '');
   proof.check('clerk: no loans call', !fc.net.slice(mark).some((c) => c.path.includes('/loans')), fc.net.slice(mark).filter((c) => c.path.includes('/loans')).map((c) => c.path).join(', '));
   proof.check('clerk: no count reminder (no Reconciliation.Prepare)', (await fc.page.locator('[data-testid="home-cash-due"], [data-testid="home-bank-due"]').count()) === 0, '');
   proof.check('clerk: three quick buttons (no collection)', (await fc.page.locator('[data-quick]').count()) === 3, '');

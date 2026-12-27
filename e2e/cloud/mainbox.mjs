@@ -6,8 +6,8 @@
 //   2  a starting balance in the movements opens a window: amount, account, fund, date, who entered it
 //   3  the collection window starts on the loan fund's main box, though another one was used last
 //   4  «المستندات المالية» of a supplier: the API's documents, and a row opens its document over the page
-//   5  a sponsorship's window: «رصيد الصندوق» is the fund's own balance and «المتبقي من المحصّل» the old figure; the report agrees;
-//      «إجمالي المستحق» is money; a user who may not see the fund's money gets no «رصيد الصندوق»
+//   5  a sponsorship's window: «في جيب البرنامج» is the fund's own balance and «المتبقي من المحصّل» the old figure; the report agrees;
+//      «إجمالي المستحق» is money; a user who may not see the fund's money gets no «في جيب البرنامج»
 //   Every session: no failed call, no Latin outside dir="ltr", nothing scrolls sideways, no serious axe finding.
 //
 //   AMS_TEST_PASSWORD=… AMS_KPROOF_DB=… AMS_KPROOF_CONFIRM=… [AMS_CHROMIUM_PATH=…] node e2e/cloud/mainbox.mjs
@@ -154,7 +154,7 @@ async function walk(s, size, w, spn) {
   await tid(page, 'spn-money-as-of').waitFor({ timeout: 15000 });
   await settled(page);
   const asOf = flat(await tid(page, 'spn-money-as-of').innerText());
-  proof.check(`${label}: «رصيد الصندوق» is the fund's own`, spn.money.fund.realBalance !== null && asOf.includes('رصيد الصندوق') && asOf.includes(figure(spn.money.fund.realBalance)), `${asOf} / ${JSON.stringify(spn.money.fund)}`);
+  proof.check(`${label}: «في جيب البرنامج» is the fund's own`, spn.money.fund.realBalance !== null && asOf.includes('في جيب البرنامج') && asOf.includes(figure(spn.money.fund.realBalance)), `${asOf} / ${JSON.stringify(spn.money.fund)}`);
   const left = await kpi(page, 'balance');
   proof.check(`${label}: the old figure under its own name`, left.includes('المتبقي من المحصّل') && left.includes(figure(spn.money.fund.balance)), left);
   await page.screenshot({ path: join(OUT, `mainbox-spn-${size}.png`) });
@@ -165,7 +165,7 @@ async function walk(s, size, w, spn) {
   await settled(page);
   const due = await (await answer).json();
   const total = await kpi(page, 'total');
-  proof.check(`${label}: «إجمالي المستحق» is money`, total.includes('إجمالي المستحق') && total.includes(figure(due.dueTotal)) && due.dueTotal !== due.total, `${total} / ${due.dueTotal}, ${due.total} rows`);
+  proof.check(`${label}: «إجمالي المستحق» is money`, total.includes('إجمالي المستحق') && total.includes(figure(due.dueTotal)) && (due.dueTotal !== due.total || !due.total), `${total} / ${due.dueTotal}${due.total ? `, ${due.total} rows` : ' (no row is due: only the empty total was looked at)'}`);
   await clean(s, `${label}: due`);
 }
 
@@ -177,7 +177,7 @@ async function reader(s, size, spn) {
   await tid(page, 'spn-money-as-of').waitFor({ timeout: 15000 });
   await settled(page);
   const text = flat(await tid(page, 'drawer-window').first().innerText());
-  proof.check(`${label}: no «رصيد الصندوق», and the rest is there`, !text.includes('رصيد الصندوق') && text.includes('المتبقي من المحصّل'), '');
+  proof.check(`${label}: no «في جيب البرنامج», and the rest is there`, !text.includes('في جيب البرنامج') && text.includes('المتبقي من المحصّل'), '');
   await clean(s, label);
 }
 

@@ -145,8 +145,10 @@ async function opensAt(s, address, [path, tab, { query = {}, gone = [] } = {}], 
   const { page } = s;
   const from = s.net.length;
   await visit(page, address);
-  const u = new URL(page.url());
   const on = tab === null ? null : await page.locator('.hub').first().getAttribute('data-tab-id', { timeout: 10000 }).catch(() => 'none');
+  // Read once the page is there: before it, the address may still be the old one.
+  await readUntil(() => new URL(page.url()).pathname, (at) => at === path);
+  const u = new URL(page.url());
   let ok = u.pathname === path && on === tab && Object.entries(query).every(([k, v]) => u.searchParams.get(k) === v) && gone.every((k) => !u.searchParams.has(k));
   if (record) {
     const win = tid(page, 'drawer-window').filter({ hasText: record.says });

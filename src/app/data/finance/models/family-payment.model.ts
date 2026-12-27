@@ -45,9 +45,8 @@ export interface FamilyReceivedLine {
   readonly familyId: string;
   readonly familyNumber: string;
   readonly familyNameAr: string;
-  readonly sponsorshipId: string | null;
   readonly sponsorshipNumber: string | null;
-  readonly payerType: 'Program' | 'Sponsor' | 'Association' | 'Mixed';
+  readonly payerType: 'Program' | 'Association';
   readonly payerNameAr: string;
   readonly amount: number;
 }

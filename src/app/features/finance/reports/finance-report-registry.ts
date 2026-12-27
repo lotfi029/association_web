@@ -799,7 +799,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الكفلاء والمستفيدون',
     path: 'family-received',
     label: 'ما صُرف للأسر',
-    description: 'ما استلمته كل أسرة في الفترة، حسب الكفالة والجهة التي دفعت (برنامج أو كفيل أو الجمعية).',
+    description: 'ما استلمته كل أسرة في الفترة، حسب الكفالة والجهة التي دفعت (برنامج أو الجمعية).',
     requires: ['from', 'to'],
     filters: [
       { param: 'from', label: 'من', kind: 'date', required: true, defaultValue: 'monthStart' },

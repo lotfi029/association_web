@@ -13,6 +13,8 @@ with the matching API change.
 
 Base every pull request on `master`. When the work depends on an open pull request, wait until that one is merged.
 
+Before you push, run `npm run check` (Git Bash on Windows): every check that CI runs. The list is `scripts/check.mjs`.
+
 ## Structure
 
 - `ng lint` enforces the boundaries `core` / `ui` / `util` / `layout` / `data` / `feature`. `ui` never imports `core` or

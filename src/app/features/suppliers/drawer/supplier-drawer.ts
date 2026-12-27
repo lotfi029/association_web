@@ -7,6 +7,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import {
   BeneficiariesPermissions,
+  FinancePermissions,
   InventoryPermissions,
   SuppliersPermissions,
 } from '@core/permissions/permissions';
@@ -27,6 +28,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
+import { SupplierMoney } from './supplier-money';
 import { SupplierSponsorships } from './supplier-sponsorships';
 import { AmsDate } from '@ui/date/date';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
@@ -39,6 +41,9 @@ const TABS: readonly DrawerTab[] = [
 const RECEIPTS_TAB: DrawerTab = { id: 'rcv', label: 'الاستلامات' };
 /** W10: «الكفالات» (+ «إعدادات الكافل») — a donor only, and only with `Beneficiaries.Sponsorships.View`. */
 const SPONSORSHIPS_TAB: DrawerTab = { id: 'spn', label: 'الكفالات' };
+
+/** What was paid to the supplier and what came from them, `Finance.Transactions.View`. */
+const MONEY_TAB: DrawerTab = { id: 'fin', label: 'المستندات المالية' };
 
 const SUPPLIER_TYPE_INFO: Record<
   SupplierType,
@@ -68,7 +73,7 @@ interface InfoFormModel {
  * duplicate-fetch-staleness lesson) rather than a second fetch here. */
 @Component({
   selector: 'app-supplier-drawer',
-  imports: [AmsDate, RouterLink, AmsButton, AmsDrawer, AmsField, AmsPill, SupplierSponsorships],
+  imports: [AmsDate, RouterLink, AmsButton, AmsDrawer, AmsField, AmsPill, SupplierMoney, SupplierSponsorships],
   templateUrl: './supplier-drawer.html',
   styleUrl: './supplier-drawer.scss',
 })
@@ -113,9 +118,11 @@ export class SupplierDrawer {
   protected readonly canCreateReceipt = computed(() =>
     this.permissions.has(InventoryPermissions.StockEntries.Create),
   );
+  protected readonly canSeeMoney = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
   protected readonly tabs = computed<readonly DrawerTab[]>(() => [
     ...TABS,
     ...(this.canSeeReceipts() ? [RECEIPTS_TAB] : []),
+    ...(this.canSeeMoney() ? [MONEY_TAB] : []),
     ...(this.canSeeSponsorships() ? [SPONSORSHIPS_TAB] : []),
   ]);
 

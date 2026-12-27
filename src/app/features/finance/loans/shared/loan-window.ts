@@ -42,7 +42,7 @@ export function loanBox(d: LoanDetail, today: string): LoanBox {
     case 'Draft':
       return { tone: 'info', title: 'لم يُصرف القرض بعد', text: 'يخرج المال من صندوق القرض الحسن عند الصرف.' };
     case 'PayoutPending':
-      return { tone: 'info', title: 'لم يُصرف القرض بعد', text: 'مستند الصرف ينتظر الترحيل. «صرف القرض» يرحّله ويخرج المال فورًا.' };
+      return { tone: 'info', title: 'لم يُصرف القرض بعد', text: `مستند الصرف ينتظر ${d.payoutAccountId === null ? 'اختيار الحساب' : 'الترحيل'}. «صرف القرض» يرحّله ويخرج المال فورًا.` };
     case 'AwaitingApproval':
       return { tone: 'info', title: 'القرض ينتظر التفعيل', text: `فعّله، ${loan.isOpeningBalance ? 'ثم تُسجل تحصيلاته.' : 'ثم يمكن صرفه.'}` };
     case 'Paid':
@@ -67,11 +67,12 @@ export interface LoanMain {
   readonly action: 'payout' | 'post' | 'activate' | 'collect';
 }
 
-/** The window's one main button: the loan's next step, for who may do it (`loanNextStep`). A waiting payout is posted here. */
-export function loanMain(loan: LoanStepRow, has: Has): LoanMain | null {
+/** The window's one main button: the loan's next step, for who may do it (`loanNextStep`). A waiting payout is posted here;
+ * one with no account yet asks for it first, as a new payout does. */
+export function loanMain(loan: LoanStepRow, has: Has, hasAccount = true): LoanMain | null {
   const step = loanNextStep(loan, has);
   if (!step) return null;
-  return loan.status === 'PayoutPending' ? { label: 'صرف القرض', action: 'post' } : { label: step.label, action: step.action as LoanMain['action'] };
+  return loan.status === 'PayoutPending' ? { label: 'صرف القرض', action: hasAccount ? 'post' : 'payout' } : { label: step.label, action: step.action as LoanMain['action'] };
 }
 
 export type LoanMenuId = 'edit' | 'opening' | 'borrower' | 'contact' | 'print' | 'cancel' | 'writeoff';

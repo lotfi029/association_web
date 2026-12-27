@@ -35,6 +35,7 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
       (rowClicked)="rowClicked.emit($event)"
     >
       <ng-content select="[amsTableToolbar]" ngProjectAs="[amsTableToolbar]" />
+      <ng-content select="[amsTableBulkActions]" ngProjectAs="[amsTableBulkActions]" />
       <ng-content select="[amsTableEmpty]" ngProjectAs="[amsTableEmpty]" />
     </ams-table>
 

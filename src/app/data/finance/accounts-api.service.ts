@@ -34,4 +34,9 @@ export class AccountsApiService {
   setActive(id: string, isActive: boolean) {
     return this.http.post<void>(`/api/finance/accounts/${id}/status`, { isActive });
   }
+
+  /** «الخزينة الرئيسية»: marking a cash box takes the mark off the fund's other one (409 `Finance.MainBoxCashOnly`). */
+  setMain(id: string, isMain: boolean) {
+    return this.http.post<void>(`/api/finance/accounts/${id}/main`, { isMain });
+  }
 }

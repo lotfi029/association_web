@@ -298,7 +298,7 @@ export class NewLoan {
       return;
     }
     const press = this.press();
-    const result = await press.press({ pay, keep: !this.opening() && this.payoutAccount() !== null, fields: JSON.stringify([this.command(), this.openingFigures()]) });
+    const result = await press.press({ pay, keep: !this.opening(), fields: JSON.stringify([this.command(), this.openingFigures()]) });
     if (!result || this.destroyed.destroyed || press !== this.press()) return;
     if (result.kind === 'failed') await this.notRegistered(result);
     else this.leaveTo(result);
@@ -354,14 +354,14 @@ export class NewLoan {
       keepPayout: async (id) => {
         await firstValueFrom(this.loans.payout(id, { ...this.payout(), asDraft: true }));
       },
-      postPayout: (id) => firstValueFrom(this.loans.postPayout(id)),
+      postPayout: (id) => firstValueFrom(this.loans.postPayout(id, this.payoutAccount())),
       status: async (id) => (await firstValueFrom(this.loans.get(id))).loan.status,
       unanswered,
     });
   }
 
   private payout(): PayoutRequest {
-    return { accountId: this.payoutAccount()!, date: this.payoutDate() || null, method: null, reference: null };
+    return { accountId: this.payoutAccount(), date: this.payoutDate() || null, method: null, reference: null };
   }
 
   private async register(): Promise<string> {

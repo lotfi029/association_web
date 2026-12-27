@@ -222,6 +222,46 @@ describe('FundDrawer', () => {
     expect(text(button('fund-start'))).toBe('تشغيل الصندوق');
   });
 
+  it('with documents waiting it says how many and asks; one that arrives meanwhile asks too, and nothing stops before the yes', async () => {
+    shown = fund({ balance: 0, waitingOut: 0, waitingCount: 2 });
+    const { by, text, button, click, settings } = await open(WindowHost);
+    await settings();
+    await click(button('fund-stop'));
+    expect(writes()).toEqual([]);
+    expect(text(by('fund-stop-waiting'))).toContain('وعددها 2');
+    expect(by('fund-stop-loans')).toBeNull();
+    await click(buttonNamed(by('fund-stop-ask')!, 'إلغاء'));
+    expect(by('fund-stop-ask')).toBeNull();
+    expect(writes()).toEqual([]);
+    await click(button('fund-stop'));
+    await click(buttonNamed(by('fund-stop-ask')!, 'أوقف الصندوق'));
+    expect(writes()).toEqual([['POST', `${API}/f1/status`, { isActive: false, confirmWaiting: true }]]);
+    expect(by('fund-stop-ask')).toBeNull();
+  });
+
+  it('the API\'s «documents wait» opens the same question', async () => {
+    shown = fund({ kind: 'Kitchen', isSystem: true, balance: 0, waitingOut: 0, waitingCount: 0 });
+    onWrite = () => throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Finance.FundHasWaiting', status: 409, detail: '…', waiting: 4 } }));
+    const { by, text, button, click, settings } = await open(WindowHost);
+    await settings();
+    await click(button('fund-stop'));
+    expect(writes()).toEqual([['POST', `${API}/f1/status`, { isActive: false }]]);
+    expect(text(by('fund-stop-waiting'))).toContain('وعددها 4');
+    expect(by('fund-error')).toBeNull();
+  });
+
+  it('the loans\' fund says what stops with it; the waiting ones may move instead', async () => {
+    shown = fund({ kind: 'Loan', isSystem: true, balance: 0, waitingOut: 0, waitingCount: 1 });
+    const { by, text, button, click, settings } = await open(WindowHost);
+    await settings();
+    await click(button('fund-stop'));
+    expect(text(by('fund-stop-loans'))).toContain('يُحصَّل قسط');
+    await click(button('fund-stop-move'));
+    expect(by('fund-stop-ask')).toBeNull();
+    expect(by('change-fund')).not.toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
   const buttonNamed = (el: HTMLElement, name: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name) ?? null;
 
   it('closing asks about a typed name or notes, and only then', async () => {

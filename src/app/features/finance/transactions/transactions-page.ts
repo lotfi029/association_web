@@ -1,6 +1,6 @@
 import { PAGE_PARAM, PagingQuery } from '@core/paging/paging-query';
 import { openOnNewParam } from '@core/router/new-param';
-import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map, of } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
@@ -34,6 +34,7 @@ import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { AccountPicker } from './account-picker';
 import { NO_FILTERS, TYPES, WAITING_VIEW, filterParams, filtersToView, readFilters, viewToFilters, type RegisterFilters } from './register-filters';
+import { ChangeFundDialog, type ChangeFundAsk } from './change-fund-dialog';
 import { TransactionCreateDrawer } from './transaction-create-drawer';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType } from './transaction-form';
@@ -83,6 +84,8 @@ interface ChosenFilter {
  * - A row: the other party (a transfer: from and to) with the number, the date and the statement; the type; the source; the fund over the account (both
  *   sides of a transfer); the signed amount; the status; «الخطوة التالية». «ترحيل», «أكمل البيانات» and «مراجعة» open the record's
  *   window (`?open=`), as the row does; «طباعة المستند» opens it and prints the voucher from there. A card per row on a phone.
+ * - Rows are chosen to move their fund (`…Create` or `Finance.Funds.Manage`): «تغيير الصندوق» over the list. The choice is of the
+ *   page on screen: another page or filter starts it again.
  * - «قبض / صرف / تحويل» (`…Create`) open the new-document drawer.
  */
 @Component({
@@ -100,6 +103,7 @@ interface ChosenFilter {
     AmsPagedTable,
     AmsPill,
     AmsCellTemplateDirective,
+    ChangeFundDialog,
     TransactionCreateDrawer,
     TransactionDrawer,
     AccountPicker,
@@ -361,6 +365,25 @@ export class TransactionsPage {
     event.stopPropagation();
     this.printFor.set(step.action === 'print' ? row.id : null);
     this.drawer.open(row.id);
+  }
+
+  // ─── «تغيير الصندوق» ─────────────────────────────────────────────────────────────────────
+  protected readonly canChangeFund = computed(
+    () => this.permissions.has(FinancePermissions.Funds.View) && (this.canCreate() || this.permissions.has(FinancePermissions.Funds.Manage)),
+  );
+  protected readonly selected = linkedSignal<unknown, ReadonlySet<string>>({
+    source: () => [this.filters(), this.fundId(), this.paging.page(), this.paging.pageSize()],
+    computation: () => new Set<string>(),
+  });
+  protected readonly moving = signal<ChangeFundAsk | null>(null);
+  protected changeFund(): void {
+    const rows = this.rows().filter((r) => this.selected().has(r.id));
+    const funds = new Set(rows.map((r) => r.fundId));
+    if (rows.length) this.moving.set({ what: { transactionIds: rows.map((r) => r.id) }, count: rows.length, leaving: funds.size === 1 ? rows[0].fundId : null });
+  }
+  protected onFundChanged(): void {
+    this.selected.set(new Set());
+    this.onChanged();
   }
 
   // ─── new document ────────────────────────────────────────────────────────────────────────

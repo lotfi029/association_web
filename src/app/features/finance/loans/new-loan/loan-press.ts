@@ -20,7 +20,7 @@ export interface LoanPressCalls {
 /** What one press sends. */
 export interface LoanPressed {
   readonly pay: boolean;
-  /** An account is chosen: a loan that is not paid out leaves its payout waiting. */
+  /** A loan that is not paid out leaves its payout waiting. */
   readonly keep: boolean;
   /** The loan's own fields as one comparable text. */
   readonly fields: string;

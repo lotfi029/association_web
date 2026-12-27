@@ -343,6 +343,7 @@ tbody tr:last-child td {
 }
 
 .ams-stack-main {
+  flex: 1;
   min-width: 0;
   font-weight: 700;
   color: var(--heading);

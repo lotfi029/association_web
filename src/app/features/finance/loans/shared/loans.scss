@@ -135,6 +135,11 @@
     background: var(--success-bg);
   }
 }
+/* The link colour is too light on the tinted boxes. */
+.ln-box a {
+  color: inherit;
+  text-decoration: underline;
+}
 
 // The borrowers a search found.
 .picker {

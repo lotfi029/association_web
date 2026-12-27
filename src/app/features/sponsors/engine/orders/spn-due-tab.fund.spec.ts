@@ -36,7 +36,7 @@ describe('SpnDueTab and the fund', () => {
         for (const call of http.match(() => true)) {
           const url = call.request.url;
           answered.push(url);
-          if (url.endsWith('/due')) call.flush({ to: '2026-12-26', total: 1, cashTotal: 800, heldTotal: 0, rows: [row] });
+          if (url.endsWith('/due')) call.flush({ to: '2026-12-26', total: 1, cashTotal: 800, heldTotal: 0, dueTotal: 800, rows: [row] });
           else if (url.endsWith('/money')) call.flush({ fundId: 'f1', fundNameAr: 'الكفالات', received: 700, spent: 77, pending: 0, balance: 623 });
           else call.flush([{ id: 'f1', nameAr: 'الكفالات' }]);
         }
@@ -52,6 +52,7 @@ describe('SpnDueTab and the fund', () => {
     await settle();
     expect(answered.filter((u) => u.endsWith('/due')).length).toBe(2);
     expect.soft([...host.querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['total', 'cash', 'held', 'rows']);
+    expect.soft(host.querySelector('[data-kpi="total"]')!.textContent).toContain('800.00');
 
     host.querySelector<HTMLInputElement>('input.ams-checkbox')!.click();
     await settle();

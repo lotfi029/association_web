@@ -157,6 +157,15 @@ describe('CollectDialog', () => {
     expect(sent).toEqual([expect.objectContaining({ accountId: 'a2' })]);
   });
 
+  it('the main box wins over the last one used', async () => {
+    accounts = [...accounts, { id: 'a2', number: 'AC_2', nameAr: 'خزينة ٢', type: 'Cash', isMain: true }];
+    localStorage.setItem('ams.loans.collect.account.e1', 'a1');
+    await open();
+    save().click();
+    await settle();
+    expect(sent).toEqual([expect.objectContaining({ accountId: 'a2' })]);
+  });
+
   it('no answer: says it does not know, and reads the loan again', async () => {
     answer = () => throwError(() => new HttpErrorResponse({ status: 0 }));
     await open();

@@ -43,7 +43,7 @@ describe('«الخزائن والبنوك»', () => {
       if (req.url === '/api/finance/accounts') return of(new HttpResponse({ body: accounts }));
       if (req.url === '/api/finance/accounts/box') return of(new HttpResponse({ body: accounts[2] }));
       if (req.url === '/api/finance/reports/account-statement') {
-        const rows = [move('1', {}), move('2', { otherFund: true, transactionId: null, number: null, categoryNameAr: null, counterpartyAr: 'حركة من صندوق آخر' })];
+        const rows = [move('0', { entryType: 'Opening', amount: 100, transactionId: null, number: null, categoryNameAr: null, counterpartyAr: null, enteredByNameAr: 'سعاد علي', enteredAtUtc: '2026-12-01T08:00:00Z', fundNameAr: 'الصندوق العام' }), move('1', {}), move('2', { otherFund: true, transactionId: null, number: null, categoryNameAr: null, counterpartyAr: 'حركة من صندوق آخر' })];
         return of(new HttpResponse({ body: { opening: 0, closing: 300, rows, totalCount: 45, page: 1, pageSize: 20 } }));
       }
       return NEVER;
@@ -132,12 +132,45 @@ describe('«الخزائن والبنوك»', () => {
     expect(asked.params.get('sort')).toBe('-date');
     expect(asked.params.get('from')! < '2026-01-01' && asked.params.get('to') === TODAY).toBe(true);
     const rows = [...el.querySelectorAll('[data-testid="account-movements"] tbody tr')];
-    expect(rows).toHaveLength(2);
-    rows[0].querySelector<HTMLButtonElement>('button')!.click();
+    expect(rows).toHaveLength(3);
+    rows[1].querySelector<HTMLButtonElement>('button')!.click();
     expect(opened).toEqual([{ kind: 'transaction', id: 'doc-1' }]);
-    expect(rows[1].textContent).toContain('حركة من صندوق آخر');
-    expect(rows[1].querySelector('button, a')).toBeNull();
+    expect(rows[2].textContent).toContain('حركة من صندوق آخر');
+    expect(rows[2].querySelector('button, a')).toBeNull();
     expect(el.querySelector('ams-pager nav')).not.toBeNull();
+  });
+
+  it('a starting balance has no document: its row opens a window that says what, where and who', async () => {
+    const { el, settle, text } = await show(AccountDrawer, { accountId: 'box' });
+    expect(text('[data-testid="opening-balance-detail"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-entry="0"] button')!.click();
+    await settle();
+    expect(opened).toEqual([]);
+    const said = document.querySelector('[data-testid="opening-balance-detail"]')!.textContent!;
+    for (const part of ['100.00', 'الصندوق العام', '20/12/2026', 'سعاد علي']) expect(said).toContain(part);
+  });
+
+  it('the main box: marked from its window, said in the list and in the window, never offered for a bank account', async () => {
+    const posts = () => calls.filter((c) => c.method === 'POST').map((c) => [c.url, c.body]);
+    const settings = async (accountId: string) => {
+      const shown = await show(AccountDrawer, { accountId });
+      [...shown.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].at(-1)!.click();
+      await shown.settle();
+      return shown;
+    };
+    const box = await settings('box');
+    expect(box.text('[data-testid="account-set-main"]')).toBe('اجعلها الخزينة الرئيسية');
+    box.el.querySelector<HTMLButtonElement>('[data-testid="account-set-main"] button')!.click();
+    expect(posts()).toEqual([['/api/finance/accounts/box/main', { isMain: true }]]);
+
+    accounts = ACCOUNTS.map((a) => (a.id === 'box' ? { ...a, isMain: true } : a));
+    const main = await settings('box');
+    expect(main.text('[data-testid="account-set-main"]')).toBe('إلغاء كونها الرئيسية');
+    expect(main.el.textContent).toContain('الخزينة الرئيسية');
+    expect((await show(AccountsListPage)).el.querySelectorAll('[data-testid="account-main"]')).toHaveLength(1);
+
+    accounts = [ACCOUNTS[0], ACCOUNTS[1], ACCOUNTS[0]];
+    expect((await settings('box')).el.querySelector('[data-testid="account-set-main"]')).toBeNull();
   });
 
   it('without the reports permission it opens on the details and asks for no statement', async () => {

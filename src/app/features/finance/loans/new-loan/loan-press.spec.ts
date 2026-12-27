@@ -66,7 +66,7 @@ describe('LoanPress', () => {
     expect([w.took(), w.server]).toEqual(['register pay', { loans: 1, drafts: 0, posted: 1, status: 'Active' }]);
   });
 
-  it('«حفظ بلا صرف» leaves the payout waiting when an account is chosen, else only registers', async () => {
+  it('«حفظ بلا صرف» leaves the payout waiting; an opening loan is only registered', async () => {
     const w = world();
     expect(await w.go({ pay: false })).toEqual({ kind: 'waiting', id: 'l1' });
     expect([w.took(), w.server.drafts, w.server.posted]).toEqual(['register keep', 1, 0]);

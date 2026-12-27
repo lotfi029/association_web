@@ -160,6 +160,8 @@ export interface TransactionFilters {
   /** PTY: with `partyId` (or the association alone): the documents that name that party. */
   readonly partyType?: PartyType | null;
   readonly partyId?: string | null;
+  /** The documents that pay this supplier or come from them. */
+  readonly supplierId?: string | null;
   /** Only what the caller created. */
   readonly createdByMe?: boolean | null;
   readonly page?: number;
@@ -170,8 +172,8 @@ export interface TransactionFilters {
 export interface CreateIncomeCommand {
   readonly date: string;
   readonly amount: number;
-  readonly accountId: string;
-  readonly categoryId: string;
+  readonly accountId: string | null;
+  readonly categoryId: string | null;
   readonly paymentMethod: PaymentMethod | null;
   readonly sourceSupplierId: string | null;
   readonly sourceText: string | null;
@@ -185,8 +187,8 @@ export interface CreateIncomeCommand {
 export interface CreateExpenseCommand {
   readonly date: string;
   readonly amount: number;
-  readonly accountId: string;
-  readonly categoryId: string;
+  readonly accountId: string | null;
+  readonly categoryId: string | null;
   readonly paymentMethod: PaymentMethod | null;
   readonly payeeSupplierId: string | null;
   readonly payeeFamilyId: string | null;
@@ -201,8 +203,8 @@ export interface CreateExpenseCommand {
 export interface CreateTransferCommand {
   readonly date: string;
   readonly amount: number;
-  readonly fromAccountId: string;
-  readonly toAccountId: string;
+  readonly fromAccountId: string | null;
+  readonly toAccountId: string | null;
   readonly paymentMethod: PaymentMethod | null;
   readonly reference: string | null;
   readonly notes: string | null;
@@ -238,4 +240,13 @@ export interface TransactionHistoryItem {
   readonly reason: string | null;
   readonly auditAction: string | null;
   readonly changedColumns: string | null;
+}
+
+/** The documents of `transactionIds`, or every one that waits on `fromFundId`. */
+export type ChangeFundCommand = { readonly fundId: string } & ({ readonly transactionIds: readonly string[] } | { readonly fromFundId: string });
+
+export interface ChangeFundResult {
+  readonly moved: number;
+  /** Left on the fund it had; `detail`: the reason, in Arabic. `number` is null for one the caller can't see. */
+  readonly skipped: readonly { readonly id: string; readonly number: string | null; readonly code: string; readonly detail: string }[];
 }

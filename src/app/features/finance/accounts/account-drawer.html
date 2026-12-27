@@ -62,10 +62,18 @@
       @if (canManage()) {
         <div class="doc-actions">
           <ams-button variant="secondary" size="sm" (click)="startEdit()">تعديل</ams-button>
+          @if (d.type === 'Cash' && d.isActive) {
+            <ams-button variant="secondary" size="sm" data-testid="account-set-main" [disabled]="busy()" (click)="toggleMain()">
+              {{ d.isMain ? 'إلغاء كونها الرئيسية' : 'اجعلها الخزينة الرئيسية' }}
+            </ams-button>
+          }
           <ams-button [variant]="d.isActive ? 'danger' : 'primary'" size="sm" [disabled]="busy()" (click)="toggleActive()">
             {{ d.isActive ? 'تعطيل الحساب' : 'تفعيل الحساب' }}
           </ams-button>
         </div>
+        @if (d.type === 'Cash' && d.isActive) {
+          <p class="hint">نافذة التحصيل تبدأ دائمًا بالخزينة الرئيسية للصندوق.</p>
+        }
         @if (d.isActive) {
           <p class="hint">لا يُعطَّل حساب رصيده غير صفر أو عليه مستندات مفتوحة.</p>
         }

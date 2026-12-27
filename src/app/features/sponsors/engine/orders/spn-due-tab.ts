@@ -38,17 +38,19 @@ export function lateDaysText(days: number): string {
 
 /**
  * «إجمالي المستحق»: the money of every due row - cash, held and in-kind (an in-kind row's amount is its value). `cashTotal` leaves
- * out held and in-kind rows, so the rows are added up here; when the server cut the list (10,000 rows) no sum is shown.
+ * out held and in-kind rows, so the API sends `dueTotal`. An older one does not: the rows are added up here, and when the server cut
+ * the list (10,000 rows) no sum is shown.
  */
 function totalDueKpi(d: SpnDueList): KpiItem {
   const sum = (rows: readonly SpnDueRow[]): number => rows.reduce((s, r) => s + r.amount, 0);
   const cut = d.rows.length < d.total;
+  const total = d.dueTotal ?? (cut ? null : sum(d.rows));
   const goods = d.rows.filter((r) => r.kind === 'Goods');
   return {
     key: 'total',
     label: 'إجمالي المستحق',
-    value: money(cut ? null : sum(d.rows)),
-    detail: cut ? 'البنود أكثر من أن تُجمع هنا - ضيّق الفترة' : goods.length ? `منه قيمة العيني: ${money(sum(goods))}` : null,
+    value: money(total),
+    detail: total === null ? 'البنود أكثر من أن تُجمع هنا - ضيّق الفترة' : goods.length && !cut ? `منه قيمة العيني: ${money(sum(goods))}` : null,
   };
 }
 

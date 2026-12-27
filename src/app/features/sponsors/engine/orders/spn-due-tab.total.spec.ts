@@ -61,4 +61,10 @@ describe('SpnDueTab «إجمالي المستحق»', () => {
     expect(tile('total')).toBe('—');
     expect(tile('total', 'detail')).toContain('ضيّق الفترة');
   });
+
+  it('shows the server\'s own total when it sends one, also for a list it cut', async () => {
+    const tile = await tiles({ to: '2026-12-26', total: 5, cashTotal: 500, heldTotal: 0, dueTotal: 1234.5, rows: [row('a1'), row('a2', { kind: 'Goods' })] });
+    expect(tile('total')).toBe('1,234.50 ج.م.');
+    expect(tile('total', 'detail')).toBeUndefined();
+  });
 });

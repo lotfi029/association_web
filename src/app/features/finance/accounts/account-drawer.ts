@@ -91,7 +91,9 @@ export class AccountDrawer {
   // ─── FRD band: type · number, status and fund chips ─────────────────────────────────────────────────────────
   protected readonly chips = computed<readonly DrawerChip[]>(() => {
     const d = safeValue(this.detail);
-    return d ? [{ label: activePill(d.isActive).label, tone: activePill(d.isActive).variant }, { label: d.fundNameAr, tone: 'neutral' }] : [];
+    if (!d) return [];
+    const main: DrawerChip[] = d.isMain ? [{ label: 'الخزينة الرئيسية', tone: 'accent' }] : [];
+    return [{ label: activePill(d.isActive).label, tone: activePill(d.isActive).variant }, ...main, { label: d.fundNameAr, tone: 'neutral' }];
   });
   protected readonly meta = computed(() => {
     const d = safeValue(this.detail);
@@ -226,6 +228,15 @@ export class AccountDrawer {
     await this.run(async () => {
       await firstValueFrom(this.api.setActive(d.id, !d.isActive));
       this.toast.show(d.isActive ? 'عُطّل الحساب.' : 'فُعّل الحساب.', 'success');
+    });
+  }
+
+  protected async toggleMain(): Promise<void> {
+    const d = safeValue(this.detail);
+    if (!d || this.busy()) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.setMain(d.id, !d.isMain));
+      this.toast.show(d.isMain ? 'لم تعد الخزينة الرئيسية.' : 'أصبحت الخزينة الرئيسية للصندوق.', 'success');
     });
   }
 

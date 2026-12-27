@@ -260,6 +260,25 @@ describe('TransactionCreateDrawer', () => {
     expect(writes()).toEqual([]);
   });
 
+  it('«حفظ كمسودة» needs the date alone', async () => {
+    const w = await open('Expense');
+    await w.press('dialog-save');
+    expect(writes()).toEqual([MAKE]);
+    expect(sent('POST', '/expenses')).toMatchObject({ amount: 0, accountId: null, categoryId: null });
+    expect(w.host.closes).toBe(1);
+
+    await w.show('Transfer');
+    await w.press('dialog-save');
+    expect(sent('POST', '/transfers')).toMatchObject({ amount: 0, fromAccountId: null, toAccountId: null });
+
+    calls = [];
+    await w.show('Income');
+    await w.fill('التاريخ', '');
+    await w.press('dialog-save');
+    expect(w.text('transaction-create-error')).toBe('ينقصه قبل الحفظ: التاريخ.');
+    expect(writes()).toEqual([]);
+  });
+
   it('without the permission to post, «حفظ كمسودة» is the one main button, and it closes the window', async () => {
     held = (p) => p !== 'Finance.Transactions.Submit';
     const w = await open('Expense');

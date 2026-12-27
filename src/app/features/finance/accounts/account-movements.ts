@@ -4,12 +4,13 @@ import { formatDateOnly, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { injectRecordOpener } from '@core/nav/record-window';
-import type { AccountStatement } from '@data/finance/models/finance-report.model';
+import type { AccountStatement, AccountStatementRow } from '@data/finance/models/finance-report.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsPager } from '@ui/pager/pager';
 import { safeHttpResource } from '@util/safe-resource';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { movementView } from './movement-view';
+import { OpeningBalanceDialog } from './opening-balance-dialog';
 
 /** Before any movement: the statement always asks from a day to a day. */
 const FIRST_DAY = '2000-01-01';
@@ -18,12 +19,12 @@ const PAGE_SIZE = 20;
 /**
  * Every movement on one account, newest first, each with the balance after it: `GET /reports/account-statement`
  * (`Finance.Reports.View`, the host's gate). With no dates it is the whole account, so its first row's balance is the
- * account's. A row opens its document in the document's own window; a movement of a fund the user may not see opens nothing
- * (`movementView`).
+ * account's. A row opens its document in the document's own window, and a starting balance, which has none, in
+ * `OpeningBalanceDialog`; a movement of a fund the user may not see opens nothing (`movementView`).
  */
 @Component({
   selector: 'app-account-movements',
-  imports: [AmsDateRange, AmsPager, RouterLink],
+  imports: [AmsDateRange, AmsPager, OpeningBalanceDialog, RouterLink],
   template: `
     <div class="moves__tools">
       <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [from]="from()" [to]="to()" (fromChange)="setFrom($event)" (toChange)="setTo($event)" />
@@ -81,6 +82,7 @@ const PAGE_SIZE = 20;
     } @else {
       <div class="drawer-loading">جارٍ التحميل…</div>
     }
+    <app-opening-balance-dialog [row]="opening()" [accountNameAr]="data()?.nameAr ?? ''" (closed)="opening.set(null)" />
   `,
   styles: `
     .moves__tools {
@@ -133,10 +135,17 @@ export class AccountMovements {
     const error = this.statement.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
+  protected readonly opening = signal<AccountStatementRow | null>(null);
   protected readonly rows = computed(() =>
     (this.data()?.rows ?? []).map((row) => {
       const view = movementView(row);
-      return { row, view, open: this.opener(view.documentId ? { kind: 'transaction', id: view.documentId } : null, () => this.documentChanged()) };
+      return {
+        row,
+        view,
+        open: view.isOpening
+          ? () => this.opening.set(row)
+          : this.opener(view.documentId ? { kind: 'transaction', id: view.documentId } : null, () => this.documentChanged()),
+      };
     }),
   );
   protected readonly reportQuery = computed(() => ({
@@ -161,6 +170,7 @@ export class AccountMovements {
         this.from.set('');
         this.to.set('');
         this.page.set(1);
+        this.opening.set(null);
       });
     });
   }

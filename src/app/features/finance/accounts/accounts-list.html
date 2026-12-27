@@ -80,6 +80,9 @@
                 <b>{{ row.nameAr }}</b>
                 <span class="frd-title__sub"><span dir="ltr">{{ row.number }}</span>@if (row.type === 'Bank' && row.bankName) { · {{ row.bankName }} }</span>
               </div>
+              @if (row.isMain) {
+                <ams-pill variant="accent" data-testid="account-main">الرئيسية</ams-pill>
+              }
               @if (!row.isActive) {
                 <ams-pill [variant]="activePill(row.isActive).variant">{{ activePill(row.isActive).label }}</ams-pill>
               }

@@ -122,6 +122,8 @@ export interface LoanWriteOffReversalItem {
 export interface LoanDetail {
   readonly loan: LoanListItem;
   readonly payoutNumber: string | null;
+  /** The payout document's account, waiting or posted; null on a waiting payout whose account is not chosen yet. */
+  readonly payoutAccountId?: string | null;
   readonly cancelReason: string | null;
   readonly notes: string | null;
   readonly schedule: readonly LoanInstallmentItem[];
@@ -210,7 +212,8 @@ export interface UpdateLoanRequest {
 
 /** `POST /loans/{id}/payout` (`PayoutRequest`: the field is `method`, C10). */
 export interface PayoutRequest {
-  readonly accountId: string;
+  /** Null only with `asDraft`: the account is chosen when the payout is posted. */
+  readonly accountId: string | null;
   readonly date: string | null;
   readonly method: string | null;
   readonly reference: string | null;

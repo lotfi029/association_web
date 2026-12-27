@@ -34,7 +34,8 @@ interface Refusal {
  * «ماذا بعد؟» from the chosen account's balance (one accounts call), and two actions:
  * - «ترحيل» (`…Submit` too): `POST /incomes|/expenses|/transfers`, the file, then `submit`, as one press (`DocumentPress`).
  *   Then this window gives way to the document's own (`app-transaction-drawer`), in the same place.
- * - «حفظ كمسودة»: the same without the submit; the window closes. Without `…Submit` it is the main button.
+ * - «حفظ كمسودة»: the same without the submit; the window closes. It needs the date alone: what is missing is asked before
+ *   «ترحيل», and a draft with no account waits on the general fund. Without `…Submit` it is the main button.
  * A press that fails keeps the window and everything typed, says why and what is saved; the next press goes on from there.
  *
  * `Finance.Transactions.Create` gates the window (the page only offers it then, and `send()` re-checks). Settles mode (R2W6,
@@ -182,15 +183,16 @@ export class TransactionCreateDrawer {
     }
   }
 
-  /** What the API would refuse before it saves anything: an incomplete document cannot be kept, not even as a draft. */
+  /** What the API would refuse before it saves anything. A draft may lack all but its date. */
   private incomplete(type: EditableTransactionType, post: boolean): boolean {
     const f = this.form();
-    const missing = missingFields({ ...f, type }).filter((m) => m.field !== 'categoryId' || !this.settlesEntryId());
+    const missing = missingFields({ ...f, type }).filter((m) => (post ? m.field !== 'categoryId' || !this.settlesEntryId() : m.field === 'date'));
     let what: string | null = null;
     let field: MissingField['field'] | undefined = missing[0]?.field;
     if (missing.length) what = `ينقصه قبل ${post ? 'الترحيل' : 'الحفظ'}: ${missing.map((m) => m.label).join('، ')}.`;
-    else if (!isMoney(f.amount, false)) [what, field] = ['أدخل مبلغًا أكبر من صفر بمنزلتين عشريتين على الأكثر.', 'amount'];
-    else if (type === 'Transfer' && f.fromAccountId === f.toAccountId) [what, field] = ['التحويل يحتاج حسابين مختلفين.', 'toAccountId'];
+    else if (post ? !isMoney(f.amount, false) : f.amount !== null && !isMoney(f.amount))
+      [what, field] = [`أدخل مبلغًا ${post ? 'أكبر من صفر' : 'غير سالب'} بمنزلتين عشريتين على الأكثر.`, 'amount'];
+    else if (type === 'Transfer' && f.fromAccountId && f.fromAccountId === f.toAccountId) [what, field] = ['التحويل يحتاج حسابين مختلفين.', 'toAccountId'];
     if (!what) return false;
     this.refused.set({ what, why: null, next: this.document().id() ? `${this.draftName()} محفوظة كما كانت.` : null });
     focusFormField(this.host, field);
@@ -258,8 +260,8 @@ export class TransactionCreateDrawer {
       reference: f.reference.trim() || null,
       notes: f.notes.trim() || null,
     };
-    if (this.type() === 'Transfer') return this.api.createTransfer({ ...common, fromAccountId: f.fromAccountId ?? '', toAccountId: f.toAccountId ?? '' });
-    const line = { ...common, accountId: f.accountId ?? '', categoryId: settlesEntryId ? NO_CATEGORY : (f.categoryId ?? ''), settlesEntryId };
+    if (this.type() === 'Transfer') return this.api.createTransfer({ ...common, fromAccountId: f.fromAccountId, toAccountId: f.toAccountId });
+    const line = { ...common, accountId: f.accountId, categoryId: settlesEntryId ? null : f.categoryId, settlesEntryId };
     const supplierId = settlesEntryId ? null : f.supplierId;
     const text = settlesEntryId ? null : f.partyText.trim() || null;
     return this.type() === 'Income'
@@ -292,6 +294,3 @@ export class TransactionCreateDrawer {
     };
   }
 }
-
-/** `CategoryId` is a non-nullable `Guid` on the command; with `SettlesEntryId` the API ignores it (forces its own). */
-const NO_CATEGORY = '00000000-0000-0000-0000-000000000000';

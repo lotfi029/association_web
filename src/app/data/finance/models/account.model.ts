@@ -23,6 +23,8 @@ export interface AccountSummary {
   /** FRD-A3: what the waiting documents (Draft / PendingApproval) would add and take when posted. */
   readonly pendingIn?: number | null;
   readonly pendingOut?: number | null;
+  /** «الخزينة الرئيسية»: the cash box its fund's collections start on; at most one per fund. */
+  readonly isMain?: boolean;
 }
 
 /** `AccountDetail` — `hasMovements`: a ledger row other than an Opening one exists (the fund and opening are locked). */
@@ -49,6 +51,8 @@ export interface AccountDetail {
   readonly lastReconciledOn?: string | null;
   readonly pendingIn?: number | null;
   readonly pendingOut?: number | null;
+  /** «الخزينة الرئيسية»: the cash box its fund's collections start on; at most one per fund. */
+  readonly isMain?: boolean;
 }
 
 /** `CreateAccountCommand` (`POST /accounts`). */

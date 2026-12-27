@@ -49,15 +49,19 @@ export function waitingText(f: FundSummary): string | null {
   return (f.waitingCount ?? 0) > 0 ? `مستندات لا تغيّر رصيده: ${f.waitingCount}` : null;
 }
 
-/** May an active fund stop: `never` (the general fund, and the other system funds, which the API always refuses),
- * `blocked` until its balance is zero and nothing waits to post on it, or `ready`. The API still decides. */
-export type FundStop = { readonly kind: 'ready' } | { readonly kind: 'never' | 'blocked'; readonly message: string };
+/** May an active fund stop: `never` (the general fund alone), `blocked` until its balance is zero, `ready`, or `ask`: with
+ * documents waiting on it, or the loans' fund, which takes no installment meanwhile. The API still decides. */
+export type FundStop =
+  | { readonly kind: 'ready' }
+  | { readonly kind: 'never' | 'blocked'; readonly message: string }
+  | { readonly kind: 'ask'; readonly waiting: number; readonly loans: boolean };
 
 export function fundStop(f: FundSummary): FundStop {
   if (f.kind === 'General') return { kind: 'never', message: 'صندوق الخير العام لا يُوقف أبدًا.' };
-  if (f.isSystem) return { kind: 'never', message: 'صندوق نظامي لا يُوقف.' };
   if (f.balance !== 0) return { kind: 'blocked', message: `يتوقف الصندوق حين يصبح رصيده صفرًا. رصيده الآن ${money(f.balance)}` };
-  return (f.waitingCount ?? 0) > 0 ? { kind: 'blocked', message: 'رصيده صفر، وعليه مستند ينتظر الترحيل: رحّله أو ألغِه أولًا.' } : { kind: 'ready' };
+  const waiting = f.waitingCount ?? 0;
+  const loans = f.kind === 'Loan';
+  return waiting > 0 || loans ? { kind: 'ask', waiting, loans } : { kind: 'ready' };
 }
 
 export interface FundsTotal {

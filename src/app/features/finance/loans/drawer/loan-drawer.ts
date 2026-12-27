@@ -158,7 +158,7 @@ export class LoanDrawer {
   // ─── the buttons ────────────────────────────────────────────────────────────────────────────
   protected readonly main = computed(() => {
     const d = this.loaded();
-    return d ? loanMain(d.loan, this.has) : null;
+    return d ? loanMain(d.loan, this.has, d.payoutAccountId !== null) : null;
   });
   protected readonly menu = computed(() => {
     const d = this.loaded();

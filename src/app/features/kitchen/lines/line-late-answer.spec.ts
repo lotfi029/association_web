@@ -81,7 +81,7 @@ describe('an answer that comes after another line was opened', () => {
   });
 
   it('a move of meals does not close the move open on it', async () => {
-    const line = await open({ status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 0 }, hold: { [`POST ${L1}/meals/to-warehouse`]: late }, read: { '/api/kitchen/lookups/warehouses': () => [{ id: 'wh1', code: 'W1', nameAr: 'المخزن الرئيسي', isActive: true, fundId: null }] } });
+    const line = await open({ status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 0 }, hold: { [`POST ${L1}/meals/to-warehouse`]: late }, read: { '/api/kitchen/lookups/warehouses': () => [{ id: 'wh1', code: 'W1', nameAr: 'المخزن الرئيسي', isActive: true }] } });
     await line.choose('meals-out');
     const warehouse = line.byId('line-move')!.querySelector('select')!;
     warehouse.value = 'wh1';

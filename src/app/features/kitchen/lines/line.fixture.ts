@@ -45,7 +45,6 @@ export interface LineWorld {
   /** The greatest number of servings the materials allow. */
   max: number;
   sponsorSupplierId: string | null;
-  fundId: string | null;
   extras: readonly ProductionExtraSummary[];
   costs: readonly LineOtherCost[];
   /** What the card's cost says besides its usual figures. */
@@ -85,7 +84,6 @@ export const newWorld = (over: Partial<LineWorld> = {}): LineWorld => ({
   otherBatches: [],
   max: 60,
   sponsorSupplierId: null,
-  fundId: 'f1',
   extras: [],
   costs: [],
   cost: {},
@@ -112,7 +110,7 @@ function line(w: LineWorld, id = 'l1') {
   return {
     id, number: 'KPO_0001', mealId: 'm1', mealNameAr: 'أرز بالدجاج', recipeVersionId: 'v1', recipeVersionCode: 'R1', sponsorSupplierId: w.sponsorSupplierId,
     plannedServings: 50, producedServings: w.runCount ? 50 : 0, openServings: w.runCount ? 0 : 50, plannedDate: '2026-12-25', status: w.status, closedReason: null, estReadyDate: null,
-    approvedAtUtc: null, runCount: w.runCount, nameAr: null, displayNameAr: 'غداء الجمعة', fundId: w.fundId, fundNameAr: 'صندوق المطبخ', warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ', notes: 'بلا ملح',
+    approvedAtUtc: null, runCount: w.runCount, nameAr: null, displayNameAr: 'غداء الجمعة', warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ', notes: 'بلا ملح',
   };
 }
 
@@ -174,8 +172,6 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
       return w.drafts;
     case '/api/inventory/items/i1/uoms':
       return [{ uomId: 'kg', nameAr: 'كجم', factor: 1, source: 'Stock' }, { uomId: 'bag', nameAr: 'شوال', factor: 25, source: 'Item' }];
-    case '/api/kitchen/lookups/funds':
-      return [{ id: 'f1', code: 'F1', nameAr: 'صندوق المطبخ', isActive: true }, { id: 'f2', code: 'F2', nameAr: 'صندوق الزكاة', isActive: true }];
     case '/api/kitchen/lookups/products':
       return [{ id: 'i3', sku: 'X', nameAr: 'ملح', unitNameAr: 'كجم', allowsFractions: true, isActive: true, stockUomId: 'kg', isTemplate: false }];
     case '/api/kitchen/meal-batches':

@@ -23,13 +23,11 @@ import { ToastBus } from '@util/toast-bus';
 
 interface Defaults {
   readonly warehouseId: string | null;
-  readonly fundId: string | null;
 }
 
 /**
  * «المخازن والقيم الافتراضية» (association_docs#101): the warehouses a production line may use, which of them a new line starts
- * with, and the fund it starts with. The default warehouse is chosen here only, and saved with the fund in one call
- * (`PUT /api/kitchen/settings`). Adding a warehouse is a card of its own; each card keeps what was chosen in it, and leaving asks
+ * with. The default is chosen here only (`PUT /api/kitchen/settings`). Adding a warehouse is a card of its own; each card keeps what was chosen in it, and leaving asks
  * about both. Read with `Kitchen.Settings.View`, changed with `Kitchen.Settings.Update`.
  */
 @Component({
@@ -51,39 +49,29 @@ export class WarehousesAndDefaults implements AsksBeforeLeaving {
 
   protected readonly settings = safeRxResource({ stream: () => this.api.settings() });
   protected readonly list = safeRxResource({ stream: () => this.api.kitchenWarehouses() });
-  protected readonly funds = safeRxResource({ params: this.forEdit, stream: () => this.lookups.funds() });
   protected readonly warehouses = safeRxResource({ params: this.forEdit, stream: () => this.lookups.warehouses('All') });
 
   // ─── the defaults ────────────────────────────────────────────────────────────────────────────────────────────────────
   private readonly saved = computed<Defaults | null>(() => {
     const [settings, rows] = [this.settings.value(), this.list.value()];
-    return settings && rows ? { fundId: settings.defaultFundId, warehouseId: rows.find((r) => r.isDefault)?.warehouseId ?? null } : null;
+    return settings && rows ? { warehouseId: rows.find((r) => r.isDefault)?.warehouseId ?? null } : null;
   });
   protected readonly edit = draftOver<Defaults>(() => this.saved());
   protected readonly saving = signal(false);
   protected readonly refusal = signal('');
 
-  /** The lookup lists the active funds: the saved one stays in the list under its own name. */
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => {
-    const { defaultFundId: id, defaultFundNameAr: name } = this.settings.value() ?? {};
-    const funds = (this.funds.value() ?? []).filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr }));
-    return id && !funds.some((f) => f.value === id) ? [{ value: id, label: name ?? '—' }, ...funds] : funds;
-  });
-
-  protected choose<K extends keyof Defaults>(key: K, value: Defaults[K]): void {
-    this.edit.set(key, value);
+  protected choose(warehouseId: string): void {
+    this.edit.set('warehouseId', warehouseId);
     this.refusal.set('');
   }
 
   protected async save(): Promise<void> {
-    const [form, saved] = [this.edit.form(), this.saved()];
-    if (!form || !saved) return;
+    const form = this.edit.form();
+    if (!form) return;
     this.refusal.set('');
     this.saving.set(true);
     try {
-      // An unchanged warehouse is left out (null keeps it): the API checks a sent one, and a stopped default would refuse the fund.
-      const defaultWarehouseId = form.warehouseId === saved.warehouseId ? null : form.warehouseId;
-      const now = await firstValueFrom(this.api.updateSettings({ defaultFundId: form.fundId, defaultWarehouseId }));
+      const now = await firstValueFrom(this.api.updateSettings({ defaultWarehouseId: form.warehouseId }));
       this.settings.value.set(now);
       this.list.value.update((rows) => rows?.map((r) => ({ ...r, isDefault: r.warehouseId === now.defaultWarehouseId })));
       this.edit.clear();

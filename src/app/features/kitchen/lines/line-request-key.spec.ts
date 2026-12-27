@@ -20,7 +20,7 @@ const SAVED = 'حُفظ هذا الطلب من قبل، ولم يتكرر. را�
 const done = (what: string) => `انقطع الاتصال قبل وصول الرد، ثم تبيّن أن ${what}. لا حاجة إلى إعادة المحاولة.`;
 const maybe = (what: string) => `انقطع الاتصال قبل وصول الرد، وقد يكون ${what}. راجع حالته قبل المحاولة مرة أخرى.`;
 const onTheWay = { id: 'po1', number: 'PO_1', status: 'InProgress' };
-const WAREHOUSE = { '/api/kitchen/lookups/warehouses': () => [{ id: 'wh1', code: 'W1', nameAr: 'المخزن الرئيسي', isActive: true, fundId: null }] };
+const WAREHOUSE = { '/api/kitchen/lookups/warehouses': () => [{ id: 'wh1', code: 'W1', nameAr: 'المخزن الرئيسي', isActive: true }] };
 
 const extra = (over: Partial<ProductionExtraSummary> = {}): ProductionExtraSummary => ({
   id: 'x9', number: 'KXR_000009', lineId: 'l1', lineNumber: 'KPO_0001', mealId: 'm1', mealNameAr: 'أرز بالدجاج', itemId: 'i3', itemNameAr: 'ملح', kind: 'OutsideRecipe',

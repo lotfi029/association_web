@@ -299,7 +299,8 @@ describe('KitchenLineWindow', () => {
     it('shows them, with the name of the sponsor', async () => {
       await open({ sponsorSupplierId: 's1' });
       const data = text(byId('line-data'));
-      for (const part of ['أرز بالدجاج', '50', '25/12/2026', 'الكفيلمحسن كريم', 'صندوق المطبخ', 'مخزن المطبخ', 'بلا ملح']) expect(data).toContain(part);
+      for (const part of ['أرز بالدجاج', '50', '25/12/2026', 'الكفيلمحسن كريم', 'مخزن المطبخ', 'بلا ملح']) expect(data).toContain(part);
+      expect(data).not.toContain('الصندوق');
     });
 
     it('a line with no sponsor says «بلا كفيل»', async () => {
@@ -314,7 +315,7 @@ describe('KitchenLineWindow', () => {
     });
 
     it.each<[string, readonly string[]]>([
-      ['Draft', ['اسم البند', 'الكفيل', 'عدد الحصص', 'التاريخ المخطط', 'نسخة الوصفة', 'الصندوق', 'مخزن المواد', 'ملاحظات']],
+      ['Draft', ['اسم البند', 'الكفيل', 'عدد الحصص', 'التاريخ المخطط', 'نسخة الوصفة', 'مخزن المواد', 'ملاحظات']],
       ['Ready', ['اسم البند', 'الكفيل']],
       ['Produced', ['اسم البند']],
     ])('%s: what can be changed is what could be changed before', async (status, expected) => {
@@ -322,7 +323,7 @@ describe('KitchenLineWindow', () => {
       await choose('edit');
       expect(dialogs().length).toBe(1);
       const shown = fields().join(' | ');
-      for (const name of ['اسم البند', 'الكفيل', 'عدد الحصص', 'التاريخ المخطط', 'نسخة الوصفة', 'الصندوق', 'مخزن المواد', 'ملاحظات']) expect(shown.includes(name), name).toBe(expected.includes(name));
+      for (const name of ['اسم البند', 'الكفيل', 'عدد الحصص', 'التاريخ المخطط', 'نسخة الوصفة', 'مخزن المواد', 'ملاحظات']) expect(shown.includes(name), name).toBe(expected.includes(name));
     });
 
     it('sends only what changed', async () => {
@@ -340,7 +341,7 @@ describe('KitchenLineWindow', () => {
       await type('عدد الحصص', '60');
       await click(byId('line-data-save'));
       expect(writes(w)).toMatchObject([
-        { method: 'PUT', url: LINE, body: { servings: 60, plannedDate: '2026-12-25', recipeVersionId: 'v1', fundId: 'f1', warehouseId: 'w1', setSources: true, notes: 'بلا ملح', setNotes: true } },
+        { method: 'PUT', url: LINE, body: { servings: 60, plannedDate: '2026-12-25', recipeVersionId: 'v1', warehouseId: 'w1', setSources: true, notes: 'بلا ملح', setNotes: true } },
       ]);
     });
 

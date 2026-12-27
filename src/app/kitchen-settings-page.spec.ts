@@ -24,7 +24,6 @@ const SETTINGS = `${API}/settings`;
 const WAREHOUSES = `${API}/warehouses`;
 const RETIREMENT = `${WAREHOUSES}/store-retirement`;
 const LEFTOVERS = `${API}/production-lines/leftovers`;
-const FUNDS = `${API}/lookups/funds`;
 const ALL_WAREHOUSES = `${API}/lookups/warehouses`;
 const CATEGORIES = `${API}/meal-categories`;
 const MEALS = `${API}/meals`;
@@ -41,12 +40,8 @@ const listed = (over: Partial<KitchenWarehouseItem>): KitchenWarehouseItem => ({
   id: 'k1', warehouseId: 'w1', warehouseCode: 'WH_1', warehouseNameAr: 'مخزن المطبخ', warehouseIsActive: true, isDefault: true, sortOrder: 1, openLines: 2, ...over,
 });
 const TWO = [listed({}), listed({ id: 'k2', warehouseId: 'w2', warehouseNameAr: 'مخزن الفرع', isDefault: false, sortOrder: 2, openLines: 0 })];
-const SAVED = { defaultFundId: 'f1', defaultFundNameAr: 'صندوق الإنتاج', defaultWarehouseId: 'w1', defaultWarehouseNameAr: 'مخزن المطبخ' };
-const FUND_LIST = [
-  { id: 'f1', code: 'F1', nameAr: 'صندوق الإنتاج', isActive: true },
-  { id: 'f2', code: 'F2', nameAr: 'الصندوق العام', isActive: true },
-];
-const WAREHOUSE_LIST = ['w1 مخزن المطبخ', 'w2 مخزن الفرع', 'w3 المخزن الرئيسي'].map((x) => ({ id: x.slice(0, 2), code: x.slice(0, 2), nameAr: x.slice(3), isActive: true, fundId: null }));
+const SAVED = { defaultWarehouseId: 'w1', defaultWarehouseNameAr: 'مخزن المطبخ' };
+const WAREHOUSE_LIST = ['w1 مخزن المطبخ', 'w2 مخزن الفرع', 'w3 المخزن الرئيسي'].map((x) => ({ id: x.slice(0, 2), code: x.slice(0, 2), nameAr: x.slice(3), isActive: true }));
 const NONE = { status: 'None', code: null, message: null, atUtc: null };
 
 /** «الإعدادات» of the kitchen as a person uses it: the real route, sections and redirects, and only the server answered here. */
@@ -157,44 +152,35 @@ describe('the kitchen\'s «الإعدادات»', () => {
     const done = (heading: string): string => words(card(heading).querySelector('[data-testid="settings-saved"]'));
     const start = async (held: readonly string[] = MANAGER, over: Readonly<Record<string, unknown>> = {}): Promise<void> => {
       await open(held, '/kitchen/setup?tab=production-settings');
-      await answer({ [SETTINGS]: SAVED, [WAREHOUSES]: TWO, [FUNDS]: FUND_LIST, [ALL_WAREHOUSES]: WAREHOUSE_LIST, [RETIREMENT]: NONE, ...over });
+      await answer({ [SETTINGS]: SAVED, [WAREHOUSES]: TWO, [ALL_WAREHOUSES]: WAREHOUSE_LIST, [RETIREMENT]: NONE, ...over });
     };
     const put = () => http.expectOne({ method: 'PUT', url: SETTINGS });
 
-    it('sets the default warehouse in one place, with the kitchen warehouses and the default fund', async () => {
+    it('sets the default warehouse in one place, with the kitchen warehouses', async () => {
       await start();
       expect(page.all('[data-testid="kw-rows"] li').map((li) => [...li.querySelectorAll('label strong, label .kw-meta, label ams-pill')].map(words))).toEqual([
         ['مخزن المطبخ', 'بنود مفتوحة: 2', 'الافتراضي'],
         ['مخزن الفرع', 'لا بنود مفتوحة'],
       ]);
       expect(chosen()).toContain('مخزن المطبخ');
-      expect(page.field('الصندوق الافتراضي').value).toBe('f1');
+      expect(page.has('الصندوق الافتراضي')).toBe(false);
       // Nowhere else on the page: no second list of the default, no «اجعله الافتراضي».
       expect(page.has('المخزن الافتراضي')).toBe(false);
       expect(words(root())).not.toContain('اجعله');
     });
 
-    it('one save sends the fund and the warehouse in one call, and says so', async () => {
+    it('a save sends the warehouse, and says so', async () => {
       await start();
       await pick('مخزن الفرع');
-      await page.type(page.field('الصندوق الافتراضي'), 'f2');
-      await page.press('حفظ القيم الافتراضية');
+      await page.press('حفظ المخزن الافتراضي');
       const call = put();
-      expect(call.request.body).toEqual({ defaultFundId: 'f2', defaultWarehouseId: 'w2' });
-      call.flush({ defaultFundId: 'f2', defaultFundNameAr: 'الصندوق العام', defaultWarehouseId: 'w2', defaultWarehouseNameAr: 'مخزن الفرع' });
+      expect(call.request.body).toEqual({ defaultWarehouseId: 'w2' });
+      call.flush({ defaultWarehouseId: 'w2', defaultWarehouseNameAr: 'مخزن الفرع' });
       await settle();
       expect(done('مخازن المطبخ')).toBe('تم الحفظ');
       expect(chosen()).toContain('الافتراضي');
       expect(chosen()).toContain('مخزن الفرع');
-      expect(page.field('الصندوق الافتراضي').value).toBe('f2');
       http.expectNone((r) => r.url.endsWith('/default'));
-    });
-
-    it('a warehouse that was not changed is not sent: a stopped one would refuse the fund with it', async () => {
-      await start(MANAGER, { [WAREHOUSES]: [listed({ warehouseIsActive: false }), TWO[1]] });
-      await page.type(page.field('الصندوق الافتراضي'), '');
-      await page.press('حفظ القيم الافتراضية');
-      expect(put().request.body).toEqual({ defaultFundId: null, defaultWarehouseId: null });
     });
 
     it('a stopped warehouse cannot be chosen as the default', async () => {
@@ -206,7 +192,7 @@ describe('the kitchen\'s «الإعدادات»', () => {
     it('a refused save shows the server\'s sentence in the card and keeps what was chosen', async () => {
       await start();
       await pick('مخزن الفرع');
-      await page.press('حفظ القيم الافتراضية');
+      await page.press('حفظ المخزن الافتراضي');
       const { body, options } = refusal('KitchenWarehouse.NotOnList', 'المخزن ليس من مخازن المطبخ.');
       put().flush(body, options);
       await settle();
@@ -286,14 +272,11 @@ describe('the kitchen\'s «الإعدادات»', () => {
 
     it('a person who may not edit reads only, and nothing is asked for that they cannot use', async () => {
       await open(COOK, '/kitchen/setup?tab=production-settings');
-      expect([FUNDS, ALL_WAREHOUSES].filter(asked)).toEqual([]);
+      expect(asked(ALL_WAREHOUSES)).toBe(false);
       await answer({ [SETTINGS]: SAVED, [WAREHOUSES]: TWO, [RETIREMENT]: NONE });
       expect(chosen()).toContain('مخزن المطبخ');
       expect(radios().every((r) => r.disabled)).toBe(true);
-      const fund = page.field('الصندوق الافتراضي');
-      expect(fund.disabled).toBe(true);
-      expect(words(fund.querySelector('option:checked'))).toBe('صندوق الإنتاج');
-      for (const label of ['حفظ القيم الافتراضية', 'إضافة المخزن', 'إزالة']) expect(page.buttons()).not.toContain(label);
+      for (const label of ['حفظ المخزن الافتراضي', 'إضافة المخزن', 'إزالة']) expect(page.buttons()).not.toContain(label);
       expect(page.has('المخزن')).toBe(false);
     });
 
@@ -310,7 +293,6 @@ describe('the kitchen\'s «الإعدادات»', () => {
     describe('leaving', () => {
       const typed: readonly (readonly [string, () => Promise<void>])[] = [
         ['a default warehouse', () => pick('مخزن الفرع')],
-        ['a default fund', () => page.type(page.field('الصندوق الافتراضي'), 'f2')],
         ['a warehouse to add', () => page.type(page.field('المخزن'), 'w3')],
       ];
       it.each(typed)('another section asks first about %s that is not saved', async (_what, change) => {

@@ -52,7 +52,7 @@ export class BuyStep implements LineStep {
   );
   protected readonly target = computed<PurchaseTarget>(() => {
     const l = this.store.line();
-    return { lineId: this.store.id(), warehouseId: l?.warehouseId ?? null, warehouseNameAr: l?.warehouseNameAr ?? null, fundId: l?.fundId ?? null };
+    return { lineId: this.store.id(), warehouseId: l?.warehouseId ?? null, warehouseNameAr: l?.warehouseNameAr ?? null };
   });
 
   label(): string | null {

@@ -93,22 +93,21 @@ describe('ProductionLinesList: `?new=1` and the production settings', () => {
   /** The labels of the window's fields: one with no default is asked for, one with a default is under the details. */
   const labels = (): (string | undefined)[] => [...window_()!.querySelectorAll('label')].map((l) => l.textContent?.trim());
 
-  it('never reads them for who may not, and the window asks for the fund and the warehouse', async () => {
+  it('never reads them for who may not, and the window asks for the warehouse', async () => {
     await open('Kitchen.Production.View', 'Kitchen.Production.Create');
     http.expectNone(SETTINGS);
     http.expectOne('/api/kitchen/warehouses').flush([]);
     await settle();
     expect(window_()?.textContent).toContain('بند إنتاج جديد');
-    expect(labels()).toEqual(expect.arrayContaining(['الصندوق', 'المخزن']));
+    expect(labels()).toEqual(expect.arrayContaining(['المخزن']));
   });
 
   it('reads them as the window opens for who may, and starts with the defaults', async () => {
     await open('Kitchen.Production.View', 'Kitchen.Production.Create', 'Kitchen.Settings.View');
     expect(window_()).not.toBeNull();
-    http.expectOne(SETTINGS).flush({ defaultFundId: 'f1', defaultWarehouseId: 'w1' });
+    http.expectOne(SETTINGS).flush({ defaultWarehouseId: 'w1' });
     await settle();
     expect(labels()).toContain('عدد الحصص');
-    expect(labels()).not.toContain('الصندوق');
     expect(labels()).not.toContain('المخزن');
   });
 });

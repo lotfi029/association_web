@@ -9,7 +9,6 @@ import type { ResolvableUom } from '@data/inventory/models/item.model';
 import type { PurchaseOrderSummary } from '@data/inventory/models/purchase-order.model';
 import { PurchaseOrdersApiService } from '@data/inventory/purchase-orders-api.service';
 import { kitchenItemSearch } from '@data/kitchen/kitchen-item-search';
-import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import type { CreateLinePurchaseOrderRequest, LinePurchaseItem } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsButton } from '@ui/button/button';
@@ -35,7 +34,6 @@ export interface PurchaseTarget {
   readonly lineId: string | null;
   readonly warehouseId: string | null;
   readonly warehouseNameAr: string | null;
-  readonly fundId: string | null;
 }
 
 /** What `read()` gives the host: the call's body but for its lines. */
@@ -63,7 +61,7 @@ let purchaseRowsIds = 0;
 
 /**
  * association_docs#91: the rows of a purchase (quantity, unit, price, remove, add an item) with its supplier, and under
- * «المزيد من التفاصيل» its fund, delivery date, notes and the draft order to add to. Like `ams-receive-rows` it has no
+ * «المزيد من التفاصيل» its delivery date, notes and the draft order to add to. Like `ams-receive-rows` it has no
  * window, no button and sends nothing: the host's button calls `read()` (null, with the reason shown here, when something
  * is wrong), sends the entry, and calls `reset()` to start over. Until a row is touched it follows `items`.
  *
@@ -78,7 +76,6 @@ let purchaseRowsIds = 0;
 })
 export class KitchenPurchaseRows {
   private readonly itemsApi = inject(ItemsApiService);
-  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly orders = inject(PurchaseOrdersApiService);
   private readonly permissions = inject(PermissionService);
   private readonly reference = inject(ReferenceStore);
@@ -195,15 +192,6 @@ export class KitchenPurchaseRows {
   protected readonly notes = signal('');
   protected readonly deliveryDate = signal<string | null>(null);
 
-  /** undefined = the target's own; null = left to the line. */
-  protected readonly chosenFund = signal<string | null | undefined>(undefined);
-  protected readonly fundId = computed(() => (this.chosenFund() === undefined ? this.target().fundId : this.chosenFund()!));
-  private readonly funds = safeRxResource({ params: () => this.details() || undefined, stream: () => this.lookups.funds() });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'صندوق البند' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
-
   /** What the API lets read the orders (`GET /api/inventory/purchase-orders`). */
   private readonly canListOrders = computed(() => this.permissions.hasAny(PURCHASE_ORDER_READ));
   /** Items join only a draft delivered to the same warehouse. */
@@ -232,7 +220,6 @@ export class KitchenPurchaseRows {
       Object.keys(this.typed()).length > 0 ||
       this.removed().size > 0 ||
       this.added().length > 0 ||
-      this.chosenFund() !== undefined ||
       !!(this.supplierId() || this.notes().trim() || this.deliveryDate() || this.draftId()),
   );
 
@@ -261,7 +248,6 @@ export class KitchenPurchaseRows {
     this.problem.set(null);
     const draft = this.draft();
     return {
-      fundId: this.fundId(),
       supplierId: this.supplierId(),
       purchaseOrderId: draft?.id ?? null,
       requestedDeliveryDate: this.deliveryDate() || null,
@@ -290,7 +276,6 @@ export class KitchenPurchaseRows {
     this.products.clear();
     this.details.set(false);
     this.supplierId.set(null);
-    this.chosenFund.set(undefined);
     this.deliveryDate.set(null);
     this.notes.set('');
     this.draftId.set(null);

@@ -6,7 +6,7 @@ import { KitchenPurchaseRows, type PurchaseFill, type PurchaseTarget } from './p
 
 const RICE: PurchaseFill = { itemId: 'i1', nameAr: 'أرز', quantity: 50, unitPrice: 30, lineId: 'l1' };
 const OIL: PurchaseFill = { itemId: 'i2', nameAr: 'زيت', quantity: 2, unitPrice: null, lineId: 'l1' };
-const LINE: PurchaseTarget = { lineId: 'l1', warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ', fundId: 'f1' };
+const LINE: PurchaseTarget = { lineId: 'l1', warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ' };
 
 /** association_docs#91: the rows of a purchase, for a line's «الآن» and a new line (#93). */
 describe('KitchenPurchaseRows', () => {
@@ -66,7 +66,7 @@ describe('KitchenPurchaseRows', () => {
   it('reads what it was filled with, ready to send and to start', async () => {
     await show([RICE, OIL]);
     expect(read()).toEqual({
-      fundId: 'f1', supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: null, sendForApproval: true,
+      supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: null, sendForApproval: true,
       items: [
         { itemId: 'i1', quantity: 50, uomId: null, unitPrice: 30, lineId: 'l1' },
         { itemId: 'i2', quantity: 2, uomId: null, unitPrice: null, lineId: 'l1' },
@@ -216,22 +216,21 @@ describe('KitchenPurchaseRows', () => {
     expect(text(el().querySelector('[role="alert"]'))).toBe('أضف صنفًا واحدًا على الأقل.');
   });
 
-  it('serves a line that does not exist yet: its items name no line, and the order follows the chosen fund', async () => {
-    await show([{ ...RICE, lineId: null }], { target: { lineId: null, warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ', fundId: 'f2' } });
-    expect(read()).toMatchObject({ fundId: 'f2', items: [{ itemId: 'i1', lineId: null }] });
+  it('serves a line that does not exist yet: its items name no line', async () => {
+    await show([{ ...RICE, lineId: null }], { target: { lineId: null, warehouseId: 'w1', warehouseNameAr: 'مخزن المطبخ' } });
+    expect(read()).toMatchObject({ items: [{ itemId: 'i1', lineId: null }] });
   });
 
-  it('keeps the rest under «المزيد من التفاصيل»: fund, delivery date, notes and the drafts of the same warehouse', async () => {
+  it('keeps the rest under «المزيد من التفاصيل»: delivery date, notes and the drafts of the same warehouse', async () => {
     await show([RICE], { world: { drafts: [{ id: 'po7', number: 'PO_7', supplierId: null, supplierNameAr: null, orderedQuantity: 1 }] } });
-    expect(control('الصندوق')).toBeNull();
     await click(el().querySelector<HTMLElement>('[data-testid="purchase-more"]')!);
     expect(text(el())).toContain('مخزن المطبخ');
-    await type(control('الصندوق'), 'f2');
+    expect(control('الصندوق')).toBeNull();
     await type(control('ملاحظات (اختياري)'), ' عاجل ');
-    expect(read()).toMatchObject({ fundId: 'f2', notes: 'عاجل', sendForApproval: true });
-    // A draft keeps its own fund and notes, and is not started with what others put in it.
+    expect(read()).toMatchObject({ notes: 'عاجل', sendForApproval: true });
+    // A draft keeps its own notes, and is not started with what others put in it.
     await type(control('أمر الشراء'), 'po7');
-    expect([control('الصندوق'), control('ملاحظات (اختياري)')]).toEqual([null, null]);
+    expect(control('ملاحظات (اختياري)')).toBeNull();
     expect(fixture.componentInstance.draft()?.id).toBe('po7');
     expect(read()).toMatchObject({ purchaseOrderId: 'po7', sendForApproval: false });
   });

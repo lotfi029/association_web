@@ -159,7 +159,7 @@
               d.allowNegative ? 'منع الرصيد تحت الصفر' : 'السماح برصيد تحت الصفر'
             }}</ams-button>
           }
-          <span class="muted">{{ d.allowNegative ? 'تُرحَّل المدفوعات منه وإن زادت على رصيده.' : 'لا يُرحَّل منه أكثر من رصيده.' }}</span>
+          <span class="muted">{{ d.allowNegative ? 'إعداد محفوظ لم يبدأ العمل به بعد: ما زال لا يُرحَّل منه أكثر من رصيده.' : 'لا يُرحَّل منه أكثر من رصيده.' }}</span>
         </div>
         <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'negative' }" />
 

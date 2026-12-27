@@ -27,7 +27,7 @@ export interface FundSummary {
   readonly waitingIn?: number;
   readonly waitingOut?: number;
   readonly waitingCount?: number;
-  /** «يسمح بالسالب»: money may leave the fund though it takes it below zero. */
+  /** «يسمح بالسالب»: stored only; no posting reads it yet (association_docs#157). */
   readonly allowNegative: boolean;
   /** The module the fund serves; one active fund at most serves each. */
   readonly servesModule: FundModule | null;
@@ -36,7 +36,7 @@ export interface FundSummary {
 export type FundModule = 'Inventory' | 'Kitchen' | 'Needs' | 'Sponsorships' | 'Loans';
 
 /** One change of a fund (`GET /funds/{id}/changes`, `Finance.Funds.View`), newest first. `from` / `to` as text: `true` / `false`, a
- * module's name, a fund's name, or null. */
+ * module's name, the fund's own name, or null. */
 export interface FundChange {
   readonly atUtc: string;
   readonly field: 'Created' | 'NameAr' | 'IsActive' | 'AllowNegative' | 'ServesModule';

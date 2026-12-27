@@ -209,7 +209,7 @@ describe('FundDrawer', () => {
     await pick('Needs');
     expect(writes()).toEqual([['PUT', `${API}/f1/module`, { module: 'Needs' }]]);
     expect(select().value).toBe('Needs');
-    onWrite = () => throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Finance.FundModuleTaken', detail: 'صندوق آخر يخدم هذه الوحدة.' } }));
+    onWrite = () => throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Finance.FundModuleTaken', status: 409, detail: 'صندوق آخر يخدم هذه الوحدة.' } }));
     await pick('Kitchen');
     expect(text(by('fund-error'))).toBe('صندوق آخر يخدم هذه الوحدة.');
     expect(select().value).toBe('Needs');

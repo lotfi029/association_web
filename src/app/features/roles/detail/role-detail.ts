@@ -3,7 +3,7 @@ import { Component, computed, effect, inject, input, output, signal } from '@ang
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { HrPermissions, IdentityPermissions, SettingsPermissions } from '@core/permissions/permissions';
+import { IdentityPermissions } from '@core/permissions/permissions';
 import { roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -23,26 +23,9 @@ import { AmsRecordTop } from '@ui/record-top/record-top';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember, UpdateRoleBody } from '../models/role.model';
 import { RoleFacts } from '../record/role-facts';
 import { RoleMembers } from '../record/role-members';
-import { roleKind } from '../role-words';
+import { roleDescription, roleKind } from '../role-words';
 import { RoleApiService } from '../services/role-api.service';
 import { safeHttpResource } from '@util/safe-resource';
-
-/** Every permission string this client knows, flattened at runtime from the same nested
- * constants the guards/directives use — the fallback catalog when `/api/permissions/catalog`
- * fails (since RR its gate takes `Identity.Roles.View` too, the page's own permission). `labelAr` is the permission string
- * itself — there is no real Arabic label available without the real catalog; better than an empty tab. */
-function fallbackCatalog(): readonly PermissionMatrixEntry[] {
-  const all = [
-    ...Object.values(HrPermissions.Employees),
-    ...Object.values(HrPermissions.Departments),
-    ...Object.values(IdentityPermissions.Roles),
-    ...Object.values(SettingsPermissions),
-  ];
-  return all.map((permission) => {
-    const [module, entity] = permission.split('.');
-    return { permission, module, entity, action: permission.split('.')[2] ?? '', labelAr: permission, isDangerous: false };
-  });
-}
 
 interface InfoFormModel {
   name: string;
@@ -52,7 +35,7 @@ interface InfoFormModel {
 
 /**
  * The body of a role's page (association_docs#183): its name with where it stands, its facts, the permissions, the members.
- * The name and description are edited in a window; a role of the association's own is deleted through a confirm. The
+ * The name and description are edited in a window; any role but a system role is deleted through a confirm. The
  * permissions card models the desired state as a complete `Set<string>` (matching
  * `SetRolePermissionsCommand`'s full-replace contract) — `added`/`removed` are derived from it
  * only for the own-role elevation guard (`Role.CannotElevateOwnRole`), never modelled as
@@ -75,6 +58,7 @@ export class RoleDetailView {
   readonly deleted = output<void>();
 
   protected readonly roleLabel = roleLabel;
+  protected readonly description = roleDescription;
 
   protected readonly detail = safeHttpResource<RoleDetail>(() => {
     const id = this.roleId();
@@ -101,27 +85,11 @@ export class RoleDetailView {
     return id ? `/api/roles/${id}/members` : undefined;
   });
 
-  private readonly catalogResource = safeHttpResource<readonly PermissionCatalogEntry[]>(
+  protected readonly catalogResource = safeHttpResource<readonly PermissionCatalogEntry[]>(
     () => '/api/permissions/catalog',
   );
 
-  protected readonly catalog = computed<readonly PermissionMatrixEntry[]>(() => {
-    const real = this.catalogResource.value();
-    if (real) {
-      return real.map((e) => ({
-        permission: e.permission,
-        module: e.module,
-        entity: e.entity,
-        action: e.action,
-        labelAr: e.labelAr,
-        isDangerous: e.isDangerous,
-        impliedBy: e.impliedBy,
-      }));
-    }
-    return this.catalogResource.error() ? fallbackCatalog() : [];
-  });
-
-  protected readonly usingFallbackCatalog = computed(() => !this.catalogResource.value() && !!this.catalogResource.error());
+  protected readonly catalog = computed<readonly PermissionMatrixEntry[]>(() => this.catalogResource.value() ?? []);
 
   // ─── info ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
@@ -254,14 +222,10 @@ export class RoleDetailView {
     return new Set([...this.baselinePermissions()].filter((p) => !desired.has(p)));
   });
 
-  /** One line per changed permission: its Arabic label (the catalog's; the raw string, shown `dir="ltr"`, only with the
-   * fallback catalog). */
+  /** One line per changed permission, by its Arabic name. */
   protected readonly changeLines = computed(() => {
     const labels = new Map(this.catalog().map((e) => [e.permission, e.labelAr]));
-    const line = (p: string) => {
-      const label = labels.get(p) ?? p;
-      return { permission: p, label, latin: label === p };
-    };
+    const line = (p: string) => ({ permission: p, label: labels.get(p) ?? p });
     return {
       added: [...this.added()].sort().map(line),
       removed: [...this.removed()].sort().map(line),

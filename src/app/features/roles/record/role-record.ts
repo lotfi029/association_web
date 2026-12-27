@@ -7,7 +7,7 @@ import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { roleLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember } from '../models/role.model';
-import { moduleShares, roleKind } from '../role-words';
+import { moduleShares, roleDescription, roleKind } from '../role-words';
 import { RoleFacts } from './role-facts';
 import { RoleMembers } from './role-members';
 
@@ -51,7 +51,7 @@ export class RoleRecord {
   });
   protected readonly meta = computed(() => {
     const r = this.role();
-    return r ? r.description || 'لا يوجد وصف' : null;
+    return r ? roleDescription(r) : null;
   });
   protected readonly shares = computed(() => {
     const [role, catalog] = [this.role(), this.catalog.value()];

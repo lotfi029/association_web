@@ -1,9 +1,9 @@
 <ams-record-top [heading]="heading()" backLabel="الأدوار والصلاحيات" backLink="/roles">
   @if (kind(); as k) {
-    <ams-pill recordStatus [variant]="k.tone!">{{ k.label }}</ams-pill>
+    <ams-pill recordStatus [variant]="k.tone">{{ k.label }}</ams-pill>
   }
   @if (detail.value(); as d) {
-    <span recordMeta>{{ d.description || 'لا يوجد وصف' }}</span>
+    <span recordMeta>{{ description(d) }}</span>
   }
   @if (detail.hasValue() && canUpdate()) {
     <ams-button recordActions variant="secondary" data-testid="role-edit" (click)="startEditInfo()">تعديل الاسم والوصف</ams-button>
@@ -23,19 +23,19 @@
     </ams-card>
 
     <ams-card heading="الصلاحيات" subheading="ما يستطيع أعضاء هذا الدور فعله.">
-      @if (usingFallbackCatalog()) {
-        <p class="rd-fallback">
-          تعذّر تحميل كتالوج الصلاحيات الكامل (يتطلب صلاحية إسناد الصلاحيات للموظفين).
-          تُعرض أسماء الصلاحيات كما هي دون تسميات عربية.
-        </p>
+      @if (catalogResource.hasValue()) {
+        <ams-permission-matrix
+          mode="boolean"
+          [catalog]="catalog()"
+          [rows]="permissionRows()"
+          [readOnly]="!canUpdate()"
+          (stateChanged)="onPermissionChanged($event)"
+        />
+      } @else if (catalogResource.error()) {
+        <ams-load-error [compact]="true" message="تعذّر تحميل الصلاحيات." (retried)="catalogResource.reload()" />
+      } @else {
+        <ams-loading [compact]="true" />
       }
-      <ams-permission-matrix
-        mode="boolean"
-        [catalog]="catalog()"
-        [rows]="permissionRows()"
-        [readOnly]="!canUpdate()"
-        (stateChanged)="onPermissionChanged($event)"
-      />
       @if (permissionsError(); as msg) {
         <p class="rd-error">{{ msg }}</p>
       }
@@ -92,7 +92,7 @@
       <h3 class="rd-change-title">تُضاف ({{ changeLines().added.length }})</h3>
       <ul class="rd-change-list" data-testid="role-save-added">
         @for (p of changeLines().added; track p.permission) {
-          <li>@if (p.latin) { <bdi dir="ltr">{{ p.label }}</bdi> } @else { {{ p.label }} }</li>
+          <li>{{ p.label }}</li>
         }
       </ul>
     }
@@ -100,7 +100,7 @@
       <h3 class="rd-change-title">تُزال ({{ changeLines().removed.length }})</h3>
       <ul class="rd-change-list" data-testid="role-save-removed">
         @for (p of changeLines().removed; track p.permission) {
-          <li>@if (p.latin) { <bdi dir="ltr">{{ p.label }}</bdi> } @else { {{ p.label }} }</li>
+          <li>{{ p.label }}</li>
         }
       </ul>
     }

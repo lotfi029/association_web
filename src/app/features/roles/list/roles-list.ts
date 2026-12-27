@@ -19,7 +19,7 @@ import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import type { CreateRoleBody, RoleSummary } from '../models/role.model';
 import { RoleRecord } from '../record/role-record';
-import { ROLE_GROUPS, roleGroup, roleKind } from '../role-words';
+import { ROLE_GROUPS, roleDescription, roleGroup, roleKind } from '../role-words';
 import { RoleApiService } from '../services/role-api.service';
 
 type RoleList = 'all' | 'changed' | 'own' | 'empty';
@@ -93,6 +93,7 @@ export class RolesListPage {
   // ─── the rows ─────────────────────────────────────────────────────────────────────────────
   protected readonly columns = COLUMNS;
   protected readonly kind = roleKind;
+  protected readonly description = roleDescription;
   protected readonly rowId = (r: RoleSummary): string => r.id;
   protected readonly cellText = (r: RoleSummary, key: string): string => String(key === 'members' ? r.memberCount : r.permissionCount);
   protected label(r: RoleSummary): string {

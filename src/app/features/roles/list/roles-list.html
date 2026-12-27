@@ -42,11 +42,11 @@
           <div class="role">
             <!-- The row takes the keyboard (Enter opens it); the link is for the mouse: a new tab, a copied address. -->
             <a tabindex="-1" [routerLink]="[]" [queryParams]="{ open: row.id }" queryParamsHandling="merge" [replaceUrl]="true" [attr.data-testid]="'role-open-' + row.name">{{ label(row) }}</a>
-            <span>{{ row.description || 'لا يوجد وصف' }}</span>
+            <span>{{ description(row) }}</span>
           </div>
         </ng-template>
         <ng-template amsCellTemplate="kind" let-row>
-          <ams-pill [variant]="kind(row).tone!">{{ kind(row).label }}</ams-pill>
+          <ams-pill [variant]="kind(row).tone">{{ kind(row).label }}</ams-pill>
         </ng-template>
       </ams-table>
     </ams-card>

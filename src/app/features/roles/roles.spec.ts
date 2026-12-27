@@ -58,9 +58,12 @@ interface Api {
   readonly roles?: readonly RoleSummary[];
   readonly detail?: RoleDetail | null;
   readonly members?: readonly RoleMember[];
+  /** The catalog's first read fails; the next ones answer. */
+  readonly catalogFailsOnce?: boolean;
 }
 
-async function open(held: readonly string[], url = '/roles', { roles = ROLES, detail: one = detail(), members = MEMBERS }: Api = {}) {
+async function open(held: readonly string[], url = '/roles', { roles = ROLES, detail: one = detail(), members = MEMBERS, catalogFailsOnce = false }: Api = {}) {
+  let catalogFails = catalogFailsOnce;
   const side = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }];
   TestBed.configureTestingModule({
     providers: [
@@ -85,7 +88,10 @@ async function open(held: readonly string[], url = '/roles', { roles = ROLES, de
         if (r.cancelled) continue;
         const path = r.request.url;
         if (path === '/api/roles') r.flush(roles);
-        else if (path === '/api/permissions/catalog') r.flush(CATALOG);
+        else if (path === '/api/permissions/catalog' && catalogFails) {
+          catalogFails = false;
+          r.flush({ title: 'x' }, { status: 500, statusText: 'x' });
+        } else if (path === '/api/permissions/catalog') r.flush(CATALOG);
         else if (!one) r.flush({ title: 'Role.NotFound' }, { status: 404, statusText: 'x' });
         else r.flush(path.endsWith('/members') ? members : one);
       }
@@ -276,6 +282,16 @@ describe('a role\'s page', () => {
     expect(text()).toContain('للعرض فقط. تعديل الأدوار لمدير النظام.');
     expect(root.querySelector('[data-testid="role-edit"], [data-testid="role-delete"]')).toBeNull();
     expect(button('حفظ التغييرات')).toBeUndefined();
+  });
+
+  it('permissions that did not load are never shown as codes: it says so and tries again', async () => {
+    const { root, text, press } = await open(ADMIN, '/roles/r-fin', { catalogFailsOnce: true });
+    expect(text()).toContain('تعذّر تحميل الصلاحيات.');
+    expect(text()).not.toMatch(/HR\.|Identity\./);
+    expect(root.querySelector('ams-permission-matrix')).toBeNull();
+    await press('إعادة المحاولة');
+    await press('فتح الكل');
+    expect(text()).toContain('إدارة الصناديق');
   });
 
   it('the permissions are edited and saved here', async () => {

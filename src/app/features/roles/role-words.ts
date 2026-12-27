@@ -1,4 +1,4 @@
-import type { DrawerChip } from '@ui/drawer/drawer';
+import type { PillVariant } from '@ui/pill/pill';
 import { countAr } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
 import type { PermissionCatalogEntry, RoleSummary } from './models/role.model';
@@ -20,11 +20,18 @@ export function roleGroup(role: Pick<RoleSummary, 'area'>): (typeof ROLE_GROUPS)
   return ROLE_GROUPS.find((g) => g.area === role.area) ?? ROLE_GROUPS[ROLE_GROUPS.length - 1];
 }
 
+export interface RoleKind {
+  readonly label: string;
+  readonly tone: PillVariant;
+}
+
 /** Where a role stands against its definition. */
-export function roleKind(role: Pick<RoleSummary, 'isDefault' | 'matchesDefault'>): DrawerChip {
+export function roleKind(role: Pick<RoleSummary, 'isDefault' | 'matchesDefault'>): RoleKind {
   if (!role.isDefault) return { label: 'أضافته الجمعية', tone: 'neutral' };
   return role.matchesDefault ? { label: 'افتراضي', tone: 'accent' } : { label: 'معدّل', tone: 'warning' };
 }
+
+export const roleDescription = (role: Pick<RoleSummary, 'description'>): string => role.description || 'لا يوجد وصف';
 
 export const membersAr = (n: number): string => (n === 0 ? 'لا أعضاء' : countAr(n, 'عضو واحد', 'عضوان', 'أعضاء', 'عضوًا'));
 export const permissionsAr = (n: number): string => (n === 0 ? 'بلا صلاحيات' : countAr(n, 'صلاحية واحدة', 'صلاحيتان', 'صلاحيات', 'صلاحية'));

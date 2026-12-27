@@ -27,16 +27,6 @@
   font-size: var(--fs-sm);
 }
 
-.rd-fallback {
-  margin: 0 0 var(--s4);
-  font-size: var(--fs-sm);
-  color: var(--warning);
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-bd);
-  border-radius: var(--r-input);
-  padding: var(--s3);
-}
-
 .rd-error {
   margin: var(--s3) 0 0;
   font-size: var(--fs-sm);

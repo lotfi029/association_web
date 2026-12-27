@@ -13,7 +13,7 @@ development setup and proofs (`operations/development.md`), and the deploy notes
 ```bash
 npm ci
 npx ng serve --port 4200        # proxies /api to the API on http://localhost:5280
-ng lint && ng test && ng build --configuration production
+npm run check                   # every check that CI runs (on Windows: from Git Bash)
 ```
 
 Code comments that cite an old plan (for example `docs/DESIGN-V2-PLAN.md`) point to files kept in the git history of

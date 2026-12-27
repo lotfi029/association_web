@@ -4,6 +4,7 @@ import type { TransactionDetail, TransactionHistoryItem, TransactionType } from 
 import { enumLabel } from '@util/enum-labels';
 import { isWaiting } from '../shared/next-step';
 import { changedColumnNames, changedColumns } from './transaction-labels';
+import { type FundNode, isPocket, needsProgram } from '@util/fund-tree';
 
 /**
  * What a money document's window says, as pure functions of what the API sent: the path of the money, the timeline, what
@@ -94,7 +95,7 @@ export interface PostingFields {
 
 /** A field a post still asks for: its key (`data-field` in the form) and what it is called. */
 export interface MissingField {
-  readonly field: Exclude<keyof PostingFields, 'type'>;
+  readonly field: Exclude<keyof PostingFields, 'type'> | 'supplierId' | 'notes';
   readonly label: string;
 }
 
@@ -117,6 +118,21 @@ export function missingFields(f: PostingFields): readonly MissingField[] {
   if (f.type !== 'FundTransfer' && f.fundId === null) out.push({ field: 'fundId', label: 'الصندوق' });
   if (!f.amount || f.amount <= 0) out.push({ field: 'amount', label: 'المبلغ' });
   if (!f.date) out.push({ field: 'date', label: 'التاريخ' });
+  return out;
+}
+
+/** What a document typed by hand still needs because of the funds chosen in it: the program inside «صندوق الكفالات», the sponsor of money
+ * into a program's pocket, the reason of money out of one. */
+export function pocketMissing(
+  funds: readonly FundNode[],
+  f: { readonly type: TransactionType; readonly fundId: string | null; readonly toFundId: string | null; readonly supplierId: string | null; readonly notes: string },
+): readonly MissingField[] {
+  const out: MissingField[] = [];
+  if (needsProgram(funds, f.fundId)) out.push({ field: 'fundId', label: 'البرنامج داخل الصندوق' });
+  if (f.type === 'FundTransfer' && needsProgram(funds, f.toFundId)) out.push({ field: 'toFundId', label: 'البرنامج داخل الصندوق الآخر' });
+  if (!isPocket(funds, f.fundId)) return out;
+  if (f.type === 'Income' && !f.supplierId) out.push({ field: 'supplierId', label: 'اسم الكفيل' });
+  if ((f.type === 'Expense' || f.type === 'FundTransfer') && !f.notes.trim()) out.push({ field: 'notes', label: 'سبب خروج المال من جيب البرنامج' });
   return out;
 }
 

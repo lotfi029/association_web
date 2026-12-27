@@ -12,6 +12,7 @@ import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import type { LinkedDocument, PaymentMethod, TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
@@ -27,7 +28,7 @@ import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue, transactionErrorMessage } from '../shared/finance-errors';
 import { accountBalances, documentLegs, effectLines, type LegDoc } from '../shared/effect';
 import { isWaiting, movesFund, reviewRoute } from '../shared/next-step';
-import { amountText, documentSteps, type MissingField, missingFields, moneyPath, reverseState } from './document-story';
+import { amountText, documentSteps, type MissingField, missingFields, moneyPath, pocketMissing, reverseState } from './document-story';
 import { ChangeFundDialog, type ChangeFundAsk } from './change-fund-dialog';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm, focusFormField } from './transaction-form';
 import { auditLine, statusPill } from './transaction-labels';
@@ -123,6 +124,7 @@ export class TransactionDrawer {
   protected readonly error = signal<string | null>(null);
   /** The fund was short for the last post or reversal. */
   protected readonly ask = new FundAsk();
+  private readonly funds = inject(FundScopeStore);
   protected readonly asksReversal = signal(false);
 
   protected readonly detail = safeHttpResource<TransactionDetail>(() => {
@@ -209,7 +211,10 @@ export class TransactionDrawer {
   protected readonly missing = computed<readonly MissingField[]>(() => {
     const d = this.d();
     if (!d || !isWaiting(d.status)) return [];
-    if (this.canEdit()) return missingFields({ ...this.form(), type: d.type, ...(this.fixedFund() === null ? {} : { fundId: undefined }) });
+    if (this.canEdit()) {
+      const f = { ...this.form(), type: d.type };
+      return this.fixedFund() === null ? [...missingFields(f), ...pocketMissing(this.funds.all(), f)] : missingFields({ ...f, fundId: undefined });
+    }
     // A hidden amount is not a missing one.
     return missingFields(d).filter((m) => m.field !== 'amount' || d.amount !== null);
   });

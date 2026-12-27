@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions as P } from '@core/permissions/permissions';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
@@ -85,6 +86,7 @@ describe('FinanceDashboardPage', () => {
       providers: [
         provideRouter([{ path: 'finance', component: FinanceDashboardPage }]),
         provideHttpClient(),
+        { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
         { provide: HttpBackend, useValue: { handle } },
         { provide: AMS_WINDOW_PLACEMENT, useValue: 'side' },
         { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), hasAny: (ps: readonly string[]) => ps.some((p) => held.includes(p)), employeeId: () => null } },

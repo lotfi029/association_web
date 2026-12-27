@@ -37,7 +37,7 @@ describe('SpnExecuteWindow and a short fund', () => {
       fixture.detectChanges();
     };
     await settle();
-    http.expectOne('/api/spn/orders/o1/execute-check').flush({ total: 800, sponsorsAvailable: 800, shortfall: 0, associationAvailable: 0, canChargeAssociation: false, canPost: true, accounts: [{ id: 'a1', nameAr: 'البنك', available: 9000 }] });
+    http.expectOne('/api/spn/orders/o1/execute-check').flush({ total: 800, canPost: true, accounts: [{ id: 'a1', nameAr: 'البنك', available: 9000 }] });
     await settle();
     const press = async (id: string): Promise<void> => {
       root.querySelector<HTMLButtonElement>(`[data-testid="${id}"] button`)!.click();
@@ -64,13 +64,13 @@ describe('SpnExecuteWindow and a short fund', () => {
     expect([w.has('fund-offer'), w.has('execute-error'), w.executed()]).toEqual([true, false, 0]);
     await w.press('fund-offer-take');
     const sent = w.http.expectOne(EXECUTE);
-    expect(sent.request.body).toEqual({ choice: 'Own', reason: null, accountId: 'a1', consent: { missing: 300, fromGeneral: true, generalBelowZero: false } });
+    expect(sent.request.body).toEqual({ accountId: 'a1', consent: { missing: 300, fromGeneral: true, generalBelowZero: false } });
     sent.flush(null);
     await w.settle();
     expect([w.executed(), w.has('fund-offer')]).toEqual([1, false]);
   });
 
-  it('«ليس الآن» sends nothing; without an account the order leaves a draft, so the question goes', async () => {
+  it('«ليس الآن» sends nothing, and another account drops the question', async () => {
     const w = await opened();
     await w.press('fund-offer-decline');
     expect(w.has('fund-offer')).toBe(false);
@@ -79,6 +79,8 @@ describe('SpnExecuteWindow and a short fund', () => {
     await w.settle();
     await w.pick('');
     expect(w.has('fund-offer')).toBe(false);
+    await w.press('dialog-save');
+    expect(w.has('execute-error')).toBe(true);
     w.http.verify();
   });
 });

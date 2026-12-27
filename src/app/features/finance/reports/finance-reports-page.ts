@@ -13,7 +13,8 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
 import { FinanceReportParams, FinanceReportsApiService } from '@data/finance/finance-reports-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
-import { enumLabel, enumOptions } from '@util/enum-labels';
+import { enumOptions } from '@util/enum-labels';
+import { AmsButton } from '@ui/button/button';
 import { PRESET_LABELS } from '@ui/field/date-range';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
@@ -28,6 +29,7 @@ import {
   FinanceReportFilterDef,
   FinanceReportView,
   findFinanceReport,
+  hasPockets,
   pageParams,
 } from './finance-report-registry';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
@@ -71,7 +73,7 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
  */
 @Component({
   selector: 'app-finance-reports-page',
-  imports: [AmsReportShell, AmsSegmented],
+  imports: [AmsButton, AmsReportShell, AmsSegmented],
   template: `
     <ams-report-shell
       [vm]="vm()"
@@ -93,8 +95,12 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       @if (periods().length > 0) {
         <ams-segmented reportPeriod label="الفترة" [options]="periods()" [value]="period()" (valueChange)="pickPeriod($event)" data-testid="report-preset" />
       }
+      @if (hasPockets()) {
+        <ams-button reportPeriod class="pockets-toggle" variant="secondary" size="sm" [attr.aria-pressed]="pockets()" data-testid="report-pockets" (click)="pockets.set(!pockets())">{{ pockets() ? 'إخفاء الجيوب' : 'عرض الجيوب' }}</ams-button>
+      }
     </ams-report-shell>
   `,
+  styles: '.pockets-toggle { align-self: flex-start; }',
 })
 export class FinanceReportsPage {
   private readonly api = inject(FinanceReportsApiService);
@@ -212,8 +218,11 @@ export class FinanceReportsPage {
     return reply !== undefined && req ? this.viewOf(req.def, reply.data) : null;
   });
   private viewOf(def: FinanceReportDef, data: unknown): FinanceReportView {
-    return def.view(data, { headerFundId: this.fundScope.fundIdParam() });
+    return def.view(data, { headerFundId: this.fundScope.fundIdParam(), pockets: this.pockets() });
   }
+  /** «عرض الجيوب»: hidden until asked for. */
+  protected readonly pockets = signal(false);
+  protected readonly hasPockets = computed(() => hasPockets(safeValue(this.result)?.data));
   protected readonly totalCount = computed(() => {
     const reply = safeValue(this.result);
     const def = this.report();
@@ -273,9 +282,6 @@ export class FinanceReportsPage {
         return list(enumOptions('transactionStatus'), 'كل الحالات');
       case 'transactionSource':
         return list(enumOptions('transactionSource'), 'كل المصادر');
-      case 'partyType':
-        // PTY P6: empty = the API's default (sponsors).
-        return [{ value: '', label: enumLabel('partyType', 'Sponsor') }, ...enumOptions('partyType').filter((o) => o.value !== 'Sponsor')];
       default:
         return [];
     }

@@ -10,6 +10,7 @@ import type { FundModule, FundSummary } from '@data/finance/models/fund.model';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel } from '@util/enum-labels';
+import { pocketsOf } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -21,7 +22,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { FundDrawer } from './fund-drawer';
-import { FUND_MODULES, fundPills, fundsTotal, mayMoveBetweenFunds, partNote, waitingText } from './fund-view';
+import { FUND_MODULES, fundPills, fundRows, fundsTotal, mayMoveBetweenFunds, partNote, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -38,7 +39,7 @@ const EMPTY = { code: '', nameAr: '', notes: '', servesModule: '' };
 
 /**
  * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, stopped included (`Finance.Funds.View`), each with its
- * balance, the bank and the cash part and what waits to post, a total line, «صندوق جديد» (`…Manage`: code, name, notes, the module it serves —
+ * balance (its programs' pockets included; «عرض الجيوب» lists them under it), the bank and the cash part and what waits to post, a total line, «صندوق جديد» (`…Manage`: code, name, notes, the module it serves —
  * the kind is set by the server), «تحويل بين الصناديق» (`Finance.Transactions.Create`) and the fund's window (`?open=`).
  */
 @Component({
@@ -64,19 +65,33 @@ export class FundsListPage {
   protected readonly drawer = drawerParam();
 
   protected readonly funds = safeHttpResource<readonly FundSummary[]>(() => '/api/finance/funds?includeInactive=true');
-  protected readonly rows = computed(() => safeValue(this.funds) ?? []);
+  private readonly all = computed(() => safeValue(this.funds) ?? []);
+  /** The funds whose pockets are shown; none until asked for. */
+  protected readonly opened = signal<ReadonlySet<string>>(new Set());
+  protected readonly rows = computed(() => fundRows(this.all(), this.opened()));
+  protected pocketCount(row: FundSummary): number {
+    return row.pockets ? pocketsOf(this.all(), row.id).length : 0;
+  }
+  protected togglePockets(event: Event, id: string): void {
+    event.stopPropagation();
+    this.opened.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
   protected readonly listError = computed(() => {
     const error = this.funds.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
 
   protected readonly totals = computed(() => {
-    const { balance, bank, cash } = fundsTotal(this.rows());
+    const { balance, bank, cash } = fundsTotal(this.all());
     return { name: 'الإجمالي', balance: money(balance), bank: money(bank), cash: money(cash) };
   });
 
   /** «تحويل بين الصناديق». Two funds are needed. */
-  protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions) && this.rows().filter((f) => f.isActive).length > 1);
+  protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions) && this.all().filter((f) => f.isActive).length > 1);
   protected readonly transferring = signal(false);
 
   protected readonly rowId = (row: FundSummary) => row.id;

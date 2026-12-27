@@ -102,6 +102,8 @@ export interface AccountBalance {
 }
 
 export interface FundBalance {
+  /** Set on a program's pocket: a part of that fund's line. */
+  readonly parentFundId?: string | null;
   readonly fundId: string;
   readonly fundNameAr: string;
   readonly fundKind: string;
@@ -142,6 +144,8 @@ export interface IncomeExpenseRow {
 }
 
 export interface IncomeExpenseGroup {
+  /** Set on a program's pocket: a part of that fund's line. */
+  readonly parentFundId?: string | null;
   readonly id: string;
   readonly nameAr: string;
   readonly income: number;
@@ -192,6 +196,8 @@ export interface SummaryFigures {
 }
 
 export interface SummaryFund extends SummaryFigures {
+  /** Set on a program's pocket: a part of that fund's line. */
+  readonly parentFundId?: string | null;
   readonly fundId: string;
   readonly fundNameAr: string;
 }

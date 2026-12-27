@@ -12,6 +12,7 @@ import { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField } from '@ui/field/field';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
+import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
 import { AmsFundOffer, type FundOfferShort } from '@ui/fund-offer/fund-offer';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
@@ -78,6 +79,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsField,
     AmsFundNote,
     AmsFundOffer,
+    AmsFundPicker,
     AmsKpiRow,
     AmsMenuButton,
     AmsNeedChips,
@@ -165,6 +167,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <ams-fund-note [fund]="fund" [money]="asMoney" />
       <ams-fund-note [fund]="shortFund" [money]="asMoney" />
       <ams-fund-offer [short]="fundOffer" [money]="asMoney" />
+      <ams-fund-picker [funds]="pickFunds" [value]="pickedFund()" (valueChange)="pickedFund.set($event)" />
     </section>
 
     <section class="panel" data-testid="ds-small">
@@ -209,6 +212,12 @@ export class DsParts {
     fundName: 'صندوق المطبخ', has: 300, needed: 1000, missing: 700, after: -700, canTakeRest: true, canGoBelowZero: true, reason: null,
     generalName: 'صندوق الخير العام', generalHas: 5000, generalAfter: 4300, generalBelowZero: false,
   };
+  protected readonly pickFunds = [
+    { id: 'gen', nameAr: 'صندوق الخير العام', isActive: true, parentFundId: null, balance: 5000 },
+    { id: 'spo', nameAr: 'صندوق الكفالات', isActive: true, parentFundId: null, balance: 0 },
+    { id: 'a', nameAr: 'كفالة أيتام', isActive: true, parentFundId: 'spo', balance: 650 },
+  ];
+  protected readonly pickedFund = signal<string | null>('a');
   protected readonly shortFund = { ...this.fund, missing: 450, enough: false };
 
   protected readonly segments = [

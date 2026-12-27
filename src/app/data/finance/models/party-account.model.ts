@@ -169,7 +169,7 @@ export interface FamilyReceivedLine {
   readonly familyNameAr: string;
   readonly sponsorshipId: string | null;
   readonly sponsorshipNumber: string | null;
-  readonly payerType: 'Sponsor' | 'Association' | 'Mixed';
+  readonly payerType: 'Program' | 'Sponsor' | 'Association' | 'Mixed';
   readonly payerNameAr: string;
   readonly amount: number;
 }

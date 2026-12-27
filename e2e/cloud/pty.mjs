@@ -3,12 +3,12 @@
 //   Money reader (Admin, desktop 1440):
 //     the parties tab (KPIs, facets window, paging); a sponsor's account window; a move; an over-move showing the server
 //     sentence and «المتاح»; the limit edit; the statement (print, CSV); the confirm-payment window with an account;
-//     the execute window - «رفض التنفيذ» offers no execute, «الباقي من أموال الجمعية» + reason + account executes;
-//     the register filtered by the sponsor + the drawer's party lines; the three reports; the sponsor card → the statement;
+//     the execute window - a short pocket, the rest from the general fund;
+//     the register filtered by the sponsor + the drawer's party lines; «ما صُرف للأسر»;
 //     the family card (its documents, never the party accounts: fmo1.mjs) and the family's own statement on the Finance tab.
 //   Money reader 2 (FinanceManager): the parties tab and a report.
 //   Sponsorship-only reader (PtyReader = kproof.ptyreader, no role, only Beneficiaries.Sponsorships.View), desktop and
-//   phone 390: amounts «—» (never 0.00), no move / limit / CSV buttons, the sponsor card's «كشف الحساب» link.
+//   phone 390: amounts «—» (never 0.00), no move / limit / CSV buttons.
 //   Every step: no failed call (≥ 400), no GUID, no Latin outside dir="ltr", no foreign date; a responsive sweep on the tab.
 //
 //   AMS_TEST_PASSWORD=… AMS_KPROOF_DB=ams_modular_pty AMS_KPROOF_CONFIRM=ams_modular_pty [AMS_CHROMIUM_PATH=…] node e2e/cloud/pty.mjs
@@ -89,7 +89,7 @@ try {
     notes: 'KPROOF pty web' }, [201])).id;
   const monthly = lib.sql1(`select "Id" from spn."DurationTypes" where "Unit" = 3 and "Every" = 1 and "IsActive" limit 1`);
   const sp = (await must('Admin', 'POST', '/api/spn/sponsorships', { type: 'Direct',
-    sponsorship: { nameAr: `KPROOF-PTY-W كفالة ${TAG}`, fundId: GEN, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
+    sponsorship: { nameAr: `KPROOF-PTY-W كفالة ${TAG}`, fundId: null, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
     sponsor: { supplierId: sponsor, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null } }, [201])).id;
   const need = (await must('Admin', 'POST', `/api/spn/families/${family}/needs`, {
     need: { beneficiaryId: null, titleAr: `KPROOF-PTY-W مصروف ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
@@ -139,7 +139,7 @@ try {
       phone: '0106' + String(Math.floor(Math.random() * 9e6) + 1e6), email: null, address: null, contactPerson: null, taxNumber: null,
       notes: 'KPROOF pty web inactive' }, [201])).id;
     const spOff = (await must('Admin', 'POST', '/api/spn/sponsorships', { type: 'Direct',
-      sponsorship: { nameAr: `KPROOF-PTY-W كفالة موقوف ${TAG}`, fundId: GEN, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
+      sponsorship: { nameAr: `KPROOF-PTY-W كفالة موقوف ${TAG}`, fundId: null, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
       sponsor: { supplierId: off, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null } }, [201])).id;
     const needOff = (await must('Admin', 'POST', `/api/spn/families/${family}/needs`, {
       need: { beneficiaryId: null, titleAr: `KPROOF-PTY-W مصروف موقوف ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
@@ -253,7 +253,7 @@ try {
   await ap.screenshot({ path: join(OUT, 'pty-statement-admin-1440.png') });
   await proof.sweep(admin, 'pty-statement', {});
 
-  // A short cash order: 300 needed, his pockets hold 200 (150 + 50) → shortfall 100.
+  // A short cash order: 300 needed, the program's pocket holds 200, so 100 comes from the general fund.
   const due = await must('Admin', 'GET', `/api/spn/due?sponsorshipId=${sp}`);
   const row = due.rows.find((r) => r.needId === need) ?? proof.fail('no due row');
   const order = (await must('Admin', 'POST', '/api/spn/orders', { sponsorshipId: sp, kind: 'Cash',
@@ -267,34 +267,30 @@ try {
   await ow.getByTestId('spn-order-execute').click();
   const ew = dialog(ap, 'spn-execute-window');
   await ew.waitFor();
-  await ew.getByTestId('spn-execute-shortfall').waitFor();
-  const shortfall = await ew.getByTestId('spn-execute-shortfall').textContent();
-  proof.check('execute window: the shortfall is 100', /100\.00/.test(shortfall ?? ''), shortfall ?? '');
-  const beforeRefuse = admin.net.length;
-  const executeButtons = await ew.getByRole('button', { name: 'تنفيذ', exact: true }).count();
-  proof.check('«رفض التنفيذ» (default): no execute button, no call', executeButtons === 0
-    && !admin.net.slice(beforeRefuse).some((r) => r.path.endsWith('/execute')), `buttons ${executeButtons}`);
-  await ew.getByTestId('choice-association').check();
-  await fieldInput(ew, 'execute-reason').fill('KPROOF: الكفيل لم يسدد كامل المصروف');
+  await fieldSelect(ew, 'execute-account').waitFor();
   const accounts = await fieldSelect(ew, 'execute-account').locator('option').allTextContents();
   await fieldSelect(ew, 'execute-account').selectOption({ label: accounts.find((o) => o.includes(`KPROOF-PTY-W خزينة ${TAG}`)) });
   await ew.getByRole('button', { name: 'تنفيذ', exact: true }).click();
+  await ew.getByTestId('fund-offer').waitFor();
+  const shortOf = await ew.getByTestId('fund-offer').textContent();
+  proof.check('execute window: the pocket is 100 short, and the general fund is offered', /100\.00/.test(shortOf ?? '') && shortOf.includes('صندوق الخير العام'), shortOf ?? '');
+  await ew.getByTestId('fund-offer-take').locator('button').click();
   await ew.waitFor({ state: 'detached' });
   await settle(ap);
-  const charged = lib.sql1(`select count(*) || ':' || coalesce(sum("Amount"), 0)::numeric(18,2) from spn."OrderCharges" where "OrderId" = '${order}'`);
-  proof.check('executed: the sponsor paid 200 and the association 100', charged.endsWith(':300.00'), charged);
   const toastExec = ap.locator('.ams-toast-stack button', { hasText: 'نُفّذ الأمر ورُحّل مستند الصرف.' });
   await toastExec.waitFor({ timeout: 10000 }).catch(() => {});
   proof.check('B: the execute toast says «نُفّذ الأمر ورُحّل مستند الصرف.»', (await toastExec.count()) === 1,
     (await ap.locator('.ams-toast-stack button').allTextContents()).join(' | '));
   const posted = lib.sql1(`select "Status" from fin."FinancialTransactions" where "SourceSponsorshipDocumentId" = '${order}'`);
   proof.check('the expense was posted at once (Approved)', posted === '3', posted);
-  await clean(admin, 'execute window: association pays the rest, posted', from);
+  const unexpectedExec = admin.net.slice(from).filter((r) => r.status >= 400 && !(r.path.endsWith('/execute') && r.status === 409));
+  proof.check('execute window: no failed call but the offer', unexpectedExec.length === 0, JSON.stringify(unexpectedExec));
+  await proof.step(admin, 'execute window: the rest from the general fund, posted');
 
   // A: a FULLY covered cash order (his pocket holds it all) still offers the account picker and posts at once.
   {
     const sp2 = (await must('Admin', 'POST', '/api/spn/sponsorships', { type: 'Direct',
-      sponsorship: { nameAr: `KPROOF-PTY-W كفالة مغطاة ${TAG}`, fundId: GEN, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
+      sponsorship: { nameAr: `KPROOF-PTY-W كفالة مغطاة ${TAG}`, fundId: null, createFund: false, targetFamilies: null, startDate: today, endDate: null, notes: null },
       sponsor: { supplierId: sponsor, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: today, endDate: null, notes: null } }, [201])).id;
     const need2 = (await must('Admin', 'POST', `/api/spn/families/${family}/needs`, {
       need: { beneficiaryId: null, titleAr: `KPROOF-PTY-W مصروف مغطى ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly,
@@ -320,7 +316,6 @@ try {
     await ow2.getByTestId('spn-order-execute').click();
     const ew2 = dialog(ap, 'spn-execute-window');
     await ew2.waitFor();
-    await ew2.getByTestId('spn-execute-shortfall').waitFor();
     await settle(ap);
     const picker = await fieldSelect(ew2, 'execute-account').count();
     proof.check('A: a covered order offers the account picker', picker === 1, `pickers ${picker}`);
@@ -379,27 +374,21 @@ try {
   const partyCells = await ap.locator('[data-testid="transactions-table"] tbody tr, table tbody tr').allTextContents();
   proof.check('register: every row names the sponsor', partyCells.length > 0 && partyCells.every((t) => t.includes(sponsorName)), `${partyCells.length} rows`);
   const expense = lib.sql1(`select "Id" from fin."FinancialTransactions" where "SourceSponsorshipDocumentId" = '${order}'`);
-  await visit(ap, `/finance/transactions?tab=register&partyType=Sponsor&partyId=${sponsor}&open=${expense}`);
+  await visit(ap, `/finance/transactions?tab=register&partyType=Family&partyId=${family}&open=${expense}`);
   await ap.getByTestId('tx-party-lines').waitFor();
   const lines = await ap.getByTestId('tx-party-lines').textContent();
-  proof.check('drawer: the party lines name the sponsor, the association and the family', lines.includes(sponsorName) && lines.includes('الجمعية') && lines.includes(familyName), '');
+  proof.check('drawer: the party lines name the family', lines.includes(familyName), lines);
   await clean(admin, 'register party filter + drawer party lines', from);
 
-  // The three reports.
-  for (const r of ['party-balances', 'family-received', 'association-money']) {
+  // The report of the families' money. The two reports of the party accounts are off the menu (association_docs#223).
+  for (const r of ['family-received']) {
     from = admin.net.length;
     await visit(ap, `/reports?m=finance&r=${r}`);
     await settle(ap);
     await clean(admin, `report ${r}`, from);
   }
 
-  // The sponsor card → the statement; the family card, and the family's statement.
-  from = admin.net.length;
-  await visit(ap, `/sponsors/${sponsor}`);
-  await ap.getByTestId('sponsor-statement-link').click();
-  await dialog(ap, 'party-statement-window').waitFor();
-  await settle(ap);
-  await clean(admin, 'sponsor card → statement', from);
+  // The sponsor card links to their documents (pockets.mjs); the family card, and the family's statement.
   from = admin.net.length;
   // FMO-1: the family card reads the documents that name the family (two executed orders: 300 + 80), not its party account.
   await visit(ap, `/beneficiaries/${family}/money`);
@@ -460,16 +449,6 @@ try {
     const opening = await rsw.getByTestId('statement-opening').textContent();
     proof.check(`reader ${label}: the statement amounts are «—»`, opening?.trim() === '—', opening ?? '');
     await clean(rd, `reader ${label}: account and statement windows`, from);
-    if (label === 'desktop') {
-      // The sponsor page's card link, clicked as this reader (the parties tab's any-of guard lets him in).
-      from = rd.net.length;
-      await visit(rp, `/sponsors/${sponsor}`);
-      await rp.getByTestId('sponsor-statement-link').click();
-      await dialog(rp, 'party-statement-window').waitFor();
-      await settle(rp);
-      proof.check('reader: the card link opened the statement on the Finance tab', rp.url().includes('tab=parties') && rp.url().includes('view=statement'), rp.url());
-      await clean(rd, 'reader: sponsor card → statement', from);
-    }
     await rp.screenshot({ path: join(OUT, `pty-reader-${viewport.width}.png`) });
     if (label === 'phone') await proof.sweep(rd, 'pty-reader-parties', { table: true });
     await rd.context.close();

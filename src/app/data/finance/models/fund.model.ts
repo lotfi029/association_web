@@ -31,6 +31,20 @@ export interface FundSummary {
   readonly allowNegative: boolean;
   /** The module the fund serves; one active fund at most serves each. */
   readonly servesModule: FundModule | null;
+  /** This is a sponsorship program's pocket, inside that fund (association_docs#158). */
+  readonly parentFundId?: string | null;
+  /** The pockets inside this fund: how many are open, and the sums of all of them. The fund's own figures leave them out. */
+  readonly pockets?: FundPocketsSum | null;
+}
+
+export interface FundPocketsSum {
+  readonly count: number;
+  readonly balance: number;
+  readonly cashBalance: number;
+  readonly bankBalance: number;
+  readonly waitingIn: number;
+  readonly waitingOut: number;
+  readonly waitingCount: number;
 }
 
 export type FundModule = 'Inventory' | 'Kitchen' | 'Needs' | 'Sponsorships' | 'Loans';
@@ -66,6 +80,8 @@ export interface FundDocument {
   readonly needsReview: boolean;
   /** The other fund of a transfer between two funds; null too when the caller may not see it. */
   readonly otherFundNameAr: string | null;
+  /** The program's pocket it is on, when it is not on the fund asked for. */
+  readonly pocketNameAr?: string | null;
 }
 
 /** The filters of a fund's documents; `from` / `to` bound the document's date, inclusive. */

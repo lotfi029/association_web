@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import { topFunds } from '@util/fund-tree';
 
 /** The wire fields the header needs from `FundSummary` (`Finance.Contracts/Funds/FundContracts.cs`). Declared here, not
  * imported from `data/finance`, because `data/reference` may not reach another `data` module (and the shell — `layout` —
@@ -13,6 +14,10 @@ export interface FundScopeItem {
   readonly nameAr: string;
   readonly kind: string;
   readonly isActive: boolean;
+  /** A sponsorship program's pocket is inside this fund. */
+  readonly parentFundId: string | null;
+  /** Its own money, as it was when the list was read. */
+  readonly balance: number;
 }
 
 /** Same per-employee convention as `ScopeStore` (`<prefix><employeeId>`, `'all'` = «كل الصناديق»). */
@@ -42,7 +47,10 @@ export class FundScopeStore {
   readonly canRead = computed(() => this.permissions.has(FinancePermissions.Funds.View));
   /** «كل الصناديق» is offered. */
   readonly hasAll = computed(() => this.permissions.has(FinancePermissions.Funds.AllFunds));
-  readonly funds = computed(() => this._funds() ?? []);
+  /** What the selector and every filter list: a program's pocket stays inside its fund. */
+  readonly funds = computed(() => topFunds(this.all()));
+  /** The pockets too, for whoever picks the fund of a document. */
+  readonly all = computed(() => this._funds() ?? []);
   readonly loaded = computed(() => this._funds() !== null);
   readonly error = this._error.asReadonly();
   /** `null` = «كل الصناديق» (or nothing picked yet). */
@@ -60,9 +68,9 @@ export class FundScopeStore {
     this._error.set(false);
     this.inFlight = firstValueFrom(this.http.get<readonly FundScopeItem[]>('/api/finance/funds'))
       .then((rows) => {
-        const funds = rows.map((r) => ({ id: r.id, code: r.code, nameAr: r.nameAr, kind: r.kind, isActive: r.isActive }));
+        const funds = rows.map((r) => ({ id: r.id, code: r.code, nameAr: r.nameAr, kind: r.kind, isActive: r.isActive, parentFundId: r.parentFundId ?? null, balance: r.balance ?? 0 }));
         this._funds.set(funds);
-        this._selectedFundId.set(this.readStoredSelection(funds));
+        this._selectedFundId.set(this.readStoredSelection(topFunds(funds)));
       })
       .catch(() => this._error.set(true))
       .finally(() => {

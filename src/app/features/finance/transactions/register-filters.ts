@@ -6,6 +6,9 @@ import { enumOptions } from '@util/enum-labels';
  * The filters of «الحركات», read from and written to one query string: the page's address, a saved view and a link from
  * another page all use these names, so none of them may be renamed. A value the page does not know is dropped.
  */
+/** Whose documents: a party of the ledger, or a supplier the association buys from (the API's `supplierId`). */
+export type RegisterParty = PartyType | 'Supplier';
+
 export interface RegisterFilters {
   readonly type: string;
   readonly status: string;
@@ -20,7 +23,7 @@ export interface RegisterFilters {
   /** FRD-A2: a Draft or a PendingApproval, or flagged for review and not closed. */
   readonly needsAction: boolean;
   /** PTY: with `partyId`; the association has no id. */
-  readonly partyType: PartyType | null;
+  readonly partyType: RegisterParty | null;
   readonly partyId: string | null;
 }
 
@@ -43,7 +46,7 @@ export const NO_FILTERS: RegisterFilters = {
 export const TYPES = ['Income', 'Expense', 'Transfer', 'FundTransfer', 'Adjustment', 'Reversal'] as const;
 const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled'] as const;
 const SOURCES = enumOptions('transactionSource').map((o) => o.value);
-const PARTY_TYPES: readonly PartyType[] = ['Sponsor', 'Family', 'Association'];
+const PARTY_TYPES: readonly RegisterParty[] = ['Sponsor', 'Family', 'Supplier', 'Association'];
 
 /** «تنتظر الترحيل»: the view of the waiting documents. The finance home lists and counts with the same query. */
 export const WAITING_VIEW = 'status=Draft';
@@ -69,6 +72,11 @@ export function readFilters(get: (key: string) => string | null | undefined): Re
     partyType: whole ? party : null,
     partyId: whole && party !== 'Association' ? text('partyId') : null,
   };
+}
+
+/** The party as the list endpoint asks for it. */
+export function partyParams(f: RegisterFilters): { readonly partyType: PartyType | null; readonly partyId: string | null; readonly supplierId: string | null } {
+  return f.partyType === 'Supplier' ? { partyType: null, partyId: null, supplierId: f.partyId } : { partyType: f.partyType, partyId: f.partyId, supplierId: null };
 }
 
 /** The filters a view's query stands for. */

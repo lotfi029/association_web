@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_FILTERS, filterParams, filtersToView, readFilters, viewToFilters } from './register-filters';
+import { NO_FILTERS, filterParams, filtersToView, partyParams, readFilters, viewToFilters } from './register-filters';
 
 /** A view saved on the page before the list moved to the shared layout, with every filter it had set. */
 const EVERY_FILTER =
@@ -37,6 +37,14 @@ describe('the filters of «الحركات»', () => {
       partyId: 'S1',
     });
     expect(filtersToView(viewToFilters(EVERY_FILTER))).toBe(EVERY_FILTER);
+  });
+
+  it('asks for a supplier by its own parameter, any other party by type and id', () => {
+    const supplier = viewToFilters('partyType=Supplier&partyId=V1');
+    expect(partyParams(supplier)).toEqual({ partyType: null, partyId: null, supplierId: 'V1' });
+    expect(filtersToView(supplier)).toBe('partyId=V1&partyType=Supplier');
+    expect(partyParams({ ...supplier, partyType: 'Family' })).toEqual({ partyType: 'Family', partyId: 'V1', supplierId: null });
+    expect(viewToFilters('partyType=Supplier')).toEqual(NO_FILTERS);
   });
 
   it('drops a value it does not know, and a sponsor or a family without its id', () => {

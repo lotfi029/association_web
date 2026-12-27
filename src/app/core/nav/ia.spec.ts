@@ -94,7 +94,7 @@ describe('IA (D1)', () => {
   });
 
   it('#88: the material requests and transfers keep their address and guard, and bring no page to the menu', () => {
-    expect(IA_PAGES.flatMap((p) => p.tabs.filter((t) => t.unlisted).map((t) => `${p.id}.${t.id}`))).toEqual(['ksupply.material-requests']);
+    expect(IA_PAGES.flatMap((p) => p.tabs.filter((t) => t.unlisted).map((t) => `${p.id}.${t.id}`))).toEqual(['ksupply.material-requests', 'ftx.parties']);
     for (const permission of ['Kitchen.MaterialRequests.View', 'Kitchen.Deliveries.View']) {
       const has = holder(permission);
       expect(pageAllowed(page('ksupply'), has), permission).toBe(false);

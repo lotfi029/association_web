@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FundChange, FundDocument, FundSummary } from '@data/finance/models/fund.model';
-import { changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, fundsTotal, otherFund, partNote, waitingText } from './fund-view';
+import { changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundRows, fundStop, fundsTotal, otherFund, partNote, waitingText } from './fund-view';
 
 const fund = (patch: Partial<FundSummary> = {}): FundSummary => ({
   id: 'F1', code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: null, balance: 100, cashBalance: 40, bankBalance: 60, accountCount: 2, allowNegative: false, servesModule: null, ...patch,
@@ -43,6 +43,27 @@ describe('a line of the changes', () => {
     expect([line('IsActive', 'true', 'false'), line('IsActive', 'false', 'true')]).toEqual(['أُوقف الصندوق', 'شُغّل الصندوق']);
     expect([line('AllowNegative', 'false', 'true'), line('AllowNegative', 'true', 'false')]).toEqual(['سُمح برصيد تحت الصفر', 'مُنع الرصيد تحت الصفر']);
     expect(line('ServesModule', null, 'Inventory')).toBe('تغيّرت الوحدة التي يخدمها من لا وحدة إلى «المخزن»');
+  });
+});
+
+describe('a fund with pockets', () => {
+  const parent = fund({ id: 'SPO', balance: 10, bankBalance: 0, cashBalance: 10, waitingCount: 0, pockets: { count: 1, balance: 90.1, cashBalance: 40.05, bankBalance: 50.05, waitingIn: 0, waitingOut: 30, waitingCount: 1 } });
+  const open = fund({ id: 'P1', nameAr: 'برنامج أ', balance: 90.1, parentFundId: 'SPO' });
+  const closed = fund({ id: 'P2', nameAr: 'برنامج ب', balance: 0, isActive: false, parentFundId: 'SPO' });
+  const all = [fund({ id: 'GEN' }), parent, open, closed];
+
+  it('has one total, and its pockets only when they are opened', () => {
+    const rows = fundRows(all, new Set());
+    expect(rows.map((r) => [r.id, r.balance])).toEqual([['GEN', 100], ['SPO', 100.1]]);
+    expect([rows[1].cashBalance, rows[1].bankBalance, rows[1].waitingOut, rows[1].waitingCount]).toEqual([50.05, 50.05, 30, 1]);
+    expect(fundRows(all, new Set(['SPO'])).map((r) => r.id)).toEqual(['GEN', 'SPO', 'P1', 'P2']);
+  });
+  it('a pocket that stopped is «مغلق», a fund that stopped is «موقوف»', () => {
+    expect(fundPills(closed).map((p) => p.label)).toContain('مغلق');
+    expect(fundPills(fund({ isActive: false })).map((p) => p.label)).toContain('موقوف');
+  });
+  it('does not stop while a program is open', () => {
+    expect(fundStop({ ...parent, balance: 0 })).toMatchObject({ kind: 'blocked', message: 'فيه برامج مفتوحة، وعددها 1. يتوقف بعد إغلاقها.' });
   });
 });
 

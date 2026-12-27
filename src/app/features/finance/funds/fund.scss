@@ -23,6 +23,24 @@
   }
 }
 
+// A program's pocket, under the fund it is in.
+.fund-pocket {
+  padding-inline-start: var(--s5);
+}
+
+.fund-pockets-toggle {
+  justify-self: start;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .fund-pills,
 .fund-doc__pills {
   display: inline-flex;
@@ -115,6 +133,43 @@
   gap: var(--s2) var(--s3);
 }
 
+.fund-acts {
+  margin-block-start: var(--s3);
+}
+
+.fund-pocket-list {
+  display: grid;
+  gap: var(--s2);
+  margin: var(--s3) 0 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--s3);
+    width: 100%;
+    min-height: 44px;
+    padding: var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--r-input);
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--row-hover);
+    }
+  }
+
+  strong {
+    overflow-wrap: anywhere;
+  }
+}
+
 .fund-changes {
   display: grid;
   gap: var(--s2);
@@ -144,6 +199,10 @@
   }
 
   .fund-doc__open {
+    min-height: 44px;
+  }
+
+  .fund-pockets-toggle {
     min-height: 44px;
   }
 

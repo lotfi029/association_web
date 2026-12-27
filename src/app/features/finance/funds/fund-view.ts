@@ -5,6 +5,7 @@ import type { FieldOption } from '@ui/field/field';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import type { PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
+import { pocketsOf, topFunds } from '@util/fund-tree';
 import { signedMoney } from '../shared/effect';
 import { isWaiting } from '../shared/next-step';
 
@@ -18,6 +19,27 @@ export function mayMoveBetweenFunds(permissions: { has(permission: string): bool
   return permissions.has(FinancePermissions.Transactions.Create) && permissions.has(FinancePermissions.Transactions.View);
 }
 
+/** The fund with what is in its pockets: what its row and its window say it holds. */
+export function withPockets(f: FundSummary): FundSummary {
+  const p = f.pockets;
+  if (!p) return f;
+  const sum = (a: number, b: number) => Math.round((a + b) * 100) / 100;
+  return {
+    ...f,
+    balance: sum(f.balance, p.balance),
+    bankBalance: sum(f.bankBalance, p.bankBalance),
+    cashBalance: sum(f.cashBalance, p.cashBalance),
+    waitingIn: sum(f.waitingIn ?? 0, p.waitingIn),
+    waitingOut: sum(f.waitingOut ?? 0, p.waitingOut),
+    waitingCount: (f.waitingCount ?? 0) + p.waitingCount,
+  };
+}
+
+/** The list's rows: each fund with its pockets' money in it, and its pockets under it only while it is open. */
+export function fundRows(funds: readonly FundSummary[], open: ReadonlySet<string>): readonly FundSummary[] {
+  return topFunds(funds).flatMap((f) => [withPockets(f), ...(open.has(f.id) ? pocketsOf(funds, f.id) : [])]);
+}
+
 export interface FundPill {
   readonly variant: PillVariant;
   readonly label: string;
@@ -26,7 +48,7 @@ export interface FundPill {
 /** The fund's state in words: stopped, below zero (by its whole balance, never by one part of it), else active. */
 export function fundPills(f: FundSummary): readonly FundPill[] {
   const pills: FundPill[] = [];
-  if (!f.isActive) pills.push({ variant: 'archived', label: 'موقوف' });
+  if (!f.isActive) pills.push({ variant: 'archived', label: f.parentFundId ? 'مغلق' : 'موقوف' });
   if (f.balance < 0) pills.push({ variant: 'danger', label: BELOW_ZERO });
   return pills.length ? pills : [{ variant: 'success', label: 'نشط' }];
 }
@@ -65,6 +87,7 @@ export type FundStop =
 
 export function fundStop(f: FundSummary): FundStop {
   if (f.kind === 'General') return { kind: 'never', message: 'صندوق الخير العام لا يُوقف أبدًا.' };
+  if (f.pockets?.count) return { kind: 'blocked', message: `فيه برامج مفتوحة، وعددها ${f.pockets.count}. يتوقف بعد إغلاقها.` };
   if (f.balance !== 0) return { kind: 'blocked', message: `يتوقف الصندوق حين يصبح رصيده صفرًا. رصيده الآن ${money(f.balance)}` };
   const waiting = f.waitingCount ?? 0;
   const loans = f.kind === 'Loan';

@@ -51,14 +51,13 @@
         @if (sponsorships.value()?.length) {
           <div class="table-wrap">
             <table class="sp-table" data-testid="sponsor-sponsorships">
-              <thead><tr><th>الرقم</th><th>الكفالة</th><th>النوع</th><th>الصندوق</th><th>الأسر</th><th>الاحتياجات</th><th>الحالة</th></tr></thead>
+              <thead><tr><th>الرقم</th><th>الكفالة</th><th>النوع</th><th>الأسر</th><th>الاحتياجات</th><th>الحالة</th></tr></thead>
               <tbody>
                 @for (sp of sponsorships.value(); track sp.id) {
                   <tr>
                     <td><a routerLink="/sponsorships" [queryParams]="{ tab: 'sponsorships', open: sp.id }" dir="ltr">{{ sp.number }}</a></td>
                     <td>{{ sp.nameAr }}</td>
                     <td>{{ typeOf(sp.type) }}</td>
-                    <td>{{ sp.fundNameAr ?? '—' }}</td>
                     <td class="num">{{ sp.activeFamilies }}</td>
                     <td class="num">{{ sp.activeNeeds }}</td>
                     <td><ams-pill [variant]="statusVariant(sp.status)">{{ statusLabel(sp.status) }}</ams-pill></td>

@@ -135,11 +135,14 @@ async function list(s, name, d) {
   await page.locator('[data-row-id]').first().waitFor({ timeout: 15000 });
   await settled(page);
   const rows = new Map((await page.locator('[data-row-id]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-row-id'), e.innerText]))).map(([id, text]) => [id, flat(text)]));
-  const wrong = funds.filter((f) => {
+  // The pockets of the programs are not listed until asked for; their fund shows them in its own figures (pockets.mjs).
+  const listed = funds.filter((f) => !f.parentFundId);
+  const wrong = listed.filter((f) => {
     const text = rows.get(f.id) ?? '';
+    if (f.pockets) return !text.includes(flat(f.nameAr));
     return ![f.nameAr, egp(f.balance), egp(f.bankBalance), egp(f.cashBalance), waits(f)].every((part) => text.includes(flat(part)));
   });
-  proof.check(`${label}: every fund with its balance, its parts and what waits`, rows.size === funds.length && funds.length > 0 && wrong.length === 0, `${rows.size}/${funds.length}; ${wrong.map((f) => `${f.nameAr}: ${rows.get(f.id)}`).join(' | ')}`);
+  proof.check(`${label}: every fund with its balance, its parts and what waits`, rows.size === listed.length && listed.length > 0 && wrong.length === 0, `${rows.size}/${listed.length}; ${wrong.map((f) => `${f.nameAr}: ${rows.get(f.id)}`).join(' | ')}`);
   const mine = rows.get(d.a) ?? '';
   proof.check(`${label}: the fund of this run`, [egp(300), egp(200), egp(100), `خارج ${egp(75)}`].every((part) => mine.includes(part)) && !mine.includes('داخل'), mine);
   const marked = funds.filter((f) => (rows.get(f.id) ?? '').includes('تحت الصفر') !== f.balance < 0);
@@ -416,7 +419,7 @@ async function stopping(s, name, d, general) {
 async function serving(s, name, d) {
   const { page } = s;
   const label = `${name} module`;
-  const [module, words] = name === 'phone' ? ['Sponsorships', 'الكفالات'] : ['Inventory', 'المخزن'];
+  const [module, words] = name === 'phone' ? ['Needs', 'احتياجات الأسر'] : ['Inventory', 'المخزن'];
   // A database other runs used may have a fund that serves it already.
   for (const f of await must('Admin', 'GET', F)) if (f.servesModule === module) await must('Admin', 'PUT', `${F}/${f.id}/module`, { module: null });
   await openFund(page, d.a);

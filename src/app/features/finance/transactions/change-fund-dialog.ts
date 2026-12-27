@@ -1,13 +1,14 @@
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import type { ChangeFundResult } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
+import { PICK_PROGRAM, needsProgram } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
 import { AmsLoadError } from '@ui/load-state/load-state';
 import { financeErrorMessage } from '../shared/finance-errors';
 
@@ -25,7 +26,7 @@ export interface ChangeFundAsk {
  */
 @Component({
   selector: 'app-change-fund-dialog',
-  imports: [AmsDialog, AmsField, AmsLoadError],
+  imports: [AmsDialog, AmsFundPicker, AmsLoadError],
   template: `
     <ams-dialog
       [open]="ask() !== null"
@@ -57,7 +58,7 @@ export interface ChangeFundAsk {
         @if (funds.error()) {
           <ams-load-error [compact]="true" message="تعذّر تحميل الصناديق." (retried)="funds.reload()" />
         } @else {
-          <ams-field label="الصندوق الجديد" kind="select" data-testid="change-fund-to" [options]="options()" [value]="to()" (valueChange)="to.set($any($event) ?? '')" />
+          <ams-fund-picker label="الصندوق الجديد" data-testid="change-fund-to" [funds]="funds.all()" [not]="ask()?.leaving ?? null" [value]="to() || null" (valueChange)="to.set($event ?? '')" />
         }
         @if (error(); as message) {
           <p class="inline-error" role="alert" data-testid="change-fund-error">{{ message }}</p>
@@ -87,10 +88,6 @@ export class ChangeFundDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly result = signal<ChangeFundResult | null>(null);
-  protected readonly options = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'اختر الصندوق' },
-    ...this.funds.funds().filter((f) => f.isActive && f.id !== this.ask()?.leaving).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
 
   constructor() {
     effect(() => {
@@ -112,6 +109,10 @@ export class ChangeFundDialog {
       this.error.set('اختر الصندوق الجديد.');
       return;
     }
+    if (needsProgram(this.funds.all(), fundId)) {
+      this.error.set(PICK_PROGRAM);
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -121,7 +122,7 @@ export class ChangeFundDialog {
         this.result.set(result);
         return;
       }
-      const name = this.funds.funds().find((f) => f.id === fundId)?.nameAr ?? '';
+      const name = this.funds.all().find((f) => f.id === fundId)?.nameAr ?? '';
       this.toast.show(result.moved === 1 ? `نُقل المستند إلى ${name}.` : `نُقلت المستندات إلى ${name}، وعددها ${number(result.moved)}.`, 'success');
       this.closed.emit();
     } catch (error: unknown) {

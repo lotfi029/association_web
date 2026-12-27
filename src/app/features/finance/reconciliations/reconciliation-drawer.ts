@@ -14,13 +14,17 @@ import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.serv
 import { ReconciliationsApiService } from '@data/finance/reconciliations-api.service';
 import { DEFAULT_CASH_DENOMINATIONS } from '@data/finance/models/reconciliation.model';
 import type { CashCountLineInput, ReconciliationCandidate, ReconciliationDetail, ReconciliationKind, ReconciliationSummary } from '@data/finance/models/reconciliation.model';
+import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import type { FinanceSettingItem } from '@data/finance/models/finance-setting.model';
 import { enumLabel } from '@util/enum-labels';
+import { PICK_PROGRAM, needsProgram } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
+import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue } from '../shared/finance-errors';
@@ -80,7 +84,7 @@ interface Figure {
  */
 @Component({
   selector: 'app-reconciliation-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, AmsReasonDialog, CheckTicks, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsField, AmsFundOffer, AmsFundPicker, AmsPill, AmsReasonDialog, CheckTicks, NgTemplateOutlet, RouterLink],
   templateUrl: './reconciliation-drawer.html',
   styleUrls: ['../shared/finance.scss', './reconciliations.scss'],
 })
@@ -255,8 +259,10 @@ export class ReconciliationDrawer {
   protected readonly reason = signal('');
   /** «على أي صندوق؟»: null is the general one. */
   private readonly pickedFund = signal<string | null>(null);
+  /** A program's pocket has less than the difference takes: the general fund adds the rest (association_docs#158). */
+  protected readonly ask = new FundAsk();
   protected readonly fundId = computed(() => this.pickedFund() ?? this.funds.funds().find((f) => f.kind === 'General')?.id ?? '');
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => this.funds.funds().filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr })));
+  protected readonly allFunds = this.funds.all;
   /** Typed and not saved yet: a read of the check never writes over it. */
   private readonly countDirty = signal(false);
   private readonly statementDirty = signal(false);
@@ -320,6 +326,7 @@ export class ReconciliationDrawer {
         this.showNotes.set(false);
         this.clearTyped();
         this.pickedFund.set(null);
+        this.ask.clear();
         this.error.set(null);
         this.reasonError.set(null);
         this.snapshotChanged.set(false);
@@ -502,9 +509,11 @@ export class ReconciliationDrawer {
   protected setFund(id: string | null): void {
     this.pickedFund.set(id || null);
     this.error.set(null);
+    this.ask.clear();
   }
   protected setReason(value: string): void {
     this.reason.set(value);
+    this.ask.clear();
     this.touch(this.reasonDirty);
     this.reasonError.set(null);
   }
@@ -598,10 +607,15 @@ export class ReconciliationDrawer {
   }
 
   /** «حفظ الجرد» / «حفظ المطابقة»: the last press - whatever is left of the steps, then the submit. */
-  protected async finish(): Promise<void> {
+  protected async finish(consent: FundConsent | null = null): Promise<void> {
     if (this.locked() || this.searching() || this.refuse(this.problem())) return;
     const difference = this.difference();
     if (difference === null) return;
+    if (difference !== 0 && needsProgram(this.funds.all(), this.fundId())) {
+      this.error.set(PICK_PROGRAM);
+      return;
+    }
+    this.ask.clear();
     const reason = this.reason().trim();
     if (difference !== 0 && !reason) {
       this.reasonError.set('اكتب سبب الفرق.');
@@ -620,9 +634,13 @@ export class ReconciliationDrawer {
         this.error.set('تغيّرت حركات الحساب وأنت تكتب، فتغيّر الفرق. راجعه ثم احفظ من جديد. لم يُسجَّل شيء.');
         return;
       }
-      const result = await firstValueFrom(this.api.submit(id, difference === 0 ? null : reason, difference === 0 ? null : this.fundId() || null));
-      this.reasonDirty.set(false);
-      this.posted(result.adjustmentNumber);
+      try {
+        const result = await firstValueFrom(this.api.submit(id, difference === 0 ? null : reason, difference === 0 ? null : this.fundId() || null, consent));
+        this.reasonDirty.set(false);
+        this.posted(result.adjustmentNumber);
+      } catch (error: unknown) {
+        if (!this.ask.met(error, (answer) => this.finish(answer))) throw error;
+      }
     });
   }
 

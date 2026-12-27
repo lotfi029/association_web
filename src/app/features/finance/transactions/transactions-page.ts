@@ -19,6 +19,8 @@ import { PartyAccountsApiService } from '@data/finance/party-accounts-api.servic
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
+import { ReferenceStore } from '@data/reference/reference-store';
+import { useResolvedNames } from '@data/reference/use-resolved-names';
 import { enumLabel, enumOptions } from '@util/enum-labels';
 import { PHONE_QUERY, mediaSignal } from '@util/media';
 import { AmsButton } from '@ui/button/button';
@@ -33,7 +35,7 @@ import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { AccountPicker } from './account-picker';
-import { NO_FILTERS, TYPES, WAITING_VIEW, filterParams, filtersToView, readFilters, viewToFilters, type RegisterFilters } from './register-filters';
+import { NO_FILTERS, TYPES, WAITING_VIEW, filterParams, filtersToView, partyParams, readFilters, viewToFilters, type RegisterFilters } from './register-filters';
 import { ChangeFundDialog, type ChangeFundAsk } from './change-fund-dialog';
 import { TransactionCreateDrawer } from './transaction-create-drawer';
 import { TransactionDrawer } from './transaction-drawer';
@@ -80,6 +82,7 @@ interface ChosenFilter {
  * - `GET /transactions?type&status&source&fundId&accountId&categoryId&from&to&needsReview&needsAction&search&partyType&
  *   partyId&page&size` (`Finance.Transactions.View`, the route's gate). Every filter stays in the address under these names
  *   (`register-filters.ts`), so a reload, a link from another page and an old saved view give the same list.
+ * - A supplier (`partyType=Supplier` in the address) is asked for as the endpoint's `supplierId`.
  * - The header fund is the `fundId`; with «كل الصناديق» the window offers a fund of its own, from the user's funds only.
  *   Each count follows the header fund, as its list does.
  * - A row: the other party (a transfer: from and to) with the number, the date and the statement; the type; the source; the fund over the account (both
@@ -116,6 +119,7 @@ export class TransactionsPage {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly financeNames = inject(FinanceNamesStore);
   private readonly parties = inject(PartyAccountsApiService);
+  private readonly reference = inject(ReferenceStore);
   protected readonly fundScope = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
   private readonly router = inject(Router);
@@ -145,6 +149,7 @@ export class TransactionsPage {
   protected readonly paging = new PagingQuery(() => [this.filters(), this.fundId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
 
   constructor() {
+    useResolvedNames(computed(() => { const id = this.supplierId(); return id ? [id] : []; }), 'supplier');
     // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer|FundTransfer` opens that document's create drawer.
     // R2W6: `&settles=<entryId>` (from «المستحقات المفتوحة») opens it in settles mode — an expense pays a WeOwe entry,
     // an income collects an OwedToUs one.
@@ -238,9 +243,14 @@ export class TransactionsPage {
   private readonly party = safeRxResource({
     params: () => {
       const { partyType: type, partyId: id } = this.filters();
-      return type && id ? { type, id } : undefined;
+      return type && type !== 'Supplier' && id ? { type, id } : undefined;
     },
     stream: ({ params }) => (params ? this.parties.byParty(params.type, params.id).pipe(map((d) => d.nameAr)) : of(null)),
+  });
+  private readonly supplierId = computed(() => (this.filters().partyType === 'Supplier' ? this.filters().partyId : null));
+  private readonly partyName = computed(() => {
+    const supplier = this.supplierId();
+    return supplier ? this.reference.suppliers().get(supplier)?.nameAr : safeValue(this.party);
   });
 
   /** Nothing on a ready list: its button says what is on. The search is in its own box. */
@@ -259,7 +269,7 @@ export class TransactionsPage {
     add('status', 'الحالة', f.status, () => enumLabel('transactionStatus', f.status));
     add('from', 'من تاريخ', f.from, () => formatDateOnly(f.from));
     add('to', 'إلى تاريخ', f.to, () => formatDateOnly(f.to));
-    add('party', 'الطرف', f.partyType ?? '', () => (f.partyId ? safeValue(this.party) : enumLabel('partyType', f.partyType)));
+    add('party', 'الطرف', f.partyType ?? '', () => (f.partyId ? this.partyName() : enumLabel('partyType', f.partyType)));
     add('needsAction', 'المطلوب', f.needsAction ? 'true' : '', () => 'تحتاج إجراء');
     add('needsReview', 'المراجعة', f.needsReview ? 'true' : '', () => 'تحتاج مراجعة');
     return out;
@@ -307,6 +317,7 @@ export class TransactionsPage {
       url: '/api/finance/transactions',
       params: TransactionsApiService.params({
         ...f,
+        ...partyParams(f),
         fundId: this.fundId(),
         needsReview: f.needsReview || null,
         needsAction: f.needsAction || null,

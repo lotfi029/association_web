@@ -16,10 +16,9 @@ const MENU = {
   Admin: null,
   HR: ['hr'],
   Auditor: ['bensup', 'fin', 'hr', 'inv', 'kit', 'root'],
-  // «الحركات» is there for one tab only, «حسابات الكفلاء والمستفيدين» (Beneficiaries.Sponsorships.View opens it).
-  BeneficiaryOfficer: ['bensup', 'fin.ftx'],
+  BeneficiaryOfficer: ['bensup'],
   // «الموردون» for the sponsors; «الإعدادات» of the families for the sponsorship period types only.
-  SponsorshipOfficer: ['bensup', 'fin.ftx', 'inv.sups'],
+  SponsorshipOfficer: ['bensup', 'inv.sups'],
 };
 /** An address of another job, which must not open. */
 const CLOSED = {

@@ -45,12 +45,7 @@ describe('SpnDueTab and the fund', () => {
     };
     await settle();
 
-    const fund = [...host.querySelectorAll('select')].find((s) => s.textContent!.includes('كل الصناديق'))!;
-    fund.value = 'f1';
-    fund.dispatchEvent(new Event('input'));
-    fund.dispatchEvent(new Event('change'));
-    await settle();
-    expect(answered.filter((u) => u.endsWith('/due')).length).toBe(2);
+    expect(host.textContent).not.toContain('الصندوق');
     expect.soft([...host.querySelectorAll('[data-kpi]')].map((k) => k.getAttribute('data-kpi'))).toEqual(['total', 'cash', 'held', 'rows']);
     expect.soft(host.querySelector('[data-kpi="total"]')!.textContent).toContain('800.00');
 

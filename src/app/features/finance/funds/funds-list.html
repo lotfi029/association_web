@@ -37,9 +37,20 @@
   } @else {
     <ams-table label="الصناديق" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [footer]="totals()" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="name" let-row>
-        <span class="frd-title">
+        <span class="frd-title" [class.fund-pocket]="row.parentFundId">
           <b>{{ row.nameAr }}</b>
-          <span class="frd-title__sub"><bdi dir="ltr">{{ row.code }}</bdi> · {{ enumLabel('fundKind', row.kind) }}</span>
+          <span class="frd-title__sub">
+            @if (row.parentFundId) {
+              جيب برنامج
+            } @else {
+              <bdi dir="ltr">{{ row.code }}</bdi> · {{ enumLabel('fundKind', row.kind) }}
+            }
+          </span>
+          @if (pocketCount(row); as count) {
+            <button type="button" class="fund-pockets-toggle" [attr.aria-expanded]="opened().has(row.id)" data-testid="fund-pockets-toggle" (click)="togglePockets($event, row.id)">
+              {{ opened().has(row.id) ? 'إخفاء الجيوب' : 'عرض الجيوب (' + count + ')' }}
+            </button>
+          }
         </span>
       </ng-template>
       <ng-template amsCellTemplate="balance" let-row>

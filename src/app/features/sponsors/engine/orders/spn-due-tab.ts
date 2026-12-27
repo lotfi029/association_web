@@ -72,7 +72,6 @@ function totalDueKpi(d: SpnDueList): KpiItem {
       @if (!now()) {
       <div class="toolbar">
         <app-spn-lookup-picker label="الكفالة" [search]="sponsorshipSearch" [(value)]="sponsorshipId" [(selectedLabel)]="sponsorshipLabel" />
-        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
         <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
         <ams-field kind="select" label="النوع" [options]="kindOptions" [(value)]="kind" />
       </div>
@@ -135,7 +134,7 @@ function totalDueKpi(d: SpnDueList): KpiItem {
     <ams-dialog [(open)]="orderOpen" title="إعداد أمر صرف" size="sm" saveLabel="إعداد" [busy]="busy()" (saved)="createOrder()" testId="spn-order-create">
       <p>{{ selected().size }} بندًا من كفالة <span dir="ltr">{{ pickedSponsorship() }}</span> — {{ money(selectedTotal()) }}</p>
       <ams-field kind="textarea" label="ملاحظات (اختياري)" [(value)]="notes" />
-      <p class="muted">يُعتمد الأمر من شخص آخر، ثم يُنفّذ بعد التحقق من رصيد الصندوق.</p>
+      <p class="muted">يُعتمد الأمر من شخص آخر، ثم يُنفّذ من جيب البرنامج.</p>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
@@ -161,15 +160,9 @@ export class SpnDueTab {
 
   protected readonly canPrepare = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorOrders.Prepare));
   protected readonly kindOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...options('spnNature', ['Cash', 'Goods'])];
-  private readonly funds = safeRxResource({ params: () => ({}), stream: () => this.api.funds(false) });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الصناديق' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
 
   protected readonly sponsorshipId = signal<string | null>(null);
   protected readonly sponsorshipLabel = signal<string | null>(null);
-  protected readonly fundId = signal<string | null>('');
   /** Opens on everything due up to today: overdue rows count, and the API answers none after today. */
   protected readonly from = signal('');
   protected readonly to = signal(this.today);
@@ -183,8 +176,8 @@ export class SpnDueTab {
   protected readonly due = safeRxResource({
     params: () =>
       this.now()
-        ? { sponsorshipId: null, fundId: null, from: null, to: this.today, kind: null }
-        : { sponsorshipId: this.sponsorshipId(), fundId: this.fundId() || null, from: this.from() || null, to: this.to() || null, kind: this.kind() || null },
+        ? { sponsorshipId: null, from: null, to: this.today, kind: null }
+        : { sponsorshipId: this.sponsorshipId(), from: this.from() || null, to: this.to() || null, kind: this.kind() || null },
     stream: ({ params }) => {
       this.selected.set(new Map());
       return this.api.due(params);
@@ -200,7 +193,7 @@ export class SpnDueTab {
   protected readonly fitSize = signal<number | null>(null);
   private readonly rows = computed(() => this.due.value()?.rows ?? []);
   protected readonly paging: PagingQuery = new PagingQuery(
-    () => [this.sponsorshipId(), this.fundId(), this.from(), this.to(), this.kind()],
+    () => [this.sponsorshipId(), this.from(), this.to(), this.kind()],
     // The card of «المطلوب الآن» shares its page with other cards: a fixed 10 rows, not what fits the screen.
     { total: (): number => this.rows().length, fit: () => (this.now() ? 10 : this.fitSize()) },
   );

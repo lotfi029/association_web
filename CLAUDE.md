@@ -31,7 +31,7 @@ Before you push, run `npm run check` (Git Bash on Windows): every check that CI 
 
 - **Names, never ids (R1).** Every id on screen resolves through `ReferenceStore`, the `resolve*` lookups (chunked
   ≤ 150) or the endpoint's own `*NameAr`. While a name is loading, show «—». A visible GUID fails the proofs.
-- **One permission catalog (R2).** `core/permissions/permissions.ts` mirrors the API catalog, currently **171**. Add a
+- **One permission catalog (R2).** `core/permissions/permissions.ts` mirrors the API catalog, currently **166**. Add a
   new permission there before any screen gates on it. Every call is gated like its button, so no screen ever gets a 403.
 - **Arabic labels have twins in the API.**
   - Web side: `util/enum-labels.ts` and `ui/status-flow/status-flow.ts` (`STATUS_MAP`).
@@ -92,24 +92,22 @@ Before you push, run `npm run check` (Git Bash on Windows): every check that CI 
   storage. Only `RefreshCoordinator` calls `/api/auth/refresh`.
 - **No approval screens (NOAPP).** Never call an approve, reject or pending route; the API answers 410.
 
-## PTY (party accounts)
+## Sponsors and families in finance
 
-- **Screens.** `/finance/transactions?tab=parties` (`features/finance/party-accounts/`): the list with facets and KPI tiles, the
-  account window (pockets, statement, waiting lines, move between pockets, close). The three party reports sit on the
-  finance reports page. The register filters by party; the transaction drawer shows the document's party lines. The funds
-  are on `/finance/funds` (`ffund`), the categories, the loan setup and the finance settings on `/finance/settings` (`fset`); the old
-  `/settings?s=…` links redirect there, and an old `/finance/settings` link to a fund goes to `/finance/funds`.
-- **The tab is any-of.** `parties` opens with `Finance.Transactions.View` **or** `Beneficiaries.Sponsorships.View`; the
-  page guard is the union of its tabs' any-of. Every action (move, close, statement CSV) is gated like its button.
-- **«—», never 0.** A sponsorship-only reader gets every amount null from the API: tiles, balances, pockets, statement
-  and spending limits show «—». The KPI tiles read the facets' `totals` (one paged list call, no client sum).
+- **Screens.** The party accounts, the simple entries and the open amounts are gone; their old addresses open «الحركات»
+  (`core/router/legacy-map.ts`). «الحركات» filters by a sponsor, a family or a supplier (`features/finance/shared/party-picker.ts`), and
+  a document that pays several families lists them. The funds are on `/finance/funds` (`ffund`), the categories, the loan setup
+  and the finance settings on `/finance/settings` (`fset`); the old `/settings?s=…` links redirect there, and an old
+  `/finance/settings` link to a fund goes to `/finance/funds`.
+- **«—», never 0.** A reader who may not see the money gets every amount null from the API, and the screen shows «—».
+- **One fund's own report or tab** is asked for only when the person has that fund (`FundScopeStore.lacks`).
 - **SPN finance state.** The SPN payments and orders lists and the order window show the `financeState` pill
   (`financeStateVariant`, labels in `enum-labels.ts` `financeState`, twin of `FinanceEnumLabels.cs`). After a
   confirm / execute the screen re-reads the row and says whether it was posted or waits for posting.
 - **Supplier types.** A rule refused with `SupplierType.RuleInUse` shows the server's sentence under the rule and
   «عرض الكل» (every number from the `numbers` extension) when there are more than 20.
-- **Proof.** `e2e/cloud/pty.mjs`: Admin, the money reader, and `PtyReader` (`kproof.ptyreader`, no role, only
-  `Beneficiaries.Sponsorships.View`) on desktop and phone. Supplier-type rules it changes are restored in a `finally`.
+- **Proof.** `e2e/cloud/fin-walk.mjs`: every finance page, its first record and every finance report, as five roles on desktop
+  and phone.
 
 ## Test data and proofs
 

@@ -10,7 +10,7 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import { FundsApiService } from '@data/finance/funds-api.service';
 import type { FinanceEmployeeLookupItem } from '@data/finance/models/finance-lookup.model';
-import type { FundAccessItem, FundDocument, FundSummary } from '@data/finance/models/fund.model';
+import type { FundAccessItem, FundChange, FundDocument, FundModule, FundSummary } from '@data/finance/models/fund.model';
 import { enumLabel } from '@util/enum-labels';
 import { totalCount } from '@util/server-paging';
 import { ToastBus } from '@util/toast-bus';
@@ -32,12 +32,12 @@ import { NOT_IN_SCOPE, financeErrorMessage, problemCode, safeValue } from '../sh
 import { ChangeFundDialog, type ChangeFundAsk } from '../transactions/change-fund-dialog';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { statusPill } from '../transactions/transaction-labels';
-import { documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, otherFund, waitingText } from './fund-view';
+import { FUND_MODULES, changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, otherFund, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 type FundTab = 'docs' | 'settings';
 /** The part of «الإعدادات» a refused call belongs to: its message stands under the button that was pressed. */
-type SettingsPart = 'form' | 'status' | 'access';
+type SettingsPart = 'form' | 'status' | 'module' | 'negative' | 'access';
 
 const PAGE_SIZE = 20;
 
@@ -50,7 +50,8 @@ const PAGE_SIZE = 20;
  *   closing that comes back here.
  * - «الإعدادات»: the name and the notes, and active or stopped (`Funds.Manage`; `fundStop`: the general fund never stops,
  *   another only at zero, and the reason stands beside the button before anything is sent; with documents waiting it asks
- *   first, and offers to move them to another fund); who may use the fund
+ *   first, and offers to move them to another fund); the module it serves (`Funds.Manage`) and «يسمح بالسالب»
+ *   (`Funds.AllowNegative`); its changes, for whoever opens the fund; who may use the fund
  *   (`Funds.AssignAccess`): every add / remove is one `PUT /funds/{id}/access` with the whole new list (it replaces the
  *   list, D-FIN-19).
  */
@@ -87,12 +88,15 @@ export class FundDrawer {
   protected readonly documentAccounts = documentAccounts;
   protected readonly documentEffect = documentEffect;
   protected readonly otherFund = otherFund;
+  protected readonly changeText = changeText;
+  protected readonly modules = FUND_MODULES;
 
   readonly fundId = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
 
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Funds.Manage));
+  protected readonly canAllowNegative = computed(() => this.permissions.has(FinancePermissions.Funds.AllowNegative));
   protected readonly canAssign = computed(() => this.permissions.has(FinancePermissions.Funds.AssignAccess));
   private readonly canReadDocuments = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
   protected readonly tabs = computed<readonly TabItem[]>(() => [
@@ -319,6 +323,43 @@ export class FundDrawer {
     });
   }
 
+  // ─── «الإعدادات»: the module it serves, «يسمح بالسالب», and its changes ───────────────────
+  /** What the select shows: the fund's own, or the pick on its way to the API. A refused pick goes back. */
+  private readonly picked = signal<{ readonly module: FundModule | null } | null>(null);
+  protected readonly module = computed(() => (this.picked() ?? { module: this.d()?.servesModule ?? null }).module ?? '');
+
+  protected async setModule(value: string | null): Promise<void> {
+    const d = this.d();
+    const module = (value || null) as FundModule | null;
+    if (!d || module === (d.servesModule ?? null)) return;
+    this.picked.set({ module });
+    await this.run('module', async () => {
+      await firstValueFrom(this.api.setModule(d.id, module));
+      if (this.loadedId() === d.id) this.detail.value.update((now) => now && { ...now, servesModule: module });
+      this.toast.show('حُفظت الوحدة التي يخدمها الصندوق.', 'success');
+    });
+    this.picked.set(null);
+  }
+
+  protected async setAllowNegative(allowNegative: boolean): Promise<void> {
+    const d = this.d();
+    if (!d) return;
+    await this.run('negative', async () => {
+      await firstValueFrom(this.api.setAllowNegative(d.id, allowNegative));
+      this.toast.show(allowNegative ? 'يُسمح الآن برصيد تحت الصفر.' : 'لا يُسمح الآن برصيد تحت الصفر.', 'success');
+    });
+  }
+
+  protected readonly changes = safeHttpResource<readonly FundChange[]>(() => {
+    const id = this.loadedId();
+    return id && this.tab() === 'settings' ? `/api/finance/funds/${id}/changes` : undefined;
+  });
+  protected readonly changeRows = computed(() => safeValue(this.changes) ?? []);
+  protected readonly changesError = computed(() => {
+    const error = this.changes.error();
+    return error ? financeErrorMessage(error, this.errorDisplay) : null;
+  });
+
   // ─── «الإعدادات»: who may use the fund ───────────────────────────────────────────────────
   protected readonly access = safeHttpResource<readonly FundAccessItem[]>(() => {
     const id = this.loadedId();
@@ -379,6 +420,7 @@ export class FundDrawer {
     try {
       await action();
       this.detail.reload();
+      this.changes.reload();
       this.changed.emit();
     } catch (error: unknown) {
       this.error.set({ part, message: financeErrorMessage(error, this.errorDisplay) });

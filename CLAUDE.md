@@ -31,7 +31,7 @@ Before you push, run `npm run check` (Git Bash on Windows): every check that CI 
 
 - **Names, never ids (R1).** Every id on screen resolves through `ReferenceStore`, the `resolve*` lookups (chunked
   ≤ 150) or the endpoint's own `*NameAr`. While a name is loading, show «—». A visible GUID fails the proofs.
-- **One permission catalog (R2).** `core/permissions/permissions.ts` mirrors the API catalog, currently **170**. Add a
+- **One permission catalog (R2).** `core/permissions/permissions.ts` mirrors the API catalog, currently **171**. Add a
   new permission there before any screen gates on it. Every call is gated like its button, so no screen ever gets a 403.
 - **Arabic labels have twins in the API.**
   - Web side: `util/enum-labels.ts` and `ui/status-flow/status-flow.ts` (`STATUS_MAP`).

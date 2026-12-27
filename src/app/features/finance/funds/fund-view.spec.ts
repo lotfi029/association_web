@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { FundDocument, FundSummary } from '@data/finance/models/fund.model';
-import { documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, fundsTotal, otherFund, partNote, waitingText } from './fund-view';
+import type { FundChange, FundDocument, FundSummary } from '@data/finance/models/fund.model';
+import { changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, fundsTotal, otherFund, partNote, waitingText } from './fund-view';
 
 const fund = (patch: Partial<FundSummary> = {}): FundSummary => ({
-  id: 'F1', code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: null, balance: 100, cashBalance: 40, bankBalance: 60, accountCount: 2, ...patch,
+  id: 'F1', code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: null, balance: 100, cashBalance: 40, bankBalance: 60, accountCount: 2, allowNegative: false, servesModule: null, ...patch,
 });
 const doc = (patch: Partial<FundDocument> = {}): FundDocument => ({
   id: 'd1', number: 'EXP_0001', type: 'Expense', status: 'Approved', date: '2026-12-20', amount: 50, effect: -50, accountNameAr: 'الخزينة', toAccountNameAr: null,
@@ -32,6 +32,17 @@ describe('a fund below zero', () => {
       ['cash', '-20.00 ج.م.', null, 'بالسالب، ويغطيه الجزء الآخر'],
     ]);
     expect(fundFigures(fund({ balance: -5 }))[0]).toMatchObject({ tone: 'danger', detail: 'تحت الصفر' });
+  });
+});
+
+describe('a line of the changes', () => {
+  const line = (field: FundChange['field'], from: string | null, to: string | null) => changeText({ atUtc: '2026-12-27T10:00:00Z', field, from, to, byEmployeeId: null, byNameAr: null });
+  it('says what changed, from what to what', () => {
+    expect(line('Created', null, null)).toBe('أُنشئ الصندوق');
+    expect(line('NameAr', 'أ', 'ب')).toBe('تغيّر الاسم من «أ» إلى «ب»');
+    expect([line('IsActive', 'true', 'false'), line('IsActive', 'false', 'true')]).toEqual(['أُوقف الصندوق', 'شُغّل الصندوق']);
+    expect([line('AllowNegative', 'false', 'true'), line('AllowNegative', 'true', 'false')]).toEqual(['سُمح برصيد تحت الصفر', 'مُنع الرصيد تحت الصفر']);
+    expect(line('ServesModule', null, 'Inventory')).toBe('تغيّرت الوحدة التي يخدمها من لا وحدة إلى «المخزن»');
   });
 });
 

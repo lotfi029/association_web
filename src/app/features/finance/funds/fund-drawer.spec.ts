@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
-import type { FundAccessItem, FundDocument, FundSummary } from '@data/finance/models/fund.model';
+import type { FundAccessItem, FundChange, FundDocument, FundSummary } from '@data/finance/models/fund.model';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { FundDrawer } from './fund-drawer';
@@ -14,7 +14,7 @@ const API = '/api/finance/funds';
 
 const fund = (patch: Partial<FundSummary> = {}): FundSummary => ({
   id: 'f1', code: 'SCH', nameAr: 'صندوق التعليم', kind: 'Other', isSystem: false, isActive: true, notes: 'ملاحظة', balance: 100, cashBalance: -20, bankBalance: 120, accountCount: 2,
-  waitingIn: 0, waitingOut: 75, waitingCount: 1, ...patch,
+  waitingIn: 0, waitingOut: 75, waitingCount: 1, allowNegative: false, servesModule: null, ...patch,
 });
 const DOCUMENTS: readonly FundDocument[] = [
   {
@@ -25,6 +25,10 @@ const DOCUMENTS: readonly FundDocument[] = [
     id: 'd2', number: 'EXP_0002', type: 'Expense', status: 'Draft', date: '2026-12-21', amount: 75, effect: null, accountNameAr: null, toAccountNameAr: null,
     categoryNameAr: 'كهرباء', counterpartyAr: 'شركة الكهرباء', notes: null, source: 'Manual', needsReview: false, otherFundNameAr: null,
   },
+];
+const CHANGES: readonly FundChange[] = [
+  { atUtc: '2026-12-21T10:00:00Z', field: 'AllowNegative', from: 'false', to: 'true', byEmployeeId: 'e1', byNameAr: 'مدير النظام' },
+  { atUtc: '2026-12-20T10:00:00Z', field: 'Created', from: null, to: null, byEmployeeId: null, byNameAr: null },
 ];
 const person = (id: string): FundAccessItem => ({
   employeeId: id, employeeNumber: `EMP-${id}`, fullNameAr: `موظف ${id}`, isActive: true, grantedAtUtc: '2026-12-20T10:00:00Z', grantedBy: 'g1',
@@ -63,6 +67,7 @@ describe('FundDrawer', () => {
       if (req.url === `${API}/f1`) return onFund();
       if (req.url === `${API}/f1/documents`) return of(new HttpResponse({ body: DOCUMENTS, headers: new HttpHeaders({ 'X-Total-Count': '45' }) }));
       if (req.url === `${API}/f1/access`) return onAccess();
+      if (req.url === `${API}/f1/changes`) return of(new HttpResponse({ body: CHANGES }));
       return NEVER;
     };
     const has = (p: string) => !without.includes(p);
@@ -163,7 +168,7 @@ describe('FundDrawer', () => {
   });
 
   it('without Funds.Manage and Funds.AssignAccess the settings are read-only, and nothing is asked that is refused', async () => {
-    without = ['Finance.Funds.Manage', 'Finance.Funds.AssignAccess'];
+    without = ['Finance.Funds.Manage', 'Finance.Funds.AssignAccess', 'Finance.Funds.AllowNegative'];
     shown = fund({ balance: 0, waitingOut: 0, waitingCount: 0 });
     const { by, text, settings } = await open(WindowHost);
     await settings();
@@ -186,6 +191,50 @@ describe('FundDrawer', () => {
     expect(host.changes).toBe(1);
     expect(by('fund-form')!.querySelector('input')!.value).toBe('صندوق المدارس');
     expect(button('fund-save')!.disabled).toBe(true);
+  });
+
+  it('the module is saved at once; a refused pick goes back and says why', async () => {
+    const { by, settings, settle, text } = await open(WindowHost);
+    await settings();
+    const select = () => by('fund-module')!.querySelector('select')!;
+    const pick = async (value: string) => {
+      select().value = value;
+      select().dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+    };
+    onWrite = () => {
+      shown = fund({ servesModule: 'Needs' });
+      return of(new HttpResponse({ status: 204 }));
+    };
+    await pick('Needs');
+    expect(writes()).toEqual([['PUT', `${API}/f1/module`, { module: 'Needs' }]]);
+    expect(select().value).toBe('Needs');
+    onWrite = () => throwError(() => new HttpErrorResponse({ status: 409, error: { title: 'Finance.FundModuleTaken', detail: 'صندوق آخر يخدم هذه الوحدة.' } }));
+    await pick('Kitchen');
+    expect(text(by('fund-error'))).toBe('صندوق آخر يخدم هذه الوحدة.');
+    expect(select().value).toBe('Needs');
+    onWrite = () => of(new HttpResponse({ status: 204 }));
+    await pick('');
+    expect(writes().at(-1)).toEqual(['PUT', `${API}/f1/module`, { module: null }]);
+  });
+
+  it('only a holder of Funds.AllowNegative may change it, and the changes are read again', async () => {
+    const { by, button, click, settings, text } = await open(WindowHost);
+    await settings();
+    expect(text(by('fund-negative'))).toContain('غير مسموح');
+    expect([...by('fund-changes')!.querySelectorAll('span')].map(text)).toEqual(['سُمح برصيد تحت الصفر', 'أُنشئ الصندوق']);
+    expect(text(by('fund-changes'))).toContain('مدير النظام');
+    const read = asked('/changes').length;
+    await click(button('fund-negative-set'));
+    expect(writes()).toEqual([['PUT', `${API}/f1/allow-negative`, { allowNegative: true }]]);
+    expect(asked('/changes').length).toBe(read + 1);
+    by('fund-settings')!.closest('app-fund-drawer')!.remove();
+
+    without = ['Finance.Funds.AllowNegative'];
+    const other = await open(WindowHost);
+    await other.settings();
+    expect(other.button('fund-negative-set')).toBeNull();
+    expect(other.by('fund-negative')).not.toBeNull();
   });
 
   it('a fund with money says why it can\'t stop and sends nothing; the general fund has no such button', async () => {

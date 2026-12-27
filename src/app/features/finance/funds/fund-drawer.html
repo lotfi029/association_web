@@ -133,6 +133,36 @@
         </div>
         <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'status' }" />
 
+        <h3>الوحدة التي يخدمها</h3>
+        @if (canManage()) {
+          <div class="formgrid" data-testid="fund-module">
+            <ams-field
+              label="مستندات أي وحدة؟"
+              hint="لكل وحدة صندوق نشط واحد. تُحفظ فورًا."
+              kind="select"
+              [options]="modules"
+              [value]="module()"
+              [disabled]="busy()"
+              (valueChange)="setModule($any($event))"
+            />
+          </div>
+        } @else {
+          <p data-testid="fund-module">{{ d.servesModule ? enumLabel('fundModule', d.servesModule) : 'لا يخدم وحدة' }}</p>
+        }
+        <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'module' }" />
+
+        <h3>الرصيد تحت الصفر</h3>
+        <div class="fund-status" data-testid="fund-negative">
+          <ams-pill [variant]="d.allowNegative ? 'warning' : 'neutral'">{{ d.allowNegative ? 'مسموح' : 'غير مسموح' }}</ams-pill>
+          @if (canAllowNegative()) {
+            <ams-button variant="secondary" size="sm" [disabled]="busy()" data-testid="fund-negative-set" (click)="setAllowNegative(!d.allowNegative)">{{
+              d.allowNegative ? 'منع الرصيد تحت الصفر' : 'السماح برصيد تحت الصفر'
+            }}</ams-button>
+          }
+          <span class="muted">{{ d.allowNegative ? 'تُرحَّل المدفوعات منه وإن زادت على رصيده.' : 'لا يُرحَّل منه أكثر من رصيده.' }}</span>
+        </div>
+        <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'negative' }" />
+
         @if (canAssign()) {
           <h3>من يستخدم الصندوق</h3>
           <p class="hint">صلاحية «كل الصناديق» تتجاوز هذه القائمة. الإضافة والإزالة تُحفظان فورًا.</p>
@@ -188,6 +218,24 @@
             <ams-button variant="secondary" size="sm" [disabled]="accessHeld() || !newEmployee()" (click)="addAccess()">إضافة</ams-button>
           }
           <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'access' }" />
+        }
+
+        <h3>سجل التغييرات</h3>
+        @if (changesError(); as msg) {
+          <ams-load-error [compact]="true" [message]="msg" (retried)="changes.reload()" />
+        } @else if (!changes.hasValue()) {
+          <ams-loading [compact]="true" />
+        } @else {
+          <ul class="fund-changes" data-testid="fund-changes">
+            @for (c of changeRows(); track $index) {
+              <li>
+                <span>{{ changeText(c) }}</span>
+                <small>{{ c.byNameAr ?? 'النظام' }} · {{ formatInstantCairo(c.atUtc) }}</small>
+              </li>
+            } @empty {
+              <li class="muted">لا تغييرات مسجلة.</li>
+            }
+          </ul>
         }
       </section>
     }

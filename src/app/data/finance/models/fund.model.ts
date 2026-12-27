@@ -27,6 +27,23 @@ export interface FundSummary {
   readonly waitingIn?: number;
   readonly waitingOut?: number;
   readonly waitingCount?: number;
+  /** «يسمح بالسالب»: money may leave the fund though it takes it below zero. */
+  readonly allowNegative: boolean;
+  /** The module the fund serves; one active fund at most serves each. */
+  readonly servesModule: FundModule | null;
+}
+
+export type FundModule = 'Inventory' | 'Kitchen' | 'Needs' | 'Sponsorships' | 'Loans';
+
+/** One change of a fund (`GET /funds/{id}/changes`, `Finance.Funds.View`), newest first. `from` / `to` as text: `true` / `false`, a
+ * module's name, a fund's name, or null. */
+export interface FundChange {
+  readonly atUtc: string;
+  readonly field: 'Created' | 'NameAr' | 'IsActive' | 'AllowNegative' | 'ServesModule';
+  readonly from: string | null;
+  readonly to: string | null;
+  readonly byEmployeeId: string | null;
+  readonly byNameAr: string | null;
 }
 
 /** One document of the fund (`GET /funds/{id}/documents`, `Finance.Transactions.View`; `page` 0-based, `X-Total-Count`,
@@ -76,6 +93,9 @@ export interface CreateFundCommand {
   readonly code: string;
   readonly nameAr: string;
   readonly notes: string | null;
+  readonly servesModule?: FundModule | null;
+  /** Only by a `Finance.Funds.AllowNegative` holder (else 403). */
+  readonly allowNegative?: boolean;
 }
 
 /** The endpoint's `FundRequest` (`PUT /funds/{id}`) — Arabic name only (BS-A1b). */

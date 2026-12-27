@@ -266,6 +266,8 @@ export const ENUM_LABELS = {
   // ─── W8–W11 Finance (prototype v3.5 `fin` maps; the API sends the enum names, Finance.Domain/Enums) ─────────────
   // R2W0: the API wording wins (`FinanceEnumLabels.cs:69-78`) — «آخر», and the applies-to labels below.
   fundKind: { General: 'عام', Kitchen: 'المطبخ', Other: 'آخر', Loan: 'القرض الحسن' },
+  /** `FundModule`: the module whose documents belong to the fund. */
+  fundModule: { Inventory: 'المخزن', Kitchen: 'المطبخ', Needs: 'احتياجات الأسر', Sponsorships: 'الكفالات', Loans: 'القرض الحسن' },
   accountType: { Cash: 'خزينة نقدية', Bank: 'حساب بنكي' },
   categoryDirection: { Income: 'إيراد', Expense: 'مصروف' },
   /** prototype `FAPT` */

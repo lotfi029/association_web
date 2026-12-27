@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { CreateFundCommand, FundAccessItem, FundDocumentFilters, FundSummary, UpdateFundRequest } from './models/fund.model';
+import type { CreateFundCommand, FundAccessItem, FundDocumentFilters, FundModule, FundSummary, UpdateFundRequest } from './models/fund.model';
 
 /**
  * W8. `/api/finance/funds` — `Finance.Infrastructure/Endpoints/FundAccountCategoryEndpoints.cs` (`MapFunds`). Reads
@@ -36,6 +36,16 @@ export class FundsApiService {
   /** `confirmWaiting`: the caller was told that documents wait on the fund, and stops it all the same. */
   setActive(id: string, isActive: boolean, confirmWaiting = false) {
     return this.http.post<void>(`/api/finance/funds/${id}/status`, confirmWaiting ? { isActive, confirmWaiting } : { isActive });
+  }
+
+  /** `Finance.Funds.AllowNegative` (Admin only). */
+  setAllowNegative(id: string, allowNegative: boolean) {
+    return this.http.put<void>(`/api/finance/funds/${id}/allow-negative`, { allowNegative });
+  }
+
+  /** `…Manage`. A module another active fund serves → 409 `Finance.FundModuleTaken`. */
+  setModule(id: string, module: FundModule | null) {
+    return this.http.put<void>(`/api/finance/funds/${id}/module`, { module });
   }
 
   access(id: string) {

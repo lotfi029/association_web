@@ -20,6 +20,7 @@
   }
   <div qcDetails class="formgrid">
     <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+    <ams-field label="الوحدة التي يخدمها" kind="select" [options]="modules" [value]="form().servesModule" (valueChange)="setField('servesModule', $any($event) ?? '')" />
   </div>
 </ams-quick-create>
 

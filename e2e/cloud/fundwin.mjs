@@ -17,7 +17,8 @@
 //   6  stopping: refused with money, the reason said before any call; a draft made meanwhile makes it ask first, and «إلغاء»
 //      stops nothing; done at zero; started again. The general fund has no such button (what waits, and its move: movewin.mjs)
 //   7  who lacks a permission sees no tab and no button for it, and no call is refused: FundKeeper (no documents, no list of who
-//      may use it), FundGate (no edit, no stop), Accountant (neither)
+//      may use it), FundGate (no edit, no stop), Accountant (neither); «يسمح بالسالب» is for none of them
+//   8  «الإعدادات»: the module the fund serves, refused when another fund serves it; «يسمح بالسالب»; both in the changes, with who
 //   Every session: no failed call (≥ 400) but the one refusal asked for, no GUID, no Latin outside dir="ltr", no foreign date,
 //   nothing scrolls sideways, no serious axe finding.
 //   Not proved: a fund below zero, which can't be made through the API (a payment never takes more than its account has); its
@@ -410,14 +411,46 @@ async function stopping(s, name, d, general) {
   await clean(s, label, refused);
 }
 
+/** 8: the module the fund serves and «يسمح بالسالب», each in the changes list. The two widths run at once, so each has its module. */
+async function serving(s, name, d) {
+  const { page } = s;
+  const label = `${name} module`;
+  const [module, words] = name === 'phone' ? ['Sponsorships', 'الكفالات'] : ['Inventory', 'المخزن'];
+  // A database other runs used may have a fund that serves it already.
+  for (const f of await must('Admin', 'GET', F)) if (f.servesModule === module) await must('Admin', 'PUT', `${F}/${f.id}/module`, { module: null });
+  await openFund(page, d.a);
+  await openSettings(page);
+  const select = tid(page, 'fund-module').locator('select');
+  await select.selectOption(module);
+  await proof.until(`${label}: saved at once`, async () => (await fund(d.a)).servesModule === module);
+  await proof.until(`${label}: the changes say so`, async () => flat(await tid(page, 'fund-changes').innerText()).includes(`إلى «${words}»`));
+  await settled(page);
+  await select.selectOption('Kitchen');
+  await tid(page, 'fund-error').waitFor({ timeout: 10000 });
+  proof.check(`${label}: the kitchen has its fund: refused, and the pick goes back`, (await select.inputValue()) === module && (await fund(d.a)).servesModule === module, flat(await tid(page, 'fund-error').innerText()));
+  await press(page, 'fund-negative-set');
+  await proof.until(`${label}: allowed below zero`, async () => (await fund(d.a)).allowNegative && flat(await tid(page, 'fund-negative').innerText()).startsWith('مسموح'));
+  await proof.until(`${label}: the changes name who`, async () => flat(await tid(page, 'fund-changes').innerText()).startsWith('سُمح برصيد تحت الصفر'));
+  await settled(page);
+  await tid(page, 'fund-negative').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(OUT, `fundwin-module-${name}.png`) });
+  await proof.axe(s, label);
+  await press(page, 'fund-negative-set');
+  await proof.until(`${label}: not allowed again`, async () => !(await fund(d.a)).allowNegative);
+  await select.selectOption('');
+  await proof.until(`${label}: serves none again`, async () => (await fund(d.a)).servesModule === null);
+  await settled(page);
+  await clean(s, label, [`409 ${F}/${d.b}/status`, `409 ${F}/${d.a}/module`]);
+}
+
 /** 7: one user without a permission. `has`: what is on screen for them. */
 async function reader(browser, role, id, has) {
   const s = await login(browser, role);
   const { page } = s;
   try {
     const { permissions } = await tokenClaims(page);
-    const holds = { documents: 'Finance.Transactions.View', edit: 'Finance.Funds.Manage', access: 'Finance.Funds.AssignAccess' };
-    const premise = Object.entries(holds).filter(([key, p]) => permissions.includes(p) !== has[key]);
+    const holds = { documents: 'Finance.Transactions.View', edit: 'Finance.Funds.Manage', access: 'Finance.Funds.AssignAccess', negative: 'Finance.Funds.AllowNegative' };
+    const premise = Object.entries(holds).filter(([key, p]) => permissions.includes(p) !== (has[key] ?? false));
     proof.check(`${role}: holds exactly what this step is about`, premise.length === 0, premise.map(([, p]) => p).join(', '));
     await openFund(page, id);
     proof.check(`${role}: the documents ${has.documents ? 'are' : 'are not'} shown`, (await tid(page, 'fund-documents').count()) === (has.documents ? 1 : 0), '');
@@ -426,8 +459,9 @@ async function reader(browser, role, id, has) {
       edit: (await tid(page, 'fund-save').count()) + (await tid(page, 'fund-stop').count()) === 2,
       noEdit: (await tid(page, 'fund-save').count()) + (await tid(page, 'fund-stop').count()) === 0,
       access: (await tid(page, 'fund-access').count()) === 1,
+      negative: (await tid(page, 'fund-negative-set').count()) === 1,
     };
-    proof.check(`${role}: the buttons of the settings are only their own`, (has.edit ? seen.edit : seen.noEdit) && seen.access === has.access, JSON.stringify(seen));
+    proof.check(`${role}: the buttons of the settings are only their own`, (has.edit ? seen.edit : seen.noEdit) && seen.access === has.access && seen.negative === (has.negative ?? false), JSON.stringify(seen));
     const asked = (end) => s.net.some((c) => c.path.split('?')[0] === `${F}/${id}${end}`);
     proof.check(`${role}: only what they may read was asked for`, asked('/documents') === has.documents && asked('/access') === has.access, s.net.filter((c) => c.path.includes(id)).map((c) => c.path).join(', '));
     await clean(s, role);
@@ -447,6 +481,7 @@ async function walk(s, name, d, people, general) {
     await typed(s, name, d);
     await settings(s, name, d, people);
     await stopping(s, name, d, general);
+    await serving(s, name, d);
   } catch (e) {
     proof.fail(`${name} threw: ${e.stack ?? e}`);
   } finally {

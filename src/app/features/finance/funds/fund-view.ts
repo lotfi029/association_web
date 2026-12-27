@@ -1,5 +1,6 @@
 import { money } from '@core/format/format';
-import type { FundDocument, FundSummary } from '@data/finance/models/fund.model';
+import type { FundChange, FundDocument, FundSummary } from '@data/finance/models/fund.model';
+import type { FieldOption } from '@ui/field/field';
 import type { KpiItem } from '@ui/kpi-row/kpi-row';
 import type { PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
@@ -62,6 +63,29 @@ export function fundStop(f: FundSummary): FundStop {
   const waiting = f.waitingCount ?? 0;
   const loans = f.kind === 'Loan';
   return waiting > 0 || loans ? { kind: 'ask', waiting, loans } : { kind: 'ready' };
+}
+
+/** The modules a fund can serve, «لا يخدم وحدة» first (its `''` is sent as null). */
+export const FUND_MODULES: readonly FieldOption[] = [
+  { value: '', label: 'لا يخدم وحدة' },
+  ...(['Inventory', 'Kitchen', 'Needs', 'Sponsorships', 'Loans'] as const).map((value) => ({ value, label: enumLabel('fundModule', value) })),
+];
+
+/** One line of «سجل التغييرات». */
+export function changeText(c: FundChange): string {
+  const module = (value: string | null) => (value ? `«${enumLabel('fundModule', value)}»` : 'لا وحدة');
+  switch (c.field) {
+    case 'Created':
+      return 'أُنشئ الصندوق';
+    case 'NameAr':
+      return `تغيّر الاسم من «${c.from ?? UNKNOWN}» إلى «${c.to ?? UNKNOWN}»`;
+    case 'IsActive':
+      return c.to === 'true' ? 'شُغّل الصندوق' : 'أُوقف الصندوق';
+    case 'AllowNegative':
+      return c.to === 'true' ? 'سُمح برصيد تحت الصفر' : 'مُنع الرصيد تحت الصفر';
+    case 'ServesModule':
+      return `تغيّرت الوحدة التي يخدمها من ${module(c.from)} إلى ${module(c.to)}`;
+  }
 }
 
 export interface FundsTotal {

@@ -6,7 +6,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { FundsApiService } from '@data/finance/funds-api.service';
-import type { FundSummary } from '@data/finance/models/fund.model';
+import type { FundModule, FundSummary } from '@data/finance/models/fund.model';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel } from '@util/enum-labels';
@@ -20,7 +20,7 @@ import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { FundDrawer } from './fund-drawer';
-import { fundPills, fundsTotal, partNote, waitingText } from './fund-view';
+import { FUND_MODULES, fundPills, fundsTotal, partNote, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -33,9 +33,11 @@ const COLUMNS: readonly TableColumn[] = [
   { key: 'status', label: 'الحالة' },
 ];
 
+const EMPTY = { code: '', nameAr: '', notes: '', servesModule: '' };
+
 /**
  * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, stopped included (`Finance.Funds.View`), each with its
- * balance, the bank and the cash part and what waits to post, a total line, «صندوق جديد» (`…Manage`: code, name, notes —
+ * balance, the bank and the cash part and what waits to post, a total line, «صندوق جديد» (`…Manage`: code, name, notes, the module it serves —
  * the kind is set by the server) and the fund's window (`?open=`).
  */
 @Component({
@@ -57,6 +59,7 @@ export class FundsListPage {
   protected readonly enumLabel = enumLabel;
   protected readonly fundPills = fundPills;
   protected readonly partNote = partNote;
+  protected readonly modules = FUND_MODULES;
   protected readonly drawer = drawerParam();
 
   protected readonly funds = safeHttpResource<readonly FundSummary[]>(() => '/api/finance/funds?includeInactive=true');
@@ -95,7 +98,7 @@ export class FundsListPage {
 
   // ─── new fund ─────────────────────────────────────────────────────────────────────────────
   protected readonly showCreate = signal(false);
-  protected readonly form = signal({ code: '', nameAr: '', notes: '' });
+  protected readonly form = signal(EMPTY);
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
 
@@ -104,12 +107,12 @@ export class FundsListPage {
       this.showCreate.set(false);
       return;
     }
-    this.form.set({ code: '', nameAr: '', notes: '' });
+    this.form.set(EMPTY);
     this.createError.set(null);
     this.showCreate.set(true);
   }
 
-  protected setField(key: 'code' | 'nameAr' | 'notes', value: string): void {
+  protected setField(key: keyof typeof EMPTY, value: string): void {
     this.form.update((f) => ({ ...f, [key]: value }));
   }
 
@@ -122,7 +125,7 @@ export class FundsListPage {
     this.creating.set(true);
     this.createError.set(null);
     try {
-      const { id } = await firstValueFrom(this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), notes: f.notes.trim() || null }));
+      const { id } = await firstValueFrom(this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), notes: f.notes.trim() || null, servesModule: (f.servesModule || null) as FundModule | null }));
       this.toast.show('أُنشئ الصندوق.', 'success');
       this.showCreate.set(false);
       this.onChanged();

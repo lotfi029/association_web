@@ -115,6 +115,25 @@
   gap: var(--s2) var(--s3);
 }
 
+.fund-changes {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    gap: var(--s1);
+    overflow-wrap: anywhere;
+  }
+
+  small {
+    font-size: var(--fs-label);
+    color: var(--text-2);
+  }
+}
+
 .fund-add {
   margin-block-start: var(--s3);
 }

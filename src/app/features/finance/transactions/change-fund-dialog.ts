@@ -93,7 +93,7 @@ export class ChangeFundDialog {
     effect(() => {
       if (!this.ask()) return;
       untracked(() => {
-        this.funds.ensureLoaded();
+        this.funds.refresh();
         this.to.set('');
         this.error.set(null);
         this.result.set(null);

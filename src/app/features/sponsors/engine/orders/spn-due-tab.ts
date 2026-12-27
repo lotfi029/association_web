@@ -56,7 +56,8 @@ function totalDueKpi(d: SpnDueList): KpiItem {
 
 /**
  * SPN «المستحق» (`GET /api/spn/due`): what the sponsorships owe their beneficiaries in a date range, with who funds each row.
- * Picking rows of ONE sponsorship and ONE kind prepares a disbursement order (`POST /api/spn/orders`). A held row can't be picked.
+ * Picking rows of ONE sponsorship and ONE kind prepares a disbursement order (`POST /api/spn/orders`), held rows
+ * included: what the pocket lacks is asked for when the order is executed.
  * association_docs#138: nothing here says what the fund has - its check needs a saved order, whose window opens next and says it.
  * BRD: with `now` it is the «كفالات حان صرفها» card of «المطلوب الآن» - everything due up to today, no filters, the
  * sponsorship's name opening its window (`sponsorshipPicked`); the order is prepared the same way.
@@ -105,9 +106,7 @@ function totalDueKpi(d: SpnDueList): KpiItem {
               [cellText]="cellText"
             >
               <ng-template amsCellTemplate="pick" let-row>
-                @if (row.funding !== 'Held') {
-                  <input type="checkbox" class="ams-checkbox" [checked]="selected().has(keyOf(row))" [disabled]="!pickable(row)" (change)="toggle(row, $any($event.target).checked)" [attr.aria-label]="'اختيار ' + row.needNumber" />
-                }
+                <input type="checkbox" class="ams-checkbox" [checked]="selected().has(keyOf(row))" [disabled]="!pickable(row)" (change)="toggle(row, $any($event.target).checked)" [attr.aria-label]="'اختيار ' + row.needNumber" />
               </ng-template>
               <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span></ng-template>
               <ng-template amsCellTemplate="name" let-row>
@@ -134,7 +133,7 @@ function totalDueKpi(d: SpnDueList): KpiItem {
     <ams-dialog [(open)]="orderOpen" title="إعداد أمر صرف" size="sm" saveLabel="إعداد" [busy]="busy()" (saved)="createOrder()" testId="spn-order-create">
       <p>{{ selected().size }} بندًا من كفالة <span dir="ltr">{{ pickedSponsorship() }}</span> — {{ money(selectedTotal()) }}</p>
       <ams-field kind="textarea" label="ملاحظات (اختياري)" [(value)]="notes" />
-      <p class="muted">يُعتمد الأمر من شخص آخر، ثم يُنفّذ من جيب البرنامج.</p>
+      <p class="muted">بعد الإعداد يُنفّذ الأمر من نافذته، ويُصرف من جيب البرنامج.</p>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
@@ -275,7 +274,7 @@ export class SpnDueTab {
   /** Only rows of the first picked row's sponsorship and kind can join it (one order = one sponsorship, one kind). */
   protected pickable(r: SpnDueRow): boolean {
     const f = this.first();
-    if (!this.canPrepare() || r.funding === 'Held') return false;
+    if (!this.canPrepare()) return false;
     return !f || (f.sponsorshipId === r.sponsorshipId && f.kind === r.kind);
   }
 

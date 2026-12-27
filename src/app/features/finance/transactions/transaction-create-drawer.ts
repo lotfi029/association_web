@@ -215,7 +215,7 @@ export class TransactionCreateDrawer {
   private incomplete(type: EditableTransactionType, post: boolean): boolean {
     const f = this.form();
     const fundId = this.settlesEntryId() || !this.funds.canRead() ? undefined : f.fundId;
-    const missing = [...missingFields({ ...f, fundId, type }), ...(post && fundId !== undefined ? pocketMissing(this.funds.all(), { ...f, type }) : [])].filter((m) => (post ? m.field !== 'categoryId' || !this.settlesEntryId() : m.field === 'date' || (type === 'FundTransfer' && (m.field === 'fundId' || m.field === 'toFundId'))));
+    const missing = [...missingFields({ ...f, fundId, type }), ...(post && fundId !== undefined ? pocketMissing(this.funds.all(), { ...f, type }, this.permissions.has(FinancePermissions.Funds.AllowNegative)) : [])].filter((m) => (post ? m.field !== 'categoryId' || !this.settlesEntryId() : m.field === 'date' || (type === 'FundTransfer' && (m.field === 'fundId' || m.field === 'toFundId'))));
     let what: string | null = null;
     let field: MissingField['field'] | undefined = missing[0]?.field;
     if (missing.length) what = `ينقصه قبل ${post ? 'الترحيل' : 'الحفظ'}: ${missing.map((m) => m.label).join('، ')}.`;

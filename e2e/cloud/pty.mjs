@@ -1,8 +1,8 @@
 // PTY P6 (party accounts) live web proof, through the real /login, on the API of association_api's branch.
 //   Data: KPROOF-PTY-W {tag} through the API as Admin (UTF-8 from node; nothing deleted).
 //   Money reader (Admin, desktop 1440):
-//     the parties tab (KPIs, facets window, paging); a sponsor's account window; a move; an over-move showing the server
-//     sentence and «المتاح»; the limit edit; the statement (print, CSV); the confirm-payment window with an account;
+//     the parties tab (KPIs, facets window, paging); a sponsor's account window; a move refused in the server's
+//     words; the limit edit; the statement (print, CSV); the confirm-payment window with an account;
 //     the execute window - a short pocket, the rest from the general fund;
 //     the register filtered by the sponsor + the drawer's party lines; «ما صُرف للأسر»;
 //     the family card (its documents, never the party accounts: fmo1.mjs) and the family's own statement on the Finance tab.
@@ -194,7 +194,7 @@ try {
   await ap.screenshot({ path: join(OUT, 'pty-parties-admin-1440.png') });
   await proof.sweep(admin, 'pty-parties', { table: true });
 
-  // The account window: a move, an over-move, the limit.
+  // The account window: a move, the limit.
   from = admin.net.length;
   await visit(ap, `/finance/transactions?tab=parties&open=${party}`);
   const aw = dialog(ap, 'party-account-window');
@@ -205,20 +205,16 @@ try {
   await mw.waitFor();
   const toOptions = await fieldSelect(mw, 'move-to').locator('option').allTextContents();
   await fieldSelect(mw, 'move-to').selectOption({ label: toOptions.find((o) => o.includes('رصيد حر')) });
-  await fieldInput(mw, 'move-amount').fill('999');
-  await mw.getByRole('button', { name: 'نقل', exact: true }).click();
-  await mw.getByTestId('move-error').waitFor();
-  const overText = await mw.getByTestId('move-error').textContent();
-  proof.check('an over-move shows the server sentence with «المتاح»', /المتاح/.test(overText ?? ''), overText ?? '');
-  const overCall = admin.net.slice(from).filter((r) => r.path.endsWith('/moves') && r.status === 409);
-  proof.check('the over-move was refused by the server (409)', overCall.length === 1, JSON.stringify(overCall));
+  // Money leaves a program's pocket with a reason, which this window (off the menu, association_docs#223) doesn't ask for.
   await fieldInput(mw, 'move-amount').fill('50');
   await mw.getByRole('button', { name: 'نقل', exact: true }).click();
+  await mw.getByTestId('move-error').waitFor();
+  const refusedText = await mw.getByTestId('move-error').textContent();
+  proof.check('a move out of the pocket is refused without a reason, in the server’s words', /اكتب السبب/.test(refusedText ?? ''), refusedText ?? '');
+  const refusedMove = admin.net.slice(from).filter((r) => r.path.endsWith('/moves') && r.status === 400);
+  proof.check('the server refused it (400)', refusedMove.length === 1, JSON.stringify(refusedMove));
+  await ap.keyboard.press('Escape');
   await mw.waitFor({ state: 'detached' });
-  await settle(ap);
-  const free = lib.sql1(`select coalesce(sum(case when "Direction" = 1 then "Amount" else -"Amount" end), 0)::numeric(18,2)
-    from fin."PartyLedger" where "PartyAccountId" = '${party}' and "SponsorshipId" is null`);
-  proof.check('the move landed in the free pocket (50)', free === '50.00', free);
   const moveFrom = admin.net.length;
   await aw.getByTestId('pocket-limit-edit').first().click();
   const lw = dialog(ap, 'party-limit-dialog');
@@ -229,10 +225,10 @@ try {
   await settle(ap);
   const limit = lib.sql1(`select "SpendLimit" from fin."PartyPocketLimits" where "PartyAccountId" = '${party}' and "SponsorshipId" = '${sp}'`);
   proof.check('the spending limit was saved (1000)', limit === '1000.00', limit);
-  // The over-move 409 is the expected refusal; every other call of the window is clean.
-  const unexpected = admin.net.slice(from).filter((r) => r.status >= 400 && !(r.path.endsWith('/moves') && r.status === 409));
+  // The refused move is expected; every other call of the window is clean.
+  const unexpected = admin.net.slice(from).filter((r) => r.status >= 400 && !(r.path.endsWith('/moves') && r.status === 400));
   proof.check('account window: no other failed call', unexpected.length === 0, JSON.stringify(unexpected));
-  await proof.step(admin, 'account window: move, over-move, limit');
+  await proof.step(admin, 'account window: a refused move, the limit');
   void moveFrom;
   from = admin.net.length;
 
@@ -270,7 +266,7 @@ try {
   await fieldSelect(ew, 'execute-account').waitFor();
   const accounts = await fieldSelect(ew, 'execute-account').locator('option').allTextContents();
   await fieldSelect(ew, 'execute-account').selectOption({ label: accounts.find((o) => o.includes(`KPROOF-PTY-W خزينة ${TAG}`)) });
-  await ew.getByRole('button', { name: 'تنفيذ', exact: true }).click();
+  await ew.getByRole('button', { name: 'تنفيذ وصرف', exact: true }).click();
   await ew.getByTestId('fund-offer').waitFor();
   const shortOf = await ew.getByTestId('fund-offer').textContent();
   proof.check('execute window: the pocket is 100 short, and the general fund is offered', /100\.00/.test(shortOf ?? '') && shortOf.includes('صندوق الخير العام'), shortOf ?? '');
@@ -323,7 +319,7 @@ try {
       const opts = await fieldSelect(ew2, 'execute-account').locator('option').allTextContents();
       await fieldSelect(ew2, 'execute-account').selectOption({ label: opts.find((o) => o.includes(`KPROOF-PTY-W خزينة ${TAG}`)) });
     }
-    await ew2.getByRole('button', { name: 'تنفيذ', exact: true }).click();
+    await ew2.getByRole('button', { name: 'تنفيذ وصرف', exact: true }).click();
     await ew2.waitFor({ state: 'detached' });
     await settle(ap);
     const st2 = lib.sql1(`select "Status" from fin."FinancialTransactions" where "SourceSponsorshipDocumentId" = '${order2}'`);

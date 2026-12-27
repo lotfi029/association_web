@@ -216,7 +216,7 @@ export class TransactionForm {
 
   constructor() {
     queueMicrotask(() => void this.resolveCurrentAccount());
-    this.funds.ensureLoaded();
+    this.funds.refresh();
     // A category the chosen fund does not take is cleared.
     effect(() => {
       if (!(this.creating() || this.fundChanged()) || !this.categories.hasValue()) return;

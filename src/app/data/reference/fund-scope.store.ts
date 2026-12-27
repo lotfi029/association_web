@@ -66,9 +66,8 @@ export class FundScopeStore {
   ensureLoaded(): void {
     if (this._funds() !== null || this.inFlight || !this.canRead()) return;
     this._error.set(false);
-    this.inFlight = firstValueFrom(this.http.get<readonly FundScopeItem[]>('/api/finance/funds'))
-      .then((rows) => {
-        const funds = rows.map((r) => ({ id: r.id, code: r.code, nameAr: r.nameAr, kind: r.kind, isActive: r.isActive, parentFundId: r.parentFundId ?? null, balance: r.balance ?? 0 }));
+    this.inFlight = this.read()
+      .then((funds) => {
         this._funds.set(funds);
         this._selectedFundId.set(this.readStoredSelection(topFunds(funds)));
       })
@@ -76,6 +75,23 @@ export class FundScopeStore {
       .finally(() => {
         this.inFlight = null;
       });
+  }
+
+  /** For a form that picks a fund: the list on hand stays while it is read again, because a new program's pocket is made without this
+   * screen knowing. A failed read keeps the old list. */
+  refresh(): void {
+    if (this._funds() === null) return this.ensureLoaded();
+    const before = this._funds();
+    void this.read()
+      .then((funds) => {
+        if (this._funds() === before) this._funds.set(funds);
+      })
+      .catch(() => undefined);
+  }
+
+  private async read(): Promise<readonly FundScopeItem[]> {
+    const rows = await firstValueFrom(this.http.get<readonly FundScopeItem[]>('/api/finance/funds'));
+    return rows.map((r) => ({ id: r.id, code: r.code, nameAr: r.nameAr, kind: r.kind, isActive: r.isActive, parentFundId: r.parentFundId ?? null, balance: r.balance ?? 0 }));
   }
 
   /** `null` = «كل الصناديق» — ignored without `Funds.AllFunds` (the header only offers it then). */

@@ -122,17 +122,20 @@ export function missingFields(f: PostingFields): readonly MissingField[] {
 }
 
 /** What a document typed by hand still needs because of the funds chosen in it: the program inside «صندوق الكفالات», the sponsor of money
- * into a program's pocket, the reason of money out of one. */
+ * into a program's pocket, the reason of money out of one, and the permission to take it (`Finance.Funds.AllowNegative`). */
 export function pocketMissing(
   funds: readonly FundNode[],
   f: { readonly type: TransactionType; readonly fundId: string | null; readonly toFundId: string | null; readonly supplierId: string | null; readonly notes: string },
+  mayTake: boolean,
 ): readonly MissingField[] {
   const out: MissingField[] = [];
   if (needsProgram(funds, f.fundId)) out.push({ field: 'fundId', label: 'البرنامج داخل الصندوق' });
   if (f.type === 'FundTransfer' && needsProgram(funds, f.toFundId)) out.push({ field: 'toFundId', label: 'البرنامج داخل الصندوق الآخر' });
   if (!isPocket(funds, f.fundId)) return out;
   if (f.type === 'Income' && !f.supplierId) out.push({ field: 'supplierId', label: 'اسم الكفيل' });
-  if ((f.type === 'Expense' || f.type === 'FundTransfer') && !f.notes.trim()) out.push({ field: 'notes', label: 'سبب خروج المال من جيب البرنامج' });
+  const takes = f.type === 'Expense' || f.type === 'FundTransfer';
+  if (takes && !mayTake) out.push({ field: 'fundId', label: 'صلاحية إخراج المال من جيب برنامج' });
+  if (takes && !f.notes.trim()) out.push({ field: 'notes', label: 'سبب خروج المال من جيب البرنامج' });
   return out;
 }
 

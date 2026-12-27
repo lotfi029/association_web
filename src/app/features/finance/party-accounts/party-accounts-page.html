@@ -4,11 +4,6 @@
     <h1>حسابات الكفلاء والمستفيدين</h1>
     <p>لمن هذا المال: جيوب كل كفيل، وأموال الجمعية في كل صندوق، وما استلمته كل أسرة.</p>
   </div>
-  @if (canReports()) {
-    <div class="pagehead__actions">
-      <a class="party-link-btn" routerLink="/reports" [queryParams]="{ m: 'finance', r: 'party-balances' }" data-testid="party-reports-link">تقارير الأطراف</a>
-    </div>
-  }
 </div>
 
 <ams-kpi-row [items]="kpis()" label="مؤشرات الحسابات" />

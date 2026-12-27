@@ -213,7 +213,7 @@ export class TransactionDrawer {
     if (!d || !isWaiting(d.status)) return [];
     if (this.canEdit()) {
       const f = { ...this.form(), type: d.type };
-      return this.fixedFund() === null ? [...missingFields(f), ...pocketMissing(this.funds.all(), f)] : missingFields({ ...f, fundId: undefined });
+      return this.fixedFund() === null ? [...missingFields(f), ...pocketMissing(this.funds.all(), f, this.has(FinancePermissions.Funds.AllowNegative))] : missingFields({ ...f, fundId: undefined });
     }
     // A hidden amount is not a missing one.
     return missingFields(d).filter((m) => m.field !== 'amount' || d.amount !== null);

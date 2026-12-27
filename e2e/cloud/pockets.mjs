@@ -103,8 +103,7 @@ async function world(admin, mark) {
   await post(`/api/spn/needs/${need}/submit`, undefined, [200]);
   await post(`${SPS}/${main.id}/assignments`, { needId: need, memberId: null, fromDate: today }, [201]);
   const due = (await must('Admin', 'GET', `/api/spn/due?sponsorshipId=${main.id}`)).rows.filter((r) => r.needId === need);
-  const order = (await post('/api/spn/orders', { sponsorshipId: main.id, kind: 'Cash', rows: due.map((r) => ({ assignmentId: r.assignmentId, day: r.day })), notes: `KPROOF ${tag}` }, [201])).id;
-  return { tag, box, bank, sponsors, main, closing, empty, waiting, order };
+  return { tag, box, bank, sponsors, main, closing, empty, waiting, due: due[0] };
 }
 
 async function walk(s, size, w) {
@@ -171,6 +170,18 @@ async function walk(s, size, w) {
 
   // 4
   label = `${size} order`;
+  // The order is larger than the pocket: its row says «معلّق» and is prepared all the same.
+  await visit(page, '/sponsorships?tab=due');
+  const pick = page.getByRole('checkbox', { name: `اختيار ${w.due.needNumber}`, exact: true });
+  await pick.waitFor({ timeout: 15000 });
+  await settled(page);
+  proof.check(`${label}: the pocket does not cover the row`, w.due.funding === 'Held' && (await pick.isEnabled()), w.due.funding);
+  await pick.check();
+  await press(page, 'spn-due-order');
+  await tid(page, 'spn-order-create').locator('[data-testid="dialog-save"] button').click();
+  await page.waitForURL(/tab=orders.*open=|open=.*tab=orders/, { timeout: 15000 });
+  w.order = new URL(page.url()).searchParams.get('open');
+  await clean(s, `${label} prepared`);
   const before = { pocket: total(w.main.pocket), general: total(fin.FUND.general()) };
   await visit(page, `/sponsorships?tab=orders&open=${w.order}`);
   await tid(page, 'spn-order-execute').waitFor({ timeout: 15000 });

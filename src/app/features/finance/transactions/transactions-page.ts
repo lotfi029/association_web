@@ -4,7 +4,7 @@ import { Component, DestroyRef, computed, effect, inject, linkedSignal, signal, 
 import { ActivatedRoute, Router } from '@angular/router';
 import { map, of } from 'rxjs';
 import { formatDateOnly } from '@core/date/date';
-import { AmsSavedViews, type SavedView } from '@ui/saved-views/saved-views';
+import { AmsSavedViews, type SavedView, viewFilters } from '@ui/saved-views/saved-views';
 import { signedMoney, rowSign } from '../shared/effect';
 import { transactionNextStep, type NextStep } from '../shared/next-step';
 import { viewCounts } from '../shared/view-counts';
@@ -299,7 +299,8 @@ export class TransactionsPage {
   }
   private readonly counter = viewCounts(() =>
     this.fundScope.ready()
-      ? { url: '/api/finance/transactions', base: { fundId: this.fundScope.fundIdParam() }, onePage: { page: 1, size: 1 }, views: this.allViews() }
+      ? { url: '/api/finance/transactions', base: { fundId: this.fundScope.fundIdParam() }, onePage: { page: 1, size: 1 }, views: this.allViews(),
+          filtersOf: (query) => ({ ...viewFilters(query), ...partyParams(viewToFilters(query)) }) }
       : undefined,
   );
   protected readonly viewCountsMap = this.counter.counts;

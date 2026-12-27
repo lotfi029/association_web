@@ -36,7 +36,7 @@ describe('loanSetupHints (LOAN-DELIVERY LD-4)', () => {
   it('① no account → ⚠️, the accounts link with Accounts.View + Accounts.Manage', () => {
     const h = run({ activeAccounts: 0 });
     expect(h.byKey.account.ok).toBe(false);
-    expect(h.byKey.account.text).toBe('أضف خزينة واختر الصندوق: صندوق القرض الحسن');
+    expect(h.byKey.account.text).toBe('أضف خزينة أو بنكًا');
     expect(h.byKey.account.link).toEqual({ label: 'الخزائن والحسابات', path: '/finance/accounts', query: { tab: 'accounts' } });
     expect(h.byKey.account.link?.query).not.toHaveProperty('new');
     expect(h.show).toBe(true);
@@ -103,7 +103,7 @@ describe('loanSetupHints (LOAN-DELIVERY LD-4)', () => {
     for (const state of ['fundInactive', 'noAccess', 'error'] as const) {
       const h = loanSetupHints(state, state === 'error' ? null : { ...READY, inScope: false, activeAccounts: 0, availableBalance: null, largestAccountAvailable: null }, null, ALL, money);
       expect(h.show).toBe(false);
-      expect(h.byKey.account.text).toBe('أضف خزينة واختر الصندوق: صندوق القرض الحسن');
+      expect(h.byKey.account.text).toBe('أضف خزينة أو بنكًا');
       expect(h.lines.some((l) => l.text.includes('ليس لديك وصول'))).toBe(false);
     }
   });

@@ -114,7 +114,7 @@
       } @else if (fundScope.funds().length > 1) {
         <ams-field label="الصندوق" kind="select" data-testid="fund-filter" [options]="fundOptions()" [value]="filters().fundId" (valueChange)="setFund($any($event))" />
       }
-      <app-account-picker label="الحساب" data-testid="account-filter" [fundId]="fundId()" [selectedLabel]="accountName()" [value]="filters().accountId || null" (valueChange)="setFilter('accountId', $event)" />
+      <app-account-picker label="الحساب" data-testid="account-filter" [selectedLabel]="accountName()" [value]="filters().accountId || null" (valueChange)="setFilter('accountId', $event)" />
       <ams-field label="البند" kind="select" data-testid="category-filter" [options]="categoryOptions()" [value]="filters().categoryId" (valueChange)="setFilter('categoryId', $any($event))" />
       <ams-field label="النوع" kind="select" data-testid="type-filter" [options]="typeOptions" [value]="filters().type" (valueChange)="setFilter('type', $any($event))" />
       <ams-field label="الحالة" kind="select" data-testid="status-filter" [options]="statusOptions" [value]="filters().status" (valueChange)="setFilter('status', $any($event))" />
@@ -130,7 +130,7 @@
 </ams-dialog>
 
 <app-change-fund-dialog [ask]="moving()" (closed)="moving.set(null)" (changed)="onFundChanged()" />
-<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (changed)="onChanged()" />
+<app-transaction-create-drawer [type]="newType()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (changed)="onChanged()" />
 <app-transaction-drawer
   [transactionId]="drawer.id()"
   [print]="printFor() !== null && printFor() === drawer.id()"

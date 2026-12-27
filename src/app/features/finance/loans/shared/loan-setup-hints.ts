@@ -47,7 +47,7 @@ const INCOME_LINK: LoanSetupLink = { label: 'تسجيل قبض', path: '/finance
  * LOAN-DELIVERY (review §2.3, LD-4): the five readiness lines, one source for the «ابدأ هنا» panel, the list banner and
  * every loan picker's empty state (C-9), so they never diverge. Pure: `money` formats an amount.
  *
- * ① an account in the loan fund; ② a balance one payout can use (C-3: `availableBalance > 0` AND the largest single
+ * ① an active account; ② a balance one payout can use (C-3: `availableBalance > 0` AND the largest single
  * account ≥ the smallest active funding type — with no active type, `availableBalance > 0` alone); ③ a funding type;
  * ④ a center with an active village; ⑤ a project. A ⚠️ line's sentence and link depend only on the caller's permissions,
  * so a picker shows the right sentence even when the readiness read is unavailable.
@@ -69,18 +69,18 @@ export function loanSetupHints(
   const account: LoanSetupLine = {
     key: 'account',
     ok: accountOk,
-    title: 'حساب في صندوق القرض الحسن',
+    title: 'خزينة أو بنك',
     ...(accountOk
       ? { text: `${accounts} حساب نشط`, link: null }
       : can.accountsView && can.accountsManage
-        ? { text: 'أضف خزينة واختر الصندوق: صندوق القرض الحسن', link: ACCOUNTS_LINK }
+        ? { text: 'أضف خزينة أو بنكًا', link: ACCOUNTS_LINK }
         : { text: 'اطلب من المدير المالي إضافة خزينة', link: null }),
   };
 
   const coversSmallest = minProductAmount === null || largest >= minProductAmount;
   const balanceOk = available > 0 && coversSmallest;
   const fundIt = can.transactionsCreate
-    ? { text: 'سجّل قبضًا بالبند «تبرعات للقرض الحسن» في حساب الصندوق، أو أدخل رصيدًا افتتاحيًا للحساب', link: INCOME_LINK }
+    ? { text: 'سجّل قبضًا بالبند «تبرعات للقرض الحسن» في صندوق القرض الحسن، أو حوّل إليه من صندوق آخر', link: INCOME_LINK }
     : { text: 'اطلب من المدير المالي تسجيل تبرع لصندوق القرض الحسن', link: null };
   const balance: LoanSetupLine = {
     key: 'balance',

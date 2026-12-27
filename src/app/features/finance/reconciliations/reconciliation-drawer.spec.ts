@@ -51,6 +51,7 @@ interface Check {
   cleared: string[];
   difference: number | null;
   reason: string | null;
+  fundId?: string | null;
 }
 
 /** The API's rules, as `Finance.Application/Features/Reconciliations` has them; only the wire is faked. */
@@ -61,6 +62,7 @@ class FakeApi {
     { ledgerEntryId: 'm2', amount: -200 },
   ];
   checks: Check[] = [];
+  funds: unknown[] = [];
   calls: string[] = [];
   /** The next call that ends with this fails once. */
   failOnce: string | null = null;
@@ -98,6 +100,7 @@ class FakeApi {
       this.failOnce = null;
       return this.refuse(500, 'Server.Error');
     }
+    if (req.url === '/api/finance/funds') return ok(this.funds);
     if (!req.url.startsWith(API)) return ok([]);
     const [, id, step] = req.url.slice(API.length).split('/');
     const isOpen = (c: Check) => c.status === 'Draft' || c.status === 'PendingApproval';
@@ -122,9 +125,9 @@ class FakeApi {
     else if (step === 'cancel') check.status = 'Cancelled';
     else if (step === 'submit') {
       const difference = this.preview(check)!;
-      const { reason } = req.body as { reason: string | null };
+      const { reason, fundId } = req.body as { reason: string | null; fundId?: string | null };
       if (difference !== 0 && !reason) return this.refuse(400, 'Reconciliation.ReasonRequired');
-      Object.assign(check, { status: 'Approved', difference, reason });
+      Object.assign(check, { status: 'Approved', difference, reason, fundId });
       return ok({ id, difference, adjustmentTransactionId: null, adjustmentNumber: difference ? 'ADJ_1' : null });
     }
     return ok(null);
@@ -229,6 +232,21 @@ describe('ReconciliationDrawer: a count and a bank check in one window', () => {
     await w.type('check-reason', 'فكة');
     await w.press('check-save');
     expect(api.checks[0]).toMatchObject({ status: 'Approved', difference: -49.5, reason: 'فكة' });
+  });
+
+  it('a difference says which fund bears it: the general one is suggested, another may be picked', async () => {
+    api.funds = [['K', 'صندوق المطبخ', 'Kitchen'], ['G', 'صندوق الخير العام', 'General']].map(([id, nameAr, kind]) => ({ id, code: id, nameAr, kind, isActive: true }));
+    const w = await show({ start: count });
+    await w.type('check-typed', '1000');
+    expect(w.by('check-fund')).toBeNull();
+    await w.type('check-typed', '950');
+    const picker = w.by('check-fund')!.querySelector('select')!;
+    expect(picker.value).toBe('G');
+    picker.value = 'K';
+    picker.dispatchEvent(new Event('change', { bubbles: true }));
+    await w.type('check-reason', 'فكة');
+    await w.press('check-save');
+    expect(api.checks[0]).toMatchObject({ status: 'Approved', difference: -50, fundId: 'K' });
   });
 
   it('a double press makes and saves one', async () => {

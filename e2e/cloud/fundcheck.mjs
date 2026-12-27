@@ -48,6 +48,7 @@ const SECRETS = [BALANCE, '1237.25', WAITING, '724.75', '837.25', ...Object.valu
 const ENGINE_BALANCE = '1,200.00';
 
 // ─── data (Admin through the API; the same shapes as the API's own proof, fck1) ─────────────────────────────────────
+let giveBack; // gives the needs back to the fund that served them
 async function seed() {
   const token = await tokenFor('Admin');
   const today = lib.today();
@@ -86,7 +87,8 @@ async function seed() {
     return id;
   };
 
-  // A family and two money needs.
+  // A family and two money needs. A need is paid from the fund that serves the needs: this run's, until it ends.
+  giveBack = await fin.serveModule(token, fundId, 'Needs');
   const social = (await admin('POST', '/api/social-statuses', { nameAr: `KPROOF-FCW حالة ${TAG}` }, [201])).id;
   const caseType = (await admin('POST', '/api/case-types', { nameAr: `KPROOF-FCW نوع ${TAG}` }, [201])).id;
   const familyName = `KPROOF-FCW أسرة ${TAG}`;
@@ -337,6 +339,7 @@ try {
 } catch (error) {
   proof.fail(`stopped: ${error.stack ?? error}`);
 } finally {
+  await giveBack?.();
   await browser.close();
   proof.finish();
 }

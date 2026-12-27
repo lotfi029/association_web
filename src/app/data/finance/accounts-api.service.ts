@@ -10,9 +10,8 @@ import type { AccountDetail, AccountSummary, CreateAccountCommand, UpdateAccount
 export class AccountsApiService {
   private readonly http = inject(HttpClient);
 
-  list(filters: { readonly fundId?: string | null; readonly type?: string | null; readonly activeOnly?: boolean } = {}) {
+  list(filters: { readonly type?: string | null; readonly activeOnly?: boolean } = {}) {
     const params: Record<string, string | boolean> = {};
-    if (filters.fundId) params['fundId'] = filters.fundId;
     if (filters.type) params['type'] = filters.type;
     if (filters.activeOnly) params['activeOnly'] = true;
     return this.http.get<readonly AccountSummary[]>('/api/finance/accounts', { params });
@@ -35,7 +34,7 @@ export class AccountsApiService {
     return this.http.post<void>(`/api/finance/accounts/${id}/status`, { isActive });
   }
 
-  /** «الخزينة الرئيسية»: marking a cash box takes the mark off the fund's other one (409 `Finance.MainBoxCashOnly`). */
+  /** «الخزينة الرئيسية»: marking a cash box takes the mark off the association's other one (409 `Finance.MainBoxCashOnly`). */
   setMain(id: string, isMain: boolean) {
     return this.http.post<void>(`/api/finance/accounts/${id}/main`, { isMain });
   }

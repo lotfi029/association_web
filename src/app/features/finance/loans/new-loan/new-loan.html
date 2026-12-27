@@ -151,7 +151,7 @@
         <section data-testid="new-loan-payout" aria-label="الصرف">
           <h3 class="ln-h">الصرف</h3>
           <div class="formgrid">
-            <ams-field label="الحساب" kind="select" hint="حسابات صندوق القرض الحسن المتاحة لك" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
+            <ams-field label="الحساب" kind="select" hint="يُصرف القرض من مال صندوق القرض الحسن في هذا الحساب" [options]="accountOptions()" [value]="payoutAccount() ?? ''" (valueChange)="payoutAccount.set($any($event))" />
             <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
             @if (accountEmpty()) {
               <app-loan-setup-hint [line]="hints().byKey.account" />

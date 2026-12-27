@@ -371,20 +371,16 @@ describe('TransactionDrawer', () => {
     expect(TestBed.inject(Router).url).toBe('/finance/transactions/r1');
   });
 
-  it('«تغيير الصندوق»: a waiting document, for whoever may edit it or manages the funds, and not while something typed is unsaved', async () => {
+  it('«تغيير الصندوق»: a waiting document somebody else made, for whoever manages the funds; its editor changes it in the form', async () => {
     docs = { d1: draft() };
     const own = await open(WindowHost);
-    await own.press('tx-change-fund');
-    expect(own.by('change-fund')).not.toBeNull();
+    expect([own.by('tx-change-fund'), own.by('tx-fund') !== null]).toEqual([null, true]);
     own.el.remove();
-    const typing = await open(WindowHost);
-    await typing.type('المبلغ', '300');
-    expect(typing.by('tx-change-fund')).toBeNull();
-    typing.el.remove();
 
     docs = { d1: draft({ createdBy: 'other' }) };
     const manager = await open(WindowHost);
-    expect(manager.by('tx-change-fund')).not.toBeNull();
+    await manager.press('tx-change-fund');
+    expect(manager.by('change-fund')).not.toBeNull();
     manager.el.remove();
     held = (p) => p !== 'Finance.Funds.Manage';
     expect((await open(WindowHost)).by('tx-change-fund')).toBeNull();
@@ -392,12 +388,51 @@ describe('TransactionDrawer', () => {
 
   it.each([
     ['posted', () => doc()],
-    ['a loan\'s', () => draft({ loanId: 'l1' })],
-    ['a sponsorship\'s', () => draft({ source: 'Sponsorships' })],
-    ['a settlement', () => draft({ settlesEntryId: 'e1' })],
-    ['a transfer', () => draft({ type: 'Transfer' })],
+    ['a loan\'s', () => draft({ loanId: 'l1', createdBy: 'other' })],
+    ['a sponsorship\'s', () => draft({ source: 'Sponsorships', createdBy: 'other' })],
+    ['a settlement', () => draft({ settlesEntryId: 'e1', createdBy: 'other' })],
+    ['a transfer between funds', () => draft({ type: 'FundTransfer', createdBy: 'other' })],
+    ['a transfer from before the switch, between two funds\' accounts', () => draft({ type: 'Transfer', isInterFund: true, createdBy: 'other' })],
   ])('%s document keeps its fund: there is no such button', async (_what, made) => {
     docs = { d1: made() };
     expect((await open(WindowHost)).by('tx-change-fund')).toBeNull();
+  });
+
+  const SHORT = {
+    status: 409, title: 'Finance.FundShort', detail: '', fundName: 'صندوق الخير العام', has: 100, needed: 250, missing: 150, after: -150, canTakeRest: false, canGoBelowZero: true, reason: 'NotPayment',
+    generalName: 'صندوق الخير العام', generalHas: null, generalAfter: null, generalBelowZero: false,
+  };
+
+  it('a reversal that takes its fund below zero asks once, keeps the reason, and nothing moves until it is confirmed', async () => {
+    onReverse = () => throwError(() => new HttpErrorResponse({ status: 409, error: SHORT }));
+    const { host, press, giveReason, text, by } = await open(WindowHost);
+    await press('tx-reverse');
+    await giveReason('مكرر');
+    expect(text('fund-offer')).toContain('سينزل صندوق الخير العام إلى');
+    expect([by('transaction-error'), host.changes]).toEqual([null, 0]);
+    onReverse = () => of(new HttpResponse({ body: { id: 'r1' } }));
+    await press('fund-offer-below');
+    expect(posts().at(-1)!.body).toEqual({ reason: 'مكرر', post: true, consent: { missing: 150, fromGeneral: false, generalBelowZero: false } });
+    expect([by('fund-offer'), host.changes]).toEqual([null, 1]);
+  });
+
+  it('a reversal says the general fund got its part back', async () => {
+    docs = { d1: doc({ type: 'Reversal', linked: [{ id: 't2', number: 'REV_2', type: 'Reversal', amount: 150, fundNameAr: 'صندوق الزكاة', isWhole: false }] } as Partial<TransactionDetail>) };
+    expect((await open(WindowHost)).text('tx-rest-from')).toBe('150.00 ج.م. من هذا المبلغ رجعت إلى صندوق الزكاة: REV_2');
+  });
+
+  it('a payment the general fund completed names the transfer; the transfer names the payment; who let it go below zero is said', async () => {
+    docs = {
+      d1: doc({ linked: [{ id: 't1', number: 'FTR_1', type: 'FundTransfer', amount: 150, fundNameAr: 'صندوق الزكاة', isWhole: false }], belowZeroConfirmedBy: 'x', belowZeroConfirmedByNameAr: 'هدى' }),
+      t1: doc({ id: 't1', type: 'FundTransfer', number: 'FTR_1', toFundId: 'F2', toFundNameAr: 'صندوق المطبخ', linked: [{ id: 'd1', number: 'EXP_0001', type: 'Expense', amount: 250, fundNameAr: 'صندوق المطبخ', isWhole: true }] } as Partial<TransactionDetail>),
+    };
+    const { host, settle, text, by } = await open(WindowHost);
+    expect(text('tx-rest-from')).toBe('150.00 ج.م. من هذا المبلغ جاءت من صندوق الزكاة: FTR_1');
+    expect(text('tx-below-zero')).toBe('رُحّل وصندوق الزكاة تحت الصفر، بتأكيد هدى.');
+    by('tx-rest-from')!.querySelector('button')!.click();
+    expect(host.opened).toBe('t1');
+    host.id.set('t1');
+    await settle();
+    expect(text('tx-part-of')).toBe('هذا التحويل جزء من صرف، ويُعكس معه: EXP_0001');
   });
 });

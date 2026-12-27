@@ -18,6 +18,9 @@
     @if (d.balance < 0) {
       <p class="note note--danger fund-below" data-testid="fund-below">الصندوق تحت الصفر. حوّل إليه من صندوق آخر.</p>
     }
+    @if (canMove() && d.isActive) {
+      <ams-button class="fund-move" variant="secondary" size="sm" data-testid="fund-transfer" (click)="transferring.set(true)">تحويل بين الصناديق</ams-button>
+    }
 
     @if (tabs().length > 1) {
       <ams-tabs class="fund-tabs" label="أقسام الصندوق" idPrefix="fund-" [panels]="true" [tabs]="tabs()" [active]="tab()" (activeChange)="activeTab.set($event)" />
@@ -159,7 +162,7 @@
               d.allowNegative ? 'منع الرصيد تحت الصفر' : 'السماح برصيد تحت الصفر'
             }}</ams-button>
           }
-          <span class="muted">{{ d.allowNegative ? 'إعداد محفوظ لم يبدأ العمل به بعد: ما زال لا يُرحَّل منه أكثر من رصيده.' : 'لا يُرحَّل منه أكثر من رصيده.' }}</span>
+          <span class="muted">{{ d.allowNegative ? 'يُرحَّل منه تحت الصفر بعد تأكيد، ويُسجَّل اسم من أكّد على المستند.' : 'لا يُرحَّل منه أكثر من رصيده.' }}</span>
         </div>
         <ng-container [ngTemplateOutlet]="refusal" [ngTemplateOutletContext]="{ $implicit: 'negative' }" />
 
@@ -242,6 +245,7 @@
   }
 
   <!-- Inside the fund's window, so that on the fund's page it is still a window over it. -->
+  <app-transaction-create-drawer [type]="transferring() ? 'FundTransfer' : null" [fromFundId]="(d()?.balance ?? 0) < 0 ? null : fundId()" [toFundId]="(d()?.balance ?? 0) < 0 ? fundId() : null" (closed)="transferring.set(false)" (changed)="onDocumentChanged()" />
   <app-transaction-drawer [transactionId]="documentId()" (closed)="documentId.set(null)" (changed)="onDocumentChanged()" (openOther)="documentId.set($event)" />
 </ams-drawer>
 

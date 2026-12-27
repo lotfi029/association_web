@@ -8,6 +8,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
+import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanDetail, LoanInstallmentItem, LoanWriteOffItem } from '@data/finance/models/loan.model';
 import type { BorrowerDetail } from '@data/finance/models/loan-setup.model';
@@ -17,6 +18,7 @@ import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AMS_DRAWER_PAGE, AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
+import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsMenuButton } from '@ui/menu-button/menu-button';
 import { AmsPill } from '@ui/pill/pill';
@@ -48,7 +50,7 @@ type ScheduleRow =
  */
 @Component({
   selector: 'app-loan-drawer',
-  imports: [AmsButton, AmsDrawer, AmsLeaveConfirm, AmsMenuButton, AmsPill, AmsReasonDialog, BorrowerEdit, CollectDialog, LoanAction, LoanSheet, NgTemplateOutlet, RouterLink],
+  imports: [AmsButton, AmsDrawer, AmsFundOffer, AmsLeaveConfirm, AmsMenuButton, AmsPill, AmsReasonDialog, BorrowerEdit, CollectDialog, LoanAction, LoanSheet, NgTemplateOutlet, RouterLink],
   templateUrl: './loan-drawer.html',
   styleUrls: ['../../shared/finance.scss', '../shared/loans.scss', './loan-drawer.scss'],
 })
@@ -77,6 +79,8 @@ export class LoanDrawer {
   readonly loanId = input<string | null>(null);
   /** What to say on opening (a loan just registered whose payout was refused). */
   readonly notice = input<string | null>(null);
+  /** The refusal of that payout, which waits: a short fund is asked about here. */
+  readonly refusal = input<unknown>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
 
@@ -174,6 +178,8 @@ export class LoanDrawer {
   /** A call runs, or the loan is being read again after one. */
   protected readonly busy = computed(() => this.calling() || this.detail.isLoading());
   protected readonly error = signal<string | null>(null);
+  /** The loan fund was short for the payout (association_docs#157). */
+  protected readonly fundAsk = new FundAsk();
   /** The refusal is about an old write-off that waits in «التسويات البسيطة»: the way there. */
   protected readonly toEntries = signal(false);
 
@@ -212,10 +218,7 @@ export class LoanDrawer {
         this.collect.set({ loanId: d.loan.id });
         break;
       case 'post':
-        await this.run(async () => {
-          await firstValueFrom(this.api.postPayout(d.loan.id));
-          return `صُرف القرض ورُحّل المستند ${d.payoutNumber ?? ''}`.trim();
-        });
+        await this.postWaiting(d.loan.id, null);
         break;
       case 'activate':
         await this.run(async () => {
@@ -224,6 +227,17 @@ export class LoanDrawer {
         });
         break;
     }
+  }
+
+  /** Posts the payout that waits, from its own account. */
+  private async postWaiting(loanId: string, consent: FundConsent | null): Promise<void> {
+    await this.run(
+      async () => {
+        await firstValueFrom(this.api.postPayout(loanId, null, consent));
+        return `صُرف القرض ورُحّل المستند ${this.loaded()?.payoutNumber ?? ''}`.trim();
+      },
+      (answer) => this.postWaiting(loanId, answer),
+    );
   }
 
   protected async choose(id: string): Promise<void> {
@@ -257,11 +271,15 @@ export class LoanDrawer {
     const problem = action.problem();
     this.say(problem);
     if (problem) return;
-    if (await this.run(() => action.send())) this.showLoan();
+    await this.sendAction(action, null);
   }
 
-  /** `call` answers with what to say once it is done. True when it went through. */
-  private async run(call: () => Promise<string>): Promise<boolean> {
+  private async sendAction(action: LoanAction, consent: FundConsent | null): Promise<void> {
+    if (await this.run(() => action.send(consent), (answer) => this.sendAction(action, answer))) this.showLoan();
+  }
+
+  /** `call` answers with what to say once it is done; `again` sends it with the answer to a short fund. True when it went through. */
+  private async run(call: () => Promise<string>, again?: (consent: FundConsent) => Promise<void>): Promise<boolean> {
     if (this.busy()) return false;
     this.calling.set(true);
     this.say(null);
@@ -269,6 +287,7 @@ export class LoanDrawer {
       this.toast.show(await call(), 'success');
       return true;
     } catch (error: unknown) {
+      if (again && this.fundAsk.met(error, again)) return false;
       this.say(loanErrorMessage(error, this.errorDisplay));
       this.toEntries.set(problemCode(error) === 'Loan.WriteOffDraftWaiting');
       return false;
@@ -279,6 +298,7 @@ export class LoanDrawer {
   }
 
   private say(message: string | null): void {
+    this.fundAsk.clear();
     this.error.set(message);
     this.toEntries.set(false);
   }
@@ -305,6 +325,11 @@ export class LoanDrawer {
   }
 
   constructor() {
+    // A short fund was asked about for the account and date sent: other ones are a new press.
+    effect(() => {
+      this.action()?.answers();
+      untracked(() => this.fundAsk.clear());
+    });
     effect(() => {
       this.loanId();
       untracked(() => {
@@ -313,6 +338,8 @@ export class LoanDrawer {
         this.borrowerEdit.set(null);
         this.collect.set(null);
         this.say(this.notice());
+        const id = this.loanId();
+        if (id) this.fundAsk.met(this.refusal(), (answer) => this.postWaiting(id, answer));
       });
     });
   }

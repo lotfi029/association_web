@@ -463,7 +463,7 @@ export class ExpenseToNeeds {
     return this.accounts()
       .filter((a) => !q || arabicIncludes(a.nameAr, q) || a.number.includes(q))
       .slice(0, 30)
-      .map((a) => ({ id: a.id, label: `${a.nameAr} — ${a.fundNameAr}` }));
+      .map((a) => ({ id: a.id, label: `${a.nameAr} (${a.number})` }));
   });
   protected readonly accountLabel = computed(() => {
     const id = this.shared().accountId;

@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { downloadFile } from '@core/http/download';
+import type { FundConsent } from './fund-short';
 import type {
   CollectionRequest,
   ContactRequest,
@@ -80,8 +81,8 @@ export class LoansApiService {
   }
 
   /** Posts the payout that waits as a Draft (the loan is PayoutPending), from `accountId` when given, else from its own account. */
-  postPayout(id: string, accountId: string | null = null) {
-    return this.http.post<void>(`/api/finance/loans/${id}/payout/post`, accountId ? { accountId } : null);
+  postPayout(id: string, accountId: string | null = null, consent: FundConsent | null = null) {
+    return this.http.post<void>(`/api/finance/loans/${id}/payout/post`, accountId || consent ? { accountId, consent } : null);
   }
 
   dashboard(centerId: string | null, villageId: string | null) {

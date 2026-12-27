@@ -37,6 +37,9 @@
       }
     }
     @default {
+      @if (short(); as s) {
+        <ams-fund-offer [short]="s" [money]="money" [busy]="stage() === 'running' || refreshing()" action="تنفيذ" nothingDone="لم يُنفَّذ شيء، ولم يتحرك مال." (accepted)="confirm($event)" (declined)="withoutMoney()" />
+      }
       <div class="press-docs" [attr.aria-busy]="refreshing()" data-testid="press-planned">
         @for (r of rows(); track key(r.plan)) {
           <section class="press-doc" data-testid="press-doc">
@@ -170,7 +173,7 @@
     [subtitle]="subtitle()"
     [pageLink]="pageLink()"
     [saveLabel]="saveLabel()"
-    [showSave]="stage() === 'running' || (stage() === 'confirm' && rows().length > 0)"
+    [showSave]="stage() === 'running' || (stage() === 'confirm' && short() === null && rows().length > 0)"
     [busy]="stage() === 'running' || refreshing()"
     (saved)="confirm()"
   >

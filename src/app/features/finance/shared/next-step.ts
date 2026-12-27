@@ -36,6 +36,7 @@ export function isWaiting(status: TransactionStatus): boolean {
 export function lacksPostingData(row: TransactionStepRow): boolean {
   if (!(row.amount > 0)) return true;
   if (row.type === 'Transfer') return !row.fromAccountId || !row.toAccountId;
+  if (row.type === 'FundTransfer') return !row.accountId;
   if (row.type === 'Income' || row.type === 'Expense') return !row.accountId || !row.categoryId;
   return false;
 }
@@ -192,13 +193,19 @@ export function checkedToday(row: Pick<AccountStepRow, 'type' | 'lastReconciledO
   return row.type === 'Cash' ? 'جُردت اليوم' : 'طوبقت حتى اليوم';
 }
 
+/** Who may count a cash box or check a bank account: it holds every fund's money, so all of them must be open to the caller
+ * (403 `Reconciliation.NeedsAllFunds`). */
+export function mayCheckAccounts(has: Has): boolean {
+  return has(FinancePermissions.Reconciliation.Prepare) && has(FinancePermissions.Funds.AllFunds);
+}
+
 /**
- * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`Finance.Reconciliation.Prepare`,
+ * An account: an active cash box → «جرد خزينة», an active bank account → «مطابقة بنك» (`mayCheckAccounts`,
  * and `…View`: the window reads the check it makes); `urgent` when it needs one. An inactive account, or
  * one already checked today, has nothing.
  */
 export function accountNextStep(row: AccountStepRow, has: Has, today: string): (NextStep & { readonly urgent: boolean }) | null {
-  if (!row.isActive || !has(FinancePermissions.Reconciliation.Prepare) || !has(FinancePermissions.Reconciliation.View)) return null;
+  if (!row.isActive || !mayCheckAccounts(has) || !has(FinancePermissions.Reconciliation.View)) return null;
   if (checkedToday(row, today)) return null;
   return {
     label: row.type === 'Cash' ? 'جرد خزينة' : 'مطابقة بنك',
@@ -217,12 +224,12 @@ export interface ReconciliationStepRow {
 
 /**
  * A reconciliation: a Draft → «أدخل العد» (a cash count) / «أدخل رصيد الكشف» (a bank statement); one left
- * PendingApproval from before NOAPP → «ترحيل الفرق». Both open it (`Finance.Reconciliation.Prepare`). Approved or
+ * PendingApproval from before NOAPP → «ترحيل الفرق». Both open it (`mayCheckAccounts`). Approved or
  * cancelled: nothing.
  */
 export function reconciliationNextStep(row: ReconciliationStepRow, has: Has): NextStep | null {
   const permission = FinancePermissions.Reconciliation.Prepare;
-  if (!has(permission)) return null;
+  if (!mayCheckAccounts(has)) return null;
   if (row.status === 'Draft') return { label: row.kind === 'CashCount' ? 'أدخل العد' : 'أدخل رصيد الكشف', action: 'open', permission };
   if (row.status === 'PendingApproval') return { label: 'ترحيل الفرق', action: 'open', permission };
   return null;
@@ -271,8 +278,8 @@ export function collectionNextStep(row: CollectionStepRow, has: Has): NextStep |
   return has(T.Submit) && has(T.View) ? { label: 'ترحيل', action: 'post', permission: T.Submit } : null;
 }
 
-/** A Draft that may stand on another fund. A loan's, a sponsorship's and a settlement's fund is their record's, a transfer's
- * follows its two accounts, a correction's is the fund it corrects. The API decides the same. */
-export function movesFund(d: Pick<TransactionDetail, 'type' | 'status' | 'source' | 'loanId' | 'settlesEntryId'>): boolean {
-  return d.status === 'Draft' && (d.type === 'Income' || d.type === 'Expense') && !d.loanId && !d.settlesEntryId && d.source !== 'Sponsorships';
+/** A Draft that may stand on another fund. A loan's, a sponsorship's and a settlement's fund is their record's, a transfer
+ * between funds names both of its own, a correction's is the fund it corrects. The API decides the same. */
+export function movesFund(d: Pick<TransactionDetail, 'type' | 'status' | 'source' | 'loanId' | 'settlesEntryId' | 'isInterFund'>): boolean {
+  return d.status === 'Draft' && (d.type === 'Income' || d.type === 'Expense' || (d.type === 'Transfer' && !d.isInterFund)) && !d.loanId && !d.settlesEntryId && d.source !== 'Sponsorships';
 }

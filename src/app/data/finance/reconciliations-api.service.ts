@@ -54,9 +54,9 @@ export class ReconciliationsApiService {
   }
 
   /** NOAPP: posts at once (Draft, or PendingApproval left from before) and answers the posted adjustment. A non-zero
-   * difference needs a reason (400 `Reconciliation.ReasonRequired`). */
-  submit(id: string, reason: string | null) {
-    return this.http.post<ReconciliationApproved>(`${this.base}/${id}/submit`, { reason });
+   * difference needs a reason (400 `Reconciliation.ReasonRequired`); `fundId` is the fund it goes to (null: the general one). */
+  submit(id: string, reason: string | null, fundId: string | null = null) {
+    return this.http.post<ReconciliationApproved>(`${this.base}/${id}/submit`, { reason, fundId });
   }
 
   /** PendingApproval → Draft — the way out of 409 `Reconciliation.SnapshotChanged`. */

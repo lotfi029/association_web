@@ -490,11 +490,10 @@ async function openEditStop(s, name, d) {
   const form = tid(page, 'account-create').last();
   await field(form, 'الاسم').locator('input').fill(nameAr);
   await field(form, 'النوع').locator('select').selectOption('Cash');
-  await field(form, 'الصندوق').locator('select').selectOption(d.fund);
   await page.getByRole('button', { name: 'إنشاء الحساب', exact: true }).click();
   await tid(page, 'account-balance').waitFor({ timeout: 15000 });
   await settled(page);
-  const made = (await must('Admin', 'GET', `${ACC}?fundId=${d.fund}`)).find((a) => a.nameAr === nameAr);
+  const made = (await must('Admin', 'GET', ACC)).find((a) => a.nameAr === nameAr);
   proof.check(`${label}: opened, and its window is shown`, !!made && new URL(page.url()).searchParams.get('open') === made.id, page.url());
   proof.check(`${label}: no movement yet is said`, (await words(page, 'account-movements')).includes('لا حركات'), await words(page, 'account-movements'));
 

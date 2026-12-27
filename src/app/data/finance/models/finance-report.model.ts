@@ -19,7 +19,8 @@ export interface AccountMovement {
   readonly number: string;
   readonly nameAr: string;
   readonly type: string;
-  readonly fundId: string;
+  /** The fund whose part of the account this is; null when the figures are the whole account's. */
+  readonly fundId: string | null;
   readonly opening: number;
   readonly in: number;
   readonly out: number;
@@ -67,10 +68,11 @@ export interface AccountStatementRow {
   /** The document is of a fund the caller may not see: only the type, the date, the amount and the balance are sent, and
    * `counterpartyAr` says so. An older API does not send it. */
   readonly otherFund?: boolean;
-  /** A starting balance only: who entered it, when, and its fund. */
+  /** Whose money moved; null for another fund's movement. */
+  readonly fundNameAr?: string | null;
+  /** A starting balance only: who entered it, and when. */
   readonly enteredByNameAr?: string | null;
   readonly enteredAtUtc?: string | null;
-  readonly fundNameAr?: string | null;
 }
 
 /** `GET /reports/account-statement?accountId&from&to&page&size` (paged, size ≤ 200; ≤ 5000 with csv). */
@@ -79,7 +81,6 @@ export interface AccountStatement {
   readonly number: string;
   readonly nameAr: string;
   readonly type: string;
-  readonly fundId: string;
   readonly from: string;
   readonly to: string;
   readonly opening: number;
@@ -90,6 +91,7 @@ export interface AccountStatement {
   readonly pageSize: number;
 }
 
+/** An account inside a fund: the fund's part of it. */
 export interface AccountBalance {
   readonly accountId: string;
   readonly number: string;

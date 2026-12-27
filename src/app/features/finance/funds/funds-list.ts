@@ -19,8 +19,9 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { FundDrawer } from './fund-drawer';
-import { FUND_MODULES, fundPills, fundsTotal, partNote, waitingText } from './fund-view';
+import { FUND_MODULES, fundPills, fundsTotal, mayMoveBetweenFunds, partNote, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
@@ -38,11 +39,11 @@ const EMPTY = { code: '', nameAr: '', notes: '', servesModule: '' };
 /**
  * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, stopped included (`Finance.Funds.View`), each with its
  * balance, the bank and the cash part and what waits to post, a total line, «صندوق جديد» (`…Manage`: code, name, notes, the module it serves —
- * the kind is set by the server) and the fund's window (`?open=`).
+ * the kind is set by the server), «تحويل بين الصناديق» (`Finance.Transactions.Create`) and the fund's window (`?open=`).
  */
 @Component({
   selector: 'app-funds-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer, TransactionCreateDrawer],
   templateUrl: './funds-list.html',
   styleUrls: ['../shared/finance.scss', './fund.scss'],
 })
@@ -73,6 +74,10 @@ export class FundsListPage {
     const { balance, bank, cash } = fundsTotal(this.rows());
     return { name: 'الإجمالي', balance: money(balance), bank: money(bank), cash: money(cash) };
   });
+
+  /** «تحويل بين الصناديق». Two funds are needed. */
+  protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions) && this.rows().filter((f) => f.isActive).length > 1);
+  protected readonly transferring = signal(false);
 
   protected readonly rowId = (row: FundSummary) => row.id;
   protected readonly cellText = (row: FundSummary, key: string): string => {

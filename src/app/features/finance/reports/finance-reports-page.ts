@@ -41,7 +41,6 @@ interface NamedRow {
   readonly nameAr: string;
   readonly number?: string;
   readonly code?: string;
-  readonly fundId?: string;
 }
 
 interface ReportRequest {
@@ -122,7 +121,6 @@ export class FinanceReportsPage {
       return f ? this.defaultFor(f) : '';
     },
     varies: (param) => !!this.report().filters.find((f) => f.param === param)?.defaultValue,
-    linked: { fundId: ['accountId'] },
     legacy: true,
     firstPage: 1,
     total: () => this.totalCount(),
@@ -259,14 +257,11 @@ export class FinanceReportsPage {
           this.fundScope.funds().map((x) => ({ value: x.id, label: x.nameAr })),
           'كل الصناديق في نطاقك',
         );
-      case 'account': {
-        const fundId = this.query.values()['fundId'] || this.fundScope.fundIdParam();
-        const rows = (safeValue(this.accounts) ?? []).filter((a) => !fundId || !a.fundId || a.fundId === fundId);
+      case 'account':
         return list(
-          rows.map((a) => ({ value: a.id, label: a.number ? `${a.nameAr} (${a.number})` : a.nameAr })),
+          (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: a.number ? `${a.nameAr} (${a.number})` : a.nameAr })),
           'كل الحسابات',
         );
-      }
       case 'category':
         return list(
           (safeValue(this.categories) ?? []).map((c) => ({ value: c.id, label: c.nameAr })),

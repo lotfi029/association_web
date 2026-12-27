@@ -152,11 +152,12 @@
   </section>
 }
 
-<app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" (closed)="newType.set(null)" (changed)="refresh()" />
+<app-transaction-create-drawer [type]="newType()" (closed)="newType.set(null)" (changed)="refresh()" />
 <app-transaction-drawer
   [transactionId]="drawer.id()"
   [atMissing]="docAtMissing()"
   [initialError]="docError()"
+  [refusal]="docRefusal()"
   (closed)="closeDoc()"
   (changed)="refresh()"
   (openOther)="openDoc($event)"

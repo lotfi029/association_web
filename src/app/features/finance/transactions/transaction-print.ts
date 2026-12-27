@@ -9,6 +9,7 @@ const TITLES: Readonly<Record<string, string>> = {
   Income: 'قبض',
   Expense: 'صرف',
   Transfer: 'تحويل',
+  FundTransfer: 'تحويل بين الصناديق',
   Adjustment: 'تسوية فرق',
   Reversal: 'عكس',
 };
@@ -36,15 +37,30 @@ const TITLES: Readonly<Record<string, string>> = {
               <tr>
                 <th scope="row">المبلغ</th>
                 <td dir="ltr"><b>{{ d.amount > 0 ? money(d.amount) : 'لم يُحدَّد' }}</b></td>
-                <th scope="row">الصندوق</th>
+                <th scope="row">{{ d.type === 'FundTransfer' ? 'من صندوق' : 'الصندوق' }}</th>
                 <td>{{ d.fundNameAr }}</td>
               </tr>
+              @for (l of d.linked ?? []; track l.id) {
+                @if (!l.isWhole) {
+                  <tr>
+                    <th scope="row">{{ d.type === 'Reversal' ? 'منه رجع إلى صندوق آخر' : 'منه من صندوق آخر' }}</th>
+                    <td colspan="3">{{ l.fundNameAr || '—' }}: <bdi dir="ltr">{{ money(l.amount) }}</bdi> بالتحويل <bdi dir="ltr">{{ l.number }}</bdi></td>
+                  </tr>
+                }
+              }
               @if (d.type === 'Transfer') {
                 <tr>
                   <th scope="row">من حساب</th>
                   <td>{{ d.fromAccountNameAr || '—' }}</td>
                   <th scope="row">إلى حساب</th>
                   <td>{{ d.toAccountNameAr || '—' }}</td>
+                </tr>
+              } @else if (d.type === 'FundTransfer') {
+                <tr>
+                  <th scope="row">الحساب</th>
+                  <td>{{ d.accountNameAr || '—' }}</td>
+                  <th scope="row">إلى صندوق</th>
+                  <td>{{ d.toFundNameAr || '—' }}</td>
                 </tr>
               } @else {
                 <tr>

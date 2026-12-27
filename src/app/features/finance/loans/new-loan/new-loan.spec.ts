@@ -148,7 +148,7 @@ describe('NewLoan', () => {
     expect(words(byId('new-loan-sentence'))).toContain('يُصرف 12,000.00 ج.م. لـ سعاد علي من صندوق القرض الحسن');
     await press('quick-second');
     expect([count(`POST ${LOANS}`), count(`POST ${LOAN}/payout`), count(`POST ${LOAN}/payout asDraft`)]).toEqual([1, 1, 0]);
-    expect(done).toEqual([{ id: 'l1', notice: null }]);
+    expect(done).toEqual([{ id: 'l1', notice: null, refusal: null }]);
     expect(toasts().at(-1)).toBe('صُرف القرض ورُحّل المستند EXP_7');
   });
 
@@ -167,7 +167,7 @@ describe('NewLoan', () => {
     await press('dialog-save');
     expect(calls.filter((c) => c.startsWith('POST'))).toEqual([`POST ${LOANS}`, `POST ${LOAN}/payout asDraft`]);
     expect(bodies.at(-1)).toMatchObject({ accountId: null, asDraft: true });
-    expect(done.at(-1)).toEqual({ id: 'l1', notice: null });
+    expect(done.at(-1)).toEqual({ id: 'l1', notice: null, refusal: null });
   });
 
   it('a refused payout: one loan, its payout waits, and the loan\'s window gets the reason', async () => {
@@ -189,7 +189,7 @@ describe('NewLoan', () => {
     await open();
     await search(NID);
     await press('quick-second');
-    expect(done).toEqual([{ id: 'l1', notice: null }]);
+    expect(done).toEqual([{ id: 'l1', notice: null, refusal: null }]);
     expect([count(`POST ${LOAN}/payout`), count(`POST ${LOAN}/payout asDraft`)]).toEqual([1, 0]);
   });
 
@@ -215,7 +215,7 @@ describe('NewLoan', () => {
     answers[`GET ${LOANS}`] = () => ok([{ id: 'l1', registrationDate: today }]);
     await press('quick-second');
     expect([count(`POST ${LOANS}`), count(`POST ${LOAN}/payout`)]).toEqual([1, 1]);
-    expect(done).toEqual([{ id: 'l1', notice: null }]);
+    expect(done).toEqual([{ id: 'l1', notice: null, refusal: null }]);
   });
 
   it('two quick presses register once, and every field is off meanwhile', async () => {
@@ -288,7 +288,7 @@ describe('NewLoan', () => {
     expect(words(byId('new-loan-concurrent'))).toBe('قرض متزامن على المستفيد قرض آخر لم يكتمل سداده.');
     expect(words(root())).not.toMatch(/موافقة المدير|ينتظر الاعتماد|كمسودة/);
     await press('quick-second');
-    expect(done).toEqual([{ id: 'l1', notice: null }]);
+    expect(done).toEqual([{ id: 'l1', notice: null, refusal: null }]);
   });
 
   it('a loan of the borrower opens in its own tab, so the form is not lost', async () => {
@@ -330,7 +330,7 @@ describe('NewLoan', () => {
     await press('dialog-save');
     expect(calls.filter((c) => c.startsWith('POST'))).toEqual([`POST ${LOANS}/opening`]);
     expect(bodies[0]).toMatchObject({ borrowerId: 'b1', collectedToDate: 3600 });
-    expect(done).toEqual([{ id: 'l1', notice: null }]);
+    expect(done).toEqual([{ id: 'l1', notice: null, refusal: null }]);
   });
 
   it('closing asks first once something is typed, and not before', async () => {

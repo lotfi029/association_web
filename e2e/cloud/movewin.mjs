@@ -2,7 +2,7 @@
 // owner's follow-up): live web proof, through the real /login, on desktop and phone.
 //   Needs the API's half (`POST /transactions/change-fund`, `confirmWaiting`). Data: KPROOF-MV {tag} (UTF-8 from node; nothing
 //   deleted); for each width its own two funds.
-//   1  one document: its window's «تغيير الصندوق» moves it; the window then asks for an account of the new fund, and it posts there
+//   1  one draft: another fund is chosen in its form, its account stays (an account serves every fund), and it posts there
 //   2  many: rows chosen in «الحركات»; the ones that can move do, and each other is listed with its reason
 //   3  the fund's stop says how many wait; «إلغاء» stops nothing; «انقلها إلى صندوق آخر» moves them, and it then stops with no question
 //   4  with one still waiting, «أوقف الصندوق» stops it: the draft stays, can't post, and posts once the fund runs again
@@ -77,30 +77,22 @@ async function walk(s, size, w, fin, admin) {
   let label = `${size} one document`;
   const one = await w.take(30);
   await visit(page, `/finance/transactions?tab=register&open=${one}`);
-  await tid(page, 'tx-change-fund').waitFor({ timeout: 15000 });
+  await tid(page, 'tx-post').waitFor({ timeout: 15000 });
   await settled(page);
-  await tid(page, 'tx-change-fund').locator('button').click();
-  await moveTo(s, toB, label);
-  await tid(page, 'change-fund').waitFor({ state: 'detached', timeout: 15000 });
-  await tid(page, 'submit-blocked').waitFor({ timeout: 15000 });
+  await tid(page, 'tx-fund').locator('select').selectOption(b.id);
   await settled(page);
-  let doc = await read(one);
-  proof.check(`${label}: on the new fund, waiting for an account`, doc.fundId === b.id && doc.accountId === null && doc.amount === 30 && !!doc.categoryId && flat(await tid(page, 'submit-blocked').innerText()) === 'ينقصه قبل الترحيل: الحساب', flat(await tid(page, 'submit-blocked').innerText()));
+  proof.check(`${label}: another fund is chosen, its account kept, nothing missing`, (await tid(page, 'submit-blocked').count()) === 0 && flat(await tid(page, 'tx-path').innerText()).length > 0, '');
   await page.screenshot({ path: join(OUT, `movewin-one-${size}.png`) });
   await clean(s, label);
-  const account = page.locator('app-transaction-form app-account-picker');
-  await account.locator('.ams-entity-picker__input').fill(b.cashName);
-  await account.locator('[role="option"]', { hasText: b.cashName }).first().click();
-  await settled(page);
   await tid(page, 'tx-post').locator('button').click();
-  await proof.until(`${label}: it posts on the new fund`, async () => (await read(one)).status === 'Approved' && (await fund(b.id)).balance === 30 && (await fund(a.id)).balance === 0);
+  await proof.until(`${label}: it posts on the new fund`, async () => (await read(one)).status === 'Approved' && (await read(one)).accountId === a.cash && (await fund(b.id)).balance === 30 && (await fund(a.id)).balance === 0);
   await settled(page);
   await clean(s, `${label} posted`);
 
   // 2
   label = `${size} many`;
   const some = [await w.take(1), await w.take(2)];
-  const across = (await must('Admin', 'POST', '/api/finance/transfers', { date: today(), amount: 3, fromAccountId: b.cash, toAccountId: a.cash, paymentMethod: null, reference: null, notes: `KPROOF-MV قبض ${TAG}` }, [201])).id;
+  const across = (await must('Admin', 'POST', '/api/finance/fund-transfers', { date: today(), amount: 3, accountId: b.cash, fundId: b.id, toFundId: a.id, reference: null, notes: `KPROOF-MV قبض ${TAG}` }, [201])).id;
   await visit(page, `/finance/transactions?tab=register&search=${encodeURIComponent(`KPROOF-MV قبض ${TAG}`)}&needsAction=true`);
   for (const id of [...some, across]) {
     await page.locator(`[data-row-id="${id}"] [role="checkbox"]`).waitFor({ timeout: 15000 });
@@ -119,8 +111,8 @@ async function walk(s, size, w, fin, admin) {
   await settled(page);
   const said = `${flat(await tid(page, 'change-fund-result').innerText())} ${flat(await tid(page, 'change-fund-skipped').innerText())}`;
   const left = await read(across);
-  proof.check(`${label}: two moved; the transfer is listed with its reason`, said.includes('نُقل 2 من 3') && said.includes(left.number) && said.includes('صندوقا التحويل'), said);
-  proof.check(`${label}: as the API has it`, (await Promise.all(some.map(read))).every((d) => d.fundId === b.id && d.accountId === null) && left.fundId === b.id && left.toFundId === a.id && left.status === 'Draft', '');
+  proof.check(`${label}: two moved; the transfer is listed with its reason`, said.includes('نُقل 2 من 3') && said.includes(left.number) && said.includes('للتحويل بين الصناديق صندوقان'), said);
+  proof.check(`${label}: as the API has it`, (await Promise.all(some.map(read))).every((d) => d.fundId === b.id && d.accountId === a.cash) && left.fundId === b.id && left.toFundId === a.id && left.status === 'Draft', '');
   await page.screenshot({ path: join(OUT, `movewin-many-${size}.png`) });
   await clean(s, label);
   await window.getByRole('button', { name: 'تم', exact: true }).click();
@@ -170,7 +162,7 @@ async function walk(s, size, w, fin, admin) {
   await ask.getByRole('button', { name: 'أوقف الصندوق', exact: true }).click();
   await tid(page, 'fund-start').waitFor({ timeout: 15000 });
   await settled(page);
-  doc = await read(late);
+  const doc = await read(late);
   proof.check(`${label}: stopped, the draft as it was`, !(await fund(a.id)).isActive && doc.status === 'Draft' && doc.fundId === a.id, doc.status);
   const refused = [`409 ${T}/${late}/submit`];
   await visit(page, `/finance/transactions?tab=register&open=${late}`);

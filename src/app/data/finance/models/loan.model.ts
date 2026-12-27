@@ -1,6 +1,7 @@
 // R2W1 — copied from association_api `Finance.Contracts/Loans/LoanReadContracts.cs` and `LoanContracts.cs` (finance-r2
 // @ e761607). Enums travel as their names: `status` = LoanStatus, `figures.displayStatus` = LoanDisplayStatus,
 // installment `state` = Paid|Partial|Late|Due|Upcoming, payment `check` = Ok|AmountDiffers. Dates are `yyyy-MM-dd`.
+import type { FundConsent } from '../fund-short';
 
 /** The sheet's figures of one loan (`LoanFiguresDto`); `paymentRatio` is a fraction. */
 export interface LoanFigures {
@@ -219,6 +220,8 @@ export interface PayoutRequest {
   readonly reference: string | null;
   /** The document is made but waits as a Draft, and the loan is PayoutPending; without it, it is posted at once. */
   readonly asDraft?: boolean;
+  /** The answer to a short loan fund (409 `Finance.FundShort`). */
+  readonly consent?: FundConsent | null;
 }
 
 export interface LoanDocumentResult {
@@ -414,7 +417,7 @@ export interface LoanCollectionPage {
 /**
  * LOAN-DELIVERY (API `docs/LOAN-READINESS-CONTRACT.md`): `GET /api/finance/loans/readiness` (`Finance.Loans.View`).
  * `loanFundId` null = the loan fund is missing or inactive (then `inScope` is false too); `inScope` = AllFunds or a
- * FundAccess row on the loan fund. The account figures cover the loan fund's active accounts — 0 / null / null when not
+ * FundAccess row on the loan fund. The account figures cover the active accounts — 0 / null / null when not
  * in scope; an available amount is balance − pending outflow, and `largestAccountAvailable` is what one payout can draw.
  * The three setup counts are not fund-scoped.
  */

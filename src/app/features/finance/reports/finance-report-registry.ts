@@ -399,7 +399,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
           },
           categoryTable('الإيرادات حسب البند', r.incomeByCategory),
           categoryTable('المصروفات حسب البند', r.expenseByCategory),
-          { title: 'حركة الحسابات', columns: MOVEMENT_COLUMNS, rows: movementRows(r.accounts), empty: 'لا حسابات في الصندوق.' },
+          { title: 'مال الصندوق في كل حساب', columns: MOVEMENT_COLUMNS, rows: movementRows(r.accounts), empty: 'لا مال للصندوق في أي حساب.' },
         ],
         notes: ['رصيد أول الفترة + الإيرادات − المصروفات + الوارد − الصادر ± تسويات الفروق ± العكس = رصيد آخر الفترة = مجموع السجل حتى التاريخ.'],
       };
@@ -410,7 +410,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'account-statement',
     label: 'كشف حساب',
-    description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة — من الحركات المُرحّلة في صناديق نطاقك.',
+    description: 'حركات حساب واحد في الفترة بالرصيد الجاري بعد كل حركة، ولمن المال في كل منها — من الحركات المُرحّلة.',
     requires: ['accountId', 'from', 'to'],
     filters: [{ param: 'accountId', label: 'الحساب', kind: 'account', required: true }, FROM, TO],
     paged: true,
@@ -432,6 +432,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             columns: [
               { key: 'name', label: 'الحركة' },
               { key: 'date', label: 'التاريخ' },
+              { key: 'fund', label: 'الصندوق' },
               { key: 'category', label: 'البند' },
               { key: 'party', label: 'الطرف' },
               { key: 'reference', label: 'المرجع' },
@@ -446,6 +447,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
                 record: x.transactionId ? { kind: 'transaction', id: x.transactionId } : null,
               },
               date: formatDateOnly(x.date),
+              fund: text(x.fundNameAr),
               category: text(x.categoryNameAr),
               party: text(x.counterpartyAr),
               reference: text(x.reference),
@@ -464,7 +466,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'balances',
     label: 'الأرصدة في تاريخ',
-    description: 'رصيد كل حساب في تاريخ محدد، مجمّعًا حسب الصندوق والنوع — من الحركات المُرحّلة في صناديق نطاقك.',
+    description: 'ما لكل صندوق في كل حساب في تاريخ محدد — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }, FUND_OPTIONAL],
     view: (data) => {

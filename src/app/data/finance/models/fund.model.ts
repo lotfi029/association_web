@@ -27,7 +27,7 @@ export interface FundSummary {
   readonly waitingIn?: number;
   readonly waitingOut?: number;
   readonly waitingCount?: number;
-  /** «يسمح بالسالب»: stored only; no posting reads it yet (association_docs#157). */
+  /** «يسمح بالسالب»: a posting may take it below zero once somebody confirms it (association_docs#157). */
   readonly allowNegative: boolean;
   /** The module the fund serves; one active fund at most serves each. */
   readonly servesModule: FundModule | null;

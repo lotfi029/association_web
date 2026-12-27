@@ -13,7 +13,7 @@
 //      take the whole width
 //   6  «ترحيل», pressed twice: one call, one posting, the balance moves once, the count falls by one, the focus goes to the heading
 //   7  a refused «ترحيل» opens the document with why; nothing is posted
-//   8  the box not counted: its reminder, «جرد خزينة» here, and the reminder is gone after the count
+//   8  the box not counted: its reminder opens the count here (Admin); a person of one fund is not asked, for a count takes them all
 //   9  with nothing waiting the page says so
 //   10 a person with the loans and no documents: the late borrowers alone, whole width, «فتح» only, no quick button
 //   Every session: no failed call but the refusals asked for, no GUID, no Latin outside dir="ltr", no foreign date, nothing
@@ -195,8 +195,11 @@ async function figures(s, label, role) {
   const total = figure(Math.round((bank + cash) * 100) / 100);
   proof.check(`${label}: no total of the two`, !text.includes('الإجمالي') && (!bank || !cash || !text.split(' ').includes(total.split(' ')[0])), total);
   proof.check(`${label}: no chart, no period, no search`, (await page.locator(`${HOME} :is(canvas, input, select, ams-date-range)`).count()) === 0, '');
-  const accounts = await accountsTotals(page);
-  proof.check(`${label}: bank and cash = the totals of «الخزائن والبنوك»`, accounts.join('|') === said.join('|'), `${said.join(' | ')} / ${accounts.join(' | ')}`);
+  // An account holds every fund's money, and its page shows it whole: only who sees every fund has the same figures there.
+  if (role === 'Admin') {
+    const accounts = await accountsTotals(page);
+    proof.check(`${label}: bank and cash = the totals of «الخزائن والبنوك»`, accounts.join('|') === said.join('|'), `${said.join(' | ')} / ${accounts.join(' | ')}`);
+  }
   await home(page);
 }
 
@@ -318,6 +321,11 @@ async function asAdmin(browser, { name, options }, d) {
   await headings(s, `${name} Admin`);
   await layout(s, name);
   await quickButtons(s, `${name} Admin`);
+  await home(page);
+  await tid(page, 'home-cash-due').locator('button').click();
+  await tid(page, 'check-typed').waitFor({ timeout: 15000 });
+  proof.check(`${name} Admin: the box not counted is named, and its button opens the count here`, new URL(page.url()).pathname === '/finance', page.url());
+  await shut(page);
   await atTheQuestion(s, `${name} Admin`, d.noAccount);
   await collect(s, `${name} Admin`, d.late);
   await s.context.close();
@@ -373,18 +381,7 @@ async function oneFund(browser, { name, role, options }, d) {
 
   // 8
   await home(page);
-  proof.check(`${label}: the box not counted is named, with its button`, (await words(page, 'home-cash-due')).includes('لم تُجرد من قبل') && (await words(page, 'home-cash-due')).includes('جرد خزينة'), await words(page, 'home-cash-due'));
-  proof.check(`${label}: work remains, so the page does not say that nothing waits`, (await tid(page, 'home-clear').count()) === 0 && (await tid(page, 'home-docs-none').count()) === 1, '');
-  await tid(page, 'home-cash-due').locator('button').click();
-  await tid(page, 'check-typed').waitFor({ timeout: 15000 });
-  await settled(page);
-  await tid(page, 'check-typed').locator('input').fill('925');
-  await proof.until(`${label}: the count window opens on that box`, async () => (await words(page, 'check-difference')) === 'مطابق: لا فرق.');
-  await tid(page, 'check-save').locator('button').click();
-  await tid(page, 'approved-detail').waitFor({ timeout: 15000 });
-  await settled(page);
-  await shut(page);
-  await proof.until(`${label}: counted, the reminder is gone`, async () => (await tid(page, 'home-cash-due').count()) === 0);
+  proof.check(`${label}: a count takes every fund, so none is asked of a person of one`, (await tid(page, 'home-cash-due').count()) === 0, '');
 
   // 9
   await proof.until(`${label}: with nothing waiting the page says so`, async () => (await tid(page, 'home-clear').count()) === 1 && (await words(page, 'home-clear')) === 'لا شيء ينتظرك الآن.');

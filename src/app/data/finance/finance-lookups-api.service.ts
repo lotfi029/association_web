@@ -17,9 +17,8 @@ import type {
 export class FinanceLookupsApiService {
   private readonly http = inject(HttpClient);
 
-  accounts(query: { readonly fundId?: string | null; readonly type?: string | null; readonly search?: string | null } = {}) {
+  accounts(query: { readonly type?: string | null; readonly search?: string | null } = {}) {
     let params = new HttpParams();
-    if (query.fundId) params = params.set('fundId', query.fundId);
     if (query.type) params = params.set('type', query.type);
     if (query.search) params = params.set('search', query.search);
     return this.http.get<readonly AccountLookupItem[]>('/api/finance/lookups/accounts', { params });

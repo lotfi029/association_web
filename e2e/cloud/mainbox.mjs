@@ -74,7 +74,7 @@ async function walk(s, size, w, spn) {
 
   // 1
   let label = `${size} main box`;
-  proof.check(`${label}: the fund's first box has the mark by itself`, (await read(`${A}/${w.first}`)).isMain && !(await read(`${A}/${w.second}`)).isMain, '');
+  proof.check(`${label}: a fund's first box takes no mark: the association has its main one`, !(await read(`${A}/${w.first}`)).isMain && !(await read(`${A}/${w.second}`)).isMain, '');
   await visit(page, `/finance/accounts?open=${w.second}`);
   await page.locator('[role="tab"]', { hasText: 'بيانات الحساب' }).first().click();
   await tid(page, 'account-set-main').waitFor({ timeout: 15000 });

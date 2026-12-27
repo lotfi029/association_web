@@ -2,7 +2,7 @@
 // phone at once.
 //   Data: KPROOF-DD {tag} through the API (UTF-8 from node; nothing deleted): for each width its own accounts and one open bill.
 //   Shared: a sponsor, a supplier and a family.
-//   1  the starting values: no account in «قبض» and «صرف», no fund in «صرف», the general fund in «قبض» with its accounts first
+//   1  the starting values: no account and no fund in «قبض» and «صرف»; an account carries every fund's money, so picking one picks no fund
 //   2  each window posts in one press with its file: one document, one posting, the balance moved once. The document then
 //      stands in the same place (no frame without a window), the file downloads from it, and closing gives the focus back
 //   3  «حفظ كمسودة»: one draft with its file, and the window closes
@@ -74,6 +74,11 @@ async function pick(scope, text) {
 const account = (page, name, nth = 0) => pick(form(page).locator('app-account-picker').nth(nth), name);
 const type = (page, label, value) => group(page, label).locator('input, textarea').first().fill(String(value));
 const category = (page, code) => group(page, 'البند').locator('select').selectOption(fin.categoryId(code));
+/** Who may not list the funds is on the general one, and has nothing to pick. */
+const fund = async (page, name) => {
+  const select = tid(page, 'tx-fund').locator('select');
+  if (await select.count()) await select.selectOption({ label: name });
+};
 const attach = (page, name) => tid(page, 'tx-new-file').locator('input[type="file"]').setInputFiles({ name, mimeType: 'image/png', buffer: PNG });
 async function party(page, kind, name) {
   await tid(page, 'tx-party').locator(`[data-segment="${kind}"]`).click();
@@ -83,6 +88,7 @@ async function party(page, kind, name) {
 async function expense(page, d, { from = d.cash, amount = 40, notes }) {
   await type(page, 'المبلغ', amount);
   await account(page, from.name);
+  await fund(page, d.funds.general);
   await category(page, 'GENERAL-EXP');
   await type(page, 'البيان', notes);
 }
@@ -186,14 +192,11 @@ async function startingValues(s, name, d) {
     await openAt(page, kind);
     const picker = form(page).locator('app-account-picker');
     const empty = (await picker.locator('.ams-entity-picker__chosen').count()) === 0;
-    const fund = flat(await tid(page, 'tx-fund-name').innerText());
-    proof.check(`${label}: no account; ${kind === 'Income' ? 'the general fund' : 'no fund'}`, empty && fund === (kind === 'Income' ? d.funds.general : 'يظهر بعد اختيار الحساب'), fund);
+    const chosen = () => tid(page, 'tx-fund').locator('select').inputValue();
+    proof.check(`${label}: no account and no fund`, empty && (await chosen()) === '', await chosen());
     if (kind === 'Income') {
-      await picker.locator('.ams-entity-picker__input').focus();
-      const first = flat(await picker.locator('[role="option"]').first().innerText());
-      proof.check(`${label}: the general fund's accounts come first`, first.includes(d.funds.general), first);
       await pick(picker, d.kitchen.name);
-      await proof.until(`${label}: another fund's account is found too, and the fund follows it`, async () => flat(await tid(page, 'tx-fund-name').innerText()) === d.funds.kitchen);
+      proof.check(`${label}: an account is picked, and the fund is still asked`, (await chosen()) === '', await chosen());
     }
     if (name === 'phone') await mainOnScreen(page, label);
     await proof.axe(s, label);
@@ -229,6 +232,7 @@ async function onePress(s, name, d) {
       kind: 'Income', amount: 700, rows: 1, moved: 700, opener: page.locator('[data-quick="Income"] button'), at: '/finance',
       fill: async () => {
         await account(page, d.cash.name);
+        await fund(page, d.funds.general);
         await category(page, 'DONATIONS');
         await party(page, 'supplier', sponsor.name);
       },
@@ -238,6 +242,7 @@ async function onePress(s, name, d) {
       kind: 'Expense', amount: 120, rows: 1, moved: -120, opener: tid(page, 'register-actions').getByRole('button', { name: 'صرف', exact: true }), at: REGISTER,
       fill: async () => {
         await account(page, d.cash.name);
+        await fund(page, d.funds.general);
         await category(page, 'GENERAL-EXP');
         await party(page, 'family', family.name);
       },
@@ -248,8 +253,7 @@ async function onePress(s, name, d) {
       fill: async () => {
         await account(page, d.cash.name, 0);
         await account(page, d.kitchen.name, 1);
-        const note = flat(await tid(page, 'tx-transfer-note').innerText());
-        proof.check(`${name} «تحويل»: both funds are named, and that the money changes fund`, note.includes('بين صندوقين') && note.includes(d.funds.general) && note.includes(d.funds.kitchen), note);
+        await fund(page, d.funds.general);
       },
     },
   ];
@@ -298,19 +302,20 @@ async function onePress(s, name, d) {
     }
   }
   // Their own pages: the card is made from the party's account, which the posting opened.
-  for (const [who, path, card, link] of [
-    ['the sponsor', `/sponsors/${sponsor.id}`, 'sponsor-balance-card', 'sponsor-statement-link'],
-    ['the family', `/beneficiaries/${family.id}/money`, 'family-finance-card', 'family-statement-link'],
+  // The sponsor's opens his statement; the family's lists the documents itself.
+  for (const [who, path, card, link, list] of [
+    ['the sponsor', `/sponsors/${sponsor.id}`, 'sponsor-balance-card', 'sponsor-statement-link', 'party-statement-window'],
+    ['the family', `/beneficiaries/${family.id}/money`, 'family-finance-card', null, 'family-payments'],
   ]) {
     await visit(page, path);
     await tid(page, card).waitFor({ timeout: 15000 });
     await settled(page);
-    await tid(page, link).click();
-    await tid(page, 'party-statement-window').waitFor({ timeout: 15000 });
+    if (link) await tid(page, link).click();
+    await tid(page, list).waitFor({ timeout: 15000 });
     await settled(page);
     const doc = (await documents(`KPROOF ${who === 'the sponsor' ? 'قبض' : 'صرف'} ${name} ${TAG}`))[0];
-    const text = flat(await tid(page, 'party-statement-window').innerText());
-    proof.check(`${name}: the document is on ${who}'s statement, from their page`, text.includes(doc.number), doc.number);
+    const text = flat(await tid(page, list).innerText());
+    proof.check(`${name}: the document is on ${who}'s page, or the statement it opens`, text.includes(doc.number), doc.number);
     await clean(s, `${name} ${who}'s page`);
   }
 }
@@ -528,7 +533,7 @@ async function clerk(browser, d) {
   await openAt(page, 'Expense');
   const buttons = (await win(page).locator('.ams-drawer__foot .ams-btn--primary').allInnerTexts()).map(flat);
   proof.check('no «ترحيل» permission: «حفظ كمسودة» is the one main button', buttons.join('|') === 'حفظ كمسودة' && (await main(page).count()) === 0, buttons.join('|'));
-  await expense(page, d.widths.desktop, { notes });
+  await expense(page, { ...d.widths.desktop, funds: d.funds }, { notes });
   await tid(page, 'dialog-save').locator('button').click();
   await settled(page);
   const found = await documents(notes);

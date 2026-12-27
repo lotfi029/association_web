@@ -10,6 +10,9 @@
     </div>
   }
 </div>
+@if (needsAllFunds()) {
+  <p class="note" data-testid="checks-all-funds">الخزينة والبنك يجمعان مال كل الصناديق، فالجرد والمطابقة لمن يرى الصناديق كلها.</p>
+}
 
 <ams-saved-views
   [views]="views"
@@ -75,4 +78,4 @@
   </ams-card>
 }
 
-<app-reconciliation-drawer [reconciliationId]="drawer.id()" [start]="start()" [accounts]="scopedAccounts()" (closed)="closeWindow()" (changed)="onChanged()" />
+<app-reconciliation-drawer [reconciliationId]="drawer.id()" [start]="start()" [accounts]="accountRows()" (closed)="closeWindow()" (changed)="onChanged()" />

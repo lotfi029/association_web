@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { money } from '@core/format/format';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
+import type { FundConsent } from '@data/finance/fund-short';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { LoanAccountLookupItem } from '@data/finance/models/loan-setup.model';
 import type { GuarantorInput, LoanDetail } from '@data/finance/models/loan.model';
@@ -99,6 +100,8 @@ export class LoanAction implements OnInit {
       this.collected(), this.asOf(), this.contactReason(), this.contactOutcome(), this.followUp(), this.contactNote(), this.why(),
     ]),
   );
+  /** What the payout was asked with. */
+  readonly answers = computed(() => `${this.account()} ${this.fields()}`);
   private readonly blank = signal('');
   /** Something was typed or chosen (the only account of a list picks itself). */
   readonly dirty = computed(() => this.fields() !== this.blank() || this.file() !== null || (this.account() !== null && this.accountOptions().length > 1));
@@ -149,16 +152,16 @@ export class LoanAction implements OnInit {
     }
   }
 
-  /** Makes the call; answers with what to say once it is done. */
-  async send(): Promise<string> {
+  /** Makes the call; answers with what to say once it is done. `consent`: the answer to a short loan fund. */
+  async send(consent: FundConsent | null = null): Promise<string> {
     const { loan } = this.detail();
     switch (this.kind()) {
       case 'payout': {
         if (this.waiting()) {
-          await firstValueFrom(this.api.postPayout(loan.id, this.account()));
+          await firstValueFrom(this.api.postPayout(loan.id, this.account(), consent));
           return `صُرف القرض ورُحّل المستند ${this.detail().payoutNumber ?? ''}`.trim();
         }
-        const doc = await firstValueFrom(this.api.payout(loan.id, { accountId: this.account()!, date: this.payoutDate(), method: null, reference: this.reference().trim() || null }));
+        const doc = await firstValueFrom(this.api.payout(loan.id, { accountId: this.account()!, date: this.payoutDate(), method: null, reference: this.reference().trim() || null, consent }));
         return `صُرف القرض ورُحّل المستند ${doc.number}`;
       }
       case 'edit':

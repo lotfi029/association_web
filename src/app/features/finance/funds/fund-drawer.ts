@@ -30,9 +30,10 @@ import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { NOT_IN_SCOPE, financeErrorMessage, problemCode, safeValue } from '../shared/finance-errors';
 import { ChangeFundDialog, type ChangeFundAsk } from '../transactions/change-fund-dialog';
+import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { statusPill } from '../transactions/transaction-labels';
-import { FUND_MODULES, changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, otherFund, waitingText } from './fund-view';
+import { FUND_MODULES, changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, mayMoveBetweenFunds, otherFund, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 type FundTab = 'docs' | 'settings';
@@ -59,7 +60,7 @@ const PAGE_SIZE = 20;
   selector: 'app-fund-drawer',
   imports: [
     AmsButton, AmsDateRange, AmsDialog, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPager, AmsPhoneFilters, AmsPill, AmsTabs,
-    ChangeFundDialog, FinanceEmployeePicker, NgTemplateOutlet, TransactionDrawer,
+    ChangeFundDialog, FinanceEmployeePicker, NgTemplateOutlet, TransactionCreateDrawer, TransactionDrawer,
   ],
   templateUrl: './fund-drawer.html',
   styleUrls: ['../shared/finance.scss', './fund.scss'],
@@ -98,6 +99,9 @@ export class FundDrawer {
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Funds.Manage));
   protected readonly canAllowNegative = computed(() => this.permissions.has(FinancePermissions.Funds.AllowNegative));
   protected readonly canAssign = computed(() => this.permissions.has(FinancePermissions.Funds.AssignAccess));
+  /** «تحويل بين الصناديق»: from this fund, or into it when it is below zero. */
+  protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions));
+  protected readonly transferring = signal(false);
   private readonly canReadDocuments = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
   protected readonly tabs = computed<readonly TabItem[]>(() => [
     ...(this.canReadDocuments() ? [{ id: 'docs', label: 'المستندات' }] : []),

@@ -59,6 +59,8 @@ export const ROLES = {
   // access list, and who gives access and reads the documents but edits nothing.
   FundKeeper: 'kproof.fundkeeper@local',
   FundGate: 'kproof.fundgate@local',
+  // The payments of one fund alone (no role; Transactions.View/Create/Submit, Funds.View, Accounts.View) - created by e2e/cloud/fundshort.mjs.
+  FundOne: 'kproof.fundone@local',
   // The accounts reader (no role; Accounts, Reconciliation, Reports and Funds .View, on every fund): sees the accounts and
   // their checks and changes nothing - created by e2e/cloud/accwin.mjs.
   AccountsReader: 'kproof.accountsreader@local',

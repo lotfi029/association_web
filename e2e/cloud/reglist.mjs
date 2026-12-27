@@ -41,6 +41,7 @@ const LISTS = [
   ['in', 'قبض', 'type=Income'],
   ['out', 'صرف', 'type=Expense'],
   ['move', 'تحويل', 'type=Transfer'],
+  ['funds', 'تحويل بين الصناديق', 'type=FundTransfer'],
   ['review', 'تحتاج مراجعة', 'needsAction=true&needsReview=true'],
 ];
 const OUT = join(import.meta.dirname, 'out');
@@ -118,15 +119,15 @@ async function makeData() {
     return must('Admin', 'GET', `${T}/${id}`);
   };
   const income = (amount, post) =>
-    make('incomes', { amount, accountId: cash, categoryId: fin.categoryId('DONATIONS'), sourceSupplierId: null, sourceText: names.donor, notes: `KPROOF قبض ${TAG}`, kitchenId: null, seasonId: null }, post);
+    make('incomes', { amount, accountId: cash, fundId: general, categoryId: fin.categoryId('DONATIONS'), sourceSupplierId: null, sourceText: names.donor, notes: `KPROOF قبض ${TAG}`, kitchenId: null, seasonId: null }, post);
   const expense = (amount, accountId, category, payeeText) =>
-    make('expenses', { amount, accountId, categoryId: fin.categoryId(category), payeeSupplierId: null, payeeFamilyId: null, payeeText, notes: `KPROOF صرف ${TAG}`, kitchenId: null, seasonId: null });
+    make('expenses', { amount, accountId, fundId: accountId === kitchen ? fin.FUND.kitchen() : general, categoryId: fin.categoryId(category), payeeSupplierId: null, payeeFamilyId: null, payeeText, notes: `KPROOF صرف ${TAG}`, kitchenId: null, seasonId: null });
 
   const docs = {
     income: await income(amounts.income),
     draft: await income(amounts.draft, false),
     pay: await expense(amounts.pay, cash, 'GENERAL-EXP', names.payee),
-    move: await make('transfers', { amount: amounts.move, fromAccountId: cash, toAccountId: kitchen, notes: `KPROOF تحويل ${TAG}` }),
+    move: await make('fund-transfers', { amount: amounts.move, accountId: cash, fundId: general, toFundId: fin.FUND.kitchen(), notes: `KPROOF تحويل ${TAG}` }),
     kitchen: await expense(amounts.kitchen, kitchen, 'KITCHEN-PURCH', names.cook),
   };
   const { loan } = await registerLoan(FM, await loanWorld(TAG), { name: names.borrower });
@@ -259,13 +260,13 @@ async function search(s, name, d) {
 async function rows(s, name, d) {
   const { page } = s;
   const { pay, income, draft, move } = d.docs;
-  const { cash, kitchen, payee, donor } = d.names;
+  const { cash, payee, donor } = d.names;
   const date = dmy(today());
   const list = [
     ['the payment', pay, [payee, pay.number, 'صرف', 'إدخال يدوي', pay.fundNameAr, cash, `−${figure(pay.amount)}`, date, 'مُرحّل']],
     ['the receipt', income, [donor, income.number, 'قبض', 'إدخال يدوي', income.fundNameAr, cash, `+${figure(income.amount)}`, date, 'مُرحّل', 'طباعة المستند']],
     ['the draft', draft, [donor, draft.number, 'قبض', `+${figure(draft.amount)}`, 'مسودة', 'ترحيل']],
-    ['the transfer', move, [`من ${move.fundNameAr} إلى ${move.toFundNameAr}`, move.number, 'تحويل', `${move.fundNameAr} ← ${move.toFundNameAr}`, `${cash} ← ${kitchen}`, figure(move.amount), date]],
+    ['the transfer', move, [`من ${move.fundNameAr} إلى ${move.toFundNameAr}`, move.number, 'تحويل بين الصناديق', `${move.fundNameAr} ← ${move.toFundNameAr}`, cash, figure(move.amount), date]],
   ];
   for (const [what, doc, words] of list) {
     await visit(page, `${PAGE}&search=${doc.number}`);
@@ -387,11 +388,11 @@ async function limited(s, name, d) {
     const ids = await seek(text);
     proof.check(`${name} limited: «${text}» finds nothing of the general fund`, !ids.includes(pay.id), `${ids.length} rows`);
   }
-  // The other side of a transfer into the kitchen: its fund and its account are not the user's to see.
+  // The other side of a transfer into the kitchen: its fund is not the user's to see (the account serves every fund, so it is).
   await seek(move.number);
   const row = rowOf(page, move.id);
   const said = (await row.count()) ? flat(await row.innerText()) : '';
-  proof.check(`${name} limited: a transfer from the general fund names neither that fund nor its account`, said !== '' && !said.includes(d.names.cash) && !said.includes(move.fundNameAr), said);
+  proof.check(`${name} limited: a transfer from the general fund does not name that fund`, said !== '' && !said.includes(move.fundNameAr), said);
   await clean(s, `${name} limited search`);
 
   await visit(page, `${PAGE}&fundId=${d.general}`);

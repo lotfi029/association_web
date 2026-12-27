@@ -9,9 +9,15 @@ export interface FundNoteFund {
   readonly enough: boolean;
 }
 
-/** The note's words. The name is isolated (U+2068 … U+2069), so a figure after it keeps its place whatever it ends with. */
+/** A fund's name in a sentence, «صندوق» said once. It is isolated (U+2068 … U+2069), so a figure after it keeps its place
+ * whatever it ends with. */
+export function fundInText(nameAr: string): string {
+  return `\u2068${nameAr.startsWith('صندوق ') ? nameAr : `صندوق ${nameAr}`}\u2069`;
+}
+
+/** The note's words. */
 export function fundNoteText(fund: FundNoteFund, money: (value: number) => string): string {
-  const name = `\u2068${fund.fundNameAr.startsWith('صندوق ') ? fund.fundNameAr : `صندوق ${fund.fundNameAr}`}\u2069`;
+  const name = fundInText(fund.fundNameAr);
   if (fund.balance === null || fund.waiting === null || fund.missing === null) {
     return `رصيد ${name} ${fund.enough ? 'يكفي.' : 'لا يكفي الآن.'}`;
   }

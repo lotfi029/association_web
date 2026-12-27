@@ -246,7 +246,7 @@ export class SpnApiService {
     return this.http.post<void>(`${BASE}/payments/${id}/confirm`, accountId ? { accountId } : {});
   }
 
-  /** PTY decision 14: whether the caller may post the payment at once, and the fund's accounts (`SponsorPayments.Record`). */
+  /** PTY decision 14: whether the caller may post the payment at once, and the accounts (`SponsorPayments.Record`). */
   paymentPostOptions(id: string): Observable<SpnPostOptions> {
     return this.http.get<SpnPostOptions>(`${BASE}/payments/${id}/post-options`);
   }

@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import type { FundConsent } from '@data/finance/fund-short';
 
 /** What the press reads of a document that exists. */
 export interface PressedDocument {
@@ -13,7 +14,7 @@ export interface PressCalls {
   save(id: string): Promise<void>;
   upload(id: string, file: File): Promise<void>;
   removeFile(id: string): Promise<void>;
-  submit(id: string): Promise<void>;
+  submit(id: string, consent: FundConsent | null): Promise<void>;
   read(id: string): Promise<PressedDocument>;
 }
 
@@ -25,11 +26,12 @@ export type PressResult =
   /** `unsure`: the submit has no answer and the document could not be read, so it may be posted. */
   | { readonly kind: 'failed'; readonly step: PressStep; readonly error: unknown; readonly unsure: boolean };
 
-/** What one press sends: the fields as one comparable text, and the chosen file. */
+/** What one press sends: the fields as one comparable text, the chosen file, and the answer to a short fund. */
 export interface Pressed {
   readonly post: boolean;
   readonly fields: string;
   readonly file: File | null;
+  readonly consent?: FundConsent | null;
 }
 
 /**
@@ -67,7 +69,7 @@ export class DocumentPress {
     }
   }
 
-  private async go({ post, fields, file }: Pressed): Promise<PressResult> {
+  private async go({ post, fields, file, consent = null }: Pressed): Promise<PressResult> {
     let step: PressStep = 'create';
     try {
       let id = this.id();
@@ -91,7 +93,7 @@ export class DocumentPress {
       if (!post) return { kind: 'draft', id };
       step = 'submit';
       this.submitted = true;
-      await this.calls.submit(id);
+      await this.calls.submit(id, consent);
       return { kind: 'posted', id };
     } catch (error: unknown) {
       return this.failed(step, error);

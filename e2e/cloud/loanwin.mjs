@@ -29,7 +29,7 @@ import { join } from 'node:path';
 import { must, tokenFor } from './api.mjs';
 import { failedCalls, fillDate, latinWords, launch, log, login, plainText, Proof, settled, visit } from './login.mjs';
 import {
-  categoryByCode, COLLECT_SAVE, covered, ensureLoansReader, field, fillTerms, fundedAccount, LOAN_MAIN, loanMenu, loanMenuIds, loanWorld, money, NEW_LOAN, newTag, nid, payOut, pickBorrower,
+  categoryByCode, COLLECT_SAVE, covered, ensureLoansReader, field, fillTerms, fundedAccount, fundOf, LOAN_MAIN, loanMenu, loanMenuIds, loanWorld, money, NEW_LOAN, newTag, nid, payOut, pickBorrower,
   pressNewLoan, registerLoan, today,
 } from './r2lib.mjs';
 
@@ -108,7 +108,7 @@ async function existing(world, name, days, { collected = 0, activate = true } = 
 async function income(account, amount) {
   const category = await categoryByCode('LOAN-DONATIONS');
   const { id } = await must('FinanceManager', 'POST', '/api/finance/incomes', {
-    date: today(), amount, accountId: account, categoryId: category.id, paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF donor', reference: null, notes: 'KPROOF', kitchenId: null, seasonId: null,
+    date: today(), amount, accountId: account, fundId: (await fundOf('Loan')).id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF donor', reference: null, notes: 'KPROOF', kitchenId: null, seasonId: null,
   });
   await must('FinanceManager', 'POST', `/api/finance/transactions/${id}/submit`, {});
 }

@@ -1,5 +1,5 @@
 import type { DrawerChip } from '@ui/drawer/drawer';
-import { checkedToday, reconciliationResult } from '../shared/next-step';
+import { checkedToday, mayCheckAccounts, reconciliationResult } from '../shared/next-step';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -14,6 +14,7 @@ import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.serv
 import { ReconciliationsApiService } from '@data/finance/reconciliations-api.service';
 import { DEFAULT_CASH_DENOMINATIONS } from '@data/finance/models/reconciliation.model';
 import type { CashCountLineInput, ReconciliationCandidate, ReconciliationDetail, ReconciliationKind, ReconciliationSummary } from '@data/finance/models/reconciliation.model';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import type { FinanceSettingItem } from '@data/finance/models/finance-setting.model';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
@@ -68,6 +69,8 @@ interface Figure {
  *   window closes, except a reason, which the API takes only with the submit: the window says so first (`asking`).
  *   Before the submit the server's own difference is read and must be the one on screen: a movement posted meanwhile stops
  *   the press, and nothing is posted for a figure nobody saw.
+ * - A difference goes to one fund: the general one unless the user picks another. An account holds every fund's money, so only
+ *   who sees every fund may check it (`mayCheckAccounts`).
  * - Every press runs alone (`locked`), and the id of a check made here is kept (`made`), so a second try never makes another.
  *   A failed step keeps everything typed.
  * - PendingApproval (left from before NOAPP): «ترحيل الفرق», «إعادة إلى المسودة» and «إلغاء». 409 `SnapshotChanged`, or a
@@ -86,6 +89,7 @@ export class ReconciliationDrawer {
   private readonly lookups = inject(FinanceLookupsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
+  private readonly funds = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly money = money;
   protected readonly number = number;
@@ -116,7 +120,7 @@ export class ReconciliationDrawer {
    * Not while something typed is unsaved: the page would open without it. */
   protected readonly pageLink = computed(() => (this.unsaved() || this.unkept() ? null : recordPageLink('reconciliation', this.id(), (p) => this.permissions.has(p))));
 
-  protected readonly canPrepare = computed(() => this.permissions.has(FinancePermissions.Reconciliation.Prepare));
+  protected readonly canPrepare = computed(() => mayCheckAccounts((p) => this.permissions.has(p)));
   protected readonly canOpenTransactions = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -249,6 +253,10 @@ export class ReconciliationDrawer {
   protected readonly statement = signal<number | null>(null);
   protected readonly unticked = signal<ReadonlySet<string>>(new Set());
   protected readonly reason = signal('');
+  /** «على أي صندوق؟»: null is the general one. */
+  private readonly pickedFund = signal<string | null>(null);
+  protected readonly fundId = computed(() => this.pickedFund() ?? this.funds.funds().find((f) => f.kind === 'General')?.id ?? '');
+  protected readonly fundOptions = computed<readonly FieldOption[]>(() => this.funds.funds().filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr })));
   /** Typed and not saved yet: a read of the check never writes over it. */
   private readonly countDirty = signal(false);
   private readonly statementDirty = signal(false);
@@ -297,6 +305,7 @@ export class ReconciliationDrawer {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
+    this.funds.ensureLoaded();
     // Another check, or a new one: nothing typed for the last one stays.
     effect(() => {
       this.reconciliationId();
@@ -310,6 +319,7 @@ export class ReconciliationDrawer {
         this.notes.set('');
         this.showNotes.set(false);
         this.clearTyped();
+        this.pickedFund.set(null);
         this.error.set(null);
         this.reasonError.set(null);
         this.snapshotChanged.set(false);
@@ -489,6 +499,10 @@ export class ReconciliationDrawer {
     this.unticked.set(new Set());
     this.touch(this.ticksDirty);
   }
+  protected setFund(id: string | null): void {
+    this.pickedFund.set(id || null);
+    this.error.set(null);
+  }
   protected setReason(value: string): void {
     this.reason.set(value);
     this.touch(this.reasonDirty);
@@ -606,7 +620,7 @@ export class ReconciliationDrawer {
         this.error.set('تغيّرت حركات الحساب وأنت تكتب، فتغيّر الفرق. راجعه ثم احفظ من جديد. لم يُسجَّل شيء.');
         return;
       }
-      const result = await firstValueFrom(this.api.submit(id, difference === 0 ? null : reason));
+      const result = await firstValueFrom(this.api.submit(id, difference === 0 ? null : reason, difference === 0 ? null : this.fundId() || null));
       this.reasonDirty.set(false);
       this.posted(result.adjustmentNumber);
     });

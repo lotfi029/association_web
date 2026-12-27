@@ -3,11 +3,14 @@
     <h1>الصناديق</h1>
     <p>رصيد كل صندوق، وما منه في البنك وما منه نقدًا. صندوق الخير العام لا يُوقف، وغيره يتوقف حين يصبح رصيده صفرًا.</p>
   </div>
-  @if (permissions.has(FinancePermissions.Funds.Manage)) {
-    <div class="pagehead__actions">
+  <div class="pagehead__actions">
+    @if (permissions.has(FinancePermissions.Funds.Manage)) {
       <ams-button variant="primary" (click)="toggleCreate()">صندوق جديد</ams-button>
-    </div>
-  }
+    }
+    @if (canMove()) {
+      <ams-button variant="secondary" data-testid="funds-transfer" (click)="transferring.set(true)">تحويل بين الصناديق</ams-button>
+    }
+  </div>
 </div>
 
 <ams-quick-create saveLabel="إنشاء الصندوق" [(open)]="showCreate" title="صندوق جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
@@ -70,4 +73,5 @@
 </ams-card>
 <p class="hint">صلاحية «كل الصناديق» تتجاوز قائمة المصرّح لهم. لمحاسب يرى صندوق المطبخ فقط: اسحب منه «كل الصناديق» وأضفه إلى «من يستخدم الصندوق» في إعدادات صندوق المطبخ.</p>
 
+<app-transaction-create-drawer [type]="transferring() ? 'FundTransfer' : null" (closed)="transferring.set(false)" (changed)="onChanged()" />
 <app-fund-drawer [fundId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

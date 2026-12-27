@@ -4,7 +4,7 @@
   [open]="editing() !== null"
   (openChange)="$event || leave()"
   [(detailed)]="detailed"
-  [subtitle]="editing() === 'Transfer' ? 'من حساب إلى حساب' : null"
+  [subtitle]="editing() === 'Transfer' ? 'من حساب إلى حساب' : editing() === 'FundTransfer' ? 'المال يبقى في حسابه ويتغير صندوقه' : null"
   [title]="title()"
   saveLabel="حفظ كمسودة"
   [secondLabel]="canSubmit() ? 'ترحيل' : null"
@@ -32,11 +32,11 @@
       <app-transaction-form
         [type]="t"
         [creating]="true"
-        [fundId]="settles()?.fundId ?? null"
-        [fundNameAr]="settles()?.fundNameAr ?? null"
-        [firstFundId]="fundId()"
+        [mayChangeKind]="mayChangeKind()"
+        [fixedFund]="settlesEntryId() ? (settles()?.fundNameAr ?? '—') : null"
         [settling]="settlesEntryId() !== null"
         [compact]="!detailed()"
+        (betweenFunds)="toBetweenFunds()"
         [(value)]="form"
       />
       <section class="tx-file" data-testid="tx-new-file">
@@ -47,6 +47,9 @@
     </fieldset>
     @if (effectView(); as e) {
       <ams-effect-box [sentence]="e.sentence" [figures]="e.figures" />
+    }
+    @if (ask.short(); as short) {
+      <ams-fund-offer [short]="short" [money]="money" [busy]="busy()" (accepted)="ask.accept($event)" (declined)="notNow()" />
     }
     @if (refused(); as r) {
       <div #notice class="note tx-refused" data-testid="transaction-create-error" role="alert" tabindex="-1">

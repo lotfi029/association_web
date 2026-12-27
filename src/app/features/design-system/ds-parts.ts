@@ -12,6 +12,7 @@ import { FacetGroup, FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField } from '@ui/field/field';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
+import { AmsFundOffer, type FundOfferShort } from '@ui/fund-offer/fund-offer';
 import { AmsKpiRow, KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsMenuButton, MenuItem } from '@ui/menu-button/menu-button';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
@@ -76,6 +77,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsFacetPanel,
     AmsField,
     AmsFundNote,
+    AmsFundOffer,
     AmsKpiRow,
     AmsMenuButton,
     AmsNeedChips,
@@ -162,6 +164,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
       <ams-effect-box sentence="سيُصرف المبلغ من الخزينة." [figures]="effect" />
       <ams-fund-note [fund]="fund" [money]="asMoney" />
       <ams-fund-note [fund]="shortFund" [money]="asMoney" />
+      <ams-fund-offer [short]="fundOffer" [money]="asMoney" />
     </section>
 
     <section class="panel" data-testid="ds-small">
@@ -202,6 +205,10 @@ export class DsParts {
   protected readonly toast = inject(ToastBus);
 
   protected readonly fund = { fundNameAr: 'الزكاة', balance: 1200, waiting: 300, missing: 0, enough: true };
+  protected readonly fundOffer: FundOfferShort = {
+    fundName: 'صندوق المطبخ', has: 300, needed: 1000, missing: 700, after: -700, canTakeRest: true, canGoBelowZero: true, reason: null,
+    generalName: 'صندوق الخير العام', generalHas: 5000, generalAfter: 4300, generalBelowZero: false,
+  };
   protected readonly shortFund = { ...this.fund, missing: 450, enough: false };
 
   protected readonly segments = [

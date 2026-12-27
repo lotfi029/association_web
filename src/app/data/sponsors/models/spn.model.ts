@@ -513,6 +513,8 @@ export interface SpnExecuteRequest {
   readonly choice: 'Own' | 'AssociationPaysRest';
   readonly reason: string | null;
   readonly accountId: string | null;
+  /** The answer to a short fund (409 `Finance.FundShort`, association_docs#157). */
+  readonly consent?: { readonly missing: number; readonly fromGeneral: boolean; readonly generalBelowZero?: boolean } | null;
 }
 
 export interface SpnOrderSummary {

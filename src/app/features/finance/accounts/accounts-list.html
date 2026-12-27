@@ -1,9 +1,9 @@
 <div class="pagehead">
   <div>
     <h1>الخزائن والبنوك</h1>
-    <p>كل حساب (خزينة أو بنك) يتبع صندوقًا واحدًا. الرصيد يُحسب من سجل الحركات ولا يُعدَّل يدويًا، ولا يقل عن صفر. وتواريخ الحساب حتى آخر جرد أو مطابقة مقفلة.</p>
+    <p>الخزينة أو البنك مكان المال، وقد يجمع مال أكثر من صندوق. افتح الحساب لترى لمن ماله. الرصيد يُحسب من سجل الحركات ولا يُعدَّل يدويًا، ولا يقل عن صفر. وتواريخ الحساب حتى آخر جرد أو مطابقة مقفلة.</p>
   </div>
-  @if (canCreate() && fundOptions().length > 0) {
+  @if (canCreate()) {
     <div class="pagehead__actions">
       <ams-button variant="primary" (click)="toggleCreate()">حساب جديد</ams-button>
     </div>
@@ -14,7 +14,6 @@
   <div class="formgrid" data-testid="account-create">
     <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
     <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="form().type" (valueChange)="setField('type', $any($event))" />
-    <ams-field label="الصندوق" kind="select" [options]="fundOptions()" [value]="form().fundId" (valueChange)="setField('fundId', $any($event) ?? '')" />
     @if (form().type === 'Bank') {
       <ams-field label="البنك" [value]="form().bankName" (valueChange)="setField('bankName', $any($event) ?? '')" />
       <ams-field label="رقم الحساب" [value]="form().accountNumber" (valueChange)="setField('accountNumber', $any($event) ?? '')" />
@@ -33,6 +32,9 @@
       [value]="$any(form().openingBalance)"
       (valueChange)="setField('openingBalance', $any($event))"
     />
+    @if ((form().openingBalance ?? 0) > 0) {
+      <ams-field label="لأي صندوق هذا الرصيد؟" kind="select" data-testid="account-opening-fund" [options]="fundOptions()" [value]="form().fundId" (valueChange)="setField('fundId', $any($event) ?? '')" />
+    }
     <ams-field label="تاريخ الرصيد الافتتاحي" kind="date" [value]="form().openingDate" (valueChange)="setField('openingDate', $any($event) ?? '')" />
     @if (form().type === 'Bank') {
       <ams-field label="الفرع" [value]="form().bankBranch" (valueChange)="setField('bankBranch', $any($event) ?? '')" />

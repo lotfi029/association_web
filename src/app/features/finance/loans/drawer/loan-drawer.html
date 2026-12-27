@@ -40,6 +40,9 @@
       }
     </div>
 
+    @if (fundAsk.short(); as short) {
+      <ams-fund-offer [short]="short" [money]="money" [busy]="busy()" action="صرف القرض" nothingDone="لم يُصرف القرض، ولم يتحرك مال." (accepted)="fundAsk.accept($event)" (declined)="fundAsk.clear()" />
+    }
     @if (panel(); as kind) {
       <app-loan-action [kind]="kind" [detail]="d" [busy]="busy()" />
     } @else {

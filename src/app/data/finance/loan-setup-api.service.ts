@@ -16,7 +16,7 @@ import { queryParams } from './r2-params';
  * R2W1. Loan setup — `LoanSetupEndpoints.cs:33-142`: centers, villages, projects, funding types (products), settings
  * and the loan lookups. Reads `Finance.Loans.View`; every write `Finance.Loans.Setup`. A locked product (`isLocked`)
  * can't be edited (`409 Loan.ProductLocked`) — copy it to a new type. The officer's account picker is
- * `/loans/lookups/accounts` (the loan-fund accounts in its FundAccess), never `/api/finance/accounts` (403 for it).
+ * `/loans/lookups/accounts` (every active account), never `/api/finance/accounts` (403 for it).
  */
 @Injectable({ providedIn: 'root' })
 export class LoanSetupApiService {
@@ -85,7 +85,7 @@ export class LoanSetupApiService {
     return this.http.put<void>(`${this.base}/settings`, settings);
   }
 
-  /** The loan-fund accounts the caller may use (FundAccess). */
+  /** The accounts a loan is paid from or collected into: every active one. */
   accountLookup() {
     return this.http.get<readonly LoanAccountLookupItem[]>(`${this.base}/lookups/accounts`);
   }

@@ -35,6 +35,12 @@ function documentParty(d: TransactionDetail): string | null {
   return named ?? d.borrowerName ?? null;
 }
 
+/** The other fund of a payment the general one completed. */
+function restFrom(d: TransactionDetail): string | null {
+  const part = d.linked?.find((l) => !l.isWhole && l.type === 'FundTransfer');
+  return part ? `ومعه ${part.fundNameAr ?? UNKNOWN}: ${money(part.amount)}` : null;
+}
+
 /** From which fund, through which account, to whom. A reversal is its original the other way round. */
 export function moneyPath(d: TransactionDetail, original?: TransactionDetail | null): MoneyPath {
   const fund = stop('الصندوق', d.fundNameAr);
@@ -43,7 +49,9 @@ export function moneyPath(d: TransactionDetail, original?: TransactionDetail | n
     case 'Income':
       return { from: stop('الطرف', documentParty(d)), via: account, to: fund };
     case 'Expense':
-      return { from: fund, via: account, to: stop('الطرف', documentParty(d)) };
+      return { from: { ...fund, detail: restFrom(d) }, via: account, to: stop('الطرف', documentParty(d)) };
+    case 'FundTransfer':
+      return { from: fund, via: account, to: stop('الصندوق', d.toFundNameAr) };
     case 'Transfer':
       return d.isInterFund
         ? {
@@ -79,6 +87,9 @@ export interface PostingFields {
   readonly categoryId: string | null;
   readonly fromAccountId: string | null;
   readonly toAccountId: string | null;
+  /** Undefined: the fund is not the user's to pick. */
+  readonly fundId?: string | null;
+  readonly toFundId?: string | null;
 }
 
 /** A field a post still asks for: its key (`data-field` in the form) and what it is called. */
@@ -90,6 +101,11 @@ export interface MissingField {
 /** What a post still asks for (the same rules as `lacksPostingData`). */
 export function missingFields(f: PostingFields): readonly MissingField[] {
   const out: MissingField[] = [];
+  if (f.type === 'FundTransfer') {
+    if (!f.fundId) out.push({ field: 'fundId', label: 'من صندوق' });
+    if (!f.toFundId) out.push({ field: 'toFundId', label: 'إلى صندوق' });
+    if (!f.accountId) out.push({ field: 'accountId', label: 'الحساب' });
+  }
   if (f.type === 'Transfer') {
     if (!f.fromAccountId) out.push({ field: 'fromAccountId', label: 'من حساب' });
     if (!f.toAccountId) out.push({ field: 'toAccountId', label: 'إلى حساب' });
@@ -98,6 +114,7 @@ export function missingFields(f: PostingFields): readonly MissingField[] {
     if (!f.accountId) out.push({ field: 'accountId', label: 'الحساب' });
     if (!f.categoryId) out.push({ field: 'categoryId', label: 'البند' });
   }
+  if (f.type !== 'FundTransfer' && f.fundId === null) out.push({ field: 'fundId', label: 'الصندوق' });
   if (!f.amount || f.amount <= 0) out.push({ field: 'amount', label: 'المبلغ' });
   if (!f.date) out.push({ field: 'date', label: 'التاريخ' });
   return out;
@@ -118,7 +135,7 @@ export interface DocumentStep {
 
 /** The columns a person edits on a draft. */
 const CONTENT = new Set([
-  'Amount', 'Date', 'AccountId', 'FromAccountId', 'ToAccountId', 'CategoryId', 'PaymentMethod', 'SourceSupplierId', 'SourceText',
+  'Amount', 'Date', 'FundId', 'ToFundId', 'AccountId', 'FromAccountId', 'ToAccountId', 'CategoryId', 'PaymentMethod', 'SourceSupplierId', 'SourceText',
   'PayeeSupplierId', 'PayeeFamilyId', 'PayeeBeneficiaryId', 'PayeeText', 'Reference', 'Notes',
 ]);
 const FILE = new Set(['AttachmentPath', 'AttachmentFileName']);

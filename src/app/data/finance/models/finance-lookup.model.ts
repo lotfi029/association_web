@@ -8,15 +8,15 @@
  * `ids` (repeated `?ids=a&ids=b`, ≤ 200) resolves inactive rows too; `search` returns active rows only. The accounts and
  * categories lookups take no `ids` (they return every active, in-scope row).
  */
+/** Any active account: it carries money of any fund. */
 export interface AccountLookupItem {
   readonly id: string;
   readonly number: string;
   readonly nameAr: string;
   readonly type: string;
-  readonly fundId: string;
-  readonly fundNameAr: string;
-  readonly fundKind: string;
   readonly balance: number;
+  /** «الخزينة الرئيسية» of the association. */
+  readonly isMain: boolean;
 }
 
 export interface CategoryLookupItem {

@@ -126,4 +126,4 @@
 <app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected($event)" />
 <app-new-loan [open]="newOpen()" [mode]="newMode()" (closed)="newOpen.set(false)" (registered)="onRegistered($event)" />
 <!-- After the two it follows: they give the focus back to their opener first. -->
-<app-loan-drawer [loanId]="drawer.id()" [notice]="notice()" (closed)="closeLoan()" (changed)="onLoanChanged()" />
+<app-loan-drawer [loanId]="drawer.id()" [notice]="notice()" [refusal]="refusal()" (closed)="closeLoan()" (changed)="onLoanChanged()" />

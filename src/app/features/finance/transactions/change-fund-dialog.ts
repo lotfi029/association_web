@@ -20,7 +20,7 @@ export interface ChangeFundAsk {
 
 /**
  * «تغيير الصندوق»: waiting documents move to another running fund of the user's. Opened from one document's window, from the
- * rows chosen in «الحركات», and from a fund that is about to stop. Their account is chosen again on the new fund.
+ * rows chosen in «الحركات», and from a fund that is about to stop. They keep their account.
  * `POST /transactions/change-fund` moves what it can; each document it left is listed here with its reason before the window closes.
  */
 @Component({
@@ -52,7 +52,7 @@ export interface ChangeFundAsk {
         </ul>
       } @else {
         <p data-testid="change-fund-what">
-          {{ ask()?.count === 1 ? 'ينتقل المستند' : 'تنتقل المستندات المختارة، وعددها ' + number(ask()?.count ?? 0) + '،' }} إلى الصندوق الذي تختاره، ثم تختار حسابًا منه قبل الترحيل. لا يتغيّر رصيد أي صندوق الآن.
+          {{ ask()?.count === 1 ? 'ينتقل المستند' : 'تنتقل المستندات المختارة، وعددها ' + number(ask()?.count ?? 0) + '،' }} إلى الصندوق الذي تختاره، ويبقى الحساب كما هو. لا يتغيّر رصيد أي صندوق الآن.
         </p>
         @if (funds.error()) {
           <ams-load-error [compact]="true" message="تعذّر تحميل الصناديق." (retried)="funds.reload()" />

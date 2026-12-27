@@ -1,5 +1,5 @@
 // «ملخص الحسابات», the first finance report (association_docs#141): its live proof, through the real /login.
-// Data: two KPROOF-FINSUM cash accounts, one of the General fund and one of the Kitchen fund, with an income, an expense, an income
+// Data: a KPROOF-FINSUM cash account with an income, an expense, an income
 // reversed at once, a transfer between the two funds and an income of last month reversed today. They stay (BR-007).
 //   1. The API: what those documents changed, and every fund's income and expense against the posted documents of the period.
 //   2. Admin, desktop: the first finance report of «التقارير»; every row, total and account against the API's answer; the loans; the
@@ -73,21 +73,20 @@ async function documents() {
   const categories = await must(FM, 'GET', '/api/finance/categories');
   const category = (code) => categories.find((c) => c.code === code).id;
   const a = await account('خزينة العام', general.id);
-  const b = await account('خزينة المطبخ', kitchen.id);
   const before = { now: await summary(THIS), last: await summary(LAST) };
 
   const income = (amount, date) => posted('/api/finance/incomes', {
-    date, amount, accountId: a, categoryId: category('DONATIONS'), paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF',
+    date, amount, accountId: a, fundId: general.id, categoryId: category('DONATIONS'), paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF',
     reference: null, notes: 'KPROOF', kitchenId: null, seasonId: null,
   });
   await income(1000, TODAY);
   await posted('/api/finance/expenses', {
-    date: TODAY, amount: 300, accountId: a, categoryId: category('GENERAL-EXP'), paymentMethod: null, payeeSupplierId: null, payeeFamilyId: null,
+    date: TODAY, amount: 300, accountId: a, fundId: general.id, categoryId: category('GENERAL-EXP'), paymentMethod: null, payeeSupplierId: null, payeeFamilyId: null,
     payeeText: 'KPROOF', reference: null, notes: 'KPROOF', kitchenId: null, seasonId: null, productionOrderId: null,
   });
   await reversed(await income(70, TODAY));
   await reversed(await income(90, LAST.to));
-  await posted('/api/finance/transfers', { date: TODAY, amount: 200, fromAccountId: a, toAccountId: b, paymentMethod: null, reference: null, notes: 'KPROOF' });
+  await posted('/api/finance/fund-transfers', { date: TODAY, amount: 200, accountId: a, fundId: general.id, toFundId: kitchen.id, reference: null, notes: 'KPROOF' });
 
   const after = { now: await summary(THIS), last: await summary(LAST) };
   /** What the documents changed in a period: a fund's figures, or the total's. */

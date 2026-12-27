@@ -54,7 +54,7 @@ export interface LegDoc {
 /**
  * The accounts a post moves, by the document's legs (`TransactionPostings.For` on the API): income + on the account,
  * expense −, a transfer − from and + to, an adjustment by `adjustmentSign`, a reversal the original's legs inverted
- * (none until the original is known).
+ * (none until the original is known). A transfer between funds leaves its account as it was.
  */
 export function documentLegs(doc: LegDoc, original?: LegDoc | null): readonly Leg[] {
   const one = (id: string | null, name: string | null, sign: 1 | -1): Leg => ({ accountId: id, accountNameAr: name, sign });
@@ -65,6 +65,8 @@ export function documentLegs(doc: LegDoc, original?: LegDoc | null): readonly Le
       return [one(doc.accountId, doc.accountNameAr, -1)];
     case 'Transfer':
       return [one(doc.fromAccountId, doc.fromAccountNameAr, -1), one(doc.toAccountId, doc.toAccountNameAr, 1)];
+    case 'FundTransfer':
+      return [];
     case 'Adjustment':
       return doc.adjustmentSign ? [one(doc.accountId, doc.accountNameAr, doc.adjustmentSign < 0 ? -1 : 1)] : [];
     case 'Reversal':
@@ -103,17 +105,14 @@ export function effectLines(legs: readonly Leg[], amount: number | null | undefi
 }
 
 /**
- * The balances «ماذا بعد؟» reads: ONE `GET /api/finance/accounts` per window or page (fund-scoped by the server; `fundId`
- * narrows it), never one `/accounts/{id}` per row. Read only with `Finance.Accounts.View` (the route's gate), so it never
+ * The balances «ماذا بعد؟» reads: ONE `GET /api/finance/accounts` per window or page (fund-scoped by the server), never one `/accounts/{id}` per row. Read only with `Finance.Accounts.View` (the route's gate), so it never
  * answers 403; without it every balance is «—».
  */
-export function accountBalances(fundId: () => string | null | undefined, enabled: () => boolean = () => true) {
+export function accountBalances(enabled: () => boolean = () => true) {
   const permissions = inject(PermissionService);
   const list = safeHttpResource<readonly AccountSummary[]>(() => {
     if (!enabled() || !permissions.has(FinancePermissions.Accounts.View)) return undefined;
-    const fund = fundId();
-    const params: Record<string, string> = fund ? { fundId: fund } : {};
-    return { url: '/api/finance/accounts', params };
+    return '/api/finance/accounts';
   });
   const map = computed<ReadonlyMap<string, number>>(() => new Map((safeValue(list) ?? []).map((a) => [a.id, a.balance] as const)));
   const names = computed<ReadonlyMap<string, string>>(() => new Map((safeValue(list) ?? []).map((a) => [a.id, a.nameAr] as const)));

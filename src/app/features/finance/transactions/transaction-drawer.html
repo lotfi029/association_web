@@ -42,6 +42,28 @@
       <p class="hint" data-testid="tx-path-saved">المسار كما حُفظ آخر مرة، ويتغيّر بعد الحفظ.</p>
     }
 
+    @if (ask.short(); as short) {
+      <ams-fund-offer
+        class="tx-offer"
+        [short]="short"
+        [money]="money"
+        [busy]="busy()"
+        [action]="asksReversal() ? 'عكس' : 'ترحيل'"
+        [nothingDone]="asksReversal() ? 'لم يُعكس المستند، ولم يتحرك مال.' : 'لم يُرحَّل المستند، ولم يتحرك مال.'"
+        (accepted)="ask.accept($event)"
+        (declined)="ask.clear()"
+      />
+    }
+    @for (l of d.linked ?? []; track l.id) {
+      <p class="note banner" [attr.data-testid]="l.isWhole ? 'tx-part-of' : 'tx-rest-from'">
+        {{ linkedText(d, l) }}
+        <button type="button" class="linkbtn" (click)="openDocument(l.id)"><bdi dir="ltr">{{ l.number }}</bdi></button>
+      </p>
+    }
+    @if (d.belowZeroConfirmedBy) {
+      <p class="note note--warning banner" data-testid="tx-below-zero">رُحّل و{{ fundBelow(d) }} تحت الصفر، بتأكيد {{ d.belowZeroConfirmedByNameAr || 'مستخدم غير معروف' }}.</p>
+    }
+
     <p class="tx-line" data-testid="transaction-detail">
       المصدر: {{ enumLabel('transactionSource', d.source) }}
       @if (d.sourceReceiptId) {
@@ -87,7 +109,7 @@
       </p>
     } @else if (d.isSystemGenerated && d.status === 'Draft') {
       <p class="note note--warning banner" data-testid="system-draft-note">
-        مسودة آلية من استلام مورد في المخزون. اختر الحساب الذي دُفع منه{{ d.amount > 0 ? '' : ' وأدخل المبلغ (لم يُحدَّد بعد)' }} ثم رحّلها.
+        مسودة آلية من استلام مورد في المخزون. راجع الصندوق، واختر الحساب الذي دُفع منه{{ d.amount > 0 ? '' : ' وأدخل المبلغ (لم يُحدَّد بعد)' }} ثم رحّلها.
       </p>
     }
 
@@ -106,7 +128,8 @@
       <p class="hint">عدّل ما تريد ثم رحّل من نفس النموذج.</p>
       <app-transaction-form
         [type]="editableType() ?? 'Expense'"
-        [fundId]="d.fundId"
+        [fixedFund]="fixedFund()"
+        [fundLabels]="fundLabels()"
         [accountLabels]="accountLabels()"
         [amountLocked]="!!d.lockedBy || !!d.needs?.length"
         [payeeLocked]="!!d.needs?.length"

@@ -26,8 +26,6 @@ export interface ReportQueryOptions {
   readonly defaultFor?: (param: string) => string | null;
   /** The filters whose default depends on the person or the day: the address names them even when they are empty. */
   readonly varies?: (param: string) => boolean;
-  /** Setting a key clears these (finance: a new fund clears the account, which belongs to one fund). */
-  readonly linked?: Readonly<Record<string, readonly string[]>>;
   /** [V8] Before UIA-R the finance reports wrote their filters under their bare names (`fundId`, `from`, …): read them
    * once, rewrite them as `f.<param>` (replaceUrl), so an old link opens with the same filters. */
   readonly legacy?: boolean;
@@ -266,8 +264,6 @@ export class ReportQuery {
 
   private edit(param: string, value: string | null): void {
     const next: Record<string, string | null> = { ...this.edits(), [param]: value ?? '' };
-    const params = this.options.params();
-    for (const dependent of this.options.linked?.[param] ?? []) if (params.includes(dependent)) next[dependent] = '';
     this.keep(next, this.nextSort());
   }
 

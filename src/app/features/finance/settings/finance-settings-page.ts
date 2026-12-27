@@ -132,7 +132,7 @@ export class FinanceSettingsPage implements AsksBeforeLeaving {
   protected readonly canPickAccount = computed(() => this.canUpdate() && this.permissions.has(FinancePermissions.Transactions.View));
   private readonly accounts = safeHttpResource<readonly AccountLookupItem[]>(() => (this.permissions.has(FinancePermissions.Transactions.View) ? '/api/finance/lookups/accounts' : undefined));
   protected accountOptions(current: string): readonly FieldOption[] {
-    const out: FieldOption[] = [{ value: FINANCE_SETTING_NO_DATE, label: 'غير محدد' }, ...(safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} — ${a.fundNameAr}` }))];
+    const out: FieldOption[] = [{ value: FINANCE_SETTING_NO_DATE, label: 'غير محدد' }, ...(safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` }))];
     if (!out.some((o) => o.value === current)) out.push({ value: current, label: 'حساب محدد' });
     return out;
   }

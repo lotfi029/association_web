@@ -23,6 +23,7 @@ export function fundCell(row: TransactionSummary, toFundName: string | null): st
 
 /** The row's title: the other party; without one, what a transfer moved between, else the category. «—» when the row has none. */
 export function rowTitle(row: TransactionSummary, toFundName: string | null): string {
+  if (row.type === 'FundTransfer') return `من ${row.fundNameAr || '—'} إلى ${toFundName || '—'}`;
   const party = row.counterpartyNameAr || row.party?.nameAr || row.borrowerName;
   if (party) return party;
   if (row.type === 'Transfer') {
@@ -39,6 +40,8 @@ const AUDIT_ACTION: Readonly<Record<string, string>> = { Create: 'إنشاء', I
 const AUDIT_COLUMN: Readonly<Record<string, string>> = {
   Amount: 'المبلغ',
   Date: 'التاريخ',
+  FundId: 'الصندوق',
+  ToFundId: 'صندوق الوجهة',
   AccountId: 'الحساب',
   FromAccountId: 'حساب المصدر',
   ToAccountId: 'حساب الوجهة',

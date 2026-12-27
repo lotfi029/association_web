@@ -8,7 +8,8 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
-import type { PaymentMethod, TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
+import { FundAsk, type FundConsent } from '@data/finance/fund-short';
+import type { LinkedDocument, PaymentMethod, TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { enumLabel } from '@util/enum-labels';
@@ -18,6 +19,7 @@ import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
 import { AmsNeedChips } from '@ui/need-chips/need-chips';
 import { AmsEffectBox } from '@ui/effect-box/effect-box';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsPill } from '@ui/pill/pill';
@@ -38,7 +40,8 @@ type ReasonAction = 'cancel' | 'reverse';
 const REASON_MAX = 500;
 
 /**
- * FRD record window - one money document in one window, for every type («قبض», «صرف», «تحويل», «تسوية فرق», «عكس»), and the
+ * FRD record window - one money document in one window, for every type («قبض», «صرف», «تحويل», «تحويل بين الصناديق», «تسوية فرق»,
+ * «عكس»), and the
  * same content as its page (`AMS_DRAWER_PAGE`): `GET /transactions/{id}` (`Finance.Transactions.View`; a 404 is «غير
  * موجود أو خارج صناديقك»).
  *
@@ -56,6 +59,8 @@ const REASON_MAX = 500;
  *   place the server's reason why not (`reverseState`). Flagged for review, its note offers «تمت المراجعة»
  *   (`reviewRoute`: a loan collection's route or any other document's).
  * - «ماذا بعد؟» before a post follows the document's legs (`shared/effect.ts`), with the balances of ONE accounts call.
+ * - A post or a reversal its fund is short for is asked about here (`FundAsk`, association_docs#157). A document the general fund
+ *   completed names the transfer that did it, and that transfer names it; who let a fund go below zero is said too.
  * - Kept: `lockedBy` (amount and fund read-only), the system-draft note, party lines, the attachment, the W9 way-out errors
  *   (`Finance.InsufficientBalance` adds the balance).
  * - `atMissing`: opened by «إكمال», it starts at the first empty field.
@@ -65,7 +70,7 @@ const REASON_MAX = 500;
 @Component({
   selector: 'app-transaction-drawer',
   imports: [
-    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsIcon, AmsLeaveConfirm, AmsPill, AmsReasonDialog, ChangeFundDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
+    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsFundOffer, AmsIcon, AmsLeaveConfirm, AmsPill, AmsReasonDialog, ChangeFundDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss', './transaction-drawer.scss'],
 })
@@ -98,6 +103,8 @@ export class TransactionDrawer {
   readonly print = input(false);
   /** FRD: an error to show on opening (a «ترحيل» that failed on the finance home opens its document here with the message). */
   readonly initialError = input<string | null>(null);
+  /** The same press refused because its fund is short: asked about here, as if pressed here. */
+  readonly refusal = input<unknown>(null);
   /** Open at the question: the focus goes to the first empty field once the draft is loaded (the finance home's «إكمال»). */
   readonly atMissing = input(false);
   readonly closed = output<void>();
@@ -114,6 +121,9 @@ export class TransactionDrawer {
   protected readonly showHistory = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** The fund was short for the last post or reversal. */
+  protected readonly ask = new FundAsk();
+  protected readonly asksReversal = signal(false);
 
   protected readonly detail = safeHttpResource<TransactionDetail>(() => {
     const id = this.transactionId();
@@ -157,18 +167,18 @@ export class TransactionDrawer {
   });
   protected readonly editableType = computed<EditableTransactionType | null>(() => {
     const t = this.d()?.type;
-    return t === 'Income' || t === 'Expense' || t === 'Transfer' ? t : null;
+    return t === 'Income' || t === 'Expense' || t === 'Transfer' || t === 'FundTransfer' ? t : null;
   });
   /** Only a Draft is edited (`PUT` is Draft-only); a PendingApproval left from before NOAPP is read-only. */
   protected readonly canEdit = computed(() => {
     const d = this.d();
     return !!d && d.status === 'Draft' && this.editableType() !== null && this.has(FinancePermissions.Transactions.Create) && (this.isOwn() || d.isSystemGenerated);
   });
-  /** «تغيير الصندوق»: a Draft that does not keep its fund (`movesFund`), for whoever may edit it or manages the funds. Not while
-   * something typed is unsaved: the move reads the document again. */
+  /** «تغيير الصندوق»: a Draft that does not keep its fund (`movesFund`), for whoever manages the funds and may not edit it; the form
+   * asks an editor for the fund itself. */
   protected readonly canChangeFund = computed(() => {
     const d = this.d();
-    return !!d && movesFund(d) && !this.typed() && this.has(FinancePermissions.Funds.View) && (this.canEdit() || this.has(FinancePermissions.Funds.Manage));
+    return !!d && movesFund(d) && !this.canEdit() && this.has(FinancePermissions.Funds.View) && this.has(FinancePermissions.Funds.Manage);
   });
   protected readonly moving = signal<ChangeFundAsk | null>(null);
   protected changeFund(): void {
@@ -199,7 +209,7 @@ export class TransactionDrawer {
   protected readonly missing = computed<readonly MissingField[]>(() => {
     const d = this.d();
     if (!d || !isWaiting(d.status)) return [];
-    if (this.canEdit()) return missingFields({ ...this.form(), type: d.type });
+    if (this.canEdit()) return missingFields({ ...this.form(), type: d.type, ...(this.fixedFund() === null ? {} : { fundId: undefined }) });
     // A hidden amount is not a missing one.
     return missingFields(d).filter((m) => m.field !== 'amount' || d.amount !== null);
   });
@@ -270,9 +280,21 @@ export class TransactionDrawer {
     return labels;
   });
 
+  protected readonly fundLabels = computed<Readonly<Record<string, string>>>(() => {
+    const d = this.d();
+    const labels: Record<string, string> = {};
+    if (d?.fundId && d.fundNameAr) labels[d.fundId] = d.fundNameAr;
+    if (d?.toFundId && d.toFundNameAr) labels[d.toFundId] = d.toFundNameAr;
+    return labels;
+  });
+  /** The fund's name on a draft whose record decides it, else null: the form asks. */
+  protected readonly fixedFund = computed(() => {
+    const d = this.d();
+    return !d || d.type === 'FundTransfer' || movesFund(d) ? null : (d.fundNameAr ?? '—');
+  });
+
   // ─── «ماذا بعد؟» ─────────────────────────────────────────────────────────────────────────
   private readonly balances = accountBalances(
-    () => null,
     () => this.waiting() && this.canSubmit(),
   );
   protected readonly effectView = computed(() => {
@@ -304,6 +326,8 @@ export class TransactionDrawer {
         this.showHistory.set(false);
         this.moving.set(null);
         this.error.set(this.initialError());
+        this.ask.clear();
+        this.ask.met(this.refusal(), (answer) => this.post(answer));
         this.formFor = null;
         this.printOnce.reset();
       });
@@ -320,6 +344,10 @@ export class TransactionDrawer {
         }
       });
     });
+    // What was asked was about the document as it was saved.
+    effect(() => {
+      if (this.typed()) untracked(() => this.ask.clear());
+    });
     // «طباعة المستند» (FRD correction 6): tracked, so a request for the record already open prints too; the guard
     // resets when the request ends, so each request prints once and a reload never prints by itself.
     effect(() => {
@@ -335,8 +363,10 @@ export class TransactionDrawer {
     // A failed action on the page that opened this window (home «ترحيل») shows here even when the window was open.
     effect(() => {
       const message = this.initialError();
+      const refusal = this.refusal();
       untracked(() => {
         if (message) this.error.set(message);
+        if (refusal) this.ask.met(refusal, (answer) => this.post(answer));
       });
     });
   }
@@ -358,6 +388,8 @@ export class TransactionDrawer {
       notes: d.notes ?? '',
       fromAccountId: d.fromAccountId,
       toAccountId: d.toAccountId,
+      fundId: d.fundId,
+      toFundId: d.toFundId ?? null,
     };
     this.form.set(value);
     this.nothingToSave(value);
@@ -395,9 +427,10 @@ export class TransactionDrawer {
     if (!f.date) return 'التاريخ مطلوب.';
     if (f.amount !== null && !isMoney(f.amount)) return 'المبلغ رقم غير سالب بمنزلتين عشريتين على الأكثر.';
     if (type === 'Transfer' && f.fromAccountId && f.fromAccountId === f.toAccountId) return 'التحويل يحتاج حسابين مختلفين.';
+    if (!f.fundId || (type === 'FundTransfer' && !f.toFundId)) return 'اختر الصندوق.';
     if (!forSubmit) return null;
     if (type === 'Transfer' ? !f.fromAccountId || !f.toAccountId : !f.accountId) return 'اختر الحساب قبل الترحيل.';
-    if (type !== 'Transfer' && !f.categoryId) return 'اختر البند قبل الترحيل.';
+    if ((type === 'Income' || type === 'Expense') && !f.categoryId) return 'اختر البند قبل الترحيل.';
     if (!f.amount || f.amount <= 0) return 'أدخل المبلغ (أكبر من صفر) قبل الترحيل.';
     return null;
   }
@@ -421,6 +454,8 @@ export class TransactionDrawer {
         notes: f.notes.trim() || null,
         fromAccountId: f.fromAccountId,
         toAccountId: f.toAccountId,
+        fundId: this.fixedFund() === null ? f.fundId : null,
+        toFundId: f.toFundId,
       }),
     );
     // Saved: the next load refills the form from the server (a failed save keeps what was typed).
@@ -444,7 +479,7 @@ export class TransactionDrawer {
   }
 
   /** «ترحيل»: `PUT` when the form changed, then `submit`. A failed submit leaves the saved edits and the message. */
-  protected async post(): Promise<void> {
+  protected async post(consent: FundConsent | null = null): Promise<void> {
     const d = this.d();
     if (!d || !this.canSubmit()) return;
     const editing = this.canEdit();
@@ -458,11 +493,15 @@ export class TransactionDrawer {
       return;
     }
     const save = editing && this.dirty();
-    await this.run(async () => {
-      if (save) await this.put(d);
-      await firstValueFrom(this.api.submit(d.id));
-      this.toast.show(`رُحّل ${d.number}.`, 'success');
-    });
+    this.asksReversal.set(false);
+    await this.run(
+      async () => {
+        if (save) await this.put(d);
+        await firstValueFrom(this.api.submit(d.id, consent));
+        this.toast.show(`رُحّل ${d.number}.`, 'success');
+      },
+      { again: (answer) => this.post(answer) },
+    );
   }
 
   /** «تمت المراجعة»: clears the flag; the document leaves «تحتاج إجراء». */
@@ -503,15 +542,37 @@ export class TransactionDrawer {
       });
       return;
     }
-    await this.run(async () => {
-      const { id } = await firstValueFrom(this.api.reverse(d.id, reason));
-      if (posts) {
-        this.toast.show(`عُكس ${d.number}.`, 'success');
-        return;
-      }
-      this.toast.show(`أُنشئ مستند العكس لـ ${d.number} كمسودة - رحّله.`, 'success');
-      this.openDocument(id);
-    }, true);
+    this.asksReversal.set(true);
+    await this.sendReversal(d, reason, posts, null);
+  }
+
+  private sendReversal(d: TransactionDetail, reason: string, posts: boolean, consent: FundConsent | null): Promise<void> {
+    return this.run(
+      async () => {
+        const { id } = await firstValueFrom(this.api.reverse(d.id, reason, consent));
+        if (posts) {
+          this.toast.show(`عُكس ${d.number}.`, 'success');
+          return;
+        }
+        this.toast.show(`أُنشئ مستند العكس لـ ${d.number} كمسودة - رحّله.`, 'success');
+        this.openDocument(id);
+      },
+      { reversing: true, again: (answer) => this.sendReversal(d, reason, posts, answer) },
+    );
+  }
+
+  /** What a document posted together with this one is to it. */
+  protected linkedText(d: TransactionDetail, l: LinkedDocument): string {
+    const other = enumLabel('transactionType', l.type);
+    const fund = l.fundNameAr ?? 'صندوق آخر';
+    if (!l.isWhole) return d.type === 'Reversal' ? `${money(l.amount)} من هذا المبلغ رجعت إلى ${fund}:` : `${money(l.amount)} من هذا المبلغ جاءت من ${fund}:`;
+    return d.type === 'Reversal' ? `هذا المستند جزء من ${other}:` : `هذا التحويل جزء من ${other}، ويُعكس معه:`;
+  }
+
+  /** Which fund went below zero: a payment the general fund completed took that one there. */
+  protected fundBelow(d: TransactionDetail): string {
+    const rest = d.type === 'Expense' ? d.linked?.find((l) => !l.isWhole) : undefined;
+    return rest?.fundNameAr ?? d.fundNameAr ?? 'الصندوق';
   }
 
   /** The other document of a reversal: its page from the page, else the window's owner opens it. */
@@ -555,14 +616,19 @@ export class TransactionDrawer {
     }
   }
 
-  /** `reversing`: a refused balance shows the server's own sentence - the usual way out speaks of a draft's account. */
-  private async run(action: () => Promise<void>, reversing = false): Promise<void> {
+  /** `again` sends the same action with the answer to a short fund. `reversing`: a refused balance shows the server's own sentence - the usual way out speaks of a draft's account. */
+  private async run(action: () => Promise<void>, { reversing = false, again }: { reversing?: boolean; again?: (consent: FundConsent) => Promise<void> } = {}): Promise<void> {
     this.busy.set(true);
     this.error.set(null);
+    this.ask.clear();
     try {
       await action();
       this.changed.emit();
     } catch (error: unknown) {
+      if (again && this.ask.met(error, again)) {
+        if (this.resetForm) this.changed.emit();
+        return;
+      }
       const balance = this.balanceFor(error);
       const { code, message } = transactionErrorMessage(error, this.errorDisplay, { balance });
       this.error.set(reversing && code === 'Finance.InsufficientBalance' ? financeErrorMessage(error, this.errorDisplay) : message);

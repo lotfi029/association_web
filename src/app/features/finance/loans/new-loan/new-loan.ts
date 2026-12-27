@@ -8,6 +8,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { BorrowersApiService } from '@data/finance/borrowers-api.service';
 import { LoanSetupStore } from '@data/finance/loan-setup.store';
+import { readFundShort } from '@data/finance/fund-short';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import type { BorrowerDetail, LoanAccountLookupItem, LoanProductLookupItem, LoanSettings } from '@data/finance/models/loan-setup.model';
 import type { PayoutRequest, RegisterLoanCommand } from '@data/finance/models/loan.model';
@@ -34,6 +35,8 @@ import { openingSchedule } from './opening-schedule';
 export interface NewLoanResult {
   readonly id: string;
   readonly notice: string | null;
+  /** The refusal of a payout that waits, for the loan's window to ask about when it is a short fund. */
+  readonly refusal: unknown;
 }
 
 /** What a registration sent, to find its loan when the answer was lost. */
@@ -308,13 +311,14 @@ export class NewLoan {
     if (result.kind === 'paid') this.toast.show(`صُرف القرض${this.payoutNumber ? ` ورُحّل المستند ${this.payoutNumber}` : ''}`, 'success');
     else if (result.kind === 'waiting') this.toast.show('سُجّل القرض، ومستند الصرف ينتظر الترحيل', 'success');
     else this.toast.show('سُجّل القرض', 'success');
-    this.registered.emit({ id: result.id, notice: this.noticeOf(result) });
+    this.registered.emit({ id: result.id, notice: this.noticeOf(result), refusal: result.kind === 'refused' && result.waiting ? result.error : null });
   }
 
   private noticeOf(result: Exclude<LoanPressResult, { kind: 'failed' }>): string | null {
     if (result.kind === 'registered' && result.earlier) return 'سُجّل هذا القرض من محاولتك السابقة، بالبيانات التي كانت وقتها. راجعها قبل الصرف.';
     if (result.kind !== 'refused') return null;
     if (result.unsure) return 'سُجّل القرض، ثم انقطع الاتصال أثناء صرفه. ما تراه هنا هو حاله الآن.';
+    if (result.waiting && readFundShort(result.error)) return 'سُجّل القرض، ولم يُصرف بعد.';
     const next = result.waiting ? 'مستند الصرف محفوظ وينتظر: اضغط «صرف القرض» بعد حل السبب.' : 'لم يُحفظ مستند للصرف.';
     return `سُجّل القرض ولم يُصرف: ${loanErrorMessage(result.error, this.errorDisplay)} ${next}`;
   }

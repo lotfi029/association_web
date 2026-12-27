@@ -73,11 +73,11 @@ async function makeData() {
   const fin = await finlib();
   const admin = await tokenFor('Admin');
   const general = fin.FUND.general();
-  const names = { cash: `KPROOF ${TAG} أ`, other: `KPROOF ${TAG} ب`, kitchen: `KPROOF ${TAG} ج`, payee: `KPROOF مورد ${TAG}`, donor: `KPROOF متبرع ${TAG}` };
+  const names = { cash: `KPROOF ${TAG} أ`, other: `KPROOF ${TAG} ب`, payee: `KPROOF مورد ${TAG}`, donor: `KPROOF متبرع ${TAG}` };
   const account = (nameAr, fundId, opening, more = {}) => fin.createAccount(admin, { nameAr, fundId, opening, ...more });
   const cash = await account(names.cash, general, 9000);
   const other = await account(names.other, general, 0);
-  const kitchen = await account(names.kitchen, fin.FUND.kitchen(), 0);
+  const kitchenFund = fin.FUND.kitchen();
   const spent = await account(`KPROOF ${TAG} د`, general, 0);
   const loans = await account(`KPROOF ${TAG} هـ`, fin.FUND.loan(), 30000);
   const counted = await account(`KPROOF ${TAG} و`, general, 1000, { date: lib.dayOffset(-10) });
@@ -88,12 +88,12 @@ async function makeData() {
     return id;
   };
   const income = (accountId, amount, post) =>
-    document('incomes', { amount, accountId, categoryId: fin.categoryId('DONATIONS'), sourceSupplierId: null, sourceText: names.donor, notes: `KPROOF قبض ${TAG}`, kitchenId: null, seasonId: null }, post);
+    document('incomes', { amount, accountId, fundId: general, categoryId: fin.categoryId('DONATIONS'), sourceSupplierId: null, sourceText: names.donor, notes: `KPROOF قبض ${TAG}`, kitchenId: null, seasonId: null }, post);
   const expense = (accountId, amount) =>
-    document('expenses', { amount, accountId, categoryId: fin.categoryId('GENERAL-EXP'), payeeSupplierId: null, payeeFamilyId: null, payeeText: names.payee, notes: `KPROOF صرف ${TAG}`, kitchenId: null, seasonId: null });
-  const transfer = (toAccountId, amount) => document('transfers', { amount, fromAccountId: cash, toAccountId, notes: `KPROOF تحويل ${TAG}` });
+    document('expenses', { amount, accountId, fundId: general, categoryId: fin.categoryId('GENERAL-EXP'), payeeSupplierId: null, payeeFamilyId: null, payeeText: names.payee, notes: `KPROOF صرف ${TAG}`, kitchenId: null, seasonId: null });
+  const transfer = (toAccountId, amount) => document('transfers', { amount, fromAccountId: cash, toAccountId, fundId: general, notes: `KPROOF تحويل ${TAG}` });
 
-  const ids = { income: await income(cash, 700), sameFund: await transfer(other, 40), twoFunds: await transfer(kitchen, 60) };
+  const ids = { income: await income(cash, 700), sameFund: await transfer(other, 40), twoFunds: await document('fund-transfers', { amount: 60, accountId: cash, fundId: general, toFundId: kitchenFund, notes: `KPROOF تحويل ${TAG}` }) };
 
   // A count of yesterday, 100 short.
   const count = (await must('Admin', 'POST', '/api/finance/reconciliations', { accountId: counted, kind: 'CashCount', asOfDate: lib.dayOffset(-1), notes: `KPROOF ${TAG}` })).id;
@@ -136,12 +136,12 @@ async function makeData() {
 /** 1: every kind in the one window. */
 async function kinds(s, name, d) {
   const { page } = s;
-  const { cash, other, kitchen, payee, donor } = d.names;
+  const { cash, other, payee, donor } = d.names;
   const list = [
     ['a receipt', d.ids.income, (t) => [`من الطرف ${donor}`, `عبر الحساب ${cash}`, `إلى الصندوق ${t.fundNameAr}`]],
     ['a payment', d.mine[name].pay, (t) => [`من الصندوق ${t.fundNameAr}`, `عبر الحساب ${cash}`, `إلى الطرف ${payee}`]],
     ['a transfer in one fund', d.ids.sameFund, (t) => [`من الحساب ${cash}`, `عبر الصندوق ${t.fundNameAr}`, `إلى الحساب ${other}`]],
-    ['a transfer between funds', d.ids.twoFunds, (t) => [`من الحساب ${cash} ${t.fundNameAr}`, 'عبر التحويل بين صندوقين', `إلى الحساب ${kitchen} ${t.toFundNameAr}`]],
+    ['a transfer between funds', d.ids.twoFunds, (t) => [`من الصندوق ${t.fundNameAr}`, `عبر الحساب ${cash}`, `إلى الصندوق ${t.toFundNameAr}`]],
     ['a difference', d.ids.difference, (t) => [`من الصندوق ${t.fundNameAr}`, `عبر الحساب ${t.accountNameAr}`, `إلى البند ${t.categoryNameAr}`]],
     ['a reversal', d.ids.reversal, (t) => [`من الطرف ${payee}`, `عبر الحساب ${cash}`, `إلى الصندوق ${t.fundNameAr}`]],
   ];

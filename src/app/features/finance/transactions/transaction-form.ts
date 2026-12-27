@@ -8,6 +8,7 @@ import type {
   AccountLookupItem,
   CategoryLookupItem,
 } from '@data/finance/models/finance-lookup.model';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';
 import { AccountPicker } from './account-picker';
@@ -19,8 +20,8 @@ import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { safeHttpResource } from '@util/safe-resource';
 
-/** The three document kinds a user writes (Adjustment is the reconciliation's, Reversal the workflow's). */
-export type EditableTransactionType = 'Income' | 'Expense' | 'Transfer';
+/** The document kinds a user writes (Adjustment is the reconciliation's, Reversal the workflow's). */
+export type EditableTransactionType = 'Income' | 'Expense' | 'Transfer' | 'FundTransfer';
 
 /** The form's state, shared by «جديد» and «تعديل المسودة». `supplier*` is the income's source or the expense's payee;
  * `partyText` its free-text alternative (`sourceText` / `payeeText`). */
@@ -39,6 +40,9 @@ export interface TransactionFormValue {
   notes: string;
   fromAccountId: string | null;
   toAccountId: string | null;
+  /** Whose money it is: picked, never suggested. A transfer between funds gives from it. */
+  fundId: string | null;
+  toFundId: string | null;
 }
 
 export function emptyTransactionForm(): TransactionFormValue {
@@ -57,6 +61,8 @@ export function emptyTransactionForm(): TransactionFormValue {
     notes: '',
     fromAccountId: null,
     toAccountId: null,
+    fundId: null,
+    toFundId: null,
   };
 }
 
@@ -88,12 +94,13 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
 /**
  * W9 (prototype v3.5 `ftxnew` + the `ftx` drawer's «تعديل المسودة»): the income / expense / transfer fields.
  *
- * - Accounts through `AccountPicker` (`GET /lookups/accounts?fundId&search`, the active, in-scope ones with their
- *   balance; the lookup caps at 50 rows, hence a search-select): `fundId` is the document's own fund on an edit, and the
- *   entry's on a settlement; a transfer searches every in-scope account (between two funds = funding).
- * - `creating`: an account still belongs to one fund, so the fund is shown, never asked. An income starts on the general
- *   fund (found by its kind) and lists its accounts first; an expense has none until its account is chosen.
- * - Categories from `GET /lookups/categories?direction&fundId`, by the document's direction and the chosen account's fund.
+ * - Accounts through `AccountPicker` (`GET /lookups/accounts?search`, the active ones with their balance; the lookup caps at 50
+ *   rows, hence a search-select). Any account carries any fund's money.
+ * - The fund is picked among the caller's running ones (`FundScopeStore`) and starts empty; the API never guesses it either, but a
+ *   draft saved without one waits on the general fund. `fixedFund`: a settlement's, a loan's or a sponsorship's is its record's and is
+ *   only shown. A caller who may not list the funds gets the general one, said so.
+ * - A transfer keeps its money in one fund; «تحويل بين الصناديق» (`FundTransfer`) keeps it on one account and changes its fund.
+ * - Categories from `GET /lookups/categories?direction&fundId`, by the document's direction and the chosen fund.
  * - The payment method is offered by the account type (D-FIN-22).
  * - The party is one of: a registered supplier, sponsor or donor (`SupplierLookupPicker`, `/api/suppliers/lookup`), a family
  *   (`GET /lookups/beneficiaries?search`, an expense only), or a free name. Choosing another kind drops the one before it.
@@ -112,8 +119,6 @@ export class TransactionForm {
   private readonly referenceStore = inject(ReferenceStore);
 
   readonly type = input.required<EditableTransactionType>();
-  /** The fund the accounts are listed from (`null` = every fund in scope). */
-  readonly fundId = input<string | null>(null);
   /** The Draft's current accounts' names (an account outside the active lookup still shows). */
   readonly accountLabels = input<Readonly<Record<string, string>>>({});
   readonly value = model.required<TransactionFormValue>();
@@ -121,16 +126,20 @@ export class TransactionForm {
   readonly settling = input(false);
   /** FW: the create window's quick view - the payment method and the reference wait behind «المزيد من التفاصيل». */
   readonly compact = input(false);
-  /** A new document: the fund is shown under its account. */
+  /** A new document. */
   readonly creating = input(false);
-  /** This fund's accounts are offered first (a new income of its own: the general fund's). */
-  readonly firstFundId = input<string | null>(null);
-  /** The fund's name when it is known before the account (a settlement: its entry's). */
-  readonly fundNameAr = input<string | null>(null);
+  /** Not saved yet: a transfer may still become one between funds. */
+  readonly mayChangeKind = input(false);
+  /** The fund's name when the document's record decides it: shown, not asked. */
+  readonly fixedFund = input<string | null>(null);
+  /** The Draft's current funds' names (a stopped one is not among the running). */
+  readonly fundLabels = input<Readonly<Record<string, string>>>({});
   /** INT: the amount belongs to the document's source (a sponsorship or a production line). */
   readonly amountLocked = input(false);
   /** Made from needs: the payee is the need's family. */
   readonly payeeLocked = input(false);
+  /** «تحويل بين الصناديق» was asked for from a new transfer. */
+  readonly betweenFunds = output<void>();
   /** What the form changed by itself, with nothing typed: the only category there is, a payment method the account refuses. */
   readonly filled = output<Partial<TransactionFormValue>>();
 
@@ -138,73 +147,50 @@ export class TransactionForm {
   protected readonly money = money;
 
   // ─── accounts ────────────────────────────────────────────────────────────────────────────
-  /** The chosen income/expense account's lookup row (fund, fund kind, type, balance) — from the picker, or resolved once
-   * by name for a Draft being edited. */
+  /** The chosen income/expense account's lookup row (type, balance) — from the picker, or resolved once by name for a Draft
+   * being edited. */
   protected readonly selectedAccount = signal<AccountLookupItem | null>(null);
-  protected readonly accountFundId = computed(() => (this.type() === 'Transfer' ? null : this.fundId()));
 
   protected accountLabel(id: string | null): string | null {
     return id ? (this.accountLabels()[id] ?? null) : null;
   }
 
-  /** The general fund, as the accounts name it: a caller who cannot see it simply has none. */
-  private readonly general = signal<AccountLookupItem | null>(null);
-  protected noteGeneral(rows: readonly AccountLookupItem[]): void {
-    const row = rows.find((r) => r.fundKind === 'General');
-    if (row && !this.general()) this.general.set(row);
-  }
-  /** The fund a new income starts on. */
-  private readonly startFund = computed(() => (this.creating() && this.type() === 'Income' && !this.settling() ? this.general() : null));
-  protected readonly offeredFirst = computed(() => this.startFund()?.fundId ?? this.firstFundId());
-  protected readonly fundShown = computed(() => this.selectedAccount()?.fundNameAr ?? this.fundNameAr() ?? this.startFund()?.fundNameAr ?? null);
-  protected readonly fundHint = computed(() => {
-    if (this.selectedAccount()) return 'صندوق الحساب الذي اخترته.';
-    if (this.fundNameAr()) return 'صندوق المستحق.';
-    return this.fundShown() ? 'حساباته أولًا في القائمة، ويمكنك اختيار حساب من صندوق آخر.' : null;
-  });
-  /** The fund known before any account: the entry's or the document's, else the one an income starts on. */
-  private readonly knownFundId = computed(() => this.fundId() ?? this.startFund()?.fundId ?? null);
-
   protected pickAccount(row: AccountLookupItem | null): void {
-    // A category belongs to a fund: keep it while the fund stays (the Draft's own fund when no account was known yet).
-    const previousFund = this.selectedAccountFund ?? this.knownFundId();
     this.selectedAccount.set(row);
-    this.value.update((f) => ({ ...f, accountId: row?.id ?? null, categoryId: row && previousFund && row.fundId !== previousFund ? null : f.categoryId }));
-    this.selectedAccountFund = row?.fundId ?? null;
+    this.set('accountId', row?.id ?? null);
   }
-  private selectedAccountFund: string | null = null;
 
-  // ─── a transfer's two funds ──────────────────────────────────────────────────────────────
-  protected readonly fromAccount = signal<AccountLookupItem | null>(null);
-  protected readonly toAccount = signal<AccountLookupItem | null>(null);
-  protected pickFrom(row: AccountLookupItem | null): void {
-    this.fromAccount.set(row);
-    this.set('fromAccountId', row?.id ?? null);
+  // ─── the fund ────────────────────────────────────────────────────────────────────────────
+  private readonly funds = inject(FundScopeStore);
+  protected readonly canPickFund = this.funds.canRead;
+  /** The fund was changed here: a category it does not take is cleared, also on a Draft. */
+  private readonly fundChanged = signal(false);
+
+  private fundChoices(current: string | null, not: string | null): readonly FieldOption[] {
+    const running = this.funds.funds().filter((f) => f.isActive && f.id !== not);
+    const name = current && !running.some((f) => f.id === current) ? this.fundLabels()[current] : undefined;
+    return [{ value: '', label: 'اختر الصندوق' }, ...(current && name ? [{ value: current, label: name }] : []), ...running.map((f) => ({ value: f.id, label: f.nameAr }))];
   }
-  protected pickTo(row: AccountLookupItem | null): void {
-    this.toAccount.set(row);
-    this.set('toAccountId', row?.id ?? null);
-  }
-  protected readonly transferNote = computed(() => {
-    const from = this.fromAccount();
-    const to = this.toAccount();
-    if (!this.creating() || !from || !to) return null;
-    return from.fundId === to.fundId
-      ? `يبقى المال في «${from.fundNameAr}»، ويتغير مكانه فقط.`
-      : `ينقل هذا التحويل المال بين صندوقين: من «${from.fundNameAr}» إلى «${to.fundNameAr}».`;
+  protected readonly fundOptions = computed(() => this.fundChoices(this.value().fundId, this.type() === 'FundTransfer' ? this.value().toFundId : null));
+  protected readonly toFundOptions = computed(() => this.fundChoices(this.value().toFundId, this.value().fundId));
+  /** The fund as text, when it is not picked here. */
+  protected readonly shownFund = computed(() => {
+    const id = this.value().fundId;
+    return this.fixedFund() ?? (id ? (this.fundLabels()[id] ?? '—') : 'صندوق الخير العام');
   });
+  protected setFund(fundId: string | null): void {
+    this.fundChanged.set(true);
+    this.set('fundId', fundId || null);
+  }
 
   private async resolveCurrentAccount(): Promise<void> {
     const v = untracked(this.value);
     const name = v.accountId ? this.accountLabels()[v.accountId] : undefined;
     if (!v.accountId || !name) return;
     try {
-      const rows = await firstValueFrom(this.lookups.accounts({ fundId: this.fundId(), search: name }));
+      const rows = await firstValueFrom(this.lookups.accounts({ search: name }));
       const row = rows.find((r) => r.id === v.accountId) ?? null;
-      if (row && untracked(this.value).accountId === row.id) {
-        this.selectedAccount.set(row);
-        this.selectedAccountFund = row.fundId;
-      }
+      if (row && untracked(this.value).accountId === row.id) this.selectedAccount.set(row);
     } catch {
       // Not fatal: the payment methods then follow every account type.
     }
@@ -212,9 +198,8 @@ export class TransactionForm {
 
   protected readonly direction = computed<'Income' | 'Expense'>(() => (this.type() === 'Income' ? 'Income' : 'Expense'));
   protected readonly categories = safeHttpResource<readonly CategoryLookupItem[]>(() => {
-    if (this.type() === 'Transfer') return undefined;
-    const fundId = this.selectedAccount()?.fundId ?? this.knownFundId();
-    return { url: '/api/finance/lookups/categories', params: { direction: this.direction(), ...fundParam(fundId) } };
+    if (this.type() === 'Transfer' || this.type() === 'FundTransfer') return undefined;
+    return { url: '/api/finance/lookups/categories', params: { direction: this.direction(), ...fundParam(this.value().fundId) } };
   });
   protected readonly categoryOptions = computed<readonly FieldOption[]>(() =>
     (this.categories.hasValue() ? this.categories.value() : []).map((c) => ({ value: c.id, label: c.nameAr })),
@@ -228,19 +213,10 @@ export class TransactionForm {
 
   constructor() {
     queueMicrotask(() => void this.resolveCurrentAccount());
-    // «تغيير الصندوق»: the account known so far was the old fund's, so the next one chosen is not a change of fund.
-    let fundBefore: string | null | undefined;
+    this.funds.ensureLoaded();
+    // A category the chosen fund does not take is cleared.
     effect(() => {
-      const fundId = this.fundId();
-      const moved = fundBefore !== undefined && fundBefore !== fundId;
-      fundBefore = fundId;
-      if (!moved) return;
-      this.selectedAccount.set(null);
-      this.selectedAccountFund = null;
-    });
-    // A new document's category, chosen before its account: cleared when the account's fund does not take it.
-    effect(() => {
-      if (!this.creating() || !this.categories.hasValue()) return;
+      if (!(this.creating() || this.fundChanged()) || !this.categories.hasValue()) return;
       const offered = this.categories.value();
       untracked(() => {
         const id = this.value().categoryId;

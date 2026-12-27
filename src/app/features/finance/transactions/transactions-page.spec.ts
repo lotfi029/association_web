@@ -156,12 +156,13 @@ describe('TransactionsPage', () => {
   });
 
   describe('the ready lists', () => {
-    it('are the five in their order, then the flagged documents, each with its count and its own list', async () => {
+    it('are the six in their order, then the flagged documents, each with its count and its own list', async () => {
       const { el, text, press, viewOn, chips } = await open();
-      expect([...el.querySelectorAll('button[data-view]')].map(text)).toEqual(['الكل 60', 'تنتظر الترحيل 60', 'قبض 60', 'صرف 60', 'تحويل 60', 'تحتاج مراجعة 60']);
+      expect([...el.querySelectorAll('button[data-view]')].map(text)).toEqual(['الكل 60', 'تنتظر الترحيل 60', 'قبض 60', 'صرف 60', 'تحويل 60', 'تحويل بين الصناديق 60', 'تحتاج مراجعة 60']);
       const queries: readonly (readonly [string, string, object])[] = [
         ['تنتظر الترحيل', 'waiting', { status: 'Draft' }],
         ['تحويل 60', 'move', { type: 'Transfer' }],
+        ['تحويل بين الصناديق 60', 'funds', { type: 'FundTransfer' }],
         ['تحتاج مراجعة', 'review', { needsAction: 'true', needsReview: 'true' }],
       ];
       for (const [label, id, params] of queries) {

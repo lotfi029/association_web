@@ -282,6 +282,7 @@ export const ENUM_LABELS = {
     Income: 'قبض',
     Expense: 'صرف',
     Transfer: 'تحويل',
+    FundTransfer: 'تحويل بين الصناديق',
     Adjustment: 'تسوية فرق',
     Reversal: 'عكس',
   },
@@ -321,6 +322,8 @@ export const ENUM_LABELS = {
     AdjustmentOut: 'تسوية فرق (عجز)',
     ReversalIn: 'عكس (وارد)',
     ReversalOut: 'عكس (صادر)',
+    FundOut: 'تحويل إلى صندوق آخر',
+    FundIn: 'تحويل من صندوق آخر',
   },
   /** `TransactionHistoryItem.kind` */
   transactionHistoryKind: { Status: 'تغيير الحالة', Audit: 'تعديل' },

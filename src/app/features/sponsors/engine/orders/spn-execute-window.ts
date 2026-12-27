@@ -4,6 +4,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
+import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import type { FundCheck } from '@data/finance/models/fund-check.model';
 import type { SpnExecuteCheck } from '@data/sponsors/models/spn.model';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
@@ -11,6 +12,7 @@ import { enumLabel } from '@util/enum-labels';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFundNote } from '@ui/fund-note/fund-note';
+import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { httpError } from '../spn-shared';
 
 /**
@@ -20,11 +22,11 @@ import { httpError } from '../spn-shared';
  * الجمعية» (only with `canChargeAssociation` from the API AND SponsorOrders.ChargeAssociation here): the association's
  * money in the same fund pays the rest, which must be covered, and a reason is required. An account (only when the API
  * says `canPost`) posts the expense at once; none = a Finance Draft. Every refusal shows the server's sentence inline
- * (e.g. Party.Inactive, Party.AccountClosed, Party.AssociationInsufficient, Finance.InsufficientBalance).
+ * (a fund that is short offers the general fund's money first, `FundAsk`; e.g. Party.Inactive, Party.AccountClosed, Party.AssociationInsufficient, Finance.InsufficientBalance).
  */
 @Component({
   selector: 'app-spn-execute-window',
-  imports: [AmsDialog, AmsField, AmsFundNote],
+  imports: [AmsDialog, AmsField, AmsFundNote, AmsFundOffer],
   template: `
     <ams-dialog
       [open]="orderId() !== null"
@@ -32,7 +34,7 @@ import { httpError } from '../spn-shared';
       title="تنفيذ أمر الصرف"
       size="md"
       saveLabel="تنفيذ"
-      [showSave]="!refused()"
+      [showSave]="!refused() && ask.short() === null"
       [busy]="busy() || check() === null"
       (saved)="execute()"
       testId="spn-execute-window"
@@ -45,7 +47,9 @@ import { httpError } from '../spn-shared';
           <dt>أموال الكفلاء المتاحة</dt><dd>{{ money(c.sponsorsAvailable) }}</dd>
           <dt>العجز</dt><dd [class.late-value]="c.shortfall > 0" data-testid="spn-execute-shortfall">{{ money(c.shortfall) }}</dd>
         </dl>
-        @if (fund(); as f) {
+        @if (ask.short(); as short) {
+          <ams-fund-offer [short]="short" [money]="money" [busy]="busy()" action="تنفيذ" nothingDone="لم يُنفَّذ الأمر، ولم يتحرك مال." (accepted)="ask.accept($event)" (declined)="ask.clear()" />
+        } @else if (fund(); as f) {
           <ams-fund-note [fund]="f" [money]="money" />
         }
 
@@ -53,12 +57,12 @@ import { httpError } from '../spn-shared';
           <fieldset class="exec-choice" data-testid="spn-execute-choice">
             <legend>أموال الكفلاء لا تكفي — ماذا نفعل؟</legend>
             <label class="exec-choice__opt">
-              <input type="radio" name="spn-exec-choice" [checked]="choice() === 'Refuse'" (change)="choice.set('Refuse')" data-testid="choice-refuse" />
+              <input type="radio" name="spn-exec-choice" [checked]="choice() === 'Refuse'" (change)="choose('Refuse')" data-testid="choice-refuse" />
               رفض التنفيذ
             </label>
             @if (mayChargeAssociation()) {
               <label class="exec-choice__opt">
-                <input type="radio" name="spn-exec-choice" [checked]="choice() === 'AssociationPaysRest'" (change)="choice.set('AssociationPaysRest')" data-testid="choice-association" />
+                <input type="radio" name="spn-exec-choice" [checked]="choice() === 'AssociationPaysRest'" (change)="choose('AssociationPaysRest')" data-testid="choice-association" />
                 {{ choiceLabel }}
               </label>
             }
@@ -74,7 +78,7 @@ import { httpError } from '../spn-shared';
         }
 
         @if (c.canPost && c.accounts.length > 0 && !refused()) {
-          <ams-field label="ترحيل مستند الصرف الآن من الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="accountId.set($any($event) ?? '')" data-testid="execute-account" />
+          <ams-field label="ترحيل مستند الصرف الآن من الحساب" kind="select" [options]="accountOptions()" [value]="accountId()" (valueChange)="setAccount($any($event) ?? '')" data-testid="execute-account" />
           <p class="exec-note">بلا حساب: يصل مستند الصرف إلى المالية مسودة «بانتظار الترحيل».</p>
         }
 
@@ -115,6 +119,8 @@ export class SpnExecuteWindow {
   protected readonly accountId = signal('');
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** The order's fund was short for the expense posted at once. */
+  protected readonly ask = new FundAsk();
 
   protected readonly mayChargeAssociation = computed(
     () => (this.check()?.canChargeAssociation ?? false) && this.permissions.has(BeneficiariesPermissions.SponsorOrders.ChargeAssociation),
@@ -133,6 +139,7 @@ export class SpnExecuteWindow {
         this.check.set(null);
         this.loadError.set(null);
         this.error.set(null);
+        this.ask.clear();
         this.choice.set('Refuse');
         this.reason.set('');
         this.accountId.set('');
@@ -150,7 +157,16 @@ export class SpnExecuteWindow {
     }
   }
 
-  protected async execute(): Promise<void> {
+  protected choose(choice: 'Refuse' | 'AssociationPaysRest'): void {
+    this.choice.set(choice);
+    this.ask.clear();
+  }
+  protected setAccount(id: string): void {
+    this.accountId.set(id);
+    this.ask.clear();
+  }
+
+  protected async execute(consent: FundConsent | null = null): Promise<void> {
     const id = this.orderId();
     const c = this.check();
     if (!id || !c || this.refused()) return;
@@ -161,15 +177,18 @@ export class SpnExecuteWindow {
     }
     this.busy.set(true);
     this.error.set(null);
+    this.ask.clear();
     try {
       await firstValueFrom(this.api.executeOrder(id, {
         choice: charge ? 'AssociationPaysRest' : 'Own',
         reason: charge ? this.reason().trim() : null,
         accountId: this.accountId() || null,
+        consent,
       }));
       // The order window reloads the order and says whether the expense was posted (close-out B).
       this.executed.emit();
     } catch (e) {
+      if (this.ask.met(e, (answer) => this.execute(answer))) return;
       const http = httpError(e);
       this.error.set(http ? this.errors.messageFor(http) : 'تعذّر تنفيذ الأمر.');
     } finally {

@@ -61,6 +61,7 @@ const VIEWS: readonly SavedView[] = [
   { id: 'in', label: 'قبض', query: 'type=Income' },
   { id: 'out', label: 'صرف', query: 'type=Expense' },
   { id: 'move', label: 'تحويل', query: 'type=Transfer' },
+  { id: 'funds', label: 'تحويل بين الصناديق', query: 'type=FundTransfer' },
   { id: 'review', label: 'تحتاج مراجعة', query: 'needsAction=true&needsReview=true' },
 ];
 
@@ -144,7 +145,7 @@ export class TransactionsPage {
   protected readonly paging = new PagingQuery(() => [this.filters(), this.fundId()], { firstPage: 1, ready: () => this.fundScope.ready(), total: (): number => this.totalCount() });
 
   constructor() {
-    // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer` opens that document's create drawer.
+    // D7 (header «تسجيل حركة»): `?new=1&kind=Income|Expense|Transfer|FundTransfer` opens that document's create drawer.
     // R2W6: `&settles=<entryId>` (from «المستحقات المفتوحة») opens it in settles mode — an expense pays a WeOwe entry,
     // an income collects an OwedToUs one.
     const query = inject(ActivatedRoute).snapshot.queryParamMap;
@@ -154,8 +155,8 @@ export class TransactionsPage {
       () => this.canCreate(),
       () => true,
       () => {
-        const type = kind === 'Expense' || kind === 'Transfer' ? kind : 'Income';
-        this.settlesEntryId.set(settles && type !== 'Transfer' ? settles : null);
+        const type = kind === 'Expense' || kind === 'Transfer' || kind === 'FundTransfer' ? kind : 'Income';
+        this.settlesEntryId.set(settles && (type === 'Income' || type === 'Expense') ? settles : null);
         this.openNew(type, true);
       },
       ['kind', 'settles'],
@@ -196,7 +197,7 @@ export class TransactionsPage {
   }
 
   protected setFund(value: string | null): void {
-    this.change({ fundId: value ?? '', accountId: '', categoryId: '' });
+    this.change({ fundId: value ?? '', categoryId: '' });
   }
 
   protected setParty(p: PickedParty | null): void {

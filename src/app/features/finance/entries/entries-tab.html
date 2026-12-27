@@ -173,7 +173,7 @@
   (edit)="openForm($event)"
   (forgive)="onForgive($event)"
 />
-<app-transaction-create-drawer [type]="settleType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settleEntryId()" (closed)="closeSettle()" (changed)="reload()" />
+<app-transaction-create-drawer [type]="settleType()" [settlesEntryId]="settleEntryId()" (closed)="closeSettle()" (changed)="reload()" />
 <app-entry-form-drawer
   [open]="formOpen()"
   [entryId]="formEntryId()"

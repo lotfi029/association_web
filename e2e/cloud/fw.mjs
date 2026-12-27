@@ -194,7 +194,7 @@ if (want('finance')) {
   const s = await login(browser, 'Admin');
   try {
     await sweep(s, [
-      ['account', '/finance/accounts?tab=accounts', 'حساب جديد', ['الاسم', 'النوع', 'الصندوق'], 'الرصيد الافتتاحي'],
+      ['account', '/finance/accounts?tab=accounts', 'حساب جديد', ['الاسم', 'النوع'], 'الرصيد الافتتاحي'],
       ['income', '/finance/transactions?tab=register&new=1&kind=Income', null, ['الحساب', 'البند', 'المبلغ', 'التاريخ'], 'طريقة الدفع'],
       ['loan type', '/finance/settings?tab=loan-types', '[data-testid="product-new"]', ['اسم التمويل', 'قيمة التمويل', 'نسبة الخصم', 'فترة السداد'], 'ملاحظات'],
     ]);

@@ -56,11 +56,11 @@ const TYPES = [
   // الحسابات: the details keep «إيراد» and «مصروف», the older words a person may still search by.
   { id: 'income', group: 'finance', short: 'قبض', label: 'قبض', detail: 'تبرع أو إيراد يدخل حسابًا', icon: 'wallet', permission: 'Finance.Transactions.Create', path: MOVES, query: { tab: 'register', new: '1', kind: 'Income' } },
   { id: 'expense', group: 'finance', short: 'صرف', label: 'صرف', detail: 'مصروف يُدفع من حساب', icon: 'wallet', permission: 'Finance.Transactions.Create', path: MOVES, query: { tab: 'register', new: '1', kind: 'Expense' } },
-  { id: 'money-transfer', group: 'finance', short: 'تحويل', label: 'تحويل', detail: 'بين حسابين أو صندوقين', icon: 'wallet', permission: 'Finance.Transactions.Create', path: MOVES, query: { tab: 'register', new: '1', kind: 'Transfer' } },
+  { id: 'money-transfer', group: 'finance', short: 'تحويل', label: 'تحويل', detail: 'من حساب إلى حساب', icon: 'wallet', permission: 'Finance.Transactions.Create', path: MOVES, query: { tab: 'register', new: '1', kind: 'Transfer' } },
   { id: 'entry', group: 'finance', short: 'تسوية بسيطة', label: 'تسوية بسيطة', detail: 'بلا حركة فلوس', icon: 'wallet', permission: ['Finance.Entries.Create', 'Finance.Entries.Free'], path: MOVES, query: { tab: 'entries', new: '1' } },
   { id: 'loan-collection', group: 'finance', short: 'تحصيل قسط', label: 'تحصيل قسط', detail: 'من مستفيد في القرض الحسن', icon: 'wallet', permission: 'Finance.Loans.Collect', path: LOANS, query: { tab: 'loans', new: '1', kind: 'collect' } },
   { id: 'loan', group: 'finance', short: 'قرض جديد', label: 'قرض جديد', detail: 'تسجيل مستفيد وقرض', icon: 'wallet', permission: 'Finance.Loans.Manage', path: LOANS, query: { tab: 'loans', new: '1' } },
-  { id: 'cash-count', group: 'finance', short: 'جرد خزينة', label: 'جرد خزينة', detail: 'عدّ النقدية في الخزينة', icon: 'wallet', permission: 'Finance.Reconciliation.Prepare', path: '/finance/accounts', query: { tab: 'reconciliations', new: '1' } },
+  { id: 'cash-count', group: 'finance', short: 'جرد خزينة', label: 'جرد خزينة', detail: 'عدّ النقدية في الخزينة', icon: 'wallet', permission: 'Finance.Reconciliation.Prepare', also: ['Finance.Funds.AllFunds'], path: '/finance/accounts', query: { tab: 'reconciliations', new: '1' } },
   // المطبخ
   { id: 'production-line', group: 'kitchen', short: 'بند إنتاج', label: 'بند إنتاج', detail: 'وجبة بعدد حصص وتاريخ', icon: 'chef', permission: 'Kitchen.Production.Create', path: '/kitchen/production', query: { tab: 'lines', new: '1' } },
   { id: 'meal-distribution', group: 'kitchen', short: 'صرف وجبات', label: 'صرف وجبات', detail: 'لمستفيدين أو كفلاء أو عام', icon: 'chef', permission: 'Kitchen.MealDistributions.Create', path: '/kitchen/meals', query: { tab: 'distributions', new: '1' } },

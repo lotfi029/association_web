@@ -108,14 +108,6 @@ describe('ReportQuery', () => {
     expect(address()).toEqual({ 'f.accountId': 'a1' });
   });
 
-  it('a linked filter is cleared with its parent (a new fund clears the account)', async () => {
-    const { query } = await create('/?f.fundId=F1&f.accountId=a1', { linked: { fundId: ['accountId', 'notHere'] } });
-    query.set('fundId', 'F2');
-    expect(query.values()['accountId']).toBe('');
-    await settle();
-    expect(address()).toEqual({ 'f.fundId': 'F2' });
-  });
-
   it('typing is written once, after the last key', async () => {
     const { query } = await create('/');
     vi.useFakeTimers();

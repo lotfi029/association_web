@@ -13,7 +13,7 @@ import { FinanceDashboardPage } from './finance-dashboard-page';
 type Reply = Observable<HttpResponse<unknown>>;
 const day = (n: number): string => addDays(todayCairo(), n);
 const ALL: readonly string[] = [
-  P.Dashboard.View, P.Transactions.View, P.Transactions.Create, P.Transactions.Submit, P.Loans.View, P.Loans.Collect, P.Accounts.View, P.Funds.View,
+  P.Dashboard.View, P.Transactions.View, P.Transactions.Create, P.Transactions.Submit, P.Loans.View, P.Loans.Collect, P.Accounts.View, P.Funds.View, P.Funds.AllFunds,
   P.Reconciliation.View, P.Reconciliation.Prepare,
 ];
 
@@ -38,6 +38,7 @@ describe('FinanceDashboardPage', () => {
   let lateBorrowers: number;
   let inScope: boolean;
   let onSubmit: () => Reply;
+  let detail: unknown;
 
   beforeEach(() => {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
@@ -49,6 +50,7 @@ describe('FinanceDashboardPage', () => {
     late = [{ loanId: 'l1', number: 'LN_1', borrowerName: 'مقترض', phone: null, late: 3, remaining: 900, firstUnpaid: day(-40) }];
     lateBorrowers = 1;
     inScope = true;
+    detail = null;
     onSubmit = () => {
       docs = docs.filter((d) => d.id !== '1');
       return of(new HttpResponse({ status: 204 }));
@@ -73,6 +75,8 @@ describe('FinanceDashboardPage', () => {
           return body({ month: { lateBorrowers }, topLate: late, byCenter: [{ late: late.length }] });
         case 'POST /api/finance/transactions/1/submit':
           return onSubmit();
+        case 'GET /api/finance/transactions/1':
+          return detail ? body(detail) : NEVER;
         default:
           return NEVER;
       }
@@ -188,6 +192,19 @@ describe('FinanceDashboardPage', () => {
     await press(row('1'));
     expect(asked('GET', '/api/finance/transactions/1').length).toBe(1);
     expect(row('1')!.querySelector('button')!.disabled).toBe(false);
+  });
+
+  it('«ترحيل» on a short fund asks in the document\'s window, and the answer posts it', async () => {
+    const short = {
+      status: 409, title: 'Finance.FundShort', detail: '', fundName: 'صندوق المطبخ', has: 10, needed: 40, missing: 30, after: -30, canTakeRest: true, canGoBelowZero: false, reason: null,
+      generalName: 'صندوق الخير العام', generalHas: 900, generalAfter: 870, generalBelowZero: false,
+    };
+    detail = { id: '1', number: 'EXP_1', type: 'Expense', status: 'Draft', date: '2026-12-20', amount: 40, fundId: 'F2', fundNameAr: 'صندوق المطبخ', accountId: 'a', accountNameAr: 'الخزينة', categoryId: 'c', categoryNameAr: 'كهرباء', createdBy: 'me', createdAtUtc: '2026-12-20T08:00:00Z', source: 'Manual' };
+    onSubmit = () => throwError(() => new HttpErrorResponse({ status: 409, error: short }));
+    const { row, press, by } = await open();
+    await press(row('1'));
+    expect(by('fund-offer')!.textContent).toContain('30.00');
+    expect(by('transaction-error')).toBeNull();
   });
 
   it('a row that lacks something says what, and «إكمال» opens its window and posts nothing', async () => {

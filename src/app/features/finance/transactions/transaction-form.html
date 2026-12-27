@@ -12,52 +12,55 @@
   />
 </ng-template>
 
+<ng-template #fund>
+  @if (fixedFund() === null && canPickFund()) {
+    <ams-field
+      data-field="fundId"
+      [label]="type() === 'FundTransfer' ? 'من صندوق' : 'الصندوق'"
+      kind="select"
+      data-testid="tx-fund"
+      [hint]="creating() && !value().fundId && type() !== 'FundTransfer' ? 'المسودة بلا صندوق تنتظر على صندوق الخير العام.' : ''"
+      [options]="fundOptions()"
+      [value]="value().fundId ?? ''"
+      (valueChange)="setFund($any($event))"
+    />
+  } @else {
+    <div class="tx-fund" data-testid="tx-fund">
+      <span class="tx-fund__label">الصندوق</span>
+      <strong data-testid="tx-fund-name">{{ shownFund() }}</strong>
+      <span class="tx-fund__hint">{{ fixedFund() === null ? 'اختيار صندوق آخر يحتاج صلاحية عرض الصناديق.' : 'يحدده مصدر المستند.' }}</span>
+    </div>
+  }
+</ng-template>
+
 <div class="formgrid" data-testid="transaction-form">
   @if (type() === 'Transfer') {
-    <div>
-      <app-account-picker data-field="fromAccountId" label="من حساب" [selectedLabel]="accountLabel(value().fromAccountId)" [value]="value().fromAccountId" (picked)="pickFrom($event)" />
-      @if (creating() && fromAccount(); as a) {
-        <p class="tx-fund__hint" data-testid="tx-fund-from">الصندوق: {{ a.fundNameAr }}</p>
-      }
-    </div>
-    <div>
-      <app-account-picker
-        data-field="toAccountId"
-        label="إلى حساب"
-        hint="خزينة↔بنك، بنك↔بنك، خزينة↔خزينة؛ بين صندوقين = تمويل."
-        [selectedLabel]="accountLabel(value().toAccountId)"
-        [value]="value().toAccountId"
-        (picked)="pickTo($event)"
-      />
-      @if (creating() && toAccount(); as a) {
-        <p class="tx-fund__hint" data-testid="tx-fund-to">الصندوق: {{ a.fundNameAr }}</p>
-      }
-    </div>
-    @if (transferNote(); as text) {
-      <p class="note formgrid__full tx-between" data-testid="tx-transfer-note">{{ text }}</p>
-    }
+    <app-account-picker data-field="fromAccountId" label="من حساب" [selectedLabel]="accountLabel(value().fromAccountId)" [value]="value().fromAccountId" (picked)="set('fromAccountId', $event?.id ?? null)" />
+    <app-account-picker data-field="toAccountId" label="إلى حساب" [selectedLabel]="accountLabel(value().toAccountId)" [value]="value().toAccountId" (picked)="set('toAccountId', $event?.id ?? null)" />
     <ng-container [ngTemplateOutlet]="amount" />
-  } @else {
+    <ng-container [ngTemplateOutlet]="fund" />
+    @if (mayChangeKind() && canPickFund()) {
+      <p class="tx-fund__hint formgrid__full" data-testid="tx-between-funds">
+        المال لا يتحرك، ويتغير الصندوق فقط؟
+        <button type="button" class="linkbtn" (click)="betweenFunds.emit()">تحويل بين الصناديق</button>
+      </p>
+    }
+  } @else if (type() === 'FundTransfer') {
+    <ng-container [ngTemplateOutlet]="fund" />
+    <ams-field data-field="toFundId" label="إلى صندوق" kind="select" data-testid="tx-to-fund" [options]="toFundOptions()" [value]="value().toFundId ?? ''" (valueChange)="set('toFundId', $any($event) || null)" />
     <ng-container [ngTemplateOutlet]="amount" />
     <app-account-picker
       data-field="accountId"
-      label="الحساب"
-      [fundId]="accountFundId()"
-      [firstFundId]="offeredFirst()"
+      label="المال موجود في"
+      hint="يبقى المال في هذا الحساب، ويتغير صندوقه فقط."
       [selectedLabel]="accountLabel(value().accountId)"
       [value]="value().accountId"
       (picked)="pickAccount($event)"
-      (listed)="noteGeneral($event)"
     />
-    @if (creating()) {
-      <div class="tx-fund" data-testid="tx-fund">
-        <span class="tx-fund__label">الصندوق</span>
-        <strong data-testid="tx-fund-name">{{ fundShown() ?? 'يظهر بعد اختيار الحساب' }}</strong>
-        @if (fundHint(); as hint) {
-          <span class="tx-fund__hint">{{ hint }}</span>
-        }
-      </div>
-    }
+  } @else {
+    <ng-container [ngTemplateOutlet]="amount" />
+    <app-account-picker data-field="accountId" label="الحساب" [selectedLabel]="accountLabel(value().accountId)" [value]="value().accountId" (picked)="pickAccount($event)" />
+    <ng-container [ngTemplateOutlet]="fund" />
     @if (!settling()) {
       <ams-field
         data-field="categoryId"
@@ -73,7 +76,7 @@
 
   @if (payeeLocked()) {
     <ams-field label="المستفيد" data-testid="tx-payee-locked" [disabled]="true" [value]="value().beneficiaryLabel ?? '—'" />
-  } @else if (type() !== 'Transfer' && !settling()) {
+  } @else if ((type() === 'Income' || type() === 'Expense') && !settling()) {
     <div class="formgrid__full tx-party" data-testid="tx-party">
       <span class="tx-fund__label" aria-hidden="true">{{ type() === 'Income' ? 'ممن؟ (اختياري)' : 'لمن؟ (اختياري)' }}</span>
       <ams-segmented [label]="type() === 'Income' ? 'ممن؟ (اختياري)' : 'لمن؟ (اختياري)'" [options]="partyKinds()" [value]="partyKind()" (valueChange)="setPartyKind($event)" />
@@ -108,18 +111,20 @@
 
   <!-- FW: the payment method and the reference come with «المزيد». -->
   @if (!compact()) {
-    <ams-field
-      label="طريقة الدفع"
-      kind="select"
-      hint="نقدًا ← خزينة؛ تحويل أو شيك أو بطاقة ← بنك."
-      [options]="methodOptions()"
-      [value]="value().paymentMethod ?? ''"
-      (valueChange)="set('paymentMethod', $any($event))"
-    />
+    @if (type() !== 'FundTransfer') {
+      <ams-field
+        label="طريقة الدفع"
+        kind="select"
+        hint="نقدًا ← خزينة؛ تحويل أو شيك أو بطاقة ← بنك."
+        [options]="methodOptions()"
+        [value]="value().paymentMethod ?? ''"
+        (valueChange)="set('paymentMethod', $any($event))"
+      />
+    }
     <ams-field label="المرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
   }
   <!-- FRD (P2): «البيان» is the document's statement (the API's Notes), the register row's title; full width. -->
   <div class="formgrid__full">
-    <ams-field label="البيان" placeholder="مثال: فاتورة كهرباء المقر" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+    <ams-field [label]="type() === 'FundTransfer' ? 'السبب' : 'البيان'" [placeholder]="type() === 'FundTransfer' ? '' : 'مثال: فاتورة كهرباء المقر'" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
   </div>
 </div>

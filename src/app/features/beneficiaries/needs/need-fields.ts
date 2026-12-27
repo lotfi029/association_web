@@ -348,7 +348,7 @@ export class NeedFields {
     untracked(() => this.accountsLoading.set(false));
   });
   protected readonly accountOptions = computed<readonly EntityPickerOption[]>(() =>
-    this.accountRows().map((a) => ({ id: a.id, label: `${a.nameAr} — ${a.fundNameAr}` })),
+    this.accountRows().map((a) => ({ id: a.id, label: `${a.nameAr} (${a.number})` })),
   );
   protected readonly accountLabel = computed(() => {
     const id = this.accountId();

@@ -42,7 +42,7 @@ describe('the finance words (twin of the API\'s FinanceEnumLabels.cs)', () => {
   it('are exactly the API\'s, letter for letter', () => {
     // «مُرحّل» by code point: another order or choice of its marks looks the same and is not the API's word.
     const posted = '\u0645\u064F\u0631\u062D\u0651\u0644';
-    expect(ENUM_LABELS.transactionType).toEqual({ Income: 'قبض', Expense: 'صرف', Transfer: 'تحويل', Adjustment: 'تسوية فرق', Reversal: 'عكس' });
+    expect(ENUM_LABELS.transactionType).toEqual({ Income: 'قبض', Expense: 'صرف', Transfer: 'تحويل', Adjustment: 'تسوية فرق', Reversal: 'عكس', FundTransfer: 'تحويل بين الصناديق' });
     expect(ENUM_LABELS.transactionStatus).toEqual({ Draft: 'مسودة', PendingApproval: 'بانتظار الترحيل', Approved: posted, Rejected: 'مرفوض', Cancelled: 'ملغي' });
     // In the API's order too: the filters list them as they are declared.
     expect(Object.entries(ENUM_LABELS.transactionSource)).toEqual([

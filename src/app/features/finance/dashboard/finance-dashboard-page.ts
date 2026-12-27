@@ -11,6 +11,7 @@ import { LoanReadinessStore } from '@data/finance/loan-readiness.store';
 import type { FinanceDashboard } from '@data/finance/models/finance-dashboard.model';
 import type { LoanDashboard } from '@data/finance/models/loan.model';
 import type { TransactionPage, TransactionSummary } from '@data/finance/models/transaction.model';
+import { readFundShort } from '@data/finance/fund-short';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
@@ -31,7 +32,7 @@ import { lateSince } from '../loans/shared/loans-now';
 import { ReconciliationDrawer, type CheckAccount, type CheckStart } from '../reconciliations/reconciliation-drawer';
 import { accountBalances, rowSign, signedMoney } from '../shared/effect';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
-import { accountsToCheck, type AccountToCheck } from '../shared/next-step';
+import { accountsToCheck, mayCheckAccounts, type AccountToCheck } from '../shared/next-step';
 import { WAITING_VIEW, filterParams, viewToFilters } from '../transactions/register-filters';
 import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
@@ -111,7 +112,7 @@ export class FinanceDashboardPage {
   protected readonly canAccounts = computed(() => this.tabOpen('facc', 'accounts'));
   protected readonly canFunds = computed(() => this.tabOpen('ffund', 'funds'));
   /** Who may count a box or check a bank account. */
-  private readonly canCheck = computed(() => this.tabOpen('facc', 'reconciliations') && this.has(FinancePermissions.Reconciliation.Prepare));
+  private readonly canCheck = computed(() => this.tabOpen('facc', 'reconciliations') && mayCheckAccounts(this.has));
   private readonly canCollect = computed(() => this.tabOpen('floan', 'loans') && this.has(FinancePermissions.Loans.Collect) && this.loanReadiness.state() === 'ok');
 
   constructor() {
@@ -137,7 +138,6 @@ export class FinanceDashboardPage {
   protected readonly loans = safeHttpResource<LoanDashboard>(() => (this.canLoans() && this.loanReadiness.state() === 'ok' ? '/api/finance/loans/dashboard' : undefined));
   /** The accounts to count or check, for the reminders and the window they open. */
   private readonly accounts = accountBalances(
-    () => null,
     () => this.canCheck(),
   );
 
@@ -241,7 +241,7 @@ export class FinanceDashboardPage {
     } catch (error) {
       // The document stays as it was: its window opens with the server's sentence.
       this.pressed.update((ids) => new Set([...ids].filter((id) => id !== doc.id)));
-      this.openDoc(doc.id, { error: financeErrorMessage(error, this.errorDisplay) });
+      this.openDoc(doc.id, readFundShort(error) ? { refusal: error } : { error: financeErrorMessage(error, this.errorDisplay) });
     } finally {
       this.refresh();
     }
@@ -314,15 +314,19 @@ export class FinanceDashboardPage {
   /** The document's window: at its first missing field, or with why its posting was refused. */
   protected readonly docAtMissing = signal(false);
   protected readonly docError = signal<string | null>(null);
-  protected openDoc(id: string, { atMissing = false, error = null }: { readonly atMissing?: boolean; readonly error?: string | null } = {}): void {
+  /** Refused because the fund is short: the window asks about it. */
+  protected readonly docRefusal = signal<unknown>(null);
+  protected openDoc(id: string, { atMissing = false, error = null, refusal = null }: { readonly atMissing?: boolean; readonly error?: string | null; readonly refusal?: unknown } = {}): void {
     this.docAtMissing.set(atMissing);
     this.docError.set(error);
+    this.docRefusal.set(refusal);
     this.newType.set(null);
     this.drawer.open(id);
   }
   protected closeDoc(): void {
     this.docAtMissing.set(false);
     this.docError.set(null);
+    this.docRefusal.set(null);
     this.drawer.close();
   }
 

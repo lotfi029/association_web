@@ -1,10 +1,12 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { downloadFile } from '@core/http/download';
+import type { FundConsent } from './fund-short';
 import type {
   ChangeFundCommand,
   ChangeFundResult,
   CreateExpenseCommand,
+  CreateFundTransferCommand,
   CreateIncomeCommand,
   CreateTransferCommand,
   TransactionDetail,
@@ -74,6 +76,11 @@ export class TransactionsApiService {
     return this.http.post<{ id: string }>('/api/finance/transfers', command);
   }
 
+  /** Between two funds, on one account. */
+  createFundTransfer(command: CreateFundTransferCommand) {
+    return this.http.post<{ id: string }>('/api/finance/fund-transfers', command);
+  }
+
   update(id: string, request: UpdateTransactionRequest) {
     return this.http.put<void>(`/api/finance/transactions/${id}`, request);
   }
@@ -84,8 +91,9 @@ export class TransactionsApiService {
     return this.http.post<ChangeFundResult>('/api/finance/transactions/change-fund', command);
   }
 
-  submit(id: string) {
-    return this.http.post<void>(`/api/finance/transactions/${id}/submit`, {});
+  /** A short fund answers 409 `Finance.FundShort` (`readFundShort`); `consent` is the user's answer to it. */
+  submit(id: string, consent: FundConsent | null = null) {
+    return this.http.post<void>(`/api/finance/transactions/${id}/submit`, consent ? { consent } : {});
   }
 
   cancel(id: string, reason: string | null) {
@@ -94,8 +102,8 @@ export class TransactionsApiService {
 
   /** D-FIN-13: creates the Reversal document, dated today, and posts it in the same call, or nothing is made (`…Submit`
    * too). Returns its id. An API from before the one-step reversal ignores `post` and leaves a Draft. */
-  reverse(id: string, reason: string) {
-    return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/reverse`, { reason, post: true });
+  reverse(id: string, reason: string, consent: FundConsent | null = null) {
+    return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/reverse`, { reason, post: true, ...(consent ? { consent } : {}) });
   }
 
   /** «تمت المراجعة»: clears a posted document's `needsReview` (204, idempotent). 409 for a Draft and for a loan

@@ -110,6 +110,7 @@ export class LoansListPage {
   protected readonly newMode = signal<'new' | 'opening'>('new');
   /** What the loan's window says first, for a loan registered here and not paid out. */
   protected readonly notice = signal<string | null>(null);
+  protected readonly refusal = signal<unknown>(null);
   protected readonly canSetup = computed(() =>
     this.permissions.has(FinancePermissions.Loans.Setup),
   );
@@ -275,15 +276,17 @@ export class LoansListPage {
   }
 
   /** The new loan's window gives way to the loan's own, which says why it was not paid out. */
-  protected onRegistered({ id, notice }: NewLoanResult): void {
+  protected onRegistered({ id, notice, refusal }: NewLoanResult): void {
     this.newOpen.set(false);
     this.refresh();
     this.notice.set(notice);
+    this.refusal.set(refusal);
     this.drawer.open(id);
   }
 
   protected closeLoan(): void {
     this.notice.set(null);
+    this.refusal.set(null);
     this.drawer.close();
   }
 

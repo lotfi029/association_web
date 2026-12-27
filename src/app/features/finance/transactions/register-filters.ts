@@ -40,7 +40,7 @@ export const NO_FILTERS: RegisterFilters = {
   partyId: null,
 };
 
-export const TYPES = ['Income', 'Expense', 'Transfer', 'Adjustment', 'Reversal'] as const;
+export const TYPES = ['Income', 'Expense', 'Transfer', 'FundTransfer', 'Adjustment', 'Reversal'] as const;
 const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled'] as const;
 const SOURCES = enumOptions('transactionSource').map((o) => o.value);
 const PARTY_TYPES: readonly PartyType[] = ['Sponsor', 'Family', 'Association'];

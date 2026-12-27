@@ -64,6 +64,9 @@ const PAGE_SIZE = 20;
                         @if (r.view.number) {
                           · <bdi dir="ltr">{{ r.view.number }}</bdi>
                         }
+                        @if (r.row.fundNameAr; as fund) {
+                          · {{ fund }}
+                        }
                       </span>
                     </div>
                   </td>

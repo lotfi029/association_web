@@ -30,7 +30,7 @@ export async function fundedAccount(tag, { fundKind = 'Loan', label = 'خزين�
   if (amount > 0) {
     const category = await categoryByCode(categoryCode);
     const income = (await must(FM, 'POST', '/api/finance/incomes', {
-      date: today(), amount, accountId: id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF donor',
+      date: today(), amount, accountId: id, fundId: fund.id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF donor',
       reference: null, notes: 'KPROOF', kitchenId: null, seasonId: null,
     })).id;
     await must(FM, 'POST', `/api/finance/transactions/${income}/submit`, {});

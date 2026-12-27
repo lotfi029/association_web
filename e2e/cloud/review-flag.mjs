@@ -111,7 +111,7 @@ async function flaggedCollections(n) {
   const fin = await finlib();
   const account = await fin.createAccount(await tokenFor('Admin'), { nameAr: `KPROOF-خزينة ${TAG}`, fundId: fin.FUND.loan(), opening: 0 });
   const gift = await must('Admin', 'POST', '/api/finance/incomes', {
-    date: today(), amount: 30000, accountId: account, categoryId: fin.categoryId('LOAN-DONATIONS'), paymentMethod: null, sourceSupplierId: null,
+    date: today(), amount: 30000, accountId: account, fundId: fin.FUND.loan(), categoryId: fin.categoryId('LOAN-DONATIONS'), paymentMethod: null, sourceSupplierId: null,
     sourceText: 'KPROOF', reference: null, notes: `KPROOF-تبرع ${TAG}`, kitchenId: null, seasonId: null }, [201]);
   await posted(gift.id);
   const world = await loanWorld(TAG);

@@ -17,8 +17,8 @@ import { ReconciliationDrawer } from '../reconciliations/reconciliation-drawer';
 
 const TODAY = todayCairo();
 const account = (id: string, type: string, balance: number, lastReconciledOn: string | null) => ({
-  id, number: `FAC_${id}`, nameAr: `حساب ${id}`, type, fundId: 'F', fundNameAr: 'الصندوق العام', bankName: null, accountNumber: null, balance, isActive: true, lastReconciledOn, pendingIn: 0, pendingOut: 0,
-  createdAtUtc: '2026-12-01T08:00:00Z', openingBalance: 0, openingDate: '2026-12-01', hasMovements: true,
+  id, number: `FAC_${id}`, nameAr: `حساب ${id}`, type, bankName: null, accountNumber: null, balance, isActive: true, lastReconciledOn, pendingIn: 0, pendingOut: 0,
+  createdAtUtc: '2026-12-01T08:00:00Z', openingBalance: 0, openingDate: '2026-12-01', hasMovements: true, fundId: null, fundNameAr: null, funds: [{ fundId: 'F', nameAr: 'الصندوق العام', amount: 260 }, { fundId: null, nameAr: 'صناديق أخرى', amount: 40 }],
 });
 const ACCOUNTS = [account('bank', 'Bank', 5000.25, addDays(TODAY, -8)), account('bank2', 'Bank', 100, null), account('box', 'Cash', 300, addDays(TODAY, -7)), account('box2', 'Cash', 20.5, addDays(TODAY, -6))];
 const move = (ledgerEntryId: string, patch: object) => ({
@@ -128,6 +128,7 @@ describe('«الخزائن والبنوك»', () => {
   it('the window opens on the balance and every movement; a row opens its document, another fund\'s opens nothing', async () => {
     const { el, text } = await show(AccountDrawer, { accountId: 'box' });
     expect(text('[data-testid="account-balance"]')).toContain('300.00');
+    expect(text('[data-testid="account-funds"]')).toBe('لمن هذا المال؟الصندوق العام260.00 ج.م.صناديق أخرى40.00 ج.م.');
     const asked = calls.find((c) => c.url.endsWith('/account-statement'))!;
     expect(asked.params.get('sort')).toBe('-date');
     expect(asked.params.get('from')! < '2026-01-01' && asked.params.get('to') === TODAY).toBe(true);

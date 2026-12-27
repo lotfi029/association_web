@@ -106,13 +106,14 @@ async function makeFunds(fin, width) {
   const b = await makeFund('b');
   const cash = await fin.createAccount(admin, { nameAr: `KPROOF خزينة ${TAG} ${mark}`, fundId: a });
   const bank = await fin.createAccount(admin, { nameAr: `KPROOF بنك ${TAG} ${mark}`, type: 'Bank', fundId: a, accountNumber: `${TAG}${mark}` });
-  const other = await fin.createAccount(admin, { nameAr: `KPROOF خزينة أخرى ${TAG} ${mark}`, fundId: b });
+  const other = cash; // one box holds both funds' money
   const transfer = async (toAccountId, amount) => (await must('Admin', 'POST', '/api/finance/transfers', {
-    date: today(), amount, fromAccountId: cash, toAccountId, paymentMethod: null, reference: null, notes: `KPROOF تحويل ${TAG}` }, [201])).id;
-  const pay = (accountId, amount) => fin.expense(admin, { accountId, amount, payeeText: names.payee, notes: `KPROOF صرف ${TAG}` });
-  const ids = { income: await fin.income(admin, { accountId: cash, amount: 500, sourceText: names.donor, notes: `KPROOF قبض ${TAG}` }) };
+    date: today(), amount, fundId: a, fromAccountId: cash, toAccountId, paymentMethod: null, reference: null, notes: `KPROOF تحويل ${TAG}` }, [201])).id;
+  const between = (amount) => fin.fundTransfer(admin, { fundId: a, toFundId: b, accountId: cash, amount, notes: `KPROOF تحويل ${TAG}` });
+  const pay = (accountId, amount, fundId = a) => fin.expense(admin, { accountId, fundId, amount, payeeText: names.payee, notes: `KPROOF صرف ${TAG}` });
+  const ids = { income: await fin.income(admin, { accountId: cash, fundId: a, amount: 500, sourceText: names.donor, notes: `KPROOF قبض ${TAG}` }) };
   await fin.submit(admin, ids.income);
-  for (const [key, make] of [['inside', () => transfer(bank, 200)], ['expense', () => pay(cash, 120)], ['across', () => transfer(other, 80)]]) {
+  for (const [key, make] of [['inside', () => transfer(bank, 200)], ['expense', () => pay(cash, 120)], ['across', () => between(80)]]) {
     ids[key] = await make();
     await fin.submit(admin, ids[key]);
   }
@@ -381,12 +382,12 @@ async function stopping(s, name, d, general) {
 
   const admin = await tokenFor('Admin');
   const fin = await finlib();
-  await fin.submit(admin, await d.pay(d.other, 80));
+  await fin.submit(admin, await d.pay(d.other, 80, d.b));
   await openFund(page, d.b);
   await openSettings(page);
   proof.check(`${label}: at zero the button is on`, (await stop.isEnabled()) && (await tid(page, 'fund-stop-blocked').count()) === 0, '');
   // Something arrives while the window is open: the API says so, and the window asks.
-  const late = await fin.income(admin, { accountId: d.other, amount: 5, notes: `KPROOF قبض ${TAG}` });
+  const late = await fin.income(admin, { accountId: d.other, fundId: d.b, amount: 5, notes: `KPROOF قبض ${TAG}` });
   await stop.click();
   await tid(page, 'fund-stop-waiting').waitFor({ timeout: 10000 });
   const said = flat(await tid(page, 'fund-stop-waiting').innerText());

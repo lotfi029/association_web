@@ -7,11 +7,14 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { EntriesApiService } from '@data/finance/entries-api.service';
 import type { EntryItem } from '@data/finance/models/entry.model';
+import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import type { PaymentMethod, UpdateTransactionRequest } from '@data/finance/models/transaction.model';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { ToastBus } from '@util/toast-bus';
 import { AmsEffectBox } from '@ui/effect-box/effect-box';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { accountBalances, documentLegs, effectLines } from '../shared/effect';
 import { isMoney, transactionErrorMessage } from '../shared/finance-errors';
@@ -20,7 +23,7 @@ import { type MissingField, missingFields } from './document-story';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm, focusFormField } from './transaction-form';
 
-const TITLES: Readonly<Record<EditableTransactionType, string>> = { Income: 'قبض جديد', Expense: 'صرف جديد', Transfer: 'تحويل جديد' };
+const TITLES: Readonly<Record<EditableTransactionType, string>> = { Income: 'قبض جديد', Expense: 'صرف جديد', Transfer: 'تحويل جديد', FundTransfer: 'تحويل بين الصناديق' };
 
 /** What a press could not do: what failed, the server's reason, and what is saved now. */
 interface Refusal {
@@ -30,12 +33,13 @@ interface Refusal {
 }
 
 /**
- * «قبض», «صرف» or «تحويل» in one step, in the side window (`ams-quick-create placement="side"`): the short form with its file,
+ * «قبض», «صرف», «تحويل» or «تحويل بين الصناديق» in one step, in the side window (`ams-quick-create placement="side"`): the short form with its file,
  * «ماذا بعد؟» from the chosen account's balance (one accounts call), and two actions:
- * - «ترحيل» (`…Submit` too): `POST /incomes|/expenses|/transfers`, the file, then `submit`, as one press (`DocumentPress`).
+ * - «ترحيل» (`…Submit` too): `POST /incomes|/expenses|/transfers|/fund-transfers`, the file, then `submit`, as one press (`DocumentPress`).
  *   Then this window gives way to the document's own (`app-transaction-drawer`), in the same place.
  * - «حفظ كمسودة»: the same without the submit; the window closes. It needs the date alone: what is missing is asked before
  *   «ترحيل», and a draft with no account waits on the general fund. Without `…Submit` it is the main button.
+ * A fund that is short is asked about here (`FundAsk`): the answer is sent with the submit; «ليس الآن» closes and the draft stays.
  * A press that fails keeps the window and everything typed, says why and what is saved; the next press goes on from there.
  *
  * `Finance.Transactions.Create` gates the window (the page only offers it then, and `send()` re-checks). Settles mode (R2W6,
@@ -43,7 +47,7 @@ interface Refusal {
  */
 @Component({
   selector: 'app-transaction-create-drawer',
-  imports: [AmsQuickCreate, TransactionForm, AmsEffectBox, AmsFileDrop, TransactionDrawer],
+  imports: [AmsQuickCreate, TransactionForm, AmsEffectBox, AmsFileDrop, AmsFundOffer, TransactionDrawer],
   templateUrl: './transaction-create-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
@@ -60,8 +64,10 @@ export class TransactionCreateDrawer {
 
   /** The document to make (`null` = closed). */
   readonly type = input<EditableTransactionType | null>(null);
-  /** The header fund (`null` = every fund in scope): its accounts are offered first. */
-  readonly fundId = input<string | null>(null);
+  /** «تحويل بين الصناديق» opened from a fund: the one it takes from. */
+  readonly fromFundId = input<string | null>(null);
+  /** The same, from a fund below zero: the one it feeds. */
+  readonly toFundId = input<string | null>(null);
   /** R2W6: the open entry this income / expense settles (`?settles=`), or `null`. */
   readonly settlesEntryId = input<string | null>(null);
   /** The window, or the posted document's after it, was closed. */
@@ -71,9 +77,12 @@ export class TransactionCreateDrawer {
 
   /** The posted document, shown in its own window in the place of the form. */
   protected readonly postedId = signal<string | null>(null);
-  protected readonly editing = computed(() => (this.postedId() ? null : this.type()));
+  /** «تحويل بين الصناديق», chosen from inside a new transfer. */
+  private readonly betweenFunds = signal(false);
+  protected readonly kind = computed<EditableTransactionType | null>(() => (this.type() && this.betweenFunds() ? 'FundTransfer' : this.type()));
+  protected readonly editing = computed(() => (this.postedId() ? null : this.kind()));
   protected readonly title = computed(() => {
-    const t = this.type();
+    const t = this.kind();
     return t ? TITLES[t] : '';
   });
 
@@ -88,20 +97,24 @@ export class TransactionCreateDrawer {
     const doc = this.document();
     return doc.id() ? doc.pending(this.fields(), this.file()) : this.fields() !== JSON.stringify(this.blank()) || this.file() !== null;
   });
+  /** «تحويل بين الصناديق» is offered until the transfer between accounts is saved. */
+  protected readonly mayChangeKind = computed(() => !this.document().id());
   protected readonly discardText = computed(() => (this.document().id() ? `${this.draftName()} محفوظة وتبقى في «الحركات». تجاهل ما لم يُحفظ بعدها؟` : 'تجاهل التغييرات؟'));
   protected readonly detailed = signal(false);
   protected readonly refused = signal<Refusal | null>(null);
   private readonly notice = viewChild<ElementRef<HTMLElement>>('notice');
+  /** The fund was short: what it said, and the press to send again. */
+  protected readonly ask = new FundAsk();
+  private readonly funds = inject(FundScopeStore);
   protected readonly settles = signal<EntryItem | null>(null);
   protected readonly settlesError = signal<string | null>(null);
   protected readonly canSubmit = computed(() => this.permissions.has(FinancePermissions.Transactions.Submit));
 
   private readonly balances = accountBalances(
-    () => null,
     () => this.type() !== null,
   );
   protected readonly effectView = computed(() => {
-    const t = this.type();
+    const t = this.kind();
     if (!t) return null;
     const f = this.form();
     const names = this.balances.names();
@@ -123,6 +136,11 @@ export class TransactionCreateDrawer {
       this.type();
       untracked(() => this.reset());
     });
+    // What was asked was about the document as it stood.
+    effect(() => {
+      this.fields();
+      untracked(() => this.ask.clear());
+    });
     effect(() => {
       const id = this.settlesEntryId();
       const open = this.type() !== null;
@@ -135,13 +153,22 @@ export class TransactionCreateDrawer {
   }
 
   private reset(): void {
-    const blank = emptyTransactionForm();
+    const between = this.type() === 'FundTransfer';
+    const blank = { ...emptyTransactionForm(), fundId: between ? this.fromFundId() : null, toFundId: between ? this.toFundId() : null };
+    this.betweenFunds.set(false);
     this.form.set(blank);
     this.blank.set(blank);
     this.file.set(null);
     this.refused.set(null);
     this.postedId.set(null);
     this.document.set(this.newDocument());
+  }
+
+  /** The same window, on what was typed: nothing is saved yet, or only as a transfer between accounts. */
+  protected toBetweenFunds(): void {
+    if (this.document().id()) return;
+    this.betweenFunds.set(true);
+    this.form.update((f) => ({ ...f, accountId: f.accountId ?? f.fromAccountId, fromAccountId: null, toAccountId: null, paymentMethod: null }));
   }
 
   private async loadSettles(id: string): Promise<void> {
@@ -158,18 +185,19 @@ export class TransactionCreateDrawer {
   }
 
   // ─── one press ───────────────────────────────────────────────────────────────────────────
-  protected async send(post: boolean): Promise<void> {
-    const type = this.type();
+  protected async send(post: boolean, consent: FundConsent | null = null): Promise<void> {
+    const type = this.kind();
     if (!type || this.busy() || !this.permissions.has(FinancePermissions.Transactions.Create)) return;
     if (post && !this.canSubmit()) return;
     if (this.settlesEntryId() && !this.settles()) return;
     if (this.incomplete(type, post)) return;
     this.refused.set(null);
+    if (!consent) this.ask.clear();
     const doc = this.document();
-    const result = await doc.press({ post, fields: this.fields(), file: this.file() });
+    const result = await doc.press({ post, fields: this.fields(), file: this.file(), consent });
     if (!result || this.destroyed.destroyed) return;
     // Before the balances are read again: the refusal names the balance it was refused for.
-    if (result.kind === 'failed') this.refuse(result, post);
+    if (result.kind === 'failed' && !this.ask.met(result.error, (answer) => this.send(true, answer))) this.refuse(result, post);
     if (doc.id()) {
       this.balances.reload();
       this.changed.emit();
@@ -186,7 +214,8 @@ export class TransactionCreateDrawer {
   /** What the API would refuse before it saves anything. A draft may lack all but its date. */
   private incomplete(type: EditableTransactionType, post: boolean): boolean {
     const f = this.form();
-    const missing = missingFields({ ...f, type }).filter((m) => (post ? m.field !== 'categoryId' || !this.settlesEntryId() : m.field === 'date'));
+    const fundId = this.settlesEntryId() || !this.funds.canRead() ? undefined : f.fundId;
+    const missing = missingFields({ ...f, fundId, type }).filter((m) => (post ? m.field !== 'categoryId' || !this.settlesEntryId() : m.field === 'date' || (type === 'FundTransfer' && (m.field === 'fundId' || m.field === 'toFundId'))));
     let what: string | null = null;
     let field: MissingField['field'] | undefined = missing[0]?.field;
     if (missing.length) what = `ينقصه قبل ${post ? 'الترحيل' : 'الحفظ'}: ${missing.map((m) => m.label).join('، ')}.`;
@@ -197,6 +226,11 @@ export class TransactionCreateDrawer {
     this.refused.set({ what, why: null, next: this.document().id() ? `${this.draftName()} محفوظة كما كانت.` : null });
     focusFormField(this.host, field);
     return true;
+  }
+
+  protected notNow(): void {
+    this.ask.clear();
+    this.leave();
   }
 
   private refuse({ step, error, unsure }: Extract<PressResult, { kind: 'failed' }>, post: boolean): void {
@@ -245,7 +279,7 @@ export class TransactionCreateDrawer {
       save: async (id) => firstValueFrom(this.api.update(id, await this.edited(id))),
       upload: (id, file) => firstValueFrom(this.api.uploadAttachment(id, file)),
       removeFile: (id) => firstValueFrom(this.api.removeAttachment(id)),
-      submit: (id) => firstValueFrom(this.api.submit(id)),
+      submit: (id, consent) => firstValueFrom(this.api.submit(id, consent)),
       read: (id) => firstValueFrom(this.api.get(id)),
     });
   }
@@ -253,13 +287,9 @@ export class TransactionCreateDrawer {
   private create() {
     const f = this.form();
     const settlesEntryId = this.settlesEntryId();
-    const common = {
-      date: f.date,
-      amount: f.amount ?? 0,
-      paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null,
-      reference: f.reference.trim() || null,
-      notes: f.notes.trim() || null,
-    };
+    const written = { date: f.date, amount: f.amount ?? 0, reference: f.reference.trim() || null, notes: f.notes.trim() || null };
+    if (this.kind() === 'FundTransfer') return this.api.createFundTransfer({ ...written, accountId: f.accountId, fundId: f.fundId ?? '', toFundId: f.toFundId ?? '' });
+    const common = { ...written, paymentMethod: (f.paymentMethod as PaymentMethod | null) ?? null, fundId: settlesEntryId ? null : f.fundId };
     if (this.type() === 'Transfer') return this.api.createTransfer({ ...common, fromAccountId: f.fromAccountId, toAccountId: f.toAccountId });
     const line = { ...common, accountId: f.accountId, categoryId: settlesEntryId ? null : f.categoryId, settlesEntryId };
     const supplierId = settlesEntryId ? null : f.supplierId;
@@ -291,6 +321,8 @@ export class TransactionCreateDrawer {
       notes: f.notes.trim() || null,
       fromAccountId: f.fromAccountId,
       toAccountId: f.toAccountId,
+      fundId: forced ? null : f.fundId,
+      toFundId: f.toFundId,
     };
   }
 }

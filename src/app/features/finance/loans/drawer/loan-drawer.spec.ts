@@ -13,6 +13,14 @@ type Reply = Observable<HttpResponse<unknown>>;
 const ok = (body: unknown): Reply => of(new HttpResponse({ status: 200, body }));
 const LOAN = '/api/finance/loans/l1';
 
+const short = new HttpErrorResponse({
+  status: 409,
+  error: {
+    status: 409, title: 'Finance.FundShort', detail: '', fundName: 'صندوق القرض الحسن', has: 100, needed: 3600, missing: 3500, after: -3500, canTakeRest: true, canGoBelowZero: false, reason: null,
+    generalName: 'صندوق الخير العام', generalHas: 9000, generalAfter: 5500, generalBelowZero: false,
+  },
+});
+
 const schedule = (paid: number) => Array.from({ length: 4 }, (_, i) => ({ seqNo: i + 1, dueDate: `2026-${String(i + 6).padStart(2, '0')}-10`, amount: 900, paidAmount: i < paid ? 900 : 0, state: i < paid ? 'Paid' : i < paid + 2 ? 'Late' : 'Upcoming' }));
 const off = (id: string, reversed = false): LoanWriteOffItem => ({
   id, date: '2026-12-20', amount: 1800, reason: `سبب ${id}`, hasAttachment: true, attachmentFileName: 'قرار.pdf', writtenOffBy: 'e', writtenOffByName: 'منى', writtenOffAtUtc: '2026-12-20T09:00:00Z',
@@ -102,10 +110,11 @@ describe('LoanDrawer', () => {
     });
   });
 
-  async function open(notice: string | null = null): Promise<void> {
+  async function open(notice: string | null = null, refusal: unknown = null): Promise<void> {
     fixture = TestBed.createComponent(LoanDrawer);
     fixture.componentInstance.closed.subscribe(() => (closed += 1));
     fixture.componentRef.setInput('notice', notice);
+    fixture.componentRef.setInput('refusal', refusal);
     fixture.componentRef.setInput('loanId', 'l1');
     await settle();
   }
@@ -167,8 +176,52 @@ describe('LoanDrawer', () => {
     expect([posts(), words(byId('loan-action-error'))]).toEqual([[], 'اختر الحساب الذي يُصرف منه القرض.']);
     fixture.debugElement.query((e) => e.name === 'app-loan-action').componentInstance.account.set('a2');
     await press('loan-payout-save');
-    expect([posts(), sent]).toEqual([[`POST ${LOAN}/payout/post`], [{ accountId: 'a2' }]]);
+    expect([posts(), sent]).toEqual([[`POST ${LOAN}/payout/post`], [{ accountId: 'a2', consent: null }]]);
     expect(words(byId('loan-main'))).toBe('تحصيل قسط');
+  });
+
+  it.each([['by «صرف القرض»', null], ['by the window that registered the loan', short]])('a payout its fund cannot pay, met %s, takes the rest from the general fund here', async (_how, refusal) => {
+    status = 'PayoutPending';
+    answers[`POST ${LOAN}/payout/post`] = () => throwError(() => short);
+    await open(null, refusal);
+    if (!refusal) await press('loan-main');
+    expect(words(byId('fund-offer'))).toContain('3,500.00');
+    const before = posts().length;
+    answers[`POST ${LOAN}/payout/post`] = () => {
+      status = 'Active';
+      return ok(null);
+    };
+    await press('fund-offer-take');
+    expect(posts()).toHaveLength(before + 1);
+    expect(sent.at(-1)).toMatchObject({ consent: { missing: 3500, fromGeneral: true, generalBelowZero: false } });
+    expect([byId('fund-offer'), words(byId('loan-main'))]).toEqual([null, 'تحصيل قسط']);
+  });
+
+  it('another date after the question is another payout: the offer goes', async () => {
+    status = 'Draft';
+    payoutAccountId = null;
+    answers['GET /api/finance/loans/lookups/accounts'] = () => ok([{ id: 'a1', number: 'FAC_1', nameAr: 'الخزينة', type: 'Cash', isMain: true }]);
+    answers[`POST ${LOAN}/payout`] = () => throwError(() => short);
+    await open();
+    await press('loan-main');
+    const account = root().querySelector<HTMLSelectElement>('app-loan-action select')!;
+    account.value = 'a1';
+    account.dispatchEvent(new Event('change'));
+    await settle();
+    await press('loan-payout-save');
+    expect(byId('fund-offer')).not.toBeNull();
+    const reference = root().querySelector<HTMLInputElement>('app-loan-action input:not([type="date"])')!;
+    reference.value = 'شيك 7';
+    reference.dispatchEvent(new Event('input'));
+    await settle();
+    expect(byId('fund-offer')).toBeNull();
+  });
+
+  it('«ليس الآن»: the payout waits, and nothing more is sent', async () => {
+    status = 'PayoutPending';
+    await open(null, short);
+    await press('fund-offer-decline');
+    expect([byId('fund-offer'), posts()]).toEqual([null, []]);
   });
 
   it('the write-off asks for its reason here, says it is at once, and sends the reason', async () => {

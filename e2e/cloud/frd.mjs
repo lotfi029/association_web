@@ -186,6 +186,7 @@ async function register() {
   const create = tid(page, 'transaction-create');
   await create.waitFor();
   await pickAccount(create, cashName);
+  await tid(create, 'tx-fund').locator('select').selectOption(GEN);
   await fill(create, 'البند', (await api('Admin', 'GET', '/api/finance/categories')).data.find((c) => c.code === 'GENERAL-EXP').nameAr);
   await fill(create, 'المبلغ', '150');
   await fill(create, 'البيان', `KPROOF-FRD صرف ${TAG}`);
@@ -546,8 +547,7 @@ async function accounts() {
   await clean(s, 'start cash count', mark);
 
   // reconciliations views. The KPROOF statements live in a fund of this run: an approved reconciliation locks its fund's
-  // entries up to its date (EntryRules.DateRuleAsync), so none touches the general fund other proofs post to. The run
-  // fund holds one matched statement and one draft, which the header-fund check below counts exactly.
+  // entries up to its date (EntryRules.DateRuleAsync), so none touches the general fund other proofs post to.
   const runFund = (await must('Admin', 'POST', '/api/finance/funds', { code: `FRDW${TAG}`.slice(0, 20), nameAr: `KPROOF-FRD صندوق ${TAG}`, notes: null }, [201])).id;
   const statement = async (n, approve) => {
     const acc = await fin.createAccount(admin, { nameAr: `KPROOF-FRD بنك مطابقة ${n} ${TAG}`, type: 'Bank', fundId: runFund, opening: 0, bankName: 'KPROOF', accountNumber: `${TAG}-R${n}` });
@@ -574,20 +574,17 @@ async function accounts() {
   proof.check('the KPROOF matched statement counts in «بلا فرق»', expect.matched >= 1, `${expect.matched}`);
   await clean(s, 'reconciliations views', mark);
 
-  // The header fund narrows the chips and the list alike (the reconciliations API takes no fund: FRD-R3 counts the
-  // picked fund's rows on the client). The run fund: 2 in all, 1 draft, 0 with a difference, 1 matched.
+  // An account carries every fund's money, so the header fund changes nothing here: the same counts with one picked.
   mark = s.net.length;
   await page.locator('#app-shell-fund-scope').selectOption(runFund);
   await settle(page);
-  const inFund = { all: 2, drafts: 1, diff: 0, matched: 1 };
-  for (const [id, n] of Object.entries(inFund)) {
+  for (const [id, n] of Object.entries(expect)) {
     const chip = page.locator(`[data-view="${id}"]`);
     await chip.click();
     await settle(page);
     const badge = chip.locator('[data-testid="view-count"]');
     const shown = (await badge.count()) ? num(await badge.innerText()) : NaN;
-    const rows = await tid(page, 'reconciliations-table').locator('tbody tr', { hasText: 'KPROOF-FRD' }).count();
-    proof.check(`header fund: view «${id}» counts ${n}, and the list shows ${n}`, shown === n && rows === n, `chip ${shown}, rows ${rows}`);
+    proof.check(`header fund: view «${id}» still counts ${n}`, shown === n, `chip ${shown}`);
   }
   await page.locator('#app-shell-fund-scope').selectOption('all');
   await settle(page);
@@ -676,7 +673,7 @@ async function loans() {
   const project = (await must('Admin', 'POST', '/api/finance/loans/projects', { nameAr: `KPROOF-FRD مشروع ${TAG}` }, [201])).id;
   const product = (await must('Admin', 'POST', '/api/finance/loans/products', { nameAr: `KPROOF-FRD تمويل ${TAG}`, amount: 12000, discountRate: 0.1, months: 12, notes: null }, [201])).id;
   const acct = await fin.createAccount(admin, { nameAr: `KPROOF-FRD خزينة القرض ${TAG}`, fundId: LOAN_FUND, opening: 0 });
-  const gift = (await must('Admin', 'POST', '/api/finance/incomes', { date: today, amount: 30000, accountId: acct, categoryId: fin.categoryId('LOAN-DONATIONS'),
+  const gift = (await must('Admin', 'POST', '/api/finance/incomes', { date: today, amount: 30000, accountId: acct, fundId: LOAN_FUND, categoryId: fin.categoryId('LOAN-DONATIONS'),
     paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF', reference: null, notes: `KPROOF-FRD قرض ${TAG}`, kitchenId: null, seasonId: null }, [201])).id;
   await must('Admin', 'POST', `/api/finance/transactions/${gift}/submit`, undefined, [204]);
   const nid = (k) => `2${String(parseInt(TAG, 36) % 1e9).padStart(9, '0')}${String(k).padStart(4, '0')}`;

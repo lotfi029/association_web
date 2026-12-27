@@ -32,7 +32,6 @@ import { viewsKey } from '../shared/views-key';
 
 const columns = (lastCheck: string): readonly TableColumn[] => [
   { key: 'name', label: 'الحساب' },
-  { key: 'fund', label: 'الصندوق' },
   { key: 'balance', label: 'الرصيد', numeric: true },
   { key: 'reconciled', label: lastCheck },
   { key: 'next', label: 'الخطوة التالية' },
@@ -71,10 +70,10 @@ interface AccountForm {
  * one window over this list (`?check=<account>`).
  * FRD (AccountsC): client-side views (the list is not paged) - «كل الحسابات», «الخزائن», «البنوك», «تحتاج جردًا أو مطابقة»,
  * «المعطّلة» - plus the user's own (`ams.views.<employeeId>.facc.accounts`); search by name or number.
- * W8 (prototype v3.5 `vFAcc`) — `GET /accounts?fundId&type` (`Finance.Accounts.View`) with the header fund as `fundId`;
- * «حساب جديد» (`…Manage`): Cash/Bank, the opening balance and its date (create
- * only), bank fields for Bank, the custodian through the finance employee lookup. The drawer (`?open=`) shows the details;
- * an id outside the caller's funds reads «غير موجود أو خارج صناديقك» (the API answers 404).
+ * W8 (prototype v3.5 `vFAcc`) — `GET /accounts` (`Finance.Accounts.View`): every account, whatever the header fund, because any
+ * fund's money may be on it;
+ * «حساب جديد» (`…Manage`): Cash/Bank, the opening balance with its fund and its date (create
+ * only), bank fields for Bank, the custodian through the finance employee lookup. The drawer (`?open=`) shows the details.
  */
 @Component({
   selector: 'app-accounts-list-page',
@@ -106,13 +105,7 @@ export class AccountsListPage {
     this.fundScope.ensureLoaded();
   }
 
-  protected readonly accounts = safeHttpResource<readonly AccountSummary[]>(() => {
-    if (!this.fundScope.ready()) return undefined;
-    const params: Record<string, string> = {};
-    const fundId = this.fundScope.fundIdParam();
-    if (fundId) params['fundId'] = fundId;
-    return { url: '/api/finance/accounts', params };
-  });
+  protected readonly accounts = safeHttpResource<readonly AccountSummary[]>(() => '/api/finance/accounts');
   protected readonly listError = computed(() => {
     const error = this.accounts.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
@@ -222,8 +215,6 @@ export class AccountsListPage {
     switch (key) {
       case 'name':
         return `${row.nameAr} ${row.number}`;
-      case 'fund':
-        return row.fundNameAr;
       case 'balance':
         return money(row.balance);
       case 'reconciled':
@@ -236,16 +227,14 @@ export class AccountsListPage {
   };
 
   // ─── new account ──────────────────────────────────────────────────────────────────────────
-  /** The active funds the caller may put an account in (the header's list; the account rows' funds as a fallback). */
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => {
-    const options = new Map<string, string>();
-    for (const f of this.fundScope.funds()) if (f.isActive) options.set(f.id, f.nameAr);
-    for (const r of safeValue(this.accounts) ?? []) if (!options.has(r.fundId) && !this.fundScope.loaded()) options.set(r.fundId, r.fundNameAr);
-    return [...options.entries()].map(([value, label]) => ({ value, label }));
-  });
+  /** Whose money a starting balance may be. */
+  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'اختر الصندوق' },
+    ...this.fundScope.funds().filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr })),
+  ]);
   protected readonly canCreate = computed(() => this.permissions.has(FinancePermissions.Accounts.Manage));
   protected readonly showCreate = signal(false);
-  protected readonly form = signal<AccountForm>(emptyForm('', todayCairo()));
+  protected readonly form = signal<AccountForm>(emptyForm(todayCairo()));
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
 
@@ -254,7 +243,7 @@ export class AccountsListPage {
       this.showCreate.set(false);
       return;
     }
-    this.form.set(emptyForm(this.fundScope.selectedFundId() ?? this.fundOptions()[0]?.value ?? '', todayCairo()));
+    this.form.set(emptyForm(todayCairo()));
     this.createError.set(null);
     this.showCreate.set(true);
   }
@@ -266,13 +255,17 @@ export class AccountsListPage {
   protected async create(): Promise<void> {
     const f = this.form();
     const bank = f.type === 'Bank';
-    if (!f.nameAr.trim() || !f.fundId || !f.openingDate) {
-      this.createError.set('الاسم والصندوق وتاريخ الرصيد الافتتاحي حقول مطلوبة.');
+    if (!f.nameAr.trim() || !f.openingDate) {
+      this.createError.set('الاسم وتاريخ الرصيد الافتتاحي مطلوبان.');
       return;
     }
     const opening = f.openingBalance ?? 0;
     if (!isMoney(opening)) {
       this.createError.set('الرصيد الافتتاحي مبلغ غير سالب بمنزلتين عشريتين على الأكثر.');
+      return;
+    }
+    if (opening > 0 && !f.fundId) {
+      this.createError.set('اختر الصندوق الذي يملك الرصيد الافتتاحي.');
       return;
     }
     if (bank && (!f.bankName.trim() || !f.accountNumber.trim())) {
@@ -286,7 +279,7 @@ export class AccountsListPage {
         this.api.create({
           nameAr: f.nameAr.trim(),
           type: f.type,
-          fundId: f.fundId,
+          fundId: opening > 0 ? f.fundId : null,
           bankName: bank ? f.bankName.trim() : null,
           bankBranch: bank ? f.bankBranch.trim() || null : null,
           accountNumber: bank ? f.accountNumber.trim() : null,
@@ -297,7 +290,7 @@ export class AccountsListPage {
           notes: f.notes.trim() || null,
         }),
       );
-      this.toast.show('أُنشئ الحساب ورُحّل رصيده الافتتاحي.', 'success');
+      this.toast.show(opening > 0 ? 'أُنشئ الحساب ورُحّل رصيده الافتتاحي.' : 'أُنشئ الحساب.', 'success');
       this.showCreate.set(false);
       this.onChanged();
       this.drawer.open(id);
@@ -314,11 +307,11 @@ export class AccountsListPage {
   }
 }
 
-function emptyForm(fundId: string, today: string): AccountForm {
+function emptyForm(today: string): AccountForm {
   return {
     nameAr: '',
     type: 'Cash',
-    fundId,
+    fundId: '',
     openingBalance: 0,
     openingDate: today,
     bankName: '',

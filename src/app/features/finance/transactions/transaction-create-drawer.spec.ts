@@ -10,11 +10,10 @@ import { TransactionCreateDrawer } from './transaction-create-drawer';
 import type { EditableTransactionType } from './transaction-form';
 
 const API = '/api/finance/transactions';
-const account = (id: string, nameAr: string, fund: 'General' | 'Kitchen') => ({
-  id, number: id, nameAr, type: 'Cash', fundId: fund, fundNameAr: fund === 'General' ? 'صندوق الخير العام' : 'صندوق المطبخ', fundKind: fund, balance: 500,
-});
-const KITCHEN = account('k', 'خزينة المطبخ', 'Kitchen');
-const MAIN = account('g', 'الخزينة الرئيسية', 'General');
+const account = (id: string, nameAr: string, isMain = false) => ({ id, number: id, nameAr, type: 'Cash', balance: 500, isMain });
+const KITCHEN = account('k', 'خزينة المطبخ');
+const MAIN = account('g', 'الخزينة الرئيسية', true);
+const FUNDS = [['General', 'صندوق الخير العام'], ['Kitchen', 'صندوق المطبخ']].map(([id, nameAr]) => ({ id, code: id, nameAr, kind: id, isActive: true }));
 
 @Component({
   imports: [TransactionCreateDrawer],
@@ -36,6 +35,7 @@ type Step = 'create' | 'save' | 'file' | 'submit';
 /** The window over the real HTTP client; only the wire is faked. */
 describe('TransactionCreateDrawer', () => {
   let calls: HttpRequest<unknown>[];
+  let consents: unknown[];
   let accounts: readonly ReturnType<typeof account>[];
   let held: (permission: string) => boolean;
   /** Each fails its next call, once. */
@@ -46,6 +46,7 @@ describe('TransactionCreateDrawer', () => {
   beforeEach(() => {
     localStorage.clear();
     calls = [];
+    consents = [];
     // The kitchen's first, so the order on screen is the window's own.
     accounts = [KITCHEN, MAIN];
     held = () => true;
@@ -62,10 +63,12 @@ describe('TransactionCreateDrawer', () => {
     };
     const handle = (req: HttpRequest<unknown>): Observable<HttpResponse<unknown>> => {
       calls.push(req);
-      const fund = req.params.get('fundId');
+      if (req.method === 'POST' && req.url.endsWith('/submit')) consents.push((req.body as { consent?: unknown } | null)?.consent ?? null);
       switch (`${req.method} ${req.url}`) {
         case 'GET /api/finance/lookups/accounts':
-          return ok(accounts.filter((a) => !fund || a.fundId === fund));
+          return ok(accounts);
+        case 'GET /api/finance/funds':
+          return ok(FUNDS);
         case 'GET /api/finance/lookups/categories':
           return ok(['c', 'other'].map((id) => ({ id, code: id, nameAr: `بند ${id}`, direction: 'Expense', appliesTo: 'AnyFund', parentId: null })));
         case 'GET /api/finance/accounts':
@@ -75,6 +78,7 @@ describe('TransactionCreateDrawer', () => {
         case 'POST /api/finance/incomes':
         case 'POST /api/finance/expenses':
         case 'POST /api/finance/transfers':
+        case 'POST /api/finance/fund-transfers':
           return act('create');
         case `PUT ${API}/d1/attachment`:
           return act('file', { hasAttachment: true });
@@ -140,7 +144,7 @@ describe('TransactionCreateDrawer', () => {
       await settle();
       return [...el.querySelectorAll<HTMLElement>('[role="option"]')];
     };
-    const names = async (label: string) => (await options(label)).map((o) => o.textContent!.trim().split(' — ')[0]);
+    const names = async (label: string) => (await options(label)).map((o) => o.textContent!.trim().split(' (')[0]);
     const pick = async (label: string, name: string) => {
       const option = (await options(label)).find((o) => o.textContent!.includes(name))!;
       option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
@@ -155,6 +159,7 @@ describe('TransactionCreateDrawer', () => {
     const expense = async () => {
       await fill('المبلغ', '40');
       await pick('الحساب', MAIN.nameAr);
+      await fill('الصندوق', 'General');
       await fill('البند', 'c');
     };
     const windows = () => el.querySelectorAll('[data-testid="drawer-window"]').length;
@@ -189,22 +194,12 @@ describe('TransactionCreateDrawer', () => {
     await w.settle();
   });
 
-  it('«قبض» starts with no account, on the general fund, whose accounts come first', async () => {
-    const w = await open('Income');
-    expect(w.el.querySelector('h2')!.textContent!.trim()).toBe('قبض جديد');
-    expect([w.field('الحساب').value, w.text('tx-fund-name')]).toEqual(['', MAIN.fundNameAr]);
-    expect(await w.names('الحساب')).toEqual([MAIN.nameAr, KITCHEN.nameAr]);
-    await w.pick('الحساب', KITCHEN.nameAr);
-    expect(w.text('tx-fund-name')).toBe(KITCHEN.fundNameAr);
-  });
-
-  it.each([
-    ['Expense', [KITCHEN, MAIN]],
-    ['Income', [KITCHEN]], // a caller who cannot see the general fund; the one account is not chosen for them
-  ] as const)('«%s» with %o starts with neither an account nor a fund', async (type, seen) => {
-    accounts = seen;
+  it.each(['Income', 'Expense'] as const)('«%s» starts with neither an account nor a fund, and an account never brings one', async (type) => {
     const w = await open(type);
-    expect([w.field('الحساب').value, w.text('tx-fund')]).toEqual(['', 'الصندوقيظهر بعد اختيار الحساب']);
+    expect([w.field('الحساب').value, w.field('الصندوق').value]).toEqual(['', '']);
+    expect(await w.names('الحساب')).toEqual([KITCHEN.nameAr, MAIN.nameAr]);
+    await w.pick('الحساب', KITCHEN.nameAr);
+    expect(w.field('الصندوق').value).toBe('');
   });
 
   it('a failed upload keeps everything, posts nothing and says so; the next press goes on from there', async () => {
@@ -235,7 +230,7 @@ describe('TransactionCreateDrawer', () => {
     expect(w.text('dialog-discard')).toContain('المسودة EXP_0001 محفوظة وتبقى في «الحركات»');
     await w.press('quick-second');
     expect(writes()).toEqual([MAKE, POST, SAVE, POST]);
-    expect(sent('PUT', '/d1')).toMatchObject({ amount: 30, accountId: 'g', categoryId: 'c' });
+    expect(sent('PUT', '/d1')).toMatchObject({ amount: 30, accountId: 'g', categoryId: 'c', fundId: 'General' });
   });
 
   it('a clean window closes at once; typed values, or a file alone, ask first', async () => {
@@ -255,7 +250,7 @@ describe('TransactionCreateDrawer', () => {
   it('what is missing is named before anything is sent, and the focus goes to it', async () => {
     const w = await open('Expense');
     await w.press('quick-second');
-    expect(w.text('transaction-create-error')).toBe('ينقصه قبل الترحيل: الحساب، البند، المبلغ.');
+    expect(w.text('transaction-create-error')).toBe('ينقصه قبل الترحيل: الحساب، البند، الصندوق، المبلغ.');
     expect(document.activeElement).toBe(w.field('الحساب'));
     expect(writes()).toEqual([]);
   });
@@ -289,15 +284,69 @@ describe('TransactionCreateDrawer', () => {
     expect([w.host.changes, w.host.closes, w.windows()]).toEqual([1, 1, 0]);
   });
 
-  it('a transfer names both funds and says when the money changes fund', async () => {
+  it('a transfer between accounts keeps one fund', async () => {
     const w = await open('Transfer');
     await w.pick('من حساب', MAIN.nameAr);
     await w.pick('إلى حساب', KITCHEN.nameAr);
-    expect([w.text('tx-fund-from'), w.text('tx-fund-to')]).toEqual(['الصندوق: صندوق الخير العام', 'الصندوق: صندوق المطبخ']);
-    expect(w.text('tx-transfer-note')).toBe('ينقل هذا التحويل المال بين صندوقين: من «صندوق الخير العام» إلى «صندوق المطبخ».');
+    await w.fill('الصندوق', 'General');
     await w.fill('المبلغ', '40');
     await w.press('quick-second');
-    expect(sent('POST', '/transfers')).toMatchObject({ fromAccountId: 'g', toAccountId: 'k', amount: 40 });
+    expect(sent('POST', '/transfers')).toMatchObject({ fromAccountId: 'g', toAccountId: 'k', fundId: 'General', amount: 40 });
+  });
+
+  it('from a transfer to «تحويل بين الصناديق»: one account, two funds that differ, and nothing is saved without them', async () => {
+    const w = await open('Transfer');
+    await w.fill('المبلغ', '40');
+    w.by('tx-between-funds')!.querySelector('button')!.click();
+    await w.settle();
+    expect(w.el.querySelector('h2')!.textContent!.trim()).toBe('تحويل بين الصناديق');
+    await w.press('dialog-save');
+    expect(w.text('transaction-create-error')).toBe('ينقصه قبل الحفظ: من صندوق، إلى صندوق.');
+    await w.fill('من صندوق', 'General');
+    expect([...w.field('إلى صندوق').querySelectorAll<HTMLOptionElement>('option')].map((o) => o.value)).not.toContain('General');
+    await w.fill('إلى صندوق', 'Kitchen');
+    await w.pick('المال موجود في', MAIN.nameAr);
+    await w.press('quick-second');
+    expect(sent('POST', '/fund-transfers')).toMatchObject({ fundId: 'General', toFundId: 'Kitchen', accountId: 'g', amount: 40 });
+  });
+
+  const short = (missing: number) => {
+    fails.submit = {
+      status: 409,
+      error: {
+        status: 409, title: 'Finance.FundShort', detail: '', fundName: 'صندوق المطبخ', has: 40 - missing, needed: 40, missing, after: -missing, canTakeRest: true, canGoBelowZero: false, reason: null,
+        generalName: 'صندوق الخير العام', generalHas: 900, generalAfter: 900 - missing, generalBelowZero: false,
+      },
+    };
+  };
+
+  it('a short fund: the rest is offered here, and asked again when more is missing by then', async () => {
+    const w = await open('Expense');
+    await w.expense();
+    short(15);
+    await w.press('quick-second');
+    expect([w.by('fund-offer') !== null, w.by('transaction-create-error')]).toEqual([true, null]);
+    short(20);
+    await w.press('fund-offer-take');
+    expect(w.text('fund-offer-figures')).toContain('20.00');
+    await w.press('fund-offer-take');
+    expect(consents).toEqual([null, { missing: 15, fromGeneral: true, generalBelowZero: false }, { missing: 20, fromGeneral: true, generalBelowZero: false }]);
+    expect(writes()).toEqual([MAKE, POST, POST, POST]);
+    expect(w.by('tx-path')).not.toBeNull();
+  });
+
+  it('«ليس الآن» closes the window and the draft stays; another amount drops the offer', async () => {
+    const w = await open('Expense');
+    await w.expense();
+    short(15);
+    await w.press('quick-second');
+    await w.fill('المبلغ', '30');
+    expect(w.by('fund-offer')).toBeNull();
+    short(5);
+    await w.press('quick-second');
+    await w.press('fund-offer-decline');
+    expect([w.host.closes, w.host.changes > 0, w.windows()]).toEqual([1, true, 0]);
+    expect(writes()).toEqual([MAKE, POST, SAVE, POST]);
   });
 
   it('the party is one of three: choosing another kind drops the one before it', async () => {
@@ -321,18 +370,17 @@ describe('TransactionCreateDrawer', () => {
   it('settles mode: the entry’s fund, party and category are forced, on a later edit of the draft too', async () => {
     const w = await open('Expense', 'e1');
     expect(w.text('settles-banner')).toContain('يسدد: ENT_1');
-    expect([w.by('tx-party'), w.field('المبلغ').value, w.text('tx-fund-name')]).toEqual([null, '40', MAIN.fundNameAr]);
+    expect([w.by('tx-party'), w.field('المبلغ').value, w.text('tx-fund-name')]).toEqual([null, '40', 'صندوق الخير العام']);
     await w.press('dialog-cancel');
     expect(w.host.closes).toBe(1); // what the entry filled is not typed
 
     await w.show('Expense', 'e1');
-    expect(await w.names('الحساب')).toEqual([MAIN.nameAr]);
     await w.pick('الحساب', MAIN.nameAr);
     refuse('submit', 'Entry.OverSettled');
     await w.press('quick-second');
     await w.fill('المبلغ', '30');
     await w.press('quick-second');
-    expect(sent('POST', '/expenses')).toMatchObject({ settlesEntryId: 'e1', payeeText: null });
-    expect(sent('PUT', '/d1')).toMatchObject({ amount: 30, categoryId: 'forced', payeeText: 'مورد المستحق' });
+    expect(sent('POST', '/expenses')).toMatchObject({ settlesEntryId: 'e1', payeeText: null, fundId: null });
+    expect(sent('PUT', '/d1')).toMatchObject({ amount: 30, categoryId: 'forced', payeeText: 'مورد المستحق', fundId: null });
   });
 });

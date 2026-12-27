@@ -44,7 +44,7 @@ const BLOCKING: Readonly<Record<string, string>> = {
  * «تحصيل قسط»: the one collection form (`ams-quick-create`, at the side), behind every «تحصيل» button: «المطلوب الآن», the
  * loans list, the loan's window, and the page action, which adds the borrower picker.
  * - The amount starts at what the loan itself says is due (`suggestedAmount`: the late amount, else what is unpaid up to today,
- *   else what is left of the next installment), so every opener suggests the same. Date (≤ today); account (the loan-fund accounts of
+ *   else what is left of the next installment), so every opener suggests the same. Date (≤ today); account (those of
  *   `/loans/lookups/accounts`: the last one this user collected into, kept in `localStorage`, else the only one); method; notes.
  * - The live preview `GET /loans/{id}/collections/preview` (300 ms) says what the amount covers, one line for each
  *   installment, what stays on the loan, and the check: «✔ سليم» or «⚠ المبلغ يختلف عن القسط». A blocking check
@@ -233,7 +233,7 @@ export class CollectDialog {
       const options = this.accountOptions();
       untracked(() => {
         if (this.accountId() || options.length === 0) return;
-        // The fund's main box always; without one, the last box used here, else the only one there is.
+        // The association's main box always; without one, the last box used here, else the only one there is.
         const main = safeValue(this.accounts)?.find((a) => a.isMain)?.id;
         const stored = this.storedAccount();
         this.suggestedAccount.set(main ?? (options.some((o) => o.value === stored) ? stored : options.length === 1 ? options[0].value : null));

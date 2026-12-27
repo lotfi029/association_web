@@ -66,7 +66,7 @@
           <ams-field
             label="أين وُضع المبلغ؟"
             kind="select"
-            hint="الخزينة أو البنك الذي دخله المبلغ (حسابات صندوق القرض)"
+            hint="الخزينة أو البنك الذي دخله المبلغ"
             [options]="accountOptions()"
             [value]="accountId() ?? ''"
             (valueChange)="accountId.set($any($event))"

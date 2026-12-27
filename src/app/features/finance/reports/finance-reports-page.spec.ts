@@ -86,14 +86,14 @@ describe('FinanceReportsPage', () => {
     expect(reportCalls('account-statement')).toEqual([]);
   });
 
-  it('another fund clears the account, which belongs to one fund', async () => {
+  it('another fund keeps the account, which serves every fund', async () => {
     const { el, settle } = await open('r=register&f.fundId=F1&f.accountId=A1');
     const fund = el.querySelector<HTMLSelectElement>('[data-filter="fundId"] select')!;
     fund.value = 'F2';
     fund.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
     expect(address()['f.fundId']).toBe('F2');
-    expect(address()['f.accountId']).toBeUndefined();
+    expect(address()['f.accountId']).toBe('A1');
   });
 
   it('a change names the header fund in the address though it is «كل الصناديق» for this user', async () => {

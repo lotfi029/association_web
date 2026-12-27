@@ -137,7 +137,7 @@ try {
     const balance0 = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
     const category = await categoryByCode('LOAN-DONATIONS');
     const income = (await must('Admin', 'POST', '/api/finance/incomes', {
-      date: today(), amount: 50000, accountId: seededId, categoryId: category.id, paymentMethod: null, sourceSupplierId: null,
+      date: today(), amount: 50000, accountId: seededId, fundId: loanFund.id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null,
       sourceText: 'KPROOF-LD متبرع', reference: null, notes: `KPROOF-LD ${TAG}`, kitchenId: null, seasonId: null,
     })).id;
     await must('Admin', 'POST', `/api/finance/transactions/${income}/submit`, {});
@@ -309,7 +309,7 @@ try {
       custodianEmployeeId: null, openingBalance: 0, openingDate: today(), notes: 'KPROOF-LD الخطوة 7',
     })).id;
     const left = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
-    const trf = (await must('Admin', 'POST', '/api/finance/transfers', { date: today(), amount: left, fromAccountId: seededId, toAccountId: sink, paymentMethod: null, reference: null, notes: `KPROOF-LD ${TAG}` })).id;
+    const trf = (await must('Admin', 'POST', '/api/finance/transfers', { date: today(), amount: left, fundId: loanFund.id, fromAccountId: seededId, toAccountId: sink, paymentMethod: null, reference: null, notes: `KPROOF-LD ${TAG}` })).id;
     await must('Admin', 'POST', `/api/finance/transactions/${trf}/submit`, {});
     await must('FinanceManager', 'POST', `/api/finance/transactions/${trf}/approve`, {});
     log(`step 7: moved ${left} out of «${SEEDED}» (scratch database), then deactivated it`);

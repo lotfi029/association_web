@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FinancePermissions } from '@core/permissions/permissions';
-import { accountNextStep, accountsToCheck, checkedToday, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, reviewRoute, transactionNextStep, type EntryStepRow, type ReviewRow, type TransactionStepRow } from './next-step';
+import { mayCheckAccounts, accountNextStep, accountsToCheck, checkedToday, collectionNextStep, loanNextStep, reconciliationNextStep, reconciliationResult, entryNextStep, entrySettleState, needsReconciliation, reviewRoute, transactionNextStep, type EntryStepRow, type ReviewRow, type TransactionStepRow } from './next-step';
 
 const ALL = () => true;
 const row = (patch: Partial<TransactionStepRow>): TransactionStepRow => ({
@@ -29,6 +29,17 @@ describe('transactionNextStep (FRD)', () => {
     expect(transactionNextStep(row({ status: 'PendingApproval', amount: 0 }), ALL)?.label).toBe('أكمل البيانات');
     expect(transactionNextStep(row({ categoryId: null }), ALL)?.label).toBe('أكمل البيانات');
     expect(transactionNextStep(row({ type: 'Transfer', accountId: null, categoryId: null, fromAccountId: 'a', toAccountId: null }), ALL)?.label).toBe('أكمل البيانات');
+  });
+
+  it('a transfer between funds asks to be completed only without the account the money is in', () => {
+    const between = { type: 'FundTransfer' as const, categoryId: null };
+    expect(transactionNextStep(row({ ...between, accountId: null }), ALL)?.label).toBe('أكمل البيانات');
+    expect(transactionNextStep(row(between), ALL)?.label).toBe('ترحيل');
+  });
+
+  it('a count needs all the funds: an account holds money of each', () => {
+    const { Reconciliation, Funds } = FinancePermissions;
+    expect([ALL, (p: string) => p !== Funds.AllFunds, (p: string) => p !== Reconciliation.Prepare].map(mayCheckAccounts)).toEqual([true, false, false]);
   });
 
   it('a Draft that needs review asks to complete it', () => {

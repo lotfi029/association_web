@@ -266,6 +266,9 @@
     <section class="diff" [class.diff--short]="(difference() ?? 0) < 0" data-testid="check-difference">
       <strong class="diff__text" role="status">{{ text }}</strong>
       <span>تُسجَّل «تسوية فرق» بتاريخ {{ formatDateOnly(day()) }}.</span>
+      @if (fundOptions().length > 0) {
+        <ams-field label="على أي صندوق؟" kind="select" [disabled]="busy()" [options]="fundOptions()" [value]="fundId()" (valueChange)="setFund($any($event))" data-testid="check-fund" />
+      }
       <ams-field label="سبب الفرق" [disabled]="busy()" [error]="reasonError()" [value]="reason()" (valueChange)="setReason($event)" data-testid="check-reason" />
     </section>
   } @else {

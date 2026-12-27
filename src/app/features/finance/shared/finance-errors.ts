@@ -59,12 +59,12 @@ export const TRANSACTION_WAY_OUT: Readonly<Record<string, string>> = {
   'Finance.AccountRequired': 'اختر الحساب في المسودة ثم احفظها قبل الترحيل.',
   'Finance.AmountRequired': 'أدخل مبلغ المسودة (أكبر من صفر) ثم احفظها قبل الترحيل.',
   'Finance.CategoryRequired': 'اختر البند في المسودة ثم احفظها قبل الترحيل.',
-  'Finance.KitchenOnlyOnKitchenFund': 'المطبخ والموسم لحركات صندوق المطبخ فقط — أزل المطبخ والموسم أو اختر حسابًا من صندوق المطبخ.',
+  'Finance.KitchenOnlyOnKitchenFund': 'المطبخ والموسم لحركات صندوق المطبخ فقط — أزل المطبخ والموسم أو اختر صندوق المطبخ.',
   // R2W6: a settling income / expense (`settlesEntryId`).
   'Entry.OverSettled':
     'المبلغ أكبر من المتبقي على المستحق (بعد السدادات التي تنتظر الترحيل) — أدخل مبلغًا أقل.',
   'Entry.SettlementInvalid':
-    'لا يمكن ربط هذا المستند بالمستحق — يجب أن يكون المستحق مُرحّلًا، والحساب من صندوقه.',
+    'لا يمكن ربط هذا المستند بالمستحق — يجب أن يكون المستحق مُرحّلًا ومن الصندوق نفسه.',
   'Finance.SeasonNotOfKitchen':
     'الموسم المختار لا يتبع هذا المطبخ — اختر موسمًا من مواسم المطبخ نفسه أو أزل الموسم.',
   // R2W-FU4 (R2-FIX-2 F-3): reversing a collection of a written-off loan.

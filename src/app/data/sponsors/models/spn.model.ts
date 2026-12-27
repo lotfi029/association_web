@@ -458,6 +458,7 @@ export interface SpnDueRow {
 
 export interface SpnDueList {
   readonly to: string;
+  /** How many due rows there are (not money); `rows` holds the first 10,000 of them. */
   readonly total: number;
   readonly cashTotal: number;
   readonly heldTotal: number;

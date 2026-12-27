@@ -485,7 +485,8 @@ export class SpnReportsTab {
       { key: 'collected', label: 'المحصّل', value: money(s.collected) },
       { key: 'cash', label: 'المصروف نقدًا', value: money(s.spentCash) },
       { key: 'goods', label: 'قيمة العيني', value: money(s.spentGoodsValue) },
-      { key: 'balance', label: 'رصيد الصندوق', value: money(s.fundBalance) },
+      { key: 'balance', label: 'المتبقي من المحصّل', value: money(s.fundBalance) },
+      ...(s.realBalance != null ? [{ key: 'real', label: 'رصيد الصندوق', value: money(s.realBalance) }] : []),
       { key: 'deficit', label: 'العجز', value: money(s.deficit), tone: s.deficit > 0 ? 'danger' : null },
     ];
   });

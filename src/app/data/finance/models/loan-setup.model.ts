@@ -95,6 +95,8 @@ export interface LoanAccountLookupItem {
   readonly number: string;
   readonly nameAr: string;
   readonly type: string;
+  /** The fund's main box; it comes first. */
+  readonly isMain?: boolean;
 }
 
 export interface LoanProductLookupItem {

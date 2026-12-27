@@ -248,7 +248,7 @@ export class SpnDueTab {
     const d = this.due.value();
     if (!d) return [];
     return [
-      { key: 'total', label: 'إجمالي المستحق', value: money(d.total) },
+      { key: 'total', label: 'إجمالي المستحق', value: money(d.dueTotal) },
       { key: 'cash', label: 'منه نقدي', value: money(d.cashTotal) },
       { key: 'held', label: 'معلّق (بلا تمويل)', value: money(d.heldTotal), tone: d.heldTotal > 0 ? 'warn' : null },
       { key: 'rows', label: 'البنود', value: String(d.rows.length) },

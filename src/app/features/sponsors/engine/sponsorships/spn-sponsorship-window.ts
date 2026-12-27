@@ -133,7 +133,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
               }
             </div>
           }
-          <p class="muted">حتى <ams-date [value]="m.asOf" /> — رصيد الصندوق {{ money(m.fund.balance) }}</p>
+          <p class="muted" data-testid="spn-money-as-of">حتى <ams-date [value]="m.asOf" />@if (m.fund.realBalance != null) { — رصيد الصندوق {{ money(m.fund.realBalance) }}}</p>
           </section>
         }
 
@@ -145,7 +145,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
             <ams-button variant="ghost" size="sm" (click)="openMember(null)" data-testid="spn-sp-member-add">إضافة عضو</ams-button>
           }
         </h3>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="الأعضاء">
           <table class="sp-table" data-testid="spn-sp-members">
             <thead><tr><th>الكفيل</th><th>المشاركة</th><th>يدفع</th><th>المبلغ</th><th>المطلوب</th><th>المدفوع</th><th>المتأخر</th><th>مقدمًا</th><th>الحالة</th><th></th></tr></thead>
             <tbody>
@@ -200,7 +200,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
             <ams-button variant="ghost" size="sm" (click)="openAssign()" data-testid="spn-sp-assign">إسناد احتياج</ams-button>
           }
         </h3>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="الاحتياجات">
           <table class="sp-table" data-testid="spn-sp-assignments">
             <thead><tr><th>الاحتياج</th><th>المستفيد</th><th>الفرد</th><th>الطبيعة</th><th>على</th><th>التكلفة</th><th>من</th><th>إلى</th><th></th></tr></thead>
             <tbody>
@@ -239,7 +239,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
             <ams-button variant="ghost" size="sm" (click)="openPayment(null)" data-testid="spn-sp-payment">تسجيل دفعة</ams-button>
           }
         </h3>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="الدفعات">
           <table class="sp-table" data-testid="spn-sp-payments">
             <thead><tr><th>الرقم</th><th>الكفيل</th><th>المبلغ</th><th>التاريخ</th><th>المرجع</th><th>الحالة</th><th></th></tr></thead>
             <tbody>
@@ -318,7 +318,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
       @if (statement(); as s) {
         <p>المطلوب {{ money(s.member.required) }} — المدفوع {{ money(s.member.paid) }} — المتأخر {{ money(s.member.late) }} — مقدمًا {{ money(s.member.advance) }}</p>
         <h3 class="sec">الاستحقاقات</h3>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="الاستحقاقات">
           <table class="sp-table">
             <thead><tr><th>اليوم</th><th>البند</th><th>المبلغ</th><th>المغطى</th><th></th></tr></thead>
             <tbody>
@@ -337,7 +337,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
           </table>
         </div>
         <h3 class="sec">الدفعات</h3>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0" role="region" aria-label="دفعات العضو">
           <table class="sp-table">
             <thead><tr><th>الرقم</th><th>التاريخ</th><th>المبلغ</th><th>الحالة</th></tr></thead>
             <tbody>
@@ -424,7 +424,7 @@ export class SpnSponsorshipWindow {
       { key: 'pending', label: 'دفعات معلقة', value: money(m.pending) },
       { key: 'late', label: 'المتأخر', value: money(late), tone: late > 0 ? 'danger' : null },
       { key: 'spent', label: 'المصروف', value: money(m.spent) },
-      { key: 'balance', label: 'رصيد الصندوق', value: money(m.fund.balance), tone: m.fund.balance < 0 ? 'danger' : null },
+      { key: 'balance', label: 'المتبقي من المحصّل', value: money(m.fund.balance), tone: m.fund.balance < 0 ? 'danger' : null },
     ];
   });
 

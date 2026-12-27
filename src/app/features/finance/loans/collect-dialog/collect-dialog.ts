@@ -233,8 +233,10 @@ export class CollectDialog {
       const options = this.accountOptions();
       untracked(() => {
         if (this.accountId() || options.length === 0) return;
+        // The fund's main box always; without one, the last box used here, else the only one there is.
+        const main = safeValue(this.accounts)?.find((a) => a.isMain)?.id;
         const stored = this.storedAccount();
-        this.suggestedAccount.set(options.some((o) => o.value === stored) ? stored : options.length === 1 ? options[0].value : null);
+        this.suggestedAccount.set(main ?? (options.some((o) => o.value === stored) ? stored : options.length === 1 ? options[0].value : null));
         this.accountId.set(this.suggestedAccount());
       });
     });

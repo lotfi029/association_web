@@ -206,6 +206,12 @@
         </div>
       }
 
+      @case ('fin') {
+        @if (canSeeMoney()) {
+          <app-supplier-money [supplierId]="d.id" />
+        }
+      }
+
       @case ('spn') {
         @if (canSeeSponsorships()) {
           <app-supplier-sponsorships [supplierId]="d.id" />

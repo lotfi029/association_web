@@ -43,6 +43,7 @@ export class TransactionsApiService {
     set('search', filters.search?.trim());
     set('partyType', filters.partyType);
     set('partyId', filters.partyId);
+    set('supplierId', filters.supplierId);
     set('createdByMe', filters.createdByMe);
     set('page', filters.page ?? 1);
     set('size', filters.size ?? 20);

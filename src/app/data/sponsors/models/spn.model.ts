@@ -367,7 +367,10 @@ export interface SpnFundMoney {
   readonly received: number;
   readonly spent: number;
   readonly pending: number;
+  /** Received − spent across the fund's sponsorships: «المتبقي من المحصّل». */
   readonly balance: number;
+  /** What the fund itself holds; null for whoever may not see it. */
+  readonly realBalance?: number | null;
 }
 
 export interface SpnMemberMoney {
@@ -461,6 +464,8 @@ export interface SpnDueList {
   readonly total: number;
   readonly cashTotal: number;
   readonly heldTotal: number;
+  /** The rows' money, cash and goods, held or not (`total` counts them). */
+  readonly dueTotal: number;
   readonly rows: readonly SpnDueRow[];
 }
 
@@ -649,7 +654,9 @@ export interface SpnSponsorshipReport {
   readonly collected: number;
   readonly spentCash: number;
   readonly spentGoodsValue: number;
+  /** «المتبقي من المحصّل», as in `SpnFundMoney.balance`. */
   readonly fundBalance: number;
+  readonly realBalance?: number | null;
   readonly deficit: number;
   readonly members: readonly SpnReportMember[];
   readonly needs: readonly SpnReportNeedRow[];

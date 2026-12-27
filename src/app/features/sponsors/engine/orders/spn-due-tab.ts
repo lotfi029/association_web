@@ -20,7 +20,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
-import { addDays, formatDateOnly, inclusiveDayCount, todayCairo } from '@util/date';
+import { formatDateOnly, inclusiveDayCount, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
@@ -168,8 +168,9 @@ export class SpnDueTab {
   protected readonly sponsorshipId = signal<string | null>(null);
   protected readonly sponsorshipLabel = signal<string | null>(null);
   protected readonly fundId = signal<string | null>('');
-  protected readonly from = signal(todayCairo());
-  protected readonly to = signal(addDays(todayCairo(), 30));
+  /** Opens on everything due up to today: overdue rows count, and the API answers none after today. */
+  protected readonly from = signal('');
+  protected readonly to = signal(this.today);
   protected readonly kind = signal<string | null>('');
 
   protected readonly sponsorshipSearch: SpnSearch = async (text) => {

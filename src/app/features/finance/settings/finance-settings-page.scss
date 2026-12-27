@@ -21,14 +21,14 @@
   &__key {
     .group {
       margin-inline-start: var(--s2);
-      font-size: 12px;
+      font-size: var(--fs-label);
       color: var(--text-3);
     }
 
     .meta {
       display: block;
       margin-top: var(--s1);
-      font-size: 12px;
+      font-size: var(--fs-label);
       color: var(--text-2);
     }
   }
@@ -51,7 +51,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s2);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .sr-only {
@@ -63,10 +63,3 @@
   white-space: nowrap;
 }
 
-// R2W7: a date setting with its «مقفلة» state (`(none)`).
-.date-setting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2);
-}

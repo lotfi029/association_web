@@ -323,6 +323,10 @@ export const LEGACY_RULES: readonly LegacyRule[] = [
   { from: '/finance/settings', to: '/finance/funds', when: (q) => q['tab'] === 'funds', drop: ['tab'] },
   { from: '/finance/settings', to: '/finance/funds', when: (q) => !q['tab'] && (!!q['open'] || !!q['new']), drop: ['tab'] },
   { from: '/finance/settings', to: '/finance/settings', query: { tab: 'categories' }, when: (q) => !q['tab'], orFirstAllowedTab: true },
+  // association_docs#224, #225: the simple entries, the open amounts and the party accounts are gone; «الحركات» holds the documents.
+  // A tab's address opened a record or a form of its own, which means nothing on the register.
+  { from: '/finance/transactions', to: '/finance/transactions', query: { tab: 'register' }, when: (q) => ['entries', 'open', 'parties'].includes(q['tab'] ?? ''), drop: ['open', 'new', 'view', 'page', 'pageSize', 'search', 'status', 'type'] },
+  { from: '/finance/entries/:id', to: '/finance/transactions', query: { tab: 'register' }, drop: ['open'] },
   // SPN: the old Finance sponsorships and programs are gone (their records too) - land on the engine's list.
   { from: '/finance/sponsorships', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },
   { from: '/finance/sponsorships/:id', to: '/sponsorships', query: { tab: 'sponsorships' }, drop: ['tab', 'open'] },

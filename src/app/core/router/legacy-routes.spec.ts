@@ -195,6 +195,21 @@ describe('legacy routes (D1)', () => {
     expect(legacyUrl(to)).toBe(to);
   });
 
+  it.each([
+    ['/finance/transactions?tab=entries', '/finance/transactions?tab=register'],
+    ['/finance/transactions?tab=entries&open=e1', '/finance/transactions?tab=register'],
+    ['/finance/transactions?tab=entries&new=1&status=Draft', '/finance/transactions?tab=register'],
+    ['/finance/transactions?tab=open', '/finance/transactions?tab=register'],
+    ['/finance/transactions?tab=parties&open=p1&view=statement', '/finance/transactions?tab=register'],
+    ['/finance/entries/e1', '/finance/transactions?tab=register'],
+    // The register keeps its own record and its own form.
+    ['/finance/transactions?tab=register&open=t1', '/finance/transactions?tab=register&open=t1'],
+    ['/finance/transactions?open=t1', '/finance/transactions?open=t1'],
+  ])('the simple entries, the open amounts and the party accounts are gone: %s → %s, and it stays there', (from, to) => {
+    expect(legacyUrl(from)).toBe(to);
+    expect(legacyUrl(to)).toBe(to);
+  });
+
   it('carries every other query parameter (filters, a request to issue from, report filters)', () => {
     expect(legacyUrl('/inventory/kitchen-issues?kitchenId=k1')).toBe(
       '/inventory/documents?kitchenId=k1&tab=si',

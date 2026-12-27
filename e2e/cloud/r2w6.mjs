@@ -1,3 +1,7 @@
+// RETIRED (association_docs#224, #225): this proof drove the simple entries and the open amounts, which were removed with their routes. 
+// Kept as history; it exits without running.
+console.log('r2w6.mjs is retired (association_docs#159) - the pages it drove were removed.');
+process.exit(0);
 // R2W6 live proof (Finance rev. 2: simple entries G6-A, open amounts, the settlement drawers), through the real /login.
 // KPROOF-R2W6 data through the API in node (UTF-8). Nothing is deleted (BR-007).
 //   1. Accountant: «تسوية جديدة» asks «هل دخلت أو خرجت فلوس…؟» — «نعم» shows the «تسجيل حركة» links (expense → the

@@ -390,7 +390,6 @@ describe('TransactionDrawer', () => {
     ['posted', () => doc()],
     ['a loan\'s', () => draft({ loanId: 'l1', createdBy: 'other' })],
     ['a sponsorship\'s', () => draft({ source: 'Sponsorships', createdBy: 'other' })],
-    ['a settlement', () => draft({ settlesEntryId: 'e1', createdBy: 'other' })],
     ['a transfer between funds', () => draft({ type: 'FundTransfer', createdBy: 'other' })],
     ['a transfer from before the switch, between two funds\' accounts', () => draft({ type: 'Transfer', isInterFund: true, createdBy: 'other' })],
   ])('%s document keeps its fund: there is no such button', async (_what, made) => {

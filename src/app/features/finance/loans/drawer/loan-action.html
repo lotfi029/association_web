@@ -3,7 +3,7 @@
     @case ('payout') {
       <h3 class="ln-h">صرف القرض</h3>
       <div class="formgrid">
-        <ams-field label="الحساب" kind="select" hint="يُصرف القرض من مال صندوق القرض الحسن في هذا الحساب" [options]="accountOptions()" [value]="account() ?? ''" (valueChange)="account.set($any($event))" />
+        <ams-field label="الحساب" kind="select" hint="يُصرف القرض من مال صندوق القرض الحسن في هذا الحساب" [options]="accountOptions()" [value]="account()" (valueChange)="account.set($event)" />
         @if (!waiting()) {
           <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
           <ams-field label="المرجع" [optional]="true" [(value)]="reference" />
@@ -17,8 +17,8 @@
     @case ('contact') {
       <h3 class="ln-h">تسجيل تواصل</h3>
       <div class="formgrid">
-        <ams-field label="سبب التواصل" kind="select" [options]="reasonOptions" [value]="contactReason() ?? ''" (valueChange)="contactReason.set($any($event))" />
-        <ams-field label="النتيجة" kind="select" [options]="outcomeOptions" [value]="contactOutcome() ?? ''" (valueChange)="contactOutcome.set($any($event))" />
+        <ams-field label="سبب التواصل" kind="select" [options]="reasonOptions" [value]="contactReason()" (valueChange)="contactReason.set($event)" />
+        <ams-field label="النتيجة" kind="select" [options]="outcomeOptions" [value]="contactOutcome()" (valueChange)="contactOutcome.set($event)" />
         <ams-field label="متابعة في" kind="date" [optional]="true" [(value)]="followUp" />
         <ams-field label="ملاحظة" [optional]="true" [(value)]="contactNote" />
       </div>
@@ -50,7 +50,7 @@
           <ams-field label="ما تم تحصيله حتى الآن" hint="صفر أو أكثر وأقل من صافي المستحق" [(value)]="collected" />
           <ams-field label="حتى تاريخ" kind="date" hint="لا يسبق تاريخ التنفيذ ولا يتجاوز اليوم" [(value)]="asOf" />
         }
-        <ams-field label="اسم المشروع" kind="select" [options]="projectOptions()" [value]="project() ?? ''" (valueChange)="project.set($any($event))" />
+        <ams-field label="اسم المشروع" kind="select" [options]="projectOptions()" [value]="project()" (valueChange)="project.set($event)" />
         <ams-field label="تاريخ التسجيل" kind="date" [(value)]="registration" />
         <ams-field label="تعديل تاريخ التنفيذ (اختياري)" kind="date" [optional]="true" [(value)]="override" />
         <ams-field label="اسم الضامن" [optional]="true" [(value)]="guarantor" />

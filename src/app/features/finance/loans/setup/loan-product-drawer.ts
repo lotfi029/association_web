@@ -90,7 +90,7 @@ export type ProductDrawerMode = { readonly kind: 'new' } | { readonly kind: 'edi
       border-radius: var(--r-input);
       h3 {
         margin: 0 0 var(--s2);
-        font-size: 14px;
+        font-size: var(--fs-body);
       }
     }
   `,

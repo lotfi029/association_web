@@ -1,5 +1,3 @@
-import type { PartyType, TransactionParty, TransactionPartyLine } from './party-account.model';
-
 /**
  * W9 (Finance 2). `/api/finance/transactions`, `/incomes`, `/expenses`, `/transfers`, `/approvals` — read verbatim from
  * `Finance.Contracts/Transactions/TransactionContracts.cs` and `Finance.Infrastructure/Endpoints/TransactionEndpoints.cs`.
@@ -11,6 +9,22 @@ export type TransactionStatus = 'Draft' | 'PendingApproval' | 'Approved' | 'Reje
 /** «المصدر»: the module a document came from; a reversal has its original's. */
 export type TransactionSource = 'Inventory' | 'Kitchen' | 'Needs' | 'Sponsorships' | 'Loans' | 'Manual';
 export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Cheque' | 'Card' | 'MobileWallet';
+
+export type PartyType = 'Sponsor' | 'Family';
+
+/** The sponsor or the family a document is about, as its own fields name them. */
+export interface TransactionParty {
+  readonly type: PartyType;
+  readonly id: string | null;
+  readonly nameAr: string;
+}
+
+/** One family an order pays. */
+export interface TransactionFamily {
+  readonly familyId: string;
+  readonly nameAr: string;
+  readonly amount: number;
+}
 
 /** `TransactionSummary` — one row of the register (`GET /transactions`) and of the approvals queue (`GET /approvals`). */
 export interface TransactionSummary extends TransactionLinks {
@@ -43,7 +57,7 @@ export interface TransactionSummary extends TransactionLinks {
   readonly approvedBy: string | null;
   readonly approvedAtUtc: string | null;
   readonly source: TransactionSource;
-  /** PTY: the sponsor (else the family) the document is about; absent = the association's only. */
+  /** The sponsor or the family the document names; absent when it names neither. */
   readonly party?: TransactionParty | null;
   /** FRD-A1: who the money came from or went to - the supplier, else the family, else the free text; null on transfers. */
   readonly counterpartyNameAr?: string | null;
@@ -52,12 +66,11 @@ export interface TransactionSummary extends TransactionLinks {
 }
 
 /** R2-FIX-1 (A-1): the document's links (null when not set) — a loan payout / collection / their reversal carries the
- * loan; a settlement (`?settles=`) the entry it settles; a payroll document its sheet. */
+ * loan; a payroll document its sheet. */
 export interface TransactionLinks {
   readonly loanId?: string | null;
   readonly loanNumber?: string | null;
   readonly borrowerName?: string | null;
-  readonly settlesEntryId?: string | null;
   readonly payrollPostingId?: string | null;
 }
 
@@ -117,8 +130,8 @@ export interface TransactionDetail extends TransactionLinks {
   readonly needsReviewReason: string | null;
   /** INT: the source owning the amount and fund (`Sponsorship` / `KitchenCost`); null when Finance owns them. */
   readonly lockedBy?: 'Sponsorship' | 'KitchenCost' | null;
-  /** PTY: the posted party rows, else the planned lines of a Draft. */
-  readonly partyLines?: readonly TransactionPartyLine[] | null;
+  /** The families an order pays, each with its own part; null on any other document. */
+  readonly families?: readonly TransactionFamily[] | null;
   /** NWF N3: the needs an expense was made for (a hidden one has no id or number). */
   readonly needs?: readonly { readonly id: string | null; readonly number: string | null; readonly hidden: boolean }[] | null;
   readonly hasAttachment: boolean;
@@ -172,7 +185,7 @@ export interface TransactionFilters {
   /** FRD-A2: Draft or PendingApproval, or needs review (not rejected or cancelled). */
   readonly needsAction?: boolean | null;
   readonly search?: string | null;
-  /** PTY: with `partyId` (or the association alone): the documents that name that party. */
+  /** With `partyId`: the documents that name that sponsor or family. */
   readonly partyType?: PartyType | null;
   readonly partyId?: string | null;
   /** The documents that pay this supplier or come from them. */
@@ -194,9 +207,7 @@ export interface CreateIncomeCommand {
   readonly sourceText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
-  /** Rev. 2 (R2W6): collects an approved OwedToUs entry — the API forces the category «تحصيل مستحقات» and the party. */
-  readonly settlesEntryId?: string | null;
-  /** Whose money it is; a settlement has its entry's. */
+  /** Whose money it is. */
   readonly fundId: string | null;
 }
 
@@ -212,8 +223,6 @@ export interface CreateExpenseCommand {
   readonly payeeText: string | null;
   readonly reference: string | null;
   readonly notes: string | null;
-  /** Rev. 2 (R2W6): pays an approved WeOwe entry — the API forces the category «سداد مستحقات» and the party. */
-  readonly settlesEntryId?: string | null;
   readonly fundId: string | null;
 }
 

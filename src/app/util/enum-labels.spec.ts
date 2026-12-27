@@ -6,7 +6,7 @@ describe('enum-labels registry (W0)', () => {
     expect(enumLabel('permissionModule', 'Finance')).toBe('الحسابات');
     expect(enumLabel('permissionEntity', 'Kitchen.Seasons')).toBe('مواسم المطبخ');
     expect(Object.keys(ENUM_LABELS.permissionModule)).toHaveLength(7); // SPN: + Beneficiaries
-    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(64); // + Beneficiaries.Needs (ViewMoney). NWF: + Inventory.BeneficiaryNeeds (Needs.Delete). RAP: − Finance.Assets, Finance.Payroll. KLF: − Kitchen.Destinations, Kitchen.Masters. KPC: = the API catalog's 63 entities (+ Identity.Audit, Kitchen.Purchases, Destinations, Requests, Masters, Delete; − Kitchen.Plans). SPN: − Finance.Sponsorships, + 4 Beneficiaries.Sponsor*. // HR-REDESIGN: − HR.Leaves, Identity.AccessPolicy, Identity.PasswordPolicy (197 catalog). INV3-W0: + Adjustments, ItemAttributes, OpeningBalances, Receipts − Batches = the API catalog's 58 entities; INV2-S7: + Inventory.StockEntries, Inventory.StockCounts; INV2-S8: − 7 old document entities (188 catalog)
+    expect(Object.keys(ENUM_LABELS.permissionEntity)).toHaveLength(63); // ticket 224 of association_docs: − Finance.Entries. + Beneficiaries.Needs (ViewMoney). NWF: + Inventory.BeneficiaryNeeds (Needs.Delete). RAP: − Finance.Assets, Finance.Payroll. KLF: − Kitchen.Destinations, Kitchen.Masters. KPC: = the API catalog's 63 entities (+ Identity.Audit, Kitchen.Purchases, Destinations, Requests, Masters, Delete; − Kitchen.Plans). SPN: − Finance.Sponsorships, + 4 Beneficiaries.Sponsor*. // HR-REDESIGN: − HR.Leaves, Identity.AccessPolicy, Identity.PasswordPolicy (197 catalog). INV3-W0: + Adjustments, ItemAttributes, OpeningBalances, Receipts − Batches = the API catalog's 58 entities; INV2-S7: + Inventory.StockEntries, Inventory.StockCounts; INV2-S8: − 7 old document entities (188 catalog)
   });
 
   it('copies the FR-017 extras words from KitchenCsvLabels.cs (KXW-0)', () => {
@@ -52,7 +52,6 @@ describe('the finance words (twin of the API\'s FinanceEnumLabels.cs)', () => {
     expect(ENUM_LABELS.reconciliationStatus).toEqual({ Draft: 'مسودة', PendingApproval: 'بانتظار الترحيل', Approved: posted, Cancelled: 'ملغي' });
     expect(ENUM_LABELS.ledgerEntryType).toMatchObject({ Income: 'قبض', Expense: 'صرف', AdjustmentIn: 'تسوية فرق (زيادة)', AdjustmentOut: 'تسوية فرق (عجز)' });
     expect(ENUM_LABELS.loanStatus.PayoutPending).toBe('بانتظار ترحيل الصرف');
-    expect(ENUM_LABELS.entryStatus).toMatchObject({ Pending: 'بانتظار الترحيل', Approved: `${posted}ة` });
     expect(ENUM_LABELS.financeState).toMatchObject({ Waiting: 'بانتظار الترحيل', Posted: posted });
     expect(ENUM_LABELS.needDocStatus).toMatchObject({ Submitted: posted, PendingApproval: 'بانتظار الترحيل', Posted: posted, Approved: posted });
     expect(ENUM_LABELS.familyPaymentSource).toEqual({ Direct: 'صرف مباشر', Need: 'احتياج', Sponsorship: 'كفالة', Loan: 'قرض حسن' });

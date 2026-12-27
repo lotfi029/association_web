@@ -28,9 +28,7 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
             fundKind: 'General',
             cash: 10,
             loans: 0,
-            owedToUs: 1,
-            weOwe: 2,
-            net: 9,
+            net: 10,
             openingLoans: 0,
           },
           {
@@ -39,24 +37,21 @@ describe('Finance rev. 2 reports in the registry (R2W8)', () => {
             fundKind: 'Kitchen',
             cash: 1,
             loans: 0,
-            owedToUs: 0,
-            weOwe: 0,
             net: 1,
             openingLoans: 0,
           },
         ],
         cash: 11,
         loans: 0,
-        owedToUs: 1,
-        weOwe: 2,
-        net: 10,
+        net: 11,
         openingLoans: 0,
       },
       { headerFundId: 'b' },
     );
     expect(view.tables[0].rows[1]['fund']).toMatchObject({ text: expect.stringContaining('صندوق رأس الصفحة') });
     expect(view.tables[0].rows[0]['fund']).toEqual({ text: 'صندوق أ', record: { kind: 'fund', id: 'a' } });
-    expect(view.tables[0].footer?.['net']).toContain('10');
+    expect(view.tables[0].footer?.['net']).toContain('11');
+    expect(view.tables[0].columns.map((c) => c.key)).toEqual(['fund', 'cash', 'loans', 'openingLoans', 'net']);
     // RAP (2026-12): no assets tile, column or cell.
     expect(view.tables[0].columns.some((c) => c.key === 'assets')).toBe(false);
     expect(view.metrics.some((m) => m.label.includes('الأصول'))).toBe(false);

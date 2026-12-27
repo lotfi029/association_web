@@ -16,25 +16,11 @@
   (second)="send(true)"
 >
   @if (editing(); as t) {
-    @if (settlesEntryId()) {
-      @if (settles(); as e) {
-        <div class="settles-banner" data-testid="settles-banner">
-          <strong>{{ t === 'Expense' ? 'يسدد' : 'يحصّل' }}: {{ e.number }} (المتبقي {{ money(e.openAmount ?? 0) }})</strong>
-          <span>الجهة: {{ e.partyName ?? '—' }} — البند يُحدد تلقائيًا ({{ t === 'Expense' ? 'سداد مستحقات' : 'تحصيل مستحقات' }}).</span>
-        </div>
-      } @else if (settlesError(); as msg) {
-        <p class="inline-error">{{ msg }}</p>
-      } @else {
-        <p class="hint">جارٍ تحميل المستحق…</p>
-      }
-    }
     <fieldset class="tx-new" [disabled]="busy()">
       <app-transaction-form
         [type]="t"
         [creating]="true"
         [mayChangeKind]="mayChangeKind()"
-        [fixedFund]="settlesEntryId() ? (settles()?.fundNameAr ?? '—') : null"
-        [settling]="settlesEntryId() !== null"
         [compact]="!detailed()"
         (betweenFunds)="toBetweenFunds()"
         [(value)]="form"

@@ -44,7 +44,7 @@ describe('injectRecordOpener', () => {
 
   it('every kind names a list that exists', () => {
     const { opener } = setup(() => true);
-    for (const kind of ['transaction', 'account', 'fund', 'partyAccount', 'supplier', 'warehouse', 'kitchenLine', 'kitchenPurchaseOrder', 'mealBatch', 'meal', 'item'] as const) {
+    for (const kind of ['transaction', 'account', 'fund', 'supplier', 'warehouse', 'kitchenLine', 'kitchenPurchaseOrder', 'mealBatch', 'meal', 'item'] as const) {
       expect(opener({ kind, id: 'x' }, changed), kind).toBeDefined();
     }
     for (const tab of ['ob', 'pr', 'si', 'st', 'sa']) expect(opener({ kind: 'document', id: 'x', tab }, changed), tab).toBeDefined();

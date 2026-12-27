@@ -111,11 +111,11 @@ describe('the «…» menu', () => {
     expect(ids(loan(), holder(L.WriteOff))).toEqual(['print']);
     expect(ids(loan(), holder(L.WriteOff, L.Manage))).toContain('writeoff');
   });
-  it('the write-off is reversed by a manager of loans who also writes entries', () => {
+  it('the write-off is reversed by who may make it', () => {
     const off = loan({ status: 'WrittenOff' });
     expect(mayReverseWriteOff(off, holder(L.Manage))).toBe(false);
-    expect(mayReverseWriteOff(off, holder(L.Manage, P.Entries.Free))).toBe(true);
-    expect(mayReverseWriteOff(off, holder(P.Entries.Create))).toBe(false);
+    expect(mayReverseWriteOff(off, holder(L.Manage, L.WriteOff))).toBe(true);
+    expect(mayReverseWriteOff(off, holder(L.WriteOff))).toBe(false);
     expect(mayReverseWriteOff(loan(), all)).toBe(false);
   });
 });

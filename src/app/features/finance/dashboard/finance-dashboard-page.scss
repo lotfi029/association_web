@@ -85,13 +85,9 @@ p {
     font-size: var(--fs-search);
 
     strong {
-      font-size: 36px;
+      font-size: var(--fs-kpi);
       line-height: 1.35;
       overflow-wrap: anywhere;
-
-      @include bp.bp-phone {
-        font-size: 30px;
-      }
     }
 
     small {
@@ -219,7 +215,7 @@ p {
   }
 
   &__count {
-    font-size: 30px;
+    font-size: var(--fs-kpi);
     line-height: 1.3;
   }
 }

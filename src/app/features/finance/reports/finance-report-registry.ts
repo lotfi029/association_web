@@ -22,7 +22,7 @@ import type {
 import type { PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
 import type { SortValue } from '@util/sort-rows';
-import type { FamilyReceivedReport } from '@data/finance/models/party-account.model';
+import type { FamilyReceivedReport } from '@data/finance/models/family-payment.model';
 import { activePill } from '../shared/finance-errors';
 import { statusPill } from '../transactions/transaction-labels';
 
@@ -673,7 +673,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'الصناديق والحسابات',
     path: 'position',
     label: 'ما نملكه وما علينا',
-    description: 'النقدية والقروض لدى المستفيدين والمستحقات لنا وعلينا، لكل صندوق في تاريخ — من الحركات المُرحّلة في صناديق نطاقك.',
+    description: 'النقدية والقروض لدى المستفيدين، لكل صندوق في تاريخ — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }],
     view: (data, context) => {
@@ -686,8 +686,6 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             value: money(r.loans),
             detail: `منها قروض قائمة عند البدء ${money(r.openingLoans)}`,
           },
-          { label: 'مستحقات لنا', value: money(r.owedToUs) },
-          { label: 'مستحقات علينا', value: money(r.weOwe) },
           { label: 'الصافي', value: money(r.net), detail: `في ${formatDateOnly(r.asOf)}` },
         ],
         tables: [
@@ -697,8 +695,6 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'cash', label: 'النقدية', numeric: true },
               { key: 'loans', label: 'القروض', numeric: true },
               { key: 'openingLoans', label: 'منها قروض قائمة عند البدء', numeric: true },
-              { key: 'owedToUs', label: 'لنا', numeric: true },
-              { key: 'weOwe', label: 'علينا', numeric: true },
               { key: 'net', label: 'الصافي', numeric: true },
             ],
             rows: fundLines(r.funds, context).map((f) => ({
@@ -706,8 +702,6 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               cash: amount(f.cash),
               loans: amount(f.loans),
               openingLoans: amount(f.openingLoans),
-              owedToUs: amount(f.owedToUs),
-              weOwe: amount(f.weOwe),
               net: amount(f.net),
             })),
             footer: {
@@ -715,15 +709,13 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               cash: money(r.cash),
               loans: money(r.loans),
               openingLoans: money(r.openingLoans),
-              owedToUs: money(r.owedToUs),
-              weOwe: money(r.weOwe),
               net: money(r.net),
             },
             empty: 'لا صناديق في نطاقك.',
           },
         ],
         notes: [
-          'الصافي = النقدية + القروض + مستحقات لنا − مستحقات علينا. كل بند حتى تاريخه، ويُحسب حتى تاريخ عكسه إن عُكس.',
+          'الصافي = النقدية + القروض. كل بند حتى تاريخه، ويُحسب حتى تاريخ عكسه إن عُكس.',
           '«منها قروض قائمة عند البدء» جزء من القروض (لا يُضاف مرة أخرى): ما بقي على القروض التي بدأت قبل النظام.',
         ],
       };

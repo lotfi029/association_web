@@ -7,7 +7,6 @@ import { formatDateOnly, todayCairo } from '@core/date/date';
 import { PURCHASE_ORDER_READ } from '@core/nav/record-pages';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions, InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
-import { EntriesApiService } from '@data/finance/entries-api.service';
 import { LoansApiService } from '@data/finance/loans-api.service';
 import { ReconciliationsApiService } from '@data/finance/reconciliations-api.service';
 import { TransactionsApiService } from '@data/finance/transactions-api.service';
@@ -28,7 +27,6 @@ import {
   type Draft,
   documentDraft,
   type DraftNames,
-  entryDraft,
   lendingDraft,
   lineDraft,
   loanDraft,
@@ -51,7 +49,7 @@ const paged = <T>(r: HttpResponse<readonly T[]>): PagedRows<T> => ({ items: r.bo
 
 /**
  * «أكمل ما بدأته»: the person's own documents still in draft, the newest three, each a link to where it is finished; the
- * rest open in place, since they are of nine kinds, each with a list of its own. Nothing at all when there are none.
+ * rest open in place, since they are of eight kinds, each with a list of its own. Nothing at all when there are none.
  */
 @Component({
   selector: 'app-home-drafts',
@@ -66,7 +64,6 @@ export class HomeDrafts {
   private readonly reference = inject(ReferenceStore);
   private readonly documentsApi = inject(DocumentsApiService);
   private readonly transactionsApi = inject(TransactionsApiService);
-  private readonly entriesApi = inject(EntriesApiService);
   private readonly linesApi = inject(KitchenProductionApiService);
   private readonly ordersApi = inject(PurchaseOrdersApiService);
   private readonly loansApi = inject(LoansApiService);
@@ -85,7 +82,6 @@ export class HomeDrafts {
       documentDraft,
     ),
     this.kind([FinancePermissions.Transactions.View], 1, (page, size) => this.transactionsApi.list({ ...MINE, page, size }), transactionDraft),
-    this.kind([FinancePermissions.Entries.View], 0, (page, pageSize) => this.entriesApi.list({ ...MINE, page, pageSize }).pipe(map(paged)), entryDraft),
     this.kind([KitchenPermissions.Production.View], 0, (page, pageSize) => this.linesApi.linesPage({ ...MINE, page, pageSize }).pipe(map(paged)), lineDraft),
     this.kind(PURCHASE_ORDER_READ, 0, (page, pageSize) => this.ordersApi.listPage({ ...MINE, page, pageSize }).pipe(map(paged)), (o) => purchaseOrderDraft(o, this.has)),
     // Its `status` is the display status, which refuses Draft.

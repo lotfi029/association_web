@@ -20,7 +20,6 @@ const PAGES = [
   ['purchase orders', '/kitchen/store?tab=purchase-orders'],
   ['reconciliations', '/finance/accounts?tab=reconciliations'],
   ['approvals', '/finance/transactions?tab=approvals'],
-  ['entries', '/finance/transactions?tab=entries'],
   ['sponsorships', '/finance/sponsorships'],
 ];
 

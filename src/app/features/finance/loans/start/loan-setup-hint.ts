@@ -25,7 +25,7 @@ import type { LoanSetupLine } from '../shared/loan-setup-hints';
       border-radius: var(--r-input);
       background: var(--warning-bg);
       color: var(--text);
-      font-size: 13px;
+      font-size: var(--fs-sm);
       line-height: 1.7;
     }
   `,

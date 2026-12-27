@@ -18,7 +18,7 @@ const SHORTEST = 2;
   selector: 'app-borrower-picker',
   imports: [AmsField],
   template: `
-    <ams-field label="الرقم القومي أو الاسم أو التليفون" hint="ابدأ الكتابة واختر من القائمة — تظهر القرية بجانب الاسم لتجنب تشابه الأسماء" [value]="query()" (valueChange)="onQuery($any($event))" />
+    <ams-field label="الرقم القومي أو الاسم أو التليفون" hint="ابدأ الكتابة واختر من القائمة — تظهر القرية بجانب الاسم لتجنب تشابه الأسماء" [value]="query()" (valueChange)="onQuery($event)" />
     @if (search.found().length) {
       <ul class="picker">
         @for (b of search.found(); track b.id) {

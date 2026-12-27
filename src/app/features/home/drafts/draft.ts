@@ -1,7 +1,6 @@
 import { cairoDateOf } from '@core/date/date';
 import { kitchenOrderPageLink, recordPageLink } from '@core/nav/record-pages';
 import { InventoryPermissions, KitchenPermissions } from '@core/permissions/permissions';
-import type { EntryItem } from '@data/finance/models/entry.model';
 import type { LoanListItem } from '@data/finance/models/loan.model';
 import type { ReconciliationSummary } from '@data/finance/models/reconciliation.model';
 import type { TransactionSummary } from '@data/finance/models/transaction.model';
@@ -93,18 +92,6 @@ export const transactionDraft = (t: TransactionSummary): Draft => ({
   title: () => named(enumLabel('transactionType', t.type), t.notes),
   path: '/finance/transactions',
   query: { tab: 'register', open: t.id },
-});
-
-export const entryDraft = (e: EntryItem): Draft => ({
-  id: e.id,
-  by: e.isSystemGenerated ? null : e.createdBy,
-  number: e.number,
-  icon: 'wallet',
-  day: e.date,
-  at: 0,
-  title: () => named('تسوية بسيطة', e.description),
-  path: '/finance/transactions',
-  query: { tab: 'entries', open: e.id },
 });
 
 export const lineDraft = (l: ProductionLineSummary): Draft => ({

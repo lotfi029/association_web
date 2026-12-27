@@ -13,9 +13,6 @@
 //                The one-fund kitchen accountant: home with no 403. kproof.frdclerk (no role, no Loans.View - the Accountant
 //                role holds it, so the kitchen accountant can't prove this): no late borrowers, no loans call, no 403.
 //                kproof.ptyreader: /finance and the register land on /not-authorized with no 403.
-//     entries  - the five views' counts = the list's X-Total-Count under the same fund; a KPROOF bill (400) shows «سجّل الدفع»;
-//                paying 150 from the side window (settles mode, «ترحيل») leaves 250 open, «مدفوع جزئيًا», and moves
-//                the balance by 150; the open-amounts tiles and totals equal the rows.
 //     accounts - the two groups' totals = the accounts list; each view's count = its rows; «بعد ترحيل المسودات» = balance + pendingIn −
 //                pendingOut after a KPROOF draft; «جرد خزينة» on a safe opens the count's window for it, at the side;
 //                reconciliations: «مسودات» = the API's totalCount, «بفرق» / «بلا فرق» = the approved rows by difference.
@@ -122,9 +119,7 @@ log(`data ${TAG}: «${cashName}» 10000, «${bankName}» 0`);
 try {
   if (want('register')) await register();
   if (want('home')) await home();
-  if (want('entries')) await entries();
   if (want('accounts')) await accounts();
-  if (want('parties')) await parties();
   if (want('loans')) await loans();
   if (want('settings')) await settingsAndReports();
   if (want('phone')) await phone();
@@ -336,12 +331,6 @@ async function home() {
     await tid(page, 'dialog-cancel').click();
     await page.waitForTimeout(300);
   }
-  // «تسوية بسيطة» left the home too: its address still opens the form.
-  await visit(page, '/finance/transactions?tab=entries&new=1');
-  await tid(page, 'moved-yes').waitFor({ timeout: 15000 });
-  proof.check('«تسوية بسيطة» opens the entries form', new URL(page.url()).searchParams.get('tab') === 'entries', page.url());
-  await visit(page, '/finance');
-  await settle(page);
 
   // The Draft's «ترحيل» posts at once (choice 10), and the balance moves.
   mark = s.net.length;
@@ -412,75 +401,6 @@ async function home() {
     proof.check(`ptyreader ${path}: no 403`, forbidden.length === 0, forbidden.map((c) => c.path).join(', '));
   }
   await pr.context.close();
-}
-
-async function entries() {
-  const s = await login(browser, 'Admin');
-  const { page } = s;
-  const bill = (await must('Admin', 'POST', '/api/finance/entries', {
-    template: 'Bill', date: today, amount: 400, fundId: GEN, fromPlace: null, toPlace: null, fromCategoryId: null,
-    toCategoryId: fin.categoryId('GENERAL-EXP'), partySupplierId: null, partyText: `KPROOF-FRD مورد ${TAG}`, relatedTransactionId: null,
-    sourceEntryId: null, description: `KPROOF-FRD فاتورة ${TAG}`, reason: null, reference: null }, [201])).id;
-  await must('Admin', 'POST', `/api/finance/entries/${bill}/submit`, undefined, [204]);
-  let mark = s.net.length;
-  await visit(page, '/finance/transactions?tab=entries');
-  await settle(page);
-  await tid(page, 'saved-views').waitFor();
-  await clean(s, 'entries opens', mark);
-
-  // Each chip = the total of the very read the list makes for it (not a query rebuilt here).
-  const VIEWS = ['open', 'all', 'drafts', 'bills', 'owed'];
-  for (const id of VIEWS) {
-    const from = await openView(s, id, id === 'all' ? 'drafts' : 'all');
-    const shown = num(await page.locator(`[data-view="${id}"] [data-testid="view-count"]`).innerText());
-    const listed = await listTotal(s, from, '/api/finance/entries', 'pageSize');
-    proof.check(`entries view «${id}» count = the list's own total`, listed !== null && shown === listed.total, `chip ${shown}, list ${listed?.total} (${listed?.query})`);
-  }
-
-  await page.locator('[data-view="bills"]').click();
-  await settle(page);
-  const row = tid(page, 'entries-table').locator('tbody tr', { hasText: `KPROOF-FRD فاتورة ${TAG}` }).first();
-  proof.check('an open bill offers «سجّل الدفع»', (await row.locator('[data-next="pay"]').count()) === 1, (await row.innerText()).replace(/\s+/g, ' '));
-  mark = s.net.length;
-  await row.locator('[data-next="pay"]').click();
-  await tid(page, 'settles-banner').waitFor();
-  const create = tid(page, 'transaction-create');
-  await pickAccount(create, cashName);
-  await fill(create, 'المبلغ', '150');
-  await page.waitForTimeout(400);
-  const before = fin.balanceOf(cash);
-  await tid(page, 'quick-second').click();
-  await settle(page);
-  const open = Number(lib.sql1(`select coalesce("OpenAmount", -1) from fin."SimpleEntries" where "Id" = '${bill}'`));
-  proof.check('paying 150 leaves 250 open', open === 250, `${open}`);
-  proof.check('…and the balance moved by 150', fin.balanceOf(cash) === before - 150, `${before} → ${fin.balanceOf(cash)}`);
-  // The posted document stands in the window's place.
-  await tid(page, 'tx-path').waitFor();
-  await tid(page, 'drawer-close').click();
-  await settle(page);
-  await page.locator('[data-view="all"]').click();
-  await settle(page);
-  const after = tid(page, 'entries-table').locator('tbody tr', { hasText: `KPROOF-FRD فاتورة ${TAG}` }).first();
-  const text = (await after.innerText()).replace(/\s+/g, ' ');
-  proof.check('the row reads «مدفوع جزئيًا» with 250 left', text.includes('مدفوع جزئيًا') && text.includes('250.00'), text);
-  fin.assertBalanced('frd settle');
-  await clean(s, 'entries settle', mark);
-  await page.screenshot({ path: join(OUT, 'frd-entries.png') });
-
-  // open amounts: tiles and totals = the rows.
-  mark = s.net.length;
-  await visit(page, '/finance/transactions?tab=open');
-  await settle(page);
-  const weOwe = await api('Admin', 'GET', '/api/finance/entries/open?side=weOwe');
-  const owed = await api('Admin', 'GET', '/api/finance/entries/open?side=owedToUs');
-  const sum = (rows) => Math.round(rows.reduce((t, r) => t + r.openAmount, 0) * 100) / 100;
-  const tile = async (key) => num(await page.locator(`[data-kpi="${key}"] .ams-kpi__value`).innerText());
-  proof.check('«علينا» tile = the open bills', (await tile('weOwe')) === sum(weOwe.data), `${await tile('weOwe')} / ${sum(weOwe.data)}`);
-  proof.check('«لنا» tile = the open amounts owed to us', (await tile('owed')) === sum(owed.data), `${await tile('owed')} / ${sum(owed.data)}`);
-  proof.check('the net tile', (await tile('net')) === Math.abs(Math.round((sum(owed.data) - sum(weOwe.data)) * 100) / 100), `${await tile('net')}`);
-  if (weOwe.data.length) proof.check('the weOwe total row', num(await tid(page, 'open-weowe-total').innerText()) === sum(weOwe.data), '');
-  await clean(s, 'open amounts', mark);
-  await s.context.close();
 }
 
 async function accounts() {
@@ -591,78 +511,6 @@ async function accounts() {
   await settle(page);
   await clean(s, 'reconciliations header fund', mark);
   await s.context.close();
-}
-
-// W5 parties restyle: each view's count = the list's X-Total-Count for that view; «كشف حساب» opens the statement; the
-// window band; the page makes one list call; the sponsorship-only reader sees «—» for every amount.
-async function parties() {
-  const s = await login(browser, 'Admin');
-  const { page } = s;
-  let mark = s.net.length;
-  await visit(page, '/finance/transactions?tab=parties');
-  await settle(page);
-  await tid(page, 'saved-views').waitFor();
-  await clean(s, 'parties opens', mark);
-  const listCalls = s.net.slice(mark).filter((r) => r.method === 'GET' && r.path.split('?')[0] === '/api/finance/party-accounts');
-  proof.check('parties: one list call (the counts read /facets)', listCalls.length === 1, listCalls.map((c) => c.path).join(' | '));
-  proof.check('parties: three tiles', (await page.locator('.ams-kpi__value').count()) === 3, '');
-
-  const VIEWS = { all: '', sponsors: 'type=Sponsor', families: 'type=Family', association: 'type=Association', waiting: 'hasWaiting=true' };
-  for (const [id, q] of Object.entries(VIEWS)) {
-    const chip = page.locator(`[data-view="${id}"]`);
-    await chip.click();
-    await settle(page);
-    const shown = num(await chip.locator('[data-testid="view-count"]').innerText());
-    const res = await fetch(`${client.API_URL}/api/finance/party-accounts?${q}${q ? '&' : ''}page=0&pageSize=1`, { headers: { Authorization: `Bearer ${admin}` } });
-    const listed = Number(res.headers.get('x-total-count'));
-    proof.check(`parties view «${id}» count = the list's X-Total-Count`, shown === listed, `chip ${shown}, list ${listed} (${q || 'all'})`);
-    const pills = await tid(page, 'party-table').locator('tbody tr ams-pill').allInnerTexts().catch(() => []);
-    if (id === 'sponsors') proof.check('…the sponsors view lists sponsors only', pills.length > 0 && pills.filter((t) => t.trim() === 'كفيل').length >= Math.min(listed, 20), `${pills.length}`);
-  }
-
-  // «كشف حساب» on a sponsor row with an account → the statement window.
-  await page.locator('[data-view="sponsors"]').click();
-  await settle(page);
-  const btn = tid(page, 'party-table').locator('[data-testid="party-row-statement"]').first();
-  if (await btn.count()) {
-    mark = s.net.length;
-    await btn.click();
-    await tid(page, 'party-statement-window').waitFor();
-    await settle(page);
-    proof.check('«كشف حساب» opens the statement', page.url().includes('view=statement'), page.url());
-    await clean(s, 'row statement', mark);
-    await page.keyboard.press('Escape');
-    await settle(page);
-    // the window band.
-    const id = new URL(page.url()).searchParams.get('open') ?? (await must('Admin', 'GET', '/api/finance/party-accounts?type=Sponsor&hasWaiting=false&page=0&pageSize=50')).find((r) => r.id)?.id;
-    const any = (await must('Admin', 'GET', '/api/finance/party-accounts?type=Sponsor&page=0&pageSize=50')).find((r) => r.id);
-    mark = s.net.length;
-    await visit(page, `/finance/transactions?tab=parties&open=${any.id}`);
-    const w = tid(page, 'party-account-window');
-    await w.waitFor();
-    await settle(page);
-    const band = await w.locator('.party-band').innerText();
-    const d = await must('Admin', 'GET', `/api/finance/party-accounts/${any.id}`);
-    proof.check('the window band: «حساب كفيل» and the balance', band.includes('حساب كفيل') && num(await w.locator('.party-band__value').first().innerText()) === d.balance, `${band.replace(/\s+/g, ' ')} / ${d.balance}`);
-    await clean(s, 'party window', mark);
-    await page.screenshot({ path: join(OUT, 'frd-party-window.png') });
-    void id;
-  } else proof.fail('parties: no sponsor with an account to open');
-  await s.context.close();
-
-  // the sponsorship-only reader: every amount «—».
-  const r = await login(browser, 'PtyReader');
-  mark = r.net.length;
-  await visit(r.page, '/finance/transactions?tab=parties');
-  await settle(r.page);
-  await tid(r.page, 'party-table').waitFor();
-  await clean(r, 'reader: parties', mark);
-  const kpis = await r.page.locator('.ams-kpi__value').allInnerTexts();
-  const amounts = await tid(r.page, 'party-table').locator('tbody .frd-amount').allInnerTexts();
-  proof.check('reader: the tiles and every amount are «—»', kpis.every((k) => k.trim() === '—') && amounts.length > 0 && amounts.every((t) => t.trim() === '—'), `${kpis.join('|')} / ${amounts.slice(0, 5).join('|')}`);
-  const counts = await r.page.locator('[data-testid="view-count"]').allInnerTexts();
-  proof.check('reader: the views still count (no money in a count)', counts.length >= 5, counts.join('|'));
-  await r.context.close();
 }
 
 // W6 loans: «ملخص القروض» (four tiles, the centre table, no chart), the list's views = X-Total-Count and its next
@@ -822,8 +670,8 @@ async function settingsAndReports() {
 
 async function phone() {
   const PAGES = [
-    '/finance', '/finance/transactions?tab=register', '/finance/transactions?tab=entries', '/finance/transactions?tab=open',
-    '/finance/transactions?tab=parties', '/finance/accounts?tab=accounts', '/finance/accounts?tab=reconciliations',
+    '/finance', '/finance/transactions?tab=register',
+    '/finance/accounts?tab=accounts', '/finance/accounts?tab=reconciliations',
     '/finance/loans?tab=dashboard', '/finance/loans?tab=loans', '/finance/loans?tab=collections', '/finance/settings?tab=loan-types', '/finance/settings?tab=projects', '/finance/settings?tab=centers',
     '/finance/funds', '/finance/settings?tab=categories', '/finance/settings?tab=settings', '/reports?m=finance',
   ];

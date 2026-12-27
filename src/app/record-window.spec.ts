@@ -12,8 +12,6 @@ import { ToastBus } from '@util/toast-bus';
 // The windows' own chunks, loaded with this file: a test then times no download, only the window.
 import '@features/finance/accounts/account-drawer';
 import '@features/finance/funds/fund-drawer';
-import '@features/finance/party-accounts/party-account-window';
-import '@features/finance/party-accounts/party-statement-window';
 import '@features/finance/transactions/transaction-drawer';
 import '@features/inventory/documents/list/document-record-window';
 import '@features/kitchen/lines/line-window';
@@ -60,7 +58,7 @@ describe('recordWindow', () => {
   const shown = () => vi.waitFor(() => expect(dialogs().length).toBe(1), { timeout: 10000 });
   const open = (ref: RecordRef, changed: () => void = () => undefined) => windows.open(ref, changed);
 
-  it.each(['transaction', 'account', 'fund', 'partyAccount', 'kitchenLine', 'mealBatch'] as const)('opens each record in one side window, asking for that record: %s', async (kind) => {
+  it.each(['transaction', 'account', 'fund', 'kitchenLine', 'mealBatch'] as const)('opens each record in one side window, asking for that record: %s', async (kind) => {
     open({ kind, id: `id-${kind}` });
     await vi.waitFor(() => expect(calls.some((c) => c.includes(`id-${kind}`)), kind).toBe(true), { timeout: 10000 });
     await shown();

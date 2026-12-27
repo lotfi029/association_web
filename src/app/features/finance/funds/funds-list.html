@@ -15,15 +15,15 @@
 
 <ams-quick-create saveLabel="إنشاء الصندوق" [(open)]="showCreate" title="صندوق جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
   <div class="formgrid" data-testid="fund-create">
-    <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
-    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+    <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $event)" />
+    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $event)" />
   </div>
   @if (createError(); as msg) {
     <p class="inline-error">{{ msg }}</p>
   }
   <div qcDetails class="formgrid">
-    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
-    <ams-field label="الوحدة التي يخدمها" kind="select" [options]="modules" [value]="form().servesModule" (valueChange)="setField('servesModule', $any($event) ?? '')" />
+    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $event)" />
+    <ams-field label="الوحدة التي يخدمها" kind="select" [options]="modules" [value]="form().servesModule || null" (valueChange)="setField('servesModule', $event ?? '')" />
   </div>
 </ams-quick-create>
 

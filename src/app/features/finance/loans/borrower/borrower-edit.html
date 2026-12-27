@@ -34,9 +34,9 @@
               <p class="inline-error" id="borrower-phone-message">{{ m }}</p>
             }
           </div>
-          <ams-field label="المركز" kind="select" hint="من قائمة الإعدادات" [options]="centerOptions()" [value]="center() ?? ''" (valueChange)="setCenter($any($event))" />
+          <ams-field label="المركز" kind="select" hint="من قائمة الإعدادات" [options]="centerOptions()" [value]="center()" (valueChange)="setCenter($event)" />
           <div>
-            <ams-field label="القرية" kind="select" hint="تظهر قرى المركز المختار فقط" [options]="villageOptions()" [value]="village() ?? ''" (valueChange)="village.set($any($event))" />
+            <ams-field label="القرية" kind="select" hint="تظهر قرى المركز المختار فقط" [options]="villageOptions()" [value]="village()" (valueChange)="village.set($event)" />
             @if (center() && villageOptions().length === 0) {
               <p class="inline-error">لا توجد قرى نشطة في هذا المركز — اختر مركزًا آخر.</p>
             }

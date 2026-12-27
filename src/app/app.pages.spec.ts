@@ -55,7 +55,6 @@ describe('detailRoutes (SFW)', () => {
     ['suppliers', 'sups'],
     ['inventory/warehouses', 'invsetup'],
     ['finance/transactions', 'ftx'],
-    ['finance/entries', 'ftx'],
     ['finance/accounts', 'facc'],
     ['finance/funds', 'ffund'],
     ['finance/reconciliations', 'facc'],
@@ -95,7 +94,6 @@ describe('detailRoutes (SFW)', () => {
     }
     for (const [path, tab, permission] of [
       ['/finance/transactions', 'register', 'Finance.Transactions.View'],
-      ['/finance/transactions', 'entries', 'Finance.Entries.View'],
       ['/finance/accounts', 'reconciliations', 'Finance.Reconciliation.View'],
       ['/inventory/lending', 'lendings', 'Inventory.Lending.View'],
     ]) {
@@ -176,7 +174,7 @@ describe('the finance routes', () => {
     expect(paths.length).toBe(6);
     expect(paths.filter((path) => !side(hubRoutes().find((r) => r.path === path)))).toEqual([]);
     const records = ['finance/loans', ...Object.values(RECORD_PAGES).map((p) => p.prefix).filter((prefix) => prefix.startsWith('finance/'))];
-    expect([...records].sort()).toEqual(['finance/accounts', 'finance/entries', 'finance/funds', 'finance/loans', 'finance/reconciliations', 'finance/transactions']);
+    expect([...records].sort()).toEqual(['finance/accounts', 'finance/funds', 'finance/loans', 'finance/reconciliations', 'finance/transactions']);
     expect(records.filter((prefix) => !side(recordRoute(prefix)))).toEqual([]);
   });
 

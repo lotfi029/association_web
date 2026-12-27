@@ -49,7 +49,8 @@ describe('the filters of «الحركات»', () => {
 
   it('drops a value it does not know, and a sponsor or a family without its id', () => {
     expect(viewToFilters('type=Gift&status=Open&source=Payroll&needsReview=1&partyType=Family&other=x')).toEqual(NO_FILTERS);
-    expect(viewToFilters('partyType=Association&partyId=S1')).toEqual({ ...NO_FILTERS, partyType: 'Association' });
+    // «الجمعية» was a party of the party accounts.
+    expect(viewToFilters('partyType=Association')).toEqual(NO_FILTERS);
   });
 
   it('names every filter in the address, null when it is not set', () => {

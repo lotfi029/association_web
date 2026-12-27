@@ -11,7 +11,6 @@ import type {
   LoanDashboard,
   LoanDetail,
   LoanDocumentResult,
-  LoanFundSummary,
   LoanListFilters,
   LoanListItem,
   OpeningRequest,
@@ -29,7 +28,7 @@ import { queryParams } from './r2-params';
  *   `Finance.Reports.Export`);
  * - register, update, cancel, payout and posting a waiting one, review a collection: `Finance.Loans.Manage`;
  * - preview, collect, add a contact: `Finance.Loans.Collect`;
- * - write off: `Finance.Loans.WriteOff` and `…Manage`; reverse it: `…Manage` and one of `Finance.Entries.Create` / `…Free`.
+ * - write off, and reverse it: `Finance.Loans.WriteOff` and `…Manage`.
  * Loans are scoped by the caller's FundAccess to the loan fund (404 out of scope); the list pages 0-based with
  * `X-Total-Count`. R2W-FU (API master f8110ac): A-2 `/pending`, A-3 `/collections`, I-1 `/opening`.
  */
@@ -87,10 +86,6 @@ export class LoansApiService {
 
   dashboard(centerId: string | null, villageId: string | null) {
     return this.http.get<LoanDashboard>('/api/finance/loans/dashboard', { params: queryParams({ centerId, villageId }) });
-  }
-
-  fundSummary(from: string | null, to: string | null, accountId: string | null) {
-    return this.http.get<LoanFundSummary>('/api/finance/loans/fund-summary', { params: queryParams({ from, to, accountId }) });
   }
 
   preview(id: string, amount: number, date: string | null) {

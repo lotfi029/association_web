@@ -12,11 +12,11 @@
 
 <ams-quick-create saveLabel="إنشاء الحساب" [(open)]="showCreate" title="حساب جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
   <div class="formgrid" data-testid="account-create">
-    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
-    <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="form().type" (valueChange)="setField('type', $any($event))" />
+    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $event)" />
+    <ams-field label="النوع" kind="select" [options]="typeOptions" [value]="form().type || null" (valueChange)="setField('type', $event)" />
     @if (form().type === 'Bank') {
-      <ams-field label="البنك" [value]="form().bankName" (valueChange)="setField('bankName', $any($event) ?? '')" />
-      <ams-field label="رقم الحساب" [value]="form().accountNumber" (valueChange)="setField('accountNumber', $any($event) ?? '')" />
+      <ams-field label="البنك" [value]="form().bankName" (valueChange)="setField('bankName', $event)" />
+      <ams-field label="رقم الحساب" [value]="form().accountNumber" (valueChange)="setField('accountNumber', $event)" />
     }
   </div>
   @if (createError(); as msg) {
@@ -29,16 +29,16 @@
       hint="يُرحَّل قيدًا افتتاحيًا في السجل، ولا يُعدَّل من هذه الشاشة بعد الإنشاء."
       [step]="0.01"
       [minValue]="0"
-      [value]="$any(form().openingBalance)"
-      (valueChange)="setField('openingBalance', $any($event))"
+      [value]="form().openingBalance"
+      (valueChange)="setField('openingBalance', $event)"
     />
     @if ((form().openingBalance ?? 0) > 0) {
-      <ams-field label="لأي صندوق هذا الرصيد؟" kind="select" data-testid="account-opening-fund" [options]="fundOptions()" [value]="form().fundId" (valueChange)="setField('fundId', $any($event) ?? '')" />
+      <ams-field label="لأي صندوق هذا الرصيد؟" kind="select" data-testid="account-opening-fund" [options]="fundOptions()" [value]="form().fundId || null" (valueChange)="setField('fundId', $event ?? '')" />
     }
-    <ams-field label="تاريخ الرصيد الافتتاحي" kind="date" [value]="form().openingDate" (valueChange)="setField('openingDate', $any($event) ?? '')" />
+    <ams-field label="تاريخ الرصيد الافتتاحي" kind="date" [value]="form().openingDate" (valueChange)="setField('openingDate', $event)" />
     @if (form().type === 'Bank') {
-      <ams-field label="الفرع" [value]="form().bankBranch" (valueChange)="setField('bankBranch', $any($event) ?? '')" />
-      <ams-field label="رقم الآيبان" [value]="form().iban" (valueChange)="setField('iban', $any($event) ?? '')" />
+      <ams-field label="الفرع" [value]="form().bankBranch" (valueChange)="setField('bankBranch', $event)" />
+      <ams-field label="رقم الآيبان" [value]="form().iban" (valueChange)="setField('iban', $event)" />
     }
     <app-finance-employee-picker
       label="أمين الخزينة (اختياري)"
@@ -46,7 +46,7 @@
       [selectedLabel]="form().custodian?.fullNameAr ?? null"
       (picked)="setField('custodian', $event)"
     />
-    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $event)" />
   </div>
 </ams-quick-create>
 
@@ -60,7 +60,7 @@
 />
 
 <div class="frd-tools">
-  <ams-field class="frd-tools__search" aria-label="بحث" placeholder="اسم الحساب أو رقمه" [value]="searchText()" (valueChange)="searchText.set($any($event) ?? '')" />
+  <ams-field class="frd-tools__search" aria-label="بحث" placeholder="اسم الحساب أو رقمه" [value]="searchText()" (valueChange)="searchText.set($event)" />
 </div>
 
 @if (accounts.isLoading() && !accounts.hasValue()) {

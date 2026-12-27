@@ -80,10 +80,12 @@ export class ReferenceLookupsApiService {
     readonly search?: string;
     readonly ids?: readonly string[];
     readonly type?: string;
+    readonly feature?: string;
     readonly activeOnly?: boolean;
   }) {
     let params = toParams({ search: options.search, ids: options.ids });
     if (options.type) params = params.set('type', options.type);
+    if (options.feature) params = params.set('feature', options.feature);
     if (options.activeOnly !== undefined) params = params.set('activeOnly', options.activeOnly);
     return this.http.get<readonly SupplierLookupItem[]>('/api/suppliers/lookup', { params });
   }

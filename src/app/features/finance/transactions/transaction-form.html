@@ -7,8 +7,8 @@
     [minValue]="0"
     [disabled]="amountLocked()"
     [hint]="amountLocked() ? 'يُعدَّل من مصدر المستند' : ''"
-    [value]="$any(value().amount)"
-    (valueChange)="set('amount', $any($event))"
+    [value]="value().amount"
+    (valueChange)="set('amount', $event)"
   />
 </ng-template>
 
@@ -62,22 +62,20 @@
     <ng-container [ngTemplateOutlet]="amount" />
     <app-account-picker data-field="accountId" label="الحساب" [selectedLabel]="accountLabel(value().accountId)" [value]="value().accountId" (picked)="pickAccount($event)" />
     <ng-container [ngTemplateOutlet]="fund" />
-    @if (!settling()) {
-      <ams-field
-        data-field="categoryId"
-        label="البند"
-        kind="select"
-        [options]="categoryOptions()"
-        [value]="value().categoryId ?? ''"
-        (valueChange)="setCategory($any($event))"
-      />
-    }
+    <ams-field
+      data-field="categoryId"
+      label="البند"
+      kind="select"
+      [options]="categoryOptions()"
+      [value]="value().categoryId"
+      (valueChange)="setCategory($event)"
+    />
   }
-  <ams-field data-field="date" label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $any($event) ?? '')" />
+  <ams-field data-field="date" label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $event)" />
 
   @if (payeeLocked()) {
     <ams-field label="المستفيد" data-testid="tx-payee-locked" [disabled]="true" [value]="value().beneficiaryLabel ?? '—'" />
-  } @else if ((type() === 'Income' || type() === 'Expense') && !settling()) {
+  } @else if (type() === 'Income' || type() === 'Expense') {
     <div class="formgrid__full tx-party" data-testid="tx-party">
       <span class="tx-fund__label" aria-hidden="true">{{ partyLabel() }}</span>
       <ams-segmented [label]="partyLabel()" [options]="partyKinds()" [value]="partyKind()" (valueChange)="setPartyKind($event)" />
@@ -105,7 +103,7 @@
           />
         }
         @default {
-          <ams-field label="الاسم" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
+          <ams-field label="الاسم" [value]="value().partyText" (valueChange)="set('partyText', $event)" />
         }
       }
       @if (pocketIn()) {
@@ -122,14 +120,14 @@
         kind="select"
         hint="نقدًا ← خزينة؛ تحويل أو شيك أو بطاقة ← بنك."
         [options]="methodOptions()"
-        [value]="value().paymentMethod ?? ''"
-        (valueChange)="set('paymentMethod', $any($event))"
+        [value]="value().paymentMethod"
+        (valueChange)="set('paymentMethod', $event)"
       />
     }
-    <ams-field label="المرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
+    <ams-field label="المرجع" [value]="value().reference" (valueChange)="set('reference', $event)" />
   }
   <!-- FRD (P2): «البيان» is the document's statement (the API's Notes), the register row's title; full width. -->
   <div class="formgrid__full">
-    <ams-field [label]="type() === 'FundTransfer' ? 'السبب' : 'البيان'" data-field="notes" [hint]="pocketOut() ? 'المال يخرج من جيب برنامج، فالسبب مطلوب.' : ''" [placeholder]="type() === 'FundTransfer' ? '' : 'مثال: فاتورة كهرباء المقر'" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+    <ams-field [label]="type() === 'FundTransfer' ? 'السبب' : 'البيان'" data-field="notes" [hint]="pocketOut() ? 'المال يخرج من جيب برنامج، فالسبب مطلوب.' : ''" [placeholder]="type() === 'FundTransfer' ? '' : 'مثال: فاتورة كهرباء المقر'" [value]="value().notes" (valueChange)="set('notes', $event)" />
   </div>
 </div>

@@ -118,7 +118,9 @@
     content: '';
     position: absolute;
     inset-block: var(--s5) 0;
-    inset-inline-start: calc(var(--s3) / 2 - 1px);
+    // Centred on the dot.
+    inset-inline-start: calc(var(--s3) / 2);
+    transform: translateX(1px);
     width: 2px;
     background: var(--accent-bd);
   }

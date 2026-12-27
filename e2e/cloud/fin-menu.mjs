@@ -4,14 +4,14 @@
 //   2. The menu, the bell and «الرئيسية» count the same work, as each of them.
 //   3. Every old finance address opens its new place, and with `?open=` its record's window; every finance rule of
 //      legacy-map.ts is met by one of the addresses below. A fund opens in its window and, by «فتح كصفحة», on its page.
-//   4. Every window opens at the side, never centred, and is resizable: the create windows, a party account's, a confirmation and
+//   4. Every window opens at the side, never centred, and is resizable: the create windows, a confirmation and
 //      a reason. All are cancelled.
 //   5. As FinanceManager at 390, 360 and 320 px, on every finance tab: the page is no wider than the screen, nothing visible is
 //      outside it except inside its own scroller, every button of the top bar keeps its width, and the fund picker has its name
 //      and a full touch height. The register is measured again on the posted document with the longest loan link or party name;
 //      it is looked for, never made. A list with no row, or no such document, is said plainly as NOT PROVEN.
 // Data: one KPROOF- cash account (opening 0) and one draft income on it, through the API. Nothing is posted or deleted.
-// PtyReader, FrdClerk and LoansReader are created by pty.mjs, frd.mjs and borrower-edit.mjs: run those once before.
+// PtyReader, FrdClerk and LoansReader are created by frd.mjs (the first two) and borrower-edit.mjs: run those once before.
 //   node e2e/cloud/fin-menu.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, tabAllowed } from '../../src/app/core/nav/ia.ts';
@@ -31,7 +31,7 @@ const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wiza
 /** Each role → the proof that creates its user, when no seed does. */
 const USERS = {
   Admin: null, FinanceManager: null, Accountant: null, KitchenAccountant: null, LoansOfficer: null,
-  PtyReader: 'pty.mjs', FrdClerk: 'frd.mjs', LoansReader: 'borrower-edit.mjs',
+  PtyReader: 'frd.mjs', FrdClerk: 'frd.mjs', LoansReader: 'borrower-edit.mjs',
 };
 
 const ANY_ID = '00000000-0000-0000-0000-000000000001';
@@ -40,6 +40,11 @@ const OLD = [
   ['/finance/dashboard', '/finance', 'overview'],
   ['/finance/approvals', '/finance/transactions', 'register', { record: 'transaction' }],
   ['/finance/transactions?tab=approvals', '/finance/transactions', 'register', { record: 'transaction' }],
+  ['/finance/transactions?tab=entries&new=1', '/finance/transactions', 'register', { gone: ['new'] }],
+  [`/finance/transactions?tab=entries&open=${ANY_ID}`, '/finance/transactions', 'register', { gone: ['open'] }],
+  ['/finance/transactions?tab=open', '/finance/transactions', 'register'],
+  [`/finance/transactions?tab=parties&open=${ANY_ID}&view=statement`, '/finance/transactions', 'register', { gone: ['open', 'view'] }],
+  [`/finance/entries/${ANY_ID}`, '/finance/transactions', 'register', { gone: ['open'] }],
   ['/finance/reconciliations', '/finance/accounts', 'reconciliations', { record: 'reconciliation' }],
   ['/finance/reports', '/reports', null, { query: { m: 'finance' } }],
   ['/finance/categories', '/finance/settings', 'categories', { record: 'category' }],
@@ -232,10 +237,6 @@ async function windows(browser, draft) {
     ['a new fund', '/finance/funds', button('صندوق جديد'), 'fund-create', 'إلغاء'],
     ['a new category', '/finance/settings?tab=categories', button('بند جديد'), 'category-create', 'إلغاء'],
     ['a new loan type', '/finance/settings?tab=loan-types', () => tid(page, 'product-new').click(), 'product-quick', 'إلغاء'],
-    [
-      'a party account', '/finance/transactions?tab=parties',
-      () => tid(page, 'party-table').locator('tr', { has: tid(page, 'party-row-statement') }).first().locator('b').first().click(), 'party-account-window', 'إغلاق',
-    ],
     ...(loan
       ? [['a confirmation', `/finance/loans?tab=loans&open=${loan.id}`, async () => {
           await loanMenu(page, 'borrower');

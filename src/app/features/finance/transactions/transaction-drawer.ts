@@ -62,7 +62,7 @@ const REASON_MAX = 500;
  * - «ماذا بعد؟» before a post follows the document's legs (`shared/effect.ts`), with the balances of ONE accounts call.
  * - A post or a reversal its fund is short for is asked about here (`FundAsk`, association_docs#157). A document the general fund
  *   completed names the transfer that did it, and that transfer names it; who let a fund go below zero is said too.
- * - Kept: `lockedBy` (amount and fund read-only), the system-draft note, party lines, the attachment, the W9 way-out errors
+ * - Kept: `lockedBy` (amount and fund read-only), the system-draft note, an order's families, the attachment, the W9 way-out errors
  *   (`Finance.InsufficientBalance` adds the balance).
  * - `atMissing`: opened by «إكمال», it starts at the first empty field.
  * - Something typed and not saved is asked about before the window or the page is left (`mayLeave`).

@@ -1,4 +1,4 @@
-import type { PartyType } from '@data/finance/models/party-account.model';
+import type { PartyType } from '@data/finance/models/transaction.model';
 import { normalizeViewQuery, viewFilters } from '@ui/saved-views/saved-views';
 import { enumOptions } from '@util/enum-labels';
 
@@ -6,7 +6,7 @@ import { enumOptions } from '@util/enum-labels';
  * The filters of «الحركات», read from and written to one query string: the page's address, a saved view and a link from
  * another page all use these names, so none of them may be renamed. A value the page does not know is dropped.
  */
-/** Whose documents: a party of the ledger, or a supplier the association buys from (the API's `supplierId`). */
+/** Whose documents: a sponsor's (what they gave, with its reversals), a family's, or a supplier's, paid or paying (the API's `supplierId`). */
 export type RegisterParty = PartyType | 'Supplier';
 
 export interface RegisterFilters {
@@ -22,7 +22,7 @@ export interface RegisterFilters {
   readonly needsReview: boolean;
   /** FRD-A2: a Draft or a PendingApproval, or flagged for review and not closed. */
   readonly needsAction: boolean;
-  /** PTY: with `partyId`; the association has no id. */
+  /** With `partyId`: one without the other is no filter. */
   readonly partyType: RegisterParty | null;
   readonly partyId: string | null;
 }
@@ -46,7 +46,7 @@ export const NO_FILTERS: RegisterFilters = {
 export const TYPES = ['Income', 'Expense', 'Transfer', 'FundTransfer', 'Adjustment', 'Reversal'] as const;
 const STATUSES = ['Draft', 'PendingApproval', 'Approved', 'Rejected', 'Cancelled'] as const;
 const SOURCES = enumOptions('transactionSource').map((o) => o.value);
-const PARTY_TYPES: readonly RegisterParty[] = ['Sponsor', 'Family', 'Supplier', 'Association'];
+const PARTY_TYPES: readonly RegisterParty[] = ['Sponsor', 'Family', 'Supplier'];
 
 /** «تنتظر الترحيل»: the view of the waiting documents. The finance home lists and counts with the same query. */
 export const WAITING_VIEW = 'status=Draft';
@@ -56,7 +56,7 @@ export function readFilters(get: (key: string) => string | null | undefined): Re
   const text = (key: string): string => get(key) ?? '';
   const oneOf = (key: string, allowed: readonly string[]): string => (allowed.includes(text(key)) ? text(key) : '');
   const party = PARTY_TYPES.find((t) => t === get('partyType')) ?? null;
-  const whole = party === 'Association' || (party !== null && text('partyId') !== '');
+  const whole = party !== null && text('partyId') !== '';
   return {
     type: oneOf('type', TYPES),
     status: oneOf('status', STATUSES),
@@ -70,7 +70,7 @@ export function readFilters(get: (key: string) => string | null | undefined): Re
     needsReview: get('needsReview') === 'true',
     needsAction: get('needsAction') === 'true',
     partyType: whole ? party : null,
-    partyId: whole && party !== 'Association' ? text('partyId') : null,
+    partyId: whole ? text('partyId') : null,
   };
 }
 

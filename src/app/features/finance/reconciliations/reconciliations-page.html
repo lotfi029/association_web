@@ -25,8 +25,8 @@
 
 <ams-card [flush]="true">
   <div class="filters">
-    <ams-field label="الحساب" kind="select" [options]="accountFilterOptions()" [value]="accountFilter()" (valueChange)="setAccountFilter($any($event) ?? '')" />
-    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter()" (valueChange)="setStatusFilter($any($event) ?? '')" />
+    <ams-field label="الحساب" kind="select" [options]="accountFilterOptions()" [value]="accountFilter() || null" (valueChange)="setAccountFilter($event ?? '')" />
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter() || null" (valueChange)="setStatusFilter($event ?? '')" />
   </div>
 </ams-card>
 

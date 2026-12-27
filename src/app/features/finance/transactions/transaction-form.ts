@@ -99,7 +99,7 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
  * - Accounts through `AccountPicker` (`GET /lookups/accounts?search`, the active ones with their balance; the lookup caps at 50
  *   rows, hence a search-select). Any account carries any fund's money.
  * - The fund is picked among the caller's running ones (`FundScopeStore`) and starts empty; the API never guesses it either, but a
- *   draft saved without one waits on the general fund. `fixedFund`: a settlement's, a loan's or a sponsorship's is its record's and is
+ *   draft saved without one waits on the general fund. `fixedFund`: a loan's or a sponsorship's is its record's and is
  *   only shown. A caller who may not list the funds gets the general one, said so.
  *   «صندوق الكفالات» asks for the program too: into its pocket the money is a sponsor's, out of it the document needs a reason.
  * - A transfer keeps its money in one fund; «تحويل بين الصناديق» (`FundTransfer`) keeps it on one account and changes its fund.
@@ -125,8 +125,6 @@ export class TransactionForm {
   /** The Draft's current accounts' names (an account outside the active lookup still shows). */
   readonly accountLabels = input<Readonly<Record<string, string>>>({});
   readonly value = model.required<TransactionFormValue>();
-  /** R2W6: the document settles an entry — the API forces the category and the party, so neither is asked. */
-  readonly settling = input(false);
   /** FW: the create window's quick view - the payment method and the reference wait behind «المزيد من التفاصيل». */
   readonly compact = input(false);
   /** A new document. */

@@ -6,7 +6,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import type { SpnDueRow } from '@data/sponsors/models/spn.model';
+import type { SpnDueList, SpnDueRow } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDateRange } from '@ui/field/date-range';
@@ -34,6 +34,22 @@ export function lateDaysText(days: number): string {
   if (days === 1) return 'متأخرة يومًا واحدًا';
   if (days === 2) return 'متأخرة يومين';
   return days <= 10 ? `متأخرة ${days} أيام` : `متأخرة ${days} يومًا`;
+}
+
+/**
+ * «إجمالي المستحق»: the money of every due row - cash, held and in-kind (an in-kind row's amount is its value). `cashTotal` leaves
+ * out held and in-kind rows, so the rows are added up here; when the server cut the list (10,000 rows) no sum is shown.
+ */
+function totalDueKpi(d: SpnDueList): KpiItem {
+  const sum = (rows: readonly SpnDueRow[]): number => rows.reduce((s, r) => s + r.amount, 0);
+  const cut = d.rows.length < d.total;
+  const goods = d.rows.filter((r) => r.kind === 'Goods');
+  return {
+    key: 'total',
+    label: 'إجمالي المستحق',
+    value: money(cut ? null : sum(d.rows)),
+    detail: cut ? 'البنود أكثر من أن تُجمع هنا - ضيّق الفترة' : goods.length ? `منه قيمة العيني: ${money(sum(goods))}` : null,
+  };
 }
 
 /**
@@ -248,7 +264,7 @@ export class SpnDueTab {
     const d = this.due.value();
     if (!d) return [];
     return [
-      { key: 'total', label: 'إجمالي المستحق', value: money(d.total) },
+      totalDueKpi(d),
       { key: 'cash', label: 'منه نقدي', value: money(d.cashTotal) },
       { key: 'held', label: 'معلّق (بلا تمويل)', value: money(d.heldTotal), tone: d.heldTotal > 0 ? 'warn' : null },
       { key: 'rows', label: 'البنود', value: String(d.rows.length) },

@@ -25,6 +25,7 @@ describe('LoanDrawer', () => {
   let calls: string[];
   let sent: unknown[];
   let status: string;
+  let payoutAccountId: string | null;
   let writeOffs: LoanWriteOffItem[];
   let held: (p: string) => boolean;
   let answers: Record<string, () => Reply>;
@@ -68,7 +69,7 @@ describe('LoanDrawer', () => {
         payoutTransactionId: 't1', isOpeningBalance: opening, openingAsOfDate: null,
         figures: { collected: 1800, remaining: 1800 - writtenOff, paidCount: paid, remainingCount: 2, paymentRatio: 0.5, dueToDate: 4, late: 2, requiredThisMonth: 2, amountThisMonth: 1800, paidThisMonth: 0, firstUnpaid: '2026-08-10', lastInstallmentDate: '2026-09-10', displayStatus: 'Late' },
       },
-      payoutNumber: 'EXP_7', cancelReason: null, notes: null, schedule: schedule(paid), payments: [], contacts: [], writeOffs, openingCollected: 0, openingAsOfDate: opening ? '2026-06-01' : null, openingLine: null,
+      payoutNumber: 'EXP_7', payoutAccountId, cancelReason: null, notes: null, schedule: schedule(paid), payments: [], contacts: [], writeOffs, openingCollected: 0, openingAsOfDate: opening ? '2026-06-01' : null, openingLine: null,
     };
   };
 
@@ -77,6 +78,7 @@ describe('LoanDrawer', () => {
     calls = [];
     sent = [];
     status = 'Active';
+    payoutAccountId = 'a1';
     writeOffs = [];
     held = () => true;
     answers = {};
@@ -146,6 +148,27 @@ describe('LoanDrawer', () => {
     expect(posts()).toEqual([`POST ${LOAN}/payout/post`]);
     expect(words(byId('loan-main'))).toBe('تحصيل قسط');
     expect(byId('loan-action-error')).toBeNull();
+  });
+
+  it('a waiting payout with no account asks for the account alone, then posts from it', async () => {
+    status = 'PayoutPending';
+    payoutAccountId = null;
+    answers['GET /api/finance/loans/lookups/accounts'] = () => ok(['a1', 'a2'].map((id) => ({ id, number: id, nameAr: `خزينة ${id}`, type: 'Cash' })));
+    answers[`POST ${LOAN}/payout/post`] = () => {
+      status = 'Active';
+      return ok(null);
+    };
+    await open();
+    expect(words(byId('loan-box'))).toContain('ينتظر اختيار الحساب');
+    byId('loan-main')!.querySelector('button')!.click();
+    await settle();
+    expect(byId('loan-payout-form')!.querySelectorAll('ams-field')).toHaveLength(1);
+    await press('loan-payout-save');
+    expect([posts(), words(byId('loan-action-error'))]).toEqual([[], 'اختر الحساب الذي يُصرف منه القرض.']);
+    fixture.debugElement.query((e) => e.name === 'app-loan-action').componentInstance.account.set('a2');
+    await press('loan-payout-save');
+    expect([posts(), sent]).toEqual([[`POST ${LOAN}/payout/post`], [{ accountId: 'a2' }]]);
+    expect(words(byId('loan-main'))).toBe('تحصيل قسط');
   });
 
   it('the write-off asks for its reason here, says it is at once, and sends the reason', async () => {

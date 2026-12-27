@@ -170,8 +170,8 @@ export interface TransactionFilters {
 export interface CreateIncomeCommand {
   readonly date: string;
   readonly amount: number;
-  readonly accountId: string;
-  readonly categoryId: string;
+  readonly accountId: string | null;
+  readonly categoryId: string | null;
   readonly paymentMethod: PaymentMethod | null;
   readonly sourceSupplierId: string | null;
   readonly sourceText: string | null;
@@ -185,8 +185,8 @@ export interface CreateIncomeCommand {
 export interface CreateExpenseCommand {
   readonly date: string;
   readonly amount: number;
-  readonly accountId: string;
-  readonly categoryId: string;
+  readonly accountId: string | null;
+  readonly categoryId: string | null;
   readonly paymentMethod: PaymentMethod | null;
   readonly payeeSupplierId: string | null;
   readonly payeeFamilyId: string | null;
@@ -201,8 +201,8 @@ export interface CreateExpenseCommand {
 export interface CreateTransferCommand {
   readonly date: string;
   readonly amount: number;
-  readonly fromAccountId: string;
-  readonly toAccountId: string;
+  readonly fromAccountId: string | null;
+  readonly toAccountId: string | null;
   readonly paymentMethod: PaymentMethod | null;
   readonly reference: string | null;
   readonly notes: string | null;

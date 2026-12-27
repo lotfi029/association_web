@@ -4,13 +4,15 @@
       <h3 class="ln-h">صرف القرض</h3>
       <div class="formgrid">
         <ams-field label="الحساب" kind="select" hint="حسابات صندوق القرض الحسن المتاحة لك" [options]="accountOptions()" [value]="account() ?? ''" (valueChange)="account.set($any($event))" />
-        <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
-        <ams-field label="المرجع" [optional]="true" [(value)]="reference" />
+        @if (!waiting()) {
+          <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
+          <ams-field label="المرجع" [optional]="true" [(value)]="reference" />
+        }
       </div>
       @if (accountEmpty()) {
         <app-loan-setup-hint [line]="hints().byKey.account" />
       }
-      <p class="hint">يُصرف القرض ويُرحّل مستنده في خطوة واحدة، ولا يُسمح برصيد سالب.</p>
+      <p class="hint">{{ waiting() ? 'مستند الصرف محفوظ وينتظر الحساب فقط: اختره ليُرحَّل ويخرج المال.' : 'يُصرف القرض ويُرحّل مستنده في خطوة واحدة، ولا يُسمح برصيد سالب.' }}</p>
     }
     @case ('contact') {
       <h3 class="ln-h">تسجيل تواصل</h3>

@@ -79,9 +79,9 @@ export class LoansApiService {
     return this.http.post<LoanDocumentResult>(`/api/finance/loans/${id}/payout`, request);
   }
 
-  /** Posts the payout that waits as a Draft (the loan is PayoutPending). */
-  postPayout(id: string) {
-    return this.http.post<void>(`/api/finance/loans/${id}/payout/post`, null);
+  /** Posts the payout that waits as a Draft (the loan is PayoutPending), from `accountId` when given, else from its own account. */
+  postPayout(id: string, accountId: string | null = null) {
+    return this.http.post<void>(`/api/finance/loans/${id}/payout/post`, accountId ? { accountId } : null);
   }
 
   dashboard(centerId: string | null, villageId: string | null) {

@@ -152,7 +152,7 @@ describe('NewLoan', () => {
     expect(toasts().at(-1)).toBe('صُرف القرض ورُحّل المستند EXP_7');
   });
 
-  it('«حفظ بلا صرف»: registered, and the payout waits; with no account it is only registered', async () => {
+  it('«حفظ بلا صرف»: registered, and the payout waits, with the account or without one', async () => {
     await open();
     await search(NID);
     await press('dialog-save');
@@ -165,7 +165,8 @@ describe('NewLoan', () => {
     await open();
     await search(NID);
     await press('dialog-save');
-    expect(calls.filter((c) => c.startsWith('POST'))).toEqual([`POST ${LOANS}`]);
+    expect(calls.filter((c) => c.startsWith('POST'))).toEqual([`POST ${LOANS}`, `POST ${LOAN}/payout asDraft`]);
+    expect(bodies.at(-1)).toMatchObject({ accountId: null, asDraft: true });
     expect(done.at(-1)).toEqual({ id: 'l1', notice: null });
   });
 

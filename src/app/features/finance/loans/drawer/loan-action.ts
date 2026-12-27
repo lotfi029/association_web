@@ -62,6 +62,8 @@ export class LoanAction implements OnInit {
   /** LD-4 / C-9: an empty account picker shows the ① sentence from the readiness lines, never the access message. */
   protected readonly hints = injectLoanSetupHints();
   protected readonly accountEmpty = computed(() => this.accounts.hasValue() && this.accountOptions().length === 0);
+  /** The payout is made already and waits for its account alone: its date and reference are on its document. */
+  protected readonly waiting = computed(() => this.detail().loan.status === 'PayoutPending');
   protected readonly account = signal<string | null>(null);
   protected readonly payoutDate = signal(todayCairo());
   protected readonly reference = signal('');
@@ -128,7 +130,7 @@ export class LoanAction implements OnInit {
   problem(): string | null {
     switch (this.kind()) {
       case 'payout':
-        return this.account() ? (this.payoutDate() ? null : 'أدخل تاريخ الصرف.') : 'اختر الحساب الذي يُصرف منه القرض.';
+        return this.account() ? (this.waiting() || this.payoutDate() ? null : 'أدخل تاريخ الصرف.') : 'اختر الحساب الذي يُصرف منه القرض.';
       case 'edit':
       case 'opening':
         if (!this.project()) return 'اختر المشروع.';
@@ -152,6 +154,10 @@ export class LoanAction implements OnInit {
     const { loan } = this.detail();
     switch (this.kind()) {
       case 'payout': {
+        if (this.waiting()) {
+          await firstValueFrom(this.api.postPayout(loan.id, this.account()));
+          return `صُرف القرض ورُحّل المستند ${this.detail().payoutNumber ?? ''}`.trim();
+        }
         const doc = await firstValueFrom(this.api.payout(loan.id, { accountId: this.account()!, date: this.payoutDate(), method: null, reference: this.reference().trim() || null }));
         return `صُرف القرض ورُحّل المستند ${doc.number}`;
       }

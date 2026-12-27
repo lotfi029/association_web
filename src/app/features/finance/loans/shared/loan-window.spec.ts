@@ -71,6 +71,7 @@ describe('the box on top of the window', () => {
   it('each waiting state says what it waits for', () => {
     expect(said(loan({ status: 'Draft' }))).toContain('لم يُصرف القرض بعد');
     expect(said(loan({ status: 'PayoutPending' }))).toContain('مستند الصرف ينتظر الترحيل');
+    expect(said({ ...loan({ status: 'PayoutPending' }), payoutAccountId: null })).toContain('مستند الصرف ينتظر اختيار الحساب');
     expect(said(loan({ status: 'AwaitingApproval' }))).toContain('ثم يمكن صرفه');
     expect(said(loan({ status: 'AwaitingApproval', opening: true }))).toContain('ثم تُسجل تحصيلاته');
   });
@@ -87,6 +88,7 @@ describe('the one main button', () => {
     expect(['Draft', 'PayoutPending', 'AwaitingApproval', 'Active', 'Paid', 'WrittenOff', 'Cancelled'].map((s) => main(s)?.label ?? null))
       .toEqual(['صرف القرض', 'صرف القرض', 'تفعيل القرض', 'تحصيل قسط', null, null, null]);
     expect([main('Draft')?.action, main('PayoutPending')?.action]).toEqual(['payout', 'post']);
+    expect(loanMain({ status: 'PayoutPending' }, all, false)).toEqual({ label: 'صرف القرض', action: 'payout' });
   });
   it('only for who may do it', () => {
     for (const s of ['Draft', 'PayoutPending', 'AwaitingApproval', 'Active']) expect(main(s, holder(L.View))).toBeNull();

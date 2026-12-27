@@ -133,7 +133,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
               }
             </div>
           }
-          <p class="muted" data-testid="spn-money-as-of">حتى <ams-date [value]="m.asOf" />@if (m.fund.realBalance != null) { — رصيد الصندوق {{ money(m.fund.realBalance) }}}</p>
+          <p class="muted" data-testid="spn-money-as-of">حتى <ams-date [value]="m.asOf" />@if ((m.fund.realBalance ?? null) !== null) { — رصيد الصندوق {{ money(m.fund.realBalance) }}}</p>
           </section>
         }
 

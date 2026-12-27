@@ -370,4 +370,34 @@ describe('TransactionDrawer', () => {
     await page.settle();
     expect(TestBed.inject(Router).url).toBe('/finance/transactions/r1');
   });
+
+  it('«تغيير الصندوق»: a waiting document, for whoever may edit it or manages the funds, and not while something typed is unsaved', async () => {
+    docs = { d1: draft() };
+    const own = await open(WindowHost);
+    await own.press('tx-change-fund');
+    expect(own.by('change-fund')).not.toBeNull();
+    own.el.remove();
+    const typing = await open(WindowHost);
+    await typing.type('المبلغ', '300');
+    expect(typing.by('tx-change-fund')).toBeNull();
+    typing.el.remove();
+
+    docs = { d1: draft({ createdBy: 'other' }) };
+    const manager = await open(WindowHost);
+    expect(manager.by('tx-change-fund')).not.toBeNull();
+    manager.el.remove();
+    held = (p) => p !== 'Finance.Funds.Manage';
+    expect((await open(WindowHost)).by('tx-change-fund')).toBeNull();
+  });
+
+  it.each([
+    ['posted', () => doc()],
+    ['a loan\'s', () => draft({ loanId: 'l1' })],
+    ['a sponsorship\'s', () => draft({ source: 'Sponsorships' })],
+    ['a settlement', () => draft({ settlesEntryId: 'e1' })],
+    ['a transfer', () => draft({ type: 'Transfer' })],
+  ])('%s document keeps its fund: there is no such button', async (_what, made) => {
+    docs = { d1: made() };
+    expect((await open(WindowHost)).by('tx-change-fund')).toBeNull();
+  });
 });

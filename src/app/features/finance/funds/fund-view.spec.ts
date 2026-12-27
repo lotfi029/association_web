@@ -48,14 +48,16 @@ describe('what waits to post on a fund', () => {
 });
 
 describe('stopping a fund', () => {
-  it('never the general fund, nor a system one', () => {
+  it('never the general fund, and it alone', () => {
     expect(fundStop(fund({ kind: 'General', isSystem: true, balance: 0 }))).toEqual({ kind: 'never', message: 'صندوق الخير العام لا يُوقف أبدًا.' });
-    expect(fundStop(fund({ kind: 'Kitchen', isSystem: true, balance: 0 })).kind).toBe('never');
+    expect(fundStop(fund({ kind: 'Kitchen', isSystem: true, balance: 0 }))).toEqual({ kind: 'ready' });
   });
 
-  it('another only at zero with nothing waiting, and says why until then', () => {
+  it('another only at zero, and says why until then; it asks first with documents waiting, and always for the loans', () => {
     expect(fundStop(fund({ balance: 0 }))).toEqual({ kind: 'ready' });
-    expect(fundStop(fund({ balance: 0, waitingCount: 1 }))).toMatchObject({ kind: 'blocked', message: expect.stringContaining('ينتظر الترحيل') });
+    expect(fundStop(fund({ balance: 0, waitingCount: 3 }))).toEqual({ kind: 'ask', waiting: 3, loans: false });
+    expect(fundStop(fund({ kind: 'Loan', isSystem: true, balance: 0 }))).toEqual({ kind: 'ask', waiting: 0, loans: true });
+    expect(fundStop(fund({ balance: 5, waitingCount: 3 })).kind).toBe('blocked');
     for (const balance of [0.01, -0.01]) {
       expect(fundStop(fund({ balance }))).toMatchObject({ kind: 'blocked', message: expect.stringContaining('يتوقف الصندوق حين يصبح رصيده صفرًا') });
     }

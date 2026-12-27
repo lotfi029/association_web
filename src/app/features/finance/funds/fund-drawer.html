@@ -120,12 +120,12 @@
           <ams-pill [variant]="d.isActive ? 'success' : 'archived'">{{ d.isActive ? 'نشط' : 'موقوف' }}</ams-pill>
           @if (!d.isActive) {
             @if (canManage()) {
-              <ams-button variant="primary" size="sm" [disabled]="busy()" data-testid="fund-start" (click)="setActive(true)">تشغيل الصندوق</ams-button>
+              <ams-button variant="primary" size="sm" [disabled]="busy()" data-testid="fund-start" (click)="start()">تشغيل الصندوق</ams-button>
             }
           } @else if (stop.kind === 'never') {
             <span class="muted" data-testid="fund-never-stops">{{ stop.message }}</span>
           } @else if (canManage()) {
-            <ams-button variant="danger" size="sm" [disabled]="busy() || stop.kind === 'blocked'" data-testid="fund-stop" (click)="setActive(false)">إيقاف الصندوق</ams-button>
+            <ams-button variant="danger" size="sm" [disabled]="busy() || stop.kind === 'blocked'" data-testid="fund-stop" (click)="askStop()">إيقاف الصندوق</ams-button>
             @if (stop.kind === 'blocked') {
               <span class="muted" data-testid="fund-stop-blocked">{{ stop.message }}</span>
             }
@@ -206,3 +206,30 @@
     }
   }
 </ng-template>
+
+<ams-dialog
+  [open]="stopping() !== null"
+  title="إيقاف الصندوق"
+  [subtitle]="d()?.nameAr ?? null"
+  saveLabel="أوقف الصندوق"
+  testId="fund-stop-ask"
+  [danger]="true"
+  [busy]="busy()"
+  (saved)="confirmStop()"
+  (closed)="stopping.set(null)"
+>
+  @if (stopping(); as s) {
+    @if (s.waiting) {
+      <p data-testid="fund-stop-waiting">على الصندوق مستندات تنتظر الترحيل، وعددها {{ number(s.waiting) }}. تبقى مسودات، ولا تُرحَّل حتى تشغّله من جديد.</p>
+    }
+    @if (s.loans) {
+      <p data-testid="fund-stop-loans">ما دام صندوق القرض الحسن موقوفًا فلا يُصرف قرض ولا يُحصَّل قسط.</p>
+    }
+  }
+  <span amsDialogFooter>
+    @if (stopping()?.waiting) {
+      <ams-button variant="secondary" [disabled]="busy()" data-testid="fund-stop-move" (click)="moveWaiting()">انقلها إلى صندوق آخر</ams-button>
+    }
+  </span>
+</ams-dialog>
+<app-change-fund-dialog [ask]="moving()" (closed)="moving.set(null)" (changed)="onDocumentChanged()" />

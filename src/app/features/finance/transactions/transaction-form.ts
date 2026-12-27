@@ -228,6 +228,16 @@ export class TransactionForm {
 
   constructor() {
     queueMicrotask(() => void this.resolveCurrentAccount());
+    // «تغيير الصندوق»: the account known so far was the old fund's, so the next one chosen is not a change of fund.
+    let fundBefore: string | null | undefined;
+    effect(() => {
+      const fundId = this.fundId();
+      const moved = fundBefore !== undefined && fundBefore !== fundId;
+      fundBefore = fundId;
+      if (!moved) return;
+      this.selectedAccount.set(null);
+      this.selectedAccountFund = null;
+    });
     // A new document's category, chosen before its account: cleared when the account's fund does not take it.
     effect(() => {
       if (!this.creating() || !this.categories.hasValue()) return;

@@ -14,8 +14,8 @@
 //      «فتح كصفحة» is not offered meanwhile; the name and the notes are saved, and closing right after does not ask; two people
 //      are added to the list of who may use it, then removed one straight after the other while the list is read slowly: the
 //      buttons wait for it, and neither comes back
-//   6  stopping: refused with money, the reason said before any call; the API's own refusal shows in the window (a draft made
-//      meanwhile); done at zero; started again. The general fund has no such button
+//   6  stopping: refused with money, the reason said before any call; a draft made meanwhile makes it ask first, and «إلغاء»
+//      stops nothing; done at zero; started again. The general fund has no such button (what waits, and its move: movewin.mjs)
 //   7  who lacks a permission sees no tab and no button for it, and no call is refused: FundKeeper (no documents, no list of who
 //      may use it), FundGate (no edit, no stop), Accountant (neither)
 //   Every session: no failed call (≥ 400) but the one refusal asked for, no GUID, no Latin outside dir="ltr", no foreign date,
@@ -384,13 +384,16 @@ async function stopping(s, name, d, general) {
   await openFund(page, d.b);
   await openSettings(page);
   proof.check(`${label}: at zero the button is on`, (await stop.isEnabled()) && (await tid(page, 'fund-stop-blocked').count()) === 0, '');
-  // Something arrives while the window is open: the API refuses, in its own words.
+  // Something arrives while the window is open: the API says so, and the window asks.
   const late = await fin.income(admin, { accountId: d.other, amount: 5, notes: `KPROOF قبض ${TAG}` });
   await stop.click();
-  await tid(page, 'fund-error').waitFor({ timeout: 10000 });
-  const said = flat(await tid(page, 'fund-error').innerText());
-  proof.check(`${label}: the API's refusal shows in the window`, /[\u0600-\u06ff]/.test(said) && (await fund(d.b)).isActive, said);
+  await tid(page, 'fund-stop-waiting').waitFor({ timeout: 10000 });
+  const said = flat(await tid(page, 'fund-stop-waiting').innerText());
+  proof.check(`${label}: a document waits, so it asks first`, said.includes('وعددها 1') && (await fund(d.b)).isActive, said);
+  await tid(page, 'fund-stop-ask').getByRole('button', { name: 'إلغاء', exact: true }).click();
   await must('Admin', 'POST', `${T}/${late}/cancel`, { reason: `KPROOF ${TAG}` });
+  await openFund(page, d.b);
+  await openSettings(page);
   await stop.click();
   await tid(page, 'fund-start').waitFor({ timeout: 10000 });
   await settled(page);

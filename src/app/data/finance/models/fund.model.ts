@@ -6,7 +6,7 @@ import type { TransactionSource, TransactionStatus, TransactionType } from './tr
  * `kind` travels as its name; money is a number with at most 2 decimals. The list is not paged (a handful of funds) and is
  * fund-scoped: a fund outside the caller's `FundAccess` (without `Finance.Funds.AllFunds`) is 404, never 403.
  */
-export type FundKind = 'General' | 'Kitchen' | 'Other';
+export type FundKind = 'General' | 'Kitchen' | 'Loan' | 'Other';
 
 /** `FundSummary` — the balance is the sum of the fund's own movements, split into cash and bank: one part may be below
  * zero while the balance is not. */

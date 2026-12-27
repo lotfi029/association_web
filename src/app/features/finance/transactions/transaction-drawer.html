@@ -79,8 +79,7 @@
     }
     @if (d.lockedBy) {
       <p class="note note--warning banner" data-testid="tx-locked-by">
-        {{ d.lockedBy === 'Sponsorship' ? 'مستند من الكفالات.' : 'مستند من تكاليف بند الإنتاج.' }}
-        المبلغ والصندوق يُعدَّلان من مصدره؛ اختر الحساب ثم رحّله.
+        {{ d.lockedBy === 'Sponsorship' ? 'مستند من الكفالات. المبلغ والصندوق يُعدَّلان' : 'مستند من تكاليف بند الإنتاج. المبلغ يُعدَّل' }} من مصدره؛ اختر الحساب ثم رحّله.
       </p>
     } @else if (canEdit() && d.needs?.length) {
       <p class="note note--warning banner" data-testid="tx-need-locked">
@@ -247,6 +246,9 @@
       @if (dirty()) {
         <ams-button variant="secondary" [disabled]="busy()" data-testid="tx-save" (click)="saveDraft()">حفظ المسودة</ams-button>
       }
+      @if (canChangeFund()) {
+        <ams-button variant="secondary" [disabled]="busy()" data-testid="tx-change-fund" (click)="changeFund()">تغيير الصندوق</ams-button>
+      }
       <ams-button variant="secondary" data-testid="tx-print" (click)="printVoucher()">طباعة</ams-button>
       @if (reverse(); as r) {
         @if (r.kind === 'blocked') {
@@ -269,3 +271,4 @@
 
 <ams-reason-dialog [title]="reasonTitle()" [description]="reasonDescription()" [confirmLabel]="reasonConfirm()" [maxLength]="reasonMax" />
 <ams-leave-confirm />
+<app-change-fund-dialog [ask]="moving()" (closed)="moving.set(null)" (changed)="onFundChanged()" />

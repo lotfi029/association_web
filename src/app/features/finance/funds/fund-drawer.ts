@@ -17,6 +17,7 @@ import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField } from '@ui/field/field';
 import { AmsKpiRow } from '@ui/kpi-row/kpi-row';
@@ -27,7 +28,8 @@ import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsTabs, TabItem } from '@ui/tabs/tabs';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
-import { NOT_IN_SCOPE, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { NOT_IN_SCOPE, financeErrorMessage, problemCode, safeValue } from '../shared/finance-errors';
+import { ChangeFundDialog, type ChangeFundAsk } from '../transactions/change-fund-dialog';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { statusPill } from '../transactions/transaction-labels';
 import { documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, otherFund, waitingText } from './fund-view';
@@ -47,15 +49,16 @@ const PAGE_SIZE = 20;
  *   with what it did to this fund and the account it used. A row opens the document's own window over this one, and
  *   closing that comes back here.
  * - «الإعدادات»: the name and the notes, and active or stopped (`Funds.Manage`; `fundStop`: the general fund never stops,
- *   another only at zero with nothing waiting, and the reason stands beside the button before anything is sent); who may use the fund
+ *   another only at zero, and the reason stands beside the button before anything is sent; with documents waiting it asks
+ *   first, and offers to move them to another fund); who may use the fund
  *   (`Funds.AssignAccess`): every add / remove is one `PUT /funds/{id}/access` with the whole new list (it replaces the
  *   list, D-FIN-19).
  */
 @Component({
   selector: 'app-fund-drawer',
   imports: [
-    AmsButton, AmsDateRange, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPager, AmsPhoneFilters, AmsPill, AmsTabs,
-    FinanceEmployeePicker, NgTemplateOutlet, TransactionDrawer,
+    AmsButton, AmsDateRange, AmsDialog, AmsDrawer, AmsEmpty, AmsField, AmsKpiRow, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPager, AmsPhoneFilters, AmsPill, AmsTabs,
+    ChangeFundDialog, FinanceEmployeePicker, NgTemplateOutlet, TransactionDrawer,
   ],
   templateUrl: './fund-drawer.html',
   styleUrls: ['../shared/finance.scss', './fund.scss'],
@@ -132,6 +135,8 @@ export class FundDrawer {
         this.page.set(1);
         this.documentId.set(null);
         this.error.set(null);
+        this.stopping.set(null);
+        this.moving.set(null);
         this.newEmployee.set(null);
         this.formFor = null;
       });
@@ -266,11 +271,50 @@ export class FundDrawer {
   }
 
   // ─── «الإعدادات»: active or stopped ──────────────────────────────────────────────────────
-  protected async setActive(isActive: boolean): Promise<void> {
+  protected async start(): Promise<void> {
     const d = this.d();
-    if (!d || (!isActive && fundStop(d).kind !== 'ready')) return;
+    if (d) await this.setActive(d.id, true);
+  }
+
+  /** What the stop asks about first; null while it asks nothing. */
+  protected readonly stopping = signal<{ readonly waiting: number; readonly loans: boolean } | null>(null);
+  protected readonly moving = signal<ChangeFundAsk | null>(null);
+
+  protected async askStop(): Promise<void> {
+    const d = this.d();
+    const stop = d ? fundStop(d) : null;
+    if (!d || !stop || stop.kind === 'never' || stop.kind === 'blocked') return;
+    if (stop.kind === 'ask') this.stopping.set(stop);
+    else await this.setActive(d.id, false);
+  }
+
+  protected async confirmStop(): Promise<void> {
+    const d = this.d();
+    if (!d || !this.stopping()) return;
+    await this.setActive(d.id, false, true);
+    this.stopping.set(null);
+  }
+
+  /** «انقلها إلى صندوق آخر»: from the question, instead of stopping with them on it. */
+  protected moveWaiting(): void {
+    const d = this.d();
+    const count = this.stopping()?.waiting ?? 0;
+    if (!d || !count) return;
+    this.stopping.set(null);
+    this.moving.set({ what: { fromFundId: d.id }, count, leaving: d.id });
+  }
+
+  /** A document that began to wait after the window was read: the API says so, and the window reads the fund again and asks. */
+  private async setActive(id: string, isActive: boolean, confirmed = false): Promise<void> {
     await this.run('status', async () => {
-      await firstValueFrom(this.api.setActive(d.id, isActive));
+      try {
+        await firstValueFrom(this.api.setActive(id, isActive, confirmed));
+      } catch (error: unknown) {
+        if (problemCode(error) !== 'Finance.FundHasWaiting') throw error;
+        const waiting = Number((error as { error?: { waiting?: unknown } }).error?.waiting) || 1;
+        this.stopping.set({ waiting, loans: this.d()?.kind === 'Loan' });
+        return;
+      }
       this.toast.show(isActive ? 'شُغّل الصندوق.' : 'أُوقف الصندوق.', 'success');
     });
   }

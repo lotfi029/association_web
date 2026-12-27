@@ -261,6 +261,26 @@ describe('TransactionsPage', () => {
     });
   });
 
+  it('chosen rows go to «تغيير الصندوق» together, and another filter starts the choice again', async () => {
+    const { el, settle } = await open();
+    expect(el.querySelector('[data-testid="tx-bulk-fund"]')).toBeNull();
+    const ticks = () => [...el.querySelectorAll<HTMLElement>('tbody [role="checkbox"]')];
+    ticks().forEach((t) => t.click());
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid="tx-bulk-fund"] button')!.click();
+    await settle();
+    expect(plainText(el.querySelector('[data-testid="change-fund-what"]')!.textContent!)).toContain('وعددها 2');
+    const list = [...el.querySelectorAll<HTMLButtonElement>('.ams-views button')].find((b) => b.textContent!.includes('قبض'))!;
+    list.click();
+    await settle();
+    expect(ticks().map((t) => t.getAttribute('aria-checked'))).toEqual(['false', 'false']);
+  });
+
+  it('without a permission to move there is nothing to choose', async () => {
+    denied = ['Finance.Transactions.Create', 'Finance.Funds.Manage'];
+    expect((await open()).el.querySelector('tbody [role="checkbox"]')).toBeNull();
+  });
+
   it('has the three buttons for a user who may create', async () => {
     const buttons = (el: Element) => [...el.querySelectorAll('[data-testid="register-actions"] button')].map((b) => b.textContent!.trim());
     expect(buttons((await open()).el)).toEqual(['قبض', 'صرف', 'تحويل']);

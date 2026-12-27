@@ -239,3 +239,12 @@ export interface TransactionHistoryItem {
   readonly auditAction: string | null;
   readonly changedColumns: string | null;
 }
+
+/** The documents of `transactionIds`, or every one that waits on `fromFundId`. */
+export type ChangeFundCommand = { readonly fundId: string } & ({ readonly transactionIds: readonly string[] } | { readonly fromFundId: string });
+
+export interface ChangeFundResult {
+  readonly moved: number;
+  /** Left on the fund it had; `detail`: the reason, in Arabic. `number` is null for one the caller can't see. */
+  readonly skipped: readonly { readonly id: string; readonly number: string | null; readonly code: string; readonly detail: string }[];
+}

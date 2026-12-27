@@ -1,6 +1,6 @@
 import { addDays } from '@util/date';
 import { FinancePermissions } from '@core/permissions/permissions';
-import type { TransactionStatus, TransactionType } from '@data/finance/models/transaction.model';
+import type { TransactionDetail, TransactionStatus, TransactionType } from '@data/finance/models/transaction.model';
 
 /**
  * FRD «الخطوة التالية»: the one action that moves a row forward, or null when there is nothing to do. Pure functions,
@@ -269,4 +269,10 @@ export function collectionNextStep(row: CollectionStepRow, has: Has): NextStep |
   if (row.reversed || !isWaiting(row.status)) return null;
   const T = FinancePermissions.Transactions;
   return has(T.Submit) && has(T.View) ? { label: 'ترحيل', action: 'post', permission: T.Submit } : null;
+}
+
+/** A Draft that may stand on another fund. A loan's, a sponsorship's and a settlement's fund is their record's, a transfer's
+ * follows its two accounts, a correction's is the fund it corrects. The API decides the same. */
+export function movesFund(d: Pick<TransactionDetail, 'type' | 'status' | 'source' | 'loanId' | 'settlesEntryId'>): boolean {
+  return d.status === 'Draft' && (d.type === 'Income' || d.type === 'Expense') && !d.loanId && !d.settlesEntryId && d.source !== 'Sponsorships';
 }

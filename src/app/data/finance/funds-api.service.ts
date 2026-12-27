@@ -4,7 +4,7 @@ import type { CreateFundCommand, FundAccessItem, FundDocumentFilters, FundSummar
 
 /**
  * W8. `/api/finance/funds` — `Finance.Infrastructure/Endpoints/FundAccountCategoryEndpoints.cs` (`MapFunds`). Reads
- * `Finance.Funds.View`, writes `…Manage`, the access list `…AssignAccess`. A system fund cannot be deactivated (409).
+ * `Finance.Funds.View`, writes `…Manage`, the access list `…AssignAccess`. The general fund never stops (409).
  */
 @Injectable({ providedIn: 'root' })
 export class FundsApiService {
@@ -33,8 +33,9 @@ export class FundsApiService {
     return this.http.put<void>(`/api/finance/funds/${id}`, request);
   }
 
-  setActive(id: string, isActive: boolean) {
-    return this.http.post<void>(`/api/finance/funds/${id}/status`, { isActive });
+  /** `confirmWaiting`: the caller was told that documents wait on the fund, and stops it all the same. */
+  setActive(id: string, isActive: boolean, confirmWaiting = false) {
+    return this.http.post<void>(`/api/finance/funds/${id}/status`, confirmWaiting ? { isActive, confirmWaiting } : { isActive });
   }
 
   access(id: string) {

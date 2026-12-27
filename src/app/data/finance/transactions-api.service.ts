@@ -2,6 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { downloadFile } from '@core/http/download';
 import type {
+  ChangeFundCommand,
+  ChangeFundResult,
   CreateExpenseCommand,
   CreateIncomeCommand,
   CreateTransferCommand,
@@ -73,6 +75,12 @@ export class TransactionsApiService {
 
   update(id: string, request: UpdateTransactionRequest) {
     return this.http.put<void>(`/api/finance/transactions/${id}`, request);
+  }
+
+  /** Moves Drafts to a running fund (`…Create` for the caller's own, `Finance.Funds.Manage` for any). A document that can't
+   * move stays as it is and comes back with the reason; the rest move. */
+  changeFund(command: ChangeFundCommand) {
+    return this.http.post<ChangeFundResult>('/api/finance/transactions/change-fund', command);
   }
 
   submit(id: string) {

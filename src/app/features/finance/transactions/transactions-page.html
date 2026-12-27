@@ -47,12 +47,17 @@
     [rows]="rows()"
     [rowId]="rowId"
     [cellText]="cellText"
+    [selectable]="canChangeFund()"
+    [(selectedIds)]="selected"
     [page]="paging.page()"
     [pageSize]="paging.pageSize()"
     [totalCount]="totalCount()"
     (pageChanged)="paging.changed($event)"
     (rowClicked)="openRow($event.id)"
   >
+    <div amsTableBulkActions>
+      <ams-button variant="secondary" size="sm" data-testid="tx-bulk-fund" (click)="changeFund()">تغيير الصندوق</ams-button>
+    </div>
     <ng-template amsCellTemplate="title" let-row>
       <div class="tx-cell">
         <span class="frd-title">
@@ -124,6 +129,7 @@
   </span>
 </ams-dialog>
 
+<app-change-fund-dialog [ask]="moving()" (closed)="moving.set(null)" (changed)="onFundChanged()" />
 <app-transaction-create-drawer [type]="newType()" [fundId]="fundScope.fundIdParam()" [settlesEntryId]="settlesEntryId()" (closed)="closeNew()" (changed)="onChanged()" />
 <app-transaction-drawer
   [transactionId]="drawer.id()"

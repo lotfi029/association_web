@@ -24,8 +24,9 @@ import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue, transactionErrorMessage } from '../shared/finance-errors';
 import { accountBalances, documentLegs, effectLines, type LegDoc } from '../shared/effect';
-import { isWaiting, reviewRoute } from '../shared/next-step';
+import { isWaiting, movesFund, reviewRoute } from '../shared/next-step';
 import { amountText, documentSteps, type MissingField, missingFields, moneyPath, reverseState } from './document-story';
+import { ChangeFundDialog, type ChangeFundAsk } from './change-fund-dialog';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm, focusFormField } from './transaction-form';
 import { auditLine, statusPill } from './transaction-labels';
 import { TransactionLinksChips } from '../shared/transaction-links';
@@ -64,7 +65,7 @@ const REASON_MAX = 500;
 @Component({
   selector: 'app-transaction-drawer',
   imports: [
-    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsIcon, AmsLeaveConfirm, AmsPill, AmsReasonDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
+    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsIcon, AmsLeaveConfirm, AmsPill, AmsReasonDialog, ChangeFundDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss', './transaction-drawer.scss'],
 })
@@ -163,6 +164,24 @@ export class TransactionDrawer {
     const d = this.d();
     return !!d && d.status === 'Draft' && this.editableType() !== null && this.has(FinancePermissions.Transactions.Create) && (this.isOwn() || d.isSystemGenerated);
   });
+  /** «تغيير الصندوق»: a Draft that does not keep its fund (`movesFund`), for whoever may edit it or manages the funds. Not while
+   * something typed is unsaved: the move reads the document again. */
+  protected readonly canChangeFund = computed(() => {
+    const d = this.d();
+    return !!d && movesFund(d) && !this.typed() && this.has(FinancePermissions.Funds.View) && (this.canEdit() || this.has(FinancePermissions.Funds.Manage));
+  });
+  protected readonly moving = signal<ChangeFundAsk | null>(null);
+  protected changeFund(): void {
+    const d = this.d();
+    if (d && this.canChangeFund()) this.moving.set({ what: { transactionIds: [d.id] }, count: 1, leaving: d.fundId });
+  }
+  protected onFundChanged(): void {
+    this.resetForm = true;
+    this.detail.reload();
+    this.history.reload();
+    this.changed.emit();
+  }
+
   /** NOAPP: submit posts in one step; a document left PendingApproval from before gets the same action. */
   protected readonly canSubmit = computed(() => this.waiting() && this.has(FinancePermissions.Transactions.Submit));
   protected readonly canCancel = computed(() => this.waiting() && this.has(FinancePermissions.Transactions.Cancel));
@@ -283,6 +302,7 @@ export class TransactionDrawer {
       this.transactionId();
       untracked(() => {
         this.showHistory.set(false);
+        this.moving.set(null);
         this.error.set(this.initialError());
         this.formFor = null;
         this.printOnce.reset();

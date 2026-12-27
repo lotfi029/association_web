@@ -3,6 +3,7 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { drawerParam } from '@core/router/drawer-param';
 import type { LoanDashboard, LoanGroupRow } from '@data/finance/models/loan.model';
+import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { AmsDrawer } from '@ui/drawer/drawer';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsStatCard } from '@ui/stat-card/stat-card';
@@ -36,14 +37,16 @@ export class LoanSummaryWindow {
   protected readonly param = drawerParam('summary');
   protected readonly money = money;
   protected readonly percent = percent;
-  protected readonly tabs = TABS;
+  private readonly fundScope = inject(FundScopeStore);
+  /** The loan fund's own tab is for a person who has that fund. */
+  protected readonly tabs = computed(() => (this.fundScope.ready() && !this.fundScope.lacks('Loan') ? TABS : TABS.filter((t) => t.id !== 'fund')));
 
   readonly centerId = input<string | null>(null);
   readonly villageId = input<string | null>(null);
 
   protected readonly tab = computed(() => {
     const asked = this.param.id();
-    return asked === null ? null : (TABS.find((t) => t.id === asked)?.id ?? TABS[0].id);
+    return asked === null ? null : (this.tabs().find((t) => t.id === asked)?.id ?? TABS[0].id);
   });
 
   protected readonly dashboard = safeHttpResource<LoanDashboard>(() => {

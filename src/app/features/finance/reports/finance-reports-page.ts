@@ -80,7 +80,7 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       [query]="query"
       [status]="status()"
       [error]="resultError()"
-      [blocked]="allowed() ? null : 'هذا التقرير لمن يملك صلاحية عرض القرض الحسن.'"
+      [blocked]="blocked()"
       [basis]="report().allStates ? null : 'من الحركات المُرحّلة فقط'"
       [moduleId]="category.id"
       [moduleLabel]="category.label"
@@ -114,9 +114,10 @@ export class FinanceReportsPage {
   protected readonly report = computed(() => findFinanceReport(this.routeQuery().get('r')));
   protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export) && !this.report().noCsv);
   /** R2W8: a report gated beyond Reports.View (the loan fund's Loans.View) is not run without it — never a 403. */
-  protected readonly allowed = computed(() => {
-    const p = this.report().permission;
-    return !p || this.permissions.has(p);
+  protected readonly blocked = computed(() => {
+    const { permission, fundKind } = this.report();
+    if (permission && !this.permissions.has(permission)) return 'هذا التقرير لمن يملك صلاحية عرض القرض الحسن.';
+    return fundKind && this.fundScope.lacks(fundKind) ? 'صندوق القرض الحسن خارج صناديقك.' : null;
   });
 
   protected readonly query: ReportQuery = new ReportQuery({
@@ -181,7 +182,7 @@ export class FinanceReportsPage {
 
   protected readonly request = computed<ReportRequest | undefined>(() => {
     const def = this.report();
-    if (!this.allowed()) return undefined;
+    if (this.blocked() || (def.fundKind && !this.fundScope.ready())) return undefined;
     if (def.filters.some((f) => f.defaultValue === 'headerFund') && !this.fundScope.ready()) return undefined;
     if (this.missing().length > 0) return undefined;
     if (def.paged && !this.query.sizeReady()) return undefined;

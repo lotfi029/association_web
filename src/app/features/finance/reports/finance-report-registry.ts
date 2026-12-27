@@ -109,6 +109,8 @@ export interface FinanceReportDef {
   readonly path: string;
   /** R2W8: a read gated other than `Finance.Reports.View` — the entry is listed and run only with it (never a 403). */
   readonly permission?: string;
+  /** The report reads this one fund, so it is run only for a person who has it (never a 404). */
+  readonly fundKind?: 'Loan';
   /** R2W8: the endpoint has no `?format=csv`. */
   readonly noCsv?: boolean;
   readonly label: string;
@@ -728,6 +730,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     group: 'القرض الحسن',
     path: '/api/finance/loans/fund-summary',
     permission: 'Finance.Loans.View',
+    fundKind: 'Loan',
     noCsv: true,
     label: 'صندوق القرض الحسن',
     description: 'رصيد أول المدة + التبرعات + التحصيلات − الصرف ± الباقي = رصيد آخر المدة، ثم ما لدى المستفيدين والمنح والإعفاءات والمتبرعون.',

@@ -8,7 +8,7 @@
         <ams-stat-card label="عملاء متأخرون" [value]="d.month.lateBorrowers" [tone]="d.month.lateBorrowers ? 'danger' : 'neutral'" caption="عليهم أقساط فائتة" data-testid="k-late" />
       </div>
     }
-    <ams-tabs label="أقسام الملخص" idPrefix="lnsum-" [tabs]="tabs" [active]="tab() ?? 'center'" (activeChange)="param.open($event)" />
+    <ams-tabs label="أقسام الملخص" idPrefix="lnsum-" [tabs]="tabs()" [active]="tab() ?? 'center'" (activeChange)="param.open($event)" />
     @if (tab() === 'fund') {
       <app-loan-fund-summary />
     } @else if (error(); as msg) {

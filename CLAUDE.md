@@ -11,6 +11,8 @@ This file lists only the rules that are still in force. The full history (every 
 This is the Angular 22 client for `association_api`. It is Arabic only and RTL, light theme only. Release it together
 with the matching API change.
 
+Base every pull request on `master`. When the work depends on an open pull request, wait until that one is merged.
+
 ## Structure
 
 - `ng lint` enforces the boundaries `core` / `ui` / `util` / `layout` / `data` / `feature`. `ui` never imports `core` or

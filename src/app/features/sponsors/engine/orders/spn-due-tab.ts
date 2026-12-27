@@ -6,7 +6,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import type { SpnDueRow } from '@data/sponsors/models/spn.model';
+import type { SpnDueList, SpnDueRow } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDateRange } from '@ui/field/date-range';
@@ -20,7 +20,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
-import { addDays, formatDateOnly, inclusiveDayCount, todayCairo } from '@util/date';
+import { formatDateOnly, inclusiveDayCount, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
@@ -34,6 +34,24 @@ export function lateDaysText(days: number): string {
   if (days === 1) return 'متأخرة يومًا واحدًا';
   if (days === 2) return 'متأخرة يومين';
   return days <= 10 ? `متأخرة ${days} أيام` : `متأخرة ${days} يومًا`;
+}
+
+/**
+ * «إجمالي المستحق»: the money of every due row - cash, held and in-kind (an in-kind row's amount is its value). `cashTotal` leaves
+ * out held and in-kind rows, so the API sends `dueTotal`. An older one does not: the rows are added up here, and when the server cut
+ * the list (10,000 rows) no sum is shown.
+ */
+function totalDueKpi(d: SpnDueList): KpiItem {
+  const sum = (rows: readonly SpnDueRow[]): number => rows.reduce((s, r) => s + r.amount, 0);
+  const cut = d.rows.length < d.total;
+  const total = d.dueTotal ?? (cut ? null : sum(d.rows));
+  const goods = d.rows.filter((r) => r.kind === 'Goods');
+  return {
+    key: 'total',
+    label: 'إجمالي المستحق',
+    value: money(total),
+    detail: total === null ? 'البنود أكثر من أن تُجمع هنا - ضيّق الفترة' : goods.length && !cut ? `منه قيمة العيني: ${money(sum(goods))}` : null,
+  };
 }
 
 /**
@@ -152,8 +170,9 @@ export class SpnDueTab {
   protected readonly sponsorshipId = signal<string | null>(null);
   protected readonly sponsorshipLabel = signal<string | null>(null);
   protected readonly fundId = signal<string | null>('');
-  protected readonly from = signal(todayCairo());
-  protected readonly to = signal(addDays(todayCairo(), 30));
+  /** Opens on everything due up to today: overdue rows count, and the API answers none after today. */
+  protected readonly from = signal('');
+  protected readonly to = signal(this.today);
   protected readonly kind = signal<string | null>('');
 
   protected readonly sponsorshipSearch: SpnSearch = async (text) => {
@@ -248,7 +267,7 @@ export class SpnDueTab {
     const d = this.due.value();
     if (!d) return [];
     return [
-      { key: 'total', label: 'إجمالي المستحق', value: money(d.dueTotal) },
+      totalDueKpi(d),
       { key: 'cash', label: 'منه نقدي', value: money(d.cashTotal) },
       { key: 'held', label: 'معلّق (بلا تمويل)', value: money(d.heldTotal), tone: d.heldTotal > 0 ? 'warn' : null },
       { key: 'rows', label: 'البنود', value: String(d.rows.length) },

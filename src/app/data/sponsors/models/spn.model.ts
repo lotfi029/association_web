@@ -461,11 +461,12 @@ export interface SpnDueRow {
 
 export interface SpnDueList {
   readonly to: string;
+  /** How many due rows there are (not money); `rows` holds the first 10,000 of them. */
   readonly total: number;
   readonly cashTotal: number;
   readonly heldTotal: number;
-  /** The rows' money, cash and goods, held or not (`total` counts them). */
-  readonly dueTotal: number;
+  /** The money of every due row, also those past the first 10,000: cash and goods, held or not. An older API does not send it. */
+  readonly dueTotal?: number;
   readonly rows: readonly SpnDueRow[];
 }
 

@@ -346,7 +346,7 @@ export class FundDrawer {
     if (!d) return;
     await this.run('negative', async () => {
       await firstValueFrom(this.api.setAllowNegative(d.id, allowNegative));
-      this.toast.show(allowNegative ? 'يُسمح الآن برصيد تحت الصفر.' : 'لا يُسمح الآن برصيد تحت الصفر.', 'success');
+      this.toast.show('حُفظ الإعداد.', 'success');
     });
   }
 

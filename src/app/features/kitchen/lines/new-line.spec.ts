@@ -22,7 +22,7 @@ const SUBMIT = 'Kitchen.MaterialRequests.Submit';
 const COOK = [...LINE_COOK, 'Kitchen.Settings.View'];
 const MANAGER = [...LINE_MANAGER, 'Kitchen.Settings.View'];
 
-const DEFAULTS = { defaultFundId: 'f1', defaultFundNameAr: 'صندوق المطبخ', defaultWarehouseId: 'w1', defaultWarehouseNameAr: 'مخزن المطبخ' };
+const DEFAULTS = { defaultWarehouseId: 'w1', defaultWarehouseNameAr: 'مخزن المطبخ' };
 const store = (warehouseId: string, warehouseNameAr: string, isDefault = false) => ({ id: `k-${warehouseId}`, warehouseId, warehouseNameAr, warehouseIsActive: true, isDefault });
 /** What the recipe needs of an item for one meal, and what the warehouse has of it. */
 interface Stock {
@@ -154,11 +154,12 @@ describe('NewLine: a new line that buys what it lacks', () => {
     it('asks for the meal, the servings and the date only, the rest under «المزيد من التفاصيل» filled from the defaults', async () => {
       await open();
       expect([page.has('الوجبة'), page.has('عدد الحصص'), page.has('تاريخ الإنتاج')]).toEqual([true, true, true]);
-      const rest = ['اسم البند (اختياري)', 'الكفيل (اختياري)', 'الصندوق', 'المخزن', 'ملاحظات (اختياري)'];
+      const rest = ['اسم البند (اختياري)', 'الكفيل (اختياري)', 'المخزن', 'ملاحظات (اختياري)'];
       expect(rest.filter(page.has)).toEqual([]);
       await more();
       expect(rest.filter(page.has)).toEqual(rest);
-      expect([chosen('الصندوق'), chosen('المخزن')]).toEqual(['صندوق المطبخ', 'مخزن المطبخ']);
+      expect(chosen('المخزن')).toBe('مخزن المطبخ');
+      expect(page.has('الصندوق')).toBe(false);
       expect(url()).toBe('/lines?tab=lines');
     });
 
@@ -182,7 +183,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
         {
           method: 'POST',
           url: LINES,
-          body: { mealId: 'm1', servings: 10, plannedDate: todayCairo(), recipeVersionId: null, sponsorSupplierId: null, fundId: 'f1', warehouseId: 'w2', nameAr: 'غداء', notes: 'بلا ملح' },
+          body: { mealId: 'm1', servings: 10, plannedDate: todayCairo(), recipeVersionId: null, sponsorSupplierId: null, warehouseId: 'w2', nameAr: 'غداء', notes: 'بلا ملح' },
         },
       ]);
     });
@@ -190,22 +191,19 @@ describe('NewLine: a new line that buys what it lacks', () => {
     it.each([
       ['no default is set', COOK],
       ['the person may not read the settings', COOK.filter((p) => p !== 'Kitchen.Settings.View')],
-    ])('asks for the fund and the warehouse first when %s', async (_, held) => {
-      settings = { defaultFundId: null, defaultFundNameAr: null, defaultWarehouseId: null, defaultWarehouseNameAr: null };
+    ])('asks for the warehouse first when %s', async (_, held) => {
+      settings = { defaultWarehouseId: null, defaultWarehouseNameAr: null };
       warehouses = [store('w1', 'مخزن المطبخ'), store('w2', 'مخزن سنورس')];
       await open(held);
       expect(w.calls.some((c) => c.url === SETTINGS)).toBe(held === COOK);
-      expect([page.has('الصندوق'), page.has('المخزن'), page.has('ملاحظات (اختياري)')]).toEqual([true, true, false]);
+      expect([page.has('المخزن'), page.has('ملاحظات (اختياري)')]).toEqual([true, false]);
       await fill('m1', '10');
-      await page.press('إنشاء');
-      expect(said()).toContain('اختر الصندوق.');
-      await page.type(page.field('الصندوق'), 'f2');
       await page.press('إنشاء');
       expect(said()).toContain('اختر المخزن.');
       expect(writes(w)).toEqual([]);
       await page.type(page.field('المخزن'), 'w2');
       await page.press('إنشاء');
-      expect(writes(w)).toMatchObject([{ body: { fundId: 'f2', warehouseId: 'w2' } }]);
+      expect(writes(w)).toMatchObject([{ body: { warehouseId: 'w2' } }]);
     });
 
     it('asks before what was typed is dropped, and starts empty again', async () => {
@@ -321,7 +319,7 @@ describe('NewLine: a new line that buys what it lacks', () => {
       await page.press('إنشاء وشراء المواد');
       expect(posts()).toEqual([`POST ${LINES}`, `POST ${ACTIVATE}`, `POST ${BUY}`]);
       expect(writes(w)[2].body).toEqual({
-        lineIds: null, destinationWarehouseId: null, fundId: 'f1', supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: null, sendForApproval: true,
+        lineIds: null, destinationWarehouseId: null, supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: null, sendForApproval: true,
         items: [{ itemId: 'i1', quantity: 3.9, uomId: null, unitPrice: 31.5, lineId: 'l1' }],
       });
       expect([form(), page.all('[role="dialog"]').length, url()]).toEqual([null, 1, '/lines?tab=lines&open=l1']);
@@ -337,14 +335,6 @@ describe('NewLine: a new line that buys what it lacks', () => {
       expect([url(), page.byId('line-step')!.dataset['step'], alerts()]).toEqual(['/lines?tab=lines&open=l1', 'activate', []]);
     });
 
-    it('the order follows the fund chosen for the line', async () => {
-      await open();
-      await more();
-      await page.type(page.field('الصندوق'), 'f2');
-      await buyAll();
-      expect(writes(w)[2].body).toMatchObject({ fundId: 'f2' });
-    });
-
     it('a wrong row is said before anything is made', async () => {
       await open();
       await fill();
@@ -355,10 +345,10 @@ describe('NewLine: a new line that buys what it lacks', () => {
     });
 
     it('a refused line stays in its window with the reason, and can be sent again', async () => {
-      await open(COOK, { refuse: { [`POST ${LINES}`]: 'الصندوق غير نشط.' } });
+      await open(COOK, { refuse: { [`POST ${LINES}`]: 'المخزن غير نشط.' } });
       await buyAll();
       expect(posts()).toEqual([`POST ${LINES}`]);
-      expect(alerts()).toEqual(['الصندوق غير نشط.']);
+      expect(alerts()).toEqual(['المخزن غير نشط.']);
       expect(page.field('عدد الحصص').value).toBe('50');
       w.refuse = {};
       await page.press('إنشاء وشراء المواد');

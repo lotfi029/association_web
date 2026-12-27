@@ -140,7 +140,6 @@ const COLUMNS: readonly TableColumn[] = [
       <div class="fields">
         <ams-field kind="select" label="الوجبة" [optional]="true" emptyLabel="كل الوجبات" [options]="mealOptions()" [value]="mealId()" (valueChange)="mealId.set($event || null)" />
         <ams-field kind="select" label="المخزن" [optional]="true" emptyLabel="كل المخازن" [options]="warehouseOptions()" [value]="warehouseId()" (valueChange)="warehouseId.set($event || null)" />
-        <ams-field kind="select" label="الصندوق" [optional]="true" emptyLabel="كل الصناديق" [options]="fundOptions()" [value]="fundId()" (valueChange)="fundId.set($event || null)" />
         <ams-date-range [from]="from()" [to]="to()" (fromChange)="setDate(from, $event)" (toChange)="setDate(to, $event)" />
         @if (filtersChosen() > 0) {
           <div><ams-button variant="ghost" (click)="clearFilters()" data-testid="lines-filters-clear">مسح التصفية</ams-button></div>
@@ -202,7 +201,6 @@ export class ProductionLinesList {
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly filtersOpen = signal(false);
   protected readonly warehouseId = signal<string | null>(null);
-  protected readonly fundId = signal<string | null>(null);
   protected readonly mealId = signal<string | null>(null);
   protected readonly from = signal('');
   protected readonly to = signal('');
@@ -211,30 +209,21 @@ export class ProductionLinesList {
     params: () => true,
     stream: () => this.lookups.warehouses('All'),
   });
-  private readonly funds = safeRxResource({
-    params: () => true,
-    stream: () => this.lookups.funds(),
-  });
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
     (this.warehouses.value() ?? [])
       .filter((w) => w.isActive)
       .map((w) => ({ value: w.id, label: w.nameAr })),
   );
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() =>
-    (this.funds.value() ?? [])
-      .filter((f) => f.isActive)
-      .map((f) => ({ value: f.id, label: f.nameAr })),
-  );
   protected readonly mealOptions = computed<readonly FieldOption[]>(() =>
     [...this.reference.meals().values()].map((m) => ({ value: m.id, label: m.nameAr })),
   );
   protected readonly filtersChosen = computed(
-    () => [this.warehouseId(), this.fundId(), this.mealId(), this.from(), this.to()].filter((v) => !!v).length,
+    () => [this.warehouseId(), this.mealId(), this.from(), this.to()].filter((v) => !!v).length,
   );
 
   /** Every filter but the dates and the status. */
   private readonly baseFilters = computed(() =>
-    clean({ warehouseId: this.warehouseId(), fundId: this.fundId(), mealId: this.mealId(), search: this.search() }),
+    clean({ warehouseId: this.warehouseId(), mealId: this.mealId(), search: this.search() }),
   );
   /** With the chosen dates, the earlier one first: the API refuses an end before its start. */
   private readonly datedFilters = computed(() => {
@@ -344,7 +333,6 @@ export class ProductionLinesList {
 
   protected clearFilters(): void {
     this.warehouseId.set(null);
-    this.fundId.set(null);
     this.mealId.set(null);
     this.from.set('');
     this.to.set('');

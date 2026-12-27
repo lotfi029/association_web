@@ -35,7 +35,7 @@ export interface KitchenReportCtx {
 
 /** The filters every KV2 row report takes (`ReportEndpoints.cs`); `withinHours` is the expiry report's own. A `choice` lists
  * its own `options`. */
-export type KitchenReportFilterKind = 'fund' | 'warehouse' | 'meal' | 'date' | 'number' | 'choice';
+export type KitchenReportFilterKind = 'warehouse' | 'meal' | 'date' | 'number' | 'choice';
 
 export interface KitchenReportFilterDef {
   readonly param: string;
@@ -114,7 +114,6 @@ const REPORTS_VIEW = 'Kitchen.Reports.View';
 const COSTING_VIEW = 'Kitchen.Costing.View';
 
 const COMMON_FILTERS: readonly KitchenReportFilterDef[] = [
-  { param: 'fundId', label: 'الصندوق', kind: 'fund' },
   { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
   { param: 'mealId', label: 'الوجبة', kind: 'meal' },
   { param: 'from', label: 'من تاريخ', kind: 'date' },
@@ -305,7 +304,6 @@ const KV2_REPORTS: readonly KitchenReportDef[] = [
     permission: REPORTS_VIEW,
     route: 'expiry',
     filters: [
-      { param: 'fundId', label: 'الصندوق', kind: 'fund' },
       { param: 'warehouseId', label: 'المخزن', kind: 'warehouse' },
       { param: 'mealId', label: 'الوجبة', kind: 'meal' },
       { param: 'withinHours', label: 'خلال (ساعة)', kind: 'number' },

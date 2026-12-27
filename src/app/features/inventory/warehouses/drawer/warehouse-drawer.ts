@@ -4,7 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { recordPageLink } from '@core/nav/record-pages';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions, InventoryPermissions } from '@core/permissions/permissions';
+import { InventoryPermissions } from '@core/permissions/permissions';
 import { WarehousesApiService } from '@data/inventory/warehouses-api.service';
 import type { UpdateWarehouseRequest, WarehouseCategorySummary, WarehouseSummary, WarehouseType } from '@data/inventory/models/inventory.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -36,8 +36,6 @@ interface InfoFormModel {
   warehouseType: WarehouseType;
   /** W4 (KS-W1 W2): '' = a main warehouse. Locked server-side once the store holds stock or an open document. */
   categoryId: string;
-  /** KPW-9: '' = keep the current fund. */
-  fundId: string;
   address: string;
   notes: string;
 }
@@ -88,22 +86,9 @@ export class WarehouseDrawer {
       .map((c) => ({ value: c.id, label: c.nameAr }));
   });
 
-  /** KPW-9: the funds a warehouse can be paid from - read only by a `Finance.Funds.View` holder while editing; anyone
-   * else sees the current fund's name and keeps it. */
-  protected readonly canPickFund = computed(() => this.permissions.has(FinancePermissions.Funds.View));
-  private readonly funds = safeHttpResource<readonly { id: string; nameAr: string; isActive: boolean }[]>(() =>
-    this.editingInfo() && this.canPickFund() ? '/api/finance/funds?includeInactive=true' : undefined,
-  );
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => {
-    const current = this.detail()?.fundId;
-    return (this.funds.value() ?? [])
-      .filter((f) => f.isActive || f.id === current)
-      .map((f) => ({ value: f.id, label: f.nameAr }));
-  });
-
   // ─── info tab ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', warehouseType: 'Main', categoryId: '', fundId: '', address: '', notes: '' });
+  protected readonly infoForm = signal<InfoFormModel>({ code: '', nameAr: '', warehouseType: 'Main', categoryId: '', address: '', notes: '' });
   protected readonly savingInfo = signal(false);
   protected readonly infoError = signal<string | null>(null);
   protected readonly togglingActive = signal(false);
@@ -116,7 +101,6 @@ export class WarehouseDrawer {
       nameAr: d.nameAr,
       warehouseType: d.warehouseType as WarehouseType,
       categoryId: d.categoryId ?? '',
-      fundId: d.fundId ?? '',
       address: d.address ?? '',
       notes: d.notes ?? '',
     });
@@ -140,7 +124,6 @@ export class WarehouseDrawer {
       nameAr: f.nameAr.trim(),
       warehouseType: f.warehouseType,
       categoryId: f.categoryId,
-      fundId: f.fundId || null,
       address: f.address.trim() || null,
       notes: f.notes.trim() || null,
     };

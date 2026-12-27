@@ -21,17 +21,15 @@ async function until(what, read, test) {
 }
 
 let place;
-/** Where the data goes: the default kitchen warehouse, a fund, a unit that takes fractions and an item group. */
+/** Where the data goes: the default kitchen warehouse, a unit that takes fractions and an item group. */
 const kitchen = () =>
   (place ??= (async () => {
     const warehouses = (await must('Admin', 'GET', '/api/kitchen/warehouses')).filter((w) => w.warehouseIsActive);
     const store = warehouses.find((w) => w.isDefault) ?? warehouses[0];
     if (!store) throw new Error('no active kitchen warehouse: add one to «مخازن المطبخ» first');
-    const fund = (await must('Admin', 'GET', '/api/kitchen/lookups/funds')).find((f) => f.isActive);
-    if (!fund) throw new Error('the kitchen has no active fund');
     const unit = list(await must('Admin', 'GET', '/api/inventory/uoms')).find((u) => u.allowsFractions);
     const group = list(await must('Admin', 'GET', '/api/inventory/item-groups'))[0];
-    return { warehouseId: store.warehouseId, fundId: fund.id, unitId: unit.id, groupId: group.id };
+    return { warehouseId: store.warehouseId, unitId: unit.id, groupId: group.id };
   })());
 
 /** A new item, `quantity` of it in the kitchen warehouse (0 = none). */
@@ -57,7 +55,7 @@ export async function kitchenItem(name, quantity = 0) {
 /** Buys `quantity` of each item of the line, and receives it all. */
 async function buy({ id, items }, quantity) {
   await must('Admin', 'POST', `${LINES}/${id}/purchase-order`, {
-    lineIds: null, destinationWarehouseId: null, fundId: null, supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: 'KPROOF', sendForApproval: true,
+    lineIds: null, destinationWarehouseId: null, supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: 'KPROOF', sendForApproval: true,
     items: items.map(({ itemId }) => ({ itemId, quantity, uomId: null, unitPrice: 30, lineId: id })),
   });
   const { materialRequests } = await until(
@@ -78,7 +76,7 @@ const statusOf = async (id) => (await must('Admin', 'GET', `${LINES}/${id}`)).li
  * instead, so what is not used stays on it (what comes from the shared stock never does). `finish`: how many were produced.
  */
 export async function kitchenLine(status, { name = 'بند', servings = 10, finish = servings, bought = false } = {}) {
-  const { warehouseId, fundId } = await kitchen();
+  const { warehouseId } = await kitchen();
   const supplied = ['Ready', 'InProduction', 'Produced'].includes(status);
   const stock = supplied && !bought ? servings * 0.5 + 5 : 0;
   const items = [await kitchenItem('أرز', stock), await kitchenItem('زيت', stock)];
@@ -87,7 +85,7 @@ export async function kitchenLine(status, { name = 'بند', servings = 10, fini
   for (const { itemId } of items) await must('Admin', 'POST', `/api/kitchen/recipe-versions/${recipe.id}/ingredients`, { itemId, uomId: null, qty: 0.5, notes: null });
   await must('Admin', 'POST', `/api/kitchen/recipe-versions/${recipe.id}/activate`, {});
   const { id } = await must('Admin', 'POST', LINES, {
-    mealId: meal.id, servings, plannedDate: today(), recipeVersionId: null, sponsorSupplierId: null, fundId, warehouseId, nameAr: named(name), notes: null,
+    mealId: meal.id, servings, plannedDate: today(), recipeVersionId: null, sponsorSupplierId: null, warehouseId, nameAr: named(name), notes: null,
   });
   const line = { id, mealId: meal.id, items };
   const reached = (wanted) => until(`a ${wanted} line`, () => statusOf(id), (now) => now === wanted);

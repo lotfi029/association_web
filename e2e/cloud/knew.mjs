@@ -2,7 +2,7 @@
 // - Cook, phone: the kitchen home's «بند إنتاج جديد» opens the window; the check follows the servings; what is short is filled as
 //   a purchase; a double «إنشاء وشراء المواد» is three calls and one line, and the window becomes that line, waiting to
 //   receive.
-// - KitchenManager, desktop: `?new=1`; the fund and the warehouse come filled under «المزيد من التفاصيل», or are asked for
+// - KitchenManager, desktop: `?new=1`; the warehouse comes filled under «المزيد من التفاصيل», or are asked for
 //   beside the meal when the settings have no default. With the activation refused (answered here, not by the API) the
 //   window is the new line, says in words what is missing, and «تفعيل» goes on with the same line.
 // - The same manager, with a meal whose materials are all in (the first such meal; none = said, not walked): one button,
@@ -71,19 +71,16 @@ async function fill(page, mealId, servings) {
   await form(page).getByLabel('عدد الحصص').fill(String(servings));
   await settle(page);
 }
-/** Shows the rest and names the line; the fund and the warehouse are chosen where the settings have no default. */
+/** Shows the rest and names the line; the warehouse is chosen where the settings have no default. No fund is asked for. */
 async function details(page, name, who) {
-  for (const label of ['الصندوق', 'المخزن']) {
-    const field = form(page).getByLabel(label, { exact: true });
-    const inFront = await field.isVisible();
-    if (inFront && !(await field.inputValue())) await field.selectOption({ index: 1 });
-    log(`${who}: «${label}» ${inFront ? 'has no default and is asked for beside the meal' : 'comes from the defaults'}`);
-  }
+  const warehouse = form(page).getByLabel('المخزن', { exact: true });
+  const inFront = await warehouse.isVisible();
+  if (inFront && !(await warehouse.inputValue())) await warehouse.selectOption({ index: 1 });
+  log(`${who}: «المخزن» ${inFront ? 'has no default and is asked for beside the meal' : 'comes from the defaults'}`);
   await press(page, 'quick-more').click();
   await form(page).getByLabel('اسم البند (اختياري)').fill(name);
   await settle(page);
-  const filled = await Promise.all(['الصندوق', 'المخزن'].map((label) => form(page).getByLabel(label, { exact: true }).inputValue()));
-  proof.check(`${who}: the fund and the warehouse are filled`, filled.every(Boolean));
+  proof.check(`${who}: the warehouse is filled, and no fund is asked for`, !!(await warehouse.inputValue()) && (await form(page).getByLabel('الصندوق', { exact: true }).count()) === 0);
 }
 async function clean(s, name, from, but = () => false) {
   const bad = s.net.slice(from).filter((c) => c.status >= 400 && !but(c));

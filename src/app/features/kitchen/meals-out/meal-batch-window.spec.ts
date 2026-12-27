@@ -13,9 +13,9 @@ const WAREHOUSES = '/api/kitchen/lookups/warehouses';
 const MOVES = '/api/kitchen/production-lines/pl1/meals';
 const WASTER = [...COOK, 'Kitchen.MealWaste.Create', 'Kitchen.MealWaste.View'];
 const MAIN = [
-  { id: 'wh1', code: 'W1', nameAr: 'المخزن الرئيسي', isActive: true, fundId: null },
-  { id: 'wh2', code: 'W2', nameAr: 'مخزن الفرع', isActive: true, fundId: null },
-  { id: 'wh3', code: 'W3', nameAr: 'مخزن مغلق', isActive: false, fundId: null },
+  { id: 'wh1', code: 'W1', nameAr: 'المخزن الرئيسي', isActive: true },
+  { id: 'wh2', code: 'W2', nameAr: 'مخزن الفرع', isActive: true },
+  { id: 'wh3', code: 'W3', nameAr: 'مخزن مغلق', isActive: false },
 ];
 
 describe('MealBatchWindow: one batch of ready meals', () => {

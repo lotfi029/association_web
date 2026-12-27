@@ -4,7 +4,6 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { number } from '@core/format/format';
 import { KitchenPermissions } from '@core/permissions/permissions';
-import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { KitchenMastersApiService } from '@data/kitchen/kitchen-masters-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import { LineNamesStore } from '@data/kitchen/line-names.store';
@@ -25,15 +24,14 @@ interface Draft {
   readonly servings: number | null;
   readonly date: string | null;
   readonly version: string | null;
-  readonly fund: string;
   readonly warehouse: string;
   readonly notes: string;
 }
-const PLAN = ['servings', 'date', 'version', 'fund', 'warehouse', 'notes'] as const;
+const PLAN = ['servings', 'date', 'version', 'warehouse', 'notes'] as const;
 
 /**
- * «بيانات البند», read and edited in place. The limits are the API's: the plan (servings, date, recipe version, fund,
- * warehouse, notes) while the line is a draft, the sponsor while it is open, the name always.
+ * «بيانات البند», read and edited in place. The limits are the API's: the plan (servings, date, recipe version, warehouse,
+ * notes) while the line is a draft, the sponsor while it is open, the name always.
  */
 @Component({
   selector: 'app-kitchen-line-data',
@@ -52,7 +50,6 @@ const PLAN = ['servings', 'date', 'version', 'fund', 'warehouse', 'notes'] as co
             @if (versionOptions().length) {
               <ams-field kind="select" label="نسخة الوصفة" [options]="versionOptions()" [value]="draft().version" (valueChange)="set({ version: $event })" />
             }
-            <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="draft().fund" (valueChange)="set({ fund: $event || '' })" />
             <ams-field kind="select" label="مخزن المواد" [options]="warehouseOptions()" [value]="draft().warehouse" (valueChange)="set({ warehouse: $event || '' })" />
             <ams-field kind="textarea" label="ملاحظات (اختياري)" [value]="draft().notes" (valueChange)="set({ notes: $event })" />
           }
@@ -75,8 +72,6 @@ const PLAN = ['servings', 'date', 'version', 'fund', 'warehouse', 'notes'] as co
           <dd><ams-date [value]="l?.plannedDate" /></dd>
           <dt>الكفيل</dt>
           <dd>{{ store.sponsorName(l?.sponsorSupplierId) }}</dd>
-          <dt>الصندوق</dt>
-          <dd>{{ l?.fundNameAr ?? 'صندوق المخزن' }}</dd>
           <dt>مخزن المواد</dt>
           <dd>{{ l?.warehouseNameAr ?? '—' }}</dd>
           <dt>ملاحظات</dt>
@@ -100,7 +95,6 @@ const PLAN = ['servings', 'date', 'version', 'fund', 'warehouse', 'notes'] as co
 export class LineData {
   protected readonly store = inject(LineStore);
   private readonly production = inject(KitchenProductionApiService);
-  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly masters = inject(KitchenMastersApiService);
   private readonly lineNames = inject(LineNamesStore);
   private readonly reference = inject(ReferenceStore);
@@ -118,7 +112,6 @@ export class LineData {
       servings: l?.plannedServings ?? null,
       date: l?.plannedDate ?? null,
       version: l?.recipeVersionId ?? null,
-      fund: l?.fundId ?? '',
       warehouse: l?.warehouseId ?? '',
       notes: l?.notes ?? '',
     };
@@ -145,16 +138,11 @@ export class LineData {
 
   // ─── the choices of a draft ─────────────────────────────────────────────────────────────────
   private readonly planning = computed(() => this.store.editing() && this.store.isDraft());
-  private readonly funds = safeRxResource({ params: () => this.planning() || undefined, stream: () => this.lookups.funds() });
   private readonly warehouses = safeRxResource({ params: () => this.planning() || undefined, stream: () => this.production.kitchenWarehouses() });
   private readonly meal = safeRxResource({
     params: () => (this.planning() && this.store.has(KitchenPermissions.Meals.View) ? this.store.line()?.mealId : undefined),
     stream: ({ params }) => this.masters.meal(params),
   });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'صندوق المخزن' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() => [
     { value: '', label: 'المخزن الافتراضي للمطبخ' },
     ...(this.warehouses.value() ?? []).filter((w) => w.warehouseIsActive).map((w) => ({ value: w.warehouseId, label: w.warehouseNameAr ?? '—' })),
@@ -172,7 +160,7 @@ export class LineData {
     if (this.store.isDraft() && PLAN.some((k) => d[k] !== was[k])) {
       const { servings, date } = d;
       if (!servings || servings < 1 || !Number.isInteger(servings) || !date) return this.error.set('أدخل عدد حصص صحيحًا وتاريخًا.');
-      const plan = { servings, plannedDate: date, recipeVersionId: d.version, fundId: d.fund || null, warehouseId: d.warehouse || null, setSources: true, notes: d.notes.trim() || null, setNotes: true };
+      const plan = { servings, plannedDate: date, recipeVersionId: d.version, warehouseId: d.warehouse || null, setSources: true, notes: d.notes.trim() || null, setNotes: true };
       calls.push(() => this.production.updateLine(id, plan));
     }
     if (this.store.isOpen() && d.sponsor !== was.sponsor) calls.push(() => this.production.setLineSponsor(id, { sponsorSupplierId: d.sponsor }));

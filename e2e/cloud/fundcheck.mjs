@@ -48,7 +48,9 @@ const SECRETS = [BALANCE, '1237.25', WAITING, '724.75', '837.25', ...Object.valu
 const ENGINE_BALANCE = '1,200.00';
 
 // ─── data (Admin through the API; the same shapes as the API's own proof, fck1) ─────────────────────────────────────
-let giveBack; // gives the needs back to the fund that served them
+let giveBack; // gives a module back to the fund that served it
+/** The module whose fund pays for each record; an order pays from its program's own. */
+const MODULES = { store: 'Inventory', kitchen: 'Kitchen', need: 'Needs' };
 async function seed() {
   const token = await tokenFor('Admin');
   const today = lib.today();
@@ -77,7 +79,7 @@ async function seed() {
   });
   await admin('POST', `/api/inventory/purchase-receipts/${receipt.id}/submit`, {});
   const warehouse = async (name) => (await admin('POST', '/api/inventory/warehouses', {
-    code: null, nameAr: `KPROOF-FCW مخزن ${name} ${TAG}`, warehouseType: 'Main', categoryId: '0193a000-0000-7000-8000-00000000c001', address: null, notes: 'KPROOF', fundId })).id;
+    code: null, nameAr: `KPROOF-FCW مخزن ${name} ${TAG}`, warehouseType: 'Main', categoryId: '0193a000-0000-7000-8000-00000000c001', address: null, notes: 'KPROOF' })).id;
   const store = await warehouse('عام');
   const kitchen = await warehouse('مطبخ');
   await admin('POST', '/api/kitchen/warehouses', { warehouseId: kitchen, makeDefault: false });
@@ -87,8 +89,7 @@ async function seed() {
     return id;
   };
 
-  // A family and two money needs. A need is paid from the fund that serves the needs: this run's, until it ends.
-  giveBack = await fin.serveModule(token, fundId, 'Needs');
+  // A family and two money needs.
   const social = (await admin('POST', '/api/social-statuses', { nameAr: `KPROOF-FCW حالة ${TAG}` }, [201])).id;
   const caseType = (await admin('POST', '/api/case-types', { nameAr: `KPROOF-FCW نوع ${TAG}` }, [201])).id;
   const familyName = `KPROOF-FCW أسرة ${TAG}`;
@@ -132,6 +133,7 @@ async function seed() {
 
   await fin.expense(token, { accountId: cash, amount: HELD.waiting });
   return {
+    fundId,
     items,
     store: { fits: await order(store, [50]), short: await order(store, [150]) },
     kitchen: { fits: await order(kitchen, [30]), short: await order(kitchen, [90]) },
@@ -324,18 +326,23 @@ try {
   for (const { role } of WALKS) await tokenFor(role);
   const data = await seed();
   log(`seeded the fund ${FUND}`);
-  // The API's own answers first, so a wrong page is not taken for wrong data.
-  for (const { role, kinds } of WALKS) {
-    for (const kind of kinds) {
+  // One fund serves one module at a time, so the windows are walked a module at a time.
+  for (const kind of ['store', 'kitchen', 'need', 'spn']) {
+    if (MODULES[kind]) giveBack = await fin.serveModule(await tokenFor('Admin'), data.fundId, MODULES[kind]);
+    const roles = WALKS.filter((w) => w.kinds.includes(kind)).map((w) => w.role);
+    // The API's own answers first, so a wrong page is not taken for wrong data.
+    for (const role of roles) {
       const c = await must(role, 'GET', `${WINDOWS[kind].api}/${data[kind].short}/fund-check`, undefined, [200]);
       const got = [c.balance, c.waiting, c.missing, c.enough].join(' ');
       const wanted = role === 'Admin' ? `1237.25 512.5 ${Number(MISSING[kind])} false` : '   false';
       proof.check(`API: ${role}, ${kind}, short`, got === wanted, got);
     }
+    const walks = roles.flatMap((role) => [false, true].map((phone) => ({ role, phone, kinds: [kind] })));
+    const ends = await Promise.allSettled(walks.map((w) => walk(browser, data, w)));
+    ends.forEach((end, i) => end.status === 'rejected' && proof.fail(`${walks[i].role} ${walks[i].phone ? 'phone' : 'desktop'} stopped: ${end.reason?.stack ?? end.reason}`));
+    await giveBack?.();
+    giveBack = undefined;
   }
-  const walks = WALKS.flatMap((w) => [w, { ...w, phone: true }]);
-  const ends = await Promise.allSettled(walks.map((w) => walk(browser, data, w)));
-  ends.forEach((end, i) => end.status === 'rejected' && proof.fail(`${walks[i].role} ${walks[i].phone ? 'phone' : 'desktop'} stopped: ${end.reason?.stack ?? end.reason}`));
 } catch (error) {
   proof.fail(`stopped: ${error.stack ?? error}`);
 } finally {

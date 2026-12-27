@@ -13,8 +13,8 @@
 @if (edit.form(); as form) {
   <ams-settings-card
     heading="مخازن المطبخ"
-    hint="البند الجديد يختار مخزنه من هذه القائمة، ويبدأ بالمخزن والصندوق الافتراضيين. يمكن تغييرهما في البند نفسه."
-    saveLabel="حفظ القيم الافتراضية"
+    hint="البند الجديد يختار مخزنه من هذه القائمة، ويبدأ بالمخزن الافتراضي. يمكن تغييره في البند نفسه."
+    saveLabel="حفظ المخزن الافتراضي"
     [canEdit]="canEdit()"
     [changed]="edit.changed()"
     [saving]="saving()"
@@ -32,7 +32,7 @@
                 name="kitchen-default-warehouse"
                 [checked]="form.warehouseId === w.warehouseId"
                 [disabled]="!canEdit() || saving() || (!w.warehouseIsActive && !w.isDefault)"
-                (change)="choose('warehouseId', w.warehouseId)"
+                (change)="choose(w.warehouseId)"
               />
               <span class="kw-name">
                 <strong>{{ w.warehouseNameAr ?? '—' }}</strong>
@@ -54,17 +54,6 @@
         }
       </ul>
     </fieldset>
-    <ams-field
-      kind="select"
-      label="الصندوق الافتراضي"
-      emptyLabel="بدون صندوق افتراضي"
-      [optional]="true"
-      [options]="fundOptions()"
-      [value]="form.fundId ?? ''"
-      [disabled]="!canEdit() || saving()"
-      [error]="funds.error() ? 'تعذّر تحميل الصناديق.' : null"
-      (valueChange)="choose('fundId', $event || null)"
-    />
   </ams-settings-card>
 
   @if (canEdit()) {

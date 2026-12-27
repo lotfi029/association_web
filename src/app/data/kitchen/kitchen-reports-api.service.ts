@@ -5,7 +5,6 @@ import type { ProductionPeriodReport, SponsorKitchenSummary } from './models/kv2
 
 /** The common filter of every row report (`/api/kitchen/reports/*`). Paged with `page` + `pageSize` (0-based, X-Total-Count). */
 export interface KitchenReportFilter {
-  readonly fundId?: string | null;
   readonly warehouseId?: string | null;
   readonly mealId?: string | null;
   readonly from?: string | null;
@@ -22,9 +21,9 @@ export class KitchenReportsApiService {
   private readonly http = inject(HttpClient);
   private readonly base = '/api/kitchen/reports';
 
-  /** The production report for a date range (replaces the season report), narrowed by fund, warehouse and sponsor. */
-  production(from: string, to: string, fundId: string | null = null, warehouseId: string | null = null, sponsorSupplierId: string | null = null) {
-    return this.http.get<ProductionPeriodReport>(`${this.base}/production`, { params: query({ from, to, fundId, warehouseId, sponsorSupplierId }) });
+  /** The production report for a date range (replaces the season report), narrowed by warehouse and sponsor. */
+  production(from: string, to: string, warehouseId: string | null = null, sponsorSupplierId: string | null = null) {
+    return this.http.get<ProductionPeriodReport>(`${this.base}/production`, { params: query({ from, to, warehouseId, sponsorSupplierId }) });
   }
   /** `Production.View` OR `MealDistributions.View`. */
   sponsor(supplierId: string) {

@@ -58,7 +58,7 @@ function costError(c: CostDraft): string | null {
 const bodyOf = (c: CostDraft) => ({ nameAr: c.nameAr.trim(), unitAmount: c.unitAmount!, quantity: Math.round(c.quantity! * 1000) / 1000, note: c.note.trim() || null });
 
 /**
- * «تكاليف أخرى» of a line (labour, gas, …), in rows: a name, an amount and a count. Each is a draft expense on the line's fund
+ * «تكاليف أخرى» of a line (labour, gas, …), in rows: a name, an amount and a count. Each is a draft expense
  * in «الحسابات», and what a row allows follows that expense. `Kitchen.Costing.Manage` adds, changes and removes.
  */
 @Component({
@@ -66,7 +66,7 @@ const bodyOf = (c: CostDraft) => ({ nameAr: c.nameAr.trim(), unitAmount: c.unitA
   imports: [AmsButton, AmsCard, AmsField, AmsLoadError, AmsLoading, AmsPill],
   template: `
     <ams-card heading="تكاليف أخرى">
-      <p class="muted">عمالة وغاز وغيرها. تُضاف إلى تكلفة الوجبة، ويُسجَّل لكل منها مستند صرف على صندوق البند في «الحسابات».</p>
+      <p class="muted">عمالة وغاز وغيرها. تُضاف إلى تكلفة الوجبة، ويُسجَّل لكل منها مستند صرف في «الحسابات».</p>
       @if (costs.hasValue()) {
         @for (r of rows(); track r.c.id) {
           <div class="row" role="group" [attr.aria-label]="r.c.nameAr" [attr.data-testid]="'other-cost-row-' + r.c.id">
@@ -163,8 +163,6 @@ const bodyOf = (c: CostDraft) => ({ nameAr: c.nameAr.trim(), unitAmount: c.unitA
             <p class="refusal" role="alert">{{ why }}</p>
           }
         </div>
-      } @else if (canManage() && !store.line()?.fundId && store.status() !== 'Cancelled') {
-        <p class="note no-print" data-testid="other-cost-no-fund">اختر صندوق البند أولًا من «تعديل البيانات»: يُسجَّل عليه مستند صرف لكل تكلفة.</p>
       }
     </ams-card>
   `,
@@ -182,15 +180,14 @@ export class LineOtherCostRows {
   protected readonly edits = new RowEdits<CostDraft>({ once: 'other-cost', rows: () => this.costs.value() });
 
   protected readonly canManage = computed(() => this.store.has(KitchenPermissions.Costing.Manage));
-  /** A cancelled line takes no cost and no change; a cost is paid from the line's fund. */
-  private readonly takesCosts = computed(() => this.canManage() && this.store.status() !== 'Cancelled');
-  protected readonly canAdd = computed(() => this.takesCosts() && !!this.store.line()?.fundId);
+  /** A cancelled line takes no cost and no change. */
+  protected readonly canAdd = computed(() => this.canManage() && this.store.status() !== 'Cancelled');
 
   protected readonly rows = computed(() =>
     (this.costs.value() ?? []).map((c) => {
       const payment = PAYMENT[c.paymentStatus] ?? PAYMENT['Cancelled'];
       const gone = payment.says === GONE.says;
-      const editable = payment.edit && (gone ? this.canAdd() : this.takesCosts());
+      const editable = payment.edit && this.canAdd();
       const stored: CostDraft = { ...NEW, nameAr: c.nameAr, unitAmount: c.unitAmount, quantity: c.quantity, note: c.note ?? '' };
       const typed: CostDraft = { ...stored, ...this.edits.draft(c.id) };
       const changed = editable && (['nameAr', 'unitAmount', 'quantity', 'note'] as const).some((k) => typed[k] !== stored[k]);

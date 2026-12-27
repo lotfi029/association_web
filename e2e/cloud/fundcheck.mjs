@@ -34,18 +34,20 @@ const list = (data) => (Array.isArray(data) ? data : data.items);
 const admin = (method, path, body, expected) => must('Admin', method, path, body, expected);
 
 // ─── the figures ────────────────────────────────────────────────────────────────────────────────────────────────────
-// 837.25 at the opening and the sponsor's 400 posted; 512.50 waits, so 724.75 is free.
-const HELD = { opening: 837.25, paid: 400, waiting: 512.5 };
+// The fund's opening, and the sponsor's payment in the pocket of their program: the same figure. 512.50 waits on each, so 724.75 is free.
+const HELD = { opening: 1237.25, paid: 1237.25, waiting: 512.5 };
 const BALANCE = '1,237.25';
 const WAITING = '512.50';
 const MISSING = { store: '775.25', kitchen: '175.25', need: '475.25', spn: '75.25' };
-const line = `في صندوق ${FUND} ${BALANCE} ج.م، ينتظر الترحيل منها ${WAITING} ج.م.`;
-const full = (kind, fits) => (fits ? line : `${line} ينقصه ${MISSING[kind]} ج.م.`);
-const bare = (fits) => `رصيد صندوق ${FUND} ${fits ? 'يكفي.' : 'لا يكفي الآن.'}`;
+const PROGRAM = `KPROOF-FCW كفالة ${TAG}`;
+const nameOf = (kind) => (kind === 'spn' ? PROGRAM : FUND);
+const line = (kind) => `في صندوق ${nameOf(kind)} ${BALANCE} ج.م، ينتظر الترحيل منها ${WAITING} ج.م.`;
+const full = (kind, fits) => (fits ? line(kind) : `${line(kind)} ينقصه ${MISSING[kind]} ج.م.`);
+const bare = (kind, fits) => `رصيد صندوق ${nameOf(kind)} ${fits ? 'يكفي.' : 'لا يكفي الآن.'}`;
 /** Every figure that would give the balance away, as the app writes it and as it is stored. */
-const SECRETS = [BALANCE, '1237.25', WAITING, '724.75', '837.25', ...Object.values(MISSING)];
-/** What the engine's own reader calls the fund's balance: the sponsor's 400 and 800, posted or not. */
-const ENGINE_BALANCE = '1,200.00';
+const SECRETS = [BALANCE, '1237.25', WAITING, '724.75', ...Object.values(MISSING)];
+/** What the engine's own reader calls the fund's balance: the sponsor's two payments, posted or not. */
+const ENGINE_BALANCE = '2,037.25';
 
 // ─── data (Admin through the API; the same shapes as the API's own proof, fck1) ─────────────────────────────────────
 let giveBack; // gives a module back to the fund that served it
@@ -101,7 +103,7 @@ async function seed() {
     beneficiaryId: null, categoryId, kind: 'Finance', itemId: null, quantity: null, warehouseId: null, receiverName: null, receiverNationalId: null, receiverPhone: null,
     periodType: null, amount, accountId: cash, expenseCategoryId: fin.categoryId('NEED-AID'), description: NOTES, priority: null, neededBy: null, notes: null }, [201])).id;
 
-  // A sponsorship of 400 a month with four months due: 400 paid and posted, 800 paid and still a Draft income. The last month
+  // A sponsorship of 400 a month with four months due: 1,237.25 paid and posted, 800 paid and still a Draft income. The last month
   // stays out of the orders, for the window that prepares one.
   const start = lib.sql1(`select ((now() at time zone 'Africa/Cairo')::date - interval '3 month')::date`);
   const monthly = lib.sql1(`select "Id" from spn."DurationTypes" where "Unit" = 3 and "Every" = 1 and "IsActive" limit 1`);
@@ -109,7 +111,7 @@ async function seed() {
     nameAr: `KPROOF-FCW كافل ${TAG}`, supplierType: 'DonorIndividual', phone: null, email: null, address: null, contactPerson: null, taxNumber: null, notes: 'KPROOF' })).id;
   const sponsorship = (await admin('POST', '/api/spn/sponsorships', {
     type: 'Direct',
-    sponsorship: { nameAr: `KPROOF-FCW كفالة ${TAG}`, fundId, createFund: false, targetFamilies: null, startDate: start, endDate: null, notes: null },
+    sponsorship: { nameAr: PROGRAM, fundId: null, createFund: false, targetFamilies: null, startDate: start, endDate: null, notes: null },
     sponsor: { supplierId: sponsor, share: 'Full', paysIn: 'Cash', durationTypeId: null, amount: null, startDate: start, endDate: null, notes: null } }, [201])).id;
   const cost = (await admin('POST', `/api/spn/families/${family}/needs`, {
     need: { beneficiaryId: null, titleAr: `KPROOF-FCW مصروف ${TAG}`, kind: 'Repeating', nature: 'Cash', durationTypeId: monthly, dueDate: start, endDate: null, itemId: null,
@@ -132,6 +134,8 @@ async function seed() {
     sponsorshipId: sponsorship, kind: 'Cash', rows: rows.map((r) => ({ assignmentId: r.assignmentId, day: r.day })), notes: NOTES }, [201])).id;
 
   await fin.expense(token, { accountId: cash, amount: HELD.waiting });
+  const pocket = (await admin('GET', `/api/spn/sponsorships/${sponsorship}`)).sponsorship.fundId;
+  await fin.expense(token, { accountId: cash, amount: HELD.waiting, fundId: pocket });
   return {
     fundId,
     items,
@@ -139,8 +143,8 @@ async function seed() {
     kitchen: { fits: await order(kitchen, [30]), short: await order(kitchen, [90]) },
     need: { fits: await need(200), short: await need(1200) },
     spn: { fits: await cashOrder(dues.slice(0, 1)), short: await cashOrder(dues.slice(1, 3)) },
-    /** The due row that no order holds, found on the due tab by its fund and its day. */
-    due: { fundId, day: dues[3].day, need: dues[3].needNumber },
+    /** The due row that no order holds, found on the due tab by its day. */
+    due: { day: dues[3].day, need: dues[3].needNumber },
     /** 500 of one item and 1,000 of the other: short, until the second is removed. */
     changing: await order(store, [50, 100]),
   };
@@ -199,7 +203,7 @@ async function look(s, data, kind, fits) {
   const label = `${s.name}: ${kind}, ${fits ? 'enough' : 'short'}`;
   const { box, main } = await open(s, kind, data[kind][fits ? 'fits' : 'short']);
   const inSection = s.sees && (kind === 'store' || kind === 'kitchen');
-  const expected = inSection ? [] : [s.sees ? full(kind, fits) : bare(fits)];
+  const expected = inSection ? [] : [s.sees ? full(kind, fits) : bare(kind, fits)];
   const said = await readUntil(() => notesIn(box), (n) => n.join('|') === expected.join('|'));
   proof.check(`${label}: the note`, said.join('|') === expected.join('|'), said.join(' | ') || 'no note');
   if (inSection) {
@@ -254,9 +258,9 @@ async function withoutAnswer(s, data, kind) {
 /** An item leaves the order in the window: the check is read again. */
 async function changes(s, data) {
   const { box } = await open(s, 'store', data.changing);
-  proof.check(`${s.name}: an order to change is short`, (await notesIn(box)).join() === bare(false), (await notesIn(box)).join());
+  proof.check(`${s.name}: an order to change is short`, (await notesIn(box)).join() === bare('store', false), (await notesIn(box)).join());
   await box.locator('tr', { hasText: data.items[1].nameAr }).getByRole('button', { name: 'حذف' }).click();
-  await proof.until(`${s.name}: once its large item is removed the fund is enough`, async () => (await notesIn(box)).join() === bare(true), async () => (await notesIn(box)).join());
+  await proof.until(`${s.name}: once its large item is removed the fund is enough`, async () => (await notesIn(box)).join() === bare('store', true), async () => (await notesIn(box)).join());
   await clean(s, `${s.name}: the changed order`);
 }
 
@@ -265,8 +269,12 @@ async function prepares(s, data) {
   const label = `${s.name}: the due tab`;
   const from = s.net.length;
   await visit(s.page, '/sponsorships?tab=due');
-  await s.page.getByLabel('الصندوق', { exact: true }).selectOption(data.due.fundId);
   await fillDate(s.page.getByLabel('من تاريخ', { exact: true }), data.due.day);
+  await settled(s.page);
+  // Its own program: the list has pages.
+  const lookup = s.page.locator('app-spn-due-tab ams-entity-picker').first();
+  await lookup.locator('input').first().fill(PROGRAM);
+  await lookup.locator('[role="option"]', { hasText: PROGRAM }).first().click();
   await settled(s.page);
   const pick = s.page.getByRole('checkbox', { name: `اختيار ${data.due.need}`, exact: true });
   await pick.waitFor({ timeout: 15000 });
@@ -280,7 +288,7 @@ async function prepares(s, data) {
   await save.waitFor({ timeout: 15000 });
   await settled(s.page);
   const text = plainText(await dialog.innerText()).replace(/\s+/g, ' ');
-  proof.check(`${label}: the window says the order's own total and nothing of the fund`, text.includes('400.00') && !text.includes(FUND) && (await notesIn(dialog)).length === 0, text);
+  proof.check(`${label}: the window says the order's own total and nothing of the fund`, text.includes('400.00') && !text.includes('رصيد') && (await notesIn(dialog)).length === 0, text);
   await noFigure(s, `${label}: the window`, [...SECRETS, ENGINE_BALANCE]);
   await usable(s, `${label}: the window`, save);
   await proof.axe(s, `${label}: the window`);
@@ -300,8 +308,8 @@ async function walk(browser, data, { role, kinds, phone }) {
   for (const kind of kinds) {
     await look(s, data, kind, true);
     const short = await look(s, data, kind, false);
-    if (kind === 'store') await sends(s, short, 'po-finance-approve-dialog', s.sees ? full('store', false) : bare(false));
-    if (kind === 'spn') await sends(s, short, 'spn-execute-window', s.sees ? full('spn', false) : bare(false));
+    if (kind === 'store') await sends(s, short, 'po-finance-approve-dialog', s.sees ? full('store', false) : bare('store', false));
+    if (kind === 'spn') await sends(s, short, 'spn-execute-window', s.sees ? full('spn', false) : bare('spn', false));
     if (kind === 'store' && !s.sees && !phone) {
       await open(s, 'store', data.store.short);
       await proof.sweep(s, 'fundcheck-store', { drawer: '[data-testid="drawer-window"]' });

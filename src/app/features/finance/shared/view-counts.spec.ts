@@ -4,6 +4,7 @@ import { ApplicationRef, Injector, runInInjectionContext, signal } from '@angula
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { viewCounts } from './view-counts';
+import { viewFilters } from '@ui/saved-views/saved-views';
 
 const settle = async () => {
   for (let i = 0; i < 6; i++) {
@@ -26,8 +27,10 @@ describe('viewCounts (FRD)', () => {
           { id: 'all', label: 'الكل', query: '' },
           { id: 'act', label: 'تحتاج', query: 'needsAction=true' },
           { id: 'bad', label: 'خطأ', query: 'status=X' },
+          { id: 'sup', label: 'مورد', query: 'partyType=Supplier' },
           { id: 'no', label: 'ممنوع', query: 'status=Y' },
         ],
+        filtersOf: (query) => (query === 'partyType=Supplier' ? { partyType: null, supplierId: 's1' } : viewFilters(query)),
         canCount: (v) => v.id !== 'no',
       })),
     );
@@ -37,6 +40,7 @@ describe('viewCounts (FRD)', () => {
       '/api/x?fundId=f1&page=1&size=1',
       '/api/x?needsAction=true&fundId=f1&page=1&size=1',
       '/api/x?status=X&fundId=f1&page=1&size=1',
+      '/api/x?supplierId=s1&fundId=f1&page=1&size=1',
     ]);
     for (const r of reqs) {
       if (r.request.params.get('status') === 'X') r.flush(null, { status: 500, statusText: 'x' });
@@ -44,6 +48,6 @@ describe('viewCounts (FRD)', () => {
       else r.flush({ items: [], totalCount: 248 });
     }
     await settle();
-    expect(result.counts()).toEqual({ all: 248, act: 7, bad: null, no: null });
+    expect(result.counts()).toEqual({ all: 248, act: 7, bad: null, sup: 248, no: null });
   });
 });

@@ -12,10 +12,12 @@ import { financeBadgeSources } from '@data/finance/finance-badge-sources';
 import { OrganizationLetterheadStore } from '@data/reference/organization-letterhead.store';
 import { AMS_PRINT_LETTERHEAD } from '@ui/print-page/print-letterhead';
 import { PURCHASE_ORDER_WINDOW } from '@core/kitchen/purchase-order-window';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { RECORD_WINDOW } from '@core/nav/record-window';
 
 import { routes } from './app.routes';
 import { purchaseOrderWindow } from './purchase-order-window';
+import { closeProgram } from './close-program';
 import { recordWindow } from './record-window';
 
 export const appConfig: ApplicationConfig = {
@@ -40,5 +42,6 @@ export const appConfig: ApplicationConfig = {
     { provide: PURCHASE_ORDER_WINDOW, useFactory: purchaseOrderWindow },
     // A report's row opens its record in place; the windows are other features' (boundaries).
     { provide: RECORD_WINDOW, useFactory: recordWindow },
+    { provide: CLOSE_PROGRAM, useFactory: closeProgram },
   ],
 };

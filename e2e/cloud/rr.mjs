@@ -16,10 +16,9 @@ const MENU = {
   Admin: null,
   HR: ['hr'],
   Auditor: ['bensup', 'fin', 'hr', 'inv', 'kit', 'root'],
-  // «الحركات» is there for one tab only, «حسابات الكفلاء والمستفيدين» (Beneficiaries.Sponsorships.View opens it).
-  BeneficiaryOfficer: ['bensup', 'fin.ftx'],
+  BeneficiaryOfficer: ['bensup'],
   // «الموردون» for the sponsors; «الإعدادات» of the families for the sponsorship period types only.
-  SponsorshipOfficer: ['bensup', 'fin.ftx', 'inv.sups'],
+  SponsorshipOfficer: ['bensup', 'inv.sups'],
 };
 /** An address of another job, which must not open. */
 const CLOSED = {
@@ -62,7 +61,7 @@ async function walk(s, role, view, name) {
   if (MENU[role]) {
     const partial = MENU[role].filter((m) => m.includes('.')).map((m) => m.split('.'));
     proof.check(`${name}: only the areas of the job`, eq(Object.keys(groups).sort(), MENU[role].map((m) => m.split('.')[0]).sort()) && partial.every(([g, id]) => eq(groups[g], [id])), JSON.stringify(groups));
-  } else proof.check(`${name}: every page`, eq([...pages].sort(), IA_PAGES.filter((p) => p.id !== 'home').map((p) => p.id).sort()), pages.join(' '));
+  } else proof.check(`${name}: every page`, eq([...pages].sort(), IA_PAGES.filter((p) => p.id !== 'home' && !p.unlisted).map((p) => p.id).sort()), pages.join(' '));
 
   const bad = { address: [], failed: [], guid: [], latin: [], changes: [] };
   let opened = 0;
@@ -115,7 +114,7 @@ async function hrPicksRole(s, name) {
   await window.getByRole('button', { name: 'إلغاء', exact: true }).click();
 }
 
-const only = process.argv.slice(2);
+const only = process.argv.slice(2).filter((a) => !a.includes('/')); // `stack.sh walk` passes the screenshots' folder
 const browser = await launch();
 try {
   for (const role of Object.keys(MENU).filter((r) => !only.length || only.includes(r))) {

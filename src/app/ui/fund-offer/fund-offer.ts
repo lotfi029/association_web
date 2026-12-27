@@ -45,7 +45,7 @@ export interface FundOfferAnswer {
           @for (r of rows; track r.label) {
             <div>
               <dt>{{ r.label }}</dt>
-              <dd dir="ltr" [class.ams-fund-offer__missing]="$last">{{ r.value }}</dd>
+              <dd [class.ams-fund-offer__missing]="$last">{{ r.value }}</dd>
             </div>
           }
         </dl>

@@ -302,9 +302,9 @@ async function onePress(s, name, d) {
     }
   }
   // Their own pages: the card is made from the party's account, which the posting opened.
-  // The sponsor's opens his statement; the family's lists the documents itself.
+  // The sponsor's opens the list of their documents; the family's lists the documents itself.
   for (const [who, path, card, link, list] of [
-    ['the sponsor', `/sponsors/${sponsor.id}`, 'sponsor-balance-card', 'sponsor-statement-link', 'party-statement-window'],
+    ['the sponsor', `/sponsors/${sponsor.id}`, 'sponsor-balance-card', 'sponsor-documents-link', 'transactions-table'],
     ['the family', `/beneficiaries/${family.id}/money`, 'family-finance-card', null, 'family-payments'],
   ]) {
     await visit(page, path);
@@ -315,7 +315,7 @@ async function onePress(s, name, d) {
     await settled(page);
     const doc = (await documents(`KPROOF ${who === 'the sponsor' ? 'قبض' : 'صرف'} ${name} ${TAG}`))[0];
     const text = flat(await tid(page, list).innerText());
-    proof.check(`${name}: the document is on ${who}'s page, or the statement it opens`, text.includes(doc.number), doc.number);
+    proof.check(`${name}: the document is on ${who}'s page, or the list it opens`, text.includes(doc.number), doc.number);
     await clean(s, `${name} ${who}'s page`);
   }
 }

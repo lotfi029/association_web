@@ -82,7 +82,8 @@ async function menu(browser, role) {
   await visit(page, '/home');
   const wanted = (expectedNav(permissions).fin ?? []).map((id) => [id, FINANCE.find((p) => p.id === id).label]);
   const shown = await page.$$eval('[data-group-id="fin"] [data-nav-id]', (els) => els.map((e) => [e.getAttribute('data-nav-id'), e.querySelector('.sb__label')?.textContent.trim()]));
-  proof.check(`${role}: the finance rows are the pages the person may open`, wanted.length > 0 && JSON.stringify(shown) === JSON.stringify(wanted), shown.map(([, label]) => label).join('، '));
+  // The sponsorship view alone opens no finance page since «حسابات الكفلاء والمستفيدين» left the menu (association_docs#223).
+  proof.check(`${role}: the finance rows are the pages the person may open`, wanted.length > 0 === (role !== 'PtyReader') && JSON.stringify(shown) === JSON.stringify(wanted), shown.map(([, label]) => label).join('، '));
   const counts = await totals(page);
   proof.check(`${role}: the menu, the bell and «الرئيسية» count the same work`, new Set(Object.values(counts)).size === 1, JSON.stringify(counts));
   if (shots) await page.screenshot({ path: `${shots}/fin-menu-${role}.png` });

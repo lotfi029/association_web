@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TransactionDetail, TransactionHistoryItem } from '@data/finance/models/transaction.model';
-import { amountText, documentSteps, missingFields, moneyPath, type PostingFields, reverseState } from './document-story';
+import { amountText, documentSteps, missingFields, moneyPath, pocketMissing, type PostingFields, reverseState } from './document-story';
 
 const doc = (patch: Partial<TransactionDetail> = {}): TransactionDetail =>
   ({
@@ -164,5 +164,19 @@ describe('reverseState', () => {
     expect(reverseState(doc(), has(REVERSE))).toEqual({ kind: 'ready', posts: false });
     expect(reverseState(doc({ type: 'Reversal' }), has(REVERSE, SUBMIT))).toBeNull();
     expect(reverseState(doc({ reversedByTransactionId: 'r1' }), has(REVERSE, SUBMIT))).toBeNull();
+  });
+});
+
+describe('pocketMissing: money out of a program\u2019s pocket', () => {
+  const funds = [
+    { id: 'top', nameAr: 'صندوق الكفالات', isActive: true, parentFundId: null, balance: 0 },
+    { id: 'pocket', nameAr: 'برنامج', isActive: true, parentFundId: 'top', balance: 100 },
+  ];
+  const out = { type: 'Expense' as const, fundId: 'pocket', toFundId: null, supplierId: null, notes: 'سبب' };
+  it('needs the permission and a reason', () => {
+    expect(pocketMissing(funds, out, true)).toEqual([]);
+    expect(pocketMissing(funds, out, false).map((m) => m.label)).toEqual(['صلاحية إخراج المال من جيب برنامج']);
+    expect(pocketMissing(funds, { ...out, notes: ' ' }, true).map((m) => m.field)).toEqual(['notes']);
+    expect(pocketMissing(funds, { ...out, fundId: 'other' }, false)).toEqual([]);
   });
 });

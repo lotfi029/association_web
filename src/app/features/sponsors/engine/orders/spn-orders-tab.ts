@@ -26,7 +26,6 @@ import { SpnOrderWindow } from './spn-order-window';
     <ams-card class="board" [flush]="true">
       <div class="toolbar">
         <app-spn-lookup-picker label="الكفالة" [search]="sponsorshipSearch" [value]="sponsorshipId()" (valueChange)="sponsorshipId.set($event)" [(selectedLabel)]="sponsorshipLabel" />
-        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="fundId()" (valueChange)="fundId.set($event)" />
         <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
         <ams-field kind="select" label="النوع" [options]="kindOptions" [value]="kind()" (valueChange)="kind.set($event)" />
       </div>
@@ -87,15 +86,9 @@ export class SpnOrdersTab {
 
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...options('spnOrderStatus', ['Prepared', 'Approved', 'Executed', 'Completed', 'Cancelled'])];
   protected readonly kindOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...options('spnNature', ['Cash', 'Goods'])];
-  private readonly funds = safeRxResource({ params: () => ({}), stream: () => this.api.funds(false) });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الصناديق' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
 
   protected readonly sponsorshipId = signal<string | null>(null);
   protected readonly sponsorshipLabel = signal<string | null>(null);
-  protected readonly fundId = signal<string | null>('');
   protected readonly status = signal<string | null>('');
   protected readonly kind = signal<string | null>('');
 
@@ -106,7 +99,6 @@ export class SpnOrdersTab {
 
   private readonly filters = computed(() => ({
     sponsorshipId: this.sponsorshipId(),
-    fundId: this.fundId() || null,
     status: this.status() || null,
     kind: this.kind() || null,
   }));
@@ -120,7 +112,6 @@ export class SpnOrdersTab {
   protected readonly columns: readonly TableColumn[] = [
     { key: 'number', label: 'الرقم', stackRole: 'end' },
     { key: 'sponsorship', label: 'الكفالة', stackRole: 'main' },
-    { key: 'fund', label: 'الصندوق', hideAt: 'drawer' },
     { key: 'kind', label: 'النوع' },
     { key: 'total', label: 'الإجمالي', numeric: true },
     { key: 'lines', label: 'البنود', numeric: true, hideAt: 'tablet' },
@@ -135,8 +126,6 @@ export class SpnOrdersTab {
         return r.number;
       case 'sponsorship':
         return `${r.sponsorshipNumber} ${r.sponsorshipNameAr}`;
-      case 'fund':
-        return r.fundNameAr ?? '—';
       case 'kind':
         return spnLabel('spnNature', r.kind);
       case 'total':

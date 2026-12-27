@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { PermissionService } from '@core/permissions/permission.service';
 import type { FundAccessItem, FundChange, FundDocument, FundSummary } from '@data/finance/models/fund.model';
 import { AmsDrawerPage } from '@ui/drawer/drawer-page';
@@ -47,6 +48,7 @@ class PageHost {}
 /** A fund's window and page over the real HTTP client; only the wire is faked. */
 describe('FundDrawer', () => {
   let calls: HttpRequest<unknown>[];
+  let closings: unknown[];
   let shown: FundSummary;
   let without: readonly string[];
   let onWrite: () => Observable<HttpResponse<unknown>>;
@@ -55,6 +57,7 @@ describe('FundDrawer', () => {
 
   beforeEach(() => {
     calls = [];
+    closings = [];
     shown = fund();
     without = [];
     onWrite = () => of(new HttpResponse({ status: 204 }));
@@ -67,6 +70,7 @@ describe('FundDrawer', () => {
       if (req.url === `${API}/f1`) return onFund();
       if (req.url === `${API}/f1/documents`) return of(new HttpResponse({ body: DOCUMENTS, headers: new HttpHeaders({ 'X-Total-Count': '45' }) }));
       if (req.url === `${API}/f1/access`) return onAccess();
+      if (req.url === `${API}?includeInactive=true`) return of(new HttpResponse({ body: [shown, fund({ id: 'p1', nameAr: 'برنامج أ', balance: 60, parentFundId: 'f1' }), fund({ id: 'p2', nameAr: 'برنامج ب', balance: 0, isActive: false, parentFundId: 'f1' })] }));
       if (req.url === `${API}/f1/changes`) return of(new HttpResponse({ body: CHANGES }));
       return NEVER;
     };
@@ -77,6 +81,7 @@ describe('FundDrawer', () => {
         provideHttpClient(),
         { provide: HttpBackend, useValue: { handle } },
         { provide: AMS_WINDOW_PLACEMENT, useValue: 'side' },
+        { provide: CLOSE_PROGRAM, useValue: { open: (program: unknown) => closings.push(program) } },
         { provide: PermissionService, useValue: { has, hasAny: (ps: readonly string[]) => ps.some(has), employeeId: () => 'me' } },
       ],
     });
@@ -409,5 +414,34 @@ describe('FundDrawer', () => {
     await click(by('fund-access')!.querySelector('tbody button'));
     expect(by('fund-access')).toBeNull();
     expect(el.querySelector('ams-load-error')).not.toBeNull();
+  });
+
+  it('the fund of the programs opens on its pockets, with their money in its figures; a pocket opens over it', async () => {
+    shown = fund({ pockets: { count: 1, balance: 60, cashBalance: 60, bankBalance: 0, waitingIn: 0, waitingOut: 0, waitingCount: 0 } });
+    const w = await open(WindowHost);
+    expect(w.tabNames()).toEqual(['الجيوب', 'المستندات', 'الإعدادات']);
+    expect(w.text(w.el)).toContain('160.00');
+    const rows = [...w.el.querySelectorAll<HTMLElement>('[data-testid="fund-pocket-open"]')];
+    expect(rows.map(w.text)).toEqual(['برنامج أ 60.00 ج.م.', 'برنامج ب مغلق 0.00 ج.م.']);
+    await w.click(rows[0]);
+    expect(calls.some((c) => c.url === `${API}/p1`)).toBe(true);
+  });
+
+  it('a pocket has no settings and closes with its program; a closed one says so', async () => {
+    shown = fund({ parentFundId: 'spo' });
+    let w = await open(WindowHost);
+    expect([w.tabNames(), w.by('fund-documents') !== null || w.text(w.el)!.includes('TRF_0001')]).toEqual([[], true]);
+    expect(w.text(w.el)).toContain('جيب برنامج داخل صندوق الكفالات');
+    await w.click(w.button('fund-close-program'));
+    expect(closings).toEqual([{ fundId: 'f1' }]);
+    shown = fund({ parentFundId: 'spo', isActive: false, balance: 0 });
+    w = await open(WindowHost);
+    expect([w.by('fund-pocket-closed') !== null, w.button('fund-close-program')]).toEqual([true, null]);
+  });
+
+  it('closing a program is not offered without the permission', async () => {
+    without = ['Beneficiaries.Sponsorships.Manage'];
+    shown = fund({ parentFundId: 'spo' });
+    expect((await open(WindowHost)).button('fund-close-program')).toBeNull();
   });
 });

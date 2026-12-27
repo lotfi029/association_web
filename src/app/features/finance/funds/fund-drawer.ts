@@ -1,18 +1,20 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { recordPageLink } from '@core/nav/record-pages';
 import { formatDateOnly, formatInstantCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import { FinancePermissions } from '@core/permissions/permissions';
+import { BeneficiariesPermissions, FinancePermissions } from '@core/permissions/permissions';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import { FundsApiService } from '@data/finance/funds-api.service';
 import type { FinanceEmployeeLookupItem } from '@data/finance/models/finance-lookup.model';
 import type { FundAccessItem, FundChange, FundDocument, FundModule, FundSummary } from '@data/finance/models/fund.model';
 import { enumLabel } from '@util/enum-labels';
 import { totalCount } from '@util/server-paging';
+import { pocketsOf } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AMS_DRAWER_PAGE, AmsDrawer, DrawerChip } from '@ui/drawer/drawer';
@@ -33,10 +35,10 @@ import { ChangeFundDialog, type ChangeFundAsk } from '../transactions/change-fun
 import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import { statusPill } from '../transactions/transaction-labels';
-import { FUND_MODULES, changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, mayMoveBetweenFunds, otherFund, waitingText } from './fund-view';
+import { FUND_MODULES, changeText, documentAccounts, documentEffect, documentTitle, fundFigures, fundPills, fundStop, mayMoveBetweenFunds, otherFund, waitingText, withPockets } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
-type FundTab = 'docs' | 'settings';
+type FundTab = 'pockets' | 'docs' | 'settings';
 /** The part of «الإعدادات» a refused call belongs to: its message stands under the button that was pressed. */
 type SettingsPart = 'form' | 'status' | 'module' | 'negative' | 'access';
 
@@ -46,6 +48,8 @@ const PAGE_SIZE = 20;
  * One fund, the same in its side window and on its page (`AMS_DRAWER_PAGE`): its balance with the bank and the cash part and
  * what waits to post, then two tabs. A 404 reads «غير موجود أو خارج صناديقك».
  *
+ * - «الجيوب»: the sponsorship programs' pockets inside this fund (association_docs#158). A pocket opens in its own window over this one: its
+ *   documents and no settings, and «إغلاق البرنامج» (`Sponsorships.Manage`).
  * - «المستندات» (`Finance.Transactions.View`; without it there is no tab and no call): `GET /funds/{id}/documents`, each
  *   with what it did to this fund and the account it used. A row opens the document's own window over this one, and
  *   closing that comes back here.
@@ -99,16 +103,25 @@ export class FundDrawer {
   protected readonly canManage = computed(() => this.permissions.has(FinancePermissions.Funds.Manage));
   protected readonly canAllowNegative = computed(() => this.permissions.has(FinancePermissions.Funds.AllowNegative));
   protected readonly canAssign = computed(() => this.permissions.has(FinancePermissions.Funds.AssignAccess));
-  /** «تحويل بين الصناديق»: from this fund, or into it when it is below zero. */
+  /** «تحويل بين الصناديق»: from this fund, or into it when it is a program's pocket or below zero. */
   protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions));
   protected readonly transferring = signal(false);
+  protected readonly feeds = computed(() => this.isPocket() || (this.d()?.balance ?? 0) < 0);
+  protected readonly money = money;
   private readonly canReadDocuments = computed(() => this.permissions.has(FinancePermissions.Transactions.View));
   protected readonly tabs = computed<readonly TabItem[]>(() => [
+    ...(this.d()?.pockets ? [{ id: 'pockets', label: 'الجيوب' }] : []),
     ...(this.canReadDocuments() ? [{ id: 'docs', label: 'المستندات' }] : []),
-    { id: 'settings', label: 'الإعدادات' },
+    ...(this.isPocket() ? [] : [{ id: 'settings', label: 'الإعدادات' }]),
   ]);
-  protected readonly activeTab = signal('docs');
-  protected readonly tab = computed<FundTab>(() => (this.canReadDocuments() && this.activeTab() === 'docs' ? 'docs' : 'settings'));
+  /** The one asked for; empty: the first there is. */
+  protected readonly activeTab = signal('');
+  /** Null: a pocket for a caller who may not see documents. Its figures are all there is. */
+  protected readonly tab = computed<FundTab | null>(() => {
+    const tabs = this.tabs();
+    return ((tabs.find((t) => t.id === this.activeTab()) ?? tabs[0])?.id as FundTab | undefined) ?? null;
+  });
+  protected readonly isPocket = computed(() => !!this.d()?.parentFundId);
   protected readonly busy = signal(false);
   protected readonly error = signal<{ readonly part: SettingsPart; readonly message: string } | null>(null);
 
@@ -120,7 +133,11 @@ export class FundDrawer {
     const error = this.detail.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
-  protected readonly d = computed(() => safeValue(this.detail));
+  /** Its figures with its pockets' in them. */
+  protected readonly d = computed(() => {
+    const d = safeValue(this.detail);
+    return d ? withPockets(d) : d;
+  });
   /** The fund once read: a refused one asks for nothing more. */
   private readonly loadedId = computed(() => this.d()?.id ?? null);
   protected readonly title = computed(() => this.d()?.nameAr ?? (this.detail.error() ? NOT_IN_SCOPE : ''));
@@ -130,14 +147,41 @@ export class FundDrawer {
   });
   protected readonly meta = computed(() => {
     const d = this.d();
-    return d ? enumLabel('fundKind', d.kind) : null;
+    return d ? this.kindText(d) : null;
   });
+
+  protected kindText(d: FundSummary): string {
+    return d.parentFundId ? 'جيب برنامج داخل صندوق الكفالات' : enumLabel('fundKind', d.kind);
+  }
+
+  // ─── «الجيوب»: one for each sponsorship program ───────────────────────────────────────────
+  protected readonly pockets = safeHttpResource<readonly FundSummary[]>(() => (this.loadedId() && this.tab() === 'pockets' ? '/api/finance/funds?includeInactive=true' : undefined));
+  protected readonly pocketRows = computed(() => pocketsOf(safeValue(this.pockets) ?? [], this.loadedId()));
+  protected readonly pocketsError = computed(() => {
+    const error = this.pockets.error();
+    return error ? financeErrorMessage(error, this.errorDisplay) : null;
+  });
+  /** The pocket whose window is open over the fund. */
+  protected readonly pocketId = signal<string | null>(null);
+  protected onPocketChanged(): void {
+    this.pockets.reload();
+    this.onDocumentChanged();
+  }
+
+  private readonly program = inject(CLOSE_PROGRAM);
+  /** «إغلاق البرنامج», of an open pocket. */
+  protected readonly canCloseProgram = computed(() => this.isPocket() && !!this.d()?.isActive && this.permissions.has(BeneficiariesPermissions.Sponsorships.Manage));
+  protected closeProgram(): void {
+    const id = this.loadedId();
+    if (id) this.program.open({ fundId: id }, () => this.onDocumentChanged());
+  }
 
   constructor() {
     effect(() => {
       this.fundId();
       untracked(() => {
-        this.activeTab.set('docs');
+        this.activeTab.set('');
+        this.pocketId.set(null);
         this.stopSearchTimer();
         for (const filter of [this.searchText, this.search, this.from, this.to]) filter.set('');
         this.page.set(1);
@@ -225,7 +269,7 @@ export class FundDrawer {
   protected documentNote(r: FundDocument): string {
     const title = documentTitle(r);
     const amount = documentEffect(r).tone === 'waiting' && r.amount > 0 ? `المبلغ ${money(r.amount)}` : null;
-    return [amount, r.categoryNameAr, r.notes?.trim(), r.source ? enumLabel('transactionSource', r.source) : null].filter((part) => part && part !== title).join(' · ');
+    return [r.pocketNameAr ? `جيب ${r.pocketNameAr}` : null, amount, r.categoryNameAr, r.notes?.trim(), r.source ? enumLabel('transactionSource', r.source) : null].filter((part) => part && part !== title).join(' · ');
   }
 
   /** Something was done in the document's window: the fund's figures and its documents may differ. */

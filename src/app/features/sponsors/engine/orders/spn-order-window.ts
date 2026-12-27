@@ -7,7 +7,7 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { fundCheck } from '@data/finance/fund-check';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import type { SpnOrderDetail, SpnOrderLineItem } from '@data/sponsors/models/spn.model';
+import type { SpnOrderDetail, SpnOrderLineItem, SpnOrderSummary } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDate } from '@ui/date/date';
 import { AmsDialog } from '@ui/dialog/dialog';
@@ -24,7 +24,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
 
 /**
  * SPN «أمر الصرف» window (`/api/spn/orders/{id}`): execute in one step from Prepared (the fund's balance is checked then; NOAPP),
- * cancel while Prepared or Approved, and — once executed — confirm each line: delivered with a proof, or not received with a note.
+ * cancel while nothing is paid (Prepared, Approved, or a cash order whose Finance document was undone), and — once its money is out — confirm each line: delivered with a proof, or not received with a note.
  */
 @Component({
   selector: 'app-spn-order-window',
@@ -41,8 +41,8 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
           @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
             <ams-button variant="primary" [disabled]="busy()" (click)="d.order.kind === 'Cash' ? executing.set(d.order.id) : run(api.executeOrder(d.order.id), 'نُفّذ الأمر.')" data-testid="spn-order-execute">تنفيذ</ams-button>
           }
-          @if ((d.order.status === 'Prepared' || d.order.status === 'Approved') && canPrepare()) {
-            <ams-button variant="danger" [disabled]="busy()" (click)="cancelling.set(true)">إلغاء الأمر</ams-button>
+          @if (cancellable(d.order) && canPrepare()) {
+            <ams-button variant="danger" [disabled]="busy()" (click)="cancelling.set(true)" data-testid="spn-order-cancel">إلغاء الأمر</ams-button>
           }
         </div>
 
@@ -85,7 +85,7 @@ const PROOF_EXTENSIONS: readonly string[] = ['.jpg', '.jpeg', '.png', '.pdf'];
                     @if (l.proofFileName) { <button class="linkbtn" (click)="downloadProof(l)">الإثبات</button> }
                   </td>
                   <td class="actions">
-                    @if (d.order.status === 'Executed' && l.delivery === 'Pending' && canPrepare()) {
+                    @if (d.order.status === 'Executed' && l.delivery === 'Pending' && moneyIsOut(d.order) && canPrepare()) {
                       <ams-button variant="ghost" size="sm" (click)="startConfirm(l)">تأكيد</ams-button>
                     }
                   </td>
@@ -145,6 +145,11 @@ export class SpnOrderWindow {
 
   protected readonly canPrepare = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorOrders.Prepare));
   protected readonly detail = signal<SpnOrderDetail | null>(null);
+  protected readonly cancellable = (o: SpnOrderSummary): boolean =>
+    o.status === 'Prepared' || o.status === 'Approved'
+    || (o.kind === 'Cash' && (o.status === 'Executed' || o.status === 'Completed') && (o.financeState === 'Rejected' || o.financeState === 'Cancelled' || o.financeState === 'Reversed'));
+  /** The API confirms no delivery of cash that has not left the pocket. */
+  protected readonly moneyIsOut = (o: SpnOrderSummary): boolean => o.kind !== 'Cash' || o.financeState === 'Posted';
   protected readonly loadError = signal('');
   protected readonly busy = signal(false);
   protected readonly cancelling = signal(false);

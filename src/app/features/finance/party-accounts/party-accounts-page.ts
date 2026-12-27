@@ -232,7 +232,6 @@ export class PartyAccountsPage {
   protected readonly viewCounts = computed(() => this.viewCountsResource.value() ?? {});
 
   /** «تقارير الأطراف» → the party balances report (Finance.Reports.View, the report route's gate). */
-  protected readonly canReports = computed(() => this.permissions.has(FinancePermissions.Reports.View));
 
   protected statementOf(row: PartyAccountRow, event: Event): void {
     event.stopPropagation();

@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { PURCHASE_ORDER_WINDOW, type PurchaseOrderWindowOptions } from '@core/kitchen/purchase-order-window';
 import { RECORD_WINDOW, type RecordRef, type RecordWindow } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -47,6 +48,7 @@ describe('recordWindow', () => {
         { provide: PermissionService, useValue: { has: () => true, hasAny: () => true, employeeId: () => null } },
         // As in the app: the account's window opens its documents through it.
         { provide: RECORD_WINDOW, useFactory: recordWindow },
+        { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
         { provide: PURCHASE_ORDER_WINDOW, useValue: { open: (id: string, options?: PurchaseOrderWindowOptions) => orders.push({ id, options }) } },
       ],
     });

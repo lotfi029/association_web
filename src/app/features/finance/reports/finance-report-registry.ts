@@ -22,7 +22,7 @@ import type {
 import type { PillVariant } from '@ui/pill/pill';
 import { enumLabel } from '@util/enum-labels';
 import type { SortValue } from '@util/sort-rows';
-import type { AssociationMoneyReport, FamilyReceivedReport, PartyBalancesReport } from '@data/finance/models/party-account.model';
+import type { FamilyReceivedReport } from '@data/finance/models/party-account.model';
 import { activePill } from '../shared/finance-errors';
 import { statusPill } from '../transactions/transaction-labels';
 
@@ -42,9 +42,7 @@ export type FinanceReportFilterKind =
   | 'category'
   | 'transactionType'
   | 'transactionStatus'
-  | 'transactionSource'
-  /** PTY P6: Sponsor / Family / Association (empty = the API's default, Sponsor). */
-  | 'partyType';
+  | 'transactionSource';
 
 /** A default the page fills in when the query string has no value: this month's first day, today, the header fund. */
 export type FinanceReportDefault = 'monthStart' | 'today' | 'headerFund';
@@ -100,6 +98,8 @@ export interface FinanceReportView {
 /** R2W8: what a report's view may need beyond the reply — the header fund (C4: the position report marks its row). */
 export interface FinanceReportContext {
   readonly headerFundId: string | null;
+  /** «عرض الجيوب»: the sponsorship programs' pockets under the fund that holds them (association_docs#158). */
+  readonly pockets?: boolean;
 }
 
 export interface FinanceReportDef {
@@ -172,7 +172,23 @@ const accountCell = (a: { readonly accountId: string; readonly number: string; r
   code: a.number,
   record: { kind: 'account', id: a.accountId },
 });
-const fundCell = (id: string, name: string): FinanceReportCell => ({ text: name, record: { kind: 'fund', id } });
+const fundCell = (id: string, name: string, parentFundId?: string | null): FinanceReportCell => ({ text: parentFundId ? `جيب: ${name}` : name, record: { kind: 'fund', id } });
+
+/** A line by fund. A pocket's is a part of its fund's line, never added to a total again. */
+interface FundLine {
+  readonly parentFundId?: string | null;
+}
+
+/** The lines a report shows: the pockets only when they are asked for. */
+function fundLines<T extends FundLine>(rows: readonly T[], context: FinanceReportContext | undefined): readonly T[] {
+  return context?.pockets ? rows : rows.filter((f) => !f.parentFundId);
+}
+
+/** The reply has pockets to show. */
+export function hasPockets(data: unknown): boolean {
+  const r = (data ?? {}) as { readonly funds?: readonly FundLine[]; readonly byFund?: readonly FundLine[] };
+  return [...(Array.isArray(r.funds) ? r.funds : []), ...(Array.isArray(r.byFund) ? r.byFund : [])].some((f) => !!f.parentFundId);
+}
 
 const FROM: FinanceReportFilterDef = { param: 'from', label: 'من تاريخ', kind: 'date', required: true, defaultValue: 'monthStart' };
 const TO: FinanceReportFilterDef = { param: 'to', label: 'إلى تاريخ', kind: 'date', required: true, defaultValue: 'today' };
@@ -217,7 +233,7 @@ function groupTable(title: string, head: string, kind: 'fund' | 'account', rows:
       { key: 'income', label: 'الإيرادات', numeric: true },
       { key: 'expense', label: 'المصروفات', numeric: true },
     ],
-    rows: rows.map((g) => ({ name: { text: g.nameAr, record: { kind, id: g.id } }, income: amount(g.income), expense: amount(g.expense) })),
+    rows: rows.map((g) => ({ name: { text: g.parentFundId ? `جيب: ${g.nameAr}` : g.nameAr, record: { kind, id: g.id } }, income: amount(g.income), expense: amount(g.expense) })),
     empty: 'لا حركات في الفترة.',
   };
 }
@@ -314,7 +330,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     requires: ['from', 'to'],
     filters: [FROM, TO, FUND_OPTIONAL],
     periods: ['thisMonth', 'lastMonth', 'yearStart'],
-    view: (data) => {
+    view: (data, context) => {
       const r = data as SummaryReport;
       const accountsOf = (type: string) => r.accounts.filter((a) => a.type === type);
       return {
@@ -331,7 +347,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'other', label: 'تحويلات وقروض وفروق', numeric: true },
               { key: 'closing', label: 'آخر الفترة', numeric: true },
             ],
-            rows: r.funds.map((f) => ({ fund: fundCell(f.fundId, f.fundNameAr), ...summaryFigures(f) })),
+            rows: fundLines(r.funds, context).map((f) => ({ fund: fundCell(f.fundId, f.fundNameAr, f.parentFundId), ...summaryFigures(f) })),
             footer: {
               fund: 'الإجمالي',
               opening: money(r.total.opening),
@@ -469,7 +485,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
     description: 'ما لكل صندوق في كل حساب في تاريخ محدد — من الحركات المُرحّلة في صناديق نطاقك.',
     requires: [],
     filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }, FUND_OPTIONAL],
-    view: (data) => {
+    view: (data, context) => {
       const r = data as BalancesReport;
       return {
         metrics: [
@@ -477,8 +493,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
           { label: 'البنوك', value: money(r.bankTotal) },
           { label: 'الإجمالي', value: money(r.total) },
         ],
-        tables: r.funds.map((f) => ({
-          title: `${f.fundNameAr} — نقدية ${money(f.cash)} · بنوك ${money(f.bank)}`,
+        tables: fundLines(r.funds, context).map((f) => ({
+          title: `${f.parentFundId ? 'جيب: ' : ''}${f.fundNameAr} — نقدية ${money(f.cash)} · بنوك ${money(f.bank)}`,
           columns: [
             { key: 'name', label: 'الحساب' },
             { key: 'type', label: 'النوع' },
@@ -531,7 +547,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       { param: 'accountId', label: 'الحساب', kind: 'account' },
       { param: 'categoryId', label: 'البند', kind: 'category' },
     ],
-    view: (data) => {
+    view: (data, context) => {
       const r = data as IncomeExpenseReport;
       return {
         metrics: [
@@ -558,7 +574,7 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             })),
             empty: 'لا إيرادات ولا مصروفات في الفترة.',
           },
-          groupTable('حسب الصندوق', 'الصندوق', 'fund', r.byFund),
+          groupTable('حسب الصندوق', 'الصندوق', 'fund', fundLines(r.byFund, context)),
           groupTable('حسب الحساب', 'الحساب', 'account', r.byAccount),
         ],
         notes: ['التحويلات بين الحسابات والصناديق وتسويات الفروق لا تظهر هنا — ليست إيرادًا ولا مصروفًا.'],
@@ -685,8 +701,8 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
               { key: 'weOwe', label: 'علينا', numeric: true },
               { key: 'net', label: 'الصافي', numeric: true },
             ],
-            rows: r.funds.map((f) => ({
-              fund: fundCell(f.fundId, f.fundId === context?.headerFundId ? `${f.fundNameAr} ◀ صندوق رأس الصفحة` : f.fundNameAr),
+            rows: fundLines(r.funds, context).map((f) => ({
+              fund: fundCell(f.fundId, f.fundId === context?.headerFundId ? `${f.fundNameAr} ◀ صندوق رأس الصفحة` : f.fundNameAr, f.parentFundId),
               cash: amount(f.cash),
               loans: amount(f.loans),
               openingLoans: amount(f.openingLoans),
@@ -786,53 +802,12 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
       };
     },
   },
-  // ─── PTY P6: the party reports (`/api/finance/reports/{party-balances,family-received,association-money}`) ───────
-  {
-    key: 'party-balances',
-    group: 'الكفلاء والمستفيدون',
-    path: 'party-balances',
-    label: 'أرصدة الكفلاء',
-    description: 'رصيد كل جيب لكل كفيل (أو أسرة، أو الجمعية) في تاريخ — من الحركات المُرحّلة في صناديق نطاقك.',
-    requires: [],
-    filters: [
-      { param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' },
-      { param: 'type', label: 'نوع الطرف', kind: 'partyType' },
-      FUND_OPTIONAL,
-    ],
-    view: (data) => {
-      const r = data as PartyBalancesReport;
-      return {
-        metrics: [
-          { label: 'الإجمالي', value: money(r.total), detail: `في ${formatDateOnly(r.asOf)}` },
-          { label: 'عدد الجيوب', value: number(r.lines.length) },
-        ],
-        tables: [
-          {
-            columns: [
-              { key: 'name', label: 'الاسم' },
-              { key: 'fund', label: 'الصندوق' },
-              { key: 'pocket', label: 'الجيب' },
-              { key: 'balance', label: 'الرصيد', numeric: true },
-            ],
-            rows: r.lines.map((l) => ({
-              name: { text: l.nameAr, code: l.number, record: { kind: 'partyAccount', id: l.accountId } },
-              fund: l.fundNameAr,
-              pocket: l.sponsorshipNumber ?? 'رصيد حر',
-              balance: amount(l.balance),
-            })),
-            footer: { name: 'الإجمالي', balance: money(r.total) },
-            empty: 'لا أرصدة في هذا التاريخ.',
-          },
-        ],
-      };
-    },
-  },
   {
     key: 'family-received',
     group: 'الكفلاء والمستفيدون',
     path: 'family-received',
     label: 'ما صُرف للأسر',
-    description: 'ما استلمته كل أسرة في الفترة، حسب الكفالة والجهة التي دفعت (كفيل أو الجمعية).',
+    description: 'ما استلمته كل أسرة في الفترة، حسب الكفالة والجهة التي دفعت (برنامج أو كفيل أو الجمعية).',
     requires: ['from', 'to'],
     filters: [
       { param: 'from', label: 'من', kind: 'date', required: true, defaultValue: 'monthStart' },
@@ -861,37 +836,6 @@ export const FINANCE_REPORTS: readonly FinanceReportDef[] = [
             })),
             footer: { family: 'الإجمالي', amount: money(r.total) },
             empty: 'لم تستلم أي أسرة شيئًا في الفترة.',
-          },
-        ],
-      };
-    },
-  },
-  {
-    key: 'association-money',
-    group: 'الكفلاء والمستفيدون',
-    path: 'association-money',
-    label: 'أموال الجمعية',
-    description: 'أموال الجمعية في كل صندوق من صناديق نطاقك في تاريخ — ما ليس لكفيل بعينه.',
-    requires: [],
-    filters: [{ param: 'asOf', label: 'في تاريخ', kind: 'date', defaultValue: 'today' }],
-    view: (data) => {
-      const r = data as AssociationMoneyReport;
-      return {
-        metrics: [{ label: 'الإجمالي', value: money(r.total), detail: `في ${formatDateOnly(r.asOf)}` }],
-        tables: [
-          {
-            columns: [
-              { key: 'fund', label: 'الصندوق' },
-              { key: 'kind', label: 'النوع' },
-              { key: 'balance', label: 'أموال الجمعية', numeric: true },
-            ],
-            rows: r.lines.map((l) => ({
-              fund: fundCell(l.fundId, l.fundNameAr),
-              kind: enumLabel('fundKind', l.fundKind),
-              balance: amount(l.balance),
-            })),
-            footer: { fund: 'الإجمالي', balance: money(r.total) },
-            empty: 'لا صناديق في نطاقك.',
           },
         ],
       };

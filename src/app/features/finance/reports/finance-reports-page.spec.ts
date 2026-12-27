@@ -365,12 +365,12 @@ describe('FinanceReportsPage', () => {
       const { el, button } = await open('r=register');
       await shown(el, () => button('طباعة')?.disabled === false);
       const onScreen = view.mock.calls.length;
-      expect(view.mock.calls[0][1]).toEqual({ headerFundId: null });
+      expect(view.mock.calls[0][1]).toEqual({ headerFundId: null, pockets: false });
       const printed = new Promise<void>((resolve) => print.mockImplementation(() => resolve()));
       button('طباعة').click();
       await printed;
       expect(view.mock.calls.length).toBeGreaterThanOrEqual(onScreen + 3);
-      for (const [, context] of view.mock.calls) expect(context).toEqual({ headerFundId: null });
+      for (const [, context] of view.mock.calls) expect(context).toEqual({ headerFundId: null, pockets: false });
     });
 
     it('a page that fails shows the server\'s own message and prints nothing', async () => {

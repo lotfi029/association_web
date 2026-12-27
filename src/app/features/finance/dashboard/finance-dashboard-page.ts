@@ -33,7 +33,7 @@ import { ReconciliationDrawer, type CheckAccount, type CheckStart } from '../rec
 import { accountBalances, rowSign, signedMoney } from '../shared/effect';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { accountsToCheck, mayCheckAccounts, type AccountToCheck } from '../shared/next-step';
-import { WAITING_VIEW, filterParams, viewToFilters } from '../transactions/register-filters';
+import { partyParams, WAITING_VIEW, filterParams, viewToFilters } from '../transactions/register-filters';
 import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { TransactionDrawer } from '../transactions/transaction-drawer';
 import type { EditableTransactionType } from '../transactions/transaction-form';
@@ -131,7 +131,7 @@ export class FinanceDashboardPage {
     this.canRegister() && this.fundScope.ready()
       ? {
           url: '/api/finance/transactions',
-          params: TransactionsApiService.params({ ...WAITING, needsReview: null, needsAction: null, fundId: this.fundScope.fundIdParam(), page: 1, size: ROWS }),
+          params: TransactionsApiService.params({ ...WAITING, ...partyParams(WAITING), needsReview: null, needsAction: null, fundId: this.fundScope.fundIdParam(), page: 1, size: ROWS }),
         }
       : undefined,
   );

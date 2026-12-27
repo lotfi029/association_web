@@ -67,7 +67,6 @@ interface Run {
     <div class="toolbar">
       @switch (kind()) {
         @case ('overall') {
-          <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
           <ams-field kind="number" label="توقع (شهور)" [(value)]="months" />
         }
         @case ('sponsorship') {
@@ -119,9 +118,9 @@ interface Run {
         @case ('overall') {
           @if (v.overall; as o) {
             <ams-kpi-row [items]="overallKpis()" label="ملخص الكفالات" />
-            <h3 class="sec">الصناديق</h3>
+            <h3 class="sec">جيوب البرامج</h3>
             <ams-card [flush]="true">
-              <ams-table data-testid="spn-report-funds" label="الصناديق" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.funds.columns" [cellText]="t.funds.cellText" [rows]="o.funds" [rowId]="byFund" />
+              <ams-table data-testid="spn-report-funds" label="جيوب البرامج" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="t.funds.columns" [cellText]="t.funds.cellText" [rows]="o.funds" [rowId]="byFund" />
             </ams-card>
             <h3 class="sec">أكثر الكفلاء دفعًا</h3>
             <ams-card [flush]="true">
@@ -278,7 +277,7 @@ export class SpnReportsTab {
   /** The report tables (`ams-table`): columns and cell text in one place each. */
   protected readonly t = {
     funds: spnTable<SpnOverallFund>([
-      { key: 'fund', label: 'الصندوق', stackRole: 'main', text: (r) => r.fundNameAr ?? '—' },
+      { key: 'fund', label: 'البرنامج', stackRole: 'main', text: (r) => r.fundNameAr ?? '—' },
       { key: 'sponsorships', label: 'الكفالات', numeric: true, text: (r) => String(r.sponsorships) },
       { key: 'required', label: 'المطلوب', numeric: true, text: (r) => money(r.required) },
       { key: 'collected', label: 'المحصّل', numeric: true, text: (r) => money(r.collected) },
@@ -401,7 +400,6 @@ export class SpnReportsTab {
   protected readonly kind = signal<ReportKind>('overall');
   protected readonly from = signal(addDays(todayCairo(), -90));
   protected readonly to = signal(todayCairo());
-  protected readonly fundId = signal<string | null>('');
   protected readonly months = signal<number | null>(6);
   protected readonly sponsorshipId = signal<string | null>(null);
   protected readonly sponsorshipLabel = signal<string | null>(null);
@@ -417,11 +415,6 @@ export class SpnReportsTab {
   protected readonly exporting = signal(false);
   protected readonly run = signal<Run | null>(null);
 
-  private readonly funds = safeRxResource({ params: () => ({}), stream: () => this.api.funds(true) });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الصناديق' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
 
   private readonly statementSponsorship = safeRxResource({
     params: () => (this.kind() === 'statement' ? this.sponsorshipId() : null),
@@ -486,7 +479,7 @@ export class SpnReportsTab {
       { key: 'cash', label: 'المصروف نقدًا', value: money(s.spentCash) },
       { key: 'goods', label: 'قيمة العيني', value: money(s.spentGoodsValue) },
       { key: 'balance', label: 'المتبقي من المحصّل', value: money(s.fundBalance) },
-      ...(s.realBalance != null ? [{ key: 'real', label: 'رصيد الصندوق', value: money(s.realBalance) }] : []),
+      ...(s.realBalance != null ? [{ key: 'real', label: 'رصيد جيب البرنامج', value: money(s.realBalance) }] : []),
       { key: 'deficit', label: 'العجز', value: money(s.deficit), tone: s.deficit > 0 ? 'danger' : null },
     ];
   });
@@ -544,7 +537,7 @@ export class SpnReportsTab {
     const base = { from: this.from() || null, to: this.to() || null };
     const kind = this.kind();
     const run: Run =
-      kind === 'overall' ? { kind, id: null, params: { ...base, fundId: this.fundId() || null, months: this.months() ?? 6 } }
+      kind === 'overall' ? { kind, id: null, params: { ...base, months: this.months() ?? 6 } }
       : kind === 'sponsorship' ? { kind, id: this.sponsorshipId(), params: base }
       : kind === 'sponsor' ? { kind, id: this.supplierId(), params: { ...base, hideNames: this.hideNames() } }
       : kind === 'family' ? { kind, id: this.familyId(), params: base }

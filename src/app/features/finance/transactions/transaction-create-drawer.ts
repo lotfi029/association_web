@@ -19,7 +19,7 @@ import { AmsQuickCreate } from '@ui/quick-create/quick-create';
 import { accountBalances, documentLegs, effectLines } from '../shared/effect';
 import { isMoney, transactionErrorMessage } from '../shared/finance-errors';
 import { DocumentPress, type PressResult, type PressStep } from './document-press';
-import { type MissingField, missingFields } from './document-story';
+import { type MissingField, missingFields, pocketMissing } from './document-story';
 import { TransactionDrawer } from './transaction-drawer';
 import { EditableTransactionType, TransactionForm, TransactionFormValue, emptyTransactionForm, focusFormField } from './transaction-form';
 
@@ -215,7 +215,7 @@ export class TransactionCreateDrawer {
   private incomplete(type: EditableTransactionType, post: boolean): boolean {
     const f = this.form();
     const fundId = this.settlesEntryId() || !this.funds.canRead() ? undefined : f.fundId;
-    const missing = missingFields({ ...f, fundId, type }).filter((m) => (post ? m.field !== 'categoryId' || !this.settlesEntryId() : m.field === 'date' || (type === 'FundTransfer' && (m.field === 'fundId' || m.field === 'toFundId'))));
+    const missing = [...missingFields({ ...f, fundId, type }), ...(post && fundId !== undefined ? pocketMissing(this.funds.all(), { ...f, type }, this.permissions.has(FinancePermissions.Funds.AllowNegative)) : [])].filter((m) => (post ? m.field !== 'categoryId' || !this.settlesEntryId() : m.field === 'date' || (type === 'FundTransfer' && (m.field === 'fundId' || m.field === 'toFundId'))));
     let what: string | null = null;
     let field: MissingField['field'] | undefined = missing[0]?.field;
     if (missing.length) what = `ينقصه قبل ${post ? 'الترحيل' : 'الحفظ'}: ${missing.map((m) => m.label).join('، ')}.`;

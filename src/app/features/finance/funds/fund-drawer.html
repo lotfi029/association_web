@@ -9,7 +9,7 @@
       @for (p of fundPills(d); track p.label) {
         <ams-pill [variant]="p.variant">{{ p.label }}</ams-pill>
       }
-      <span class="muted">{{ enumLabel('fundKind', d.kind) }}</span>
+      <span class="muted">{{ kindText(d) }}</span>
     </div>
     <ams-kpi-row [items]="fundFigures(d)" label="أرصدة الصندوق" data-testid="fund-figures" />
     @if (waitingText(d); as text) {
@@ -18,15 +18,50 @@
     @if (d.balance < 0) {
       <p class="note note--danger fund-below" data-testid="fund-below">الصندوق تحت الصفر. حوّل إليه من صندوق آخر.</p>
     }
-    @if (canMove() && d.isActive) {
-      <ams-button class="fund-move" variant="secondary" size="sm" data-testid="fund-transfer" (click)="transferring.set(true)">تحويل بين الصناديق</ams-button>
+    @if (isPocket() && !d.isActive) {
+      <p class="note" data-testid="fund-pocket-closed">أُغلق هذا البرنامج، ونُقل ما بقي في جيبه.</p>
+    }
+    @if (d.isActive) {
+      <div class="fund-status fund-acts">
+        @if (canMove()) {
+          <ams-button class="fund-move" variant="secondary" size="sm" data-testid="fund-transfer" (click)="transferring.set(true)">{{ isPocket() ? 'تحويل إلى الجيب' : 'تحويل بين الصناديق' }}</ams-button>
+        }
+        @if (canCloseProgram()) {
+          <ams-button variant="danger" size="sm" data-testid="fund-close-program" (click)="closeProgram()">إغلاق البرنامج</ams-button>
+        }
+      </div>
     }
 
     @if (tabs().length > 1) {
-      <ams-tabs class="fund-tabs" label="أقسام الصندوق" idPrefix="fund-" [panels]="true" [tabs]="tabs()" [active]="tab()" (activeChange)="activeTab.set($event)" />
+      <ams-tabs class="fund-tabs" label="أقسام الصندوق" idPrefix="fund-" [panels]="true" [tabs]="tabs()" [active]="tab() ?? ''" (activeChange)="activeTab.set($event)" />
     }
 
-    @if (tab() === 'docs') {
+    @if (tab() === 'pockets') {
+      <section id="tabpanel-fund-pockets" role="tabpanel" aria-labelledby="tab-fund-pockets" data-testid="fund-pockets">
+        <p class="muted">لكل برنامج جيبه، ولا يصرف برنامج من جيب غيره.</p>
+        @if (pocketsError(); as msg) {
+          <ams-load-error [compact]="true" [message]="msg" (retried)="pockets.reload()" />
+        } @else if (!pockets.hasValue()) {
+          <ams-loading [compact]="true" />
+        } @else {
+          <ul class="fund-pocket-list">
+            @for (p of pocketRows(); track p.id) {
+              <li>
+                <button type="button" data-testid="fund-pocket-open" (click)="pocketId.set(p.id)">
+                  <span>
+                    <strong>{{ p.nameAr }}</strong>&ngsp;
+                    @if (!p.isActive) {
+                      <ams-pill variant="archived">مغلق</ams-pill>
+                    }
+                  </span>&ngsp;
+                  <span class="fund-balance">{{ money(p.balance) }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    } @else if (tab() === 'docs') {
       <section id="tabpanel-fund-docs" role="tabpanel" aria-labelledby="tab-fund-docs" data-testid="fund-documents">
         <div class="frd-tools">
           <ams-field class="frd-tools__search" aria-label="بحث في مستندات الصندوق" placeholder="ابحث برقم المستند أو البيان أو المرجع" [value]="searchText()" (valueChange)="onSearch($any($event))" />
@@ -91,7 +126,7 @@
           <ams-pager label="صفحات مستندات الصندوق" [showSize]="false" [page]="page()" [pageSize]="pageSize" [totalCount]="documentsTotal()" (pageChanged)="page.set($event.page)" />
         }
       </section>
-    } @else {
+    } @else if (tab() === 'settings') {
       <section class="fund-settings" [attr.id]="tabs().length > 1 ? 'tabpanel-fund-settings' : null" [attr.role]="tabs().length > 1 ? 'tabpanel' : null" [attr.aria-labelledby]="tabs().length > 1 ? 'tab-fund-settings' : null" data-testid="fund-settings">
         <h3>بيانات الصندوق</h3>
         <dl class="deflist">
@@ -245,8 +280,11 @@
   }
 
   <!-- Inside the fund's window, so that on the fund's page it is still a window over it. -->
-  <app-transaction-create-drawer [type]="transferring() ? 'FundTransfer' : null" [fromFundId]="(d()?.balance ?? 0) < 0 ? null : fundId()" [toFundId]="(d()?.balance ?? 0) < 0 ? fundId() : null" (closed)="transferring.set(false)" (changed)="onDocumentChanged()" />
+  <app-transaction-create-drawer [type]="transferring() ? 'FundTransfer' : null" [fromFundId]="feeds() ? null : fundId()" [toFundId]="feeds() ? fundId() : null" (closed)="transferring.set(false)" (changed)="onDocumentChanged()" />
   <app-transaction-drawer [transactionId]="documentId()" (closed)="documentId.set(null)" (changed)="onDocumentChanged()" (openOther)="documentId.set($event)" />
+  @if (pocketId(); as id) {
+    <app-fund-drawer [fundId]="id" (closed)="pocketId.set(null)" (changed)="onPocketChanged()" />
+  }
 </ams-drawer>
 
 <ams-leave-confirm />

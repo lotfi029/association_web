@@ -17,7 +17,7 @@ import { formatDateOnly } from '@util/date';
 import { spnTable } from './spn-table';
 import { AmsButton } from '@ui/button/button';
 import { AmsEmpty } from '@ui/empty/empty';
-import { AmsField, type FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented } from '@ui/segmented/segmented';
@@ -39,7 +39,6 @@ import { EXPORT_FORMATS, spnLabel, sponsorshipStatusVariant } from './spn-shared
         @if (filter() === 'upcoming') {
           <ams-field kind="number" label="خلال (يوم)" [(value)]="days" />
         }
-        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
         <span class="spacer"></span>
         @if (canExport()) {
           @for (f of formats; track f.id) {
@@ -105,21 +104,15 @@ export class SpnDashboardTab {
   ];
   protected readonly filter = signal<string>('current');
   protected readonly days = signal<number | null>(30);
-  protected readonly fundId = signal<string | null>(null);
   protected readonly exporting = signal(false);
 
-  private readonly funds = safeRxResource({ params: () => ({}), stream: () => this.api.funds(true) });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الصناديق' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
 
-  private readonly params = computed(() => ({ filter: this.filter() as SpnDashboardFilter, days: this.filter() === 'upcoming' ? (this.days() ?? 30) : null, fundId: this.fundId() }));
+  private readonly params = computed(() => ({ filter: this.filter() as SpnDashboardFilter, days: this.filter() === 'upcoming' ? (this.days() ?? 30) : null }));
   protected readonly data = safeRxResource({ params: () => this.params(), stream: ({ params }) => this.api.dashboard(params) });
 
   protected readonly fitSize = signal<number | null>(null);
   private readonly rows = computed(() => this.data.value()?.rows ?? []);
-  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filter(), this.days(), this.fundId()], {
+  protected readonly paging: PagingQuery = new PagingQuery(() => [this.filter(), this.days()], {
     total: (): number => this.rows().length,
     fit: () => this.fitSize(),
   });
@@ -130,7 +123,6 @@ export class SpnDashboardTab {
     { key: 'number', label: 'الرقم', hideAt: 'phone', text: (r) => r.number },
     { key: 'name', label: 'الكفالة', stackRole: 'main', text: (r) => r.nameAr },
     { key: 'type', label: 'النوع', hideAt: 'tablet', text: (r) => spnLabel('spnSponsorshipType', r.type) },
-    { key: 'fund', label: 'الصندوق', hideAt: 'tablet', text: (r) => r.fundNameAr ?? '—' },
     { key: 'families', label: 'الأسر', numeric: true, text: (r) => String(r.families) },
     { key: 'required', label: 'المطلوب', numeric: true, text: (r) => money(r.required) },
     { key: 'collected', label: 'المحصّل', numeric: true, text: (r) => money(r.collected) },

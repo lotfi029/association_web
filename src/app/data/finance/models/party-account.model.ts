@@ -143,33 +143,13 @@ export interface PartyListParams {
 
 // ---------------- reports ----------------
 
-export interface PartyBalanceLine {
-  readonly accountId: string;
-  readonly number: string;
-  readonly partyId: string | null;
-  readonly nameAr: string;
-  readonly fundId: string;
-  readonly fundNameAr: string;
-  readonly sponsorshipId: string | null;
-  readonly sponsorshipNumber: string | null;
-  readonly balance: number;
-}
-
-export interface PartyBalancesReport {
-  readonly asOf: string;
-  readonly type: PartyType;
-  readonly fundId: string | null;
-  readonly lines: readonly PartyBalanceLine[];
-  readonly total: number;
-}
-
 export interface FamilyReceivedLine {
   readonly familyId: string;
   readonly familyNumber: string;
   readonly familyNameAr: string;
   readonly sponsorshipId: string | null;
   readonly sponsorshipNumber: string | null;
-  readonly payerType: 'Sponsor' | 'Association' | 'Mixed';
+  readonly payerType: 'Program' | 'Sponsor' | 'Association' | 'Mixed';
   readonly payerNameAr: string;
   readonly amount: number;
 }
@@ -179,19 +159,6 @@ export interface FamilyReceivedReport {
   readonly to: string;
   readonly familyId: string | null;
   readonly lines: readonly FamilyReceivedLine[];
-  readonly total: number;
-}
-
-export interface AssociationMoneyLine {
-  readonly fundId: string;
-  readonly fundNameAr: string;
-  readonly fundKind: string;
-  readonly balance: number;
-}
-
-export interface AssociationMoneyReport {
-  readonly asOf: string;
-  readonly lines: readonly AssociationMoneyLine[];
   readonly total: number;
 }
 

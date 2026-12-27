@@ -3,6 +3,8 @@
 // RAP (2026-12): no `assets` any more; net = cash + loans + owedToUs − weOwe.
 
 export interface PositionFundRow {
+  /** Set on a program's pocket: a part of that fund's line. */
+  readonly parentFundId?: string | null;
   readonly fundId: string;
   readonly fundNameAr: string;
   readonly fundKind: string;

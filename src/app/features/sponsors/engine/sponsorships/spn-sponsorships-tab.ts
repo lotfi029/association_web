@@ -30,7 +30,6 @@ import { SpnSponsorshipWindow } from './spn-sponsorship-window';
         <ams-field label="بحث" placeholder="الرقم، الاسم، الكفيل" [value]="search()" (valueChange)="setSearch($event)" />
         <ams-field kind="select" label="النوع" [options]="typeOptions" [value]="type()" (valueChange)="type.set($event)" />
         <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
-        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="fundId()" (valueChange)="fundId.set($event)" />
         <span class="spacer"></span>
         @if (canManage()) {
           <ams-button variant="primary" (click)="openCreate()" data-testid="spn-sponsorship-new">كفالة جديدة</ams-button>
@@ -91,16 +90,10 @@ export class SpnSponsorshipsTab {
 
   protected readonly typeOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...options('spnSponsorshipType', ['Direct', 'Batch'])];
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...options('spnSponsorshipStatus', ['Draft', 'Active', 'Suspended', 'Closed'])];
-  private readonly funds = safeRxResource({ params: () => ({}), stream: () => this.api.funds(false) });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الصناديق' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
 
   protected readonly search = signal<string | null>('');
   protected readonly type = signal<string | null>('');
   protected readonly status = signal<string | null>('');
-  protected readonly fundId = signal<string | null>('');
   private readonly searchDebounced = signal<string | null>('');
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -108,7 +101,6 @@ export class SpnSponsorshipsTab {
     search: this.searchDebounced(),
     type: this.type(),
     status: this.status(),
-    fundId: this.fundId(),
     supplierId: this.presetSupplier,
     familyId: this.presetFamily,
   }));
@@ -123,7 +115,6 @@ export class SpnSponsorshipsTab {
     { key: 'number', label: 'الرقم', stackRole: 'end' },
     { key: 'name', label: 'الاسم', stackRole: 'main' },
     { key: 'type', label: 'النوع', hideAt: 'tablet' },
-    { key: 'fund', label: 'الصندوق', hideAt: 'drawer' },
     { key: 'sponsors', label: 'الكفلاء' },
     { key: 'families', label: 'الأسر', numeric: true },
     { key: 'needs', label: 'الاحتياجات', numeric: true, hideAt: 'tablet' },
@@ -139,8 +130,6 @@ export class SpnSponsorshipsTab {
         return r.nameAr;
       case 'type':
         return spnLabel('spnSponsorshipType', r.type);
-      case 'fund':
-        return r.fundNameAr ?? '—';
       case 'sponsors':
         return r.sponsorsAr ?? '—';
       case 'families':

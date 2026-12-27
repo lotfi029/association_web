@@ -13,6 +13,8 @@ import { ReferenceStore } from '@data/reference/reference-store';
 import { enumLabel } from '@util/enum-labels';
 import { AccountPicker } from './account-picker';
 import type { MissingField } from './document-story';
+import { isPocket } from '@util/fund-tree';
+import { AmsFundPicker } from '@ui/fund-picker/fund-picker';
 import { fundParam } from './transaction-labels';
 import { AmsEntityPicker, EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsField, FieldOption } from '@ui/field/field';
@@ -99,6 +101,7 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
  * - The fund is picked among the caller's running ones (`FundScopeStore`) and starts empty; the API never guesses it either, but a
  *   draft saved without one waits on the general fund. `fixedFund`: a settlement's, a loan's or a sponsorship's is its record's and is
  *   only shown. A caller who may not list the funds gets the general one, said so.
+ *   «صندوق الكفالات» asks for the program too: into its pocket the money is a sponsor's, out of it the document needs a reason.
  * - A transfer keeps its money in one fund; «تحويل بين الصناديق» (`FundTransfer`) keeps it on one account and changes its fund.
  * - Categories from `GET /lookups/categories?direction&fundId`, by the document's direction and the chosen fund.
  * - The payment method is offered by the account type (D-FIN-22).
@@ -110,7 +113,7 @@ const METHODS_BY_ACCOUNT: Readonly<Record<string, readonly string[]>> = {
  */
 @Component({
   selector: 'app-transaction-form',
-  imports: [NgTemplateOutlet, AmsField, AmsEntityPicker, AmsSegmented, AmsSupplierLookupPicker, AccountPicker],
+  imports: [NgTemplateOutlet, AmsField, AmsFundPicker, AmsEntityPicker, AmsSegmented, AmsSupplierLookupPicker, AccountPicker],
   templateUrl: './transaction-form.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss'],
 })
@@ -166,13 +169,13 @@ export class TransactionForm {
   /** The fund was changed here: a category it does not take is cleared, also on a Draft. */
   private readonly fundChanged = signal(false);
 
-  private fundChoices(current: string | null, not: string | null): readonly FieldOption[] {
-    const running = this.funds.funds().filter((f) => f.isActive && f.id !== not);
-    const name = current && !running.some((f) => f.id === current) ? this.fundLabels()[current] : undefined;
-    return [{ value: '', label: 'اختر الصندوق' }, ...(current && name ? [{ value: current, label: name }] : []), ...running.map((f) => ({ value: f.id, label: f.nameAr }))];
+  protected readonly allFunds = this.funds.all;
+  protected fundName(id: string | null): string | null {
+    return id ? (this.fundLabels()[id] ?? null) : null;
   }
-  protected readonly fundOptions = computed(() => this.fundChoices(this.value().fundId, this.type() === 'FundTransfer' ? this.value().toFundId : null));
-  protected readonly toFundOptions = computed(() => this.fundChoices(this.value().toFundId, this.value().fundId));
+  /** Money into a program's pocket is its sponsor's; money out of one needs a reason. */
+  protected readonly pocketIn = computed(() => this.type() === 'Income' && isPocket(this.allFunds(), this.value().fundId));
+  protected readonly pocketOut = computed(() => (this.type() === 'Expense' || this.type() === 'FundTransfer') && isPocket(this.allFunds(), this.value().fundId));
   /** The fund as text, when it is not picked here. */
   protected readonly shownFund = computed(() => {
     const id = this.value().fundId;
@@ -213,7 +216,7 @@ export class TransactionForm {
 
   constructor() {
     queueMicrotask(() => void this.resolveCurrentAccount());
-    this.funds.ensureLoaded();
+    this.funds.refresh();
     // A category the chosen fund does not take is cleared.
     effect(() => {
       if (!(this.creating() || this.fundChanged()) || !this.categories.hasValue()) return;
@@ -255,6 +258,7 @@ export class TransactionForm {
     const v = this.value();
     return this.pickedParty() ?? (v.supplierId ? 'supplier' : v.familyId ? 'family' : v.partyText ? 'text' : 'supplier');
   });
+  protected readonly partyLabel = computed(() => `${this.type() === 'Income' ? 'ممن؟' : 'لمن؟'}${this.pocketIn() ? '' : ' (اختياري)'}`);
   protected readonly partyKinds = computed(() => PARTY_KINDS[this.direction()]);
   protected setPartyKind(kind: string): void {
     if (kind === this.partyKind()) return;

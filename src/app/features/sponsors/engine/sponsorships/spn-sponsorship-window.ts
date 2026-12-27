@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
@@ -32,7 +33,7 @@ import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
 import { EXPORT_FORMATS, httpError, paymentStatusVariant, recipientLink, recipientText, spnLabel, sponsorshipStatusVariant } from '../spn-shared';
 import { SpnMemberForm } from './spn-member-form';
 
-type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: string } | { kind: 'assignment'; id: string; name: string };
+type EndTarget = { kind: 'member'; id: string; name: string } | { kind: 'assignment'; id: string; name: string };
 
 /**
  * SPN: one sponsorship in a floating window - its state actions, money (per member: required, paid, late, advance), members,
@@ -94,7 +95,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
               <ams-button variant="primary" size="sm" [disabled]="busy()" (click)="run(api.resume(d.sponsorship.id), 'استُؤنفت الكفالة.')" data-testid="spn-sp-resume">استئناف</ams-button>
             }
             @if (canManage() && d.sponsorship.status !== 'Closed') {
-              <ams-button variant="danger" size="sm" (click)="ending.set({ kind: 'sponsorship' })" data-testid="spn-sp-close">إغلاق</ams-button>
+              <ams-button variant="danger" size="sm" (click)="closeSponsorship(d.sponsorship.id)" data-testid="spn-sp-close">إغلاق البرنامج</ams-button>
             }
           </div>
         </div>
@@ -103,7 +104,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
         <section class="sp-sec sp-sec--summary">
         @if (inPage()) { <h2 class="sec">البيانات</h2> }
         <dl class="review">
-          <dt>الصندوق</dt><dd>{{ d.sponsorship.fundNameAr ?? '—' }}</dd>
+          
           <dt>المدة</dt><dd><ams-date [value]="d.sponsorship.startDate" />@if (d.sponsorship.endDate) { حتى <ams-date [value]="d.sponsorship.endDate" /> } @else { — مفتوحة }</dd>
           <dt>الأسر</dt><dd>{{ d.sponsorship.activeFamilies }}@if (d.sponsorship.targetFamilies) { من {{ d.sponsorship.targetFamilies }} مستهدفة }</dd>
           <dt>الاحتياجات النشطة</dt><dd>{{ d.sponsorship.activeNeeds }}</dd>
@@ -133,7 +134,7 @@ type EndTarget = { kind: 'sponsorship' } | { kind: 'member'; id: string; name: s
               }
             </div>
           }
-          <p class="muted" data-testid="spn-money-as-of">حتى <ams-date [value]="m.asOf" />@if ((m.fund.realBalance ?? null) !== null) { — رصيد الصندوق {{ money(m.fund.realBalance) }}}</p>
+          <p class="muted" data-testid="spn-money-as-of">حتى <ams-date [value]="m.asOf" />@if ((m.fund.realBalance ?? null) !== null) { — في جيب البرنامج {{ money(m.fund.realBalance) }}}</p>
           </section>
         }
 
@@ -423,7 +424,7 @@ export class SpnSponsorshipWindow {
       { key: 'received', label: 'المحصّل', value: money(m.received) },
       { key: 'pending', label: 'دفعات معلقة', value: money(m.pending) },
       { key: 'late', label: 'المتأخر', value: money(late), tone: late > 0 ? 'danger' : null },
-      { key: 'spent', label: 'المصروف', value: money(m.spent) },
+      { key: 'spent', label: 'المصروف', value: money(m.spent), detail: (m.waiting ?? 0) > 0 ? `${money(m.waiting)} بانتظار الترحيل` : null },
       { key: 'balance', label: 'المتبقي من المحصّل', value: money(m.fund.balance), tone: m.fund.balance < 0 ? 'danger' : null },
     ];
   });
@@ -475,17 +476,15 @@ export class SpnSponsorshipWindow {
 
   protected readonly endTitle = computed(() => {
     const e = this.ending();
-    return !e ? '' : e.kind === 'sponsorship' ? 'إغلاق الكفالة' : e.kind === 'member' ? `إنهاء عضوية ${e.name}` : `إنهاء إسناد ${e.name}`;
+    return !e ? '' : e.kind === 'member' ? `إنهاء عضوية ${e.name}` : `إنهاء إسناد ${e.name}`;
   });
   protected readonly endDescription = computed(() => {
     const e = this.ending();
     return !e
       ? ''
-      : e.kind === 'sponsorship'
-        ? 'تتوقف الاستحقاقات من التاريخ المختار، وتنتهي الإسنادات والعضويات.'
-        : e.kind === 'member'
-          ? 'ما استحق عليه حتى التاريخ يبقى عليه، وما بعده ينتقل إلى رصيد الكفالة.'
-          : 'يعود الاحتياج بلا كفيل من التاريخ المختار.';
+      : e.kind === 'member'
+        ? 'ما استحق عليه حتى التاريخ يبقى عليه، وما بعده ينتقل إلى رصيد الكفالة.'
+        : 'يعود الاحتياج بلا كفيل من التاريخ المختار.';
   });
 
   constructor() {
@@ -540,6 +539,11 @@ export class SpnSponsorshipWindow {
         else this.toast.show(text, 'danger');
       })
       .finally(() => this.busy.set(false));
+  }
+
+  private readonly closing = inject(CLOSE_PROGRAM);
+  protected closeSponsorship(sponsorshipId: string): void {
+    this.closing.open({ sponsorshipId }, () => this.afterChange());
   }
 
   protected openMember(m: SpnMemberItem | null): void {
@@ -640,13 +644,9 @@ export class SpnSponsorshipWindow {
 
   protected end(input: SpnEndInput): void {
     const e = this.ending();
-    const id = this.detail()?.sponsorship.id;
-    if (!e || !id) return;
-    const call =
-      e.kind === 'sponsorship' ? this.api.close(id, input.on, input.reason)
-      : e.kind === 'member' ? this.api.endMember(e.id, input.on, input.reason)
-      : this.api.endAssignment(e.id, input.on, input.reason);
-    this.run(call, e.kind === 'sponsorship' ? 'أُغلقت الكفالة.' : 'تم الإنهاء.', () => this.ending.set(null));
+    if (!e) return;
+    const call = e.kind === 'member' ? this.api.endMember(e.id, input.on, input.reason) : this.api.endAssignment(e.id, input.on, input.reason);
+    this.run(call, 'تم الإنهاء.', () => this.ending.set(null));
   }
 
   protected cancelPayment(reason: string): void {

@@ -6,6 +6,7 @@ import { provideRouter, Route, Router, UrlSegment } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CLOSE_PROGRAM } from '@core/nav/close-program';
 import { canOpen, IA_GROUPS, tabAnyOf } from '@core/nav/ia';
 import { NavBadgeService } from '@core/nav/nav-badge.service';
 import { RECORD_PAGES, RecordPageKind, recordPageAnyOf, recordPageLink } from '@core/nav/record-pages';
@@ -188,6 +189,7 @@ describe('the finance routes', () => {
       providers: [
         provideRouter([...detailRoutes(), { path: 'home', children: [] }]),
         provideHttpClient(),
+        { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
         { provide: HttpBackend, useValue: { handle } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
       ],
@@ -315,6 +317,7 @@ describe('the finance routes', () => {
       providers: [
         provideRouter([...LEGACY_ROUTES, ...detailRoutes(), ...hubRoutes(), { path: 'not-authorized', children: [] }]),
         provideHttpClient(),
+        { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
         { provide: HttpBackend, useValue: { handle: (req: { url: string }) => of(new HttpResponse({ body: body(req.url) })) } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has, hasAny: (ps: readonly string[]) => ps.some(has) } },
         { provide: NavBadgeService, useValue: { count: () => null } },
@@ -341,6 +344,7 @@ describe('«الموظفون» without the permissions tab', () => {
       providers: [
         provideRouter([...LEGACY_ROUTES, ...hubRoutes()]),
         provideHttpClient(),
+        { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
         { provide: HttpBackend, useValue: { handle: () => of(new HttpResponse({ body: [] })) } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
         { provide: NavBadgeService, useValue: { count: () => null } },
@@ -435,6 +439,7 @@ describe('the kitchen routes', () => {
       providers: [
         provideRouter([...LEGACY_ROUTES, ...hubRoutes()]),
         provideHttpClient(),
+        { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
         { provide: HttpBackend, useValue: { handle: (req: { url: string }) => of(new HttpResponse({ body: emptyAnswer(req.url) })) } },
         { provide: PermissionService, useValue: { employeeId: signal('sara'), has: () => true, hasAny: () => true } },
         { provide: NavBadgeService, useValue: { count: () => null } },

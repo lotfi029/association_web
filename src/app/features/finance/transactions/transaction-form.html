@@ -14,15 +14,16 @@
 
 <ng-template #fund>
   @if (fixedFund() === null && canPickFund()) {
-    <ams-field
+    <ams-fund-picker
       data-field="fundId"
       [label]="type() === 'FundTransfer' ? 'من صندوق' : 'الصندوق'"
-      kind="select"
       data-testid="tx-fund"
       [hint]="creating() && !value().fundId && type() !== 'FundTransfer' ? 'المسودة بلا صندوق تنتظر على صندوق الخير العام.' : ''"
-      [options]="fundOptions()"
-      [value]="value().fundId ?? ''"
-      (valueChange)="setFund($any($event))"
+      [funds]="allFunds()"
+      [not]="type() === 'FundTransfer' ? value().toFundId : null"
+      [currentName]="fundName(value().fundId)"
+      [value]="value().fundId"
+      (valueChange)="setFund($event)"
     />
   } @else {
     <div class="tx-fund" data-testid="tx-fund">
@@ -47,7 +48,7 @@
     }
   } @else if (type() === 'FundTransfer') {
     <ng-container [ngTemplateOutlet]="fund" />
-    <ams-field data-field="toFundId" label="إلى صندوق" kind="select" data-testid="tx-to-fund" [options]="toFundOptions()" [value]="value().toFundId ?? ''" (valueChange)="set('toFundId', $any($event) || null)" />
+    <ams-fund-picker data-field="toFundId" label="إلى صندوق" data-testid="tx-to-fund" [funds]="allFunds()" [not]="value().fundId" [currentName]="fundName(value().toFundId)" [value]="value().toFundId" (valueChange)="set('toFundId', $event)" />
     <ng-container [ngTemplateOutlet]="amount" />
     <app-account-picker
       data-field="accountId"
@@ -78,11 +79,12 @@
     <ams-field label="المستفيد" data-testid="tx-payee-locked" [disabled]="true" [value]="value().beneficiaryLabel ?? '—'" />
   } @else if ((type() === 'Income' || type() === 'Expense') && !settling()) {
     <div class="formgrid__full tx-party" data-testid="tx-party">
-      <span class="tx-fund__label" aria-hidden="true">{{ type() === 'Income' ? 'ممن؟ (اختياري)' : 'لمن؟ (اختياري)' }}</span>
-      <ams-segmented [label]="type() === 'Income' ? 'ممن؟ (اختياري)' : 'لمن؟ (اختياري)'" [options]="partyKinds()" [value]="partyKind()" (valueChange)="setPartyKind($event)" />
+      <span class="tx-fund__label" aria-hidden="true">{{ partyLabel() }}</span>
+      <ams-segmented [label]="partyLabel()" [options]="partyKinds()" [value]="partyKind()" (valueChange)="setPartyKind($event)" />
       @switch (partyKind()) {
         @case ('supplier') {
           <ams-supplier-lookup-picker
+            data-field="supplierId"
             [label]="type() === 'Income' ? 'الكفيل أو المتبرع أو المورد' : 'المورد'"
             [search]="searchSuppliers"
             [selectedLabel]="value().supplierLabel"
@@ -106,6 +108,9 @@
           <ams-field label="الاسم" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
         }
       }
+      @if (pocketIn()) {
+        <span class="tx-fund__hint" data-testid="tx-pocket-in">اكتب اسم الكفيل: دفعته تدخل جيب البرنامج.</span>
+      }
     </div>
   }
 
@@ -125,6 +130,6 @@
   }
   <!-- FRD (P2): «البيان» is the document's statement (the API's Notes), the register row's title; full width. -->
   <div class="formgrid__full">
-    <ams-field [label]="type() === 'FundTransfer' ? 'السبب' : 'البيان'" [placeholder]="type() === 'FundTransfer' ? '' : 'مثال: فاتورة كهرباء المقر'" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+    <ams-field [label]="type() === 'FundTransfer' ? 'السبب' : 'البيان'" data-field="notes" [hint]="pocketOut() ? 'المال يخرج من جيب برنامج، فالسبب مطلوب.' : ''" [placeholder]="type() === 'FundTransfer' ? '' : 'مثال: فاتورة كهرباء المقر'" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
   </div>
 </div>

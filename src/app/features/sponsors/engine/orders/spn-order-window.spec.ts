@@ -16,13 +16,17 @@ const detail = (over: Record<string, unknown> = {}) => ({
   },
   fundBalanceAtExecution: null, notes: null, lines: [],
 });
+const LINE = {
+  id: 'l1', needNumber: 'SNE_000001', needTitleAr: 'مصروف', recipient: { kind: 'Family', familyId: 'fa1', familyNumber: 'FAM_1', familyNameAr: 'أسرة' }, beneficiaryNameAr: null,
+  dueDate: '2026-12-24', quantity: null, amount: 800, fundedBy: 'Pool', memberNameAr: null, issueNumber: null, issueStatus: null, delivery: 'Pending', deliveryNote: null, proofFileName: null,
+};
 const short = { fundId: 'f1', fundNameAr: 'الكفالات', isActive: true, amount: 800, balance: 1200, waiting: 500, missing: 100, enough: false };
 
 /** association_docs#138: the order's window says whether the fund covers it; the balance itself only when the API sends it. */
 describe('SpnOrderWindow and its fund', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  async function opened(over: Record<string, unknown> = {}) {
+  async function opened(over: Record<string, unknown> = {}, lines: readonly unknown[] = []) {
     window.matchMedia ??= ((q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
     TestBed.configureTestingModule({
       providers: [
@@ -41,7 +45,7 @@ describe('SpnOrderWindow and its fund', () => {
       fixture.detectChanges();
     };
     await settle();
-    http.expectOne(ORDER).flush(detail(over));
+    http.expectOne(ORDER).flush({ ...detail(over), lines });
     await settle();
     return { http, settle };
   }
@@ -62,6 +66,19 @@ describe('SpnOrderWindow and its fund', () => {
     await settle();
     expect(notes()).toEqual(['رصيد صندوق الكفالات لا يكفي الآن.']);
     http.expectNone((r) => r.url.includes('/funds/'));
+  });
+
+  it.each([
+    ['Prepared', null, true], ['Executed', 'Waiting', false], ['Executed', 'Posted', false], ['Executed', 'Cancelled', true], ['Executed', 'Rejected', true],
+    ['Completed', 'Reversed', true], ['Completed', 'Posted', false], ['Cancelled', null, false],
+  ])('%s with its document %s: can be cancelled = %s', async (status, financeState, can) => {
+    await opened({ status, financeState });
+    expect(document.querySelector('[data-testid="spn-order-cancel"]') !== null).toBe(can);
+  });
+
+  it.each([['Waiting', false], ['Posted', true]])('a delivery is confirmed only once the money is out: %s', async (financeState, can) => {
+    await opened({ status: 'Executed', financeState }, [LINE]);
+    expect([...document.querySelectorAll('[data-testid="spn-order-lines"] td.actions button')].length > 0).toBe(can);
   });
 
   it('a failed read leaves the window as it was', async () => {

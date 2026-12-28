@@ -1,20 +1,43 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { IdentityPermissions } from '@core/permissions/permissions';
-import { roleLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
+import { drawerParam } from '@core/router/drawer-param';
 import { AmsButton } from '@ui/button/button';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsCard } from '@ui/card/card';
 import { AmsField } from '@ui/field/field';
+import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { RoleDetailView } from '../detail/role-detail';
-import type { CreateRoleBody, RoleSummary } from '../models/role.model';
-import { RoleApiService } from '../services/role-api.service';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
+import { arabicIncludes } from '@util/arabic-normalize';
+import { roleLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
+import { ToastBus } from '@util/toast-bus';
+import type { CreateRoleBody, RoleSummary } from '../models/role.model';
+import { RoleRecord } from '../record/role-record';
+import { ROLE_GROUPS, roleDescription, roleGroup, roleKind } from '../role-words';
+import { RoleApiService } from '../services/role-api.service';
+
+type RoleList = 'all' | 'changed' | 'own' | 'empty';
+
+const LISTS: readonly { readonly key: RoleList; readonly label: string; readonly holds: (r: RoleSummary) => boolean }[] = [
+  { key: 'all', label: 'الكل', holds: () => true },
+  { key: 'changed', label: 'المعدّلة', holds: (r) => r.isDefault && !r.matchesDefault },
+  { key: 'own', label: 'أضافتها الجمعية', holds: (r) => !r.isDefault },
+  { key: 'empty', label: 'بلا أعضاء', holds: (r) => r.memberCount === 0 },
+];
+
+/** The counts and the kind have a width, so the groups' tables line up. */
+const COLUMNS: readonly TableColumn[] = [
+  { key: 'role', label: 'الدور', stackRole: 'main' },
+  { key: 'members', label: 'الأعضاء', numeric: true, width: 120 },
+  { key: 'permissions', label: 'الصلاحيات', numeric: true, width: 120 },
+  { key: 'kind', label: 'النوع', stackRole: 'end', width: 200 },
+];
 
 interface CreateFormModel {
   name: string;
@@ -25,25 +48,54 @@ interface CreateFormModel {
 const EMPTY_FORM: CreateFormModel = { name: '', nameAr: '', description: '' };
 
 /**
- * HR-REDESIGN (design B): the roles as a card grid; the chosen role's detail (`app-role-detail`, section cards)
- * below it. «دور جديد» and every edit are floating windows.
+ * «الأدوار والصلاحيات» (association_docs#183): the roles grouped by the area of their work, the association's own last, each
+ * with its members, its permissions (the implied ones counted) and whether it is still as defined. A search and four ready
+ * lists narrow them. A row opens the role in the side window (`?open=<id>`), whose full-page icon opens `/roles/:id`, where
+ * the permissions are edited. Who may only read the roles meets one line that says so.
  */
 @Component({
   selector: 'app-roles-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsEmpty, AmsField, AmsPill, RoleDetailView],
+  imports: [RouterLink, AmsButton, AmsCard, AmsCellTemplateDirective, AmsField, AmsListFrame, AmsPill, AmsQuickCreate, AmsTable, RoleRecord],
   templateUrl: './roles-list.html',
   styleUrl: './roles-list.scss',
 })
 export class RolesListPage {
   private readonly api = inject(RoleApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly router = inject(Router);
   private readonly toast = inject(ToastBus);
   protected readonly permissions = inject(PermissionService);
   protected readonly IdentityPermissions = IdentityPermissions;
+  /** The open role, in the address (`?open=<id>`), so the link can be sent. */
+  protected readonly opened = drawerParam();
 
   protected readonly roles = safeHttpResource<readonly RoleSummary[]>(() => '/api/roles');
-  protected readonly items = computed(() => this.roles.value() ?? []);
 
+  // ─── what narrows the list ────────────────────────────────────────────────────────────────
+  protected readonly searchText = signal('');
+  protected readonly list = signal<RoleList>('all');
+  protected readonly narrowed = computed(() => !!this.searchText().trim() || this.list() !== 'all');
+  private readonly found = computed(() => (this.roles.value() ?? []).filter((r) => arabicIncludes(`${this.label(r)} ${r.description ?? ''}`, this.searchText())));
+  protected readonly lists = computed<readonly ReadyList<RoleList>[]>(() =>
+    LISTS.map((l) => ({ key: l.key, label: l.label, count: this.roles.hasValue() ? this.found().filter(l.holds).length : null, on: l.key === this.list() })),
+  );
+  private readonly holds = computed(() => LISTS.find((l) => l.key === this.list())!.holds);
+  protected readonly shown = computed(() => this.found().filter(this.holds()));
+  protected readonly groups = computed(() =>
+    ROLE_GROUPS.map((g) => ({ ...g, roles: this.shown().filter((r) => roleGroup(r) === g) })).filter((g) => g.roles.length > 0),
+  );
+
+  protected showAll(): void {
+    this.searchText.set('');
+    this.list.set('all');
+  }
+
+  // ─── the rows ─────────────────────────────────────────────────────────────────────────────
+  protected readonly columns = COLUMNS;
+  protected readonly kind = roleKind;
+  protected readonly description = roleDescription;
+  protected readonly rowId = (r: RoleSummary): string => r.id;
+  protected readonly cellText = (r: RoleSummary, key: string): string => String(key === 'members' ? r.memberCount : r.permissionCount);
   protected label(r: RoleSummary): string {
     return roleLabel(r.name, r.nameAr);
   }
@@ -76,40 +128,12 @@ export class RolesListPage {
       this.toast.show('تم إنشاء الدور.', 'success');
       this.showCreateForm.set(false);
       this.createForm.set(EMPTY_FORM);
-      this.roles.reload();
-      // A new role starts with an empty permission set (FR-ROL-002) — select it, its permissions are next.
-      this.openRoleId.set(id);
+      // A new role starts with an empty permission set (FR-ROL-002): its page, where they are given, is next.
+      await this.router.navigateByUrl(`/roles/${id}`);
     } catch (error: unknown) {
       this.createError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {
       this.creating.set(false);
     }
-  }
-
-  // ─── selection ───────────────────────────────────────────────────────────────────────────────
-  protected readonly openRoleId = signal<string | null>(null);
-  private readonly detail = viewChild<ElementRef<HTMLElement>>('detail');
-
-  /** PHONE: the detail sits under the whole list, so a tapped role brings it into view. */
-  protected pick(id: string): void {
-    this.openRoleId.set(id);
-    if (typeof matchMedia === 'function' && matchMedia('(max-width: 560px)').matches) {
-      queueMicrotask(() => this.detail()?.nativeElement.scrollIntoView({ block: 'start', behavior: 'smooth' }));
-    }
-  }
-  /** The chosen role, else the first — the detail always shows one. */
-  protected readonly selectedId = computed(() => {
-    const id = this.openRoleId();
-    return id && this.items().some((r) => r.id === id) ? id : (this.items()[0]?.id ?? null);
-  });
-  protected readonly selected = computed(() => this.items().find((r) => r.id === this.selectedId()) ?? null);
-
-  protected onRoleSaved(): void {
-    this.roles.reload();
-  }
-
-  protected onRoleDeleted(): void {
-    this.openRoleId.set(null);
-    this.roles.reload();
   }
 }

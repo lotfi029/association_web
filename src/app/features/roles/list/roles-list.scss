@@ -1,106 +1,53 @@
 @use '../../../../styles/breakpoints' as bp;
 
-// HR-REDESIGN (design B): the roles as cards, the chosen role's detail below.
-.role-grid {
-  list-style: none;
-  margin: 0 0 var(--s6);
-  padding: 0;
+.role {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s4);
-
-  @include bp.bp-tablet {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  @include bp.bp-narrow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @include bp.bp-phone {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  li {
-    display: flex;
-  }
-}
-
-.rcard {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s2);
-  width: 100%;
-  padding: var(--s4);
-  border: 1px solid var(--border-card);
-  border-radius: var(--r-card);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--hover);
-  }
-
-  &[aria-current='true'] {
-    border-color: var(--accent-bd);
-    background: var(--accent-bg);
-
-    b {
-      color: var(--accent-fg);
-    }
-  }
-
-  &__name {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--s2);
-
-    b {
-      font-size: var(--fs-card);
-      font-weight: 700;
-      color: var(--heading);
-    }
-  }
-
-  small {
-    font-size: var(--fs-sm);
-    color: var(--text-2);
-  }
-}
-
-.role-detail {
+  gap: var(--s1);
   min-width: 0;
+
+  a {
+    color: var(--heading);
+    font-weight: 700;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+  }
+
+  span {
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
 }
 
-.drawer-form {
+.only-reads {
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--accent-bd);
+  border-radius: var(--r-input);
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+
+.create {
   display: flex;
   flex-direction: column;
   gap: var(--s4);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: var(--fs-sm);
 }
 
 .hint {
-  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 
-.inline-error {
-  font-size: var(--fs-sm);
+.error {
   color: var(--danger);
-}
-
-.form-actions {
-  display: flex;
-  gap: var(--s2);
-}
-
-.loading {
-  padding: var(--s6);
-  text-align: center;
-  color: var(--text-3);
 }

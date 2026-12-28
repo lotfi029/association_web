@@ -241,6 +241,28 @@ describe('the finance routes', () => {
   }
 });
 
+/** association_docs#183: a role has a page, and its list opens it at the side. */
+describe('a role\'s page', () => {
+  const route = () => detailRoutes().find((r) => r.matcher?.(['roles', ID].map((x) => new UrlSegment(x, {})), {} as never, {} as never));
+
+  it.each([
+    [['Identity.Roles.View'], true],
+    [['HR.Employees.View', 'HR.Employees.AssignRoles'], false],
+  ])('/roles/<guid> with %s: %s', (held, opens) => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: PermissionService, useValue: { has: (p: string) => held.includes(p), hasAny: (ps: readonly string[]) => ps.some((p) => held.includes(p)) } }],
+    });
+    const result = TestBed.runInInjectionContext(() => (route()!.canMatch![0] as (r: Route, s: UrlSegment[]) => unknown)(route()!, []));
+    expect(result === true).toBe(opens);
+    TestBed.resetTestingModule();
+  });
+
+  it('the list and the page open their windows at the side', () => {
+    const list = hubRoutes().find((r) => r.path === 'roles');
+    for (const r of [list, route()]) expect(r?.providers).toContainEqual({ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' });
+  });
+});
+
 /** association_docs#162: the tab «صلاحيات الموظف» is gone; «الصلاحيات الخاصة» inside «ملف الموظف» stays. */
 describe('«الموظفون» without the permissions tab', () => {
   afterEach(() => TestBed.resetTestingModule());

@@ -308,12 +308,12 @@ const REPORT_LINKS: Readonly<Record<string, readonly HubSideLink[]>> = {
 
 /** One Shell child route per IA page (Home excluded): the page shell is guarded by the union of its tabs (N3). */
 /** The pages whose forms, confirmations and reasons open in the side window, never centred: BRD, then the kitchen
- * (association_docs#88), then the finance pages, then «الموظفون» («الأقسام» stays centred, the owner's word). */
+ * (association_docs#88), then the finance pages, then «الموظفون» and «الأدوار والصلاحيات» («الأقسام» stays centred, the owner's word). */
 const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
   ...['bens', 'bneeds', 'spn', 'bset'],
   ...['ktoday', 'kprod', 'ksupply', 'kmeals', 'ksetup'],
   ...['fov', 'ftx', 'facc', 'ffund', 'floan', 'fset'],
-  ...['emps'],
+  ...['emps', 'roles'],
 ]);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
 /** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */
@@ -450,6 +450,12 @@ export function detailRoutes(): Route[] {
           (m) => m.EmployeeProfilePage,
         ),
       data: { overrides: EMPLOYEE_OVERRIDES },
+    },
+    {
+      matcher: idMatcher('roles'),
+      providers: SIDE_WINDOWS,
+      canMatch: [permissionGuard('Identity.Roles.View')],
+      loadComponent: () => import('@features/roles/page/role-page').then((m) => m.RolePage),
     },
     // RD2 (redesign v2, P10): the household's page is /beneficiaries/<guid>[/<tab>]; an old /families/<guid> link lands
     // there (the query - `section`, `returnUrl` - is kept).

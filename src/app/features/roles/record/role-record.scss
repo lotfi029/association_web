@@ -1,6 +1,6 @@
 @use '../../../../styles/breakpoints' as bp;
 
-.role-record {
+.role-record:not([hidden]) {
   display: grid;
   gap: var(--s6);
   min-width: 0;
@@ -55,6 +55,8 @@
 .foot {
   display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  gap: var(--s2);
 
   @include bp.bp-phone {
     display: grid;

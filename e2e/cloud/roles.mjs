@@ -82,7 +82,9 @@ async function walk(s, role, view, api) {
   check('its members, each with a department', people.length === members.length && members.every((m) => people.some((p) => p.includes(`${m.firstNameAr} ${m.lastNameAr}`) && p.includes(m.departmentNameAr))), people.join(' | '));
   const links = await window.locator('[data-testid="role-members"] a').count();
   check('the names that open are the ones the API lets this reader open', links === members.filter((m) => m.mayOpen).length, `${links} of ${members.length}`);
-  check('one button, to the page', same((await words(window, '[data-testid="role-open-page"] button')), [mayEdit ? 'تعديل الصلاحيات' : 'عرض الصلاحيات']));
+  // The role is a default one: the Admin edits its name too, and nobody deletes it.
+  const foot = await words(window, '.ams-drawer__foot button');
+  check('its buttons: to the page, and the name for who may edit it', same(foot, mayEdit ? ['تعديل الصلاحيات', 'تعديل الاسم والوصف'] : ['عرض الصلاحيات']), foot.join(' | '));
   const box = await window.boundingBox();
   check(phone ? 'the window fills the screen' : 'the window is at the side', phone ? box.x === 0 && box.y === 0 && box.width === 390 && box.height === 844 : box.x < 40 && box.width < 700, JSON.stringify(box));
   await pg.waitForTimeout(300);

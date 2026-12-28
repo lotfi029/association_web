@@ -9,7 +9,7 @@
     <ams-button recordActions variant="secondary" data-testid="role-edit" (click)="startEditInfo()">تعديل الاسم والوصف</ams-button>
   }
   @if (canDelete()) {
-    <ams-button recordActions variant="danger" data-testid="role-delete" (click)="deleteError.set(null); confirmDelete.set(true)">حذف الدور</ams-button>
+    <ams-button recordActions variant="danger" data-testid="role-delete" (click)="removal()?.ask()">حذف الدور</ams-button>
   }
 </ams-record-top>
 
@@ -18,6 +18,7 @@
     @if (!canUpdate()) {
       <p class="rd-only-reads" role="note" data-testid="role-read-only">للعرض فقط. تعديل الأدوار لمدير النظام.</p>
     }
+    <app-role-copy-failed [role]="d" />
     <ams-card heading="بيانات الدور">
       <app-role-facts [role]="d" [memberCount]="members.value()?.length ?? null" />
     </ams-card>
@@ -54,28 +55,20 @@
     </ams-card>
   </div>
 
-  <!--
-    C5: a system role's `name` is locked (Role.SystemRoleCannotBeRenamed) but nameAr and description stay editable;
-    the disabled name input still sends its unchanged value (UpdateRoleCommand requires Name).
-  -->
   <ams-dialog
-    [open]="editingInfo()"
-    (openChange)="!$event && editingInfo.set(false)"
-    title="تعديل الدور"
+    [(open)]="editingInfo"
+    title="تعديل الاسم والوصف"
     [subtitle]="roleLabel(d.name, d.nameAr)"
-    saveLabel="حفظ"
-    [busy]="savingInfo()"
+    saveLabel="حفظ الدور"
+    [fullOnPhone]="true"
+    [busy]="roleForm()?.busy() ?? false"
+    [dirty]="roleForm()?.dirty() ?? false"
     testId="role-info"
-    (saved)="saveInfo()"
+    (saved)="roleForm()?.submit()"
   >
-    <div class="rd-form">
-      <ams-field label="رمز الدور (معرّف فريد)" [value]="infoForm().name" [disabled]="d.isSystemRole" (valueChange)="updateInfoField('name', $any($event))" />
-      <ams-field label="اسم الدور" [value]="infoForm().nameAr" (valueChange)="updateInfoField('nameAr', $any($event))" />
-      <ams-field label="الوصف" [value]="infoForm().description" (valueChange)="updateInfoField('description', $any($event))" />
-      @if (infoError(); as msg) {
-        <p class="rd-error">{{ msg }}</p>
-      }
-    </div>
+    @if (editingInfo()) {
+      <app-role-form [role]="d" (saved)="infoSaved()" />
+    }
   </ams-dialog>
 
   <!-- FIX-I1: the permission save is confirmed with what changes and who it reaches. -->
@@ -106,14 +99,7 @@
     }
   </ams-confirm-dialog>
 
-  <ams-confirm-dialog
-    [(open)]="confirmDelete"
-    title="حذف الدور"
-    [description]="deleteError() ?? 'سيُحذف الدور «' + roleLabel(d.name, d.nameAr) + '». لا يمكن التراجع عن ذلك.'"
-    confirmLabel="حذف"
-    [busy]="deleting()"
-    (confirmed)="deleteRole()"
-  />
+  <app-role-delete [role]="d" [memberCount]="members.value()?.length ?? null" (deleted)="deleted.emit()" />
 } @else if (missing()) {
   <p class="rd-state" role="status" data-testid="role-missing">هذا الدور غير موجود.</p>
 } @else if (detail.error()) {

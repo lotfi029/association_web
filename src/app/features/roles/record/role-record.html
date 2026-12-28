@@ -2,15 +2,20 @@
   #window
   sizeKey="role"
   [open]="!!roleId()"
-  [title]="title()"
-  [chips]="chips()"
-  [meta]="meta()"
+  [title]="editing() ? 'تعديل الاسم والوصف' : title()"
+  [chips]="editing() ? [] : chips()"
+  [meta]="editing() ? title() : meta()"
   [fullOnPhone]="true"
-  [pageLink]="role() ? '/roles/' + roleId() : null"
-  (closed)="closed.emit()"
+  [pageLink]="role() && !editing() ? '/roles/' + roleId() : null"
+  [steppedIn]="editing()"
+  (back)="leaveEdit()"
+  (closed)="closeWindow()"
 >
   @if (role(); as r) {
-    <div class="role-record" data-testid="role-record">
+    @if (editing()) {
+      <app-role-form [role]="r" (saved)="edited()" />
+    }
+    <div class="role-record" [hidden]="editing()" data-testid="role-record">
       <app-role-facts [role]="r" [memberCount]="members.value()?.length ?? null" />
 
       <section>
@@ -50,7 +55,22 @@
   <!-- An `@if` of its own: only a block with one root reaches the window's foot. -->
   @if (role()) {
     <div amsDrawerFoot class="foot">
-      <ams-button variant="primary" (click)="window.openAsPage()" data-testid="role-open-page">{{ pageLabel() }}</ams-button>
+      @if (editing()) {
+        <ams-button variant="primary" [disabled]="roleForm()?.busy() ?? false" (click)="roleForm()?.submit()" data-testid="role-info-save">حفظ الدور</ams-button>
+        <ams-button variant="secondary" [disabled]="roleForm()?.busy() ?? false" (click)="leaveEdit()">إلغاء</ams-button>
+      } @else {
+        <ams-button variant="primary" (click)="window.openAsPage()" data-testid="role-open-page">{{ pageLabel() }}</ams-button>
+        @if (canUpdate()) {
+          <ams-button variant="secondary" (click)="editing.set(true)" data-testid="role-edit">تعديل الاسم والوصف</ams-button>
+        }
+        @if (canDelete()) {
+          <ams-button variant="danger" (click)="removal()?.ask()" data-testid="role-delete">حذف الدور</ams-button>
+        }
+      }
     </div>
   }
 </ams-drawer>
+
+@if (role(); as r) {
+  <app-role-delete [role]="r" [memberCount]="members.value()?.length ?? null" (deleted)="removed()" />
+}

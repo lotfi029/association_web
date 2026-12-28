@@ -52,12 +52,6 @@
   }
 }
 
-.rd-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s4);
-}
-
 // FIX-I1: the permission-save confirmation's lists.
 .rd-change-title {
   margin: var(--s3) 0 var(--s1);

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -10,7 +10,6 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsField } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import {
@@ -20,22 +19,19 @@ import {
   PermissionMatrixRow,
 } from '@ui/permission-matrix/permission-matrix';
 import { AmsRecordTop } from '@ui/record-top/record-top';
-import type { PermissionCatalogEntry, RoleDetail, RoleMember, UpdateRoleBody } from '../models/role.model';
+import { RoleCopyFailed } from '../form/role-copy-failed';
+import { RoleDelete } from '../form/role-delete';
+import { RoleForm } from '../form/role-form';
+import type { PermissionCatalogEntry, RoleDetail, RoleMember } from '../models/role.model';
 import { RoleFacts } from '../record/role-facts';
 import { RoleMembers } from '../record/role-members';
 import { roleDescription, roleKind } from '../role-words';
 import { RoleApiService } from '../services/role-api.service';
 import { safeHttpResource } from '@util/safe-resource';
 
-interface InfoFormModel {
-  name: string;
-  nameAr: string;
-  description: string;
-}
-
 /**
  * The body of a role's page (association_docs#183): its name with where it stands, its facts, the permissions, the members.
- * The name and description are edited in a window; any role but a system role is deleted through a confirm. The
+ * The name and description are edited in a window; a role the association added is deleted after a question. The
  * permissions card models the desired state as a complete `Set<string>` (matching
  * `SetRolePermissionsCommand`'s full-replace contract) — `added`/`removed` are derived from it
  * only for the own-role elevation guard (`Role.CannotElevateOwnRole`), never modelled as
@@ -43,7 +39,7 @@ interface InfoFormModel {
  */
 @Component({
   selector: 'app-role-detail',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDialog, AmsField, AmsLoadError, AmsLoading, AmsPill, AmsPermissionMatrix, AmsRecordTop, RoleFacts, RoleMembers],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDialog, AmsLoadError, AmsLoading, AmsPill, AmsPermissionMatrix, AmsRecordTop, RoleCopyFailed, RoleDelete, RoleFacts, RoleForm, RoleMembers],
   templateUrl: './role-detail.html',
   styleUrl: './role-detail.scss',
 })
@@ -76,7 +72,7 @@ export class RoleDetailView {
   protected readonly missing = computed(() => (this.detail.error() as { status?: number } | undefined)?.status === 404);
   protected readonly canDelete = computed(() => {
     const d = this.detail.value();
-    return !!d && !d.isSystemRole && this.permissions.has(IdentityPermissions.Roles.Delete);
+    return !!d && !d.isDefault && this.permissions.has(IdentityPermissions.Roles.Delete);
   });
 
   /** Members are fetched eagerly — the permissions section's own-role elevation guard (`isMemberOfThisRole`) needs it too. */
@@ -93,64 +89,17 @@ export class RoleDetailView {
 
   // ─── info ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
-  protected readonly infoForm = signal<InfoFormModel>({ name: '', nameAr: '', description: '' });
-  protected readonly savingInfo = signal(false);
-  protected readonly infoError = signal<string | null>(null);
+  protected readonly roleForm = viewChild(RoleForm);
+  protected readonly removal = viewChild(RoleDelete);
 
   protected startEditInfo(): void {
-    const d = this.detail.value();
-    if (!d) return;
-    this.infoForm.set({ name: d.name, nameAr: d.nameAr ?? '', description: d.description ?? '' });
-    this.infoError.set(null);
     this.editingInfo.set(true);
   }
 
-  protected updateInfoField<K extends keyof InfoFormModel>(key: K, value: InfoFormModel[K]): void {
-    this.infoForm.set({ ...this.infoForm(), [key]: value });
-  }
-
-  protected async saveInfo(): Promise<void> {
-    const id = this.roleId();
-    if (!id) return;
-    const f = this.infoForm();
-    if (!f.name.trim()) {
-      this.infoError.set('رمز الدور مطلوب.');
-      return;
-    }
-    const body: UpdateRoleBody = { name: f.name.trim(), nameAr: f.nameAr.trim() || null, description: f.description.trim() || null };
-    this.savingInfo.set(true);
-    this.infoError.set(null);
-    try {
-      await firstValueFrom(this.api.update(id, body));
-      this.toast.show('تم الحفظ.', 'success');
-      this.editingInfo.set(false);
-      this.detail.reload();
-    } catch (error: unknown) {
-      this.infoError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.savingInfo.set(false);
-    }
-  }
-
-  protected readonly confirmDelete = signal(false);
-  protected readonly deleting = signal(false);
-  protected readonly deleteError = signal<string | null>(null);
-
-  protected async deleteRole(): Promise<void> {
-    const id = this.roleId();
-    if (!id) return;
-    this.deleting.set(true);
-    this.deleteError.set(null);
-    try {
-      await firstValueFrom(this.api.remove(id));
-      this.toast.show('تم حذف الدور.', 'success');
-      this.confirmDelete.set(false);
-      this.deleted.emit();
-    } catch (error: unknown) {
-      this.deleteError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
-    } finally {
-      this.deleting.set(false);
-    }
+  protected infoSaved(): void {
+    this.editingInfo.set(false);
+    this.toast.show('حُفظ الدور.', 'success');
+    this.detail.reload();
   }
 
   // ─── permissions ──────────────────────────────────────────────────────────────────────

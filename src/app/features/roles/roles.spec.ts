@@ -179,20 +179,6 @@ describe('«الأدوار والصلاحيات»', () => {
     const { groups } = await open(ADMIN, '/roles', { roles: [role({ id: 'r-new', nameAr: 'دور جديد كليًا', area: 'Clinic', ...standard })] });
     expect(groups()).toEqual([['أدوار أضافتها الجمعية', ['دور جديد كليًا']]]);
   });
-
-  it('a new role opens on its page, where its permissions are given', async () => {
-    const { root, http, settle, press, url } = await open(ADMIN);
-    await press('دور جديد');
-    const code = root.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-    code.value = 'Volunteers';
-    code.dispatchEvent(new Event('input'));
-    await press('إنشاء الدور');
-    const sent = http.expectOne((r) => r.method === 'POST');
-    expect(sent.request.body).toEqual({ name: 'Volunteers', nameAr: null, description: null });
-    sent.flush({ id: 'r-fin' });
-    await settle();
-    expect(url()).toBe('/roles/r-fin');
-  });
 });
 
 describe('a role\'s side window', () => {

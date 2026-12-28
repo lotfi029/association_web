@@ -1,0 +1,367 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PermissionService } from '@core/permissions/permission.service';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { ToastBus } from '@util/toast-bus';
+import { RolesListPage } from '../list/roles-list';
+import type { RoleDetail, RoleMember, RoleSummary } from '../models/role.model';
+import { RolePage } from '../page/role-page';
+
+type Role = RoleDetail & RoleSummary;
+const role = (over: Partial<Role>): Role => ({
+  id: 'r0', name: 'Role', nameAr: null, description: null, isSystemRole: false, area: null, isDefault: false, matchesDefault: null, memberCount: 0, permissionCount: 0, permissions: [], effectivePermissions: [], ...over,
+});
+const standard = { isDefault: true, matchesDefault: true };
+const ACCOUNTANT = role({
+  id: 'r-acc', name: 'Accountant', nameAr: 'محاسب', description: 'القيود اليومية', area: 'Finance', ...standard, memberCount: 2,
+  permissions: ['Finance.Funds.Manage', 'Finance.Loans.View'], effectivePermissions: ['Finance.Funds.Manage', 'Finance.Funds.View', 'Finance.Loans.View'],
+});
+const OWN = role({ id: 'r-own', name: 'Volunteers', nameAr: 'منسق المتطوعين', description: 'متابعة المتطوعين' });
+const ADMIN_ROLE = role({ id: 'r-admin', name: 'Admin', nameAr: 'مدير النظام', area: 'System', isSystemRole: true, ...standard, memberCount: 1 });
+/** What the API makes of the new role: nothing in it yet. */
+const NEW = role({ id: 'r-new', name: 'JuniorAccountant', nameAr: 'محاسب مساعد' });
+const ROLES = [ACCOUNTANT, OWN, ADMIN_ROLE];
+const MEMBER: RoleMember = { employeeId: 'e1', employeeNumber: 'EMP_0004', firstNameAr: 'منى', lastNameAr: 'السيد', employmentStatus: 'Active', hasSystemAccess: true, departmentNameAr: 'الحسابات', mayOpen: true };
+
+const READER = ['Identity.Roles.View'];
+const ADMIN = [...READER, 'Identity.Roles.Create', 'Identity.Roles.Update', 'Identity.Roles.Delete', 'Identity.Roles.AssignPermissions'];
+
+async function open(url: string, { held = ADMIN, members = [] }: { held?: readonly string[]; members?: readonly RoleMember[] } = {}) {
+  const side = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }];
+  const toast = vi.fn();
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([
+        { path: 'roles', component: RolesListPage, providers: side },
+        { path: 'roles/:id', component: RolePage, providers: side },
+      ]),
+      { provide: ToastBus, useValue: { show: toast } },
+      { provide: PermissionService, useValue: { employeeId: signal('me'), has: (p: string) => held.includes(p), hasAny: (ps: readonly string[]) => ps.some((p) => held.includes(p)) } },
+    ],
+  });
+  const harness = await RouterTestingHarness.create(url);
+  const http = TestBed.inject(HttpTestingController);
+  const root = harness.fixture.nativeElement as HTMLElement;
+  /** The server's roles; a test changes them as the API would. */
+  const server = { roles: ROLES as readonly Role[], listReads: 0, listFails: false };
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 5; i++) {
+      harness.detectChanges();
+      await new Promise((r) => setTimeout(r));
+      for (const r of http.match((q) => q.method === 'GET')) {
+        if (r.cancelled) continue;
+        const path = r.request.url;
+        if (path === '/api/roles') {
+          server.listReads++;
+          if (server.listFails) r.flush({ title: 'x', detail: 'x' }, { status: 500, statusText: 'x' });
+          else r.flush(server.roles);
+        } else if (path === '/api/permissions/catalog') r.flush([]);
+        else if (path.endsWith('/members')) r.flush(members);
+        else {
+          const found = [...server.roles, NEW].find((x) => path === `/api/roles/${x.id}`);
+          if (found) r.flush(found);
+          else r.flush({ title: 'Role.NotFound' }, { status: 404, statusText: 'x' });
+        }
+      }
+    }
+    harness.detectChanges();
+  };
+  await settle();
+  const clean = (e: Element | null | undefined): string => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  const nameOf = (e: Element): string => e.getAttribute('aria-label') ?? clean(e);
+  const windows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('[role="dialog"]')];
+  const top = (): HTMLElement => windows().at(-1) ?? root;
+  /** A button by its words, in the window on top (or on the page when none is open). */
+  const button = (name: string): HTMLButtonElement | undefined => [...top().querySelectorAll('button')].find((b) => nameOf(b) === name);
+  const press = async (name: string): Promise<void> => {
+    const found = button(name);
+    if (!found) throw new Error(`no button «${name}» among ${[...top().querySelectorAll('button')].map(nameOf).join(' | ')}`);
+    found.focus();
+    found.click();
+    await settle();
+  };
+  const labels = (): string[] => [...top().querySelectorAll('label')].map(clean);
+  const field = (label: string): HTMLInputElement | HTMLSelectElement => {
+    const found = [...top().querySelectorAll('label')].find((l) => clean(l) === label);
+    if (!found) throw new Error(`no field «${label}» among ${labels().join(' | ')}`);
+    return root.querySelector<HTMLInputElement | HTMLSelectElement>(`[id="${found.getAttribute('for')}"]`)!;
+  };
+  const type = async (label: string, value: string): Promise<void> => {
+    const input = field(label);
+    input.value = value;
+    input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+    await settle();
+  };
+  const answer = async (request: TestRequest, body: object | null): Promise<void> => {
+    request.flush(body);
+    await settle();
+  };
+  const refuse = async (request: TestRequest, detail: string): Promise<void> => {
+    request.flush({ type: 'x', title: 'Role.Refused', status: 409, detail }, { status: 409, statusText: 'x' });
+    await settle();
+  };
+  return {
+    root, server, settle, windows, top, button, press, field, type, labels, answer, refuse,
+    /** What is wrong with a field, as shown beside it. */
+    wrong: (label: string) => clean(field(label).closest('.ams-fgroup')?.querySelector('[data-field-error]')),
+    sent: (method: string, path: string) => http.expectOne((r) => r.method === method && r.url === path),
+    nothingSent: () => http.expectNone((r) => r.method !== 'GET'),
+    alert: () => clean(top().querySelector('[role="alert"]')),
+    copyFailed: () => clean(root.querySelector('[data-testid="role-copy-failed"]')),
+    says: () => clean(top()),
+    title: () => clean(top().querySelector('h2')),
+    listed: (code: string) => clean(root.querySelector(`[data-testid="role-open-${code}"]`)),
+    url: () => TestBed.inject(Router).url,
+    toasts: () => toast.mock.calls.map((c) => c[0] as string),
+  };
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+});
+afterEach(() => TestBed.resetTestingModule());
+
+/** The window with a name and a code that no role has. */
+async function filled(copy = '') {
+  const page = await open('/roles');
+  await page.press('دور جديد');
+  await page.type('اسم الدور', ' محاسب مساعد ');
+  await page.type('رمز الدور', 'JuniorAccountant');
+  if (copy) await page.type('الصلاحيات', copy);
+  return page;
+}
+
+describe('«دور جديد»', () => {
+  it('asks for the name, a description, the code and where to start from, and says that the code is fixed', async () => {
+    const { press, labels, field, title, says } = await open('/roles');
+    await press('دور جديد');
+    expect(title()).toBe('دور جديد');
+    expect(labels()).toEqual(['اسم الدور', 'الوصف', 'رمز الدور', 'الصلاحيات']);
+    expect(says()).toContain('لا يتغير بعد الحفظ');
+    // Every role but the Admin's can be the start.
+    expect([...(field('الصلاحيات') as HTMLSelectElement).options].map((o) => o.textContent!.trim())).toEqual(['ابدأ بلا صلاحيات', 'نسخة من محاسب', 'نسخة من منسق المتطوعين']);
+  });
+
+  it('a name or a code that is missing, malformed or used is refused beside its field, and nothing is sent', async () => {
+    const { press, type, wrong, nothingSent } = await open('/roles');
+    await press('دور جديد');
+    await press('حفظ الدور');
+    expect(wrong('اسم الدور')).toBe('اكتب اسم الدور.');
+    expect(wrong('رمز الدور')).toBe('رمز الدور حروف إنجليزية وأرقام بلا مسافات.');
+    await type('اسم الدور', 'محاسب ');
+    await type('رمز الدور', 'accountant');
+    expect(wrong('اسم الدور')).toBe('');
+    await press('حفظ الدور');
+    expect(wrong('اسم الدور')).toBe('يوجد دور بهذا الاسم.');
+    expect(wrong('رمز الدور')).toBe('رمز الدور مستخدم.');
+    await type('رمز الدور', 'رمز');
+    await press('حفظ الدور');
+    expect(wrong('رمز الدور')).toBe('رمز الدور حروف إنجليزية وأرقام بلا مسافات.');
+    nothingSent();
+  });
+
+  it('a name taken since the page was opened is refused too', async () => {
+    const { server, press, wrong, nothingSent } = await filled();
+    server.roles = [...ROLES, role({ id: 'r-other', name: 'Other', nameAr: 'محاسب مساعد' })];
+    await press('حفظ الدور');
+    expect(wrong('اسم الدور')).toBe('يوجد دور بهذا الاسم.');
+    nothingSent();
+  });
+
+  it('without permissions it is one call, and the role\'s page opens', async () => {
+    const { press, sent, answer, url, toasts, copyFailed } = await filled();
+    await press('حفظ الدور');
+    const create = sent('POST', '/api/roles');
+    expect(create.request.body).toEqual({ name: 'JuniorAccountant', nameAr: 'محاسب مساعد', description: null });
+    await answer(create, { id: 'r-new' });
+    expect(url()).toBe('/roles/r-new');
+    expect(toasts()).toEqual(['حُفظ الدور. اختر صلاحياته الآن.']);
+    expect(copyFailed()).toBe('');
+  });
+
+  it('a copy creates the role, then gives it what the other role was given', async () => {
+    const { press, sent, nothingSent, answer, url, copyFailed } = await filled('r-acc');
+    await press('حفظ الدور');
+    const create = sent('POST', '/api/roles');
+    nothingSent();
+    await answer(create, { id: 'r-new' });
+    const permissions = sent('PUT', '/api/roles/r-new/permissions');
+    expect(permissions.request.body).toEqual({ permissions: ['Finance.Funds.Manage', 'Finance.Loans.View'] });
+    expect(url()).toBe('/roles');
+    await answer(permissions, null);
+    expect(url()).toBe('/roles/r-new');
+    expect(copyFailed()).toBe('');
+  });
+
+  it('when the permissions are refused, the role\'s page says that it is empty and why, until it has some', async () => {
+    const { press, sent, answer, refuse, url, copyFailed, server } = await filled('r-acc');
+    await press('حفظ الدور');
+    await answer(sent('POST', '/api/roles'), { id: 'r-new' });
+    await refuse(sent('PUT', '/api/roles/r-new/permissions'), 'إحدى الصلاحيات غير متاحة.');
+    expect(url()).toBe('/roles/r-new');
+    expect(copyFailed()).toBe('لم تُنسخ صلاحيات «محاسب»، فالدور الآن بلا صلاحيات. إحدى الصلاحيات غير متاحة.');
+    // Another edit reads the role again; by then it has a permission.
+    server.roles = [...ROLES, { ...NEW, permissions: ['Finance.Loans.View'] }];
+    await press('تعديل الاسم والوصف');
+    await press('حفظ الدور');
+    await answer(sent('PUT', '/api/roles/r-new'), null);
+    expect(copyFailed()).toBe('');
+  });
+
+  it('a refused role keeps the window open with what was typed and the server\'s reason', async () => {
+    const { press, sent, refuse, url, alert, field, button } = await filled('r-acc');
+    await press('حفظ الدور');
+    await refuse(sent('POST', '/api/roles'), 'رمز الدور محجوز.');
+    expect(alert()).toBe('رمز الدور محجوز.');
+    expect(field('اسم الدور').value).toBe(' محاسب مساعد ');
+    expect(button('حفظ الدور')!.disabled).toBe(false);
+    expect(url()).toBe('/roles');
+  });
+
+  it('with no answer it says that the role may be there, and the list is read again', async () => {
+    const { press, sent, server, settle, alert } = await filled();
+    await press('حفظ الدور');
+    const reads = server.listReads;
+    sent('POST', '/api/roles').flush(null, { status: 504, statusText: 'x' });
+    await settle();
+    expect(alert()).toContain('وقد يكون الدور أُنشئ. راجع قائمة الأدوار');
+    expect(server.listReads).toBe(reads + 1);
+  });
+
+  it('when the roles can not be read to compare the names, nothing is made', async () => {
+    const { press, server, alert, nothingSent } = await filled();
+    server.listFails = true;
+    await press('حفظ الدور');
+    expect(alert()).not.toBe('');
+    nothingSent();
+  });
+
+  it('who may not give every permission starts from none, and is not offered a copy', async () => {
+    const { press, labels } = await open('/roles', { held: [...READER, 'Identity.Roles.Create', 'Identity.Roles.Update'] });
+    await press('دور جديد');
+    expect(labels()).toEqual(['اسم الدور', 'الوصف', 'رمز الدور']);
+  });
+
+  it('leaving asks before it drops what was typed, and the next opening is empty', async () => {
+    const { press, says, field, windows } = await filled();
+    await press('إلغاء');
+    expect(says()).toContain('تجاهل التغييرات؟');
+    await press('تجاهل');
+    expect(windows()).toHaveLength(0);
+    await press('دور جديد');
+    expect(field('اسم الدور').value).toBe('');
+  });
+});
+
+/** The same work from the side window and from the role's page. */
+describe.each([
+  ['the side window', '/roles?open=', true],
+  ['the page', '/roles/', false],
+])('editing and deleting a role, from %s', (_, at, inWindow) => {
+  it('the name and the description are edited; the code is shown as fixed and sent as it was', async () => {
+    const { press, labels, field, title, says, type, sent, answer, root, server, listed } = await open(`${at}r-acc`);
+    await press('تعديل الاسم والوصف');
+    expect(title()).toBe('تعديل الاسم والوصف');
+    expect(labels()).toEqual(['اسم الدور', 'الوصف']);
+    expect([field('اسم الدور').value, field('الوصف').value]).toEqual(['محاسب', 'القيود اليومية']);
+    expect(says()).toContain('رمز الدور Accountant لا يتغير.');
+    await type('اسم الدور', 'محاسب أول');
+    await type('الوصف', '');
+    await press('حفظ الدور');
+    const update = sent('PUT', '/api/roles/r-acc');
+    expect(update.request.body).toEqual({ name: 'Accountant', nameAr: 'محاسب أول', description: null });
+    server.roles = [{ ...ACCOUNTANT, nameAr: 'محاسب أول', description: null }, OWN, ADMIN_ROLE];
+    await answer(update, null);
+    // The role is back, with its new name.
+    expect(inWindow ? title() : root.querySelector('h1')!.textContent!.trim()).toBe('محاسب أول');
+    if (inWindow) expect(listed('Accountant')).toBe('محاسب أول');
+  });
+
+  it('another role\'s name is refused, its own is not', async () => {
+    const { press, type, wrong, nothingSent, sent } = await open(`${at}r-acc`);
+    await press('تعديل الاسم والوصف');
+    await type('اسم الدور', 'منسق المتطوعين');
+    await press('حفظ الدور');
+    expect(wrong('اسم الدور')).toBe('يوجد دور بهذا الاسم.');
+    nothingSent();
+    await type('اسم الدور', 'محاسب');
+    await press('حفظ الدور');
+    expect(sent('PUT', '/api/roles/r-acc').request.body).toMatchObject({ nameAr: 'محاسب' });
+  });
+
+  it('a refused edit stays open and shows the server\'s reason', async () => {
+    const { press, sent, refuse, alert, title } = await open(`${at}r-acc`);
+    await press('تعديل الاسم والوصف');
+    await press('حفظ الدور');
+    await refuse(sent('PUT', '/api/roles/r-acc'), 'الاسم أطول من المسموح.');
+    expect(alert()).toBe('الاسم أطول من المسموح.');
+    expect(title()).toBe('تعديل الاسم والوصف');
+  });
+
+  it('an empty role the association added is deleted after a question, and the list no longer has it', async () => {
+    const { press, title, says, nothingSent, sent, answer, url, server, listed, windows, toasts } = await open(`${at}r-own`);
+    await press('حذف الدور');
+    expect(title()).toBe('حذف دور «منسق المتطوعين»');
+    expect(says()).toContain('يُحذف نهائيًا، ولا يمكن التراجع.');
+    nothingSent();
+    await press('حذف الدور');
+    const gone = sent('DELETE', '/api/roles/r-own');
+    server.roles = [ACCOUNTANT, ADMIN_ROLE];
+    await answer(gone, null);
+    expect(url()).toBe('/roles');
+    expect(windows()).toHaveLength(0);
+    expect([listed('Volunteers'), listed('Accountant')]).toEqual(['', 'محاسب']);
+    expect(toasts()).toEqual(['حُذف الدور.']);
+  });
+
+  it('a role with members is not deleted, and the window says why', async () => {
+    const { press, says, button, nothingSent } = await open(`${at}r-own`, { members: [MEMBER] });
+    await press('حذف الدور');
+    expect(says()).toContain('للدور أعضاء (1). انقلهم إلى دور آخر قبل حذفه.');
+    expect(button('حذف الدور')).toBeUndefined();
+    await press('إغلاق');
+    nothingSent();
+  });
+
+  it('a refused deletion stays open and shows the server\'s reason; a new question starts without it', async () => {
+    const { press, sent, refuse, alert, title } = await open(`${at}r-own`);
+    await press('حذف الدور');
+    await press('حذف الدور');
+    await refuse(sent('DELETE', '/api/roles/r-own'), 'للدور عضو أُضيف الآن.');
+    expect(alert()).toBe('للدور عضو أُضيف الآن.');
+    await press('رجوع');
+    await press('حذف الدور');
+    expect(title()).toBe('حذف دور «منسق المتطوعين»');
+    expect(alert()).toBe('');
+  });
+
+  it.each([
+    ['a default role has no delete button', 'r-acc', ADMIN, [true, false]],
+    ['who may only edit has no delete button', 'r-own', [...READER, 'Identity.Roles.Update'], [true, false]],
+    ['who may only delete has no edit button', 'r-own', [...READER, 'Identity.Roles.Delete'], [false, true]],
+    ['who only reads has neither', 'r-own', READER, [false, false]],
+  ])('%s', async (_name, id, held, expected) => {
+    const { button } = await open(`${at}${id}`, { held });
+    expect([!!button('تعديل الاسم والوصف'), !!button('حذف الدور')]).toEqual(expected);
+  });
+});
+
+describe('the edit inside a role\'s side window', () => {
+  it('takes the place of the role, and «رجوع» brings it back with the focus on its button', async () => {
+    const { press, title, windows, url } = await open('/roles?open=r-acc');
+    await press('تعديل الاسم والوصف');
+    expect(windows()).toHaveLength(1);
+    await press('رجوع');
+    expect(title()).toBe('محاسب');
+    expect(document.activeElement?.textContent?.trim()).toBe('تعديل الاسم والوصف');
+    expect(url()).toBe('/roles?open=r-acc');
+  });
+});

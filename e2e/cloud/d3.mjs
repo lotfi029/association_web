@@ -163,11 +163,10 @@ try {
   await adm.page.getByRole('button', { name: 'دور جديد' }).click();
   const rd = adm.page.locator('[role="dialog"]:has(.qc)');
   await rd.waitFor();
-  const roleName = `KPROOF_D3_${tag}`;
-  await rd.getByLabel('رمز الدور (معرّف فريد)').fill(roleName);
-  await rd.locator('[data-testid="quick-more"] button').click(); // FW: the Arabic name is under «المزيد من التفاصيل»
-  await rd.getByLabel('اسم الدور (اختياري)').fill(`KPROOF-D3 دور ${tag}`);
-  const [rc] = await Promise.all([resp(adm.page, 'POST', '/api/roles'), rd.getByRole('button', { name: 'إنشاء الدور' }).click()]);
+  const roleName = `KPROOFD3${tag}`.replace(/[^A-Za-z0-9]/g, ''); // a role's code is letters and digits only
+  await rd.getByLabel('رمز الدور').fill(roleName);
+  await rd.getByLabel('اسم الدور').fill(`KPROOF-D3 دور ${tag}`);
+  const [rc] = await Promise.all([resp(adm.page, 'POST', '/api/roles'), rd.getByRole('button', { name: 'حفظ الدور' }).click()]);
   const roleId = (await rc.json()).id;
   await adm.page.waitForTimeout(800);
   proof.check('Admin: the new role opens on its page', new URL(adm.page.url()).pathname === `/roles/${roleId}`, adm.page.url());
@@ -193,10 +192,10 @@ try {
   const ri = adm.page.locator('[data-testid="role-info"]');
   await ri.waitFor();
   await ri.getByLabel('الوصف').fill(`KPROOF-D3 وصف ${tag}`);
-  const [ru] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}`), ri.getByRole('button', { name: 'حفظ', exact: true }).click()]);
+  const [ru] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}`), ri.getByRole('button', { name: 'حفظ الدور' }).click()]);
   proof.check('Admin: the role window saves the description (= the API)', ru.status() < 300 && (await lib.api('GET', `/api/roles/${roleId}`, admin)).description === `KPROOF-D3 وصف ${tag}`, `${ru.status()}`);
   await proof.step(adm, 'roles › matrix + info');
-  await latin(adm, '/roles', [roleName.split('_')[0], 'KPROOF_D3', roleName]);
+  await latin(adm, '/roles', ['KPROOF', roleName]);
   await shoot(adm, 'd3-roles');
 
   await adm.context.close();

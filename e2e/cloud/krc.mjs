@@ -85,7 +85,7 @@ async function walk(browser, role, opts) {
   proof.check(`${role}: the version is made current`, (await press(page, 'kversion-activate', 'POST', (p) => p.endsWith('/activate'))).ok());
   await page.getByTestId('kversion-freeze').click();
   const frozen = answers(page, 'POST', (p) => p.endsWith('/freeze'));
-  await page.getByTestId('recipe-freeze').getByRole('button', { name: 'تأكيد التجميد' }).click();
+  await page.getByTestId('kversion-freeze-confirm').locator('button').click();
   proof.check(`${role}: the version is frozen`, (await frozen).ok());
   await page.getByTestId('recipe-frozen').waitFor();
   const why = await page.getByTestId('recipe-frozen').innerText();

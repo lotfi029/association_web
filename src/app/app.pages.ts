@@ -570,6 +570,7 @@ export function detailRoutes(): Route[] {
     {
       ...detail('kitchen/supply/purchase-orders', {
         title: 'أمر شراء',
+        frame: true,
         pageId: 'ksupply',
         tabId: 'purchase-orders',
         // The kitchen tab also opens with Kitchen.Store.View, which the PO read refuses - so the page has its own guard.

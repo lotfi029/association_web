@@ -3,17 +3,20 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AmsDrawerPage } from '@ui/drawer/drawer';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { MealWindow } from './meal-window';
 
 /** One meal as a page, `/kitchen/masters/meals/<id>` (`?version=<id>` for one of its recipe versions): its window's content,
  * rendered inline. */
 @Component({
   selector: 'app-kitchen-meal-page',
-  imports: [AmsDrawerPage, MealWindow],
+  imports: [AmsDrawerPage, AmsPageFrame, MealWindow],
   template: `
-    <div amsDrawerPage>
-      <app-meal-window [mealId]="id()" [inPage]="true" (deleted)="back()" />
-    </div>
+    <ams-page-frame>
+      <div amsDrawerPage>
+        <app-meal-window [mealId]="id()" [inPage]="true" (deleted)="back()" />
+      </div>
+    </ams-page-frame>
   `,
   host: { style: 'display: block' },
 })

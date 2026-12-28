@@ -69,6 +69,10 @@ const card = (full) => ({
   oneServing: full ? times(40, material) : [], supply: [], runs: [], batches: [], timeline: moves(full ? 60 : 1), frozen: false, frozenAtUtc: null,
   cost: { totalPerServing: 18.5, perServingEstimated: true, totalCost: 925, estTotalPerServing: 18.5, estTotalCost: 925, parts: [] },
 });
+const order = (i) => ({
+  id: id(1500 + i), number: `PO_${String(i + 1).padStart(6, '0')}`, warehouseId: id(8), warehouseNameAr: 'المخزن الرئيسي', supplierId: null, supplierNameAr: null, status: 'InProgress', source: 'Manual', toKitchen: false,
+  lineCount: 3, orderedQuantity: 30, receivedQuantity: 10, createdAtUtc: at,
+});
 const lookups = (n, name) => times(n, (i) => ({ id: id(9000 + i), nameAr: `${name} ${i + 1}`, isActive: true, rank: i }));
 
 /** An ordinary day of «الحسابات»: no fund below zero, one box to count, more documents and late borrowers than a list shows. */
@@ -111,6 +115,10 @@ const answersOf = (full) => (path, q) => {
       return full ? { rows: times(20, (i) => line(true, i + 1)), total: 250 } : [];
     case '/api/kitchen/production-lines/facets':
       return { total: full ? 250 : 0, facets: { status: full ? { Ready: 250 } : {} } };
+    case '/api/inventory/purchase-orders':
+      return times(full ? 40 : 0, order);
+    case '/api/inventory/warehouses/mine':
+      return { hasAll: true, canOperateAll: true, warehouses: [] };
     case '/api/families/case-types':
     case '/api/families/lookups/case-types':
       return lookups(full ? 24 : 0, 'نوع حالة');
@@ -130,7 +138,7 @@ const PAGES = [
   { name: 'the form «أسرة جديدة»', path: '/beneficiaries/new' },
 ];
 /** A page that has not moved: the whole page scrolls. */
-const NOT_MOVED = { name: 'the list «بنود الإنتاج», which has not moved', path: '/kitchen/production?tab=lines&list=all', ready: '#main table, #main .ams-table-card' };
+const NOT_MOVED = { name: 'the inventory\'s «أوامر الشراء», which has not moved', path: '/inventory/purchase-orders', ready: '#main table, #main .ams-table-card' };
 
 const faults = [];
 const fail = (where, part, fault) => faults.push(`${where}: ${part}: ${fault}`);

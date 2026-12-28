@@ -72,7 +72,7 @@ import { WASTE_SOURCE_LABELS, wasteSource } from './meal-batch';
       </div>
       @if (waste() && canDelete) {
         <div amsDrawerFoot class="foot">
-          <ams-button variant="ghost" (click)="deleteDialog().start()" data-testid="kmx-delete">حذف</ams-button>
+          <span class="last"><ams-button variant="danger" (click)="deleteDialog().start()" data-testid="kmx-delete">حذف</ams-button></span>
         </div>
       }
     </ams-drawer>

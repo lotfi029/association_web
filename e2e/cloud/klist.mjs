@@ -13,7 +13,7 @@ import { latinWords, launch, log, login, Proof, settled, tokenClaims, visit } fr
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
 const proof = new Proof('klist');
-const LINES = '/kitchen/production?tab=lines';
+const LINES = '/kitchen/production?tab=lines&pageSize=20'; // a list shows the rows that fit, unless the address says how many
 const DEVICES = { desk: { viewport: { width: 1440, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, touch: true } };
 /** Each ready list and the statuses it holds (none = every line). */
 const LISTS = {

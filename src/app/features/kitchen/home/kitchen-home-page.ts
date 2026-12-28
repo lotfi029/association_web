@@ -98,7 +98,7 @@ const QUICK: readonly QuickButton[] = [
         <span homeNotes data-testid="home-more">المعروض أهم {{ number(shown().length) }} من {{ number(waiting()) }}. يظهر الباقي بعد إنجاز المعروض.</span>
       }
       @if (hidden() > 0) {
-        <ams-button homeNotes variant="ghost" size="sm" (click)="keep({})" data-testid="home-postponed">إظهار المؤجلة ({{ number(hidden()) }})</ams-button>
+        <ams-button homeNotes variant="ghost" (click)="keep({})" data-testid="home-postponed">إظهار المؤجلة ({{ number(hidden()) }})</ams-button>
       }
       @for (f of figures(); track f.key) {
         <ams-stat-card [label]="f.label" [value]="f.value" [unit]="f.unit" [caption]="f.caption" [tone]="f.tone" [link]="f.to?.path ?? null" [linkQuery]="f.to?.query ?? null" [attr.data-testid]="'home-figure-' + f.key" />

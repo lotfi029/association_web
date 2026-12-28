@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handOut, handOutLine } from './hand-out.fixture';
-import { mealsText, recipientText } from './recipient-text';
+import { mealsInRow, mealsText, recipientText } from './recipient-text';
 
 const NAMES = new Map([['f1', 'سعاد علي'], ['f2', 'منى حسن']]);
 const name = (id: string): string | null => NAMES.get(id) ?? null;
@@ -41,5 +41,24 @@ describe('mealsText', () => {
       handOutLine({ mealId: 'm1', mealNameAr: 'عدس', requested: 7 }),
     ];
     expect(mealsText(lines)).toBe('12 عدس، 3 أرز');
+  });
+});
+
+describe('mealsInRow', () => {
+  const lines = (...names: string[]) => names.map((mealNameAr, i) => handOutLine({ mealId: `m${i}`, mealNameAr, requested: 5 }));
+
+  it('says all of a few meals, as they are', () => {
+    expect(mealsInRow(lines('عدس', 'أرز'))).toBe('5 عدس، 5 أرز');
+  });
+
+  it('says whole meals only, and that there are more', () => {
+    const long = 'كرتونة مواد غذائية';
+    expect(mealsInRow(lines(long, long, long))).toBe(`5 ${long}، 5 ${long}، …`);
+  });
+
+  it('cuts one name that is longer than the line', () => {
+    const shown = mealsInRow(lines('طويل '.repeat(20).trim(), 'أرز'));
+    expect(shown).toMatch(/^5 طويل .*…$/);
+    expect(shown.length).toBeLessThanOrEqual(49);
   });
 });

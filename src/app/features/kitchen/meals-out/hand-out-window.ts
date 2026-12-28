@@ -72,7 +72,7 @@ export interface HandOutRefusal {
         <ams-button variant="secondary" [disabled]="busy()" (click)="cancelOpen.set(true)" data-testid="kmd-cancel">إلغاء الصرف</ams-button>
       }
       @if (canDelete) {
-        <ams-button variant="ghost" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="kmd-delete">حذف</ams-button>
+        <span class="last"><ams-button variant="danger" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="kmd-delete">حذف</ams-button></span>
       }
     </ng-template>
 
@@ -100,7 +100,7 @@ export interface HandOutRefusal {
           <span><ng-container [ngTemplateOutlet]="meta" [ngTemplateOutletContext]="{ $implicit: d }" /></span>
         </div>
       }
-      <div class="record" data-testid="hand-out-window">
+      <div class="record" [class.record--page]="inPage()" data-testid="hand-out-window">
         @if (d(); as d) {
           @if (refused(); as why) {
             <p class="note note--danger" role="alert" data-testid="hand-out-refused">

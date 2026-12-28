@@ -18,16 +18,7 @@ first-rules src/app/features/beneficiaries/settings
 nothing src/app/features/sponsors
 
 # The kitchen
-first-rules src/app/features/kitchen/deletion
-first-rules src/app/features/kitchen/home
-first-rules src/app/features/kitchen/masters
-first-rules src/app/features/kitchen/meals-out
 first-rules src/app/features/kitchen/reports
-first-rules src/app/features/kitchen/settings
-first-rules src/app/features/kitchen/shared
-first-rules src/app/features/kitchen/store
-first-rules src/app/features/kitchen/supply
-first-rules src/app/features/kitchen-store
 
 # Finance
 first-rules src/app/features/finance/accounts

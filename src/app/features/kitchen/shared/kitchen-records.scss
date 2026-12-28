@@ -139,6 +139,11 @@
   flex-wrap: wrap;
   gap: var(--s2);
   width: 100%;
+
+  // Deleting comes last, at the other end: never where the main button stands.
+  .last {
+    margin-inline-start: auto;
+  }
 }
 
 .facts {
@@ -183,6 +188,16 @@
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
+}
+
+// On the record's own page they stay while the rows scroll. The line under them is a shadow: collapsed borders scroll away.
+.record--page .lines thead th,
+:host-context(.record--page) .lines thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
 
 .cell {

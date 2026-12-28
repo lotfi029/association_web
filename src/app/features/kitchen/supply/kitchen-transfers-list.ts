@@ -17,26 +17,34 @@ import { hasThreeDecimals } from '@util/quantity';
 import { RecordCalls } from '@util/record-calls';
 import { ToastBus } from '@util/toast-bus';
 import { safeRxResource } from '@util/safe-resource';
-import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsEntryRow } from '@ui/entry-row/entry-row';
 import { AmsField } from '@ui/field/field';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
+import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
 import { kitchenPill } from '../shared/kitchen-pill';
-import { KitchenListShell, countBy, matchesSearch, statusChips } from '../shared/kitchen-list-shell';
+import { countBy, matchesSearch, statusLists } from '../shared/kitchen-list-shell';
 import { ENUM_LABELS } from '@util/enum-labels';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'number', label: 'رقم التحويل' },
+  { key: 'number', label: 'رقم التحويل', stackRole: 'main' },
   { key: 'request', label: 'طلب المواد' },
   { key: 'line', label: 'البند' },
   { key: 'source', label: 'من المخزن' },
   { key: 'dispatched', label: 'أُرسل في' },
   { key: 'received', label: 'استُلم في' },
-  { key: 'status', label: 'الحالة' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+];
+
+const ITEM_COLUMNS: readonly TableColumn[] = [
+  { key: 'item', label: 'الصنف', stackRole: 'main' },
+  { key: 'sent', label: 'المرسَل', numeric: true },
+  { key: 'received', label: 'المستلَم', numeric: true },
+  { key: 'rate', label: 'السعر', numeric: true },
+  { key: 'lost', label: 'فاقد الطريق', numeric: true },
+  { key: 'lostValue', label: 'قيمة الفاقد', numeric: true },
 ];
 
 const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
@@ -49,52 +57,49 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
  */
 @Component({
   selector: 'app-kitchen-kitchen-transfers-list',
-  imports: [KitchenListShell, RouterLink, AmsButton, AmsDialog, AmsEmpty, AmsEntryRow, AmsField, AmsPagedTable, AmsPill, AmsCellTemplateDirective],
+  imports: [RouterLink, AmsDialog, AmsEntryRow, AmsField, AmsListFrame, AmsPagedTable, AmsPill, AmsCellTemplateDirective, AmsTable],
   template: `
-    <div class="pagehead">
-      <div>
-        <h1>الاستلام من المخزن</h1>
-        <p>تحويلات المخزن إلى مخزن المطبخ. لا تُستخدم المواد إلا بعد استلامها هنا؛ النقص يحتاج سببًا ويُسجَّل فاقدًا في الطريق.</p>
-      </div>
-    </div>
-
-    <app-kitchen-list-shell
+    <ams-list-frame
+      heading="الاستلام من المخزن"
       testId="ktr"
+      searchLabel="بحث"
       searchPlaceholder="ابحث برقم التحويل أو الطلب أو البند"
-      [(search)]="search"
-      [chips]="chips()"
-      [(chip)]="chip"
-      [total]="rows().length"
-      unit="تحويل"
+      [search]="search()"
+      [lists]="lists()"
+      [loading]="transfers.isLoading()"
+      [failed]="!!transfers.error()"
+      [rowCount]="page().rows.length"
+      errorMessage="تعذّر تحميل التحويلات."
+      [emptyTitle]="chip() === 'InTransit' && !search() ? 'لا تحويلات بانتظار الاستلام.' : all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد تحويلات.'"
+      (searchTyped)="search.set($event.trim())"
+      (listPicked)="chip.set($event)"
+      (retried)="transfers.reload()"
+      (fitRows)="paging.fitTo($event)"
     >
-      @if (transfers.isLoading() && !transfers.hasValue()) {
-        <div class="loading">جارٍ التحميل…</div>
-      } @else if (transfers.error()) {
-        <p class="inline-error" role="alert">تعذّر تحميل التحويلات. <ams-button size="sm" (click)="transfers.reload()">إعادة المحاولة</ams-button></p>
-      } @else if (rows().length === 0) {
-        <ams-empty [message]="chip() === 'InTransit' && !search() ? 'لا تحويلات بانتظار الاستلام.' : all().length ? 'لا نتائج لهذه الفلاتر.' : 'لا توجد تحويلات.'" />
-      } @else {
-        <ams-paged-table
-          label="التحويلات إلى المطبخ"
-          [stack]="true"
-          [customizable]="false"
-          [columns]="columns"
-          [rows]="page().rows"
-          [rowId]="rowId"
-          [cellText]="cellText"
-          [page]="paging.page()"
-          [pageSize]="paging.pageSize()"
-          [totalCount]="page().totalCount"
-          (pageChanged)="paging.changed($event)"
-          (rowClicked)="drawer.open($event.documentId)"
-        >
-          <ng-template amsCellTemplate="number" let-row><span class="ltr">{{ row.number }}</span></ng-template>
-          <ng-template amsCellTemplate="status" let-row>
-            <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
-          </ng-template>
-        </ams-paged-table>
-      }
-    </app-kitchen-list-shell>
+      <span listSummary>تحويلات المخزن إلى مخزن المطبخ. لا تُستخدم المواد إلا بعد استلامها هنا؛ النقص يحتاج سببًا ويُسجَّل فاقدًا في الطريق.</span>
+      <ams-paged-table
+        label="التحويلات إلى المطبخ"
+        [asList]="true"
+        [stack]="true"
+        [customizable]="false"
+        [columns]="columns"
+        [rows]="page().rows"
+        [rowId]="rowId"
+        [cellText]="cellText"
+        [page]="paging.page()"
+        [pageSize]="paging.pageSize()"
+        [totalCount]="page().totalCount"
+        [fitSize]="paging.fitSize()"
+        [fitting]="paging.fitting()"
+        (pageChanged)="paging.changed($event)"
+        (rowClicked)="drawer.open($event.documentId)"
+      >
+        <ng-template amsCellTemplate="number" let-row><strong class="ams-cell--whole"><bdi dir="ltr">{{ row.number }}</bdi></strong></ng-template>
+        <ng-template amsCellTemplate="status" let-row>
+          <ams-pill [variant]="pill(row.status).variant">{{ pill(row.status).label }}</ams-pill>
+        </ng-template>
+      </ams-paged-table>
+    </ams-list-frame>
 
     <ams-dialog
       [open]="selected() !== null"
@@ -156,30 +161,7 @@ const TRANSFER_STATUSES = ['InTransit', 'Submitted', 'Draft', 'Cancelled'];
             <p class="inline-error" role="alert">{{ e }}</p>
           }
         } @else {
-          <table class="lines">
-            <thead>
-              <tr>
-                <th>الصنف</th>
-                <th class="num">المرسَل</th>
-                <th class="num">المستلَم</th>
-                <th class="num">السعر</th>
-                <th class="num">فاقد الطريق</th>
-                <th class="num">قيمة الفاقد</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (l of t.lines; track l.documentLineId) {
-                <tr>
-                  <td>{{ itemName(l.itemId) }}</td>
-                  <td class="num">{{ number(l.sentQty) }}</td>
-                  <td class="num">{{ t.receivedAtUtc ? number(l.receivedQty) : '—' }}</td>
-                  <td class="num">{{ money(l.rate) }}</td>
-                  <td class="num">{{ number(l.transitLossQty) }}</td>
-                  <td class="num">{{ money(l.transitLossValue) }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <ams-table label="الأصناف" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="itemColumns" [rows]="t.lines" [rowId]="itemRowId" [cellText]="itemText" />
         }
       }
     </ams-dialog>
@@ -213,11 +195,12 @@ export class KitchenTransfersList {
       (t) => (this.chip() === 'all' || t.status === this.chip()) && matchesSearch(this.search(), t.number, t.materialRequestNumber, t.lineNumber),
     ),
   );
-  protected readonly chips = computed(() =>
-    statusChips(TRANSFER_STATUSES, ENUM_LABELS.kitchenTransferStatus, this.transfers.hasValue() ? countBy(this.all(), (t) => t.status) : null, this.chip()),
+  protected readonly lists = computed(() =>
+    statusLists(TRANSFER_STATUSES, ENUM_LABELS.kitchenTransferStatus, this.transfers.hasValue() ? countBy(this.all(), (t) => t.status) : null, this.chip()),
   );
   protected readonly paging = new PagingQuery(() => [this.chip(), this.search()], {
     total: () => this.rows().length,
+    fit: true,
   });
   protected readonly page = computed(() => clientPage(this.rows(), this.paging.page(), this.paging.pageSize()));
   protected readonly selected = computed(() => {
@@ -259,6 +242,27 @@ export class KitchenTransfersList {
         return formatInstantCairo(row.receivedAtUtc);
       case 'status':
         return this.pill(row.status).label;
+      default:
+        return '';
+    }
+  };
+
+  protected readonly itemColumns = ITEM_COLUMNS;
+  protected readonly itemRowId = (l: ReceivedTransferItem): string => l.documentLineId;
+  protected readonly itemText = (l: ReceivedTransferItem, key: string): string => {
+    switch (key) {
+      case 'item':
+        return this.itemName(l.itemId);
+      case 'sent':
+        return number(l.sentQty);
+      case 'received':
+        return this.selected()?.receivedAtUtc ? number(l.receivedQty) : '—';
+      case 'rate':
+        return money(l.rate);
+      case 'lost':
+        return number(l.transitLossQty);
+      case 'lostValue':
+        return money(l.transitLossValue);
       default:
         return '';
     }

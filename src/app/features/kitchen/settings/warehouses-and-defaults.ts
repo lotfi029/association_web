@@ -15,6 +15,7 @@ import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 import { draftOver } from '@util/draft-over';
@@ -32,7 +33,7 @@ interface Defaults {
  */
 @Component({
   selector: 'app-kitchen-warehouses-and-defaults',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPill, AmsSettingsCard],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsField, AmsLeaveConfirm, AmsLoadError, AmsLoading, AmsPageFrame, AmsPill, AmsSettingsCard],
   templateUrl: './warehouses-and-defaults.html',
   styleUrl: './warehouses-and-defaults.scss',
 })

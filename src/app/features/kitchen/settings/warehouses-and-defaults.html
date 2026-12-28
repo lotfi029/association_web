@@ -1,3 +1,4 @@
+<ams-page-frame>
 @if (retirementNote(); as note) {
   <div class="kw-note" [class.kw-note--danger]="note.failed" role="status" data-testid="kw-retirement">
     <div>
@@ -84,6 +85,7 @@
 } @else {
   <ams-card><ams-loading /></ams-card>
 }
+</ams-page-frame>
 
 <ams-confirm-dialog
   [open]="removing() !== null"

@@ -115,7 +115,7 @@ import { itemsText, OUT_KIND_LABELS, type OutRow } from './material-out';
             <ams-button variant="secondary" [disabled]="busy()" (click)="cancelOpen.set(true)" data-testid="material-out-cancel">إلغاء المسودة</ams-button>
           }
           @if (canDelete() && !asking()) {
-            <ams-button variant="ghost" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="material-out-delete">حذف</ams-button>
+            <span class="last"><ams-button variant="danger" [disabled]="busy()" (click)="deleteDialog().start()" data-testid="material-out-delete">حذف</ams-button></span>
           }
         </div>
       }

@@ -365,9 +365,9 @@ describe('the kitchen\'s «الإعدادات»', () => {
     it('lists each category with its meals and its state, the active first', async () => {
       await start();
       expect(rows().map((r) => r.slice(0, 3))).toEqual([['وجبات رئيسية', '2', 'نشط'], ['شوربات', '0', 'غير نشط']]);
-      await page.type(page.field('بحث'), 'شور');
+      await page.type(page.byId('kcat-search') as HTMLInputElement, 'شور');
       expect(rows()).toHaveLength(1);
-      await page.type(page.field('الحالة'), 'active');
+      await page.type(page.byId('kcat-state')!.querySelector('select') as unknown as HTMLInputElement, 'active');
       expect(words(root())).toContain('لا نتائج للبحث.');
     });
 
@@ -445,6 +445,8 @@ describe('the kitchen\'s «الإعدادات»', () => {
     });
     const MEAL = entry({ id: 'd2', entity: 'Meal', number: null, reason: 'لم تعد تُقدَّم', cancelledInvDocs: null, rowCount: 1, employeeId: null });
     const rows = (): string[] => page.all('[data-row-id]').map(words);
+    const search = (): HTMLInputElement => page.byId('klog-search') as HTMLInputElement;
+    const kind = (): HTMLInputElement => page.byId('klog-kind')!.querySelector('select') as unknown as HTMLInputElement;
     const start = async (items: readonly DeletionLogItem[] = [entry({}), MEAL]): Promise<void> => {
       await open(COOK, '/kitchen/setup?tab=log');
       await answer({ [LOG]: items });
@@ -459,14 +461,14 @@ describe('the kitchen\'s «الإعدادات»', () => {
 
     it('is searched by number or reason, and narrowed to one kind of record', async () => {
       await start();
-      await page.type(page.field('بحث'), 'kpo_');
+      await page.type(search(), 'kpo_');
       expect(rows()).toHaveLength(1);
-      await page.type(page.field('بحث'), '');
-      expect([...page.field('نوع السجل').querySelectorAll('option')].map(words)).toEqual(['كل الأنواع', 'بند إنتاج (1)', 'وجبة (1)']);
-      await page.type(page.field('نوع السجل'), 'Meal');
+      await page.type(search(), '');
+      expect([...kind().querySelectorAll('option')].map(words)).toEqual(['كل الأنواع', 'بند إنتاج (1)', 'وجبة (1)']);
+      await page.type(kind(), 'Meal');
       expect(rows()).toHaveLength(1);
       expect(rows()[0]).toContain('لم تعد تُقدَّم');
-      await page.type(page.field('بحث'), 'KPO');
+      await page.type(search(), 'KPO');
       expect(words(root())).toContain('لا نتائج للبحث.');
     });
 

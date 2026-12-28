@@ -1,7 +1,9 @@
+@use '../../../styles/breakpoints' as bp;
+
 .ams-fgroup {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s1); // as in `ams-field`: the two stand beside each other
 
   label {
     font-size: 13px;
@@ -29,6 +31,10 @@
   background: var(--surface);
   padding: 0 var(--s3);
   color: var(--text-3);
+
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
 }
 
 .ams-entity-picker__input {
@@ -102,6 +108,10 @@
   padding: var(--s1) var(--s3);
   font-size: 14px;
   color: var(--text);
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
 }
 
 .ams-entity-picker__clear {

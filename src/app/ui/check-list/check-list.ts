@@ -28,7 +28,7 @@ let checkListIds = 0;
       <legend>{{ label() }}</legend>
       @if (options().length > searchAt()) {
         <input
-          class="ams-field ams-checks__search"
+          class="ams-field"
           type="search"
           [attr.aria-label]="'بحث في ' + label()"
           placeholder="بحث…"

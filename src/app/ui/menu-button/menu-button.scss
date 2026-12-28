@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 :host {
   position: relative;
   display: inline-block;
@@ -19,6 +21,10 @@
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
+
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
 
   &:hover {
     background: var(--accent-h);

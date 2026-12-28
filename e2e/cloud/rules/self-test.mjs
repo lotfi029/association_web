@@ -12,31 +12,36 @@ import * as frame from './scrolling.mjs';
 import { everyPermission, serve } from './server.mjs';
 
 const PAGE = { id: 'sample', path: '/' };
-const [DESKTOP, PHONE] = [SIZES[1], SIZES[5]];
+const [DESKTOP, TABLET, PHONE] = [SIZES[1], SIZES[4], SIZES[5]];
 
 const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>
-  :root { --accent: #0e7c86 } * { box-sizing: border-box; font: 14px/22px sans-serif } body { margin: 0; display: flex }
+  :root { --accent: #0e7c86 } * { box-sizing: border-box; font: 14px/22px sans-serif } body { margin: 0; display: flex; height: 100dvh }
   button, input { height: 38px; padding: 0 16px; border: 1px solid #ccc; border-radius: 8px; background: #fff; white-space: nowrap }
-  .main { background: var(--accent); color: #fff } .icon { width: 38px; padding: 0 } td button { height: 32px } input { width: 160px }
+  .main { background: var(--accent); color: #fff } .icon { width: 38px; padding: 0 } td button, .pager button { height: 32px } input { width: 160px }
   app-sidebar { width: 256px; flex: none } app-sidebar a { display: flex; align-items: center; height: 40px }
-  main { flex: 1; min-width: 0; padding: 32px } header, .line, .cards { display: flex; gap: 16px } header { justify-content: space-between }
+  main { flex: 1; min-width: 0; padding: 32px; display: flex; flex-direction: column } header, .line, .cards { display: flex; gap: 16px } header { justify-content: space-between }
+  .content { flex: 1; min-height: 0; overflow: hidden auto; position: relative } .rest { height: 900px }
   h1 { font-size: 26px; line-height: 38px; margin: 0 } [role=tab] { height: 44px; border: 0 } label { display: block }
   .cards > section { flex: 1 1 0; min-width: 0; height: 120px; border: 1px solid #ccc; border-radius: 16px } .check { min-height: 44px } .bar { display: none }
   .window { position: fixed; inset: 40px auto 40px 40px; width: 480px; background: #fff } .foot { position: absolute; bottom: 12px; right: 16px; display: flex; gap: 8px }
-  @media (max-width: 900px) { button, input, td button { height: 44px } .icon { width: 44px } app-sidebar { display: none } .bar { display: block; position: fixed; inset: auto 0 0 0; height: 56px } }
-  @media (max-width: 560px) { .line, .cards { flex-direction: column } main { padding: 16px } header .main { position: fixed; inset: auto 16px 64px 16px } .cards > section { flex: none } .window { width: 310px } }
+  @media (max-width: 900px) { button, input, td button, .pager button { height: 44px } .icon { width: 44px } app-sidebar { display: none } .bar { display: block; position: fixed; inset: auto 0 0 0; height: 56px }
+    main { padding-bottom: 124px } header .main { position: fixed; inset: auto 16px 64px 16px } }
+  @media (max-width: 560px) { .line, .cards { flex-direction: column } main { padding: 16px 16px 124px } .cards > section { flex: none } .window { width: 310px } }
 </style><body><app-root hidden><i></i></app-root><app-sidebar><nav class="sb__scroll"><a class="item" href="#">الأصناف</a><a href="#">المخازن</a></nav></app-sidebar>
 <main><header><h1>الأصناف</h1><div class="line"><button class="other">تصدير</button><button class="main">صنف جديد</button></div></header>
   <div role="tablist"><button role="tab" class="tab">الآن</button><button role="tab">السجل</button></div>
-  <label class="name" for="q">اسم الصنف</label><div class="line"><input id="q"><button class="beside">بحث</button><button class="icon" aria-label="طباعة"><svg width="18" height="18"></svg></button></div>
+  <div class="content"><label class="name" for="q">اسم الصنف</label><div class="line"><input id="q"><button class="beside">بحث</button><button class="icon" aria-label="طباعة"><svg width="18" height="18"></svg></button></div>
   <label class="check"><input type="checkbox" style="height:18px;width:18px"> النشط فقط</label>
   <div class="cards"><section class="box"><h2>الرصيد</h2></section><section class="box second"><h2>الحركة</h2></section></div>
   <table><tbody><tr><td>أرز مصري</td><td><button class="row">صرف</button> <button>تعديل</button></td></tr></tbody></table>
+  <div class="inner"><div class="rest"></div><p class="last">آخر صف</p></div></div>
+  <ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager>
 </main><nav class="bar"></nav></body></html>`;
 
 const WINDOW = '<div class="window" role="dialog" aria-modal="true"><h2>صنف جديد</h2><p><input></p><div class="foot"><button class="main save">حفظ</button><button class="second-one">حفظ وإضافة</button><button class="cancel">إلغاء</button></div></div>';
 
-/** `[rule, what is broken, how, the size]`: `css` is added, `html` changes the page. One for each thing a rule says. */
+/** `[rule, what is broken, how, the size, what is said]`: `css` is added, `html` changes the page, `move` puts the first part at the
+ * start of the second. One for each thing a rule says; where one rule says many, the words tell which was found. */
 const BROKEN = [
   ['heights', 'a button of 40px', { css: '.beside { height: 40px }' }],
   ['heights', 'a button of 32px outside a row', { css: '.beside { height: 32px }' }],
@@ -62,9 +67,23 @@ const BROKEN = [
   ['main', 'the main button away from the edge', { css: 'header .line { margin-left: 60px }' }],
   ['main', 'two main buttons', { html: ['class="beside"', 'class="beside main"'] }],
   ['main', 'the main button not fixed on a phone', { css: 'header .main { position: static }' }, PHONE],
+  ['main', 'the main button not fixed on a tablet', { css: 'header .main { position: static }' }, TABLET],
   ['main', 'a window with «إلغاء» first', { window: true, css: '.cancel { order: -1 }' }],
   ['main', 'a window with «إلغاء» before another button', { window: true, css: '.second-one { order: 1 }' }],
   ['main', 'a window with its buttons in the middle', { window: true, css: '.foot { bottom: 200px }' }],
+  ['scrolling', 'a page that scrolls down', { css: 'body { height: auto; min-height: 100dvh } .content { overflow: visible }' }, DESKTOP, /^is \d+px tall/],
+  ['scrolling', 'a page that scrolls to the side', { css: 'body { width: calc(100% + 60px) }' }, DESKTOP, /^is \d+px wide/],
+  ['scrolling', 'a shell that scrolls down', { css: 'main { overflow: auto } .content { flex: none; overflow: visible }' }, DESKTOP, /^scrolls down/],
+  ['scrolling', 'a shell that scrolls to the side', { css: 'main { overflow: hidden } header { width: 3000px }' }, DESKTOP, /^scrolls to the side/],
+  ['scrolling', 'a page shorter than the window', { css: 'body { height: 500px }' }, DESKTOP, /^is 500px tall/],
+  ['scrolling', 'a title that scrolls away', { move: ['header', '.content'] }, DESKTOP, /the title is outside/],
+  ['scrolling', 'a main button that scrolls away', { move: ['.main', '.content'] }, DESKTOP, /the main button is outside/],
+  ['scrolling', 'a pager under the window', { css: 'ams-pager { position: relative; top: 60px }' }, DESKTOP, /the pager is outside/],
+  ['scrolling', 'one scrolling area inside another', { css: '.inner { height: 800px; overflow: auto }' }, DESKTOP, /^scrolls inside/],
+  ['scrolling', 'a last row under the main button of a phone', { css: 'main { padding-bottom: 60px } ams-pager { display: none }' }, PHONE, /^is covered by the main button/],
+  ['scrolling', 'a last row under the main button of a tablet', { css: 'main { padding-bottom: 60px } ams-pager { display: none }' }, TABLET, /^is covered by the main button/],
+  ['scrolling', 'rows that nothing scrolls to', { css: 'body { overflow: clip } main { overflow: clip } .content { flex: none; overflow: visible } ams-pager { display: none }' }, DESKTOP, /^cannot be reached/],
+  ['scrolling', 'a button past the side of the window', { css: 'main { overflow: clip } header .line { transform: translateX(-60px) }' }, DESKTOP, /^is cut at the side/],
 ];
 
 /** Broken on the built app itself, whose font and shared button the rule is about. */
@@ -75,12 +94,13 @@ export async function selfTest(browser, { root, shapes }) {
   const script = inPage(frame.READY ? { scrolling: frame.scrolling } : {});
   const c = await browser.newContext({ locale: 'ar-EG' });
   const page = await c.newPage();
-  const see = async (size, { css = '', html, window: dialog } = {}) => {
+  const see = async (size, { css = '', html, move, window: dialog } = {}) => {
     let text = GOOD.replace('</style>', `${css}</style>`);
     if (html) text = text.replace(...html);
     if (dialog) text = text.replace('</body>', `${WINDOW}</body>`);
     await page.setViewportSize(size);
     await page.setContent(text);
+    if (move) await page.evaluate(([part, to]) => document.querySelector(to).prepend(document.querySelector(part)), move);
     await page.evaluate(script);
     return page.evaluate((w) => window.__measure(w).faults, windowOf(PAGE, size));
   };
@@ -90,8 +110,8 @@ export async function selfTest(browser, { root, shapes }) {
       for (const f of await see(size, { window: dialog })) faults.push(`the page that keeps every rule failed at ${size.width}${dialog ? ' with a window' : ''}: ${line(f)}`);
     }
   }
-  for (const [rule, name, how, size = DESKTOP] of BROKEN) {
-    if (!(await see(size, how)).some((f) => f.rule === rule)) faults.push(`${rule}: ${name} was not found`);
+  for (const [rule, name, how, size = DESKTOP, says = /./] of BROKEN) {
+    if (!(await see(size, how)).some((f) => f.rule === rule && says.test(f.says))) faults.push(`${rule}: ${name} was not found`);
   }
   await c.close();
   faults.push(...(await appTest(browser, { root, shapes, script })));

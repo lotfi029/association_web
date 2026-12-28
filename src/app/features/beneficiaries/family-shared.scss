@@ -27,6 +27,10 @@
   gap: var(--s2);
   font-size: var(--fs-sm);
   cursor: pointer;
+
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
 }
 
 .chip-link {

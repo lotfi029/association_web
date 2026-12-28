@@ -18,9 +18,9 @@ export const SIZES = [
 export const sizeName = (s) => `${s.width}×${s.height}`;
 const MOST_PICTURES = 40;
 
-/** The window as the rules see it: `touch` up to 900px, `phone` up to 560px, and what this page may do. */
+/** The window as the rules see it: `touch` up to 900px, and what this page may do. */
 export const windowOf = (page, size) => ({
-  ...size, touch: size.width <= 900, phone: size.width <= 560, words: WORDS,
+  ...size, touch: size.width <= 900, words: WORDS,
   page: page.id.split('.')[0], mayScroll: !!page.mayScroll, skip: [...(page.skip ?? []), ...(page.mayScroll ? ['scrolling'] : [])],
 });
 

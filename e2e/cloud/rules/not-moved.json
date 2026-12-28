@@ -27,7 +27,6 @@
   "sups.list",
   "sups.catalogue",
   "sups.types",
-  "bens.list",
   "bneeds.board",
   "spn.now",
   "spn.sponsorships",
@@ -67,7 +66,6 @@
   "ksetup.categories",
   "ksetup.production-settings",
   "ksetup.log",
-  "fov.overview",
   "ftx.register",
   "facc.accounts",
   "facc.reconciliations",
@@ -96,7 +94,6 @@
   "need",
   "sponsor",
   "sponsorship",
-  "line",
   "meal",
   "meal-batch",
   "meal-distribution",
@@ -111,8 +108,6 @@
   "item",
   "document",
   "new-document",
-  "new-family",
-  "new-family-errors",
   "new-family-window",
   "report"
 ]

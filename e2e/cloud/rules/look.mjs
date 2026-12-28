@@ -89,6 +89,26 @@ export function look(root) {
     if (c.kind === 'button' && !c.text && frames.some((f) => c.r.left >= f.left - 1 && c.r.right <= f.right + 1 && c.r.top >= f.top - 1 && c.r.bottom <= f.bottom + 1)) c.kind = 'inner';
   }
 
+  // The accent colour as the browser writes it: the main button is painted with it.
+  const swatch = document.createElement('i');
+  swatch.style.background = 'var(--accent)';
+  document.body.append(swatch);
+  const accent = getComputedStyle(swatch).backgroundColor;
+  swatch.remove();
+  /** The main buttons of a window or of a page's `place`, the first one first. On a page, a card with a save button and an open
+   * window keep their own, and so does a row everywhere. */
+  const mains = (place) => {
+    const own = (el) => {
+      if (place.matches('[role="dialog"]')) return false;
+      for (let up = el.parentElement; up && up !== place; up = up.parentElement) if (parseFloat(css(up).borderTopLeftRadius) >= 8 && painted(up) && up.offsetHeight >= 56) return true;
+      return !!el.closest('[role="dialog"]');
+    };
+    return controls.filter((c) => c.kind === 'button' && !c.pager && !c.row && css(c.el).backgroundColor === accent && place.contains(c.el) && !own(c.el));
+  };
+  /** Where the page's room ends: at the bottom bar when it shows, else at the window's end. */
+  const bar = [...document.querySelectorAll('nav')].map(box).find((r) => r.height > 0 && r.height < 90 && r.width >= vw - 1 && r.bottom >= innerHeight - 1);
+  const floor = bar?.top ?? innerHeight;
+
   /** The name of a part in a report and in the exceptions: the shared part it is in, its tag and its classes. */
   const part = (el) => {
     const host = el.closest('ams-button, ams-field') ?? el;
@@ -101,5 +121,5 @@ export function look(root) {
     rule, part: part(el), text: named(el), says,
     box: { x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height },
   });
-  return { root, vw, css, box, visible, painted, bordered, words, text, controls, fault };
+  return { root, vw, css, box, visible, painted, bordered, words, text, controls, mains, floor, fault };
 }

@@ -40,8 +40,8 @@ ams-kpi-row {
       border-color: var(--accent-bd);
       color: var(--accent-fg);
     }
-    @include bp.bp-phone {
-      height: 44px;
+    @include bp.bp-narrow {
+      height: var(--ctl-h-touch);
     }
   }
   &__badge {

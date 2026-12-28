@@ -199,10 +199,6 @@ p {
     @include bp.bp-narrow {
       flex-basis: 100%;
     }
-
-    &--docs {
-      flex-grow: 1.4;
-    }
   }
 
   &__head {

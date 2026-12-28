@@ -137,6 +137,11 @@
   font: inherit;
   cursor: pointer;
 
+  // An icon alone: square.
+  &:has(> ams-icon) {
+    padding: 0;
+  }
+
   &:hover:not(:disabled) {
     background: var(--hover);
   }
@@ -195,6 +200,22 @@
   }
 }
 
+@include bp.bp-narrow {
+  .ams-pager__size select,
+  .ams-pager__rows input,
+  .ams-pager__btn {
+    height: var(--ctl-h-touch);
+  }
+
+  .ams-pager__btn {
+    min-width: var(--ctl-h-touch);
+  }
+
+  .ams-pager__picks button {
+    min-height: var(--ctl-h-touch);
+  }
+}
+
 @include bp.bp-phone {
   .ams-pager {
     justify-content: center;
@@ -218,8 +239,6 @@
   }
 
   .ams-pager__btn {
-    min-width: var(--ctl-h-touch);
-    height: var(--ctl-h-touch);
     padding: 0;
   }
 
@@ -235,17 +254,14 @@
 
   .ams-pager__picks button {
     min-width: var(--ctl-h-touch);
-    min-height: var(--ctl-h-touch);
   }
 
   // 16px: a smaller field makes iPhone Safari zoom in.
   .ams-pager__rows input {
-    height: var(--ctl-h-touch);
     font-size: var(--fs-search);
   }
 
   .ams-pager__step {
-    height: var(--ctl-h-touch);
     padding: 0 var(--s5);
   }
 }

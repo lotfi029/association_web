@@ -1,7 +1,7 @@
 // association_docs#253: the browser check of the hard design rules (association_docs#232), on every pull request. It opens the built app
 // with made-up answers (no server, no real data): `/design-system`, every page and tab of the menu table, and the records, forms
 // and sign-in pages of `rules/pages.mjs`, with nothing, a normal day and too much, while loading and after a failure, at six sizes.
-//   npm run build && node e2e/cloud/rules.mjs [--only <part of a page's id>] [--pictures] [--self-test]
+//   npm run build && node e2e/cloud/rules.mjs [--only <parts of page ids, with commas>] [--pictures] [--self-test]
 // Needs Playwright: npm ci --prefix e2e/cloud, and its Chromium, or AMS_CHROMIUM_PATH.
 //
 // It fails for: a rule broken on `/design-system` or on a page that has moved; a list that is not honest (`rules/lists.mjs`); a made-up
@@ -45,7 +45,7 @@ if (problems.length) process.exitCode = 1;
 
 async function check() {
   const all = [...DESIGN_SYSTEM, ...menuPages(), ...OTHER_PAGES];
-  const pages = all.filter((p) => only === null || p.id.includes(only));
+  const pages = all.filter((p) => only === null || only.split(',').some((part) => p.id.includes(part)));
   const [notMoved, exceptions] = [readList(root, NOT_MOVED), readList(root, EXCEPTIONS)];
   const base = baseline(root);
   const lists = [...listFaults(notMoved, new Set([...menuPages(), ...OTHER_PAGES].map((p) => p.id)), base), ...exceptionFaults(exceptions, RULE_NAMES)];
@@ -62,8 +62,8 @@ async function check() {
   const still = pages.filter((p) => !moved(p.id));
   if (still.length) {
     const rules = RULE_NAMES.filter((r) => r !== 'scrolling' || frame.READY);
-    say(`\nNot moved yet, so only counted (parts that break a rule, at any of the six sizes):\n${'page'.padEnd(34)}${rules.map((r) => r.padStart(9)).join('')}`);
-    for (const p of still) say(p.id.padEnd(34) + rules.map((r) => String(new Set(counted.filter((f) => f.page === p.id && f.rule === r).map((f) => f.part)).size || '·').padStart(9)).join(''));
+    say(`\nNot moved yet, so only counted (parts that break a rule, at any of the six sizes):\n${'page'.padEnd(34)}${rules.map((r) => r.padStart(10)).join('')}`);
+    for (const p of still) say(p.id.padEnd(34) + rules.map((r) => String(new Set(counted.filter((f) => f.page === p.id && f.rule === r).map((f) => f.part)).size || '·').padStart(10)).join(''));
   }
   if (!frame.READY) say('\nNot measured yet: page scrolling and one scrolling area inside another (rules/scrolling.mjs).');
   say(`\nOpened ${pages.length} pages, ${pages.length - still.length} of them checked in full; ${still.length} not moved, ${exceptions.length} exceptions.`);

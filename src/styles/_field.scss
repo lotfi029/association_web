@@ -1,3 +1,5 @@
+@use 'breakpoints' as bp;
+
 // Design v2 field: 38px, --border-2, radius 10, 0 12px, 14px. Global, not in field.scss: the date field
 // (`ams-date-input`) renders its own <input class="ams-field">, and a component-scoped rule never reached it, so every
 // date box fell back to the browser's bare input (square, short, overlapping its neighbour).
@@ -12,6 +14,10 @@
   color: var(--text);
   width: 100%;
   min-width: 0;
+
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
 
   &::placeholder {
     color: var(--text-3);

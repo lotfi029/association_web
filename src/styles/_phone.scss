@@ -17,7 +17,6 @@
 
   // The header's scope pickers (warehouse, kitchen, fund).
   :root .tb__scope select {
-    height: var(--ctl-h-touch);
     font-size: var(--fs-field-phone);
   }
 
@@ -36,10 +35,6 @@
   /* A report's page: the pager reaches 44px too. */
   :root .ams-report-shell .ams-pager__btn.ams-pager__btn {
     min-width: var(--ctl-h-touch);
-    height: var(--ctl-h-touch);
-  }
-
-  :root .ams-entity-picker__inputwrap.ams-entity-picker__inputwrap {
     height: var(--ctl-h-touch);
   }
 
@@ -132,8 +127,6 @@
     height: var(--ctl-h-touch);
   }
 
-  :root .sd-trigger.sd-trigger,
-  :root .ams-menu-button__btn.ams-menu-button__btn,
   :root .ams-entity-picker__input.ams-entity-picker__input {
     height: var(--ctl-h-touch);
   }

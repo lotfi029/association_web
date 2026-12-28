@@ -3,15 +3,14 @@
 //   npm run build && node e2e/cloud/page-frame.mjs [folder of the build]
 //   SHOTS=<folder> keeps a picture of every page, size and set of data; ONLY=<words> runs the checks whose name has them;
 //   FIT_CALLS=1 prints the reads nobody answered. The checks are independent and run side by side.
-// Every page of `PAGES` is opened at the six windows of the spec, with nothing and with too much in it. It fails, with the page,
-// the size and the part, when the page or the shell scrolls in either direction, when the title, the main button or the pager is
-// outside the window, when a scrolling area is inside another, when something is cut, or when a phone's main button covers the
-// last row (`fitlib.mjs`). Then what is special to a list, a home, text at 200 %, a phone's keyboard and paper. And a page that has
-// not moved to the frame must still scroll as a whole.
+// That a page fills the window and never scrolls is measured on every page by `rules.mjs`. Here is only what that check does not
+// do: how many rows a list and a home show, text at 200 %, a phone's keyboard, paper, and that a page that has not moved to the
+// frame still scrolls as a whole.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUILD, id, measure, NARROW, openAt, reach, serve, settled, sideBySide, SIZES } from './fitlib.mjs';
+import { BUILD, id, measure, NARROW, openAt, reach, serve, settled, sideBySide } from './fitlib.mjs';
 import { launch, log } from './login.mjs';
+import { SIZES, sizeName } from './rules/run.mjs';
 
 const SHOTS = process.env.SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -122,13 +121,13 @@ const answersOf = (full) => (path, q) => {
 
 // ─── the pages ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The pages on the frame. `parts`: what must be there with data, besides the title. */
-export const PAGES = [
-  { name: 'the list «الأسر»', kind: 'list', path: '/beneficiaries', parts: ['main button', 'pager'] },
-  { name: 'the home «الحسابات»', kind: 'home', path: '/finance', parts: [] },
-  { name: 'the record of a production line', kind: 'record', path: `/kitchen/lines/${LINE}`, ready: '[role="tabpanel"]:not([hidden])', parts: ['main button'] },
-  { name: 'its tab «المواد»', kind: 'record', path: `/kitchen/lines/${LINE}?at=materials`, ready: '[data-testid="line-materials"]', parts: [] },
-  { name: 'the form «أسرة جديدة»', kind: 'form', path: '/beneficiaries/new', parts: ['main button'] },
+/** The pages on the frame. */
+const PAGES = [
+  { name: 'the list «الأسر»', kind: 'list', path: '/beneficiaries' },
+  { name: 'the home «الحسابات»', kind: 'home', path: '/finance' },
+  { name: 'the record of a production line', path: `/kitchen/lines/${LINE}`, ready: '[role="tabpanel"]:not([hidden])' },
+  { name: 'its tab «المواد»', path: `/kitchen/lines/${LINE}?at=materials`, ready: '[data-testid="line-materials"]' },
+  { name: 'the form «أسرة جديدة»', path: '/beneficiaries/new' },
 ];
 /** A page that has not moved: the whole page scrolls. */
 const NOT_MOVED = { name: 'the list «بنود الإنتاج», which has not moved', path: '/kitchen/production?tab=lines&list=all', ready: '#main table, #main .ams-table-card' };
@@ -141,15 +140,10 @@ const done = async (p, where) => {
   await p.context().close();
 };
 
-/** One page in one window with one set of data. */
-async function fits(browser, site, target, size, data, where) {
+/** The rows of a list or of a home, in one window with one set of data. */
+async function rowsShown(browser, site, target, size, data, where) {
   const p = await openAt(browser, site.url, target.path, size, target);
-  const { faults: found, seen } = await measure(p);
-  for (const f of found) fail(where, f.part, f.fault);
-  if (data === 'too much') for (const part of target.parts) if (!seen.parts.includes(part)) fail(where, part, 'is not on the page');
-  if (seen.parts.includes('main button') && seen.mainIsFixed !== undefined && seen.mainIsFixed !== size.width <= NARROW) fail(where, 'main button', seen.mainIsFixed ? 'is fixed at the bottom of a wide window' : 'is not fixed at the bottom');
-  if (data === 'too much' && target.kind === 'list') await list(p, size, where);
-  if (target.kind === 'home') await home(p, size, where, data);
+  await (target.kind === 'list' ? list(p, size, where) : home(p, size, where, data));
   await picture(p, `${size.width} ${target.path} ${data}`);
   await done(p, where);
 }
@@ -178,7 +172,7 @@ async function list(p, size, where) {
     await p.getByTestId('pager-size').selectOption('50');
     await p.waitForFunction((sel) => document.querySelectorAll(sel).length === 50, ROWS);
     await settled(p);
-    for (const f of (await measure(p)).faults) fail(`${where}, 50 rows`, f.part, f.fault);
+    for (const f of await measure(p)) fail(`${where}, 50 rows`, f.part, f.says);
     const moved = await p.evaluate((sel) => { const area = document.querySelector(sel).closest('.ams-list__rows'); area.scrollTop = 900; return area.scrollTop; }, ROWS);
     if (moved < 899) fail(`${where}, 50 rows`, 'the rows', 'do not scroll');
     const after = await rows(p);
@@ -208,7 +202,6 @@ async function home(p, size, where, data) {
       scrolls: [...document.querySelectorAll('#main *')].some((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1),
     };
   });
-  if (data === 'nothing') return;
   log(`  ${where}: ${seen.rows.join(' and ')} rows, ${seen.band} columns of money${seen.beside ? ', the funds beside the work' : ''}${seen.scrolls ? ', the sections scroll' : ''}`);
   if (data === 'too much') columns[size.width] = seen.band + (seen.beside ? 1 : 0);
   else shownRows[size.width] = Math.max(...seen.rows);
@@ -224,7 +217,8 @@ async function enlarged(browser, site, target, size, where) {
   const { out, count } = await reach(p);
   if (!count) fail(where, 'the page', 'is empty');
   if (out.length) fail(where, `${out.length} of ${count}`, `cannot be reached: ${out.slice(0, 5).join(' ')}`);
-  for (const f of (await measure(p)).faults) if (/scrolls|scrolling/.test(f.fault)) fail(where, f.part, f.fault);
+  // So large, the frame may scroll as one, its title with it: only what scrolls is asked here.
+  for (const f of await measure(p)) if (/^(scrolls|is .* (tall|wide))/.test(f.says)) fail(where, f.part, f.says);
   await picture(p, `${size.width} ${target.path} 200`);
   await done(p, where);
 }
@@ -257,7 +251,7 @@ async function keyboard(browser, site, where) {
     await p.evaluate(() => window.openKeyboard(0));
     await p.waitForTimeout(100);
   }
-  for (const f of (await measure(p)).faults) fail('the form «أسرة جديدة», phone, the keyboard closed again', f.part, f.fault);
+  for (const f of await measure(p)) fail('the form «أسرة جديدة», phone, the keyboard closed again', f.part, f.says);
   await done(p, where);
 }
 
@@ -312,15 +306,14 @@ async function sample(browser, site) {
 }
 
 const root = process.argv[2] ?? BUILD;
-const sites = { nothing: await serve(answersOf(false), { root }), 'too much': await serve(answersOf(true), { root }) };
-const full = sites['too much'];
+const full = await serve(answersOf(true), { root });
 const usual = await serve(ordinary, { root });
 const browser = await launch();
 const checks = [
-  ...PAGES.flatMap((t) => SIZES.flatMap((size) => Object.entries(sites).map(([data, site]) => [`${t.name}, ${size.name} ${size.width}×${size.height}, ${data}`, (where) => fits(browser, site, t, size, data, where)]))),
-  ...PAGES.filter((t) => t.kind === 'home').flatMap((t) => SIZES.map((size) => [`${t.name}, ${size.name} ${size.width}×${size.height}, an ordinary day`, (where) => fits(browser, usual, t, size, 'an ordinary day', where)])),
-  ...PAGES.flatMap((t) => SIZES.filter((s) => s.width > 560).map((size) => [`${t.name}, ${size.name} at 200 %`, (where) => enlarged(browser, full, t, size, where)])),
-  ...SIZES.map((size) => [`${NOT_MOVED.name}, ${size.name}`, (where) => notMoved(browser, full, size, where)]),
+  ...PAGES.filter((t) => t.kind).flatMap((t) => SIZES.map((size) => [`${t.name}, ${sizeName(size)}, too much`, (where) => rowsShown(browser, full, t, size, 'too much', where)])),
+  ...PAGES.filter((t) => t.kind === 'home').flatMap((t) => SIZES.map((size) => [`${t.name}, ${sizeName(size)}, an ordinary day`, (where) => rowsShown(browser, usual, t, size, 'an ordinary day', where)])),
+  ...PAGES.flatMap((t) => SIZES.filter((s) => s.width > 560).map((size) => [`${t.name}, ${sizeName(size)} at 200 %`, (where) => enlarged(browser, full, t, size, where)])),
+  ...SIZES.map((size) => [`${NOT_MOVED.name}, ${sizeName(size)}`, (where) => notMoved(browser, full, size, where)]),
   ['the form «أسرة جديدة», phone, with the keyboard open', (where) => keyboard(browser, full, where)],
   ['the production line on paper', (where) => paper(browser, full, where)],
   ['/design-system', () => sample(browser, full)],
@@ -337,8 +330,8 @@ try {
   if (shownRows[1920] && shownRows[1366] && shownRows[1920] <= shownRows[1366]) fail('the home «الحسابات»', 'the sections', `${shownRows[1366]} rows on a small laptop and ${shownRows[1920]} on a big screen`);
 } finally {
   await browser.close();
-  for (const s of [...Object.values(sites), usual]) s.close();
+  for (const s of [full, usual]) s.close();
 }
 for (const f of faults.slice(0, 80)) log(`  - ${f}`);
-log(faults.length ? `${faults.length} faults in ${checks.length} checks` : `${checks.length} checks: the pages on the frame fill the window and never scroll`);
+log(faults.length ? `${faults.length} faults in ${checks.length} checks` : `${checks.length} checks: the page frame holds, on paper, with a keyboard and with large text too`);
 if (faults.length) process.exitCode = 1;

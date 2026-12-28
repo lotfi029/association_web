@@ -41,6 +41,10 @@
     color: var(--text-3);
   }
 
+  @include bp.bp-narrow {
+    height: var(--ctl-h-touch);
+  }
+
   @include bp.bp-phone {
     width: var(--ctl-h-touch);
     padding: 0;

@@ -16,10 +16,14 @@ export function useFamilyInfoLookups() {
   const caseTypes = safeRxResource({ stream: () => lookupsApi.caseTypeLookups(true) });
   const priorities = safeRxResource({ stream: () => lookupsApi.priorityLookups(true) });
   const incomes = safeRxResource({ stream: () => familyLookups.picker('income', true) });
-  const ready = computed(() => socialStatuses.hasValue() && caseTypes.hasValue() && priorities.hasValue() && incomes.hasValue());
+  const all = [socialStatuses, caseTypes, priorities, incomes];
+  const ready = computed(() => all.every((r) => r.hasValue()));
+  /** One could not be read, so `ready` never comes by itself: `retry` reads what failed again. */
+  const failed = computed(() => all.some((r) => r.error()));
+  const retry = (): void => all.filter((r) => r.error()).forEach((r) => r.reload());
   /** The rows `dropInactive` reads — null until every picker is in. */
   const rows = computed<FamilyInfoLookupRows | null>(() =>
     ready() ? { caseTypes: caseTypes.value() ?? [], priorities: priorities.value() ?? [], incomes: incomes.value() ?? [] } : null,
   );
-  return { socialStatuses, caseTypes, priorities, incomes, ready, rows };
+  return { socialStatuses, caseTypes, priorities, incomes, ready, failed, retry, rows };
 }

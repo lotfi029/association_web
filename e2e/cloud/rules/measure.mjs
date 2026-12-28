@@ -1,6 +1,6 @@
 // The hard design rules (association_docs#232), measured on the page as it is drawn. Each rule is one function that runs inside
-// the page: `(l, w) => faults`, with `l` from `look.mjs` and `w` the window: `{ width, height, touch, phone, page }`, `touch` up
-// to 900px wide and `phone` up to 560. A fault is made by `l.fault(rule, element, 'what is wrong')`.
+// the page: `(l, w) => faults`, with `l` from `look.mjs` and `w` the window: `{ width, height, touch, page }`, `touch` up
+// to 900px wide. A fault is made by `l.fault(rule, element, 'what is wrong')`.
 // The numbers stand here and, for the letters, in `ink.mjs`.
 import { look } from './look.mjs';
 
@@ -106,21 +106,15 @@ export function touch(l, w) {
   });
 }
 
-/** One main button. On a page it ends the title's row, on the left; on a phone it stands above the bottom bar. In a window it is
+/** One main button. On a page it ends the title's row, on the left; up to 900px it stands above the bottom bar. In a window it is
  * the first of the buttons at the bottom, and «إلغاء» or «إغلاق» is the last. */
 export function main(l, w) {
   const out = [];
-  const swatch = document.createElement('i');
-  swatch.style.background = 'var(--accent)';
-  document.body.append(swatch);
-  const accent = getComputedStyle(swatch).backgroundColor;
-  swatch.remove();
   const buttons = l.controls.filter((c) => c.kind === 'button' && !c.pager);
-  const isMain = (c) => l.css(c.el).backgroundColor === accent;
   const level = (a, b) => Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > Math.min(a.r.height, b.r.height) / 2;
 
   if (l.root.matches('[role="dialog"]')) {
-    const mains = buttons.filter((c) => isMain(c) && !c.row);
+    const mains = l.mains(l.root);
     for (const c of mains.slice(1)) out.push(l.fault('main', c.el, 'a second main button in one window'));
     const first = mains[0];
     if (!first) return out;
@@ -143,20 +137,14 @@ export function main(l, w) {
   // A page has one place for it. The catalogue of parts shows many tops of a page: each of them is one.
   const places = w.page === 'design-system' ? l.root.querySelectorAll('ams-page-header, ams-record-top, ams-module-home, ams-list-frame') : [l.root.querySelector('main') ?? l.root];
   for (const place of places) {
-    // A card with a save button, a row and a window keep their own.
-    const own = (el) => {
-      for (let up = el.parentElement; up && up !== place; up = up.parentElement) if (parseFloat(l.css(up).borderTopLeftRadius) >= 8 && l.painted(up) && up.offsetHeight >= 56) return true;
-      return !!el.closest('[role="dialog"]');
-    };
-    const mains = buttons.filter((c) => place.contains(c.el) && isMain(c) && !c.row && !own(c.el));
+    const mains = l.mains(place);
     for (const c of mains.slice(1)) out.push(l.fault('main', c.el, `a second main button; the first is «${mains[0].name}»`));
     const first = mains[0];
     const title = [...place.querySelectorAll('h1')].find(l.visible);
     if (!first || !title) continue;
-    if (w.phone) {
+    if (w.touch) {
       if (w.page === 'design-system') continue; // there the phone's place is inside a sample, not on the screen
-      const bar = [...document.querySelectorAll('nav')].map(l.box).find((r) => r.height > 0 && r.height < 90 && r.width >= l.vw - 1 && r.bottom >= innerHeight - 1);
-      const room = (bar?.top ?? innerHeight) - first.r.bottom;
+      const room = l.floor - first.r.bottom;
       if (room < 0 || room > 24) out.push(l.fault('main', first.el, `${Math.round(room)}px above the bottom bar, not fixed on it`));
       continue;
     }
@@ -196,7 +184,7 @@ export function letters(l, w) {
 
 /** Every rule that is measured, in the order of the report. A new one is added here and broken once in `self-test.mjs`. */
 export const RULES = { heights, row, cut, cards, touch, main };
-/** `letters` needs a picture too, and `scrolling` comes with the page frame (`scrolling.mjs`). */
+/** `letters` needs a picture too, and `scrolling` has a file of its own (`scrolling.mjs`). */
 export const RULE_NAMES = ['letters', ...Object.keys(RULES), 'scrolling'];
 
 /** The code that puts the rules into a page, as `window.__measure(window)`. */

@@ -5,7 +5,8 @@
 //   2. A run's old address opens its line on that run.
 //   3. The Cook makes a KPROOF line with no window on top (association_docs#92):
 //      «بدء الإنتاج» is one click, and finishing as planned is two. On a phone fewer are made: what is left goes back in two
-//      parts. Then «صرف» opens a hand-out with the line's meal chosen.
+//      parts, and the first answer about the first part is lost: pressing again returns it once. Then «صرف» opens a hand-out
+//      with the line's meal chosen.
 //   4. Before the Cook makes the desktop line, the KitchenManager edits its materials and costs in their rows (association_docs#90):
 //      an extra and another cost are added, the extra is changed, both are removed, with no second window; it ends «جاهز» again.
 //      The first answer about the extra is lost: adding it again adds no second one.
@@ -220,9 +221,17 @@ async function make(browser, device, lineId) {
     const back = page.locator(`${id('line-leftovers')} [role="group"]`).first().getByLabel('يُرجع');
     const left = Number(await back.inputValue());
     await back.fill(String(Math.round(left * 500) / 1000));
+    // The API returns it, its answer is lost, and the line does not show it until the button is pressed again.
+    const lost = await loseAnswer(page, `/api/kitchen/production-lines/${lineId}/return-leftover`, [`/api/kitchen/production-lines/${lineId}`]);
+    await main.click();
+    const said = await page.locator(id('drawer-window')).getByText(SAFE_TO_REPEAT).waitFor({ timeout: 15000 }).then(() => true, () => false);
+    await settled(page);
+    proof.check(`${who}: a lost answer: the line says that returning again is safe`, said);
     await press('a part of what is left goes back', 'إرجاع للمخزن', 'return-leftover', 'return');
     const rest = Number(await back.inputValue());
     proof.check(`${who}: the rest is filled in`, rest > 0 && rest < left, `${left} → ${rest}`);
+    const half = Math.round(left * 500) / 1000;
+    proof.check(`${who}: a lost answer: returned again, it went back once`, lost.once() && Math.abs(left - half - rest) < 0.0005, `${lost.told()}, ${left} − ${half} → ${rest}`);
     await press('the rest goes back', 'إرجاع للمخزن', 'return-leftover', 'done');
   }
 

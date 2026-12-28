@@ -43,14 +43,14 @@ export interface AfterAct<T> {
   /** The call was refused, or its answer was lost. */
   readonly refused?: () => void;
   /** Its answer was lost, and the line has been read again since: true when the line shows that this very request was made, and
-   * what was sent then must not stay ready to send. Asked again after each read until then. */
+   * what was sent then must not stay ready to send. Asked again after each read until then. Only a step with a number has it. */
   readonly reread?: () => boolean;
   /** The step whose one-time number it is sent with: pressing again is safe while the line still holds that number. */
   readonly once?: OnceId;
 }
 
 /** The steps the API does once for each number; every order received has its own. */
-export type OnceId = 'buy' | 'extra' | 'other-cost' | 'meals-out' | 'meals-back' | `receive ${string}`;
+export type OnceId = 'buy' | 'extra' | 'other-cost' | 'meals-out' | 'meals-back' | 'leftover' | `receive ${string}`;
 
 /** A step whose answer was lost. */
 interface LostStep {
@@ -167,10 +167,9 @@ export class LineStore {
     return !!made;
   }
 
-  /** The steps whose answer was lost, each watched by itself until a read shows that it was made, or it is sent again. The one
-   * without a number is under null. */
-  private readonly lostSteps = signal<ReadonlyMap<OnceId | null, LostStep>>(new Map());
-  private watch(id: OnceId | null, step: LostStep | null): void {
+  /** The steps whose answer was lost, each watched by itself until a read shows that it was made, or it is sent again. */
+  private readonly lostSteps = signal<ReadonlyMap<OnceId, LostStep>>(new Map());
+  private watch(id: OnceId, step: LostStep | null): void {
     this.lostSteps.update((all) => {
       const next = new Map(all);
       if (step) next.set(id, step);
@@ -181,10 +180,9 @@ export class LineStore {
   /** The last step that a read showed to be made: its part starts over. */
   readonly made = signal<{ readonly id: OnceId } | null>(null);
   /** Once the line shows that a step was made, its number is spent: the next press is a step of its own. */
-  private settle(id: OnceId | null, { made, done }: LostStep): void {
+  private settle(id: OnceId, { made, done }: LostStep): void {
     if (!made()) return;
     this.watch(id, null);
-    if (!id) return;
     this.once(id).renew();
     this.made.set({ id });
     if (this.sayDone(id, done)) return;
@@ -419,26 +417,25 @@ export class LineStore {
   ): Promise<void> {
     const { once, reread } = after;
     const step = once ? { id: once, number: this.once(once).number } : null;
-    const watched = !!step || !!reread;
     await this.calls.run(async (here) => {
       this.failure.set(null);
       try {
         const answer = await firstValueFrom(call(), { defaultValue: null as T });
         this.toast.show(typeof success === 'string' ? success : success(answer), 'success');
         if (!here()) return;
-        if (watched) this.watch(once ?? null, null);
+        if (once) this.watch(once, null);
         after.done?.(answer);
         this.reload();
       } catch (e) {
         if (noAnswer(e)) {
           if (!this.sayLost(lost, here, step)) return;
-          if (reread && (!step || this.holds(step))) this.watch(once ?? null, { made: reread, done: lost });
+          if (once && reread && this.holds(step)) this.watch(once, { made: reread, done: lost });
           this.reload();
         } else {
           if (!here()) return;
           this.failure.set(e instanceof HttpErrorResponse ? this.errors.messageFor(e) : 'تعذّر الحفظ.');
           if (savedBefore(e)) {
-            if (watched) this.watch(once ?? null, null);
+            if (once) this.watch(once, null);
             this.reload();
           }
           // The server said no: someone else may have started or received the order.

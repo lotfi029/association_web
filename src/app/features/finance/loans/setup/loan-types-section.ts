@@ -29,8 +29,8 @@ import { LoanProductDrawer, ProductDrawerMode } from './loan-product-drawer';
 
 const COLUMNS: readonly TableColumn[] = [
   { key: 'name', label: 'اسم التمويل', stackRole: 'main' },
-  { key: 'due', label: 'المستحق' },
-  { key: 'borrowers', label: 'المستفيدون والتحصيل' },
+  { key: 'due', label: 'المستحق', stackRole: 'wide' },
+  { key: 'borrowers', label: 'المستفيدون والتحصيل', stackRole: 'wide' },
   { key: 'status', label: 'الحالة', stackRole: 'end' },
 ];
 const ACTIONS: TableColumn = { key: 'actions', label: 'إجراءات', stackRole: 'action' };

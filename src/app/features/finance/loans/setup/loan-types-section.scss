@@ -1,12 +1,54 @@
-// Two lines of figures in a cell, each with its name before it: a figure never breaks.
-.fact {
-  display: block;
+@use '../../../../../styles/breakpoints' as bp;
+
+// The figures of a cell, each with its name before it, on two lines at most. None is ever cut: a table without the room for them
+// becomes cards, and on a phone each figure has a line of its own.
+.facts {
+  display: grid;
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: 0 var(--s3);
+  margin: 0;
   font-size: var(--fs-sm);
-  color: var(--text-2);
+  font-weight: 400;
   white-space: nowrap;
 
-  b {
+  &--lines {
+    grid-auto-flow: row;
+  }
+
+  &--three {
+    grid-auto-flow: row;
+    grid-template-columns: auto auto;
+
+    > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  div {
+    display: flex;
+    gap: var(--s1);
+  }
+
+  dt {
+    color: var(--text-2);
+  }
+
+  dd {
+    margin: 0;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--text);
+  }
+
+  @include bp.bp-phone {
+    grid-auto-flow: row;
+    grid-template-columns: minmax(0, 1fr);
+    justify-content: stretch;
+    white-space: normal;
+
+    div {
+      flex-wrap: wrap;
+    }
   }
 }

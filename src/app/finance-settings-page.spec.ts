@@ -151,7 +151,8 @@ describe('the finance settings', () => {
   it('a loan type shows every one of its figures, each with its label, and its three buttons', async () => {
     const used = { ...PRODUCT, isLocked: true, borrowerCount: 3, collected: 1800, remaining: 30600 };
     await open(ADMIN, '/finance/settings?tab=loan-types', { [PRODUCTS]: [used] });
-    const row = root().querySelector('[data-testid="products-table"] tr[data-product="ماشية"]')!;
+    const row = root().querySelector('[data-testid="products-table"] tr[data-row-id="p1"]')!;
+    expect(words(row)).toContain('ماشية');
     const facts = [...row.querySelectorAll('dl > div')].map((d) => [words(d.querySelector('dt')), words(d.querySelector('dd'))]);
     expect(facts.map(([label]) => label)).toEqual(['القيمة', 'الخصم', 'الشهور', 'صافي المستحق', 'القسط المقرر', 'المستفيدون', 'المحصل', 'المتبقي']);
     for (const [i, figure] of ['12,000.00', '10', '12', '10,800.00', '900.00', '3', '1,800.00', '30,600.00'].entries()) expect(facts[i][1]).toContain(figure);
@@ -281,9 +282,11 @@ describe('the finance settings', () => {
 
     it('the search finds a centre by one of its villages', async () => {
       await open(ADMIN, '/finance/settings?tab=centers');
-      await page.type(page.field('بحث'), 'النزله');
+      const search = root().querySelector<HTMLInputElement>('input[type="search"][aria-label="بحث"]')!;
+      expect(search.placeholder).toBe('ابحث باسم المركز أو القرية');
+      await page.type(search, 'النزله');
       expect(page.all('[data-center]')).toHaveLength(1);
-      await page.type(page.field('بحث'), 'سنورس');
+      await page.type(search, 'سنورس');
       expect(words(root())).toContain('لا نتائج للبحث.');
     });
 

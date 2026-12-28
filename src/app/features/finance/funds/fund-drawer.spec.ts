@@ -424,8 +424,11 @@ describe('FundDrawer', () => {
     expect(w.text(w.el)).toContain('160.00');
     const rows = [...w.el.querySelectorAll<HTMLElement>('[data-testid="fund-pockets"] li')];
     expect(rows.map(w.text)).toEqual(['برنامج أ 60.00 ج.م.', 'برنامج ب مغلق 0.00 ج.م.']);
+    // The button for the keyboard, and the whole row for the mouse.
     await w.click(rows[0].querySelector('button'));
-    expect(calls.some((c) => c.url === `${API}/p1`)).toBe(true);
+    expect(calls.filter((c) => c.url === `${API}/p1`)).toHaveLength(1);
+    await w.click(rows[1]);
+    expect(calls.some((c) => c.url === `${API}/p2`)).toBe(true);
   });
 
   it('a pocket has no settings and closes with its program; a closed one says so', async () => {

@@ -42,7 +42,7 @@
               <div class="row-name">
                 <div>
                   <b class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</b>
-                  <span class="ams-row__sub"><span dir="ltr">{{ row.number }}</span>@if (row.type === 'Bank' && row.bankName) { · {{ row.bankName }} }</span>
+                  <span class="ams-row__sub" [title]="row.number + (row.type === 'Bank' && row.bankName ? ' · ' + row.bankName : '')"><span dir="ltr">{{ row.number }}</span>@if (row.type === 'Bank' && row.bankName) { · {{ row.bankName }} }</span>
                 </div>
                 @if (row.isMain) {
                   <ams-pill variant="accent" data-testid="account-main">الرئيسية</ams-pill>

@@ -12,9 +12,10 @@ import type { EmployeeDetail } from '../models/employee.model';
 import { EmployeeProfilePage } from '../profile/employee-profile-page';
 import { EmployeeRecord } from './employee-record';
 
-@Component({ selector: 'app-exceptions-stub', template: '<p>مصفوفة {{ employee() }} {{ readOnly() }}</p><input aria-label="علامة" />' })
+@Component({ selector: 'app-exceptions-stub', template: '<p>استثناءات {{ employee() }} {{ personName() }} {{ readOnly() }}</p><input aria-label="علامة" />' })
 class ExceptionsStub {
   readonly employee = input<string | null>(null);
+  readonly personName = input('');
   readonly readOnly = input(false);
 }
 
@@ -139,7 +140,7 @@ describe('EmployeeRecord', () => {
     const { root, press } = await open(ADMIN);
     expect(root.querySelector('app-exceptions-stub')).toBeNull();
     await press('الصلاحيات الخاصة');
-    expect(root.querySelector('app-exceptions-stub')?.textContent).toContain('مصفوفة e1 false');
+    expect(root.querySelector('app-exceptions-stub')?.textContent).toContain('استثناءات e1 منى السيد false');
     root.querySelector<HTMLInputElement>('app-exceptions-stub input')!.value = 'x';
     await press('الملف');
     expect(root.querySelector<HTMLElement>('[data-testid="employee-exceptions"]')!.hidden).toBe(true);
@@ -167,7 +168,7 @@ describe('EmployeeRecord', () => {
   it('and their exceptions only show', async () => {
     const { press, root, why } = await open([...HR, `${E}AssignPermissions`], { people: { e1: person({ mayManage: false }) } });
     await press('الصلاحيات الخاصة');
-    expect(root.querySelector('app-exceptions-stub')?.textContent).toContain('مصفوفة e1 true');
+    expect(root.querySelector('app-exceptions-stub')?.textContent).toContain('استثناءات e1 منى السيد true');
     expect(why()).toContain('أو صلاحياته');
   });
 

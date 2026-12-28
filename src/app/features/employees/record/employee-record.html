@@ -172,7 +172,7 @@
       @if (exceptionsFor(); as id) {
         <section class="overrides-card" [hidden]="tab() !== 'exceptions'" data-testid="employee-exceptions">
           @if (overrides(); as screen) {
-            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, readOnly: above() }" />
+            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, personName: name(), readOnly: above() }" />
           } @else {
             <p class="rec-note">جارٍ التحميل…</p>
           }

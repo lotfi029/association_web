@@ -1,6 +1,6 @@
 import type { PillVariant } from '@ui/pill/pill';
 import { countAr } from '@util/date';
-import { enumLabel } from '@util/enum-labels';
+import { PERMISSION_MODULES, permissionModuleAr } from '@util/permission-modules';
 import type { PermissionCatalogEntry, RoleSummary } from './models/role.model';
 
 /** The groups of «الأدوار والصلاحيات»: the areas of the roles plan (the API's `RoleAreas`), then the association's own roles. */
@@ -36,16 +36,6 @@ export const roleDescription = (role: Pick<RoleSummary, 'description'>): string 
 export const membersAr = (n: number): string => (n === 0 ? 'لا أعضاء' : countAr(n, 'عضو واحد', 'عضوان', 'أعضاء', 'عضوًا'));
 export const permissionsAr = (n: number): string => (n === 0 ? 'بلا صلاحيات' : countAr(n, 'صلاحية واحدة', 'صلاحيتان', 'صلاحيات', 'صلاحية'));
 
-/** The modules as their pages name them. The families' permissions are `Inventory.Beneficiaries.*` in the API, for its age. */
-const MODULES: readonly { readonly label: string; readonly prefixes: readonly string[] }[] = [
-  { label: 'الموارد البشرية', prefixes: ['HR.'] },
-  { label: 'الأدوار والإعدادات', prefixes: ['Identity.', 'Settings.'] },
-  { label: 'الأسر والكفالات', prefixes: ['Inventory.Beneficiaries.', 'Beneficiaries.'] },
-  { label: 'المخزون', prefixes: ['Inventory.'] },
-  { label: 'المطبخ', prefixes: ['Kitchen.'] },
-  { label: 'الحسابات', prefixes: ['Finance.'] },
-];
-
 export interface ModuleShare {
   readonly label: string;
   readonly held: number;
@@ -55,11 +45,11 @@ export interface ModuleShare {
 /** What a role covers in each module, the modules it does not reach left out. */
 export function moduleShares(effective: readonly string[], catalog: readonly PermissionCatalogEntry[]): readonly ModuleShare[] {
   const held = new Set(effective);
-  const shares = new Map(MODULES.map((m) => [m.label, { held: 0, total: 0 }]));
-  for (const { permission, module } of catalog) {
-    const label = MODULES.find((m) => m.prefixes.some((p) => permission.startsWith(p)))?.label ?? enumLabel('permissionModule', module);
+  const shares = new Map(PERMISSION_MODULES.map((m) => [m.label, { held: 0, total: 0 }]));
+  for (const entry of catalog) {
+    const label = permissionModuleAr(entry);
     const share = shares.get(label) ?? { held: 0, total: 0 };
-    shares.set(label, { held: share.held + (held.has(permission) ? 1 : 0), total: share.total + 1 });
+    shares.set(label, { held: share.held + (held.has(entry.permission) ? 1 : 0), total: share.total + 1 });
   }
   return [...shares].map(([label, share]) => ({ label, ...share })).filter((s) => s.held > 0);
 }

@@ -1,0 +1,68 @@
+<h3>الصلاحيات الخاصة</h3>
+<p class="exc-note">ما يُمنح لهذا الموظف وحده، أو يُمنع عنه وحده، فوق أدواره.</p>
+
+@if (failure(); as msg) {
+  <p class="exc-error" role="alert">{{ msg }}</p>
+} @else if (!rules()) {
+  <p class="exc-note" role="status">جارٍ التحميل…</p>
+} @else {
+  @if (rows().length) {
+    <ul class="exc-list">
+      @for (row of rows(); track row.permission) {
+        <li data-testid="exception">
+          <div class="exc-text">
+            <div class="exc-name">
+              <strong>{{ row.label }}</strong>
+              <ams-pill [variant]="row.tone">{{ row.state }}</ams-pill>
+            </div>
+            <span>{{ row.about }}</span>
+            <small>وضعه {{ row.author }} · {{ row.end }}</small>
+            @if (canChange() && !row.mayCancel) {
+              <small>إلغاء هذا المنع لمن يملك الصلاحية نفسها وما يعتمد عليها. اطلبه من مدير النظام.</small>
+            }
+          </div>
+          @if (canChange() && row.mayCancel) {
+            <ams-button variant="secondary" [aria-label]="'إلغاء الاستثناء: ' + row.label" (click)="askCancel(row.permission)">إلغاء الاستثناء</ams-button>
+          }
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="exc-note" data-testid="exceptions-none">لا استثناءات: يستطيع ما في أدواره فقط.</p>
+  }
+  @if (canChange()) {
+    <div><ams-button variant="secondary" (click)="adding.set(true)" data-testid="exception-new">استثناء جديد</ams-button></div>
+  }
+}
+
+<ams-confirm-dialog
+  [open]="!!cancelling()"
+  (openChange)="!$event && cancelling.set(null)"
+  title="إلغاء الاستثناء"
+  [description]="question()"
+  confirmLabel="إلغاء الاستثناء"
+  [busy]="busy()"
+  (confirmed)="cancel()"
+>
+  @if (cancelError(); as msg) {
+    <p class="exc-error" role="alert">{{ msg }}</p>
+  }
+</ams-confirm-dialog>
+
+<ams-quick-create
+  [(open)]="adding"
+  title="استثناء جديد"
+  [subtitle]="personName()"
+  formKey="exception"
+  testId="exception-create"
+  [showMore]="false"
+  [saveLabel]="form()?.mode() === 'deny' ? 'منع' : 'منح'"
+  [danger]="form()?.mode() === 'deny'"
+  [busy]="form()?.busy() ?? false"
+  [dirty]="form()?.dirty() ?? false"
+  (saved)="form()?.submit()"
+>
+  @if (adding() && rules(); as rules) {
+    <app-exception-form [employeeId]="employee()" [rules]="rules" (saved)="onSaved()" />
+  }
+</ams-quick-create>

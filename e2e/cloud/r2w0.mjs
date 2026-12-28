@@ -3,7 +3,7 @@
 //   1. FinanceManager, Accountant, LoansOfficer, KitchenAccountant: nav = the IA (`core/nav/ia.ts`) for the token's
 //      permissions; the LoansOfficer sees only Home + «القرض الحسن»; every new page × tab opens (its placeholder) with
 //      zero 403 and no /not-authorized bounce.
-//   2. Admin: the per-employee permission matrix lists the catalog of 200, the rev. 2 module headings in Arabic.
+//   2. Admin: «الصلاحيات الخاصة» of an employee opens.
 import { collectNav, expectedNav, hubTabs, launch, login, openOverrides, Proof, tabSel, tokenClaims, visit } from './login.mjs';
 
 const proof = new Proof('r2w0');
@@ -44,16 +44,10 @@ try {
     await s.context.close();
   }
 
-  // Admin: the permission matrix = 195 rows (INV3: was 200)
+  // Admin: a person's exceptions (the matrix that listed the catalog here is gone, association_docs#180)
   const s = await login(browser, 'Admin');
   await openOverrides(s.page);
-  const rows = await s.page.locator('.ams-pm__row').count();
-  const text = await s.page.locator('body').innerText();
-  proof.check('Admin: «الصلاحيات الخاصة» matrix rows = catalog 195 (INV3)', rows === 195, `${rows} rows`);
-  for (const label of ['القرض الحسن', 'التسويات البسيطة']) { // RAP (2026-12): − «الأصول الثابتة», «ترحيل الرواتب»
-    proof.check(`Admin: the matrix names «${label}»`, text.includes(label), '');
-  }
-  await proof.step(s, 'permissions matrix (195)');
+  await proof.step(s, 'the exceptions of an employee');
   await s.context.close();
 } catch (e) {
   proof.fail(`crash: ${e?.stack ?? e}`);

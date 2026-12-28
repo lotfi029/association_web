@@ -70,6 +70,54 @@
     font-size: 13px;
     color: var(--text-3);
   }
+
+  // Options with a second line: full rows under each other.
+  &--rows &__list {
+    display: block;
+    max-height: 272px;
+    padding: 0;
+    border: 1px solid var(--border-card);
+    border-radius: var(--r-input);
+  }
+
+  &--rows &__row {
+    display: flex;
+    gap: var(--s3);
+    min-height: 44px;
+    padding: var(--s2) var(--s4);
+    border: 0;
+    border-radius: 0;
+
+    &:not(:first-child) {
+      border-top: 1px solid var(--border);
+    }
+
+    &:has(input:focus-visible) {
+      outline-offset: -2px;
+    }
+
+    input {
+      flex: none;
+      width: 18px;
+      height: 18px;
+    }
+  }
+
+  &__text {
+    flex: 1;
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    strong {
+      font-weight: 500;
+      font-size: var(--fs-body);
+    }
+
+    span {
+      color: var(--text-2);
+    }
+  }
 }
 
 // The field error line (ams-field styles it inside its own view only).

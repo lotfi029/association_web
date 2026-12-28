@@ -1,10 +1,15 @@
 import { Component, computed, input, model, signal } from '@angular/core';
+import { AmsPill } from '@ui/pill/pill';
 
 export interface CheckListOption {
   readonly value: string;
   readonly label: string;
   /** Shown but not checkable unless already checked (an inactive case type a beneficiary still holds). */
   readonly disabled?: boolean;
+  /** A second line under the label. With one, the options are full rows under each other, not chips. */
+  readonly note?: string;
+  /** A word of warning at the end of the option. */
+  readonly mark?: string;
 }
 
 let checkListIds = 0;
@@ -17,8 +22,9 @@ let checkListIds = 0;
  */
 @Component({
   selector: 'ams-check-list',
+  imports: [AmsPill],
   template: `
-    <fieldset class="ams-checks" [attr.aria-describedby]="hintId" [disabled]="disabled()">
+    <fieldset class="ams-checks" [class.ams-checks--rows]="rows()" [attr.aria-describedby]="hintId" [disabled]="disabled()">
       <legend>{{ label() }}</legend>
       @if (options().length > searchAt()) {
         <input
@@ -40,13 +46,20 @@ let checkListIds = 0;
               (change)="toggle(o.value, $any($event.target).checked)"
               (blur)="touched.set(true)"
             />
-            <span>{{ o.label }}</span>
+            @if (o.note) {
+              <span class="ams-checks__text"><strong>{{ o.label }}</strong><span>{{ o.note }}</span></span>
+            } @else {
+              <span>{{ o.label }}</span>
+            }
+            @if (o.mark) {
+              <ams-pill variant="warning">{{ o.mark }}</ams-pill>
+            }
           </label>
         } @empty {
-          <span class="ams-checks__empty">لا خيارات.</span>
+          <span class="ams-checks__empty">{{ emptyText() }}</span>
         }
       </div>
-      <span class="ams-checks__hint" [id]="hintId">{{ hint() }}</span>
+      <span class="ams-checks__hint" [id]="hintId" [attr.role]="summary() ? 'status' : null">{{ summary() ?? hint() }}</span>
       @if (errorText(); as msg) {
         <span class="ams-fgroup__error" role="alert">{{ msg }}</span>
       }
@@ -64,7 +77,11 @@ export class AmsCheckList {
   readonly disabled = input(false);
   /** Show the error before any interaction (a submit was tried). */
   readonly showErrors = input(false);
+  readonly emptyText = input('لا خيارات.');
+  /** What is chosen, in place of the count: for a caller that narrows `options` itself, so a choice out of sight is named. */
+  readonly summary = input<string | null>(null);
   readonly value = model<readonly string[]>([]);
+  protected readonly rows = computed(() => this.options().some((o) => o.note));
 
   protected readonly hintId = `ams-checks-hint-${++checkListIds}`;
   protected readonly query = signal('');

@@ -2,6 +2,10 @@
 import { createRequire } from 'node:module';
 import { NOW } from './answers.mjs';
 
+// What a computer has must not change what is measured. A CI machine has no mouse, so a part that asks `(hover: none)` grew there;
+// and each system hints letters its own way, which moved them half a pixel. The check always has a mouse and no hinting.
+const SAME_EVERYWHERE = ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', '--font-render-hinting=none'];
+
 /** Playwright from `e2e/cloud/node_modules`, or the one the computer has. */
 export async function launch() {
   let chromium;
@@ -11,7 +15,7 @@ export async function launch() {
     throw new Error('Playwright is not installed: npm ci --prefix e2e/cloud, then npx --prefix e2e/cloud playwright install chromium');
   }
   // A computer whose Chromium is not the one this Playwright pins names it here instead of downloading another.
-  return chromium.launch({ headless: true, executablePath: process.env.AMS_CHROMIUM_PATH || undefined });
+  return chromium.launch({ headless: true, executablePath: process.env.AMS_CHROMIUM_PATH || undefined, args: SAME_EVERYWHERE });
 }
 
 /** In the page, before the app starts: counts the reads in flight and what the page changed last, and stops the movement.

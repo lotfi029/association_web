@@ -57,10 +57,10 @@ const STEP = 50;
       </ng-template>
       <div class="ticks__more">
         @if (shown().length < rows().length) {
-          <ams-button size="sm" data-testid="ticks-more" (click)="limit.set(limit() + step)">عرض المزيد ({{ rows().length - shown().length }})</ams-button>
+          <ams-button data-testid="ticks-more" (click)="limit.set(limit() + step)">عرض المزيد ({{ rows().length - shown().length }})</ams-button>
         }
         @if (editable() && ticked() < rows().length) {
-          <ams-button size="sm" variant="ghost" [disabled]="disabled()" data-testid="ticks-all" (click)="tickAll.emit()">تعليم كل الحركات</ams-button>
+          <ams-button variant="ghost" [disabled]="disabled()" data-testid="ticks-all" (click)="tickAll.emit()">تعليم كل الحركات</ams-button>
         }
       </div>
     } @else {

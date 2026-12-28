@@ -101,9 +101,9 @@
           </table>
         </div>
         @if (hasPaidRuns()) {
-          <button type="button" class="chip-link" data-testid="schedule-expand" (click)="scheduleExpanded.set(!scheduleExpanded())">
-            {{ scheduleExpanded() ? 'اجمع الأقساط المدفوعة' : 'عرض كل الأقساط' }}
-          </button>
+          <ams-button variant="secondary" [expanded]="scheduleExpanded()" data-testid="schedule-expand" (click)="scheduleExpanded.set(!scheduleExpanded())">{{
+            scheduleExpanded() ? 'اجمع الأقساط المدفوعة' : 'عرض كل الأقساط'
+          }}</ams-button>
         }
       </section>
 
@@ -113,46 +113,34 @@
           <p class="note" data-testid="loan-opening-line">{{ d.openingLine }}</p>
         }
         @if (d.payments.length) {
-          <div class="table-wrap" tabindex="0" role="region" aria-label="سجل التحصيلات">
-            <table class="lines ams-cards-phone" data-testid="loan-payments">
-              <caption class="sr-only">سجل الأقساط المدفوعة</caption>
-              <thead>
-                <tr><th scope="col">المستند</th><th scope="col">تاريخ التحصيل</th><th scope="col" class="num">المدفوع</th><th scope="col" class="num">المقرر</th><th scope="col">التحقق</th><th scope="col">الحالة</th></tr>
-              </thead>
-              <tbody>
-                @for (p of d.payments; track p.transactionId) {
-                  <tr [class.reversed]="p.reversed">
-                    <td>
-                      @if (canViewTransactions()) {
-                        <a [routerLink]="['/finance/transactions']" [queryParams]="{ open: p.transactionId }" dir="ltr">{{ p.number }}</a>
-                      } @else {
-                        <span dir="ltr">{{ p.number }}</span>
-                      }
-                    </td>
-                    <td data-label="تاريخ التحصيل">{{ formatDateOnly(p.date) }}</td>
-                    <td class="num" data-label="المدفوع">{{ money(p.amount) }}</td>
-                    <td class="num" data-label="المقرر">{{ money(p.scheduled) }}</td>
-                    <td data-label="التحقق">
-                      <span class="chips">
-                        <ams-pill [variant]="checkPill(p.check).variant">{{ checkPill(p.check).label }}</ams-pill>
-                        @if (p.needsReview) {
-                          <ams-pill variant="warning">تحتاج مراجعة</ams-pill>
-                        }
-                      </span>
-                    </td>
-                    <td data-label="الحالة">
-                      <span class="chips">
-                        {{ enumLabel('transactionStatus', p.documentStatus) }}
-                        @if (p.reversed) {
-                          <ams-pill variant="archived">معكوس</ams-pill>
-                        }
-                      </span>
-                    </td>
-                  </tr>
+          <ams-table data-testid="loan-payments" label="سجل الأقساط المدفوعة" [stack]="true" [customizable]="false" [interactiveRows]="false" [columns]="paymentColumns" [rows]="d.payments" [rowId]="paymentId" [cellText]="paymentText">
+            <ng-template amsCellTemplate="number" let-p>
+              <span class="ln-doc">
+                @if (canViewTransactions()) {
+                  <a [class.undone]="p.reversed" [routerLink]="['/finance/transactions']" [queryParams]="{ open: p.transactionId }" dir="ltr">{{ p.number }}</a>
+                } @else {
+                  <span [class.undone]="p.reversed" dir="ltr">{{ p.number }}</span>
                 }
-              </tbody>
-            </table>
-          </div>
+              </span>
+            </ng-template>
+            <ng-template amsCellTemplate="amount" let-p><span class="num" [class.undone]="p.reversed">{{ money(p.amount) }}</span></ng-template>
+            <ng-template amsCellTemplate="check" let-p>
+              <span class="row-marks">
+                <ams-pill [variant]="checkPill(p.check).variant">{{ checkPill(p.check).label }}</ams-pill>
+                @if (p.needsReview) {
+                  <ams-pill variant="warning">تحتاج مراجعة</ams-pill>
+                }
+              </span>
+            </ng-template>
+            <ng-template amsCellTemplate="status" let-p>
+              <span class="row-marks">
+                {{ enumLabel('transactionStatus', p.documentStatus) }}
+                @if (p.reversed) {
+                  <ams-pill variant="archived">معكوس</ams-pill>
+                }
+              </span>
+            </ng-template>
+          </ams-table>
         } @else {
           <p class="muted" data-testid="loan-no-payments">لا تحصيل في هذا السجل بعد.</p>
         }
@@ -253,7 +241,7 @@
                 <span class="muted"> · {{ formatInstantCairo(w.writtenOffAtUtc) }}{{ w.writtenOffByName ? ' · ' + w.writtenOffByName : '' }}</span>
                 <div>السبب: {{ w.reason }}</div>
                 @if (w.hasAttachment) {
-                  <button type="button" class="btn-link" data-testid="loan-writeoff-file" (click)="download(w)"><bdi>{{ w.attachmentFileName ?? 'تنزيل المستند' }}</bdi></button>
+                  <ams-opener testId="loan-writeoff-file" (click)="download(w)"><bdi>{{ w.attachmentFileName ?? 'تنزيل المستند' }}</bdi></ams-opener>
                 }
                 @if (w.reversal; as r) {
                   <div data-testid="loan-writeoff-reversal">عُكس · <span class="muted">{{ formatInstantCairo(r.reversedAtUtc) }}{{ r.reversedByName ? ' · ' + r.reversedByName : '' }}</span> · السبب: {{ r.reason }}</div>
@@ -271,9 +259,9 @@
   }
 
   @if (loaded()) {
-    <div amsDrawerFoot class="tx-foot" data-testid="loan-actions">
+    <div amsDrawerFoot class="tx-foot" [class.tx-foot--page]="onPage" data-testid="loan-actions">
       @if (error(); as e) {
-        <p class="inline-error ln-foot__line" role="alert" data-testid="loan-action-error">
+        <p class="inline-error tx-foot__line" role="alert" data-testid="loan-action-error">
           {{ e }}
         </p>
       }

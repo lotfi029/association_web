@@ -110,7 +110,7 @@ try {
     '',
   );
   await lo.page
-    .locator('[data-testid="collections-table"] .ams-pager__size select')
+    .locator('main .ams-pager__size select')
     .selectOption('20');
   await lo.page.waitForLoadState('networkidle');
   await lo.page.waitForTimeout(500);
@@ -141,6 +141,7 @@ try {
   }
 
   // ─── 2. needsReview only ───────────────────────────────────────────────────────────────────────────────────
+  await lo.page.locator('[data-testid="filters-open"]').click();
   await lo.page.locator('[data-testid="needs-review-filter"]').check();
   await lo.page.waitForLoadState('networkidle');
   await lo.page.waitForTimeout(500);
@@ -162,10 +163,11 @@ try {
   );
   await proof.step(lo, 'collections › needs review');
   await lo.page.locator('[data-testid="needs-review-filter"]').uncheck();
+  await lo.page.keyboard.press('Escape');
 
   // ─── 3. this run's borrower: «معكوس», the links ────────────────────────────────────────────────────────────
   await lo.page
-    .locator('[data-testid="collections-filters"] .ams-fgroup:has(label:text-is("بحث")) input')
+    .locator('[data-testid="collections-search"]')
     .fill(TAG);
   await lo.page.waitForTimeout(900);
   await lo.page.waitForLoadState('networkidle');
@@ -207,7 +209,7 @@ try {
   const fm = await login(browser, 'FinanceManager');
   await visit(fm.page, `/finance/loans?tab=collections`);
   await fm.page
-    .locator('[data-testid="collections-filters"] .ams-fgroup:has(label:text-is("بحث")) input')
+    .locator('[data-testid="collections-search"]')
     .fill(TAG);
   await fm.page.waitForTimeout(900);
   await fm.page.waitForLoadState('networkidle');

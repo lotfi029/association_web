@@ -80,8 +80,8 @@ async function paths(browser, size, options) {
   log(`${size}: data ${world.tag}`);
   const s = await login(browser, 'Admin', options);
   const { page } = s;
-  const row = (loan) => page.locator(`[data-testid="worklist"] tr[data-loan="${loan.number}"]`);
-  const order = () => page.locator('[data-testid="worklist"] tr[data-loan]').evaluateAll((els) => els.map((e) => e.getAttribute('data-loan')));
+  const row = (loan) => page.locator(`[data-testid="worklist"] [data-row-id]:has([data-loan="${loan.number}"])`);
+  const order = () => page.locator('[data-testid="worklist"] [data-loan]').evaluateAll((els) => els.map((e) => e.getAttribute('data-loan')));
   const is = (got, loans) => JSON.stringify(got) === JSON.stringify(loans.map((l) => l.number));
 
   // 1. «المطلوب الآن»
@@ -102,13 +102,13 @@ async function paths(browser, size, options) {
   await page.screenshot({ path: join(OUT, `loans-now-${size}.png`), fullPage: true });
 
   if (phone) {
-    const cards = await page.locator('[data-testid="worklist"]').evaluate((table) => ({
-      head: getComputedStyle(table.querySelector('thead')).display,
-      low: [...table.querySelectorAll('tr[data-loan]')].filter((r) => !((r.querySelector('[data-next] button')?.getBoundingClientRect().height ?? 0) >= 44)).map((r) => r.getAttribute('data-loan')),
+    const cards = await page.locator('[data-testid="worklist"]').evaluate((list) => ({
+      table: list.querySelectorAll('table').length,
+      low: [...list.querySelectorAll('[data-row-id]')].filter((r) => !((r.querySelector('[data-next] button')?.getBoundingClientRect().height ?? 0) >= 44)).map((r) => r.querySelector('[data-loan]')?.getAttribute('data-loan')),
       width: document.documentElement.scrollWidth,
       screen: window.innerWidth,
     }));
-    proof.check('phone: every row is a card with its button, 44px tall', cards.head === 'none' && cards.low.length === 0, JSON.stringify(cards));
+    proof.check('phone: every row is a card with its button, 44px tall', cards.table === 0 && cards.low.length === 0, JSON.stringify(cards));
     proof.check('phone: nothing is wider than the screen', cards.width <= cards.screen, `${cards.width}/${cards.screen}`);
   }
 
@@ -137,8 +137,11 @@ async function paths(browser, size, options) {
     proof.check(`${size}: … counts its rows`, number(await tid(page.locator(`[data-view="${id}"]`), 'view-count').innerText()) === wanted.length, '');
   }
   if (!phone) {
+    await tid(page, 'filters-open').click();
     await tid(page, 'dash-filters').locator('.ams-fgroup:has(label:text-is("القرية")) select').selectOption(world.village);
     await settled(page);
+    await page.keyboard.press('Escape');
+    await tid(page, 'dash-filters').waitFor({ state: 'detached', timeout: 10000 });
     const u = new URL(page.url()).searchParams;
     proof.check('desktop: the village joins the centre and the list in the URL', u.get('village') === world.village && u.get('center') === world.center && u.get('show') === 'wait', page.url());
     proof.check('desktop: … and the read is for that village', s.net.some((c) => c.path.startsWith('/api/finance/loans?') && c.path.includes(`villageId=${world.village}`)), '');
@@ -178,7 +181,7 @@ async function paths(browser, size, options) {
   await page.locator('[data-view="open"]').click();
   await settled(page);
   proof.check(`${size}: «مفتوحة» leads to the loans that wait`, (await tid(page, 'loans-waiting-link').getAttribute('href'))?.includes('show=wait') === true, '');
-  await page.locator('.filters input[placeholder^="الاسم أو الرقم القومي"]').fill(d.soon.number);
+  await tid(page, 'loans-search').fill(d.soon.number);
   await proof.until(`${size}: the search finds one loan`, async () => (await page.locator('[data-testid="loans-table"] [data-next]').count()) === 1);
   await settled(page);
   proof.check(`${size}: with «تحصيل قسط»`, (await page.locator('[data-testid="loans-table"] [data-next="collect"]').count()) === 1, '');
@@ -208,11 +211,14 @@ async function paths(browser, size, options) {
   const flagged = await must('Admin', 'POST', `/api/finance/loans/${d.soon.id}/collections`, { date: today(), amount: 137, accountId: d.account, method: null, notes: 'KPROOF' });
   proof.check(`${size}: the collection is flagged for review`, flagged.needsReview === true, flagged.number);
   await visit(page, '/finance/loans?tab=collections');
+  await tid(page, 'filters-open').click();
   await tid(page, 'collections-filters').waitFor({ timeout: 15000 });
   const dates = page.locator('[data-testid="collections-filters"] .ams-range input');
   await fillDate(dates.nth(0), today());
   await fillDate(dates.nth(1), today());
-  await page.locator('[data-testid="collections-filters"] input[placeholder^="الاسم أو الرقم القومي"]').fill(d.soon.number);
+  await page.keyboard.press('Escape');
+  await tid(page, 'collections-filters').waitFor({ state: 'detached', timeout: 10000 });
+  await tid(page, 'collections-search').fill(d.soon.number);
   await settled(page);
   const inPeriod = await must('Admin', 'GET', `/api/finance/loans/collections?from=${today()}&to=${today()}&search=${d.soon.number}&page=1&pageSize=20`);
   await proof.until(`${size}: the picked period lists the API's collections`, async () => number(await tid(page, 'collections-count').innerText()) === inPeriod.totalCount && inPeriod.totalCount === 1, () => `${inPeriod.totalCount}`);

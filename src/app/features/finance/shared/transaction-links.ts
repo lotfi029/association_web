@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { TransactionLinks } from '@data/finance/models/transaction.model';
 
 /**
- * R2W-FU3 (A-1): the links a document carries, as small chips — never a category guess:
+ * R2W-FU3 (A-1): the links a document carries, as text in the line they stand in — never a category guess:
  * - «قرض LN_…» + the borrower → the loan page (`/finance/loans/:id`);
  * - «من ترحيل الرواتب» → plain text (RAP 2026-12: the payroll sheet page is gone; old documents still say where they
  *   came from).
@@ -35,15 +35,8 @@ import type { TransactionLinks } from '@data/finance/models/transaction.model';
     :host {
       display: contents;
     }
+    /* A long borrower's name wraps: it must not make a list wider than its place. */
     .tx-link {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--s1);
-      padding: var(--s1) var(--s2);
-      border: 1px solid var(--border);
-      border-radius: var(--r-pill);
-      font-size: var(--fs-label);
-      /* A long borrower's name wraps: it must not make a list wider than its place. */
       overflow-wrap: anywhere;
     }
   `,

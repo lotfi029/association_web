@@ -23,6 +23,7 @@ import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { NOT_IN_SCOPE, financeErrorMessage, isMoney, safeValue, transactionErrorMessage } from '../shared/finance-errors';
@@ -71,7 +72,7 @@ const REASON_MAX = 500;
 @Component({
   selector: 'app-transaction-drawer',
   imports: [
-    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsFundOffer, AmsIcon, AmsLeaveConfirm, AmsPill, AmsReasonDialog, ChangeFundDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
+    AmsNeedChips, AmsButton, AmsDrawer, AmsEffectBox, AmsFileDrop, AmsFundOffer, AmsIcon, AmsLeaveConfirm, AmsOpener, AmsPill, AmsReasonDialog, ChangeFundDialog, TransactionForm, RouterLink, TransactionLinksChips, TransactionPrint],
   templateUrl: './transaction-drawer.html',
   styleUrls: ['../shared/finance.scss', './transactions.scss', './transaction-drawer.scss'],
 })

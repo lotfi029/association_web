@@ -92,13 +92,14 @@ try {
 
   // ─── 4. search by national ID; CSV ────────────────────────────────────────────────────────────────────
   await visit(fm.page, '/finance/loans?tab=loans');
-  await fm.page.locator('.ams-fgroup:has(label:text-is("بحث")) input').fill(fin11.nationalId);
+  await fm.page.locator('[data-testid="loans-search"]').fill(fin11.nationalId);
   await fm.page.waitForTimeout(900);
   await fm.page.waitForLoadState('networkidle');
   const rowsText = await fm.page.locator('[data-testid="loans-table"] tbody tr').allInnerTexts();
   proof.check('search by a fin11 national ID → that loan', rowsText.length === 1 && rowsText[0].includes(fin11.number), rowsText.join(' / '));
   await proof.step(fm, 'loans › search by national ID');
-  const [download] = await Promise.all([fm.page.waitForEvent('download'), fm.page.click('[data-testid="loans-csv"]')]);
+  await fm.page.click('[data-testid="loans-more"]');
+  const [download] = await Promise.all([fm.page.waitForEvent('download'), fm.page.click('[data-action-id="csv"]')]);
   const csv = readFileSync(await download.path(), 'utf8');
   proof.check('CSV downloads with Arabic headers', csv.includes('رقم القرض') && csv.includes('صافي المستحق') && csv.includes(fin11.number), `${download.suggestedFilename()} ${csv.length} bytes`);
   await proof.step(fm, 'loans › CSV');

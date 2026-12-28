@@ -12,6 +12,8 @@ import { TransactionsPage } from './transactions-page';
 const LIST = '/api/finance/transactions';
 const FAMILIES = '/api/finance/lookups/beneficiaries';
 const VIEWS_KEY = 'ams.views.E1.ftx.register';
+/** The rows that fit: the fewest there are, as a test's window has no height. */
+const FIT = '5';
 
 const row = (id: string, more: Partial<Record<keyof TransactionSummary, unknown>> = {}) =>
   ({
@@ -174,7 +176,7 @@ describe('TransactionsPage', () => {
       for (const [label, id, params] of queries) {
         await press(label);
         expect(viewOn()).toEqual([id]);
-        expect(askedAll()).toEqual({ ...params, page: '1', size: '20' });
+        expect(askedAll()).toEqual({ ...params, page: '1', size: FIT });
         expect(address()).toEqual({ tab: 'register', ...params });
         expect(chips()).toEqual([]);
       }
@@ -182,7 +184,7 @@ describe('TransactionsPage', () => {
 
     it('open the old address of «تحتاج إجراء», which the finance home still links to', async () => {
       const { chips } = await open('&needsAction=true');
-      expect(askedAll()).toEqual({ needsAction: 'true', page: '1', size: '20' });
+      expect(askedAll()).toEqual({ needsAction: 'true', page: '1', size: FIT });
       expect(chips()).toEqual(['المطلوب: تحتاج إجراء']);
     });
 
@@ -195,7 +197,7 @@ describe('TransactionsPage', () => {
       const { el, press, viewOn } = await open();
       await press('عرضي');
       expect(viewOn()).toEqual(['u1']);
-      expect(askedAll()).toEqual({ ...every, page: '1', size: '20' });
+      expect(askedAll()).toEqual({ ...every, page: '1', size: FIT });
       expect(address()).toEqual({ tab: 'register', ...every });
       expect(el.querySelector<HTMLInputElement>('[data-testid="register-search"]')!.value).toBe('تبرع');
       expect(JSON.parse(localStorage.getItem(VIEWS_KEY)!)).toHaveLength(1);
@@ -231,7 +233,7 @@ describe('TransactionsPage', () => {
 
     it('come back from the address by name, and a chip takes off its own', async () => {
       const { el, settle, chips } = await open('&type=Income&accountId=A1&from=2026-12-01&fundId=F1');
-      expect(askedAll()).toEqual({ type: 'Income', accountId: 'A1', from: '2026-12-01', fundId: 'F1', page: '1', size: '20' });
+      expect(askedAll()).toEqual({ type: 'Income', accountId: 'A1', from: '2026-12-01', fundId: 'F1', page: '1', size: FIT });
       expect(chips()).toEqual(['الصندوق: صندوق', 'الحساب: الخزينة', 'النوع: قبض', 'من تاريخ: 01/12/2026']);
       el.querySelector<HTMLButtonElement>('.ams-chip button[aria-label="إزالة الخزينة"]')!.click();
       await settle();

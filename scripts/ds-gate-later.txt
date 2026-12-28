@@ -29,17 +29,6 @@ first-rules src/app/features/kitchen/store
 first-rules src/app/features/kitchen/supply
 first-rules src/app/features/kitchen-store
 
-# Finance
-first-rules src/app/features/finance/accounts
-first-rules src/app/features/finance/categories
-first-rules src/app/features/finance/funds
-first-rules src/app/features/finance/loans
-first-rules src/app/features/finance/reconciliations
-first-rules src/app/features/finance/reports
-first-rules src/app/features/finance/settings
-first-rules src/app/features/finance/shared
-first-rules src/app/features/finance/transactions
-
 # «الرئيسية», the settings and sign-in
 first-rules src/app/features/auth
 first-rules src/app/features/home

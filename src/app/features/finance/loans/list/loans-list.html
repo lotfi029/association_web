@@ -1,100 +1,81 @@
-<div class="pagehead">
-  <div>
-    <a class="frd-crumb" routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }">› الحسابات › القرض الحسن</a>
-    <h1>القروض</h1>
-    <p>كل أعمدة شيت «المستفيدين» — مع فلتر المركز والقرية والحالة والبحث. «المحصلة» تُعدّ بالمبلغ لا بعدد سطور التحصيل؛ ✎ = تاريخ تنفيذ معدّل يدويًا.</p>
-  </div>
-  <div class="pagehead__actions">
-    @if (canCollect() && readiness.state() === 'ok') {
-      <ams-button variant="primary" data-testid="loans-collect" (click)="collect.set({ loanId: null })">تحصيل قسط</ams-button>
-    }
-    @if (canManage() && readiness.state() === 'ok') {
-      <ams-button variant="secondary" data-testid="loans-new" (click)="openNew('new')">قرض جديد</ams-button>
-    }
-    @if (readiness.state() === 'ok') {
-      <ams-button variant="secondary" data-testid="loans-summary" (click)="summary.open('center')">ملخص القروض</ams-button>
-    }
-    <ams-button variant="ghost" data-testid="columns-toggle" (click)="chooserOpen.set(!chooserOpen())">الأعمدة ({{ shown().length }})</ams-button>
-    @if (canExport()) {
-      <ams-button variant="secondary" data-testid="loans-csv" [disabled]="exporting()" (click)="exportCsv()">تصدير CSV</ams-button>
-    }
-  </div>
-</div>
+<ams-page-frame>
+@if (blocked(); as b) {
+  <ams-card [flush]="true"><p class="note" [attr.data-testid]="b.testId">{{ b.text }}</p></ams-card>
+} @else {
+<ams-list-frame
+  heading="القروض"
+  testId="loans"
+  searchLabel="بحث"
+  searchPlaceholder="الاسم أو الرقم القومي أو التليفون أو رقم القرض"
+  [search]="searchText()"
+  [hasFilters]="true"
+  [filtersChosen]="chosen()"
+  [loading]="readiness.state() === 'loading' || !paging.sizeReady() || loans.isLoading()"
+  [failed]="listError() !== null"
+  [rowCount]="rows().length"
+  [errorMessage]="listError() ?? ''"
+  emptyTitle="لا قروض بهذه التصفية."
+  [emptyHint]="hints().show ? 'إعداد القرض الحسن غير مكتمل — راجع «ابدأ هنا» في «المطلوب الآن»' : ''"
+  (searchTyped)="onSearch($event)"
+  (filtersOpened)="filtersOpen.set(true)"
+  (retried)="loans.reload()"
+  (fitRows)="paging.fitTo($event)"
+>
+  <ams-menu-button listActions label="المزيد" icon="menu" variant="secondary" testId="loans-more" [items]="more()" (selected)="chooseMore($event)" />
+  @if (canManage()) {
+    <ams-button listActions variant="secondary" data-testid="loans-new" [disabled]="readiness.state() !== 'ok'" [reason]="notReady()" (click)="pressNew()">قرض جديد</ams-button>
+  }
+  @if (canCollect()) {
+    <ams-button listCreate variant="primary" data-testid="loans-collect" [disabled]="readiness.state() !== 'ok'" [reason]="notReady()" (click)="pressCollect()">تحصيل قسط</ams-button>
+  }
+  <ams-saved-views
+    listChosen
+    class="list-views"
+    [views]="views"
+    [counts]="viewCountsMap()"
+    [current]="currentQuery()"
+    [storageKey]="viewsStorage()"
+    (picked)="pickView($event)"
+    (viewsChanged)="onViewsChanged($event)"
+  />
+  @if (openView()) {
+    <p listChosen class="hint" data-testid="loans-waiting-hint">
+      «مفتوحة» هي القروض المصروفة التي لم تُسدَّد. <a routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard', show: 'wait' }" data-testid="loans-waiting-link">القروض التي تنتظر الصرف أو التفعيل</a>
+    </p>
+  }
+  @if (readiness.state() === 'error') {
+    <p listChosen class="note" role="status" data-testid="loan-readiness-error">{{ readinessError }}</p>
+  }
 
-@if (chooserOpen()) {
-  <ams-card heading="الأعمدة الظاهرة">
-    <div class="column-chooser" data-testid="column-chooser">
-      @for (c of allColumns; track c.key) {
-        <label class="check"><input type="checkbox" [checked]="shown().includes(c.key)" (change)="toggleColumn(c.key)" /> {{ c.label }}</label>
-      }
-    </div>
-  </ams-card>
-}
-
-<ams-saved-views
-  [views]="views"
-  [counts]="viewCountsMap()"
-  [current]="currentQuery()"
-  [storageKey]="viewsStorage()"
-  (picked)="pickView($event)"
-  (viewsChanged)="onViewsChanged($event)"
-/>
-
-<ams-card [flush]="true">
-  <div class="filters">
-    <ams-phone-filters>
-    <ams-field label="المركز" kind="select" [options]="centerOptions()" [value]="centerId()" (valueChange)="setCenter($event)" />
-    <ams-field label="القرية" kind="select" [options]="villageOptions()" [value]="villageId()" (valueChange)="villageId.set($event || null)" />
-    <ams-field label="المشروع" kind="select" [options]="projectOptions()" [value]="projectId()" (valueChange)="projectId.set($event || null)" />
-    <ams-field label="نوع التمويل" kind="select" [options]="productOptions()" [value]="productId()" (valueChange)="productId.set($event || null)" />
-    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event || null)" />
-    <ams-field label="حالة القرض" kind="select" [options]="lifecycleOptions" [value]="lifecycle()" (valueChange)="lifecycle.set($event || null)" />
-    </ams-phone-filters>
-    <ams-field label="بحث" placeholder="الاسم أو الرقم القومي أو التليفون أو رقم القرض" [value]="searchText()" (valueChange)="onSearch($event)" />
-  </div>
-  <div class="filters-foot">
-    <ams-button variant="ghost" size="sm" (click)="clear()">مسح التصفية</ams-button>
-  </div>
-</ams-card>
-
-@if (openView()) {
-  <p class="hint" data-testid="loans-waiting-hint">
-    «مفتوحة» هي القروض المصروفة التي لم تُسدَّد. <a routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard', show: 'wait' }" data-testid="loans-waiting-link">القروض التي تنتظر الصرف أو التفعيل</a>
-  </p>
-}
-@if (hints().show) {
-  <p class="setup-banner" role="note" data-testid="loan-setup-banner">
-    إعداد القرض الحسن غير مكتمل — <a routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }" data-testid="loan-setup-banner-link">راجع «ابدأ هنا» في «المطلوب الآن»</a>
-  </p>
-}
-@if (readiness.state() === 'error') {
-  <p class="note" role="status" data-testid="loan-readiness-error">{{ readinessError }}</p>
-}
-<ams-card [flush]="true">
-  @if (blocked(); as b) {
-    <p class="note" [attr.data-testid]="b.testId">{{ b.text }}</p>
-  } @else if (readiness.state() === 'loading' || (loans.isLoading() && !loans.hasValue())) {
-    <div class="loading">جارٍ التحميل…</div>
-  } @else if (listError(); as msg) {
-    <ams-empty [message]="msg" />
-  } @else if (total() === 0) {
-    <ams-empty message="لا قروض بهذه التصفية." />
-  } @else {
-    <ams-paged-table
-      data-testid="loans-table"
-      [columns]="columns()"
-      [rows]="rows()"
-      [rowId]="rowId"
-      [cellText]="cellText"
-      [page]="paging.page()"
-      [pageSize]="paging.pageSize()"
-      [totalCount]="total()"
-      (pageChanged)="paging.changed($event)"
-      (rowClicked)="open($event)"
-    >
-      <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
-      <ng-template amsCellTemplate="nid" let-row><span dir="ltr">{{ row.nationalId }}</span></ng-template>
-      <ng-template amsCellTemplate="status" let-row>
+  <!-- These two scroll with the rows: a small laptop has no room for them over the list. -->
+  @if (hints().show) {
+    <p class="setup-banner" role="note" data-testid="loan-setup-banner">
+      إعداد القرض الحسن غير مكتمل — <a routerLink="/finance/loans" [queryParams]="{ tab: 'dashboard' }" data-testid="loan-setup-banner-link">راجع «ابدأ هنا» في «المطلوب الآن»</a>
+    </p>
+  }
+  <!-- Its columns are chosen in the window of «الأعمدة», which has all of them. -->
+  <ams-paged-table
+    data-testid="loans-table"
+    label="القروض"
+    [asList]="true"
+    [stack]="true"
+    [customizable]="false"
+    [columns]="columns()"
+    [rows]="rows()"
+    [rowId]="rowId"
+    [cellText]="cellText"
+    [page]="paging.page()"
+    [pageSize]="paging.pageSize()"
+    [totalCount]="total()"
+    [fitSize]="paging.fitSize()"
+    [fitting]="paging.fitting()"
+    (pageChanged)="paging.changed($event)"
+    (rowClicked)="open($event)"
+  >
+    <ng-template amsCellTemplate="number" let-row><span dir="ltr">{{ row.number }}</span></ng-template>
+    <ng-template amsCellTemplate="nid" let-row><span dir="ltr">{{ row.nationalId }}</span></ng-template>
+    <ng-template amsCellTemplate="status" let-row>
+      <span class="row-marks">
         <ams-pill [variant]="displayStatusPill(row.figures.displayStatus).variant">{{ displayStatusPill(row.figures.displayStatus).label }}</ams-pill>
         @if (row.status === 'PayoutPending') {
           <ams-pill variant="warning">الصرف لم يُرحَّل</ams-pill>
@@ -102,26 +83,51 @@
         @if (row.isOpeningBalance) {
           <ams-pill variant="neutral" data-testid="row-opening">قرض قائم</ams-pill>
         }
-      </ng-template>
-      <ng-template amsCellTemplate="act" let-row>
-        @if (nextStep(row); as step) {
-          <ams-button
-            size="sm"
-            [variant]="step.action === 'collect' ? 'primary' : 'secondary'"
-            [attr.data-testid]="step.action === 'collect' ? 'row-collect' : 'row-next'"
-            [attr.data-next]="step.action"
-            (click)="act(row, step, $event)"
-            >{{ step.label }}</ams-button
-          >
-        }
-      </ng-template>
-      <ng-template amsCellTemplate="lifecycle" let-row>
-        <ams-pill [variant]="loanStatusPill(row.status).variant">{{ loanStatusPill(row.status).label }}</ams-pill>
-      </ng-template>
-    </ams-paged-table>
-  }
-</ams-card>
+      </span>
+    </ng-template>
+    <ng-template amsCellTemplate="act" let-row>
+      @if (nextStep(row); as step) {
+        <ams-button
+          size="sm"
+          [variant]="step.action === 'collect' ? 'primary' : 'secondary'"
+          [attr.data-testid]="step.action === 'collect' ? 'row-collect' : 'row-next'"
+          [attr.data-next]="step.action"
+          (click)="act(row, step, $event)"
+          >{{ step.label }}</ams-button
+        >
+      }
+    </ng-template>
+    <ng-template amsCellTemplate="lifecycle" let-row>
+      <ams-pill [variant]="loanStatusPill(row.status).variant">{{ loanStatusPill(row.status).label }}</ams-pill>
+    </ng-template>
+  </ams-paged-table>
+  <p class="hint under-rows">كل أعمدة شيت «المستفيدين» — مع فلتر المركز والقرية والحالة والبحث. «المحصلة» تُعدّ بالمبلغ لا بعدد سطور التحصيل؛ ✎ = تاريخ تنفيذ معدّل يدويًا.</p>
+</ams-list-frame>
+}
+</ams-page-frame>
 
+<ams-dialog [(open)]="filtersOpen" title="تصفية" size="md" [showSave]="false" testId="loans-filters">
+  <div class="formgrid">
+    <ams-field label="المركز" kind="select" [options]="centerOptions()" [value]="centerId()" (valueChange)="setCenter($event)" />
+    <ams-field label="القرية" kind="select" [options]="villageOptions()" [value]="villageId()" (valueChange)="villageId.set($event || null)" />
+    <ams-field label="المشروع" kind="select" [options]="projectOptions()" [value]="projectId()" (valueChange)="projectId.set($event || null)" />
+    <ams-field label="نوع التمويل" kind="select" [options]="productOptions()" [value]="productId()" (valueChange)="productId.set($event || null)" />
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event || null)" />
+    <ams-field label="حالة القرض" kind="select" [options]="lifecycleOptions" [value]="lifecycle()" (valueChange)="lifecycle.set($event || null)" />
+  </div>
+  <span amsDialogFooter>
+    @if (chosen() > 0) {
+      <ams-button variant="ghost" data-testid="loans-filters-clear" (click)="clear()">مسح التصفية</ams-button>
+    }
+  </span>
+</ams-dialog>
+<ams-dialog [(open)]="chooserOpen" title="الأعمدة الظاهرة" size="md" [showSave]="false" testId="loans-columns">
+  <div class="column-chooser" data-testid="column-chooser">
+    @for (c of allColumns; track c.key) {
+      <label class="check"><input type="checkbox" [checked]="shown().includes(c.key)" (change)="toggleColumn(c.key)" /> {{ c.label }}</label>
+    }
+  </div>
+</ams-dialog>
 <app-loan-summary-window [centerId]="centerId()" [villageId]="villageId()" />
 <app-collect-dialog [request]="collect()" (closed)="collect.set(null)" (saved)="onCollected($event)" />
 <app-new-loan [open]="newOpen()" [mode]="newMode()" (closed)="newOpen.set(false)" (registered)="onRegistered($event)" />

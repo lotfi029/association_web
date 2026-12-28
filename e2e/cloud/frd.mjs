@@ -453,7 +453,7 @@ async function accounts() {
   // «جرد خزينة» on the safe's row → the count's window for it, at the side, over the same list.
   await visit(page, `/finance/accounts?tab=accounts`);
   await settle(page);
-  await page.locator('.frd-tools__search input').fill(cashName);
+  await tid(page, 'accounts-search').fill(cashName);
   await page.waitForTimeout(300);
   mark = s.net.length;
   await tid(page, 'accounts-table').locator('tbody tr', { hasText: cashName }).locator('[data-next="reconcile"]').click();
@@ -552,7 +552,7 @@ async function loans() {
   proof.check('summary: four tiles', (await tid(page, 'dash-overall').locator('ams-stat-card').count()) === 4, '');
   proof.check('summary: «إجمالي المحصل» = the API', num(await tid(page, 'k-collected').innerText().then((t) => t.split('\n').find((l) => /\d/.test(l)) ?? t)) === dash.overall.collected, `${dash.overall.collected}`);
   proof.check('summary: the centre table = byCenter, «الإنجاز» a percentage', (await tid(page, 'dash-groups').locator('tbody tr').count()) === dash.byCenter.length
-    && (await tid(page, 'dash-groups-total').innerText()).includes('٪'), `${dash.byCenter.length}`);
+    && (await tid(page, 'dash-groups').locator('tfoot').innerText()).includes('٪'), `${dash.byCenter.length}`);
   proof.check('summary: no chart', (await page.locator('main svg:not(.ams-icon):not([aria-hidden="true"]), main canvas, .bars, .hbars, [data-testid="dash-months"]').count()) === 0, '');
   await page.screenshot({ path: join(OUT, 'frd-loans-summary.png') });
 
@@ -573,11 +573,11 @@ async function loans() {
   }
   await page.locator('[data-view="all"]').click();
   await settle(page);
-  await page.locator('.filters input[placeholder^="الاسم أو الرقم القومي"]').fill(`KPROOF-FRD مستفيد 1 ${TAG}`);
+  await tid(page, 'loans-search').fill(`KPROOF-FRD مستفيد 1 ${TAG}`);
   await page.waitForTimeout(700);
   await settle(page);
   proof.check('the Active loan offers «تحصيل قسط»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="collect"]').count()) === 1, '');
-  await page.locator('.filters input[placeholder^="الاسم أو الرقم القومي"]').fill(`KPROOF-FRD مستفيد 2 ${TAG}`);
+  await tid(page, 'loans-search').fill(`KPROOF-FRD مستفيد 2 ${TAG}`);
   await page.waitForTimeout(700);
   await settle(page);
   proof.check('the Draft loan offers «صرف القرض»', (await tid(page, 'loans-table').locator('tbody tr').first().locator('[data-next="payout"]').innerText().catch(() => '')).includes('صرف القرض'), '');

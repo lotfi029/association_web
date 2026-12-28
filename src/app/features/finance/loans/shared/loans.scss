@@ -1,3 +1,5 @@
+@use '../../../../../styles/breakpoints' as bp;
+
 // R2W2: the loan screens' own bits on top of `shared/finance.scss`. Grids collapse at 390px; tables scroll inside
 // `.table-wrap`, never the page.
 .card-actions {
@@ -29,7 +31,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--s2);
-    min-height: 36px;
+    min-height: var(--ctl-h);
 
     > ams-field {
       flex: 1 1 180px;
@@ -144,16 +146,11 @@
   padding: 0;
 
   &__item {
-    width: 100%;
     margin-bottom: var(--s1);
     padding: var(--s2) var(--s3);
     border: 1px solid var(--border);
     border-radius: var(--r-input);
     background: var(--surface);
-    font: inherit;
-    color: inherit;
-    text-align: start;
-    cursor: pointer;
   }
 }
 
@@ -185,15 +182,11 @@
   align-items: center;
   gap: var(--s2);
   font-size: var(--fs-sm);
-}
 
-.filters-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  padding: 0 var(--s4) var(--s3);
+  @include bp.bp-narrow {
+    min-height: var(--ctl-h-touch);
+  }
 }
-
 
 // An absolutely positioned child (`.sr-only`) must not escape the scroll container into the page's width.
 .table-wrap {
@@ -201,28 +194,35 @@
 }
 
 .chip-link {
-  padding: var(--s1) var(--s2);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-height: var(--ctl-h-auto);
+  padding: 0 var(--s3);
   border: 1px solid var(--border);
   border-radius: var(--r-pill);
   font-size: var(--fs-label);
 }
 
-.btn-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 0 var(--s3);
-  font-weight: 600;
+.figures {
+  display: block;
+  margin-bottom: var(--s3);
+
+  // In the list's card, over the rows.
+  &--rows {
+    margin: 0;
+    padding: var(--s3) var(--s5);
+  }
 }
 
-.collections-count {
+.under-rows {
   margin: 0;
-  padding: var(--s3) var(--s4) 0;
+  padding: var(--s3) var(--s5);
 }
 
 /* LOAN-DELIVERY (LD-4): the list's one-line «ابدأ هنا» banner. */
 .setup-banner {
-  margin: 0 0 var(--s4);
+  margin: var(--s3) var(--s5);
   padding: var(--s2) var(--s4);
   border: 1px solid var(--warning-bd);
   border-radius: var(--r-input);

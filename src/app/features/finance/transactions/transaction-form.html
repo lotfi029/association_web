@@ -43,7 +43,7 @@
     @if (mayChangeKind() && canPickFund()) {
       <p class="tx-fund__hint formgrid__full" data-testid="tx-between-funds">
         المال لا يتحرك، ويتغير الصندوق فقط؟
-        <button type="button" class="linkbtn" (click)="betweenFunds.emit()">تحويل بين الصناديق</button>
+        <ams-opener (click)="betweenFunds.emit()">تحويل بين الصناديق</ams-opener>
       </p>
     }
   } @else if (type() === 'FundTransfer') {

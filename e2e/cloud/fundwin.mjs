@@ -72,7 +72,7 @@ async function openFund(page, id, address = `/finance/funds?open=${id}`) {
 }
 
 const openSettings = async (page) => {
-  await page.locator('#tab-fund-settings').click();
+  await page.getByRole('tab', { name: 'الإعدادات', exact: true }).last().click();
   await tid(page, 'fund-settings').waitFor({ timeout: 10000 });
   await settled(page);
 };

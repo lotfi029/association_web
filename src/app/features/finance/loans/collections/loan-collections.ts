@@ -13,18 +13,19 @@ import { enumLabel, enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { PagingQuery } from '@core/paging/paging-query';
 import { AmsButton } from '@ui/button/button';
-import { AmsCard } from '@ui/card/card';
-import { AmsEmpty } from '@ui/empty/empty';
+import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsDateRange } from '@ui/field/date-range';
+import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, TableColumn } from '@ui/table/table';
 import { financeErrorMessage, safeValue } from '../../shared/finance-errors';
 import { statusPill } from '../../transactions/transaction-labels';
 import { safeHttpResource } from '@util/safe-resource';
-import { AmsPhoneFilters } from '@ui/phone-filters/phone-filters';
 import { monthStartCairo, todayCairo } from '@util/date';
+import { NARROW_QUERY, mediaSignal } from '@util/media';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
 import type { LoanDashboard } from '@data/finance/models/loan.model';
@@ -38,15 +39,15 @@ import { viewsKey } from '../../shared/views-key';
 const COLUMNS: readonly TableColumn[] = [
   { key: 'number', label: 'رقم المستند' },
   { key: 'date', label: 'التاريخ' },
-  { key: 'borrower', label: 'المستفيد' },
+  { key: 'borrower', label: 'المستفيد', stackRole: 'main' },
   { key: 'loan', label: 'رقم القرض' },
   { key: 'village', label: 'القرية' },
   { key: 'installmentNo', label: 'القسط', numeric: true },
   { key: 'amount', label: 'المبلغ', numeric: true },
   { key: 'scheduled', label: 'قيمة القسط', numeric: true },
   { key: 'check', label: 'المطابقة' },
-  { key: 'status', label: 'الحالة' },
-  { key: 'next', label: 'الخطوة التالية' },
+  { key: 'status', label: 'الحالة', stackRole: 'end' },
+  { key: 'next', label: 'الخطوة التالية', stackRole: 'action' },
 ];
 
 /**
@@ -59,15 +60,19 @@ const COLUMNS: readonly TableColumn[] = [
  * FRD W6 (CollectionsC): tiles «محصل اليوم» (the approved collections dated today, one page of 200), «محصل هذا الشهر»
  * (the dashboard's month figure, «من» collected + still required), «مسودات تحصيل» (the drafts view's count); saved views
  * كل التحصيلات / هذا الشهر / مسودات / تحتاج مراجعة; «الخطوة التالية» «ترحيل» opens the document's window (it posts there,
- * after «ماذا بعد؟»); the head's «تحصيل قسط» opens the collection form in the side window. A row flagged for review shows
+ * after «ماذا بعد؟»); a narrow or a low window shows the tiles over the rows, in the list; the head's «تحصيل قسط» opens the collection form in the side window. A row flagged for review shows
  * «تحتاج مراجعة» and, once posted and with `Finance.Loans.Manage`, «تمت المراجعة», which clears the flag in place.
  */
 @Component({
   selector: 'app-loan-collections',
-  imports: [AmsPhoneFilters, AmsKpiRow, AmsSavedViews, CollectDialog, 
+  imports: [
+    AmsKpiRow,
+    AmsSavedViews,
+    CollectDialog,
     AmsButton,
-    AmsCard,
-    AmsEmpty,
+    AmsDialog,
+    AmsListFrame,
+    AmsPageFrame,
     AmsDateRange,
     AmsField,
     AmsPagedTable,
@@ -110,7 +115,7 @@ export class LoanCollectionsPage {
       this.villageId(),
       this.search(),
     ],
-    { firstPage: 1, total: (): number => this.total() },
+    { firstPage: 1, total: (): number => this.total(), fit: true },
   );
 
   protected readonly centerOptions = computed<readonly FieldOption[]>(() => [
@@ -126,7 +131,12 @@ export class LoanCollectionsPage {
     ...enumOptions('transactionStatus'),
   ];
 
+  /** The «تصفية» side window, and how many of its filters are set. */
+  protected readonly filtersOpen = signal(false);
+  protected readonly chosen = computed(() => [this.from(), this.to(), this.status(), this.needsReview(), this.centerId(), this.villageId()].filter(Boolean).length);
+
   protected readonly result = safeHttpResource<LoanCollectionPage>(() => {
+    if (!this.paging.sizeReady()) return undefined;
     const params: Record<string, string> = { ...this.paging.params() };
     const add = (k: string, v: string | null) => {
       if (v) params[k] = v;
@@ -194,6 +204,9 @@ export class LoanCollectionsPage {
     this.villageId.set(v('villageId'));
   }
 
+  /** A narrow or a low window has no room for the tiles over the list: they scroll with its rows. */
+  protected readonly short = mediaSignal(`${NARROW_QUERY}, (max-height: 740px)`);
+
   // ─── FRD tiles ───────────────────────────────────────────────────────────────────────────
   private readonly today = safeHttpResource<LoanCollectionPage>(() => ({
     url: '/api/finance/loans/collections',
@@ -254,11 +267,10 @@ export class LoanCollectionsPage {
     this.searchTimer = setTimeout(() => this.search.set(this.searchText().trim()), 300);
   }
 
+  /** Everything but the search, which stays written in its box. */
   protected clear(): void {
     for (const s of [this.from, this.to, this.status, this.centerId, this.villageId]) s.set(null);
     this.needsReview.set(false);
-    this.searchText.set('');
-    this.search.set('');
   }
 
   protected readonly rowId = (row: LoanCollectionRow) => row.transactionId;

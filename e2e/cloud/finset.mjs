@@ -176,7 +176,7 @@ async function lists(s, name) {
   // a loan type
   const type = named('تمويل');
   const TYPE = '[data-testid="product-form"]';
-  const typeRow = (nameAr) => page.locator(`main tr[data-product="${nameAr}"]`);
+  const typeRow = (nameAr) => page.locator(`main [data-row-id]:has([data-product="${nameAr}"])`);
   await openSection(page, 'loan-types');
   await tid(page, 'product-new').locator('button').click();
   await field(page, TYPE, 'اسم التمويل', type);
@@ -422,15 +422,15 @@ async function typesTable(s) {
     const label = `the loan types @${width}`;
     await page.setViewportSize({ width, height: 900 });
     await openSection(page, 'loan-types');
-    const row = page.locator('main tr[data-product]').filter({ hasText: type.nameAr }).filter({ hasText: 'مستخدم' }).first();
+    const row = page.locator('main [data-testid="products-table"] [data-row-id]').filter({ hasText: type.nameAr }).filter({ hasText: 'مستخدم' }).first();
     await row.waitFor({ timeout: 10000 });
     await row.scrollIntoViewIfNeeded();
-    const box = await page.locator('.table-wrap:has([data-testid="products-table"])').evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
+    const box = await page.locator('[data-testid="products-table"]').evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
     proof.check(`${label}: the table is no wider than its card`, box.scroll <= box.client, `${box.scroll}/${box.client}`);
     const buttons = await row.locator('button').evaluateAll((els) =>
       els.map((e) => {
         const r = e.getBoundingClientRect();
-        const card = e.closest('.table-wrap').getBoundingClientRect();
+        const card = e.closest('[data-testid="products-table"]').getBoundingClientRect();
         const inside = r.width > 0 && r.left >= Math.max(0, card.left) && r.right <= Math.min(innerWidth, card.right) && r.top >= 0 && r.bottom <= innerHeight;
         return { name: e.textContent.trim(), inside, x: `${Math.round(r.left)}..${Math.round(r.right)}` };
       }),

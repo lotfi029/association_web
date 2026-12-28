@@ -1,21 +1,33 @@
-<ams-card [flush]="true" heading="المراكز والقرى" subheading="المستفيد يُسجَّل على قرية من هذه القائمة." data-setup="centers">
+<ams-page-frame>
+<ams-list-frame
+  heading="المراكز والقرى"
+  testId="places"
+  searchLabel="بحث"
+  searchPlaceholder="ابحث باسم المركز أو القرية"
+  [search]="search()"
+  [ownCards]="true"
+  [loading]="!store.loaded() && !failed()"
+  [failed]="failed() && !store.centers().length"
+  [rowCount]="places().length"
+  errorMessage="تعذّر تحميل المراكز والقرى."
+  [emptyTitle]="store.centers().length ? 'لا نتائج للبحث.' : 'لا مراكز بعد.'"
+  (searchTyped)="search.set($event)"
+  (retried)="load()"
+  data-setup="centers"
+>
+  <span listSummary>المستفيد يُسجَّل على قرية من هذه القائمة.</span>
   @if (canSetup()) {
-    <div amsCardActions class="create">
-      <ams-button variant="primary" data-testid="center-new" (click)="newCenter()">مركز جديد</ams-button>
-    </div>
+    <ams-button listCreate variant="primary" data-testid="center-new" (click)="newCenter()">مركز جديد</ams-button>
   }
   @if (error(); as e) {
-    <p class="inline-error list-error" role="alert" data-testid="setup-error">{{ e }}</p>
+    <p listChosen class="inline-error list-error" role="alert" data-testid="setup-error">{{ e }}</p>
   }
-  @if (store.loaded() || store.centers().length) {
-    <div class="find">
-      <ams-field label="بحث" placeholder="ابحث باسم المركز أو القرية" [value]="search()" (valueChange)="search.set($event ?? '')" />
-    </div>
-    <div class="places">
+  <ams-card [flush]="true">
+    <ul class="places">
       @for (c of places(); track c.id) {
-        <section class="tree" [attr.data-center]="c.nameAr" [attr.aria-label]="c.nameAr">
+        <li class="tree" [attr.data-center]="c.nameAr">
           <div class="tree__row">
-            <h3>{{ c.nameAr }}</h3>
+            <h2>{{ c.nameAr }}</h2>
             <ams-pill [variant]="c.isActive ? 'success' : 'archived'">{{ c.isActive ? 'نشط' : 'موقوف' }}</ams-pill>
             @if (canSetup()) {
               <ams-button size="sm" variant="secondary" data-testid="village-new" (click)="openForm({ kind: 'village', id: null, centerId: c.id, saved: '' })">قرية جديدة</ams-button>
@@ -37,17 +49,12 @@
               <li class="muted">لا قرى في هذا المركز بعد.</li>
             }
           </ul>
-        </section>
-      } @empty {
-        <ams-empty [message]="store.centers().length ? 'لا نتائج للبحث.' : 'لا مراكز بعد.'" />
+        </li>
       }
-    </div>
-  } @else if (failed()) {
-    <ams-load-error message="تعذّر تحميل المراكز والقرى." (retried)="load()" />
-  } @else {
-    <ams-loading />
-  }
-</ams-card>
+    </ul>
+  </ams-card>
+</ams-list-frame>
+</ams-page-frame>
 
 <ams-quick-create
   [title]="title()"

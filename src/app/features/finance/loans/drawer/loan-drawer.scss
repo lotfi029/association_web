@@ -52,15 +52,16 @@
   }
 }
 
-.undone,
-tr.reversed td {
-  text-decoration: line-through;
-  color: var(--text-3);
+// As high as the mark of a reversed payment beside it, so every card has one height.
+.ln-doc {
+  display: flex;
+  align-items: center;
+  min-height: var(--s5);
 }
 
-.ln-foot__line {
-  flex-basis: 100%;
-  margin: 0;
+.undone {
+  text-decoration: line-through;
+  color: var(--text-3);
 }
 
 @include bp.bp-phone {

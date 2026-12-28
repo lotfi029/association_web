@@ -38,6 +38,8 @@ export interface LineWorld {
   drafts: Record<string, unknown>[];
   /** What the line holds now. The card of a produced line is frozen, so there it goes on saying 2. */
   retained: number;
+  /** What was returned to the warehouse, of «أرز» if it names no item; `retained` is what is left after it. */
+  returns: { id: string; qty: number; itemId?: string; atUtc?: string }[];
   toBuy: number;
   /** The line's batch now. The frozen card goes on saying that all 50 meals are there. */
   batch: { remaining: number; inWarehouse: number } | null;
@@ -79,6 +81,7 @@ export const newWorld = (over: Partial<LineWorld> = {}): LineWorld => ({
   order: {},
   drafts: [],
   retained: 0,
+  returns: [],
   toBuy: 0,
   batch: null,
   otherBatches: [],
@@ -125,8 +128,14 @@ export const orderLine = (over: object = {}) => ({
   id: 'pl1', productId: 'i1', productNameAr: 'أرز', quantity: 5, receivedQuantity: 0, notes: null, estimatedUnitCost: 30, uomId: 'kg', conversionFactor: 1, ...over,
 });
 
-function movement(kind: string, qty: number) {
-  return { id: kind, itemId: 'i1', kind, qty, value: null, invDocumentId: null, invDocumentNumber: null, sourceType: null, sourceId: null, atUtc: '2026-12-24T09:00:00Z' };
+function movement(kind: string, qty: number, over: object = {}) {
+  return { id: kind, itemId: 'i1', kind, qty, value: null, invDocumentId: null, invDocumentNumber: null, sourceType: null, sourceId: null, atUtc: '2026-12-24T09:00:00Z', ...over };
+}
+/** Everything that came in, and what went out again: the sum is what the line still holds. */
+function movements(w: LineWorld) {
+  if (!w.retained && !w.returns.length) return [];
+  const back = w.returns.filter((r) => (r.itemId ?? 'i1') === 'i1').reduce((sum, r) => sum + r.qty, 0);
+  return [movement('Received', w.retained + 1 + back), movement('Released', 1), ...w.returns.map((r) => movement('Released', r.qty, r))];
 }
 
 function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
@@ -151,7 +160,7 @@ function answer(w: LineWorld, req: HttpRequest<unknown>): unknown {
     case LINE:
       return {
         line: line(w, shown), ingredients: [], history: [],
-        movements: w.retained ? [movement('Received', w.retained + 1), movement('Released', 1)] : [],
+        movements: movements(w),
         materialRequests: w.orders.map((o) => ({ id: `q-${o.id}`, number: 'KMR_1', status: o.requestStatus ?? 'Submitted', transferDocumentId: null, neededBy: '2026-12-25', purchaseOrderId: o.id, purchaseOrderNumber: o.number, purchaseOrderStatus: o.status, submittedAtUtc: o.submittedAtUtc ?? null, lines: (o.lines ?? []).map((l) => ({ itemId: 'i1', ...l })) })),
       };
     case `${LINE}/card`:

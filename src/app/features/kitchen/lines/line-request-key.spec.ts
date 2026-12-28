@@ -10,6 +10,7 @@ const L1 = '/api/kitchen/production-lines/l1';
 const BUY = `POST ${L1}/purchase-order`;
 const RECEIPT = 'POST /api/kitchen/purchase-orders/po1/receive';
 const EXTRA = 'POST /api/kitchen/extras';
+const RETURN = `POST ${L1}/return-leftover`;
 const COST = `POST ${L1}/other-costs`;
 const OUT = `POST ${L1}/meals/to-warehouse`;
 const BACK = `POST ${L1}/meals/from-warehouse`;
@@ -103,6 +104,10 @@ const STEPS: readonly Step[] = [
   },
   { name: 'meals to a warehouse', call: OUT, may: 'النقل تم', tab: 'log', world: { status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 5 }, read: WAREHOUSE }, fill: move('meals-out'), ...moving },
   { name: 'meals back to the kitchen', call: BACK, may: 'الإرجاع تم', tab: 'log', world: { status: 'Produced', runCount: 1, batch: { remaining: 7, inWarehouse: 5 }, read: WAREHOUSE }, fill: move('meals-back'), ...moving },
+  {
+    name: 'returning what is left', call: RETURN, may: 'الإرجاع تم', tab: 'now', world: { status: 'Produced', runCount: 1, retained: 2 },
+    fill: (line) => line.type('يُرجع', '0.5', 'أرز'), press: (line) => line.click('line-main'), typed: (line) => line.field('يُرجع', 'أرز')!.value,
+  },
 ];
 
 describe('the one-time number of a line\'s steps', () => {
@@ -217,7 +222,7 @@ describe('the one-time number of a line\'s steps', () => {
   });
 
   // A section for moving meals starts with a new number each time it is opened (below), the window closed or not.
-  it.each(STEPS.slice(0, 4))('$name: the window closed and opened again starts with a new number', async ({ call, tab, world, fill, press }) => {
+  it.each([...STEPS.slice(0, 4), STEPS[6]])('$name: the window closed and opened again starts with a new number', async ({ call, tab, world, fill, press }) => {
     const line = await open({ ...world, lose: { [call]: 0 } });
     for (const lose of [{ [call]: 0 }, {}]) {
       line.w.lose = lose;
@@ -257,9 +262,10 @@ describe('the one-time number of a line\'s steps', () => {
       ['meals back to the kitchen', STEPS[5], {}, (line) => ['عدد الحصص', 'المخزن'].map((f) => line.inside('line-move').field(f).value)],
       ['an added material, whose list may not be read', STEPS[2], { held: NO_LIST }, (line) => [line.inside('extra-add').field('الكمية (كجم)').value, words(line.byId('extra-add')).includes('ملح')]],
       ['another cost', STEPS[3], {}, (line) => ['البيان', 'المبلغ'].map((f) => line.inside('other-cost-add').field(f).value)],
+      ['what goes back', STEPS[6], {}, (line) => [line.field('يُرجع', 'أرز')!.value]],
     ])('%s', async (_, step, over, shown) => {
       const line = await open({ ...step.world, ...over });
-      await line.go(step.tab);
+      if (step.tab !== 'now') await line.go(step.tab);
       await step.fill(line);
       const before = shown(line);
       line.w.lose = { [step.call]: 0, [`GET ${L1}`]: 0 };
@@ -376,6 +382,22 @@ describe('the one-time number of a line\'s steps', () => {
     });
 
     it.each([
+      ['another quantity', [{ id: 'v1', qty: 0.3 }]],
+      ['another item', [{ id: 'v1', itemId: 'i2', qty: 0.5 }]],
+      ['more than what was sent', [{ id: 'v1', qty: 0.5 }, { id: 'v2', itemId: 'i2', qty: 1 }]],
+      ['the same quantity in two returns', [{ id: 'v1', qty: 0.2 }, { id: 'v2', qty: 0.3, atUtc: '2026-12-25T11:00:00Z' }]],
+    ])('a return of %s', async (_, returns) => {
+      const line = await open({ ...STEPS[6].world, lose: { [RETURN]: 0 } });
+      await STEPS[6].fill(line);
+      [line.w.returns, line.w.retained] = [returns, 1.5];
+      await line.click('line-main');
+      expect([line.alerts(), line.field('يُرجع', 'أرز')!.value]).toEqual([[SAFE], '0.5']);
+      await line.click('line-main');
+      const [first, second] = line.numbers(RETURN);
+      expect(second).toBe(first);
+    });
+
+    it.each([
       ['another quantity', [{ purchaseQty: 1 }]],
       ['another item', [{ itemId: 'i2', purchaseQty: 2 }]],
       ['more than what was sent', [{ purchaseQty: 2 }, { itemId: 'i2', purchaseQty: 1 }]],
@@ -446,7 +468,42 @@ describe('the one-time number of a line\'s steps', () => {
   });
 
   /** Without this a second step made on purpose would be taken for a repeat, and silently not made. */
+  it('a return whose answer was lost goes again as it was, although less is left by now', async () => {
+    const line = await open({ ...STEPS[6].world, lose: { [RETURN]: 0 } });
+    await line.type('يُرجع', '1.5', 'أرز');
+    [line.w.returns, line.w.retained] = [[{ id: 'v1', qty: 1 }], 1];
+    await line.click('line-main');
+    line.w.lose = {};
+    await line.click('line-main');
+    const [sent, again] = writes(line.w);
+    expect(again.body).toEqual(sent.body);
+    // Another quantity is another request: it is checked as ever.
+    await line.type('يُرجع', '1.4', 'أرز');
+    await line.click('line-main');
+    expect(line.refusal('يُرجع', 'أرز')).toBe('كمية «أرز» بين صفر و1.');
+  });
+
   describe('once the step is seen to be done, the next press is a request of its own', () => {
+    it('returning a part, then the same quantity again', async () => {
+      const line = await open({ ...STEPS[6].world, lose: { [RETURN]: 0 } });
+      await STEPS[6].fill(line);
+      [line.w.returns, line.w.retained] = [[{ id: 'v1', qty: 0.5 }], 1.5];
+      await line.click('line-main');
+      expect([line.alerts(), line.field('يُرجع', 'أرز')!.value]).toEqual([[done('الإرجاع تم')], '1.5']);
+      line.w.lose = {};
+      await STEPS[6].fill(line);
+      await line.click('line-main');
+      const [first, second] = line.numbers(RETURN);
+      expect(second).not.toBe(first);
+    });
+
+    it('returning everything: its step is over, and nothing asks to press again', async () => {
+      const line = await open({ ...STEPS[6].world, lose: { [RETURN]: 0 } });
+      [line.w.returns, line.w.retained] = [[{ id: 'v1', qty: 2 }], 0];
+      await line.click('line-main');
+      expect([line.step(), line.alerts()]).toEqual(['done', [done('الإرجاع تم')]]);
+    });
+
     it('buying more', async () => {
       const line = await open({ status: 'AwaitingMaterials', toBuy: 2, orders: [onTheWay], lose: { [BUY]: 0 } });
       await line.click('line-buy-rest');

@@ -8,7 +8,7 @@ const L1 = '/api/kitchen/production-lines/l1';
 const BUY = `POST ${L1}/purchase-order`;
 const RECEIPT = 'POST /api/kitchen/purchase-orders/po1/receive';
 const maybe = (done: string) => `انقطع الاتصال قبل وصول الرد، وقد يكون ${done}. راجع حالته قبل المحاولة مرة أخرى.`;
-/** Buying and receiving carry a one-time number: pressing again is safe, until the line shows that it was done. */
+/** Buying, receiving and returning carry a one-time number: pressing again is safe, until the line shows that it was done. */
 const SAFE = 'انقطع الاتصال قبل وصول الرد. أعد المحاولة، ولن يتكرر الطلب.';
 const wasDone = (done: string) => `انقطع الاتصال قبل وصول الرد، ثم تبيّن أن ${done}. لا حاجة إلى إعادة المحاولة.`;
 const ORDERED = wasDone('أمر الشراء أُنشئ');
@@ -147,7 +147,6 @@ describe('a step whose answer is lost', () => {
     ['activating', `POST ${L1}/activate`, { status: 'Draft' }, 'البند فُعّل'],
     ['starting an order', 'PUT /api/inventory/purchase-orders/po1/send', { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'Draft' }] }, 'تنفيذ أمر الشراء بدأ'],
     ['starting production', `POST ${L1}/start`, { status: 'Ready' }, 'إنتاج البند بدأ'],
-    ['returning', `POST ${L1}/return-leftover`, { status: 'Produced', runCount: 1, retained: 2 }, 'الإرجاع تم'],
   ])('%s names what may have happened, and reads the line again', async (_, call, world, done) => {
     const line = await open({ ...world, lose: { [call]: 504 } });
     const reads = () => line.w.calls.filter((c) => c.method === 'GET' && c.url === L1).length;
@@ -158,12 +157,15 @@ describe('a step whose answer is lost', () => {
     expect(reads()).toBe(before + 1);
   });
 
-  it('receiving says that pressing again is safe, and reads the line again', async () => {
-    const line = await open({ status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }], lose: { [RECEIPT]: 504 } });
+  it.each<[string, string, Partial<LineWorld>]>([
+    ['receiving', RECEIPT, { status: 'AwaitingMaterials', orders: [{ id: 'po1', number: 'PO_1', status: 'InProgress' }] }],
+    ['returning', `POST ${L1}/return-leftover`, { status: 'Produced', runCount: 1, retained: 2 }],
+  ])('%s says that pressing again is safe, and reads the line again', async (_, call, world) => {
+    const line = await open({ ...world, lose: { [call]: 504 } });
     const reads = () => line.w.calls.filter((c) => c.method === 'GET' && c.url === L1).length;
     const before = reads();
     await line.click('line-main');
-    expect(writes(line.w).map((c) => `${c.method} ${c.url}`)).toEqual([RECEIPT]);
+    expect(writes(line.w).map((c) => `${c.method} ${c.url}`)).toEqual([call]);
     expect(line.alerts()).toEqual([SAFE]);
     expect(reads()).toBe(before + 1);
   });
@@ -206,12 +208,14 @@ describe('a step whose answer is lost', () => {
   });
 
   it('a return that was made empties what was typed; one that was not keeps it', async () => {
-    for (const [left, shows] of [[1.5, '1.5'], [2, '0.5']] as const) {
+    for (const [left, shows, says] of [[1.5, '1.5', wasDone('الإرجاع تم')], [2, '0.5', SAFE]] as const) {
       const line = await open({ status: 'Produced', runCount: 1, retained: 2, lose: { [`POST ${L1}/return-leftover`]: 0 } });
       await line.type('يُرجع', '0.5', 'أرز');
       line.w.retained = left;
+      if (left < 2) line.w.returns = [{ id: 'v1', qty: 0.5 }];
       await line.click('line-main');
       expect(line.field('يُرجع', 'أرز')!.value).toBe(shows);
+      expect(line.alerts()).toEqual([says]);
       TestBed.resetTestingModule();
     }
   });

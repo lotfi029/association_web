@@ -39,8 +39,8 @@ export class KitchenRunsApiService {
     return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/finish`, request);
   }
   /** KPW: «إرجاع للمخزن» (manual, owner decision 1). */
-  returnLeftover(lineId: string, request: ReturnLineLeftoverRequest) {
-    return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/return-leftover`, request);
+  returnLeftover(lineId: string, request: ReturnLineLeftoverRequest, key: string) {
+    return this.http.post<ProductionLineSummary>(`${this.base}/production-lines/${lineId}/return-leftover`, request, once(key));
   }
 
   /** «نقل إلى مخزن»: ready servings of the line into a warehouse as stock of the meal item. */

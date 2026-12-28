@@ -150,6 +150,10 @@ describe('hubRoutes: leaving an unsaved card', () => {
     expect(route('reports').canDeactivate).toBeUndefined();
     expect(missingLoaders()).toEqual([]);
   });
+
+  it('is asked on a role\'s page', () => {
+    expect(recordRoute('roles')!.canDeactivate).toEqual([leaveGuard]);
+  });
 });
 
 /** A route that opens the forms, confirmations and reasons of its screens at the side. */

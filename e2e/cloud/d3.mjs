@@ -173,20 +173,24 @@ try {
   proof.check('Admin: the new role opens on its page', new URL(adm.page.url()).pathname === `/roles/${roleId}`, adm.page.url());
   const pane = adm.page.locator('app-role-page');
   // an HR permission (never a Finance one — fin1 asserts no other role holds a Finance claim)
-  const hrModule = pane.locator('.ams-pm__module', { has: adm.page.locator('h3', { hasText: 'الموارد البشرية' }) });
-  // option A: the modules start closed - open them all first
-  await pane.getByRole('button', { name: 'فتح الكل' }).click();
-  const box = hrModule.locator('button.ams-pm__check[aria-checked="false"]').first();
+  const rail = pane.locator('[data-testid="role-rail"] button');
+  await rail.filter({ hasText: 'الموارد البشرية' }).click();
+  const box = pane.locator('[data-testid^="permission-row-HR."] input:not(:checked):not(:disabled)').first();
   await box.waitFor({ timeout: 15000 });
   const before = (await lib.api('GET', `/api/roles/${roleId}`, admin)).permissions.length;
   await box.click();
-  await pane.getByRole('button', { name: 'حفظ التغييرات' }).click();
-  const sure = adm.page.getByRole('dialog', { name: 'حفظ صلاحيات الدور' }).getByRole('button', { name: 'حفظ', exact: true });
+  await pane.locator('[data-testid="role-save-bar"]').getByRole('button', { name: 'حفظ الصلاحيات' }).click();
+  const sure = adm.page.getByRole('dialog', { name: /^حفظ صلاحيات «/ }).getByRole('button', { name: 'حفظ الصلاحيات', exact: true });
   const [rp] = await Promise.all([resp(adm.page, 'PUT', `/api/roles/${roleId}/permissions`), sure.click()]);
   const granted = (await lib.api('GET', `/api/roles/${roleId}`, admin)).permissions;
   proof.check('Admin: one HR permission granted in the matrix (= the API), no Finance claim', rp.status() < 300 && granted.length > before && granted.every((x) => !x.startsWith('Finance.')), `${before} → ${granted.length}: ${granted.join(',')}`);
-  proof.check('Admin: no AccessPolicy, leave, file or password-policy permission is offered',
-    (await pane.locator('.ams-pm').innerText()).match(/AccessPolicy|Leaves|Files|PasswordPolicy/) === null);
+  await adm.page.getByRole('dialog', { name: /^حفظ صلاحيات «/ }).waitFor({ state: 'hidden' });
+  let offered = '';
+  for (let i = 0; i < (await rail.count()); i++) {
+    await rail.nth(i).click();
+    offered += await pane.locator('app-role-permissions').innerText();
+  }
+  proof.check('Admin: no AccessPolicy, leave, file or password-policy permission is offered', offered.match(/AccessPolicy|Leaves|Files|PasswordPolicy/) === null);
   numbers.role = `${roleName}: ${before} → ${granted.length} permissions`;
   // the info window
   await pane.locator('[data-testid="role-edit"]').click();

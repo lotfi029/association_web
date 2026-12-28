@@ -457,6 +457,7 @@ export function detailRoutes(): Route[] {
       matcher: idMatcher('roles'),
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard('Identity.Roles.View')],
+      canDeactivate: [leaveGuard],
       loadComponent: () => import('@features/roles/page/role-page').then((m) => m.RolePage),
     },
     // RD2 (redesign v2, P10): the household's page is /beneficiaries/<guid>[/<tab>]; an old /families/<guid> link lands

@@ -33,22 +33,16 @@
   color: var(--danger);
 }
 
-.rd-save {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  margin-top: var(--s4);
-  padding-block: var(--s3);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
+.rd-permissions {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
 
-  span {
-    margin-inline-end: auto;
-    font-size: var(--fs-sm);
-    color: var(--text-2);
+  h2 {
+    margin: 0;
+    color: var(--heading);
+    font-size: var(--fs-card);
+    font-weight: 700;
   }
 }
 
@@ -56,18 +50,4 @@
   display: flex;
   flex-direction: column;
   gap: var(--s4);
-}
-
-// FIX-I1: the permission-save confirmation's lists.
-.rd-change-title {
-  margin: var(--s3) 0 var(--s1);
-  font-size: var(--fs-sm);
-}
-
-.rd-change-list {
-  margin: 0;
-  padding-inline-start: var(--s4);
-  max-height: 180px;
-  overflow-y: auto;
-  font-size: var(--fs-sm);
 }

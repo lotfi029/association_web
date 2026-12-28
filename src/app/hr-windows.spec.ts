@@ -146,7 +146,7 @@ const WINDOWS: readonly HrWindow[] = [
   ...ON_THE_FILE,
   { title: 'دور جديد', url: '/roles', opener: 'دور جديد' },
   { title: 'تعديل الدور', url: ROLE_PAGE, opener: 'تعديل الاسم والوصف' },
-  { title: 'حفظ صلاحيات الدور', url: ROLE_PAGE, opener: 'حفظ التغييرات', first: [['button', 'فتح الكل'], ['.ams-pm__row [role="checkbox"]']] },
+  { title: 'حفظ صلاحيات «منسق المتطوعين»', url: ROLE_PAGE, opener: 'حفظ الصلاحيات', first: [['[data-testid^="permission-row-"] input']] },
   { title: 'حذف الدور', url: ROLE_PAGE, opener: 'حذف الدور' },
   { title: 'تصفية السجل', url: '/settings?s=audit', opener: 'تصفية' },
   { title: 'أسرة', url: '/settings?s=audit' },

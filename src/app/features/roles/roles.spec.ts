@@ -267,45 +267,29 @@ describe('a role\'s page', () => {
     const window = await open(READER, '/roles?open=r-fin');
     const seen = [window.facts(), window.all('[data-testid="role-members"] li')];
     TestBed.resetTestingModule();
-    const { root, facts, all, press, text } = await open(READER, '/roles/r-fin');
+    const { root, facts, all, text } = await open(READER, '/roles/r-fin');
     expect([facts(), all('[data-testid="role-members"] li')]).toEqual(seen);
     expect(root.querySelector('[data-testid="record-back"]')!.getAttribute('href')).toBe('/roles');
-    await press('فتح الكل');
     expect(text()).toContain('إدارة الصناديق');
   });
 
   it('who only reads the roles meets a line that says so, and nothing to edit', async () => {
-    const { text, root, button, press } = await open(READER, '/roles/r-fin');
-    await press('فتح الكل');
-    expect(root.querySelectorAll('.ams-pm__row button:not([disabled])')).toHaveLength(0);
+    const { text, root, button } = await open(READER, '/roles/r-fin');
+    expect(root.querySelectorAll('input[type="checkbox"]').length).toBeGreaterThan(0);
+    expect(root.querySelectorAll('input[type="checkbox"]:not([disabled])')).toHaveLength(0);
     expect(text()).not.toContain('لا تملك هذه الصلاحية');
     expect(text()).toContain('للعرض فقط. تعديل الأدوار لمدير النظام.');
     expect(root.querySelector('[data-testid="role-edit"], [data-testid="role-delete"]')).toBeNull();
-    expect(button('حفظ التغييرات')).toBeUndefined();
+    expect(button('حفظ الصلاحيات')).toBeUndefined();
   });
 
   it('permissions that did not load are never shown as codes: it says so and tries again', async () => {
     const { root, text, press } = await open(ADMIN, '/roles/r-fin', { catalogFailsOnce: true });
     expect(text()).toContain('تعذّر تحميل الصلاحيات.');
     expect(text()).not.toMatch(/HR\.|Identity\./);
-    expect(root.querySelector('ams-permission-matrix')).toBeNull();
+    expect(root.querySelector('input[type="checkbox"]')).toBeNull();
     await press('إعادة المحاولة');
-    await press('فتح الكل');
     expect(text()).toContain('إدارة الصناديق');
-  });
-
-  it('the permissions are edited and saved here', async () => {
-    const { root, http, press, settle } = await open(ADMIN, '/roles/r-fin');
-    await press('فتح الكل');
-    [...root.querySelectorAll<HTMLElement>('[role="checkbox"]')].find((c) => c.closest('.ams-pm__row')?.textContent?.includes('عرض القروض'))!.click();
-    await settle();
-    await press('حفظ التغييرات');
-    await press('حفظ');
-    const sent = http.expectOne((r) => r.method === 'PUT');
-    expect(sent.request.url).toBe('/api/roles/r-fin/permissions');
-    expect([...(sent.request.body as { permissions: string[] }).permissions].sort()).toEqual(['Beneficiaries.Sponsorships.View', 'Finance.Funds.Manage', 'Finance.Loans.View']);
-    sent.flush(null);
-    await settle();
   });
 
   it('a deleted role goes back to the list', async () => {

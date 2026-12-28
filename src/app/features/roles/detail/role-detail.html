@@ -22,31 +22,16 @@
       <app-role-facts [role]="d" [memberCount]="members.value()?.length ?? null" />
     </ams-card>
 
-    <ams-card heading="الصلاحيات" subheading="ما يستطيع أعضاء هذا الدور فعله.">
-      @if (catalogResource.hasValue()) {
-        <ams-permission-matrix
-          mode="boolean"
-          [catalog]="catalog()"
-          [rows]="permissionRows()"
-          [readOnly]="!canUpdate()"
-          (stateChanged)="onPermissionChanged($event)"
-        />
-      } @else if (catalogResource.error()) {
-        <ams-load-error [compact]="true" message="تعذّر تحميل الصلاحيات." (retried)="catalogResource.reload()" />
+    <section class="rd-permissions" aria-label="الصلاحيات">
+      <h2>الصلاحيات</h2>
+      @if (catalog.value(); as entries) {
+        <app-role-permissions [role]="d" [catalog]="entries" [members]="members.value() ?? null" (saved)="onPermissionsSaved($event)" />
+      } @else if (catalog.error()) {
+        <ams-load-error [compact]="true" message="تعذّر تحميل الصلاحيات." (retried)="catalog.reload()" />
       } @else {
         <ams-loading [compact]="true" />
       }
-      @if (permissionsError(); as msg) {
-        <p class="rd-error">{{ msg }}</p>
-      }
-      @if (permissionsDirty() && canUpdate()) {
-        <div class="rd-save">
-          <span>لديك تغييرات غير محفوظة.</span>
-          <ams-button variant="primary" size="sm" [disabled]="savingPermissions()" (click)="askSavePermissions()">حفظ التغييرات</ams-button>
-          <ams-button variant="ghost" size="sm" (click)="resetPermissions()">تراجع</ams-button>
-        </div>
-      }
-    </ams-card>
+    </section>
 
     <!-- Read-only: roles are assigned from the employee's own profile (HR.Employees.AssignRoles). -->
     <ams-card heading="الأعضاء" subheading="يُسنَد الدور من ملف الموظف نفسه.">
@@ -77,34 +62,6 @@
       }
     </div>
   </ams-dialog>
-
-  <!-- FIX-I1: the permission save is confirmed with what changes and who it reaches. -->
-  <ams-confirm-dialog
-    [(open)]="confirmSave"
-    title="حفظ صلاحيات الدور"
-    [description]="'يسري التغيير على ' + (members.hasValue() ? memberCount() + ' عضو' : 'كل أعضاء الدور') + ' في الدور «' + roleLabel(d.name, d.nameAr) + '» من دخولهم التالي.'"
-    confirmLabel="حفظ"
-    [danger]="changeLines().removed.length > 0"
-    [busy]="savingPermissions()"
-    (confirmed)="savePermissions()"
-  >
-    @if (changeLines().added.length > 0) {
-      <h3 class="rd-change-title">تُضاف ({{ changeLines().added.length }})</h3>
-      <ul class="rd-change-list" data-testid="role-save-added">
-        @for (p of changeLines().added; track p.permission) {
-          <li>{{ p.label }}</li>
-        }
-      </ul>
-    }
-    @if (changeLines().removed.length > 0) {
-      <h3 class="rd-change-title">تُزال ({{ changeLines().removed.length }})</h3>
-      <ul class="rd-change-list" data-testid="role-save-removed">
-        @for (p of changeLines().removed; track p.permission) {
-          <li>{{ p.label }}</li>
-        }
-      </ul>
-    }
-  </ams-confirm-dialog>
 
   <ams-confirm-dialog
     [(open)]="confirmDelete"

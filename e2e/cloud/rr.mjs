@@ -129,7 +129,7 @@ async function hrPicksRole(s, name) {
   // What the API says HR may give: exactly its three default roles (choice 13); a role the association added is the Admin's to give.
   const givable = (await must('HR', 'GET', '/api/roles')).filter((r) => r.mayGive).map((r) => r.nameAr ?? r.name);
   const defaults = ['الموارد البشرية', 'مدير إدارة', 'موظف'];
-  proof.check(`${name}: the role list is there, in Arabic, with only the roles HR may give`, options.length > 0 && options.every((o) => defaults.includes(o)) && givable.toSorted().join() === defaults.toSorted().join(), `${options} / the API: ${givable}`.join('، '));
+  proof.check(`${name}: the role list is there, in Arabic, with only the roles HR may give`, options.length > 0 && options.every((o) => defaults.includes(o)) && givable.toSorted().join() === defaults.toSorted().join(), `${options.join('، ')} / the API: ${givable.join('، ')}`);
   const failed = failedCalls(s.net);
   proof.check(`${name}: and no refused call`, failed.length === 0, failed.join(' | '));
   await window.locator('[data-testid="emp-step-back"]').click();

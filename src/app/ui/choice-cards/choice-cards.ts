@@ -32,7 +32,7 @@ let groups = 0;
     :host { display: block; }
     .ams-choices { display: grid; gap: var(--s3); }
     .ams-choice {
-      display: flex; align-items: flex-start; gap: var(--s3); min-height: 44px; padding: var(--s3) var(--s4);
+      display: flex; align-items: flex-start; gap: var(--s3); min-height: var(--ctl-h-touch); padding: var(--s3) var(--s4);
       border: 1px solid var(--border-2); border-radius: var(--r-card); background: var(--surface); cursor: pointer;
     }
     .ams-choice:hover { border-color: var(--accent-bd); }

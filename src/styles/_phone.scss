@@ -7,8 +7,8 @@
 
 @include bp.bp-phone {
   :root .ams-field.ams-field {
-    height: 44px;
-    font-size: 16px;
+    height: var(--ctl-h-touch);
+    font-size: var(--fs-field-phone);
   }
 
   :root textarea.ams-field.ams-field {
@@ -17,44 +17,44 @@
 
   // The header's scope pickers (warehouse, kitchen, fund).
   :root .tb__scope select {
-    height: 44px;
-    font-size: 16px;
+    height: var(--ctl-h-touch);
+    font-size: var(--fs-field-phone);
   }
 
   // It fills the field's own height, so it starts at the field's edge.
   :root .ams-date__btn.ams-date__btn {
     inset-inline-start: 0;
-    width: 44px;
-    height: 44px;
+    width: var(--ctl-h-touch);
+    height: var(--ctl-h-touch);
   }
 
   :root .ams-seg__btn.ams-seg__btn,
   :root .chip.chip {
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
   }
 
   /* A report's page: the pager reaches 44px too. */
   :root .ams-report-shell .ams-pager__btn.ams-pager__btn {
-    min-width: 44px;
-    height: 44px;
+    min-width: var(--ctl-h-touch);
+    height: var(--ctl-h-touch);
   }
 
   :root .ams-entity-picker__inputwrap.ams-entity-picker__inputwrap {
-    height: 44px;
+    height: var(--ctl-h-touch);
   }
 
   :root .ams-entity-picker__input.ams-entity-picker__input {
     align-self: stretch;
-    font-size: 16px;
+    font-size: var(--fs-field-phone);
   }
 
   :root .ams-order-cell__b.ams-order-cell__b {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--ctl-h-touch);
+    min-height: var(--ctl-h-touch);
   }
 
   :root .linkbtn.linkbtn {
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
   }
 
   /* The tasks of a module home: the buttons take the row's width, the main one the most. */
@@ -106,7 +106,7 @@
 
   :root .pagehead.pagehead h1,
   :root .ams-page-header.ams-page-header h1 {
-    font-size: 20px;
+    font-size: var(--fs-page-phone);
   }
 
   :root .pagehead.pagehead p {
@@ -128,14 +128,14 @@
      reports search, the entity picker, small text buttons. */
   :root .tb__menu.tb__menu,
   :root .tb__icon.tb__icon {
-    width: 44px;
-    height: 44px;
+    width: var(--ctl-h-touch);
+    height: var(--ctl-h-touch);
   }
 
   :root .sd-trigger.sd-trigger,
   :root .ams-menu-button__btn.ams-menu-button__btn,
   :root .ams-entity-picker__input.ams-entity-picker__input {
-    height: 44px;
+    height: var(--ctl-h-touch);
   }
 
   /* The reports search: the label's 1px border would leave its input at 42px. */
@@ -145,11 +145,11 @@
 
   :root .rcat__search.rcat__search input {
     align-self: stretch;
-    font-size: 16px;
+    font-size: var(--fs-field-phone);
   }
 
   :root .ams-entity-picker__input.ams-entity-picker__input {
-    font-size: 16px;
+    font-size: var(--fs-field-phone);
   }
 
   /* A document's links in a card or a window: a long borrower's name goes to a second line, never past the screen. */
@@ -175,7 +175,7 @@
   :root button.spm-navbtn.spm-navbtn,
   :root button.btn-link.btn-link,
   :root select.dep-select.dep-select {
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
   }
 }
 

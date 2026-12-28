@@ -7,7 +7,7 @@
   inset: 0;
   background: var(--overlay);
   // BRD: a confirmation or a form in a side window sits above the record's window (`--drawer-z`).
-  z-index: var(--drawer-z, 60);
+  z-index: var(--drawer-z, var(--z-window));
   display: flex;
   justify-content: flex-end;
 
@@ -110,7 +110,7 @@
   }
 
   &__grip-bar {
-    width: 44px;
+    width: var(--ctl-h-touch);
     height: 5px;
     border-radius: var(--r-pill);
     background: var(--text-4);
@@ -219,7 +219,7 @@
     button {
       border: 0;
       background: transparent;
-      height: 44px;
+      height: var(--ctl-h-touch);
       padding: 0;
       font-size: var(--fs-body);
       font-weight: 500;
@@ -254,8 +254,8 @@
 
   &--full &__back,
   &--full &__close {
-    width: 44px;
-    height: 44px;
+    width: var(--ctl-h-touch);
+    height: var(--ctl-h-touch);
   }
 
   // FRD: the header with chips, title, meta line, and the figure on the far side.

@@ -16,7 +16,7 @@ import { Component, input } from '@angular/core';
   styles: `
     .ams-ch { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--border-card); min-height: 40px; box-sizing: border-box; }
     .ams-ch__t { margin: 0; font-size: 14px; font-weight: 700; color: var(--heading); line-height: 1.3; }
-    .ams-ch__end { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; }
+    .ams-ch__end { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-label); font-weight: 700; }
   `,
 })
 export class AmsCardHeader {

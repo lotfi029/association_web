@@ -137,6 +137,31 @@
   --fs-label: 12px;
   --fs-kpi: 28px;
 
+  --fs-page-phone: 20px;
+  --fs-field-phone: 16px; // smaller, and a phone zooms the page in when the field is pressed
+
+  // Control heights (association_docs#251). A button or a field has one of these and no other: 38 everywhere, 32 inside a table
+  // row or a pager, 44 up to 900px wide (the size a finger needs).
+  --ctl-h: 38px;
+  --ctl-h-row: 32px;
+  --ctl-h-touch: 44px;
+  --letters-drop: 2px; // room above a button's letters, which this font draws high: they stand 1px lower
+
+  // Layers, from the page up. Inside one component a small local number (0-5) is enough; what covers the page uses a name.
+  --z-bar: 30; // a bar that stays while the page moves, and its menu
+  --z-nav: 40; // the side menu
+  --z-pop: 50; // a panel opened from the page
+  --z-window: 60; // the record's side window
+  --z-module-bar: 65; // the phone's bottom bar
+  --z-dialog: 70; // a confirmation, a reason, a sheet
+  --z-dialog-1: 71; // each step above the one that opened it
+  --z-dialog-2: 72;
+  --z-dialog-3: 73;
+  --z-dialog-4: 74;
+  --z-over: 80; // a picker's list, the search and the toast
+  --z-picker: 90; // the calendar
+  --z-notice: 1000; // the session notice
+
   // Layout
   --sidebar: 256px;
   --sidebar-rail: 72px;

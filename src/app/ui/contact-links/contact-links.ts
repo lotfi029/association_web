@@ -38,12 +38,12 @@ import { telHref, waHref } from '@util/phone';
   styles: `
     .ams-contact { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
     .ams-contact__btn {
-      display: inline-flex; align-items: center; gap: 4px; min-height: 32px; min-width: 32px; justify-content: center;
+      display: inline-flex; align-items: center; gap: 4px; min-height: var(--ctl-h-row); min-width: var(--ctl-h-row); justify-content: center;
       padding: 0 var(--s2); border: 1px solid var(--border-2); border-radius: var(--r-btn); color: var(--text); text-decoration: none;
       font-size: var(--fs-sm); background: var(--surface);
     }
     .ams-contact__btn:hover { background: var(--hover); }
-    .ams-contact--compact .ams-contact__btn { padding: 0; width: 32px; }
+    .ams-contact--compact .ams-contact__btn { padding: 0; width: var(--ctl-h-row); }
     .ams-contact__num { font-size: var(--fs-sm); color: var(--text-2); }
     .ams-contact__none { color: var(--text-3); }
   `,

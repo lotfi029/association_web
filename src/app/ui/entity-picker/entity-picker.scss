@@ -10,7 +10,7 @@
   }
 
   &__hint {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--text-3);
   }
 }
@@ -23,7 +23,7 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  height: 38px;
+  height: var(--ctl-h);
   border: 1px solid var(--border-2);
   border-radius: var(--r-input);
   background: var(--surface);
@@ -56,7 +56,7 @@
 .ams-entity-picker__list {
   // CAT-2: fixed, placed by the component under (or above) the input — never clipped by a scrolling ancestor.
   position: fixed;
-  z-index: 80;
+  z-index: var(--z-over);
   box-sizing: border-box;
   margin: 0;
   padding: var(--s1) 0;
@@ -95,7 +95,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
-  min-height: 38px;
+  min-height: var(--ctl-h);
   border: 1px solid var(--border-2);
   border-radius: var(--r-input);
   background: var(--subsurface);

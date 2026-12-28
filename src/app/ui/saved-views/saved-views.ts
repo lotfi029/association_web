@@ -157,14 +157,14 @@ export function viewFilters(query: string): Record<string, string> {
       background: none;
       color: var(--text-2);
       width: 28px;
-      height: 32px;
+      height: var(--ctl-h-row);
       border-radius: var(--r-sm);
       cursor: pointer;
     }
     .ams-views__menu {
       position: fixed;
       top: 0;
-      z-index: 90;
+      z-index: var(--z-picker);
       display: grid;
       padding: var(--s1);
       background: var(--surface);
@@ -184,7 +184,7 @@ export function viewFilters(query: string): Record<string, string> {
     }
     @media (max-width: 560px) {
       .ams-views__menu button {
-        min-height: 44px;
+        min-height: var(--ctl-h-touch);
       }
     }
     .ams-views__menu button:hover {
@@ -194,7 +194,7 @@ export function viewFilters(query: string): Record<string, string> {
     @media (max-width: 560px) {
       .ams-views__view,
       .ams-views__more {
-        height: 44px;
+        height: var(--ctl-h-touch);
       }
     }
     .ams-views__hint {

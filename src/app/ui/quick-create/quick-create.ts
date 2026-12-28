@@ -121,7 +121,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
     }
     .qc-window {
       display: contents;
-      --drawer-z: 72;
+      --drawer-z: var(--z-dialog-2);
     }
     .qc-side {
       display: grid;

@@ -35,7 +35,7 @@
 }
 
 .ams-file-drop__hint {
-  font-size: 12px;
+  font-size: var(--fs-label);
   color: var(--text-3);
 }
 
@@ -78,6 +78,6 @@
 }
 
 .ams-file-drop__error {
-  font-size: 12px;
+  font-size: var(--fs-label);
   color: var(--danger);
 }

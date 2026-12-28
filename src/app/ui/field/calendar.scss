@@ -35,7 +35,7 @@
 }
 
 .ams-date__title {
-  height: 32px;
+  height: var(--ctl-h-row);
   padding: 0 var(--s3);
   font-weight: 700;
   color: var(--heading);
@@ -48,8 +48,8 @@
 }
 
 .ams-date__nav {
-  width: 32px;
-  height: 32px;
+  width: var(--ctl-h-row);
+  height: var(--ctl-h-row);
   border-color: var(--border);
   color: var(--text-2);
   display: inline-flex;
@@ -79,7 +79,7 @@
 
 .ams-date__day,
 .ams-date__month {
-  height: 38px;
+  height: var(--ctl-h);
   font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 

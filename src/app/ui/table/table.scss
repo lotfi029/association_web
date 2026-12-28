@@ -42,7 +42,7 @@
 
 .ams-pop {
   position: absolute;
-  z-index: 50;
+  z-index: var(--z-pop);
   inset-inline-end: 0;
   top: calc(100% + 4px);
   background: var(--surface);
@@ -200,8 +200,8 @@ tfoot td {
   // and row sites already sit inside a fixed 48px `.ams-table-tick` cell, so the box centers
   // directly with no extra margin trick.
   &--card {
-    width: 44px;
-    height: 44px;
+    width: var(--ctl-h-touch);
+    height: var(--ctl-h-touch);
     margin: calc(var(--s1) * -3.5);
   }
 }

@@ -140,6 +140,8 @@ export type IconName = keyof typeof ICON_PATHS;
   template: `<svg
     [attr.width]="size()"
     [attr.height]="size()"
+    [style.width]="side()"
+    [style.height]="side()"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -149,11 +151,13 @@ export type IconName = keyof typeof ICON_PATHS;
     aria-hidden="true"
     [innerHTML]="path()"
   ></svg>`,
-  host: { style: 'display: inline-flex; line-height: 0' },
+  // `--ams-icon-size` / `--ams-icon-shift`: a part that holds icons of one size (the shared button) sets them.
+  host: { style: 'display: inline-flex; line-height: 0; translate: 0 var(--ams-icon-shift, 0)' },
 })
 export class AmsIcon {
   readonly name = input.required<IconName>();
   readonly size = input(18);
+  protected readonly side = computed(() => `var(--ams-icon-size, ${this.size()}px)`);
 
   private readonly sanitizer = inject(DomSanitizer);
 

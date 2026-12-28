@@ -143,12 +143,12 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
     }
     @media screen and (max-width: 560px) {
       .ams-name__open {
-        min-height: 44px;
+        min-height: var(--ctl-h-touch);
       }
       .ams-table-group__link a {
         display: inline-flex;
         align-items: center;
-        min-height: 44px;
+        min-height: var(--ctl-h-touch);
       }
     }
     @media print {

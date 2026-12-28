@@ -20,7 +20,7 @@
     align-items: center;
     justify-content: center;
     gap: var(--s2);
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
     padding: 0 var(--s4);
     border: 1px solid var(--border-2);
     border-radius: var(--r-btn);
@@ -51,7 +51,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    z-index: 70;
+    z-index: var(--z-dialog);
     border: 0;
     padding: 0;
     background: var(--overlay);
@@ -61,7 +61,7 @@
     position: fixed;
     inset-inline: 0;
     bottom: 0;
-    z-index: 71;
+    z-index: var(--z-dialog-1);
     max-height: 88dvh;
     display: flex;
     flex-direction: column;
@@ -114,8 +114,8 @@
   }
 
   .ams-pf__close {
-    width: 44px;
-    height: 44px;
+    width: var(--ctl-h-touch);
+    height: var(--ctl-h-touch);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -132,7 +132,7 @@
 
   .ams-pf__done {
     flex: 1;
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
     border: 0;
     border-radius: var(--r-btn);
     background: var(--accent);

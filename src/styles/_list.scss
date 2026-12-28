@@ -7,7 +7,7 @@
   table-layout: fixed;
 
   thead th {
-    height: 44px;
+    height: var(--ctl-h-touch);
     padding: 0 var(--s5);
     border-bottom: 1px solid var(--th-bd);
     background: var(--th-bg);

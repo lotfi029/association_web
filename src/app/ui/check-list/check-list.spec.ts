@@ -111,4 +111,13 @@ describe('ams-check-list (BS-W2)', () => {
     const labels = [...el.querySelectorAll('.ams-checks__row span')].map((s) => s.textContent);
     expect(labels).toEqual(['نوع 0', 'حالة خاصة']);
   });
+
+  it('an option can have a second line and a word of warning', () => {
+    const { el, host, fixture } = setup();
+    host.options.set([{ value: 'a', label: 'عكس حركة', note: 'الحسابات', mark: 'حساسة' }, { value: 'b', label: 'عرض', note: 'الحسابات' }]);
+    fixture.detectChanges();
+    const rows = [...el.querySelectorAll('.ams-checks__row')];
+    expect(rows[0].textContent).toMatch(/عكس حركة\s*الحسابات\s*حساسة/);
+    expect(rows[1].textContent).not.toContain('حساسة');
+  });
 });

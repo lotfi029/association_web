@@ -1,36 +1,23 @@
 <form class="create-form" (submit)="$event.preventDefault(); submit()">
   <div class="create-form__grid">
-    <ams-field label="الاسم الأول بالعربية" [value]="form().firstNameAr" (valueChange)="updateField('firstNameAr', $event)" />
-    <ams-field label="اسم العائلة بالعربية" [value]="form().lastNameAr" (valueChange)="updateField('lastNameAr', $event)" />
-    <ams-field label="الرقم القومي" [value]="form().nationalId" (valueChange)="updateField('nationalId', $event)" />
-    <ams-field label="تاريخ التعيين" kind="date" [value]="form().hireDate" (valueChange)="updateField('hireDate', $event)" />
-    <ams-field
-      label="القسم"
-      kind="select"
-      [options]="departmentOptions()"
-      [value]="form().departmentId"
-      (valueChange)="updateField('departmentId', $any($event) ?? '')"
-    />
+    <ams-field label="الاسم الأول" [error]="errors().firstNameAr ?? null" [value]="form().firstNameAr" (valueChange)="set('firstNameAr', $event)" />
+    <ams-field label="اسم العائلة" [error]="errors().lastNameAr ?? null" [value]="form().lastNameAr" (valueChange)="set('lastNameAr', $event)" />
+    <div class="create-form__wide">
+      <ams-field label="الرقم القومي" [error]="errors().nationalId ?? null" [value]="form().nationalId" (valueChange)="set('nationalId', $event)" />
+      <p class="create-form__note" role="status" data-testid="emp-birth-note">{{ birthNote() }}</p>
+    </div>
+    <ams-field label="القسم" kind="select" [options]="departmentOptions()" [error]="errors().departmentId ?? null" [value]="form().departmentId" (valueChange)="set('departmentId', $any($event) ?? '')" />
+    <ams-field label="تاريخ التعيين" kind="date" [error]="errors().hireDate ?? null" [value]="form().hireDate" (valueChange)="set('hireDate', $event)" />
 
     @if (!compact()) {
-      <ams-field label="البريد الإلكتروني" kind="email" [value]="form().email" (valueChange)="updateField('email', $event)" />
-      <ams-field label="الهاتف" [value]="form().phoneNumber" (valueChange)="updateField('phoneNumber', $event)" />
-      <ams-field label="العنوان" [value]="form().address" (valueChange)="updateField('address', $event)" />
+      <ams-field label="البريد الإلكتروني" kind="email" hint="يلزم فقط لمن سيدخل النظام" [error]="errors().email ?? null" [value]="form().email" (valueChange)="set('email', $event)" />
+      <ams-field label="الهاتف" [error]="errors().phoneNumber ?? null" [value]="form().phoneNumber" (valueChange)="set('phoneNumber', $event)" />
+      <ams-field class="create-form__wide" label="العنوان" [error]="errors().address ?? null" [value]="form().address" (valueChange)="set('address', $event)" />
+      <ams-field class="create-form__wide" label="ملاحظات" kind="textarea" [error]="errors().notes ?? null" [value]="form().notes" (valueChange)="set('notes', $event)" />
     }
   </div>
 
-  @if (!compact()) {
-    <ams-field label="ملاحظات" kind="textarea" [value]="form().notes" (valueChange)="updateField('notes', $event)" />
-  }
-
   @if (formError(); as msg) {
-    <p class="create-form__error">{{ msg }}</p>
-  }
-
-  @if (!embedded()) {
-    <div class="create-form__actions">
-      <ams-button type="submit" variant="primary" [disabled]="submitting()">إنشاء الموظف</ams-button>
-      <ams-button variant="ghost" type="button" (click)="cancelled.emit()">إلغاء</ams-button>
-    </div>
+    <p class="create-form__error" role="alert">{{ msg }}</p>
   }
 </form>

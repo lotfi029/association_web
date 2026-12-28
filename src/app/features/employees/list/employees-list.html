@@ -32,6 +32,9 @@
       <ams-stat-card [label]="f.label" [value]="f.value" [caption]="f.caption" [pressed]="f.on" (picked)="pickFigure(f)" />
     }
   </section>
+  @if (expiring(); as notice) {
+    <ng-container listFigures [ngComponentOutlet]="notice" [ngComponentOutletInputs]="{ openedPerson: opened.id(), openPerson: openExceptions }" />
+  }
 
   @if (filtersChosen() > 0) {
     <ams-facet-chips listChosen class="chosen" [groups]="groups" [selected]="chips()" (selectedChange)="onChips($event)" />
@@ -68,26 +71,30 @@
   <ams-pager listPager label="صفحات الموظفين" [page]="paging.page()" [pageSize]="paging.pageSize()" [totalCount]="totalCount()" (pageChanged)="paging.changed($event)" />
 </ams-list-frame>
 
-<ams-dialog [(open)]="filtersOpen" title="تصفية الموظفين" saveLabel="تطبيق" testId="employees-filters" (saved)="applyFilters()">
+<ams-dialog [(open)]="filtersOpen" title="تصفية الموظفين" saveLabel="تطبيق" testId="employees-filters" [fullOnPhone]="true" (saved)="applyFilters()">
   <div class="filters">
     <ams-field label="الحالة" kind="select" [optional]="true" emptyLabel="كل الحالات" [options]="groups[0].options" [value]="draft().status" (valueChange)="setDraft('status', $event)" />
     <ams-field label="الدخول للنظام" kind="select" [optional]="true" emptyLabel="الكل" [options]="groups[1].options" [value]="draft().access" (valueChange)="setDraft('access', $event)" />
   </div>
 </ams-dialog>
 
-<app-employee-record [employeeId]="opened.id()" (closed)="opened.close()" (changed)="reload()" />
+<app-employee-record [employeeId]="opened.id()" [startTab]="opened.id() === startAt()?.id ? startAt()!.tab : null" (closed)="closePerson()" (changed)="reload()" />
 
-<!-- FW: «موظف جديد» is the one create form, compact until «المزيد من التفاصيل». -->
+<!-- «موظف جديد» is the one create form, compact until «المزيد من التفاصيل». -->
 <ams-quick-create
   [(open)]="showCreateForm"
   [(detailed)]="createDetailed"
-  title="إضافة موظف"
-  saveLabel="إنشاء الموظف"
+  title="موظف جديد"
+  subtitle="الرقم الوظيفي يُعطى تلقائيًا بعد الحفظ"
+  saveLabel="حفظ الموظف"
+  formKey="employee"
+  [fullOnPhone]="true"
   [busy]="empForm()?.submitting() ?? false"
+  [dirty]="empForm()?.dirty() ?? false"
   testId="employee-create"
   (saved)="empForm()?.submit()"
 >
   @if (showCreateForm()) {
-    <app-employee-create-form [embedded]="true" [compact]="!createDetailed()" (created)="onEmployeeCreated()" (cancelled)="showCreateForm.set(false)" />
+    <app-employee-create-form [compact]="!createDetailed()" (created)="onEmployeeCreated($event)" (unsure)="reload()" />
   }
 </ams-quick-create>

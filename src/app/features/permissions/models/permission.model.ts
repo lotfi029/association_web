@@ -21,7 +21,11 @@ export interface PermissionSource {
   readonly overrideState: PermissionOverrideState;
   readonly grantingRoles: readonly string[];
   readonly expiresAt: string | null;
+  /** The exception has ended: it no longer counts, and keeps its state, reason and author. */
   readonly isLapsed: boolean;
+  /** Why the exception was made, and who made it or last changed it; null exactly when there is none (`Inherited`). */
+  readonly reason: string | null;
+  readonly madeByNameAr: string | null;
 }
 
 export interface PermissionMap {
@@ -59,6 +63,8 @@ export interface ExpiringOverride {
   readonly permission: string;
   readonly isGranted: boolean;
   readonly expiresAt: string;
+  readonly employeeNameAr: string;
+  readonly reason: string | null;
 }
 
 /** The three values `grant`/`deny`/`batch` accept for a batch item's `state` — deliberately a

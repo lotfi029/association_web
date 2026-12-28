@@ -15,15 +15,23 @@ export abstract class EmployeeStep {
   readonly person = input.required<EmployeeDetail>();
   /** Saved: what to say. The record then goes back to the file and reads it again. */
   readonly saved = output<string>();
+  /** A step of several calls has saved something and stays open: the list is read again now, the file once the step is left. */
+  readonly changed = output<void>();
 
   abstract readonly saveLabel: Signal<string>;
   readonly danger: Signal<boolean> = signal(false);
+  /** Another title than the step's own, once something was done. */
+  readonly title: Signal<string | null> = signal(null);
+  /** Another word than «رجوع» for leaving, once something was done. */
+  readonly leaveLabel: Signal<string | null> = signal(null);
+  /** Nothing is left to save: what the step says stays until the reader presses «تم». */
+  readonly finished: Signal<boolean> = signal(false);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   abstract save(): void;
 
   private readonly errorDisplay = inject(ErrorDisplayService);
-  private gone = false;
+  protected gone = false;
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -36,6 +44,10 @@ export abstract class EmployeeStep {
     });
   }
 
+  protected refusal(e: unknown): string {
+    return e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.';
+  }
+
   protected async send(call: Observable<unknown>, done: string): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
@@ -43,7 +55,7 @@ export abstract class EmployeeStep {
     try {
       await firstValueFrom(call);
     } catch (e: unknown) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.');
+      this.error.set(this.refusal(e));
       return;
     } finally {
       this.busy.set(false);

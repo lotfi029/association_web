@@ -13,16 +13,15 @@ import { EmployeesListPage } from './employees-list';
 
 @Component({ selector: 'app-employee-create-form', template: 'النموذج' })
 class FormStub {
-  readonly embedded = input(false);
   readonly compact = input(false);
-  readonly created = output<void>();
-  readonly cancelled = output<void>();
+  readonly created = output<string>();
   readonly submitting = (): boolean => false;
 }
 
 @Component({ selector: 'app-employee-record', template: '', host: { '[attr.data-id]': 'employeeId()' } })
 class RecordStub {
   readonly employeeId = input<string | null>(null);
+  readonly startTab = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
 }
@@ -223,9 +222,9 @@ describe('EmployeesListPage', () => {
     expect(linked.el.querySelector('app-employee-record')?.getAttribute('data-id')).toBe('e2');
   });
 
-  it('opens «إضافة موظف» once with `?new=1` and leaves the address; nothing without the permission', async () => {
+  it('opens «موظف جديد» once with `?new=1` and leaves the address; nothing without the permission', async () => {
     const { el } = await open(HR, { url: '/employees?new=1' });
-    expect(el.querySelector('[role="dialog"]')?.textContent).toContain('إضافة موظف');
+    expect(el.querySelector('[role="dialog"]')?.textContent).toContain('موظف جديد');
     expect(el.querySelector('app-employee-create-form')).not.toBeNull();
     expect(TestBed.inject(Router).url).toBe('/employees');
     TestBed.resetTestingModule();

@@ -52,6 +52,9 @@ export class AmsDialog {
   /** BRD: the record's own page - the side window's «فتح كصفحة» opens it (a centred dialog has no such button). */
   readonly pageLink = input<string | null>(null);
 
+  /** The side window takes the whole screen on a phone (`ams-drawer` `fullOnPhone`); else it is the sheet. */
+  readonly fullOnPhone = input(false);
+
   readonly saved = output<void>();
   readonly closed = output<void>();
 

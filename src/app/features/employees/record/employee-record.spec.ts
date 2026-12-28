@@ -12,9 +12,10 @@ import type { EmployeeDetail } from '../models/employee.model';
 import { EmployeeProfilePage } from '../profile/employee-profile-page';
 import { EmployeeRecord } from './employee-record';
 
-@Component({ selector: 'app-exceptions-stub', template: '<p>مصفوفة {{ employee() }} {{ readOnly() }}</p><input aria-label="علامة" />' })
+@Component({ selector: 'app-exceptions-stub', template: '<p>استثناءات {{ employee() }} {{ personName() }} {{ readOnly() }}</p><input aria-label="علامة" />' })
 class ExceptionsStub {
   readonly employee = input<string | null>(null);
+  readonly personName = input('');
   readonly readOnly = input(false);
 }
 
@@ -48,9 +49,10 @@ const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   lockoutEnd: null,
   address: 'سنورس',
   mayManage: true,
+  canHoldRoles: true,
   ...over,
 });
-const ROLES = [{ id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: 'يسجل الحركات', isSystemRole: true }];
+const ROLES = [{ id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: 'يسجل الحركات', isSystemRole: true, mayGive: true }];
 
 const E = 'HR.Employees.';
 const HR = [...['View', 'Update', 'UpdateIdentity', 'ChangeStatus', 'GrantAccess', 'RevokeAccess', 'ResetPassword', 'Unlock', 'AssignRoles'].map((p) => E + p), 'Identity.Roles.View'];
@@ -139,7 +141,7 @@ describe('EmployeeRecord', () => {
     const { root, press } = await open(ADMIN);
     expect(root.querySelector('app-exceptions-stub')).toBeNull();
     await press('الصلاحيات الخاصة');
-    expect(root.querySelector('app-exceptions-stub')?.textContent).toContain('مصفوفة e1 false');
+    expect(root.querySelector('app-exceptions-stub')?.textContent).toContain('استثناءات e1 منى السيد false');
     root.querySelector<HTMLInputElement>('app-exceptions-stub input')!.value = 'x';
     await press('الملف');
     expect(root.querySelector<HTMLElement>('[data-testid="employee-exceptions"]')!.hidden).toBe(true);
@@ -167,7 +169,7 @@ describe('EmployeeRecord', () => {
   it('and their exceptions only show', async () => {
     const { press, root, why } = await open([...HR, `${E}AssignPermissions`], { people: { e1: person({ mayManage: false }) } });
     await press('الصلاحيات الخاصة');
-    expect(root.querySelector('app-exceptions-stub')?.textContent).toContain('مصفوفة e1 true');
+    expect(root.querySelector('app-exceptions-stub')?.textContent).toContain('استثناءات e1 منى السيد true');
     expect(why()).toContain('أو صلاحياته');
   });
 
@@ -212,20 +214,6 @@ describe('EmployeeRecord', () => {
     const { root } = await open(HR, { url: '/employees/e1?tab=exceptions' });
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('الملف');
     expect(root.querySelector('app-exceptions-stub')).toBeNull();
-  });
-
-  it('gives sign-in with a password shown once; it is gone with the window, and the list is read again', async () => {
-    const { harness, http, press, settle, text } = await open(HR, { people: { e1: person({ hasSystemAccess: false }), e2: person({ id: 'e2' }) } });
-    await press('الدخول والأدوار');
-    await press('منح مع توليد كلمة مرور');
-    http.expectOne({ method: 'POST', url: '/api/employees/e1/access/grant-with-generated-password' }).flush({ password: 'Kp-1234-xyz' });
-    await settle();
-    expect(text()).toContain('Kp-1234-xyz');
-    expect((harness.routeDebugElement!.componentInstance as ListHost).reads).toBe(1);
-    await TestBed.inject(Router).navigateByUrl('/employees?open=e2');
-    await settle();
-    await press('الدخول والأدوار');
-    expect(text()).not.toContain('Kp-1234-xyz');
   });
 
   describe('one step deeper: the file, the numbers and the status', () => {

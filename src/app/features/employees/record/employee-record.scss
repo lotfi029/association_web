@@ -133,8 +133,10 @@
     min-width: 0;
   }
 
+  a,
   strong {
     color: var(--heading);
+    font-weight: 700;
   }
 
   span {
@@ -177,25 +179,6 @@
     border-color: var(--warning-bd);
     background: var(--warning-bg);
     color: var(--warning);
-  }
-}
-
-.rec-generated {
-  padding: var(--s3) var(--s4);
-  border: 1px solid var(--warning-bd);
-  background: var(--warning-bg);
-  border-radius: var(--r-input);
-
-  p {
-    margin: 0;
-  }
-
-  code {
-    display: inline-block;
-    margin-top: var(--s1);
-    font-size: var(--fs-desc);
-    font-weight: 700;
-    user-select: all;
   }
 }
 

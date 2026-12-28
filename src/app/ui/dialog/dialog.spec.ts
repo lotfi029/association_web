@@ -1,7 +1,8 @@
 import { InteractivityChecker } from '@angular/cdk/a11y';
 import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { AmsDialog } from './dialog';
 
 @Component({
@@ -99,5 +100,43 @@ describe('ams-dialog (RD2 M1)', () => {
     const d = document.querySelector('[role="dialog"]')!;
     expect(d.querySelector('.ams-dialog__primary')?.textContent?.trim()).toBe('حذف نهائي');
     expect(document.activeElement?.textContent?.trim()).toBe('إلغاء');
+  });
+});
+
+@Component({
+  imports: [AmsDialog],
+  template: `<ams-dialog [open]="true" title="تصفية" saveLabel="تطبيق" [fullOnPhone]="full()"><input aria-label="الحالة" /></ams-dialog>`,
+})
+class SideHost {
+  readonly full = signal(false);
+}
+
+describe('ams-dialog as the side window, on a phone', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal('innerWidth', 390);
+    TestBed.configureTestingModule({ providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function open(full: boolean) {
+    const fixture = TestBed.createComponent(SideHost);
+    fixture.componentInstance.full.set(full);
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="dialog"]')!;
+    return { panel, height: panel.style.getPropertyValue('--win-h'), grip: panel.querySelector('[role="separator"][aria-label="تغيير ارتفاع النافذة"]') };
+  }
+
+  it('fills the screen when the caller asks for it, with the main button in its foot', () => {
+    const { panel, height, grip } = open(true);
+    expect(height).toBe('100dvh');
+    expect(grip).toBeNull();
+    expect(panel.querySelector('.ams-drawer__foot button')?.textContent?.trim()).toBe('تطبيق');
+  });
+
+  it('is the three-quarter sheet otherwise', () => {
+    const { height, grip } = open(false);
+    expect(height).toBe('75dvh');
+    expect(grip).not.toBeNull();
   });
 });

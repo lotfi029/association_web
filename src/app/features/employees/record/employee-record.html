@@ -96,12 +96,6 @@
               }
             </dl>
 
-            @if (generatedPassword(); as pw) {
-              <div class="rec-generated" role="status">
-                <p>كلمة المرور المُولّدة (تُعرض مرة واحدة فقط):</p>
-                <code dir="ltr">{{ pw }}</code>
-              </div>
-            }
             @if (!dialog() && error(); as msg) {
               <p class="rec-error" role="alert">{{ msg }}</p>
             }
@@ -109,8 +103,11 @@
             <div class="rec-actions">
               @if (!d.hasSystemAccess) {
                 @if (mayAccount(HrPermissions.Employees.GrantAccess)) {
-                  <ams-button variant="primary" [disabled]="busy()" (click)="open('grant')">منح الدخول بكلمة مرور</ams-button>
-                  <ams-button variant="secondary" [disabled]="busy()" (click)="grantGenerated()">منح مع توليد كلمة مرور</ams-button>
+                  @if (noGrant(); as reason) {
+                    <p class="rec-note" data-testid="emp-no-grant">{{ reason }}</p>
+                  } @else {
+                    <ams-button variant="primary" [disabled]="busy()" (click)="openStep('grant')" data-opens="grant" data-testid="emp-grant">منح الدخول</ams-button>
+                  }
                 }
               } @else {
                 @if (isLocked(d) && mayAccount(HrPermissions.Employees.Unlock)) {
@@ -134,19 +131,23 @@
               } @else if (assignedRoles.error()) {
                 <p class="rec-error" role="alert">تعذّر تحميل الأدوار.</p>
               } @else if ((assignedRoles.value() ?? []).length === 0) {
-                <p class="rec-note">لا توجد أدوار مسندة.</p>
+                <p class="rec-note">{{ noRoles() }}</p>
               } @else {
                 <ul class="rec-roles">
                   @for (role of assignedRoles.value() ?? []; track role.id) {
                     <li>
                       <div>
-                        <strong>{{ roleName(role) }}</strong>
+                        @if (canReadRoles()) {
+                          <a [routerLink]="['/roles', role.id]">{{ roleName(role) }}</a>
+                        } @else {
+                          <strong>{{ roleName(role) }}</strong>
+                        }
                         @if (role.description) {
                           <span>{{ role.description }}</span>
                         }
                       </div>
-                      @if (canChangeRoles()) {
-                        <button type="button" class="rec-x" [disabled]="busy()" (click)="roleToRemove.set(role)" [attr.aria-label]="'إزالة دور ' + roleName(role)" [attr.title]="'إزالة دور ' + roleName(role)">
+                      @if (canChangeRoles() && role.mayGive) {
+                        <button type="button" class="rec-x" [disabled]="busy()" (click)="removal()?.ask(role)" [attr.aria-label]="'إزالة دور ' + roleName(role)" [attr.title]="'إزالة دور ' + roleName(role)">
                           <ams-icon name="x" [size]="18" />
                         </button>
                       }
@@ -154,11 +155,14 @@
                   }
                 </ul>
               }
+              @if (removal()?.problem(); as msg) {
+                <p class="rec-error" role="alert">{{ msg }}</p>
+              }
               @if (canPickRoles()) {
                 <div class="rec-actions">
-                  <ams-button variant="secondary" (click)="open('role')" data-testid="emp-assign-role">إسناد دور</ams-button>
+                  <ams-button variant="secondary" (click)="openStep('role')" data-opens="role" data-testid="emp-assign-role">إسناد دور</ams-button>
                 </div>
-              } @else if (canChangeRoles()) {
+              } @else if (canChangeRoles() && d.canHoldRoles && !canReadRoles()) {
                 <p class="rec-note">إسناد دور جديد يتطلب صلاحية عرض الأدوار.</p>
               }
             </section>
@@ -172,7 +176,7 @@
       @if (exceptionsFor(); as id) {
         <section class="overrides-card" [hidden]="tab() !== 'exceptions'" data-testid="employee-exceptions">
           @if (overrides(); as screen) {
-            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, readOnly: above() }" />
+            <ng-container *ngComponentOutlet="screen; inputs: { employee: id, personName: name(), readOnly: above() }" />
           } @else {
             <p class="rec-note">جارٍ التحميل…</p>
           }
@@ -220,6 +224,20 @@
       @case ('status') {
         <app-employee-status-step [person]="d" (saved)="stepSaved($event)" />
       }
+      @case ('grant') {
+        <app-employee-grant-step
+          [person]="d"
+          [roles]="givable()"
+          [rolesLoading]="rolesLoading()"
+          [rolesUnread]="rolesUnread()"
+          [held]="assignedRoles.value() ?? null"
+          (changed)="stepChanged()"
+          (giveRole)="leaveToGiveRole()"
+        />
+      }
+      @case ('role') {
+        <app-employee-role-step [person]="d" [all]="allRoles" [held]="assignedRoles.value() ?? []" (saved)="stepSaved($event)" />
+      }
     }
   }
 </ng-template>
@@ -228,8 +246,12 @@
     @if (edit.error(); as msg) {
       <p class="rec-error rec-foot__error" role="alert">{{ msg }}</p>
     }
-    <ams-button [variant]="edit.danger() ? 'danger' : 'primary'" [disabled]="edit.busy()" (click)="edit.save()" data-testid="emp-step-save">{{ edit.saveLabel() }}</ams-button>
-    <ams-button variant="secondary" [disabled]="edit.busy()" (click)="leaveStep()" data-testid="emp-step-back">{{ inPage() ? 'إلغاء' : 'رجوع' }}</ams-button>
+    @if (edit.finished()) {
+      <ams-button variant="primary" (click)="leaveStep()" data-testid="emp-step-done">تم</ams-button>
+    } @else {
+      <ams-button [variant]="edit.danger() ? 'danger' : 'primary'" [disabled]="edit.busy()" (click)="edit.save()" data-testid="emp-step-save">{{ edit.saveLabel() }}</ams-button>
+      <ams-button variant="secondary" [disabled]="edit.busy()" (click)="leaveStep()" data-testid="emp-step-back">{{ edit.leaveLabel() ?? (inPage() ? 'إلغاء' : 'رجوع') }}</ams-button>
+    }
   }
 </ng-template>
 
@@ -243,23 +265,8 @@
 </ng-template>
 
 <!-- ---- the windows that wait for their own tickets ---- -->
-<ams-dialog [open]="dialog() === 'grant'" (openChange)="!$event && close()" title="منح صلاحية الدخول" saveLabel="منح" [busy]="busy()" (saved)="saveGrant()">
-  <ams-field label="كلمة مرور أولية" kind="password" [value]="password()" (valueChange)="password.set($event)" />
-  <p class="rec-note">سيُطلب من الموظف تغييرها عند أول دخول.</p>
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
 <ams-dialog [open]="dialog() === 'reset'" (openChange)="!$event && close()" title="إعادة تعيين كلمة المرور" saveLabel="إعادة التعيين" [busy]="busy()" (saved)="saveReset()">
   <ams-field label="كلمة مرور جديدة" kind="password" [value]="password()" (valueChange)="password.set($event)" />
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
-<ams-dialog [open]="dialog() === 'role'" (openChange)="!$event && close()" title="إسناد دور" saveLabel="إسناد" [busy]="busy()" (saved)="saveRole()">
-  <ams-field label="الدور" kind="select" [options]="roleOptions()" [value]="roleToAssign()" (valueChange)="roleToAssign.set($any($event) ?? '')" />
   @if (error(); as msg) {
     <p class="rec-error" role="alert">{{ msg }}</p>
   }
@@ -276,13 +283,6 @@
   (dismissed)="confirmRevoke.set(false)"
 />
 
-<ams-confirm-dialog
-  [open]="roleToRemove() !== null"
-  (openChange)="!$event && roleToRemove.set(null)"
-  title="إزالة الدور"
-  [description]="roleToRemove() ? 'إزالة دور «' + roleName(roleToRemove()!) + '» من هذا الموظف؟' : ''"
-  confirmLabel="إزالة"
-  [busy]="busy()"
-  (confirmed)="removeRole()"
-  (dismissed)="roleToRemove.set(null)"
-/>
+@if (d) {
+  <app-employee-role-removal [person]="d" (removed)="stepSaved($event)" />
+}

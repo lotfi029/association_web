@@ -42,14 +42,14 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
     @if (effectivePlacement() === 'side') {
       <!-- The test id covers the footer too, as in the dialog; a form that names its own placement keeps it on the body. -->
       <div class="qc-window" [attr.data-testid]="open() && !placement() ? testId() : null">
-        <ams-drawer [tallOnPhone]="routePlacement === 'side'" [open]="open()" [title]="title()" [sizeKey]="sizeKey()" initialSize="m" [pageLink]="null" (closed)="requestClose()">
+        <ams-drawer [tallOnPhone]="routePlacement === 'side'" [fullOnPhone]="fullOnPhone()" [open]="open()" [title]="title()" [sizeKey]="sizeKey()" initialSize="m" [pageLink]="null" (closed)="requestClose()">
           <div class="qc-side" [attr.data-testid]="placement() ? testId() : null">
             @if (subtitle()) {
               <p class="qc-side__sub">{{ subtitle() }}</p>
             }
             <ng-container [ngTemplateOutlet]="fields" />
           </div>
-          <div amsDrawerFoot class="qc-side__foot">
+          <div amsDrawerFoot class="qc-side__foot" [class.qc-side__foot--full]="fullOnPhone()">
             @if (confirmingDiscard()) {
               <div class="qc-side__discard" role="alert" data-testid="dialog-discard">
                 <span>{{ discardText() }}</span>
@@ -58,9 +58,9 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
               </div>
             }
             @if (secondLabel()) {
-              <ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button>
+              <span class="qc-side__act"><ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button></span>
             }
-            <ams-button [variant]="secondLabel() ? 'secondary' : 'primary'" [disabled]="busy() || saveDisabled()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button>
+            <span class="qc-side__act"><ams-button [variant]="secondLabel() ? 'secondary' : danger() ? 'danger' : 'primary'" [disabled]="busy() || saveDisabled()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button></span>
             <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إلغاء</ams-button>
             @if (showMore() && !detailed()) {
               <span class="qc__more">
@@ -78,6 +78,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
       [size]="detailed() ? 'md' : 'sm'"
       [busy]="busy()"
       [dirty]="dirty()"
+      [danger]="danger()"
       [testId]="testId()"
       [saveLabel]="saveLabel()"
       (saved)="onSave()"
@@ -137,6 +138,17 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
       gap: var(--s2);
       width: 100%;
     }
+    .qc-side__act {
+      display: contents;
+    }
+    /* bp-phone: the main button (the first one) takes the whole row, as in the dialog. */
+    @media (max-width: 560px) {
+      .qc-side__foot--full > .qc-side__act:first-of-type {
+        flex: 1 1 100%;
+        display: flex;
+        flex-direction: column;
+      }
+    }
     .qc-side__discard {
       flex-basis: 100%;
       display: flex;
@@ -162,6 +174,8 @@ export class AmsQuickCreate {
   readonly dirty = input(false);
   readonly testId = input<string | null>(null);
   readonly saveLabel = input('حفظ');
+  /** Saving takes something away (denying a permission): its button is red. */
+  readonly danger = input(false);
   /** The save button is off for now (an amount whose check has not answered yet, or that the server refuses). */
   readonly saveDisabled = input(false);
   readonly moreLabel = input('المزيد من التفاصيل');
@@ -174,6 +188,9 @@ export class AmsQuickCreate {
   readonly placement = input<WindowPlacement | null>(null);
   /** FRD: the form's name for the side window's remembered size (`ams.win.<formKey>-create`). */
   readonly formKey = input('form');
+  /** The side window takes the whole screen on a phone (`ams-drawer` `fullOnPhone`), its main button across the foot; else
+   * it is the sheet. */
+  readonly fullOnPhone = input(false);
   /** FRD: a second primary action next to save («ترحيل الآن»); none = absent. */
   readonly secondLabel = input<string | null>(null);
   /** What the side window asks before it drops unsaved edits (a form that already saved a draft says that it stays). */

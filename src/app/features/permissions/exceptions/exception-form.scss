@@ -1,0 +1,32 @@
+@use '../../../../styles/breakpoints' as bp;
+
+:host {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.exc-form__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--s4);
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.exc-form__note,
+.exc-form__error {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.exc-form__note {
+  color: var(--text-2);
+}
+
+.exc-form__error {
+  color: var(--danger);
+}

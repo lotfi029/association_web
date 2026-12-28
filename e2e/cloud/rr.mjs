@@ -5,6 +5,7 @@
 // changes data.
 //   node e2e/cloud/rr.mjs [Role ...]
 import { IA_PAGES, tabAllowed } from '../../src/app/core/nav/ia.ts';
+import { must } from './api.mjs';
 import { collectNav, expectedNav, failedCalls, latinWords, launch, log, login, Proof, ROLES, settled, tokenClaims, visibleGuids, visit } from './login.mjs';
 
 ROLES.Auditor = 'kproof.auditor@local';
@@ -112,21 +113,26 @@ async function hrPicksRole(s, name) {
     await pg.getByRole('tab', { name: 'الدخول والأدوار' }).click();
     await settled(pg);
     if (await assign.isVisible()) break;
-    const why = await pg.locator('[data-testid="employee-why"]').innerText();
-    proof.check(`${name}: a file with no button says why`, why.includes('لا تملكها') || why.includes('هذا ملفك'), why);
+    // The line at the top, or, before sign-in was ever granted, the one under «الأدوار».
+    const why = await pg.locator('[data-testid="employee-record"]').innerText();
+    proof.check(`${name}: a file with no button says why`, ['لا تملكها', 'هذا ملفك', 'تُسند بعد منح الدخول'].some((w) => why.includes(w)), why);
     passed += 1;
   }
-  log(`${name}: ${passed} people HR may not act on came first`);
+  log(`${name}: ${passed} people HR may not give a role came first`);
   await assign.click();
   const window = pg.getByRole('dialog', { name: 'إسناد دور' });
   await window.waitFor();
   const select = window.getByLabel('الدور', { exact: true });
   await settled(pg);
-  const options = await select.locator('option').allInnerTexts();
-  proof.check(`${name}: the role list is there, in Arabic, with the new roles`, ['باحث اجتماعي', 'مسؤول الكفالات', 'مراجع داخلي'].every((r) => options.some((o) => o.includes(r))), options.join('، '));
+  // The first option is «اختر الدور».
+  const options = (await select.locator('option').allInnerTexts()).slice(1).map((o) => o.trim());
+  // What the API says HR may give: exactly its three default roles (choice 13); a role the association added is the Admin's to give.
+  const givable = (await must('HR', 'GET', '/api/roles')).filter((r) => r.mayGive).map((r) => r.nameAr ?? r.name);
+  const defaults = ['الموارد البشرية', 'مدير إدارة', 'موظف'];
+  proof.check(`${name}: the role list is there, in Arabic, with only the roles HR may give`, options.length > 0 && options.every((o) => defaults.includes(o)) && givable.toSorted().join() === defaults.toSorted().join(), `${options} / the API: ${givable}`.join('، '));
   const failed = failedCalls(s.net);
   proof.check(`${name}: and no refused call`, failed.length === 0, failed.join(' | '));
-  await window.getByRole('button', { name: 'إلغاء', exact: true }).click();
+  await window.locator('[data-testid="emp-step-back"]').click();
 }
 
 const only = process.argv.slice(2).filter((a) => !a.includes('/')); // `stack.sh walk` passes the screenshots' folder

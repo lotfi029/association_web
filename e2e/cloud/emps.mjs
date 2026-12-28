@@ -37,6 +37,13 @@ async function walk(s, role, view) {
   const rows = () => pg.locator('[data-row-id]').count();
   const chips = () => words('.ams-chip');
   const first = '[data-testid="employees-table"] [data-row-id]';
+  /** On a phone the window is the whole screen, with its main button at the bottom and across it. */
+  const fills = async (win, label) => {
+    const box = await win.boundingBox();
+    check(`${label} fills the screen`, box.x === 0 && box.y === 0 && box.width === 390 && box.height === 844, JSON.stringify(box));
+    const main = await win.locator('[data-testid="dialog-save"] button').boundingBox();
+    check(`the main button of ${label} is at the bottom, across the screen`, main.y > 844 - 160 && main.width > 330, JSON.stringify(main));
+  };
 
   await visit(pg, '/employees');
   await pg.locator(first).first().waitFor();
@@ -57,6 +64,17 @@ async function walk(s, role, view) {
   if (role === 'Manager') check('only their own department, and nobody else', lookup.length === 1 && everyone === 2 && (await rows()) === 2, `${lookup.length} / ${everyone}`);
   await pg.screenshot({ path: new URL(`./out/emps-${role}-${view}.png`, import.meta.url).pathname.replace(/^\/(\w:)/, '$1'), fullPage: phone });
   await proof.axe(s, `the list, ${view}`);
+
+  if (phone && role !== 'Manager') {
+    await pg.getByRole('button', { name: 'موظف جديد' }).click();
+    const fresh = pg.getByRole('dialog', { name: 'موظف جديد' });
+    await fresh.waitFor();
+    await pg.waitForTimeout(400);
+    await fills(fresh, '«موظف جديد»');
+    await pg.screenshot({ path: new URL(`./out/emps-${role}-${view}-new.png`, import.meta.url).pathname.replace(/^\/(\w:)/, '$1') });
+    await pg.keyboard.press('Escape');
+    await fresh.waitFor({ state: 'detached' });
+  }
 
   // a count filters, says so above the list, and is removed there
   const access = pg.locator('ams-stat-card button', { hasText: 'لديهم دخول' });
@@ -82,6 +100,7 @@ async function walk(s, role, view) {
   await window.waitFor();
   check('«تصفية» is the side window', (await pg.locator('[data-testid="drawer-window"]').count()) === 1);
   await pg.waitForTimeout(400);
+  if (phone) await fills(window, '«تصفية»');
   await pg.screenshot({ path: new URL(`./out/emps-${role}-${view}-filter.png`, import.meta.url).pathname.replace(/^\/(\w:)/, '$1') });
   await window.getByLabel('الحالة').selectOption('Terminated');
   await window.getByLabel('الدخول للنظام').selectOption('true');

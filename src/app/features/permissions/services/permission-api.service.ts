@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { tap } from 'rxjs';
 import type {
   EmployeePickerEntry,
   ExpiringOverride,
@@ -18,6 +19,11 @@ import type {
 @Injectable({ providedIn: 'root' })
 export class PermissionApiService {
   private readonly http = inject(HttpClient);
+
+  private readonly writes = signal(0);
+  /** Goes up with every exception saved or cancelled here, so that a list of exceptions elsewhere on the page reads again. */
+  readonly exceptionWrites = this.writes.asReadonly();
+  private readonly wrote = tap<void>(() => this.writes.update((n) => n + 1));
 
   catalog() {
     return this.http.get<readonly PermissionCatalogEntry[]>('/api/permissions/catalog');
@@ -46,20 +52,20 @@ export class PermissionApiService {
   }
 
   grant(employeeId: string, permission: string, reason: string, expiresAt: string | null) {
-    return this.http.post<void>(`/api/employees/${employeeId}/permissions/grant`, { permission, reason, expiresAt });
+    return this.http.post<void>(`/api/employees/${employeeId}/permissions/grant`, { permission, reason, expiresAt }).pipe(this.wrote);
   }
 
   deny(employeeId: string, permission: string, reason: string, expiresAt: string | null) {
-    return this.http.post<void>(`/api/employees/${employeeId}/permissions/deny`, { permission, reason, expiresAt });
+    return this.http.post<void>(`/api/employees/${employeeId}/permissions/deny`, { permission, reason, expiresAt }).pipe(this.wrote);
   }
 
   /** Resets to inherited — `Permission.NoOverride` if there was nothing to reset. */
   reset(employeeId: string, permission: string) {
-    return this.http.delete<void>(`/api/employees/${employeeId}/permissions/${encodeURIComponent(permission)}`);
+    return this.http.delete<void>(`/api/employees/${employeeId}/permissions/${encodeURIComponent(permission)}`).pipe(this.wrote);
   }
 
   /** One reason for the whole change set (FR-ROL-008) — never a reason per item. */
   batch(employeeId: string, reason: string, items: readonly OverrideBatchItem[]) {
-    return this.http.post<void>(`/api/employees/${employeeId}/permissions/batch`, { reason, items });
+    return this.http.post<void>(`/api/employees/${employeeId}/permissions/batch`, { reason, items }).pipe(this.wrote);
   }
 }

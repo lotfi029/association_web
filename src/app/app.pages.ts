@@ -40,6 +40,10 @@ const DOCUMENTS_LIST: Loader = () =>
 const EMPLOYEE_OVERRIDES: Loader = () =>
   import('@features/permissions/exceptions/employee-exceptions').then((m) => m.EmployeeExceptions);
 
+/** The notice of the exceptions that end soon, above «الموظفون». */
+const EXPIRING_EXCEPTIONS: Loader = () =>
+  import('@features/permissions/exceptions/expiring-exceptions').then((m) => m.ExpiringExceptions);
+
 const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // HR
   emps: {
@@ -343,7 +347,7 @@ function hubRouteAt(page: IaPage, path: string): Route {
       : page.id === 'bset'
         ? { sideSearch: BEN_SETTINGS_SEARCH }
         : page.id === 'emps'
-          ? { overrides: EMPLOYEE_OVERRIDES }
+          ? { overrides: EMPLOYEE_OVERRIDES, expiring: EXPIRING_EXCEPTIONS }
           : {};
   const data: HubRouteData & { context?: string } = {
     pageId: page.id,

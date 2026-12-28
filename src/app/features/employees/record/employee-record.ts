@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, linkedSignal, output, signal, Type, untracked, viewChild } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
@@ -12,7 +12,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDrawer, type DrawerChip, type DrawerTab } from '@ui/drawer/drawer';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
@@ -24,9 +24,12 @@ import {
   EmploymentStatus,
   NEXT_STATUSES,
 } from '../models/employee.model';
+import { roleLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
+import { EmployeeRoleRemoval } from './employee-role-removal';
 import { EmployeeInfoStep } from './steps/employee-info-step';
 import { EmployeeNumbersStep } from './steps/employee-numbers-step';
+import { EmployeeRoleStep } from './steps/employee-role-step';
 import { EmployeeStatusStep } from './steps/employee-status-step';
 import { EmployeeStep } from './steps/employee-step';
 
@@ -37,9 +40,9 @@ export interface EmployeeRecordRouteData {
 }
 
 /** The edits that take the place of the file in its window; the others still open a window of their own. */
-const STEP_TITLES = { info: 'تعديل البيانات', numbers: 'الرقم الوظيفي والرقم القومي', status: 'تغيير الحالة' } as const;
+const STEP_TITLES = { info: 'تعديل البيانات', numbers: 'الرقم الوظيفي والرقم القومي', status: 'تغيير الحالة', role: 'إسناد دور' } as const;
 type Step = keyof typeof STEP_TITLES;
-type EditDialog = 'grant' | 'reset' | 'role' | null;
+type EditDialog = 'grant' | 'reset' | null;
 type RecordTab = 'file' | 'access' | 'exceptions';
 
 const ACCOUNT_ACTIONS = [
@@ -59,8 +62,9 @@ const ACCOUNT_ACTIONS = [
  * `mayManage` from the API (a person who holds what the reader lacks); in the last two cases a line says why. A person
  * outside the reader's scope is the API's 404 and reads «غير موجود أو خارج نطاقك».
  *
- * The file, the numbers and the status are edited one step deeper in the same window (association_docs#175): «رجوع», Escape
- * and saving come back to the file, «إغلاق» leaves the person. On the page, where there is no window, the step opens one.
+ * The file, the numbers and the status are edited, and a role is given, one step deeper in the same window
+ * (association_docs#175): «رجوع», Escape and saving come back to the file, «إغلاق» leaves the person. On the page, where
+ * there is no window, the step opens one.
  */
 @Component({
   selector: 'app-employee-record',
@@ -75,9 +79,12 @@ const ACCOUNT_ACTIONS = [
     AmsRecordTop,
     EmployeeInfoStep,
     EmployeeNumbersStep,
+    EmployeeRoleRemoval,
+    EmployeeRoleStep,
     EmployeeStatusStep,
     NgComponentOutlet,
     NgTemplateOutlet,
+    RouterLink,
   ],
   templateUrl: './employee-record.html',
   styleUrl: './employee-record.scss',
@@ -175,7 +182,15 @@ export class EmployeeRecord {
   );
   protected readonly canAssignRoles = computed(() => this.permissions.has(HrPermissions.Employees.AssignRoles));
   protected readonly canChangeRoles = computed(() => this.canAssignRoles() && !this.isSelf() && !this.above());
-  protected readonly canPickRoles = computed(() => this.canChangeRoles() && this.permissions.has(IdentityPermissions.Roles.View));
+  protected readonly canReadRoles = computed(() => this.permissions.has(IdentityPermissions.Roles.View));
+  protected readonly canPickRoles = computed(
+    () => this.canChangeRoles() && this.canReadRoles() && !!this.person()?.canHoldRoles && this.assignedRoles.hasValue(),
+  );
+  protected readonly noRoles = computed(() => {
+    const d = this.person();
+    if (!d?.canHoldRoles) return 'لا أدوار. تُسند بعد منح الدخول.';
+    return d.hasSystemAccess ? 'لا أدوار بعد، فلا يرى أي صفحة.' : 'لا أدوار له الآن.';
+  });
   protected mayAccount(permission: (typeof ACCOUNT_ACTIONS)[number]): boolean {
     return this.permissions.has(permission) && !this.above();
   }
@@ -190,7 +205,6 @@ export class EmployeeRecord {
         this.error.set(null);
         this.generatedPassword.set(null);
         this.confirmRevoke.set(false);
-        this.roleToRemove.set(null);
       });
     });
     effect(() => {
@@ -238,6 +252,8 @@ export class EmployeeRecord {
   protected stepSaved(message: string): void {
     this.leaveStep();
     this.toast.show(message, 'success');
+    this.removal()?.problem.set(null);
+    this.assignedRoles.reload();
     this.reread();
   }
 
@@ -250,31 +266,19 @@ export class EmployeeRecord {
   protected readonly error = signal<string | null>(null);
 
   // ---- reads ----
-  protected readonly assignedRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() =>
-    this.canAssignRoles() && this.person() ? `/api/employees/${this.employeeId()}/roles` : undefined,
-  );
-  protected readonly allRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() =>
-    this.dialog() === 'role' && this.canPickRoles() ? '/api/roles' : undefined,
-  );
-  protected readonly roleOptions = computed<readonly FieldOption[]>(() => {
-    const assigned = new Set((this.assignedRoles.value() ?? []).map((r) => r.id));
-    return [
-      { value: '', label: 'اختر دورًا…' },
-      ...(this.allRoles.value() ?? []).filter((r) => !assigned.has(r.id)).map((r) => ({ value: r.id, label: r.nameAr ?? r.name })),
-    ];
-  });
+  /** A text, so that reading the person again does not start the roles over. */
+  private readonly rolesUrl = computed(() => (this.canAssignRoles() && this.person() ? `/api/employees/${this.employeeId()}/roles` : undefined));
+  protected readonly assignedRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() => this.rolesUrl());
 
   // ---- form models ----
   protected readonly password = signal('');
-  protected readonly roleToAssign = signal('');
   protected readonly generatedPassword = signal<string | null>(null);
   protected readonly confirmRevoke = signal(false);
-  protected readonly roleToRemove = signal<EmployeeRoleAssignment | null>(null);
+  protected readonly removal = viewChild(EmployeeRoleRemoval);
 
   protected open(which: Exclude<EditDialog, null>): void {
     this.error.set(null);
     this.password.set('');
-    this.roleToAssign.set('');
     this.dialog.set(which);
   }
 
@@ -346,25 +350,8 @@ export class EmployeeRecord {
     void this.run(() => firstValueFrom(this.api.unlock(this.detail().id)), 'تم إلغاء القفل.');
   }
 
-  protected saveRole(): void {
-    const roleId = this.roleToAssign();
-    if (!roleId) {
-      this.error.set('اختر دورًا.');
-      return;
-    }
-    void this.run(() => firstValueFrom(this.api.assignRole(this.detail().id, roleId)), 'تم إسناد الدور.');
-  }
-
-  protected removeRole(): void {
-    const role = this.roleToRemove();
-    if (!role) return;
-    void this.run(() => firstValueFrom(this.api.removeRole(this.detail().id, role.id)), 'تم إلغاء إسناد الدور.').then(() =>
-      this.roleToRemove.set(null),
-    );
-  }
-
   protected roleName(r: EmployeeRoleAssignment): string {
-    return r.nameAr ?? r.name;
+    return roleLabel(r.name, r.nameAr);
   }
 
   protected statusLabel(status: string): string {

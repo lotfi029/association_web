@@ -134,19 +134,23 @@
               } @else if (assignedRoles.error()) {
                 <p class="rec-error" role="alert">تعذّر تحميل الأدوار.</p>
               } @else if ((assignedRoles.value() ?? []).length === 0) {
-                <p class="rec-note">لا توجد أدوار مسندة.</p>
+                <p class="rec-note">{{ noRoles() }}</p>
               } @else {
                 <ul class="rec-roles">
                   @for (role of assignedRoles.value() ?? []; track role.id) {
                     <li>
                       <div>
-                        <strong>{{ roleName(role) }}</strong>
+                        @if (canReadRoles()) {
+                          <a [routerLink]="['/roles', role.id]">{{ roleName(role) }}</a>
+                        } @else {
+                          <strong>{{ roleName(role) }}</strong>
+                        }
                         @if (role.description) {
                           <span>{{ role.description }}</span>
                         }
                       </div>
-                      @if (canChangeRoles()) {
-                        <button type="button" class="rec-x" [disabled]="busy()" (click)="roleToRemove.set(role)" [attr.aria-label]="'إزالة دور ' + roleName(role)" [attr.title]="'إزالة دور ' + roleName(role)">
+                      @if (canChangeRoles() && role.mayGive) {
+                        <button type="button" class="rec-x" [disabled]="busy()" (click)="removal()?.ask(role)" [attr.aria-label]="'إزالة دور ' + roleName(role)" [attr.title]="'إزالة دور ' + roleName(role)">
                           <ams-icon name="x" [size]="18" />
                         </button>
                       }
@@ -154,11 +158,14 @@
                   }
                 </ul>
               }
+              @if (removal()?.problem(); as msg) {
+                <p class="rec-error" role="alert">{{ msg }}</p>
+              }
               @if (canPickRoles()) {
                 <div class="rec-actions">
-                  <ams-button variant="secondary" (click)="open('role')" data-testid="emp-assign-role">إسناد دور</ams-button>
+                  <ams-button variant="secondary" (click)="openStep('role')" data-opens="role" data-testid="emp-assign-role">إسناد دور</ams-button>
                 </div>
-              } @else if (canChangeRoles()) {
+              } @else if (canChangeRoles() && d.canHoldRoles && !canReadRoles()) {
                 <p class="rec-note">إسناد دور جديد يتطلب صلاحية عرض الأدوار.</p>
               }
             </section>
@@ -220,6 +227,9 @@
       @case ('status') {
         <app-employee-status-step [person]="d" (saved)="stepSaved($event)" />
       }
+      @case ('role') {
+        <app-employee-role-step [person]="d" [held]="assignedRoles.value() ?? []" (saved)="stepSaved($event)" />
+      }
     }
   }
 </ng-template>
@@ -258,13 +268,6 @@
   }
 </ams-dialog>
 
-<ams-dialog [open]="dialog() === 'role'" (openChange)="!$event && close()" title="إسناد دور" saveLabel="إسناد" [busy]="busy()" (saved)="saveRole()">
-  <ams-field label="الدور" kind="select" [options]="roleOptions()" [value]="roleToAssign()" (valueChange)="roleToAssign.set($any($event) ?? '')" />
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
 <ams-confirm-dialog
   [open]="confirmRevoke()"
   (openChange)="confirmRevoke.set($event)"
@@ -276,13 +279,6 @@
   (dismissed)="confirmRevoke.set(false)"
 />
 
-<ams-confirm-dialog
-  [open]="roleToRemove() !== null"
-  (openChange)="!$event && roleToRemove.set(null)"
-  title="إزالة الدور"
-  [description]="roleToRemove() ? 'إزالة دور «' + roleName(roleToRemove()!) + '» من هذا الموظف؟' : ''"
-  confirmLabel="إزالة"
-  [busy]="busy()"
-  (confirmed)="removeRole()"
-  (dismissed)="roleToRemove.set(null)"
-/>
+@if (d) {
+  <app-employee-role-removal [person]="d" (removed)="stepSaved($event)" />
+}

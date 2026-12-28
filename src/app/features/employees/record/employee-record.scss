@@ -133,8 +133,10 @@
     min-width: 0;
   }
 
+  a,
   strong {
     color: var(--heading);
+    font-weight: 700;
   }
 
   span {

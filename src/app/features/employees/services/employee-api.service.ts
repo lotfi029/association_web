@@ -4,6 +4,7 @@ import type {
   CreateEmployeeRequest,
   EmployeeDetail,
   EmployeeRoleAssignment,
+  RoleEffect,
   UpdateEmployeeIdentityRequest,
   UpdateEmployeeRequest,
 } from '../models/employee.model';
@@ -82,6 +83,11 @@ export class EmployeeApiService {
 
   assignRole(employeeId: string, roleId: string) {
     return this.http.post<void>(`/api/employees/${employeeId}/roles/${roleId}`, {});
+  }
+
+  /** What giving this role would add, or removing it take away (`HR.Employees.AssignRoles`). */
+  roleEffect(employeeId: string, roleId: string) {
+    return this.http.get<RoleEffect>(`/api/employees/${employeeId}/roles/${roleId}/effect`);
   }
 
   removeRole(employeeId: string, roleId: string) {

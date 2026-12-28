@@ -48,9 +48,10 @@ const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   lockoutEnd: null,
   address: 'سنورس',
   mayManage: true,
+  canHoldRoles: true,
   ...over,
 });
-const ROLES = [{ id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: 'يسجل الحركات', isSystemRole: true }];
+const ROLES = [{ id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: 'يسجل الحركات', isSystemRole: true, mayGive: true }];
 
 const E = 'HR.Employees.';
 const HR = [...['View', 'Update', 'UpdateIdentity', 'ChangeStatus', 'GrantAccess', 'RevokeAccess', 'ResetPassword', 'Unlock', 'AssignRoles'].map((p) => E + p), 'Identity.Roles.View'];

@@ -162,7 +162,7 @@ describe('FinanceReportsPage', () => {
       expect(address()['sort']).toBe('2.balance');
       expect(tables()[1].querySelector('tfoot td')!.textContent!.trim()).toBe('الإجمالي');
       expect([...tables()[1].querySelectorAll('ams-pill')].map((p) => p.textContent!.trim())).toEqual(['معطّل', 'نشط']);
-      tables()[1].querySelector<HTMLElement>('.ams-name__open')!.click();
+      tables()[1].querySelector<HTMLElement>('.ams-name .ams-opener')!.click();
       expect(opened).toEqual([{ kind: 'account', id: 'a2' }]);
     });
 
@@ -176,7 +176,7 @@ describe('FinanceReportsPage', () => {
       expect(names(el)[1]).toBe('TX-1');
       expect(el.querySelector('tbody .ams-pill--success')).not.toBeNull();
       expect(sorting(el)).toEqual(['المستند', 'الحالة', 'التاريخ', 'المبلغ', 'الصندوق', 'الحساب', 'البند', 'آلي', 'يحتاج مراجعة', 'أنشأه', 'أرسله', 'رحّله', 'رفضه', 'ألغاه']);
-      el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+      el.querySelector<HTMLElement>('tbody .ams-name .ams-opener')!.click();
       expect(opened).toEqual([{ kind: 'transaction', id: 't1' }]);
     });
 

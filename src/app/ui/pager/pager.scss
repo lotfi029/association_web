@@ -23,13 +23,23 @@
 .ams-pager__picks {
   display: flex;
   overflow: hidden;
-  border: 1px solid var(--border-2);
+  // Drawn inside the buttons, so they are as high as the box beside them.
+  position: relative;
   border-radius: var(--r-input);
   background: var(--surface);
 
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--border-2);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
   button {
     min-width: 48px;
-    min-height: 36px;
+    height: var(--ctl-h-row-auto);
     padding: 0 var(--s3);
     border: 0;
     background: transparent;
@@ -64,7 +74,7 @@
 .ams-pager__rows input {
   box-sizing: border-box;
   width: 128px;
-  height: var(--ctl-h);
+  height: var(--ctl-h-row-auto);
   padding: 0 var(--s3);
   border: 1px solid var(--border-2);
   border-radius: var(--r-input);
@@ -87,7 +97,7 @@
 
   select,
   input {
-    height: var(--ctl-h-row);
+    height: var(--ctl-h-row-auto);
     border: 1px solid var(--border-2);
     border-radius: var(--r-input);
     background: var(--surface);
@@ -127,8 +137,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: var(--ctl-h-row);
-  height: var(--ctl-h-row);
+  min-width: var(--ctl-h-row-auto);
+  height: var(--ctl-h-row-auto);
   padding: 0 var(--s2);
   border: 1px solid transparent;
   border-radius: var(--r-input);
@@ -159,7 +169,6 @@
 
 .ams-pager__step {
   min-width: 72px;
-  height: 36px;
   border-color: var(--border-2);
   background: var(--surface);
 
@@ -197,22 +206,6 @@
 @include bp.bp-tablet {
   .ams-pager__jump {
     display: none;
-  }
-}
-
-@include bp.bp-narrow {
-  .ams-pager__size select,
-  .ams-pager__rows input,
-  .ams-pager__btn {
-    height: var(--ctl-h-touch);
-  }
-
-  .ams-pager__btn {
-    min-width: var(--ctl-h-touch);
-  }
-
-  .ams-pager__picks button {
-    min-height: var(--ctl-h-touch);
   }
 }
 

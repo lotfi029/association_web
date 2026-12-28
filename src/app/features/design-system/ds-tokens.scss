@@ -83,8 +83,8 @@
 }
 
 .ds__dot {
-  width: 32px;
-  height: 32px;
+  width: var(--s6);
+  height: var(--s6);
   border-radius: var(--r-sm);
   flex: none;
 }
@@ -104,7 +104,7 @@
     flex: 1;
 
     b {
-      font-size: var(--fs-desc);
+      font-size: var(--fs-body);
     }
 
     span {
@@ -204,8 +204,13 @@
   color: var(--heading);
 }
 
-.ds__t-desc {
-  font-size: var(--fs-desc);
+.ds__t-name {
+  font-size: var(--fs-search);
+  font-weight: 700;
+}
+
+.ds__t-small {
+  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 

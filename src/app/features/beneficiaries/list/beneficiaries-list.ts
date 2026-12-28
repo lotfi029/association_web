@@ -26,6 +26,7 @@ import { AmsFacetChips } from '@ui/facet-panel/facet-chips';
 import { AmsFacetPanel } from '@ui/facet-panel/facet-panel';
 import { facetCount, type FacetCounts, type FacetGroup, type FacetSelection } from '@ui/facet-panel/facet.model';
 import { AmsListFrame } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
@@ -79,6 +80,7 @@ type ReadyKey = (typeof READY)[number]['key'];
     AmsDialog,
     AmsField,
     AmsListFrame,
+    AmsOpener,
     AmsPageFrame,
     AmsPager,
     AmsPill,

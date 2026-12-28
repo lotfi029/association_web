@@ -45,7 +45,7 @@ function grid({ words, kinds }) {
   document.getElementById('proof')?.remove();
   const sheet = Object.assign(document.createElement('div'), { id: 'proof' });
   sheet.style.cssText = 'position:absolute;inset:0 0 auto 0;z-index:99999;background:#fff;padding:8px;display:flex;flex-wrap:wrap;gap:8px';
-  const seed = [...document.querySelectorAll('.ams-btn')].find((b) => !b.closest('[data-density]') && !b.disabled);
+  const seed = [...document.querySelectorAll('.ams-btn')].find((b) => !b.closest('[data-density], [inert]') && !b.disabled);
   const boxes = [];
   for (const kind of kinds) for (const size of ['md', 'sm']) for (const word of words) {
     const b = seed.cloneNode(false);
@@ -128,7 +128,8 @@ async function states(page) {
 /** In the page: the page's own shared buttons, as they stand: heights, icons, and an icon-only button square with a name. */
 function real(heights) {
   const out = [];
-  for (const b of document.querySelectorAll('.ams-btn')) {
+  // The page also draws each rule broken, as a picture nobody can press (`inert`).
+  for (const b of document.querySelectorAll('.ams-btn:not([inert] *)')) {
     const r = b.getBoundingClientRect();
     if (!r.width) continue;
     const name = `«${(b.innerText || b.getAttribute('aria-label') || '?').trim()}»`;

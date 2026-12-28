@@ -277,6 +277,21 @@ async function paper(browser, site, where) {
   await done(p, where);
 }
 
+/** Buttons are not printed, but the name that opens a row's record and the title that sorts a column are words of the report. */
+async function namesOnPaper(browser, site, where) {
+  const p = await openAt(browser, site.url, '/design-system', SIZES[1], { ready: '[data-testid="ds-report"] tbody tr' });
+  await p.emulateMedia({ media: 'print' });
+  const read = () => p.evaluate(() => {
+    const shown = (e) => e.getBoundingClientRect().height > 0 && e.checkVisibility({ visibilityProperty: true });
+    const rows = [...document.querySelectorAll('[data-testid="ds-report"] .ams-print tbody tr')];
+    return { rows: rows.length, unnamed: rows.filter((r) => ![...r.cells[0].querySelectorAll('*')].some((e) => !e.children.length && e.matches('button, .ams-name__text') && shown(e))).length, buttons: [...document.querySelectorAll('[data-testid="ds-report"] .ams-print .ams-btn')].filter(shown).length };
+  });
+  const seen = await read();
+  if (!seen.rows || seen.unnamed) fail(where, 'the names', `${seen.unnamed} of ${seen.rows} rows print without theirs`);
+  if (seen.buttons) fail(where, 'the paper', `prints ${seen.buttons} buttons`);
+  await done(p, where);
+}
+
 /** A page that has not moved is as it was: the whole page scrolls, and nothing in it does. */
 async function notMoved(browser, site, size, where) {
   const p = await openAt(browser, site.url, NOT_MOVED.path, size, NOT_MOVED);
@@ -316,6 +331,7 @@ const checks = [
   ...SIZES.map((size) => [`${NOT_MOVED.name}, ${sizeName(size)}`, (where) => notMoved(browser, full, size, where)]),
   ['the form «أسرة جديدة», phone, with the keyboard open', (where) => keyboard(browser, full, where)],
   ['the production line on paper', (where) => paper(browser, full, where)],
+  ['the names in a report on paper', (where) => namesOnPaper(browser, full, where)],
   ['/design-system', () => sample(browser, full)],
 ].filter(([name]) => !process.env.ONLY || name.includes(process.env.ONLY));
 try {

@@ -8,16 +8,16 @@
   // The input is dir="ltr": its inline end is the right edge, where the button sits in this RTL layout.
   &__text {
     padding-inline-start: var(--s3);
-    padding-inline-end: 40px;
+    padding-inline-end: var(--ctl-h-auto);
     text-align: end;
     font-variant-numeric: tabular-nums;
   }
 
   &__btn {
     position: absolute;
-    inset-inline-start: 4px;
-    width: var(--ctl-h-row);
-    height: 30px;
+    inset-inline-start: 0; // the field's whole height, so a finger finds it
+    width: var(--ctl-h-auto);
+    height: var(--ctl-h-auto);
     border: 0;
     border-radius: var(--r-input);
     background: transparent;
@@ -74,9 +74,10 @@
     border-radius: var(--r-input);
     cursor: pointer;
     font: inherit;
-    padding: 4px 8px;
+    height: var(--ctl-h-auto);
+    padding: 0 var(--s2);
     font-size: var(--fs-sm);
-    font-weight: 600;
+    font-weight: 700;
     color: var(--accent);
 
     &:hover:not(:disabled) {

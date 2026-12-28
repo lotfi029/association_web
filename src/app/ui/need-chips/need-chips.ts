@@ -61,7 +61,7 @@ export interface NeedChipItem {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      height: 26px;
+      height: var(--ctl-h-auto);
       padding: 0 12px;
       border: 1px solid var(--accent-bd);
       border-radius: var(--r-pill);

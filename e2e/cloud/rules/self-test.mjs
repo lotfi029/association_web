@@ -15,7 +15,7 @@ const PAGE = { id: 'sample', path: '/' };
 const [DESKTOP, TABLET, PHONE] = [SIZES[1], SIZES[4], SIZES[5]];
 
 const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><style>
-  :root { --accent: #0e7c86 } * { box-sizing: border-box; font: 14px/22px sans-serif } body { margin: 0; display: flex; height: 100dvh }
+  :root { --accent: #0e7c86; --danger: #b91c1c } * { box-sizing: border-box; font: 14px/22px sans-serif } body { margin: 0; display: flex; height: 100dvh }
   button, input { height: 38px; padding: 0 16px; border: 1px solid #ccc; border-radius: 8px; background: #fff; white-space: nowrap }
   .main { background: var(--accent); color: #fff } .icon { width: 38px; padding: 0 } td button, .pager button { height: 32px } input { width: 160px }
   app-sidebar { width: 256px; flex: none } app-sidebar a { display: flex; align-items: center; height: 40px }
@@ -23,14 +23,16 @@ const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><st
   .content { flex: 1; min-height: 0; overflow: hidden auto; position: relative } .rest { height: 900px }
   h1 { font-size: 26px; line-height: 38px; margin: 0 } [role=tab] { height: 44px; border: 0 } label { display: block }
   .cards > section { flex: 1 1 0; min-width: 0; height: 120px; border: 1px solid #ccc; border-radius: 16px } .check { min-height: 44px } .bar { display: none }
-  .window { position: fixed; inset: 40px auto 40px 40px; width: 480px; background: #fff } .foot { position: absolute; bottom: 12px; right: 16px; display: flex; gap: 8px }
+  .name { margin-bottom: 4px } .hint { display: block; margin-top: 4px }
+  .window { position: fixed; inset: 40px auto 40px 40px; width: 480px; background: #fff; display: flex; flex-direction: column } .window h2 { margin: 0; flex: none }
+  .foot { flex: none; padding: 12px 16px; display: flex; gap: 8px } .form { flex: 1; min-height: 0; overflow: hidden auto } .long { height: 1500px } .red { color: var(--danger) }
   @media (max-width: 900px) { button, input, td button, .pager button { height: 44px } .icon { width: 44px } app-sidebar { display: none } .bar { display: block; position: fixed; inset: auto 0 0 0; height: 56px }
     main { padding-bottom: 124px } header .main { position: fixed; inset: auto 16px 64px 16px } }
   @media (max-width: 560px) { .line, .cards { flex-direction: column } main { padding: 16px 16px 124px } .cards > section { flex: none } .window { width: 310px } }
 </style><body><app-root hidden><i></i></app-root><app-sidebar><nav class="sb__scroll"><a class="item" href="#">الأصناف</a><a href="#">المخازن</a></nav></app-sidebar>
 <main><header><h1>الأصناف</h1><div class="line"><button class="other">تصدير</button><button class="main">صنف جديد</button></div></header>
   <div role="tablist"><button role="tab" class="tab">الآن</button><button role="tab">السجل</button></div>
-  <div class="content"><label class="name" for="q">اسم الصنف</label><div class="line"><input id="q"><button class="beside">بحث</button><button class="icon" aria-label="طباعة"><svg width="18" height="18"></svg></button></div>
+  <div class="content"><label class="name" for="q">اسم الصنف</label><div class="line"><span><input id="q" aria-describedby="q-hint"><span class="hint" id="q-hint">كما في الفاتورة</span></span><button class="beside">بحث</button><button class="icon" aria-label="طباعة"><svg width="18" height="18"></svg></button></div>
   <label class="check"><input type="checkbox" style="height:18px;width:18px"> النشط فقط</label>
   <div class="cards"><section class="box"><h2>الرصيد</h2></section><section class="box second"><h2>الحركة</h2></section></div>
   <table><tbody><tr><td>أرز مصري</td><td><button class="row">صرف</button> <button>تعديل</button></td></tr></tbody></table>
@@ -38,7 +40,7 @@ const GOOD = `<!doctype html><html dir="rtl" lang="ar"><meta charset="utf-8"><st
   <ams-pager><nav class="pager"><button>التالي</button></nav></ams-pager>
 </main><nav class="bar"></nav></body></html>`;
 
-const WINDOW = '<div class="window" role="dialog" aria-modal="true"><h2>صنف جديد</h2><p><input></p><div class="foot"><button class="main save">حفظ</button><button class="second-one">حفظ وإضافة</button><button class="cancel">إلغاء</button></div></div>';
+const WINDOW = '<div class="window" role="dialog" aria-modal="true"><h2>صنف جديد</h2><div class="form"><p class="wide"><input></p><p class="long"></p></div><div class="foot"><button class="main save">حفظ</button><button class="second-one">حفظ وإضافة</button><button class="cancel">إلغاء</button></div></div>';
 
 /** `[rule, what is broken, how, the size, what is said]`: `css` is added, `html` changes the page, `move` puts the first part at the
  * start of the second. One for each thing a rule says; where one rule says many, the words tell which was found. */
@@ -53,6 +55,8 @@ const BROKEN = [
   ['heights', 'a button of 38px on a phone', { css: '.beside { height: 38px }' }, PHONE],
   ['row', 'a button lower than the field beside it', { css: '.beside { position: relative; top: 3px }' }],
   ['row', 'two heights in one row', { css: '.row { height: 38px }' }],
+  ['field', 'a name 10px above its field', { css: '.name { margin-bottom: 10px }' }],
+  ['field', 'a hint 12px under its field', { css: '.hint { margin-top: 12px }' }],
   ['cut', 'a cut word on a button', { css: '.beside { width: 40px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis }', html: ['>بحث<', '>بحث في كل الأصناف<'] }],
   ['cut', 'a word wider than its button', { css: '.beside { width: 40px }', html: ['>بحث<', '>بحث في كل الأصناف<'] }],
   ['cut', 'a cut tab', { css: '.tab { width: 30px; padding: 0; overflow: hidden }', html: ['>الآن<', '>المطلوب الآن<'] }],
@@ -70,7 +74,12 @@ const BROKEN = [
   ['main', 'the main button not fixed on a tablet', { css: 'header .main { position: static }' }, TABLET],
   ['main', 'a window with «إلغاء» first', { window: true, css: '.cancel { order: -1 }' }],
   ['main', 'a window with «إلغاء» before another button', { window: true, css: '.second-one { order: 1 }' }],
-  ['main', 'a window with its buttons in the middle', { window: true, css: '.foot { bottom: 200px }' }],
+  ['main', 'a window with its buttons in the middle', { window: true, css: '.foot { margin-bottom: 200px }' }],
+  ['main', 'a dangerous button where the main one stands', { window: true, html: ['class="main save"', 'class="red save"'] }],
+  ['window', 'a title that moves with the content of its window', { window: true, css: '.window { display: block; overflow: hidden auto }' }, DESKTOP, /^the title moves/],
+  ['window', 'buttons that move with the content of their window', { window: true, move: ['.foot', '.form'] }, DESKTOP, /^a button of its bottom moves/],
+  ['window', 'buttons under the end of the window', { window: true, css: '.form { flex: none; height: 700px }' }, DESKTOP, /is outside the window/],
+  ['window', 'fields wider than a narrow window', { window: true, css: '.window { width: 360px } .form { overflow: auto } .wide { width: 500px }' }, DESKTOP, /wider than its room/],
   ['scrolling', 'a page that scrolls down', { css: 'body { height: auto; min-height: 100dvh } .content { overflow: visible }' }, DESKTOP, /^is \d+px tall/],
   ['scrolling', 'a page that scrolls to the side', { css: 'body { width: calc(100% + 60px) }' }, DESKTOP, /^is \d+px wide/],
   ['scrolling', 'a shell that scrolls down', { css: 'main { overflow: auto } .content { flex: none; overflow: visible }' }, DESKTOP, /^scrolls down/],
@@ -96,8 +105,8 @@ export async function selfTest(browser, { root, shapes }) {
   const page = await c.newPage();
   const see = async (size, { css = '', html, move, window: dialog } = {}) => {
     let text = GOOD.replace('</style>', `${css}</style>`);
-    if (html) text = text.replace(...html);
     if (dialog) text = text.replace('</body>', `${WINDOW}</body>`);
+    if (html) text = text.replace(...html);
     await page.setViewportSize(size);
     await page.setContent(text);
     if (move) await page.evaluate(([part, to]) => document.querySelector(to).prepend(document.querySelector(part)), move);

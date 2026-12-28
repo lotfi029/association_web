@@ -46,11 +46,11 @@ export interface StockLevelRow {
     </div>
   `,
   styles: `
-    .ams-sl { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
+    .ams-sl { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s4); }
     .ams-sl__legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--fs-label); color: var(--text-2); }
     .k { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 4px; vertical-align: middle; }
     .k--a { background: var(--accent); } .k--r { background: var(--warning); } .k--t { background: var(--info); } .k--o { background: var(--gold); }
-    .ams-sl__row { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+    .ams-sl__row { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: var(--s2); align-items: center; font-size: var(--fs-sm); }
     .ams-sl__bar { position: relative; display: flex; height: 12px; border-radius: 6px; background: var(--muted); overflow: visible; }
     .ams-sl__bar i { display: block; height: 100%; }
     .ams-sl__bar i:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }

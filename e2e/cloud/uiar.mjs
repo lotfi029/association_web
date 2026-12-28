@@ -33,7 +33,7 @@ const sorters = (page) => page.locator('[data-testid="report-view"] th button');
 const sortedBy = (page) => page.$$eval('[data-testid="report-view"] th[aria-sort="ascending"], [data-testid="report-view"] th[aria-sort="descending"]', (els) => els.map((e) => `${e.getAttribute('aria-sort')} ${e.innerText.replace(/\s+/g, '')}`));
 /** The record's side window: opened by a row's name, closed with Escape. */
 const nameOpens = async (page) => {
-  await page.locator('[data-testid="report-view"] .ams-name__open').first().click();
+  await page.locator('[data-testid="report-view"] .ams-name .ams-opener').first().click();
   const window = page.locator('.ams-drawer [role="dialog"], .ams-drawer[role="dialog"]').first();
   const opened = await window.waitFor({ timeout: 15000 }).then(() => true, () => false);
   await settled(page);
@@ -220,7 +220,7 @@ try {
       const head = (await sk.page.locator('[data-testid="report-view"] th').first().innerText()).trim();
       proof.check('Storekeeper: the movement is the first column, its number under its name, left to right', head === 'الحركة' && (await sk.page.locator('tbody tr td:first-child .ams-name bdi[dir="ltr"]').count()) > 0, head);
     }
-    if (await sk.page.locator('[data-testid="report-view"] .ams-name__open').count()) {
+    if (await sk.page.locator('[data-testid="report-view"] .ams-name .ams-opener').count()) {
       const win = await nameOpens(sk.page);
       proof.check(`Storekeeper (${where}): the name opens the document in the side window, Escape closes it`, win.opened && win.closed, JSON.stringify(win));
     } else log(`Storekeeper (${where}): no stock document on the first page to open`);

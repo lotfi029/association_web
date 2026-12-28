@@ -106,8 +106,57 @@ export function touch(l, w) {
   });
 }
 
+/** The name of a field stands 4px above it; an error or a hint 4px under it, and a second one 4px under the first. */
+export function field(l) {
+  const out = [];
+  const off = (gap) => Math.abs(gap - 4) > 1;
+  const px = (n) => Math.round(n * 10) / 10;
+  for (const c of l.controls) {
+    if (!['field', 'area'].includes(c.kind) || c.pager) continue;
+    const name = [...(c.el.labels ?? [])].find((n) => !n.contains(c.el) && l.visible(n));
+    const above = name && c.r.top - l.box(name).bottom;
+    if (name && off(above)) out.push(l.fault('field', c.frame, `its name is ${px(above)}px above it, not 4`));
+    // What is said about it and stands with it; one sentence about two fields stands elsewhere.
+    const said = (c.el.getAttribute('aria-describedby') ?? '').split(' ').map((id) => id && document.getElementById(id))
+      .filter((e) => e && l.visible(e) && l.text(e) && (e.parentElement === name?.parentElement || (e.parentElement.contains(c.el) && e.parentElement.querySelectorAll('input, select, textarea').length === 1))).map((e) => ({ e, r: l.box(e) })).sort((a, b) => a.r.top - b.r.top);
+    let end = c.r.bottom;
+    for (const { e, r } of said) {
+      if (off(r.top - end)) out.push(l.fault('field', c.frame, `«${l.text(e).slice(0, 30)}» is ${px(r.top - end)}px under it, not 4`));
+      end = r.bottom;
+    }
+  }
+  return out;
+}
+
+/** A window: its title and the buttons at its bottom stay where they are while its content moves, and nothing in it is wider than
+ * the window, however narrow a person made it. */
+export function window_(l) {
+  if (!l.root.matches('[role="dialog"]')) return [];
+  const out = [];
+  const say = (el, says) => out.push(l.fault('window', el, says));
+  const title = [...l.root.querySelectorAll('h1, h2')].find(l.visible);
+  const fixed = [...(title ? [['the title', title]] : []), ...l.foot().map((c) => ['a button of its bottom', c.el])].map(([name, el]) => ({ name, el, at: l.box(el).top }));
+  const frame = l.box(l.root);
+  for (const { name, el } of fixed) {
+    const r = l.box(el);
+    if (r.top < frame.top - 0.5 || r.bottom > Math.min(frame.bottom, innerHeight) + 0.5) say(el, `${name} is outside the window`);
+  }
+  const all = [l.root, ...l.root.querySelectorAll('*')];
+  const areas = all.filter((e) => /auto|scroll/.test(l.css(e).overflowY) && e.scrollHeight > e.clientHeight + 1 && !e.matches('textarea, select'));
+  const were = areas.map((e) => [e, e.scrollTop]);
+  for (const e of areas) e.scrollTo({ top: e.scrollHeight, behavior: 'instant' });
+  for (const { name, el, at } of fixed) if (Math.abs(l.box(el).top - at) > 0.5) say(el, `${name} moves with the content of the window`);
+  for (const [e, top] of were) e.scrollTo({ top, behavior: 'instant' });
+  // A strip of tabs or steps may scroll to the side; what holds fields, a table or the whole content may not.
+  for (const e of all) {
+    if (e.scrollWidth <= e.clientWidth + 1 || !l.visible(e) || l.css(e).overflowX === 'visible' || e.matches('input, select, textarea, [role="tablist"], nav')) continue;
+    if (e === l.root || areas.includes(e) || e.querySelector('input, select, textarea, table')) say(e, `its content is ${e.scrollWidth - e.clientWidth}px wider than its room in a window of ${Math.round(l.box(l.root).width)}px`);
+  }
+  return out;
+}
+
 /** One main button. On a page it ends the title's row, on the left; up to 900px it stands above the bottom bar. In a window it is
- * the first of the buttons at the bottom, and «إلغاء» or «إغلاق» is the last. */
+ * the first of the buttons at the bottom, and «إلغاء» or «إغلاق» is the last; a dangerous one never stands in the first place. */
 export function main(l, w) {
   const out = [];
   const buttons = l.controls.filter((c) => c.kind === 'button' && !c.pager);
@@ -116,21 +165,16 @@ export function main(l, w) {
   if (l.root.matches('[role="dialog"]')) {
     const mains = l.mains(l.root);
     for (const c of mains.slice(1)) out.push(l.fault('main', c.el, 'a second main button in one window'));
+    const foot = l.foot();
+    const cancel = foot.findIndex((c) => /^(إلغاء|إغلاق|رجوع)$/.test(c.text));
+    if (cancel >= 0 && cancel !== foot.length - 1) out.push(l.fault('main', foot[cancel].el, `not the last button of its window: «${foot.at(-1).name}» is after it`));
+    // The first place, at the right, is the main button's: a hand that presses it by habit must find nothing dangerous there.
+    if (foot[0] && l.dangerous(foot[0].el) && Math.max(...l.words(l.root).map((x) => x.r.right)) - foot[0].r.right < 60) out.push(l.fault('main', foot[0].el, 'a dangerous button stands where the main one does'));
     const first = mains[0];
     if (!first) return out;
-    // Its bottom: the buttons around the main one, up to where the fields begin.
-    let up = first.el.parentElement;
-    let foot = [first];
-    for (; up && up !== l.root; up = up.parentElement) {
-      if (l.controls.some((c) => ['field', 'area', 'check'].includes(c.kind) && up.contains(c.el)) || up.querySelector('h1, h2, h3')) break;
-      foot = buttons.filter((c) => up.contains(c.el));
-    }
-    foot.sort((a, b) => (level(a, b) ? b.r.right - a.r.right : a.r.top - b.r.top));
     const under = l.box(l.root).bottom - Math.max(...foot.map((c) => c.r.bottom));
     if (under > 40) out.push(l.fault('main', first.el, `${Math.round(under)}px above the bottom of its window`));
     if (foot[0] !== first) out.push(l.fault('main', first.el, `not the first button of its window: «${foot[0].name}» is before it`));
-    const cancel = foot.findIndex((c) => /^(إلغاء|إغلاق)$/.test(c.text));
-    if (cancel >= 0 && cancel !== foot.length - 1) out.push(l.fault('main', foot[cancel].el, `not the last button of its window: «${foot.at(-1).name}» is after it`));
     return out;
   }
 
@@ -183,7 +227,7 @@ export function letters(l, w) {
 }
 
 /** Every rule that is measured, in the order of the report. A new one is added here and broken once in `self-test.mjs`. */
-export const RULES = { heights, row, cut, cards, touch, main };
+export const RULES = { heights, row, field, cut, cards, touch, main, window: window_ };
 /** `letters` needs a picture too, and `scrolling` has a file of its own (`scrolling.mjs`). */
 export const RULE_NAMES = ['letters', ...Object.keys(RULES), 'scrolling'];
 

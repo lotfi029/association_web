@@ -2,12 +2,13 @@ import { Component } from '@angular/core';
 import { number } from '@core/format/format';
 import { AmsBrandMark } from '@ui/brand-mark/brand-mark';
 import { AmsPill } from '@ui/pill/pill';
+import { DsRules } from './ds-rules';
 
 /** D0: the DesignSystem artboard's token panels (surfaces, identity, tones, type, radii/spacing), read from the live
  * CSS variables — a child of the design-system page so each stylesheet stays inside the component-style budget. */
 @Component({
   selector: 'app-ds-tokens',
-  imports: [AmsBrandMark, AmsPill],
+  imports: [AmsBrandMark, AmsPill, DsRules],
   styleUrl: './ds-tokens.scss',
   host: { style: 'display: contents' },
   template: `
@@ -67,10 +68,12 @@ import { AmsPill } from '@ui/pill/pill';
           <h2>الخطوط</h2>
           <div class="ds__type"><span dir="ltr">26 / 700</span><span class="ds__t-page">عنوان الصفحة</span></div>
           <div class="ds__type"><span dir="ltr">18 / 700</span><span class="ds__t-card">عنوان البطاقة</span></div>
-          <div class="ds__type"><span dir="ltr">15 / 400</span><span class="ds__t-desc">وصف الصفحة والنصوص المساعدة</span></div>
-          <div class="ds__type"><span dir="ltr">14 / 400</span><span>نص الجداول والنماذج</span></div>
+          <div class="ds__type"><span dir="ltr">16 / 700</span><span class="ds__t-name">اسم السجل في القائمة</span></div>
+          <div class="ds__type"><span dir="ltr">14 / 400</span><span>النص كله: الجداول والنماذج والأزرار</span></div>
+          <div class="ds__type"><span dir="ltr">13 / 400</span><span class="ds__t-small">السطر الصغير تحت الاسم</span></div>
           <div class="ds__type"><span dir="ltr">12 / 700</span><span class="ds__t-label">رؤوس الأعمدة والتسميات</span></div>
           <div class="ds__type"><span dir="ltr">28 / 700</span><span class="ds__t-kpi num">{{ kpiDemo }}</span></div>
+          <app-ds-rules of="text" />
         </section>
 
         <section class="panel">
@@ -85,6 +88,7 @@ import { AmsPill } from '@ui/pill/pill';
               <div><i [style.width]="'var(' + sp + ')'"></i><span dir="ltr">{{ sp }}</span></div>
             }
           </div>
+          <app-ds-rules of="space" />
         </section>
   `,
 })

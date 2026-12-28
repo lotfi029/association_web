@@ -247,7 +247,7 @@ describe('InventoryReportsPage', () => {
       expect(titles(el).slice(0, 3)).toEqual(['الحركة', 'التاريخ', 'الصنف']);
       const [doc, other] = el.querySelectorAll('tbody tr');
       expect(doc.querySelector('td .ams-name__code')!.textContent).toBe('PR-7');
-      doc.querySelector<HTMLElement>('td .ams-name__open')!.click();
+      doc.querySelector<HTMLElement>('td .ams-name .ams-opener')!.click();
       expect(opened).toEqual([{ kind: 'document', id: 'v1', tab: 'pr' }]);
       expect(other.querySelector('button')).toBeNull();
     });
@@ -257,7 +257,7 @@ describe('InventoryReportsPage', () => {
       answer = (req) => (req.url.endsWith('/receipts-by-supplier') ? ok(rows, 1) : null);
       const { el, settle, harness } = await open('r=receipts-by-supplier');
       await settle();
-      el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+      el.querySelector<HTMLElement>('tbody .ams-name .ams-opener')!.click();
       expect(opened).toEqual([{ kind: 'supplier', id: 's1' }]);
       denied = [SuppliersPermissions.Suppliers.View];
       await harness.navigateByUrl('/reports?m=inventory&r=low-stock');

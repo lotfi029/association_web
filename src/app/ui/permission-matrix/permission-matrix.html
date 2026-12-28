@@ -1,8 +1,8 @@
 <div class="ams-pm__toolbar">
-  <ams-segmented label="عرض الصلاحيات" [options]="viewOptions()" [value]="view()" (valueChange)="view.set($any($event))" />
+  <ams-segmented label="عرض الصلاحيات" [options]="viewOptions()" [value]="view()" (valueChange)="show($event)" />
   <span class="ams-pm__spacer"></span>
-  <ams-button variant="ghost" size="sm" [disabled]="forceOpen()" (click)="openAll()">فتح الكل</ams-button>
-  <ams-button variant="ghost" size="sm" [disabled]="forceOpen()" (click)="closeAll()">طي الكل</ams-button>
+  <ams-button variant="ghost" [disabled]="forceOpen()" (click)="openAll()">فتح الكل</ams-button>
+  <ams-button variant="ghost" [disabled]="forceOpen()" (click)="closeAll()">طي الكل</ams-button>
 </div>
 
 @if (groups().length === 0) {
@@ -31,12 +31,12 @@
       @if (!readOnly()) {
         <div class="ams-pm__bulk" role="group" [attr.aria-label]="'تغيير كل صلاحيات ' + moduleGroup.label">
           @if (mode() === 'boolean') {
-            <ams-button variant="secondary" size="sm" [disabled]="bulkTargets(moduleGroup.entries, 'granted').length === 0" (click)="setAll(moduleGroup.entries, 'granted')">تحديد الكل</ams-button>
-            <ams-button variant="secondary" size="sm" [disabled]="bulkTargets(moduleGroup.entries, 'inherited').length === 0" (click)="setAll(moduleGroup.entries, 'inherited')">إلغاء الكل</ams-button>
+            <ams-button variant="secondary" [disabled]="bulkTargets(moduleGroup.entries, 'granted').length === 0" (click)="setAll(moduleGroup.entries, 'granted')">تحديد الكل</ams-button>
+            <ams-button variant="secondary" [disabled]="bulkTargets(moduleGroup.entries, 'inherited').length === 0" (click)="setAll(moduleGroup.entries, 'inherited')">إلغاء الكل</ams-button>
           } @else {
-            <ams-button variant="secondary" size="sm" [disabled]="bulkTargets(moduleGroup.entries, 'granted').length === 0" (click)="setAll(moduleGroup.entries, 'granted')">سماح للكل</ams-button>
-            <ams-button variant="secondary" size="sm" [disabled]="bulkTargets(moduleGroup.entries, 'denied').length === 0" (click)="setAll(moduleGroup.entries, 'denied')">منع الكل</ams-button>
-            <ams-button variant="secondary" size="sm" [disabled]="bulkTargets(moduleGroup.entries, 'inherited').length === 0" (click)="setAll(moduleGroup.entries, 'inherited')">وراثة للكل</ams-button>
+            <ams-button variant="secondary" [disabled]="bulkTargets(moduleGroup.entries, 'granted').length === 0" (click)="setAll(moduleGroup.entries, 'granted')">سماح للكل</ams-button>
+            <ams-button variant="secondary" [disabled]="bulkTargets(moduleGroup.entries, 'denied').length === 0" (click)="setAll(moduleGroup.entries, 'denied')">منع الكل</ams-button>
+            <ams-button variant="secondary" [disabled]="bulkTargets(moduleGroup.entries, 'inherited').length === 0" (click)="setAll(moduleGroup.entries, 'inherited')">وراثة للكل</ams-button>
           }
         </div>
       }

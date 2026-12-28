@@ -27,7 +27,7 @@
 .ams-facets__badge,
 .ams-facets__gbadge {
   min-width: 20px;
-  padding: 0 6px;
+  padding: 0 var(--s1);
   border-radius: var(--r-pill);
   background: var(--accent-bg);
   color: var(--accent-fg);
@@ -37,13 +37,15 @@
 }
 
 .ams-facets__clear {
+  height: var(--ctl-h-auto);
   margin-inline-start: auto;
+  padding: 0 var(--s2);
   border: 0;
   background: none;
   color: var(--accent);
   font: inherit;
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -80,7 +82,6 @@
     padding: 0 var(--s4) var(--s3);
     display: flex;
     flex-direction: column;
-    gap: 2px;
   }
 
   // A value with no result stays selectable, read in the muted text colour (an opacity would fail contrast).
@@ -93,7 +94,7 @@
     display: flex;
     align-items: center;
     gap: var(--s2);
-    min-height: 30px;
+    min-height: var(--ctl-h-row-auto);
     font-size: var(--fs-sm);
     cursor: pointer;
   }
@@ -117,7 +118,7 @@
 
 .ams-facets__count {
   min-width: 28px;
-  padding: 1px 6px;
+  padding: 0 var(--s1);
   border-radius: var(--r-pill);
   background: var(--subsurface);
   color: var(--text-3);

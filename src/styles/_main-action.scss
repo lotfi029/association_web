@@ -22,7 +22,7 @@
 
     @if $pad-host {
       :host:has(#{$slot}:not(:empty)) {
-        padding-bottom: var(--main-room, 72px); // a page frame keeps that room itself (`_frame.scss`)
+        padding-bottom: var(--main-room, calc(var(--s8) + var(--s5))); // a page frame keeps that room itself (`_frame.scss`)
       }
     }
   }

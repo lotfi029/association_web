@@ -20,32 +20,13 @@
     font-size: var(--fs-field-phone);
   }
 
-  // It fills the field's own height, so it starts at the field's edge.
-  :root .ams-date__btn.ams-date__btn {
-    inset-inline-start: 0;
-    width: var(--ctl-h-touch);
-    height: var(--ctl-h-touch);
-  }
-
-  :root .ams-seg__btn.ams-seg__btn,
   :root .chip.chip {
     min-height: var(--ctl-h-touch);
-  }
-
-  /* A report's page: the pager reaches 44px too. */
-  :root .ams-report-shell .ams-pager__btn.ams-pager__btn {
-    min-width: var(--ctl-h-touch);
-    height: var(--ctl-h-touch);
   }
 
   :root .ams-entity-picker__input.ams-entity-picker__input {
     align-self: stretch;
     font-size: var(--fs-field-phone);
-  }
-
-  :root .ams-order-cell__b.ams-order-cell__b {
-    min-width: var(--ctl-h-touch);
-    min-height: var(--ctl-h-touch);
   }
 
   :root .linkbtn.linkbtn {
@@ -110,7 +91,7 @@
 
   :root .pagehead.pagehead p,
   :root .ams-page-header.ams-page-header p {
-    font-size: 13px;
+    font-size: var(--fs-sm);
     line-height: 1.5;
   }
 
@@ -131,13 +112,7 @@
     height: var(--ctl-h-touch);
   }
 
-  /* The reports search: the label's 1px border would leave its input at 42px. */
-  :root .rcat__search.rcat__search {
-    height: 46px;
-  }
-
   :root .rcat__search.rcat__search input {
-    align-self: stretch;
     font-size: var(--fs-field-phone);
   }
 
@@ -161,7 +136,7 @@
   /* A record's page: its main button is fixed above the module bar (`ams-record-top`), so the page's end clears both,
      with the two lines a disabled button's reason may take. A page frame keeps that room itself. */
   :root .app-shell__content:not(:has(.ams-frame)):has(.ams-top__main:not(:empty)) {
-    padding-bottom: 168px;
+    padding-bottom: calc(3 * var(--s8) + var(--s5));
   }
 
   :root button.seg.seg,

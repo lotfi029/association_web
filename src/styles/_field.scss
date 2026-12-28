@@ -10,7 +10,7 @@
   background: var(--surface);
   padding: 0 var(--s3);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: var(--text);
   width: 100%;
   min-width: 0;
@@ -48,6 +48,24 @@ textarea.ams-field {
   min-height: 80px;
   padding-block: var(--s2);
   resize: vertical;
+}
+
+// A field and the button beside it. The name above the box takes 24px (20 and the 4 under it), so the button starts there and
+// stays on the box's line when an error comes under the field.
+.ams-field-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+
+  > ams-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  > ams-button > .ams-btn {
+    flex: none;
+    margin-block-start: var(--s5);
+  }
 }
 
 // RD2 (redesign v2, plan §5b.1): a field with a host error (a wizard step check, a server 400/409) has a red border.

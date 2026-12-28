@@ -54,7 +54,7 @@
   border: 1px solid var(--border-2);
   border-radius: var(--r-card);
   background: var(--subsurface);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 
   span {
     flex: 1;

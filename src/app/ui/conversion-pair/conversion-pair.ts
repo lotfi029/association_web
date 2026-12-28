@@ -49,7 +49,7 @@ import { Component, computed, input } from '@angular/core';
     .cp {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: var(--s1);
     }
     .cp__main {
       display: flex;
@@ -59,14 +59,14 @@ import { Component, computed, input } from '@angular/core';
     }
     .cp__w {
       color: var(--text-2);
-      font-size: 13px;
+      font-size: var(--fs-sm);
     }
     .cp__unit {
       unicode-bidi: isolate;
       white-space: nowrap;
     }
     .cp__qty {
-      font-weight: 600;
+      font-weight: 700;
     }
     .cp__pill {
       display: inline-block;

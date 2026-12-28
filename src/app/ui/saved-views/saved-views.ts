@@ -81,7 +81,7 @@ export function viewFilters(query: string): Record<string, string> {
       }
     </nav>
     <ams-dialog [(open)]="naming" [title]="renaming() ? 'إعادة تسمية العرض' : 'حفظ العرض الحالي'" saveLabel="حفظ" testId="view-name-dialog" (saved)="confirmName()">
-      <ams-field label="اسم العرض" [value]="name()" (valueChange)="name.set($any($event) ?? '')" />
+      <ams-field label="اسم العرض" [value]="name()" (valueChange)="name.set($event ?? '')" />
       @if (!renaming()) {
         <p class="ams-views__hint">يُحفظ في هذا المتصفح لك وحدك: التصفية الحالية فقط.</p>
       }
@@ -113,7 +113,7 @@ export function viewFilters(query: string): Record<string, string> {
       display: inline-flex;
       align-items: center;
       gap: var(--s2);
-      height: 40px;
+      height: var(--ctl-h-auto);
       padding: 0 var(--s4);
       border-radius: var(--r-btn);
       border: 1px solid transparent;
@@ -142,7 +142,7 @@ export function viewFilters(query: string): Record<string, string> {
       font-size: var(--fs-label);
       min-width: 22px;
       height: 22px;
-      padding: 0 6px;
+      padding: 0 var(--s1);
       border-radius: var(--r-pill);
       background: var(--archived-bg);
       display: inline-flex;
@@ -156,8 +156,9 @@ export function viewFilters(query: string): Record<string, string> {
       border: 0;
       background: none;
       color: var(--text-2);
-      width: 28px;
-      height: var(--ctl-h-row);
+      width: var(--ctl-h-auto);
+      height: var(--ctl-h-auto);
+      padding: 0;
       border-radius: var(--r-sm);
       cursor: pointer;
     }
@@ -177,25 +178,14 @@ export function viewFilters(query: string): Record<string, string> {
       background: none;
       font: inherit;
       text-align: start;
-      padding: var(--s2) var(--s3);
+      height: var(--ctl-h-auto);
+      padding: 0 var(--s3);
       border-radius: var(--r-sm);
       cursor: pointer;
       color: var(--text);
     }
-    @media (max-width: 560px) {
-      .ams-views__menu button {
-        min-height: var(--ctl-h-touch);
-      }
-    }
     .ams-views__menu button:hover {
       background: var(--row-hover);
-    }
-    /* PHONE: the row's buttons are 44px tap targets. */
-    @media (max-width: 560px) {
-      .ams-views__view,
-      .ams-views__more {
-        height: var(--ctl-h-touch);
-      }
     }
     .ams-views__hint {
       margin: 0;

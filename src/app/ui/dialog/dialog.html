@@ -4,18 +4,30 @@
   @if (confirmingDiscard()) {
     <div class="ams-dialog__discard" role="alert" data-testid="dialog-discard">
       <span>تجاهل التغييرات؟</span>
-      <ams-button variant="danger" size="sm" (click)="close(true)">تجاهل</ams-button>
-      <ams-button variant="secondary" size="sm" (click)="keepEditing()">متابعة التعديل</ams-button>
+      <ams-button variant="danger" (click)="close(true)">تجاهل</ams-button>
+      <ams-button variant="secondary" (click)="keepEditing()">متابعة التعديل</ams-button>
     </div>
   }
 </ng-template>
-<ng-template #buttons>
+<!-- The main button, what the caller adds, then «إلغاء». A dangerous one leaves the first place empty and stands by «إلغاء». -->
+<ng-template #save>
   @if (showSave()) {
-    <span class="ams-dialog__primary">
+    <span class="ams-dialog__primary" [class.ams-dialog__primary--danger]="danger()">
       <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onSave()" data-testid="dialog-save">
         {{ primaryLabel() }}
       </ams-button>
     </span>
+  }
+</ng-template>
+<ng-template #buttons>
+  @if (!danger()) {
+    <ng-container [ngTemplateOutlet]="save" />
+  }
+  <ng-container [ngTemplateOutlet]="extra" />
+  @if (danger()) {
+    <ng-container [ngTemplateOutlet]="save" />
+  }
+  @if (showSave()) {
     <span data-dialog-cancel>
       <ams-button variant="secondary" [disabled]="busy()" (click)="requestClose()" data-testid="dialog-cancel">{{ cancelLabel() }}</ams-button>
     </span>
@@ -24,7 +36,6 @@
       <ams-button variant="secondary" (click)="close(true)" data-testid="dialog-cancel">{{ closeLabel() }}</ams-button>
     </span>
   }
-  <ng-container [ngTemplateOutlet]="extra" />
 </ng-template>
 @if (side) {
   <div class="ams-side-window" [attr.data-testid]="open() ? testId() : null">

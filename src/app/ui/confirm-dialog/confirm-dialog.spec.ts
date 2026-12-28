@@ -65,7 +65,7 @@ describe('ams-confirm-dialog (BS-W3)', () => {
     const { dialog, buttons } = await setup();
     expect(dialog()!.contains(document.activeElement)).toBe(true);
     expect((document.activeElement as HTMLElement).textContent?.trim()).toBe('رجوع');
-    expect(buttons().map((b) => b.textContent?.trim())).toEqual(['رجوع', 'حذف']);
+    expect(buttons().map((b) => b.textContent?.trim())).toEqual(['حذف', 'رجوع']);
     // CdkTrapFocus adds its two focus anchors around the content.
     expect(dialog()!.querySelectorAll('.cdk-focus-trap-anchor').length + document.querySelectorAll('.cdk-focus-trap-anchor').length).toBeGreaterThanOrEqual(2);
   });
@@ -81,14 +81,14 @@ describe('ams-confirm-dialog (BS-W3)', () => {
 
   it('confirm resolves true', async () => {
     const { fixture, result, buttons } = await setup();
-    buttons()[1].click();
+    buttons()[0].click();
     await settle(fixture);
     expect(await result).toBe(true);
   });
 
   it('«رجوع» resolves false', async () => {
     const { fixture, result, buttons } = await setup();
-    buttons()[0].click();
+    buttons()[1].click();
     await settle(fixture);
     expect(await result).toBe(false);
   });

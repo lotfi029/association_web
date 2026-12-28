@@ -1,4 +1,5 @@
 import { CdkTrapFocus } from '@angular/cdk/a11y';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import { AmsButton } from '@ui/button/button';
 import { AMS_DRAWER_PAGE, AmsDrawer } from '@ui/drawer/drawer';
@@ -19,10 +20,15 @@ let reasonDialogIds = 0;
  */
 @Component({
   selector: 'ams-reason-dialog',
-  imports: [CdkTrapFocus, AmsButton, AmsDrawer, AmsField],
+  imports: [CdkTrapFocus, NgTemplateOutlet, AmsButton, AmsDrawer, AmsField],
   // Inside a detail page its side window is still an overlay, never the page's inline drawer.
   providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
+    <!-- «إلغاء» is last; what cannot be undone leaves the first place empty and stands beside it. -->
+    <ng-template #buttons>
+      <span class="ams-reason-dialog__danger"><ams-button variant="danger" (click)="onConfirm()">{{ confirmLabel() }}</ams-button></span>
+      <ams-button variant="secondary" (click)="onDismiss()">إلغاء</ams-button>
+    </ng-template>
     @if (side) {
       <!-- BRD: the reason in the side window; the reason field takes the first focus. -->
       <div class="ams-side-window" [attr.data-testid]="open() ? 'reason-window' : null">
@@ -32,34 +38,28 @@ let reasonDialogIds = 0;
               <p class="ams-reason-dialog__desc" [id]="descId">{{ description() }}</p>
             }
             <div cdkFocusInitial>
-              <ams-field kind="textarea" [label]="fieldLabel()" [value]="text()" (valueChange)="text.set($any($event) ?? '')" />
+              <ams-field kind="textarea" [label]="fieldLabel()" [error]="said()" [value]="text()" (valueChange)="text.set($event ?? '')" />
             </div>
-            @if (touched() && problem(); as p) {
-              <span class="ams-reason-dialog__error" role="alert">{{ p }}</span>
-            }
           </div>
           <div amsDrawerFoot class="ams-side-window__foot">
-            <ams-button variant="danger" (click)="onConfirm()">{{ confirmLabel() }}</ams-button>
-            <ams-button variant="secondary" (click)="onDismiss()">إلغاء</ams-button>
+            <ng-container [ngTemplateOutlet]="buttons" />
           </div>
         </ams-drawer>
       </div>
     } @else if (open()) {
       <!-- A11Y-2: named by its title, focus trapped and returned on close, Escape = «إلغاء» (WEB-7: it never reaches a
            drawer underneath). -->
-      <div class="ams-scrim" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" (keydown.escape)="onEscape($event)">
-        <div class="ams-reason-dialog" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+      <div class="ams-scrim">
+        <div class="ams-reason-dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="titleId" (keydown.escape)="onEscape($event)" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
           <h2 [id]="titleId">{{ title() }}</h2>
+          <div class="ams-reason-dialog__body">
           @if (description()) {
             <p class="ams-reason-dialog__desc">{{ description() }}</p>
           }
-          <ams-field kind="textarea" [label]="fieldLabel()" [value]="text()" (valueChange)="text.set($any($event) ?? '')" />
-          @if (touched() && problem(); as p) {
-            <span class="ams-reason-dialog__error">{{ p }}</span>
-          }
+          <ams-field kind="textarea" [label]="fieldLabel()" [error]="said()" [value]="text()" (valueChange)="text.set($event ?? '')" />
+          </div>
           <div class="ams-reason-dialog__actions">
-            <ams-button variant="secondary" (click)="onDismiss()">إلغاء</ams-button>
-            <ams-button variant="danger" (click)="onConfirm()">{{ confirmLabel() }}</ams-button>
+            <ng-container [ngTemplateOutlet]="buttons" />
           </div>
         </div>
       </div>
@@ -97,6 +97,9 @@ export class AmsReasonDialog {
     if (!length) return 'هذا الحقل مطلوب.';
     return max !== null && length > max ? `السبب ${max} حرف على الأكثر، وكتبت ${length}.` : null;
   });
+
+  /** What the field says under itself, once the person tried to confirm. */
+  protected readonly said = computed(() => (this.touched() ? this.problem() : null));
 
   private resolver: ((value: string | null) => void) | null = null;
 

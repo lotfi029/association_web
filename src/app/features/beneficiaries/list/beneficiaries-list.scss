@@ -23,16 +23,6 @@
   flex-wrap: wrap;
   gap: var(--s2);
   margin-bottom: var(--s3);
-
-  &__more {
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    font-size: var(--fs-sm);
-    font-weight: 700;
-    cursor: pointer;
-  }
 }
 
 // ─── the «تصفية» window ────────────────────────────────────────────────────────────────────────────────────────────

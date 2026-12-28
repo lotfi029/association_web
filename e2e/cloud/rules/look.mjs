@@ -49,7 +49,8 @@ export function look(root) {
     const role = el.getAttribute('role');
     const type = el.localName === 'input' ? el.type : '';
     if (['hidden', 'file', 'range', 'color'].includes(type)) return null;
-    if (role === 'tab') return 'tab';
+    // A step of a form with steps is its tab.
+    if (role === 'tab' || el.matches('.ams-wizard__step')) return 'tab';
     if (['checkbox', 'radio'].includes(type) || ['switch', 'checkbox'].includes(role)) return 'check';
     if (role === 'radio') return stacked(el) ? 'opener' : 'segment';
     if (['input', 'select', 'textarea'].includes(el.localName)) return el.localName === 'textarea' ? 'area' : 'field';
@@ -57,14 +58,15 @@ export function look(root) {
     const s = css(el);
     const bare = !painted(el) && parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) < 8;
     if (el.localName === 'a' && !painted(el)) return 'link';
+    if (el.closest('ams-opener')) return 'opener';
     // The empty sheet behind a window, pressed to close it.
     if (!text(el) && box(el).width > 100 && box(el).height > 100) return null;
     // From 60px up nobody takes it for a button: it is a tile or a card (`cards` compares those).
     if (box(el).height >= 60 || stacked(el) || heads(el) || (bare && text(el) && inRow(el))) return 'opener';
     return 'button';
   };
-  /** A list row; on a narrow window the shared table draws its rows as cards. */
-  const inRow = (el) => !!el.closest('tbody tr, [role="row"], li, .ams-table-cards > *');
+  /** A list row; on a narrow window the shared table draws its rows as cards. A permission is a row of its matrix. */
+  const inRow = (el) => !!el.closest('tbody tr, [role="row"], li, .ams-table-cards > *, .ams-pm__row');
   const inPager = (el) => !!el.closest('ams-pager');
 
   /** A field is as high as the frame around it: some have their border on the wrapper that also holds an icon. */
@@ -94,7 +96,11 @@ export function look(root) {
   swatch.style.background = 'var(--accent)';
   document.body.append(swatch);
   const accent = getComputedStyle(swatch).backgroundColor;
+  swatch.style.color = 'var(--danger)';
+  const danger = getComputedStyle(swatch).color;
   swatch.remove();
+  /** A dangerous button: its words or its ground are in the danger colour. */
+  const dangerous = (el) => [css(el).color, css(el).backgroundColor].includes(danger);
   /** The main buttons of a window or of a page's `place`, the first one first. On a page, a card with a save button and an open
    * window keep their own, and so does a row everywhere. */
   const mains = (place) => {
@@ -104,6 +110,20 @@ export function look(root) {
       return !!el.closest('[role="dialog"]');
     };
     return controls.filter((c) => c.kind === 'button' && !c.pager && !c.row && css(c.el).backgroundColor === accent && place.contains(c.el) && !own(c.el));
+  };
+  /** The buttons at the bottom of a window, the first one first: those around its main button (around «إلغاء» when what it does is
+   * dangerous and it has no main one), up to where the fields begin. The buttons of a question asked over them are its own. */
+  const foot = () => {
+    const buttons = controls.filter((c) => c.kind === 'button' && !c.pager && !c.el.closest('[role="alert"]'));
+    const start = mains(root)[0] ?? buttons.findLast((c) => !c.row && /^(إلغاء|إغلاق|رجوع)$/.test(c.text));
+    if (!start) return [];
+    const level = (a, b) => Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > Math.min(a.r.height, b.r.height) / 2;
+    let out = [start];
+    for (let up = start.el.parentElement; up && up !== root; up = up.parentElement) {
+      if (controls.some((c) => ['field', 'area', 'check'].includes(c.kind) && up.contains(c.el)) || up.querySelector('h1, h2, h3')) break;
+      out = buttons.filter((c) => up.contains(c.el));
+    }
+    return out.sort((a, b) => (level(a, b) ? b.r.right - a.r.right : a.r.top - b.r.top));
   };
   /** Where the page's room ends: at the bottom bar when it shows, else at the window's end. */
   const bar = [...document.querySelectorAll('nav')].map(box).find((r) => r.height > 0 && r.height < 90 && r.width >= vw - 1 && r.bottom >= innerHeight - 1);
@@ -121,5 +141,5 @@ export function look(root) {
     rule, part: part(el), text: named(el), says,
     box: { x: r.x + scrollX, y: r.y + scrollY, w: r.width, h: r.height },
   });
-  return { root, vw, css, box, visible, painted, bordered, words, text, controls, mains, floor, fault };
+  return { root, vw, css, box, visible, painted, bordered, words, text, controls, mains, foot, dangerous, floor, fault };
 }

@@ -174,6 +174,16 @@ svg {
   }
 }
 
+// A side window made narrow has the room of a phone, however wide the screen is.
+.ams-drawer--narrow :is(.formgrid, .split, .half) {
+  grid-template-columns: minmax(0, 1fr);
+
+  // Two cells wide elsewhere: here that would make a second column of its own.
+  > ams-date-range {
+    grid-column: auto;
+  }
+}
+
 // End-aligned action buttons inside a table row or list row.
 .cell-actions {
   display: flex;
@@ -191,7 +201,7 @@ svg {
   padding: var(--s5);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--s4);
   min-width: 0;
 
   > h2 {

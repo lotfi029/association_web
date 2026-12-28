@@ -63,15 +63,16 @@
 }
 
 .ams-wizard__subtitle {
-  margin: 2px 0 0;
+  margin: var(--s1) 0 0;
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
 
 .ams-wizard__close {
   flex: none;
-  width: var(--ctl-h-row);
-  height: var(--ctl-h-row);
+  width: var(--ctl-h-auto);
+  height: var(--ctl-h-auto);
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -194,7 +195,7 @@
 
 .ams-wizard__step-title {
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -207,7 +208,7 @@
 
   .is-invalid & {
     color: var(--danger);
-    font-weight: 600;
+    font-weight: 700;
   }
 }
 
@@ -236,7 +237,7 @@
   border-top: 1px solid var(--danger-bd);
   color: var(--danger);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .ams-wizard__discard {
@@ -248,7 +249,7 @@
   background: var(--warning-bg);
   border-top: 1px solid var(--warning-bd);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 700;
 
   span {
     flex: 1;
@@ -311,8 +312,7 @@
   .ams-wizard__step {
     flex: 1 1 0;
     min-width: 0;
-    height: auto;
-    padding: 6px 0 0;
+    padding: var(--s1) 0 0;
     flex-direction: column;
     align-items: stretch;
     gap: 4px;
@@ -363,23 +363,15 @@
     padding: var(--s3);
   }
 
+  // «التالي» and «السابق» share the width, and «إلغاء» stays last.
+  .ams-wizard__primary,
+  .ams-wizard__foot > [data-testid='wizard-back'] > .ams-btn {
+    flex: 1 1 0;
+  }
+
   .ams-wizard__primary {
-    order: 2;
-    flex: 1 1 0;
     display: flex;
-
-    > * {
-      flex: 1;
-    }
-  }
-
-  .ams-wizard__foot > ams-button {
-    order: 3;
-  }
-
-  .ams-wizard__foot > [data-testid='wizard-back'] {
-    order: 1;
-    flex: 1 1 0;
+    flex-direction: column;
   }
 
   .ams-wizard__spacer {

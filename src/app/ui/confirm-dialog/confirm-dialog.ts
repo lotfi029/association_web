@@ -23,6 +23,11 @@ let confirmDialogIds = 0;
   providers: [{ provide: AMS_DRAWER_PAGE, useValue: null }],
   template: `
     <ng-template #content><ng-content /></ng-template>
+    <!-- «إلغاء» is last and takes the first focus. What cannot be undone leaves the first place empty and stands beside it. -->
+    <ng-template #buttons>
+      <span [class.ams-confirm-dialog__danger]="danger()"><ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onConfirm()">{{ confirmLabel() }}</ams-button></span>
+      <span cdkFocusInitial><ams-button variant="secondary" [disabled]="busy()" (click)="onDismiss()">{{ cancelLabel() }}</ams-button></span>
+    </ng-template>
     @if (side) {
       <!-- BRD: the confirmation in the side window; the safe «رجوع» takes the first focus. -->
       <div class="ams-side-window" [attr.data-testid]="open() ? 'confirm-window' : null">
@@ -34,29 +39,31 @@ let confirmDialogIds = 0;
             <ng-container [ngTemplateOutlet]="content" />
           </div>
           <div amsDrawerFoot class="ams-side-window__foot">
-            <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onConfirm()">{{ confirmLabel() }}</ams-button>
-            <span cdkFocusInitial><ams-button variant="secondary" [disabled]="busy()" (click)="onDismiss()">{{ cancelLabel() }}</ams-button></span>
+            <ng-container [ngTemplateOutlet]="buttons" />
           </div>
         </ams-drawer>
       </div>
     } @else if (open()) {
-      <div
-        class="ams-scrim"
-        role="dialog"
-        aria-modal="true"
-        [attr.aria-labelledby]="titleId"
-        [attr.aria-describedby]="description() ? descId : null"
-        (keydown.escape)="onEscape($event)"
-      >
-        <div class="ams-confirm-dialog" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+      <div class="ams-scrim">
+        <div
+          class="ams-confirm-dialog"
+          role="dialog"
+          aria-modal="true"
+          [attr.aria-labelledby]="titleId"
+          [attr.aria-describedby]="description() ? descId : null"
+          (keydown.escape)="onEscape($event)"
+          cdkTrapFocus
+          [cdkTrapFocusAutoCapture]="true"
+        >
           <h2 [id]="titleId">{{ title() }}</h2>
-          @if (description()) {
-            <p class="ams-confirm-dialog__desc" [id]="descId">{{ description() }}</p>
-          }
-          <ng-container [ngTemplateOutlet]="content" />
+          <div class="ams-confirm-dialog__body">
+            @if (description()) {
+              <p class="ams-confirm-dialog__desc" [id]="descId">{{ description() }}</p>
+            }
+            <ng-container [ngTemplateOutlet]="content" />
+          </div>
           <div class="ams-confirm-dialog__actions">
-            <ams-button variant="secondary" [disabled]="busy()" (click)="onDismiss()">{{ cancelLabel() }}</ams-button>
-            <ams-button [variant]="danger() ? 'danger' : 'primary'" [disabled]="busy()" (click)="onConfirm()">{{ confirmLabel() }}</ams-button>
+            <ng-container [ngTemplateOutlet]="buttons" />
           </div>
         </div>
       </div>

@@ -13,6 +13,7 @@ import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsDateRange } from '@ui/field/date-range';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPager } from '@ui/pager/pager';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, type TableColumn } from '@ui/table/table';
@@ -63,6 +64,7 @@ const COLUMNS: readonly TableColumn[] = [
     AmsButton,
     AmsCellTemplateDirective,
     AmsDateRange,
+    AmsOpener,
     AmsDialog,
     AmsField,
     AmsListFrame,
@@ -94,7 +96,7 @@ const COLUMNS: readonly TableColumn[] = [
       @if (facts.failed()) {
         <span listSummary role="alert">
           تعذّر معرفة ما تحتاجه بعض البنود.
-          <button type="button" class="linklike" (click)="facts.reload()">إعادة المحاولة</button>
+          <ams-opener (click)="facts.reload()">إعادة المحاولة</ams-opener>
         </span>
       }
       @if (canCreate()) {

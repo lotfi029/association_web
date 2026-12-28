@@ -33,12 +33,14 @@ export interface SegmentOption {
     </div>
   `,
   styles: `
-    .ams-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--r-btn); background: var(--muted); max-width: 100%; overflow-x: auto; }
+    /* As high as the button or the field beside it. Each choice takes that whole height for a finger; the white behind the chosen one stands 4px inside it. */
+    .ams-seg { display: inline-flex; flex-wrap: wrap; border-radius: var(--r-btn); background: var(--muted); max-width: 100%; overflow-x: auto; }
     .ams-seg__btn {
-      display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl-h-row); padding: 0 var(--s3); border: 0; border-radius: calc(var(--r-btn) - 2px);
+      position: relative; z-index: 0; display: inline-flex; align-items: center; gap: var(--s2); height: var(--ctl-h-auto); padding: 0 var(--s4); border: 0;
       background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; white-space: nowrap;
     }
-    .ams-seg__btn.is-on { background: var(--surface); color: var(--heading); font-weight: 700; box-shadow: var(--shadow-seg); }
+    .ams-seg__btn.is-on { color: var(--heading); font-weight: 700; }
+    .ams-seg__btn.is-on::before { content: ''; position: absolute; z-index: -1; inset: var(--s1); border-radius: calc(var(--r-btn) - 2px); background: var(--surface); box-shadow: var(--shadow-seg); }
     .ams-seg__n { font-size: var(--fs-label); color: var(--text-3); }
   `,
 })

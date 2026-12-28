@@ -50,7 +50,7 @@
 }
 
 .ams-dialog__subtitle {
-  margin: 2px 0 0;
+  margin: var(--s1) 0 0;
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
@@ -60,8 +60,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--ctl-h-row);
-  height: var(--ctl-h-row);
+  width: var(--ctl-h-auto);
+  height: var(--ctl-h-auto);
   border: 0;
   border-radius: var(--r-btn);
   background: transparent;
@@ -93,7 +93,7 @@
   border-top: 1px solid var(--warning-bd);
   color: var(--text);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
 
   span {
     flex: 1;
@@ -108,6 +108,10 @@
   padding: var(--s3) var(--s5);
   border-top: 1px solid var(--border);
   background: var(--subsurface);
+}
+
+.ams-dialog__primary--danger {
+  margin-inline-start: auto;
 }
 
 @include bp.bp-phone {
@@ -126,7 +130,7 @@
 
   // The primary takes the whole row: the wrapper is a column flexbox, so the button (its host is `display: contents`)
   // stretches to the full width.
-  .ams-dialog__primary {
+  .ams-dialog__primary:not(.ams-dialog__primary--danger) {
     flex: 1 1 100%;
     display: flex;
     flex-direction: column;

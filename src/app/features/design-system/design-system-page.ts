@@ -3,7 +3,7 @@ import { AmsConnectionsGrid } from '@ui/connections-grid/connections-grid';
 import { AmsOrderCell } from '@ui/order-cell/order-cell';
 import { AmsStockLevels } from '@ui/stock-levels/stock-levels';
 import { AmsConversionPair } from '@ui/conversion-pair/conversion-pair';
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { code, money, number, qty } from '@core/format/format';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -13,13 +13,16 @@ import { AmsField, FieldOption } from '@ui/field/field';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
 import { AmsIcon, ICON_PATHS, IconName } from '@ui/icon/icon';
 import { DsParts } from './ds-parts';
+import { DsRules } from './ds-rules';
 import { DsTokens } from './ds-tokens';
 import { DsWindows } from './ds-windows';
 import { AmsMetric } from '@ui/metric/metric';
 import { AmsListFrame, ReadyList } from '@ui/list-frame/list-frame';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsModuleHome } from '@ui/module-home/module-home';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsRecordTop } from '@ui/record-top/record-top';
+import { AmsSegmented } from '@ui/segmented/segmented';
 import { AmsSettingsCard } from '@ui/settings-card/settings-card';
 import { AmsMeter } from '@ui/meter/meter';
 import { AmsPageFrame } from '@ui/page-frame/page-frame';
@@ -33,12 +36,10 @@ import { AmsAttentionList, AttentionItem } from '@ui/attention-list/attention-li
 import { AmsPagedTable } from '@ui/paged-table/paged-table';
 import { AmsPermissionMatrix, PermissionMatrixEntry, PermissionMatrixRow } from '@ui/permission-matrix/permission-matrix';
 import { AmsPill } from '@ui/pill/pill';
-import { AmsReasonDialog } from '@ui/reason-dialog/reason-dialog';
 import { AmsStatusFlow, docStatusPill } from '@ui/status-flow/status-flow';
 import { AmsUseBy } from '@ui/use-by/use-by';
 import type { TableColumn } from '@ui/table/table';
 import { downloadCsv, toCsv } from '@core/csv/csv';
-import { AmsRovingRadio } from '@ui/roving/roving-radio';
 import { SEARCH_FAILED } from '@util/latest-search';
 
 interface PagedTableDemoRow {
@@ -54,8 +55,9 @@ interface PagedTableDemoRow {
  */
 @Component({
   selector: 'app-design-system-page',
-  imports: [AmsRovingRadio, AmsOrderCell, AmsCardHeader, AmsConnectionsGrid, AmsStockLevels, AmsConversionPair, 
+  imports: [AmsOrderCell, AmsCardHeader, AmsConnectionsGrid, AmsStockLevels, AmsConversionPair, 
     DsParts,
+    DsRules,
     DsTokens,
     DsWindows,
     AmsButton,
@@ -71,6 +73,8 @@ interface PagedTableDemoRow {
     AmsActionTiles,
     AmsModuleHome,
     AmsRecordTop,
+    AmsOpener,
+    AmsSegmented,
     AmsSettingsCard,
     AmsMetric,
     AmsMeter,
@@ -84,7 +88,6 @@ interface PagedTableDemoRow {
     AmsPagedTable,
     AmsPermissionMatrix,
     AmsPill,
-    AmsReasonDialog,
     AmsStatusFlow,
     AmsUseBy,
   ],
@@ -125,7 +128,7 @@ interface PagedTableDemoRow {
               <tbody>
                 @for (r of listRows; track r.code) {
                   <tr>
-                    <th scope="row"><button type="button" class="ams-row__name">{{ r.name }}</button><span class="ams-row__sub"><bdi dir="ltr">{{ r.code }}</bdi></span></th>
+                    <th scope="row"><ams-opener look="name" [hover]="r.name">{{ r.name }}</ams-opener><span class="ams-row__sub"><bdi dir="ltr">{{ r.code }}</bdi></span></th>
                     <td>{{ r.group }}</td>
                     <td><span class="ams-row__now" [class.is-mine]="!!r.now" [class.is-none]="!r.now">{{ r.now || 'لا شيء' }}</span></td>
                   </tr>
@@ -133,6 +136,8 @@ interface PagedTableDemoRow {
               </tbody>
             </table>
           </ams-list-frame>
+          <p class="ds__note">ما يفتح شيئًا داخل جملة أو صف كلمة تُضغط، لا زر: <ams-opener (click)="lastAction.set('سجل الصنف')">سجل الصنف</ams-opener></p>
+          <app-ds-rules of="row" />
           <p class="ds__note">وقد تسبق القائمةَ أرقام تصفّيها: الرقم المختار ملوّن، وضغطه ثانيةً يعيد الكل.</p>
           <ams-stat-card label="أصناف ناقصة" [value]="3" caption="تحتاج شراء" [pressed]="figureOn()" (picked)="figureOn.set(!figureOn())" data-testid="ds-figure" />
           <p class="ds__note">قائمة في مجموعات: سطر تحت العنوان، وبطاقة لكل مجموعة.</p>
@@ -171,6 +176,11 @@ interface PagedTableDemoRow {
               <ams-pager framePager [page]="1" [pageSize]="20" [totalCount]="250" [showSize]="false" label="ترقيم مثال الإطار" />
             </ams-page-frame>
           </div>
+        </section>
+
+        <section class="panel panel--wide" data-testid="ds-page-rules">
+          <h2>الصفحة والنافذة</h2>
+          <app-ds-rules of="page" />
         </section>
 
         <section class="panel panel--wide" data-testid="ds-record">
@@ -256,11 +266,11 @@ interface PagedTableDemoRow {
             <ams-stock-levels [rows]="jLevels" />
             <ams-conversion-pair data-testid="ds-conversion" fromName="شوال - 50" [toQty]="50" toName="كيلو" [reverse]="true" />
             <ams-conversion-pair fromName="KG 5" [toQty]="5" toName="كيلو" />
-            <span>الترتيب: <ams-order-cell [order]="2" [index]="1" [count]="3" [canEdit]="true" /></span>
+            <ul class="ds__rows"><li>أرز مصري <ams-order-cell [order]="2" [index]="1" [count]="3" [canEdit]="true" /></li></ul>
             <span class="j-count">44</span>
           </div>
         </section>
-        <section class="panel">
+        <section class="panel panel--wide">
           <h2>الأزرار</h2>
           <div class="ds__row">
             <ams-button variant="primary"><ams-icon name="plus" [size]="16" />إضافة موظف</ams-button>
@@ -269,27 +279,24 @@ interface PagedTableDemoRow {
             <ams-button variant="danger">رفض</ams-button>
           </div>
           <div class="ds__row">
-            <ams-button variant="primary" size="sm">اعتماد</ams-button>
-            <ams-button variant="secondary" size="sm">فتح</ams-button>
             <ams-button variant="ghost" [icon]="true" aria-label="بحث"><ams-icon name="search" [size]="18" /></ams-button>
             <ams-button variant="primary" [disabled]="true">معطّل</ams-button>
             <ams-button variant="primary" [disabled]="true" reason="اختر المخزن أولًا.">معطّل بسبب</ams-button>
             <ams-button variant="primary" [busy]="true">حفظ</ams-button>
           </div>
-          <p class="ds__note">زر أساسي واحد في الشاشة، في طرف رأس الصفحة.</p>
+          <p class="ds__note">داخل الصف زر أصغر:</p>
+          <ul class="ds__rows"><li>أرز مصري <ams-button size="sm">فتح</ams-button><ams-button size="sm">تعديل</ams-button></li></ul>
+          <app-ds-rules of="button" />
         </section>
 
-        <section class="panel">
+        <section class="panel panel--wide">
           <h2>الحقول والاختيار</h2>
           <div class="ds__fields">
             <ams-field label="الاسم بالعربية" placeholder="اكتب الاسم الكامل" hint="كما في بطاقة الرقم القومي" />
             <ams-field label="القسم" kind="select" [options]="selectDemoOptions" [value]="selectDemoValue()" (valueChange)="selectDemoValue.set('' + ($event ?? ''))" />
           </div>
-          <div class="ds__seg" role="radiogroup" amsRovingRadio aria-label="الفترة">
-            @for (opt of segOptions; track opt.id) {
-              <button type="button" role="radio" [attr.aria-checked]="seg() === opt.id" (click)="seg.set(opt.id)">{{ opt.label }}</button>
-            }
-          </div>
+          <ams-segmented label="الفترة" [options]="segOptions" [(value)]="seg" />
+          <app-ds-rules of="field" />
         </section>
 
         <section class="panel panel--wide">
@@ -301,6 +308,8 @@ interface PagedTableDemoRow {
             <ams-metric label="إجمالي الموظفين" value="128" detail="120 نشط" />
             <div class="ds__meter"><ams-meter [used]="7" [total]="21" unit="يوم" /></div>
           </div>
+          <app-ds-rules of="tab" />
+          <app-ds-rules of="card" />
         </section>
 
         <section class="panel panel--wide">
@@ -328,6 +337,7 @@ interface PagedTableDemoRow {
             <ams-button variant="secondary"><ams-icon name="download" [size]="16" />تصدير</ams-button>
             <ams-button variant="primary"><ams-icon name="plus" [size]="16" />إضافة</ams-button>
           </ams-page-header>
+          <app-ds-rules of="place" />
         </section>
       </div>
 
@@ -396,14 +406,6 @@ interface PagedTableDemoRow {
           />
           <ams-entity-picker label="بحث لم ينجح" hint="ابحث بالاسم" [failure]="searchFailed" />
         </div>
-      </ams-card>
-
-      <ams-card heading="مربع حوار السبب (ams-reason-dialog)">
-        <ams-button (click)="openReasonDialog()">إلغاء بسبب…</ams-button>
-        @if (lastReason() !== null) {
-          <p class="ds__note">آخر نتيجة: {{ lastReason() || 'تم الإلغاء (null)' }}</p>
-        }
-        <ams-reason-dialog #reasonDialog title="سبب الإلغاء" description="اذكر سبب إلغاء هذا المستند." confirmLabel="إلغاء المستند" />
       </ams-card>
 
       <ams-card heading="مسار الحالة (ams-status-flow) — و16 حالة مستند">
@@ -487,9 +489,9 @@ export class DesignSystemPage {
     }, 600);
   }
   protected readonly segOptions = [
-    { id: 'd', label: 'يومي' },
-    { id: 'w', label: 'أسبوعي' },
-    { id: 'm', label: 'شهري' },
+    { value: 'd', label: 'يومي' },
+    { value: 'w', label: 'أسبوعي' },
+    { value: 'm', label: 'شهري' },
   ] as const;
   protected readonly seg = signal('d');
   protected readonly tabsDemo: readonly TabItem[] = [
@@ -596,16 +598,6 @@ export class DesignSystemPage {
     this.entityPickerOptions.set(
       needle ? this.entityPickerCatalog.filter((option) => option.label.includes(needle)) : this.entityPickerCatalog,
     );
-  }
-
-  // ─── M0 demo state — ams-reason-dialog ──────────────────────────────────────────────────────
-
-  private readonly reasonDialog = viewChild.required<AmsReasonDialog>('reasonDialog');
-  protected readonly lastReason = signal<string | null | undefined>(undefined);
-
-  protected async openReasonDialog(): Promise<void> {
-    const reason = await this.reasonDialog().request();
-    this.lastReason.set(reason);
   }
 
   // ─── M0 demo state — ams-status-flow / docStatusPill ────────────────────────────────────────

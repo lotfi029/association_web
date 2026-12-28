@@ -19,7 +19,7 @@ export interface TabItem {
       <!-- RD2 (U4/D11): below bp-phone the tabs are one select «القسم» (the tablist is hidden there by CSS). -->
       <label class="ams-tabs__select">
         <span>{{ selectLabel() }}</span>
-        <select class="ams-field" data-testid="tabs-select" (change)="active.set($any($event.target).value)">
+        <select #pick class="ams-field" data-testid="tabs-select" (change)="active.set(pick.value)">
           @for (tab of tabs(); track tab.id) {
             <option [value]="tab.id" [selected]="tab.id === active()">{{ tab.label }}@if (tab.count !== null && tab.count !== undefined) { ({{ tab.count }})}</option>
           }

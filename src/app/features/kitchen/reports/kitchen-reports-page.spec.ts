@@ -121,7 +121,7 @@ describe('KitchenReportsPage', () => {
     expect([...el.querySelectorAll('th')].slice(0, 2).map((h) => h.textContent!.replace('↕', '').trim())).toEqual(['الوجبة', 'الحالة']);
     expect([...el.querySelectorAll('tbody .ams-name > *')].map((x) => x.textContent)).toEqual(['أرز ودجاج', 'PL-1']);
     expect(el.querySelector('tbody ams-pill')!.textContent!.trim()).not.toBe('—');
-    el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
+    el.querySelector<HTMLElement>('tbody .ams-name .ams-opener')!.click();
     expect(opened).toEqual([{ kind: 'kitchenLine', id: 'l1' }]);
   });
 

@@ -16,6 +16,7 @@ await runChecks({
     { name: 'English names', run: bash('nameen-gate.sh') },
     { name: 'resources', run: bash('resource-gate.sh') },
     { name: 'design system', run: bash('ds-gate.sh') },
+    { name: 'the design-system gate itself', run: ['node', '--test', 'scripts/ds-gate.test.mjs'] },
     { name: 'design-system page', run: node('ds-page-gate.mjs') },
     { name: 'removed inventory routes', run: node('inv3-route-gate.mjs') },
     { name: 'removed kitchen routes', run: node('kv2-route-gate.mjs') },

@@ -272,14 +272,14 @@ describe('NewLine: a new line that buys what it lacks', () => {
       await open();
       await fill('m1', '10');
       expect(said()).toContain('كل المواد متاحة في المخزن.');
-      expect(foot()).toEqual(['إنشاء', 'إلغاء', 'المزيد من التفاصيل']);
+      expect(foot()).toEqual(['إنشاء', 'المزيد من التفاصيل', 'إلغاء']);
       expect(page.byId('line-buy')!.hidden).toBe(true);
     });
 
     it('with something short the purchase shows in the same window, filled, with its button first', async () => {
       await open(MANAGER);
       await fill();
-      expect(foot()).toEqual(['إنشاء وشراء المواد', 'إنشاء فقط', 'إلغاء', 'المزيد من التفاصيل']);
+      expect(foot()).toEqual(['إنشاء وشراء المواد', 'إنشاء فقط', 'المزيد من التفاصيل', 'إلغاء']);
       expect(page.all('[role="dialog"]').length).toBe(1);
       expect(page.byId('line-buy')!.hidden).toBe(false);
       expect(page.all('[data-testid="line-buy"] [role="group"]').map((r) => r.getAttribute('aria-label'))).toEqual(['أرز']);

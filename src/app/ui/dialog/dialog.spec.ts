@@ -10,12 +10,16 @@ import { AmsDialog } from './dialog';
   template: `<button type="button" id="opener" (click)="open.set(true)">فتح</button>
     <ams-dialog [(open)]="open" title="تغيير الحالة" subtitle="أسرة محمد أحمد" [danger]="danger()" [dirty]="dirty()" (saved)="saves = saves + 1" (closed)="closes = closes + 1">
       <input id="reason" aria-label="السبب" />
+      @if (extra()) {
+        <button amsDialogFooter type="button">مسح التصفية</button>
+      }
     </ams-dialog>`,
 })
 class Host {
   readonly open = signal(false);
   readonly danger = signal(false);
   readonly dirty = signal(false);
+  readonly extra = signal(false);
   saves = 0;
   closes = 0;
   readonly dialog = viewChild.required(AmsDialog);
@@ -55,6 +59,17 @@ describe('ams-dialog (RD2 M1)', () => {
     expect(d.textContent).toContain('أسرة محمد أحمد');
     const foot = [...d.querySelectorAll('.ams-dialog__foot button')].map((b) => b.textContent?.trim());
     expect(foot).toEqual(['حفظ', 'إلغاء']);
+  });
+
+  it('keeps «إلغاء» last after what the caller adds; a dangerous button stands beside it, not in the first place', async () => {
+    const { fixture, host, dialog } = await setup();
+    const foot = () => [...dialog()!.querySelectorAll('.ams-dialog__foot button')].map((b) => b.textContent?.trim());
+    host.extra.set(true);
+    await settle(fixture);
+    expect(foot()).toEqual(['حفظ', 'مسح التصفية', 'إلغاء']);
+    host.danger.set(true);
+    await settle(fixture);
+    expect(foot()).toEqual(['مسح التصفية', 'حذف نهائي', 'إلغاء']);
   });
 
   it('focuses the first field on open', async () => {

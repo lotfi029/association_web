@@ -127,6 +127,10 @@ export class AmsPermissionMatrix {
     { value: 'dirty', label: 'المعدّلة' },
   ]);
 
+  protected show(view: string): void {
+    this.view.set(view === 'set' || view === 'dirty' ? view : 'all');
+  }
+
   /** A search or a narrowed view shows every matching group open - nothing hides behind a closed heading. */
   protected readonly forceOpen = computed(() => this.filterText().trim() !== '' || this.view() !== 'all');
 

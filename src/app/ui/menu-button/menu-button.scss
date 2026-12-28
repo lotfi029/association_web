@@ -82,7 +82,7 @@
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
   padding: var(--s2) var(--s3);
   border-radius: var(--r-btn);
   color: var(--text);

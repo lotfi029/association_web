@@ -20,6 +20,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
  * FRD `placement`: `'centre'` (default) is the dialog above. `'side'` renders the same form inside `ams-drawer` (the SFW
  * side window, a bottom sheet on a phone): no «فتح كصفحة» (nothing is saved yet), size key `<formKey>-create`, first size
  * `'m'`. Escape, the scrim and ✕ go through the same «تجاهل التغييرات؟» guard; the buttons sit in the window's footer.
+ * The buttons at the bottom are one order everywhere: the main one, «المزيد من التفاصيل», then «إلغاء» last.
  * `secondLabel` adds a second primary action (`second`): it comes first and primary («ترحيل الآن»), the save button
  * («حفظ كمسودة») turns secondary.
  */
@@ -39,6 +40,9 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
         }
       </div>
     </ng-template>
+    <ng-template #save>
+      <span class="qc-side__act" [class.qc-side__act--danger]="danger()"><ams-button [variant]="secondLabel() ? 'secondary' : danger() ? 'danger' : 'primary'" [disabled]="busy() || saveDisabled()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button></span>
+    </ng-template>
     @if (effectivePlacement() === 'side') {
       <!-- The test id covers the footer too, as in the dialog; a form that names its own placement keeps it on the body. -->
       <div class="qc-window" [attr.data-testid]="open() && !placement() ? testId() : null">
@@ -53,20 +57,23 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
             @if (confirmingDiscard()) {
               <div class="qc-side__discard" role="alert" data-testid="dialog-discard">
                 <span>{{ discardText() }}</span>
-                <ams-button variant="danger" size="sm" (click)="close()">تجاهل</ams-button>
-                <ams-button variant="secondary" size="sm" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
+                <ams-button variant="danger" (click)="close()">تجاهل</ams-button>
+                <ams-button variant="secondary" (click)="confirmingDiscard.set(false)">متابعة التعديل</ams-button>
               </div>
             }
             @if (secondLabel()) {
               <span class="qc-side__act"><ams-button variant="primary" [disabled]="busy()" data-testid="quick-second" (click)="onSecond()">{{ secondLabel() }}</ams-button></span>
             }
-            <span class="qc-side__act"><ams-button [variant]="secondLabel() ? 'secondary' : danger() ? 'danger' : 'primary'" [disabled]="busy() || saveDisabled()" data-testid="dialog-save" (click)="onSave()">{{ saveLabel() }}</ams-button></span>
-            <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إلغاء</ams-button>
-            @if (showMore() && !detailed()) {
-              <span class="qc__more">
-                <ams-button variant="ghost" [disabled]="busy()" data-testid="quick-more" (click)="goMore()">{{ moreLabel() }}</ams-button>
-              </span>
+            @if (!danger()) {
+              <ng-container [ngTemplateOutlet]="save" />
             }
+            @if (showMore() && !detailed()) {
+              <ams-button variant="ghost" [disabled]="busy()" data-testid="quick-more" (click)="goMore()">{{ moreLabel() }}</ams-button>
+            }
+            @if (danger()) {
+              <ng-container [ngTemplateOutlet]="save" />
+            }
+            <ams-button variant="secondary" [disabled]="busy()" data-testid="dialog-cancel" (click)="requestClose()">إلغاء</ams-button>
           </div>
         </ams-drawer>
       </div>
@@ -91,7 +98,7 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
         </span>
       }
       @if (showMore() && !detailed()) {
-        <span amsDialogFooter class="qc__more">
+        <span amsDialogFooter>
           <ams-button variant="ghost" [disabled]="busy()" data-testid="quick-more" (click)="goMore()">{{ moreLabel() }}</ams-button>
         </span>
       }
@@ -116,9 +123,6 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
     .qc__details:empty {
       display: none;
     }
-    .qc__more {
-      margin-inline-start: auto;
-    }
     .qc-window {
       display: contents;
       --drawer-z: var(--z-dialog-2);
@@ -141,9 +145,14 @@ import { AMS_WINDOW_PLACEMENT, type WindowPlacement } from '@ui/overlay/window-p
     .qc-side__act {
       display: contents;
     }
+    /* What takes something away leaves the first place empty and stands beside «إلغاء». */
+    .qc-side__act--danger {
+      display: block;
+      margin-inline-start: auto;
+    }
     /* bp-phone: the main button (the first one) takes the whole row, as in the dialog. */
     @media (max-width: 560px) {
-      .qc-side__foot--full > .qc-side__act:first-of-type {
+      .qc-side__foot--full > .qc-side__act:first-of-type:not(.qc-side__act--danger) {
         flex: 1 1 100%;
         display: flex;
         flex-direction: column;

@@ -13,7 +13,7 @@
 }
 
 .ams-pm__empty {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-2);
   padding: var(--s4) 0;
 }
@@ -58,13 +58,13 @@
 }
 
 .ams-pm__module-head {
-  min-height: 48px;
+  min-height: var(--s8);
   padding: var(--s3) var(--s4);
   border-radius: var(--r-btn);
 }
 
 .ams-pm__module-name {
-  font-size: 15px;
+  font-size: var(--fs-search);
   font-weight: 700;
   color: var(--heading);
 }
@@ -105,8 +105,8 @@
 }
 
 .ams-pm__entity-cap {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: 700;
   color: var(--text);
 }
 
@@ -134,7 +134,7 @@
   &--dirty::before {
     content: '';
     position: absolute;
-    inset-inline-start: -10px;
+    inset-inline-start: calc(-1 * var(--s3));
     top: 50%;
     transform: translateY(-50%);
     width: 6px;
@@ -161,14 +161,14 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
 }
 
 .ams-pm__label {
   display: flex;
   align-items: center;
   gap: var(--s2);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 500;
 }
 
@@ -192,7 +192,9 @@
 .ams-pm__check {
   background: none;
   border: none;
-  padding: var(--s2);
+  min-width: var(--ctl-h-row-auto);
+  min-height: var(--ctl-h-row-auto);
+  padding: 0;
   cursor: pointer;
   display: grid;
   place-items: center;
@@ -209,8 +211,8 @@
   border: 1.5px solid var(--border-2);
   border-radius: 4px;
   background: var(--surface);
-  display: block;
-  position: relative;
+  display: inline-grid;
+  place-items: center;
 }
 
 .ams-pm__check--on .ams-pm__check-box {
@@ -219,15 +221,12 @@
 
   &::after {
     content: '';
-    position: absolute;
-    left: 3px;
-    top: 3px;
     width: 8px;
     height: 5px;
     border: 1.8px solid var(--on-accent);
     border-top: 0;
-    border-right: 0;
-    transform: rotate(-45deg);
+    border-inline-start: 0;
+    transform: translateY(-1px) rotate(-45deg);
   }
 }
 
@@ -245,7 +244,8 @@
   background: var(--surface);
   color: var(--text-2);
   font-size: var(--fs-label);
-  padding: var(--s2) var(--s3);
+  min-height: var(--ctl-h-row-auto);
+  padding: 0 var(--s3);
   cursor: pointer;
 
   &:not(:last-child) {
@@ -260,7 +260,7 @@
   &--on {
     background: var(--hover);
     color: var(--text);
-    font-weight: 600;
+    font-weight: 700;
   }
 
   &--granted.ams-pm__seg-btn--on {
@@ -330,12 +330,5 @@
 
   .ams-pm__seg-btn {
     flex: 1 1 0;
-    min-height: var(--ctl-h-touch);
-    font-size: var(--fs-label);
-  }
-
-  .ams-pm__check {
-    min-width: var(--ctl-h-touch);
-    min-height: var(--ctl-h-touch);
   }
 }

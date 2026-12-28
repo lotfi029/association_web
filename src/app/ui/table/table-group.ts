@@ -1,6 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AmsEmpty } from '@ui/empty/empty';
+import { AmsOpener } from '@ui/opener/opener';
 import { AmsPill } from '@ui/pill/pill';
 import type { ReportCellVm, ReportLinkVm, ReportSortVm, ReportTableVm } from '@ui/report-shell/report-view-model';
 import { sortRows } from '@util/sort-rows';
@@ -36,7 +37,7 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
  */
 @Component({
   selector: 'ams-table-group',
-  imports: [AmsCellTemplateDirective, AmsEmpty, AmsPill, AmsTable, RouterLink],
+  imports: [AmsCellTemplateDirective, AmsEmpty, AmsOpener, AmsPill, AmsTable, RouterLink],
   template: `
     @for (t of groups(); track $index) {
       <div class="ams-table-group__item">
@@ -63,7 +64,7 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
               } @else if (cell.code || cell.open || cell.ltr) {
                 <span class="ams-name">
                   @if (cell.open; as open) {
-                    <button type="button" class="ams-name__open" [attr.dir]="cell.ltr ? 'ltr' : null" (click)="open()">{{ cell.text }}</button>
+                    <ams-opener [ltr]="!!cell.ltr" (click)="open()">{{ cell.text }}</ams-opener>
                   } @else {
                     <span class="ams-name__text" [attr.dir]="cell.ltr ? 'ltr' : null">{{ cell.text }}</span>
                   }
@@ -119,41 +120,19 @@ const textCell = (row: unknown, key: string): ReportCellVm => {
       align-items: flex-start;
       line-height: 1.25;
     }
-    .ams-name__text,
-    .ams-name__open {
+    .ams-name__text {
       font-weight: 700;
       color: var(--heading);
-    }
-    .ams-name__open {
-      padding: 0;
-      border: 0;
-      background: none;
-      font: inherit;
-      font-weight: 700;
-      text-align: start;
-      color: var(--accent-fg);
-      cursor: pointer;
-    }
-    .ams-name__open:hover {
-      text-decoration: underline;
     }
     .ams-name__code {
       font-size: var(--fs-label);
       color: var(--text-2);
     }
     @media screen and (max-width: 560px) {
-      .ams-name__open {
-        min-height: var(--ctl-h-touch);
-      }
       .ams-table-group__link a {
         display: inline-flex;
         align-items: center;
         min-height: var(--ctl-h-touch);
-      }
-    }
-    @media print {
-      .ams-name__open {
-        color: inherit;
       }
     }
   `,

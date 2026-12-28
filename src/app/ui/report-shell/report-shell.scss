@@ -77,8 +77,8 @@
 
 .rshell__icon {
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: var(--s7);
+  height: var(--s7);
   border-radius: var(--r-btn);
   display: grid;
   place-items: center;
@@ -90,10 +90,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
-
-  ams-icon {
-    margin-inline-end: var(--s1);
-  }
 }
 
 // The fields are laid out here: above bp-phone `ams-phone-filters` takes no box of its own.
@@ -124,7 +120,7 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  min-height: var(--ctl-h);
+  min-height: var(--ctl-h-auto);
   cursor: pointer;
 }
 
@@ -237,9 +233,5 @@
     flex: none;
     max-width: none;
     align-self: stretch;
-  }
-
-  .rshell__check {
-    min-height: var(--ctl-h-touch);
   }
 }

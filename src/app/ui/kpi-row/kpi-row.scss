@@ -9,7 +9,7 @@
 .ams-kpi {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s1);
   padding: var(--s3) var(--s4);
   background: var(--surface);
   border: 1px solid var(--border-card);

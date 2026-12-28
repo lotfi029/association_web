@@ -1,0 +1,229 @@
+@use '../../../styles/breakpoints' as bp;
+
+// The rules under the part they are about. The numbers of a wrong sample are in `ds-rules.ts`: no size off the scale stands here.
+:host {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--s4);
+}
+
+.rule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2) var(--s4);
+  padding-block-start: var(--s4);
+  border-block-start: 1px solid var(--border);
+}
+
+.rule__says {
+  grid-column: 1 / -1;
+  margin: 0;
+  max-width: 80ch;
+
+  b {
+    margin-inline-end: var(--s2);
+    color: var(--accent-fg);
+  }
+}
+
+.rule__side {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.rule__tag {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--success);
+
+  .rule__side--wrong & {
+    color: var(--danger);
+  }
+}
+
+.rule__box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  overflow: hidden;
+  border: 1px solid var(--success-bd);
+  border-radius: var(--r-btn);
+
+  .rule__side--wrong & {
+    border-color: var(--danger-bd);
+  }
+}
+
+// Wide enough for two samples beside each other, or one under the other.
+@container (max-width: 640px) {
+  .rule {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// ---- the samples ----
+.s-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.s-line--wide,
+.s-wide {
+  width: 100%;
+}
+
+.s-push {
+  flex: 1;
+}
+
+.s-bare {
+  display: contents;
+}
+
+.s-title {
+  font-size: var(--fs-page);
+  font-weight: 700;
+  line-height: 1.4;
+
+  @include bp.bp-phone {
+    font-size: var(--fs-page-phone);
+  }
+}
+
+.s-bold {
+  font-weight: 700;
+}
+
+.s-numbers {
+  display: grid;
+  text-align: end;
+
+  &--wrong {
+    text-align: center;
+  }
+}
+
+.s-low {
+  align-items: flex-end;
+}
+
+.s-rows {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    block-size: 56px;
+    border-block-end: 1px solid var(--border);
+  }
+
+  .s-name {
+    flex: 1;
+  }
+
+  &--narrow {
+    max-width: 260px;
+  }
+}
+
+.s-cards {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s4);
+  width: 100%;
+
+  i {
+    flex: 1 1 0;
+    padding: var(--s4);
+    border: 1px solid var(--border-2);
+    border-radius: var(--r-btn);
+    background: var(--subsurface);
+    font-style: normal;
+    text-align: center;
+  }
+}
+
+// A window, a page and what is in them, as small drawings.
+.s-window,
+.s-screen,
+.s-narrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: 160px;
+  padding: var(--s2);
+  border: 1px solid var(--border-2);
+  border-radius: var(--r-sm);
+
+  i {
+    display: block;
+    min-block-size: 12px;
+    border-radius: var(--r-sm);
+    background: var(--muted);
+  }
+}
+
+.s-window {
+  b {
+    font-size: var(--fs-sm);
+  }
+
+  u {
+    align-self: flex-start;
+    padding: 0 var(--s2);
+    border-radius: var(--r-sm);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: var(--fs-label);
+    text-decoration: none;
+  }
+}
+
+.s-narrow {
+  overflow: hidden;
+
+  &--wrong {
+    flex-direction: row;
+
+    i {
+      flex: 0 0 120px;
+    }
+  }
+}
+
+.s-screen {
+  block-size: 96px;
+
+  > i {
+    flex: 1;
+    background: var(--accent-bg);
+  }
+
+  &--long > i {
+    flex: none;
+    block-size: 120px;
+  }
+
+  // The bar of an area that moves.
+  .s-bar {
+    padding: var(--s2);
+    border-inline-end: 4px solid var(--accent);
+
+    > .s-bar {
+      block-size: 100%;
+      background: var(--surface);
+    }
+  }
+}

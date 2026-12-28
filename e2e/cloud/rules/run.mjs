@@ -83,6 +83,7 @@ export async function run({ browser, root, shapes, pages, out, picture = () => f
         await resize(page, size);
         rested = (await settle(page, { calm: 3 })) && rested;
       }
+      if (p.narrow && size.width > 560) rested = (await narrow(page)) && rested;
       await note(page, p, state, size, await measure(page, windowOf(p, size), readLetters));
     }
     if (!rested) broken.add(`${p.id} (${state}): the page never came to rest`);
@@ -114,6 +115,13 @@ export async function run({ browser, root, shapes, pages, out, picture = () => f
     Object.values(servers).forEach((s) => s.close());
   }
   return { faults: [...faults.values()], broken: [...broken], unknown: [...new Set(Object.values(servers).flatMap((s) => [...s.unknown]))], opened: new Set(pages.map((p) => p.id)) };
+}
+
+/** Makes the open side window as narrow as a person can: its edge takes the keys. */
+async function narrow(page) {
+  const edge = page.locator('[role="dialog"] [role="separator"]').last();
+  for (const key of ['Home', 'ArrowLeft', 'ArrowLeft']) await edge.press(key);
+  return settle(page, { calm: 3 });
 }
 
 /** A picture of the part with a red frame around it, and the page around that. */

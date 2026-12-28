@@ -32,7 +32,7 @@
 .sechead {
   margin: var(--s4) 0 var(--s2);
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .row {
@@ -82,15 +82,6 @@
   margin: 0;
 }
 
-.linklike {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: var(--accent);
-  cursor: pointer;
-  text-decoration: underline;
-}
-
 // K-R3 (record A): the line record's tab panes - the printed card shows every pane.
 .tabpane {
   display: flex;
@@ -113,7 +104,7 @@
 /* The cost card's estimate / actual comparison and its folded details. */
 .costcompare { margin-top: var(--s3); }
 .costcompare__total th,
-.costcompare__total td { font-weight: 600; border-top: 1px solid var(--border); }
+.costcompare__total td { font-weight: 700; border-top: 1px solid var(--border); }
 .costdetails {
   margin-top: var(--s3);
   > summary { cursor: pointer; color: var(--accent); }

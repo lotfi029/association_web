@@ -80,6 +80,7 @@ export interface DrawerChip {
           class="ams-drawer"
           [class.ams-drawer--sheet]="win.mode() === 'phone'"
           [class.ams-drawer--full]="fillsPhone()"
+          [class.ams-drawer--narrow]="narrow()"
           [class.is-dragging]="win.dragging()"
           [style.--win-w.px]="win.mode() === 'phone' ? null : win.size()"
           [style.--win-h]="fillsPhone() ? '100dvh' : win.mode() === 'phone' ? win.size() + 'dvh' : null"
@@ -229,6 +230,9 @@ export class AmsDrawer {
   /** A long form takes the whole screen on a phone: one height, so no grip and no heights to pick from. */
   readonly fullOnPhone = input(false);
   protected readonly fillsPhone = computed(() => this.fullOnPhone() && this.win.mode() === 'phone');
+  /** As narrow as a phone, on any screen. What stands side by side in it then goes under each other: the shared grids do
+   * (`.formgrid`, `src/styles.scss`), and a form of a page asks `:host-context(.ams-drawer--narrow)`. */
+  protected readonly narrow = computed(() => this.win.mode() === 'phone' || this.win.size() <= WIN.phoneAt);
   /** BRD: the id of the text that describes the window (a confirmation's sentence). */
   readonly describedBy = input<string | null>(null);
   /** The window shows a step inside its record (an edit, association_docs#175): a «رجوع» arrow leads the header. It, Escape

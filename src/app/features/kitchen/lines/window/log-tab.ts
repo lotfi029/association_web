@@ -3,6 +3,7 @@ import { money, number } from '@core/format/format';
 import { AmsCard } from '@ui/card/card';
 import { AmsDate } from '@ui/date/date';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { AmsOpener } from '@ui/opener/opener';
 import { enumLabel } from '@util/enum-labels';
 import { lineStatus } from '../line-now';
 import { LineBatches } from './line-batches';
@@ -15,7 +16,7 @@ const NOTES: Readonly<Record<string, string>> = { approved: 'اعتُمد', reop
 /** «الإنتاج والسجل»: the runs (one opens in place), the batches, the dates and the history. */
 @Component({
   selector: 'app-kitchen-line-log-pane',
-  imports: [AmsCard, AmsDate, AmsKpiRow, LineBatches, LineRun],
+  imports: [AmsCard, AmsDate, AmsKpiRow, AmsOpener, LineBatches, LineRun],
   template: `
     @let c = store.card()!;
     <ams-kpi-row [items]="figures()" label="كميات البند" />
@@ -33,7 +34,7 @@ const NOTES: Readonly<Record<string, string>> = { approved: 'اعتُمد', reop
             @for (r of c.runs; track r.id) {
               <tr>
                 <td>
-                  <button type="button" class="linklike" dir="ltr" [attr.aria-expanded]="store.run() === r.id" [attr.data-testid]="'line-run-' + r.id" (click)="store.run.set(store.run() === r.id ? null : r.id)">{{ r.number }}</button>
+                  <ams-opener [ltr]="true" [expanded]="store.run() === r.id" [testId]="'line-run-' + r.id" (click)="store.run.set(store.run() === r.id ? null : r.id)">{{ r.number }}</ams-opener>
                 </td>
                 <td><ams-date [value]="r.runDate" /></td>
                 <td><ams-date [value]="r.startAtUtc" time /></td>

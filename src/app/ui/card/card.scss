@@ -9,7 +9,7 @@
     display: flex;
     align-items: center;
     gap: var(--s3);
-    padding: 20px var(--s5) var(--s4);
+    padding: var(--s4) var(--s5);
 
     h2 {
       font-size: var(--fs-card);
@@ -54,8 +54,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: var(--s7);
+    height: var(--s7);
     border-radius: var(--r-btn);
     background: var(--surface);
     color: var(--accent);

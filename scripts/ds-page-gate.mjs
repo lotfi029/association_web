@@ -10,6 +10,7 @@ const INSIDE = {
   AmsDateInput: 'ams-field (date)',
   AmsDrawerPage: 'renders a record window as a page; needs a real record',
   AmsFitRows: 'ams-list-frame',
+  AmsRovingRadio: 'ams-segmented and ams-permission-matrix',
   AmsTableGroup: 'ams-report-shell',
 };
 

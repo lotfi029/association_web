@@ -23,35 +23,35 @@
       }
     </div>
     <div class="rshell__actions">
-      <ams-button variant="secondary" size="sm" (click)="copyLink()"
-        ><ams-icon name="link" [size]="16" />نسخ الرابط</ams-button
+      <ams-button variant="secondary" (click)="copyLink()"
+        ><ams-icon name="link" [size]="18" />نسخ الرابط</ams-button
       >
       @if (v.printable !== false) {
         <ams-button
           variant="secondary"
-          size="sm"
+         
           [disabled]="status() !== 'ready' || !!printing()"
           (click)="print()"
-          ><ams-icon name="printer" [size]="16" />طباعة</ams-button
+          ><ams-icon name="printer" [size]="18" />طباعة</ams-button
         >
       }
       <ng-content select="[reportActions]" />
       @if (canExport()) {
         <ams-button
           variant="secondary"
-          size="sm"
+         
           [disabled]="exporting() || status() !== 'ready'"
           (click)="exportCsv.emit()"
         >
-          <ams-icon name="download" [size]="16" /><span data-testid="report-csv">تصدير <bdi dir="ltr">CSV</bdi></span>
+          <ams-icon name="download" [size]="18" /><span data-testid="report-csv">تصدير <bdi dir="ltr">CSV</bdi></span>
         </ams-button>
         <ams-button
           variant="primary"
-          size="sm"
+         
           [disabled]="exporting() || status() !== 'ready'"
           (click)="exportXlsx.emit(exportInfo())"
         >
-          <ams-icon name="download" [size]="16" /><span data-testid="report-xlsx">تصدير <bdi dir="ltr">Excel</bdi></span>
+          <ams-icon name="download" [size]="18" /><span data-testid="report-xlsx">تصدير <bdi dir="ltr">Excel</bdi></span>
         </ams-button>
       }
     </div>

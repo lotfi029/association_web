@@ -19,7 +19,7 @@
   gap: var(--s2);
   flex: 0 1 460px;
   min-width: 0;
-  height: 46px;
+  height: var(--ctl-h-auto);
   padding: 0 var(--s3);
   background: var(--surface);
   border: 1px solid var(--border-2);
@@ -236,7 +236,7 @@ mark {
   background: var(--info-bg);
   color: var(--info);
   font-size: var(--fs-label);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .rcat__empty {

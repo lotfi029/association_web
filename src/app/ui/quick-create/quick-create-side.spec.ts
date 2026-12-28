@@ -66,11 +66,11 @@ describe('ams-quick-create side placement (FRD)', () => {
     expect(Object.keys(localStorage).some((k) => k === 'ams.win.tx-create')).toBe(true);
   });
 
-  it('the second action is primary and first; save turns secondary', async () => {
+  it('the second action is primary and first, save turns secondary, and «إلغاء» is last', async () => {
     const { fixture, host } = await setup();
     const foot = document.querySelector('.ams-drawer__foot')!;
     const labels = [...foot.querySelectorAll('ams-button')].map((b) => b.textContent?.trim());
-    expect(labels.slice(0, 3)).toEqual(['ترحيل الآن', 'حفظ كمسودة', 'إلغاء']);
+    expect(labels).toEqual(['ترحيل الآن', 'حفظ كمسودة', 'المزيد من التفاصيل', 'إلغاء']);
     btn('quick-second')!.click();
     btn('dialog-save')!.click();
     await settle(fixture);

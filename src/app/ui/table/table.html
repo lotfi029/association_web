@@ -4,7 +4,7 @@
     <span class="ams-table-shell__spacer"></span>
     @if (customizable()) {
     <div class="ams-popwrap">
-      <ams-button variant="ghost" size="sm" [icon]="true" (click)="popoverOpen.set(!popoverOpen())" aria-label="تخصيص الأعمدة">
+      <ams-button variant="ghost" [icon]="true" (click)="popoverOpen.set(!popoverOpen())" aria-label="تخصيص الأعمدة">
         <ams-icon name="sliders" [size]="16" />
       </ams-button>
       @if (popoverOpen()) {

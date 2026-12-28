@@ -18,6 +18,9 @@ class ExceptionsStub {
   readonly employee = input<string | null>(null);
   readonly personName = input('');
   readonly readOnly = input(false);
+  readonly signsIn = input(true);
+  readonly showAll = input<(() => void) | null>(null);
+  readonly asOf = input(0);
 }
 
 /** The list, as far as the window is concerned; `step` is what the row's button asked for. */

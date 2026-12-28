@@ -16,6 +16,9 @@
       <app-role-form [role]="r" (saved)="edited()" />
     }
     <div class="role-record" [hidden]="editing()" data-testid="role-record">
+      @if (change(); as c) {
+        <app-role-changed [change]="c" />
+      }
       <app-role-facts [role]="r" [memberCount]="members.value()?.length ?? null" />
 
       <section>
@@ -63,6 +66,9 @@
         @if (canUpdate()) {
           <ams-button variant="secondary" (click)="editing.set(true)" data-testid="role-edit">تعديل الاسم والوصف</ams-button>
         }
+        @if (canRestore()) {
+          <ams-button variant="secondary" (click)="restoring()?.ask()" data-testid="role-restore">استعادة الصلاحيات الافتراضية</ams-button>
+        }
         @if (canDelete()) {
           <ams-button variant="danger" (click)="removal()?.ask()" data-testid="role-delete">حذف الدور</ams-button>
         }
@@ -72,5 +78,8 @@
 </ams-drawer>
 
 @if (role(); as r) {
+  @if (change(); as c) {
+    <app-role-restore [role]="r" [change]="c" [memberCount]="members.value()?.length ?? null" (restored)="restored()" />
+  }
   <app-role-delete [role]="r" [memberCount]="members.value()?.length ?? null" (deleted)="removed()" />
 }

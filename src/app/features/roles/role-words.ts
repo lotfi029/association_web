@@ -36,6 +36,14 @@ export const roleDescription = (role: Pick<RoleSummary, 'description'>): string 
 export const membersAr = (n: number): string => (n === 0 ? 'لا أعضاء' : countAr(n, 'عضو واحد', 'عضوان', 'أعضاء', 'عضوًا'));
 export const permissionsAr = (n: number): string => (n === 0 ? 'بلا صلاحيات' : countAr(n, 'صلاحية واحدة', 'صلاحيتان', 'صلاحيات', 'صلاحية'));
 
+/** How many people a change to a role reaches; null while its members load, or when they did not. */
+export function reachAr(members: number | null): string {
+  if (members === null) return 'يسري على كل أعضاء الدور.';
+  return members === 0 ? 'لا أعضاء في الدور الآن.' : `يسري على ${countAr(members, 'عضو واحد', 'عضوين', 'أعضاء', 'عضوًا')} في الدور.`;
+}
+/** When it reaches who is signed in. */
+export const CHANGE_TIMING = 'من هو داخل النظام الآن تصله الصلاحية المضافة خلال ربع ساعة، وتزول عنه المحذوفة خلال دقيقة.';
+
 export interface ModuleShare {
   readonly label: string;
   readonly held: number;

@@ -278,30 +278,3 @@ legend {
   margin: 0;
   color: var(--danger);
 }
-
-.changed {
-  h3 {
-    margin: 0 0 var(--s1);
-    color: var(--success);
-    font-size: var(--fs-desc);
-  }
-
-  &--removed h3 {
-    color: var(--danger);
-  }
-
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--s3);
-    padding-block: var(--s2);
-    border-top: 1px solid var(--border);
-  }
-}

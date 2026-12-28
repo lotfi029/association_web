@@ -49,6 +49,11 @@ export class RoleApiService {
     return this.http.put<void>(`/api/roles/${roleId}/permissions`, { permissions });
   }
 
+  /** Gives a default role the permissions of its definition again; `Identity.Roles.AssignPermissions`. */
+  restoreDefaults(roleId: string) {
+    return this.http.post<void>(`/api/roles/${roleId}/restore-defaults`, null);
+  }
+
   /** `HR.Employees.AssignPermissions`, not `Identity.Roles.*` — a different gate than everything
    * else in this service. `RoleDetailView` fetches this directly via `httpResource` (not through
    * this method) so it can read `.error()` and fall back to a synthetic catalog for a caller who

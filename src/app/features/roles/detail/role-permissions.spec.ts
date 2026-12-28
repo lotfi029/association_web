@@ -32,7 +32,7 @@ const CATALOG: readonly PermissionCatalogEntry[] = [
 ];
 /** Two of the four finance permissions (one given, one it brings), one of the two of HR. */
 const FINANCE: RoleDetail = {
-  id: 'r-fin', name: 'FinanceManager', nameAr: 'مدير مالي', description: null, isSystemRole: false, area: 'Finance', isDefault: true, matchesDefault: true,
+  id: 'r-fin', name: 'FinanceManager', nameAr: 'مدير مالي', description: null, isSystemRole: false, area: 'Finance', isDefault: true, matchesDefault: true, defaultPermissions: ['Finance.Funds.Manage', 'HR.Employees.View'],
   permissions: ['Finance.Funds.Manage', 'HR.Employees.View'],
   effectivePermissions: ['Finance.Funds.Manage', 'Finance.Funds.View', 'HR.Employees.View'],
 };
@@ -355,6 +355,26 @@ describe('a role\'s permissions: saving', () => {
     expect(bar()).toContain('تغييران لم يُحفظا');
   });
 
+  it('a save says at once whether the role is still as defined, also when it can not be read again', async () => {
+    const { tick, press, answer, sent, settle, refuseReads, root, text } = await open();
+    const head = (): string => root.querySelector('ams-record-top')!.textContent!;
+    refuseReads(500);
+    const save = async (): Promise<void> => {
+      await press('حفظ الصلاحيات');
+      await answer('حفظ الصلاحيات');
+      sent().flush(null);
+      await settle();
+    };
+    await tick('عرض القروض');
+    await save();
+    expect(head()).toContain('معدّل');
+    expect(text()).toContain('لا يطابق تعريفه الافتراضي: زادت صلاحية واحدة.');
+    await tick('عرض القروض');
+    await save();
+    expect(head()).toContain('افتراضي');
+    expect(text()).not.toContain('لا يطابق تعريفه الافتراضي');
+  });
+
   it('the Admin role keeps the permission that manages permissions, also when its whole module is removed', async () => {
     const every = CATALOG.map((p) => p.permission);
     const { says, press, pickModule } = await open({ role: { ...FINANCE, id: 'r-admin', name: 'Admin', nameAr: 'مدير النظام', isSystemRole: true, area: 'System', permissions: every, effectivePermissions: every } });
@@ -399,7 +419,7 @@ describe('a role\'s permissions: leaving with changes', () => {
   });
 
   it('a role deleted with changes on its page goes to the list without a question', async () => {
-    const { tick, press, answer, http, settle, url, dialog } = await open({ held: [...ADMIN, 'Identity.Roles.Delete'], members: [], role: { ...FINANCE, area: null, isDefault: false, matchesDefault: null } });
+    const { tick, press, answer, http, settle, url, dialog } = await open({ held: [...ADMIN, 'Identity.Roles.Delete'], members: [], role: { ...FINANCE, area: null, isDefault: false, matchesDefault: null, defaultPermissions: null } });
     await tick('عرض القروض');
     await press('حذف الدور');
     await answer('حذف الدور');

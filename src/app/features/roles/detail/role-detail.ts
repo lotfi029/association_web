@@ -12,8 +12,10 @@ import { AmsRecordTop } from '@ui/record-top/record-top';
 import { RoleCopyFailed } from '../form/role-copy-failed';
 import { RoleDelete } from '../form/role-delete';
 import { RoleForm } from '../form/role-form';
+import { RoleRestore } from '../form/role-restore';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember } from '../models/role.model';
-import { allowedBy } from '../permission-sets';
+import { changeFromDefault, withPermissions } from '../permission-sets';
+import { RoleChanged } from '../record/role-changed';
 import { RoleFacts } from '../record/role-facts';
 import { RoleMembers } from '../record/role-members';
 import { roleDescription, roleKind } from '../role-words';
@@ -34,7 +36,7 @@ interface RoleRead {
  */
 @Component({
   selector: 'app-role-detail',
-  imports: [AmsButton, AmsCard, AmsDialog, AmsLoadError, AmsLoading, AmsPill, AmsRecordTop, RoleCopyFailed, RoleDelete, RoleFacts, RoleForm, RoleMembers, RolePermissions],
+  imports: [AmsButton, AmsCard, AmsDialog, AmsLoadError, AmsLoading, AmsPill, AmsRecordTop, RoleChanged, RoleCopyFailed, RoleDelete, RoleFacts, RoleForm, RoleMembers, RolePermissions, RoleRestore],
   templateUrl: './role-detail.html',
   styleUrl: './role-detail.scss',
 })
@@ -79,7 +81,12 @@ export class RoleDetailView {
   });
 
   protected readonly catalog = safeHttpResource<readonly PermissionCatalogEntry[]>(() => '/api/permissions/catalog');
+  /** How the role differs from its definition; null for a role that does not. */
+  protected readonly change = computed(() => changeFromDefault(this.role(), this.catalog.value()));
   protected readonly canUpdate = computed(() => this.permissions.has(IdentityPermissions.Roles.Update));
+
+  /** The API's own gate for restoring: who may only edit roles is refused. */
+  protected readonly canRestore = computed(() => !!this.change() && this.permissions.has(IdentityPermissions.Roles.AssignPermissions));
 
   // ─── info ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
@@ -97,18 +104,24 @@ export class RoleDetailView {
   }
 
   // ─── permissions ──────────────────────────────────────────────────────────────────────
-  private readonly editor = viewChild(RolePermissions);
+  protected readonly editor = viewChild(RolePermissions);
+  protected readonly restoring = viewChild(RoleRestore);
 
   /** The page's `leaveGuard` asks here. */
   mayLeave(): boolean | Promise<boolean> {
+    if (this.restoring()?.busy()) return false;
     return this.editor()?.mayLeave() ?? true;
   }
 
   /** The new set is on the page at once; the read after it brings what the API makes of it. */
   protected onPermissionsSaved(permissions: readonly string[]): void {
-    const effectivePermissions = [...allowedBy(permissions, this.catalog.value() ?? [])];
     const d = this.role();
-    if (d) this.detail.value.set({ ...d, permissions, effectivePermissions });
+    if (d) this.detail.value.set(withPermissions(d, permissions, this.catalog.value() ?? []));
     this.detail.reload();
+  }
+
+  protected onRestored(): void {
+    this.editor()?.discard();
+    this.onPermissionsSaved(this.role()?.defaultPermissions ?? []);
   }
 }

@@ -14,7 +14,7 @@ import { RolePage } from '../page/role-page';
 
 type Role = RoleDetail & RoleSummary;
 const role = (over: Partial<Role>): Role => ({
-  id: 'r0', name: 'Role', nameAr: null, description: null, isSystemRole: false, area: null, isDefault: false, matchesDefault: null, memberCount: 0, permissionCount: 0, permissions: [], effectivePermissions: [], ...over,
+  id: 'r0', name: 'Role', nameAr: null, description: null, isSystemRole: false, area: null, isDefault: false, matchesDefault: null, defaultPermissions: null, memberCount: 0, permissionCount: 0, permissions: [], effectivePermissions: [], ...over,
 });
 const standard = { isDefault: true, matchesDefault: true };
 const ACCOUNTANT = role({

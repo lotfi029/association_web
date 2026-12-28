@@ -8,6 +8,9 @@
   @if (role() && canUpdate()) {
     <ams-button recordActions variant="secondary" data-testid="role-edit" (click)="startEditInfo()">تعديل الاسم والوصف</ams-button>
   }
+  @if (canRestore()) {
+    <ams-button recordActions variant="secondary" data-testid="role-restore" (click)="restoring()?.ask()">استعادة الصلاحيات الافتراضية</ams-button>
+  }
   @if (canDelete()) {
     <ams-button recordActions variant="danger" data-testid="role-delete" (click)="removal()?.ask()">حذف الدور</ams-button>
   }
@@ -20,6 +23,9 @@
     }
     @if (detail.error()) {
       <ams-load-error [compact]="true" message="تعذّر تحميل بيانات الدور." (retried)="detail.reload()" />
+    }
+    @if (change(); as c) {
+      <app-role-changed [change]="c" />
     }
     <app-role-copy-failed [role]="d" />
     <ams-card heading="بيانات الدور">
@@ -59,6 +65,9 @@
     }
   </ams-dialog>
 
+  @if (change(); as c) {
+    <app-role-restore [role]="d" [change]="c" [memberCount]="members.value()?.length ?? null" [unsaved]="(editor()?.changeCount() ?? 0) > 0" (restored)="onRestored()" />
+  }
   <app-role-delete [role]="d" [memberCount]="members.value()?.length ?? null" (deleted)="deleted.emit()" />
 } @else if (missing()) {
   <p class="rd-state" role="status" data-testid="role-missing">هذا الدور غير موجود.</p>

@@ -1,6 +1,7 @@
 // R2W1 — copied from association_api `Finance.Contracts/Loans/LoanReadContracts.cs` and `LoanContracts.cs` (finance-r2
 // @ e761607). Enums travel as their names: `status` = LoanStatus, `figures.displayStatus` = LoanDisplayStatus,
 // installment `state` = Paid|Partial|Late|Due|Upcoming, payment `check` = Ok|AmountDiffers. Dates are `yyyy-MM-dd`.
+import type { FundConsent } from '../fund-short';
 
 /** The sheet's figures of one loan (`LoanFiguresDto`); `paymentRatio` is a fraction. */
 export interface LoanFigures {
@@ -95,15 +96,42 @@ export interface LoanContactItem {
   readonly contactedAtUtc: string;
 }
 
+/** One write-off of a loan; its file is at `GET /loans/{id}/write-offs/{writeOffId}/attachment`. */
+export interface LoanWriteOffItem {
+  readonly id: string;
+  readonly date: string;
+  readonly amount: number;
+  readonly reason: string;
+  readonly hasAttachment: boolean;
+  readonly attachmentFileName: string | null;
+  readonly writtenOffBy: string;
+  readonly writtenOffByName: string;
+  readonly writtenOffAtUtc: string;
+  /** Null while the write-off stands. */
+  readonly reversal: LoanWriteOffReversalItem | null;
+}
+
+export interface LoanWriteOffReversalItem {
+  readonly date: string;
+  readonly reason: string;
+  readonly reversedBy: string;
+  readonly reversedByName: string;
+  readonly reversedAtUtc: string;
+}
+
 /** `GET /loans/{id}` (= `/statement`). */
 export interface LoanDetail {
   readonly loan: LoanListItem;
   readonly payoutNumber: string | null;
+  /** The payout document's account, waiting or posted; null on a waiting payout whose account is not chosen yet. */
+  readonly payoutAccountId?: string | null;
   readonly cancelReason: string | null;
   readonly notes: string | null;
   readonly schedule: readonly LoanInstallmentItem[];
   readonly payments: readonly LoanPaymentItem[];
   readonly contacts: readonly LoanContactItem[];
+  /** Newest first; empty when the loan was never written off. */
+  readonly writeOffs: readonly LoanWriteOffItem[];
   /** I-1: the collected-before-the-system figure, its date, and the server's line «محصّل قبل البدء — … حتى …». */
   readonly openingCollected: number;
   readonly openingAsOfDate: string | null;
@@ -185,10 +213,15 @@ export interface UpdateLoanRequest {
 
 /** `POST /loans/{id}/payout` (`PayoutRequest`: the field is `method`, C10). */
 export interface PayoutRequest {
-  readonly accountId: string;
+  /** Null only with `asDraft`: the account is chosen when the payout is posted. */
+  readonly accountId: string | null;
   readonly date: string | null;
   readonly method: string | null;
   readonly reference: string | null;
+  /** The document is made but waits as a Draft, and the loan is PayoutPending; without it, it is posted at once. */
+  readonly asDraft?: boolean;
+  /** The answer to a short loan fund (409 `Finance.FundShort`). */
+  readonly consent?: FundConsent | null;
 }
 
 export interface LoanDocumentResult {
@@ -384,7 +417,7 @@ export interface LoanCollectionPage {
 /**
  * LOAN-DELIVERY (API `docs/LOAN-READINESS-CONTRACT.md`): `GET /api/finance/loans/readiness` (`Finance.Loans.View`).
  * `loanFundId` null = the loan fund is missing or inactive (then `inScope` is false too); `inScope` = AllFunds or a
- * FundAccess row on the loan fund. The account figures cover the loan fund's active accounts — 0 / null / null when not
+ * FundAccess row on the loan fund. The account figures cover the active accounts — 0 / null / null when not
  * in scope; an available amount is balance − pending outflow, and `largestAccountAvailable` is what one payout can draw.
  * The three setup counts are not fund-scoped.
  */

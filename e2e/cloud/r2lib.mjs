@@ -1,6 +1,6 @@
 // Finance rev. 2 proofs: KPROOF fixtures through the API in node (UTF-8 JSON, never a shell argument). Every name carries
 // the run tag; nothing is ever deleted (BR-007). Reads only - the fin11 loans are never acted on (N3).
-import { must } from './api.mjs';
+import { client, must, tokenFor } from './api.mjs';
 
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 export const newTag = (step) => `${step}-${Date.now().toString(36)}`;
@@ -30,7 +30,7 @@ export async function fundedAccount(tag, { fundKind = 'Loan', label = 'خزين�
   if (amount > 0) {
     const category = await categoryByCode(categoryCode);
     const income = (await must(FM, 'POST', '/api/finance/incomes', {
-      date: today(), amount, accountId: id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF donor',
+      date: today(), amount, accountId: id, fundId: fund.id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null, sourceText: 'KPROOF donor',
       reference: null, notes: 'KPROOF', kitchenId: null, seasonId: null,
     })).id;
     await must(FM, 'POST', `/api/finance/transactions/${income}/submit`, {});
@@ -91,4 +91,83 @@ export async function field(page, scope, label, value) {
   await group.waitFor({ timeout: 10000 });
   if (await group.locator('select').count()) await group.locator('select').selectOption(String(value));
   else await group.locator('input, textarea').first().fill(String(value));
+}
+
+// ─── the loan windows ──────────────────────────────────────────────────────────────────────────────────────────────
+/** «قرض جديد» / «قرض قائم», the collection window's button, and the loan window's main one. */
+export const NEW_LOAN = '[data-testid="new-loan"]';
+export const COLLECT_SAVE = '[data-testid="collect-dialog"] [data-testid="dialog-save"]';
+export const LOAN_MAIN = '[data-testid="loan-main"]';
+
+/** The borrower of a new loan, searched by national ID: `'found'`, or `'new'` with the fields filled when a `name` is given. */
+export async function pickBorrower(page, world, nationalId, { name = null, phone = null } = {}) {
+  await field(page, `${NEW_LOAN} [data-testid="new-loan-borrower"]`, 'الرقم القومي أو الاسم أو التليفون', nationalId);
+  const fresh = '[data-testid="new-loan-new-borrower"]';
+  await page.locator(`${fresh}, [data-testid="new-loan-found"]`).first().waitFor({ timeout: 10000 });
+  if (!(await page.locator(fresh).count())) return 'found';
+  if (!name) return 'new';
+  await field(page, fresh, 'الاسم', name);
+  if (phone) await field(page, fresh, 'تليفون', phone);
+  await field(page, fresh, 'المركز', world.center);
+  await field(page, fresh, 'القرية', world.village);
+  return 'new';
+}
+
+/** The terms of a new loan, and the payout's account when one is named. */
+export async function fillTerms(page, world, { account = null } = {}) {
+  const terms = '[data-testid="new-loan-terms-form"]';
+  await field(page, terms, 'نوع التمويل', world.product);
+  await field(page, terms, 'اسم المشروع', world.project);
+  if (account) await field(page, '[data-testid="new-loan-payout"]', 'الحساب', account);
+}
+
+/** «تسجيل وصرف» (`pay`) or the save button; unless `opens` is false, the loan's own window is then on screen. */
+export async function pressNewLoan(page, { pay = false, opens = true } = {}) {
+  await page.locator(`${NEW_LOAN} [data-testid="${pay ? 'quick-second' : 'dialog-save'}"] button`).click();
+  if (opens) await page.locator('[data-testid="loan-head"]').waitFor({ timeout: 15000 });
+}
+
+/** One entry of the loan window's «المزيد»: `edit`, `opening`, `borrower`, `contact`, `print`, `cancel`, `writeoff`. */
+export async function loanMenu(page, action) {
+  await page.locator('[data-testid="loan-more"]').click();
+  await page.locator(`[data-testid="loan-actions"] [data-action-id="${action}"]`).click();
+}
+/** What «المزيد» holds for this user and this loan. */
+export const loanMenuIds = (page) => page.locator('[data-testid="loan-actions"] [data-action-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-action-id')));
+
+/** What the collection window says the amount covers, one line for each installment. */
+export const covered = (page) =>
+  page.locator('[data-testid="collect-coverage"] dt').evaluateAll((els) =>
+    els.map((dt) => {
+      const text = dt.nextElementSibling.textContent.trim();
+      return { seqNo: Number(dt.getAttribute('data-seq')), applied: Number(text.split(' ')[0].replace(/,/g, '')), rest: dt.textContent.includes('باقي'), text };
+    }),
+  );
+
+/** The user with no role and only `Finance.Loans.View`, on the loan fund's access list (KPROOF; created once, never
+ * deleted). Returns the names of the roles it has: none. */
+export async function ensureLoansReader() {
+  const admin = await tokenFor('Admin');
+  const user = { email: 'kproof.loansreader@local', nationalId: '29001010199966' };
+  let emp = await client.findEmployee(admin, user);
+  if (!emp) {
+    const department = (await must('Admin', 'GET', '/api/departments')).find((d) => d.isActive);
+    if (!department) throw new Error('no active department');
+    await must('Admin', 'POST', '/api/employees', {
+      firstNameAr: 'KPROOF-BED', lastNameAr: 'قارئ القروض', nationalId: user.nationalId, departmentId: department.id, hireDate: '2026-01-01',
+      notes: 'KPROOF borrower-edit: Finance.Loans.View only, no role', email: user.email,
+    });
+    emp = await client.findEmployee(admin, user);
+  }
+  await client.ensureUserLogin(admin, emp.id, emp.userName ?? 'kproof.loansreader', { grant: !emp.hasSystemAccess });
+  const permission = 'Finance.Loans.View';
+  const map = await must('Admin', 'GET', `/api/employees/${emp.id}/permissions/map`);
+  if (map.permissions.find((p) => p.permission === permission)?.overrideState !== 'Granted') {
+    await must('Admin', 'POST', `/api/employees/${emp.id}/permissions/grant`, { permission, reason: 'KPROOF borrower-edit: the loans reader', expiresAt: null });
+  }
+  // The list is replaced by the PUT, so its members are sent back with the reader added.
+  const fund = await fundOf('Loan');
+  const members = (await must('Admin', 'GET', `/api/finance/funds/${fund.id}/access`)).map((a) => a.employeeId);
+  if (!members.includes(emp.id)) await must('Admin', 'PUT', `/api/finance/funds/${fund.id}/access`, { employeeIds: [...members, emp.id] });
+  return (await must('Admin', 'GET', `/api/employees/${emp.id}/roles`)).map((r) => r.name);
 }

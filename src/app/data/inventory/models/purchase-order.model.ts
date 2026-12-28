@@ -30,7 +30,6 @@ export interface PurchaseOrderSummary {
   readonly number: string;
   readonly warehouseId: string;
   readonly warehouseNameAr: string | null;
-  readonly fundId: string | null;
   readonly supplierId: string | null;
   readonly supplierNameAr: string | null;
   readonly source: PurchaseOrderSource;
@@ -49,6 +48,7 @@ export interface PurchaseOrderDetail {
   readonly number: string;
   readonly warehouseId: string;
   readonly warehouseNameAr: string | null;
+  /** The fund that serves the kitchen or the store: the order's receipts are paid from it. */
   readonly fundId: string | null;
   readonly supplierId: string | null;
   readonly supplierNameAr: string | null;

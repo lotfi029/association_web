@@ -21,9 +21,6 @@ export interface CreateWarehouseCommand {
   readonly notes?: string | null;
   /** D12: required - the warehouse's category. */
   readonly categoryId: string;
-  /** KPW-9: the fund that pays for what it receives. Null on create = the default (Kitchen fund for a kitchen store,
-   * General otherwise); null on update keeps the current one. */
-  readonly fundId?: string | null;
 }
 
 export interface UpdateWarehouseRequest {
@@ -35,9 +32,6 @@ export interface UpdateWarehouseRequest {
   readonly notes?: string | null;
   /** D12: required - the warehouse's category. */
   readonly categoryId: string;
-  /** KPW-9: the fund that pays for what it receives. Null on create = the default (Kitchen fund for a kitchen store,
-   * General otherwise); null on update keeps the current one. */
-  readonly fundId?: string | null;
 }
 
 export interface WarehouseCategoryInput {

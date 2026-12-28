@@ -84,7 +84,7 @@ describe('buying and receiving inside a line', () => {
         {
           method: 'POST',
           url: BUY,
-          body: { purchaseOrderId: null, fundId: 'f1', supplierId: null, requestedDeliveryDate: null, notes: null, sendForApproval: true, items: [{ itemId: 'i1', quantity: 4, uomId: null, unitPrice: 31.5, lineId: 'l1' }] },
+          body: { purchaseOrderId: null, supplierId: null, requestedDeliveryDate: null, notes: null, sendForApproval: true, items: [{ itemId: 'i1', quantity: 4, uomId: null, unitPrice: 31.5, lineId: 'l1' }] },
         },
       ]);
       expect([step(), main(), dialogs()]).toEqual(['ordering', null, 1]);

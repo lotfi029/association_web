@@ -6,14 +6,16 @@ import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, qty } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
-import type { NeedDto, NeedPressChoices, NeedPressDocument, NeedPressKind, NeedPressPlan, NeedPressRefusal } from '@data/beneficiaries/models/need.model';
+import type { NeedDto, NeedFundShort, NeedPressChoices, NeedPressDocument, NeedPressKind, NeedPressPlan, NeedPressPreview, NeedPressRefusal } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { readFundShort, type FundConsent } from '@data/finance/fund-short';
 import { FinanceLookupsApiService } from '@data/finance/finance-lookups-api.service';
 import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsEntityPicker, type EntityPickerOption } from '@ui/entity-picker/entity-picker';
 import { AmsFileDrop } from '@ui/file-drop/file-drop';
+import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { AmsPill } from '@ui/pill/pill';
 import { docTypeAr, documentLink } from './need-actions';
 import { NeedPressRunner, type NeedPressRequest } from './need-press';
@@ -47,7 +49,7 @@ interface LeftOut {
  */
 @Component({
   selector: 'app-need-press-window',
-  imports: [NgTemplateOutlet, AmsButton, AmsDialog, AmsEntityPicker, AmsFileDrop, AmsPill],
+  imports: [NgTemplateOutlet, AmsButton, AmsDialog, AmsEntityPicker, AmsFileDrop, AmsFundOffer, AmsPill],
   templateUrl: './need-press-window.html',
   styleUrl: './need-press-window.scss',
   host: { '[class.press--page]': '!!needs()' },
@@ -72,7 +74,7 @@ export class NeedPressWindow {
   });
   readonly finished = output<{ readonly made: readonly MadeRow[]; readonly failed: readonly string[] }>();
   /** There is something to execute and its figures are up to date. */
-  readonly ready = computed(() => this.stage() === 'confirm' && !this.refreshing() && this.rows().length > 0);
+  readonly ready = computed(() => this.stage() === 'confirm' && !this.refreshing() && this.short() === null && this.rows().length > 0);
 
   protected readonly open = signal(false);
   protected readonly stage = signal<Stage>('loading');
@@ -88,6 +90,8 @@ export class NeedPressWindow {
   protected readonly files = signal<ReadonlyMap<string, File>>(new Map());
   protected readonly made = signal<readonly MadeRow[]>([]);
   protected readonly failed = signal<readonly LeftOut[]>([]);
+  /** association_docs#157: the fund lacks money for the expenses together. One answer for all of them, asked before anything is made. */
+  protected readonly short = signal<NeedFundShort | null>(null);
   private planNo = 0;
 
   protected readonly buying = computed(() => this.request()?.mode === 'buy');
@@ -127,6 +131,7 @@ export class NeedPressWindow {
     this.accountOf.set({});
     this.cleared.set(null);
     this.files.set(new Map());
+    this.short.set(null);
     this.made.set([]);
     this.failed.set([]);
     const { groups, skipped } = pressGroups(asked.mode, asked.needs, this.has);
@@ -158,7 +163,7 @@ export class NeedPressWindow {
     const mine = ++this.planNo;
     this.refreshing.set(true);
     const answers = await Promise.all(
-      kinds.map(async (kind) => {
+      kinds.map(async (kind): Promise<{ readonly kind: NeedPressKind; readonly preview: NeedPressPreview }> => {
         try {
           return { kind, preview: await firstValueFrom(this.api.preview(kind, this.ids(kind), this.choices(kind))) };
         } catch (e: unknown) {
@@ -170,6 +175,8 @@ export class NeedPressWindow {
     if (mine !== this.planNo) return;
     this.rows.update((rows) => [...rows.filter((r) => !kinds.includes(r.kind)), ...answers.flatMap((a) => a.preview.planned.map((plan) => ({ kind: a.kind, plan })))]);
     this.refusals.update((r) => ({ ...r, ...Object.fromEntries(answers.map((a) => [a.kind, a.preview.refused])) }));
+    const money = answers.find((a) => a.kind === 'spend');
+    if (money) this.short.set(money.preview.fundShort ?? null);
     const warehouses = answers.find((a) => a.preview.warehouses?.length)?.preview.warehouses;
     if (warehouses) this.warehouses.set(warehouses);
     // A file stays with its document only while that document is still planned.
@@ -201,7 +208,7 @@ export class NeedPressWindow {
   // ─── accounts ─────────────────────────────────────────────────────────────────────────────────────────────────
   private readonly accounts = signal<readonly AccountLookupItem[]>([]);
   private accountsNo = 0;
-  protected readonly accountOptions = computed<readonly EntityPickerOption[]>(() => this.accounts().map((a) => ({ id: a.id, label: `${a.nameAr} — ${a.fundNameAr}` })));
+  protected readonly accountOptions = computed<readonly EntityPickerOption[]>(() => this.accounts().map((a) => ({ id: a.id, label: `${a.nameAr} (${a.number})` })));
 
   protected async searchAccounts(text: string): Promise<void> {
     const mine = ++this.accountsNo;
@@ -232,9 +239,23 @@ export class NeedPressWindow {
   }
 
   // ─── the press ────────────────────────────────────────────────────────────────────────────────────────────────
-  async confirm(): Promise<void> {
+  /** «ليس الآن»: the money needs stay as they were; what else was planned waits for «تأكيد التنفيذ». */
+  protected withoutMoney(): void {
+    const spend = this.rows().filter((r) => r.kind === 'spend').flatMap((r) => planNeedIds(r.plan));
+    this.short.set(null);
+    if (this.rows().every((r) => r.kind === 'spend')) {
+      // On the need's own page the plan stays, to press again.
+      if (!this.inline()) this.openChanged(false);
+      return;
+    }
+    const detail = 'رصيد الصندوق لا يكفي، وبقي الاحتياج كما هو.';
+    this.rows.update((rows) => rows.filter((r) => r.kind !== 'spend'));
+    this.refusals.update((r) => ({ ...r, spend: [...(r.spend ?? []), ...spend.map((needId) => ({ needId, number: null, code: 'Finance.FundShort', detail }))] }));
+  }
+
+  async confirm(consent: FundConsent | null = null): Promise<void> {
     const asked = this.request();
-    if (!asked || this.stage() !== 'confirm' || this.refreshing() || !this.rows().length) return;
+    if (!asked || this.stage() !== 'confirm' || this.refreshing() || !this.rows().length || (this.short() && !consent)) return;
     this.stage.set('running');
     this.runner.busy.set(true);
     const plans = this.rows();
@@ -242,19 +263,27 @@ export class NeedPressWindow {
     const made: MadeRow[] = [];
     const refused: NeedPressRefusal[] = [];
     try {
-      for (const kind of new Set(plans.map((r) => r.kind))) {
+      // The money first: when its fund turns out short, nothing else is made before the user answers.
+      for (const kind of new Set(plans.map((r) => r.kind).sort((a, b) => Number(b === 'spend') - Number(a === 'spend')))) {
         const own = plans.filter((r) => r.kind === kind).map((r) => r.plan);
         const ids = [...new Set(own.flatMap((p) => planNeedIds(p)))];
         const { warehouses, accounts } = this.choices(kind);
         const choices: NeedPressChoices = {
           ...(warehouses ? { warehouses: warehouses.filter((w) => ids.includes(w.needId)) } : {}),
           ...(accounts ? { accounts: accounts.filter((a) => ids.includes(a.needId)) } : {}),
+          ...(kind === 'spend' && consent ? { consent } : {}),
         };
         try {
           const r = await firstValueFrom(this.api.press(kind, ids, choices));
           refused.push(...r.refused);
           for (const doc of r.made) made.push(await this.finisher.finish(doc, doc.status === 'Draft' ? takeFile(doc, own, files) : null));
         } catch (e: unknown) {
+          const short = kind === 'spend' ? readFundShort(e) : null;
+          if (short) {
+            this.short.set(short);
+            this.stage.set('confirm');
+            return;
+          }
           const detail = this.message(e);
           refused.push(...ids.map((needId) => ({ needId, number: null, code: 'Failed', detail })));
         }
@@ -323,6 +352,8 @@ export class NeedPressWindow {
   protected quantity(value: number | null | undefined, n: NeedDto | undefined): string {
     return qty(value, n?.unitNameAr);
   }
+  /** For a part that takes the function itself. */
+  protected readonly money = money;
   protected amount(value: number | null | undefined): string {
     return money(value);
   }

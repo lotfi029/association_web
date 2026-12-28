@@ -1,0 +1,55 @@
+<ams-quick-create
+  placement="side"
+  formKey="tx"
+  [open]="editing() !== null"
+  (openChange)="$event || leave()"
+  [(detailed)]="detailed"
+  [subtitle]="editing() === 'Transfer' ? 'من حساب إلى حساب' : editing() === 'FundTransfer' ? 'المال يبقى في حسابه ويتغير صندوقه' : null"
+  [title]="title()"
+  saveLabel="حفظ كمسودة"
+  [secondLabel]="canSubmit() ? 'ترحيل' : null"
+  [busy]="busy()"
+  [dirty]="dirty()"
+  [discardText]="discardText()"
+  testId="transaction-create"
+  (saved)="send(false)"
+  (second)="send(true)"
+>
+  @if (editing(); as t) {
+    <fieldset class="tx-new" [disabled]="busy()">
+      <app-transaction-form
+        [type]="t"
+        [creating]="true"
+        [mayChangeKind]="mayChangeKind()"
+        [compact]="!detailed()"
+        (betweenFunds)="toBetweenFunds()"
+        [(value)]="form"
+      />
+      <section class="tx-file" data-testid="tx-new-file">
+        <h3>المرفق</h3>
+        <ams-file-drop label="إرفاق إيصال أو فاتورة" [disabled]="busy()" (fileSelected)="file.set($event)" (cleared)="file.set(null)" />
+        <p class="hint">يُحفظ مع المستند قبل الترحيل.</p>
+      </section>
+    </fieldset>
+    @if (effectView(); as e) {
+      <ams-effect-box [sentence]="e.sentence" [figures]="e.figures" />
+    }
+    @if (ask.short(); as short) {
+      <ams-fund-offer [short]="short" [money]="money" [busy]="busy()" (accepted)="ask.accept($event)" (declined)="notNow()" />
+    }
+    @if (refused(); as r) {
+      <div #notice class="note tx-refused" data-testid="transaction-create-error" role="alert" tabindex="-1">
+        <strong>{{ r.what }}</strong>
+        @if (r.why) {
+          <span>{{ r.why }}</span>
+        }
+        @if (r.next) {
+          <span data-testid="transaction-create-draft">{{ r.next }}</span>
+        }
+      </div>
+    }
+  }
+</ams-quick-create>
+
+<!-- After the create window in the template: that one gives the focus back to its opener first, so this one returns it there too. -->
+<app-transaction-drawer [transactionId]="postedId()" (closed)="closed.emit()" (changed)="changed.emit()" (openOther)="postedId.set($event)" />

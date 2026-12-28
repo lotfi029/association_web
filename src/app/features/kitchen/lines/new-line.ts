@@ -8,7 +8,6 @@ import { RequestKey } from '@core/errors/request-key';
 import { money, number } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { KitchenPermissions } from '@core/permissions/permissions';
-import { KitchenLookupsApiService } from '@data/kitchen/kitchen-lookups-api.service';
 import { KitchenProductionApiService } from '@data/kitchen/kitchen-production-api.service';
 import type { CreateProductionLineCommand, ProductionLinePreview, ProductionLinePreviewItem } from '@data/kitchen/models/kv2.model';
 import { ReferenceStore } from '@data/reference/reference-store';
@@ -34,8 +33,7 @@ const lacks = (i: ProductionLinePreviewItem): number => (i.enough ? 0 : Math.rou
 
 /**
  * The window of «بند إنتاج جديد» (association_docs#93): the meal, the servings and the date. The rest is under «المزيد من
- * التفاصيل», filled from the defaults; a fund or a warehouse with no default is asked for first, as the API activates no line
- * without them. The materials check follows what is typed, and what is short shows as a purchase in the same window.
+ * التفاصيل», filled from the defaults; a warehouse with no default is asked for first, as the API activates no line without one. The materials check follows what is typed, and what is short shows as a purchase in the same window.
  *
  * «إنشاء وشراء المواد» is three calls and not one transaction: create, activate, buy. Once the line is made this window is
  * done with, whatever came of the other two: `made` carries what is missing to the line's own window, where the next step is
@@ -45,9 +43,6 @@ const lacks = (i: ProductionLinePreviewItem): number => (i.enough ? 0 : Math.rou
   selector: 'app-kitchen-new-line',
   imports: [AmsField, AmsLoadError, AmsQuickCreate, AmsSupplierLookupPicker, KitchenPurchaseRows, NgTemplateOutlet],
   template: `
-    <ng-template #fundField>
-      <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [disabled]="busy()" [value]="fundId() ?? ''" (valueChange)="chooseFund($event)" />
-    </ng-template>
     <ng-template #warehouseField>
       <ams-field kind="select" label="المخزن" [options]="warehouseOptions()" [disabled]="busy()" [value]="warehouseId() ?? ''" (valueChange)="chooseWarehouse($event)" />
     </ng-template>
@@ -67,9 +62,6 @@ const lacks = (i: ProductionLinePreviewItem): number => (i.enough ? 0 : Math.rou
         <ams-field kind="select" label="الوجبة" [options]="mealOptions()" [disabled]="busy()" [value]="mealId()" (valueChange)="chooseMeal($event)" />
         <ams-field kind="number" label="عدد الحصص" [step]="1" [minValue]="1" [disabled]="busy()" [value]="servings()" (valueChange)="edit(servings, $event)" />
         <ams-field kind="date" label="تاريخ الإنتاج" [disabled]="busy()" [value]="plannedDate()" (valueChange)="edit(plannedDate, $event)" />
-        @if (asksFund()) {
-          <ng-container [ngTemplateOutlet]="fundField" />
-        }
         @if (asksWarehouse()) {
           <ng-container [ngTemplateOutlet]="warehouseField" />
         }
@@ -127,9 +119,6 @@ const lacks = (i: ProductionLinePreviewItem): number => (i.enough ? 0 : Math.rou
       <div qcDetails class="fields">
         <ams-field label="اسم البند (اختياري)" hint="يظهر بدل اسم الوجبة." [disabled]="busy()" [value]="nameAr()" (valueChange)="edit(nameAr, $event)" />
         <ams-supplier-lookup-picker label="الكفيل (اختياري)" [disabled]="busy()" [search]="searchSponsors" [selectedLabel]="sponsorLabel()" [value]="sponsorId()" (valueChange)="chooseSponsor($event)" />
-        @if (!asksFund()) {
-          <ng-container [ngTemplateOutlet]="fundField" />
-        }
         @if (!asksWarehouse()) {
           <ng-container [ngTemplateOutlet]="warehouseField" />
         }
@@ -141,7 +130,6 @@ const lacks = (i: ProductionLinePreviewItem): number => (i.enough ? 0 : Math.rou
 })
 export class NewLine {
   private readonly api = inject(KitchenProductionApiService);
-  private readonly lookups = inject(KitchenLookupsApiService);
   private readonly errors = inject(ErrorDisplayService);
   private readonly permissions = inject(PermissionService);
   private readonly reference = inject(ReferenceStore);
@@ -175,7 +163,6 @@ export class NewLine {
   protected readonly notes = signal('');
   protected readonly sponsorId = signal<string | null>(null);
   /** What was chosen in place of the default; null = the default. */
-  private readonly chosenFund = signal<string | null>(null);
   private readonly chosenWarehouse = signal<string | null>(null);
 
   protected readonly mealOptions = computed<readonly FieldOption[]>(() => [...this.reference.activeMeals().values()].map((m) => ({ value: m.id, label: m.nameAr })));
@@ -185,25 +172,20 @@ export class NewLine {
     return id ? (this.reference.suppliers().get(id)?.nameAr ?? '—') : null;
   });
 
-  // ─── the fund and the warehouse ─────────────────────────────────────────────────────────────
+  // ─── the warehouse ─────────────────────────────────────────────────────────────
   private readonly settings = safeRxResource({
     params: () => (this.open() && this.permissions.has(KitchenPermissions.Settings.View)) || undefined,
     stream: () => this.api.settings(),
   });
-  private readonly funds = safeRxResource({ params: () => this.open() || undefined, stream: () => this.lookups.funds() });
   /** «مخازن المطبخ»: the only warehouses a line may use. */
   private readonly warehouses = safeRxResource({ params: () => this.open() || undefined, stream: () => this.api.kitchenWarehouses() });
 
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => (this.funds.value() ?? []).filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr })));
   protected readonly warehouseOptions = computed<readonly FieldOption[]>(() =>
     (this.warehouses.value() ?? []).filter((w) => w.warehouseIsActive).map((w) => ({ value: w.warehouseId, label: w.warehouseNameAr ?? '—' })),
   );
-  private readonly defaultFund = computed(() => this.settings.value()?.defaultFundId ?? null);
   private readonly defaultWarehouse = computed(() => this.settings.value()?.defaultWarehouseId ?? this.warehouses.value()?.find((w) => w.isDefault)?.warehouseId ?? null);
-  protected readonly fundId = computed(() => this.chosenFund() ?? this.defaultFund());
   protected readonly warehouseId = computed(() => this.chosenWarehouse() ?? this.defaultWarehouse());
-  /** With no default they are asked for beside the meal, and stay there once chosen. */
-  protected readonly asksFund = computed(() => !this.settings.isLoading() && !this.defaultFund());
+  /** With no default it is asked for beside the meal, and stays there once chosen. */
   protected readonly asksWarehouse = computed(() => !this.settings.isLoading() && !this.warehouses.isLoading() && !this.defaultWarehouse());
 
   // ─── the materials check ────────────────────────────────────────────────────────────────────
@@ -232,7 +214,7 @@ export class NewLine {
   );
   protected readonly target = computed<PurchaseTarget>(() => {
     const warehouseId = this.warehouseId();
-    return { lineId: null, warehouseId, warehouseNameAr: this.warehouseOptions().find((w) => w.value === warehouseId)?.label ?? null, fundId: this.fundId() };
+    return { lineId: null, warehouseId, warehouseNameAr: this.warehouseOptions().find((w) => w.value === warehouseId)?.label ?? null };
   });
   protected readonly buyLabel = computed(() => {
     if (!this.canBuy() || !this.short().length) return null;
@@ -247,7 +229,6 @@ export class NewLine {
     this.nameAr.set('');
     this.notes.set('');
     this.sponsorId.set(null);
-    this.chosenFund.set(null);
     this.chosenWarehouse.set(null);
     this.error.set(null);
     this.touched.set(false);
@@ -264,12 +245,7 @@ export class NewLine {
     this.edit(this.mealId, id ?? '');
     this.rows()?.reset();
   }
-  /** The only fund or warehouse picks itself: that is not something typed here. */
-  protected chooseFund(id: string | null): void {
-    this.chosenFund.set(id);
-    this.error.set(null);
-    if (this.fundOptions().length > 1) this.touched.set(true);
-  }
+  /** The only warehouse picks itself: that is not something typed here. */
   protected chooseWarehouse(id: string | null): void {
     this.chosenWarehouse.set(id);
     this.error.set(null);
@@ -290,7 +266,6 @@ export class NewLine {
     if (!this.mealId()) return 'اختر الوجبة.';
     if (!this.wholeServings(this.servings())) return 'أدخل عدد الحصص، عددًا صحيحًا أكبر من صفر.';
     if (!this.plannedDate()) return 'اختر تاريخ الإنتاج.';
-    if (!this.fundId()) return 'اختر الصندوق.';
     if (!this.warehouseId()) return 'اختر المخزن.';
     return null;
   }
@@ -302,7 +277,6 @@ export class NewLine {
       plannedDate: this.plannedDate(),
       recipeVersionId: null,
       sponsorSupplierId: this.sponsorId(),
-      fundId: this.fundId(),
       warehouseId: this.warehouseId(),
       nameAr: this.nameAr().trim() || null,
       notes: this.notes().trim() || null,

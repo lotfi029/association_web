@@ -1,5 +1,5 @@
 /**
- * The 170 permission strings the API checks (RR roles redesign: + Beneficiaries.Settings.Manage, Inventory.Settings.Manage, Finance.Settings.Manage; Needs journey: + Beneficiaries.Needs.ViewMoney; NWF N1: + Inventory.Beneficiaries.Needs.Delete; RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
+ * The 166 permission strings the API checks (association_docs#224, #225: − Finance.Entries.View / Create / Free, − Finance.PartyAccounts.Move, − Beneficiaries.SponsorOrders.ChargeAssociation; RR roles redesign: + Beneficiaries.Settings.Manage, Inventory.Settings.Manage, Finance.Settings.Manage; Needs journey: + Beneficiaries.Needs.ViewMoney; NWF N1: + Inventory.Beneficiaries.Needs.Delete; RAP: − Finance.Assets.View / Manage / Dispose / Depreciate, − Finance.Payroll.View / Post; PTY party accounts: + Finance.PartyAccounts.Move, + Beneficiaries.SponsorOrders.ChargeAssociation; PO-6S: + Kitchen.Purchases.Manage; NOAPP: − the 10 Approve permissions, no approval engine; KL: − Inventory.Warehouses.AssignKeeper / OperateAll, − Inventory.Stock.ViewAllWarehouses, − Kitchen.Extras.Approve; PNK: − Kitchen.Kitchens.*, − Kitchen.Seasons.*, − 5 kitchen deletes, + Kitchen.Settings.*; KST: − Kitchen.Kitchens.AssignStaff / ViewAll / OperateAll; KPC: − Kitchen.MaterialRequests.Create / Reject, − Kitchen.MaterialReturns.Create / Cancel; KPW: − 5 Kitchen.Plans.*, − Kitchen.Purchases.Approve; KD-3: + Inventory.PurchaseOrders.FinanceApprove, + Kitchen.Purchases.Approve / Receive; SPN: − 8 Finance.Sponsorships / Programs, + 9 Beneficiaries sponsorship engine; SE-1: + 5 Finance.Programs; FIX-I5: 198 since FIX-I3's `Identity.Audit.View` — 197 after HR-REDESIGN's −16
  * and KV2's +18; the history below is how the count got there). INV3-W0 (195 then): the live `GET /api/permissions/catalog` on API `inv-v3` @ 551ff9e —
  * +3 Inventory.ItemAttributes.*, +4 Inventory.OpeningBalances.*, +1 Inventory.Adjustments.Approve, +1
  * Inventory.Receipts.OverReceive, −2 Inventory.Batches.* (obsolete, hidden). Before: INV2-S7: +6 Inventory.StockEntries.* +3 Inventory.StockCounts.*; INV2-S8: −29 old
@@ -247,8 +247,6 @@ export const BeneficiariesPermissions = {
   },
   SponsorOrders: {
     Prepare: 'Beneficiaries.SponsorOrders.Prepare',
-    /** PTY decision 12: «الباقي من أموال الجمعية» - the association's money in the order's fund pays what the sponsors can't. */
-    ChargeAssociation: 'Beneficiaries.SponsorOrders.ChargeAssociation',
   },
   /** RR: read and change the module's own lists, the needs tree included. */
   Settings: {
@@ -362,7 +360,7 @@ export const KitchenPermissions = {
 /**
  * W0 (web chain). Mirrored verbatim from `Finance.Contracts/FinancePermissions.cs` — 39 constants (23 + R2W0's 16)
  * (`FinancePermissionSource.ExpectedCount`). Every non-View action is implied by its group's View;
- * `Funds.AllFunds` is the only dangerous one: it bypasses fund scope (out-of-scope is 404, never 403).
+ * `Funds.AllFunds` is dangerous: it bypasses fund scope (out-of-scope is 404, never 403). `Funds.AllowNegative` is Admin only.
  */
 export const FinancePermissions = {
   Funds: {
@@ -370,6 +368,7 @@ export const FinancePermissions = {
     Manage: 'Finance.Funds.Manage',
     AssignAccess: 'Finance.Funds.AssignAccess',
     AllFunds: 'Finance.Funds.AllFunds',
+    AllowNegative: 'Finance.Funds.AllowNegative',
   },
   Accounts: {
     View: 'Finance.Accounts.View',
@@ -395,10 +394,6 @@ export const FinancePermissions = {
     View: 'Finance.Reports.View',
     Export: 'Finance.Reports.Export',
   },
-  // PTY (party accounts): moves between one sponsor's pockets, a pocket's spending cap, the free fund, closing.
-  PartyAccounts: {
-    Move: 'Finance.PartyAccounts.Move',
-  },
   Dashboard: {
     View: 'Finance.Dashboard.View',
   },
@@ -409,17 +404,10 @@ export const FinancePermissions = {
     Manage: 'Finance.Loans.Manage',
     /** Collect installments and log contacts. */
     Collect: 'Finance.Loans.Collect',
-    /** Request a write-off of the remaining balance (dangerous). */
+    /** Write off the remaining balance, at once (dangerous; the call asks for `Manage` too). */
     WriteOff: 'Finance.Loans.WriteOff',
     /** Loan settings, centers, villages, projects and funding types. */
     Setup: 'Finance.Loans.Setup',
-  },
-  Entries: {
-    View: 'Finance.Entries.View',
-    /** E1-E4. */
-    Create: 'Finance.Entries.Create',
-    /** E5 forgive and E6 free entry (dangerous). */
-    Free: 'Finance.Entries.Free',
   },
   /** RR: read and change the finance settings. */
   Settings: {

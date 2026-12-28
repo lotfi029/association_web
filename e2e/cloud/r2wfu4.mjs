@@ -1,4 +1,4 @@
-// R2W-FU4 live proof (I-1 «قرض قائم» + W-4: the opening mode of the register wizard, the list badge, the opening line on
+// R2W-FU4 live proof (I-1 «قرض قائم» + W-4: the opening mode of the new loan's window, the list badge, the opening line on
 // the loan page and the printed sheet, «تعديل البيانات الافتتاحية» → 409 once locked, the collection date's lower
 // bound), through the real /login. KPROOF-R2W-FU4 data (own borrowers; N3). Nothing is deleted.
 // `Loans.Setup` is held by FinanceManager (and Admin) only — the LoansOfficer's three permissions do not include it — so
@@ -6,14 +6,14 @@
 //   1. LoansOfficer: no «قرض قائم» page action.
 //   2. FinanceManager: «قرض قائم» (`?new=1&mode=opening`) → borrower → funding (§3.2 loan 1: 12,000 / 10 % / 12,
 //      registered 120 days ago) → «ما تم تحصيله حتى الآن» 3,600 as of today (a collected ≥ net due is refused live) →
-//      the review previews 4 paid installments → save → Active, Q 4 on the page, the opening line, the list badge,
+//      the window previews 4 paid installments → save → «تفعيل القرض» → Active, Q 4 on the page, the opening line, the list badge,
 //      the printed sheet's line.
 //   3. The collection dialog: a date before the as-of date is refused under the field; 900 dated today → posted at once → Q 5.
 //   4. «تعديل البيانات الافتتاحية» after the collection → 409 → «سُجّل عليه تحصيل أو إعفاء — لا يمكن التعديل».
 //   5. A concurrent existing loan for the same borrower (Admin) → «تفعيل القرض» on its page → Active.
 import { must } from './api.mjs';
 import { launch, log, login, Proof, visit } from './login.mjs';
-import { field, fundedAccount, loanWorld, nid, today } from './r2lib.mjs';
+import { COLLECT_SAVE, field, fillTerms, fundedAccount, LOAN_MAIN, loanMenu, loanWorld, NEW_LOAN, nid, pickBorrower, pressNewLoan, today } from './r2lib.mjs';
 
 const proof = new Proof('r2wfu4');
 const browser = await launch();
@@ -41,7 +41,7 @@ try {
   );
   await proof.step(lo, 'loans › actions');
 
-  // ─── 2. FinanceManager: the wizard's opening mode ──────────────────────────────────────────────────────────
+  // ─── 2. FinanceManager: «قرض قائم» ──────────────────────────────────────────────────────────
   const fm = await login(browser, FM);
   await visit(fm.page, '/finance/loans?tab=loans');
   const fmActions = await fm.page.$$eval('.hub [data-action-id]', (els) =>
@@ -54,62 +54,54 @@ try {
   );
   await visit(fm.page, '/finance/loans?tab=loans&new=1&mode=opening');
   const page = fm.page;
-  await page.waitForSelector('[data-testid="wizard-step-borrower"]', { timeout: 15000 });
-  const wizard = page.locator('ams-drawer', { has: page.locator('[data-testid="wizard-step-borrower"]') });
-  const wizardText = await wizard.innerText();
-  proof.check('the wizard opens as «قرض قائم» with the step «ما تم تحصيله حتى الآن»', wizardText.includes('قرض قائم') && wizardText.includes('ما تم تحصيله حتى الآن'), '');
-  await field(page, '[data-testid="wizard-step-borrower"]', 'الرقم القومي', nid1);
-  await page.click('[data-testid="wizard-lookup"]');
-  await page.waitForSelector('[data-testid="wizard-new-borrower"]');
-  await field(page, '[data-testid="wizard-new-borrower"]', 'الاسم', name1);
-  await field(page, '[data-testid="wizard-new-borrower"]', 'المركز', world.center);
-  await field(page, '[data-testid="wizard-new-borrower"]', 'القرية', world.village);
-  await page.click('[data-testid="wizard-next"]');
-  await field(page, '[data-testid="wizard-step-funding"]', 'نوع التمويل', world.product);
-  await field(page, '[data-testid="wizard-step-funding"]', 'اسم المشروع', world.project);
-  await field(page, '[data-testid="wizard-step-funding"]', 'تاريخ التسجيل', daysAgo(120));
-  await page.click('[data-testid="wizard-next"]');
-  await page.waitForSelector('[data-testid="wizard-step-opening"]');
-  await field(page, '[data-testid="wizard-step-opening"]', 'ما تم تحصيله حتى الآن', 10800);
-  await page.waitForTimeout(200);
+  await page.waitForSelector('[data-testid="new-loan-borrower"]', { timeout: 15000 });
+  const windowText = await page.locator(`${NEW_LOAN} [data-testid="drawer-window"]`).innerText();
+  proof.check('the window opens as «قرض قائم» and asks «ما تم تحصيله حتى الآن»', windowText.includes('قرض قائم') && windowText.includes('ما تم تحصيله حتى الآن'), '');
   proof.check(
-    'collected = net due (10,800) → refused live, «التالي» disabled',
-    (await page.locator('[data-testid="opening-collected-message"]').count()) === 1 &&
-      (await page.locator('[data-testid="wizard-next"] button').isDisabled()),
+    'no payout in the opening mode',
+    (await page.locator('[data-testid="new-loan-payout"], [data-testid="quick-second"]').count()) === 0,
     '',
   );
-  await field(page, '[data-testid="wizard-step-opening"]', 'ما تم تحصيله حتى الآن', 3600);
-  await field(page, '[data-testid="wizard-step-opening"]', 'حتى تاريخ', today());
-  await proof.step(fm, 'wizard › ما تم تحصيله حتى الآن');
-  await page.click('[data-testid="wizard-next"]');
-  await page.waitForSelector('[data-testid="wizard-opening-preview"]');
+  await pickBorrower(page, world, nid1, { name: name1 });
+  await fillTerms(page, world);
+  await field(page, '[data-testid="new-loan-terms-form"]', 'تاريخ التسجيل', daysAgo(120));
+  await field(page, '[data-testid="new-loan-opening"]', 'ما تم تحصيله حتى الآن', 10800);
+  await page.waitForTimeout(200);
+  const posts = () => fm.net.filter((c) => c.method === 'POST' && c.path.startsWith('/api/finance/loans')).length;
+  await pressNewLoan(page, { opens: false });
+  await page.waitForTimeout(500);
+  proof.check(
+    'collected = net due (10,800) → refused live, and the press sends nothing',
+    (await page.locator('[data-testid="opening-collected-message"]').count()) === 1 &&
+      (await page.locator('[data-testid="new-loan-error"]').innerText()).includes('أقل من صافي المستحق') &&
+      posts() === 0,
+    `${posts()} calls`,
+  );
+  await field(page, '[data-testid="new-loan-opening"]', 'ما تم تحصيله حتى الآن', 3600);
+  await field(page, '[data-testid="new-loan-opening"]', 'حتى تاريخ', today());
+  await page.waitForSelector('[data-testid="new-loan-preview"]');
   const paidRows = await page.$$eval(
-    '[data-testid="wizard-opening-preview"] tbody tr',
+    '[data-testid="new-loan-preview"] tbody tr',
     (rows) => rows.filter((r) => r.textContent.includes('مدفوع')).length,
   );
   proof.check(
-    'the review previews 12 installments with the first 4 paid',
-    (await page.locator('[data-testid="wizard-opening-preview"] tbody tr').count()) === 12 &&
+    'the window previews 12 installments with the first 4 paid',
+    (await page.locator('[data-testid="new-loan-preview"] tbody tr').count()) === 12 &&
       paidRows === 4,
     String(paidRows),
   );
-  proof.check(
-    'no payout step in the opening mode',
-    (await page.locator('[data-testid="wizard-payout"]').count()) === 0,
-    '',
-  );
-  await proof.step(fm, 'wizard › review');
-  await proof.axe(fm, 'wizard-opening');
-  await page.click('[data-testid="wizard-save"]');
-  await page.waitForSelector('[data-testid="wizard-awaiting"]', { timeout: 15000 });
-  const waits = (await page.locator('[data-testid="wizard-awaiting"]').innerText()).trim();
-  proof.check('an existing loan says «تفعيل القرض» comes next, and promises no approval', waits.includes('«تفعيل القرض»') && !waits.includes('موافقة المدير') && !waits.includes('متزامن'), waits);
+  await proof.step(fm, 'existing loan › filled');
+  await proof.axe(fm, 'existing loan');
+  await pressNewLoan(page);
+  await page.locator('[data-testid="loan-main"][data-main="activate"]').waitFor({ timeout: 15000 });
+  const waits = (await page.locator('[data-testid="loan-box"]').innerText()).trim();
+  proof.check('an existing loan opens its window, says «التفعيل» comes next, and promises no approval', waits.includes('ينتظر التفعيل') && !waits.includes('موافقة المدير') && !waits.includes('متزامن'), waits);
   const created = (
     await must(FM, 'GET', `/api/finance/loans?search=${encodeURIComponent(nid1)}&page=0&pageSize=5`)
   )[0];
   await visit(page, `/finance/loans/${created.id}`);
-  await page.click('[data-testid="loan-activate"]');
-  await page.locator('[data-testid="loan-activate"]').waitFor({ state: 'detached', timeout: 15000 });
+  await page.click('[data-testid="loan-main"][data-main="activate"]');
+  await page.locator('[data-testid="loan-main"][data-main="collect"]').waitFor({ timeout: 15000 });
   Object.assign(created, (await must(FM, 'GET', `/api/finance/loans/${created.id}`)).loan);
   const d1 = await must(FM, 'GET', `/api/finance/loans/${created.id}`);
   proof.check(
@@ -120,7 +112,7 @@ try {
       d1.openingCollected === 3600,
     `${created.status} ${d1.loan.figures.paidCount}`,
   );
-  await proof.step(fm, 'wizard › saved');
+  await proof.step(fm, 'existing loan › activated');
 
   await visit(page, `/finance/loans?tab=loans`);
   await field(page, '.filters', 'بحث', nid1);
@@ -147,7 +139,7 @@ try {
   await proof.step(fm, 'loan page › opening line');
 
   // ─── 3. collect: the lower bound, then 900 → Q 5 ──────────────────────────────────────────────────────────
-  await page.click('[data-testid="loan-collect"]');
+  await page.click(LOAN_MAIN);
   await page.waitForSelector('[data-testid="collect-dialog"] [data-testid="collect-preview"]', {
     timeout: 15000,
   });
@@ -160,7 +152,7 @@ try {
   proof.check(
     'a date before the as-of date → refused under the date field, «حفظ» disabled',
     dateMsg.includes('قرض قائم') &&
-      (await page.locator('[data-testid="collect-save"] button').isDisabled()),
+      (await page.locator(`${COLLECT_SAVE} button`).isDisabled()),
     dateMsg,
   );
   await proof.step(fm, 'collect › before the as-of date');
@@ -169,7 +161,7 @@ try {
   await field(page, '[data-testid="collect-dialog"]', 'قيمة القسط المدفوع', 900);
   await page.waitForTimeout(900);
   await page.waitForLoadState('networkidle');
-  await page.click('[data-testid="collect-save"]');
+  await page.click(COLLECT_SAVE);
   await page.waitForSelector('[data-testid="collect-dialog"]', {
     state: 'detached',
     timeout: 15000,
@@ -184,7 +176,7 @@ try {
   await proof.step(fm, 'loan page › after 900');
 
   // ─── 4. edit the opening figures → 409 ────────────────────────────────────────────────────────────────────
-  await page.click('[data-testid="loan-edit-opening"]');
+  await loanMenu(page, 'opening');
   await page.waitForSelector('[data-testid="loan-opening-form"]');
   await page.click('[data-testid="loan-opening-save"]');
   await page.waitForSelector('[data-testid="loan-action-error"]', { timeout: 10000 });
@@ -218,8 +210,8 @@ try {
     concLoan.status,
   );
   await visit(page, `/finance/loans/${conc}`);
-  await page.click('[data-testid="loan-activate"]');
-  await page.locator('[data-testid="loan-activate"]').waitFor({ state: 'detached', timeout: 15000 });
+  await page.click('[data-testid="loan-main"][data-main="activate"]');
+  await page.locator('[data-testid="loan-main"][data-main="collect"]').waitFor({ timeout: 15000 });
   const active = (await must(FM, 'GET', `/api/finance/loans/${conc}`)).loan;
   proof.check('«تفعيل القرض» → Active (an existing loan has no payout)', active.status === 'Active', active.status);
   await proof.step(fm, 'loan page › second existing loan activated');

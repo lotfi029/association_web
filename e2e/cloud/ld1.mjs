@@ -2,11 +2,11 @@
 // docs/LOAN-DELIVERY-REVIEW.md rev. 2.1 §4, contract docs/LOAN-READINESS-CONTRACT.md), through the real /login:
 //   1. Admin and FinanceManager: no access message; «ابدأ هنا» = readiness (fresh: ① ✅ ②–⑤ ⚠️).
 //   2. Setup (12,000 / 10 % / 12, a center + village, a project) and 50,000 «تبرعات للقرض الحسن» into «خزينة القرض الحسن»,
-//      approved by the FinanceManager in the UI → the panel and the list banner hide (fresh).
+//      posted by the FinanceManager in one press → the panel and the list banner hide (fresh).
 //   3. LoansOfficer without FundAccess → the access message only; FundAccess granted, signed in again → the workspace.
-//   4. The officer registers 12,000 in the wizard and requests the payout; the FinanceManager approves → Active, 12 × 900,
+//   4. The officer registers 12,000 and pays it out in one press → Active, 12 × 900,
 //      last 900, net 10,800 on the loan page (= psql).
-//   5. The officer collects 900; approved → collected 900, remaining 9,900; dashboard, loan page, «التحصيلات» and the fund
+//   5. The officer collects 900 → collected 900, remaining 9,900; dashboard, loan page, «التحصيلات» and the fund
 //      summary agree with psql; readiness available +900 (fresh: 38,900).
 //   6. A custom role without Finance.Loans.View → no «القرض الحسن» in the menu.
 //   7. Fresh only (scratch DB, never dev): the seeded account emptied by an approved transfer and deactivated → every account picker shows the ① sentence (never
@@ -14,19 +14,18 @@
 //
 // FRESH vs DEV, as the API's ld1: AMS_LD1_DB names the database; `*_fresh` with the seeded account as the loan fund's only
 // account and no funding type → absolute values; otherwise deltas. Data is KPROOF-LD-tagged, nothing deleted (BR-007).
-// Env: AMS_WEB_URL, AMS_API_URL, AMS_TEST_PASSWORD, AMS_SEED_ADMIN_PASSWORD, PGPASSWORD (psql on localhost:5544).
-import { execFileSync } from 'node:child_process';
+// Env: AMS_WEB_URL, AMS_API_URL, AMS_TEST_PASSWORD, AMS_SEED_ADMIN_PASSWORD, and the database variables of chain.mjs.
 import { client, must } from './api.mjs';
-import { axeCheck, collectNav, launch, log, login, Proof, responsiveSweep, ROLES, visit, WEB_URL } from './login.mjs';
-import { approveInUi, categoryByCode, field, fundOf, money, newTag, nid, today } from './r2lib.mjs';
+import { lib } from './chain.mjs';
+import { axeCheck, collectNav, launch, log, login, Proof, responsiveSweep, ROLES, visit } from './login.mjs';
+import { categoryByCode, COLLECT_SAVE, field, fillTerms, fundOf, LOAN_MAIN, money, newTag, nid, pickBorrower, pressNewLoan, today } from './r2lib.mjs';
 
-process.env.WEB_URL ??= WEB_URL; // approveInUi reads WEB_URL
 const DB = process.env.AMS_LD1_DB ?? 'ams_modular';
 const TAG = newTag('LD');
 const SEEDED = 'خزينة القرض الحسن';
 const proof = new Proof('ld1');
 const browser = await launch();
-const sql1 = (q) => execFileSync('psql', ['-h', 'localhost', '-p', '5544', '-U', 'postgres', '-d', DB, '-AtX', '-c', q], { encoding: 'utf8', env: process.env }).trim();
+const { sql1 } = lib;
 const count = (page, id) => page.locator(`[data-testid="${id}"]`).count();
 const readiness = (role = 'Admin') => must(role, 'GET', '/api/finance/loans/readiness');
 const settle = async (page) => {
@@ -127,7 +126,7 @@ try {
     await s.context.close();
   }
 
-  // ─── 2. Setup + 50,000 into «خزينة القرض الحسن», approved in the UI by the FinanceManager ─────────────────────────
+  // ─── 2. Setup + 50,000 into «خزينة القرض الحسن», posted by the FinanceManager ─────────────────────────
   {
     const center = (await must('Admin', 'POST', '/api/finance/loans/centers', { nameAr: `KPROOF-مركز ${TAG}` })).id;
     const village = (await must('Admin', 'POST', '/api/finance/loans/villages', { centerId: center, nameAr: `KPROOF-قرية ${TAG}` })).id;
@@ -137,17 +136,18 @@ try {
     const balance0 = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
     const category = await categoryByCode('LOAN-DONATIONS');
     const income = (await must('Admin', 'POST', '/api/finance/incomes', {
-      date: today(), amount: 50000, accountId: seededId, categoryId: category.id, paymentMethod: null, sourceSupplierId: null,
+      date: today(), amount: 50000, accountId: seededId, fundId: loanFund.id, categoryId: category.id, paymentMethod: null, sourceSupplierId: null,
       sourceText: 'KPROOF-LD متبرع', reference: null, notes: `KPROOF-LD ${TAG}`, kitchenId: null, seasonId: null,
     })).id;
-    await must('Admin', 'POST', `/api/finance/transactions/${income}/submit`, {});
     const fm = await login(browser, 'FinanceManager');
-    await approveInUi(fm.page, income);
-    await proof.step(fm, 'approve the 50,000 donation');
+    await visit(fm.page, `/finance/transactions/${income}`);
+    await fm.page.getByTestId('tx-post').click();
+    await proof.until('the 50,000 donation is posted in one press', async () => sql1(`select "Status" from fin."FinancialTransactions" where "Id"='${income}'`) === '3');
+    await proof.step(fm, 'post the 50,000 donation');
     await fm.context.close();
     const approver = sql1(`select u."Email" from fin."FinancialTransactions" t join hr."AspNetUsers" u on u."Id"=t."ApprovedBy" where t."Id"='${income}'`);
     const balance1 = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
-    proof.check('the donation approved by the FinanceManager in the UI; account +50,000 (psql)', approver === ROLES.FinanceManager && balance1 === balance0 + 50000, `${approver}; ${balance0} → ${balance1}`);
+    proof.check('the donation posted by the FinanceManager; account +50,000 (psql)', approver === ROLES.FinanceManager && balance1 === balance0 + 50000, `${approver}; ${balance0} → ${balance1}`);
     ctx.balance0 = balance0;
     const r1 = await readiness();
     proof.check('readiness: available +50,000, +1 product / center / project', r1.availableBalance === r0.availableBalance + 50000 && r1.activeProducts === r0.activeProducts + 1 && r1.centersWithActiveVillage === r0.centersWithActiveVillage + 1 && r1.activeProjects === r0.activeProjects + 1, JSON.stringify(r1));
@@ -182,40 +182,25 @@ try {
   lo = await login(browser, 'LoansOfficer');
   await visit(lo.page, '/finance/loans?tab=dashboard');
   await settle(lo.page);
-  proof.check('officer, FundAccess granted, signed in again: the dashboard opens (KPIs, no message)', (await count(lo.page, 'no-loan-access')) === 0 && (await count(lo.page, 'dash-overall')) === 1, '');
+  proof.check('officer, FundAccess granted, signed in again: «المطلوب الآن» opens (its rows, no message)', (await count(lo.page, 'no-loan-access')) === 0 && (await count(lo.page, 'worklist')) + (await count(lo.page, 'now-empty')) === 1, '');
   await proof.step(lo, 'FundAccess → workspace');
 
-  // ─── 4. Wizard: register 12,000 and request the payout; the FinanceManager approves ───────────────────────────────
+  // ─── 4. «قرض جديد»: 12,000 registered and paid out in one press ──────────────────────────────────────────────────
   const nationalId = nid();
   const borrowerName = `KPROOF-مستفيد ${TAG}`;
   await visit(lo.page, '/finance/loans?tab=loans&new=1');
-  await lo.page.waitForSelector('[data-testid="wizard-step-borrower"]');
-  await field(lo.page, '[data-testid="wizard-step-borrower"]', 'الرقم القومي', nationalId);
-  await lo.page.click('[data-testid="wizard-lookup"]');
-  await lo.page.waitForSelector('[data-testid="wizard-new-borrower"]');
-  await field(lo.page, '[data-testid="wizard-new-borrower"]', 'الاسم', borrowerName);
-  await field(lo.page, '[data-testid="wizard-new-borrower"]', 'تليفون', '01012345678');
-  await field(lo.page, '[data-testid="wizard-new-borrower"]', 'المركز', ctx.center);
-  await field(lo.page, '[data-testid="wizard-new-borrower"]', 'القرية', ctx.village);
-  await lo.page.click('[data-testid="wizard-next"]');
-  await field(lo.page, '[data-testid="wizard-step-funding"]', 'نوع التمويل', ctx.product);
-  await field(lo.page, '[data-testid="wizard-step-funding"]', 'اسم المشروع', ctx.project);
-  await lo.page.click('[data-testid="wizard-next"]');
-  await lo.page.waitForSelector('[data-testid="wizard-sentence"]');
-  await lo.page.click('[data-testid="wizard-save"]');
-  await lo.page.waitForSelector('[data-testid="wizard-payout"]');
-  await lo.page.locator('[data-testid="wizard-payout"] option', { hasText: SEEDED }).first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
-  proof.check('wizard payout: «خزينة القرض الحسن» offered, no empty state', (await count(lo.page, 'empty-account')) === 0 && (await lo.page.locator('[data-testid="wizard-payout"] option', { hasText: SEEDED }).count()) >= 1, '');
-  await field(lo.page, '[data-testid="wizard-payout"]', 'الحساب', seededId);
-  await lo.page.click('[data-testid="wizard-payout-request"]');
-  await lo.page.waitForSelector('[data-testid="wizard-payout-done"]');
-  await proof.step(lo, 'wizard › saved + payout requested');
+  await lo.page.waitForSelector('[data-testid="new-loan-borrower"]');
+  await pickBorrower(lo.page, ctx, nationalId, { name: borrowerName, phone: '01012345678' });
+  await fillTerms(lo.page, ctx);
+  await lo.page.locator('[data-testid="new-loan-payout"] option', { hasText: SEEDED }).first().waitFor({ state: 'attached', timeout: 10000 }).catch(() => {});
+  proof.check('new loan: «خزينة القرض الحسن» offered, no empty state', (await count(lo.page, 'empty-account')) === 0 && (await lo.page.locator('[data-testid="new-loan-payout"] option', { hasText: SEEDED }).count()) >= 1, '');
+  await field(lo.page, '[data-testid="new-loan-payout"]', 'الحساب', seededId);
+  await pressNewLoan(lo.page, { pay: true });
+  await proof.step(lo, 'new loan › registered and paid out');
   const loan = (await must('FinanceManager', 'GET', `/api/finance/loans?search=${encodeURIComponent(nationalId)}&page=0&pageSize=5`))[0];
-  proof.check('PayoutPending with a payout document', loan?.status === 'PayoutPending' && !!loan.payoutTransactionId, loan?.status);
+  proof.check('Active at once, with a payout document', loan?.status === 'Active' && !!loan.payoutTransactionId, loan?.status);
   {
     const fm = await login(browser, 'FinanceManager');
-    await approveInUi(fm.page, loan.payoutTransactionId);
-    await proof.step(fm, 'approve the payout');
     await visit(fm.page, `/finance/loans/${loan.id}`);
     await fm.page.waitForSelector('[data-testid="loan-figures"]');
     const ui = {
@@ -223,7 +208,6 @@ try {
       installment: await fm.page.locator('[data-testid="fig-installment"]').innerText(),
       lifecycle: await fm.page.locator('[data-testid="loan-lifecycle"]').innerText(),
     };
-    await fm.page.click('[role="tab"]:has-text("الأقساط")');
     await fm.page.waitForSelector('[data-testid="loan-schedule"] tbody tr');
     const rows = await fm.page.locator('[data-testid="loan-schedule"] tbody tr').count();
     const lastAmount = (await fm.page.locator('[data-testid="loan-schedule"] tbody tr').last().locator('td').nth(2).innerText()).trim();
@@ -240,21 +224,16 @@ try {
   // ─── 5. Collect 900; approved; dashboard, loan page, «التحصيلات», fund summary = psql ────────────────────────────
   const dashBefore = await must('Admin', 'GET', '/api/finance/loans/dashboard');
   await visit(lo.page, `/finance/loans/${loan.id}`);
-  await lo.page.click('[data-testid="loan-collect"]');
+  await lo.page.click(LOAN_MAIN);
   await lo.page.waitForSelector('[data-testid="collect-dialog"] [data-testid="collect-preview"]');
   await field(lo.page, '[data-testid="collect-dialog"]', 'أين وُضع المبلغ؟', seededId);
   await field(lo.page, '[data-testid="collect-dialog"]', 'قيمة القسط المدفوع', 900);
   await settle(lo.page);
-  await lo.page.click('[data-testid="collect-save"]');
+  await lo.page.click(COLLECT_SAVE);
   await lo.page.waitForSelector('[data-testid="collect-dialog"]', { state: 'detached' });
   await proof.step(lo, 'collect 900 saved');
   const payment = (await must('FinanceManager', 'GET', `/api/finance/loans/${loan.id}`)).payments.at(-1);
-  {
-    const fm = await login(browser, 'FinanceManager');
-    await approveInUi(fm.page, payment.transactionId);
-    await proof.step(fm, 'approve the collection');
-    await fm.context.close();
-  }
+  proof.check('the collection is posted at once', payment?.documentStatus === 'Approved', payment?.documentStatus);
   const psqlLoan = sql1(`select "CollectedAmount" || ' ' || ("NetDue" - "CollectedAmount" - "WrittenOffAmount") from fin."Loans" where "Id"='${loan.id}'`);
   const balance = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
   proof.check('psql: collected 900, remaining 9,900; account +50,000 − 12,000 + 900', psqlLoan === '900.00 9900.00' && balance === ctx.balance0 + 50000 - 12000 + 900, `${psqlLoan}; ${balance}`);
@@ -266,16 +245,16 @@ try {
     // the loan page
     await visit(a.page, `/finance/loans/${loan.id}`);
     await a.page.waitForSelector('[data-testid="loan-figures"]');
-    const collected = await a.page.locator('[data-testid="fig-collected"]').innerText();
-    const remaining = await a.page.locator('[data-testid="fig-remaining"]').innerText();
+    const collected = await a.page.locator('[data-testid="kpi-collected"]').innerText();
+    const remaining = await a.page.locator('[data-testid="kpi-remaining"]').innerText();
     proof.check('loan page: collected 900, remaining 9,900', collected === money(900) && remaining === money(9900), `${collected} / ${remaining}`);
     // «التحصيلات»
     await visit(a.page, '/finance/loans?tab=collections');
     await settle(a.page);
     const colRow = a.page.locator('[data-testid="collections-table"] tr', { hasText: payment.number });
     proof.check('«التحصيلات»: the 900 collection is listed', (await colRow.count()) >= 1 && (await colRow.first().innerText()).includes('900'), payment.number);
-    // the dashboard + fund summary
-    await visit(a.page, '/finance/loans?tab=dashboard');
+    // «ملخص القروض» + the fund summary
+    await visit(a.page, '/finance/loans?tab=loans&summary=center');
     await a.page.waitForSelector('[data-testid="k-collected"]');
     await settle(a.page);
     const dash = await must('Admin', 'GET', '/api/finance/loans/dashboard');
@@ -323,16 +302,15 @@ try {
   if (!FRESH) log('step 7 (deactivated account) skipped: fresh/scratch database only');
   else {
     // An account holding money can't be deactivated (Finance.AccountNotEmpty): on this scratch database the whole balance
-    // first moves to a KPROOF cash account in the general fund (Admin creates, the FinanceManager approves).
+    // first moves to a KPROOF cash account in the general fund (Admin posts it).
     const general = await fundOf('General');
     const sink = (await must('FinanceManager', 'POST', '/api/finance/accounts', {
       nameAr: `KPROOF-خزينة عامة ${TAG}`, type: 'Cash', fundId: general.id, bankName: null, bankBranch: null, accountNumber: null, iban: null,
       custodianEmployeeId: null, openingBalance: 0, openingDate: today(), notes: 'KPROOF-LD الخطوة 7',
     })).id;
     const left = Number(sql1(`select "Balance" from fin."FinancialAccounts" where "Id"='${seededId}'`));
-    const trf = (await must('Admin', 'POST', '/api/finance/transfers', { date: today(), amount: left, fromAccountId: seededId, toAccountId: sink, paymentMethod: null, reference: null, notes: `KPROOF-LD ${TAG}` })).id;
+    const trf = (await must('Admin', 'POST', '/api/finance/transfers', { date: today(), amount: left, fundId: loanFund.id, fromAccountId: seededId, toAccountId: sink, paymentMethod: null, reference: null, notes: `KPROOF-LD ${TAG}` })).id;
     await must('Admin', 'POST', `/api/finance/transactions/${trf}/submit`, {});
-    await must('FinanceManager', 'POST', `/api/finance/transactions/${trf}/approve`, {});
     log(`step 7: moved ${left} out of «${SEEDED}» (scratch database), then deactivated it`);
     await must('Admin', 'POST', `/api/finance/accounts/${seededId}/status`, { isActive: false }, [204]);
     try {
@@ -358,41 +336,30 @@ try {
       await noMsg('list');
       ax = await axeCheck(o.page);
       proof.check('axe list (390 px): serious 0', ax.length === 0, JSON.stringify(ax));
-      // the wizard payout step
+      // the new loan's payout
       await visit(o.page, '/finance/loans?tab=loans&new=1');
-      await o.page.waitForSelector('[data-testid="wizard-step-borrower"]');
-      await field(o.page, '[data-testid="wizard-step-borrower"]', 'الرقم القومي', nid());
-      await o.page.click('[data-testid="wizard-lookup"]');
-      await o.page.waitForSelector('[data-testid="wizard-new-borrower"]');
-      await field(o.page, '[data-testid="wizard-new-borrower"]', 'الاسم', `KPROOF-مستفيد 2 ${TAG}`);
-      await field(o.page, '[data-testid="wizard-new-borrower"]', 'تليفون', '01012345679');
-      await field(o.page, '[data-testid="wizard-new-borrower"]', 'المركز', ctx.center);
-      await field(o.page, '[data-testid="wizard-new-borrower"]', 'القرية', ctx.village);
-      await o.page.click('[data-testid="wizard-next"]');
-      await field(o.page, '[data-testid="wizard-step-funding"]', 'نوع التمويل', ctx.product);
-      await field(o.page, '[data-testid="wizard-step-funding"]', 'اسم المشروع', ctx.project);
-      await o.page.click('[data-testid="wizard-next"]');
-      await o.page.waitForSelector('[data-testid="wizard-sentence"]');
-      await o.page.click('[data-testid="wizard-save"]');
-      await o.page.waitForSelector('[data-testid="wizard-payout"]');
+      await o.page.waitForSelector('[data-testid="new-loan-borrower"]');
+      await pickBorrower(o.page, ctx, nid(), { name: `KPROOF-مستفيد 2 ${TAG}`, phone: '01012345679' });
+      await fillTerms(o.page, ctx);
       await settle(o.page);
-      const wizardHint = (await o.page.locator('[data-testid="wizard-payout"] [data-testid="empty-account"]').innerText().catch(() => '')).trim();
-      proof.check('wizard payout: the ① sentence', wizardHint.includes('اطلب من المدير المالي إضافة خزينة'), wizardHint);
-      await noMsg('wizard');
+      const newLoanHint = (await o.page.locator('[data-testid="new-loan-payout"] [data-testid="empty-account"]').innerText().catch(() => '')).trim();
+      proof.check('new loan: the ① sentence', newLoanHint.includes('اطلب من المدير المالي إضافة خزينة'), newLoanHint);
+      await noMsg('new loan');
       ax = await axeCheck(o.page);
-      proof.check('axe wizard with an empty picker (390 px): serious 0', ax.length === 0, JSON.stringify(ax));
-      await o.page.screenshot({ path: new URL('./out/ld1-7-wizard-390.png', import.meta.url).pathname, fullPage: true });
+      proof.check('axe new loan with an empty picker (390 px): serious 0', ax.length === 0, JSON.stringify(ax));
+      await o.page.screenshot({ path: new URL('./out/ld1-7-new-loan-390.png', import.meta.url).pathname, fullPage: true });
+      await pressNewLoan(o.page);
       // the loan page payout panel (the Draft loan just saved) and the collect dialog (the Active loan)
       const draft = (await must('FinanceManager', 'GET', `/api/finance/loans?search=${encodeURIComponent(`KPROOF-مستفيد 2 ${TAG}`)}&page=0&pageSize=5`))[0];
       await visit(o.page, `/finance/loans/${draft.id}`);
-      await o.page.click('[data-testid="loan-payout"]');
+      await o.page.click('[data-testid="loan-main"][data-main="payout"]');
       await o.page.waitForSelector('[data-testid="loan-payout-form"]');
       await settle(o.page);
       const payoutHint = (await o.page.locator('[data-testid="loan-payout-form"] [data-testid="empty-account"]').innerText().catch(() => '')).trim();
       proof.check('loan page payout: the ① sentence', payoutHint.includes('اطلب من المدير المالي إضافة خزينة'), payoutHint);
       await noMsg('loan page payout');
       await visit(o.page, `/finance/loans/${loan.id}`);
-      await o.page.click('[data-testid="loan-collect"]');
+      await o.page.click(LOAN_MAIN);
       await o.page.waitForSelector('[data-testid="collect-dialog"]');
       await settle(o.page);
       const collectHint = (await o.page.locator('[data-testid="collect-dialog"] [data-testid="empty-account"]').innerText().catch(() => '')).trim();

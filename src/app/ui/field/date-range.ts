@@ -7,7 +7,7 @@ import { useOverlay } from '@ui/overlay/overlay-stack';
 import { AmsCalendar } from './calendar';
 import { AmsDateInput } from './date-input';
 
-const PRESET_LABELS: Record<DateRangePreset, string> = {
+export const PRESET_LABELS: Record<DateRangePreset, string> = {
   today: 'اليوم',
   yesterday: 'أمس',
   last7: 'آخر 7 أيام',

@@ -106,7 +106,7 @@ describe('HomeCreate', () => {
       // Under its group's title a type has its short name.
       expect([...el().querySelectorAll('h3 + ul')].map((list) => [...list.querySelectorAll('b')].map(text))).toEqual([
         ['استلام', 'صرف', 'تحويل', 'تسوية', 'إعارة', 'أمر شراء', 'رصيد أول المدة'],
-        ['قبض', 'صرف', 'تحويل', 'تسوية بسيطة', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة'],
+        ['قبض', 'صرف', 'تحويل', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة'],
         ['بند إنتاج', 'صرف وجبات', 'هدر وجبات', 'مرتجع للمخزن', 'إتلاف مواد'],
         ['أسرة جديدة', 'موظف جديد'],
       ]);
@@ -139,7 +139,7 @@ describe('HomeCreate', () => {
       const region = el().querySelector('[role="status"]');
       expect(region).not.toBeNull();
       expect(status()).toBe('');
-      await type('تسوية');
+      await type('تحويل');
       expect(status()).toBe('نتيجتان');
       await type('هدر');
       expect(status()).toBe('نتيجة واحدة');
@@ -199,7 +199,7 @@ describe('HomeCreate', () => {
       const above = Symbol('window');
       stack.push(above);
       await escape(document.body);
-      expect(links()).toHaveLength(21);
+      expect(links()).toHaveLength(20);
       stack.pop(above);
       await escape(document.body);
       expect(links()).toHaveLength(6);
@@ -361,7 +361,7 @@ describe('HomeCreate', () => {
       await show({ phone: true });
       await press('ابحث في كل الأنواع');
       await type('تسوية');
-      expect(inSheet()).toEqual(['stock-adjustment', 'entry']);
+      expect(inSheet()).toEqual(['stock-adjustment']);
       expect(tabs().every((t) => t.getAttribute('aria-selected') === 'false')).toBe(true);
       // The tab that was open before the search answers as well.
       tabs()[0].click();

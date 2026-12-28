@@ -38,7 +38,7 @@ try {
 
   // ─── 1. a new type: the live figures before save = the API after save ─────────────────────────────────────
   const fm = await login(browser, FM);
-  await visit(fm.page, '/finance/loans?tab=setup');
+  await visit(fm.page, '/finance/settings?tab=loan-types');
   await proof.step(fm, 'setup › types');
   await fm.page.click('[data-testid="product-new"]');
   const name = `KPROOF-${TAG} تمويل`;
@@ -65,7 +65,7 @@ try {
     newBorrower: { fullName: `KPROOF-مستفيد ${TAG}`, nationalId: `29${String(Date.now()).slice(-12)}`, phone: '01011112222', centerId: center, villageId: village, familyId: null, notes: null },
     productId: saved.id, projectId: project, registrationDate: new Date().toISOString().slice(0, 10), executionDateOverride: null, guarantor: null, notes: 'KPROOF',
   });
-  await visit(fm.page, '/finance/loans?tab=setup');
+  await visit(fm.page, '/finance/settings?tab=loan-types');
   await fm.page.locator(`tr[data-product="${name}"]`).getByRole('button', { name: 'تعديل' }).click();
   const lockedMsg = await text(fm.page, '[data-testid="product-error"]');
   proof.check('a used type → «النوع مستخدم في قروض — انسخه نوعًا جديدًا»', lockedMsg.includes('انسخه نوعًا جديدًا'), lockedMsg);
@@ -103,14 +103,14 @@ try {
   proof.check('CSV downloads with Arabic headers', csv.includes('رقم القرض') && csv.includes('صافي المستحق') && csv.includes(fin11.number), `${download.suggestedFilename()} ${csv.length} bytes`);
   await proof.step(fm, 'loans › CSV');
 
-  // ─── 5. the loan page = the API; 5 tabs; print ───────────────────────────────────────────────────────
+  // ─── 5. the loan page = the API; its sections; print ───────────────────────────────────────────────────────
   const d = await must(FM, 'GET', `/api/finance/loans/${fin11.id}`);
   await visit(fm.page, `/finance/loans/${fin11.id}`);
   await fm.page.waitForSelector('[data-testid="loan-figures"]');
   const shown = {
     net: await text(fm.page, '[data-testid="fig-net"]'),
-    collected: await text(fm.page, '[data-testid="fig-collected"]'),
-    remaining: await text(fm.page, '[data-testid="fig-remaining"]'),
+    collected: await text(fm.page, '[data-testid="kpi-collected"]'),
+    remaining: await text(fm.page, '[data-testid="kpi-remaining"]'),
     paid: await text(fm.page, '[data-testid="fig-paid-count"]'),
     late: await text(fm.page, '[data-testid="fig-late"]'),
     month: await text(fm.page, '[data-testid="fig-month"]'),
@@ -126,10 +126,9 @@ try {
     kpiRemaining: money(d.loan.figures.remaining),
   };
   proof.check(`the loan page's figures = GET /loans/{id} (${d.loan.number})`, JSON.stringify(shown) === JSON.stringify(want), `shown ${JSON.stringify(shown)} want ${JSON.stringify(want)}`);
-  await proof.step(fm, 'loan page › ملخص');
-  for (const [label, sel, count] of [['الأقساط', '[data-testid="loan-schedule"] tbody tr', d.schedule.length], ['المدفوعات', '[data-testid="loan-payments"] tbody tr', d.payments.length], ['التواصل', '[data-testid="loan-contacts"] li', Math.max(1, d.contacts.length)], ['الإجراءات', '[data-testid="loan-actions-log"] dt', 3]]) {
-    await fm.page.getByRole('tab', { name: label, exact: true }).click();
-    await fm.page.waitForTimeout(250);
+  await proof.step(fm, 'loan page');
+  if (await fm.page.locator('[data-testid="schedule-expand"]').count()) await fm.page.click('[data-testid="schedule-expand"]');
+  for (const [label, sel, count] of [['الأقساط', '[data-testid="loan-schedule"] tbody tr', d.schedule.length], ['التحصيلات', '[data-testid="loan-payments"] tbody tr', d.payments.length], ['التواصل', '[data-testid="loan-contacts"] li', Math.max(1, d.contacts.length)], ['الإعفاء', '[data-testid="loan-writeoffs"] li', d.writeOffs.length]]) {
     const n = await fm.page.locator(sel).count();
     proof.check(`loan page › «${label}» rows = the API's`, n === count, `${n} vs ${count}`);
     await proof.step(fm, `loan page › ${label}`);
@@ -149,7 +148,7 @@ try {
   await visit(fm.page, '/finance/loans?tab=loans');
   await proof.sweep(fm, 'r2w2-loans-list', { table: '[data-testid="loans-table"]' });
   await proof.axe(fm, 'loans list');
-  await visit(fm.page, '/finance/loans?tab=setup');
+  await visit(fm.page, '/finance/settings?tab=loan-types');
   await proof.axe(fm, 'loan setup');
   await proof.sweep(fm, 'r2w2-setup');
   await fm.context.close();
@@ -171,7 +170,7 @@ try {
   await lo.page.waitForSelector('[data-testid="loans-table"]', { timeout: 10000 }).catch(() => null);
   proof.check('LoansOfficer with access → the loans list', (await lo.page.locator('[data-testid="loans-table"] tbody tr').count()) > 0, '');
   await proof.step(lo, 'LoansOfficer › loans (access)');
-  await visit(lo.page, '/finance/loans?tab=setup');
+  await visit(lo.page, '/finance/settings?tab=loan-types');
   proof.check('LoansOfficer: setup is read-only (no «نوع تمويل جديد»)', (await lo.page.locator('[data-testid="product-new"]').count()) === 0, '');
   await proof.step(lo, 'LoansOfficer › setup');
   await lo.context.close();

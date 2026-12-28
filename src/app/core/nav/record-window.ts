@@ -12,7 +12,6 @@ export type RecordRef =
         | 'transaction'
         | 'account'
         | 'fund'
-        | 'partyAccount'
         | 'supplier'
         | 'warehouse'
         | 'kitchenLine'
@@ -40,8 +39,6 @@ export function recordAnyOf(ref: RecordRef): readonly Permission[] {
   switch (ref.kind) {
     case 'document':
       return tabAnyOf('docs', ref.tab);
-    case 'partyAccount':
-      return tabAnyOf('ftx', 'parties');
     case 'kitchenLine':
       return tabAnyOf('kprod', 'lines');
     // Who the API's read of the order lets in: the kitchen's own tab also opens with `Kitchen.Store.View`, which that read refuses.

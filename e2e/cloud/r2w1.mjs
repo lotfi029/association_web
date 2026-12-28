@@ -92,13 +92,6 @@ try {
   diff('GET /loans/lookups/projects [0]', (await get('/api/finance/loans/lookups/projects'))[0], 'LoanProjectItem');
   diff('GET /loans/lookups/products [0]', (await get('/api/finance/loans/lookups/products'))[0], 'LoanProductLookupItem');
 
-  // entries-api
-  const entries = await get('/api/finance/entries?page=0&pageSize=1');
-  diff('GET /entries [0]', entries[0], 'EntryItem');
-  diff('GET /entries/{id}', await get(`/api/finance/entries/${entries[0].id}`), 'EntryItem');
-  const weOwe = await get('/api/finance/entries/open?side=weOwe');
-  diff('GET /entries/open?side=weOwe [0]', weOwe[0], 'OpenAmountItem');
-
   // position-api
   const pos = await get('/api/finance/reports/position');
   diff('GET /reports/position', pos, 'PositionReport');

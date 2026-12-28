@@ -23,6 +23,11 @@
   &:hover {
     background: var(--accent-h);
   }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
 }
 
 // FC W4: a command menu («تصدير») in the secondary look.
@@ -53,6 +58,11 @@
 
   &[hidden] {
     display: none;
+  }
+
+  &--up {
+    top: auto;
+    bottom: calc(100% + 6px);
   }
 }
 

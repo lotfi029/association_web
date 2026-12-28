@@ -1,7 +1,7 @@
 <div class="pagehead">
   <div>
     <h1>الجرد والمطابقة</h1>
-    <p>جرد الخزينة بعدّ النقدية بالفئات، أو مطابقة الحساب البنكي مع كشف البنك. الفرق يحتاج سببًا ويُرحَّل «تسوية فرق»، ثم تُقفل الفترة.</p>
+    <p>كل جرد لخزينة وكل مطابقة لحساب مع كشف البنك. الفرق يحتاج سببًا ويُسجَّل «تسوية فرق»، ثم تُقفل الفترة.</p>
   </div>
   @if (canPrepare()) {
     <div class="pagehead__actions">
@@ -10,46 +10,9 @@
     </div>
   }
 </div>
-
-<ams-quick-create
-  placement="side"
-  formKey="recon"
-  [(open)]="showCreate"
-  [title]="form().kind === 'CashCount' ? 'جرد خزينة جديد' : 'مطابقة بنك جديدة'"
-  subtitle="تُنشأ مسودة ثم تُدخل العد أو رصيد الكشف"
-  [saveLabel]="form().kind === 'CashCount' ? 'إنشاء الجرد' : 'إنشاء المطابقة'"
-  [busy]="creating()"
-  (saved)="create()"
->
-  <div class="formgrid" data-testid="reconciliation-create">
-    <ams-field
-      [label]="form().kind === 'CashCount' ? 'الخزينة' : 'الحساب البنكي'"
-      kind="select"
-      [options]="createAccountOptions()"
-      [value]="form().accountId"
-      (valueChange)="setField('accountId', $any($event) ?? '')"
-    />
-    <ams-field
-      label="حتى تاريخ"
-      kind="date"
-      [hint]="form().kind === 'CashCount' ? 'لا يكون بعد اليوم، ولا قبل آخر جرد مُرحّل للخزينة.' : 'لا يكون بعد اليوم، ولا قبل آخر مطابقة مُرحّلة للحساب.'"
-      [value]="form().asOfDate"
-      (valueChange)="setField('asOfDate', $any($event) ?? '')"
-    />
-  </div>
-  @if (createAccountOptions().length === 0) {
-    <p class="hint">لا {{ form().kind === 'CashCount' ? 'خزائن' : 'حسابات بنكية' }} نشطة في هذا النطاق.</p>
-  }
-  @if (createError(); as msg) {
-    <p class="inline-error" data-testid="create-error">{{ msg }}</p>
-  }
-  @if (openExistingId()) {
-    <ams-button variant="secondary" size="sm" (click)="openExisting()">{{ form().kind === 'CashCount' ? 'فتح الجرد المفتوح' : 'فتح المطابقة المفتوحة' }}</ams-button>
-  }
-  <div qcDetails class="formgrid">
-    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
-  </div>
-</ams-quick-create>
+@if (needsAllFunds()) {
+  <p class="note" data-testid="checks-all-funds">الخزينة والبنك يجمعان مال كل الصناديق، فالجرد والمطابقة لمن يرى الصناديق كلها.</p>
+}
 
 <ams-saved-views
   [views]="views"
@@ -62,8 +25,8 @@
 
 <ams-card [flush]="true">
   <div class="filters">
-    <ams-field label="الحساب" kind="select" [options]="accountFilterOptions()" [value]="accountFilter()" (valueChange)="setAccountFilter($any($event) ?? '')" />
-    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter()" (valueChange)="setStatusFilter($any($event) ?? '')" />
+    <ams-field label="الحساب" kind="select" [options]="accountFilterOptions()" [value]="accountFilter() || null" (valueChange)="setAccountFilter($event ?? '')" />
+    <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusFilter() || null" (valueChange)="setStatusFilter($event ?? '')" />
   </div>
 </ams-card>
 
@@ -115,4 +78,4 @@
   </ams-card>
 }
 
-<app-reconciliation-drawer [reconciliationId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />
+<app-reconciliation-drawer [reconciliationId]="drawer.id()" [start]="start()" [accounts]="accountRows()" (closed)="closeWindow()" (changed)="onChanged()" />

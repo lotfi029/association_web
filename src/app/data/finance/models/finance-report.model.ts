@@ -19,7 +19,8 @@ export interface AccountMovement {
   readonly number: string;
   readonly nameAr: string;
   readonly type: string;
-  readonly fundId: string;
+  /** The fund whose part of the account this is; null when the figures are the whole account's. */
+  readonly fundId: string | null;
   readonly opening: number;
   readonly in: number;
   readonly out: number;
@@ -64,6 +65,14 @@ export interface AccountStatementRow {
   readonly categoryNameAr: string | null;
   readonly counterpartyAr: string | null;
   readonly reference: string | null;
+  /** The document is of a fund the caller may not see: only the type, the date, the amount and the balance are sent, and
+   * `counterpartyAr` says so. An older API does not send it. */
+  readonly otherFund?: boolean;
+  /** Whose money moved; null for another fund's movement. */
+  readonly fundNameAr?: string | null;
+  /** A starting balance only: who entered it, and when. */
+  readonly enteredByNameAr?: string | null;
+  readonly enteredAtUtc?: string | null;
 }
 
 /** `GET /reports/account-statement?accountId&from&to&page&size` (paged, size ≤ 200; ≤ 5000 with csv). */
@@ -72,7 +81,6 @@ export interface AccountStatement {
   readonly number: string;
   readonly nameAr: string;
   readonly type: string;
-  readonly fundId: string;
   readonly from: string;
   readonly to: string;
   readonly opening: number;
@@ -83,6 +91,7 @@ export interface AccountStatement {
   readonly pageSize: number;
 }
 
+/** An account inside a fund: the fund's part of it. */
 export interface AccountBalance {
   readonly accountId: string;
   readonly number: string;
@@ -93,6 +102,8 @@ export interface AccountBalance {
 }
 
 export interface FundBalance {
+  /** Set on a program's pocket: a part of that fund's line. */
+  readonly parentFundId?: string | null;
   readonly fundId: string;
   readonly fundNameAr: string;
   readonly fundKind: string;
@@ -133,6 +144,8 @@ export interface IncomeExpenseRow {
 }
 
 export interface IncomeExpenseGroup {
+  /** Set on a program's pocket: a part of that fund's line. */
+  readonly parentFundId?: string | null;
   readonly id: string;
   readonly nameAr: string;
   readonly income: number;
@@ -171,6 +184,57 @@ export interface KitchenFinanceReport {
   readonly fundingReversed?: number;
 }
 
+/** `opening + net + other = closing` and `net = income − expense`. `other` is every other movement: transfers, loans, count
+ * differences, starting balances, and a reversed document and its reversal, each on its own date. */
+export interface SummaryFigures {
+  readonly opening: number;
+  readonly income: number;
+  readonly expense: number;
+  readonly net: number;
+  readonly other: number;
+  readonly closing: number;
+}
+
+export interface SummaryFund extends SummaryFigures {
+  /** Set on a program's pocket: a part of that fund's line. */
+  readonly parentFundId?: string | null;
+  readonly fundId: string;
+  readonly fundNameAr: string;
+}
+
+/** `opening` and `closing` are the part of the funds shown, not the account's own balance. */
+export interface SummaryAccount {
+  readonly accountId: string;
+  readonly number: string;
+  readonly nameAr: string;
+  readonly type: string;
+  readonly opening: number;
+  readonly closing: number;
+}
+
+/** `required`: the installments due in the period; `collected`: the collections dated in it; `difference` = required −
+ * collected, below zero when more was collected. */
+export interface SummaryLoans {
+  readonly required: number;
+  readonly collected: number;
+  readonly difference: number;
+}
+
+/** `GET /reports/summary?from&to&fundId`. `loans` is null when the caller may not see the loan fund's figures, or asked for
+ * another fund. */
+export interface SummaryReport {
+  readonly from: string;
+  readonly to: string;
+  readonly funds: readonly SummaryFund[];
+  readonly total: SummaryFigures;
+  readonly accounts: readonly SummaryAccount[];
+  readonly cashOpening: number;
+  readonly cashClosing: number;
+  readonly bankOpening: number;
+  readonly bankClosing: number;
+  readonly loans: SummaryLoans | null;
+}
+
 export interface RegisterRow {
   readonly id: string;
   readonly number: string;
@@ -193,9 +257,10 @@ export interface RegisterRow {
   readonly rejectedAtUtc: string | null;
   readonly cancelledByAr: string | null;
   readonly cancelledAtUtc: string | null;
+  readonly source: string;
 }
 
-/** `GET /reports/register?from&to&type&status&fundId&accountId&categoryId&page&size` (paged). */
+/** `GET /reports/register?from&to&type&status&source&fundId&accountId&categoryId&page&size` (paged). */
 export interface RegisterPage {
   readonly rows: readonly RegisterRow[];
   readonly totalCount: number;

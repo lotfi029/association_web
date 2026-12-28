@@ -4,20 +4,21 @@
 //   2. The menu, the bell and «الرئيسية» count the same work, as each of them.
 //   3. Every old finance address opens its new place, and with `?open=` its record's window; every finance rule of
 //      legacy-map.ts is met by one of the addresses below. A fund opens in its window and, by «فتح كصفحة», on its page.
-//   4. Every window opens at the side, never centred, and is resizable: the create windows, a party account's, a confirmation and
+//   4. Every window opens at the side, never centred, and is resizable: the create windows, a confirmation and
 //      a reason. All are cancelled.
 //   5. As FinanceManager at 390, 360 and 320 px, on every finance tab: the page is no wider than the screen, nothing visible is
 //      outside it except inside its own scroller, every button of the top bar keeps its width, and the fund picker has its name
 //      and a full touch height. The register is measured again on the posted document with the longest loan link or party name;
 //      it is looked for, never made. A list with no row, or no such document, is said plainly as NOT PROVEN.
 // Data: one KPROOF- cash account (opening 0) and one draft income on it, through the API. Nothing is posted or deleted.
-// PtyReader, FrdClerk and LoansReader are created by pty.mjs, frd.mjs and borrower-edit.mjs: run those once before.
+// PtyReader, FrdClerk and LoansReader are created by frd.mjs (the first two) and borrower-edit.mjs: run those once before.
 //   node e2e/cloud/fin-menu.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
 import { IA_GROUPS, tabAllowed } from '../../src/app/core/nav/ia.ts';
 import { LEGACY_RULES, legacyRuleFor } from '../../src/app/core/router/legacy-map.ts';
 import { must } from './api.mjs';
 import { expectedNav, latinWords, launch, log, login, Proof, readUntil, settled, tokenClaims, visit } from './login.mjs';
+import { loanMenu } from './r2lib.mjs';
 
 const shots = process.argv[2];
 if (shots) mkdirSync(shots, { recursive: true });
@@ -30,7 +31,7 @@ const CENTRED = '.ams-dialog, .ams-confirm-dialog, .ams-reason-dialog, .ams-wiza
 /** Each role → the proof that creates its user, when no seed does. */
 const USERS = {
   Admin: null, FinanceManager: null, Accountant: null, KitchenAccountant: null, LoansOfficer: null,
-  PtyReader: 'pty.mjs', FrdClerk: 'frd.mjs', LoansReader: 'borrower-edit.mjs',
+  PtyReader: 'frd.mjs', FrdClerk: 'frd.mjs', LoansReader: 'borrower-edit.mjs',
 };
 
 const ANY_ID = '00000000-0000-0000-0000-000000000001';
@@ -39,10 +40,16 @@ const OLD = [
   ['/finance/dashboard', '/finance', 'overview'],
   ['/finance/approvals', '/finance/transactions', 'register', { record: 'transaction' }],
   ['/finance/transactions?tab=approvals', '/finance/transactions', 'register', { record: 'transaction' }],
+  ['/finance/transactions?tab=entries&new=1', '/finance/transactions', 'register', { gone: ['new'] }],
+  [`/finance/transactions?tab=entries&open=${ANY_ID}`, '/finance/transactions', 'register', { gone: ['open'] }],
+  ['/finance/transactions?tab=open', '/finance/transactions', 'register'],
+  [`/finance/transactions?tab=parties&open=${ANY_ID}&view=statement`, '/finance/transactions', 'register', { gone: ['open', 'view'] }],
+  [`/finance/entries/${ANY_ID}`, '/finance/transactions', 'register', { gone: ['open'] }],
   ['/finance/reconciliations', '/finance/accounts', 'reconciliations', { record: 'reconciliation' }],
   ['/finance/reports', '/reports', null, { query: { m: 'finance' } }],
   ['/finance/categories', '/finance/settings', 'categories', { record: 'category' }],
   ['/finance/loans?tab=pending', '/finance/loans', 'loans'],
+  ['/finance/loans?tab=setup', '/finance/settings', 'loan-types', { query: { tab: 'loan-types' } }],
   ['/settings?s=funds', '/finance/funds', 'funds', { record: 'fund', gone: ['s'] }],
   ['/settings?s=categories', '/finance/settings', 'categories', { record: 'category', gone: ['s'] }],
   ['/settings?s=finance', '/finance/settings', 'settings', { gone: ['s'] }],
@@ -80,7 +87,8 @@ async function menu(browser, role) {
   await visit(page, '/home');
   const wanted = (expectedNav(permissions).fin ?? []).map((id) => [id, FINANCE.find((p) => p.id === id).label]);
   const shown = await page.$$eval('[data-group-id="fin"] [data-nav-id]', (els) => els.map((e) => [e.getAttribute('data-nav-id'), e.querySelector('.sb__label')?.textContent.trim()]));
-  proof.check(`${role}: the finance rows are the pages the person may open`, wanted.length > 0 && JSON.stringify(shown) === JSON.stringify(wanted), shown.map(([, label]) => label).join('، '));
+  // The sponsorship view alone opens no finance page since «حسابات الكفلاء والمستفيدين» left the menu (association_docs#223).
+  proof.check(`${role}: the finance rows are the pages the person may open`, wanted.length > 0 === (role !== 'PtyReader') && JSON.stringify(shown) === JSON.stringify(wanted), shown.map(([, label]) => label).join('، '));
   const counts = await totals(page);
   proof.check(`${role}: the menu, the bell and «الرئيسية» count the same work`, new Set(Object.values(counts)).size === 1, JSON.stringify(counts));
   if (shots) await page.screenshot({ path: `${shots}/fin-menu-${role}.png` });
@@ -137,8 +145,10 @@ async function opensAt(s, address, [path, tab, { query = {}, gone = [] } = {}], 
   const { page } = s;
   const from = s.net.length;
   await visit(page, address);
-  const u = new URL(page.url());
   const on = tab === null ? null : await page.locator('.hub').first().getAttribute('data-tab-id', { timeout: 10000 }).catch(() => 'none');
+  // Read once the page is there: before it, the address may still be the old one.
+  await readUntil(() => new URL(page.url()).pathname, (at) => at === path);
+  const u = new URL(page.url());
   let ok = u.pathname === path && on === tab && Object.entries(query).every(([k, v]) => u.searchParams.get(k) === v) && gone.every((k) => !u.searchParams.has(k));
   if (record) {
     const win = tid(page, 'drawer-window').filter({ hasText: record.says });
@@ -214,17 +224,27 @@ async function windows(browser, draft) {
   const s = await login(browser, 'Admin');
   const { page } = s;
   const button = (name) => () => page.locator('main').getByRole('button', { name, exact: true }).first().click();
+  // The one confirmation left in the finance pages: «إيقاف» of an active borrower (the home's «ترحيل» asks nothing).
+  let loan = null;
+  for (const l of await must('Admin', 'GET', '/api/finance/loans?lifecycle=Active&page=0&pageSize=20')) {
+    if ((await must('Admin', 'GET', `/api/finance/borrowers/${l.borrowerId}`)).borrower.isActive) {
+      loan = l;
+      break;
+    }
+  }
+  if (!loan) notProven('a confirmation at the side: no loan of an active borrower');
   // [name, address, how it opens, its content, the button that cancels it]
   const list = [
     ['a new account', '/finance/accounts?tab=accounts', button('حساب جديد'), 'account-create', 'إلغاء'],
     ['a new fund', '/finance/funds', button('صندوق جديد'), 'fund-create', 'إلغاء'],
     ['a new category', '/finance/settings?tab=categories', button('بند جديد'), 'category-create', 'إلغاء'],
-    ['a new loan type', '/finance/loans?tab=setup', () => tid(page, 'product-new').click(), 'product-quick', 'إلغاء'],
-    [
-      'a party account', '/finance/transactions?tab=parties',
-      () => tid(page, 'party-table').locator('tr', { has: tid(page, 'party-row-statement') }).first().locator('b').first().click(), 'party-account-window', 'إغلاق',
-    ],
-    ['a confirmation', '/finance', () => page.locator(`[data-attention-id="tx:${draft}"]`).getByRole('button', { name: 'ترحيل', exact: true }).click(), 'confirm-window', 'رجوع'],
+    ['a new loan type', '/finance/settings?tab=loan-types', () => tid(page, 'product-new').click(), 'product-quick', 'إلغاء'],
+    ...(loan
+      ? [['a confirmation', `/finance/loans?tab=loans&open=${loan.id}`, async () => {
+          await loanMenu(page, 'borrower');
+          await tid(page, 'borrower-toggle').locator('button').click();
+        }, 'confirm-window', 'رجوع']]
+      : []),
     ['a reason', `/finance/transactions?tab=register&open=${draft}`, () => tid(page, 'tx-cancel').click(), 'reason-window', 'إلغاء'],
   ];
   for (const [name, address, open, content, cancel] of list) {

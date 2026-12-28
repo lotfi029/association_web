@@ -107,3 +107,38 @@ describe('ams-table: sortable titles', () => {
     expect(buttons[1].querySelector('[aria-hidden="true"]')!.textContent).toBe('↕');
   });
 });
+
+@Component({
+  imports: [AmsTable],
+  template: `<ams-table [stack]="true" [selectable]="true" [(selectedIds)]="chosen" [columns]="columns" [rows]="rows" [rowId]="rowId" [cellText]="cellText" (rowClicked)="opened.push($event.id)" />`,
+})
+class StackHost {
+  readonly columns = [{ key: 'name', label: 'الاسم', stackRole: 'main' as const }];
+  readonly rows = [{ id: '1', name: 'أ' }];
+  readonly rowId = (r: { id: string }) => r.id;
+  readonly cellText = (r: { name: string }) => r.name;
+  readonly chosen = signal<ReadonlySet<string>>(new Set());
+  readonly opened: string[] = [];
+}
+
+describe('ams-table: a phone\'s stacked cards', () => {
+  const before = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as never;
+  });
+  afterEach(() => {
+    window.matchMedia = before;
+    TestBed.resetTestingModule();
+  });
+
+  it('a card is chosen by its own box, which does not open it', () => {
+    const fixture = TestBed.createComponent(StackHost);
+    fixture.detectChanges();
+    const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.ams-table-card--stack [role="checkbox"]')!;
+    box.click();
+    fixture.detectChanges();
+    expect([...fixture.componentInstance.chosen()]).toEqual(['1']);
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect(fixture.componentInstance.opened).toEqual([]);
+  });
+});

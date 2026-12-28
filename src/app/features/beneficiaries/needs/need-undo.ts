@@ -5,9 +5,11 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money, qty } from '@core/format/format';
 import type { NeedDto, NeedUndoNeed, NeedUndoResult } from '@data/beneficiaries/models/need.model';
 import { NeedsApiService } from '@data/beneficiaries/needs-api.service';
+import { FundAsk, type FundConsent } from '@data/finance/fund-short';
 import { ReferenceStore } from '@data/reference/reference-store';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { AmsField } from '@ui/field/field';
+import { AmsFundOffer } from '@ui/fund-offer/fund-offer';
 import { ToastBus } from '@util/toast-bus';
 import { docTypeAr } from './need-actions';
 
@@ -18,7 +20,7 @@ import { docTypeAr } from './need-actions';
  */
 @Component({
   selector: 'app-need-undo',
-  imports: [AmsDialog, AmsField],
+  imports: [AmsDialog, AmsField, AmsFundOffer],
   template: `
     <ams-dialog
       [open]="need() !== null"
@@ -66,6 +68,9 @@ import { docTypeAr } from './need-actions';
       } @else if (!error()) {
         <p class="muted">جارٍ التحميل…</p>
       }
+      @if (ask.short(); as short) {
+        <ams-fund-offer [short]="short" [money]="money" [busy]="busy()" action="عكس" nothingDone="لم يُعكس شيء، ولم يتحرك مال." (accepted)="ask.accept($event)" (declined)="ask.clear()" />
+      }
       @if (error(); as e) {
         <p class="inline-error" role="alert" data-testid="undo-error">{{ e }}</p>
       }
@@ -100,11 +105,14 @@ export class NeedUndo {
   protected readonly reason = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** association_docs#157: the money went on and the fund lacks it now. */
+  protected readonly ask = new FundAsk();
+  protected readonly money = money;
   protected readonly isMoney = computed(() => this.need()?.kind === 'Finance');
   protected readonly waiting = computed(() => this.plan()?.waitingNumber ?? null);
   protected readonly canSave = computed(() => {
     const p = this.plan();
-    return p !== null && (p.finishes || !p.waitingNumber);
+    return p !== null && this.ask.short() === null && (p.finishes || !p.waitingNumber);
   });
 
   async open(need: NeedDto): Promise<void> {
@@ -112,6 +120,7 @@ export class NeedUndo {
     this.plan.set(null);
     this.reason.set('');
     this.error.set(null);
+    this.ask.clear();
     try {
       const plan = await firstValueFrom(this.api.undoPreview(need.kind, need.id));
       if (this.need()?.id === need.id) this.plan.set(plan);
@@ -128,7 +137,7 @@ export class NeedUndo {
     this.reason.set(String(v ?? ''));
   }
 
-  protected async save(): Promise<void> {
+  protected async save(consent: FundConsent | null = null): Promise<void> {
     const n = this.need();
     if (!n || !this.plan() || this.busy()) return;
     const reason = this.waiting() ? `إكمال ${this.waiting()}` : this.reason().trim();
@@ -138,15 +147,16 @@ export class NeedUndo {
     }
     this.busy.set(true);
     this.error.set(null);
+    this.ask.clear();
     try {
-      const r = await firstValueFrom(this.api.undo(n.kind, n.id, reason));
+      const r = await firstValueFrom(this.api.undo(n.kind, n.id, reason, consent));
       const numbers = r.needs.map((x) => x.number ?? 'احتياج محجوب').join('، ');
       if (r.finishes) this.toast.show(`تم العكس: ${numbers}.`, 'success');
       else this.toast.show(`أُنشئ مستند العكس ${r.waitingNumber} مسودة، وينتظر الترحيل.`, 'info');
       this.need.set(null);
       this.done.emit();
     } catch (e: unknown) {
-      this.error.set(this.message(e));
+      if (!this.ask.met(e, (answer) => this.save(answer))) this.error.set(this.message(e));
     } finally {
       this.busy.set(false);
     }

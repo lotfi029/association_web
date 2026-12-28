@@ -602,13 +602,13 @@ export class ReferenceStore {
   }
 
   /** W0 (R1): the `SupplierLookupPicker`'s search — active suppliers matching `search`, optionally one `type`
-   * (`Donor`, `Vendor` or a supplier type). Returns [] for a caller who can't use the lookup (never a 403). */
-  searchSuppliers = (query: { readonly search: string; readonly type?: string; readonly activeOnly?: boolean }): Promise<
+   * (`Donor`, `Vendor` or a supplier type) or the types one `feature` takes. Returns [] for a caller who can't use the lookup (never a 403). */
+  searchSuppliers = (query: { readonly search: string; readonly type?: string; readonly feature?: string; readonly activeOnly?: boolean }): Promise<
     readonly ReferenceSupplier[]
   > => {
     if (!this.canLookupSuppliers()) return Promise.resolve([]);
     return firstValueFrom(
-      this.lookups.supplierLookup({ search: query.search || undefined, type: query.type, activeOnly: query.activeOnly ?? true }),
+      this.lookups.supplierLookup({ search: query.search || undefined, type: query.type, feature: query.feature, activeOnly: query.activeOnly ?? true }),
     ).then((rows) => rows.map((row) => ({ id: row.id, nameAr: row.nameAr, supplierType: row.supplierType, isActive: row.isActive })));
   };
 

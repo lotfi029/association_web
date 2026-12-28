@@ -29,7 +29,7 @@
 
 .inline-error {
   margin: var(--s3) 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--danger);
 }
 
@@ -45,7 +45,7 @@
   padding: var(--s3) var(--s4);
   border-radius: var(--r-input);
   background: var(--subsurface);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.7;
   color: var(--text-2);
 
@@ -62,7 +62,7 @@
 .lines {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 
   th,
   td {
@@ -92,11 +92,11 @@
   grid-template-columns: minmax(0, 140px) minmax(0, 1fr);
   gap: var(--s3) var(--s4);
   margin: var(--s4) 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
 
   dt {
     color: var(--text-2);
-    font-size: 13px;
+    font-size: var(--fs-sm);
   }
 
   dd {
@@ -108,7 +108,7 @@
 
 .hint {
   margin: var(--s2) 0;
-  font-size: 12px;
+  font-size: var(--fs-label);
   color: var(--text-3);
 }
 
@@ -145,31 +145,6 @@ ams-card + ams-empty {
   font-weight: 600;
 }
 
-// BS-W5a: the sponsorship form's read-only «المدة» cell (no end-date field: open-ended).
-.spn-end {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  font-size: 13px;
-  color: var(--text-2);
-
-  &__label {
-    font-size: var(--fs-label);
-    font-weight: 600;
-    color: var(--text);
-  }
-}
-
-// SE-1: a checkbox beside the fields of a form grid (the program form, the enrollment form).
-.check-field {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  align-self: end;
-  min-height: 38px;
-  font-size: 14px;
-}
-
 // SE-2: a shortage figure in the program's due list.
 .danger {
   color: var(--danger);
@@ -199,13 +174,13 @@ ams-card + ams-empty {
   // the label's ink sat 1.25 px left of the button's middle at 14 px. A physical nudge to the right puts it back.
   &__filters {
     position: relative;
-    left: 0.09em;
+    inset-inline-end: 0.09em;
   }
 }
 
 .frd-title {
   display: grid;
-  gap: 2px;
+  gap: var(--s1);
 
   &__sub {
     font-size: var(--fs-sm);
@@ -231,7 +206,7 @@ ams-card + ams-empty {
 .tx-figure {
   display: grid;
   justify-items: end;
-  gap: 2px;
+  gap: var(--s1);
 
   &__label {
     font-size: var(--fs-label);
@@ -268,9 +243,14 @@ ams-card + ams-empty {
   }
 }
 
-// FRD account window: two figures side by side in the band.
+// The account window: its two figures side by side, over its movements and its details.
 .acc-figures {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s5);
+  gap: var(--s2) var(--s6);
+  margin-block-end: var(--s4);
+
+  .tx-figure {
+    justify-items: start;
+  }
 }

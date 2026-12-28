@@ -1,25 +1,29 @@
 <div class="pagehead">
   <div>
     <h1>الصناديق</h1>
-    <p>الصندوق العام وصندوق المطبخ صندوقان نظاميان لا يُعطَّلان. أموال المطبخ منفصلة؛ تمويله يتم بتحويل بين الحسابات.</p>
+    <p>رصيد كل صندوق، وما منه في البنك وما منه نقدًا. صندوق الخير العام لا يُوقف، وغيره يتوقف حين يصبح رصيده صفرًا.</p>
   </div>
-  @if (permissions.has(FinancePermissions.Funds.Manage)) {
-    <div class="pagehead__actions">
+  <div class="pagehead__actions">
+    @if (permissions.has(FinancePermissions.Funds.Manage)) {
       <ams-button variant="primary" (click)="toggleCreate()">صندوق جديد</ams-button>
-    </div>
-  }
+    }
+    @if (canMove()) {
+      <ams-button variant="secondary" data-testid="funds-transfer" (click)="transferring.set(true)">تحويل بين الصناديق</ams-button>
+    }
+  </div>
 </div>
 
 <ams-quick-create saveLabel="إنشاء الصندوق" [(open)]="showCreate" title="صندوق جديد" [busy]="creating()" [showMore]="true" (saved)="create()">
   <div class="formgrid" data-testid="fund-create">
-    <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $any($event) ?? '')" />
-    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $any($event) ?? '')" />
+    <ams-field label="الكود" [value]="form().code" (valueChange)="setField('code', $event)" />
+    <ams-field label="الاسم" [value]="form().nameAr" (valueChange)="setField('nameAr', $event)" />
   </div>
   @if (createError(); as msg) {
     <p class="inline-error">{{ msg }}</p>
   }
   <div qcDetails class="formgrid">
-    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $any($event) ?? '')" />
+    <ams-field label="ملاحظات" [value]="form().notes" (valueChange)="setField('notes', $event)" />
+    <ams-field label="الوحدة التي يخدمها" kind="select" [options]="modules" [value]="form().servesModule || null" (valueChange)="setField('servesModule', $event ?? '')" />
   </div>
 </ams-quick-create>
 
@@ -31,19 +35,54 @@
   } @else if (rows().length === 0) {
     <ams-empty message="لا صناديق في نطاقك." />
   } @else {
-    <ams-table [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" (rowClicked)="drawer.open($event.id)">
+    <ams-table label="الصناديق" [columns]="columns" [rows]="rows()" [rowId]="rowId" [cellText]="cellText" [footer]="totals()" (rowClicked)="drawer.open($event.id)">
       <ng-template amsCellTemplate="name" let-row>
-        {{ row.nameAr }}
-        @if (row.isSystem) {
-          <ams-pill variant="archived">نظامي</ams-pill>
-        }
+        <span class="frd-title" [class.fund-pocket]="row.parentFundId">
+          <b>{{ row.nameAr }}</b>
+          <span class="frd-title__sub">
+            @if (row.parentFundId) {
+              جيب برنامج
+            } @else {
+              <bdi dir="ltr">{{ row.code }}</bdi> · {{ enumLabel('fundKind', row.kind) }}
+            }
+          </span>
+          @if (pocketCount(row); as count) {
+            <button type="button" class="fund-pockets-toggle" [attr.aria-expanded]="opened().has(row.id)" data-testid="fund-pockets-toggle" (click)="togglePockets($event, row.id)">
+              {{ opened().has(row.id) ? 'إخفاء الجيوب' : 'عرض الجيوب (' + count + ')' }}
+            </button>
+          }
+        </span>
+      </ng-template>
+      <ng-template amsCellTemplate="balance" let-row>
+        <strong class="fund-balance" [class.fund-balance--below]="row.balance < 0" data-testid="fund-row-balance">{{ money(row.balance) }}</strong>
+      </ng-template>
+      <ng-template amsCellTemplate="bank" let-row>
+        <span class="fund-part">
+          {{ money(row.bankBalance) }}
+          @if (partNote(row.bankBalance, row.balance); as note) {
+            <small>{{ note }}</small>
+          }
+        </span>
+      </ng-template>
+      <ng-template amsCellTemplate="cash" let-row>
+        <span class="fund-part">
+          {{ money(row.cashBalance) }}
+          @if (partNote(row.cashBalance, row.balance); as note) {
+            <small>{{ note }}</small>
+          }
+        </span>
       </ng-template>
       <ng-template amsCellTemplate="status" let-row>
-        <ams-pill [variant]="activePill(row.isActive).variant">{{ activePill(row.isActive).label }}</ams-pill>
+        <span class="fund-pills">
+          @for (p of fundPills(row); track p.label) {
+            <ams-pill [variant]="p.variant">{{ p.label }}</ams-pill>
+          }
+        </span>
       </ng-template>
     </ams-table>
   }
 </ams-card>
-<p class="hint">صلاحية «كل الصناديق» تتجاوز قائمة المصرّح لهم. لمحاسب يرى صندوق المطبخ فقط: اسحب منه «كل الصناديق» وأضفه في «صلاحية الوصول» لصندوق المطبخ.</p>
+<p class="hint">صلاحية «كل الصناديق» تتجاوز قائمة المصرّح لهم. لمحاسب يرى صندوق المطبخ فقط: اسحب منه «كل الصناديق» وأضفه إلى «من يستخدم الصندوق» في إعدادات صندوق المطبخ.</p>
 
+<app-transaction-create-drawer [type]="transferring() ? 'FundTransfer' : null" (closed)="transferring.set(false)" (changed)="onChanged()" />
 <app-fund-drawer [fundId]="drawer.id()" (closed)="drawer.close()" (changed)="onChanged()" />

@@ -1,14 +1,8 @@
-<div class="pagehead">
-  <div>
-    <h1>إعدادات الحسابات</h1>
-    <p>
-      القيم الافتراضية لوحدة الحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة
-      الكفالة. التعديل إعدادًا إعدادًا.
-    </p>
-  </div>
-</div>
-
-<ams-card [flush]="true">
+<ams-card
+  [flush]="true"
+  heading="إعدادات الحسابات"
+  subheading="القيم الافتراضية لوحدة الحسابات. مهلة التأخر وسياسة الزيادة يمكن تخصيصهما لكل كفيل من شاشة الكفالة. التعديل إعدادًا إعدادًا."
+>
   @if (settings.isLoading() && !settings.hasValue()) {
     <div class="loading">جارٍ التحميل…</div>
   } @else if (listError(); as msg) {
@@ -32,8 +26,8 @@
                   kind="select"
                   [options]="boolOptions"
                   [disabled]="!canUpdate()"
-                  [value]="valueFor(item)"
-                  (valueChange)="setValue(item.key, $any($event) ?? '')"
+                  [value]="valueFor(item) || null"
+                  (valueChange)="setValue(item.key, $event ?? '')"
                 />
               }
               @case ('number') {
@@ -43,8 +37,8 @@
                   [step]="1"
                   [minValue]="0"
                   [disabled]="!canUpdate()"
-                  [value]="$any(valueFor(item))"
-                  (valueChange)="setValue(item.key, $any($event) === null ? '' : $any($event) + '')"
+                  [value]="valueFor(item)"
+                  (valueChange)="setValue(item.key, $event === null ? '' : $event + '')"
                 />
               }
               @case ('money') {
@@ -54,28 +48,9 @@
                   [step]="0.01"
                   [minValue]="0"
                   [disabled]="!canUpdate()"
-                  [value]="$any(valueFor(item))"
-                  (valueChange)="setValue(item.key, $any($event) === null ? '' : $any($event) + '')"
+                  [value]="valueFor(item)"
+                  (valueChange)="setValue(item.key, $event === null ? '' : $event + '')"
                 />
-              }
-              @case ('date') {
-                <div class="date-setting">
-                  <ams-field
-                    [aria-label]="textFor(item.key).label"
-                    kind="date"
-                    [disabled]="!canUpdate()"
-                    [value]="valueFor(item) === noDate ? '' : valueFor(item)"
-                    (valueChange)="setValue(item.key, $any($event) || noDate)"
-                  />
-                  <span class="meta" data-testid="date-setting-state">{{
-                    valueFor(item) === noDate ? 'مقفلة' : 'مفتوحة حتى هذا التاريخ'
-                  }}</span>
-                  @if (canUpdate() && valueFor(item) !== noDate) {
-                    <ams-button variant="ghost" size="sm" (click)="setValue(item.key, noDate)"
-                      >إقفال</ams-button
-                    >
-                  }
-                </div>
               }
               @case ('account') {
                 <ams-field
@@ -83,8 +58,8 @@
                   kind="select"
                   [options]="accountOptions(item.value)"
                   [disabled]="!canPickAccount()"
-                  [value]="valueFor(item)"
-                  (valueChange)="setValue(item.key, $any($event) || noDate)"
+                  [value]="valueFor(item) || null"
+                  (valueChange)="setValue(item.key, $event || noDate)"
                 />
               }
               @case ('extensions') {
@@ -93,9 +68,10 @@
                   @for (ext of extensions; track ext.value) {
                     <label class="check-row">
                       <input
+                        #box
                         type="checkbox"
                         [checked]="hasExtension(item, ext.value)"
-                        (change)="toggleExtension(item, ext.value, $any($event.target).checked)"
+                        (change)="toggleExtension(item, ext.value, box.checked)"
                       />
                       {{ ext.label }}
                     </label>
@@ -107,7 +83,7 @@
                   [aria-label]="textFor(item.key).label"
                   [disabled]="!canUpdate()"
                   [value]="valueFor(item)"
-                  (valueChange)="setValue(item.key, $any($event) ?? '')"
+                  (valueChange)="setValue(item.key, $event)"
                 />
               }
             }
@@ -134,3 +110,7 @@
 @if (!canUpdate()) {
   <p class="hint">تعديل الإعدادات لمدير النظام.</p>
 }
+@if (canSeeLoanDays()) {
+  <p class="hint">أيام تنفيذ القرض ومهلة تأخر القسط في <a routerLink="/finance/settings" [queryParams]="{ tab: 'loan-types' }" data-testid="loan-days-link">أنواع التمويل</a>.</p>
+}
+<ams-leave-confirm />

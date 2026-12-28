@@ -10,6 +10,7 @@ import type {
   NeedDetail,
   NeedDto,
   NeedFacets,
+  NeedFundConsent,
   NeedBoardFilter,
   NeedInput,
   NeedKind,
@@ -140,8 +141,8 @@ export class NeedsApiService {
 
   /** «عكس»: reverses the need's finished documents and every need they serve, all or nothing (`StockEntries.Cancel`, or
    *  `Transactions.Reverse` for a money need). */
-  undo(kind: NeedKind, needId: string, reason: string) {
-    return this.http.post<NeedUndoResult>(undoRoute(kind), { needId, reason });
+  undo(kind: NeedKind, needId: string, reason: string, consent: NeedFundConsent | null = null) {
+    return this.http.post<NeedUndoResult>(undoRoute(kind), { needId, reason, ...(consent ? { consent } : {}) });
   }
 
   /** What `undo` would reverse; writes nothing. */

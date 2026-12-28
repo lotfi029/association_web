@@ -1,31 +1,32 @@
 import { Router } from '@angular/router';
 import type { DrawerChip } from '@ui/drawer/drawer';
-import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { recordPageLink } from '@core/nav/record-pages';
-import { formatDateOnly, formatInstantCairo } from '@core/date/date';
+import { formatDateOnly, formatInstantCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { AccountsApiService } from '@data/finance/accounts-api.service';
 import type { AccountDetail } from '@data/finance/models/account.model';
-import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, DrawerTab } from '@ui/drawer/drawer';
-import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { NOT_IN_SCOPE, activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { accountNextStep, checkedToday } from '../shared/next-step';
 import { safeHttpResource } from '@util/safe-resource';
+import { AccountMovements } from './account-movements';
 
-const TABS: readonly DrawerTab[] = [{ id: 'info', label: 'الحساب' }];
+const MOVES: DrawerTab = { id: 'moves', label: 'الحركات' };
+const INFO: DrawerTab = { id: 'info', label: 'بيانات الحساب' };
 
 interface EditForm {
   nameAr: string;
-  fundId: string;
   bankName: string;
   bankBranch: string;
   accountNumber: string;
@@ -36,15 +37,18 @@ interface EditForm {
 }
 
 /**
- * W8 (prototype v3.5 `facc` drawer) — one account: `GET /accounts/{id}` (`Finance.Accounts.View`); a 404 (another fund,
- * `Finance.AccountNotFound`) reads «غير موجود أو خارج صناديقك», never a raw error. Edit (`…Manage`): name, bank fields,
- * custodian, notes, and the fund while the account has no movements; the opening balance and date are create-only here —
+ * W8 (prototype v3.5 `facc` drawer) — one account: `GET /accounts/{id}` (`Finance.Accounts.View`); a 404
+ * (`Finance.AccountNotFound`) reads «غير موجود أو خارج صناديقك», never a raw error. It opens on the balance, whose money it is (`funds`: the caller's own by name, the
+ * others together) and every movement
+ * (`AccountMovements`, read with `Finance.Reports.View`; without it the details are all there is). «جرد خزينة» / «مطابقة بنك»
+ * goes to the accounts list with the check's window over it. Edit (`…Manage`): name, bank fields,
+ * custodian, notes; the opening balance, its fund and its date are create-only here —
  * the `PUT` resends the loaded values (the server treats them as unchanged). «تعطيل الحساب» needs a zero balance
  * (409 `Finance.AccountNotEmpty`, shown in Arabic).
  */
 @Component({
   selector: 'app-account-drawer',
-  imports: [AmsButton, AmsDrawer, AmsField, AmsPill, FinanceEmployeePicker],
+  imports: [AccountMovements, AmsButton, AmsDrawer, AmsField, AmsPill, FinanceEmployeePicker],
   templateUrl: './account-drawer.html',
   styleUrl: '../shared/finance.scss',
 })
@@ -52,11 +56,11 @@ export class AccountDrawer {
   private readonly api = inject(AccountsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
-  private readonly fundScope = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
   /** SFW «فتح كصفحة»: the record's page, for a caller who may open it - the same list tab guard as its route (R2, SFW-FIX-4). */
   protected readonly pageLink = computed(() => recordPageLink('account', this.accountId(), (p) => this.permissions.has(p)));
-  protected readonly tabs = TABS;
+  protected readonly canSeeMoves = computed(() => this.permissions.has(FinancePermissions.Reports.View));
+  protected readonly tabs = computed<readonly DrawerTab[]>(() => (this.canSeeMoves() ? [MOVES, INFO] : [INFO]));
   protected readonly money = money;
   protected readonly enumLabel = enumLabel;
   protected readonly activePill = activePill;
@@ -82,10 +86,12 @@ export class AccountDrawer {
   });
   protected readonly title = computed(() => safeValue(this.detail)?.nameAr ?? (this.detail.error() ? NOT_IN_SCOPE : ''));
 
-  // ─── FRD band: type · number, status and fund chips, «الرصيد» and «بعد ترحيل المسودات» ─────────────────────
+  // ─── FRD band: type · number, and the status ─────────────────────────────────────────────────────────
   protected readonly chips = computed<readonly DrawerChip[]>(() => {
     const d = safeValue(this.detail);
-    return d ? [{ label: activePill(d.isActive).label, tone: activePill(d.isActive).variant }, { label: d.fundNameAr, tone: 'neutral' }] : [];
+    if (!d) return [];
+    const main: DrawerChip[] = d.isMain ? [{ label: 'الخزينة الرئيسية', tone: 'accent' }] : [];
+    return [{ label: activePill(d.isActive).label, tone: activePill(d.isActive).variant }, ...main];
   });
   protected readonly meta = computed(() => {
     const d = safeValue(this.detail);
@@ -100,18 +106,31 @@ export class AccountDrawer {
   private readonly router = inject(Router);
   protected readonly canReconcile = computed(() => {
     const d = safeValue(this.detail);
-    return !!d && d.isActive && this.permissions.has(FinancePermissions.Reconciliation.Prepare);
+    return !!d && accountNextStep(d, (p) => this.permissions.has(p), todayCairo()) !== null;
+  });
+  /** «جُردت اليوم» / «طوبقت حتى اليوم», in the button's place. */
+  protected readonly checkedToday = computed(() => {
+    const d = safeValue(this.detail);
+    return d ? checkedToday(d, todayCairo()) : null;
   });
   protected reconcile(): void {
     const id = this.accountId();
-    if (id) void this.router.navigate(['/finance/accounts'], { queryParams: { tab: 'reconciliations', new: '1', account: id, open: null } });
+    if (id) void this.router.navigate(['/finance/accounts'], { queryParams: { tab: 'accounts', check: id } });
+  }
+
+  private readonly movements = viewChild(AccountMovements);
+  /** A document opened from the movements was posted, reversed or cancelled. */
+  protected onDocumentChanged(): void {
+    this.detail.reload();
+    this.movements()?.reload();
+    this.changed.emit();
   }
 
   constructor() {
     effect(() => {
       this.accountId();
       untracked(() => {
-        this.activeTabId.set('info');
+        this.activeTabId.set(this.tabs()[0].id);
         this.error.set(null);
         this.editing.set(false);
       });
@@ -122,7 +141,6 @@ export class AccountDrawer {
   protected readonly editing = signal(false);
   protected readonly form = signal<EditForm>({
     nameAr: '',
-    fundId: '',
     bankName: '',
     bankBranch: '',
     accountNumber: '',
@@ -131,23 +149,12 @@ export class AccountDrawer {
     custodianNameAr: null,
     notes: '',
   });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => {
-    const d = safeValue(this.detail);
-    const options = this.fundScope
-      .funds()
-      .filter((f) => f.isActive)
-      .map((f) => ({ value: f.id, label: f.nameAr }));
-    if (d && !options.some((o) => o.value === d.fundId)) options.unshift({ value: d.fundId, label: d.fundNameAr });
-    return options;
-  });
 
   protected startEdit(): void {
     const d = safeValue(this.detail);
     if (!d) return;
-    this.fundScope.ensureLoaded();
     this.form.set({
       nameAr: d.nameAr,
-      fundId: d.fundId,
       bankName: d.bankName ?? '',
       bankBranch: d.bankBranch ?? '',
       accountNumber: d.accountNumber ?? '',
@@ -173,8 +180,8 @@ export class AccountDrawer {
     const f = this.form();
     if (!d) return;
     const bank = d.type === 'Bank';
-    if (!f.nameAr.trim() || !f.fundId) {
-      this.error.set('الاسم والصندوق مطلوبان.');
+    if (!f.nameAr.trim()) {
+      this.error.set('الاسم مطلوب.');
       return;
     }
     if (bank && (!f.bankName.trim() || !f.accountNumber.trim())) {
@@ -185,7 +192,7 @@ export class AccountDrawer {
       await firstValueFrom(
         this.api.update(d.id, {
           nameAr: f.nameAr.trim(),
-          fundId: f.fundId,
+          fundId: null,
           bankName: bank ? f.bankName.trim() : null,
           bankBranch: bank ? f.bankBranch.trim() || null : null,
           accountNumber: bank ? f.accountNumber.trim() : null,
@@ -207,6 +214,15 @@ export class AccountDrawer {
     await this.run(async () => {
       await firstValueFrom(this.api.setActive(d.id, !d.isActive));
       this.toast.show(d.isActive ? 'عُطّل الحساب.' : 'فُعّل الحساب.', 'success');
+    });
+  }
+
+  protected async toggleMain(): Promise<void> {
+    const d = safeValue(this.detail);
+    if (!d || this.busy()) return;
+    await this.run(async () => {
+      await firstValueFrom(this.api.setMain(d.id, !d.isMain));
+      this.toast.show(d.isMain ? 'لم تعد الخزينة الرئيسية.' : 'أصبحت الخزينة الرئيسية للجمعية.', 'success');
     });
   }
 

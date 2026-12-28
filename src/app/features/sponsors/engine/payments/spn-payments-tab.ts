@@ -36,7 +36,6 @@ import { SpnPaymentForm } from './spn-payment-form';
     <ams-card class="board" [flush]="true">
       <div class="toolbar">
         <app-spn-lookup-picker label="الكفيل" [search]="searches.sponsor" [value]="supplierId()" (valueChange)="supplierId.set($event)" [(selectedLabel)]="supplierLabel" />
-        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [value]="fundId()" (valueChange)="fundId.set($event)" />
         <ams-field kind="select" label="الحالة" [options]="statusOptions" [value]="status()" (valueChange)="status.set($event)" />
         <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
         <span class="spacer"></span>
@@ -120,22 +119,15 @@ export class SpnPaymentsTab {
 
   protected readonly presetSupplier = queryValue('supplierId');
   protected readonly statusOptions: readonly FieldOption[] = [{ value: '', label: 'كل الحالات' }, ...options('spnPaymentStatus', ['Pending', 'Approved', 'Rejected', 'Cancelled'])];
-  private readonly funds = safeRxResource({ params: () => ({}), stream: () => this.api.funds(false) });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الصناديق' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
 
   protected readonly supplierId = signal<string | null>(this.presetSupplier);
   protected readonly supplierLabel = signal<string | null>(null);
-  protected readonly fundId = signal<string | null>('');
   protected readonly status = signal<string | null>('');
   protected readonly from = signal('');
   protected readonly to = signal('');
 
   private readonly filters = computed(() => ({
     supplierId: this.supplierId(),
-    fundId: this.fundId() || null,
     status: this.status() || null,
     from: this.from() || null,
     to: this.to() || null,
@@ -151,7 +143,6 @@ export class SpnPaymentsTab {
     { key: 'number', label: 'الرقم', stackRole: 'end' },
     { key: 'sponsor', label: 'الكفيل', stackRole: 'main' },
     { key: 'sponsorship', label: 'الكفالة', hideAt: 'drawer' },
-    { key: 'fund', label: 'الصندوق', hideAt: 'tablet' },
     { key: 'amount', label: 'المبلغ', numeric: true },
     { key: 'paidOn', label: 'تاريخ الدفع' },
     { key: 'reference', label: 'المرجع', hideAt: 'tablet' },
@@ -168,8 +159,6 @@ export class SpnPaymentsTab {
         return r.supplierNameAr ?? '—';
       case 'sponsorship':
         return `${r.sponsorshipNumber} ${r.sponsorshipNameAr}`;
-      case 'fund':
-        return r.fundNameAr ?? '—';
       case 'amount':
         return money(r.amount);
       case 'paidOn':

@@ -50,9 +50,6 @@ try {
   proof.check('API position: no `assets` key (total and funds)', !('assets' in position) && position.funds.every((f) => !('assets' in f)), '');
   const payDoc = await findDoc('Admin', (d) => !!d.payrollPostingId);
   if (!payDoc) log('no payroll-made document on this database — step 4 (transaction) is not exercised');
-  const entries = await must('Admin', 'GET', '/api/finance/entries');
-  const payEntry = (Array.isArray(entries) ? entries : entries.items ?? []).find((e) => !!e.payrollPostingId) ?? null;
-  if (!payEntry) log('no payroll-made entry in the header fund — step 4 (entry) is not exercised');
 
   for (const role of ['Admin', 'Accountant']) {
     for (const [vp, viewport] of VIEWPORTS) {
@@ -114,18 +111,6 @@ try {
           await pl.evaluate((el) => el.outerHTML),
         );
         await clean(s, `${tag} · payroll document`, from);
-      }
-      if (payEntry) {
-        from = s.net.length;
-        await visit(s.page, `/finance/transactions?tab=entries&open=${payEntry.id}`);
-        const et = s.page.locator('[data-testid="entry-payroll-text"]');
-        await et.waitFor({ timeout: 15000 });
-        proof.check(
-          `${tag}: entry ${payEntry.number} shows «من ترحيل الرواتب» as plain text`,
-          (await et.innerText()).trim() === 'من ترحيل الرواتب' && (await et.locator('a').count()) === 0,
-          '',
-        );
-        await clean(s, `${tag} · payroll entry`, from);
       }
       await s.context.close();
     }

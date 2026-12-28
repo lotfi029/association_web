@@ -1,8 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
+import type { AsksBeforeLeaving } from '@core/router/leave-guard';
 import { FinanceSettingsApiService } from '@data/finance/finance-settings-api.service';
 import type { AccountLookupItem } from '@data/finance/models/finance-lookup.model';
 import { FINANCE_SETTING_KEYS, FINANCE_SETTING_NO_DATE, FinanceSettingItem } from '@data/finance/models/finance-setting.model';
@@ -11,10 +13,11 @@ import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, FieldOption } from '@ui/field/field';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { financeErrorMessage, safeValue } from '../shared/finance-errors';
 import { safeHttpResource } from '@util/safe-resource';
 
-type EditorKind = 'bool' | 'number' | 'money' | 'date' | 'extensions' | 'account' | 'text';
+type EditorKind = 'bool' | 'number' | 'money' | 'extensions' | 'account' | 'text';
 
 interface SettingText {
   readonly label: string;
@@ -79,28 +82,10 @@ const SETTING_TEXT: Record<string, SettingText> = {
     editor: 'text',
     order: 6,
   },
-  [FINANCE_SETTING_KEYS.LoansDaysToExecution]: {
-    label: 'أيام حتى تنفيذ القرض',
-    group: 'القرض الحسن',
-    description: 'عدد الأيام من تسجيل القرض حتى تاريخ تنفيذه (من 0 إلى 365) — يبدأ القسط الأول بعده بشهر.',
-    editor: 'number',
-    order: 7,
-  },
-  [FINANCE_SETTING_KEYS.LoansLateGraceDays]: {
-    label: 'مهلة تأخر القسط (يوم)',
-    group: 'القرض الحسن',
-    description: 'بعدها يُعد القسط غير المدفوع متأخرًا (من 0 إلى 365). الحالات تُحسب عند العرض، فالتغيير يسري على كل القروض فورًا.',
-    editor: 'number',
-    order: 8,
-  },
-  [FINANCE_SETTING_KEYS.EntriesOpeningBalancesUntil]: {
-    label: 'آخر تاريخ لأرصدة البداية',
-    group: 'التسويات البسيطة',
-    description: 'التسويات البسيطة من قالب «أرصدة البداية» تُقبل بتاريخ حتى هذا اليوم فقط. «مقفلة» ترفض كل أرصدة البداية.',
-    editor: 'date',
-    order: 10,
-  },
 };
+
+/** The loan days: the server lists them here too, but they are set in one place, «أيام القرض» of «أنواع التمويل». */
+const SET_WITH_THE_LOANS: ReadonlySet<string> = new Set([FINANCE_SETTING_KEYS.LoansDaysToExecution, FINANCE_SETTING_KEYS.LoansLateGraceDays]);
 
 const BOOL_OPTIONS: readonly FieldOption[] = [
   { value: 'true', label: 'نعم' },
@@ -116,17 +101,17 @@ const EXTENSIONS: readonly { readonly value: string; readonly label: string }[] 
 ];
 
 /**
- * W8 — «إعدادات الحسابات» (`/finance/settings`, `Finance.Settings.Manage`): `GET /api/finance/settings`
- * and one `PUT /settings/{key} {value}` per row (no bulk update), mirroring the Inventory settings page. Each row carries
+ * W8 — «إعدادات الحسابات» (`/finance/settings?tab=settings`, `Finance.Settings.Manage`):
+ * `GET /api/finance/settings` and one `PUT /settings/{key} {value}` per row (no bulk update), mirroring the Inventory settings page. Each row carries
  * `data-setting="<key>"`; the save button shows only with `Finance.Settings.Manage`.
  */
 @Component({
   selector: 'app-finance-settings-page',
-  imports: [AmsButton, AmsCard, AmsEmpty, AmsField],
+  imports: [AmsButton, AmsCard, AmsEmpty, AmsField, AmsLeaveConfirm, RouterLink],
   templateUrl: './finance-settings-page.html',
   styleUrls: ['../shared/finance.scss', './finance-settings-page.scss'],
 })
-export class FinanceSettingsPage {
+export class FinanceSettingsPage implements AsksBeforeLeaving {
   private readonly api = inject(FinanceSettingsApiService);
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
@@ -140,15 +125,19 @@ export class FinanceSettingsPage {
   protected readonly canPickAccount = computed(() => this.canUpdate() && this.permissions.has(FinancePermissions.Transactions.View));
   private readonly accounts = safeHttpResource<readonly AccountLookupItem[]>(() => (this.permissions.has(FinancePermissions.Transactions.View) ? '/api/finance/lookups/accounts' : undefined));
   protected accountOptions(current: string): readonly FieldOption[] {
-    const out: FieldOption[] = [{ value: FINANCE_SETTING_NO_DATE, label: 'غير محدد' }, ...(safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} — ${a.fundNameAr}` }))];
+    const out: FieldOption[] = [{ value: FINANCE_SETTING_NO_DATE, label: 'غير محدد' }, ...(safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: `${a.nameAr} (${a.number})` }))];
     if (!out.some((o) => o.value === current)) out.push({ value: current, label: 'حساب محدد' });
     return out;
   }
 
   protected readonly settings = safeHttpResource<readonly FinanceSettingItem[]>(() => '/api/finance/settings');
   protected readonly items = computed(() =>
-    [...(safeValue(this.settings) ?? [])].sort((a, b) => (SETTING_TEXT[a.key]?.order ?? 99) - (SETTING_TEXT[b.key]?.order ?? 99)),
+    (safeValue(this.settings) ?? [])
+      .filter((s) => !SET_WITH_THE_LOANS.has(s.key))
+      .sort((a, b) => (SETTING_TEXT[a.key]?.order ?? 99) - (SETTING_TEXT[b.key]?.order ?? 99)),
   );
+  /** Who may open the section that holds the loan days is told where they are. */
+  protected readonly canSeeLoanDays = computed(() => this.permissions.has(FinancePermissions.Loans.View));
   protected readonly listError = computed(() => {
     const error = this.settings.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
@@ -200,6 +189,13 @@ export class FinanceSettingsPage {
   protected isDirty(item: FinanceSettingItem): boolean {
     const pending = this.pendingValues().get(item.key);
     return pending !== undefined && pending !== item.value;
+  }
+
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+
+  /** The route's `leaveGuard` asks here, about every row. */
+  mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.savingKey() !== null, changed: this.items().some((item) => this.isDirty(item)) });
   }
 
   protected async save(item: FinanceSettingItem): Promise<void> {

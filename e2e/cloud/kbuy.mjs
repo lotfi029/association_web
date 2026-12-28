@@ -32,7 +32,6 @@ const MAIN = `${id('line-main')} button`;
 async function seed() {
   const store = (await must('Admin', 'GET', '/api/kitchen/warehouses')).find((w) => w.warehouseIsActive);
   if (!store) throw new Error('no active kitchen warehouse: add one to «مخازن المطبخ» first');
-  const fund = (await must('Admin', 'GET', '/api/kitchen/lookups/funds')).find((f) => f.isActive);
   const unit = list(await must('Admin', 'GET', '/api/inventory/uoms')).find((u) => u.allowsFractions);
   const group = list(await must('Admin', 'GET', '/api/inventory/item-groups'))[0];
   const item = async (name) => {
@@ -49,7 +48,7 @@ async function seed() {
   /** Ten meals: five of each item, none of it in the warehouse. */
   const line = async (name) => {
     const plannedDate = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-    const made = await must('Admin', 'POST', LINES, { mealId: meal.id, servings: 10, plannedDate, recipeVersionId: null, sponsorSupplierId: null, fundId: fund?.id ?? null, warehouseId: store.warehouseId, nameAr: `KPROOF-KBUY ${name} ${run}`, notes: null });
+    const made = await must('Admin', 'POST', LINES, { mealId: meal.id, servings: 10, plannedDate, recipeVersionId: null, sponsorSupplierId: null, warehouseId: store.warehouseId, nameAr: `KPROOF-KBUY ${name} ${run}`, notes: null });
     await must('Admin', 'POST', `${LINES}/${made.id}/activate`, {});
     return made.id;
   };
@@ -163,7 +162,7 @@ async function cook(browser, d) {
 async function manager(browser, d) {
   // A draft order the kitchen raised for the rice only.
   await must('Admin', 'POST', `${LINES}/${d.managerLine}/purchase-order`, {
-    lineIds: null, destinationWarehouseId: null, fundId: null, supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: null, sendForApproval: false,
+    lineIds: null, destinationWarehouseId: null, supplierId: null, purchaseOrderId: null, requestedDeliveryDate: null, notes: null, sendForApproval: false,
     items: [{ itemId: d.rice.id, quantity: 5, uomId: null, unitPrice: 30, lineId: d.managerLine }],
   });
   const draft = await orderIn(d.managerLine, 'Draft');

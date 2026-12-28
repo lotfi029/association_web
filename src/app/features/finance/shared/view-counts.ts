@@ -17,6 +17,8 @@ export interface ViewCountRequest {
   /** One row only: `{ page: 1, size: 1 }` (transactions, 1-based) or `{ page: 0, pageSize: 1 }` (entries, 0-based). */
   readonly onePage: Readonly<Record<string, ParamValue>>;
   readonly views: readonly SavedView[];
+  /** A view's query as the list sends it; as it stands when left out. */
+  readonly filtersOf?: (query: string) => Readonly<Record<string, ParamValue>>;
   /** A view whose list the caller can't read is not counted (null). */
   readonly canCount?: (view: SavedView) => boolean;
 }
@@ -37,7 +39,7 @@ export function viewCounts(request: () => ViewCountRequest | undefined) {
           let params = new HttpParams();
           // The page's forced params (the header fund, the scope) win over a view's own, as they do on the list.
           const forced = Object.fromEntries(Object.entries(r.base).filter(([, v]) => v !== null && v !== undefined && v !== ''));
-          for (const [k, v] of Object.entries({ ...viewFilters(view.query), ...forced, ...r.onePage })) {
+          for (const [k, v] of Object.entries({ ...(r.filtersOf ?? viewFilters)(view.query), ...forced, ...r.onePage })) {
             if (v !== null && v !== undefined && v !== '') params = params.set(k, String(v));
           }
           try {

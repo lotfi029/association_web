@@ -36,7 +36,7 @@ describe('loanSetupHints (LOAN-DELIVERY LD-4)', () => {
   it('① no account → ⚠️, the accounts link with Accounts.View + Accounts.Manage', () => {
     const h = run({ activeAccounts: 0 });
     expect(h.byKey.account.ok).toBe(false);
-    expect(h.byKey.account.text).toBe('أضف خزينة واختر الصندوق: صندوق القرض الحسن');
+    expect(h.byKey.account.text).toBe('أضف خزينة أو بنكًا');
     expect(h.byKey.account.link).toEqual({ label: 'الخزائن والحسابات', path: '/finance/accounts', query: { tab: 'accounts' } });
     expect(h.byKey.account.link?.query).not.toHaveProperty('new');
     expect(h.show).toBe(true);
@@ -78,11 +78,11 @@ describe('loanSetupHints (LOAN-DELIVERY LD-4)', () => {
     expect(run({ availableBalance: 0, largestAccountAvailable: 0, activeProducts: 0 }, null).byKey.balance.ok).toBe(false);
   });
 
-  it('③ ④ ⑤ each ⚠️ → the setup link with Loans.Setup', () => {
+  it('③ ④ ⑤ each ⚠️ → its own section of the settings, ready to add, with Loans.Setup', () => {
     const h = run({ activeProducts: 0, centersWithActiveVillage: 0, activeProjects: 0 });
-    for (const key of ['product', 'place', 'project'] as const) {
+    for (const [key, label, tab] of [['product', 'أنواع التمويل', 'loan-types'], ['place', 'المراكز والقرى', 'centers'], ['project', 'المشروعات', 'projects']] as const) {
       expect(h.byKey[key].ok).toBe(false);
-      expect(h.byKey[key].link).toEqual({ label: 'أنواع التمويل والإعدادات', path: '/finance/loans', query: { tab: 'setup' } });
+      expect(h.byKey[key].link).toEqual({ label, path: '/finance/settings', query: { tab, new: '1' } });
     }
   });
 
@@ -103,7 +103,7 @@ describe('loanSetupHints (LOAN-DELIVERY LD-4)', () => {
     for (const state of ['fundInactive', 'noAccess', 'error'] as const) {
       const h = loanSetupHints(state, state === 'error' ? null : { ...READY, inScope: false, activeAccounts: 0, availableBalance: null, largestAccountAvailable: null }, null, ALL, money);
       expect(h.show).toBe(false);
-      expect(h.byKey.account.text).toBe('أضف خزينة واختر الصندوق: صندوق القرض الحسن');
+      expect(h.byKey.account.text).toBe('أضف خزينة أو بنكًا');
       expect(h.lines.some((l) => l.text.includes('ليس لديك وصول'))).toBe(false);
     }
   });

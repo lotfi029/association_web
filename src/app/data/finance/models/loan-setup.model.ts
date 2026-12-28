@@ -89,12 +89,14 @@ export interface BorrowerDetail {
   readonly loans: readonly LoanListItem[];
 }
 
-/** `GET /loans/lookups/accounts` — the loan-fund accounts the caller may use (the officer's picker; never `/accounts`). */
+/** `GET /loans/lookups/accounts` — the active accounts (the officer's picker; never `/accounts`). */
 export interface LoanAccountLookupItem {
   readonly id: string;
   readonly number: string;
   readonly nameAr: string;
   readonly type: string;
+  /** The association's main box; it comes first. */
+  readonly isMain?: boolean;
 }
 
 export interface LoanProductLookupItem {

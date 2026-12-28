@@ -5,21 +5,92 @@
   [title]="title()"
   [chips]="chips()"
   [meta]="meta()"
-  [band]="!!d()"
-  (closed)="closed.emit()"
+  [lineOnPhone]="true"
+  (closed)="close()"
 >
-  @if (d()) {
-    <div amsDrawerFigure class="tx-figure">
-      <span class="tx-figure__label">المبلغ</span>
-      <b dir="ltr" class="tx-figure__num" [class]="'tx-figure__num tx-figure__num--' + figureTone()" data-testid="transaction-amount">{{ figure() }}</b>
-    </div>
-  }
-
   @if (detail.isLoading() && !detail.hasValue()) {
     <div class="drawer-loading">جارٍ التحميل…</div>
   } @else if (detailError(); as msg) {
     <p class="note note--danger" data-testid="not-in-scope">{{ msg }}</p>
   } @else if (d(); as d) {
+    <section class="tx-path" aria-label="مسار المال" data-testid="tx-path">
+      <div class="tx-path__top">
+        <div class="tx-path__doc" [class.tx-path__doc--window]="!onPage">
+          <span>{{ enumLabel('transactionType', d.type) }} <bdi dir="ltr">{{ d.number }}</bdi></span>
+          @for (c of chips(); track $index) {
+            <ams-pill [variant]="c.tone ?? 'neutral'" [attr.data-testid]="$first ? 'transaction-status' : null">{{ c.label }}</ams-pill>
+          }
+        </div>
+        <strong class="tx-path__amount num" data-testid="transaction-amount">{{ amountText(d.amount) }}</strong>
+      </div>
+      <div class="tx-path__stops">
+        @for (s of stops(); track s.side) {
+          @if (!$first) {
+            <ams-icon class="tx-path__arrow" name="arrowL" [size]="16" aria-hidden="true" />
+          }
+          <div class="tx-path__stop" data-testid="tx-path-stop">
+            <span class="tx-path__what">{{ s.side }} {{ s.what }}</span>
+            <strong>{{ s.name }}</strong>
+            @if (s.detail) {
+              <span class="tx-path__what">{{ s.detail }}</span>
+            }
+          </div>
+        }
+      </div>
+    </section>
+    @if (dirty()) {
+      <p class="hint" data-testid="tx-path-saved">المسار كما حُفظ آخر مرة، ويتغيّر بعد الحفظ.</p>
+    }
+
+    @if (ask.short(); as short) {
+      <ams-fund-offer
+        class="tx-offer"
+        [short]="short"
+        [money]="money"
+        [busy]="busy()"
+        [action]="asksReversal() ? 'عكس' : 'ترحيل'"
+        [nothingDone]="asksReversal() ? 'لم يُعكس المستند، ولم يتحرك مال.' : 'لم يُرحَّل المستند، ولم يتحرك مال.'"
+        (accepted)="ask.accept($event)"
+        (declined)="ask.clear()"
+      />
+    }
+    @for (l of d.linked ?? []; track l.id) {
+      <p class="note banner" [attr.data-testid]="l.isWhole ? 'tx-part-of' : 'tx-rest-from'">
+        {{ linkedText(d, l) }}
+        <button type="button" class="linkbtn" (click)="openDocument(l.id)"><bdi dir="ltr">{{ l.number }}</bdi></button>
+      </p>
+    }
+    @if (d.belowZeroConfirmedBy) {
+      <p class="note note--warning banner" data-testid="tx-below-zero">رُحّل و{{ fundBelow(d) }} تحت الصفر، بتأكيد {{ d.belowZeroConfirmedByNameAr || 'مستخدم غير معروف' }}.</p>
+    }
+
+    <p class="tx-line" data-testid="transaction-detail">
+      المصدر: {{ enumLabel('transactionSource', d.source) }}
+      @if (d.sourceReceiptId) {
+        ·
+        @if (canOpenReceipt()) {
+          <a [routerLink]="['/inventory/documents', d.sourceReceiptId]" data-testid="tx-receipt-link">{{ d.reference || 'مستند استلام من المخزون' }}</a>
+        } @else {
+          <span>{{ d.reference || 'مستند استلام من المخزون' }}</span>
+        }
+      } @else if (d.reference) {
+        · <span>المرجع: {{ d.reference }}</span>
+      }
+      @if (d.loanId || d.payrollPostingId) {
+        · <span data-testid="tx-links"><app-transaction-links [doc]="d" /></span>
+      }
+      @if (d.needs?.length) {
+        · <ams-need-chips [needs]="d.needs ?? []" />
+      }
+      @if (d.categoryNameAr) {
+        · <span>{{ d.categoryNameAr }}</span>
+      }
+      · <span>{{ formatDateOnly(d.date) }}</span>
+    </p>
+    @if (d.notes && !canEdit()) {
+      <p class="tx-note" [class.tx-note--window]="!onPage" data-testid="tx-note">«{{ d.notes }}»</p>
+    }
+
     @if (d.needsReview) {
       <p class="note note--danger banner banner--action" data-testid="needs-review-banner">
         <span>يحتاج مراجعة: {{ d.needsReviewReason || (waiting() ? 'راجع المستند قبل ترحيله.' : 'راجع المستند.') }}</span>
@@ -30,148 +101,62 @@
     }
     @if (d.lockedBy) {
       <p class="note note--warning banner" data-testid="tx-locked-by">
-        {{ d.lockedBy === 'Sponsorship' ? 'مستند من الكفالات.' : 'مستند من تكاليف بند الإنتاج.' }}
-        المبلغ والصندوق يُعدَّلان من مصدره؛ اختر الحساب ثم رحّله.
+        {{ d.lockedBy === 'Sponsorship' ? 'مستند من الكفالات. المبلغ والصندوق يُعدَّلان' : 'مستند من تكاليف بند الإنتاج. المبلغ يُعدَّل' }} من مصدره؛ اختر الحساب ثم رحّله.
       </p>
     } @else if (canEdit() && d.needs?.length) {
       <p class="note note--warning banner" data-testid="tx-need-locked">
         صدر من احتياج: الأسرة والمبلغ لا يتغيّران هنا. يمكنك تغيير الحساب والتاريخ والبيان، أو إلغاء المسودة وتعديل الاحتياج ثم تنفيذه من جديد.
-        <ams-need-chips [needs]="d.needs ?? []" />
       </p>
     } @else if (d.isSystemGenerated && d.status === 'Draft') {
       <p class="note note--warning banner" data-testid="system-draft-note">
-        مسودة آلية من استلام مورد في المخزون. اختر الحساب الذي دُفع منه{{ d.amount > 0 ? '' : ' وأدخل المبلغ (لم يُحدَّد بعد)' }} ثم رحّلها.
-        @if (d.sourceReceiptId && canOpenReceipt()) {
-          <a [routerLink]="['/inventory/documents', d.sourceReceiptId]" data-testid="tx-receipt-link">عرض إيصال الاستلام</a>
-        }
+        مسودة آلية من استلام مورد في المخزون. راجع الصندوق، واختر الحساب الذي دُفع منه{{ d.amount > 0 ? '' : ' وأدخل المبلغ (لم يُحدَّد بعد)' }} ثم رحّلها.
       </p>
+    }
+
+    @if (missing().length) {
+      <div class="note note--warning banner" data-testid="submit-blocked">
+        <strong>ينقصه قبل الترحيل:</strong>
+        <ul class="tx-missing">
+          @for (m of missing(); track m.field) {
+            <li>{{ m.label }}</li>
+          }
+        </ul>
+      </div>
     }
 
     @if (canEdit()) {
       <p class="hint">عدّل ما تريد ثم رحّل من نفس النموذج.</p>
       <app-transaction-form
         [type]="editableType() ?? 'Expense'"
-        [fundId]="d.fundId"
+        [fixedFund]="fixedFund()"
+        [fundLabels]="fundLabels()"
         [accountLabels]="accountLabels()"
         [amountLocked]="!!d.lockedBy || !!d.needs?.length"
         [payeeLocked]="!!d.needs?.length"
         [(value)]="form"
+        (filled)="filledByForm($event)"
       />
-    } @else {
-      <!-- The same fields, read-only: a posted document, a PendingApproval one (PUT is Draft-only) or someone else's draft. -->
-      <dl class="deflist deflist--two" data-testid="transaction-detail">
-        <div><dt>الرقم</dt><dd><span dir="ltr">{{ d.number }}</span></dd></div>
-        <div><dt>التاريخ</dt><dd>{{ formatDateOnly(d.date) }}</dd></div>
-        <div><dt>المبلغ</dt><dd>@if (d.amount > 0) {<b class="num">{{ money(d.amount) }}</b>} @else {<ams-pill variant="warning">لم يُحدَّد</ams-pill>}</dd></div>
-        <div><dt>الصندوق</dt><dd>{{ d.fundNameAr }}@if (d.type === 'Transfer' && d.isInterFund) { ← {{ d.toFundNameAr }} }</dd></div>
-        @if (d.type === 'Transfer') {
-          <div><dt>من حساب</dt><dd>{{ d.fromAccountNameAr || '—' }}</dd></div>
-          <div><dt>إلى حساب</dt><dd>{{ d.toAccountNameAr || '—' }}</dd></div>
-        } @else {
-          <div><dt>الحساب</dt><dd>@if (d.accountNameAr) { {{ d.accountNameAr }} } @else {<ams-pill variant="warning">لم يُحدَّد</ams-pill>}</dd></div>
-          <div><dt>البند</dt><dd>{{ d.categoryNameAr || '—' }}</dd></div>
-        }
-        <div><dt>طريقة الدفع</dt><dd>{{ d.paymentMethod ? enumLabel('paymentMethod', d.paymentMethod) : '—' }}</dd></div>
-        @if (d.type === 'Income' || d.type === 'Expense') {
-          <div><dt>{{ partyLabel() }}</dt><dd>{{ party() || '—' }}</dd></div>
-        }
-        @if (d.sourceReceiptId) {
-          <div>
-            <dt>إيصال الاستلام</dt>
-            <dd>
-              @if (canOpenReceipt()) {
-                <a [routerLink]="['/inventory/documents', d.sourceReceiptId]" data-testid="tx-receipt-link">{{ d.reference || 'مستند استلام من المخزون' }}</a>
-              } @else {
-                {{ d.reference || 'مستند استلام من المخزون' }}
-              }
-            </dd>
-          </div>
-        } @else {
-          <div><dt>المرجع</dt><dd>{{ d.reference || '—' }}</dd></div>
-          @if (d.needs?.length) {
-            <div><dt>الاحتياجات</dt><dd><ams-need-chips [needs]="d.needs ?? []" /></dd></div>
-          }
-        }
-        <div class="deflist__full"><dt>البيان</dt><dd>{{ d.notes || '—' }}</dd></div>
-        <div><dt>الحالة</dt><dd><ams-pill [variant]="statusPill(d.status).variant" data-testid="transaction-status">{{ statusPill(d.status).label }}</ams-pill></dd></div>
-        @if (d.approvedAtUtc) {
-          <div><dt>رُحّل</dt><dd>{{ d.approvedByNameAr || '—' }} <span class="sub">{{ formatInstantCairo(d.approvedAtUtc) }}</span></dd></div>
-        }
-        @if (d.cancelReason) {
-          <div class="deflist__full"><dt>سبب الإلغاء</dt><dd>{{ d.cancelReason }}</dd></div>
-        }
-        @if (d.rejectReason) {
-          <div class="deflist__full"><dt>سبب الرفض</dt><dd>{{ d.rejectReason }}</dd></div>
-        }
-        @if (d.reversalReason) {
-          <div class="deflist__full"><dt>سبب العكس</dt><dd>{{ d.reversalReason }}</dd></div>
-        }
-      </dl>
     }
-
-    @if (d.loanId || d.settlesEntryId || d.payrollPostingId || d.reversesNumber || d.reversedByNumber) {
-      <div class="cellpills tx-links" data-testid="tx-links">
-        <app-transaction-links [doc]="d" />
-        @if (d.type === 'Reversal' && d.reversesNumber) {
-          <span>يعكس
-            <button type="button" class="linkbtn" data-testid="reverses-link" (click)="openOther.emit(d.reversesTransactionId ?? '')"><span dir="ltr">{{ d.reversesNumber }}</span></button>
-          </span>
-        }
-        @if (d.reversedByNumber) {
-          <span>عُكس بـ
-            <button type="button" class="linkbtn" data-testid="reversed-by-link" (click)="openOther.emit(d.reversedByTransactionId ?? '')"><span dir="ltr">{{ d.reversedByNumber }}</span></button>
-          </span>
-        }
-      </div>
-    }
-
-    <div class="attach" data-testid="transaction-attachment">
-      <span class="muted">المرفق:</span>
-      @if (d.hasAttachment) {
-        <ams-pill variant="success">{{ d.attachmentFileName || 'مرفق' }}</ams-pill>
-        <ams-button variant="ghost" size="sm" (click)="download()">تنزيل</ams-button>
-        @if (canEdit()) {
-          <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeAttachment()">إزالة المرفق</ams-button>
-        }
-      } @else if (!canEdit()) {
-        <span class="muted">لا يوجد</span>
-      }
-    </div>
     @if (canEdit() && !d.hasAttachment) {
       <ams-file-drop class="attach-drop" label="اسحب الفاتورة أو الإيصال هنا أو اضغط للاختيار" [disabled]="busy()" (fileSelected)="upload($event)" />
       <p class="hint">مستند أو صورة (<span dir="ltr">pdf · jpg · png</span>) حتى 10 ميجابايت — يُتحقق من نوع الملف الفعلي.</p>
     }
 
-    <!-- PTY P6: whose money the document moves - the posted party rows, else the planned lines of a Draft. -->
-    @if (d.partyLines?.length) {
-      <h3 class="sechead">أطراف الحركة</h3>
-      <div class="party-lines" data-testid="tx-party-lines">
+    @if (d.families?.length) {
+      <h3 class="sechead">الأسر</h3>
+      <div class="tx-families" data-testid="tx-families">
         <table>
           <thead>
             <tr>
-              <th scope="col">الطرف</th>
-              <th scope="col">النوع</th>
-              <th scope="col">الاتجاه</th>
+              <th scope="col">الأسرة</th>
               <th scope="col" class="num">المبلغ</th>
             </tr>
           </thead>
           <tbody>
-            @for (l of d.partyLines; track $index) {
+            @for (f of d.families; track f.familyId) {
               <tr>
-                <td>
-                  {{ l.nameAr || '—' }}
-                  @if (l.forNameAr) {
-                    <small class="party-lines__for">عن {{ l.forNameAr }}</small>
-                  }
-                </td>
-                <td>
-                  {{ enumLabel('partyLedgerKind', l.kind) }}
-                  @if (!l.posted) {
-                    <ams-pill variant="warning">مخطط</ams-pill>
-                  }
-                </td>
-                <td>{{ enumLabel('partyDirection', l.direction) }}</td>
-                <td class="num">{{ money(l.amount) }}</td>
+                <td>{{ f.nameAr || '—' }}</td>
+                <td class="num">{{ money(f.amount) }}</td>
               </tr>
             }
           </tbody>
@@ -183,14 +168,38 @@
       @if (effectView(); as e) {
         <ams-effect-box [sentence]="e.sentence" [figures]="e.figures" />
       }
-      @if (!canEdit() && missing().length > 0) {
-        <p class="hint" data-testid="submit-blocked">أكمل {{ missing().join(' و') }} قبل الترحيل.</p>
-      }
     }
 
-    @if (error(); as msg) {
-      <p class="inline-error" data-testid="transaction-error" role="alert">{{ msg }}</p>
-    }
+    <ol class="tx-steps" aria-label="ما جرى للمستند" data-testid="tx-steps">
+      @for (s of steps(); track $index) {
+        <li class="tx-step" [attr.data-step]="s.key">
+          <div class="tx-step__head">
+            <strong>{{ s.title }}</strong>
+            @if (s.other; as other) {
+              <button type="button" class="linkbtn" [attr.data-testid]="other.link + '-link'" (click)="openDocument(other.id)"><bdi dir="ltr">{{ other.number }}</bdi></button>
+            }
+          </div>
+          @if (s.by || s.atUtc) {
+            <div class="tx-step__who">{{ s.by }}{{ s.by && s.atUtc ? ' · ' : '' }}{{ s.atUtc ? formatInstantCairo(s.atUtc) : '' }}</div>
+          }
+          @if (s.note) {
+            <p class="tx-step__note">{{ s.note }}</p>
+          }
+          @if (s.file) {
+            <div class="attach tx-step__file" data-testid="transaction-attachment">
+              <ams-icon name="paperclip" [size]="16" aria-hidden="true" />
+              <bdi class="tx-step__file-name">{{ d.attachmentFileName || 'مرفق' }}</bdi>
+              <ams-button variant="ghost" size="sm" data-testid="tx-file-download" (click)="download()">تنزيل</ams-button>
+              @if (canEdit()) {
+                <ams-button variant="ghost" size="sm" [disabled]="busy()" (click)="removeAttachment()">إزالة المرفق</ams-button>
+              }
+            </div>
+          } @else if ($first && !d.hasAttachment && !canEdit()) {
+            <p class="tx-step__note" data-testid="transaction-attachment">لا ملف مع هذا المستند.</p>
+          }
+        </li>
+      }
+    </ol>
 
     <button type="button" class="linkbtn tx-history-toggle" data-testid="history-toggle" [attr.aria-expanded]="showHistory()" (click)="showHistory.set(!showHistory())">
       {{ showHistory() ? 'إخفاء سجل التغييرات' : 'عرض سجل التغييرات' }}
@@ -231,15 +240,33 @@
 
   @if (d(); as d) {
     <div amsDrawerFoot class="tx-foot" data-testid="tx-actions">
-      @if (canSubmit()) {
-        <ams-button variant="primary" [disabled]="busy() || (!canEdit() && missing().length > 0)" data-testid="tx-post" (click)="post()">ترحيل</ams-button>
+      @if (error(); as msg) {
+        <p class="inline-error tx-foot__line" data-testid="transaction-error" role="alert">{{ msg }}</p>
       }
-      @if (canEdit()) {
-        <ams-button variant="secondary" [disabled]="busy() || !dirty()" data-testid="tx-save" (click)="saveDraft()">حفظ المسودة</ams-button>
+      @if (main() === 'complete') {
+        <ams-button variant="primary" [disabled]="busy() || !canEdit()" data-testid="tx-complete" (click)="complete()">إكمال</ams-button>
+        @if (completedBy(); as who) {
+          <span class="tx-foot__why" data-testid="tx-completed-by">{{ who }}</span>
+        }
+      } @else if (main() === 'post') {
+        <ams-button variant="primary" [disabled]="busy()" data-testid="tx-post" (click)="post()">ترحيل</ams-button>
+      }
+      @if (dirty()) {
+        <ams-button variant="secondary" [disabled]="busy()" data-testid="tx-save" (click)="saveDraft()">حفظ المسودة</ams-button>
+      }
+      @if (canChangeFund()) {
+        <ams-button variant="secondary" [disabled]="busy()" data-testid="tx-change-fund" (click)="changeFund()">تغيير الصندوق</ams-button>
       }
       <ams-button variant="secondary" data-testid="tx-print" (click)="printVoucher()">طباعة</ams-button>
-      @if (canReverse()) {
-        <ams-button variant="danger" [disabled]="busy()" data-testid="tx-reverse" (click)="askReason('reverse')">عكس المستند</ams-button>
+      @if (reverse(); as r) {
+        @if (r.kind === 'blocked') {
+          <span class="tx-foot__why" data-testid="tx-reverse-blocked">{{ r.message }}</span>
+        } @else {
+          <ams-button variant="danger" [disabled]="busy() || r.kind === 'needs-submit'" data-testid="tx-reverse" (click)="askReason('reverse')">عكس</ams-button>
+          @if (r.kind === 'needs-submit') {
+            <span class="tx-foot__why" data-testid="tx-reverse-needs-submit">العكس يُرحَّل فورًا، فيحتاج صلاحية ترحيل الحركات المالية.</span>
+          }
+        }
       }
       @if (canCancel()) {
         <span class="tx-foot__far">
@@ -250,4 +277,6 @@
   }
 </ams-drawer>
 
-<ams-reason-dialog [title]="reasonTitle()" [description]="reasonDescription()" [confirmLabel]="reasonConfirm()" />
+<ams-reason-dialog [title]="reasonTitle()" [description]="reasonDescription()" [confirmLabel]="reasonConfirm()" [maxLength]="reasonMax" />
+<ams-leave-confirm />
+<app-change-fund-dialog [ask]="moving()" (closed)="moving.set(null)" (changed)="onFundChanged()" />

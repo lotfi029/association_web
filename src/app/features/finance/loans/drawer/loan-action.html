@@ -1,0 +1,63 @@
+<fieldset class="ln-form" [disabled]="busy()" [attr.data-testid]="'loan-' + kind() + '-form'">
+  @switch (kind()) {
+    @case ('payout') {
+      <h3 class="ln-h">صرف القرض</h3>
+      <div class="formgrid">
+        <ams-field label="الحساب" kind="select" hint="يُصرف القرض من مال صندوق القرض الحسن في هذا الحساب" [options]="accountOptions()" [value]="account()" (valueChange)="account.set($event)" />
+        @if (!waiting()) {
+          <ams-field label="تاريخ الصرف" kind="date" [(value)]="payoutDate" />
+          <ams-field label="المرجع" [optional]="true" [(value)]="reference" />
+        }
+      </div>
+      @if (accountEmpty()) {
+        <app-loan-setup-hint [line]="hints().byKey.account" />
+      }
+      <p class="hint">{{ waiting() ? 'مستند الصرف محفوظ وينتظر الحساب فقط: اختره ليُرحَّل ويخرج المال.' : 'يُصرف القرض ويُرحّل مستنده في خطوة واحدة.' }}</p>
+    }
+    @case ('contact') {
+      <h3 class="ln-h">تسجيل تواصل</h3>
+      <div class="formgrid">
+        <ams-field label="سبب التواصل" kind="select" [options]="reasonOptions" [value]="contactReason()" (valueChange)="contactReason.set($event)" />
+        <ams-field label="النتيجة" kind="select" [options]="outcomeOptions" [value]="contactOutcome()" (valueChange)="contactOutcome.set($event)" />
+        <ams-field label="متابعة في" kind="date" [optional]="true" [(value)]="followUp" />
+        <ams-field label="ملاحظة" [optional]="true" [(value)]="contactNote" />
+      </div>
+    }
+    @case ('writeoff') {
+      <div class="ln-box ln-box--danger" data-testid="loan-writeoff-warning">
+        <strong>إعفاء من الباقي: {{ money(detail().loan.figures.remaining) }}</strong>
+        <span>لا يُطالَب المقترض به بعد ذلك، ولا يتحرك مال. يُسجَّل الإعفاء فور الضغط.</span>
+      </div>
+      <ams-field label="السبب" kind="textarea" hint="إجباري — يظهر في التقارير" [(value)]="why" />
+      <div>
+        <ams-file-drop label="المستند (اختياري)" [disabled]="busy()" (fileSelected)="file.set($event)" (cleared)="file.set(null)" />
+      </div>
+    }
+    @case ('reverse') {
+      <div class="ln-box" data-testid="loan-reverse-warning">
+        <strong>عكس الإعفاء من {{ money(detail().loan.writtenOffAmount) }}</strong>
+        <span>يعود القرض كما كان قبل الإعفاء، ويُطالَب المقترض بالباقي. لا يتحرك مال.</span>
+      </div>
+      <ams-field label="سبب العكس" kind="textarea" hint="إجباري — يظهر في السجل" [(value)]="why" />
+    }
+    @default {
+      <h3 class="ln-h">{{ kind() === 'opening' ? 'تعديل البيانات الافتتاحية' : 'تعديل القرض' }}</h3>
+      @if (kind() === 'opening') {
+        <p class="hint">ممكن ما دام لم يُسجل على القرض تحصيل ولا إعفاء في النظام.</p>
+      }
+      <div class="formgrid">
+        @if (kind() === 'opening') {
+          <ams-field label="ما تم تحصيله حتى الآن" hint="صفر أو أكثر وأقل من صافي المستحق" [(value)]="collected" />
+          <ams-field label="حتى تاريخ" kind="date" hint="لا يسبق تاريخ التنفيذ ولا يتجاوز اليوم" [(value)]="asOf" />
+        }
+        <ams-field label="اسم المشروع" kind="select" [options]="projectOptions()" [value]="project()" (valueChange)="project.set($event)" />
+        <ams-field label="تاريخ التسجيل" kind="date" [(value)]="registration" />
+        <ams-field label="تعديل تاريخ التنفيذ (اختياري)" kind="date" [optional]="true" [(value)]="override" />
+        <ams-field label="اسم الضامن" [optional]="true" [(value)]="guarantor" />
+        <ams-field label="الرقم القومي للضامن" [optional]="true" [(value)]="guarantorNid" />
+        <ams-field label="تليفون الضامن" [optional]="true" [(value)]="guarantorPhone" />
+        <ams-field class="formgrid__full" label="ملاحظات" kind="textarea" [optional]="true" [(value)]="notes" />
+      </div>
+    }
+  }
+</fieldset>

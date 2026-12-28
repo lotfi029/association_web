@@ -431,7 +431,7 @@ describe('a line\'s materials and costs, edited in their rows', () => {
     });
 
     it('a refused removal says why in its row', async () => {
-      const why = 'دُفعت التكلفة من صندوق البند.';
+      const why = 'دُفعت التكلفة.';
       await open('cost', { costs: [cost()], refuse: { [`DELETE ${COSTS}/c1`]: why } });
       await row().press('إزالة');
       w.costs = [cost({ paymentStatus: 'Approved' })];
@@ -443,13 +443,6 @@ describe('a line\'s materials and costs, edited in their rows', () => {
     it('a cancelled line takes no cost and no change, but one can still be removed', async () => {
       await open('cost', { status: 'Cancelled', costs: [cost()] });
       expect(page.byId('other-cost-add')).toBeNull();
-      expect(row().buttons()).toEqual(['إزالة']);
-    });
-
-    it('a line with no fund says so instead of offering a call that is refused', async () => {
-      await open('cost', { status: 'Draft', fundId: null, costs: [cost({ paymentStatus: 'Rejected' })] });
-      expect(page.byId('other-cost-add')).toBeNull();
-      expect(words(page.byId('other-cost-no-fund'))).toContain('صندوق');
       expect(row().buttons()).toEqual(['إزالة']);
     });
   });

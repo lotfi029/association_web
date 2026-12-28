@@ -26,10 +26,10 @@ export interface MenuItem {
         <ams-icon name="plus" [size]="16" />{{ items()[0].label }}
       </a>
     } @else if (items().length > 0) {
-      <button type="button" class="ams-menu-button__btn" [class.ams-menu-button__btn--secondary]="variant() === 'secondary'" [attr.aria-expanded]="open()" aria-haspopup="true" (click)="open.set(!open())" [attr.data-testid]="testId()">
+      <button type="button" class="ams-menu-button__btn" [class.ams-menu-button__btn--secondary]="variant() === 'secondary'" [disabled]="disabled()" [attr.aria-expanded]="open()" aria-haspopup="true" (click)="open.set(!open())" [attr.data-testid]="testId()">
         <ams-icon [name]="icon()" [size]="16" />{{ label() }}<ams-icon name="chevronD" [size]="14" />
       </button>
-      <div class="ams-menu-button__pop" role="group" [attr.aria-label]="label()" [hidden]="!open()">
+      <div class="ams-menu-button__pop" [class.ams-menu-button__pop--up]="up()" role="group" [attr.aria-label]="label()" [hidden]="!open()">
         @for (item of items(); track item.id) {
           @if (item.path !== null) {
             <a class="ams-menu-button__item" [routerLink]="item.path" [queryParams]="item.query" [attr.data-action-id]="item.id" (click)="open.set(false)">
@@ -65,6 +65,9 @@ export class AmsMenuButton {
   readonly icon = input<IconName>('plus');
   readonly variant = input<'primary' | 'secondary'>('primary');
   readonly testId = input<string | null>(null);
+  readonly disabled = input(false);
+  /** Opens upwards: the button is at the foot of a window. */
+  readonly up = input(false);
   /** FC W4: a command item (`path: null`) was chosen. */
   readonly selected = output<string>();
   protected readonly open = signal(false);

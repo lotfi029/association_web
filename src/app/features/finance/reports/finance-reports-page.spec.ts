@@ -4,7 +4,8 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { NEVER, Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RECORD_WINDOW, RecordRef } from '@core/nav/record-window';
+import { datePresetRange, todayCairo } from '@core/date/date';
+import { RECORD_WINDOW,RecordRef } from '@core/nav/record-window';
 import { PermissionService } from '@core/permissions/permission.service';
 import { TYPING_DELAY_MS } from '@core/report/report-query';
 import { shown } from '@util/shown.fixture';
@@ -85,14 +86,14 @@ describe('FinanceReportsPage', () => {
     expect(reportCalls('account-statement')).toEqual([]);
   });
 
-  it('another fund clears the account, which belongs to one fund', async () => {
+  it('another fund keeps the account, which serves every fund', async () => {
     const { el, settle } = await open('r=register&f.fundId=F1&f.accountId=A1');
     const fund = el.querySelector<HTMLSelectElement>('[data-filter="fundId"] select')!;
     fund.value = 'F2';
     fund.dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
     expect(address()['f.fundId']).toBe('F2');
-    expect(address()['f.accountId']).toBeUndefined();
+    expect(address()['f.accountId']).toBe('A1');
   });
 
   it('a change names the header fund in the address though it is «كل الصناديق» for this user', async () => {
@@ -104,6 +105,26 @@ describe('FinanceReportsPage', () => {
     expect(address()).toMatchObject({ 'f.type': 'Income', 'f.fundId': '' });
     expect(address()['f.from']).toMatch(/^\d{4}-\d{2}-01$/);
     expect(address()['f.accountId']).toBeUndefined();
+  });
+
+  it('a ready period of the summary is one request and stays marked; other dates mark none; no other report has them', async () => {
+    const { harness, el, settle } = await open('r=summary');
+    const marked = () => [...el.querySelectorAll('[data-testid="report-preset"] [aria-checked="true"]')].map((b) => b.getAttribute('data-segment'));
+    expect(marked()).toEqual(['thisMonth']);
+    const before = reportCalls('summary').length;
+    el.querySelector<HTMLButtonElement>('[data-testid="report-preset"] [data-segment="lastMonth"]')!.click();
+    await settle();
+    await settle();
+    const { from, to } = datePresetRange('lastMonth', todayCairo());
+    expect(address()).toMatchObject({ 'f.from': from, 'f.to': to });
+    expect(reportCalls('summary').slice(before).map((c) => [c.params.get('from'), c.params.get('to')])).toEqual([[from, to]]);
+    expect(marked()).toEqual(['lastMonth']);
+    await harness.navigateByUrl('/reports?m=finance&r=summary&f.from=2026-01-05&f.to=2026-01-09');
+    await settle();
+    expect(marked()).toEqual([]);
+    await harness.navigateByUrl('/reports?m=finance&r=cash');
+    await settle();
+    expect(el.querySelector('[data-testid="report-preset"]')).toBeNull();
   });
 
   it('a paged report asks once for the rows the window holds, and offers at most the 200 its endpoint gives', async () => {
@@ -145,10 +166,10 @@ describe('FinanceReportsPage', () => {
       expect(opened).toEqual([{ kind: 'account', id: 'a2' }]);
     });
 
-    const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', createdAtUtc: '2026-12-01T10:00:00Z' };
+    const doc = { id: 't1', number: 'TX-1', type: 'Income', status: 'Approved', date: '2026-12-01', amount: 1, fundNameAr: 'صندوق', source: 'Kitchen', createdAtUtc: '2026-12-01T10:00:00Z' };
     const sorting = (el: Element) => [...el.querySelectorAll('th button')].map((b) => b.textContent!.replace(/[↕↑↓]/, '').trim());
 
-    it('the register has the document first, its state in a pill, and every title sorts, who did it included', async () => {
+    it('the register has the document first, its state in a pill, and every title but «المصدر» sorts, who did it included', async () => {
       answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc], totalCount: 1 }) : null);
       const { el, settle } = await open('r=register');
       await settle();
@@ -157,6 +178,23 @@ describe('FinanceReportsPage', () => {
       expect(sorting(el)).toEqual(['المستند', 'الحالة', 'التاريخ', 'المبلغ', 'الصندوق', 'الحساب', 'البند', 'آلي', 'يحتاج مراجعة', 'أنشأه', 'أرسله', 'رحّله', 'رفضه', 'ألغاه']);
       el.querySelector<HTMLElement>('tbody .ams-name__open')!.click();
       expect(opened).toEqual([{ kind: 'transaction', id: 't1' }]);
+    });
+
+    it('the register says where each document came from and asks for one source; an API that does not send it shows «—»', async () => {
+      answer = (req) => (req.url.endsWith('/register') ? ok({ rows: [doc, { ...doc, id: 't2', number: 'TX-2', source: undefined }], totalCount: 2 }) : null);
+      const { el, settle } = await open('r=register');
+      await settle();
+      const titles = [...el.querySelectorAll('thead th')].map((t) => t.textContent!.replace(/[↕↑↓]/, '').trim());
+      const at = titles.indexOf('المصدر');
+      expect(titles[at - 1]).toBe('يحتاج مراجعة');
+      expect([...el.querySelectorAll('tbody tr')].map((r) => r.children[at].textContent!.trim())).toEqual(['المطبخ', '—']);
+      const source = el.querySelector<HTMLSelectElement>('[data-filter="source"] select')!;
+      expect([...source.options].map((o) => o.textContent!.trim())).toEqual(['كل المصادر', 'المخزن', 'المطبخ', 'احتياجات الأسر', 'الكفالات', 'القرض الحسن', 'إدخال يدوي']);
+      source.value = 'Loans';
+      source.dispatchEvent(new Event('change', { bubbles: true }));
+      await settle();
+      expect(address()['f.source']).toBe('Loans');
+      expect(reportCalls('register').at(-1)!.params.get('source')).toBe('Loans');
     });
 
     it('a pressed title of the register is one request, from page 1, and the rows stay as they come', async () => {
@@ -224,6 +262,15 @@ describe('FinanceReportsPage', () => {
       expect(tables.map((t) => t.querySelectorAll('th button').length)).toEqual([0, 0, 3]);
       expect([...tables[2].querySelectorAll('tbody td:first-child')].map((c) => !!c.querySelector('button'))).toEqual([true, false]);
     });
+  });
+
+  it("the loan fund's report is not asked for when that fund is not the person's", async () => {
+    const mine = { has: (p: string) => p !== 'Finance.Funds.AllFunds', hasAny: () => true, employeeId: () => null };
+    TestBed.overrideProvider(PermissionService, { useValue: mine });
+    const { el, settle } = await open('r=loan-fund');
+    await settle();
+    expect(calls.some((c) => c.url.endsWith('/fund-summary'))).toBe(false);
+    expect(el.textContent).toContain('صندوق القرض الحسن خارج صناديقك.');
   });
 
   describe('retyping a date slowly', () => {
@@ -327,12 +374,12 @@ describe('FinanceReportsPage', () => {
       const { el, button } = await open('r=register');
       await shown(el, () => button('طباعة')?.disabled === false);
       const onScreen = view.mock.calls.length;
-      expect(view.mock.calls[0][1]).toEqual({ headerFundId: null });
+      expect(view.mock.calls[0][1]).toEqual({ headerFundId: null, pockets: false });
       const printed = new Promise<void>((resolve) => print.mockImplementation(() => resolve()));
       button('طباعة').click();
       await printed;
       expect(view.mock.calls.length).toBeGreaterThanOrEqual(onScreen + 3);
-      for (const [, context] of view.mock.calls) expect(context).toEqual({ headerFundId: null });
+      for (const [, context] of view.mock.calls) expect(context).toEqual({ headerFundId: null, pockets: false });
     });
 
     it('a page that fails shows the server\'s own message and prints nothing', async () => {

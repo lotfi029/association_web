@@ -88,7 +88,6 @@ export const ENUM_LABELS = {
     'Finance.Transactions': 'الحركات',
     // R2W0: Finance rev. 2
     'Finance.Loans': 'القرض الحسن',
-    'Finance.Entries': 'التسويات البسيطة',
     'Finance.Settings': 'إعدادات الحسابات',
     // SPN: the sponsorship engine (`Beneficiaries.*`).
     'Beneficiaries.Sponsorships': 'الكفالات',
@@ -184,6 +183,10 @@ export const ENUM_LABELS = {
     Accountant: 'محاسب',
     FinanceManager: 'مدير مالي',
     LoansOfficer: 'مسؤول القروض',
+    Auditor: 'مراجع داخلي',
+    BeneficiaryOfficer: 'باحث اجتماعي',
+    BeneficiariesManager: 'مدير شؤون المستفيدين',
+    SponsorshipOfficer: 'مسؤول الكفالات',
   },
   /** KS-W1 (D8): HR `EmploymentStatus` as sent in `RoleMember.employmentStatus`. */
   employmentStatus: {
@@ -262,6 +265,8 @@ export const ENUM_LABELS = {
   // ─── W8–W11 Finance (prototype v3.5 `fin` maps; the API sends the enum names, Finance.Domain/Enums) ─────────────
   // R2W0: the API wording wins (`FinanceEnumLabels.cs:69-78`) — «آخر», and the applies-to labels below.
   fundKind: { General: 'عام', Kitchen: 'المطبخ', Other: 'آخر', Loan: 'القرض الحسن' },
+  /** `FundModule`: the module whose documents belong to the fund. */
+  fundModule: { Inventory: 'المخزن', Kitchen: 'المطبخ', Needs: 'احتياجات الأسر', Sponsorships: 'الكفالات', Loans: 'القرض الحسن' },
   accountType: { Cash: 'خزينة نقدية', Bank: 'حساب بنكي' },
   categoryDirection: { Income: 'إيراد', Expense: 'مصروف' },
   /** prototype `FAPT` */
@@ -276,6 +281,7 @@ export const ENUM_LABELS = {
     Income: 'قبض',
     Expense: 'صرف',
     Transfer: 'تحويل',
+    FundTransfer: 'تحويل بين الصناديق',
     Adjustment: 'تسوية فرق',
     Reversal: 'عكس',
   },
@@ -286,6 +292,15 @@ export const ENUM_LABELS = {
     Approved: 'مُرحّل',
     Rejected: 'مرفوض',
     Cancelled: 'ملغي',
+  },
+  /** «المصدر»: the module a finance document came from. */
+  transactionSource: {
+    Inventory: 'المخزن',
+    Kitchen: 'المطبخ',
+    Needs: 'احتياجات الأسر',
+    Sponsorships: 'الكفالات',
+    Loans: 'القرض الحسن',
+    Manual: 'إدخال يدوي',
   },
   /** prototype `PM` */
   paymentMethod: {
@@ -306,6 +321,8 @@ export const ENUM_LABELS = {
     AdjustmentOut: 'تسوية فرق (عجز)',
     ReversalIn: 'عكس (وارد)',
     ReversalOut: 'عكس (صادر)',
+    FundOut: 'تحويل إلى صندوق آخر',
+    FundIn: 'تحويل من صندوق آخر',
   },
   /** `TransactionHistoryItem.kind` */
   transactionHistoryKind: { Status: 'تغيير الحالة', Audit: 'تعديل' },
@@ -450,34 +467,8 @@ export const ENUM_LABELS = {
     WillRenew: 'سيجدد',
     WillStop: 'سيتوقف',
   },
-  entryTemplate: {
-    Bill: 'فاتورة لم تُدفع',
-    OwedToUs: 'مبلغ مستحق لنا',
-    Retype: 'تصحيح نوع عملية',
-    Opening: 'أرصدة البداية',
-    Forgive: 'إعفاء',
-    Free: 'تسوية حرة',
-    Payroll: 'مستحقات الرواتب',
-  },
-  entryPlace: {
-    ExpenseType: 'نوع صرف',
-    IncomeType: 'نوع وارد',
-    WeOwe: 'مستحقات علينا',
-    OwedToUs: 'مستحقات لنا',
-    Assets: 'الأصول الثابتة',
-    Loans: 'قروض لدى المستفيدين',
-    Opening: 'أرصدة البداية',
-  },
-  entryStatus: {
-    Draft: 'مسودة',
-    Pending: 'بانتظار الترحيل',
-    Approved: 'مُرحّلة',
-    Rejected: 'مرفوضة',
-    Cancelled: 'ملغاة',
-    Reversed: 'معكوسة',
-  },
   // RAP (2026-12): assetSource / assetStatus / disposalType / payrollStatus left with their screens (twin of
-  // FinanceEnumLabels.cs). The categoryKind / entryTemplate / entryPlace words above stay: old rows still show them.
+  // FinanceEnumLabels.cs). The categoryKind words above stay: old rows still show them.
   // KXW-0 (FR-017): copied verbatim from association_api `Kitchen.Infrastructure/Endpoints/KitchenCsvLabels.cs`
   // (`ExtraKinds`, `ExtraReasons`, `ExtraCharges`, `ExtraSourceStatuses`; the status words from its `Statuses`).
   /** `Kitchen.Domain/Enums/ExtraEnums.cs` `ExtraKind`. */
@@ -659,25 +650,8 @@ export const ENUM_LABELS = {
     OrderNotDraft: 'تعذّر الشراء: أمر الشراء لم يعد مسودة',
   },
   kitchenSpendKind: { Materials: 'مواد خام', Labour: 'عمالة', Gas: 'غاز', Other: 'أخرى' },
-  // PTY (party accounts): twins of the API's FinanceEnumLabels (PartyType / PartyLedgerKind / PartyStatus / PartyDirection)
-  // and association_docs modules/finance/party-accounts/05-web.md «Labels» - an Arabic change updates both repos.
-  partyType: { Sponsor: 'كفيل', Family: 'أسرة', Association: 'الجمعية' },
-  partyLedgerKind: {
-    Payment: 'دفعة كفالة',
-    Donation: 'تبرع',
-    GeneralIncome: 'إيراد عام',
-    Spending: 'صرف',
-    Received: 'استلم',
-    Loan: 'قرض',
-    LoanRepaid: 'سداد قرض',
-    ChargedForOther: 'صرف عن غيره',
-    Move: 'نقل بين الجيوب',
-    Reversal: 'عكس',
-  },
-  partyStatus: { Active: 'نشط', Closed: 'مغلق' },
-  partyDirection: { In: 'وارد', Out: 'صادر' },
-  /** The execute body's `choice` (decision 12). */
-  chargeChoice: { Own: 'من رصيده', AssociationPaysRest: 'الباقي من أموال الجمعية' },
+  /** What named a family on a document it received money by (`GET /api/finance/families/{id}/payments`; web-only words). */
+  familyPaymentSource: { Direct: 'صرف مباشر', Need: 'احتياج', Sponsorship: 'كفالة', Loan: 'قرض حسن' },
   /** An SPN payment's / order's state in Finance (`financeState` on the SPN lists) - twin of the API's SponsorshipDocumentState labels. */
   financeState: { Waiting: 'بانتظار الترحيل', Posted: 'مُرحّل', Rejected: 'مرفوض في المالية', Cancelled: 'أُلغي في المالية', Reversed: 'معكوس' },
 } as const satisfies Record<string, Record<string, string>>;

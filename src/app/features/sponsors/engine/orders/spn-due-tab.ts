@@ -6,7 +6,7 @@ import { money } from '@core/format/format';
 import { PermissionService } from '@core/permissions/permission.service';
 import { BeneficiariesPermissions } from '@core/permissions/permissions';
 import { SpnApiService } from '@data/sponsors/spn-api.service';
-import type { SpnDueRow } from '@data/sponsors/models/spn.model';
+import type { SpnDueList, SpnDueRow } from '@data/sponsors/models/spn.model';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsDateRange } from '@ui/field/date-range';
@@ -20,7 +20,7 @@ import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
 import { AmsPill } from '@ui/pill/pill';
-import { addDays, formatDateOnly, inclusiveDayCount, todayCairo } from '@util/date';
+import { formatDateOnly, inclusiveDayCount, todayCairo } from '@util/date';
 import { safeRxResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { SpnLookupPicker, type SpnSearch } from '../spn-lookup-picker';
@@ -37,8 +37,28 @@ export function lateDaysText(days: number): string {
 }
 
 /**
+ * «إجمالي المستحق»: the money of every due row - cash, held and in-kind (an in-kind row's amount is its value). `cashTotal` leaves
+ * out held and in-kind rows, so the API sends `dueTotal`. An older one does not: the rows are added up here, and when the server cut
+ * the list (10,000 rows) no sum is shown.
+ */
+function totalDueKpi(d: SpnDueList): KpiItem {
+  const sum = (rows: readonly SpnDueRow[]): number => rows.reduce((s, r) => s + r.amount, 0);
+  const cut = d.rows.length < d.total;
+  const total = d.dueTotal ?? (cut ? null : sum(d.rows));
+  const goods = d.rows.filter((r) => r.kind === 'Goods');
+  return {
+    key: 'total',
+    label: 'إجمالي المستحق',
+    value: money(total),
+    detail: total === null ? 'البنود أكثر من أن تُجمع هنا - ضيّق الفترة' : goods.length && !cut ? `منه قيمة العيني: ${money(sum(goods))}` : null,
+  };
+}
+
+/**
  * SPN «المستحق» (`GET /api/spn/due`): what the sponsorships owe their beneficiaries in a date range, with who funds each row.
- * Picking rows of ONE sponsorship and ONE kind prepares a disbursement order (`POST /api/spn/orders`). A held row can't be picked.
+ * Picking rows of ONE sponsorship and ONE kind prepares a disbursement order (`POST /api/spn/orders`), held rows
+ * included: what the pocket lacks is asked for when the order is executed.
+ * association_docs#138: nothing here says what the fund has - its check needs a saved order, whose window opens next and says it.
  * BRD: with `now` it is the «كفالات حان صرفها» card of «المطلوب الآن» - everything due up to today, no filters, the
  * sponsorship's name opening its window (`sponsorshipPicked`); the order is prepared the same way.
  */
@@ -53,7 +73,6 @@ export function lateDaysText(days: number): string {
       @if (!now()) {
       <div class="toolbar">
         <app-spn-lookup-picker label="الكفالة" [search]="sponsorshipSearch" [(value)]="sponsorshipId" [(selectedLabel)]="sponsorshipLabel" />
-        <ams-field kind="select" label="الصندوق" [options]="fundOptions()" [(value)]="fundId" />
         <ams-date-range fromLabel="من تاريخ" toLabel="إلى تاريخ" [(from)]="from" [(to)]="to" />
         <ams-field kind="select" label="النوع" [options]="kindOptions" [(value)]="kind" />
       </div>
@@ -87,9 +106,7 @@ export function lateDaysText(days: number): string {
               [cellText]="cellText"
             >
               <ng-template amsCellTemplate="pick" let-row>
-                @if (row.funding !== 'Held') {
-                  <input type="checkbox" class="ams-checkbox" [checked]="selected().has(keyOf(row))" [disabled]="!pickable(row)" (change)="toggle(row, $any($event.target).checked)" [attr.aria-label]="'اختيار ' + row.needNumber" />
-                }
+                <input type="checkbox" class="ams-checkbox" [checked]="selected().has(keyOf(row))" [disabled]="!pickable(row)" (change)="toggle(row, $any($event.target).checked)" [attr.aria-label]="'اختيار ' + row.needNumber" />
               </ng-template>
               <ng-template amsCellTemplate="sponsorship" let-row><span dir="ltr">{{ row.sponsorshipNumber }}</span></ng-template>
               <ng-template amsCellTemplate="name" let-row>
@@ -115,16 +132,8 @@ export function lateDaysText(days: number): string {
 
     <ams-dialog [(open)]="orderOpen" title="إعداد أمر صرف" size="sm" saveLabel="إعداد" [busy]="busy()" (saved)="createOrder()" testId="spn-order-create">
       <p>{{ selected().size }} بندًا من كفالة <span dir="ltr">{{ pickedSponsorship() }}</span> — {{ money(selectedTotal()) }}</p>
-      @if (pickedFund(); as fm) {
-        <p class="muted" data-testid="spn-order-fund">
-          رصيد صندوق «{{ fm.fundNameAr }}» الآن: {{ money(fm.balance) }}
-          @if (first()?.kind === 'Cash' && fm.balance < selectedTotal()) {
-            <span class="late-value"> — لا يكفي لهذا الأمر الآن، ويُرفض التنفيذ إن بقي كذلك.</span>
-          }
-        </p>
-      }
       <ams-field kind="textarea" label="ملاحظات (اختياري)" [(value)]="notes" />
-      <p class="muted">يُعتمد الأمر من شخص آخر، ثم يُنفّذ بعد التحقق من رصيد الصندوق.</p>
+      <p class="muted">بعد الإعداد يُنفّذ الأمر من نافذته، ويُصرف من جيب البرنامج.</p>
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
@@ -150,17 +159,12 @@ export class SpnDueTab {
 
   protected readonly canPrepare = computed(() => this.permissions.has(BeneficiariesPermissions.SponsorOrders.Prepare));
   protected readonly kindOptions: readonly FieldOption[] = [{ value: '', label: 'الكل' }, ...options('spnNature', ['Cash', 'Goods'])];
-  private readonly funds = safeRxResource({ params: () => ({}), stream: () => this.api.funds(false) });
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
-    { value: '', label: 'كل الصناديق' },
-    ...(this.funds.value() ?? []).map((f) => ({ value: f.id, label: f.nameAr })),
-  ]);
 
   protected readonly sponsorshipId = signal<string | null>(null);
   protected readonly sponsorshipLabel = signal<string | null>(null);
-  protected readonly fundId = signal<string | null>('');
-  protected readonly from = signal(todayCairo());
-  protected readonly to = signal(addDays(todayCairo(), 30));
+  /** Opens on everything due up to today: overdue rows count, and the API answers none after today. */
+  protected readonly from = signal('');
+  protected readonly to = signal(this.today);
   protected readonly kind = signal<string | null>('');
 
   protected readonly sponsorshipSearch: SpnSearch = async (text) => {
@@ -171,8 +175,8 @@ export class SpnDueTab {
   protected readonly due = safeRxResource({
     params: () =>
       this.now()
-        ? { sponsorshipId: null, fundId: null, from: null, to: this.today, kind: null }
-        : { sponsorshipId: this.sponsorshipId(), fundId: this.fundId() || null, from: this.from() || null, to: this.to() || null, kind: this.kind() || null },
+        ? { sponsorshipId: null, from: null, to: this.today, kind: null }
+        : { sponsorshipId: this.sponsorshipId(), from: this.from() || null, to: this.to() || null, kind: this.kind() || null },
     stream: ({ params }) => {
       this.selected.set(new Map());
       return this.api.due(params);
@@ -188,7 +192,7 @@ export class SpnDueTab {
   protected readonly fitSize = signal<number | null>(null);
   private readonly rows = computed(() => this.due.value()?.rows ?? []);
   protected readonly paging: PagingQuery = new PagingQuery(
-    () => [this.sponsorshipId(), this.fundId(), this.from(), this.to(), this.kind()],
+    () => [this.sponsorshipId(), this.from(), this.to(), this.kind()],
     // The card of «المطلوب الآن» shares its page with other cards: a fixed 10 rows, not what fits the screen.
     { total: (): number => this.rows().length, fit: () => (this.now() ? 10 : this.fitSize()) },
   );
@@ -246,23 +250,7 @@ export class SpnDueTab {
     return row.day > this.today ? formatDateOnly(row.day) : lateDaysText(this.lateDays(row));
   }
 
-  /** «رصيد الصندوق»: the chosen fund's balance now (`GET /api/spn/funds/{id}/money`). */
-  private readonly fundMoney = safeRxResource({
-    params: () => (this.fundId() ? { id: this.fundId() as string } : undefined),
-    stream: ({ params }) => this.api.fundMoney(params.id),
-  });
-  /** The fund of the picked rows, read when the order window opens. */
-  private readonly orderFundId = signal<string | null>(null);
-  private readonly orderFund = safeRxResource({
-    params: () => (this.orderFundId() ? { id: this.orderFundId() as string } : undefined),
-    stream: ({ params }) => this.api.fundMoney(params.id),
-  });
-  protected readonly pickedFund = computed(() => (this.orderFundId() ? this.orderFund.value() : undefined));
-
   protected openOrder(): void {
-    const id = this.first()?.fundId ?? null;
-    if (id && id === this.orderFundId()) this.orderFund.reload();
-    else this.orderFundId.set(id);
     this.error.set('');
     this.orderOpen.set(true);
   }
@@ -270,13 +258,11 @@ export class SpnDueTab {
   protected readonly kpis = computed<readonly KpiItem[]>(() => {
     const d = this.due.value();
     if (!d) return [];
-    const fm = this.fundMoney.value();
     return [
-      { key: 'total', label: 'إجمالي المستحق', value: money(d.total) },
+      totalDueKpi(d),
       { key: 'cash', label: 'منه نقدي', value: money(d.cashTotal) },
       { key: 'held', label: 'معلّق (بلا تمويل)', value: money(d.heldTotal), tone: d.heldTotal > 0 ? 'warn' : null },
       { key: 'rows', label: 'البنود', value: String(d.rows.length) },
-      ...(fm ? [{ key: 'fund', label: 'رصيد الصندوق', value: money(fm.balance) }] : []),
     ];
   });
 
@@ -288,7 +274,7 @@ export class SpnDueTab {
   /** Only rows of the first picked row's sponsorship and kind can join it (one order = one sponsorship, one kind). */
   protected pickable(r: SpnDueRow): boolean {
     const f = this.first();
-    if (!this.canPrepare() || r.funding === 'Held') return false;
+    if (!this.canPrepare()) return false;
     return !f || (f.sponsorshipId === r.sponsorshipId && f.kind === r.kind);
   }
 

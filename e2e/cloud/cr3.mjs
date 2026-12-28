@@ -4,14 +4,14 @@
 // account, two borrowers + loans through the wizard / the API; one employee login gets the kproof password. Nothing is
 // deleted. Stubbed responses never reach the API.
 //
-// 1  WEBF-1: the wizard's POST works, the GET after it fails once → a second «حفظ» click registers nothing; psql: 1 loan.
+// 1  WEBF-1: the new loan's POST works, the GET after it fails once → a second press registers nothing; psql: 1 loan.
 // 2, 3  (WEBF-5, WEBF-6: the leave list and the leave request form) were removed with leaves (HR-REDESIGN).
 // 4  WEBF-9: in the collect dialog, «حفظ» is disabled during the 300 ms after the amount changes.
 // 5  WEBF-10: a borrower read that fails shows an Arabic message.
 
 import { WEB_URL, Proof, launch, log, login, signInOnPage } from './login.mjs';
 import { must, tokenFor } from './api.mjs';
-import { field, fundedAccount, loanWorld, newTag, nid, payOut, registerLoan } from './r2lib.mjs';
+import { field, fillTerms, fundedAccount, loanWorld, NEW_LOAN, newTag, nid, payOut, pickBorrower, pressNewLoan, registerLoan } from './r2lib.mjs';
 import { sleep, sql1 } from './crlib.mjs';
 
 const proof = new Proof('cr3');
@@ -31,15 +31,10 @@ try {
     await registerLoan('LoansOfficer', world, { name: `KPROOF-مستفيد ${TAG}`, nationalId });
     const lo = await login(browser, 'LoansOfficer');
     await lo.page.goto(`${WEB_URL}/finance/loans?tab=loans&new=1`);
-    await lo.page.waitForSelector('[data-testid="wizard-step-borrower"]');
-    await field(lo.page, '[data-testid="wizard-step-borrower"]', 'الرقم القومي', nationalId);
-    await lo.page.click('[data-testid="wizard-lookup"]');
-    await sleep(1500); // an existing borrower: the lookup finds them (no new-borrower form)
-    await lo.page.click('[data-testid="wizard-next"]');
-    await field(lo.page, '[data-testid="wizard-step-funding"]', 'نوع التمويل', world.product);
-    await field(lo.page, '[data-testid="wizard-step-funding"]', 'اسم المشروع', world.project);
-    await lo.page.click('[data-testid="wizard-next"]');
-    await lo.page.waitForSelector('[data-testid="wizard-sentence"]');
+    await lo.page.waitForSelector('[data-testid="new-loan-borrower"]');
+    const how = await pickBorrower(lo.page, world, nationalId);
+    proof.check('WEBF-1: the search finds the existing borrower', how === 'found', how);
+    await fillTerms(lo.page, world, { account });
     const posts = [];
     lo.page.on('response', (r) => { if (r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/finance/loans') posts.push(r.status()); });
     let failed = 0;
@@ -50,23 +45,14 @@ try {
       }
       return route.fallback();
     });
-    await lo.page.click('[data-testid="wizard-save"]');
+    await pressNewLoan(lo.page, { opens: false });
     await sleep(2500);
-    // A second «حفظ», walking back to it if the wizard moved (a retried POST answers NationalIdTaken → step 1, borrower found).
-    for (let i = 0; i < 4; i++) {
-      const save = lo.page.locator('[data-testid="wizard-save"]');
-      if ((await save.count()) && (await save.isVisible())) {
-        if (await save.isEnabled()) await save.click();
-        break;
-      }
-      const next = lo.page.locator('[data-testid="wizard-next"]');
-      if (!(await next.count()) || !(await next.isEnabled())) break;
-      await next.click();
-      await sleep(800);
-    }
+    // A second press, if the window is still there.
+    const save = lo.page.locator(`${NEW_LOAN} [data-testid="dialog-save"] button`);
+    if ((await save.count()) && (await save.isEnabled())) await save.click();
     await sleep(2500);
     const loans = sql1(`select count(*) from fin."Loans" l join fin."Borrowers" b on b."Id" = l."BorrowerId" where b."NationalId" = '${nationalId}'`);
-    proof.check('WEBF-1: a failed read after the POST, then «حفظ» again → one new loan', loans === '2', `psql: loans for the borrower = ${loans} (1 before the wizard) (stubbed GET failures ${failed}; POST /loans statuses ${JSON.stringify(posts)}; wizard error «${(await lo.page.locator('app-loan-wizard .inline-error, [data-testid="wizard-error"]').first().textContent().catch(() => ''))?.trim()}»)`);
+    proof.check('WEBF-1: a failed read after the POST, then a second press → one new loan', loans === '2', `psql: loans for the borrower = ${loans} (1 before the window) (stubbed GET failures ${failed}; POST /loans statuses ${JSON.stringify(posts)}; the window's error «${(await lo.page.locator('[data-testid="new-loan-error"]').allTextContents()).join(' ').trim()}»)`);
     await lo.context.close();
   }
 
@@ -99,7 +85,7 @@ try {
     await lo.page.waitForLoadState('networkidle');
     await field(lo.page, '[data-testid="collect-dialog"]', 'أين وُضع المبلغ؟', account);
     await sleep(1000);
-    const saveBtn = dialog.locator('[data-testid="collect-save"] button, button[data-testid="collect-save"]').first();
+    const saveBtn = dialog.locator('[data-testid="dialog-save"] button').first();
     const enabledBefore = await saveBtn.isEnabled();
     const amount = dialog.locator('.ams-fgroup:has(label:text-is("قيمة القسط المدفوع")) input').first();
     await amount.fill('901');

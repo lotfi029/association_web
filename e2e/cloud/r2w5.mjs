@@ -7,13 +7,13 @@
 //   3. FinanceManager «تنتظر اعتمادك»: «تمت المراجعة» clears the warned collection; with RequireDifferentApprover on
 //      (set + restored) its own concurrent loan reads «أنشأتها أنت» with no button; after the restore it approves it; the `lnAppr`
 //      badge goes down after the action.
-//   4. N4: the write-off on the R2W3 KPROOF loan — LoansOfficer has no «طلب إعفاء»; FinanceManager requests; its own
-//      request reads «أنشأتها أنت»; Admin approves → «معفى»; the write-off entry reversed (another approver) → Active.
+//   4. N4: the write-off on the R2W3 KPROOF loan — LoansOfficer has no «إعفاء من الباقي»; FinanceManager writes it off in one
+//      step from the loan's page → «معفى», then reverses it there → Active.
 //   5. Home: FinanceManager's «تحتاج اعتمادك — القرض الحسن» + late-borrowers rows; N7: a role without Loans.View makes no
 //      `/loans/dashboard` call.
 import { api, must } from './api.mjs';
 import { launch, log, login, Proof, visit } from './login.mjs';
-import { field, fundedAccount, loanWorld, money, newTag, nid, payOut, today } from './r2lib.mjs';
+import { COLLECT_SAVE, field, fundedAccount, loanMenu, loanMenuIds, loanWorld, money, newTag, nid, payOut, today } from './r2lib.mjs';
 
 const proof = new Proof('r2w5');
 const browser = await launch();
@@ -90,8 +90,7 @@ try {
   proof.check('… recorded on the loan (reason Overdue — the row is late)', contacts.some((c) => c.outcome === 'Promised' && c.reason === 'Overdue'), JSON.stringify(contacts.map((c) => `${c.reason}/${c.outcome}`)));
   await proof.step(lo, 'worklist › contact outcome');
   await visit(lo.page, `/finance/loans/${loan}`);
-  await lo.page.getByRole('tab', { name: 'التواصل', exact: true }).click();
-  proof.check('… and in the loan\'s «التواصل» tab', (await lo.page.locator('[data-testid="loan-contacts"]').innerText()).includes('وعد بالسداد'), '');
+  proof.check('… and in the loan\'s «التواصل» section', (await lo.page.locator('[data-testid="loan-contacts"]').innerText()).includes('وعد بالسداد'), '');
   await proof.step(lo, 'loan page › التواصل');
   await visit(lo.page, `/finance/loans?center=${world.center}`);
   await lo.page.locator('[data-testid="worklist-collect"]').first().click();
@@ -100,7 +99,7 @@ try {
   await field(lo.page, '[data-testid="collect-dialog"]', 'قيمة القسط المدفوع', 1200);
   await lo.page.waitForTimeout(800);
   await lo.page.waitForLoadState('networkidle');
-  await lo.page.click('[data-testid="collect-save"]');
+  await lo.page.click(COLLECT_SAVE);
   await lo.page.waitForSelector('[data-testid="collect-dialog"]', { state: 'detached' });
   const warned = (await must('FinanceManager', 'GET', `/api/finance/loans/${loan}`)).payments.at(-1);
   proof.check('the worklist «تحصيل» saved a 1,200 collection needing review', warned?.needsReview === true && warned.amount === 1200, warned?.number);
@@ -158,40 +157,22 @@ try {
   // ─── 4. N4: the write-off on the R2W3 KPROOF loan ────────────────────────────────────────────────────────
   const r3 = (await must('FinanceManager', 'GET', `/api/finance/loans?search=${encodeURIComponent('KPROOF-مستفيد R2W3-')}&lifecycle=Active&page=0&pageSize=50`)).filter((l) => l.borrowerName.startsWith('KPROOF-مستفيد R2W3-')).at(-1);
   await visit(lo.page, `/finance/loans/${r3.id}`);
-  proof.check('LoansOfficer: no «طلب إعفاء» (no Loans.WriteOff)', (await lo.page.locator('[data-testid="loan-writeoff"]').count()) === 0, r3.number);
+  await lo.page.locator('[data-testid="loan-more"]').waitFor({ timeout: 10000 });
+  proof.check('LoansOfficer: no «إعفاء من الباقي» (no Loans.WriteOff)', !(await loanMenuIds(lo.page)).includes('writeoff'), r3.number);
   await proof.step(lo, 'loan page (R2W3) › no write-off');
   await visit(fm.page, `/finance/loans/${r3.id}`);
-  await fm.page.click('[data-testid="loan-writeoff"]');
+  await loanMenu(fm.page, 'writeoff');
   await field(fm.page, '[data-testid="loan-writeoff-form"]', 'السبب', 'KPROOF-R2W5 إعفاء تجربة');
   await fm.page.click('[data-testid="loan-writeoff-save"]');
-  await fm.page.waitForTimeout(1000);
-  const wo = (await must('FinanceManager', 'GET', '/api/finance/entries?template=Forgive&status=Pending&page=0&pageSize=50')).find((e) => e.loanId === r3.id);
-  proof.check('FinanceManager requested the write-off (a pending E5 entry for the loan)', !!wo, wo?.number);
-  await proof.step(fm, 'loan page › request write-off');
-  await visit(fm.page, '/finance/loans?tab=pending');
-  proof.check(
-    'its own request reads «أنشأتها أنت — يعتمدها شخص آخر» (A3)',
-    (
-      await fm.page
-        .locator(`[data-testid="pending-writeoffs"] li[data-number="${wo.number}"]`)
-        .innerText()
-    ).includes('أنشأتها أنت'),
-    '',
-  );
-  await proof.step(fm, 'pending › own write-off');
-  const ad = await login(browser, 'Admin');
-  await visit(ad.page, '/finance/loans?tab=pending');
-  await ad.page.locator(`[data-testid="pending-writeoffs"] li[data-number="${wo.number}"] [data-testid="approve-writeoff"]`).click();
-  await ad.page.waitForTimeout(1000);
+  await fm.page.waitForSelector('[data-testid="loan-writeoff-reverse"]', { timeout: 10000 });
   const written = await must('FinanceManager', 'GET', `/api/finance/loans/${r3.id}`);
-  await visit(fm.page, `/finance/loans/${r3.id}`);
-  proof.check('Admin approved → the loan reads «معفى»', written.loan.status === 'WrittenOff' && (await fm.page.locator('[data-testid="loan-lifecycle"]').innerText()).includes('معفى'), written.loan.status);
-  await proof.step(ad, 'pending › Admin approves the write-off');
-  const mirror = (await must('FinanceManager', 'POST', `/api/finance/entries/${wo.id}/reverse`, { reason: 'KPROOF-R2W5 إرجاع القرض لحالته (N4)' })).id;
-  const m = await must('FinanceManager', 'GET', `/api/finance/entries/${mirror}`);
-  if (m.status === 'Draft') await must('FinanceManager', 'POST', `/api/finance/entries/${mirror}/submit`, {});
-  await must('Admin', 'POST', `/api/finance/entries/${mirror}/approve`, {});
-  proof.check('N4: the write-off reversed (FinanceManager makes, Admin approves) → the loan is Active again', (await must('FinanceManager', 'GET', `/api/finance/loans/${r3.id}`)).loan.status === 'Active', '');
+  proof.check('FinanceManager writes the rest off in one step → the loan reads «معفى»', written.loan.status === 'WrittenOff' && written.writeOffs.length > 0 && (await fm.page.locator('[data-testid="loan-lifecycle"]').innerText()).includes('معفى'), written.loan.status);
+  await proof.step(fm, 'loan page › written off');
+  await fm.page.click('[data-testid="loan-writeoff-reverse"]');
+  await field(fm.page, '[data-testid="loan-reverse-form"]', 'سبب العكس', 'KPROOF-R2W5 إرجاع القرض لحالته (N4)');
+  await fm.page.click('[data-testid="loan-reverse-save"]');
+  await proof.until('N4: the write-off reversed from the loan → the loan is Active again', async () => (await must('FinanceManager', 'GET', `/api/finance/loans/${r3.id}`)).loan.status === 'Active');
+  await proof.step(fm, 'loan page › the write-off reversed');
 
   // ─── 5. Home ───────────────────────────────────────────────────────────────────────────────────────────
   await visit(fm.page, '/home');
@@ -205,7 +186,7 @@ try {
   const calls = hr.net.filter((c) => c.path.includes('/api/finance/loans/dashboard'));
   proof.check('N7: HR (no Loans.View) makes no /loans/dashboard call', calls.length === 0, `${calls.length} calls`);
   await proof.step(hr, 'home (no Loans.View)');
-  for (const s of [lo, fm, ad, hr]) await s.context.close();
+  for (const s of [lo, fm, hr]) await s.context.close();
 } catch (e) {
   proof.fail(`crash: ${e?.stack ?? e}`);
 } finally {

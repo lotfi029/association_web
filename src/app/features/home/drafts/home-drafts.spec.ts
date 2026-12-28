@@ -13,7 +13,6 @@ const text = (el: Element | null | undefined): string => (el?.textContent ?? '')
 const URLS = {
   documents: '/api/inventory/documents',
   transactions: '/api/finance/transactions',
-  entries: '/api/finance/entries',
   lines: '/api/kitchen/production-lines',
   orders: '/api/inventory/purchase-orders',
   loans: '/api/finance/loans',
@@ -26,7 +25,6 @@ const KINDS = Object.keys(URLS) as Kind[];
 const VIEWS: Readonly<Record<Kind, string>> = {
   documents: 'Inventory.StockEntries.View',
   transactions: 'Finance.Transactions.View',
-  entries: 'Finance.Entries.View',
   lines: 'Kitchen.Production.View',
   orders: 'Inventory.PurchaseOrders.View',
   loans: 'Finance.Loans.View',
@@ -38,7 +36,6 @@ const VIEWS: Readonly<Record<Kind, string>> = {
 const FIRST_PAGE: Readonly<Record<Kind, Readonly<Record<string, string>>>> = {
   documents: { page: '0', pageSize: '200' },
   transactions: { page: '1', size: '200' },
-  entries: { page: '0', pageSize: '200' },
   lines: { page: '0', pageSize: '200' },
   orders: { page: '0', pageSize: '200' },
   loans: { page: '0', pageSize: '200' },
@@ -53,11 +50,8 @@ const doc = (over: object = {}) => ({
 });
 
 const transaction = (over: object = {}) => ({
-  id: 't1', number: 'EXP-2026-0007', type: 'Expense', status: 'Draft', date: '2026-12-02', notes: 'كهرباء المقر', counterpartyNameAr: null,
+  id: 't1', number: 'EXP-2026-0007', type: 'Expense', source: 'Manual', status: 'Draft', date: '2026-12-02', notes: 'كهرباء المقر', counterpartyNameAr: null,
   isSystemGenerated: false, createdBy: ME, createdAtUtc: '2026-12-21T09:00:00Z', ...over,
-});
-const entry = (over: object = {}) => ({
-  id: 'e1', number: 'ENT-2026-0003', template: 'Bill', status: 'Draft', date: '2026-12-22', description: 'فاتورة صيانة', isSystemGenerated: false, createdBy: ME, ...over,
 });
 const line = (over: object = {}) => ({
   id: 'l1', number: 'PL-2026-0009', status: 'Draft', plannedDate: '2026-12-23', displayNameAr: null, nameAr: null, mealNameAr: 'أرز بالدجاج', createdByEmployeeId: ME, ...over,
@@ -86,7 +80,6 @@ const lending = (over: object = {}) => ({
 const ROW: Readonly<Record<Kind, (id: string, by: string | null) => object>> = {
   documents: (id, by) => doc({ id, createdByEmployeeId: by }),
   transactions: (id, by) => transaction({ id, createdBy: by }),
-  entries: (id, by) => entry({ id, createdBy: by }),
   lines: (id, by) => line({ id, createdByEmployeeId: by }),
   orders: (id, by) => order({ id, createdByEmployeeId: by }),
   loans: (id, by) => loan({ id, createdBy: by }),
@@ -161,15 +154,12 @@ describe('HomeDrafts', () => {
   });
 
   it('names each kind of document with its number and date, and opens it', async () => {
-    await show('documents', 'transactions', 'entries', 'lines');
+    await show('documents', 'transactions', 'lines');
     await answer('documents', [doc()]);
     expect(text(links()[0])).toBe('صرف لاستخدام داخلي: نظافة المقر SI-2026-0001 · 20/12/2026');
     await answer('transactions', [transaction()]);
     expect(text(links()[0])).toBe('صرف: كهرباء المقر EXP-2026-0007 · 21/12/2026');
     expect(links()[0].getAttribute('href')).toBe('/finance/transactions?tab=register&open=t1');
-    await answer('entries', [entry()]);
-    expect(text(links()[0])).toBe('تسوية بسيطة: فاتورة صيانة ENT-2026-0003 · 22/12/2026');
-    expect(links()[0].getAttribute('href')).toBe('/finance/transactions?tab=entries&open=e1');
     await answer('lines', [line()]);
     expect(text(links()[0])).toBe('بند إنتاج: أرز بالدجاج PL-2026-0009 · 23/12/2026');
     expect(links()[0].getAttribute('href')).toBe('/kitchen/lines/l1');
@@ -298,7 +288,7 @@ describe('HomeDrafts', () => {
   });
 
   it('shows the newest three across the kinds, and opens the rest below them', async () => {
-    await show('documents', 'transactions', 'entries');
+    await show('documents', 'transactions', 'lines');
     await answer('documents', [
       doc({ id: 'old', createdAtUtc: '2026-12-01T09:00:00Z' }),
       doc({ id: 'morning', createdAtUtc: '2026-12-22T07:00:00Z' }),
@@ -306,7 +296,7 @@ describe('HomeDrafts', () => {
       doc({ id: 'night', createdAtUtc: '2026-12-22T22:30:00Z' }),
     ]);
     await answer('transactions', [transaction({ id: 'noon', createdAtUtc: '2026-12-22T10:00:00Z' })]);
-    await answer('entries', [entry({ id: 'day', date: '2026-12-22' })]);
+    await answer('lines', [line({ id: 'day', plannedDate: '2026-12-22' })]);
     const ids = () => links().map((a) => a.getAttribute('data-draft-id'));
     expect(ids()).toEqual(['night', 'noon', 'morning']);
     const more = el().querySelector('button')!;
@@ -338,7 +328,7 @@ describe('HomeDrafts', () => {
   });
 
   it.each(KINDS)('%s: failing leaves the others standing', async (kind) => {
-    const other: Kind = kind === 'documents' ? 'entries' : 'documents';
+    const other: Kind = kind === 'documents' ? 'lines' : 'documents';
     await show(kind, other);
     http.expectOne((r) => r.url === URLS[kind]).flush(null, { status: 500, statusText: 'x' });
     await answer(other, [ROW[other]('mine', ME)]);
@@ -362,16 +352,15 @@ describe('HomeDrafts', () => {
   });
 
   it('asks only for the kinds I may open', async () => {
-    await show('entries');
-    await answer('entries', [entry()]);
+    await show('lines');
+    await answer('lines', [line()]);
     http.verify();
     expect(links()).toHaveLength(1);
   });
 
   it('leaves out what the system made in my name', async () => {
-    await show('transactions', 'entries');
+    await show('transactions');
     await answer('transactions', [transaction({ isSystemGenerated: true })]);
-    await answer('entries', [entry({ isSystemGenerated: true })]);
     expect(links()).toHaveLength(0);
   });
 

@@ -12,17 +12,17 @@ const byId = (id: string) => CREATE_TYPES.find((t) => t.id === id)!;
 const found = (query: string) => ids(searchCreateTypes(CREATE_TYPES, query));
 
 describe('the types of «ماذا تريد أن تضيف؟»', () => {
-  it('lists the 21 types in their four groups, in the approved order', () => {
+  it('lists the 20 types in their four groups, in the approved order', () => {
     const names = groupedCreateTypes(CREATE_TYPES).map((g) => [g.label, g.types.map((t) => t.short)]);
     expect(names).toEqual([
       ['المخزون', ['استلام', 'صرف', 'تحويل', 'تسوية', 'إعارة', 'أمر شراء', 'رصيد أول المدة']],
-      ['الحسابات', ['قبض', 'صرف', 'تحويل', 'تسوية بسيطة', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة']],
+      ['الحسابات', ['قبض', 'صرف', 'تحويل', 'تحصيل قسط', 'قرض جديد', 'جرد خزينة']],
       ['المطبخ', ['بند إنتاج', 'صرف وجبات', 'هدر وجبات', 'مرتجع للمخزن', 'إتلاف مواد']],
       ['الأشخاص', ['أسرة جديدة', 'موظف جديد']],
     ]);
-    expect(new Set(ids(CREATE_TYPES)).size).toBe(21);
+    expect(new Set(ids(CREATE_TYPES)).size).toBe(20);
     // Standing alone, no two types read the same.
-    expect(new Set(CREATE_TYPES.map((t) => t.label)).size).toBe(21);
+    expect(new Set(CREATE_TYPES.map((t) => t.label)).size).toBe(20);
   });
 
   it('gates every type by permissions of the catalog', () => {
@@ -50,25 +50,36 @@ describe('the types of «ماذا تريد أن تضيف؟»', () => {
       'stock-adjustment': ['docs', 'sa'],
       'opening-balance': ['docs', 'ob'],
       lending: ['lend', 'lending'],
-      income: ['ftx', 'income'],
-      expense: ['ftx', 'expense'],
-      'money-transfer': ['ftx', 'transfer'],
-      entry: ['ftx', 'entry'],
       'loan-collection': ['floan', 'collect'],
       loan: ['floan', 'loan'],
       'meal-distribution': ['kmeals', 'distribution'],
       'meal-waste': ['kmeals', 'waste'],
     };
-    // The one screen whose own button takes a second permission the header menu does not know.
-    const WIDER: Readonly<Record<string, readonly string[]>> = { entry: ['Finance.Entries.Free'] };
     for (const [id, [pageId, actionId]] of Object.entries(ACTIONS)) {
       const page = IA_PAGES.find((p) => p.id === pageId)!;
       const action = page.actions!.find((a) => a.id === actionId)!;
       const type = byId(id);
-      expect([type.permission].flat(), id).toEqual([action.permission, ...(WIDER[id] ?? [])]);
+      expect([type.permission].flat(), id).toEqual([action.permission]);
       expect(type.also, id).toBeUndefined();
       expect(type.path, id).toBe(page.path);
       expect(type.query, id).toEqual({ [page.tabParam]: action.tab, new: '1', ...action.query });
+    }
+  });
+
+  it('opens the windows of «الحركات», whose create buttons are in its lists, not in the page header', () => {
+    const page = IA_PAGES.find((p) => p.id === 'ftx')!;
+    const WINDOWS: Readonly<Record<string, readonly [permissions: readonly string[], query: Readonly<Record<string, string>>]>> = {
+      income: [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Income' }],
+      expense: [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Expense' }],
+      'money-transfer': [['Finance.Transactions.Create'], { tab: 'register', new: '1', kind: 'Transfer' }],
+    };
+    expect(page.actions).toBeUndefined();
+    for (const [id, [permissions, query]] of Object.entries(WINDOWS)) {
+      const type = byId(id);
+      expect([type.permission].flat(), id).toEqual(permissions);
+      expect(type.also, id).toBeUndefined();
+      expect(type.path, id).toBe(page.path);
+      expect(type.query, id).toEqual(query);
     }
   });
 });
@@ -97,15 +108,9 @@ describe('who sees a type', () => {
     expect(allowedCreateTypes(holder('Finance.Loans.View'))).toEqual([]);
   });
 
-  it('takes any one of the permissions the button of the screen takes', () => {
-    expect(ids(allowedCreateTypes(holder('Finance.Entries.Free', 'Finance.Entries.View')))).toEqual(['entry']);
-    expect(ids(allowedCreateTypes(holder('Finance.Entries.Create', 'Finance.Entries.View')))).toEqual(['entry']);
-    expect(allowedCreateTypes(holder('Finance.Entries.Free'))).toEqual([]);
-  });
-
   it('needs the very tab, not only another tab of the page', () => {
-    // «الحركات» opens through the simple entries; the register, where an income is made, stays closed.
-    expect(ids(allowedCreateTypes(holder('Finance.Transactions.Create', 'Finance.Entries.View')))).toEqual([]);
+    // «الخزائن والبنوك» opens through the accounts; the counts, where a count is made, stay closed.
+    expect(ids(allowedCreateTypes(holder('Finance.Reconciliation.Prepare', 'Finance.Funds.AllFunds', 'Finance.Accounts.View')))).toEqual([]);
     expect(ids(allowedCreateTypes(holder('HR.Employees.Create', 'HR.Employees.AssignPermissions')))).toEqual([]);
   });
 
@@ -161,12 +166,11 @@ describe('the search', () => {
     expect(found('إيراد')).toEqual(['income']);
     expect(found('صرف')).toContain('expense');
     expect(found('مصروف')).toEqual(['expense']);
-    expect(found('تسوية بسيطة')).toEqual(['entry']);
   });
 
   it('finds nothing for a name no document has, and everything for spaces', () => {
     expect(found('قطار')).toEqual([]);
-    expect(found('  ')).toHaveLength(21);
+    expect(found('  ')).toHaveLength(20);
   });
 
   it('looks only among the types it is given', () => {

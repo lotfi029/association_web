@@ -27,7 +27,7 @@ interface Row {
 }
 const row = (id: string, displayNameAr: string, status: string, plannedDate = TODAY, over: object = {}): Row => ({
   id, number: `KPO_${id}`, mealId: 'm1', mealNameAr: displayNameAr, displayNameAr, nameAr: null, recipeVersionId: 'v1', recipeVersionCode: 'R1', sponsorSupplierId: null, plannedServings: 50,
-  producedServings: status === 'Produced' ? 45 : 0, openServings: 0, plannedDate, status, storedStatus: status, isShort: false, runCount: 0, warehouseId: 'w1', fundId: 'f1', ...over,
+  producedServings: status === 'Produced' ? 45 : 0, openServings: 0, plannedDate, status, storedStatus: status, isShort: false, runCount: 0, warehouseId: 'w1', ...over,
 });
 
 const LINES_NOW: readonly Row[] = [
@@ -314,7 +314,7 @@ describe('ProductionLinesList: the ready lists and what each line needs', () => 
     await open();
     expect(page.has('المخزن')).toBe(false);
     await page.press('تصفية');
-    expect(['المخزن', 'الصندوق', 'الوجبة', 'من', 'إلى'].filter((l) => !page.has(l))).toEqual([]);
+    expect(['المخزن', 'الوجبة', 'من', 'إلى'].filter((l) => !page.has(l))).toEqual([]);
     const [y, m, d] = YESTERDAY.split('-');
     const to = page.field('إلى');
     to.value = `${d}/${m}/${y}`;

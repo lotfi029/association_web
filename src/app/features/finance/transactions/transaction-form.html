@@ -1,96 +1,133 @@
-<div class="formgrid" data-testid="transaction-form">
-  @if (type() === 'Transfer') {
-    <app-account-picker
-      label="من حساب"
-      [selectedLabel]="accountLabel(value().fromAccountId)"
-      [value]="value().fromAccountId"
-      (valueChange)="set('fromAccountId', $event)"
-    />
-    <app-account-picker
-      label="إلى حساب"
-      hint="خزينة↔بنك، بنك↔بنك، خزينة↔خزينة؛ بين صندوقين = تمويل."
-      [selectedLabel]="accountLabel(value().toAccountId)"
-      [value]="value().toAccountId"
-      (valueChange)="set('toAccountId', $event)"
-    />
-  } @else {
-    <app-account-picker
-      label="الحساب"
-      [fundId]="accountFundId()"
-      [selectedLabel]="accountLabel(value().accountId)"
-      [value]="value().accountId"
-      (picked)="pickAccount($event)"
-    />
-    @if (!settling()) {
-    <ams-field
-      label="البند"
-      kind="select"
-      [options]="categoryOptions()"
-      [value]="value().categoryId ?? ''"
-      (valueChange)="set('categoryId', $any($event))"
-    />
-    }
-  }
+<ng-template #amount>
   <ams-field
+    data-field="amount"
     label="المبلغ"
     kind="number"
     [step]="0.01"
     [minValue]="0"
     [disabled]="amountLocked()"
     [hint]="amountLocked() ? 'يُعدَّل من مصدر المستند' : ''"
-    [value]="$any(value().amount)"
-    (valueChange)="set('amount', $any($event))"
+    [value]="value().amount"
+    (valueChange)="set('amount', $event)"
   />
-  <ams-field label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $any($event) ?? '')" />
-  <!-- FW: the quick window (compact) asks the required fields; payment method and the party come with «المزيد». -->
-  @if (!compact()) {
-    <ams-field
-      label="طريقة الدفع"
-      kind="select"
-      hint="نقدًا ← خزينة؛ تحويل أو شيك أو بطاقة ← بنك."
-      [options]="methodOptions()"
-      [value]="value().paymentMethod ?? ''"
-      (valueChange)="set('paymentMethod', $any($event))"
+</ng-template>
+
+<ng-template #fund>
+  @if (fixedFund() === null && canPickFund()) {
+    <ams-fund-picker
+      data-field="fundId"
+      [label]="type() === 'FundTransfer' ? 'من صندوق' : 'الصندوق'"
+      data-testid="tx-fund"
+      [hint]="creating() && !value().fundId && type() !== 'FundTransfer' ? 'المسودة بلا صندوق تنتظر على صندوق الخير العام.' : ''"
+      [funds]="allFunds()"
+      [not]="type() === 'FundTransfer' ? value().toFundId : null"
+      [currentName]="fundName(value().fundId)"
+      [value]="value().fundId"
+      (valueChange)="setFund($event)"
     />
-    @if (type() === 'Income' && !settling()) {
-      <ams-supplier-lookup-picker
-        label="المصدر (متبرع، اختياري)"
-        type="Donor"
-        [search]="searchSuppliers"
-        [selectedLabel]="value().supplierLabel"
-        [value]="value().supplierId"
-        (valueChange)="setSupplier($event)"
-      />
-      <ams-field label="أو مصدر غير مسجل" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
-    }
-    @if (payeeLocked()) {
-      <ams-field label="المستفيد" data-testid="tx-payee-locked" [disabled]="true" [value]="value().beneficiaryLabel ?? '—'" />
-    } @else if (type() === 'Expense' && !settling()) {
-      <ams-supplier-lookup-picker
-        label="المستفيد من الصرف (مورد، اختياري)"
-        [search]="searchSuppliers"
-        [selectedLabel]="value().supplierLabel"
-        [value]="value().supplierId"
-        (valueChange)="setSupplier($event)"
-      />
-      <ams-entity-picker
-        label="صرف لمستفيد (اختياري)"
-        placeholder="ابحث باسم المستفيد أو رقمه…"
-        [loading]="beneficiaryLoading()"
-        [options]="beneficiaryOptions()"
-        [selectedLabel]="value().beneficiaryLabel"
-        [value]="value().familyId"
-        (valueChange)="setBeneficiary($event)"
-        (searchChanged)="searchBeneficiaries($event)"
-      />
-      <ams-field label="أو جهة غير مسجلة" [value]="value().partyText" (valueChange)="set('partyText', $any($event) ?? '')" />
-    }
+  } @else {
+    <div class="tx-fund" data-testid="tx-fund">
+      <span class="tx-fund__label">الصندوق</span>
+      <strong data-testid="tx-fund-name">{{ shownFund() }}</strong>
+      <span class="tx-fund__hint">{{ fixedFund() === null ? 'اختيار صندوق آخر يحتاج صلاحية عرض الصناديق.' : 'يحدده مصدر المستند.' }}</span>
+    </div>
   }
+</ng-template>
+
+<div class="formgrid" data-testid="transaction-form">
+  @if (type() === 'Transfer') {
+    <app-account-picker data-field="fromAccountId" label="من حساب" [selectedLabel]="accountLabel(value().fromAccountId)" [value]="value().fromAccountId" (picked)="set('fromAccountId', $event?.id ?? null)" />
+    <app-account-picker data-field="toAccountId" label="إلى حساب" [selectedLabel]="accountLabel(value().toAccountId)" [value]="value().toAccountId" (picked)="set('toAccountId', $event?.id ?? null)" />
+    <ng-container [ngTemplateOutlet]="amount" />
+    <ng-container [ngTemplateOutlet]="fund" />
+    @if (mayChangeKind() && canPickFund()) {
+      <p class="tx-fund__hint formgrid__full" data-testid="tx-between-funds">
+        المال لا يتحرك، ويتغير الصندوق فقط؟
+        <button type="button" class="linkbtn" (click)="betweenFunds.emit()">تحويل بين الصناديق</button>
+      </p>
+    }
+  } @else if (type() === 'FundTransfer') {
+    <ng-container [ngTemplateOutlet]="fund" />
+    <ams-fund-picker data-field="toFundId" label="إلى صندوق" data-testid="tx-to-fund" [funds]="allFunds()" [not]="value().fundId" [currentName]="fundName(value().toFundId)" [value]="value().toFundId" (valueChange)="set('toFundId', $event)" />
+    <ng-container [ngTemplateOutlet]="amount" />
+    <app-account-picker
+      data-field="accountId"
+      label="المال موجود في"
+      hint="يبقى المال في هذا الحساب، ويتغير صندوقه فقط."
+      [selectedLabel]="accountLabel(value().accountId)"
+      [value]="value().accountId"
+      (picked)="pickAccount($event)"
+    />
+  } @else {
+    <ng-container [ngTemplateOutlet]="amount" />
+    <app-account-picker data-field="accountId" label="الحساب" [selectedLabel]="accountLabel(value().accountId)" [value]="value().accountId" (picked)="pickAccount($event)" />
+    <ng-container [ngTemplateOutlet]="fund" />
+    <ams-field
+      data-field="categoryId"
+      label="البند"
+      kind="select"
+      [options]="categoryOptions()"
+      [value]="value().categoryId"
+      (valueChange)="setCategory($event)"
+    />
+  }
+  <ams-field data-field="date" label="التاريخ" kind="date" [value]="value().date" (valueChange)="set('date', $event)" />
+
+  @if (payeeLocked()) {
+    <ams-field label="المستفيد" data-testid="tx-payee-locked" [disabled]="true" [value]="value().beneficiaryLabel ?? '—'" />
+  } @else if (type() === 'Income' || type() === 'Expense') {
+    <div class="formgrid__full tx-party" data-testid="tx-party">
+      <span class="tx-fund__label" aria-hidden="true">{{ partyLabel() }}</span>
+      <ams-segmented [label]="partyLabel()" [options]="partyKinds()" [value]="partyKind()" (valueChange)="setPartyKind($event)" />
+      @switch (partyKind()) {
+        @case ('supplier') {
+          <ams-supplier-lookup-picker
+            data-field="supplierId"
+            [label]="type() === 'Income' ? 'الكفيل أو المتبرع أو المورد' : 'المورد'"
+            [search]="searchSuppliers"
+            [selectedLabel]="value().supplierLabel"
+            [value]="value().supplierId"
+            (valueChange)="setSupplier($event)"
+          />
+        }
+        @case ('family') {
+          <ams-entity-picker
+            label="الأسرة"
+            placeholder="ابحث باسم الأسرة أو رقمها…"
+            [loading]="beneficiaryLoading()"
+            [options]="beneficiaryOptions()"
+            [selectedLabel]="value().beneficiaryLabel"
+            [value]="value().familyId"
+            (valueChange)="setBeneficiary($event)"
+            (searchChanged)="searchBeneficiaries($event)"
+          />
+        }
+        @default {
+          <ams-field label="الاسم" [value]="value().partyText" (valueChange)="set('partyText', $event)" />
+        }
+      }
+      @if (pocketIn()) {
+        <span class="tx-fund__hint" data-testid="tx-pocket-in">اكتب اسم الكفيل: دفعته تدخل جيب البرنامج.</span>
+      }
+    </div>
+  }
+
+  <!-- FW: the payment method and the reference come with «المزيد». -->
   @if (!compact()) {
-    <ams-field label="المرجع" [value]="value().reference" (valueChange)="set('reference', $any($event) ?? '')" />
+    @if (type() !== 'FundTransfer') {
+      <ams-field
+        label="طريقة الدفع"
+        kind="select"
+        hint="نقدًا ← خزينة؛ تحويل أو شيك أو بطاقة ← بنك."
+        [options]="methodOptions()"
+        [value]="value().paymentMethod"
+        (valueChange)="set('paymentMethod', $event)"
+      />
+    }
+    <ams-field label="المرجع" [value]="value().reference" (valueChange)="set('reference', $event)" />
   }
   <!-- FRD (P2): «البيان» is the document's statement (the API's Notes), the register row's title; full width. -->
   <div class="formgrid__full">
-    <ams-field label="البيان" placeholder="مثال: فاتورة كهرباء المقر" [value]="value().notes" (valueChange)="set('notes', $any($event) ?? '')" />
+    <ams-field [label]="type() === 'FundTransfer' ? 'السبب' : 'البيان'" data-field="notes" [hint]="pocketOut() ? 'المال يخرج من جيب برنامج، فالسبب مطلوب.' : ''" [placeholder]="type() === 'FundTransfer' ? '' : 'مثال: فاتورة كهرباء المقر'" [value]="value().notes" (valueChange)="set('notes', $event)" />
   </div>
 </div>

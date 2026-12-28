@@ -140,16 +140,10 @@ export class KitchenReportsPage {
   private readonly lookups = inject(KitchenLookupsApiService);
   /** Only for a report on screen that asks for it: who runs the summary alone may not read them. */
   private readonly asks = (kind: string) => (this.allowed() && this.report()?.filters.some((f) => f.kind === kind) ? true : undefined);
-  private readonly funds = safeRxResource({ params: () => this.asks('fund'), stream: () => this.lookups.funds() });
   private readonly warehouses = safeRxResource({ params: () => this.asks('warehouse'), stream: () => this.lookups.warehouses('All') });
 
   private optionsFor(kind: string): readonly FieldOption[] {
     switch (kind) {
-      case 'fund':
-        return [
-          { value: '', label: 'كل الصناديق' },
-          ...(this.funds.hasValue() ? this.funds.value() : []).map((f) => ({ value: f.id, label: f.nameAr })),
-        ];
       case 'warehouse':
         return [
           { value: '', label: 'كل المخازن' },

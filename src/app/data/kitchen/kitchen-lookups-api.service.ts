@@ -24,21 +24,12 @@ export interface ProductLookupItem {
   readonly isTemplate: boolean;
 }
 
-/** `GET /api/kitchen/lookups/funds` (PNK) — active funds, names only, for a production line's fund. */
-export interface KitchenFundLookupItem {
-  readonly id: string;
-  readonly code: string;
-  readonly nameAr: string;
-  readonly isActive: boolean;
-}
-
-/** `GET /api/kitchen/lookups/warehouses` (PNK) — a warehouse with its own fund. */
+/** `GET /api/kitchen/lookups/warehouses` (PNK). */
 export interface KitchenWarehouseLookupItem {
   readonly id: string;
   readonly code: string;
   readonly nameAr: string;
   readonly isActive: boolean;
-  readonly fundId: string | null;
 }
 
 /** M7/M9. `/api/kitchen/lookups` (the kitchen module's own lookups) —
@@ -58,11 +49,6 @@ export class KitchenLookupsApiService {
    * own, matching `searchBeneficiaries`'s identical shape. */
   searchProducts(search: string) {
     return this.http.get<readonly ProductLookupItem[]>('/api/kitchen/lookups/products', { params: { search } });
-  }
-
-  /** Production / Meals / Stock / Settings View. */
-  funds() {
-    return this.http.get<readonly KitchenFundLookupItem[]>('/api/kitchen/lookups/funds');
   }
 
   /** Production / Meals / Stock / Settings View; `kind` = Main | Kitchen | All. */

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -11,7 +11,7 @@ import type { AccountSummary, AccountType } from '@data/finance/models/account.m
 import type { FinanceEmployeeLookupItem } from '@data/finance/models/finance-lookup.model';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
-import { enumLabel, enumOptions } from '@util/enum-labels';
+import { enumOptions } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -24,22 +24,30 @@ import { FinanceEmployeePicker } from '../shared/finance-employee-picker';
 import { activePill, financeErrorMessage, isMoney, safeValue } from '../shared/finance-errors';
 import { AccountDrawer } from './account-drawer';
 import { safeHttpResource } from '@util/safe-resource';
-import { Router } from '@angular/router';
 import { formatDateOnly } from '@util/date';
-import { number } from '@core/format/format';
-import { AmsKpiRow, type KpiItem } from '@ui/kpi-row/kpi-row';
+import { ReconciliationDrawer, type CheckStart } from '../reconciliations/reconciliation-drawer';
 import { AmsSavedViews, normalizeViewQuery, viewFilters, type SavedView } from '@ui/saved-views/saved-views';
 import { accountNextStep, needsReconciliation, type NextStep } from '../shared/next-step';
 import { viewsKey } from '../shared/views-key';
 
-const COLUMNS: readonly TableColumn[] = [
+const columns = (lastCheck: string): readonly TableColumn[] => [
   { key: 'name', label: 'الحساب' },
-  { key: 'type', label: 'النوع' },
-  { key: 'fund', label: 'الصندوق' },
   { key: 'balance', label: 'الرصيد', numeric: true },
-  { key: 'reconciled', label: 'آخر جرد أو مطابقة' },
-  { key: 'status', label: 'الحالة' },
+  { key: 'reconciled', label: lastCheck },
   { key: 'next', label: 'الخطوة التالية' },
+];
+
+/** One of the page's two groups. */
+interface AccountGroup {
+  readonly type: AccountType;
+  readonly title: string;
+  readonly columns: readonly TableColumn[];
+  readonly rows: readonly AccountSummary[];
+  readonly total: number;
+}
+const GROUPS: readonly Omit<AccountGroup, 'rows' | 'total'>[] = [
+  { type: 'Bank', title: 'البنوك', columns: columns('آخر مطابقة') },
+  { type: 'Cash', title: 'الخزائن', columns: columns('آخر جرد') },
 ];
 
 interface AccountForm {
@@ -57,20 +65,21 @@ interface AccountForm {
 }
 
 /**
- * FRD (AccountsC): tiles (cash, bank, «بلا جرد أو مطابقة منذ 30 يومًا»), client-side views (the list is not paged) - «كل
- * الحسابات», «الخزائن», «البنوك», «تحتاج جردًا أو مطابقة» (`lastReconciledOn` null or older than 30 days), «المعطّلة» - plus the
- * user's own (`ams.views.<employeeId>.facc.accounts`); search by name or number; one table with «آخر جرد أو مطابقة» and «الخطوة
- * التالية» («ابدأ الجرد» / «ابدأ المطابقة», `Finance.Reconciliation.Prepare`, opening the reconciliation create for it).
- * W8 (prototype v3.5 `vFAcc`) — «الخزائن والحسابات البنكية»: `GET /accounts?fundId&type` (`Finance.Accounts.View`) with the
- * header fund as `fundId`, grouped per fund; «حساب جديد» (`…Manage`): Cash/Bank, the opening balance and its date (create
- * only), bank fields for Bank, the custodian through the finance employee lookup. The drawer (`?open=`) shows the details;
- * an id outside the caller's funds reads «غير موجود أو خارج صناديقك» (the API answers 404).
+ * «البنوك» and «الخزائن», two groups, each with the total of its rows, when each account was last checked (a cash box is
+ * marked after 7 days, `needsReconciliation`) and its button: «جرد خزينة» / «مطابقة بنك» (`Finance.Reconciliation.Prepare`),
+ * one window over this list (`?check=<account>`).
+ * FRD (AccountsC): client-side views (the list is not paged) - «كل الحسابات», «الخزائن», «البنوك», «تحتاج جردًا أو مطابقة»,
+ * «المعطّلة» - plus the user's own (`ams.views.<employeeId>.facc.accounts`); search by name or number.
+ * W8 (prototype v3.5 `vFAcc`) — `GET /accounts` (`Finance.Accounts.View`): every account, whatever the header fund, because any
+ * fund's money may be on it;
+ * «حساب جديد» (`…Manage`): Cash/Bank, the opening balance with its fund and its date (create
+ * only), bank fields for Bank, the custodian through the finance employee lookup. The drawer (`?open=`) shows the details.
  */
 @Component({
   selector: 'app-accounts-list-page',
-  imports: [AmsKpiRow, AmsSavedViews, AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, AccountDrawer, FinanceEmployeePicker],
+  imports: [AmsSavedViews, AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, AccountDrawer, FinanceEmployeePicker, ReconciliationDrawer],
   templateUrl: './accounts-list.html',
-  styleUrl: '../shared/finance.scss',
+  styleUrls: ['../shared/finance.scss', './accounts-list.scss'],
 })
 export class AccountsListPage {
   private readonly api = inject(AccountsApiService);
@@ -80,7 +89,6 @@ export class AccountsListPage {
   protected readonly fundScope = inject(FundScopeStore);
   protected readonly permissions = inject(PermissionService);
   protected readonly FinancePermissions = FinancePermissions;
-  protected readonly columns = COLUMNS;
   protected readonly activePill = activePill;
   protected readonly money = money;
   protected readonly drawer = drawerParam();
@@ -91,21 +99,13 @@ export class AccountsListPage {
   protected readonly staleOnly = signal(false);
   protected readonly inactiveOnly = signal(false);
   protected readonly searchText = signal('');
-  private readonly router = inject(Router);
   private readonly today = todayCairo();
-  protected readonly formatDateOnly = formatDateOnly;
 
   constructor() {
     this.fundScope.ensureLoaded();
   }
 
-  protected readonly accounts = safeHttpResource<readonly AccountSummary[]>(() => {
-    if (!this.fundScope.ready()) return undefined;
-    const params: Record<string, string> = {};
-    const fundId = this.fundScope.fundIdParam();
-    if (fundId) params['fundId'] = fundId;
-    return { url: '/api/finance/accounts', params };
-  });
+  protected readonly accounts = safeHttpResource<readonly AccountSummary[]>(() => '/api/finance/accounts');
   protected readonly listError = computed(() => {
     const error = this.accounts.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
@@ -123,19 +123,34 @@ export class AccountsListPage {
     );
   });
 
-  // ─── tiles ─────────────────────────────────────────────────────────────────────────────────
-  protected readonly tiles = computed<readonly KpiItem[]>(() => {
-    const active = this.all().filter((a) => a.isActive);
-    const cash = active.filter((a) => a.type === 'Cash');
-    const bank = active.filter((a) => a.type === 'Bank');
-    const sum = (rows: readonly AccountSummary[]) => Math.round(rows.reduce((t, r) => t + r.balance, 0) * 100) / 100;
-    const stale = active.filter((a) => needsReconciliation(a, this.today)).length;
-    return [
-      { key: 'cash', label: 'النقدية في الخزائن', value: money(sum(cash)), detail: `${number(cash.length)} خزائن` },
-      { key: 'bank', label: 'الأرصدة البنكية', value: money(sum(bank)), detail: `${number(bank.length)} حسابات` },
-      { key: 'stale', label: 'بلا جرد أو مطابقة منذ 30 يومًا', value: number(stale), tone: stale > 0 ? 'warn' : null },
-    ];
+  // ─── the banks apart from the cash boxes, each with the total of the rows it shows ────────────────────────────
+  protected readonly groups = computed<readonly AccountGroup[]>(() =>
+    GROUPS.map((g) => {
+      const rows = this.rows().filter((a) => a.type === g.type);
+      return { ...g, rows, total: Math.round(rows.reduce((t, r) => t + r.balance, 0) * 100) / 100 };
+    }).filter((g) => g.rows.length > 0),
+  );
+
+  // ─── «جرد خزينة» / «مطابقة بنك» ─────────────────────────────────────────────────────────────────
+  /** `?check=<account>`: the window over this list, so a reload opens the same check again. */
+  protected readonly check = drawerParam('check');
+  protected readonly start = linkedSignal<AccountSummary | undefined, CheckStart | null>({
+    source: () => this.all().find((a) => a.id === this.check.id()),
+    computation: (row, previous) => {
+      // The list is read again after each step: the same account is the same window, also once its count is finished and a
+      // new one is no longer offered.
+      if (row && previous?.value?.accountId === row.id) return previous.value;
+      return row && this.nextStep(row) ? { kind: row.type === 'Cash' ? 'CashCount' : 'BankStatement', accountId: row.id } : null;
+    },
   });
+  protected isDue(row: AccountSummary): boolean {
+    return needsReconciliation(row, this.today);
+  }
+  protected lastCheck(row: AccountSummary): string {
+    if (row.lastReconciledOn) return formatDateOnly(row.lastReconciledOn);
+    if (row.lastReconciledOn === undefined) return '—';
+    return row.type === 'Cash' ? 'لم تُجرد من قبل' : 'لم يُطابق من قبل';
+  }
 
   // ─── views (client-side: the list is not paged) ────────────────────────────────────────────────
   protected readonly views: readonly SavedView[] = [
@@ -187,11 +202,12 @@ export class AccountsListPage {
   // ─── «الخطوة التالية» ──────────────────────────────────────────────────────────────────────
   private readonly has = (p: string): boolean => this.permissions.has(p);
   protected nextStep(row: AccountSummary): (NextStep & { readonly urgent: boolean }) | null {
-    return accountNextStep(row, this.has, this.today);
+    // Today as it is now: a list left open over midnight offers the new day's check.
+    return accountNextStep(row, this.has, todayCairo());
   }
   protected reconcile(row: AccountSummary, event: Event): void {
     event.stopPropagation();
-    void this.router.navigate(['/finance/accounts'], { queryParams: { tab: 'reconciliations', new: '1', account: row.id } });
+    this.check.open(row.id);
   }
 
   protected readonly rowId = (row: AccountSummary) => row.id;
@@ -199,16 +215,10 @@ export class AccountsListPage {
     switch (key) {
       case 'name':
         return `${row.nameAr} ${row.number}`;
-      case 'type':
-        return enumLabel('accountType', row.type);
-      case 'fund':
-        return row.fundNameAr;
       case 'balance':
         return money(row.balance);
       case 'reconciled':
-        return row.lastReconciledOn ? formatDateOnly(row.lastReconciledOn) : row.lastReconciledOn === null ? 'لا يوجد' : '—';
-      case 'status':
-        return activePill(row.isActive).label;
+        return this.lastCheck(row);
       case 'next':
         return this.nextStep(row)?.label ?? '';
       default:
@@ -217,16 +227,14 @@ export class AccountsListPage {
   };
 
   // ─── new account ──────────────────────────────────────────────────────────────────────────
-  /** The active funds the caller may put an account in (the header's list; the account rows' funds as a fallback). */
-  protected readonly fundOptions = computed<readonly FieldOption[]>(() => {
-    const options = new Map<string, string>();
-    for (const f of this.fundScope.funds()) if (f.isActive) options.set(f.id, f.nameAr);
-    for (const r of safeValue(this.accounts) ?? []) if (!options.has(r.fundId) && !this.fundScope.loaded()) options.set(r.fundId, r.fundNameAr);
-    return [...options.entries()].map(([value, label]) => ({ value, label }));
-  });
+  /** Whose money a starting balance may be. */
+  protected readonly fundOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'اختر الصندوق' },
+    ...this.fundScope.funds().filter((f) => f.isActive).map((f) => ({ value: f.id, label: f.nameAr })),
+  ]);
   protected readonly canCreate = computed(() => this.permissions.has(FinancePermissions.Accounts.Manage));
   protected readonly showCreate = signal(false);
-  protected readonly form = signal<AccountForm>(emptyForm('', todayCairo()));
+  protected readonly form = signal<AccountForm>(emptyForm(todayCairo()));
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
 
@@ -235,7 +243,7 @@ export class AccountsListPage {
       this.showCreate.set(false);
       return;
     }
-    this.form.set(emptyForm(this.fundScope.selectedFundId() ?? this.fundOptions()[0]?.value ?? '', todayCairo()));
+    this.form.set(emptyForm(todayCairo()));
     this.createError.set(null);
     this.showCreate.set(true);
   }
@@ -247,13 +255,17 @@ export class AccountsListPage {
   protected async create(): Promise<void> {
     const f = this.form();
     const bank = f.type === 'Bank';
-    if (!f.nameAr.trim() || !f.fundId || !f.openingDate) {
-      this.createError.set('الاسم والصندوق وتاريخ الرصيد الافتتاحي حقول مطلوبة.');
+    if (!f.nameAr.trim() || !f.openingDate) {
+      this.createError.set('الاسم وتاريخ الرصيد الافتتاحي مطلوبان.');
       return;
     }
     const opening = f.openingBalance ?? 0;
     if (!isMoney(opening)) {
       this.createError.set('الرصيد الافتتاحي مبلغ غير سالب بمنزلتين عشريتين على الأكثر.');
+      return;
+    }
+    if (opening > 0 && !f.fundId) {
+      this.createError.set('اختر الصندوق الذي يملك الرصيد الافتتاحي.');
       return;
     }
     if (bank && (!f.bankName.trim() || !f.accountNumber.trim())) {
@@ -267,7 +279,7 @@ export class AccountsListPage {
         this.api.create({
           nameAr: f.nameAr.trim(),
           type: f.type,
-          fundId: f.fundId,
+          fundId: opening > 0 ? f.fundId : null,
           bankName: bank ? f.bankName.trim() : null,
           bankBranch: bank ? f.bankBranch.trim() || null : null,
           accountNumber: bank ? f.accountNumber.trim() : null,
@@ -278,7 +290,7 @@ export class AccountsListPage {
           notes: f.notes.trim() || null,
         }),
       );
-      this.toast.show('أُنشئ الحساب ورُحّل رصيده الافتتاحي.', 'success');
+      this.toast.show(opening > 0 ? 'أُنشئ الحساب ورُحّل رصيده الافتتاحي.' : 'أُنشئ الحساب.', 'success');
       this.showCreate.set(false);
       this.onChanged();
       this.drawer.open(id);
@@ -295,11 +307,11 @@ export class AccountsListPage {
   }
 }
 
-function emptyForm(fundId: string, today: string): AccountForm {
+function emptyForm(today: string): AccountForm {
   return {
     nameAr: '',
     type: 'Cash',
-    fundId,
+    fundId: '',
     openingBalance: 0,
     openingDate: today,
     bankName: '',

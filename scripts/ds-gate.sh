@@ -20,10 +20,12 @@ FILES=(
   src/app/layout src/styles/_shell.scss
   src/app/features/home src/app/features/auth src/app/features/settings src/app/features/organization
   src/app/features/identity/password-policy src/app/features/identity/audit-log
-  src/app/features/inventory/reports src/app/features/finance/reports
+  src/app/features/inventory/reports
+  # The finance module (association_docs#159).
+  src/app/features/finance
   # Shared parts.
   src/app/ui/{need-chips,record-top,module-home,settings-card,list-frame,load-state}
-  src/app/ui/{report-shell,pager,table,field,card,brand-mark,pin-button,drawer,receive-rows,entry-row}
+  src/app/ui/{report-shell,pager,table,field,card,brand-mark,pin-button,drawer,receive-rows,entry-row,fund-note}
 )
 INCLUDE=(--include=*.ts --include=*.html --include=*.scss)
 COMMENT='^[^:]+:[0-9]+:\s*(//|\*|/\*|<!--)'

@@ -32,7 +32,7 @@ describe('rowDraft', () => {
 });
 
 describe('planEffect', () => {
-  const account = (id: string, balance: number): AccountLookupItem => ({ id, number: id, nameAr: id, type: 'Cash', fundId: 'f', fundNameAr: 'f', fundKind: 'General', balance });
+  const account = (id: string, balance: number): AccountLookupItem => ({ id, number: id, nameAr: id, type: 'Cash', isMain: false, balance });
   const src = (o: Partial<EffectSources> = {}): EffectSources => ({ mayPress: () => true, lendable: () => false, accounts: [account('a', 150)], defaultAccountId: null, defaultWarehouseId: null, stock: [], ...o });
   const pay = (amount: number, accountId = 'a'): NeedDraft => ({ ...EMPTY_NEED_DRAFT, type: 'Finance', amount, accountId });
   const give = (quantity: number, warehouseId = ''): NeedDraft => ({ ...EMPTY_NEED_DRAFT, type: 'Inventory', itemId: 'i', quantity, warehouseId });

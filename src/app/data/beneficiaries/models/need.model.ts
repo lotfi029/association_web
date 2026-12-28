@@ -243,17 +243,43 @@ export interface NeedPressPlan {
   readonly needIds?: readonly string[];
 }
 
+/** `FundShort` of `data/finance/fund-short.ts`, declared here because one data module may not import another's. */
+export interface NeedFundShort {
+  readonly fundName: string;
+  readonly has: number | null;
+  readonly needed: number | null;
+  readonly missing: number | null;
+  readonly after: number | null;
+  readonly canTakeRest: boolean;
+  readonly canGoBelowZero: boolean;
+  readonly reason: 'NoAccess' | 'GeneralShort' | 'IsGeneral' | 'NotPayment' | null;
+  readonly generalName: string;
+  readonly generalHas: number | null;
+  readonly generalAfter: number | null;
+  readonly generalBelowZero: boolean;
+}
+
 export interface NeedPressPreview {
+  /** Money needs: their fund lacks money for the total; the fields of 409 `Finance.FundShort` (association_docs#157). */
+  readonly fundShort?: NeedFundShort | null;
   readonly planned: readonly NeedPressPlan[];
   readonly refused: readonly NeedPressRefusal[];
   /** Stock presses: the warehouses the caller may choose. */
   readonly warehouses?: readonly { readonly id: string; readonly nameAr: string }[] | null;
 }
 
+/** The answer to a short fund, sent with a money press or its reversal. */
+export interface NeedFundConsent {
+  readonly missing: number;
+  readonly fromGeneral: boolean;
+  readonly generalBelowZero?: boolean;
+}
+
 /** The confirmation's choice per need, in place of the need's own warehouse or account. */
 export interface NeedPressChoices {
   readonly warehouses?: readonly { readonly needId: string; readonly warehouseId: string }[];
   readonly accounts?: readonly { readonly needId: string; readonly accountId: string }[];
+  readonly consent?: NeedFundConsent;
 }
 
 /** N3/N5 chips on another module's document window: a hidden need has no id and no number («احتياج محجوب»). */

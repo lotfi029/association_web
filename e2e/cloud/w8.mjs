@@ -71,7 +71,7 @@ try {
   await proof.sweep(fms, 'w8-fm-funds', { table: 'ams-table' });
 
   await visit(fms.page, `/finance/funds?open=${fundId}`);
-  await drawer(fms.page).getByRole('tab', { name: 'صلاحية الوصول' }).click();
+  await drawer(fms.page).getByRole('tab', { name: 'الإعدادات' }).click(); // who may use the fund is in its settings
   const accessTable = drawer(fms.page).locator('[data-testid="fund-access"]');
   await accessTable.waitFor();
   await pick(drawer(fms.page).locator('app-finance-employee-picker'), accountantEmp.employeeNumber);

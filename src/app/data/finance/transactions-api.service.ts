@@ -1,8 +1,12 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { downloadFile } from '@core/http/download';
+import type { FundConsent } from './fund-short';
 import type {
+  ChangeFundCommand,
+  ChangeFundResult,
   CreateExpenseCommand,
+  CreateFundTransferCommand,
   CreateIncomeCommand,
   CreateTransferCommand,
   TransactionDetail,
@@ -30,6 +34,7 @@ export class TransactionsApiService {
     };
     set('type', filters.type);
     set('status', filters.status);
+    set('source', filters.source);
     set('fundId', filters.fundId);
     set('accountId', filters.accountId);
     set('categoryId', filters.categoryId);
@@ -40,6 +45,7 @@ export class TransactionsApiService {
     set('search', filters.search?.trim());
     set('partyType', filters.partyType);
     set('partyId', filters.partyId);
+    set('supplierId', filters.supplierId);
     set('createdByMe', filters.createdByMe);
     set('page', filters.page ?? 1);
     set('size', filters.size ?? 20);
@@ -70,21 +76,34 @@ export class TransactionsApiService {
     return this.http.post<{ id: string }>('/api/finance/transfers', command);
   }
 
+  /** Between two funds, on one account. */
+  createFundTransfer(command: CreateFundTransferCommand) {
+    return this.http.post<{ id: string }>('/api/finance/fund-transfers', command);
+  }
+
   update(id: string, request: UpdateTransactionRequest) {
     return this.http.put<void>(`/api/finance/transactions/${id}`, request);
   }
 
-  submit(id: string) {
-    return this.http.post<void>(`/api/finance/transactions/${id}/submit`, {});
+  /** Moves Drafts to a running fund (`…Create` for the caller's own, `Finance.Funds.Manage` for any). A document that can't
+   * move stays as it is and comes back with the reason; the rest move. */
+  changeFund(command: ChangeFundCommand) {
+    return this.http.post<ChangeFundResult>('/api/finance/transactions/change-fund', command);
+  }
+
+  /** A short fund answers 409 `Finance.FundShort` (`readFundShort`); `consent` is the user's answer to it. */
+  submit(id: string, consent: FundConsent | null = null) {
+    return this.http.post<void>(`/api/finance/transactions/${id}/submit`, consent ? { consent } : {});
   }
 
   cancel(id: string, reason: string | null) {
     return this.http.post<void>(`/api/finance/transactions/${id}/cancel`, { reason });
   }
 
-  /** D-FIN-13: creates the Reversal document (PendingApproval, dated today) and returns its id. */
-  reverse(id: string, reason: string) {
-    return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/reverse`, { reason });
+  /** D-FIN-13: creates the Reversal document, dated today, and posts it in the same call, or nothing is made (`…Submit`
+   * too). Returns its id. An API from before the one-step reversal ignores `post` and leaves a Draft. */
+  reverse(id: string, reason: string, consent: FundConsent | null = null) {
+    return this.http.post<{ id: string }>(`/api/finance/transactions/${id}/reverse`, { reason, post: true, ...(consent ? { consent } : {}) });
   }
 
   /** «تمت المراجعة»: clears a posted document's `needsReview` (204, idempotent). 409 for a Draft and for a loan

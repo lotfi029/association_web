@@ -166,7 +166,7 @@ async function rows(browser, lineId) {
     proof.check('KitchenManager: removing it says what happens to its expense', says.includes('يُلغى معها مستند صرفها في «الحسابات»'), says);
     if (shots) await page.screenshot({ path: `${shots}/kline-rows-cost.png` });
     proof.check('KitchenManager: and it is removed there', (await press(row, 'تأكيد الإزالة', 'DELETE')) && (await page.locator('[data-testid^="other-cost-row-"]').count()) === 0);
-  } else log('the line has no fund: its other costs are not walked');
+  } else proof.fail('KitchenManager: no row to add another cost');
   await proof.step(s, 'another cost in its row');
   const bad = failedSince(net, from);
   proof.check('KitchenManager: rows: no failed call', !bad.length, bad.join(', '));

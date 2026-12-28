@@ -61,10 +61,6 @@ const KINDS = {
     path: '/api/finance/transactions', views: ['Finance.Transactions.View'], first: 1, size: 'size',
     row: (r) => created(r, r.isSystemGenerated ? null : r.createdBy), href: (d) => `/finance/transactions?tab=register&open=${d}`, inside: WINDOW,
   },
-  entry: {
-    path: '/api/finance/entries', views: ['Finance.Entries.View'], first: 0, size: 'pageSize',
-    row: (r) => dated(r.isSystemGenerated ? null : r.createdBy, r.date), title: () => 'تسوية بسيطة', href: (d) => `/finance/transactions?tab=entries&open=${d}`, inside: WINDOW,
-  },
   line: {
     path: '/api/kitchen/production-lines', views: ['Kitchen.Production.View'], first: 0, size: 'pageSize',
     row: (r) => dated(r.createdByEmployeeId, r.plannedDate), title: () => 'بند إنتاج', href: (d) => `/kitchen/lines/${d}`,
@@ -120,7 +116,7 @@ async function ownDrafts(role) {
 // ─── the three people of this proof (no role, only these permissions; never a shared role user) ──────────────────────
 const EVERY_KIND = [
   'Inventory.StockEntries.View', 'Inventory.StockEntries.Create', 'Finance.Transactions.View', 'Finance.Transactions.Create',
-  'Finance.Entries.View', 'Finance.Entries.Create', 'Kitchen.Production.View', 'Kitchen.Production.Create', PO_VIEW, 'Inventory.PurchaseOrders.Manage',
+  'Kitchen.Production.View', 'Kitchen.Production.Create', PO_VIEW, 'Inventory.PurchaseOrders.Manage',
   'Finance.Loans.View', 'Finance.Loans.Manage', 'Finance.Reconciliation.View', 'Finance.Reconciliation.Prepare',
   'Kitchen.MealDistributions.View', 'Kitchen.MealDistributions.Create', 'Inventory.Lending.View', 'Inventory.Lending.Manage',
   'Finance.Funds.View', 'Finance.Funds.AllFunds',
@@ -192,11 +188,6 @@ const MAKE = {
     must(role, 'POST', '/api/finance/incomes', {
       date: today, amount: 10, accountId: await account(), categoryId: await category('DONATIONS'), paymentMethod: null, sourceSupplierId: null,
       sourceText: 'KPROOF متبرع', reference: null, notes: `KPROOF-إيراد ${tag}`,
-    }),
-  entry: async (role) =>
-    must(role, 'POST', '/api/finance/entries', {
-      template: 'Bill', date: today, amount: 70, fundId: await fund(), fromPlace: null, toPlace: null, fromCategoryId: null, toCategoryId: await category('GENERAL-EXP'),
-      partySupplierId: null, partyText: 'KPROOF مورد', relatedTransactionId: null, sourceEntryId: null, description: `KPROOF-فاتورة ${tag}`, reason: null, reference: null,
     }),
   line: async (role) =>
     must(role, 'POST', '/api/kitchen/production-lines', {

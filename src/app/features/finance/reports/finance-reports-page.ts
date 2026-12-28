@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
+import { type DateRangePreset, datePresetRange, formatDateOnly, monthStartCairo, todayCairo } from '@core/date/date';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { XlsxExportInfo } from '@core/http/download';
 import { reportCategory } from '@core/nav/ia';
@@ -13,11 +13,14 @@ import { FinancePermissions } from '@core/permissions/permissions';
 import { ReportQuery } from '@core/report/report-query';
 import { FinanceReportParams, FinanceReportsApiService } from '@data/finance/finance-reports-api.service';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
-import { enumLabel, enumOptions } from '@util/enum-labels';
+import { enumOptions } from '@util/enum-labels';
+import { AmsButton } from '@ui/button/button';
+import { PRESET_LABELS } from '@ui/field/date-range';
 import type { FieldOption } from '@ui/field/field';
 import { AmsReportShell, ReportStatus } from '@ui/report-shell/report-shell';
 import { readAllRows } from '@ui/report-shell/read-all-rows';
 import type { ReportCellVm, ReportFilterVm, ReportViewModel } from '@ui/report-shell/report-view-model';
+import { AmsSegmented } from '@ui/segmented/segmented';
 import type { SortValue } from '@util/sort-rows';
 import { NOT_IN_SCOPE, safeValue } from '../shared/finance-errors';
 import {
@@ -26,6 +29,7 @@ import {
   FinanceReportFilterDef,
   FinanceReportView,
   findFinanceReport,
+  hasPockets,
   pageParams,
 } from './finance-report-registry';
 import { safeHttpResource, safeRxResource } from '@util/safe-resource';
@@ -39,7 +43,6 @@ interface NamedRow {
   readonly nameAr: string;
   readonly number?: string;
   readonly code?: string;
-  readonly fundId?: string;
 }
 
 interface ReportRequest {
@@ -70,14 +73,14 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
  */
 @Component({
   selector: 'app-finance-reports-page',
-  imports: [AmsReportShell],
+  imports: [AmsButton, AmsReportShell, AmsSegmented],
   template: `
     <ams-report-shell
       [vm]="vm()"
       [query]="query"
       [status]="status()"
       [error]="resultError()"
-      [blocked]="allowed() ? null : 'هذا التقرير لمن يملك صلاحية عرض القرض الحسن.'"
+      [blocked]="blocked()"
       [basis]="report().allStates ? null : 'من الحركات المُرحّلة فقط'"
       [moduleId]="category.id"
       [moduleLabel]="category.label"
@@ -88,8 +91,16 @@ function shellKind(kind: FinanceReportFilterDef['kind']): ReportFilterVm['kind']
       [readAll]="readAll"
       (exportCsv)="exportCsv()"
       (exportXlsx)="exportXlsx($event)"
-    />
+    >
+      @if (periods().length > 0) {
+        <ams-segmented reportPeriod label="الفترة" [options]="periods()" [value]="period()" (valueChange)="pickPeriod($event)" data-testid="report-preset" />
+      }
+      @if (hasPockets()) {
+        <ams-button reportPeriod class="pockets-toggle" variant="secondary" size="sm" [attr.aria-pressed]="pockets()" data-testid="report-pockets" (click)="pockets.set(!pockets())">{{ pockets() ? 'إخفاء الجيوب' : 'عرض الجيوب' }}</ams-button>
+      }
+    </ams-report-shell>
   `,
+  styles: '.pockets-toggle { align-self: flex-start; }',
 })
 export class FinanceReportsPage {
   private readonly api = inject(FinanceReportsApiService);
@@ -103,9 +114,10 @@ export class FinanceReportsPage {
   protected readonly report = computed(() => findFinanceReport(this.routeQuery().get('r')));
   protected readonly canExport = computed(() => this.permissions.has(FinancePermissions.Reports.Export) && !this.report().noCsv);
   /** R2W8: a report gated beyond Reports.View (the loan fund's Loans.View) is not run without it — never a 403. */
-  protected readonly allowed = computed(() => {
-    const p = this.report().permission;
-    return !p || this.permissions.has(p);
+  protected readonly blocked = computed(() => {
+    const { permission, fundKind } = this.report();
+    if (permission && !this.permissions.has(permission)) return 'هذا التقرير لمن يملك صلاحية عرض القرض الحسن.';
+    return fundKind && this.fundScope.lacks(fundKind) ? 'صندوق القرض الحسن خارج صناديقك.' : null;
   });
 
   protected readonly query: ReportQuery = new ReportQuery({
@@ -116,7 +128,6 @@ export class FinanceReportsPage {
       return f ? this.defaultFor(f) : '';
     },
     varies: (param) => !!this.report().filters.find((f) => f.param === param)?.defaultValue,
-    linked: { fundId: ['accountId'] },
     legacy: true,
     firstPage: 1,
     total: () => this.totalCount(),
@@ -126,6 +137,23 @@ export class FinanceReportsPage {
 
   constructor() {
     this.fundScope.ensureLoaded();
+  }
+
+  // ─── the ready periods of a report that names some («ملخص الحسابات») ───────────────────────────────────────────────
+  protected readonly periods = computed(() => (this.report().periods ?? []).map((value) => ({ value, label: PRESET_LABELS[value] })));
+  /** The ready period on screen; '' for dates of the person's own. */
+  protected readonly period = computed(() => {
+    const { from, to } = this.query.values();
+    return this.periods().find(({ value }) => {
+      const range = datePresetRange(value, todayCairo());
+      return range.from === from && range.to === to;
+    })?.value ?? '';
+  });
+  protected pickPeriod(value: string): void {
+    const range = datePresetRange(value as DateRangePreset, todayCairo());
+    // One write to the address, so the report is asked for once.
+    this.query.type('from', range.from);
+    this.query.set('to', range.to);
   }
 
   private hasKind(kind: FinanceReportFilterDef['kind']): boolean {
@@ -154,7 +182,7 @@ export class FinanceReportsPage {
 
   protected readonly request = computed<ReportRequest | undefined>(() => {
     const def = this.report();
-    if (!this.allowed()) return undefined;
+    if (this.blocked() || (def.fundKind && !this.fundScope.ready())) return undefined;
     if (def.filters.some((f) => f.defaultValue === 'headerFund') && !this.fundScope.ready()) return undefined;
     if (this.missing().length > 0) return undefined;
     if (def.paged && !this.query.sizeReady()) return undefined;
@@ -191,8 +219,11 @@ export class FinanceReportsPage {
     return reply !== undefined && req ? this.viewOf(req.def, reply.data) : null;
   });
   private viewOf(def: FinanceReportDef, data: unknown): FinanceReportView {
-    return def.view(data, { headerFundId: this.fundScope.fundIdParam() });
+    return def.view(data, { headerFundId: this.fundScope.fundIdParam(), pockets: this.pockets() });
   }
+  /** «عرض الجيوب»: hidden until asked for. */
+  protected readonly pockets = signal(false);
+  protected readonly hasPockets = computed(() => hasPockets(safeValue(this.result)?.data));
   protected readonly totalCount = computed(() => {
     const reply = safeValue(this.result);
     const def = this.report();
@@ -236,14 +267,11 @@ export class FinanceReportsPage {
           this.fundScope.funds().map((x) => ({ value: x.id, label: x.nameAr })),
           'كل الصناديق في نطاقك',
         );
-      case 'account': {
-        const fundId = this.query.values()['fundId'] || this.fundScope.fundIdParam();
-        const rows = (safeValue(this.accounts) ?? []).filter((a) => !fundId || !a.fundId || a.fundId === fundId);
+      case 'account':
         return list(
-          rows.map((a) => ({ value: a.id, label: a.number ? `${a.nameAr} (${a.number})` : a.nameAr })),
+          (safeValue(this.accounts) ?? []).map((a) => ({ value: a.id, label: a.number ? `${a.nameAr} (${a.number})` : a.nameAr })),
           'كل الحسابات',
         );
-      }
       case 'category':
         return list(
           (safeValue(this.categories) ?? []).map((c) => ({ value: c.id, label: c.nameAr })),
@@ -253,9 +281,8 @@ export class FinanceReportsPage {
         return list(enumOptions('transactionType'), 'كل الأنواع');
       case 'transactionStatus':
         return list(enumOptions('transactionStatus'), 'كل الحالات');
-      case 'partyType':
-        // PTY P6: empty = the API's default (sponsors).
-        return [{ value: '', label: enumLabel('partyType', 'Sponsor') }, ...enumOptions('partyType').filter((o) => o.value !== 'Sponsor')];
+      case 'transactionSource':
+        return list(enumOptions('transactionSource'), 'كل المصادر');
       default:
         return [];
     }

@@ -101,7 +101,7 @@ export interface DrawerChip {
               }
             </div>
           }
-          <div class="ams-drawer__head" [class.ams-drawer__head--band]="banded()" [class.ams-drawer__head--step]="steppedIn()" data-testid="drawer-head">
+          <div class="ams-drawer__head" [class.ams-drawer__head--band]="banded()" [class.ams-drawer__head--line]="oneLine()" [class.ams-drawer__head--step]="steppedIn()" data-testid="drawer-head">
             @if (steppedIn()) {
               <button class="ams-drawer__back" type="button" (click)="back.emit()" aria-label="رجوع" title="رجوع" data-testid="drawer-back">
                 <ams-icon name="chevronR" [size]="18" />
@@ -110,7 +110,7 @@ export interface DrawerChip {
             @if (banded()) {
               <!-- FRD: the tinted band - chips, the title, one meta line, and the main figure on the far side. -->
               <div class="ams-drawer__titles">
-                @if (chips().length) {
+                @if (chips().length && !oneLine()) {
                   <div class="ams-drawer__chips" data-testid="drawer-chips">
                     @for (c of chips(); track $index) {
                       <ams-pill [variant]="c.tone ?? 'neutral'">{{ c.label }}</ams-pill>
@@ -119,7 +119,7 @@ export interface DrawerChip {
                 }
                 <h2 [id]="titleId">@if (titleLink(); as link) {<a class="ams-drawer__title-link" [routerLink]="link" data-testid="drawer-title-link">{{ title() }}</a>} @else {{{ title() }}}</h2>
                 <ng-container [ngTemplateOutlet]="sub" />
-                @if (meta()) {
+                @if (meta() && !oneLine()) {
                   <p class="ams-drawer__meta" data-testid="drawer-meta">{{ meta() }}</p>
                 }
               </div>
@@ -220,6 +220,10 @@ export class AmsDrawer {
   /** NWF (08 header): the title as a link (the need window's family name opens the family). */
   readonly titleLink = input<string | null>(null);
   protected readonly banded = computed(() => this.band() || this.chips().length > 0 || !!this.meta());
+  /** On a phone the band is one line: the title, cut short, beside the buttons; no chips and no meta (the caller says what
+   * they say in its body), so the first thing seen at half height is the content. */
+  readonly lineOnPhone = input(false);
+  protected readonly oneLine = computed(() => this.lineOnPhone() && this.banded() && this.win.mode() === 'phone');
   /** BRD: a form's first height on a phone is three quarters, so more than one field shows. */
   readonly tallOnPhone = input(false);
   /** A long form takes the whole screen on a phone: one height, so no grip and no heights to pick from. */

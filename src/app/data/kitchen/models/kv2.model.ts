@@ -171,7 +171,6 @@ export interface WarehouseLookupItem {
   readonly code: string;
   readonly nameAr: string;
   readonly isActive: boolean;
-  readonly fundId: string | null;
 }
 
 /** Lookups/KitchenLookupContracts.cs */
@@ -597,7 +596,6 @@ export interface CreateProductionLineCommand {
   readonly plannedDate: string;
   readonly recipeVersionId: string | null;
   readonly sponsorSupplierId: string | null;
-  readonly fundId: string | null;
   readonly warehouseId: string | null;
   readonly nameAr: string | null;
   readonly notes: string | null;
@@ -609,7 +607,6 @@ export interface UpdateProductionLineCommand {
   readonly servings: number;
   readonly plannedDate: string;
   readonly recipeVersionId: string | null;
-  readonly fundId: string | null;
   readonly warehouseId: string | null;
   readonly setSources: boolean;
   readonly notes: string | null;
@@ -621,7 +618,6 @@ export interface UpdateProductionLineRequest {
   readonly servings: number;
   readonly plannedDate: string;
   readonly recipeVersionId: string | null;
-  readonly fundId: string | null;
   readonly warehouseId: string | null;
   readonly setSources: boolean;
   readonly notes: string | null;
@@ -689,8 +685,6 @@ export interface ProductionLineSummary {
   readonly nameAr: string | null;
   readonly storedStatus: string | null;
   readonly isShort: boolean;
-  readonly fundId: string | null;
-  readonly fundNameAr: string | null;
   readonly warehouseId: string | null;
   readonly warehouseNameAr: string | null;
   readonly createdByEmployeeId: string | null;
@@ -790,7 +784,6 @@ export interface LineSupplyPlan {
 export interface CreateLinePurchaseOrderCommand {
   readonly lineIds: readonly string[];
   readonly destinationWarehouseId: string | null;
-  readonly fundId: string | null;
   readonly supplierId: string | null;
   readonly purchaseOrderId: string | null;
   readonly requestedDeliveryDate: string | null;
@@ -812,7 +805,6 @@ export interface LinePurchaseItem {
 export interface CreateLinePurchaseOrderRequest {
   readonly lineIds: readonly string[] | null;
   readonly destinationWarehouseId: string | null;
-  readonly fundId: string | null;
   readonly supplierId: string | null;
   readonly purchaseOrderId: string | null;
   readonly requestedDeliveryDate: string | null;
@@ -836,7 +828,6 @@ export interface RequestPurchaseResult {
   readonly requestedDeliveryDate: string | null;
   readonly lines: readonly RequestPurchaseLine[];
   readonly destinationWarehouseId: string | null;
-  readonly fundId: string | null;
 }
 
 /** Production/ProductionContracts.cs */
@@ -1063,21 +1054,17 @@ export interface ProductionExtraSummary {
 
 /** Production/ProductionContracts.cs */
 export interface ProductionSettings {
-  readonly defaultFundId: string | null;
-  readonly defaultFundNameAr: string | null;
   readonly defaultWarehouseId: string | null;
   readonly defaultWarehouseNameAr: string | null;
 }
 
 /** Production/ProductionContracts.cs */
 export interface UpdateProductionSettingsCommand {
-  readonly defaultFundId: string | null;
   readonly defaultWarehouseId: string | null;
 }
 
 /** Production/ProductionContracts.cs */
 export interface UpdateProductionSettingsRequest {
-  readonly defaultFundId: string | null;
   readonly defaultWarehouseId: string | null;
 }
 
@@ -2047,7 +2034,6 @@ export interface ProductionPeriodSponsor {
 export interface ProductionPeriodReport {
   readonly from: string;
   readonly to: string;
-  readonly fundId: string | null;
   readonly warehouseId: string | null;
   readonly production: ProductionPeriodProduction;
   readonly meals: ProductionPeriodMeals;

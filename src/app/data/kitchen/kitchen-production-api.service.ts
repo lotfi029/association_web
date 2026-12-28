@@ -42,7 +42,6 @@ import type {
  * the store view and the extras. Kitchen lists are unpaged on the API (≤ 500 rows) - screens page on the client. */
 /** The lines list's filters (K-R0 adds `search`, `page`, `pageSize`). */
 export interface LineFilters {
-  readonly fundId?: string | null;
   readonly warehouseId?: string | null;
   readonly mealId?: string | null;
   readonly status?: string | null;
@@ -61,12 +60,11 @@ export class KitchenProductionApiService {
   private readonly base = '/api/kitchen';
 
   // ─── production settings, purchase orders, other costs ─────────────────────────────────────
-  /** The default production fund and warehouse a new line starts with. */
+  /** The default warehouse a new line starts with. */
   settings() {
     return this.http.get<ProductionSettings>(`${this.base}/settings`);
   }
-  /** The fund as sent (null clears it); a warehouse becomes the kitchen's default, and null leaves the default as it is. This
-   * is the one call that sets the default warehouse. */
+  /** A warehouse becomes the kitchen's default; null leaves the default as it is. This is the one call that sets the default warehouse. */
   updateSettings(request: UpdateProductionSettingsRequest) {
     return this.http.put<ProductionSettings>(`${this.base}/settings`, request);
   }
@@ -148,7 +146,7 @@ export class KitchenProductionApiService {
   line(id: string) {
     return this.http.get<ProductionLineDetail>(`${this.base}/production-lines/${id}`);
   }
-  /** A new standalone line (Draft); fund and warehouse default from the production settings. */
+  /** A new standalone line (Draft); the warehouse defaults from the production settings. */
   createLine(command: CreateProductionLineCommand) {
     return this.http.post<Created>(`${this.base}/production-lines`, command);
   }

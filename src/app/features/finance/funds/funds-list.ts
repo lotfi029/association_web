@@ -6,10 +6,11 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { FinancePermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
 import { FundsApiService } from '@data/finance/funds-api.service';
-import type { FundSummary } from '@data/finance/models/fund.model';
+import type { FundModule, FundSummary } from '@data/finance/models/fund.model';
 import { FinanceNamesStore } from '@data/reference/finance-names.store';
 import { FundScopeStore } from '@data/reference/fund-scope.store';
 import { enumLabel } from '@util/enum-labels';
+import { pocketsOf } from '@util/fund-tree';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
@@ -18,30 +19,34 @@ import { AmsField } from '@ui/field/field';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsCellTemplateDirective, AmsTable, TableColumn } from '@ui/table/table';
 import { AmsQuickCreate } from '@ui/quick-create/quick-create';
-import { activePill, financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { financeErrorMessage, safeValue } from '../shared/finance-errors';
+import { TransactionCreateDrawer } from '../transactions/transaction-create-drawer';
 import { FundDrawer } from './fund-drawer';
+import { FUND_MODULES, fundPills, fundRows, fundsTotal, mayMoveBetweenFunds, partNote, waitingText } from './fund-view';
 import { safeHttpResource } from '@util/safe-resource';
 
 const COLUMNS: readonly TableColumn[] = [
-  { key: 'code', label: 'الكود' },
   { key: 'name', label: 'الصندوق' },
-  { key: 'kind', label: 'النوع' },
-  { key: 'accounts', label: 'الحسابات', numeric: true },
-  { key: 'cash', label: 'نقدية', numeric: true },
-  { key: 'bank', label: 'بنوك', numeric: true },
   { key: 'balance', label: 'الرصيد', numeric: true },
+  { key: 'bank', label: 'في البنك', numeric: true },
+  { key: 'cash', label: 'نقدًا', numeric: true },
+  { key: 'waiting', label: 'ينتظر الترحيل' },
+  { key: 'accounts', label: 'عدد الحسابات', numeric: true, visible: false },
   { key: 'status', label: 'الحالة' },
 ];
 
+const EMPTY = { code: '', nameAr: '', notes: '', servesModule: '' };
+
 /**
- * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, inactive included (`Finance.Funds.View`), «صندوق جديد»
- * (`…Manage`: code, name, notes — the kind is set by the server) and the fund drawer (`?open=`).
+ * W8 (prototype v3.5 `vFFund`) — «الصناديق»: the caller's funds, stopped included (`Finance.Funds.View`), each with its
+ * balance (its programs' pockets included; «عرض الجيوب» lists them under it), the bank and the cash part and what waits to post, a total line, «صندوق جديد» (`…Manage`: code, name, notes, the module it serves —
+ * the kind is set by the server), «تحويل بين الصناديق» (`Finance.Transactions.Create`) and the fund's window (`?open=`).
  */
 @Component({
   selector: 'app-funds-list-page',
-  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer],
+  imports: [AmsQuickCreate, AmsButton, AmsCard, AmsEmpty, AmsField, AmsPill, AmsTable, AmsCellTemplateDirective, FundDrawer, TransactionCreateDrawer],
   templateUrl: './funds-list.html',
-  styleUrl: '../shared/finance.scss',
+  styleUrls: ['../shared/finance.scss', './fund.scss'],
 })
 export class FundsListPage {
   private readonly api = inject(FundsApiService);
@@ -52,25 +57,50 @@ export class FundsListPage {
   protected readonly permissions = inject(PermissionService);
   protected readonly FinancePermissions = FinancePermissions;
   protected readonly columns = COLUMNS;
-  protected readonly activePill = activePill;
+  protected readonly money = money;
+  protected readonly enumLabel = enumLabel;
+  protected readonly fundPills = fundPills;
+  protected readonly partNote = partNote;
+  protected readonly modules = FUND_MODULES;
   protected readonly drawer = drawerParam();
 
   protected readonly funds = safeHttpResource<readonly FundSummary[]>(() => '/api/finance/funds?includeInactive=true');
-  protected readonly rows = computed(() => safeValue(this.funds) ?? []);
+  private readonly all = computed(() => safeValue(this.funds) ?? []);
+  /** The funds whose pockets are shown; none until asked for. */
+  protected readonly opened = signal<ReadonlySet<string>>(new Set());
+  protected readonly rows = computed(() => fundRows(this.all(), this.opened()));
+  protected pocketCount(row: FundSummary): number {
+    return row.pockets ? pocketsOf(this.all(), row.id).length : 0;
+  }
+  protected togglePockets(event: Event, id: string): void {
+    event.stopPropagation();
+    this.opened.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
   protected readonly listError = computed(() => {
     const error = this.funds.error();
     return error ? financeErrorMessage(error, this.errorDisplay) : null;
   });
 
+  protected readonly totals = computed(() => {
+    const { balance, bank, cash } = fundsTotal(this.all());
+    return { name: 'الإجمالي', balance: money(balance), bank: money(bank), cash: money(cash) };
+  });
+
+  /** «تحويل بين الصناديق». Two funds are needed. */
+  protected readonly canMove = computed(() => mayMoveBetweenFunds(this.permissions) && this.all().filter((f) => f.isActive).length > 1);
+  protected readonly transferring = signal(false);
+
   protected readonly rowId = (row: FundSummary) => row.id;
   protected readonly cellText = (row: FundSummary, key: string): string => {
     switch (key) {
-      case 'code':
-        return row.code;
       case 'name':
         return row.nameAr;
-      case 'kind':
-        return enumLabel('fundKind', row.kind);
+      case 'waiting':
+        return waitingText(row) ?? '';
       case 'accounts':
         return number(row.accountCount);
       case 'cash':
@@ -80,7 +110,7 @@ export class FundsListPage {
       case 'balance':
         return money(row.balance);
       case 'status':
-        return activePill(row.isActive).label;
+        return fundPills(row).map((p) => p.label).join('، ');
       default:
         return '';
     }
@@ -88,7 +118,7 @@ export class FundsListPage {
 
   // ─── new fund ─────────────────────────────────────────────────────────────────────────────
   protected readonly showCreate = signal(false);
-  protected readonly form = signal({ code: '', nameAr: '', notes: '' });
+  protected readonly form = signal(EMPTY);
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
 
@@ -97,12 +127,12 @@ export class FundsListPage {
       this.showCreate.set(false);
       return;
     }
-    this.form.set({ code: '', nameAr: '', notes: '' });
+    this.form.set(EMPTY);
     this.createError.set(null);
     this.showCreate.set(true);
   }
 
-  protected setField(key: 'code' | 'nameAr' | 'notes', value: string): void {
+  protected setField(key: keyof typeof EMPTY, value: string): void {
     this.form.update((f) => ({ ...f, [key]: value }));
   }
 
@@ -115,7 +145,7 @@ export class FundsListPage {
     this.creating.set(true);
     this.createError.set(null);
     try {
-      const { id } = await firstValueFrom(this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), notes: f.notes.trim() || null }));
+      const { id } = await firstValueFrom(this.api.create({ code: f.code.trim(), nameAr: f.nameAr.trim(), notes: f.notes.trim() || null, servesModule: (f.servesModule || null) as FundModule | null }));
       this.toast.show('أُنشئ الصندوق.', 'success');
       this.showCreate.set(false);
       this.onChanged();

@@ -24,44 +24,45 @@
 
 <ams-card [flush]="true">
   <div class="filters" data-testid="collections-filters">
-    <ams-phone-filters>
     <ams-date-range [from]="from() ?? ''" [to]="to() ?? ''" (fromChange)="from.set($event || null)" (toChange)="to.set($event || null)" />
+    <ams-phone-filters>
     <ams-field
       label="الحالة"
       kind="select"
       [options]="statusOptions"
-      [value]="status() ?? ''"
-      (valueChange)="status.set($any($event) || null)"
+      [value]="status()"
+      (valueChange)="status.set($event || null)"
     />
     <ams-field
       label="المركز"
       kind="select"
       [options]="centerOptions()"
-      [value]="centerId() ?? ''"
-      (valueChange)="setCenter($any($event))"
+      [value]="centerId()"
+      (valueChange)="setCenter($event)"
     />
     <ams-field
       label="القرية"
       kind="select"
       [options]="villageOptions()"
-      [value]="villageId() ?? ''"
-      (valueChange)="villageId.set($any($event) || null)"
+      [value]="villageId()"
+      (valueChange)="villageId.set($event || null)"
     />
     </ams-phone-filters>
     <ams-field
       label="بحث"
       placeholder="الاسم أو الرقم القومي أو رقم القرض أو رقم المستند"
       [value]="searchText()"
-      (valueChange)="onSearch($any($event))"
+      (valueChange)="onSearch($event)"
     />
   </div>
   <div class="filters-foot">
     <label class="check"
       ><input
+        #onlyReview
         type="checkbox"
         data-testid="needs-review-filter"
         [checked]="needsReview()"
-        (change)="needsReview.set($any($event.target).checked)"
+        (change)="needsReview.set(onlyReview.checked)"
       />
       تحتاج مراجعة فقط</label
     >

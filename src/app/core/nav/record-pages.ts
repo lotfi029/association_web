@@ -8,7 +8,6 @@ import { tabAnyOf } from './ia';
  */
 export const RECORD_PAGES = {
   transaction: { prefix: 'finance/transactions', pageId: 'ftx', tabId: 'register' },
-  entry: { prefix: 'finance/entries', pageId: 'ftx', tabId: 'entries' },
   account: { prefix: 'finance/accounts', pageId: 'facc', tabId: 'accounts' },
   fund: { prefix: 'finance/funds', pageId: 'ffund', tabId: 'funds' },
   reconciliation: { prefix: 'finance/reconciliations', pageId: 'facc', tabId: 'reconciliations' },

@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { downloadFile } from '@core/http/download';
+import type { FundConsent } from './fund-short';
 import type {
   CollectionRequest,
   ContactRequest,
@@ -10,7 +11,6 @@ import type {
   LoanDashboard,
   LoanDetail,
   LoanDocumentResult,
-  LoanFundSummary,
   LoanListFilters,
   LoanListItem,
   OpeningRequest,
@@ -22,11 +22,13 @@ import type {
 import { queryParams } from './r2-params';
 
 /**
- * R2W1. `/api/finance/loans` — `Finance.Infrastructure/Endpoints/LoanEndpoints.cs` (+ the write-off in
- * `EntryEndpoints.cs:102`). Gates (callers gate the call like its button, never a 403):
- * - reads (list, CSV, get, dashboard, fund summary, contacts): `Finance.Loans.View` (CSV also `Finance.Reports.Export`);
- * - register, update, cancel, payout, review a collection: `Finance.Loans.Manage`; approve (concurrent): `…Approve`;
- * - preview, collect, add a contact: `Finance.Loans.Collect`; write-off: `Finance.Loans.WriteOff`.
+ * R2W1. `/api/finance/loans` — `Finance.Infrastructure/Endpoints/LoanEndpoints.cs`. Gates (callers gate the call like its
+ * button, never a 403):
+ * - reads (list, CSV, get, dashboard, fund summary, contacts, a write-off's file): `Finance.Loans.View` (CSV also
+ *   `Finance.Reports.Export`);
+ * - register, update, cancel, payout and posting a waiting one, review a collection: `Finance.Loans.Manage`;
+ * - preview, collect, add a contact: `Finance.Loans.Collect`;
+ * - write off, and reverse it: `Finance.Loans.WriteOff` and `…Manage`.
  * Loans are scoped by the caller's FundAccess to the loan fund (404 out of scope); the list pages 0-based with
  * `X-Total-Count`. R2W-FU (API master f8110ac): A-2 `/pending`, A-3 `/collections`, I-1 `/opening`.
  */
@@ -77,12 +79,13 @@ export class LoansApiService {
     return this.http.post<LoanDocumentResult>(`/api/finance/loans/${id}/payout`, request);
   }
 
-  dashboard(centerId: string | null, villageId: string | null) {
-    return this.http.get<LoanDashboard>('/api/finance/loans/dashboard', { params: queryParams({ centerId, villageId }) });
+  /** Posts the payout that waits as a Draft (the loan is PayoutPending), from `accountId` when given, else from its own account. */
+  postPayout(id: string, accountId: string | null = null, consent: FundConsent | null = null) {
+    return this.http.post<void>(`/api/finance/loans/${id}/payout/post`, accountId || consent ? { accountId, consent } : null);
   }
 
-  fundSummary(from: string | null, to: string | null, accountId: string | null) {
-    return this.http.get<LoanFundSummary>('/api/finance/loans/fund-summary', { params: queryParams({ from, to, accountId }) });
+  dashboard(centerId: string | null, villageId: string | null) {
+    return this.http.get<LoanDashboard>('/api/finance/loans/dashboard', { params: queryParams({ centerId, villageId }) });
   }
 
   preview(id: string, amount: number, date: string | null) {
@@ -105,11 +108,19 @@ export class LoansApiService {
     return this.http.post<{ id: string }>(`/api/finance/loans/${id}/contacts`, request);
   }
 
-  /** `multipart/form-data`: `reason` + an optional `file`; creates the E5 write-off entry (always another approver). */
-  requestWriteOff(id: string, reason: string, file: File | null) {
+  /** `multipart/form-data`: `reason` and an optional `file`. Writes off all that remains, at once. */
+  writeOff(id: string, reason: string, file: File | null) {
     const body = new FormData();
     body.append('reason', reason);
     if (file) body.append('file', file, file.name);
     return this.http.post<{ id: string }>(`/api/finance/loans/${id}/write-off`, body);
+  }
+
+  reverseWriteOff(id: string, writeOffId: string, reason: string) {
+    return this.http.post<void>(`/api/finance/loans/${id}/write-offs/${writeOffId}/reverse`, { reason });
+  }
+
+  downloadWriteOffFile(id: string, writeOffId: string, fallbackName: string): Promise<void> {
+    return downloadFile(this.http, `/api/finance/loans/${id}/write-offs/${writeOffId}/attachment`, { fallbackName });
   }
 }

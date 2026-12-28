@@ -10,14 +10,14 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { must } from './api.mjs';
 import { launch, log, login, Proof, visit } from './login.mjs';
-import { field, fundedAccount, fundOf, loanWorld, money, nid, today } from './r2lib.mjs';
+import { covered, field, fundedAccount, fundOf, LOAN_MAIN, loanWorld, money, nid, today } from './r2lib.mjs';
 
 const proof = new Proof('r2wfu6');
 const browser = await launch();
 const TAG = `R2W-FU6-${Date.now().toString(36)}`;
 const FM = 'FinanceManager';
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-const COLS = ['cash', 'loans', 'owedToUs', 'weOwe', 'net', 'openingLoans']; // RAP (2026-12): no assets
+const COLS = ['cash', 'loans', 'net', 'openingLoans']; // RAP (2026-12): no assets
 const ties = (r) =>
   COLS.every((k) => Math.abs(r.funds.reduce((a, f) => a + f[k], 0) - r[k]) < 0.01);
 
@@ -132,7 +132,7 @@ try {
     `/api/finance/loans/${id}/collections/preview?amount=1500&date=${today()}`,
   );
   await visit(fm.page, `/finance/loans/${id}`);
-  await fm.page.click('[data-testid="loan-collect"]');
+  await fm.page.click(LOAN_MAIN);
   await fm.page.waitForSelector('[data-testid="collect-dialog"] [data-testid="collect-preview"]', {
     timeout: 15000,
   });
@@ -140,14 +140,14 @@ try {
   await field(fm.page, '[data-testid="collect-dialog"]', 'قيمة القسط المدفوع', 1500);
   await fm.page.waitForTimeout(900);
   await fm.page.waitForLoadState('networkidle');
-  const sentence = (await fm.page.locator('[data-testid="collect-sentence"]').innerText()).trim();
+  const covers = await covered(fm.page);
   proof.check(
-    `I-5: the dialog shows the server's sentence «${preview.sentence}» (paidBefore ${preview.coverage.map((c) => c.paidBefore).join('/')})`,
-    sentence === preview.sentence.trim() &&
+    `I-5: the window shows what the server says it covers, «${preview.sentence}» (paidBefore ${preview.coverage.map((c) => c.paidBefore).join('/')})`,
+    JSON.stringify(covers.map((c) => [c.seqNo, c.applied, c.rest])) === JSON.stringify(preview.coverage.map((c) => [c.seqNo, c.applied, c.completes && c.paidBefore > 0])) &&
       preview.coverage.every((c) => typeof c.paidBefore === 'number'),
-    sentence,
+    JSON.stringify(covers),
   );
-  await proof.step(fm, 'collect › the server sentence (I-5)');
+  await proof.step(fm, 'collect › what it covers (I-5)');
   const hits = grepWeb(new URL('../../src/app', import.meta.url).pathname, 'كاملًا').filter((p) =>
     p.includes('/loans/'),
   );

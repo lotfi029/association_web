@@ -1,7 +1,7 @@
 // The kitchen's «الإعدادات»: its live proof (association_docs#101), through the real /login. Nothing is saved.
 //   1. As Admin, KitchenManager and Cook, on a desktop and a phone: the side list is exactly the sections the role may open, and
 //      each opens from its address with no failed call, no visible id, no Latin word and nothing wider than the screen.
-//   2. The default warehouse is chosen in one list, with the default fund and one save button; the Cook reads it only.
+//   2. The default warehouse is chosen in one list with one save button, and no fund is asked for; the Cook reads it only.
 //   3. A default that is not saved asks before another section opens; staying keeps it, and leaving drops it.
 //   node e2e/cloud/kset.mjs [shots dir]
 import { mkdirSync } from 'node:fs';
@@ -41,8 +41,7 @@ async function defaults(s, name) {
   const list = page.getByTestId('kw-rows');
   await list.waitFor();
   const radios = list.locator('input[type="radio"]');
-  const fund = page.getByLabel('الصندوق الافتراضي', { exact: true });
-  proof.check(`${name}: one list of the default warehouse, one of the default fund`, (await page.locator('main input[type="radio"]').count()) === (await radios.count()) && (await fund.count()) === 1);
+  proof.check(`${name}: one list of the default warehouse, and no fund`, (await page.locator('main input[type="radio"]').count()) === (await radios.count()) && (await page.getByLabel('الصندوق الافتراضي').count()) === 0);
 
   if (s.role === 'Cook') {
     const open = await page.locator('main .hub__panel').locator('input:enabled, select:enabled').count();
@@ -51,24 +50,24 @@ async function defaults(s, name) {
     return;
   }
   proof.check(`${name}: one save button for each card`, (await page.getByTestId('settings-save').count()) === 2);
-  // The fund always has another choice, «بدون صندوق افتراضي» or a fund.
-  const old = await fund.inputValue();
-  const other = await fund.locator('option').evaluateAll((els, now) => els.map((e) => e.value).find((v) => v !== now), old);
-  if (other === undefined) return proof.check(`${name}: a fund to choose`, false, 'the kitchen has no active fund');
-  await fund.selectOption(other);
+  const chosen = () => radios.evaluateAll((els) => els.findIndex((e) => e.checked));
+  const old = await chosen();
+  const other = await radios.evaluateAll((els) => els.findIndex((e) => !e.checked && !e.disabled));
+  if (other < 0) return proof.check(`${name}: another warehouse to choose`, false, 'the kitchen has one active warehouse only');
+  await radios.nth(other).check();
   const question = page.getByRole('dialog', { name: 'تغييرات لم تُحفظ' });
   await page.locator('[data-section="log"]').click();
   await question.waitFor();
   proof.check(`${name}: another section asks first`, at(page) === DEFAULTS, at(page));
   if (shots) await page.screenshot({ path: `${shots}/kset-${name}-leave.png` });
   await question.getByRole('button', { name: 'متابعة التعديل', exact: true }).click();
-  proof.check(`${name}: staying keeps the choice`, (await fund.inputValue()) === other);
+  proof.check(`${name}: staying keeps the choice`, (await chosen()) === other);
   await page.locator('[data-section="log"]').click();
   await question.getByRole('button', { name: 'تجاهل التغييرات', exact: true }).click();
   await page.waitForURL((u) => u.searchParams.get('tab') === 'log');
   await visit(page, DEFAULTS);
   await list.waitFor();
-  proof.check(`${name}: what was not saved is not there`, (await fund.inputValue()) === old);
+  proof.check(`${name}: what was not saved is not there`, (await chosen()) === old);
   await proof.step(s, `${name} leaving`);
 }
 

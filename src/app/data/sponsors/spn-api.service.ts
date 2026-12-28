@@ -9,6 +9,7 @@ import type {
   SpnPostOptions,
   SpnCostInput,
   SpnCostKind,
+  SpnCloseCheck,
   SpnCreateOrderRequest,
   SpnDashboard,
   SpnDueList,
@@ -16,8 +17,6 @@ import type {
   SpnDurationTypeRequest,
   SpnExportFormat,
   SpnFamilyReport,
-  SpnFundItem,
-  SpnFundMoney,
   SpnInventoryRate,
   SpnItemRef,
   SpnMemberInput,
@@ -94,10 +93,6 @@ export class SpnApiService {
 
   updateSettings(body: { monthSwitchDay: number; graceDays: number; approvalLimit: number }): Observable<void> {
     return this.http.put<void>(`${BASE}/settings`, body);
-  }
-
-  funds(activeOnly = true): Observable<readonly SpnFundItem[]> {
-    return this.http.get<readonly SpnFundItem[]>(`${BASE}/lookups/funds`, { params: spnParams({ activeOnly }) });
   }
 
   sponsorLookup(search: string | null, ids: readonly string[] = [], activeOnly = true): Observable<readonly SpnSponsorItem[]> {
@@ -202,8 +197,14 @@ export class SpnApiService {
     return this.http.post<void>(`${BASE}/sponsorships/${id}/resume`, {});
   }
 
-  close(id: string, on: string, reason: string): Observable<void> {
-    return this.http.post<void>(`${BASE}/sponsorships/${id}/close`, { on, reason });
+  /** What closing the program asks about (`Sponsorships.Manage`). */
+  closeCheck(id: string): Observable<SpnCloseCheck> {
+    return this.http.get<SpnCloseCheck>(`${BASE}/sponsorships/${id}/close-check`);
+  }
+
+  /** `toFundId` and `reason` only while its pocket holds money: it moves there in the same press. */
+  close(id: string, on: string, money: { readonly toFundId: string; readonly reason: string } | null = null): Observable<void> {
+    return this.http.post<void>(`${BASE}/sponsorships/${id}/close`, { on, ...money });
   }
 
   addMember(id: string, body: SpnMemberInput): Observable<{ id: string }> {
@@ -247,7 +248,7 @@ export class SpnApiService {
     return this.http.post<void>(`${BASE}/payments/${id}/confirm`, accountId ? { accountId } : {});
   }
 
-  /** PTY decision 14: whether the caller may post the payment at once, and the fund's accounts (`SponsorPayments.Record`). */
+  /** PTY decision 14: whether the caller may post the payment at once, and the accounts (`SponsorPayments.Record`). */
   paymentPostOptions(id: string): Observable<SpnPostOptions> {
     return this.http.get<SpnPostOptions>(`${BASE}/payments/${id}/post-options`);
   }
@@ -262,10 +263,6 @@ export class SpnApiService {
 
   sponsorshipMoney(id: string): Observable<SpnSponsorshipMoney> {
     return this.http.get<SpnSponsorshipMoney>(`${BASE}/sponsorships/${id}/money`);
-  }
-
-  fundMoney(fundId: string): Observable<SpnFundMoney> {
-    return this.http.get<SpnFundMoney>(`${BASE}/funds/${fundId}/money`);
   }
 
   memberStatement(memberId: string, from: string | null, to: string | null): Observable<SpnMemberStatement> {
@@ -290,13 +287,12 @@ export class SpnApiService {
     return this.http.get<SpnOrderDetail>(`${BASE}/orders/${id}`);
   }
 
-  /** PTY: the execute body - the short-balance choice, its reason and the account to post at once (`SponsorOrders.Prepare`;
-   * AssociationPaysRest also needs `SponsorOrders.ChargeAssociation`, posting `Finance.Transactions.Submit`). */
-  executeOrder(id: string, body: SpnExecuteRequest = { choice: 'Own', reason: null, accountId: null }): Observable<void> {
+  /** `SponsorOrders.Prepare`; an account needs `Finance.Transactions.Submit` too. */
+  executeOrder(id: string, body: SpnExecuteRequest = { accountId: null }): Observable<void> {
     return this.http.post<void>(`${BASE}/orders/${id}/execute`, body);
   }
 
-  /** PTY phase 3: the execute window's figures (`SponsorOrders.Prepare`). */
+  /** The execute window's figures (`SponsorOrders.Prepare`). */
   executeCheck(id: string): Observable<SpnExecuteCheck> {
     return this.http.get<SpnExecuteCheck>(`${BASE}/orders/${id}/execute-check`);
   }

@@ -47,13 +47,6 @@ export interface SpnSettings {
   readonly updatedAtUtc: string | null;
 }
 
-export interface SpnFundItem {
-  readonly id: string;
-  readonly code: string;
-  readonly nameAr: string;
-  readonly isActive: boolean;
-}
-
 export interface SpnSponsorItem {
   readonly id: string;
   readonly nameAr: string;
@@ -237,8 +230,6 @@ export interface SpnPendingItem {
 
 export interface SpnSponsorshipInput {
   readonly nameAr: string;
-  readonly fundId: string | null;
-  readonly createFund: boolean;
   readonly targetFamilies: number | null;
   readonly startDate: string;
   readonly endDate: string | null;
@@ -264,7 +255,6 @@ export interface SpnSponsorshipRequest {
 
 export interface SpnSponsorshipUpdateRequest {
   readonly nameAr: string;
-  readonly fundId: string;
   readonly targetFamilies: number | null;
   readonly startDate: string;
   readonly endDate: string | null;
@@ -367,7 +357,10 @@ export interface SpnFundMoney {
   readonly received: number;
   readonly spent: number;
   readonly pending: number;
+  /** Received − spent across the fund's sponsorships: «المتبقي من المحصّل». */
   readonly balance: number;
+  /** What the fund itself holds; null for whoever may not see it. */
+  readonly realBalance?: number | null;
 }
 
 export interface SpnMemberMoney {
@@ -395,6 +388,8 @@ export interface SpnSponsorshipMoney {
   readonly poolDue: number;
   readonly fund: SpnFundMoney;
   readonly members: readonly SpnMemberMoney[];
+  /** Orders whose money is not posted yet. */
+  readonly waiting?: number;
 }
 
 export interface SpnStatementDue {
@@ -458,9 +453,12 @@ export interface SpnDueRow {
 
 export interface SpnDueList {
   readonly to: string;
+  /** How many due rows there are (not money); `rows` holds the first 10,000 of them. */
   readonly total: number;
   readonly cashTotal: number;
   readonly heldTotal: number;
+  /** The money of every due row, also those past the first 10,000: cash and goods, held or not. An older API does not send it. */
+  readonly dueTotal?: number;
   readonly rows: readonly SpnDueRow[];
 }
 
@@ -491,22 +489,28 @@ export interface SpnPostOptions {
   readonly accounts: readonly SpnPostAccount[];
 }
 
-/** PTY phase 3: `GET /api/spn/orders/{id}/execute-check` - the totals the execute window needs (a goods order: zeros). */
+/** `GET /api/spn/orders/{id}/execute-check`: the order's total, and whether the caller may post its money at once, from which accounts. */
 export interface SpnExecuteCheck {
   readonly total: number;
-  readonly sponsorsAvailable: number;
-  readonly shortfall: number;
-  readonly associationAvailable: number;
-  readonly canChargeAssociation: boolean;
   readonly canPost: boolean;
   readonly accounts: readonly SpnPostAccount[];
 }
 
-/** The execute body: `choice` Own | AssociationPaysRest (with a reason), optional `accountId` (post the expense at once). */
+/** The execute body: with `accountId` the money is paid at once; without it the order waits for whoever may post. */
 export interface SpnExecuteRequest {
-  readonly choice: 'Own' | 'AssociationPaysRest';
-  readonly reason: string | null;
   readonly accountId: string | null;
+  /** The answer to a short pocket (409 `Finance.FundShort`, association_docs#157). */
+  readonly consent?: { readonly missing: number; readonly fromGeneral: boolean; readonly generalBelowZero?: boolean } | null;
+}
+
+/** `GET /api/spn/sponsorships/{id}/close-check`: what is left in the program's pocket. The figures are null / empty for a caller who may
+ * not see money; `canMove`: the caller may take it out; `waiting`: the pocket's documents not posted yet, which stop the closing. */
+export interface SpnCloseCheck {
+  readonly hasMoney: boolean;
+  readonly waiting: number;
+  readonly canMove: boolean;
+  readonly balance: number | null;
+  readonly parts: readonly { readonly accountNameAr: string; readonly amount: number }[];
 }
 
 export interface SpnOrderSummary {
@@ -649,7 +653,9 @@ export interface SpnSponsorshipReport {
   readonly collected: number;
   readonly spentCash: number;
   readonly spentGoodsValue: number;
+  /** «المتبقي من المحصّل», as in `SpnFundMoney.balance`. */
   readonly fundBalance: number;
+  readonly realBalance?: number | null;
   readonly deficit: number;
   readonly members: readonly SpnReportMember[];
   readonly needs: readonly SpnReportNeedRow[];

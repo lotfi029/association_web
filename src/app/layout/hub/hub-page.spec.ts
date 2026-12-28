@@ -45,3 +45,28 @@ describe('hub page: the counts on its tabs are the menu\'s', () => {
     expect(await tabsOf('ksupply', null, { pendTrf: 2 })).toEqual([...three, 'طلبات المواد والاستلام 2']);
   });
 });
+
+describe('hub page: the module\'s settings, off its menu', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  /** The link as a person holding `held` sees it on the page `pageId`: its words and its address. */
+  async function linkOn(pageId: string, held: readonly string[]): Promise<string | null> {
+    await tabsOf(pageId, held, {});
+    const links = [...document.querySelectorAll('[data-testid="module-settings-link"]')];
+    expect(links.length).toBeLessThanOrEqual(1);
+    return links.length ? `${links[0].textContent!.trim()} ${links[0].getAttribute('href')}` : null;
+  }
+
+  it.each(['fov', 'ftx', 'facc', 'ffund', 'floan'])('%s links to them, on the first section the person may open', async (pageId) => {
+    const pages = ['Finance.Dashboard.View', 'Finance.Transactions.View', 'Finance.Accounts.View', 'Finance.Funds.View', 'Finance.Loans.View'];
+    expect(await linkOn(pageId, [...pages, 'Finance.Categories.View'])).toBe('إعدادات الحسابات /finance/settings?tab=categories');
+  });
+
+  it('is not shown to who may open none of its sections, on the page itself, or in a module whose menu lists its settings', async () => {
+    expect(await linkOn('ffund', ['Finance.Funds.View'])).toBeNull();
+    TestBed.resetTestingModule();
+    expect(await linkOn('fset', ['Finance.Categories.View'])).toBeNull();
+    TestBed.resetTestingModule();
+    expect(await linkOn('kprod', ['Kitchen.Production.View', 'Kitchen.Meals.View'])).toBeNull();
+  });
+});

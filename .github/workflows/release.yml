@@ -1,7 +1,7 @@
 # DEPLOY-WEB: gates and the production image (api repo docs/DEPLOY-HOSTINGER.md).
 #   push to master / workflow_dispatch: gates, then build AND push ghcr.io/lotfi029/ams-web:<full sha> + latest
 #                                        then deploy that sha to the VPS (job `deploy`)
-#   pull_request into master:           gates, then build the image with push: false (nothing published)
+#   pull_request, whatever its base:    gates, then build the image with push: false (nothing published)
 # The VPS deploys by the FULL sha (./deploy.sh <api-sha> <web-sha>), never latest. GHCR auth = GITHUB_TOKEN.
 name: release
 
@@ -9,7 +9,6 @@ on:
   push:
     branches: [master]
   pull_request:
-    branches: [master]
   workflow_dispatch:
 
 permissions:
@@ -39,41 +38,9 @@ jobs:
       - name: npm ci
         run: npm ci --no-audit --no-fund
 
-      - name: lint
-        run: npx ng lint
-
-      - name: unit tests
-        run: npx ng test --watch=false
-
-      - name: hex gate
-        run: bash scripts/hex-gate.sh
-
-      - name: date gate (BS-W0)
-        run: bash scripts/date-gate.sh
-
-      - name: NameEn gate (BS-W0b)
-        run: bash scripts/nameen-gate.sh
-
-      - name: resource gate (RVF H8)
-        run: bash scripts/resource-gate.sh
-
-      - name: INV3 removed-route gate (INV3-W0)
-        run: node scripts/inv3-route-gate.mjs
-
-      - name: Kitchen V2 removed-route gate (KW0)
-        run: node scripts/kv2-route-gate.mjs
-
-      - name: NWF need-line gate (N5)
-        run: node scripts/nwf-route-gate.mjs
-
-      - name: Design-system gate (Beneficiaries, the pages outside the modules, the shared parts)
-        run: bash scripts/ds-gate.sh
-
-      - name: design-system page gate (every shared part is shown)
-        run: node scripts/ds-page-gate.mjs
-
-      - name: secret gate (patterns; value checks are local-only)
-        run: bash scripts/secret-grep.sh --ci
+      # The list of checks is in scripts/check.mjs; add or remove one there.
+      - name: checks (lint, unit tests, build, gates)
+        run: npm run check
 
       - uses: docker/setup-buildx-action@v3
 
@@ -85,7 +52,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The image's own build stage runs `ng build --configuration production` (the prod build gate).
+      # The image's own build stage runs `ng build --configuration production` again.
       - name: build ams-web
         uses: docker/build-push-action@v6
         with:

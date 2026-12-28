@@ -72,6 +72,20 @@
           (keydown.enter)="onRowEnter($event, row)"
         >
           <div class="ams-stack-head">
+            @if (selectable()) {
+              <div
+                class="ams-checkbox ams-checkbox--card"
+                role="checkbox"
+                tabindex="0"
+                [attr.aria-checked]="isSelected(rowId()(row))"
+                aria-label="تحديد"
+                (click)="toggleRow(rowId()(row), $event)"
+                (keydown.enter)="toggleRow(rowId()(row), $event)"
+                (keydown.space)="toggleRow(rowId()(row), $event); $event.preventDefault()"
+              >
+                <span class="ams-checkbox-box" [class.is-on]="isSelected(rowId()(row))"></span>
+              </div>
+            }
             <div class="ams-stack-main">
               @for (col of stackMain(); track col.key) {
                 <div class="ams-stack-main__cell">

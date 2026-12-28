@@ -59,18 +59,6 @@ export function recordWindow(): RecordWindow {
         instance.openOther?.subscribe((other) => start({ kind: ref.kind, id: other }, changed));
         return;
       }
-      case 'partyAccount': {
-        const [{ PartyAccountWindow }, { PartyStatementWindow }] = await Promise.all([
-          import('@features/finance/party-accounts/party-account-window'),
-          import('@features/finance/party-accounts/party-statement-window'),
-        ]);
-        if (left()) return;
-        const { instance } = show(PartyAccountWindow, { accountId: id });
-        instance.closed.subscribe(close);
-        instance.changed.subscribe(changed);
-        instance.statement.subscribe((accountId) => show(PartyStatementWindow, { accountId }).instance.closed.subscribe(close));
-        return;
-      }
       case 'kitchenLine': {
         const { KitchenLineWindow } = await import('@features/kitchen/lines/line-window');
         if (left()) return;

@@ -1,6 +1,6 @@
 // SFW (side floating window, option A) live web proof, through the real /login, on the API of association_api.
 //   Data: KPROOF-SFW {tag} through the API as Admin (UTF-8 from node; nothing deleted): a cash account, a draft income,
-//   a bill entry, a cash count, a loan (setup, product, borrower), an inventory PO and a kitchen PO (on a KPROOF-SFW
+//   a cash count, a loan (setup, product, borrower), an inventory PO and a kitchen PO (on a KPROOF-SFW
 //   warehouse registered as a kitchen warehouse).
 //   Admin at 1440, 820 and 390 px, for each of the 13 windows (the PO window from both of its lists):
 //     open it from its list and check its side; drag to each snap and check the width (phone: the two heights, a tap on
@@ -47,11 +47,6 @@ async function data() {
     date: today, amount: 125, accountId: account, categoryId: fin.categoryId('DONATIONS'), paymentMethod: null, sourceSupplierId: null,
     sourceText: `KPROOF-SFW متبرع ${TAG}`, reference: null, notes: 'KPROOF-SFW', kitchenId: null, seasonId: null,
   }, [201])).id;
-  const entry = (await must('Admin', 'POST', '/api/finance/entries', {
-    template: 'Bill', date: today, amount: 75, fundId: general, fromPlace: null, toPlace: null, fromCategoryId: null,
-    toCategoryId: fin.categoryId('GENERAL-EXP'), partySupplierId: null, partyText: `KPROOF-SFW مورد ${TAG}`, relatedTransactionId: null,
-    sourceEntryId: null, description: 'KPROOF-SFW فاتورة', reason: null, reference: null,
-  }, [201])).id;
   const recon = (await must('Admin', 'POST', '/api/finance/reconciliations', { accountId: account, kind: 'CashCount', asOfDate: today, notes: `KPROOF-SFW ${TAG}` }, [201])).id;
   const places = await loanlib.setup(f, admin, 'SFW');
   const product = await loanlib.product(f, admin, { name: 'SFW نوع', amount: 1000, rate: 0, months: 10 });
@@ -72,7 +67,7 @@ async function data() {
   const fund = general;
   const category = fin.categoryId('DONATIONS');
   log(`data: tag ${TAG}`);
-  return { account, tx, entry, recon, loan, po, kpo, supplier, warehouse, fund, category };
+  return { account, tx, recon, loan, po, kpo, supplier, warehouse, fund, category };
 }
 
 // ─── the kitchen-store reader (no role, one grant; never a shared role user) ──────────────────────────────────────────
@@ -105,21 +100,19 @@ async function ensureStoreReader() {
 function windows(d) {
   return [
     // A loan row opens the loan page (G5-B); the loan window is the list's `?open=` deep link.
-    { key: 'loan', list: `/finance/loans?tab=loans&open=${d.loan}`, page: `/finance/loans/${d.loan}` },
+    { key: 'loan', firstHeight: 75, list: `/finance/loans?tab=loans&open=${d.loan}`, page: `/finance/loans/${d.loan}` },
     { key: 'po', list: '/inventory/purchase-orders', row: d.po, page: `/inventory/purchase-orders/${d.po}` },
     { key: 'po-kitchen', sizeKey: 'po', firstHeight: 75, list: '/kitchen/supply?tab=purchase-orders', row: d.kpo, page: `/kitchen/supply/purchase-orders/${d.kpo}` },
     { key: 'supplier', list: '/suppliers', row: d.supplier, page: `/suppliers/${d.supplier}` },
     { key: 'warehouse', list: '/inventory/setup?tab=warehouses', row: d.warehouse, page: `/inventory/warehouses/${d.warehouse}` },
     { key: 'tx', list: '/finance/transactions?tab=register', row: d.tx, page: `/finance/transactions/${d.tx}` },
-    { key: 'entry', list: '/finance/transactions?tab=entries', row: d.entry, page: `/finance/entries/${d.entry}` },
-    { key: 'account', list: '/finance/accounts?tab=accounts', row: d.account, page: `/finance/accounts/${d.account}` },
+    { key: 'account', firstHeight: 75, list: '/finance/accounts?tab=accounts', row: d.account, page: `/finance/accounts/${d.account}` },
     { key: 'fund', list: '/settings?s=funds', row: d.fund, page: `/finance/funds/${d.fund}` },
-    { key: 'recon', list: '/finance/accounts?tab=reconciliations', row: d.recon, page: `/finance/reconciliations/${d.recon}` },
+    { key: 'recon', firstHeight: 75, list: '/finance/accounts?tab=reconciliations', row: d.recon, page: `/finance/reconciliations/${d.recon}` },
     { key: 'fin-category', list: '/settings?s=categories', row: d.category, page: null },
-    { key: 'entry-form', list: '/finance/transactions?tab=entries', button: 'تسوية جديدة', page: null },
-    { key: 'loan-wizard', list: '/finance/loans?tab=loans&new=1', page: null, initial: WIN.l },
+    { key: 'loan-create', firstHeight: 75, list: '/finance/loans?tab=loans&new=1', page: null },
     // The product drawer is its edit form («تعديل»); a new product is the quick-create window (not a record window).
-    { key: 'loan-product', list: '/finance/loans?tab=setup', button: 'تعديل', page: null },
+    { key: 'loan-product', list: '/finance/settings?tab=loan-types', button: 'تعديل', page: null },
   ].filter((w) => !ONLY || ONLY.includes(w.key));
 }
 
@@ -386,7 +379,7 @@ async function review(browser, d) {
     const b = await box(page);
     const height = Math.round((b.height / 844) * 100);
     // A fresh login context: nothing is remembered yet, so the phone's first height.
-    const expected = 50;
+    const expected = w.firstHeight ?? 50;
     proof.check('fix 1: desktop → phone with the window open: a bottom sheet', near(b.x, 0, 1) && near(b.width, 390, 1), JSON.stringify(b));
     proof.check(`fix 1: the sheet is ${expected} dvh`, near(height, expected, 2), `${height}`);
     proof.check('fix 1: the grip turned horizontal', (await grip(page).getAttribute('aria-orientation')) === 'horizontal');

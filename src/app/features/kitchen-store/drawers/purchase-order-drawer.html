@@ -59,6 +59,9 @@
         <ams-receive-rows [rows]="rowsToReceive()" [number]="number" [money]="money" [disabled]="settling()" />
       </section>
     }
+    @if (inKitchen() && fundNote(); as f) {
+      <ams-fund-note [fund]="f" [money]="money" />
+    }
     <ams-print-page
       [title]="'أمر شراء ' + d.number"
       [subtitle]="storeName() + ' · ' + formatInstantCairo(d.createdAtUtc)"
@@ -281,6 +284,9 @@
       @if (m.exceedsBalance) {
         <p class="note note--danger" data-testid="po-money-warning">
           المتبقي التقديري أكبر من رصيد الصندوق بعد مستندات الصرف المنتظرة — راجع المالية قبل التنفيذ.
+          @if (fund()?.missing; as missing) {
+            <strong>ينقص الصندوق {{ money(missing) }}</strong>
+          }
         </p>
       }
       @if (m.documents.length) {
@@ -318,6 +324,9 @@
       </div>
     }
     @if (!inKitchen()) {
+      @if (fundNote(); as f) {
+        <ams-fund-note [fund]="f" [money]="money" />
+      }
       <div class="doc-actions no-print">
         @if (canStart()) {
           <ams-button variant="primary" data-testid="po-finance-approve" [disabled]="busy() || d.lines.length === 0" (click)="financeOpen.set(true)"
@@ -412,7 +421,9 @@
       <dd>{{ estimateTotal() === null ? '—' : money(estimateTotal()!) }}</dd>
     </dl>
     <p class="note">يبدأ تنفيذ الأمر الآن (قيد التنفيذ). بلا مورد يُسجَّل باسم «الجمعية». السعر الفعلي يُكتب عند الاستلام.</p>
-    @if (canSeeMoney() && moneyRes.value()?.exceedsBalance) {
+    @if (fund(); as f) {
+      <ams-fund-note [fund]="f" [money]="money" />
+    } @else if (canSeeMoney() && moneyRes.value()?.exceedsBalance) {
       <p class="note note--danger">تنبيه: المتبقي التقديري أكبر من رصيد الصندوق بعد مستندات الصرف المنتظرة.</p>
     }
     @if (error(); as msg) {
@@ -486,6 +497,9 @@
       (cleared)="receiveFile.set(null)"
     />
     <p>إجمالي الفاتورة: <strong>{{ money(receiveTotal()) }}</strong></p>
+    @if (fund(); as f) {
+      <ams-fund-note [fund]="f" [money]="money" />
+    }
     @if (receiveError(); as e) {
       <p class="inline-error" role="alert">{{ e }}</p>
     }

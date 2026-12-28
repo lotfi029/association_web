@@ -9,8 +9,8 @@ export interface NeedFacts {
   readonly lockoutEnd: string | null;
   readonly mustChangePassword: boolean;
   readonly mayManage: boolean;
-  /** Null when the reader may read neither the roles nor who holds them: nothing is then said of them. */
-  readonly roleNamesAr: readonly string[] | null;
+  /** Told to every reader, also to one who may not read which roles they are. */
+  readonly hasRole: boolean;
   /** The nearest end of an exception within the notice period. */
   readonly exceptionEndsAt: string | null;
   /** The permission of that exception, where it is known. */
@@ -43,7 +43,7 @@ export function employeeNeeds(p: NeedFacts, reader: Pick<PermissionService, 'emp
     const may = mayChange && reader.has(HrPermissions.Employees.Unlock);
     needs.push({ kind: 'locked', short: 'الحساب مقفل', text: 'الحساب مقفل بعد محاولات دخول خاطئة', action: may ? 'فك القفل' : null });
   }
-  if (p.hasSystemAccess && p.roleNamesAr?.length === 0) {
+  if (p.hasSystemAccess && p.hasRole === false) {
     const may = mayChange && !isSelf && reader.has(HrPermissions.Employees.AssignRoles) && reader.has(IdentityPermissions.Roles.View);
     needs.push({ kind: 'noRole', short: 'دخول بلا دور', text: 'له دخول بلا دور، فلا يرى أي صفحة', action: may ? 'إسناد دور' : null });
   }

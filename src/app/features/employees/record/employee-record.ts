@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, linkedSignal, output, signal, Type, untracked, viewChild } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '@core/auth/auth.service';
 import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
 import { PermissionService } from '@core/permissions/permission.service';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
@@ -295,6 +296,10 @@ export class EmployeeRecord {
   protected leaveStep(): void {
     const step = this.step();
     if (!step || this.editing()?.busy()) return;
+    if (this.sessionOver()) {
+      this.leaveSession();
+      return;
+    }
     this.step.set(null);
     // Not before: a failed read would take the step away, and with it a password that is shown once.
     const reads = this.changedInStep;
@@ -351,7 +356,38 @@ export class EmployeeRecord {
   }
 
   protected closeWindow(): void {
-    if (!this.editing()?.busy()) this.closed.emit();
+    if (this.editing()?.busy()) return;
+    if (this.sessionOver()) this.leaveSession();
+    else this.closed.emit();
+  }
+
+  // ---- after a reset of one's own password: the session is over, and every way out leads to the sign-in page ----
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly resetting = viewChild(EmployeeResetStep);
+  protected readonly sessionOver = computed(() => !!this.resetting()?.answer()?.own);
+  protected readonly confirmLosing = signal(false);
+
+  /** The pages' `leaveGuard` asks here, and so does «تسجيل الخروج». Nobody leaves while one's own new password is on its way;
+   * once it is here the way out is `leaveSession`, wherever the user was going. */
+  mayLeave(): boolean {
+    if (this.sessionOver()) {
+      this.leaveSession();
+      return false;
+    }
+    return !(this.isSelf() && this.resetting()?.busy());
+  }
+
+  /** Any way out but the button: it asks first when a password would be lost. */
+  private leaveSession(): void {
+    if (this.resetting()?.answer()?.password) this.confirmLosing.set(true);
+    else this.toSignIn();
+  }
+
+  protected toSignIn(): void {
+    this.confirmLosing.set(false);
+    this.auth.discardSession();
+    void this.router.navigateByUrl('/login');
   }
 
   private readonly revoking = signal(false);

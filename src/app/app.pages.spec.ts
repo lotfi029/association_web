@@ -154,6 +154,13 @@ describe('hubRoutes: leaving an unsaved card', () => {
   it('is asked on a role\'s page', () => {
     expect(recordRoute('roles')!.canDeactivate).toEqual([leaveGuard]);
   });
+
+  it('is asked on «الموظفون», also when only the open person changes, and on an employee\'s page', () => {
+    const list = hubRoutes().find((r) => r.path === 'employees')!;
+    expect(list.canDeactivate).toEqual([leaveGuard]);
+    expect(list.runGuardsAndResolvers).toBe('paramsOrQueryParamsChange');
+    expect(recordRoute('employees')!.canDeactivate).toEqual([leaveGuard]);
+  });
 });
 
 /** A route that opens the forms, confirmations and reasons of its screens at the side. */

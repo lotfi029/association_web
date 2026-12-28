@@ -61,6 +61,7 @@ const answers = (signIn: boolean): Readonly<Record<string, unknown>> => ({
   [`/api/employees/${ID}/permissions/map`]: { employeeId: ID, permissions: [GIVEN] },
   '/api/permissions/expiring': [ENDING],
   '/api/roles': [GIVABLE],
+  [`/api/employees/${ID}/password-reset-with-generated-password`]: { password: 'Kp-1234-xyz' },
   [`/api/roles/${ID}`]: ROLE,
   [`/api/roles/${CHANGED_ID}`]: CHANGED,
   '/api/permissions/catalog': [{ permission: 'Finance.Loans.View', module: 'Finance', entity: 'Loans', action: 'View', labelAr: 'عرض القروض', isDangerous: false, impliedBy: null }],
@@ -74,18 +75,18 @@ const words = (e: Element | null | undefined): string => (e?.textContent ?? '').
 const nameOf = (e: Element): string => e.getAttribute('aria-label') ?? words(e);
 
 /** The real routes of the app with the real pages; only the server is answered here. */
-async function start(url: string, signIn = true) {
+async function start(url: string, signIn = true, me = 'me') {
   const known = answers(signIn);
   const handle = (r: HttpRequest<unknown>) => of(new HttpResponse({ body: known[r.url] ?? [] }));
   // jsdom lays nothing out, so the focus trap is told what can take the focus.
   const focusable = (el: HTMLElement): boolean => !(el as HTMLButtonElement).disabled && el.tabIndex >= 0;
   TestBed.configureTestingModule({
     providers: [
-      provideRouter([...LEGACY_ROUTES, ...hubRoutes(), ...detailRoutes()]),
+      provideRouter([...LEGACY_ROUTES, ...hubRoutes(), ...detailRoutes(), { path: 'login', children: [] }]),
       provideHttpClient(),
       { provide: HttpBackend, useValue: { handle } },
       { provide: CLOSE_PROGRAM, useValue: { open: () => undefined } },
-      { provide: PermissionService, useValue: { employeeId: signal('me'), has: () => true, hasAny: () => true } },
+      { provide: PermissionService, useValue: { employeeId: signal(me), has: () => true, hasAny: () => true } },
       { provide: NavBadgeService, useValue: { count: () => null } },
       { provide: InteractivityChecker, useValue: { isFocusable: focusable, isTabbable: focusable, isVisible: () => true, isDisabled: () => false } },
     ],
@@ -233,6 +234,25 @@ describe('the windows of the HR pages', () => {
     expect(document.activeElement).toBe(control);
     await escape();
     expect(titles()).toEqual([]);
+  });
+
+  it.each([
+    ['the menu, from the list', `/employees?open=${ID}`, '/roles'],
+    ['a link that only closes the window', `/employees?open=${ID}`, '/employees'],
+    ['the menu, from the page', FILE, '/employees'],
+  ])('one\'s own new password is not lost to %s', async (_, from, to) => {
+    const { root, press, titles } = await start(from, true, ID);
+    await press('[role="tab"]', 'الدخول والأدوار');
+    await press('button', 'إعادة تعيين كلمة المرور');
+    await press('button', 'إعادة التعيين');
+    await TestBed.inject(Router).navigateByUrl(to);
+    expect(TestBed.inject(Router).url.startsWith(from)).toBe(true);
+    const back = 'العودة إلى كلمة المرور';
+    await press('button', back);
+    expect(titles()).toEqual(['أُعيد تعيين كلمة المرور']);
+    expect(words(root)).toContain('Kp-1234-xyz');
+    await press('button', 'الانتقال إلى صفحة الدخول');
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 
   it.each([

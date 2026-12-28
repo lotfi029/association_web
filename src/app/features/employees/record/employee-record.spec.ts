@@ -52,6 +52,7 @@ const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   lockoutEnd: null,
   address: 'سنورس',
   mayManage: true,
+  hasRole: true,
   roleNamesAr: ['موظف'],
   canHoldRoles: true,
   ...over,

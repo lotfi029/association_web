@@ -13,7 +13,7 @@ const ALL = ['الموظف', 'القسم', 'الأدوار', 'الدخول', 'ا
 /** What a row of the API needs first, as the start of its words («استثناء ينتهي» goes on with the day). */
 function needOf(e) {
   if (e.hasSystemAccess && e.lockoutEnd && new Date(e.lockoutEnd) > new Date()) return 'الحساب مقفل';
-  if (e.hasSystemAccess && e.roleNamesAr?.length === 0) return 'دخول بلا دور';
+  if (e.hasSystemAccess && e.hasRole === false) return 'دخول بلا دور';
   if (e.exceptionEndsAt) return 'استثناء ينتهي';
   return e.hasSystemAccess && e.mustChangePassword ? 'كلمة مرور مؤقتة' : '';
 }

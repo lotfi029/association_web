@@ -139,6 +139,30 @@ describe('authInterceptor (WEB-2, WEB-3)', () => {
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it('once the user ended their own session here, nothing is sent, and a late 401 sends nobody to /login', async () => {
+    const caught = (url: string): Promise<unknown> => firstValueFrom(http.get(url)).catch((e: unknown) => e);
+    const late = caught('/api/late');
+    const renewing = caught('/api/renewing');
+    backend.expectOne('/api/renewing').flush(null, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+    store.endHere();
+    backend.expectOne('/api/late').flush({ type: 'x', title: 'x', status: 401, detail: 'stamp_mismatch' }, { status: 401, statusText: 'Unauthorized' });
+    backend.expectOne('/api/auth/refresh').flush({ status: 401 }, { status: 401, statusText: 'Unauthorized' });
+    await Promise.all([late, renewing]);
+    const refused = caught('/api/things');
+    backend.expectNone('/api/things');
+    expect((await refused) instanceof SessionChangedError).toBe(true);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(store.isAuthenticated()).toBe(true);
+
+    // Signed out, and in again: requests go out as before.
+    store.clear();
+    store.set(pair('B'));
+    const after = caught('/api/things');
+    backend.expectOne('/api/things').flush({ ok: true });
+    expect(await after).toEqual({ ok: true });
+  });
+
   it('a POST answered 503 is sent exactly once (WEB-3)', async () => {
     const result = firstValueFrom(http.post('/api/things', {}));
     backend.expectOne('/api/things').flush(null, { status: 503, statusText: 'Service Unavailable' });

@@ -5,8 +5,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IdleService } from '@core/auth/idle.service';
+import { TokenStore } from '@core/auth/token-store';
 import { PermissionService } from '@core/permissions/permission.service';
 import { drawerParam } from '@core/router/drawer-param';
+import { leaveGuard } from '@core/router/leave-guard';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import type { EmployeeDetail, EmployeeRoleAssignment } from '../models/employee.model';
 import { EmployeeProfilePage } from '../profile/employee-profile-page';
@@ -20,6 +23,11 @@ class ListHost {
   readonly opened = drawerParam();
   reads = 0;
 }
+
+@Component({ template: 'صفحة الدخول' })
+class SignInStub {}
+@Component({ template: 'الرئيسية' })
+class HomeStub {}
 
 const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   id: 'e1',
@@ -41,6 +49,7 @@ const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   lockoutEnd: null,
   address: 'سنورس',
   mayManage: true,
+  hasRole: true,
   roleNamesAr: ['موظف'],
   canHoldRoles: false,
   ...over,
@@ -95,7 +104,9 @@ async function open({ held = ALL, me = 'me', url = '/employees?open=e1', over = 
       provideHttpClientTesting(),
       provideRouter([
         { path: 'employees', component: ListHost, providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] },
-        { path: 'employees/:id', component: EmployeeProfilePage, providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] },
+        { path: 'login', component: SignInStub },
+        { path: 'home', component: HomeStub },
+        { path: 'employees/:id', component: EmployeeProfilePage, canDeactivate: [leaveGuard], providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] },
       ]),
       { provide: PermissionService, useValue: { employeeId: signal(me), has: (p: string) => held.includes(p) } },
     ],
@@ -697,14 +708,164 @@ describe('a person who has sign-in', () => {
       expect(o.text()).toContain('Kp-5678-xyz');
     });
 
-    it("one's own is typed only: it ends one's own session, and a password shown then would be lost with the page", async () => {
-      const o = await signedIn({ me: 'e1' });
-      await o.press('إعادة تعيين كلمة المرور');
-      expect(o.root.querySelectorAll('.ams-choice')).toHaveLength(0);
-      expect(o.text()).toContain('تُغلق جلستك الآن');
-      await o.type('كلمة المرور', 'Abcd1234');
-      await o.press('إعادة التعيين');
-      expect(await o.answer(RESET)).toEqual({ newPassword: 'Abcd1234' });
+    describe("on one's own file", () => {
+      const TO_SIGN_IN = 'الانتقال إلى صفحة الدخول';
+      const QUESTION = 'كلمة المرور لن تظهر مرة أخرى';
+      type Opened = Awaited<ReturnType<typeof open>>;
+      const address = (): string => TestBed.inject(Router).url;
+      /** Signed in as the person of the file, at the step. */
+      const own = async (url?: string): Promise<Opened> => {
+        const o = await signedIn({ me: 'e1', ...(url ? { url } : {}) });
+        TestBed.inject(TokenStore).set({ accessToken: 'h.e30.s', accessTokenExpiresAt: '2999-01-01T00:00:00Z', sessionExpiresAt: '2999-01-01T00:00:00Z', mustChangePassword: false });
+        await o.press('إعادة تعيين كلمة المرور');
+        return o;
+      };
+      const chosen = async (url?: string): Promise<Opened> => {
+        const o = await own(url);
+        await o.press('إعادة التعيين');
+        await o.answer(RESET_GENERATED, { password: 'Kp-1234-xyz' });
+        return o;
+      };
+      const escape = async (o: Opened): Promise<void> => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await o.settle();
+      };
+      /** The buttons at the foot of the step. */
+      const foot = (o: Opened): string[] => [...o.root.querySelectorAll('.rec-foot button')].map((b) => b.textContent!.trim());
+
+      it('the system chooses the password: it stays on screen with «نسخ», and nothing more is asked of the server', async () => {
+        const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        const o = await own();
+        expect([...o.root.querySelectorAll('.ams-choice strong')].map((c) => c.textContent)).toEqual(['يختارها النظام', 'أكتبها أنا']);
+        expect(o.text()).toContain('تُغلق جلستك على كل الأجهزة');
+        expect(o.text()).not.toContain('للموظف');
+        const before = o.reads.length;
+        await o.press('إعادة التعيين');
+        await o.answer(RESET_GENERATED, { password: 'Kp-1234-xyz' });
+        for (const said of ['Kp-1234-xyz', 'خرجت من النظام على كل الأجهزة', 'ادخل من جديد بالبريد marwa@example.org وبكلمة المرور هذه']) expect(o.text()).toContain(said);
+        await o.press('نسخ');
+        expect(writeText).toHaveBeenCalledWith('Kp-1234-xyz');
+        o.silent();
+        expect(o.reads).toHaveLength(before);
+        expect(o.listReads()).toBe(0);
+        expect(foot(o)).toEqual([TO_SIGN_IN]);
+        expect(address()).toBe('/employees?open=e1');
+      });
+
+      it('its one button goes to the sign-in page at once, signed out, and the password is gone', async () => {
+        const o = await chosen();
+        const before = o.reads.length;
+        await o.press(TO_SIGN_IN);
+        expect(address()).toBe('/login');
+        expect(TestBed.inject(TokenStore).isAuthenticated()).toBe(false);
+        expect(o.text()).not.toContain('Kp-1234-xyz');
+        o.silent();
+        expect(o.reads).toHaveLength(before);
+      });
+
+      it('a typed password ends the same way, and is not shown', async () => {
+        const o = await own();
+        await o.choose('أكتبها أنا');
+        await o.type('كلمة المرور', 'Abcd1234');
+        await o.press('إعادة التعيين');
+        const before = o.reads.length;
+        expect(await o.answer(RESET)).toEqual({ newPassword: 'Abcd1234' });
+        for (const said of ['خرجت من النظام على كل الأجهزة', 'وبكلمة المرور التي كتبتها']) expect(o.text()).toContain(said);
+        expect(o.text()).not.toContain('Abcd1234');
+        expect(o.buttons()).not.toContain('نسخ');
+        expect(foot(o)).toEqual([TO_SIGN_IN]);
+        o.silent();
+        expect(o.reads).toHaveLength(before);
+        expect(o.listReads()).toBe(0);
+        // Nothing would be lost, so nothing is asked.
+        await escape(o);
+        expect(address()).toBe('/login');
+      });
+
+      it.each(['رجوع', 'إغلاق', 'Escape'])('leaving by «%s» asks first; staying keeps the password, leaving goes to the sign-in page', async (way) => {
+        const o = await chosen();
+        const before = o.reads.length;
+        const leave = (): Promise<void> => (way === 'Escape' ? escape(o) : o.press(way));
+        await leave();
+        expect(o.title()).toBe(QUESTION);
+        await o.press('العودة إلى كلمة المرور');
+        expect(o.title()).toBe('أُعيد تعيين كلمة المرور');
+        expect(o.text()).toContain('Kp-1234-xyz');
+        await leave();
+        await o.press('الخروج دونها');
+        expect(address()).toBe('/login');
+        o.silent();
+        expect(o.reads).toHaveLength(before);
+      });
+
+      it('on the page, a link or Back asks too, and leads nowhere while the answer is on its way', async () => {
+        const o = await own('/employees/e1');
+        await o.press('إعادة التعيين');
+        await TestBed.inject(Router).navigateByUrl('/home');
+        expect(address()).toBe('/employees/e1');
+        await o.answer(RESET_GENERATED, { password: 'Kp-1234-xyz' });
+        await TestBed.inject(Router).navigateByUrl('/home');
+        await o.settle();
+        expect(address()).toBe('/employees/e1');
+        expect(o.title()).toBe(QUESTION);
+        expect(o.text()).toContain('Kp-1234-xyz');
+        await o.press('الخروج دونها');
+        expect(address()).toBe('/login');
+      });
+
+      it('Back to the sign-in page, which no page may hold up, arrives signed out and able to sign in', async () => {
+        await chosen('/employees/e1');
+        await TestBed.inject(Router).navigateByUrl('/login');
+        expect(address()).toBe('/login');
+        expect(TestBed.inject(TokenStore).isAuthenticated()).toBe(false);
+        expect(TestBed.inject(TokenStore).endedHere).toBe(false);
+      });
+
+      it('closing the tab or a reload asks while the password is on screen, and not before', async () => {
+        const o = await own();
+        const closing = (): boolean => {
+          const event = new Event('beforeunload', { cancelable: true });
+          window.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+        expect(closing()).toBe(false);
+        await o.press('إعادة التعيين');
+        await o.answer(RESET_GENERATED, { password: 'Kp-1234-xyz' });
+        expect(closing()).toBe(true);
+      });
+
+      it('the idle clock does not take the password away', async () => {
+        const o = await own();
+        const ended = vi.fn();
+        TestBed.inject(IdleService).start(ended);
+        await o.press('إعادة التعيين');
+        await o.answer(RESET_GENERATED, { password: 'Kp-1234-xyz' });
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31 * 60_000);
+        await new Promise((r) => setTimeout(r, 1100));
+        expect(ended).not.toHaveBeenCalled();
+      });
+
+      it('a refusal stays in the step, and the session goes on', async () => {
+        const o = await own();
+        await o.press('إعادة التعيين');
+        await o.answer(RESET_GENERATED, null, 'رفض الخادم.');
+        expect(o.alert()).toBe('رفض الخادم.');
+        await o.press('رجوع');
+        expect(o.title()).toBe('مروة حسن');
+        expect(TestBed.inject(TokenStore).isAuthenticated()).toBe(true);
+      });
+
+      it('no answer: says what may have happened and what to do, and reads nothing that would send the user away before that', async () => {
+        const o = await own();
+        const before = o.reads.length;
+        await o.press('إعادة التعيين');
+        await o.answer(RESET_GENERATED, null, 0);
+        expect(o.alert()).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون التغيير تم دون أن تصلك كلمة المرور.');
+        expect(o.alert()).toContain('إن ظهرت لك صفحة الدخول فقد تغيّرت، فاطلب ممن يدير حسابات الموظفين أن يعيد تعيينها.');
+        expect(o.reads).toHaveLength(before);
+        expect(o.listReads()).toBe(0);
+      });
     });
 
     it('works the same from the page, in a window at the side of it', async () => {

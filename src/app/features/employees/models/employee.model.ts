@@ -1,5 +1,4 @@
-/** `EmployeeListItem` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape. `roleNamesAr` is null for who may not read a
- * person's roles, and empty for a person who holds none. */
+/** `EmployeeListItem` (`Hr.Contracts/Employees/EmployeeContracts.cs`), wire shape. */
 export interface EmployeeListItem {
   readonly id: string;
   readonly employeeNumber: string;
@@ -7,6 +6,9 @@ export interface EmployeeListItem {
   readonly departmentNameAr: string;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
+  /** Holds at least one role; every reader is told. */
+  readonly hasRole: boolean;
+  /** Only for display: null for who may not read a person's roles, and empty for a person who holds none. */
   readonly roleNamesAr: readonly string[] | null;
   /** The account is locked while this is still to come. */
   readonly lockoutEnd: string | null;
@@ -92,7 +94,8 @@ export interface EmployeeDetail {
   readonly terminationDate: string | null;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
-  /** As on `EmployeeListItem`: null for a reader who may read neither the roles nor who holds them. */
+  /** Both as on `EmployeeListItem`. */
+  readonly hasRole: boolean;
   readonly roleNamesAr: readonly string[] | null;
   readonly mustChangePassword: boolean;
   readonly notes: string | null;

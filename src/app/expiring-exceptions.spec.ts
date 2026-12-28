@@ -308,7 +308,7 @@ describe('the notice of the exceptions that end soon, above «الموظفون»
   it('the row of the person says it too, and no more once the exception is cancelled; so does the top of their window', async () => {
     const row = {
       id: RANIA, employeeNumber: 'EMP_0009', fullNameAr: 'رانيا كمال', departmentNameAr: 'الكفالات', employmentStatus: 'Active', hasSystemAccess: true,
-      roleNamesAr: ['مسؤول الكفالات'], lockoutEnd: null, mustChangePassword: false, exceptionEndsAt: GIVEN.expiresAt as string | null, mayManage: true,
+      hasRole: true, roleNamesAr: ['مسؤول الكفالات'], lockoutEnd: null, mustChangePassword: false, exceptionEndsAt: GIVEN.expiresAt as string | null, mayManage: true,
     };
     const o = await open([GIVEN], { rows: [row], days: 7, held: ADMIN.filter((p) => p !== 'HR.Employees.AssignRoles') });
     const need = (): string => o.clean(o.root.querySelector('tbody td:last-child'));

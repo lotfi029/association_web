@@ -10,9 +10,15 @@ import { AmsChoiceCards, type ChoiceCard } from '@ui/choice-cards/choice-cards';
 import { AmsField } from '@ui/field/field';
 
 type How = 'system' | 'typed';
-const HOW: readonly (ChoiceCard & { readonly value: How })[] = [
+type Cards = readonly (ChoiceCard & { readonly value: How })[];
+const HOW: Cards = [
   { value: 'system', label: 'يختارها النظام', description: 'تظهر لك مرة واحدة لتعطيها للموظف' },
   { value: 'typed', label: 'أكتبها أنا', description: 'يغيّرها الموظف عند أول دخول' },
+];
+/** The same on one's own file. */
+const HOW_OWN: Cards = [
+  { value: 'system', label: 'يختارها النظام', description: 'تظهر لك مرة واحدة لتنسخها' },
+  { value: 'typed', label: 'أكتبها أنا', description: 'تغيّرها عند أول دخول' },
 ];
 
 /** The temporary password of «منح الدخول» and «إعادة تعيين كلمة المرور» (association_docs#178): the system chooses it, or the
@@ -21,12 +27,10 @@ const HOW: readonly (ChoiceCard & { readonly value: How })[] = [
   selector: 'app-temporary-password',
   imports: [AmsChoiceCards, AmsField],
   template: `
-    @if (!typedOnly()) {
-      <div class="step-field">
-        <strong>كلمة المرور المؤقتة</strong>
-        <ams-choice-cards label="كلمة المرور المؤقتة" [options]="cards" [value]="choice()" (valueChange)="choice.set($any($event))" [disabled]="busy()" />
-      </div>
-    }
+    <div class="step-field">
+      <strong>كلمة المرور المؤقتة</strong>
+      <ams-choice-cards label="كلمة المرور المؤقتة" [options]="cards()" [value]="how()" (valueChange)="how.set($any($event))" [disabled]="busy()" />
+    </div>
     @if (how() === 'typed') {
       <ams-field label="كلمة المرور" kind="password" autocomplete="new-password" [hint]="rulesText()" [disabled]="busy()" [(value)]="typed" data-testid="emp-password-typed" />
     }
@@ -35,12 +39,12 @@ const HOW: readonly (ChoiceCard & { readonly value: How })[] = [
 })
 export class TemporaryPassword {
   readonly busy = input(false);
-  readonly typedOnly = input(false);
+  /** The reader's own password. */
+  readonly own = input(false);
 
   private readonly rulesApi = inject(PasswordRulesApiService);
-  protected readonly cards = HOW;
-  protected readonly choice = signal<How>('system');
-  protected readonly how = computed<How>(() => (this.typedOnly() ? 'typed' : this.choice()));
+  protected readonly cards = computed(() => (this.own() ? HOW_OWN : HOW));
+  readonly how = signal<How>('system');
   protected readonly typed = signal('');
 
   private readonly savedRules = safeRxResource({
@@ -95,7 +99,11 @@ export class TemporaryPassword {
     } @else {
       <p class="typed">حُفظت كلمة المرور التي كتبتها.</p>
     }
-    <p class="step-now">يدخل بالبريد <strong><bdi dir="ltr">{{ email() }}</bdi></strong>، ويغيّر كلمة المرور عند أول دخول.</p>
+    @if (own()) {
+      <p class="step-now">خرجت من النظام على كل الأجهزة. ادخل من جديد بالبريد <strong><bdi dir="ltr">{{ email() }}</bdi></strong> وبكلمة المرور {{ password() ? 'هذه' : 'التي كتبتها' }}، ثم غيّرها.</p>
+    } @else {
+      <p class="step-now">يدخل بالبريد <strong><bdi dir="ltr">{{ email() }}</bdi></strong>، ويغيّر كلمة المرور عند أول دخول.</p>
+    }
     <ng-content />
   `,
   styleUrls: ['./employee-step.scss', './temporary-password.scss'],
@@ -104,6 +112,8 @@ export class TemporaryPasswordResult {
   /** Null after a typed one, which is never shown. */
   readonly password = input.required<string | null>();
   readonly email = input.required<string | null>();
+  /** The reader's own: their session is over. */
+  readonly own = input(false);
   private readonly toast = inject(ToastBus);
 
   constructor() {

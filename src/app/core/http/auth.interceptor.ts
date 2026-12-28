@@ -41,8 +41,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   // C-2: another tab ended this session or started another user's — nothing leaves this tab until it reloads (the
-  // root notice's «حسنًا»): no network call, no refresh, no redirect.
-  if (tokenStore.changedElsewhere()) {
+  // root notice's «حسنًا»): no network call, no refresh, no redirect. The same once the user ended their own session here.
+  if (tokenStore.changedElsewhere() || tokenStore.endedHere) {
     return throwError(() => new SessionChangedError());
   }
 
@@ -79,7 +79,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
 
-      if (error.status === 401) {
+      // Sent before the user ended their own session here: the page stays until they leave it.
+      if (error.status === 401 && !tokenStore.endedHere) {
         const problem = isApiProblemDetails(error.error) ? (error.error as ApiProblemDetails) : null;
         const detail = problem?.detail;
 
@@ -107,6 +108,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             // CW-2: a network drop, 429 or 5xx on /refresh keeps the session. C-1: this request (and every request in the
             // cooldown) fails with «تعذّر تجديد الجلسة مؤقتًا…»; the first request after the cooldown tries the refresh again.
             if (!isDefinitiveRefreshFailure(refreshError)) return throwError(() => refreshCoordinator.unavailableError());
+            if (tokenStore.endedHere) return throwError(() => refreshError);
             if (isSessionExpiredFailure(refreshError)) writeSignOutNotice('session-expired');
             tokenStore.clear();
             router.navigateByUrl('/login');

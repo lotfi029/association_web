@@ -272,7 +272,9 @@
     @if (edit.error(); as msg) {
       <p class="rec-error rec-foot__error" role="alert">{{ msg }}</p>
     }
-    @if (edit.finished()) {
+    @if (sessionOver()) {
+      <ams-button variant="primary" (click)="toSignIn()" data-testid="emp-to-sign-in">الانتقال إلى صفحة الدخول</ams-button>
+    } @else if (edit.finished()) {
       <ams-button variant="primary" (click)="leaveStep()" data-testid="emp-step-done">تم</ams-button>
     } @else {
       <ams-button [variant]="edit.danger() ? 'danger' : 'primary'" [disabled]="edit.busy()" (click)="edit.save()" data-testid="emp-step-save">{{ edit.saveLabel() }}</ams-button>
@@ -305,6 +307,16 @@
     <p class="rec-error" role="alert">{{ msg }}</p>
   }
 </ams-confirm-dialog>
+
+<!-- Over one's own new password, which the system chose. -->
+<ams-confirm-dialog
+  [(open)]="confirmLosing"
+  title="كلمة المرور لن تظهر مرة أخرى"
+  description="تغيّرت كلمة مرورك وخرجت من النظام، ولا تدخل من جديد إلا بالكلمة الظاهرة هنا. انسخها قبل الخروج."
+  confirmLabel="الخروج دونها"
+  cancelLabel="العودة إلى كلمة المرور"
+  (confirmed)="toSignIn()"
+/>
 
 @if (d) {
   <app-employee-role-removal [person]="d" (removed)="stepSaved($event)" />

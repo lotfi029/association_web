@@ -50,6 +50,7 @@ const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   terminationDate: null,
   employmentStatus: 'Active',
   hasSystemAccess: true,
+  hasRole: true,
   roleNamesAr: ['أمين المخزن'],
   mustChangePassword: false,
   notes: null,
@@ -115,7 +116,7 @@ async function open({ held = ADMIN, me = 'me', url = '/employees?open=e1', over 
         if (r.cancelled) continue;
         reads.push(r.request.url);
         const known: Record<string, unknown> = {
-          '/api/employees/e1': { ...server.person, roleNamesAr: names() },
+          '/api/employees/e1': { ...server.person, hasRole: server.roles.length > 0, roleNamesAr: names() },
           '/api/employees/e1/roles': server.roles,
           '/api/roles': [KEEPER, EMPLOYEE],
           '/api/permissions/expiring': server.endingFails ? null : server.ending,
@@ -197,10 +198,11 @@ describe('what the person needs now, at the top of their window and page', () =>
     expect(above.needs()).toEqual([[LOCK[0]], [ROLE[0]], ENDS, PASSWORD]);
     TestBed.resetTestingModule();
     const manager = await open({ ...ALL, held: ['HR.Employees.View'] });
-    // The roles of a person are not read by who may not read them, so nothing is said of them.
-    expect(manager.needs()).toEqual([[LOCK[0]], PASSWORD]);
+    expect(manager.needs()).toEqual([[LOCK[0]], [ROLE[0]], PASSWORD]);
     expect(manager.reads).toEqual(['/api/employees/e1']);
     TestBed.resetTestingModule();
+    expect(await sees({ held: ['HR.Employees.View'], url: '/employees/e1', roles: [] })).toEqual([[ROLE[0]]]);
+    expect(await sees({ held: ['HR.Employees.View'] })).toEqual([]);
     expect(await sees({ roles: [], me: 'e1' })).toEqual([[ROLE[0]]]);
   });
 

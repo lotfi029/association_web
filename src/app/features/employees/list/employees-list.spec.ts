@@ -35,6 +35,7 @@ const person = (n: number, over: Partial<EmployeeListItem> = {}): EmployeeListIt
   departmentNameAr: 'الموارد البشرية',
   employmentStatus: 'Active',
   hasSystemAccess: true,
+  hasRole: true,
   roleNamesAr: ['موظف'],
   lockoutEnd: null,
   mustChangePassword: false,
@@ -45,7 +46,7 @@ const person = (n: number, over: Partial<EmployeeListItem> = {}): EmployeeListIt
 const dept = (id: string, nameAr: string, employeeCount: number | null): DepartmentSummary => ({ id, code: id, nameAr, managerId: null, managerName: null, isActive: true, employeeCount });
 
 const HR = ['HR.Employees.View', 'HR.Employees.Create', 'HR.Employees.AssignRoles', 'Identity.Roles.View'];
-const ROWS = [person(1, { roleNamesAr: ['موظف', 'الموارد البشرية'] }), person(2, { roleNamesAr: [], hasSystemAccess: false, employmentStatus: 'Suspended' })];
+const ROWS = [person(1, { roleNamesAr: ['موظف', 'الموارد البشرية'] }), person(2, { hasRole: false, roleNamesAr: [], hasSystemAccess: false, employmentStatus: 'Suspended' })];
 const DEPARTMENTS = [dept('d1', 'الموارد البشرية', 7), dept('d2', 'المالية', 0), dept('d3', 'خارج النطاق', null)];
 
 async function open(held: readonly string[], { url = '/employees', rows = ROWS, departments = DEPARTMENTS } = {}) {
@@ -242,7 +243,7 @@ describe('EmployeesListPage', () => {
   describe('«المطلوب الآن»', () => {
     const MAY = [...HR, 'HR.Employees.Unlock', 'HR.Employees.AssignPermissions'];
     const LOCKED = { lockoutEnd: '2999-01-01T00:00:00Z' };
-    const NO_ROLE = { roleNamesAr: [] };
+    const NO_ROLE = { hasRole: false, roleNamesAr: [] };
     /** Already 31/12 in Cairo. */
     const ENDING = { exceptionEndsAt: '2026-12-30T22:30:00Z' };
     const TEMPORARY = { mustChangePassword: true };
@@ -273,11 +274,16 @@ describe('EmployeesListPage', () => {
       expect(await sees({ ...ENDING, ...TEMPORARY })).toEqual({ says: 'استثناء ينتهي 31/12', button: 'عرض' });
     });
 
-    it('asks nothing of who cannot sign in but the exception, nothing once the half hour is over, and guesses no role', async () => {
+    it('asks nothing of who cannot sign in but the exception, nothing once the half hour is over', async () => {
       expect(await sees({ hasSystemAccess: false, ...LOCKED, ...NO_ROLE, ...TEMPORARY })).toEqual({ says: '', button: null });
       expect(await sees({ hasSystemAccess: false, ...ENDING })).toEqual({ says: 'استثناء ينتهي 31/12', button: 'عرض' });
       expect(await sees({ lockoutEnd: '2020-01-01T00:00:00Z' })).toEqual({ says: '', button: null });
-      expect(await sees({ roleNamesAr: null })).toEqual({ says: '', button: null });
+    });
+
+    it('a department manager, to whom no role is named, sees who signs in without one, and has no button for it', async () => {
+      const manager = ['HR.Employees.View'];
+      expect(await sees({ hasRole: false, roleNamesAr: null }, manager)).toEqual({ says: 'دخول بلا دور', button: null });
+      expect(await sees({ hasRole: true, roleNamesAr: null }, manager)).toEqual({ says: '', button: null });
     });
 
     it('stays without its button for who may not act on it, or on this person', async () => {

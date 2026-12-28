@@ -326,8 +326,9 @@ const SIDE_WINDOW_PAGES: ReadonlySet<string> = new Set([
   ...['emps', 'roles'],
 ]);
 const SIDE_WINDOWS = [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' as const }];
-/** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`). */
-const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup', 'fset']);
+/** The pages whose sections hold typed values: another section (the query) or another page asks first (`HubPage.mayLeave`).
+ * «الموظفون» asks when one's own new password is on screen. */
+const ASKS_BEFORE_LEAVING: ReadonlySet<string> = new Set(['settings', 'ksetup', 'fset', 'emps']);
 
 export function hubRoutes(): Route[] {
   const routes: Route[] = [];
@@ -455,6 +456,7 @@ export function detailRoutes(): Route[] {
       matcher: idMatcher('employees'),
       providers: SIDE_WINDOWS,
       canMatch: [permissionGuard('HR.Employees.View')],
+      canDeactivate: [leaveGuard],
       loadComponent: () =>
         import('@features/employees/profile/employee-profile-page').then(
           (m) => m.EmployeeProfilePage,

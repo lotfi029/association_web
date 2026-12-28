@@ -268,6 +268,12 @@ export class EmployeesListPage {
     this.opened.open(id);
   };
 
+  private readonly record = viewChild(EmployeeRecord);
+  /** The route's `leaveGuard` asks here, through the hub. */
+  mayLeave(): boolean {
+    return this.record()?.mayLeave() ?? true;
+  }
+
   protected closePerson(): void {
     this.startAt.set(null);
     this.opened.close();

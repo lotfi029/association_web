@@ -72,7 +72,7 @@
         <div class="need" [attr.data-need]="need.kind">
           <strong [class.need__act]="need.action">{{ need.short }}</strong>
           @if (need.action) {
-            <ams-button size="sm" [busy]="unlocking.busyFor() === row.id" [aria-label]="need.action + ': ' + row.fullNameAr" (click)="act(row, need)">{{ need.action }}</ams-button>
+            <ams-button size="sm" [busy]="unlocking.busyFor(row.id)" [aria-label]="need.action + ': ' + row.fullNameAr" (click)="act(row, need)">{{ need.action }}</ams-button>
           }
           @if (need.kind === 'locked' && unlocking.refusalFor(row.id); as refusal) {
             <p role="alert">{{ refusal }}</p>

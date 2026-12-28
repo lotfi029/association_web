@@ -1,13 +1,10 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDialog } from '@ui/dialog/dialog';
 import { roleLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
 import type { RoleDetail } from '../models/role.model';
 import { RoleApiService } from '../services/role-api.service';
+import { roleWriter } from '../services/role-writer';
 
 /**
  * Deleting a role the association added (association_docs#186), the same from its side window and its page: `ask()` opens the
@@ -46,8 +43,7 @@ import { RoleApiService } from '../services/role-api.service';
 })
 export class RoleDelete {
   private readonly api = inject(RoleApiService);
-  private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
+  private readonly writer = roleWriter();
 
   readonly role = input.required<RoleDetail>();
   /** Null while the members load, or when they did not: the API then has the last word. */
@@ -55,7 +51,8 @@ export class RoleDelete {
   readonly deleted = output<void>();
 
   protected readonly open = signal(false);
-  protected readonly busy = signal(false);
+  /** Stays true once it is deleted: this window is on its way out, and the role is not to be read again. */
+  readonly busy = signal(false);
   protected readonly refusal = signal<string | null>(null);
   protected readonly title = computed(() => `حذف دور «${roleLabel(this.role().name, this.role().nameAr)}»`);
 
@@ -67,16 +64,15 @@ export class RoleDelete {
   protected async remove(): Promise<void> {
     this.busy.set(true);
     this.refusal.set(null);
-    try {
-      await firstValueFrom(this.api.remove(this.role().id));
-    } catch (error: unknown) {
-      this.refusal.set(error instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(error) : 'حدث خطأ.');
-      return;
-    } finally {
+    const { id } = this.role();
+    const refusal = await this.writer.send(this.api.remove(id), { roleId: id, deleted: true }, { done: 'حذف الدور تم', said: 'حُذف الدور.' });
+    if (this.writer.gone) return;
+    if (refusal) {
+      this.refusal.set(refusal.text);
       this.busy.set(false);
+      return;
     }
     this.open.set(false);
-    this.toast.show('حُذف الدور.', 'success');
     this.deleted.emit();
   }
 }

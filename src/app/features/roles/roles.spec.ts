@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { leaveGuard } from '@core/router/leave-guard';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
+import { ToastBus } from '@util/toast-bus';
 import { RolesListPage } from './list/roles-list';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember, RoleSummary } from './models/role.model';
 import { RolePage } from './page/role-page';
@@ -390,6 +391,44 @@ describe.each([
 });
 
 describe('restoring a role', () => {
+  it.each(['/roles?open=r-fin', '/roles/r-fin'])('with no answer may be done: it says so and the role is read again (%s)', async (url) => {
+    const { http, press, settle, top, answer, keep, root } = await open(ADMIN, url, { detail: CHANGED });
+    await press('استعادة الصلاحيات الافتراضية');
+    await answer('استعادة');
+    http.expectOne((r) => r.method === 'POST').error(new ProgressEvent('error'));
+    await settle();
+    expect(top().textContent).toContain('وقد يكون رجوع الدور إلى صلاحياته الافتراضية تم.');
+    await answer('استعادة');
+    keep(detail());
+    http.expectOne((r) => r.method === 'POST').error(new ProgressEvent('error'));
+    await settle();
+    expect(root.querySelector('[data-testid="drawer-head"], ams-record-top')!.textContent).toContain('افتراضي');
+  });
+
+  it('left while it ran brings the list up to date, and a refusal is still said', async () => {
+    const { http, press, settle, answer, keep, lists, go } = await open(ADMIN, '/roles?open=r-cook', { detail: { ...CHANGED, id: 'r-cook' } });
+    const toasts = (): string[] => TestBed.inject(ToastBus).messages().map((m) => m.text);
+    const leaveWhileItRuns = async () => {
+      await press('استعادة الصلاحيات الافتراضية');
+      await answer('استعادة');
+      await go('/roles');
+      await settle();
+      return http.expectOne((r) => r.method === 'POST');
+    };
+    const refused = await leaveWhileItRuns();
+    refused.flush({ title: 'Role.X', status: 409, detail: 'رفض الخادم.' }, { status: 409, statusText: 'x' });
+    await settle();
+    expect(toasts()).toEqual(['رفض الخادم.']);
+    await go('/roles?open=r-cook');
+    await settle();
+    const restored = await leaveWhileItRuns();
+    expect(lists()).toContain('المعدّلة 1');
+    keep(detail({ id: 'r-cook' }), ROLES.map((r) => (r.id === 'r-cook' ? { ...r, matchesDefault: true } : r)));
+    restored.flush(null);
+    await settle();
+    expect(lists()).toContain('المعدّلة 0');
+  });
+
   it('from the side window brings the list up to date with it', async () => {
     const { http, press, settle, answer, keep, lists } = await open(ADMIN, '/roles?open=r-cook', { detail: { ...CHANGED, id: 'r-cook' } });
     expect(lists()).toContain('المعدّلة 1');

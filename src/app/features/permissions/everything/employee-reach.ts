@@ -3,8 +3,9 @@ import { Component, computed, effect, inject, input, untracked } from '@angular/
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
+import { permissionCountAr } from '@util/permission-modules';
 import { safeHttpResource } from '@util/safe-resource';
-import { type ExceptionRules, exceptionRules, permissionCountAr } from '../exceptions/exception-rules';
+import { type ExceptionRules, exceptionRules } from '../exceptions/exception-rules';
 import type { PermissionCatalogEntry, PermissionMap } from '../models/permission.model';
 
 /**

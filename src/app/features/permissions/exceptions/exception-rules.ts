@@ -1,5 +1,4 @@
 import { IdentityPermissions } from '@core/permissions/permissions';
-import { countAr } from '@util/date';
 import type { PermissionCatalogEntry, PermissionMap, PermissionSource } from '../models/permission.model';
 
 /** One permission of the catalog with what the person has of it. */
@@ -123,8 +122,6 @@ export function exceptionRules(
     held(IdentityPermissions.Roles.AssignPermissions),
   );
 }
-
-export const permissionCountAr = (n: number): string => countAr(n, 'صلاحية واحدة', 'صلاحيتان', 'صلاحيات', 'صلاحية');
 
 function isGiven(source: PermissionSource): boolean {
   return source.overrideState === 'Granted' && !source.isLapsed;

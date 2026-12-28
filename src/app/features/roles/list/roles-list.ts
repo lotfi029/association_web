@@ -3,6 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { PermissionService } from '@core/permissions/permission.service';
 import { IdentityPermissions } from '@core/permissions/permissions';
 import { drawerParam } from '@core/router/drawer-param';
+import { RoleWrites } from '@data/hr/role-writes';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsListFrame, type ReadyList } from '@ui/list-frame/list-frame';
@@ -57,6 +58,10 @@ export class RolesListPage {
   protected readonly opened = drawerParam();
 
   protected readonly roles = safeHttpResource<readonly RoleSummary[]>(() => '/api/roles');
+
+  constructor() {
+    inject(RoleWrites).onEach(() => this.roles.reload());
+  }
 
   // ─── what narrows the list ────────────────────────────────────────────────────────────────
   protected readonly searchText = signal('');

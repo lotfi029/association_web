@@ -3,15 +3,16 @@ import { PermissionService } from '@core/permissions/permission.service';
 import { IdentityPermissions } from '@core/permissions/permissions';
 import { AmsButton } from '@ui/button/button';
 import { AmsDrawer, type DrawerChip } from '@ui/drawer/drawer';
+import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { roleLabel } from '@util/enum-labels';
 import { safeHttpResource } from '@util/safe-resource';
-import { ToastBus } from '@util/toast-bus';
 import { RoleDelete } from '../form/role-delete';
 import { RoleForm } from '../form/role-form';
 import { RoleRestore } from '../form/role-restore';
-import type { PermissionCatalogEntry, RoleDetail, RoleMember } from '../models/role.model';
-import { changeFromDefault, withPermissions } from '../permission-sets';
+import type { PermissionCatalogEntry, RoleMember } from '../models/role.model';
+import { changeFromDefault } from '../permission-sets';
+import { readRole } from '../role-read';
 import { moduleShares, roleDescription, roleKind } from '../role-words';
 import { RoleChanged } from './role-changed';
 import { RoleFacts } from './role-facts';
@@ -25,34 +26,27 @@ import { RoleMembers } from './role-members';
  */
 @Component({
   selector: 'app-role-record',
-  imports: [AmsButton, AmsDrawer, AmsLoadError, AmsLoading, RoleChanged, RoleDelete, RoleFacts, RoleForm, RoleMembers, RoleRestore],
+  imports: [AmsButton, AmsDrawer, AmsLeaveConfirm, AmsLoadError, AmsLoading, RoleChanged, RoleDelete, RoleFacts, RoleForm, RoleMembers, RoleRestore],
   templateUrl: './role-record.html',
   styleUrl: './role-record.scss',
 })
 export class RoleRecord {
   private readonly permissions = inject(PermissionService);
-  private readonly toast = inject(ToastBus);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
 
   /** Null closes the window. */
   readonly roleId = input<string | null>(null);
   readonly closed = output<void>();
-  /** The role was edited, restored or deleted: the list is to be read again. */
-  readonly changed = output<void>();
 
-  protected readonly record = safeHttpResource<RoleDetail>(() => {
-    const id = this.roleId();
-    return id ? `/api/roles/${id}` : undefined;
-  });
   protected readonly members = safeHttpResource<readonly RoleMember[]>(() => {
     const id = this.roleId();
     return id ? `/api/roles/${id}/members` : undefined;
   });
   protected readonly catalog = safeHttpResource<readonly PermissionCatalogEntry[]>(() => (this.roleId() ? '/api/permissions/catalog' : undefined));
 
-  protected readonly role = computed(() => this.record.value());
-  protected readonly missing = computed(() => (this.record.error() as { status?: number } | undefined)?.status === 404);
+  protected readonly record = readRole(this.roleId, this.catalog.value, () => this.removal()?.busy() ?? false);
+  protected readonly role = this.record.role;
   protected readonly title = computed(() => {
     const r = this.role();
     return r ? roleLabel(r.name, r.nameAr) : 'الدور';
@@ -84,13 +78,21 @@ export class RoleRecord {
   protected readonly removal = viewChild(RoleDelete);
   protected readonly restoring = viewChild(RoleRestore);
 
-  /** Back to the role, and to the button that opened the step. */
-  protected leaveEdit(): void {
-    if (this.roleForm()?.busy()) return;
-    this.showRole();
+  private readonly leave = viewChild.required(AmsLeaveConfirm);
+  private mayLeave(): boolean | Promise<boolean> {
+    return this.leave().mayLeave({ saving: this.roleForm()?.busy() ?? false, changed: this.roleForm()?.dirty() ?? false });
   }
 
-  private showRole(): void {
+  protected async leaveEdit(): Promise<void> {
+    if (await this.mayLeave()) this.showRole();
+  }
+
+  protected async closeWindow(): Promise<void> {
+    if (await this.mayLeave()) this.closed.emit();
+  }
+
+  /** Back to the role, and to the button that opened the step. */
+  protected showRole(): void {
     this.editing.set(false);
     this.focusOn('role-edit');
   }
@@ -99,28 +101,8 @@ export class RoleRecord {
     afterNextRender(() => this.host.querySelector<HTMLElement>(`[data-testid="${button}"] button`)?.focus(), { injector: this.injector });
   }
 
-  protected edited(): void {
-    this.showRole();
-    this.toast.show('حُفظ الدور.', 'success');
-    this.record.reload();
-    this.changed.emit();
-  }
-
-  /** As it is defined at once, then as the API reads it. The button that asked is gone with it, so the focus goes to the first. */
+  /** The button that asked is gone with what it restored, so the focus goes to the first. */
   protected restored(): void {
-    const r = this.role();
-    if (r) this.record.value.set(withPermissions(r, r.defaultPermissions ?? [], this.catalog.value() ?? []));
     this.focusOn('role-open-page');
-    this.record.reload();
-    this.changed.emit();
-  }
-
-  protected closeWindow(): void {
-    if (!this.roleForm()?.busy()) this.closed.emit();
-  }
-
-  protected removed(): void {
-    this.closed.emit();
-    this.changed.emit();
   }
 }

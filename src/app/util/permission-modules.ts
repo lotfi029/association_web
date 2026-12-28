@@ -1,4 +1,5 @@
 import { arabicIncludes } from './arabic-normalize';
+import { countAr } from './date';
 import { enumLabel } from './enum-labels';
 
 /** The modules of the permissions as their pages name them. The families' permissions are `Inventory.Beneficiaries.*` in the
@@ -16,6 +17,8 @@ export const PERMISSION_MODULES: readonly { readonly label: string; readonly pre
 export function permissionModuleAr(entry: { readonly permission: string; readonly module: string }): string {
   return PERMISSION_MODULES.find((m) => m.prefixes.some((p) => entry.permission.startsWith(p)))?.label ?? enumLabel('permissionModule', entry.module);
 }
+
+export const permissionCountAr = (n: number): string => countAr(n, 'صلاحية واحدة', 'صلاحيتان', 'صلاحيات', 'صلاحية');
 
 /** A search over the permissions reads the name, the module and what the permission is about; letters are folded. */
 export function permissionMatches(

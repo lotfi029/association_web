@@ -13,9 +13,12 @@
 >
   @if (role(); as r) {
     @if (editing()) {
-      <app-role-form [role]="r" (saved)="edited()" />
+      <app-role-form [role]="r" (saved)="showRole()" />
     }
     <div class="role-record" [hidden]="editing()" data-testid="role-record">
+      @if (record.failure(); as why) {
+        <ams-load-error [compact]="true" [message]="why" (retried)="record.reload()" />
+      }
       @if (change(); as c) {
         <app-role-changed [change]="c" />
       }
@@ -47,9 +50,9 @@
         <app-role-members [members]="members.value()" [failed]="!!members.error()" (retried)="members.reload()" />
       </section>
     </div>
-  } @else if (missing()) {
+  } @else if (record.missing()) {
     <p class="missing" role="status" data-testid="role-missing">هذا الدور غير موجود.</p>
-  } @else if (record.error()) {
+  } @else if (record.failure()) {
     <ams-load-error message="تعذّر تحميل بيانات الدور." (retried)="record.reload()" />
   } @else {
     <ams-loading />
@@ -81,5 +84,7 @@
   @if (change(); as c) {
     <app-role-restore [role]="r" [change]="c" [memberCount]="members.value()?.length ?? null" (restored)="restored()" />
   }
-  <app-role-delete [role]="r" [memberCount]="members.value()?.length ?? null" (deleted)="removed()" />
+  <app-role-delete [role]="r" [memberCount]="members.value()?.length ?? null" (deleted)="closed.emit()" />
 }
+
+<ams-leave-confirm />

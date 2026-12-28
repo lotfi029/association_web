@@ -1,6 +1,6 @@
 import type { PillVariant } from '@ui/pill/pill';
 import { countAr } from '@util/date';
-import { PERMISSION_MODULES, permissionModuleAr } from '@util/permission-modules';
+import { PERMISSION_MODULES, permissionCountAr, permissionModuleAr } from '@util/permission-modules';
 import type { PermissionCatalogEntry, RoleSummary } from './models/role.model';
 
 /** The groups of «الأدوار والصلاحيات»: the areas of the roles plan (the API's `RoleAreas`), then the association's own roles. */
@@ -31,10 +31,13 @@ export function roleKind(role: Pick<RoleSummary, 'isDefault' | 'matchesDefault'>
   return role.matchesDefault ? { label: 'افتراضي', tone: 'accent' } : { label: 'معدّل', tone: 'warning' };
 }
 
+/** «مدير النظام»: it always manages permissions, and it is no start for a new role. */
+export const isAdminRole = (role: Pick<RoleSummary, 'name'>): boolean => role.name === 'Admin';
+
 export const roleDescription = (role: Pick<RoleSummary, 'description'>): string => role.description || 'لا يوجد وصف';
 
 export const membersAr = (n: number): string => (n === 0 ? 'لا أعضاء' : countAr(n, 'عضو واحد', 'عضوان', 'أعضاء', 'عضوًا'));
-export const permissionsAr = (n: number): string => (n === 0 ? 'بلا صلاحيات' : countAr(n, 'صلاحية واحدة', 'صلاحيتان', 'صلاحيات', 'صلاحية'));
+export const permissionsAr = (n: number): string => (n === 0 ? 'بلا صلاحيات' : permissionCountAr(n));
 
 /** How many people a change to a role reaches; null while its members load, or when they did not. */
 export function reachAr(members: number | null): string {

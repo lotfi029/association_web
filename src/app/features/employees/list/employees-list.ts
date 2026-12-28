@@ -233,7 +233,7 @@ export class EmployeesListPage {
   private readonly needs = computed(
     () =>
       new Map(
-        this.items().map((e) => [e.id, employeeNeeds({ ...e, holdsRole: e.roleNamesAr && e.roleNamesAr.length > 0 }, this.permissions)[0]]),
+        this.items().map((e) => [e.id, employeeNeeds(e, this.permissions)[0]]),
       ),
   );
   protected needOf(e: EmployeeListItem): EmployeeNeed | undefined {

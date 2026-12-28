@@ -1,14 +1,11 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { roleLabel } from '@util/enum-labels';
-import { ToastBus } from '@util/toast-bus';
 import type { RoleDetail } from '../models/role.model';
 import type { PermissionDifference } from '../permission-sets';
 import { CHANGE_TIMING, reachAr } from '../role-words';
 import { RoleApiService } from '../services/role-api.service';
+import { roleWriter } from '../services/role-writer';
 import { RolePermissionChanges } from './role-permission-changes';
 
 /**
@@ -47,8 +44,7 @@ import { RolePermissionChanges } from './role-permission-changes';
 })
 export class RoleRestore {
   private readonly api = inject(RoleApiService);
-  private readonly errorDisplay = inject(ErrorDisplayService);
-  private readonly toast = inject(ToastBus);
+  private readonly writer = roleWriter();
 
   readonly role = input.required<RoleDetail>();
   /** From the definition to the role as it is; restoring goes the other way. */
@@ -74,16 +70,16 @@ export class RoleRestore {
   protected async restore(): Promise<void> {
     this.busy.set(true);
     this.refusal.set(null);
-    try {
-      await firstValueFrom(this.api.restoreDefaults(this.role().id));
-    } catch (error: unknown) {
-      this.refusal.set(error instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(error) : 'حدث خطأ.');
+    const { id } = this.role();
+    const words = { done: 'رجوع الدور إلى صلاحياته الافتراضية تم', said: 'عاد الدور إلى صلاحياته الافتراضية.' };
+    const refusal = await this.writer.send(this.api.restoreDefaults(id), { roleId: id, given: 'default' }, words);
+    if (this.writer.gone) return;
+    this.busy.set(false);
+    if (refusal) {
+      this.refusal.set(refusal.text);
       return;
-    } finally {
-      this.busy.set(false);
     }
     this.open.set(false);
-    this.toast.show('عاد الدور إلى صلاحياته الافتراضية.', 'success');
     this.restored.emit();
   }
 }

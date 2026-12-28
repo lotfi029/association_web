@@ -12,30 +12,39 @@ export class EmployeeUnlock {
   private readonly errorDisplay = inject(ErrorDisplayService);
   private readonly toast = inject(ToastBus);
 
-  /** The person whose account is being unlocked. */
-  readonly busyFor = signal<string | null>(null);
-  /** The last refusal, in the words of the server. */
-  readonly refusal = signal<{ readonly employeeId: string; readonly text: string } | null>(null);
+  /** The people whose accounts are being unlocked: each runs by itself. */
+  private readonly running = signal<ReadonlySet<string>>(new Set());
+  /** The last refusal of each, in the words of the server. */
+  private readonly refusals = signal<ReadonlyMap<string, string>>(new Map());
 
   /** True once it is unlocked; `done` is then said. */
   async unlock(employeeId: string, done: string): Promise<boolean> {
-    if (this.busyFor()) return false;
-    this.busyFor.set(employeeId);
-    this.refusal.set(null);
+    if (this.busyFor(employeeId)) return false;
+    this.running.update((ids) => new Set([...ids, employeeId]));
+    this.forget(employeeId);
     try {
       await firstValueFrom(this.api.unlock(employeeId));
     } catch (e: unknown) {
-      this.refusal.set({ employeeId, text: e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.' });
+      const text = e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.';
+      this.refusals.update((all) => new Map([...all, [employeeId, text]]));
       return false;
     } finally {
-      this.busyFor.set(null);
+      this.running.update((ids) => new Set([...ids].filter((id) => id !== employeeId)));
     }
     this.toast.show(done, 'success');
     return true;
   }
 
+  busyFor(employeeId: string): boolean {
+    return this.running().has(employeeId);
+  }
+
   refusalFor(employeeId: string): string | null {
-    const refusal = this.refusal();
-    return refusal?.employeeId === employeeId ? refusal.text : null;
+    return this.refusals().get(employeeId) ?? null;
+  }
+
+  /** The refusal of this person is over. */
+  forget(employeeId: string): void {
+    this.refusals.update((all) => new Map([...all].filter(([id]) => id !== employeeId)));
   }
 }

@@ -14,6 +14,7 @@ import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDrawer, type DrawerChip, type DrawerTab } from '@ui/drawer/drawer';
 import { AmsIcon } from '@ui/icon/icon';
+import { AmsLoadError } from '@ui/load-state/load-state';
 import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { EmployeeApiService } from '../services/employee-api.service';
@@ -98,6 +99,7 @@ const ACCOUNT_ACTIONS = [
     AmsConfirmDialog,
     AmsDrawer,
     AmsIcon,
+    AmsLoadError,
     AmsPill,
     AmsRecordTop,
     EmployeeGrantStep,
@@ -243,7 +245,7 @@ export class EmployeeRecord {
         this.error.set(null);
         this.changedInStep = false;
         this.confirmRevoke.set(false);
-        this.unlocking.refusal.set(null);
+        this.forgetUnlock();
       });
     });
     // After the one above, which leaves the step of the last person.
@@ -354,7 +356,7 @@ export class EmployeeRecord {
 
   private readonly revoking = signal(false);
   protected readonly unlocking = inject(EmployeeUnlock);
-  protected readonly busy = computed(() => this.revoking() || !!this.unlocking.busyFor());
+  protected readonly busy = computed(() => this.revoking() || this.unlocking.busyFor(this.employeeId() ?? ''));
   protected readonly error = signal<string | null>(null);
   /** Where «فك القفل» was pressed: a refusal shows there. */
   private readonly unlockedFrom = signal<'need' | 'card'>('card');
@@ -365,22 +367,22 @@ export class EmployeeRecord {
   });
 
   // ---- what the person needs now, above the tabs ----
+  /** The addresses are texts, so that reading the person or the exceptions again does not start these reads over, and take
+   * the need away meanwhile. */
+  private readonly endingUrl = computed(() => (this.mayExceptions() && this.person() ? '/api/permissions/expiring' : undefined));
   /** The exceptions that end within the notice period, the nearest first; only for who may manage them. */
-  private readonly ending = safeHttpResource<readonly EndingException[]>(() =>
-    this.mayExceptions() && this.person() ? '/api/permissions/expiring' : undefined,
-  );
+  protected readonly ending = safeHttpResource<readonly EndingException[]>(() => this.endingUrl());
+  /** Said where the need would stand; the exceptions have a tab of their own, which lists them. */
+  protected readonly endingFailed = computed(() => !!this.ending.error() && !this.inStep() && this.tab() !== 'exceptions');
   private readonly endingHere = computed(() => this.ending.value()?.find((x) => x.employeeId === this.employeeId()));
-  private readonly permissionNames = safeHttpResource<readonly { readonly permission: string; readonly labelAr: string }[]>(() =>
-    this.endingHere() ? '/api/permissions/catalog' : undefined,
-  );
+  private readonly namesUrl = computed(() => (this.endingHere() ? '/api/permissions/catalog' : undefined));
+  private readonly permissionNames = safeHttpResource<readonly { readonly permission: string; readonly labelAr: string }[]>(() => this.namesUrl());
   private readonly allNeeds = computed(() => {
     const d = this.person();
     if (!d) return [];
-    const held = this.assignedRoles.value();
     const ends = this.endingHere();
     const facts = {
       ...d,
-      holdsRole: held ? held.length > 0 : null,
       exceptionEndsAt: ends?.expiresAt ?? null,
       exceptionLabel: this.permissionNames.value()?.find((c) => c.permission === ends?.permission)?.labelAr,
     };
@@ -440,8 +442,12 @@ export class EmployeeRecord {
   /** Opens and leaves «إلغاء الدخول»; no refusal goes from the question to the card, or back. */
   protected askRevoke(open: boolean): void {
     this.error.set(null);
-    this.unlocking.refusal.set(null);
+    this.forgetUnlock();
     this.confirmRevoke.set(open);
+  }
+
+  private forgetUnlock(): void {
+    this.unlocking.forget(this.employeeId() ?? '');
   }
 
   /** A refusal shows in the question. */

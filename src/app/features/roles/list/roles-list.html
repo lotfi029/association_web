@@ -66,8 +66,8 @@
   (saved)="roleForm()?.submit()"
 >
   @if (showCreateForm()) {
-    <app-role-form [roles]="roles.value() ?? []" (created)="onCreated($event)" (unsure)="roles.reload()" />
+    <app-role-form [roles]="roles.value() ?? []" (created)="onCreated($event)" />
   }
 </ams-quick-create>
 
-<app-role-record [roleId]="opened.id()" (closed)="opened.close()" (changed)="roles.reload()" />
+<app-role-record [roleId]="opened.id()" (closed)="opened.close()" />

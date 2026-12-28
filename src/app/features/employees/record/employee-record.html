@@ -51,6 +51,9 @@
   @if (needs().length && !inStep()) {
     <ams-attention-list amsDrawerLead [boxed]="true" [items]="needs()" (acted)="act($event.item.id)" data-testid="employee-needs" />
   }
+  @if (endingFailed()) {
+    <ams-load-error amsDrawerLead [compact]="true" message="تعذّر تحميل الاستثناءات التي تنتهي قريبًا." (retried)="ending.reload()" data-testid="ending-failed" />
+  }
   @if (d) {
     @if (inStep()) {
       <ng-container [ngTemplateOutlet]="stepBody" />

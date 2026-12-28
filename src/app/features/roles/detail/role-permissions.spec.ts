@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PermissionService } from '@core/permissions/permission.service';
 import { leaveGuard } from '@core/router/leave-guard';
+import { RoleWrites } from '@data/hr/role-writes';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
 import { NARROW_QUERY } from '@util/media';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember } from '../models/role.model';
@@ -57,6 +58,7 @@ async function open({ held = ADMIN, role = FINANCE, members = [member('e1'), mem
   window.matchMedia = ((query: string) => ({ matches: phone && query === NARROW_QUERY, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
   let stored = role;
   let refused = 0;
+  let refusal: object = { title: 'x' };
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -79,7 +81,7 @@ async function open({ held = ADMIN, role = FINANCE, members = [member('e1'), mem
       for (const r of http.match((q) => q.method === 'GET')) {
         if (r.cancelled) continue;
         const path = r.request.url;
-        if (refused && path === `/api/roles/${role.id}`) r.flush({ title: 'x' }, { status: refused, statusText: 'x' });
+        if (refused && path === `/api/roles/${role.id}`) r.flush(refusal, { status: refused, statusText: 'x' });
         else r.flush(path === '/api/permissions/catalog' ? CATALOG : path === '/api/roles' ? [stored] : path.endsWith('/members') ? members : stored);
       }
     }
@@ -141,7 +143,18 @@ async function open({ held = ADMIN, role = FINANCE, members = [member('e1'), mem
     /** The server keeps the new set: the next read answers with it. */
     keep: (next: RoleDetail) => (stored = next),
     /** The next reads of the role fail with this status; 0 answers again. */
-    refuseReads: (status: number) => (refused = status),
+    refuseReads: (status: number, body: object = { title: 'x' }): void => {
+      [refused, refusal] = [status, body];
+    },
+    /** Types a new name in its window, not saved. */
+    typeName: async (to: string): Promise<void> => {
+      await press('تعديل الاسم والوصف');
+      const input = window_()!.querySelector('input')!;
+      input.value = to;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await settle();
+    },
+    windows: () => all('[role="dialog"]').map((w) => clean(w.querySelector('h2'))),
     heading: () => clean(root.querySelector('h1')),
     /** Gives the role a new name in its window, up to the answer of the server. */
     rename: async (to: string): Promise<TestRequest> => {
@@ -355,6 +368,25 @@ describe('a role\'s permissions: saving', () => {
     expect(bar()).toContain('تغييران لم يُحفظا');
   });
 
+  it('a save with no answer may be done: it says so, reads the role again, and keeps what still waits', async () => {
+    const { tick, press, answer, sent, settle, dialogText, bar, keep, text } = await open();
+    await tick('عرض القروض');
+    await press('حفظ الصلاحيات');
+    await answer('حفظ الصلاحيات');
+    sent().error(new ProgressEvent('error'));
+    await settle();
+    expect(dialogText()).toContain('انقطع الاتصال قبل وصول الرد، وقد يكون حفظ الصلاحيات تم.');
+    expect(bar()).toContain('تغيير واحد لم يُحفظ');
+    // This time it was saved: the role is read as it is now, and nothing waits any more.
+    await answer('حفظ الصلاحيات');
+    keep(LOANS);
+    sent().flush(null, { status: 504, statusText: 'x' });
+    await settle();
+    expect(dialogText()).toContain('وقد يكون حفظ الصلاحيات تم.');
+    expect(bar()).toBe('');
+    expect(text()).toContain('زادت صلاحية واحدة');
+  });
+
   it('a save says at once whether the role is still as defined, also when it can not be read again', async () => {
     const { tick, press, answer, sent, settle, refuseReads, root, text } = await open();
     const head = (): string => root.querySelector('ams-record-top')!.textContent!;
@@ -407,6 +439,39 @@ describe('a role\'s permissions: leaving with changes', () => {
     expect(url()).toBe('/roles');
   });
 
+  it('a name typed in its window is asked about too, and once for both', async () => {
+    const { tick, typeName, go, settle, windows, answer, url } = await open();
+    await typeName('مدير الحسابات');
+    const stays = go('/roles');
+    await settle();
+    expect(windows()).toEqual(['تعديل الاسم والوصف', 'تغييرات لم تُحفظ']);
+    await answer('متابعة التعديل');
+    expect(await stays).toBe(false);
+    expect(windows()).toEqual(['تعديل الاسم والوصف']);
+    await tick('عرض القروض');
+    const leaves = go('/roles');
+    await settle();
+    await answer('تجاهل التغييرات');
+    expect(await leaves).toBe(true);
+    expect(url()).toBe('/roles');
+  });
+
+  it('while the name is being saved nobody leaves', async () => {
+    const { go, settle, rename, url } = await open();
+    const renamed = await rename('مدير الحسابات');
+    expect(await go('/roles')).toBe(false);
+    renamed.flush(null);
+    await settle();
+    expect(url()).toBe('/roles/r-fin');
+    expect(await go('/roles')).toBe(true);
+  });
+
+  it('a name window with nothing typed keeps nobody', async () => {
+    const { press, go } = await open();
+    await press('تعديل الاسم والوصف');
+    expect(await go('/roles')).toBe(true);
+  });
+
   it('closing the tab asks too, and nothing asks when nothing changed', async () => {
     const closing = (): boolean => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
     const { tick, press, go } = await open();
@@ -455,6 +520,35 @@ describe('a role\'s permissions: the name saved while changes wait', () => {
     expect(dialogText()).toContain('حفظ صلاحيات «مدير الحسابات»');
     await answer('حفظ الصلاحيات');
     expect(body(sent())).toEqual(['Finance.Funds.Manage', 'Finance.Loans.View', 'HR.Employees.View']);
+  });
+
+  it('a read that lands under the name window keeps what is typed there, and brings the new words where nothing was', async () => {
+    const { typeName, keep, settle, dialog, answer, press } = await open();
+    const name = (): string => dialog()!.querySelector('input')!.value;
+    const readAgain = async (next: RoleDetail): Promise<void> => {
+      keep(next);
+      TestBed.inject(RoleWrites).made({ roleId: 'r-fin' });
+      await settle();
+    };
+    await typeName('اسم أكتبه');
+    await readAgain({ ...RENAMED, description: 'وصف جديد' });
+    expect(name()).toBe('اسم أكتبه');
+    await answer('إلغاء');
+    await answer('تجاهل');
+    await press('تعديل الاسم والوصف');
+    expect(name()).toBe('مدير الحسابات');
+    await readAgain({ ...RENAMED, nameAr: 'مدير المالية' });
+    expect(name()).toBe('مدير المالية');
+  });
+
+  it('when the role can not be read again the page says why, in the words of the server', async () => {
+    const { rename, refuseReads, settle, text } = await open();
+    const renamed = await rename('مدير الحسابات');
+    refuseReads(503, { title: 'Hr.Busy', status: 503, detail: 'الخادم مشغول الآن.' });
+    renamed.flush(null);
+    await settle();
+    expect(text()).toContain('الخادم مشغول الآن.');
+    expect(text()).not.toContain('تعذّر تحميل بيانات الدور.');
   });
 
   it('keeps them also when the role can not be read again, and they can still be saved', async () => {

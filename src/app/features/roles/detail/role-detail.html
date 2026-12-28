@@ -21,8 +21,8 @@
     @if (!canUpdate()) {
       <p class="rd-only-reads" role="note" data-testid="role-read-only">للعرض فقط. تعديل الأدوار لمدير النظام.</p>
     }
-    @if (detail.error()) {
-      <ams-load-error [compact]="true" message="تعذّر تحميل بيانات الدور." (retried)="detail.reload()" />
+    @if (detail.failure(); as why) {
+      <ams-load-error [compact]="true" [message]="why" (retried)="detail.reload()" />
     }
     @if (change(); as c) {
       <app-role-changed [change]="c" />
@@ -35,7 +35,7 @@
     <section class="rd-permissions" aria-label="الصلاحيات">
       <h2>الصلاحيات</h2>
       @if (catalog.value(); as entries) {
-        <app-role-permissions [role]="d" [catalog]="entries" [members]="members.value() ?? null" (saved)="onPermissionsSaved($event)" />
+        <app-role-permissions [role]="d" [catalog]="entries" [members]="members.value() ?? null" />
       } @else if (catalog.error()) {
         <ams-load-error [compact]="true" message="تعذّر تحميل الصلاحيات." (retried)="catalog.reload()" />
       } @else {
@@ -61,18 +61,20 @@
     (saved)="roleForm()?.submit()"
   >
     @if (editingInfo()) {
-      <app-role-form [role]="d" (saved)="infoSaved()" />
+      <app-role-form [role]="d" (saved)="editingInfo.set(false)" />
     }
   </ams-dialog>
 
   @if (change(); as c) {
-    <app-role-restore [role]="d" [change]="c" [memberCount]="members.value()?.length ?? null" [unsaved]="(editor()?.changeCount() ?? 0) > 0" (restored)="onRestored()" />
+    <app-role-restore [role]="d" [change]="c" [memberCount]="members.value()?.length ?? null" [unsaved]="(editor()?.changeCount() ?? 0) > 0" (restored)="editor()?.discard()" />
   }
   <app-role-delete [role]="d" [memberCount]="members.value()?.length ?? null" (deleted)="deleted.emit()" />
-} @else if (missing()) {
+} @else if (detail.missing()) {
   <p class="rd-state" role="status" data-testid="role-missing">هذا الدور غير موجود.</p>
-} @else if (detail.error()) {
+} @else if (detail.failure()) {
   <ams-load-error message="تعذّر تحميل بيانات الدور." (retried)="detail.reload()" />
 } @else {
   <ams-loading />
 }
+
+<ams-leave-confirm />

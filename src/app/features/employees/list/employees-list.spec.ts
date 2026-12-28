@@ -326,6 +326,29 @@ describe('EmployeesListPage', () => {
       expect(lists).toHaveLength(1);
     });
 
+    it('two locked accounts are unlocked at once, each row busy, refused or done by itself', async () => {
+      const { el, http, settle, press } = await open(MAY, { rows: [person(1, LOCKED), person(2, LOCKED)] });
+      const busy = (row: number): boolean => el.querySelector(`tbody tr:nth-child(${row}) td:last-child button`)?.getAttribute('aria-busy') === 'true';
+      const call = (id: string): TestRequest => http.expectOne({ method: 'POST', url: `/api/employees/${id}/unlock` });
+      press('فك القفل: موظف رقم 1');
+      TestBed.tick();
+      expect([busy(1), busy(2)]).toEqual([true, false]);
+      press('فك القفل: موظف رقم 2');
+      TestBed.tick();
+      expect([busy(1), busy(2)]).toEqual([true, true]);
+      const second = call('e2');
+      call('e1').flush({ type: 'x', title: 'Employee.Refused', status: 409, detail: 'رفض الخادم.' }, { status: 409, statusText: 'x' });
+      await settle();
+      expect([busy(1), busy(2)]).toEqual([false, true]);
+      expect([need(el).refused, need(el, 2).refused]).toEqual(['رفض الخادم.', '']);
+      second.flush(null);
+      await settle([person(1, LOCKED), person(2)]);
+      expect(need(el, 2)).toEqual({ says: '', button: null, refused: '' });
+      // What was refused is still said.
+      expect(need(el).refused).toBe('رفض الخادم.');
+      expect(TestBed.inject(ToastBus).messages().map((m) => m.text)).toEqual(['فُك قفل حساب موظف رقم 2.']);
+    });
+
     it('«إسناد دور» opens the person at the step of the role, «عرض» at «الصلاحيات الخاصة», and the row itself at the file', async () => {
       const { el, settle, press } = await open(MAY, { rows: [person(1, NO_ROLE), person(2, ENDING)] });
       const opened = (): (string | null)[] => ['data-id', 'data-tab', 'data-step'].map((a) => el.querySelector('app-employee-record')!.getAttribute(a));

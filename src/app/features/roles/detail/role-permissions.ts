@@ -1,27 +1,22 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, computed, inject, input, output, signal, viewChild } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { ErrorDisplayService } from '@core/errors/error-display.service';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { PermissionService } from '@core/permissions/permission.service';
 import { IdentityPermissions } from '@core/permissions/permissions';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsField } from '@ui/field/field';
 import { AmsIcon } from '@ui/icon/icon';
-import { AmsLeaveConfirm } from '@ui/leave-confirm/leave-confirm';
 import { AmsPill } from '@ui/pill/pill';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
-import { arabicIncludes } from '@util/arabic-normalize';
 import { countAr } from '@util/date';
 import { enumLabel, roleLabel } from '@util/enum-labels';
 import { NARROW_QUERY, mediaSignal } from '@util/media';
-import { PERMISSION_MODULES, permissionModuleAr } from '@util/permission-modules';
-import { ToastBus } from '@util/toast-bus';
+import { PERMISSION_MODULES, permissionMatches, permissionModuleAr } from '@util/permission-modules';
 import { RolePermissionChanges } from '../form/role-permission-changes';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember } from '../models/role.model';
 import { allowedBy, broughtAlong, comparePermissions } from '../permission-sets';
-import { CHANGE_TIMING, reachAr } from '../role-words';
+import { CHANGE_TIMING, isAdminRole, reachAr } from '../role-words';
 import { RoleApiService } from '../services/role-api.service';
+import { roleWriter } from '../services/role-writer';
 
 /** One permission as its row shows it. */
 interface Row {
@@ -60,24 +55,20 @@ type List = 'all' | 'given' | 'changed';
  */
 @Component({
   selector: 'app-role-permissions',
-  imports: [AmsButton, AmsConfirmDialog, AmsField, AmsIcon, AmsLeaveConfirm, AmsPill, AmsSegmented, RolePermissionChanges],
+  imports: [AmsButton, AmsConfirmDialog, AmsField, AmsIcon, AmsPill, AmsSegmented, RolePermissionChanges],
   templateUrl: './role-permissions.html',
   styleUrl: './role-permissions.scss',
   host: { '(window:beforeunload)': 'onClosing($event)' },
 })
 export class RolePermissions implements OnInit {
   private readonly api = inject(RoleApiService);
-  private readonly errorDisplay = inject(ErrorDisplayService);
+  private readonly writer = roleWriter();
   private readonly permissions = inject(PermissionService);
-  private readonly toast = inject(ToastBus);
-  private readonly leaveConfirm = viewChild.required(AmsLeaveConfirm);
 
   readonly role = input.required<RoleDetail>();
   readonly catalog = input.required<readonly PermissionCatalogEntry[]>();
   /** Null while they load, or when they did not. */
   readonly members = input.required<readonly RoleMember[] | null>();
-  /** What the role was given, once the server has it. */
-  readonly saved = output<readonly string[]>();
 
   protected readonly canEdit = computed(() => this.permissions.has(IdentityPermissions.Roles.Update));
   private readonly givesAny = computed(() => this.permissions.has(IdentityPermissions.Roles.AssignPermissions));
@@ -175,7 +166,7 @@ export class RolePermissions implements OnInit {
   private isListed({ entry, given, change }: Row): boolean {
     if (this.list() === 'given' && !given) return false;
     if (this.list() === 'changed' && !change) return false;
-    return arabicIncludes(`${entry.labelAr} ${permissionModuleAr(entry)} ${entityAr(entry)}`, this.search());
+    return permissionMatches(entry, this.search());
   }
 
   private rowOf(entry: PermissionCatalogEntry): Row {
@@ -194,7 +185,7 @@ export class RolePermissions implements OnInit {
 
   /** The Admin role never loses the permission that manages permissions. */
   private isKept(permission: string): boolean {
-    return this.role().isSystemRole && this.role().name === 'Admin' && permission === IdentityPermissions.Roles.AssignPermissions && this.given().has(permission);
+    return isAdminRole(this.role()) && permission === IdentityPermissions.Roles.AssignPermissions && this.given().has(permission);
   }
 
   /** Why the API would refuse to add it; giving back what was only taken away here is no addition. */
@@ -242,7 +233,7 @@ export class RolePermissions implements OnInit {
 
   // ─── saving ───────────────────────────────────────────────────────────────────────────
   protected readonly confirming = signal(false);
-  protected readonly saving = signal(false);
+  readonly saving = signal(false);
   protected readonly refusal = signal<string | null>(null);
 
   protected readonly roleName = computed(() => roleLabel(this.role().name, this.role().nameAr));
@@ -261,27 +252,23 @@ export class RolePermissions implements OnInit {
 
   /** The API takes the whole set, never what changed. */
   protected async save(): Promise<void> {
-    const permissions = [...this.given()];
+    const given = [...this.given()];
+    const { id } = this.role();
     this.saving.set(true);
     this.refusal.set(null);
-    try {
-      await firstValueFrom(this.api.setPermissions(this.role().id, permissions));
-      this.saved.emit(permissions);
-      this.discard();
-      this.confirming.set(false);
-      this.toast.show('حُفظت صلاحيات الدور.', 'success');
-    } catch (e: unknown) {
-      this.refusal.set(e instanceof HttpErrorResponse ? this.errorDisplay.refusalFor(e) : 'حدث خطأ.');
-    } finally {
-      this.saving.set(false);
+    const refusal = await this.writer.send(this.api.setPermissions(id, given), { roleId: id, given }, { done: 'حفظ الصلاحيات تم', said: 'حُفظت صلاحيات الدور.' });
+    if (this.writer.gone) return;
+    this.saving.set(false);
+    if (refusal) {
+      this.refusal.set(refusal.text);
+      return;
     }
+    this.discard();
+    this.confirming.set(false);
   }
 
   // ─── leaving ──────────────────────────────────────────────────────────────────────────
-  mayLeave(): boolean | Promise<boolean> {
-    return this.leaveConfirm().mayLeave({ saving: this.saving(), changed: this.changeCount() > 0 });
-  }
-
+  // Inside the app the page asks, with what else waits on it (`RoleDetailView.mayLeave`).
   /** Closing the tab and a reload are the browser's own way out, with its own question. */
   protected onClosing(event: Event): void {
     if (this.changeCount() > 0) event.preventDefault();

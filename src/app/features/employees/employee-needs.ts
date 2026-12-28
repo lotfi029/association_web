@@ -2,15 +2,15 @@ import { HrPermissions, IdentityPermissions } from '@core/permissions/permission
 import type { PermissionService } from '@core/permissions/permission.service';
 import { cairoDateOf, formatDateOnly, formatDayMonth } from '@util/date';
 
-/** What decides a person's needs: a row of the list has it all, their window puts it together from its own reads. */
+/** What decides a person's needs: a row of the list has it all, their window adds the exception to what it read of them. */
 export interface NeedFacts {
   readonly id: string;
   readonly hasSystemAccess: boolean;
   readonly lockoutEnd: string | null;
   readonly mustChangePassword: boolean;
   readonly mayManage: boolean;
-  /** Null when the reader may not read a person's roles, or they are not read yet. */
-  readonly holdsRole: boolean | null;
+  /** Null when the reader may read neither the roles nor who holds them: nothing is then said of them. */
+  readonly roleNamesAr: readonly string[] | null;
   /** The nearest end of an exception within the notice period. */
   readonly exceptionEndsAt: string | null;
   /** The permission of that exception, where it is known. */
@@ -43,7 +43,7 @@ export function employeeNeeds(p: NeedFacts, reader: Pick<PermissionService, 'emp
     const may = mayChange && reader.has(HrPermissions.Employees.Unlock);
     needs.push({ kind: 'locked', short: 'الحساب مقفل', text: 'الحساب مقفل بعد محاولات دخول خاطئة', action: may ? 'فك القفل' : null });
   }
-  if (p.hasSystemAccess && p.holdsRole === false) {
+  if (p.hasSystemAccess && p.roleNamesAr?.length === 0) {
     const may = mayChange && !isSelf && reader.has(HrPermissions.Employees.AssignRoles) && reader.has(IdentityPermissions.Roles.View);
     needs.push({ kind: 'noRole', short: 'دخول بلا دور', text: 'له دخول بلا دور، فلا يرى أي صفحة', action: may ? 'إسناد دور' : null });
   }

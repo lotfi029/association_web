@@ -50,6 +50,7 @@ const person = (over: Partial<EmployeeDetail> = {}): EmployeeDetail => ({
   terminationDate: null,
   employmentStatus: 'Active',
   hasSystemAccess: true,
+  roleNamesAr: ['أمين المخزن'],
   mustChangePassword: false,
   notes: null,
   lockoutEnd: null,
@@ -81,10 +82,13 @@ interface Setup {
   readonly ending?: readonly object[];
   readonly catalog?: readonly object[] | null;
   readonly step?: 'role' | null;
+  readonly fails?: { readonly endingFails?: boolean };
 }
 
-async function open({ held = ADMIN, me = 'me', url = '/employees?open=e1', over = {}, roles = [KEEPER], ending = [], catalog = CATALOG, step = null }: Setup = {}) {
-  const server = { person: person(over), roles, ending };
+async function open({ held = ADMIN, me = 'me', url = '/employees?open=e1', over = {}, roles = [KEEPER], ending = [], catalog = CATALOG, step = null, fails = {} }: Setup = {}) {
+  const server = { person: person(over), roles, ending, endingFails: false, ...fails };
+  /** As the API does: the names of the roles, for who may read a person's roles or the roles themselves. */
+  const names = (): string[] | null => (held.includes('HR.Employees.AssignRoles') || held.includes('Identity.Roles.View') ? server.roles.map((r) => r.nameAr!) : null);
   wanted = step;
   const route = { data: { overrides: () => Promise.resolve(ExceptionsStub) }, providers: [{ provide: AMS_WINDOW_PLACEMENT, useValue: 'side' }] };
   TestBed.configureTestingModule({
@@ -111,10 +115,10 @@ async function open({ held = ADMIN, me = 'me', url = '/employees?open=e1', over 
         if (r.cancelled) continue;
         reads.push(r.request.url);
         const known: Record<string, unknown> = {
-          '/api/employees/e1': server.person,
+          '/api/employees/e1': { ...server.person, roleNamesAr: names() },
           '/api/employees/e1/roles': server.roles,
           '/api/roles': [KEEPER, EMPLOYEE],
-          '/api/permissions/expiring': server.ending,
+          '/api/permissions/expiring': server.endingFails ? null : server.ending,
           '/api/permissions/catalog': catalog,
         };
         const body = known[r.request.url];
@@ -198,6 +202,43 @@ describe('what the person needs now, at the top of their window and page', () =>
     expect(manager.reads).toEqual(['/api/employees/e1']);
     TestBed.resetTestingModule();
     expect(await sees({ roles: [], me: 'e1' })).toEqual([[ROLE[0]]]);
+  });
+
+  it('who reads the roles but not who holds them is told too of a sign-in without a role', async () => {
+    const auditor = ['HR.Employees.View', 'Identity.Roles.View'];
+    const { needs, reads } = await open({ held: auditor, roles: [] });
+    expect(needs()).toEqual([[ROLE[0]]]);
+    expect(reads).not.toContain('/api/employees/e1/roles');
+    TestBed.resetTestingModule();
+    expect(await sees({ held: auditor })).toEqual([]);
+  });
+
+  it('the ending exception stays in its place when the person is read again', async () => {
+    const o = await open({ over: LOCKED, ending: soon('e1') });
+    await o.press('فك القفل', o.box()!);
+    await o.answer();
+    expect(o.reads.filter((url) => url === '/api/employees/e1')).toHaveLength(2);
+    expect(o.needs()).toEqual([ENDS]);
+    expect(o.reads.filter((url) => url === '/api/permissions/expiring')).toHaveLength(1);
+    // Nor does it lose its name while the exceptions themselves are read again.
+    TestBed.inject(ExceptionWrites).made();
+    await o.settle();
+    expect(o.needs()).toEqual([ENDS]);
+    expect(o.reads.filter((url) => url === '/api/permissions/catalog')).toHaveLength(1);
+  });
+
+  it('exceptions that could not be read are said where the need would stand, and are read again on a press', async () => {
+    for (const url of ['/employees?open=e1', '/employees/e1']) {
+      const o = await open({ url, ending: soon('e1'), fails: { endingFails: true } });
+      const failed = (): HTMLElement | null => o.root.querySelector('[data-testid="ending-failed"]');
+      expect(o.clean(failed())).toContain('تعذّر تحميل الاستثناءات التي تنتهي قريبًا.');
+      expect(failed()!.compareDocumentPosition(o.root.querySelector('[role="tab"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      o.server.endingFails = false;
+      await o.press('إعادة المحاولة');
+      expect(failed()).toBeNull();
+      expect(o.needs()).toEqual([ENDS]);
+      TestBed.resetTestingModule();
+    }
   });
 
   it('an exception whose permission has no name yet is told by its last day alone', async () => {

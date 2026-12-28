@@ -92,6 +92,8 @@ export interface EmployeeDetail {
   readonly terminationDate: string | null;
   readonly employmentStatus: string;
   readonly hasSystemAccess: boolean;
+  /** As on `EmployeeListItem`: null for a reader who may read neither the roles nor who holds them. */
+  readonly roleNamesAr: readonly string[] | null;
   readonly mustChangePassword: boolean;
   readonly notes: string | null;
   readonly lockoutEnd: string | null;

@@ -4,9 +4,9 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AmsField } from '@ui/field/field';
 import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
-import { PERMISSION_MODULES, permissionMatches, permissionModuleAr } from '@util/permission-modules';
+import { PERMISSION_MODULES, permissionCountAr, permissionMatches, permissionModuleAr } from '@util/permission-modules';
 import { safeHttpResource } from '@util/safe-resource';
-import { exceptionRules, permissionCountAr } from '../exceptions/exception-rules';
+import { exceptionRules } from '../exceptions/exception-rules';
 import type { PermissionCatalogEntry, PermissionMap } from '../models/permission.model';
 
 interface Row {

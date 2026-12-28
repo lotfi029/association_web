@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { tap } from 'rxjs';
 import { ExceptionWrites } from '@data/hr/exception-writes';
-import type { OverrideBatchItem, PermissionMap } from '../models/permission.model';
+import type { OverrideBatchItem } from '../models/permission.model';
 
 /**
  * The calls of «الصلاحيات الخاصة» (`PermissionEndpoints.cs`), each gated on `HR.Employees.AssignPermissions` and
@@ -14,10 +14,6 @@ export class PermissionApiService {
 
   private readonly writes = inject(ExceptionWrites);
   private readonly wrote = tap<void>(() => this.writes.made());
-
-  map(employeeId: string) {
-    return this.http.get<PermissionMap>(`/api/employees/${employeeId}/permissions/map`);
-  }
 
   /** Resets to inherited — `Permission.NoOverride` if there was nothing to reset. */
   reset(employeeId: string, permission: string) {

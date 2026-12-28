@@ -9,20 +9,23 @@ import { safeHttpResource } from '@util/safe-resource';
 import { ToastBus } from '@util/toast-bus';
 import { RoleDelete } from '../form/role-delete';
 import { RoleForm } from '../form/role-form';
+import { RoleRestore } from '../form/role-restore';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember } from '../models/role.model';
+import { changeFromDefault, withPermissions } from '../permission-sets';
 import { moduleShares, roleDescription, roleKind } from '../role-words';
+import { RoleChanged } from './role-changed';
 import { RoleFacts } from './role-facts';
 import { RoleMembers } from './role-members';
 
 /**
  * A role at the side of «الأدوار والصلاحيات» (association_docs#183, `?open=<id>`): its facts, what it covers in each module it
  * reaches, and its members. Its name and description are edited one step deeper in the same window, and a role the
- * association added is deleted here (#186); the permissions are on the role's page (`/roles/:id`), which the full-page icon
- * and the main button open.
+ * association added is deleted here (#186), a changed default one is restored (#185); the permissions are on the role's page
+ * (`/roles/:id`), which the full-page icon and the main button open.
  */
 @Component({
   selector: 'app-role-record',
-  imports: [AmsButton, AmsDrawer, AmsLoadError, AmsLoading, RoleDelete, RoleFacts, RoleForm, RoleMembers],
+  imports: [AmsButton, AmsDrawer, AmsLoadError, AmsLoading, RoleChanged, RoleDelete, RoleFacts, RoleForm, RoleMembers, RoleRestore],
   templateUrl: './role-record.html',
   styleUrl: './role-record.scss',
 })
@@ -35,7 +38,7 @@ export class RoleRecord {
   /** Null closes the window. */
   readonly roleId = input<string | null>(null);
   readonly closed = output<void>();
-  /** The role was edited or deleted: the list is to be read again. */
+  /** The role was edited, restored or deleted: the list is to be read again. */
   readonly changed = output<void>();
 
   protected readonly record = safeHttpResource<RoleDetail>(() => {
@@ -66,8 +69,12 @@ export class RoleRecord {
     const [role, catalog] = [this.role(), this.catalog.value()];
     return role && catalog ? moduleShares(role.effectivePermissions, catalog) : undefined;
   });
+  /** How it differs from its definition; null for a role that does not. */
+  protected readonly change = computed(() => changeFromDefault(this.role(), this.catalog.value()));
   protected readonly canUpdate = computed(() => this.permissions.has(IdentityPermissions.Roles.Update));
   protected readonly canDelete = computed(() => this.role()?.isDefault === false && this.permissions.has(IdentityPermissions.Roles.Delete));
+  /** The API's own gate for restoring: who may only edit roles is refused. */
+  protected readonly canRestore = computed(() => !!this.change() && this.permissions.has(IdentityPermissions.Roles.AssignPermissions));
   protected readonly pageLabel = computed(() => (this.canUpdate() ? 'تعديل الصلاحيات' : 'عرض الصلاحيات'));
 
   // ---- the name and the description, one step deeper ----
@@ -75,6 +82,7 @@ export class RoleRecord {
   protected readonly editing = linkedSignal({ source: this.roleId, computation: () => false });
   protected readonly roleForm = viewChild(RoleForm);
   protected readonly removal = viewChild(RoleDelete);
+  protected readonly restoring = viewChild(RoleRestore);
 
   /** Back to the role, and to the button that opened the step. */
   protected leaveEdit(): void {
@@ -84,12 +92,25 @@ export class RoleRecord {
 
   private showRole(): void {
     this.editing.set(false);
-    afterNextRender(() => this.host.querySelector<HTMLElement>('[data-testid="role-edit"] button')?.focus(), { injector: this.injector });
+    this.focusOn('role-edit');
+  }
+
+  private focusOn(button: string): void {
+    afterNextRender(() => this.host.querySelector<HTMLElement>(`[data-testid="${button}"] button`)?.focus(), { injector: this.injector });
   }
 
   protected edited(): void {
     this.showRole();
     this.toast.show('حُفظ الدور.', 'success');
+    this.record.reload();
+    this.changed.emit();
+  }
+
+  /** As it is defined at once, then as the API reads it. The button that asked is gone with it, so the focus goes to the first. */
+  protected restored(): void {
+    const r = this.role();
+    if (r) this.record.value.set(withPermissions(r, r.defaultPermissions ?? [], this.catalog.value() ?? []));
+    this.focusOn('role-open-page');
     this.record.reload();
     this.changed.emit();
   }

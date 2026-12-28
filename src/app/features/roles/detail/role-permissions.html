@@ -92,40 +92,7 @@
   [busy]="saving()"
   (confirmed)="save()"
 >
-  @if (changes().removed; as list) {
-    @if (list.length > 0) {
-      <section class="changed changed--removed">
-        <h3>تُزال ({{ list.length }})</h3>
-        <ul data-testid="role-save-removed">
-          @for (p of list; track p.permission) {
-            <li>
-              <span>{{ p.labelAr }}</span>
-              @if (p.isDangerous) {
-                &ngsp;<ams-pill variant="warning">حساسة</ams-pill>
-              }
-            </li>
-          }
-        </ul>
-      </section>
-    }
-  }
-  @if (changes().added; as list) {
-    @if (list.length > 0) {
-      <section class="changed">
-        <h3>تُضاف ({{ list.length }})</h3>
-        <ul data-testid="role-save-added">
-          @for (p of list; track p.permission) {
-            <li>
-              <span>{{ p.labelAr }}</span>
-              @if (p.isDangerous) {
-                &ngsp;<ams-pill variant="warning">حساسة</ams-pill>
-              }
-            </li>
-          }
-        </ul>
-      </section>
-    }
-  }
+  <app-role-permission-changes [changes]="changes()" />
   @if (refusal(); as why) {
     <p class="refused" role="alert">{{ why }}</p>
   }

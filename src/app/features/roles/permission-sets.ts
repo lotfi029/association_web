@@ -1,4 +1,4 @@
-import type { PermissionCatalogEntry } from './models/role.model';
+import type { PermissionCatalogEntry, RoleDetail } from './models/role.model';
 
 type Catalog = readonly PermissionCatalogEntry[];
 
@@ -32,4 +32,23 @@ export function comparePermissions(before: Iterable<string>, after: Iterable<str
     added: catalog.filter((e) => is.has(e.permission) && !was.has(e.permission)),
     removed: catalog.filter((e) => was.has(e.permission) && !is.has(e.permission)),
   };
+}
+
+/** The role with this set in place of its own, as the API reads it back. */
+export function withPermissions(role: RoleDetail, permissions: readonly string[], catalog: Catalog): RoleDetail {
+  let { matchesDefault } = role;
+  if (role.defaultPermissions) {
+    const { added, removed } = comparePermissions(role.defaultPermissions, permissions, catalog);
+    matchesDefault = added.length + removed.length === 0;
+  }
+  return { ...role, permissions, effectivePermissions: [...allowedBy(permissions, catalog)], matchesDefault };
+}
+
+/** How a default role that was changed differs from its definition: from the definition to the role. Null for any other role,
+ * and until the catalog is there to name the permissions. That it was changed is the API's word (`matchesDefault`), the same
+ * one the list shows. */
+export function changeFromDefault(role: Pick<RoleDetail, 'permissions' | 'defaultPermissions' | 'matchesDefault'> | null | undefined, catalog: Catalog | undefined): PermissionDifference | null {
+  if (role?.matchesDefault !== false || !role.defaultPermissions || !catalog) return null;
+  const change = comparePermissions(role.defaultPermissions, role.permissions, catalog);
+  return change.added.length + change.removed.length > 0 ? change : null;
 }

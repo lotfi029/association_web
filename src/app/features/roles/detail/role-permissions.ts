@@ -17,8 +17,10 @@ import { enumLabel, roleLabel } from '@util/enum-labels';
 import { NARROW_QUERY, mediaSignal } from '@util/media';
 import { PERMISSION_MODULES, permissionModuleAr } from '@util/permission-modules';
 import { ToastBus } from '@util/toast-bus';
+import { RolePermissionChanges } from '../form/role-permission-changes';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember } from '../models/role.model';
 import { allowedBy, broughtAlong, comparePermissions } from '../permission-sets';
+import { CHANGE_TIMING, reachAr } from '../role-words';
 import { RoleApiService } from '../services/role-api.service';
 
 /** One permission as its row shows it. */
@@ -58,7 +60,7 @@ type List = 'all' | 'given' | 'changed';
  */
 @Component({
   selector: 'app-role-permissions',
-  imports: [AmsButton, AmsConfirmDialog, AmsField, AmsIcon, AmsLeaveConfirm, AmsPill, AmsSegmented],
+  imports: [AmsButton, AmsConfirmDialog, AmsField, AmsIcon, AmsLeaveConfirm, AmsPill, AmsSegmented, RolePermissionChanges],
   templateUrl: './role-permissions.html',
   styleUrl: './role-permissions.scss',
   host: { '(window:beforeunload)': 'onClosing($event)' },
@@ -91,7 +93,7 @@ export class RolePermissions implements OnInit {
   private readonly given = computed(() => this.draft() ?? this.stored());
   private readonly allowed = computed(() => allowedBy(this.given(), this.catalog()));
   protected readonly changes = computed(() => comparePermissions(this.stored(), this.given(), this.catalog()));
-  protected readonly changeCount = computed(() => this.changes().added.length + this.changes().removed.length);
+  readonly changeCount = computed(() => this.changes().added.length + this.changes().removed.length);
   protected readonly changedText = computed(() => {
     const n = this.changeCount();
     return n === 1 ? 'تغيير واحد لم يُحفظ' : n === 2 ? 'تغييران لم يُحفظا' : `${countAr(n, 'تغيير', 'تغييران', 'تغييرات', 'تغييرًا')} لم ${n % 100 >= 3 && n % 100 <= 10 ? 'تُحفظ' : 'يُحفظ'}`;
@@ -218,6 +220,12 @@ export class RolePermissions implements OnInit {
     this.draft.set(null);
   }
 
+  /** Nothing waits any more, and the page is back on every permission: they were saved, or the role was restored. */
+  discard(): void {
+    this.draft.set(null);
+    this.list.set('all');
+  }
+
   /** Gives what is missing among the rows; with nothing left to give, takes away what can be. */
   private bulkOf(rows: readonly Row[]): Bulk | null {
     if (!this.canEdit()) return null;
@@ -238,12 +246,8 @@ export class RolePermissions implements OnInit {
   protected readonly refusal = signal<string | null>(null);
 
   protected readonly roleName = computed(() => roleLabel(this.role().name, this.role().nameAr));
-  protected readonly timing = 'من هو داخل النظام الآن تصله الصلاحية المضافة خلال ربع ساعة، وتزول عنه المحذوفة خلال دقيقة.';
-  protected readonly reach = computed(() => {
-    const n = this.members()?.length;
-    if (n === undefined) return 'يسري على كل أعضاء الدور.';
-    return n === 0 ? 'لا أعضاء في الدور الآن.' : `يسري على ${countAr(n, 'عضو واحد', 'عضوين', 'أعضاء', 'عضوًا')} في الدور.`;
-  });
+  protected readonly timing = CHANGE_TIMING;
+  protected readonly reach = computed(() => reachAr(this.members()?.length ?? null));
   /** What the API would refuse whatever was changed. */
   protected readonly barrier = computed(() =>
     this.givesAny() || [...this.given()].every((p) => this.permissions.has(p)) ? null : 'لا يمكنك حفظ هذا الدور: فيه صلاحيات لا تملكها أنت.',
@@ -263,8 +267,7 @@ export class RolePermissions implements OnInit {
     try {
       await firstValueFrom(this.api.setPermissions(this.role().id, permissions));
       this.saved.emit(permissions);
-      this.draft.set(null);
-      this.list.set('all');
+      this.discard();
       this.confirming.set(false);
       this.toast.show('حُفظت صلاحيات الدور.', 'success');
     } catch (e: unknown) {

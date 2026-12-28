@@ -27,9 +27,12 @@ const EMPLOYEE = {
   hasSystemAccess: true, mustChangePassword: false, notes: null, lockoutEnd: null, address: null, mayManage: true, canHoldRoles: true,
 };
 const ROLE = {
-  id: ID, name: 'KPROOF_X', nameAr: 'منسق المتطوعين', description: null, isSystemRole: false, area: null, isDefault: false, matchesDefault: null,
+  id: ID, name: 'KPROOF_X', nameAr: 'منسق المتطوعين', description: null, isSystemRole: false, area: null, isDefault: false, matchesDefault: null, defaultPermissions: null,
   memberCount: 0, permissionCount: 0, permissions: [], effectivePermissions: [],
 };
+/** A default role that was changed: it can be restored. */
+const CHANGED_ID = '0193a000-0000-7000-8000-000000000043';
+const CHANGED = { ...ROLE, id: CHANGED_ID, name: 'LoansOfficer', nameAr: 'مسؤول القروض', area: 'Finance', isDefault: true, matchesDefault: false, defaultPermissions: ['Finance.Loans.View'] };
 const HELD = { id: 'r1', name: 'Accountant', nameAr: 'محاسب', description: null, isSystemRole: true, mayGive: true };
 const GIVABLE = { ...ROLE, id: 'r2', mayGive: true };
 const AUDIT = {
@@ -47,6 +50,7 @@ const answers = (signIn: boolean): Readonly<Record<string, unknown>> => ({
   [`/api/employees/${ID}/permissions/map`]: { employeeId: ID, permissions: [] },
   '/api/roles': [GIVABLE],
   [`/api/roles/${ID}`]: ROLE,
+  [`/api/roles/${CHANGED_ID}`]: CHANGED,
   '/api/permissions/catalog': [{ permission: 'Finance.Loans.View', module: 'Finance', entity: 'Loans', action: 'View', labelAr: 'عرض القروض', isDangerous: false, impliedBy: null }],
   '/api/departments': [{ id: 'd1', code: 'ACC', nameAr: 'الحسابات', managerId: null, managerName: null, isActive: true, employeeCount: 1 }],
   '/api/audit': [AUDIT],
@@ -136,7 +140,7 @@ const ON_THE_FILE: readonly HrWindow[] = [
   { title: 'إلغاء الدخول', url: ACCESS, opener: 'إلغاء الدخول' },
   { title: 'إزالة دور «محاسب»', url: ACCESS, opener: 'إزالة دور محاسب' },
 ];
-/** The list's filter; then the new employee, the file's six windows and two questions, the roles' four, and the log's two. */
+/** The list's filter; then the new employee, the file's six windows and two questions, the roles' five, and the log's two. */
 const WINDOWS: readonly HrWindow[] = [
   { title: 'تصفية الموظفين', url: '/employees', opener: 'تصفية' },
   { title: 'موظف جديد', url: '/employees', opener: 'موظف جديد' },
@@ -149,6 +153,7 @@ const WINDOWS: readonly HrWindow[] = [
   { title: 'تعديل الاسم والوصف', url: ROLE_PAGE, opener: 'تعديل الاسم والوصف' },
   { title: 'حفظ صلاحيات «منسق المتطوعين»', url: ROLE_PAGE, opener: 'حفظ الصلاحيات', first: [['[data-testid^="permission-row-"] input']] },
   { title: 'حذف دور «منسق المتطوعين»', url: ROLE_PAGE, opener: 'حذف الدور' },
+  { title: 'استعادة الصلاحيات الافتراضية', url: `/roles/${CHANGED_ID}`, opener: 'استعادة الصلاحيات الافتراضية' },
   { title: 'تصفية السجل', url: '/settings?s=audit', opener: 'تصفية' },
   { title: 'أسرة', url: '/settings?s=audit' },
 ];

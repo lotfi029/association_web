@@ -1,0 +1,55 @@
+@use '../../../../../styles/breakpoints' as bp;
+
+:host {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.step-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--s4);
+
+  &__wide {
+    grid-column: 1 / -1;
+  }
+
+  // The next field starts a line of its own.
+  &__alone {
+    grid-column: 1;
+  }
+
+  &__alone + * {
+    grid-column: 1;
+  }
+
+  @include bp.bp-phone {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.step-field {
+  display: grid;
+  gap: var(--s1);
+}
+
+.step-now,
+.step-note,
+.step-warn {
+  margin: 0;
+}
+
+.step-note {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.step-warn {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--warning-bd);
+  border-radius: var(--r-input);
+  background: var(--warning-bg);
+  color: var(--warning);
+}

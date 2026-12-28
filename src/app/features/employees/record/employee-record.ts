@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, linkedSignal, output, signal, Type, untracked } from '@angular/core';
+import { afterNextRender, Component, computed, effect, ElementRef, inject, Injector, input, linkedSignal, output, signal, Type, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { HrPermissions, IdentityPermissions } from '@core/permissions/permissions';
@@ -18,14 +18,17 @@ import { AmsPill, PillVariant } from '@ui/pill/pill';
 import { AmsRecordTop } from '@ui/record-top/record-top';
 import { EmployeeApiService } from '../services/employee-api.service';
 import {
-  DepartmentSummary,
-  EMPLOYMENT_STATUSES,
   EMPLOYMENT_STATUS_LABELS_AR,
   EmployeeDetail,
   EmployeeRoleAssignment,
   EmploymentStatus,
+  NEXT_STATUSES,
 } from '../models/employee.model';
 import { safeHttpResource } from '@util/safe-resource';
+import { EmployeeInfoStep } from './steps/employee-info-step';
+import { EmployeeNumbersStep } from './steps/employee-numbers-step';
+import { EmployeeStatusStep } from './steps/employee-status-step';
+import { EmployeeStep } from './steps/employee-step';
 
 /** Route data of the pages that open a person: the lazy «الصلاحيات الخاصة» screen (app-root supplies it - a feature may not
  * import another). */
@@ -33,7 +36,10 @@ export interface EmployeeRecordRouteData {
   readonly overrides: () => Promise<Type<unknown>>;
 }
 
-type EditDialog = 'info' | 'identity' | 'status' | 'grant' | 'reset' | 'role' | null;
+/** The edits that take the place of the file in its window; the others still open a window of their own. */
+const STEP_TITLES = { info: 'تعديل البيانات', numbers: 'الرقم الوظيفي والرقم القومي', status: 'تغيير الحالة' } as const;
+type Step = keyof typeof STEP_TITLES;
+type EditDialog = 'grant' | 'reset' | 'role' | null;
 type RecordTab = 'file' | 'access' | 'exceptions';
 
 const ACCOUNT_ACTIONS = [
@@ -52,10 +58,27 @@ const ACCOUNT_ACTIONS = [
  * may manage exceptions. A button shows only when the reader may use it: the permission, not their own file, and
  * `mayManage` from the API (a person who holds what the reader lacks); in the last two cases a line says why. A person
  * outside the reader's scope is the API's 404 and reads «غير موجود أو خارج نطاقك».
+ *
+ * The file, the numbers and the status are edited one step deeper in the same window (association_docs#175): «رجوع», Escape
+ * and saving come back to the file, «إغلاق» leaves the person. On the page, where there is no window, the step opens one.
  */
 @Component({
   selector: 'app-employee-record',
-  imports: [AmsButton, AmsConfirmDialog, AmsDialog, AmsDrawer, AmsField, AmsIcon, AmsPill, AmsRecordTop, NgComponentOutlet, NgTemplateOutlet],
+  imports: [
+    AmsButton,
+    AmsConfirmDialog,
+    AmsDialog,
+    AmsDrawer,
+    AmsField,
+    AmsIcon,
+    AmsPill,
+    AmsRecordTop,
+    EmployeeInfoStep,
+    EmployeeNumbersStep,
+    EmployeeStatusStep,
+    NgComponentOutlet,
+    NgTemplateOutlet,
+  ],
   templateUrl: './employee-record.html',
   styleUrl: './employee-record.scss',
 })
@@ -144,7 +167,11 @@ export class EmployeeRecord {
     () => this.canUpdate() && this.permissions.has(HrPermissions.Employees.UpdateIdentity),
   );
   protected readonly canStatus = computed(
-    () => this.permissions.has(HrPermissions.Employees.ChangeStatus) && !this.isSelf() && !this.above(),
+    () =>
+      this.permissions.has(HrPermissions.Employees.ChangeStatus) &&
+      !this.isSelf() &&
+      !this.above() &&
+      (NEXT_STATUSES[this.person()?.employmentStatus as EmploymentStatus] ?? []).length > 0,
   );
   protected readonly canAssignRoles = computed(() => this.permissions.has(HrPermissions.Employees.AssignRoles));
   protected readonly canChangeRoles = computed(() => this.canAssignRoles() && !this.isSelf() && !this.above());
@@ -158,6 +185,7 @@ export class EmployeeRecord {
     effect(() => {
       this.employeeId();
       untracked(() => {
+        this.step.set(null);
         this.dialog.set(null);
         this.error.set(null);
         this.generatedPassword.set(null);
@@ -176,21 +204,52 @@ export class EmployeeRecord {
     });
   }
 
+  // ---- the step ----
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
+  protected readonly step = signal<Step | null>(null);
+  protected readonly editing = viewChild(EmployeeStep);
+  protected readonly stepTitle = computed(() => (this.step() ? STEP_TITLES[this.step()!] : ''));
+  /** In the record's own window, in place of the file. */
+  protected readonly inStep = computed(() => !!this.step() && !this.inPage());
+  private opener: HTMLElement | null = null;
+
+  protected openStep(step: Step): void {
+    // One of the two «تغيير» links; a browser that does not focus a pressed button leaves the first one.
+    this.opener = this.host.querySelector<HTMLElement>('button:focus');
+    this.step.set(step);
+  }
+
+  /** Back to the file, and to the button that opened the step (a window of its own gives the focus back itself). */
+  protected leaveStep(): void {
+    const step = this.step();
+    if (!step || this.editing()?.busy()) return;
+    this.step.set(null);
+    if (this.inPage()) return;
+    afterNextRender(
+      () => {
+        const back = this.opener?.isConnected ? this.opener : this.host.querySelector<HTMLElement>(`[data-opens="${step}"] button, button[data-opens="${step}"]`);
+        (back ?? this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'))?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected stepSaved(message: string): void {
+    this.leaveStep();
+    this.toast.show(message, 'success');
+    this.reread();
+  }
+
+  protected closeWindow(): void {
+    if (!this.editing()?.busy()) this.closed.emit();
+  }
+
   protected readonly dialog = signal<EditDialog>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
   // ---- reads ----
-  protected readonly departments = safeHttpResource<readonly DepartmentSummary[]>(() =>
-    this.dialog() === 'info' ? '/api/departments/lookup' : undefined,
-  );
-  protected readonly departmentOptions = computed<readonly FieldOption[]>(() => {
-    const current = this.person()?.departmentId;
-    return (this.departments.value() ?? [])
-      .filter((d) => d.isActive || d.id === current)
-      .map((d) => ({ value: d.id, label: d.nameAr }));
-  });
-
   protected readonly assignedRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() =>
     this.canAssignRoles() && this.person() ? `/api/employees/${this.employeeId()}/roles` : undefined,
   );
@@ -206,61 +265,16 @@ export class EmployeeRecord {
   });
 
   // ---- form models ----
-  protected readonly infoForm = signal({
-    firstNameAr: '',
-    lastNameAr: '',
-    departmentId: '',
-    hireDate: '',
-    dateOfBirth: '',
-    email: '',
-    phoneNumber: '',
-    address: '',
-    notes: '',
-  });
-  protected readonly identityForm = signal({ employeeNumber: '', nationalId: '' });
-  protected readonly statusForm = signal<{ status: EmploymentStatus; terminationDate: string }>({ status: 'Active', terminationDate: '' });
-  protected readonly statusOptions: readonly FieldOption[] = EMPLOYMENT_STATUSES.map((s) => ({ value: s, label: EMPLOYMENT_STATUS_LABELS_AR[s] }));
   protected readonly password = signal('');
   protected readonly roleToAssign = signal('');
   protected readonly generatedPassword = signal<string | null>(null);
   protected readonly confirmRevoke = signal(false);
   protected readonly roleToRemove = signal<EmployeeRoleAssignment | null>(null);
 
-  protected setInfo<K extends keyof ReturnType<typeof this.infoForm>>(key: K, value: string): void {
-    this.infoForm.update((f) => ({ ...f, [key]: value }));
-  }
-
   protected open(which: Exclude<EditDialog, null>): void {
-    const d = this.detail();
     this.error.set(null);
-    switch (which) {
-      case 'info':
-        this.infoForm.set({
-          firstNameAr: d.firstNameAr,
-          lastNameAr: d.lastNameAr,
-          departmentId: d.departmentId,
-          hireDate: d.hireDate,
-          dateOfBirth: d.dateOfBirth ?? '',
-          email: d.email ?? '',
-          phoneNumber: d.phoneNumber ?? '',
-          address: d.address ?? '',
-          notes: d.notes ?? '',
-        });
-        break;
-      case 'identity':
-        this.identityForm.set({ employeeNumber: d.employeeNumber, nationalId: d.nationalId });
-        break;
-      case 'status':
-        this.statusForm.set({ status: d.employmentStatus as EmploymentStatus, terminationDate: d.terminationDate ?? '' });
-        break;
-      case 'grant':
-      case 'reset':
-        this.password.set('');
-        break;
-      case 'role':
-        this.roleToAssign.set('');
-        break;
-    }
+    this.password.set('');
+    this.roleToAssign.set('');
     this.dialog.set(which);
   }
 
@@ -290,47 +304,6 @@ export class EmployeeRecord {
     } finally {
       this.busy.set(false);
     }
-  }
-
-  protected saveInfo(): void {
-    const f = this.infoForm();
-    if (!f.firstNameAr.trim() || !f.lastNameAr.trim() || !f.departmentId || !f.hireDate) {
-      this.error.set('أكمل الحقول المطلوبة: الاسم الأول، اسم العائلة، القسم، تاريخ التعيين.');
-      return;
-    }
-    void this.run(
-      () =>
-        firstValueFrom(
-          this.api.update(this.detail().id, {
-            firstNameAr: f.firstNameAr.trim(),
-            lastNameAr: f.lastNameAr.trim(),
-            departmentId: f.departmentId,
-            hireDate: f.hireDate,
-            dateOfBirth: f.dateOfBirth || null,
-            email: f.email || null,
-            phoneNumber: f.phoneNumber || null,
-            address: f.address || null,
-            notes: f.notes || null,
-          }),
-        ),
-      'تم حفظ البيانات.',
-    );
-  }
-
-  protected saveIdentity(): void {
-    void this.run(() => firstValueFrom(this.api.updateIdentity(this.detail().id, this.identityForm())), 'تم تحديث البيانات التعريفية.');
-  }
-
-  protected saveStatus(): void {
-    const f = this.statusForm();
-    if (f.status === 'Terminated' && !f.terminationDate) {
-      this.error.set('أدخل تاريخ انتهاء الخدمة.');
-      return;
-    }
-    void this.run(
-      () => firstValueFrom(this.api.changeStatus(this.detail().id, f.status, f.status === 'Terminated' ? f.terminationDate : null)),
-      'تم تغيير الحالة.',
-    );
   }
 
   protected saveGrant(): void {

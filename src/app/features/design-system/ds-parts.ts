@@ -23,6 +23,7 @@ import { AmsReceiveRows, ReceiveRow } from '@ui/receive-rows/receive-rows';
 import { AmsReportShell } from '@ui/report-shell/report-shell';
 import { ReportCellVm, ReportQueryState, ReportSortVm, ReportViewModel } from '@ui/report-shell/report-view-model';
 import { AmsSavedViews, SavedView } from '@ui/saved-views/saved-views';
+import { AmsChoiceCards } from '@ui/choice-cards/choice-cards';
 import { AmsSegmented } from '@ui/segmented/segmented';
 import { AmsSupplierLookupPicker, SupplierLookupOption, SupplierLookupQuery } from '@ui/supplier-lookup-picker/supplier-lookup-picker';
 import { AmsCellTemplateDirective, AmsTable, TableColumn, TableSort } from '@ui/table/table';
@@ -85,6 +86,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     AmsReceiveRows,
     AmsReportShell,
     AmsSavedViews,
+    AmsChoiceCards,
     AmsSegmented,
     AmsSupplierLookupPicker,
     AmsTable,
@@ -96,6 +98,7 @@ const SUPPLIERS: readonly SupplierLookupOption[] = [
     <section class="panel" data-testid="ds-choices">
       <h2>الاختيار والتاريخ</h2>
       <ams-segmented label="العرض" [options]="segments" [(value)]="segment" />
+      <ams-choice-cards label="طريقة الاستلام" [options]="ways" [(value)]="way" />
       <ams-check-list label="أيام التوزيع" [options]="days" [(value)]="chosenDays" />
       <ams-field label="تاريخ الاستلام" kind="date" [value]="day()" (valueChange)="day.set('' + ($event ?? ''))" />
       <div class="ds-demo__row"><ams-date-range [(from)]="from" [(to)]="to" /></div>
@@ -202,6 +205,11 @@ export class DsParts {
     { value: 'low', label: 'تحت الحد', count: 3 },
   ];
   protected readonly segment = signal('all');
+  protected readonly ways = [
+    { value: 'store', label: 'من المخزن', description: 'يحضر المستلم بنفسه ومعه بطاقته.' },
+    { value: 'home', label: 'في المنزل', description: 'يوصّله المندوب خلال يومين.' },
+  ];
+  protected readonly way = signal('store');
   protected readonly pinned = signal(false);
   protected readonly days = [
     { value: 'sat', label: 'السبت' },

@@ -228,17 +228,226 @@ describe('EmployeeRecord', () => {
     expect(text()).not.toContain('Kp-1234-xyz');
   });
 
-  it('an edit opens a second window over the file and comes back to it with the new facts', async () => {
-    const people = { e1: person() };
-    const { http, press, root, settle, facts } = await open(HR, { people });
-    await press('تعديل البيانات');
-    expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(2);
-    people.e1 = person({ firstNameAr: 'هند' });
-    const save = [...root.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1)!;
-    [...save.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'حفظ')!.click();
-    http.expectOne({ method: 'PUT', url: '/api/employees/e1' }).flush(null);
-    await settle();
-    expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-    expect(facts()['الاسم']).toBe('هند السيد');
+  describe('one step deeper: the file, the numbers and the status', () => {
+    const type = async (o: Awaited<ReturnType<typeof open>>, label: string, value: string): Promise<void> => {
+      const found = [...o.root.querySelectorAll('label')].find((l) => l.textContent?.trim() === label)!;
+      const field = o.root.querySelector<HTMLInputElement>(`[id="${found.htmlFor}"]`)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await o.settle();
+    };
+    const choose = async (o: Awaited<ReturnType<typeof open>>, label: string): Promise<void> => {
+      [...o.root.querySelectorAll<HTMLElement>('.ams-choice')].find((c) => c.querySelector('strong')?.textContent === label)!.click();
+      await o.settle();
+    };
+    const answer = async (o: Awaited<ReturnType<typeof open>>, method: string, url: string, refusal?: string): Promise<unknown> => {
+      const call = o.http.expectOne({ method, url });
+      if (refusal) call.flush({ type: 'x', title: 'Employee.Refused', status: 409, detail: refusal }, { status: 409, statusText: 'x' });
+      else call.flush(null);
+      await o.settle();
+      return call.request.body;
+    };
+    const head = (root: HTMLElement): string => [...root.querySelectorAll('[data-testid="drawer-head"] :is(h2, .ams-drawer__meta)')].map((x) => x.textContent!.trim()).join(' / ');
+    const file = (root: HTMLElement): HTMLElement => root.querySelector('[data-testid="employee-record"]')!;
+    const alert = (root: HTMLElement): string => root.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
+    const labels = (root: HTMLElement): (string | undefined)[] => [...root.querySelectorAll('.ams-choice strong')].map((x) => x.textContent!);
+
+    it('takes the place of the file in the same window; «رجوع» and Escape come back to the open tab and its button', async () => {
+      const o = await open(HR);
+      await o.press('الدخول والأدوار');
+      for (const leave of ['رجوع', 'Escape']) {
+        await o.press('تعديل البيانات');
+        expect(o.root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+        expect(head(o.root)).toBe('تعديل البيانات / منى السيد');
+        expect(file(o.root).hidden).toBe(true);
+        expect(o.tabs()).toEqual([]);
+        expect(o.buttons()).not.toContain('فتح كصفحة');
+        if (leave === 'Escape') {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+          await o.settle();
+        } else await o.press(leave);
+        expect(file(o.root).hidden).toBe(false);
+        expect(o.root.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('الدخول والأدوار');
+        expect(document.activeElement?.textContent?.trim()).toBe('تعديل البيانات');
+      }
+      await o.press('تعديل البيانات');
+      await o.press('إغلاق');
+      expect(TestBed.inject(Router).url).toBe('/employees');
+    });
+
+    it('on the page it opens a window over the page, which «إلغاء» closes', async () => {
+      const o = await open(HR, { url: '/employees/e1' });
+      await o.press('تغيير الحالة');
+      expect(o.root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+      expect(head(o.root)).toBe('تغيير الحالة / منى السيد');
+      expect(file(o.root).hidden).toBe(false);
+      await o.press('إلغاء');
+      expect(o.root.querySelector('[role="dialog"]')).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/employees/e1');
+    });
+
+    it('saving comes back to the file with the new facts, and the list is read again', async () => {
+      const people = { e1: person() };
+      const o = await open(HR, { people });
+      await o.press('تعديل البيانات');
+      await type(o, 'الاسم الأول', ' هند ');
+      await type(o, 'الهاتف', '');
+      await o.press('حفظ البيانات');
+      people.e1 = person({ firstNameAr: 'هند' });
+      expect(await answer(o, 'PUT', '/api/employees/e1')).toEqual({
+        firstNameAr: 'هند',
+        lastNameAr: 'السيد',
+        departmentId: 'd1',
+        hireDate: '2021-02-01',
+        dateOfBirth: '1972-05-21',
+        email: 'emp4@example.org',
+        phoneNumber: null,
+        address: 'سنورس',
+        notes: null,
+      });
+      expect(file(o.root).hidden).toBe(false);
+      expect(o.facts()['الاسم']).toBe('هند السيد');
+      expect((o.harness.routeDebugElement!.componentInstance as ListHost).reads).toBe(1);
+    });
+
+    it('the e-mail says it is what the person signs in with; the refusal of an empty one stays in the step', async () => {
+      const o = await open(HR);
+      await o.press('تعديل البيانات');
+      expect(o.root.querySelector('[data-testid="emp-email"]')?.textContent).toContain('يسجّل به الدخول');
+      await type(o, 'البريد الإلكتروني', ' ');
+      await o.press('حفظ البيانات');
+      const body = await answer(o, 'PUT', '/api/employees/e1', 'يسجّل هذا الموظف الدخول ببريده الإلكتروني، فلا يمكن تركه فارغًا.');
+      expect((body as { email: unknown }).email).toBeNull();
+      expect(alert(o.root)).toContain('فلا يمكن تركه فارغًا');
+      expect(file(o.root).hidden).toBe(true);
+      TestBed.resetTestingModule();
+      const without = await open(HR, { people: { e1: person({ hasSystemAccess: false }) } });
+      await without.press('تعديل البيانات');
+      expect(without.root.querySelector('[data-testid="emp-email"]')?.textContent).not.toContain('الدخول');
+    });
+
+    it('a required fact left empty, or an unfinished birth date, is said before anything is sent; a birth date can be removed', async () => {
+      const o = await open(HR);
+      await o.press('تعديل البيانات');
+      await type(o, 'اسم العائلة', ' ');
+      await o.press('حفظ البيانات');
+      expect(alert(o.root)).toContain('أكمل الحقول المطلوبة');
+      await type(o, 'اسم العائلة', 'السيد');
+      await type(o, 'تاريخ الميلاد', '21/0');
+      await o.press('حفظ البيانات');
+      expect(alert(o.root)).toContain('أكمل تاريخ الميلاد');
+      o.http.expectNone({ method: 'PUT' });
+      await type(o, 'تاريخ الميلاد', '');
+      await o.press('حفظ البيانات');
+      expect(await answer(o, 'PUT', '/api/employees/e1')).toMatchObject({ dateOfBirth: null });
+    });
+
+    it('the two numbers have their own step, with a warning, only for who may change them; a used one is refused there', async () => {
+      const without = await open(HR.filter((p) => p !== `${E}UpdateIdentity`));
+      expect(without.root.querySelector('[data-testid="emp-change-numbers"]')).toBeNull();
+      TestBed.resetTestingModule();
+      const o = await open(HR);
+      o.root.querySelector<HTMLElement>('[data-testid="emp-change-numbers"]')!.click();
+      await o.settle();
+      expect(head(o.root)).toBe('الرقم الوظيفي والرقم القومي / منى السيد');
+      expect(o.text()).toContain('غيّرهما لتصحيح خطأ فقط');
+      await type(o, 'الرقم القومي', '٢٨٥٠٧١٥٢٣١٠٠٢٨');
+      expect(o.root.querySelector('[data-testid="emp-birth-note"]')?.textContent).toMatch(/يصبح .?15\/07\/1985/);
+      await o.press('حفظ الأرقام');
+      expect(await answer(o, 'PUT', '/api/employees/e1/identity', 'الرقم القومي مستخدم.')).toEqual({ employeeNumber: 'EMP_0004', nationalId: '28507152310028' });
+      expect(alert(o.root)).toBe('الرقم القومي مستخدم.');
+      await o.press('حفظ الأرقام');
+      await answer(o, 'PUT', '/api/employees/e1/identity');
+      expect(file(o.root).hidden).toBe(false);
+    });
+
+    it('a birth date written by hand stays, and the step says so', async () => {
+      const o = await open(HR, { people: { e1: person({ dateOfBirth: '1970-01-02' }) } });
+      o.root.querySelector<HTMLElement>('[data-testid="emp-change-numbers"]')!.click();
+      await o.settle();
+      await type(o, 'الرقم القومي', '28507152310028');
+      expect(o.root.querySelector('[data-testid="emp-birth-note"]')?.textContent).toMatch(/يبقى .?02\/01\/1970/);
+      await type(o, 'الرقم القومي', '285');
+      expect(o.root.querySelector('[data-testid="emp-birth-note"]')?.textContent).toBe('14 رقمًا');
+    });
+
+    it('the status step offers only what can follow, each with its meaning, and nothing after «منتهي الخدمة»', async () => {
+      for (const [status, next] of [
+        ['Active', ['غير نشط', 'موقوف', 'منتهي الخدمة']],
+        ['Inactive', ['نشط', 'منتهي الخدمة']],
+        ['Suspended', ['نشط', 'منتهي الخدمة']],
+      ] as const) {
+        const o = await open(HR, { people: { e1: person({ employmentStatus: status, hasSystemAccess: status === 'Active' }) } });
+        await o.press('تغيير الحالة');
+        expect(labels(o.root)).toEqual(next);
+        expect([...o.root.querySelectorAll('.ams-choice input')].every((r) => (o.root.querySelector(`[id="${r.getAttribute('aria-describedby')}"]`)?.textContent ?? '').length > 10)).toBe(true);
+        expect(o.root.querySelectorAll('.ams-choice input:checked')).toHaveLength(0);
+        if (status !== 'Active') expect(o.text()).toContain('لا يعود الدخول وحده');
+        TestBed.resetTestingModule();
+      }
+      expect((await open(HR, { people: { e1: person({ employmentStatus: 'Terminated', hasSystemAccess: false }) } })).buttons()).not.toContain('تغيير الحالة');
+    });
+
+    it('leaving «نشط» says that sign-in goes off and the roles stay, only for who can sign in', async () => {
+      const o = await open(HR);
+      await o.press('تغيير الحالة');
+      const effect = (): string | undefined => o.root.querySelector('[data-testid="emp-status-effect"]')?.textContent ?? undefined;
+      await o.press('حفظ الحالة');
+      expect(alert(o.root)).toBe('اختر الحالة الجديدة.');
+      expect(effect()).toBeUndefined();
+      await choose(o, 'موقوف');
+      expect(alert(o.root)).toBe('');
+      expect(effect()).toContain('يُلغى دخوله فورًا');
+      expect(effect()).toContain('أدواره تبقى محفوظة');
+      await o.press('حفظ الحالة');
+      expect(await answer(o, 'PUT', '/api/employees/e1/status')).toEqual({ newStatus: 'Suspended', terminationDate: null });
+      TestBed.resetTestingModule();
+      const without = await open(HR, { people: { e1: person({ hasSystemAccess: false }) } });
+      await without.press('تغيير الحالة');
+      await choose(without, 'موقوف');
+      expect(without.root.querySelector('[data-testid="emp-status-effect"]')).toBeNull();
+    });
+
+    it('«منتهي الخدمة» is final, asks for a date not before the hiring, and has a red button; a refusal stays in the step', async () => {
+      const o = await open(HR);
+      await o.press('تغيير الحالة');
+      await choose(o, 'منتهي الخدمة');
+      expect(o.text()).toContain('نهائي: لا تتغير حالته بعدها');
+      const save = (): HTMLElement => o.root.querySelector<HTMLElement>('[data-testid="emp-step-save"] button')!;
+      expect(save().textContent?.trim()).toBe('إنهاء الخدمة');
+      expect(save().className).toContain('danger');
+      for (const bad of ['12/', '31/01/2021']) {
+        await type(o, 'تاريخ انتهاء الخدمة', bad);
+        await o.press('إنهاء الخدمة');
+        expect(alert(o.root)).toContain('اكتب تاريخ انتهاء الخدمة');
+      }
+      o.http.expectNone({ method: 'PUT' });
+      await type(o, 'تاريخ انتهاء الخدمة', '20/12/2026');
+      await o.press('إنهاء الخدمة');
+      expect(await answer(o, 'PUT', '/api/employees/e1/status', 'سيؤدي هذا إلى عدم بقاء أي موظف مفعّل يملك صلاحية إسناد الصلاحيات.')).toEqual({ newStatus: 'Terminated', terminationDate: '2026-12-20' });
+      expect(alert(o.root)).toContain('عدم بقاء أي موظف');
+      expect(file(o.root).hidden).toBe(true);
+    });
+
+    it('nothing leaves the step while it saves', async () => {
+      const o = await open(HR);
+      await o.press('تعديل البيانات');
+      await o.press('حفظ البيانات');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await o.press('إغلاق');
+      expect(file(o.root).hidden).toBe(true);
+      expect(TestBed.inject(Router).url).toBe('/employees?open=e1');
+      await answer(o, 'PUT', '/api/employees/e1');
+      expect(file(o.root).hidden).toBe(false);
+    });
+
+    it('another person opens at their file, not at the step of the last one', async () => {
+      const o = await open(HR, { people: { e1: person(), e2: person({ id: 'e2', firstNameAr: 'هند' }) } });
+      await o.press('تعديل البيانات');
+      await TestBed.inject(Router).navigateByUrl('/employees?open=e2');
+      await o.settle();
+      expect(file(o.root).hidden).toBe(false);
+      expect(head(o.root)).toContain('هند السيد');
+    });
   });
 });

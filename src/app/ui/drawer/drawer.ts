@@ -101,7 +101,12 @@ export interface DrawerChip {
               }
             </div>
           }
-          <div class="ams-drawer__head" [class.ams-drawer__head--band]="banded()" data-testid="drawer-head">
+          <div class="ams-drawer__head" [class.ams-drawer__head--band]="banded()" [class.ams-drawer__head--step]="steppedIn()" data-testid="drawer-head">
+            @if (steppedIn()) {
+              <button class="ams-drawer__back" type="button" (click)="back.emit()" aria-label="رجوع" title="رجوع" data-testid="drawer-back">
+                <ams-icon name="chevronR" [size]="18" />
+              </button>
+            }
             @if (banded()) {
               <!-- FRD: the tinted band - chips, the title, one meta line, and the main figure on the far side. -->
               <div class="ams-drawer__titles">
@@ -222,6 +227,10 @@ export class AmsDrawer {
   protected readonly fillsPhone = computed(() => this.fullOnPhone() && this.win.mode() === 'phone');
   /** BRD: the id of the text that describes the window (a confirmation's sentence). */
   readonly describedBy = input<string | null>(null);
+  /** The window shows a step inside its record (an edit, association_docs#175): a «رجوع» arrow leads the header. It, Escape
+   * and the backdrop ask `back`; «إغلاق» still leaves the record. */
+  readonly steppedIn = input(false);
+  readonly back = output<void>();
   readonly closed = output<void>();
 
   protected readonly page = inject(AMS_DRAWER_PAGE, { optional: true, skipSelf: true });
@@ -300,13 +309,16 @@ export class AmsDrawer {
   protected onEscape(event: Event): void {
     if (!this.open() || this.page || this.leaving() || !this.overlay.isTop()) return;
     event.preventDefault();
-    this.closed.emit();
+    this.leaveOne();
   }
 
   protected onScrimClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.closed.emit();
-    }
+    if (event.target === event.currentTarget) this.leaveOne();
+  }
+
+  private leaveOne(): void {
+    if (this.steppedIn()) this.back.emit();
+    else this.closed.emit();
   }
 
   protected onGripDown(event: PointerEvent): void {

@@ -180,6 +180,7 @@
     }
   }
 
+  &__back,
   &__close {
     border: 0;
     background: transparent;
@@ -194,6 +195,16 @@
       background: var(--side-hover);
       color: var(--text);
     }
+  }
+
+  // On the title's line, close to it.
+  &__back {
+    flex: none;
+    margin-inline-start: calc(var(--s2) * -1);
+  }
+
+  &__head--band &__back {
+    margin-block-start: calc(var(--s1) * -1);
   }
 
   &__tabs {
@@ -241,6 +252,7 @@
     padding-block: var(--s3);
   }
 
+  &--full &__back,
   &--full &__close {
     width: 44px;
     height: 44px;
@@ -271,6 +283,20 @@
       order: 2;
       flex-basis: 100%;
       justify-items: start;
+    }
+  }
+
+  // A step has two buttons and a short title: one line on a phone too.
+  &--sheet &__head--step {
+    flex-wrap: nowrap;
+
+    > button:first-of-type {
+      margin-inline-start: calc(var(--s2) * -1);
+    }
+
+    .ams-drawer__titles {
+      order: 0;
+      flex-basis: auto;
     }
   }
 
@@ -360,13 +386,13 @@
     border-radius: var(--r-card);
   }
 
-  ams-tabs {
+  > ams-tabs {
     padding-inline: var(--s5);
   }
 
   min-width: 0;
 
-  .ams-drawer__body {
+  > .ams-drawer__body {
     // a wide table scrolls inside the card, never the page (390px)
     overflow-x: auto;
     padding: var(--s5) var(--s6);

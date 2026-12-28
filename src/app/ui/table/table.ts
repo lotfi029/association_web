@@ -35,6 +35,8 @@ export interface TableColumn {
   readonly hideAt?: 'tablet' | 'drawer' | 'phone';
   /** The title is a button that asks to sort by this column (`sortChanged`); the host orders the rows and says so in `sort`. */
   readonly sortable?: boolean;
+  /** This column's width in px, so that several tables under each other line up; the columns without one share the rest. */
+  readonly width?: number;
 }
 
 /** The column the rows are in order of. */

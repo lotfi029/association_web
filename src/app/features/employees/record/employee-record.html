@@ -2,17 +2,17 @@
 <!-- «تعديل البيانات» and «تغيير الحالة»: in the window's footer, or at the top of the page. -->
 <ng-template #mainAction>
   @if (canUpdate()) {
-    <ams-button variant="primary" (click)="open('info')" data-testid="emp-edit-info">تعديل البيانات</ams-button>
+    <ams-button variant="primary" (click)="openStep('info')" data-opens="info" data-testid="emp-edit-info">تعديل البيانات</ams-button>
   }
 </ng-template>
 <ng-template #otherActions>
   @if (canStatus()) {
-    <ams-button variant="secondary" (click)="open('status')" data-testid="emp-change-status">تغيير الحالة</ams-button>
+    <ams-button variant="secondary" (click)="openStep('status')" data-opens="status" data-testid="emp-change-status">تغيير الحالة</ams-button>
   }
 </ng-template>
 <ng-template #changeNumber>
   @if (canIdentity()) {
-    <button type="button" class="rec-link" (click)="open('identity')">تغيير<span class="sr-only"> الرقم الوظيفي أو القومي</span></button>
+    <button type="button" class="rec-link" (click)="openStep('numbers')" data-opens="numbers" data-testid="emp-change-numbers">تغيير<span class="sr-only"> الرقم الوظيفي أو القومي</span></button>
   }
 </ng-template>
 
@@ -36,18 +36,24 @@
 <ams-drawer
   sizeKey="employee"
   [open]="!!employeeId()"
-  [title]="name() || 'ملف الموظف'"
-  [chips]="chips()"
-  [meta]="meta()"
+  [title]="inStep() ? stepTitle() : name() || 'ملف الموظف'"
+  [chips]="inStep() ? [] : chips()"
+  [meta]="inStep() ? name() : meta()"
   [fullOnPhone]="true"
-  [pageLink]="pageLink()"
-  [tabs]="tabs()"
+  [pageLink]="inStep() ? null : pageLink()"
+  [steppedIn]="inStep()"
+  (back)="leaveStep()"
+  [tabs]="inStep() ? [] : tabs()"
   [activeTabId]="tab()"
   (activeTabIdChange)="pickTab($event)"
-  (closed)="closed.emit()"
+  (closed)="closeWindow()"
 >
   @if (d) {
-    <div class="rec" data-testid="employee-record">
+    @if (inStep()) {
+      <ng-container [ngTemplateOutlet]="stepBody" />
+    }
+    <!-- Stays under a step: the open tab and what was marked in it are still there after it. -->
+    <div class="rec" [hidden]="inStep()" data-testid="employee-record">
       @switch (tab()) {
         @case ('file') {
           <section>
@@ -181,13 +187,51 @@
     <p class="rec-missing" role="status">جارٍ التحميل…</p>
   }
 
-  @if (d && !inPage() && (canUpdate() || canStatus())) {
+  @if (d && !inPage() && (inStep() || canUpdate() || canStatus())) {
     <div amsDrawerFoot class="rec-foot">
-      <ng-container [ngTemplateOutlet]="mainAction" />
-      <ng-container [ngTemplateOutlet]="otherActions" />
+      @if (inStep()) {
+        <ng-container [ngTemplateOutlet]="stepFoot" />
+      } @else {
+        <ng-container [ngTemplateOutlet]="mainAction" />
+        <ng-container [ngTemplateOutlet]="otherActions" />
+      }
     </div>
   }
+
+  <!-- On the page a step has a window of its own. -->
+  @if (d && inPage()) {
+    <ams-drawer sizeKey="employee" [open]="!!step()" [title]="stepTitle()" [meta]="name()" [fullOnPhone]="true" (closed)="leaveStep()">
+      <ng-container [ngTemplateOutlet]="stepBody" />
+      <div amsDrawerFoot class="rec-foot"><ng-container [ngTemplateOutlet]="stepFoot" /></div>
+    </ams-drawer>
+  }
 </ams-drawer>
+
+<!-- One edit: its fields, and its foot. -->
+<ng-template #stepBody>
+  @if (d) {
+    @switch (step()) {
+      @case ('info') {
+        <app-employee-info-step [person]="d" (saved)="stepSaved($event)" />
+      }
+      @case ('numbers') {
+        <app-employee-numbers-step [person]="d" (saved)="stepSaved($event)" />
+      }
+      @case ('status') {
+        <app-employee-status-step [person]="d" (saved)="stepSaved($event)" />
+      }
+    }
+  }
+</ng-template>
+<ng-template #stepFoot>
+  @if (editing(); as edit) {
+    @if (edit.error(); as msg) {
+      <p class="rec-error rec-foot__error" role="alert">{{ msg }}</p>
+    }
+    <ams-button [variant]="edit.danger() ? 'danger' : 'primary'" [disabled]="edit.busy()" (click)="edit.save()" data-testid="emp-step-save">{{ edit.saveLabel() }}</ams-button>
+    <ams-button variant="secondary" [disabled]="edit.busy()" (click)="leaveStep()" data-testid="emp-step-back">{{ inPage() ? 'إلغاء' : 'رجوع' }}</ams-button>
+  }
+</ng-template>
 
 <!-- Why the buttons are missing. -->
 <ng-template #why>
@@ -198,44 +242,7 @@
   }
 </ng-template>
 
-<!-- ---- floating windows ---- -->
-<ams-dialog [open]="dialog() === 'info'" (openChange)="!$event && close()" title="تعديل البيانات" size="md" saveLabel="حفظ" [busy]="busy()" testId="emp-info-dialog" (saved)="saveInfo()">
-  <div class="rec-form">
-    <ams-field label="الاسم الأول" [value]="infoForm().firstNameAr" (valueChange)="setInfo('firstNameAr', $event)" />
-    <ams-field label="اسم العائلة" [value]="infoForm().lastNameAr" (valueChange)="setInfo('lastNameAr', $event)" />
-    <ams-field label="القسم" kind="select" [options]="departmentOptions()" [value]="infoForm().departmentId" (valueChange)="setInfo('departmentId', $any($event) ?? '')" />
-    <ams-field label="تاريخ التعيين" kind="date" [value]="infoForm().hireDate" (valueChange)="setInfo('hireDate', $event)" />
-    <ams-field label="تاريخ الميلاد" kind="date" [value]="infoForm().dateOfBirth" (valueChange)="setInfo('dateOfBirth', $event)" />
-    <ams-field label="البريد الإلكتروني" kind="email" [value]="infoForm().email" (valueChange)="setInfo('email', $event)" />
-    <ams-field label="الهاتف" [value]="infoForm().phoneNumber" (valueChange)="setInfo('phoneNumber', $event)" />
-    <ams-field label="العنوان" [value]="infoForm().address" (valueChange)="setInfo('address', $event)" />
-    <div class="rec-form__wide">
-      <ams-field label="ملاحظات" kind="textarea" [value]="infoForm().notes" (valueChange)="setInfo('notes', $event)" />
-    </div>
-  </div>
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
-<ams-dialog [open]="dialog() === 'identity'" (openChange)="!$event && close()" title="الرقم الوظيفي والرقم القومي" saveLabel="حفظ" [busy]="busy()" (saved)="saveIdentity()">
-  <ams-field label="الرقم الوظيفي" [value]="identityForm().employeeNumber" (valueChange)="identityForm.set({ ...identityForm(), employeeNumber: $event })" />
-  <ams-field label="الرقم القومي" [value]="identityForm().nationalId" (valueChange)="identityForm.set({ ...identityForm(), nationalId: $event })" />
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
-<ams-dialog [open]="dialog() === 'status'" (openChange)="!$event && close()" title="تغيير الحالة الوظيفية" saveLabel="حفظ" [busy]="busy()" (saved)="saveStatus()">
-  <ams-field label="الحالة" kind="select" [options]="statusOptions" [value]="statusForm().status" (valueChange)="statusForm.set({ ...statusForm(), status: $any($event) })" />
-  @if (statusForm().status === 'Terminated') {
-    <ams-field label="تاريخ انتهاء الخدمة" kind="date" [value]="statusForm().terminationDate" (valueChange)="statusForm.set({ ...statusForm(), terminationDate: $event })" />
-  }
-  @if (error(); as msg) {
-    <p class="rec-error" role="alert">{{ msg }}</p>
-  }
-</ams-dialog>
-
+<!-- ---- the windows that wait for their own tickets ---- -->
 <ams-dialog [open]="dialog() === 'grant'" (openChange)="!$event && close()" title="منح صلاحية الدخول" saveLabel="منح" [busy]="busy()" (saved)="saveGrant()">
   <ams-field label="كلمة مرور أولية" kind="password" [value]="password()" (valueChange)="password.set($event)" />
   <p class="rec-note">سيُطلب من الموظف تغييرها عند أول دخول.</p>

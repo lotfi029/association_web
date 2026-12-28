@@ -67,9 +67,10 @@ try {
         await proof.step(s, `HR regression / sweep ${path}`, { expectUrl: path });
         await proof.sweep(s, `w0-admin${path.replaceAll('/', '-')}`, table ? { table } : {});
       }
-      // The role detail shows the catalog too (HR-REDESIGN: /roles is a card grid — a card shows its detail below)
+      // The role detail shows the catalog too (its page holds the matrix; the list's row opens the window, whose button opens the page)
       await visit(s.page, '/roles');
-      await s.page.locator('.rcard').first().click();
+      await s.page.locator('[data-row-id]').first().click();
+      await s.page.locator('[data-testid="role-open-page"]').click();
       await s.page.waitForLoadState('networkidle');
       await proof.sweep(s, 'w0-admin-role-detail', {});
       await proof.step(s, 'role detail');

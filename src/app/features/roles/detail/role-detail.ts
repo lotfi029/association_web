@@ -3,15 +3,15 @@ import { Component, computed, effect, inject, input, output, signal } from '@ang
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { HrPermissions, IdentityPermissions, SettingsPermissions } from '@core/permissions/permissions';
-import { enumLabel, roleLabel } from '@util/enum-labels';
+import { IdentityPermissions } from '@core/permissions/permissions';
+import { roleLabel } from '@util/enum-labels';
 import { ToastBus } from '@util/toast-bus';
 import { AmsButton } from '@ui/button/button';
 import { AmsCard } from '@ui/card/card';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsDialog } from '@ui/dialog/dialog';
-import { AmsEmpty } from '@ui/empty/empty';
 import { AmsField } from '@ui/field/field';
+import { AmsLoadError, AmsLoading } from '@ui/load-state/load-state';
 import { AmsPill } from '@ui/pill/pill';
 import {
   AmsPermissionMatrix,
@@ -19,26 +19,13 @@ import {
   PermissionMatrixEntry,
   PermissionMatrixRow,
 } from '@ui/permission-matrix/permission-matrix';
+import { AmsRecordTop } from '@ui/record-top/record-top';
 import type { PermissionCatalogEntry, RoleDetail, RoleMember, UpdateRoleBody } from '../models/role.model';
+import { RoleFacts } from '../record/role-facts';
+import { RoleMembers } from '../record/role-members';
+import { roleDescription, roleKind } from '../role-words';
 import { RoleApiService } from '../services/role-api.service';
 import { safeHttpResource } from '@util/safe-resource';
-
-/** Every permission string this client knows, flattened at runtime from the same nested
- * constants the guards/directives use — the fallback catalog when `/api/permissions/catalog`
- * fails (since RR its gate takes `Identity.Roles.View` too, the page's own permission). `labelAr` is the permission string
- * itself — there is no real Arabic label available without the real catalog; better than an empty tab. */
-function fallbackCatalog(): readonly PermissionMatrixEntry[] {
-  const all = [
-    ...Object.values(HrPermissions.Employees),
-    ...Object.values(HrPermissions.Departments),
-    ...Object.values(IdentityPermissions.Roles),
-    ...Object.values(SettingsPermissions),
-  ];
-  return all.map((permission) => {
-    const [module, entity] = permission.split('.');
-    return { permission, module, entity, action: permission.split('.')[2] ?? '', labelAr: permission, isDangerous: false };
-  });
-}
 
 interface InfoFormModel {
   name: string;
@@ -47,16 +34,16 @@ interface InfoFormModel {
 }
 
 /**
- * HR-REDESIGN (design B) — the chosen role's detail as section cards: info (edited in a floating window,
- * deleted through a confirm), permissions, members. No drawer, no tabs. The
- * permissions tab models the desired state as a complete `Set<string>` (matching
+ * The body of a role's page (association_docs#183): its name with where it stands, its facts, the permissions, the members.
+ * The name and description are edited in a window; any role but a system role is deleted through a confirm. The
+ * permissions card models the desired state as a complete `Set<string>` (matching
  * `SetRolePermissionsCommand`'s full-replace contract) — `added`/`removed` are derived from it
  * only for the own-role elevation guard (`Role.CannotElevateOwnRole`), never modelled as
  * add/remove lists themselves.
  */
 @Component({
   selector: 'app-role-detail',
-  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDialog, AmsEmpty, AmsField, AmsPill, AmsPermissionMatrix],
+  imports: [AmsButton, AmsCard, AmsConfirmDialog, AmsDialog, AmsField, AmsLoadError, AmsLoading, AmsPill, AmsPermissionMatrix, AmsRecordTop, RoleFacts, RoleMembers],
   templateUrl: './role-detail.html',
   styleUrl: './role-detail.scss',
 })
@@ -68,15 +55,28 @@ export class RoleDetailView {
   protected readonly IdentityPermissions = IdentityPermissions;
 
   readonly roleId = input.required<string | null>();
-  readonly saved = output<void>();
   readonly deleted = output<void>();
 
   protected readonly roleLabel = roleLabel;
-  protected readonly enumLabel = enumLabel;
+  protected readonly description = roleDescription;
 
   protected readonly detail = safeHttpResource<RoleDetail>(() => {
     const id = this.roleId();
     return id ? `/api/roles/${id}` : undefined;
+  });
+
+  protected readonly heading = computed(() => {
+    const d = this.detail.value();
+    return d ? roleLabel(d.name, d.nameAr) : '';
+  });
+  protected readonly kind = computed(() => {
+    const d = this.detail.value();
+    return d ? roleKind(d) : null;
+  });
+  protected readonly missing = computed(() => (this.detail.error() as { status?: number } | undefined)?.status === 404);
+  protected readonly canDelete = computed(() => {
+    const d = this.detail.value();
+    return !!d && !d.isSystemRole && this.permissions.has(IdentityPermissions.Roles.Delete);
   });
 
   /** Members are fetched eagerly — the permissions section's own-role elevation guard (`isMemberOfThisRole`) needs it too. */
@@ -85,27 +85,11 @@ export class RoleDetailView {
     return id ? `/api/roles/${id}/members` : undefined;
   });
 
-  private readonly catalogResource = safeHttpResource<readonly PermissionCatalogEntry[]>(
+  protected readonly catalogResource = safeHttpResource<readonly PermissionCatalogEntry[]>(
     () => '/api/permissions/catalog',
   );
 
-  protected readonly catalog = computed<readonly PermissionMatrixEntry[]>(() => {
-    const real = this.catalogResource.value();
-    if (real) {
-      return real.map((e) => ({
-        permission: e.permission,
-        module: e.module,
-        entity: e.entity,
-        action: e.action,
-        labelAr: e.labelAr,
-        isDangerous: e.isDangerous,
-        impliedBy: e.impliedBy,
-      }));
-    }
-    return this.catalogResource.error() ? fallbackCatalog() : [];
-  });
-
-  protected readonly usingFallbackCatalog = computed(() => !this.catalogResource.value() && !!this.catalogResource.error());
+  protected readonly catalog = computed<readonly PermissionMatrixEntry[]>(() => this.catalogResource.value() ?? []);
 
   // ─── info ─────────────────────────────────────────────────────────────────────────────
   protected readonly editingInfo = signal(false);
@@ -141,7 +125,6 @@ export class RoleDetailView {
       this.toast.show('تم الحفظ.', 'success');
       this.editingInfo.set(false);
       this.detail.reload();
-      this.saved.emit();
     } catch (error: unknown) {
       this.infoError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');
     } finally {
@@ -198,6 +181,8 @@ export class RoleDetailView {
     return !!self && (this.members.value() ?? []).some((m) => m.employeeId === self);
   });
 
+  protected readonly canUpdate = computed(() => this.permissions.has(IdentityPermissions.Roles.Update));
+
   protected readonly bypassesLackCheck = computed(() =>
     this.permissions.has(IdentityPermissions.Roles.AssignPermissions),
   );
@@ -207,7 +192,8 @@ export class RoleDetailView {
     const map = new Map<string, PermissionMatrixRow>();
     for (const entry of this.catalog()) {
       const granted = desired.has(entry.permission);
-      const locked = !this.bypassesLackCheck() && !this.permissions.has(entry.permission);
+      // Who only reads the roles gets no reason on each row: one line at the top says why nothing can be changed.
+      const locked = this.canUpdate() && !this.bypassesLackCheck() && !this.permissions.has(entry.permission);
       map.set(entry.permission, {
         state: granted ? 'granted' : 'inherited',
         locked,
@@ -236,14 +222,10 @@ export class RoleDetailView {
     return new Set([...this.baselinePermissions()].filter((p) => !desired.has(p)));
   });
 
-  /** One line per changed permission: its Arabic label (the catalog's; the raw string, shown `dir="ltr"`, only with the
-   * fallback catalog). */
+  /** One line per changed permission, by its Arabic name. */
   protected readonly changeLines = computed(() => {
     const labels = new Map(this.catalog().map((e) => [e.permission, e.labelAr]));
-    const line = (p: string) => {
-      const label = labels.get(p) ?? p;
-      return { permission: p, label, latin: label === p };
-    };
+    const line = (p: string) => ({ permission: p, label: labels.get(p) ?? p });
     return {
       added: [...this.added()].sort().map(line),
       removed: [...this.removed()].sort().map(line),
@@ -279,7 +261,6 @@ export class RoleDetailView {
       this.confirmSave.set(false);
       this.toast.show('تم حفظ الصلاحيات.', 'success');
       this.detail.reload();
-      this.saved.emit();
     } catch (error: unknown) {
       this.confirmSave.set(false);
       this.permissionsError.set(error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'حدث خطأ.');

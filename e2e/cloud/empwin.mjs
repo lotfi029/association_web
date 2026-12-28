@@ -70,21 +70,17 @@ async function walk(s, role, view, people) {
     else await proof.axe(s, `the sign-in, ${view}`);
   }
 
-  // an edit is one more window; leaving it comes back to the file
+  // an edit takes the place of the file in the same window; leaving it comes back to the file (more in empedit.mjs)
   await visit(pg, `/employees?open=${plain.id}`);
   await window.locator('[data-testid="employee-record"]').waitFor();
   if (role !== 'Manager') {
     await pg.locator('[data-testid="emp-edit-info"]').click();
     const edit = pg.getByRole('dialog', { name: 'تعديل البيانات' });
     await edit.waitFor();
-    await settled(pg);
-    await pg.waitForTimeout(300);
-    const at = await edit.boundingBox();
-    check('«تعديل البيانات» opens at the side too', at.x < 40, JSON.stringify(at));
-    await pg.screenshot({ path: picture(`${role}-${view}-edit`) });
+    check('«تعديل البيانات» opens in the same window', (await window.count()) === 1);
     await pg.keyboard.press('Escape');
-    await edit.waitFor({ state: 'detached' });
-    check('Escape closes the edit and leaves the file open', (await window.count()) === 1);
+    await window.locator('[data-testid="employee-record"]').waitFor();
+    check('Escape comes back to the file', (await edit.count()) === 0 && (await window.count()) === 1);
   }
 
   // «الصلاحيات الخاصة»: today's matrix

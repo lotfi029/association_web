@@ -94,11 +94,11 @@ try {
   proof.check('HR profile: no files, no leaves and no kitchens', !sections.some((x) => /الملفات|الإجازات|المطابخ/.test(x)), sections.join(' | '));
   if (has(hrClaims, 'HR.Employees.Update')) {
     await hr.page.locator('[data-testid="emp-edit-info"]').click();
-    const dlg = hr.page.locator('[data-testid="emp-info-dialog"]');
+    const dlg = hr.page.getByRole('dialog', { name: 'تعديل البيانات' });
     await dlg.waitFor();
     const address = `KPROOF-D3 عنوان ${tag}`;
     await dlg.getByLabel('العنوان').fill(address);
-    const [put] = await Promise.all([resp(hr.page, 'PUT', `/api/employees/${empId}`), dlg.getByRole('button', { name: 'حفظ', exact: true }).click()]);
+    const [put] = await Promise.all([resp(hr.page, 'PUT', `/api/employees/${empId}`), dlg.getByRole('button', { name: 'حفظ البيانات' }).click()]);
     const after = await lib.api('GET', `/api/employees/${empId}`, admin);
     proof.check('HR profile: an edit saved in the window = the API', put.status() < 300 && after.address === address, `${put.status()} → ${after.address}`);
   } else proof.fail('HR lacks HR.Employees.Update — the edit could not be proved');
@@ -154,8 +154,8 @@ try {
 
   // ─── 5. roles ────────────────────────────────────────────────────────────────────────────────────────────────────
   await visit(adm.page, '/roles');
-  proof.check('Admin: roles as a card grid + the chosen role\'s detail, no drawer',
-    (await adm.page.locator('.rcard').count()) > 0 && (await adm.page.locator('[data-testid="role-detail"]').count()) === 1 && (await adm.page.locator('.ams-drawer').count()) === 0);
+  proof.check('Admin: the roles in groups, no window open',
+    (await adm.page.locator('[data-testid^="roles-group-"]').count()) > 1 && (await adm.page.locator('.ams-drawer').count()) === 0);
   await adm.page.getByRole('button', { name: 'دور جديد' }).click();
   const rd = adm.page.locator('[role="dialog"]:has(.qc)');
   await rd.waitFor();
@@ -166,8 +166,8 @@ try {
   const [rc] = await Promise.all([resp(adm.page, 'POST', '/api/roles'), rd.getByRole('button', { name: 'إنشاء الدور' }).click()]);
   const roleId = (await rc.json()).id;
   await adm.page.waitForTimeout(800);
-  proof.check('Admin: the new role is the chosen card', (await adm.page.locator(`.rcard[data-role-id="${roleName}"][aria-current="true"]`).count()) === 1);
-  const pane = adm.page.locator('[data-testid="role-detail"]');
+  proof.check('Admin: the new role opens on its page', new URL(adm.page.url()).pathname === `/roles/${roleId}`, adm.page.url());
+  const pane = adm.page.locator('app-role-page');
   // an HR permission (never a Finance one — fin1 asserts no other role holds a Finance claim)
   const hrModule = pane.locator('.ams-pm__module', { has: adm.page.locator('h3', { hasText: 'الموارد البشرية' }) });
   // option A: the modules start closed - open them all first

@@ -206,7 +206,7 @@ describe('the finance routes', () => {
         { timeout: 4000, interval: 20 },
       );
     const button = (name: string) => found(() => [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === name));
-    (await found(() => el.querySelector<HTMLElement>('#tab-fund-settings'))).click();
+    (await found(() => [...el.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent?.trim() === 'الإعدادات'))).click();
     const name = await found(() => el.querySelector<HTMLInputElement>('[data-testid="fund-form"] input'));
     name.value = 'صندوق المدارس';
     name.dispatchEvent(new Event('input', { bubbles: true }));

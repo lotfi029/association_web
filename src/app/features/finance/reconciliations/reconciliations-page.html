@@ -38,7 +38,7 @@
     <ng-template amsCellTemplate="account" let-row>
       <div>
         <b class="ams-row__name" [title]="row.accountNameAr">{{ row.accountNameAr }}</b>
-        <span class="ams-row__sub">{{ enumLabel('reconciliationKind', row.kind) }} · <span dir="ltr">{{ row.number }}</span></span>
+        <span class="ams-row__sub" [title]="enumLabel('reconciliationKind', row.kind) + ' · ' + row.number">{{ enumLabel('reconciliationKind', row.kind) }} · <span dir="ltr">{{ row.number }}</span></span>
       </div>
     </ng-template>
     <ng-template amsCellTemplate="next" let-row>

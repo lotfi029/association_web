@@ -5,6 +5,19 @@
   color: var(--danger);
 }
 
+// The second line of a cell when it says a figure: never cut. A table without the room for it becomes cards, where it may wrap.
+.whole-line {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-3);
+  white-space: nowrap;
+
+  @include bp.bp-phone {
+    white-space: normal;
+  }
+}
+
 .contact-links {
   display: flex;
   gap: var(--s3);

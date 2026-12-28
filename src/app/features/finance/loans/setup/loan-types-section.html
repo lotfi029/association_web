@@ -33,16 +33,25 @@
         <ng-template amsCellTemplate="name" let-p>
           <div [attr.data-product]="p.nameAr">
             <strong class="ams-row__name" [title]="p.nameAr">{{ p.nameAr }}</strong>
-            <span class="ams-row__sub">القيمة {{ money(p.amount) }} · الخصم {{ percent(p.discountRate) }} · الشهور {{ p.months }}</span>
+            <dl class="facts">
+              <div><dt>القيمة</dt><dd>{{ money(p.amount) }}</dd></div>
+              <div><dt>الخصم</dt><dd>{{ percent(p.discountRate) }}</dd></div>
+              <div><dt>الشهور</dt><dd>{{ p.months }}</dd></div>
+            </dl>
           </div>
         </ng-template>
         <ng-template amsCellTemplate="due" let-p>
-          <span class="fact">صافي المستحق <b class="num">{{ money(p.netDue) }}</b></span>
-          <span class="fact">القسط المقرر <b class="num">{{ money(p.installment) }}</b></span>
+          <dl class="facts facts--lines">
+            <div><dt>صافي المستحق</dt><dd>{{ money(p.netDue) }}</dd></div>
+            <div><dt>القسط المقرر</dt><dd>{{ money(p.installment) }}</dd></div>
+          </dl>
         </ng-template>
         <ng-template amsCellTemplate="borrowers" let-p>
-          <span class="fact">المستفيدون <b class="num">{{ p.borrowerCount }}</b> · المحصل <b class="num">{{ money(p.collected) }}</b></span>
-          <span class="fact">المتبقي <b class="num">{{ money(p.remaining) }}</b></span>
+          <dl class="facts facts--three">
+            <div><dt>المستفيدون</dt><dd>{{ p.borrowerCount }}</dd></div>
+            <div><dt>المحصل</dt><dd>{{ money(p.collected) }}</dd></div>
+            <div><dt>المتبقي</dt><dd>{{ money(p.remaining) }}</dd></div>
+          </dl>
         </ng-template>
         <ng-template amsCellTemplate="status" let-p>
           <span class="row-marks">

@@ -135,6 +135,11 @@
     border-radius: var(--r-input);
     background: var(--surface);
     overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--row-hover);
+    }
   }
 
   &__end {

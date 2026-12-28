@@ -21,7 +21,7 @@
     <ng-template amsCellTemplate="name" let-row>
       <span class="fund-name" [class.fund-pocket]="row.parentFundId">
         <b class="ams-row__name" [title]="row.nameAr">{{ row.nameAr }}</b>
-        <span class="ams-row__sub">
+        <span class="ams-row__sub" [title]="row.parentFundId ? 'جيب برنامج' : row.code + ' · ' + enumLabel('fundKind', row.kind)">
           @if (row.parentFundId) {
             جيب برنامج
           } @else {

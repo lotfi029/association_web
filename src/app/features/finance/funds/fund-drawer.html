@@ -39,7 +39,7 @@
       <p class="note" data-testid="fund-pocket-closed">أُغلق هذا البرنامج، ونُقل ما بقي في جيبه.</p>
     }
     @if (tab() === 'pockets') {
-      <section class="fund-part-of" aria-label="الجيوب" data-testid="fund-pockets">
+      <section class="fund-part-of" [attr.role]="strip().length ? 'tabpanel' : null" aria-label="الجيوب" data-testid="fund-pockets">
         <p class="muted">لكل برنامج جيبه، ولا يصرف برنامج من جيب غيره.</p>
         @if (pocketsError(); as msg) {
           <ams-load-error [compact]="true" [message]="msg" (retried)="pockets.reload()" />
@@ -48,11 +48,12 @@
         } @else {
           <ul class="fund-pocket-list">
             @for (p of pocketRows(); track p.id) {
-              <li>
-                <ams-opener testId="fund-pocket-open" (click)="pocketId.set(p.id)">{{ p.nameAr }}</ams-opener>
+              <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -- the whole row is pressed; the keyboard presses the button in it, whose press is the row's own -->
+              <li [attr.data-row-id]="p.id" tabindex="-1" (click)="pocketId.set(p.id)">
+                <ams-opener testId="fund-pocket-open">{{ p.nameAr }}</ams-opener>&ngsp;
                 <span class="fund-pocket-list__end">
                   @if (!p.isActive) {
-                    <ams-pill variant="archived">مغلق</ams-pill>
+                    <ams-pill variant="archived">مغلق</ams-pill>&ngsp;
                   }
                   <span class="fund-balance">{{ money(p.balance) }}</span>
                 </span>
@@ -62,7 +63,7 @@
         }
       </section>
     } @else if (tab() === 'docs') {
-      <section class="fund-part-of" aria-label="المستندات" data-testid="fund-documents">
+      <section class="fund-part-of" [attr.role]="strip().length ? 'tabpanel' : null" aria-label="المستندات" data-testid="fund-documents">
         <div class="frd-tools">
           <ams-field class="frd-tools__search" aria-label="بحث في مستندات الصندوق" placeholder="ابحث برقم المستند أو البيان أو المرجع" [value]="searchText()" (valueChange)="onSearch($event)" />
           <ams-phone-filters>
@@ -128,7 +129,7 @@
         }
       </section>
     } @else if (tab() === 'settings') {
-      <section class="fund-part-of fund-settings" aria-label="الإعدادات" data-testid="fund-settings">
+      <section class="fund-part-of fund-settings" [attr.role]="strip().length ? 'tabpanel' : null" aria-label="الإعدادات" data-testid="fund-settings">
         <h3>بيانات الصندوق</h3>
         <dl class="deflist">
           <dt>الكود</dt>

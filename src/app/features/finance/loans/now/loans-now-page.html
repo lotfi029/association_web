@@ -38,18 +38,18 @@
       <ng-template amsCellTemplate="borrower" let-r>
         <div [attr.data-loan]="r.loan.number" [attr.data-group]="r.group">
           <a class="ams-row__name" [title]="r.loan.borrowerName" [routerLink]="[]" [queryParams]="{ open: r.loan.id }" queryParamsHandling="merge" [replaceUrl]="true" data-testid="now-open">{{ r.loan.borrowerName }}</a>
-          <span class="ams-row__sub"><bdi dir="ltr">{{ r.loan.number }} · {{ r.loan.nationalId }}</bdi></span>
+          <span class="whole-line"><bdi dir="ltr">{{ r.loan.number }} · {{ r.loan.nationalId }}</bdi></span>
         </div>
       </ng-template>
       <ng-template amsCellTemplate="required" let-r>
         @let need = required(r.loan);
         <b class="ams-cell" data-testid="now-required">{{ money(need.amount) }}</b>
-        <span class="ams-row__sub">{{ need.note }}</span>
+        <span class="whole-line">{{ need.note }}</span>
       </ng-template>
       <ng-template amsCellTemplate="due" let-r>
-        <span class="ams-cell" [class.bad]="r.group === 'late'" data-testid="now-due">{{ due(r.loan) }}</span>
+        <span class="row-marks" [class.bad]="r.group === 'late'" data-testid="now-due">{{ due(r.loan) }}</span>
         @if (r.group === 'late') {
-          <span class="ams-row__sub">{{ formatDateOnly(r.loan.figures.firstUnpaid) }}</span>
+          <span class="whole-line">{{ formatDateOnly(r.loan.figures.firstUnpaid) }}</span>
         }
       </ng-template>
       <ng-template amsCellTemplate="status" let-r>
@@ -72,7 +72,7 @@
           <span class="muted ams-cell">لا يوجد رقم</span>
         }
         @if (lastContact()[r.loan.id]; as lc) {
-          <span class="ams-row__sub" data-testid="last-contact">آخر تواصل: {{ lc }}</span>
+          <span class="whole-line" data-testid="last-contact">آخر تواصل: {{ lc }}</span>
         }
       </ng-template>
       <ng-template amsCellTemplate="next" let-r>

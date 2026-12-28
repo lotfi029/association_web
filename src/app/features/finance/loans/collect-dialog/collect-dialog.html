@@ -20,8 +20,9 @@
             <p class="muted">للمستفيد أكثر من قرض نشط — اختر القرض:</p>
             <ul class="picker">
               @for (l of borrowerLoans(); track l.id) {
-                <li class="picker__item">
-                  <ams-opener (click)="loanId.set(l.id)"><span dir="ltr">{{ l.number }}</span> · {{ l.productNameAr }}</ams-opener>
+                <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events -- the whole row is pressed; the keyboard presses the button in it, whose press is the row's own -->
+                <li class="picker__item" tabindex="-1" (click)="busy() || loanId.set(l.id)">
+                  <ams-opener><span dir="ltr">{{ l.number }}</span> · {{ l.productNameAr }}</ams-opener>
                 </li>
               }
             </ul>

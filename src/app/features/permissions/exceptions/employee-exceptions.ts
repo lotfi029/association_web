@@ -3,7 +3,6 @@ import { Component, computed, effect, inject, input, signal, untracked, viewChil
 import { firstValueFrom } from 'rxjs';
 import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { PermissionService } from '@core/permissions/permission.service';
-import { IdentityPermissions } from '@core/permissions/permissions';
 import { AmsButton } from '@ui/button/button';
 import { AmsConfirmDialog } from '@ui/confirm-dialog/confirm-dialog';
 import { AmsPill, type PillVariant } from '@ui/pill/pill';
@@ -15,7 +14,7 @@ import { ToastBus } from '@util/toast-bus';
 import type { PermissionCatalogEntry, PermissionMap, PermissionSource } from '../models/permission.model';
 import { PermissionApiService } from '../services/permission-api.service';
 import { ExceptionForm } from './exception-form';
-import { ExceptionRules, type PersonPermission } from './exception-rules';
+import { exceptionRules, permissionCountAr, type PersonPermission } from './exception-rules';
 
 interface ExceptionRow {
   readonly permission: string;
@@ -49,6 +48,10 @@ export class EmployeeExceptions {
   readonly employee = input.required<string>();
   readonly personName = input('');
   readonly readOnly = input(false);
+  /** False: what the person holds does not work, as they have no sign-in. */
+  readonly signsIn = input(true);
+  /** Opens «كل ما يستطيع فعله» in the record around this tab (association_docs#181). */
+  readonly showAll = input<(() => void) | null>(null);
 
   private readonly catalog = safeHttpResource<readonly PermissionCatalogEntry[]>(() => '/api/permissions/catalog');
   private readonly map = safeHttpResource<PermissionMap>(() => `/api/employees/${this.employee()}/permissions/map`);
@@ -58,20 +61,8 @@ export class EmployeeExceptions {
     return error instanceof HttpErrorResponse ? this.errorDisplay.messageFor(error) : 'تعذّر تحميل الصلاحيات الخاصة.';
   });
 
-  /** Null until both reads are here. Joined by name: the map comes in an order of its own. */
-  protected readonly rules = computed(() => {
-    const [catalog, map] = [this.catalog.value(), this.map.value()];
-    if (!catalog || !map) return null;
-    const sources = new Map(map.permissions.map((s) => [s.permission, s]));
-    return new ExceptionRules(
-      catalog.flatMap((entry) => {
-        const source = sources.get(entry.permission);
-        return source ? [{ entry, source }] : [];
-      }),
-      (permission) => this.permissions.has(permission),
-      this.permissions.has(IdentityPermissions.Roles.AssignPermissions),
-    );
-  });
+  /** Null until both reads are here. */
+  protected readonly rules = computed(() => exceptionRules(this.catalog.value(), this.map.value(), (p) => this.permissions.has(p)));
 
   protected readonly canChange = computed(() => !this.readOnly() && this.permissions.employeeId() !== this.employee());
 
@@ -87,6 +78,14 @@ export class EmployeeExceptions {
       end: endOf(source),
       mayCancel: this.rules()?.mayLift(entry.permission) ?? false,
     }));
+  });
+
+  /** How much the person can do in all, roles included. */
+  protected readonly count = computed(() => this.rules()?.working().length ?? 0);
+  protected readonly can = computed(() => {
+    if (!this.count()) return 'لا صلاحيات له في النظام الآن.';
+    const all = permissionCountAr(this.count());
+    return this.signsIn() ? `له ${all} من أدواره واستثناءاته.` : `في أدواره واستثناءاته ${all}، ولا تعمل ما دام بلا دخول.`;
   });
 
   protected readonly adding = signal(false);

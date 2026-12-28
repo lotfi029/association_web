@@ -5,10 +5,9 @@ import { ErrorDisplayService } from '@core/errors/error-display.service';
 import { AmsCheckList, type CheckListOption } from '@ui/check-list/check-list';
 import { AmsField, type FieldOption } from '@ui/field/field';
 import { AmsSegmented, type SegmentOption } from '@ui/segmented/segmented';
-import { arabicIncludes } from '@util/arabic-normalize';
 import { cairoEndOfDayInstant, countAr, todayCairo } from '@util/date';
 import { enumLabel } from '@util/enum-labels';
-import { permissionModuleAr } from '@util/permission-modules';
+import { permissionMatches, permissionModuleAr } from '@util/permission-modules';
 import { PermissionApiService } from '../services/permission-api.service';
 import type { ExceptionRules, PersonPermission } from './exception-rules';
 
@@ -144,7 +143,7 @@ export class ExceptionForm {
     this.offered().flatMap(({ entry }) => {
       const module = permissionModuleAr(entry);
       const entity = enumLabel('permissionEntity', `${entry.module}.${entry.entity}`);
-      if ((this.module() && this.module() !== module) || !arabicIncludes(`${entry.labelAr} ${module} ${entity}`, this.search())) return [];
+      if ((this.module() && this.module() !== module) || !permissionMatches(entry, this.search())) return [];
       const blocker = this.blocker(entry.permission);
       return [
         {

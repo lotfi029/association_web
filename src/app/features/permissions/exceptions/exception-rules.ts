@@ -1,4 +1,6 @@
-import type { PermissionCatalogEntry, PermissionSource } from '../models/permission.model';
+import { IdentityPermissions } from '@core/permissions/permissions';
+import { countAr } from '@util/date';
+import type { PermissionCatalogEntry, PermissionMap, PermissionSource } from '../models/permission.model';
 
 /** One permission of the catalog with what the person has of it. */
 export interface PersonPermission {
@@ -59,6 +61,32 @@ export class ExceptionRules {
     return dependents.some((p) => p.source.grantingRoles.length > 0) ? 'بعد الإلغاء يعود إلى ما في أدواره.' : 'بعد الإلغاء يستطيعها من أدواره.';
   }
 
+  /** What works for the person now: from a role, given to them, or brought along, and not denied. */
+  working(): readonly PersonPermission[] {
+    return this.all.filter((p) => p.source.isGranted);
+  }
+
+  /** What a permission that works comes from: its roles, its exception, or else the given ones that bring it along. */
+  comesFrom({ entry, source }: PersonPermission): string {
+    const from = source.grantingRoleNamesAr.map((name) => `دور «${name}»`);
+    if (isGiven(source)) from.push('استثناء');
+    if (from.length) return from.join('، ');
+    const bring = this.dependents(entry.permission).filter((p) => p.source.isGranted && isGiven(p.source));
+    return bring.length ? `تأتي مع ${bring.map((p) => `«${p.entry.labelAr}»`).join('، ')}` : '—';
+  }
+
+  /** What is denied to the person now, each with the permissions they would have without it: those that need it. */
+  denials(): readonly { readonly entry: PermissionCatalogEntry; readonly stops: readonly PermissionCatalogEntry[] }[] {
+    return this.all
+      .filter((p) => isDenied(p.source))
+      .map(({ entry }) => ({
+        entry,
+        stops: this.dependents(entry.permission)
+          .filter(({ source }) => !source.isGranted && !isDenied(source) && (source.grantingRoles.length > 0 || isGiven(source)))
+          .map((p) => p.entry),
+      }));
+  }
+
   /** The chain of what it needs (`impliedBy` is one link). */
   private needs(permission: string): readonly PersonPermission[] {
     const chain: PersonPermission[] = [];
@@ -76,6 +104,30 @@ export class ExceptionRules {
   private dependents(permission: string): readonly PersonPermission[] {
     return this.all.filter((p) => this.needs(p.entry.permission).some((n) => n.entry.permission === permission));
   }
+}
+
+/** The rules of one person, null until both reads are here. Joined by name: the map comes in an order of its own. */
+export function exceptionRules(
+  catalog: readonly PermissionCatalogEntry[] | undefined,
+  map: PermissionMap | undefined,
+  held: (permission: string) => boolean,
+): ExceptionRules | null {
+  if (!catalog || !map) return null;
+  const sources = new Map(map.permissions.map((s) => [s.permission, s]));
+  return new ExceptionRules(
+    catalog.flatMap((entry) => {
+      const source = sources.get(entry.permission);
+      return source ? [{ entry, source }] : [];
+    }),
+    held,
+    held(IdentityPermissions.Roles.AssignPermissions),
+  );
+}
+
+export const permissionCountAr = (n: number): string => countAr(n, 'صلاحية واحدة', 'صلاحيتان', 'صلاحيات', 'صلاحية');
+
+function isGiven(source: PermissionSource): boolean {
+  return source.overrideState === 'Granted' && !source.isLapsed;
 }
 
 function isDenied(source: PermissionSource): boolean {

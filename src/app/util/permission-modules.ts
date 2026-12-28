@@ -1,3 +1,4 @@
+import { arabicIncludes } from './arabic-normalize';
 import { enumLabel } from './enum-labels';
 
 /** The modules of the permissions as their pages name them. The families' permissions are `Inventory.Beneficiaries.*` in the
@@ -14,4 +15,12 @@ export const PERMISSION_MODULES: readonly { readonly label: string; readonly pre
 /** The module a permission of the catalog is shown under. */
 export function permissionModuleAr(entry: { readonly permission: string; readonly module: string }): string {
   return PERMISSION_MODULES.find((m) => m.prefixes.some((p) => entry.permission.startsWith(p)))?.label ?? enumLabel('permissionModule', entry.module);
+}
+
+/** A search over the permissions reads the name, the module and what the permission is about; letters are folded. */
+export function permissionMatches(
+  entry: { readonly permission: string; readonly module: string; readonly entity: string; readonly labelAr: string },
+  query: string,
+): boolean {
+  return arabicIncludes(`${entry.labelAr} ${permissionModuleAr(entry)} ${enumLabel('permissionEntity', `${entry.module}.${entry.entity}`)}`, query);
 }

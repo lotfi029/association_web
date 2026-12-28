@@ -20,6 +20,8 @@ export interface PermissionSource {
   readonly isGranted: boolean;
   readonly overrideState: PermissionOverrideState;
   readonly grantingRoles: readonly string[];
+  /** The same roles in Arabic, in the same order. */
+  readonly grantingRoleNamesAr: readonly string[];
   readonly expiresAt: string | null;
   /** The exception has ended: it no longer counts, and keeps its state, reason and author. */
   readonly isLapsed: boolean;

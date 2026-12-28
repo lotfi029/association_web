@@ -8,7 +8,7 @@
   scrollbar-width: none;
 
   &__tab {
-    height: 44px;
+    height: var(--ctl-h-touch);
     padding: 0;
     border: 0;
     background: transparent;

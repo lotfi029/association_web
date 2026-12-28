@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   background: var(--overlay);
-  z-index: 70;
+  z-index: var(--z-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -33,7 +33,7 @@
 }
 
 .ams-reason-dialog__error {
-  font-size: 12px;
+  font-size: var(--fs-label);
   color: var(--danger);
 }
 
@@ -47,7 +47,7 @@
 // BRD: the same window as a side window (`ams-drawer`), above the record's own window.
 .ams-side-window {
   display: contents;
-  --drawer-z: 74;
+  --drawer-z: var(--z-dialog-4);
 }
 
 .ams-side-window__body {

@@ -35,8 +35,8 @@
 
   // No hover to wait for, and a finger to fit.
   @media (hover: none), (pointer: coarse) {
-    width: 44px;
-    height: 44px;
+    width: var(--ctl-h-touch);
+    height: var(--ctl-h-touch);
     opacity: 1;
   }
 }

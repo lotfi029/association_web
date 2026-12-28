@@ -1,13 +1,23 @@
 @use '../../../styles/breakpoints' as bp;
 
+// association_docs#251: three heights only (`--ctl-h`, `--ctl-h-row` in a row or a pager, `--ctl-h-touch` up to 900px wide), one
+// text size, and letters that look centred. The font draws most Arabic words above the middle of their line («حذف» by 2.5px),
+// so the label stands 1px lower: `--letters-drop` of room above it. Even numbers all through keep it on whole pixels on every screen.
+// Measured by `e2e/cloud/button.mjs`; no page corrects it by hand. An icon is centred already, so it goes back up.
 .ams-btn {
-  height: 38px;
-  padding: 0 var(--s4);
+  --ams-icon-size: 18px;
+  --ams-icon-shift: calc(var(--letters-drop) / -2);
+  --ams-btn-ring: var(--text);
+
+  box-sizing: border-box;
+  height: var(--ctl-h);
+  padding: var(--letters-drop) var(--s4) 0;
   border: 1px solid var(--border-2);
   background: var(--surface);
   border-radius: var(--r-btn);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 500;
+  line-height: 22px;
   color: var(--text);
   display: inline-flex;
   align-items: center;
@@ -20,22 +30,25 @@
     border-color 0.12s,
     color 0.12s;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--muted);
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled='true'] {
     opacity: 0.55;
     cursor: not-allowed;
   }
 
   &--primary {
+    --ams-btn-ring: var(--on-accent);
+
     background: var(--accent);
     border-color: var(--accent);
     color: var(--on-accent);
     box-shadow: var(--shadow-btn);
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
       background: var(--accent-h);
       border-color: var(--accent-h);
     }
@@ -46,44 +59,79 @@
     border-color: transparent;
     color: var(--text-2);
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
       background: var(--muted);
       color: var(--text);
     }
   }
 
   &--danger {
+    --ams-btn-ring: var(--danger);
+
     color: var(--danger);
     border-color: var(--border-2);
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled='true']) {
       background: var(--danger-bg);
       border-color: var(--danger-bd);
     }
   }
 
   &--sm {
-    height: 32px;
-    padding: 0 14px;
-    font-size: 13px;
+    height: var(--ctl-h-row);
+    padding-inline: var(--s3);
   }
 
   &--icon {
-    width: 38px;
-    padding: 0;
-    justify-content: center;
+    width: var(--ctl-h);
+    padding-inline: 0;
   }
 
   &--icon.ams-btn--sm {
-    width: 32px;
+    width: var(--ctl-h-row);
   }
 
-  // R3, six-more #1 — 44px touch target below 900px, visual size unchanged via padding.
+  // Working: the label keeps its place, so the button keeps its size; the ring turns over it.
+  &.ams-btn--busy {
+    position: relative; // the ring sits in the middle of it
+    color: transparent;
+    opacity: 0.8;
+    cursor: progress;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--ams-btn-ring);
+      border-block-start-color: transparent;
+      border-radius: 50%;
+      animation: ams-btn-turn 0.8s linear infinite;
+    }
+  }
+
+  // R3, six-more #1 — 44px touch target below 900px.
   @include bp.bp-narrow {
-    min-height: 44px;
+    height: var(--ctl-h-touch);
 
     &.ams-btn--icon {
-      min-width: 44px;
+      width: var(--ctl-h-touch);
     }
+  }
+}
+
+.ams-btn__why {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@keyframes ams-btn-turn {
+  to {
+    rotate: 1turn;
   }
 }

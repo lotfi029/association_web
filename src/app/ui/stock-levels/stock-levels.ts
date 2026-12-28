@@ -47,7 +47,7 @@ export interface StockLevelRow {
   `,
   styles: `
     .ams-sl { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; }
-    .ams-sl__legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--text-2); }
+    .ams-sl__legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--fs-label); color: var(--text-2); }
     .k { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-inline-end: 4px; vertical-align: middle; }
     .k--a { background: var(--accent); } .k--r { background: var(--warning); } .k--t { background: var(--info); } .k--o { background: var(--gold); }
     .ams-sl__row { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
@@ -55,10 +55,10 @@ export interface StockLevelRow {
     .ams-sl__bar i { display: block; height: 100%; }
     .ams-sl__bar i:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }
     .ams-sl__min { position: absolute; top: -3px; width: 2px; height: 18px; background: var(--danger); }
-    .ams-sl__nums { font-family: var(--font-num); font-size: 12px; color: var(--text-strong); white-space: nowrap; }
+    .ams-sl__nums { font-family: var(--font-num); font-size: var(--fs-label); color: var(--text-strong); white-space: nowrap; }
     .ams-sl__nums--low { color: var(--danger); }
     .ams-sl__empty { margin: 0; color: var(--text-3); }
-    .ams-sl__uom { color: var(--text-2); font-size: 12px; }
+    .ams-sl__uom { color: var(--text-2); font-size: var(--fs-label); }
     @media (max-width: 560px) { .ams-sl__row { grid-template-columns: minmax(0, 1fr); } }
   `,
 })

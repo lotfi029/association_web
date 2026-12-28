@@ -9,5 +9,5 @@
 // The borrower's window opens above this one (`ams-quick-create` is at 72), under its own confirmation (74).
 .over {
   display: contents;
-  --drawer-z: 73;
+  --drawer-z: var(--z-dialog-3);
 }

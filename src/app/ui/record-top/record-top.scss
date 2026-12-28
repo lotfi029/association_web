@@ -19,7 +19,7 @@
     // 44px to touch; the margins give the extra height back, so the line and the title stay where they are.
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
     margin-block: calc(-1 * var(--s3));
     color: var(--accent);
 

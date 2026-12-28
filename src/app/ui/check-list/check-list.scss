@@ -74,7 +74,7 @@
 
 // The field error line (ams-field styles it inside its own view only).
 .ams-fgroup__error {
-  font-size: 12px;
+  font-size: var(--fs-label);
   color: var(--danger);
   line-height: 1.5;
 }

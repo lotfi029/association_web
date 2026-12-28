@@ -112,7 +112,7 @@
 }
 
 .ams-list__pick {
-  height: 38px;
+  height: var(--ctl-h);
   padding: 0 var(--s3);
   border-radius: var(--r-btn);
 
@@ -175,7 +175,7 @@
   }
 
   .ams-list__pick {
-    height: 44px;
+    height: var(--ctl-h-touch);
   }
 }
 

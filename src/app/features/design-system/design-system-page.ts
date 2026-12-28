@@ -248,6 +248,8 @@ interface PagedTableDemoRow {
             <ams-button variant="secondary" size="sm">فتح</ams-button>
             <ams-button variant="ghost" [icon]="true" aria-label="بحث"><ams-icon name="search" [size]="18" /></ams-button>
             <ams-button variant="primary" [disabled]="true">معطّل</ams-button>
+            <ams-button variant="primary" [disabled]="true" reason="اختر المخزن أولًا.">معطّل بسبب</ams-button>
+            <ams-button variant="primary" [busy]="true">حفظ</ams-button>
           </div>
           <p class="ds__note">زر أساسي واحد في الشاشة، في طرف رأس الصفحة.</p>
         </section>

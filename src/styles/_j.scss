@@ -19,22 +19,15 @@
   --s4: 14px;
   --s5: 18px;
 
-  font-size: 13px;
+  font-size: var(--fs-body);
 
-  .ams-btn.ams-btn {
-    height: 34px;
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  .ams-btn.ams-btn--sm {
-    height: 28px;
-    font-size: 12px;
-  }
-
-  .ams-field.ams-field {
-    height: 34px;
-    font-size: 13px;
+  // association_docs#251: buttons and fields keep the one size of the design system here too (38px, 32px in a row), so the
+  // names this block makes smaller go back to their size inside a button.
+  .ams-btn {
+    --fs-body: 14px;
+    --s2: 8px;
+    --s3: 12px;
+    --s4: 16px;
   }
 
   .ams-tablewrap td.ams-td,
@@ -86,7 +79,7 @@
   background: var(--accent-bg);
   color: var(--accent-fg);
   font-family: var(--font-num);
-  font-size: 12px;
+  font-size: var(--fs-label);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   box-sizing: border-box;

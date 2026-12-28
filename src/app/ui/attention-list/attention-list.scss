@@ -127,7 +127,7 @@
 }
 
 .ams-attention__btn {
-  height: 32px;
+  height: var(--ctl-h-row);
   padding: 0 var(--s3);
   border: 1px solid var(--border-2);
   background: var(--surface);
@@ -142,7 +142,7 @@
   flex: none;
 
   @include bp.bp-narrow {
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
   }
 
   &:hover:not(:disabled) {
@@ -246,7 +246,7 @@
   }
 
   .ams-attention__btn {
-    height: 38px;
+    height: var(--ctl-h);
     padding: 0 var(--s4);
     font-size: var(--fs-body);
   }

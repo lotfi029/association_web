@@ -9,7 +9,7 @@
       position: fixed;
       inset-inline: 0;
       bottom: calc(57px + env(safe-area-inset-bottom));
-      z-index: 30;
+      z-index: var(--z-bar);
       display: grid;
       padding: var(--s2) var(--s4);
       border-top: 1px solid var(--border);

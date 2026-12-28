@@ -7,7 +7,7 @@
 
   // The whole button, however little room the scope picker leaves.
   @include bp.bp-phone {
-    min-width: 44px;
+    min-width: var(--ctl-h-touch);
   }
 }
 
@@ -17,7 +17,7 @@
   align-items: center;
   gap: var(--s2);
   width: min(100%, 420px);
-  height: 38px;
+  height: var(--ctl-h);
   padding: 0 var(--s3);
   border: 1px solid var(--topbar-bd);
   border-radius: var(--r-input);
@@ -42,7 +42,7 @@
   }
 
   @include bp.bp-phone {
-    width: 44px;
+    width: var(--ctl-h-touch);
     padding: 0;
     justify-content: center;
 
@@ -56,7 +56,7 @@
 .sd-scrim {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: var(--z-over);
   background: var(--overlay);
   display: flex;
   justify-content: center;

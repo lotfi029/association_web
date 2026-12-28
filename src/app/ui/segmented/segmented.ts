@@ -35,7 +35,7 @@ export interface SegmentOption {
   styles: `
     .ams-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--r-btn); background: var(--muted); max-width: 100%; overflow-x: auto; }
     .ams-seg__btn {
-      display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 var(--s3); border: 0; border-radius: calc(var(--r-btn) - 2px);
+      display: inline-flex; align-items: center; gap: 6px; min-height: var(--ctl-h-row); padding: 0 var(--s3); border: 0; border-radius: calc(var(--r-btn) - 2px);
       background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--text-2); cursor: pointer; white-space: nowrap;
     }
     .ams-seg__btn.is-on { background: var(--surface); color: var(--heading); font-weight: 700; box-shadow: var(--shadow-seg); }

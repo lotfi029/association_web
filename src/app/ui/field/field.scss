@@ -76,7 +76,7 @@
     position: absolute;
     inset-block: 0;
     inset-inline-end: 0;
-    width: 44px;
+    width: var(--ctl-h-touch);
     padding: 0;
     display: grid;
     place-items: center;

@@ -64,7 +64,7 @@
 .ams-pager__rows input {
   box-sizing: border-box;
   width: 128px;
-  height: 38px;
+  height: var(--ctl-h);
   padding: 0 var(--s3);
   border: 1px solid var(--border-2);
   border-radius: var(--r-input);
@@ -87,7 +87,7 @@
 
   select,
   input {
-    height: 32px;
+    height: var(--ctl-h-row);
     border: 1px solid var(--border-2);
     border-radius: var(--r-input);
     background: var(--surface);
@@ -127,8 +127,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 32px;
-  height: 32px;
+  min-width: var(--ctl-h-row);
+  height: var(--ctl-h-row);
   padding: 0 var(--s2);
   border: 1px solid transparent;
   border-radius: var(--r-input);
@@ -218,8 +218,8 @@
   }
 
   .ams-pager__btn {
-    min-width: 44px;
-    height: 44px;
+    min-width: var(--ctl-h-touch);
+    height: var(--ctl-h-touch);
     padding: 0;
   }
 
@@ -234,18 +234,18 @@
   }
 
   .ams-pager__picks button {
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--ctl-h-touch);
+    min-height: var(--ctl-h-touch);
   }
 
   // 16px: a smaller field makes iPhone Safari zoom in.
   .ams-pager__rows input {
-    height: 44px;
+    height: var(--ctl-h-touch);
     font-size: var(--fs-search);
   }
 
   .ams-pager__step {
-    height: 44px;
+    height: var(--ctl-h-touch);
     padding: 0 var(--s5);
   }
 }

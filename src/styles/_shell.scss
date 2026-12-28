@@ -5,7 +5,7 @@
   display: block;
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: var(--z-bar);
 }
 
 .tb {
@@ -46,7 +46,7 @@
   white-space: nowrap;
 
   select {
-    height: 38px;
+    height: var(--ctl-h);
     max-width: 180px;
     border: 1px solid var(--topbar-bd);
     border-radius: var(--r-btn);
@@ -86,12 +86,12 @@
   background: var(--danger-bg);
   color: var(--danger);
   border-radius: var(--r-btn);
-  height: 38px;
+  height: var(--ctl-h);
   padding: 0 var(--s3);
   font-size: var(--fs-label);
 
   @include bp.bp-phone {
-    height: 44px;
+    height: var(--ctl-h-touch);
   }
 }
 
@@ -127,7 +127,7 @@
   padding: var(--s2);
   display: flex;
   flex-direction: column;
-  z-index: 60;
+  z-index: var(--z-window);
 }
 
 .tb__pop-title {
@@ -156,7 +156,7 @@
   }
 
   @include bp.bp-phone {
-    min-height: 44px;
+    min-height: var(--ctl-h-touch);
   }
 }
 
@@ -260,7 +260,7 @@
     position: fixed;
     inset: 0;
     background: var(--overlay);
-    z-index: 65;
+    z-index: var(--z-module-bar);
   }
 }
 
@@ -280,7 +280,7 @@
     position: fixed;
     inset-inline: 0;
     bottom: 0;
-    z-index: 40;
+    z-index: var(--z-nav);
     display: flex;
     background: var(--surface);
     border-top: 1px solid var(--border);

@@ -80,7 +80,7 @@ import { Component, computed, input } from '@angular/core';
       box-shadow: inset 0 0 0 1px var(--accent);
     }
     .cp__rev {
-      font-size: 12px;
+      font-size: var(--fs-label);
       color: var(--text-3);
     }
     .cp__rev bdi {

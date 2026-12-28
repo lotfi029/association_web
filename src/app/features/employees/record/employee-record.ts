@@ -25,6 +25,8 @@ import {
   NEXT_STATUSES,
 } from '../models/employee.model';
 import { safeHttpResource } from '@util/safe-resource';
+import { givableRoles } from './givable-roles';
+import { EmployeeGrantStep } from './steps/employee-grant-step';
 import { EmployeeInfoStep } from './steps/employee-info-step';
 import { EmployeeNumbersStep } from './steps/employee-numbers-step';
 import { EmployeeStatusStep } from './steps/employee-status-step';
@@ -37,9 +39,9 @@ export interface EmployeeRecordRouteData {
 }
 
 /** The edits that take the place of the file in its window; the others still open a window of their own. */
-const STEP_TITLES = { info: 'تعديل البيانات', numbers: 'الرقم الوظيفي والرقم القومي', status: 'تغيير الحالة' } as const;
+const STEP_TITLES = { info: 'تعديل البيانات', numbers: 'الرقم الوظيفي والرقم القومي', status: 'تغيير الحالة', grant: 'منح الدخول' } as const;
 type Step = keyof typeof STEP_TITLES;
-type EditDialog = 'grant' | 'reset' | 'role' | null;
+type EditDialog = 'reset' | 'role' | null;
 type RecordTab = 'file' | 'access' | 'exceptions';
 
 const ACCOUNT_ACTIONS = [
@@ -59,7 +61,7 @@ const ACCOUNT_ACTIONS = [
  * `mayManage` from the API (a person who holds what the reader lacks); in the last two cases a line says why. A person
  * outside the reader's scope is the API's 404 and reads «غير موجود أو خارج نطاقك».
  *
- * The file, the numbers and the status are edited one step deeper in the same window (association_docs#175): «رجوع», Escape
+ * The file, the numbers, the status and «منح الدخول» are one step deeper in the same window (association_docs#175): «رجوع», Escape
  * and saving come back to the file, «إغلاق» leaves the person. On the page, where there is no window, the step opens one.
  */
 @Component({
@@ -73,6 +75,7 @@ const ACCOUNT_ACTIONS = [
     AmsIcon,
     AmsPill,
     AmsRecordTop,
+    EmployeeGrantStep,
     EmployeeInfoStep,
     EmployeeNumbersStep,
     EmployeeStatusStep,
@@ -176,6 +179,12 @@ export class EmployeeRecord {
   protected readonly canAssignRoles = computed(() => this.permissions.has(HrPermissions.Employees.AssignRoles));
   protected readonly canChangeRoles = computed(() => this.canAssignRoles() && !this.isSelf() && !this.above());
   protected readonly canPickRoles = computed(() => this.canChangeRoles() && this.permissions.has(IdentityPermissions.Roles.View));
+  /** Why «منح الدخول» cannot work for this person now, for who may otherwise press it. */
+  protected readonly noGrant = computed(() => {
+    const d = this.person();
+    if (d?.employmentStatus !== 'Active') return `الدخول للموظف النشط فقط.${this.canStatus() ? ' غيّر الحالة أولًا.' : ''}`;
+    return d.email || this.canUpdate() ? null : 'لا بريد إلكترونيًا في ملفه، وبه يسجّل الدخول. اطلب إضافته ممن يعدّل بيانات الموظفين.';
+  });
   protected mayAccount(permission: (typeof ACCOUNT_ACTIONS)[number]): boolean {
     return this.permissions.has(permission) && !this.above();
   }
@@ -188,7 +197,7 @@ export class EmployeeRecord {
         this.step.set(null);
         this.dialog.set(null);
         this.error.set(null);
-        this.generatedPassword.set(null);
+        this.changedInStep = false;
         this.confirmRevoke.set(false);
         this.roleToRemove.set(null);
       });
@@ -209,10 +218,12 @@ export class EmployeeRecord {
   private readonly injector = inject(Injector);
   protected readonly step = signal<Step | null>(null);
   protected readonly editing = viewChild(EmployeeStep);
-  protected readonly stepTitle = computed(() => (this.step() ? STEP_TITLES[this.step()!] : ''));
+  protected readonly stepTitle = computed(() => (this.step() ? (this.editing()?.title() ?? STEP_TITLES[this.step()!]) : ''));
   /** In the record's own window, in place of the file. */
   protected readonly inStep = computed(() => !!this.step() && !this.inPage());
   private opener: HTMLElement | null = null;
+  /** The open step has saved something and was not left yet. */
+  private changedInStep = false;
 
   protected openStep(step: Step): void {
     // One of the two «تغيير» links; a browser that does not focus a pressed button leaves the first one.
@@ -225,14 +236,33 @@ export class EmployeeRecord {
     const step = this.step();
     if (!step || this.editing()?.busy()) return;
     this.step.set(null);
+    // Not before: a failed read would take the step away, and with it a password that is shown once.
+    const reads = this.changedInStep;
+    this.changedInStep = false;
+    if (reads) {
+      this.record.reload();
+      this.assignedRoles.reload();
+    }
     if (this.inPage()) return;
     afterNextRender(
       () => {
-        const back = this.opener?.isConnected ? this.opener : this.host.querySelector<HTMLElement>(`[data-opens="${step}"] button, button[data-opens="${step}"]`);
+        // What was saved may take the opener away («منح الدخول»), so the open tab has the focus then.
+        const back = reads ? null : this.opener?.isConnected ? this.opener : this.host.querySelector<HTMLElement>(`[data-opens="${step}"] button, button[data-opens="${step}"]`);
         (back ?? this.host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'))?.focus();
       },
       { injector: this.injector },
     );
+  }
+
+  protected stepChanged(): void {
+    this.changedInStep = true;
+    this.changed.emit();
+  }
+
+  /** After the step gave the focus back, so the window of the role takes it from there. */
+  protected leaveToGiveRole(): void {
+    this.leaveStep();
+    afterNextRender(() => this.open('role'), { injector: this.injector });
   }
 
   protected stepSaved(message: string): void {
@@ -254,20 +284,21 @@ export class EmployeeRecord {
     this.canAssignRoles() && this.person() ? `/api/employees/${this.employeeId()}/roles` : undefined,
   );
   protected readonly allRoles = safeHttpResource<readonly EmployeeRoleAssignment[]>(() =>
-    this.dialog() === 'role' && this.canPickRoles() ? '/api/roles' : undefined,
+    (this.dialog() === 'role' || this.step() === 'grant') && this.canPickRoles() ? '/api/roles' : undefined,
   );
-  protected readonly roleOptions = computed<readonly FieldOption[]>(() => {
-    const assigned = new Set((this.assignedRoles.value() ?? []).map((r) => r.id));
-    return [
-      { value: '', label: 'اختر دورًا…' },
-      ...(this.allRoles.value() ?? []).filter((r) => !assigned.has(r.id)).map((r) => ({ value: r.id, label: r.nameAr ?? r.name })),
-    ];
+  /** Null until the roles are read, and for who may not pick one. */
+  protected readonly givable = computed(() => {
+    const all = this.allRoles.value();
+    return all ? givableRoles(all, this.assignedRoles.value() ?? []) : null;
   });
+  protected readonly roleOptions = computed<readonly FieldOption[]>(() => [
+    { value: '', label: 'اختر دورًا…' },
+    ...(this.givable() ?? []).map((r) => ({ value: r.id, label: r.nameAr ?? r.name })),
+  ]);
 
   // ---- form models ----
   protected readonly password = signal('');
   protected readonly roleToAssign = signal('');
-  protected readonly generatedPassword = signal<string | null>(null);
   protected readonly confirmRevoke = signal(false);
   protected readonly roleToRemove = signal<EmployeeRoleAssignment | null>(null);
 
@@ -301,28 +332,6 @@ export class EmployeeRecord {
     } catch (e: unknown) {
       this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.');
       return false;
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  protected saveGrant(): void {
-    if (!this.password()) {
-      this.error.set('أدخل كلمة مرور أولية.');
-      return;
-    }
-    void this.run(() => firstValueFrom(this.api.grantAccess(this.detail().id, this.password())), 'تم منح صلاحية الدخول.');
-  }
-
-  protected async grantGenerated(): Promise<void> {
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      const result = await firstValueFrom(this.api.grantAccessWithGeneratedPassword(this.detail().id));
-      this.generatedPassword.set(result.password);
-      this.reread();
-    } catch (e: unknown) {
-      this.error.set(e instanceof HttpErrorResponse ? this.errorDisplay.messageFor(e) : 'حدث خطأ.');
     } finally {
       this.busy.set(false);
     }

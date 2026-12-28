@@ -206,6 +206,18 @@ describe('NewLine: a new line that buys what it lacks', () => {
       expect(writes(w)).toMatchObject([{ body: { warehouseId: 'w2' } }]);
     });
 
+    it('is the three-quarter sheet that can be pulled on a phone, not the whole screen', async () => {
+      vi.stubGlobal('innerWidth', 390);
+      try {
+        await open();
+        const sheet = form()!.querySelector<HTMLElement>('[role="dialog"]')!;
+        expect(sheet.style.getPropertyValue('--win-h')).toBe('75dvh');
+        expect(sheet.querySelector('[role="separator"][aria-label="تغيير ارتفاع النافذة"]')).not.toBeNull();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('asks before what was typed is dropped, and starts empty again', async () => {
       await open();
       await page.press('إلغاء');

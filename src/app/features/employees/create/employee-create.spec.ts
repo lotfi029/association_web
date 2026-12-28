@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CREATE_TYPES } from '@core/nav/create-types';
 import { PermissionService } from '@core/permissions/permission.service';
 import { AMS_WINDOW_PLACEMENT } from '@ui/overlay/window-placement';
@@ -303,5 +303,29 @@ describe('«موظف جديد»', () => {
     expect(dialog()).toBeNull();
     await press('موظف جديد');
     expect(text()).not.toContain('تجاهل التغييرات؟');
+  });
+});
+
+describe('the windows of «الموظفون» on a phone', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.stubGlobal('innerWidth', 390);
+    window.matchMedia ??= ((query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+  });
+
+  it.each([
+    ['موظف جديد', 'موظف جديد', 'حفظ الموظف'],
+    ['تصفية', 'تصفية الموظفين', 'تطبيق'],
+  ])('«%s» fills the screen, with its main button in the foot', async (opener, title, main) => {
+    const { press, dialog } = await open();
+    await press(opener);
+    expect(words(dialog()?.querySelector('h2'))).toBe(title);
+    expect(dialog()!.style.getPropertyValue('--win-h')).toBe('100dvh');
+    expect(dialog()!.querySelector('[role="separator"]')).toBeNull();
+    expect(words(dialog()!.querySelector('.ams-drawer__foot button'))).toBe(main);
   });
 });

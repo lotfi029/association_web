@@ -263,6 +263,18 @@ describe('«الصلاحيات الخاصة»', () => {
       expect(o.clean(o.dialog())).toContain('خلال ربع ساعة على الأكثر');
     });
 
+    it('fills the screen of a phone, with the main button in its foot', async () => {
+      vi.stubGlobal('innerWidth', 390);
+      try {
+        const o = await openNew({});
+        expect(o.dialog()!.style.getPropertyValue('--win-h')).toBe('100dvh');
+        expect(o.dialog()!.querySelector('[role="separator"]')).toBeNull();
+        expect(o.clean(o.dialog()!.querySelector('.ams-drawer__foot button'))).toBe('منح');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('giving offers only what the person lacks, and denying only what they have', async () => {
       const o = await openNew({ 'HR.Employees.View': role, 'Inventory.Stock.View': given(), 'Finance.Transactions.Reverse': denied({ isLapsed: true }) });
       const names = (): string[] => offered(o).map((l) => ['إدارة الصناديق', 'عرض الصناديق', 'عكس حركة', 'عرض الموظفين', 'عرض الأسر', 'عرض الأرصدة'].find((n) => l.startsWith(n))!);

@@ -107,6 +107,13 @@ async function walk(s, role, view, people) {
     check('«استثناء جديد» offers permissions, with no Latin word', (await fresh.locator('.ams-checks__row').count()) > 0 && !/[A-Za-z]/.test((await fresh.innerText()).replace(/KPROOF|RV/g, '')));
     const wide = await fresh.locator('.ams-drawer__body').evaluate((e) => e.scrollWidth - e.clientWidth);
     check('«استثناء جديد» fits its window', wide <= 1, `${wide}px`);
+    if (phone) {
+      await pg.waitForTimeout(400);
+      const full = await fresh.boundingBox();
+      check('«استثناء جديد» fills the screen', full.x === 0 && full.y === 0 && full.width === 390 && full.height === 844, JSON.stringify(full));
+      const give = await fresh.locator('[data-testid="dialog-save"] button').boundingBox();
+      check('its main button is at the bottom, across the screen', give.y > 844 - 160 && give.width > 330, JSON.stringify(give));
+    }
     await pg.screenshot({ path: picture(`${role}-${view}-new-exception`) });
     await proof.axe(s, `a new exception, ${view}`);
     await pg.keyboard.press('Escape');

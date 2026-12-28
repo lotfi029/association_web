@@ -52,7 +52,7 @@ const TITLES = {
   'material-return': 'صادر جديد',
   'material-write-off': 'صادر جديد',
   family: 'أسرة جديدة',
-  employee: 'إضافة موظف',
+  employee: 'موظف جديد',
 };
 
 /** Leaves the open window with nothing saved: Escape, then «تجاهل» when it asks. */

@@ -113,8 +113,8 @@ try {
   // Admin: the overrides card on the new employee (D-4)
   await visit(adm.page, `/employees/${empId}?tab=exceptions`);
   const ov = adm.page.locator('.overrides-card');
-  const matrix = await ov.locator('.ams-pm__module').first().waitFor({ timeout: 15000 }).then(() => true, () => false);
-  proof.check('Admin profile «الصلاحيات الخاصة»: the overrides screen opens on this employee (D-4)', matrix);
+  const none = await ov.locator('[data-testid="exceptions-none"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
+  proof.check('Admin profile «الصلاحيات الخاصة»: the exceptions of this new employee open, and there are none (D-4)', none);
   await proof.step(adm, 'profile › overrides');
 
   // ─── 3. removed pages land on Home ─────────────────────────────────────────────────────────────────────────────────

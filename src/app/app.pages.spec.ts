@@ -16,7 +16,7 @@ import { leaveGuard } from '@core/router/leave-guard';
 import { LEGACY_ROUTES } from '@core/router/legacy-routes';
 import type { EmployeeRecordRouteData } from '@features/employees/record/employee-record';
 import { KITCHEN_PO_PAGE_READ } from '@features/kitchen-store/po-page';
-import { PermissionsPage } from '@features/permissions/page/permissions-page';
+import { EmployeeExceptions } from '@features/permissions/exceptions/employee-exceptions';
 // The chunks «التقارير» loads, loaded with this file: a test then times no download, only the page.
 import '@features/finance/categories/categories-list';
 import '@features/finance/funds/funds-list';
@@ -352,11 +352,11 @@ describe('a role\'s page', () => {
 describe('«الموظفون» without the permissions tab', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('the profile still brings the overrides screen', async () => {
+  it('the list and the profile bring the exceptions of a person, not the old matrix', async () => {
     const segments = ['employees', ID].map((p) => new UrlSegment(p, {}));
     const profile = detailRoutes().find((r) => r.matcher?.(segments, {} as never, {} as never));
-    const { overrides } = profile!.data as EmployeeRecordRouteData;
-    expect(await overrides()).toBe(PermissionsPage);
+    const list = hubRoutes().find((r) => r.path === 'employees');
+    for (const data of [list?.data, profile?.data]) expect(await (data as unknown as EmployeeRecordRouteData).overrides()).toBe(EmployeeExceptions);
   });
 
   it.each(['/permissions', '/employees?tab=permissions'])('%s opens the employees list, with no tab strip', async (from) => {

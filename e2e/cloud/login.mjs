@@ -351,8 +351,7 @@ export async function openOverrides(page) {
   await page.locator('[data-testid="employees-table"] a[data-testid^="employee-open-"]').first().click();
   await page.getByRole('tab', { name: 'الصلاحيات الخاصة' }).click();
   const card = page.locator('.overrides-card');
-  // The matrix opens with every module collapsed: its rows are rendered, not visible.
-  await card.locator('.ams-pm__row').first().waitFor({ state: 'attached', timeout: 15000 });
+  await card.locator('[data-testid="exception"], [data-testid="exceptions-none"]').first().waitFor({ timeout: 15000 });
   await page.waitForLoadState('networkidle');
   return card;
 }

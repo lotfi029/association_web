@@ -21,7 +21,11 @@ export interface PermissionSource {
   readonly overrideState: PermissionOverrideState;
   readonly grantingRoles: readonly string[];
   readonly expiresAt: string | null;
+  /** The exception has ended: it no longer counts, and keeps its state, reason and author. */
   readonly isLapsed: boolean;
+  /** Why the exception was made, and who made it or last changed it; null exactly when there is none (`Inherited`). */
+  readonly reason: string | null;
+  readonly madeByNameAr: string | null;
 }
 
 export interface PermissionMap {

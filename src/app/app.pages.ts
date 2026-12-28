@@ -36,9 +36,9 @@ const BEN_SETTINGS_SEARCH: HubRouteData['sideSearch'] = {
 const DOCUMENTS_LIST: Loader = () =>
   import('@features/inventory/documents/list/documents-list').then((m) => m.DocumentsListPage);
 
-/** «الصلاحيات الخاصة» of an employee: the per-employee overrides screen, a tab of their window and of their page. */
+/** «الصلاحيات الخاصة» of an employee: what was given to or denied them alone, a tab of their window and of their page. */
 const EMPLOYEE_OVERRIDES: Loader = () =>
-  import('@features/permissions/page/permissions-page').then((m) => m.PermissionsPage);
+  import('@features/permissions/exceptions/employee-exceptions').then((m) => m.EmployeeExceptions);
 
 const LOADERS: Readonly<Record<string, Readonly<Record<string, Loader>>>> = {
   // HR

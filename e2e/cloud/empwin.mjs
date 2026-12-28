@@ -83,24 +83,35 @@ async function walk(s, role, view, people) {
     check('Escape comes back to the file', (await edit.count()) === 0 && (await window.count()) === 1);
   }
 
-  // «الصلاحيات الخاصة»: today's matrix
+  // «الصلاحيات الخاصة»: the person's exceptions and the window of a new one (association_docs#180)
   if (role !== 'Manager') {
     if (role === 'HR') {
       await visit(pg, `/employees?open=${people.above.id}`);
       await tab(window, 'الصلاحيات الخاصة');
-      await window.locator('.ams-pm__row').first().waitFor({ state: 'attached' });
-      await window.getByRole('button', { name: 'فتح الكل' }).click();
-      const free = await window.locator('.ams-pm__row button:not([disabled])').evaluateAll((els) => els.filter((e) => /^(سماح|منع|وراثة)$/.test(e.innerText.trim())).length);
-      check('the exceptions of a person above HR only show, and say why', free === 0 && (await words(window, '[data-testid="employee-why"]')).join().includes('لا تملكها'), `${free} open choices`);
+      await window.locator('[data-testid="exception"], [data-testid="exceptions-none"]').first().waitFor();
+      const free = await window.locator('[data-testid="employee-exceptions"] button').count();
+      check('the exceptions of a person above HR only show, and say why', free === 0 && (await words(window, '[data-testid="employee-why"]')).join().includes('لا تملكها'), `${free} buttons`);
       await visit(pg, `/employees?open=${plain.id}`);
     }
     await tab(window, 'الصلاحيات الخاصة');
-    await window.locator('ams-permission-matrix').waitFor();
+    await window.locator('[data-testid="exception-new"]').waitFor();
     await settled(pg);
     await pg.screenshot({ path: picture(`${role}-${view}-exceptions`) });
     await proof.axe(s, `the exceptions, ${view}`);
     const over = await window.locator('.ams-drawer__body').evaluate((e) => e.scrollWidth - e.clientWidth);
-    check('the matrix fits the window', over <= 1, `${over}px`);
+    check('the exceptions fit the window', over <= 1, `${over}px`);
+    await window.locator('[data-testid="exception-new"] button').click();
+    const fresh = pg.getByRole('dialog', { name: 'استثناء جديد' });
+    await fresh.waitFor();
+    await settled(pg);
+    check('«استثناء جديد» offers permissions, with no Latin word', (await fresh.locator('.ams-checks__row').count()) > 0 && !/[A-Za-z]/.test((await fresh.innerText()).replace(/KPROOF|RV/g, '')));
+    const wide = await fresh.locator('.ams-drawer__body').evaluate((e) => e.scrollWidth - e.clientWidth);
+    check('«استثناء جديد» fits its window', wide <= 1, `${wide}px`);
+    await pg.screenshot({ path: picture(`${role}-${view}-new-exception`) });
+    await proof.axe(s, `a new exception, ${view}`);
+    await pg.keyboard.press('Escape');
+    await fresh.waitFor({ state: 'detached' });
+    check('Escape leaves it and the person stays open', (await window.count()) === 1);
   } else await tab(window, 'الدخول والأدوار');
   const open = (await words(window, '[role="tab"][aria-selected="true"]'))[0];
 

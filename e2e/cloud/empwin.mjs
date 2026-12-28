@@ -59,13 +59,13 @@ async function walk(s, role, view, people) {
     if (role === 'Manager' && !person.mine) continue;
     await visit(pg, `/employees?open=${person.id}`);
     await window.locator('[data-testid="employee-record"]').waitFor();
-    const { mayManage } = await must(role, 'GET', `/api/employees/${person.id}`);
+    const { mayManage, canHoldRoles } = await must(role, 'GET', `/api/employees/${person.id}`);
     await tab(window, 'الدخول والأدوار');
     const shown = (await words(window, 'button')).filter((b) => ACCOUNT.test(b));
     const why = (await words(window, '[data-testid="employee-why"]'))[0] ?? '';
     const acts = role !== 'Manager';
     if (who === 'self') check('my own file says why I cannot change my roles', why.includes('هذا ملفك') && !shown.some((b) => /دور|الحالة|إلغاء/.test(b)), `${shown} / ${why}`);
-    else check(`${who}: the buttons are there exactly when the API lets me act`, acts && mayManage ? shown.length >= 3 && !why : shown.length === 0 && why.includes('لا تملكها') === acts, `${mayManage}: ${shown.join(' | ')} / ${why}`);
+    else check(`${who}: the buttons are there exactly when the API lets me act`, acts && mayManage ? shown.length >= (canHoldRoles ? 3 : 2) && shown.some((b) => b.includes('دور')) === canHoldRoles && !why : shown.length === 0 && why.includes('لا تملكها') === acts, `${mayManage}, ${canHoldRoles}: ${shown.join(' | ')} / ${why}`);
     if (who !== 'plain') await pg.screenshot({ path: picture(`${role}-${view}-${who}`) });
     else await proof.axe(s, `the sign-in, ${view}`);
   }

@@ -38,7 +38,7 @@ async function walk(s, role, view, api) {
   await pg.locator('[data-testid^="roles-group-"]').first().waitFor();
   const groups = await pg.locator('[data-testid^="roles-group-"]').evaluateAll((els) => els.map((g) => [g.querySelector('h2').textContent.trim(), [...g.querySelectorAll('[data-testid^="role-open-"]')].map((a) => a.dataset.testid.slice('role-open-'.length)).sort()]));
   const own = api.roles.filter((r) => !r.isDefault).map((r) => r.name).sort();
-  check('the groups are the areas of the roles plan, then the association\'s own', same(groups, [...GROUPS, ['أدوار أضافتها الجمعية', own]]), JSON.stringify(groups));
+  check('the groups are the areas of the roles plan, then the association\'s own', same(groups, [...GROUPS, ...(own.length ? [['أدوار أضافتها الجمعية', own]] : [])]), JSON.stringify(groups));
   const rows = Object.fromEntries(await pg.locator('[data-row-id]').evaluateAll((els) => els.map((e) => [e.dataset.rowId, e.innerText.replace(/\s+/g, ' ')])));
   const wrong = api.roles.filter((r) => {
     const row = rows[r.id] ?? '';
